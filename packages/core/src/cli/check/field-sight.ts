@@ -1,6 +1,9 @@
 import type { Policy, Sight } from "../../permissions/types.js";
 import { isTouchedField } from "../../graph/touched.js";
-import { rolesOf } from "../../permissions/policy.js";
+import { permits, rolesOf } from "../../permissions/policy.js";
+import { fieldsWrittenBy } from "../../mutations/derive-edits.js";
+import type { AnyMutationDefinition } from "../../mutations/types.js";
+import { THEMSELVES } from "./people.js";
 import type { AnySchema } from "../../schema/schema.js";
 import type { AnyNodeDefinition } from "../../schema/types.js";
 import type { CheckContext } from "./context.js";
@@ -10,10 +13,12 @@ import type { CheckContext } from "./context.js";
  *
  * A sight's `hide` and `fields` name fields of the kinds it shows, so a
  * misspelled one would keep nothing, or keep everything: an error. A field
- * kept from a role that a record cannot do without serves the role no such
- * record at all — the store withholds it whole rather than serve one that
- * fails its own declaration: an error, unless another sight shows the role
- * that field. And a label or a description that reads a kept field is
+ * kept from a role that a record cannot do without is served withheld: the
+ * record reaches the role without it (Graview HQ
+ * feature:f-sights-say-a-control-plane). But an act the role may run that
+ * must set such a field — it makes a record of the kind, or an argument it
+ * cannot do without writes the field — is refused every time that role
+ * runs it, since a seat may not write what it may not see: an error. And a label or a description that reads a kept field is
  * worked out, for that role, from the record without it — the name falls
  * back to what is left — so the author is told (a warning): the value never
  * reaches the role, but the name it reads may not be the one meant.
@@ -42,6 +47,32 @@ export function keptFromRole(policy: Policy, role: string, kind: string, fields:
   const sights = plain.length > 0 ? plain : all;
   if (sights.length === 0) return [];
   return fields.filter((field) => !sights.some((sight) => shows(sight, field)));
+}
+
+/**
+ * The fields of a kind no sight of a role shows on any record of it — its
+ * own, one joined to it, one it made — where some sight shows it the kind:
+ * a field it may never write.
+ */
+function neverShown(policy: Policy, role: string, kind: string, fields: readonly string[]): string[] {
+  const sights = (policy.sees ?? []).filter((sight) => sight.kinds.includes(kind) && forRole(sight, role));
+  if (sights.length === 0) return [];
+  return fields.filter((field) => !isTouchedField(field) && !sights.some((sight) => shows(sight, field)));
+}
+
+/** The acts a role may run that cannot run without setting a kind's field: they make a record of the kind, or an argument they cannot do without writes it. */
+function actsThatMustSet<S extends AnySchema>(ctx: CheckContext<S>, policy: Policy, role: string, kind: string, definition: AnyNodeDefinition, field: string): string[] {
+  const seat = { kind: "human" as const, id: "themselves", roles: [role] };
+  const out: string[] = [];
+  for (const mutation of (ctx.app.mutations ?? []) as readonly AnyMutationDefinition<S>[]) {
+    const makes = (mutation.creates as readonly string[] | undefined)?.includes(kind) === true;
+    const shape = (mutation.input as { shape?: Record<string, { safeParse?(value: unknown): { success: boolean } }> }).shape ?? {};
+    const subjects = mutation.subject && mutation.subject.kinds !== "*" ? (mutation.subject.kinds as readonly string[]) : [];
+    const writes = !makes && subjects.includes(kind) && fieldsWrittenBy(mutation, definition).includes(field) && Object.hasOwn(shape, field) && shape[field]!.safeParse?.(undefined).success === false;
+    if (!makes && !writes) continue;
+    if (permits(policy, seat, mutation.name, makes ? undefined : kind, undefined, "themselves", undefined, THEMSELVES).ok) out.push(mutation.name);
+  }
+  return out;
 }
 
 /** A probe of a label or a description: each field holds its own marker, and what comes back says which it read. */
@@ -90,16 +121,19 @@ export function checkFieldSight<S extends AnySchema>(ctx: CheckContext<S>): void
     ]);
     for (const role of roles) {
       const kept = keptFromRole(policy, role, kind, names);
-      for (const field of kept) {
-        if (fields.get(field) === false) {
+      for (const field of neverShown(policy, role, kind, names)) {
+        if (fields.get(field) !== false) continue;
+        for (const act of actsThatMustSet(ctx, policy, role, kind, declared, field)) {
           ctx.add({
             severity: "error",
-            code: "sight-hides-a-required-field",
-            where: `policy.sees (${role}, ${kind}.${field})`,
-            message: `The role "${role}" may not see ${kind}'s "${field}", and every ${kind} needs one — so it is shown no ${kind} at all: a record without a field it needs is not served.`,
-            fix: `Make "${field}" optional on ${kind}, or show it to "${role}".`,
+            code: "sight-hides-a-required-field-an-act-needs",
+            where: `policy (${role}, ${act}, ${kind}.${field})`,
+            message: `The role "${role}" may run "${act}", which must set ${kind}'s "${field}" — a field no sight shows "${role}", so the act is refused every time "${role}" runs it.`,
+            fix: `Show "${field}" to "${role}", take "${act}" from "${role}", or make "${field}" optional on ${kind}.`,
           });
         }
+      }
+      for (const field of kept) {
         for (const [part, read] of quoted) {
           if (!read.has(field)) continue;
           // A record's id is served wherever the record is: the framework mints it from the kind's name, and an act of the app's own that names it from the field would quote it.

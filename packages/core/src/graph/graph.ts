@@ -40,6 +40,15 @@ export interface ApplyPrimitivesOptions {
    * after the removal would, so every copy of the graph agrees.
    */
   readonly inPlace?: boolean;
+  /**
+   * A FIELD A RECORD MAY COME WITHOUT, AS ITS HOST SERVED IT (Graview HQ
+   * feature:f-sights-say-a-control-plane): a store that holds what its host
+   * served one seat is handed records whose sight kept a field the kind
+   * requires. Such a record is added as it came, when every field it fails
+   * by is one it does not hold and this says it may lack; a value it does
+   * hold is judged as ever.
+   */
+  readonly mayLack?: (kind: string, field: string) => boolean;
 }
 
 export type GraphListener<S extends AnySchema> = (
@@ -184,6 +193,8 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
   private readonly seats = new Map<string, Set<string>>();
   private readonly listeners = new Set<GraphListener<S>>();
   private readonly validate: boolean;
+  /* The fields a record being applied may come without, for the one call that said so (`mayLack`). */
+  private lacking: ((kind: string, field: string) => boolean) | undefined;
   /* How many times anything held here was written: what `revision` says. */
   private written = 0;
 
@@ -375,12 +386,15 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
      */
     // Counted whatever the diff says: a link put back with other data, or a field under a touch's name cleared, is a write a diff does not name.
     if (primitives.length > 0) this.written++;
+    this.lacking = options.mayLack;
     try {
       for (const primitive of primitives) this.applyOne(primitive, options.restoring === true, options.inPlace === true);
       this.settleOrder();
     } catch (error) {
       this.restore(before);
       throw error;
+    } finally {
+      this.lacking = undefined;
     }
     /*
      * WHAT CHANGED IS WHAT WAS TOUCHED (the ninth walk, W-197). The diff
@@ -759,6 +773,7 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
     try {
       return this.schema.parseNode(node) as NodeOfSchema<S>;
     } catch (error) {
+      if (this.lacksOnlyWhatItMay(node, error)) return node as NodeOfSchema<S>;
       throw this.refusal(node, error);
     }
   }
@@ -824,6 +839,18 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
         readably(error),
       );
     }
+  }
+
+  /** Whether a record fails its kind only by fields it does not hold, each one its host may have kept (`mayLack`). */
+  private lacksOnlyWhatItMay(node: unknown, error: unknown): boolean {
+    const lacking = this.lacking;
+    if (!lacking || node === null || typeof node !== "object") return false;
+    const kind = String((node as { kind?: unknown }).kind);
+    const issues = (error as { issues?: readonly { path?: readonly PropertyKey[]; code?: string }[] }).issues ?? [];
+    return issues.length > 0 && issues.every((issue) => {
+      const field = issue.path?.length === 1 ? issue.path[0] : undefined;
+      return typeof field === "string" && issue.code !== "unrecognized_keys" && !Object.hasOwn(node, field) && lacking(kind, field);
+    });
   }
 
   /** `held`: put in as it is (a load, a restore), not judged as a write. */

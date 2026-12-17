@@ -4,6 +4,10 @@ import { fieldTypeOf } from "./from-declaration.js";
 import { computedFor, pageWhile } from "./to-declaration.js";
 import type { FieldType } from "./meta.js";
 import { helpersUsed, printZod, type ZodUses } from "./zod-source.js";
+import { sightHeld } from "./sight-held.js";
+
+/** A sight's tests as TypeScript writes them: `{ field: "status", is: ["open"] }`, a list of them in brackets. */
+const printedTests = (value: unknown): string => (Array.isArray(value) ? `[${value.map(printedTests).join(", ")}]` : `{ ${Object.entries(value as Record<string, unknown>).map(([key, inner]) => `${key}: ${JSON.stringify(inner)}`).join(", ")} }`);
 
 /*
  * THE DECLARATION WRITTEN BACK AS CODE — the same files `graview create`
@@ -666,10 +670,7 @@ function sightLines(read: Read): string[] {
         ...(list(sight, "fields") ? [`fields: [${list(sight, "fields")!.map(q).join(", ")}]`] : []),
         ...(list(sight, "hide")?.length ? [`hide: [${list(sight, "hide")!.map(q).join(", ")}]`] : []),
         ...(bool(sight, "bindsOwner") ? ['owner: "bound"'] : []),
-        ...(str(sight, "whereField") && Array.isArray(sight["whereIs"]) ? [`where: { field: ${q(str(sight, "whereField")!)}, is: ${JSON.stringify(sight["whereIs"])} }`] : []),
-        ...(str(sight, "unlessField") && Array.isArray(sight["unlessIs"]) ? [`unless: { field: ${q(str(sight, "unlessField")!)}, is: ${JSON.stringify(sight["unlessIs"])} }`] : []),
-        ...(str(sight, "follows") ? [`follows: ${q(str(sight, "follows")!)}`] : []),
-        ...(str(sight, "mine") ? [`mine: ${q(str(sight, "mine")!)}`] : []),
+        ...Object.entries(sightHeld(sight)).map(([key, value]) => `${key}: ${typeof value === "string" ? q(value) : printedTests(value)}`),
         ...(str(sight, "describe") ? [`describe: ${q(str(sight, "describe")!)}`] : []),
       ];
       return `    { ${parts.join(", ")} },`;

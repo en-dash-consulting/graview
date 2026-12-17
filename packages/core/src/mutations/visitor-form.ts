@@ -1,6 +1,7 @@
 import type { GraviewApp } from "../app.js";
 import { grantsTo } from "../permissions/policy.js";
 import type { Policy, Principal } from "../permissions/types.js";
+import { scopedSight } from "../permissions/sight.js";
 import { humanizeField } from "../schema/define-node.js";
 import type { AnySchema } from "../schema/schema.js";
 import { VISITOR_ROLE, type VisitorFormDeclaration } from "../visitor-form-shape.js";
@@ -39,7 +40,7 @@ const titleOf = (name: string, form: VisitorFormDeclaration) => form.title ?? hu
 export function visitorSeesKind(policy: Policy | undefined, visitor: Principal, kind: string): boolean {
   const sights = policy?.sees;
   if (!sights || sights.length === 0) return true;
-  return sights.some((sight) => sight.kinds.includes(kind) && grantsTo(sight, visitor) && !sight.own && !sight.via && sight.where === undefined && sight.unless === undefined && sight.follows === undefined && sight.mine === undefined);
+  return sights.some((sight) => sight.kinds.includes(kind) && grantsTo(sight, visitor) && !scopedSight(sight));
 }
 
 /** The pickers in a form field, nested groups, variants and lists walked. */

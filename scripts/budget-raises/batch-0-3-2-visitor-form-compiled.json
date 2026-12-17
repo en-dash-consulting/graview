@@ -1,0 +1,6 @@
+{
+  "budget": "a visitor's form handed a compiled app",
+  "minified": 9900,
+  "gzipped": 3100,
+  "note": "Raised with the 0.3.2 batch (2026-12-16): a sight that may keep a field its kind requires, served without it (#970), sights that show a record until a time and say what they are, with a page that lets go of a record without a reload (#971), and security and reliability fixes (#971). Measured against main: 9,840 / 3,093 B more, held to 9,900 / 3,100. Measured at 424,738 / 152,905 B against 414,898 / 149,812 B."
+}

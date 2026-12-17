@@ -1,6 +1,8 @@
 import type { Expr } from "./document/expr/parse.js";
 import type { InvariantDefinition } from "./invariants/types.js";
 import type { AnySchema } from "./schema/schema.js";
+import type { Policy } from "./permissions/types.js";
+import { readsSightClock } from "./permissions/sight.js";
 
 /*
  * WHAT READS THE CLOCK (FR-176).
@@ -31,6 +33,14 @@ export interface ClockReaders {
   readonly rules: readonly string[];
   /** The computed fields worked out differently as the day turns; `kind` is null for a fact of the whole graph. */
   readonly computed: readonly { readonly kind: string | null; readonly field: string }[];
+  /**
+   * THE SIGHTS THAT READ THE CLOCK (`after`, `before`; Graview HQ
+   * feature:f-sights-say-a-control-plane), by name, else by their place in
+   * the policy (`#2`): what a record is shown to moves with the clock alone,
+   * so a host owes the store its clock (`store.tickSight`, `nextSightFlip`).
+   * Said when a policy is handed.
+   */
+  readonly sights?: readonly string[];
 }
 
 const CALLS_THE_CLOCK = /\b(?:today|now)\s*\(/;
@@ -92,7 +102,7 @@ const retiresOnADate = (schema: AnySchema, kind: string): boolean =>
   (schema.tryDefinition(kind) as { lifecycle?: { retired?: unknown } } | undefined)?.lifecycle?.retired === "date";
 
 /** The rules and computed fields of a declaration that read the clock. */
-export function clockReaders(schema: AnySchema, rules: readonly InvariantDefinition[]): ClockReaders {
+export function clockReaders(schema: AnySchema, rules: readonly InvariantDefinition[], policy?: Pick<Policy, "sees">): ClockReaders {
   const computed = computedReadingTheClock(schema);
   const reads = (rule: InvariantDefinition): boolean => {
     if (rule.readsTheClock) return true;
@@ -101,6 +111,7 @@ export function clockReaders(schema: AnySchema, rules: readonly InvariantDefinit
     if (!shape) return false;
     return [shape.require, shape.when, ...(shape.says ?? []).map((part) => part.expr)].some((expr) => expr !== undefined && exprReadsTheClock(expr, computed.names));
   };
-  return { rules: rules.filter(reads).map((rule) => rule.name), computed: computed.fields };
+  const sights = policy === undefined ? undefined : (policy.sees ?? []).flatMap((sight, at) => (readsSightClock({ sees: [sight] }) ? [sight.name ?? `#${at}`] : []));
+  return { rules: rules.filter(reads).map((rule) => rule.name), computed: computed.fields, ...(sights !== undefined ? { sights } : {}) };
 }
 

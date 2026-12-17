@@ -3,6 +3,8 @@ import { documentRelationActOf } from "./relation-acts.js";
 import { capitalize, listed, lowerFirst } from "../capital.js";
 import { quoted, quotedAtTheEnd } from "./quote.js";
 import type { GraviewDocument } from "./schema.js";
+import { testsOf } from "../permissions/conditions/types.js";
+import type { SightTest } from "../permissions/types.js";
 
 /*
  * WHO MAY DO WHAT AND SEE WHAT, IN THE DECLARATION'S WORDS (FR-170).
@@ -95,21 +97,44 @@ export function sightWords(document: GraviewDocument, sight: SightWords): string
  * true", ", only while they see the interview “forInterview” names".
  */
 function heldWords(document: GraviewDocument, sight: SightWords, person: string | undefined): string {
-  const values = (is: readonly unknown[]) => listed(is.map((value) => (typeof value === "string" ? `"${value}"` : String(value))), "or");
   const followed = (relation: string) => {
     const to = new Set(sight.kinds.flatMap((kind) => [document.kinds[kind]?.edges?.[relation]?.to ?? []].flat()).filter((one) => one !== "*"));
     return to.size > 0 ? listed([...to].map((kind) => nounWords(document.kinds, kind)), "or") : "record";
   };
+  const where = testsOf(sight.where);
+  const unless = testsOf(sight.unless);
   return [
-    sight.where ? `, only those whose ${spoken(sight.where.field)} is ${values(sight.where.is)}` : "",
-    sight.unless ? `, not those whose ${spoken(sight.unless.field)} is ${values(sight.unless.is)}` : "",
+    where.length > 0 ? `, only those ${where.map(testWords).join(" and ")}` : "",
+    unless.length > 0 ? `, not those ${unless.map(testWords).join(", nor those ")}` : "",
     sight.follows ? `, only while they see the ${followed(sight.follows)} ${quoted(sight.follows)} names` : "",
     sight.mine ? `, only those whose ${quoted(sight.mine)} is their own ${person ? nounWords(document.kinds, person) : "record"}` : "",
   ].join("");
 }
 
+/** One test of a field, said: "whose room is "staff"", "whose revoked at is empty", "whose expires at is later than now". */
+function testWords(test: SightTest): string {
+  const field = `whose ${spoken(test.field)}`;
+  if ("is" in test) return `${field} is ${listed(test.is.map((value) => (typeof value === "string" ? `"${value}"` : String(value))), "or")}`;
+  if ("empty" in test) return `${field} is ${test.empty ? "empty" : "set"}`;
+  const when = "after" in test ? `later than ${offsetWords(test.after)}` : `earlier than ${offsetWords(test.before)}`;
+  return `${field} is ${when}${test.ifEmpty ? ", or is empty" : ""}`;
+}
+
+const UNITS: Readonly<Record<string, string>> = { m: "minute", h: "hour", d: "day" };
+
+/** The clock a test reads, said: "now", "2 hours from now", "30 days ago", "7 days from today", "a day before today". */
+function offsetWords(said: string): string {
+  const match = /^(now|today)(?:([+-])(\d+)([mhd]))?$/.exec(said);
+  if (!match) return quoted(said);
+  const [, from, sign, count, unit] = match;
+  if (count === undefined || Number(count) === 0) return from!;
+  const amount = `${count === "1" ? (unit === "h" ? "an" : "a") : count} ${UNITS[unit!]}${count === "1" ? "" : "s"}`;
+  if (from === "now") return sign === "+" ? `${amount} from now` : `${amount} ago`;
+  return sign === "+" ? `${amount} from today` : `${amount} before today`;
+}
+
 /** A sight, said: "A participant sees matches, only those "givenBy" joins to their own participant." */
-export const sightSentence = (document: GraviewDocument, sight: SightWords): string => `${capitalize(whoWords(sight.roles))} sees ${sightWords(document, sight)}.`;
+export const sightSentence = (document: GraviewDocument, sight: SightWords): string => `${capitalize(whoWords(sight.roles))} sees ${sightWords(document, sight)}${sight.description ? `: ${quotedAtTheEnd(sight.description)}` : "."}`;
 
 export const sightGone = (document: GraviewDocument, sight: SightWords): string => `The sight is removed that showed ${whoWords(sight.roles)} ${sightWords(document, sight)}.`;
 

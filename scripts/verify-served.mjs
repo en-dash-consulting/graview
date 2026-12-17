@@ -8,15 +8,22 @@
  * `readFileSync`, because a persistence story whose proof needs a debugger
  * is not the story.
  *
+ * And a sight that reads the clock (Graview HQ
+ * feature:f-sights-say-a-control-plane): a page open as staff on a
+ * `graview preview` of a small grants app loses a grant the moment it runs
+ * out, with nothing written and no reload, and keeps the one that does not.
+ *
  *   node scripts/verify-served.mjs [--engine=chromium|webkit|firefox]
  */
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { engineName, launchEngine } from "./lib/engine.mjs";
 import { serving, vacant } from "./lib/serve.mjs";
 import { at, portFor } from "./lib/ports.mjs";
+import { admit, keyedFetch } from "./lib/serve-key.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE = engineName();
@@ -83,6 +90,8 @@ const app = await serving("rota", portFor("rota"), repoRoot);
 await vacant(PORT);
 let server = await startServer();
 let browser;
+/** The preview of the grants app the clock's claim opens, while it runs. */
+let grantsPreview;
 
 try {
   browser = await launchEngine(ENGINE, { headless: !process.argv.includes("--headed") });
@@ -205,6 +214,64 @@ try {
     ok: health.ok === true && health.adapter === "file" && String(health.where).endsWith("apps/rota/data"),
   };
 
+  /* ------- a grant whose sight ends at a time leaves an open page, with no reload */
+  const GRANTS = at("served-time");
+  const seedDir = mkdtempSync(join(tmpdir(), "graview-served-time-"));
+  // Far enough ahead for a throttled runner to open the page while the grant is still live.
+  const runsOutAt = Date.now() + 25_000;
+  writeFileSync(
+    join(seedDir, "seed.json"),
+    JSON.stringify({
+      nodes: [
+        { id: "grant:keys", kind: "grant", name: "Keys to the hall", expiresAt: new Date(runsOutAt).toISOString() },
+        { id: "grant:van", kind: "grant", name: "The van" },
+      ],
+      edges: [],
+    }),
+  );
+  await vacant(portFor("served-time"));
+  grantsPreview = spawn(
+    process.execPath,
+    ["packages/graview/dist/cli.js", "preview", "scripts/fixtures/sight-time/grants.gdd.json", "--seed", join(seedDir, "seed.json"), "--roles", "staff", "--port", String(portFor("served-time"))],
+    { cwd: repoRoot, stdio: ["ignore", "pipe", "pipe"] },
+  );
+  for (const started = Date.now(); ; ) {
+    const up = await fetch(`${GRANTS}/graview/health`).then((answer) => answer.ok, () => false);
+    if (up) break;
+    if (Date.now() - started > 30_000 || grantsPreview.exitCode !== null) throw new Error("graview preview of the grants app did not start");
+    await new Promise((settle) => setTimeout(settle, 200));
+  }
+  await admit(GRANTS);
+  const staff = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  staff.on("pageerror", (error) => errors.push(`grants: ${error.message}`));
+  await staff.goto(`${GRANTS}/grants`, { waitUntil: "load" });
+  await staff.waitForFunction(() => window.__graviewReady === true || typeof window.__graviewFailed === "string", null, { timeout: 60_000 });
+  await staff.waitForFunction(() => document.body.innerText.includes("The van"), null, { timeout: 20_000 }).catch(() => {});
+  // A mark the page keeps only while it is not loaded again.
+  await staff.evaluate(() => (window.__notLoadedAgain = true));
+  const before = await staff.evaluate(() => ({ keys: document.body.innerText.includes("Keys to the hall"), van: document.body.innerText.includes("The van") }));
+  const shownBefore = Date.now() < runsOutAt;
+  await new Promise((settle) => setTimeout(settle, Math.max(0, runsOutAt - Date.now())));
+  const gone = await staff
+    .waitForFunction(() => !document.body.innerText.includes("Keys to the hall"), null, { timeout: 15_000 })
+    .then(() => true, () => false);
+  const tookMs = Date.now() - runsOutAt;
+  const later = await staff.evaluate(() => ({ van: document.body.innerText.includes("The van"), notLoadedAgain: window.__notLoadedAgain === true }));
+  const { principal } = await (await keyedFetch(`${GRANTS}/graview/document`)).json();
+  const { seatHeaders } = await import("../packages/ship/dist/index.js");
+  const served = await (await keyedFetch(`${GRANTS}/graview/state`, { headers: seatHeaders(principal) })).json();
+  const servedIds = (served.snapshot?.nodes ?? []).filter((node) => node.kind === "grant").map((node) => node.id).sort();
+  report.checks.aGrantWhoseSightEndsLeavesAnOpenPageWithoutAReload = {
+    shownBefore: shownBefore && before.keys && before.van,
+    gone,
+    tookMs,
+    keptTheOther: later.van,
+    notLoadedAgain: later.notLoadedAgain,
+    servedIds,
+    ok: shownBefore && before.keys && before.van && gone && later.van && later.notLoadedAgain && JSON.stringify(servedIds) === JSON.stringify(["grant:van"]),
+  };
+  rmSync(seedDir, { recursive: true, force: true });
+
   report.pageErrors = errors;
   report.passed = Object.values(report.checks).every((check) => check.ok) && errors.length === 0;
 } catch (error) {
@@ -212,6 +279,7 @@ try {
   report.passed = false;
 } finally {
   await browser?.close();
+  grantsPreview?.kill();
   stopServer(server);
   app.stop();
 }

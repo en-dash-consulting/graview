@@ -102,6 +102,14 @@ function build() {
       notInherited,
     );
   const sentence = str(1, 500);
+  /**
+   * NOTES FOR THE APP'S MAINTAINERS (Graview HQ
+   * feature:f-sights-say-a-control-plane): where a thing came from, what it
+   * stands for elsewhere, why it is so. Kept in the declaration and carried
+   * by every edit, never told to a model nor drawn on a page — what a
+   * person and a model read is the `description`.
+   */
+  const notes = z.optional(str(1, 4000));
   /** Another word for a kind or a field: lower-case words, as people search with them. */
   const alias = z.string().check(z.maxLength(40), z.regex(ALIAS, 'an alias is up to three lower-case words, like "supplier"'));
   const expression = str(1, 2000);
@@ -112,6 +120,7 @@ function build() {
       type: z.enum(FIELD_TYPES),
       required: z.optional(z.boolean()),
       description: z.optional(sentence),
+      notes,
       /** What the field is called on screen, where its name does not say it. */
       label: z.optional(str(1, 60)),
       /** Other words people say for it ("cost" for a price): said to a model and by describe, never shown as its name (Roadmap f-learned-suggestions). */
@@ -190,6 +199,7 @@ function build() {
     to: z.union([some(edgeTarget, 1), z.literal("*")]),
     cardinality: z.optional(z.enum(["one", "many"])),
     description: z.optional(sentence),
+    notes,
     inverse: z.optional(str(1, 80)),
     appendOnly: z.optional(z.boolean()),
     /** The name this relation had in the previous version: its links move. */
@@ -224,6 +234,7 @@ function build() {
     /** Other words people say for one ("supplier" for a vendor): search finds the kind by them, and a model is told them (Roadmap f-learned-suggestions). */
     aliases: z.optional(some(alias, 1, MOST_ALIASES)),
     description: z.optional(sentence),
+    notes,
     fields: z.record(fieldName, FieldSpec).check(z.refine((f: Record<string, unknown>) => Object.keys(f).length > 0, "a kind has at least one field")),
     label: z.optional(template),
     describe: z.optional(template),
@@ -397,6 +408,7 @@ function build() {
     .strictObject({
       title: z.optional(str(1, 120)),
       description: z.optional(sentence),
+      notes,
       over: z.union([z.literal("graph"), name("kind")]),
       when: z.optional(expression),
       require: z.optional(expression),
@@ -439,12 +451,29 @@ function build() {
    */
   // Named as a kind spells its fields (`startsAt`), never as a kind is named.
   const fieldNames = z.optional(some(fieldName, 1));
-  /** A field and the values that meet it: `{ "field": "submitted", "is": [true] }`. */
-  const condition = z.strictObject({
-    field: fieldName,
-    is: some(z.union([z.string(), z.number(), z.boolean()]), 1),
-  });
+  /*
+   * ONE TEST OF A RECORD'S FIELD (Graview HQ feature:f-sights-say-a-control-plane):
+   * the values that meet it (`{ "field": "submitted", "is": [true] }`),
+   * whether it is empty — absent, null or "" (`{ "field": "revokedAt",
+   * "empty": true }`) — or its time against the clock (`{ "field":
+   * "expiresAt", "after": "now" }`, `{ "field": "startsOn", "before":
+   * "today+7d" }`), an empty one meeting it only with `"ifEmpty": true`.
+   */
+  const timeOffset = z.string().check(z.regex(/^(now([+-]\d{1,6}[mhd])?|today([+-]\d{1,6}d)?)$/, 'a time is "now" or "today", moved by a count of minutes, hours or days, like "now+2h", "now-30d" or "today+7d" (a day moves only by days)'));
+  const condition = z.union([
+    z.strictObject({ field: fieldName, is: some(z.union([z.string(), z.number(), z.boolean()]), 1) }),
+    z.strictObject({ field: fieldName, empty: z.boolean() }),
+    z.strictObject({ field: fieldName, after: timeOffset, ifEmpty: z.optional(z.boolean()) }),
+    z.strictObject({ field: fieldName, before: timeOffset, ifEmpty: z.optional(z.boolean()) }),
+  ]);
+  /** One test, or a list: `where` shows a record that meets every one, `unless` keeps back one that meets any. */
+  const conditions = z.union([condition, some(condition, 1, 20)]);
   const SightSpec = z.strictObject({
+    /** What the sight is called: unique in the policy, so a change and a check can name it. */
+    name: z.optional(z.string().check(z.regex(/^[a-z][a-z0-9-]{0,47}$/, 'a sight\'s name is kebab-case, lower-case words joined by hyphens like "live-support", up to 48 characters'))),
+    /** What it is for, said where the policy is said in words. */
+    description: z.optional(sentence),
+    notes,
     roles: z.union([some(name("role"), 1), z.literal("*")]),
     kinds: some(name("kind"), 1),
     /** Only the principal's own records: the ones they made, their own record, and what an edge joins to it. */
@@ -465,16 +494,27 @@ function build() {
      * relation names the seat's own person (`mine`). An interview is seen
      * once it is submitted; its answers follow it.
      */
-    where: z.optional(condition),
-    unless: z.optional(condition),
+    where: z.optional(conditions),
+    unless: z.optional(conditions),
     follows: z.optional(edgeName),
     mine: z.optional(edgeName),
   });
 
-  const PolicySpec = z.strictObject({
-    grants: z.array(GrantSpec),
-    sees: z.optional(z.array(SightSpec)),
-  });
+  const PolicySpec = z
+    .strictObject({
+      grants: z.array(GrantSpec),
+      sees: z.optional(z.array(SightSpec)),
+    })
+    .check(
+      z.superRefine((policy, ctx) => {
+        const named = new Map<string, number>();
+        (policy.sees ?? []).forEach((sight, i) => {
+          if (sight.name === undefined) return;
+          if (named.has(sight.name)) ctx.addIssue({ code: "custom", message: `two sights are called "${sight.name}": a sight's name is its own`, path: ["sees", i, "name"] });
+          else named.set(sight.name, i);
+        });
+      }),
+    );
 
   /**
    * The installation's look and its money: an accent color the palette is

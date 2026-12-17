@@ -744,7 +744,8 @@ export const COMPOSER_ENTRY = `${HOSTED_PAGE_COMPILED_ENTRY}\nglobalThis.compose
 // The door raised by 700 B minified with the 0.2.41 batch together (2026-12-11): a kind's own list taking roles and a declared job offered from the bar, measured at 349,759 / 118,628 B, 459 over.
 // The door raised by 3,000 / 1,300 B with the 0.2.41 batch again (2026-12-11): a large app quicker to type in and redraw (a store keeping what it judged for each state of its graph) and quicker to open and scroll (a record's computed values worked out once for what they read), measured at 352,409 / 119,755 B, 2,409 / 1,055 over.
 // The door raised to 364_000 / 124_000 with the 0.3.0 batch (2026-12-16): one list of views, one menu, a nav each app chooses, personas, the Graverse page's host options and security and reliability fixes, measured against main at 363,642 / 123,609 B, 10,642 / 3,609 over.
-export const COMPOSER_BUDGET = { door: { minified: 364_000, gzipped: 124_000 }, upFront: { minified: 10_000, gzipped: 3_600, zod: 2_048 } };
+// The door raised to 370_500 / 126_000 with the 0.3.2 batch (2026-12-17): sights that end at a time, a sight that may keep a field its kind requires, a long list measured again when its text size changes, and security and reliability fixes.
+export const COMPOSER_BUDGET = { door: { minified: 370_500, gzipped: 126_000 }, upFront: { minified: 10_000, gzipped: 3_600, zod: 2_048 } };
 export const COMPOSER_LACKS = ["core/src/cli/check.ts", "core/src/document/compile-checked.ts", "core/src/starting-document.ts", "core/src/traits.ts", "core/src/compose.ts"];
 /** The framework's own checks a page's composer asks: every other file under `cli/check/` stays with the host. */
 export const COMPOSER_CHECKS = ["core/src/cli/check/context-of.ts", "core/src/cli/check/context.ts", "core/src/cli/check/lenses.ts", "core/src/cli/check/routes.ts"];
