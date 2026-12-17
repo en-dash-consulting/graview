@@ -92,6 +92,21 @@ describe("a host-backed kind, checked under its host's mark", () => {
     expect(codesOf(doc)).toEqual(expect.arrayContaining(["host-kind-in-workflow", "host-kind-connected", "host-kind-in-form", "host-kind-sight", "host-kind-followed"]));
   });
 
+  it("refuses a sight that reads a host-backed kind through another record, said by name or held in a membership", () => {
+    const doc = base();
+    doc.roles = ["member"];
+    doc.policy = {
+      grants: [{ roles: ["member"], mutations: "*" }],
+      sees: [
+        { roles: ["member"], kinds: ["app"], name: "apps", heldIn: { through: "workspace" } },
+        { roles: ["member"], kinds: ["pin"], follows: { relation: "app", seenBy: ["apps"] } },
+      ],
+    };
+    const system = systemDeclaration({ manifest, hashes: [declarationHash(doc)], app: "app_yours" });
+    const findings = compileDocument(doc, { system, app: "app_yours" }).findings.map((f) => `${f.code} ${f.path}`);
+    expect(findings).toEqual(expect.arrayContaining(["host-kind-sight policy.sees.0.heldIn", "host-kind-followed policy.sees.1"]));
+  });
+
   it("warns of a host-backed kind no sight names", () => {
     const doc = base();
     doc.roles = ["member"];

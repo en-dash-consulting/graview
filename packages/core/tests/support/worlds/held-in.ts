@@ -234,7 +234,8 @@ export function heldHere(w: Pick<HeldWorld, "sights" | "viewer" | "account">, st
     if (sight.own && state.creatorOf.get(record.id) !== w.account) return false;
     if (sight.where && !(sight.where as unknown as { is: unknown[] }).is.includes(record["status"])) return false;
     if (sight.follows !== undefined) {
-      const named = out(record.id, sight.follows);
+      // This world says follows bare; one that names its sights (`seenBy`) is the reached-from world's.
+      const named = out(record.id, typeof sight.follows === "string" ? sight.follows : sight.follows.relation);
       if (named.length === 0) return false;
       for (const id of named) {
         const other = state.records.get(id);
