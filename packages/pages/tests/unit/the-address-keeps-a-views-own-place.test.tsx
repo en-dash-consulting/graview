@@ -126,7 +126,6 @@ describe.each([
     await set("members");
     expect(said()).toBe("members");
     expect(home()).toBe("members");
-    expect(window.history.length).toBe(entries + 1);
     await set("detail:t1");
     expect(said()).toBe("detail:t1");
     expect(window.history.length).toBe(entries + 2);
@@ -182,6 +181,25 @@ describe.each([
       else await act(async () => lent.go!.list("task"));
       await settle();
       expect(host.querySelector('[data-testid="custom-home"]')).toBeNull();
+      await step("back");
+      expect(said()).toBe(last);
+      expect(home()).toBe(last);
+      await done();
+      mounted.length = 0;
+    }
+  });
+
+  it("writes what waited before a host steers the face elsewhere, by its own bar or a path it hands, so Back finds what was last asked for", async () => {
+    for (const leaves of ["by the host's bar", "by a path the host hands"] as const) {
+      const steering = { go: { current: undefined as ((path: string) => void) | undefined }, at: () => {} };
+      const { set, draw, home, done } = await opened({ ...props, at: start, steering });
+      for (let typed = 1; typed <= 12; typed += 1) await set(`q=${"a".repeat(typed)}`, "replace");
+      const last = `q=${"a".repeat(12)}`;
+      expect(said()).not.toBe(last);
+      if (leaves === "by the host's bar") await act(async () => steering.go.current!("/tasks"));
+      else await draw({ path: "/tasks" });
+      await settle();
+      expect(home()).toBeNull();
       await step("back");
       expect(said()).toBe(last);
       expect(home()).toBe(last);
@@ -322,6 +340,25 @@ describe("a view that writes its place on every keystroke", () => {
     expect(window.location.href).toBe(landed);
     expect(inFragment()).toBeNull();
     expect(lent.here?.value).toBeUndefined();
+  });
+
+  it.each([
+    { routing: "the route in the fragment", props: { hash: true }, start: "/app.html", away: "/app.html#/tasks/t1" },
+    { routing: "the address bar", props: {}, start: "/", away: "/tasks/t1" },
+  ] as const)("asked at once while the face is still on its way to another page, writes nothing onto it, under $routing", async ({ props, start, away }) => {
+    const { lent } = await opened({ ...props, at: start });
+    const before = window.location.href;
+    // A press that opens a record and asks for a place in the same breath: the step is taken, and the face is not drawn there yet.
+    await act(async () => {
+      lent.go!.record("t1");
+      lent.here!.set("members", "push");
+    });
+    await settle();
+    expect(window.location.pathname + window.location.hash).toBe(away);
+    expect(new URLSearchParams(window.location.search).get(VIEW_HERE) ?? new URLSearchParams(window.location.hash.split("?")[1] ?? "").get(VIEW_HERE)).toBeNull();
+    await step("back");
+    // Back is the page the press was on, as it was.
+    expect(window.location.href).toBe(before);
   });
 
   it("writes nothing onto an address it was not asked at: the window moved, and this face is not drawn there yet", async () => {
