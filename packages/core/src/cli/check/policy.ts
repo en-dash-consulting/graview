@@ -1,5 +1,5 @@
 import { AI_ROOM_ACTS } from "../../rooms/shape.js";
-import { permits, rolesOf } from "../../permissions/policy.js";
+import { OFFERED, permits, rolesOf } from "../../permissions/policy.js";
 import { THEMSELVES } from "./people.js";
 import { derivedVia } from "../../mutations/derive-edits.js";
 import { nodeRefKinds } from "../../mutations/node-ref.js";
@@ -31,6 +31,7 @@ import { isRoomsOwn } from "../../rooms/kind.js";
  * and never a failure.
  */
 import type { CheckContext } from "./context.js";
+import { checkMemberships } from "./memberships.js";
 
 /*
  * THE ACTS EVERY STORE ANSWERS beside an app's own and those it derives per
@@ -63,6 +64,8 @@ export function checkPolicy<S extends AnySchema>(ctx: CheckContext<S>): void {
   }
   if (app.policy) {
     sightTestFindings(app.policy.sees ?? [], add);
+    // A membership a role held in a record could write itself (Graview HQ feature:f-sights-say-a-control-plane).
+    checkMemberships(ctx);
     const roles = rolesOf(app.policy);
     for (const mutation of app.mutations ?? []) {
       const subjectKinds =
@@ -74,11 +77,11 @@ export function checkPolicy<S extends AnySchema>(ctx: CheckContext<S>): void {
           // A self grant counts: a role that may edit its own record may do
           // something, so the role is judged as somebody acting on themselves.
           (kind) =>
-            permits(app.policy, { kind: "human", id: "themselves", roles: [role] }, mutation.name, kind, undefined, "themselves", undefined, THEMSELVES).ok,
+            permits(app.policy, { kind: "human", id: "themselves", roles: [role] }, mutation.name, kind, undefined, "themselves", undefined, THEMSELVES, undefined, undefined, OFFERED).ok,
         ),
       );
       const openToAll = subjectKinds.some(
-        (kind) => permits(app.policy, { kind: "human", roles: [] }, mutation.name, kind).ok,
+        (kind) => permits(app.policy, { kind: "human", roles: [] }, mutation.name, kind, undefined, undefined, undefined, undefined, undefined, undefined, OFFERED).ok,
       );
       if (!reachable && !openToAll) {
         add({
@@ -108,7 +111,7 @@ export function checkPolicy<S extends AnySchema>(ctx: CheckContext<S>): void {
         const via = derivedVia(app.schema, declaredMutations, mutation);
         return subjectKinds.some(
           (kind) =>
-            permits(app.policy, { kind: "human", id: "themselves", roles: [role] }, mutation.name, kind, via, "themselves", undefined, THEMSELVES).ok,
+            permits(app.policy, { kind: "human", id: "themselves", roles: [role] }, mutation.name, kind, via, "themselves", undefined, THEMSELVES, undefined, undefined, OFFERED).ok,
         );
       });
       /*
@@ -267,7 +270,7 @@ const keepsSome = (sight: Sight): boolean => sight.own === true || sight.via !==
 
 /** What a sight shows, in a few words: "matches", "matches, only those givenBy joins to their own record". */
 const shownWords = (sight: Sight, kinds: readonly string[] = sight.kinds): string =>
-  `${kinds.map((kind) => `"${kind}"`).join(", ")}${sight.via ? ` only through "${sight.via}"` : sight.own ? " only where it is theirs" : keepsSome(sight) ? " only in part" : ""}`;
+  `${kinds.map((kind) => `"${kind}"`).join(", ")}${sight.via ? ` only through "${sight.via}"` : sight.own ? " only where it is theirs" : sight.heldIn ? " only where they hold a role" : keepsSome(sight) ? " only in part" : ""}`;
 
 /*
  * WHETHER THE APP'S OWNER IS HELD TO A SIGHT (Graview HQ

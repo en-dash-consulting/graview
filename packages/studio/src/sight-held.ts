@@ -1,4 +1,4 @@
-import type { Sight, SightTest } from "@graview/core";
+import type { HeldIn, Membership, Sight, SightTest } from "@graview/core";
 
 /** A node as the studio keeps it: a record of its own fields. */
 type Held = { readonly [key: string]: unknown };
@@ -52,6 +52,7 @@ export function sightHeldFields(sight: Sight): Record<string, unknown> {
   }
   if (sight.follows) out["follows"] = sight.follows;
   if (sight.mine) out["mine"] = sight.mine;
+  if (sight.heldIn) out["heldIn"] = JSON.stringify(sight.heldIn);
   if (sight.name) out["name"] = sight.name;
   if (sight.description) out["sightDescription"] = sight.description;
   if (sight.notes) out["notes"] = sight.notes;
@@ -59,8 +60,8 @@ export function sightHeldFields(sight: Sight): Record<string, unknown> {
 }
 
 /** The sight's held parts read back from its node: what `sightHeldFields` wrote. */
-export function sightHeld(node: Held): Pick<Sight, "where" | "unless" | "follows" | "mine" | "name" | "description" | "notes"> {
-  const out: { -readonly [K in "where" | "unless" | "follows" | "mine" | "name" | "description" | "notes"]?: Sight[K] } = {};
+export function sightHeld(node: Held): Pick<Sight, "where" | "unless" | "follows" | "mine" | "heldIn" | "name" | "description" | "notes"> {
+  const out: { -readonly [K in "where" | "unless" | "follows" | "mine" | "heldIn" | "name" | "description" | "notes"]?: Sight[K] } = {};
   for (const key of ["where", "unless"] as const) {
     const field = str(node, `${key}Field`);
     const is = node[`${key}Is`];
@@ -71,8 +72,54 @@ export function sightHeld(node: Held): Pick<Sight, "where" | "unless" | "follows
   }
   if (str(node, "follows")) out.follows = str(node, "follows")!;
   if (str(node, "mine")) out.mine = str(node, "mine")!;
+  if (str(node, "heldIn") !== undefined) out.heldIn = heldInOf(str(node, "heldIn"));
   if (str(node, "name")) out.name = str(node, "name")!;
   if (str(node, "sightDescription")) out.description = str(node, "sightDescription")!;
   if (str(node, "notes")) out.notes = str(node, "notes")!;
   return out;
 }
+
+/** A role held in a record that no membership holds: what JSON the studio cannot read as one is taken for, so it shows nothing and gives nothing, never everything. */
+const HELD_BY_NOBODY: HeldIn = { as: [] };
+
+/**
+ * A `heldIn` read back from the JSON the studio keeps it as, on a sight's
+ * node or a grant's (Graview HQ feature:f-sights-say-a-control-plane).
+ * JSON that does not parse, or is no `heldIn`, is read as one nobody holds
+ * — never as none, which would show the whole kind or run on every record.
+ */
+export function heldInOf(said: string | undefined): HeldIn {
+  if (said === undefined) return HELD_BY_NOBODY;
+  try {
+    const value = JSON.parse(said) as unknown;
+    if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+      const { through, as, by, ...rest } = value as Record<string, unknown>;
+      const strings = (one: unknown) => Array.isArray(one) && one.every((role) => typeof role === "string");
+      if (Object.keys(rest).length === 0 && (through === undefined || typeof through === "string") && (by === undefined || typeof by === "string") && (as === undefined || strings(as)))
+        return { ...(through !== undefined ? { through: through as string } : {}), ...(as !== undefined ? { as: [...(as as string[])] } : {}), ...(by !== undefined ? { by: by as string } : {}) };
+    }
+  } catch {
+    // Unreadable: held by nobody.
+  }
+  return HELD_BY_NOBODY;
+}
+
+/** A kind's membership read back from the JSON the studio keeps it as; unreadable, none, so a role held in its records is held by nobody. */
+export function membershipOf(kind: string, said: string | undefined): Membership | undefined {
+  if (said === undefined) return undefined;
+  try {
+    const value = JSON.parse(said) as Record<string, unknown> | null;
+    if (value && typeof value["of"] === "string" && typeof value["person"] === "string" && (value["role"] === undefined || typeof value["role"] === "string"))
+      return { kind, of: value["of"], person: value["person"], ...(typeof value["role"] === "string" ? { role: value["role"] } : {}) };
+  } catch {
+    // Unreadable: none.
+  }
+  return undefined;
+}
+
+/** A kind's membership as the studio keeps it on the kind's node: whole, as JSON. */
+export const membershipFields = (membership: Membership | undefined): Record<string, unknown> => {
+  if (!membership) return {};
+  const { kind: _kind, ...said } = membership;
+  return { membership: JSON.stringify(said) };
+};

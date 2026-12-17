@@ -1019,10 +1019,13 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
     const { notes: _notes, ...rest } = sight;
     return rest;
   };
+  // The kinds whose records say who holds which role in which record, gathered for `heldIn` (Graview HQ feature:f-sights-say-a-control-plane).
+  const memberships = Object.entries(document.kinds).flatMap(([kind, spec]) => (spec.membership ? [{ kind, ...spec.membership }] : []));
   const policy: Policy | undefined = document.policy && {
     ...(document.policy as Policy),
     ...((document.policy as Policy).sees ? { sees: (document.policy as Policy).sees!.map(unnoted) } : {}),
     ...(document.roles ? { roles: document.roles } : {}),
+    ...(memberships.length > 0 ? { memberships } : {}),
   };
 
   const declared: GraviewApp = {

@@ -52,6 +52,7 @@ import {
   FieldSpec,
   GrantSpec,
   KindSpec,
+  MembershipSpec,
   NAME,
   RuleSpec,
   SightSpec,
@@ -86,9 +87,9 @@ import { pageFieldFindings, pageNames, renamedOnPage, withoutOnPage } from "./pa
 const isMoney = (f: Record<string, unknown>): boolean => f["format"] === "money" || (f["format"] === undefined && typeof f["unit"] === "string" && /^[A-Z]{3}$/.test(f["unit"]));
 import { capitalize, listed as listOf } from "../capital.js";
 import { quoted } from "./quote.js";
-import { sightConditionProblems } from "./sight-conditions.js";
+import { grantHeldInProblems, membershipProblems, sightConditionProblems } from "./sight-conditions.js";
 import { testsOf } from "../permissions/conditions/types.js";
-import { FIRST_GRANT, FIRST_SIGHT, grantBody, grantGone, grantSentence, NO_GRANT_LEFT, NO_SIGHT_LEFT, peopleKinds, peopleSentence, appTidyingSentence, archivesSentence, tidyingSentence, nounWords, pluralWords as pluralOf, sightGone, sightSentence, sightWords, whoWords, type GrantWords, type SightWords } from "./policy-words.js";
+import { FIRST_GRANT, FIRST_SIGHT, grantBody, grantGone, grantSentence, NO_GRANT_LEFT, NO_SIGHT_LEFT, membershipSentence, peopleKinds, peopleSentence, appTidyingSentence, archivesSentence, tidyingSentence, nounWords, pluralWords as pluralOf, sightGone, sightSentence, sightWords, whoWords, type GrantWords, type SightWords } from "./policy-words.js";
 import { own, plainData } from "../own.js";
 import { navFindings, navSentences } from "../nav-findings.js";
 
@@ -280,6 +281,7 @@ export const EDIT_OPS = [
   "set-nav",
   "set-computed",
   "set-people",
+  "set-membership",
   "set-archives",
   "set-tidying",
   "set-app-tidying",
@@ -472,6 +474,8 @@ function buildShapes(): Record<EditOp, z.ZodMiniType> {
       }),
     // Who the people are, and who may do and see what (FR-170): a grant and a sight as the document holds one.
     "set-people": z.strictObject({ op: z.literal("set-people"), kind: kindName, people: z.boolean() }),
+    // A kind whose records say who holds which role in which record (Graview HQ feature:f-sights-say-a-control-plane); null, it says none.
+    "set-membership": z.strictObject({ op: z.literal("set-membership"), kind: kindName, membership: z.union([MembershipSpec, z.null()]) }),
     // Whether a kind's records are archived and merged, or only kept and removed (FR-173).
     "set-archives": z.strictObject({ op: z.literal("set-archives"), kind: kindName, archives: z.boolean() }),
     // What the app's own actor may do on its own to a kind, or to one relation of it (`@graview/core/tidying`).
@@ -1299,6 +1303,8 @@ class Editor {
         return this.setComputed(i, e);
       case "set-people":
         return this.setPeople(i, e);
+      case "set-membership":
+        return this.setMembership(i, e);
       case "set-archives":
         return this.setArchives(i, e);
       case "set-tidying":
@@ -2614,6 +2620,30 @@ class Editor {
     this.said.push(peopleSentence(this.doc.kinds, e.kind, e.people, already));
   }
 
+  /**
+   * A KIND WHOSE RECORDS SAY WHO HOLDS WHICH ROLE IN WHICH RECORD (Graview HQ
+   * feature:f-sights-say-a-control-plane): its relation to that record, its
+   * relation to the person and its role field, judged as the compile judges
+   * them; or none. What the sights and grants held in a record make of it
+   * is judged once the change is whole (`peopleProblems`).
+   */
+  private setMembership(i: number, e: Doc) {
+    const spec = this.kind(i, e.kind);
+    if (!spec) return;
+    this.lastPolicyEdit = i;
+    const was = spec.membership;
+    if (e.membership === null) delete spec.membership;
+    else {
+      spec.membership = { ...e.membership };
+      for (const problem of membershipProblems(this.doc.kinds, e.kind)) {
+        if (was === undefined) delete spec.membership;
+        else spec.membership = was;
+        return this.failAs(problem.code, i, problem.key, problem.message, problem.fix);
+      }
+    }
+    this.said.push(membershipSentence(this.doc.kinds, e.kind, spec.membership, JSON.stringify(was) === JSON.stringify(spec.membership)));
+  }
+
   /** A kind's records kept or removed, never archived (FR-173) — or archived and merged again. */
   private setArchives(i: number, e: Doc) {
     const spec = this.kind(i, e.kind);
@@ -2854,6 +2884,8 @@ class Editor {
     if (sight && e.op === "add-sight" && typeof part.name === "string" && this.doc.policy?.sees?.some((one: Doc) => one.name === part.name)) return this.failAs("sight-name", i, "name", `a sight is already called "${part.name}"`, "give this one a name of its own, or leave it unnamed");
     // What it asks of what a record holds (Graview HQ feature:f-sight-follows-record-state).
     for (const problem of sight && e.op === "add-sight" ? sightConditionProblems(this.doc.kinds, part as SightWords) : []) if (problem.severity !== "warning") return this.failAs(problem.code, i, problem.key, problem.message, problem.fix);
+    // A grant held in a record reads a membership kind of the records it is on, as a sight's does (Graview HQ feature:f-sights-say-a-control-plane).
+    for (const problem of !sight && e.op === "add-grant" ? grantHeldInProblems(this.doc.kinds, part as GrantWords) : []) return this.failAs(problem.code, i, problem.key, problem.message, problem.fix);
     for (const key of sight ? [] : (["mutations", "propose"] as const)) {
       if (part[key] === undefined || part[key] === "*") continue;
       for (const [n, act] of (part[key] as string[]).entries()) {
@@ -2901,7 +2933,9 @@ class Editor {
   private removePolicyPart(i: number, part: Doc, sight: boolean) {
     const list: Doc[] = (sight ? this.doc.policy?.sees : this.doc.policy?.grants) ?? [];
     const sameSet = (a: unknown, b: unknown) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x) => b.includes(x)));
-    const keys = sight ? ["own", "via", "owner", "where", "unless", "follows", "mine"] : ["kinds", "self", "ownEnd", "propose", "describe"];
+    const keys = sight ? ["own", "via", "owner", "where", "unless", "follows", "mine", "heldIn"] : ["kinds", "self", "ownEnd", "propose", "describe", "heldIn"];
+    // A role held in a record said alike, its roles in any order.
+    const heldKey = (value: unknown) => JSON.stringify(Object.entries(value as Record<string, unknown>).map(([key, inner]) => [key, Array.isArray(inner) ? [...inner].map(String).sort() : inner]).sort(([a], [b]) => (String(a) < String(b) ? -1 : 1)));
     // Tests said alike, in any order and with their values in any order.
     const tests = (value: unknown) => JSON.stringify(testsOf(value as never).map((test) => JSON.stringify(Object.entries(test).map(([key, inner]) => [key, Array.isArray(inner) ? [...inner].map(String).sort() : inner]).sort(([a], [b]) => (String(a) < String(b) ? -1 : 1)))).sort());
     const matching = list.filter((one) =>
@@ -2911,10 +2945,12 @@ class Editor {
         : (!sight || part.name === undefined || one.name === part.name) &&
         sameSet(one.roles, part.roles) &&
         (sight ? sameSet(one.kinds, part.kinds) : sameSet(one.mutations, part.mutations)) &&
-        keys.every((key) => part[key] === undefined || (typeof part[key] === "boolean" ? (one[key] ?? false) === part[key] : key === "kinds" ? sameSet(one[key] ?? "*", part[key]) : key === "propose" ? sameSet(one[key], part[key]) : key === "where" || key === "unless" ? one[key] !== undefined && tests(one[key]) === tests(part[key]) : one[key] === part[key])),
+        keys.every((key) => part[key] === undefined || (typeof part[key] === "boolean" ? (one[key] ?? false) === part[key] : key === "kinds" ? sameSet(one[key] ?? "*", part[key]) : key === "propose" ? sameSet(one[key], part[key]) : key === "where" || key === "unless" ? one[key] !== undefined && tests(one[key]) === tests(part[key]) : key === "heldIn" ? one[key] !== undefined && heldKey(one[key]) === heldKey(part[key]) : one[key] === part[key])),
     );
     // Twins that differ only in binding the owner: one that does not say owner means the one that does not bind them.
-    const matches = sight && matching.length > 1 && part.owner === undefined ? matching.filter((one) => one.owner === undefined) : matching;
+    const unbound = sight && matching.length > 1 && part.owner === undefined ? matching.filter((one) => one.owner === undefined) : matching;
+    // And twins that differ only in being held in a record: one that does not say heldIn means the one held in none.
+    const matches = unbound.length > 1 && part.heldIn === undefined && unbound.some((one) => one.heldIn === undefined) ? unbound.filter((one) => one.heldIn === undefined) : unbound;
     const what = sight ? "sight" : "grant";
     const say = (one: Doc) => (sight ? `${whoWords(one.roles)} ${sightWords(this.doc, one as SightWords)}` : grantBody(this.doc, one as GrantWords));
     if (matches.length === 0 && sight && part.kinds === undefined) return this.fail(i, "name", `no sight is called "${part.name}"`, `one of ${list.flatMap((one) => (one.name ? [`"${one.name}"`] : [])).join(", ") || "no named sight yet"}`);
@@ -2922,7 +2958,7 @@ class Editor {
       const there = list.map(say);
       return this.fail(i, "", `no ${what} ${sight ? "shows" : "says"} ${say(part)}${there.length ? `; the ${what}s ${sight ? "show" : "say"} ${there.length > 1 ? `${there.slice(0, -1).join("; ")}; and ${there.at(-1)}` : there[0]}` : `; the app has no ${what}s`}`);
     }
-    if (matches.length > 1) return this.fail(i, "", `${matches.length} ${what}s ${sight ? "show" : "say"} ${say(part)}`, `say ${sight ? "own, via, owner, where, unless, follows or mine" : "ownEnd, self, kinds or describe"} as the one to remove says them`);
+    if (matches.length > 1) return this.fail(i, "", `${matches.length} ${what}s ${sight ? "show" : "say"} ${say(part)}`, `say ${sight ? "own, via, owner, where, unless, follows, mine or heldIn" : "ownEnd, self, kinds, describe or heldIn"} as the one to remove says them`);
     const gone = matches[0]!;
     list.splice(list.indexOf(gone), 1);
     this.said.push(sight ? sightGone(this.doc, gone as SightWords) : grantGone(this.doc, gone as GrantWords));
@@ -3525,6 +3561,9 @@ class Editor {
     const others = [...(sources(this.doc, relation) as Set<string>)].filter((k) => k !== kind);
     if (others.length === 0 && this.lensesDrawnBy(i, { t: "edge", from: relation, to: "\u0000" })) return;
     // A sight via it is the policy's to change first, as a lens drawn by it is: dropped, it could show everybody what it kept to each seat's own.
+    // A membership reads its relations, and a sight or grant held in a record the one it names: the membership and the policy are changed first.
+    if (spec.membership?.of === relation || spec.membership?.person === relation) return this.fail(i, "relation", `${pluralOf(this.doc.kinds, kind)} say who holds which role by "${relation}"`, `change the membership first: {"op": "set-membership", "kind": "${kind}", "membership": null}`);
+    if (others.length === 0 && [...(this.doc.policy?.sees ?? []), ...(this.doc.policy?.grants ?? [])].some((one: Doc) => one.heldIn?.through === relation)) return this.fail(i, "relation", `a role held in a record is read through "${relation}"`, "change the policy's sight or grant first");
     if (others.length === 0 && this.doc.policy?.sees?.some((sight: Doc) => sight.via === relation || sight.follows === relation || sight.mine === relation)) return this.fail(i, "relation", this.doc.policy.sees.some((sight: Doc) => sight.via === relation) ? `a sight shows what "${relation}" joins to each seat's own record` : `a sight reads "${relation}" to say who sees what`, "change the policy's sight first");
     const gone: string[] = [];
     this.dropRelation(kind, relation, gone);
@@ -4227,6 +4266,16 @@ function peopleProblems(doc: Doc, at: string): Finding[] {
       );
     }
   }
+  /*
+   * AND WHAT A ROLE HELD IN A RECORD READS (Graview HQ
+   * feature:f-sights-say-a-control-plane): each membership kind whole, and
+   * a membership kind of what each sight and grant held in a record judges
+   * — a change that takes one away, or a relation it reads, leaves the
+   * sight showing nothing and the grant giving nothing.
+   */
+  for (const kind of Object.keys(kinds)) for (const problem of membershipProblems(kinds, kind)) out.push(error(problem.code, at, problem.message, problem.fix));
+  for (const sight of policy?.sees ?? []) for (const problem of sight.heldIn ? sightConditionProblems(kinds, sight).filter((one) => one.code.includes("held-in") || one.code === "membership-ambiguous") : []) out.push(error(problem.code, at, problem.message, problem.fix));
+  for (const grant of policy?.grants ?? []) for (const problem of grantHeldInProblems(kinds, grant)) out.push(error(problem.code, at, problem.message, problem.fix));
   return out;
 }
 

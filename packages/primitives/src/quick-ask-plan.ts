@@ -62,7 +62,7 @@ function documentOfSchema(env: InlineEnv): GraviewDocument {
 
 /** Who may change the app, in words: the roles every act is granted to ("an owner"), else whoever may. */
 function whoMayChange(env: InlineEnv): string {
-  const owners = (env.store.policy?.grants ?? []).filter((grant) => grant.mutations === "*" && !grant.self && grant.roles !== "*").flatMap((grant) => grant.roles as readonly string[]);
+  const owners = (env.store.policy?.grants ?? []).filter((grant) => grant.mutations === "*" && !grant.self && !grant.heldIn && grant.roles !== "*").flatMap((grant) => grant.roles as readonly string[]);
   const named = [...new Set(owners)];
   return named.length > 0 ? `${vowel(named[0]!) ? "an" : "a"} ${named.join(" or ")}` : "whoever may change this app";
 }

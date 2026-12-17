@@ -1,5 +1,5 @@
 import { unfoldedApp } from "@graview/core/rooms";
-import { sightHeldFields } from "./sight-held.js";
+import { membershipFields, sightHeldFields } from "./sight-held.js";
 import { ANY_RECORD_TARGET, bindsOf, isAnyRecordRelation, isLensItem, isPlacePoint, isRepeatField, linkedRelationOf, nodeRefArgs, ofKinds, placeSlug, repeatedBy, repeatKey, requiredRolesOf, type LensDeclaration, type ViewItem } from "@graview/core";
 import { computedOf, documentOf } from "@graview/core/document";
 import { fieldSpecOf } from "@graview/core/blocks";
@@ -110,6 +110,8 @@ export function declarationToGraph<S extends AnySchema>(folded: GraviewApp<S>): 
       ...(def.figure ? { figure: def.figure } : {}),
       ...(def.people ? { people: true } : {}),
       ...(def.archives === false ? { neverArchived: true } : {}),
+      // Who holds which role in which record, said by the policy of a kind's records (Graview HQ feature:f-sights-say-a-control-plane).
+      ...membershipFields(app.policy?.memberships?.find((membership) => membership.kind === def.kind)),
     });
     const fields = shapeOf(def.fields);
     for (const [name, type] of Object.entries(fields)) {
@@ -272,6 +274,7 @@ export function declarationToGraph<S extends AnySchema>(folded: GraviewApp<S>): 
       self: g.self ?? false,
       ...(g.ownEnd ? { ownEnd: true } : {}),
       ...(g.propose ? { propose: g.propose === "*" ? ["*"] : [...g.propose] } : {}),
+      ...(g.heldIn ? { heldIn: JSON.stringify(g.heldIn) } : {}),
       everyone: g.roles === "*",
       allActs: g.mutations === "*",
       allKinds: g.kinds === undefined || g.kinds === "*",

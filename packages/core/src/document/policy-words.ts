@@ -76,7 +76,7 @@ export function grantBody(document: GraviewDocument, grant: GrantWords): string 
   // A grant naming no kind gives nothing (the policy matches no kind against it), and says so rather than reading as a grant on every kind.
   const kinds = !Array.isArray(grant.kinds) ? "" : grant.kinds.length > 0 ? ` on ${listed(grant.kinds.map((kind) => pluralWords(document.kinds, kind)))}` : " on no kind, so on nothing";
   const person = peopleKinds(document.kinds)[0];
-  return `${whoWords(grant.roles)} may ${acts}${kinds}${grant.self ? ", only on their own record" : ""}${grant.ownEnd ? `, only where they are the ${person ? nounWords(document.kinds, person) : "person"} at the other end of the link` : ""}`;
+  return `${whoWords(grant.roles)} may ${acts}${kinds}${grant.self ? ", only on their own record" : ""}${grant.ownEnd ? `, only where they are the ${person ? nounWords(document.kinds, person) : "person"} at the other end of the link` : ""}${grant.heldIn ? `, only on ${heldInWords(document, grant.kinds, grant.heldIn)}` : ""}`;
 }
 
 /** A grant, said: "Everyone may "Take back a vote", only where they are the member at the other end of the link: "A vote is taken back only by whoever cast it."" */
@@ -108,7 +108,32 @@ function heldWords(document: GraviewDocument, sight: SightWords, person: string 
     unless.length > 0 ? `, not those ${unless.map(testWords).join(", nor those ")}` : "",
     sight.follows ? `, only while they see the ${followed(sight.follows)} ${quoted(sight.follows)} names` : "",
     sight.mine ? `, only those whose ${quoted(sight.mine)} is their own ${person ? nounWords(document.kinds, person) : "record"}` : "",
+    sight.heldIn ? `, only ${heldInWords(document, sight.kinds, sight.heldIn)}` : "",
   ].join("");
+}
+
+/**
+ * A role held in a record, said (Graview HQ feature:f-sights-say-a-control-plane):
+ * "those they are an owner of", "those where they are an owner or an admin
+ * of the workspace “inWorkspace” names", "those they are a member of".
+ */
+export function heldInWords(document: GraviewDocument, kinds: readonly string[] | "*" | undefined, heldIn: NonNullable<SightWords["heldIn"]>): string {
+  const as = heldIn.as === undefined ? "a member" : listed(heldIn.as.map((role) => withA(spoken(role))), "or");
+  if (heldIn.through === undefined) return `those they are ${as} of`;
+  const through = heldIn.through;
+  const to = new Set((Array.isArray(kinds) ? kinds : []).flatMap((kind) => [document.kinds[kind]?.edges?.[through]?.to ?? []].flat()).filter((one) => one !== "*"));
+  const named = to.size > 0 ? listed([...to].map((kind) => nounWords(document.kinds, kind)), "or") : "record";
+  return `those where they are ${as} of the ${named} ${quoted(through)} names`;
+}
+
+/** A kind whose records say who holds which role, said or unsaid: "A workspace member says who holds which role in a workspace: “memberAccount” names the person, “role” the role." */
+export function membershipSentence(kinds: Kinds, kind: string, membership: NonNullable<Kinds[string]["membership"]> | undefined, already = false): string {
+  const noun = withA(nounWords(kinds, kind));
+  if (!membership) return already ? `${capitalize(noun)} already says nobody's role in anything.` : `${capitalize(noun)} no longer says who holds a role in anything.`;
+  const to = [kinds[kind]?.edges?.[membership.of]?.to ?? []].flat().filter((one) => one !== "*");
+  const of = to.length > 0 ? listed(to.map((one) => withA(nounWords(kinds, one))), "or") : `what ${quoted(membership.of)} names`;
+  const said = `${capitalize(noun)} ${already ? "already says" : "says"} who holds which role in ${of}: ${quoted(membership.person)} names the person${membership.role ? `, ${quoted(membership.role)} the role` : ""}.`;
+  return said;
 }
 
 /** One test of a field, said: "whose room is "staff"", "whose revoked at is empty", "whose expires at is later than now". */

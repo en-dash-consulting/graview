@@ -4,7 +4,7 @@ import { fieldTypeOf } from "./from-declaration.js";
 import { computedFor, pageWhile } from "./to-declaration.js";
 import type { FieldType } from "./meta.js";
 import { helpersUsed, printZod, type ZodUses } from "./zod-source.js";
-import { sightHeld } from "./sight-held.js";
+import { heldInOf, membershipOf, sightHeld } from "./sight-held.js";
 
 /** A sight's tests as TypeScript writes them: `{ field: "status", is: ["open"] }`, a list of them in brackets. */
 const printedTests = (value: unknown): string => (Array.isArray(value) ? `[${value.map(printedTests).join(", ")}]` : `{ ${Object.entries(value as Record<string, unknown>).map(([key, inner]) => `${key}: ${JSON.stringify(inner)}`).join(", ")} }`);
@@ -638,18 +638,30 @@ export function declarationFiles(snapshot: GraphSnapshot | Reading, options: Sou
           ...(bool(g, "self") ? ["self: true"] : []),
           ...(bool(g, "ownEnd") ? ["ownEnd: true"] : []),
           ...(list(g, "propose")?.length ? [`propose: ${list(g, "propose")!.includes("*") ? '"*"' : `[${list(g, "propose")!.map(q).join(", ")}]`}`] : []),
+          ...(str(g, "heldIn") !== undefined ? [`heldIn: ${printedTests(heldInOf(str(g, "heldIn")))}`] : []),
         ];
         return `    { ${parts.join(", ")} },`;
       }),
       `  ],`,
       // Who sees what, as the sights in the studio say it (FR-02).
       ...sights,
+      // Who holds which role in which record, as the kinds in the studio say it (Graview HQ feature:f-sights-say-a-control-plane).
+      ...membershipLines(read),
       `};`,
       ``,
     ].join("\n");
     files.push({ path: "src/domain/policy.ts", contents: policyTs, kept: [] });
   }
   return files;
+}
+
+/** The kinds that say who holds which role, as the policy's `memberships` lines. */
+function membershipLines(read: Read): string[] {
+  const memberships = read.ofKind("kind").flatMap((kind) => {
+    const membership = membershipOf(label(kind), str(kind, "membership"));
+    return membership ? [membership] : [];
+  });
+  return memberships.length === 0 ? [] : [`  memberships: [`, ...memberships.map((membership) => `    ${printedTests(membership)},`), `  ],`];
 }
 
 /** The sights in the studio as policy lines; one whose every kind is gone keeps nothing and is left out. */

@@ -28,3 +28,5 @@ export { forgetSeatView } from "./seen.js";
 export { leftOut } from "./left-out.js";
 // Whether a seat may run an act on a record, in the store's own judgment and without running it — a host's route tool, a server's menu.
 export { mayRun, mayRunEach, type MayRunAnswer, type MayRunAsk, type MayRunRule } from "./may-run.js";
+// The roles a seat holds in one record, read from the app's memberships as a sight held in a record reads them (Graview HQ feature:f-sights-say-a-control-plane).
+export { rolesHeld } from "./roles-held.js";

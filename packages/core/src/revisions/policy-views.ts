@@ -103,7 +103,7 @@ export function seatJudgment(app: Judged): {
     const creatable = new Set(offered(seat).flatMap((mutation) => mutation.creates ?? []));
     const judged = FIELD_SIGHT.on === true;
     for (const kind of app.schema.kinds as readonly string[]) {
-      const seeing = sights.some((sight) => sight.kinds.includes(kind) && sightReaches(app.policy, sight, seat, kind) && ((!sight.own && !sight.via) || seat.id !== undefined) && (judged || !partialSight(sight)));
+      const seeing = sights.some((sight) => sight.kinds.includes(kind) && sightReaches(app.policy, sight, seat, kind) && ((!sight.own && !sight.via && !sight.heldIn) || seat.id !== undefined) && (judged || !partialSight(sight)));
       if (!seeing && !creatable.has(kind)) out.add(kind);
     }
     return out;

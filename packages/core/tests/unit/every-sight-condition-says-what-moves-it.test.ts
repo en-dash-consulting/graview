@@ -2,7 +2,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import { SIGHT_CONDITIONS, SIGHT_CONDITIONS_SAID, type SightCondition } from "../../src/permissions/conditions/index.js";
 import type { SightConditionName } from "../../src/permissions/conditions/types.js";
 import { readsSightClock, scopedSight } from "../../src/permissions/sight.js";
-import type { Sight } from "../../src/permissions/types.js";
+import type { Policy, Sight } from "../../src/permissions/types.js";
 
 /**
  * EVERY SIGHT CONDITION SAYS WHAT MOVES IT (Graview HQ
@@ -27,6 +27,7 @@ const KEYS = {
   unless: ["field", "time"],
   follows: "follows",
   mine: "mine",
+  heldIn: "held-in",
   fields: "which fields: the record is shown, in part",
   hide: "which fields: the record is shown, in part",
   owner: "whom it binds: the owner is a seat it names, or not",
@@ -42,6 +43,7 @@ const carrying: { readonly [K in keyof typeof KEYS]?: Partial<Sight> } = {
   via: { via: "member" },
   follows: { follows: "room" },
   mine: { mine: "assignee" },
+  heldIn: { heldIn: { through: "workspace", as: ["admin"] } },
 };
 const SAMPLES: Record<SightConditionName, readonly Partial<Sight>[]> = {
   field: [{ where: { field: "status", is: ["open"] } }, { unless: [{ field: "revokedAt", empty: false }] }],
@@ -49,6 +51,7 @@ const SAMPLES: Record<SightConditionName, readonly Partial<Sight>[]> = {
   follows: [carrying.follows!],
   mine: [carrying.mine!],
   "via-own": [carrying.own!, carrying.via!],
+  "held-in": [carrying.heldIn!, { heldIn: {} }],
 };
 const sight = (part: Partial<Sight>): Sight => ({ roles: ["staff"], kinds: ["grant"], ...part });
 
@@ -57,6 +60,7 @@ describe("every sight condition", () => {
     expectTypeOf<SightCondition>().toHaveProperty("scoped").toEqualTypeOf<boolean>();
     expectTypeOf<SightCondition>().toHaveProperty("readsClock").toEqualTypeOf<boolean>();
     expectTypeOf<SightCondition["moves"]>().returns.toEqualTypeOf<readonly string[] | "any">();
+    expectTypeOf<SightCondition["moves"]>().parameter(1).toEqualTypeOf<Pick<Policy, "memberships"> | undefined>();
     for (const condition of SIGHT_CONDITIONS) {
       expect(typeof condition.scoped, condition.name).toBe("boolean");
       expect(typeof condition.readsClock, condition.name).toBe("boolean");
@@ -97,6 +101,17 @@ describe("every sight condition", () => {
     }
     expect(scopedSight(sight({}))).toBe(false);
     expect(readsSightClock({ sees: [sight({})] })).toBe(false);
+  });
+
+  it("says the membership kinds move a role held in a record, the one it names where it names one, and any kind where it is not told the policy", () => {
+    const heldIn = SIGHT_CONDITIONS.find((one) => one.name === "held-in")!;
+    const memberships: Policy["memberships"] = [
+      { kind: "workspace-member", of: "workspace", person: "account", role: "role" },
+      { kind: "team-member", of: "team", person: "account" },
+    ];
+    expect(heldIn.moves(sight({ heldIn: {} }), { memberships })).toEqual(["workspace-member", "team-member"]);
+    expect(heldIn.moves(sight({ heldIn: { by: "team-member" } }), { memberships })).toEqual(["team-member"]);
+    expect(heldIn.moves(sight({ heldIn: {} }))).toBe("any");
   });
 
   it("is scoped wherever it shows only some records: no condition the registry holds shows a kind whole", () => {
