@@ -377,9 +377,10 @@ export interface BarMenuBuiltIn {
 }
 
 /**
- * A CARD INSIDE THE HOST'S PART: "This workspace", headed by its name (and
- * its mark where given), holding its own short items — Switch, Other apps,
- * Settings. Drawn only where it holds an item.
+ * THE WORKSPACE'S CARD, A SECTION OF ITS OWN: "This workspace", headed by
+ * its name (and its mark where given), holding its own short items — Switch,
+ * Other apps, Settings. Drawn after the app's part and before the host's,
+ * between rules; only where it holds an item.
  */
 export interface BarMenuCard {
   readonly label: string;
@@ -388,12 +389,13 @@ export interface BarMenuCard {
 }
 
 /**
- * THE HOST'S PART OF THE MENU, under the divider: headed by the host's mark
- * and its name (`label`, else the mark's), a nested card where the host
- * gives one, then its items — Graverse, Account settings, Sign out.
+ * THE HOST'S PART OF THE MENU, the last section: headed by the host's logo
+ * (`mark`, drawn whole as given) and, where it says one, its words
+ * (`label`); then its items — Graverse, Account settings, Search, and the
+ * support chat last. Its card (`card`) is a section of its own before it.
  */
 export interface BarMenuHost {
-  /** The head's words; the mark's label when unsaid. */
+  /** The head's words beside the logo. Unsaid, no words: the rule and the logo head the part, and the mark's label names it for a reader. */
   readonly label?: string;
   readonly card?: BarMenuCard;
   readonly items?: readonly BarMenuItem[];
@@ -426,9 +428,10 @@ export interface BarMenuSearch {
 }
 
 /**
- * THE HOST'S MARK (Graview HQ feature:f-one-menu-as-drawn): an emoji, a
- * glyph or an inline `<svg>`, and the host's name, at the head of the
- * host's part of the menu. The menu itself opens from the person's
+ * THE HOST'S MARK (Graview HQ feature:f-one-menu-as-drawn): the host's
+ * full logo — an inline `<svg>`, an image's address, an emoji or a glyph —
+ * drawn whole as given, at its own width, at the head of the host's part of
+ * the menu, and the host's name, which a reader hears for it. The menu itself opens from the person's
  * indicator at the bar's top right — the Graview symbol, shortened, its
  * tile holding the person (`avatar`, else their initials) — the same on
  * every page whatever the host.
@@ -444,9 +447,10 @@ export interface BarMark {
  * app's — headed by its mark and its name, the person's avatar in the
  * corner — a grid of short items: the framework's own (the scene and the
  * pages, History, Chat, Notifications, Display, the keeper's ways in) and
- * then the host's (`app`: Sharing, Settings, Rename). A divider, then the
- * host's (`host`), headed by its mark: a nested card and its items. Search
- * stands where `search.at` says.
+ * then the host's (`app`: Sharing, Settings, Rename). A rule, then the
+ * workspace's card (`host.card`) as a section of its own; a rule, then the
+ * host's (`host`), headed by its logo: its items. Search stands where
+ * `search.at` says.
  */
 export interface BarMenu {
   readonly mark?: BarMark;
@@ -466,7 +470,7 @@ export interface BarMenu {
 }
 
 /** The menu's parts in the order they are drawn: a search box first only where the host asks for one there. */
-export type BarMenuPart = "search" | "app" | "host";
+export type BarMenuPart = "search" | "app" | "card" | "host";
 
 /**
  * WHICH OF THE MENU'S PARTS ARE DRAWN, IN ORDER: a search box first only
@@ -487,6 +491,7 @@ export function menuParts(input: {
   const out: BarMenuPart[] = [];
   if (searches && at === "first") out.push("search");
   if (app || (menu?.app?.length ?? 0) > 0 || (searches && at === "app")) out.push("app");
+  if (cardHolds(menu)) out.push("card");
   if (hostHolds(menu) || (searches && at === "host" && menu?.host !== undefined)) out.push("host");
   return out;
 }
@@ -528,8 +533,11 @@ export function appOrder(menu: BarMenu | undefined): readonly BarAppSegment[] {
   return out;
 }
 
-/** Whether the host's part has anything of the host's in it: its card's items, or its own. */
-const hostHolds = (menu: BarMenu | undefined): boolean => (menu?.host?.card?.items.length ?? 0) > 0 || (menu?.host?.items?.length ?? 0) > 0;
+/** Whether the workspace's card holds an item: it is drawn only then. */
+const cardHolds = (menu: BarMenu | undefined): boolean => (menu?.host?.card?.items.length ?? 0) > 0;
+
+/** Whether the host's part has items of the host's own in it. */
+const hostHolds = (menu: BarMenu | undefined): boolean => (menu?.host?.items?.length ?? 0) > 0;
 
 /** Where search stands: the host's choice, else the host's part where there is one, else the app's. */
 export function searchAt(menu: BarMenu | undefined): BarMenuSearchAt {

@@ -56,8 +56,10 @@ import "./frame.js"; // A door: tied to what the page drew first (TIED DOORS, pa
  *                here, the host's buttons where it has no part of its own,
  *                and Display — the scheme, the reader's own settings, the
  *                hover chips' switch — opened in place;
- *   host       — the host's nested card, then Search where it stands here,
- *                the host's items and its buttons;
+ *   card       — the workspace's card (`host.card`), a section of its own
+ *                between the app's part and the host's;
+ *   host       — Search where it stands here, the host's items and its
+ *                buttons, and last the face's rows for it (the support chat);
  *   person     — who you are, or the host's way in for a visitor, and the
  *                seats, opened in place from the avatar;
  *   foot       — "Built with Graview", where the host asks for it.
@@ -106,7 +108,7 @@ const ChipsSwitch = /* @__PURE__ */ lazyModule(
 );
 
 export interface MenuPartProps {
-  readonly which: "search" | "app" | "app-after" | "segment" | "host" | "person" | "foot";
+  readonly which: "search" | "app" | "app-after" | "segment" | "card" | "host" | "person" | "foot";
   /** For `segment`: one run of the app's part, the host's items or one of the framework's own (`appOrder`). */
   readonly segment?: BarAppSegment | undefined;
   readonly appName: string;
@@ -145,6 +147,8 @@ export function MenuPart(props: MenuPartProps) {
         <AppAfter {...props} />
       ) : which === "segment" ? (
         <Segment {...props} />
+      ) : which === "card" ? (
+        <CardPart {...props} />
       ) : which === "host" ? (
         <HostPart {...props} />
       ) : which === "person" ? (
@@ -360,34 +364,31 @@ function AppAfter(props: MenuPartProps) {
   );
 }
 
-/** The host's part: its nested card, then Search where it stands here, its items, its buttons, and last the face's rows for it (the support chat). */
+/** The workspace's card, a section of its own: its name (and its mark where given), then its items. */
+function CardPart(props: MenuPartProps) {
+  const { menu, close } = props;
+  const card = menu?.host?.card;
+  if (!card || card.items.length === 0) return null;
+  return (
+    <div className="graview-one-menu-card">
+      <div className="graview-one-menu-head" aria-hidden="true">
+        {card.icon ? <ItemMark icon={card.icon} /> : null}
+        <span>{card.label}</span>
+      </div>
+      <div className="graview-one-menu-grid">
+        <Items items={card.items} close={close} testId="app-menu-card-items" />
+      </div>
+    </div>
+  );
+}
+
+/** The host's part: Search where it stands here, its items, its buttons, and last the face's rows for it (the support chat). */
 function HostPart(props: MenuPartProps) {
   const { menu, searchIn, actions, hostItems, close } = props;
   const asked = menu?.search?.index;
   const searchIndex = asked === undefined ? undefined : Math.max(0, Math.min(Math.trunc(asked), menu?.host?.items?.length ?? 0));
-  const card = menu?.host?.card;
   return (
     <>
-      {card && card.items.length > 0 ? (
-        <div
-          className="graview-one-menu-card"
-          role="group"
-          aria-label={card.label}
-          data-testid="app-menu-card"
-        >
-          <div className="graview-one-menu-head">
-            {card.icon ? <ItemMark icon={card.icon} /> : null}
-            <span>{card.label}</span>
-          </div>
-          <div className="graview-one-menu-grid">
-            <Items
-              items={card.items}
-              close={close}
-              testId="app-menu-card-items"
-            />
-          </div>
-        </div>
-      ) : null}
       <div
         className="graview-one-menu-grid"
         data-testid="app-menu-host-part-items"

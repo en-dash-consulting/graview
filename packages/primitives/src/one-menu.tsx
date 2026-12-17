@@ -58,10 +58,12 @@ import { MenuOpenerContext } from "./menu-opener.js";
  *                     Notifications (the face's own tools, drawn into
  *                     `own`), the scene and the pages, History, Display;
  *   a divider, then
- *   the host's part — headed by the host's mark and its name: a nested card
- *                     ("This workspace") and the host's items (Graverse,
- *                     Account settings), and Search, unless the host
- *                     places it elsewhere (`search.at`).
+ *   the workspace's card — ("This workspace": Switch, Other apps,
+ *                     Settings), a section of its own between rules;
+ *   the host's part — headed by the host's full logo as given, and its
+ *                     words only where it says them: its items (Graverse,
+ *                     Account settings), Search, unless the host places it
+ *                     elsewhere (`search.at`), and the support chat last.
  *
  * A part with nothing in it is not drawn. The bar draws the control and the
  * card's frame at once; the items behind it are fetched with the bar's panes
@@ -103,6 +105,8 @@ const MENU_CSS = `
 .graview-one-menu-card .graview-one-menu-grid{margin:0 -6px}
 .graview-one-menu-head .graview-bar-host-mark{width:24px;height:24px;font-size:1.25rem}
 .graview-one-menu-head .graview-bar-host-mark svg{width:24px;height:24px}
+.graview-one-menu-head .graview-one-menu-logo{display:inline-flex;align-items:center;flex:0 1 auto;width:auto;max-width:100%;height:24px;font-size:1.25rem;line-height:1}
+.graview-one-menu-head .graview-one-menu-logo :is(svg,img){display:block;width:auto;max-width:100%;height:24px}
 .graview-one-menu .graview-profile-keeping{display:grid;grid-column:1/-1;gap:2px;margin:0;padding:0 8px}
 .graview-one-menu .graview-profile-keeping:not(:has(button,a)){display:none}
 .graview-one-menu .graview-profile-keeping>*{justify-self:stretch}
@@ -339,7 +343,9 @@ export function OneMenu({
         ? ["app", "app-after"]
         : part === "host"
           ? ["host"]
-          : ["search"],
+          : part === "card"
+            ? ["card"]
+            : ["search"],
   );
   if (signature) drawn.push("foot");
   // The app's part in the host's order; the first of it fetched says, once, when it did not arrive.
@@ -390,6 +396,7 @@ export function OneMenu({
   if (parts.length === 0 && signature === false) return null;
   const mark = menu?.mark;
   const hostName = menu?.host?.label ?? mark?.label;
+  const card = menu?.host?.card;
   // Named for whose it is and what it holds: "Nora — menu: Homeflow and Graview".
   // Named for the person where they have a name of their own; a seat nobody named ("somebody") is just the menu.
   const named =
@@ -558,17 +565,35 @@ export function OneMenu({
               </div>
             </section>
           ) : null}
+          {/* The workspace's card, a section of its own between the app's part and the host's. */}
+          {parts.includes("card") && card ? (
+            <section
+              aria-label={card.label}
+              data-testid="app-menu-card"
+              data-menu-part="card"
+              className="graview-one-menu-part"
+            >
+              {part("card")}
+            </section>
+          ) : null}
+          {/* The host's part, last: headed by its logo, drawn whole as given, and its words only where it says them. */}
           {parts.includes("host") ? (
             <section
-              aria-labelledby={`${ids}-host`}
+              {...(menu?.host?.label !== undefined
+                ? { "aria-labelledby": `${ids}-host` }
+                : { "aria-label": hostName ?? "More" })}
               data-testid="app-menu-part-host"
               data-menu-part="host"
               className="graview-one-menu-part"
             >
-              <div className="graview-one-menu-head">
-                {mark ? <MarkIcon icon={mark.icon} /> : null}
-                <span id={`${ids}-host`}>{hostName ?? "More"}</span>
-              </div>
+              {mark || menu?.host?.label !== undefined ? (
+                <div className="graview-one-menu-head">
+                  {mark ? <HostLogo icon={mark.icon} /> : null}
+                  {menu?.host?.label !== undefined ? (
+                    <span id={`${ids}-host`}>{menu.host.label}</span>
+                  ) : null}
+                </div>
+              ) : null}
               {part("host")}
             </section>
           ) : null}
@@ -622,6 +647,23 @@ function StatusLine({ status }: { readonly status: BarStatus }) {
       </span>
     </span>
   );
+}
+
+/** Whether a mark is an image's address rather than markup or a glyph. */
+const isImageAddress = (icon: string): boolean => /^(https?:|data:image\/|blob:|\/|\.{1,2}\/)/.test(icon.trim());
+
+/** The host's logo at its part's head, drawn whole as given at its own width — never cut into a tile; hidden from a reader, the part's name says it. */
+function HostLogo({ icon }: { readonly icon: string }) {
+  const markup = useMarkup(isInlineSvg(icon) ? icon : undefined);
+  if (markup)
+    return <span className="graview-one-menu-logo" data-testid="app-menu-host-mark" aria-hidden="true" dangerouslySetInnerHTML={markup} />;
+  if (isImageAddress(icon))
+    return (
+      <span className="graview-one-menu-logo" data-testid="app-menu-host-mark" aria-hidden="true">
+        <img src={icon} alt="" />
+      </span>
+    );
+  return <span className="graview-one-menu-logo" data-testid="app-menu-host-mark" aria-hidden="true">{icon}</span>;
 }
 
 /** The host's mark: an inline `<svg>` drawn as one, anything else as the glyph it is; hidden from a reader, the label says it. */

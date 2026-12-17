@@ -53,7 +53,7 @@ describe("a host's own items", () => {
   ])("are links in the one menu of %s, each in its part in the order given, each one a stop for the keyboard", async (_, mounter) => {
     await opened(mounter, { face: "pages", menu }, (host) => {
       const pane = host.querySelector('[data-testid="app-menu"]')!;
-      expect([...pane.querySelectorAll<HTMLElement>("[data-menu-part]")].map((part) => part.dataset["menuPart"])).toEqual(["app", "host"]);
+      expect([...pane.querySelectorAll<HTMLElement>("[data-menu-part]")].map((part) => part.dataset["menuPart"])).toEqual(["app", "card", "host"]);
       const said = (found: HTMLAnchorElement[]) => found.map((link) => [link.textContent, link.getAttribute("href")]);
       expect(said(links(pane, '[data-menu-part="app"]'))).toEqual(menu!.app!.flatMap((item) => ("builtIn" in item ? [] : [[item.label, item.href]])));
       expect(said(links(pane, '[data-testid="app-menu-card"]'))).toEqual([["Your apps", "https://cloud.example/apps"]]);

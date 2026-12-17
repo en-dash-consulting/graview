@@ -431,10 +431,13 @@ the embed reads the rung it means rather than guessing a number.
 The bar is quiet: the app's icon and name, its pages, and at its top
 right the person's indicator, the Graview symbol shortened with the person
 in its top tile. Everything else — Find, chat, notifications, sharing, who
-else is here — is in the one menu it opens, a card in two parts: the app,
-headed by its icon and name with the person in the corner, then a small
-grid of short items; and the host's part, headed by the host's mark and
-name, with an optional nested card and its own short items. The framework
+else is here — is in the one menu it opens, a card in three sections
+between rules: the app, headed by its icon and name with the person in the
+corner, then a small grid of short items; the workspace's card
+(`host.card`), where the host gives one; and the host's part, headed by
+the host's full logo (`mark`, drawn whole as given, never in a tile) and
+its words only where `host.label` says them, then its own short items and
+the support chat last. The framework
 draws the card; a host fills it rather than laying a menu of its own over
 the scene:
 
@@ -448,8 +451,8 @@ mount(root, {
       { label: "Settings", href: `/apps/${id}/settings` },
     ],
     host: {
-      label: "Your service",                                 // heads the host's part, beside `mark`
-      card: { label: "This workspace", items: [
+      label: "Your service",                                 // words beside `mark` at the host's part's head; unsaid, the logo alone
+      card: { label: "This workspace", items: [              // a section of its own, before the host's part
         { label: "Switch", href: "/workspaces" },
         { label: "Other apps", href: "/apps" },
       ] },

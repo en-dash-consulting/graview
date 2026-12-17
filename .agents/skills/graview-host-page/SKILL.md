@@ -53,8 +53,9 @@ decides the frame; the app still decides what is in it.**
    — `app: [{ label, href }]` (or `onSelect` for a press; `items` opens
    Rename and Move under App settings) first in the app part's grid, a
    `{ builtIn: "display" }` among them placing the framework's own, `omit`
-   dropping one; `host: { label, card?: { label, items }, items }`
-   the host's part under a divider, headed by `mark`; `search: { at?,
+   dropping one; `host: { label?, card?: { label, items }, items }`:
+   the card a section of its own, then the host's part headed by `mark`,
+   the full logo drawn whole, with words only if `label`; `search: { at?,
    label, onSearch, index? }` stands last in the host's part unless `at`
    or `index` says otherwise; `setMenu` changes it. `barActions` puts a press ("Send
    feedback") in the menu too; `schemeChoice`, `share` and `notifications` fill the
