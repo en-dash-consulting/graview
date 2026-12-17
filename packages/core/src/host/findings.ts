@@ -33,7 +33,7 @@ export interface HostKindCheck {
  * Everything the checker says of a declaration's host-backed kinds — their
  * shape, what the manifest promises, and what reads them — and of links into
  * another app's; empty for an app that has none. The checker for a
- * declaration its host marked (`compileDocument(raw, { system })`), or for
+ * declaration its host marked (`compileDocument(raw, { system, app })`), or for
  * one being written.
  */
 export function hostKindFindings(document: GraviewDocument, options: HostKindCheck = {}): Finding[] {

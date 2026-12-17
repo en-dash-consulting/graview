@@ -70,7 +70,7 @@ export function instantiateTemplate(raw: unknown, answers: Readonly<Record<strin
   if (hosted.length > 0) return { ok: false, findings: hosted };
 
   // Compiled as a new app: never under a host's mark.
-  const { system: _never, ...unmarked } = options;
+  const { system: _never, app: _none, ...unmarked } = options;
   const compiled = compileDocument(template.document, unmarked);
   if (!compiled.ok) return { ok: false, findings: compiled.findings.map((f) => ({ ...f, path: f.path ? `document.${f.path}` : "document" })) };
 

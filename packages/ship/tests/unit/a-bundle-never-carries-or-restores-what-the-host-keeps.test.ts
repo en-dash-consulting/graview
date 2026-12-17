@@ -24,8 +24,8 @@ const yours = {
 };
 
 function opened() {
-  const system = systemDeclaration({ manifest: { collections: { apps: { fields: { name: "string" }, acts: ["app.leave"] } } }, hashes: [declarationHash(yours)] });
-  const compiled = compileDocument(yours, { system });
+  const system = systemDeclaration({ manifest: { collections: { apps: { fields: { name: "string" }, acts: ["app.leave"] } } }, hashes: [declarationHash(yours)], app: "app_yours" });
+  const compiled = compileDocument(yours, { system, app: "app_yours" });
   if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings));
   const app = compiled.app as GraviewApp<AnySchema>;
   const store = new Store<AnySchema>({ schema: app.schema, mutations: (app.mutations ?? []) as never, snapshot: { nodes: [], edges: [] } as never });

@@ -6,7 +6,7 @@ import type { Finding } from "./context.js";
 /*
  * KINDS THE HOST KEEPS ARE AN APP'S ONLY WHEN ITS HOST MARKED IT AS ITS OWN
  * (Graview HQ feature:f-host-backed-kinds). An app compiled here from a
- * declaration under its host's mark (`compileDocument(raw, { system })`) is
+ * declaration under its host's mark (`compileDocument(raw, { system, app })`) is
  * known by identity; any other — written in code, copied, rebuilt — that
  * says `host` on a kind or an act is refused, so the checker says what a
  * store and a handler do.

@@ -292,6 +292,7 @@ export async function serveStore<S extends AnySchema>(options: ServeOptions<S>):
     declarationChanged: handler.declarationChanged,
     announce: handler.announce,
     onCall: handler.onCall,
+    hostChanged: handler.hostChanged,
     hold: handler.hold,
     release: handler.release,
     pins: handler.pins,

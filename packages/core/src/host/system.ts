@@ -43,20 +43,26 @@ export function declarationHash(raw: unknown): string {
 }
 
 /**
- * MARKS DECLARATIONS AS THE HOST'S OWN, in code: `compileDocument(raw, { system })`
+ * MARKS DECLARATIONS AS THE HOST'S OWN, in code: `compileDocument(raw, { system, app })`
  * then compiles one of them though it keeps kinds in the host. `hashes` are
- * `declarationHash` of each declaration the host ships. It covers text, not
- * an app: hand it only when compiling the app it is for, never a builder's
- * app, a copy, a template or an import, whose text may be the same.
+ * `declarationHash` of each declaration the host ships, and `app` the host's
+ * own id for the one app it marks: the same text compiled for any other app
+ * (a copy, a remix, another account's) is refused as
+ * `system-declaration-for-another-app`. Make one for each app it is for,
+ * never for a builder's app, a template or an import.
  */
-export function systemDeclaration(given: { readonly manifest: HostManifest; readonly hashes: readonly string[] }): SystemDeclaration {
+export function systemDeclaration(given: { readonly manifest: HostManifest; readonly hashes: readonly string[]; readonly app: string }): SystemDeclaration {
   const problem = manifestProblem(given?.manifest);
   if (problem) throw new TypeError(`systemDeclaration: ${problem}`);
   if (!Array.isArray(given.hashes) || given.hashes.length === 0 || given.hashes.some((hash) => typeof hash !== "string" || !HASH.test(hash))) throw new TypeError("systemDeclaration: hashes are declarationHash() of each declaration it covers, one at least");
-  const mark: SystemDeclaration = frozen({ manifest: JSON.parse(JSON.stringify(given.manifest)) as HostManifest, hashes: [...given.hashes] });
+  if (typeof given.app !== "string" || given.app.length === 0 || given.app.length > 300) throw new TypeError("systemDeclaration: app is the host's own id for the one app it marks");
+  const mark: SystemDeclaration = frozen({ manifest: JSON.parse(JSON.stringify(given.manifest)) as HostManifest, hashes: [...given.hashes], app: given.app });
   const covered = new Set(mark.hashes);
-  keepMark(mark, (raw, document) =>
-    covered.has(declarationHash(raw))
+  keepMark(mark, (raw, document, app) =>
+    // Made for one app: the same text compiled for any other — a copy, a remix, another account's — is not covered.
+    app !== mark.app
+      ? { refused: [error("system-declaration-for-another-app", "", "this declaration keeps records in the host, and its host marked it for another app than the one it is compiled for", "compile it with the mark made for this app, or keep these records in the app")] }
+      : covered.has(declarationHash(raw))
       ? { findings: [...hostShapeFindings(document), ...hostManifestFindings(document, mark.manifest)] }
       : { refused: [error("system-declaration-changed", "", "this declaration keeps records in the host, and it is not one its host marked as its own: it was changed, or it is another", "its host's own release changes it, never an edit")] },
   );

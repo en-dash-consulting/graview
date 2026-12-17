@@ -29,10 +29,11 @@ const yours = {
 const system = systemDeclaration({
   manifest: { collections: { apps: { fields: { name: "string", due: "date" }, relations: { workspace: "workspaces" }, acts: ["app.leave"] }, workspaces: { fields: { name: "string" }, acts: ["workspace.new"] } } },
   hashes: [declarationHash(yours)],
+  app: "app_yours",
 });
 
 describe("a host-backed kind", () => {
-  const compiled = compileDocument(yours, { system });
+  const compiled = compileDocument(yours, { system, app: "app_yours" });
   if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings));
   const { app } = compiled;
 

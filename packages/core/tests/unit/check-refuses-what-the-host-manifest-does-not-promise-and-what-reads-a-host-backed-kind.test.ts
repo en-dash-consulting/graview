@@ -35,15 +35,15 @@ const base = (): Doc => ({
 
 /** The codes a document compiled under its own mark is refused or warned with. */
 const codesOf = (doc: Doc, more: HostManifest = manifest): string[] => {
-  const system = systemDeclaration({ manifest: more, hashes: [declarationHash(doc)] });
-  return compileDocument(doc, { system }).findings.map((f) => f.code);
+  const system = systemDeclaration({ manifest: more, hashes: [declarationHash(doc)], app: "app_yours" });
+  return compileDocument(doc, { system, app: "app_yours" }).findings.map((f) => f.code);
 };
 
 describe("a host-backed kind, checked under its host's mark", () => {
   it("compiles when it names only what the manifest promises", () => {
     const doc = base();
-    const system = systemDeclaration({ manifest, hashes: [declarationHash(doc)] });
-    const compiled = compileDocument(doc, { system });
+    const system = systemDeclaration({ manifest, hashes: [declarationHash(doc)], app: "app_yours" });
+    const compiled = compileDocument(doc, { system, app: "app_yours" });
     expect(compiled.findings.filter((f) => f.severity === "error")).toEqual([]);
     expect(compiled.ok).toBe(true);
   });

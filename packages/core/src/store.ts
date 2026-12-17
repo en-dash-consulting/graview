@@ -37,7 +37,8 @@ import type { ActingSeat, AnyMutationDefinition, MutationCall } from "./mutation
 import { uploadedHere } from "./schema/files.js";
 import { namesMade, resolveMade } from "./mutations/made.js";
 import { OperationLog, type Epoch, type KeptFar, type LogArchive } from "./ops/log.js";
-import type { Author, Batch, Operation, SentOut, Via } from "./ops/types.js";
+import { byLets } from "./host/by.js";
+import type { Author, Batch, HostActedOp, Operation, SentOut, Via } from "./ops/types.js";
 import { lineageOf, type Lineage } from "./ops/lineage.js";
 import { KEEP_LINK, keepLinkMutation, keepLinkVia } from "./mutations/keep-link.js";
 import { BINDING, boundAtHorizon, isBindingAct } from "./binding-served.js";
@@ -528,6 +529,8 @@ export interface AppendOp {
   readonly described?: readonly string[];
   /** What a connection sent out (Roadmap f-sync-guest-changes-in-history): an op of history alone, never undone. */
   readonly sentOut?: SentOut;
+  /** What one of the host's acts did (Graview HQ feature:f-host-backed-kinds): an op of history alone, never undone here. */
+  readonly hostActed?: HostActedOp;
 }
 
 /** `{ [key]: value }` where the value is said, and nothing where it is not: an optional key left off rather than undefined. */
@@ -2057,7 +2060,8 @@ export class Store<S extends AnySchema> {
         permits(this.policy, principal, mutation.name, mutation.derived.kind, this.viaOf(mutation), actingAs(principal).id).ok,
     );
     const offered = [...declared, ...publishing, ...derived];
-    return offered.filter((mutation) => !this.noOneToBe(mutation, principal));
+    // One of the host's acts is offered only to whom its `by` names (Graview HQ feature:f-host-backed-kinds).
+    return offered.filter((mutation) => !this.noOneToBe(mutation, principal) && byLets(mutation as never, principal));
   }
 
   /**
@@ -3133,6 +3137,7 @@ export class Store<S extends AnySchema> {
         ...given("lineage", lineageOf(made.lineage)),
         ...given("described", made.described),
         ...given("sentOut", made.sentOut),
+        ...given("hostActed", made.hostActed),
       };
       if (taken.has(op.id)) throw new GraphError(`Op "${op.id}" (${op.intent}) is already in the log`, "A host-made op needs an id of its own; leave `id` out and the store mints one.");
       taken.add(op.id);

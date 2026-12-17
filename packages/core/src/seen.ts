@@ -44,7 +44,13 @@ export function hidesFrom(store: Judged, principal: Principal): boolean {
   // A seat bounded by another's sight is always judged: what it is served is what both see, and never its own words (Graview HQ feature:f-seat-bounded-by-another-seat).
   if (isBounded(principal)) return true;
   if (isSystem(principal)) return false;
-  return sightsKeep(store) || turnedOff(store, principal).size > 0 || anyBound(store);
+  return sightsKeep(store) || turnedOff(store, principal).size > 0 || anyBound(store) || keepsKindsInTheHost(store);
+}
+
+/** Whether the app keeps a kind in its host (Graview HQ feature:f-host-backed-kinds): each seat is then served its own log, where one of the host's acts is its maker's alone. */
+function keepsKindsInTheHost(store: Judged): boolean {
+  const definitions = (store.schema as { readonly definitions?: readonly { readonly host?: string }[] } | undefined)?.definitions ?? [];
+  return definitions.some((definition) => definition.host !== undefined);
 }
 
 /**

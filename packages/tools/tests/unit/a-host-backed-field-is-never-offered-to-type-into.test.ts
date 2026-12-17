@@ -25,8 +25,8 @@ const yours = {
 
 describe("a record the host keeps", () => {
   it("offers no field to type into, where a record kept here does", () => {
-    const system = systemDeclaration({ manifest: { collections: { apps: { fields: { name: "string" }, acts: ["app.rename"] } } }, hashes: [declarationHash(yours)] });
-    const compiled = compileDocument(yours, { system });
+    const system = systemDeclaration({ manifest: { collections: { apps: { fields: { name: "string" }, acts: ["app.rename"] } } }, hashes: [declarationHash(yours)], app: "app_yours" });
+    const compiled = compileDocument(yours, { system, app: "app_yours" });
     if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings));
     const store = new Store<AnySchema>({ schema: compiled.app.schema, mutations: (compiled.app.mutations ?? []) as never, snapshot: { nodes: [{ id: "app:a", kind: "app", name: "A" }, { id: "pin:a", kind: "pin", order: 1 }], edges: [] } as never });
     expect(editableFields(store, "app:a")).toEqual([]);

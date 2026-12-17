@@ -1,0 +1,121 @@
+import type { Graph } from "../graph/graph.js";
+import type { HostHeld } from "../graph/host-held.js";
+import type { GraphNodeBase } from "../graph/types.js";
+import type { AnySchema } from "../schema/schema.js";
+import type { HostRecord } from "./types.js";
+
+/*
+ * THE HOST'S RECORDS AS A PAGE HOLDS THEM (Graview HQ
+ * feature:f-host-backed-kinds). The server reads them from the host as the
+ * page's seat, judges them by the declaration's sight, and sends each kind's
+ * window down (`HostWindowPart`, the wire's `{ t: "host" }`); the page folds
+ * each part in here and hands what it holds to its graph
+ * (`Graph.holdFromHost`), so every read answers for the kind from it. What
+ * is held is never written to the graph, its snapshot or its log, and never
+ * outlives the page: a socket that drops marks it stale until it is read
+ * again. On a page: no `node:` builtin and nothing of the checker.
+ */
+
+/** The most records of one kind a seat is read at once: past it, a list says it shows the first of them. */
+export const HOST_WINDOW_MOST = 500;
+
+/**
+ * ONE KIND'S RECORDS, AS A SEAT IS SERVED THEM. `whole`: the kind's window
+ * in full, in place of what was held; else only the records read again
+ * (`records`) and those now gone (`gone`). `cut`: the host has more than
+ * the window holds. `unreached`: the host could not be read for it, in a
+ * sentence; what was held stays, said stale.
+ */
+export interface HostWindowPart {
+  readonly kind: string;
+  readonly records: readonly HostRecord[];
+  readonly whole?: true;
+  readonly gone?: readonly string[];
+  readonly cut?: true;
+  readonly unreached?: string;
+}
+
+/** What a page may say of one kind's window: cut at the most, read before the socket dropped, or not reached. */
+export interface HostWindowState {
+  readonly cut?: true;
+  readonly stale?: true;
+  readonly unreached?: string;
+}
+
+/** A page's hold on the host's records: fold each part the server sends, mark all stale when the socket drops, and say each kind's state. */
+export interface HostRecordsHeld extends HostHeld {
+  fold(part: HostWindowPart): void;
+  /** The socket dropped: what is held was true before it, and is said so until each kind is read again. */
+  staleAll(): void;
+  stateOf(kind: string): HostWindowState | undefined;
+}
+
+/** A host's record as a node of its kind: its id, its kind, and its fields, none of which may say either. */
+export function hostNodeOf(kind: string, record: HostRecord): GraphNodeBase {
+  const fields: Record<string, unknown> = {};
+  for (const [field, value] of Object.entries(record.fields ?? {})) if (field !== "id" && field !== "kind" && Object.hasOwn(record.fields, field)) fields[field] = value;
+  return { ...fields, id: record.id, kind } as GraphNodeBase;
+}
+
+const STATES = new WeakMap<object, HostRecordsHeld>();
+
+/**
+ * HOLD THE HOST'S RECORDS BESIDE A PAGE'S GRAPH, for the kinds `kinds` the
+ * app keeps in its host: made once a graph, and handed to it. A kind the app
+ * does not keep in its host is never folded in, whatever a part says.
+ */
+export function holdHostRecords<S extends AnySchema>(graph: Graph<S>, kinds: Iterable<string>): HostRecordsHeld {
+  const held = STATES.get(graph);
+  if (held) return held;
+  const hosted = new Set(kinds);
+  const byKind = new Map<string, Map<string, GraphNodeBase>>([...hosted].map((kind) => [kind, new Map()]));
+  const states = new Map<string, HostWindowState>();
+  let revision = 0;
+  const made: HostRecordsHeld = {
+    kinds: hosted,
+    get revision() {
+      return revision;
+    },
+    nodesOfKind: (kind) => [...(byKind.get(kind)?.values() ?? [])],
+    getNode(id) {
+      for (const records of byKind.values()) {
+        const node = records.get(id);
+        if (node) return node;
+      }
+      return undefined;
+    },
+    fold(part) {
+      const records = byKind.get(part.kind);
+      if (!records) return;
+      if (part.unreached !== undefined) {
+        // Not read: what was held stays, and is said to be from before.
+        states.set(part.kind, { ...(states.get(part.kind)?.cut ? { cut: true as const } : {}), stale: true, unreached: part.unreached });
+        revision += 1;
+        return;
+      }
+      if (part.whole) records.clear();
+      for (const id of part.gone ?? []) records.delete(id);
+      for (const record of part.records) if (typeof record?.id === "string") records.set(record.id, hostNodeOf(part.kind, record));
+      // Read whole, the window is as fresh as it says; a few records read again leave what is said of the rest as it was.
+      if (part.whole) states.set(part.kind, part.cut ? { cut: true } : {});
+      revision += 1;
+    },
+    staleAll() {
+      for (const kind of hosted) states.set(kind, { ...states.get(kind), stale: true });
+      revision += 1;
+    },
+    stateOf(kind) {
+      const state = states.get(kind);
+      return state && Object.keys(state).length > 0 ? state : undefined;
+    },
+  };
+  STATES.set(graph, made);
+  graph.holdFromHost(made);
+  return made;
+}
+
+/** What a page may say of the window of one kind its host keeps: undefined where it is whole and fresh, or the kind is not one. */
+export function hostWindowStateOf(graph: object, kind: string): HostWindowState | undefined {
+  const held = (graph as { readonly heldFromHost?: HostHeld }).heldFromHost;
+  return held && "stateOf" in held ? (held as HostRecordsHeld).stateOf(kind) : undefined;
+}

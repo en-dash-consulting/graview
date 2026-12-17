@@ -34,7 +34,7 @@ const yours = {
 const refusedAsUnmarked = (findings: readonly { code: string; severity: string }[]) => findings.some((f) => f.code === "host-kind-not-system" && f.severity === "error");
 
 describe("a declaration that keeps a kind in the host", () => {
-  const system = systemDeclaration({ manifest: manifestFixed, hashes: [declarationHash(yours)] });
+  const system = systemDeclaration({ manifest: manifestFixed, hashes: [declarationHash(yours)], app: "app_yours" });
 
   it("is refused by every door that is not handed its host's mark", () => {
     const compiled = compileDocument(yours);
@@ -63,9 +63,9 @@ describe("a declaration that keeps a kind in the host", () => {
       structuredClone(system),
     ];
     for (const one of forged) {
-      expect(compileDocument(yours, { system: one }).ok).toBe(false);
-      expect(refusedAsUnmarked(compileDocument(yours, { system: one }).findings)).toBe(true);
-      expect(refusedAsUnmarked(compileDocumentWithoutCheck(yours, { system: one }).findings)).toBe(true);
+      expect(compileDocument(yours, { system: one, app: "app_yours" }).ok).toBe(false);
+      expect(refusedAsUnmarked(compileDocument(yours, { system: one, app: "app_yours" }).findings)).toBe(true);
+      expect(refusedAsUnmarked(compileDocumentWithoutCheck(yours, { system: one, app: "app_yours" }).findings)).toBe(true);
     }
     // Options read from a request: whatever it says, it is data.
     const fromARequest = JSON.parse(JSON.stringify({ system: { manifest: manifestFixed, hashes: [declarationHash(yours)] } }));
@@ -73,12 +73,12 @@ describe("a declaration that keeps a kind in the host", () => {
   });
 
   it("compiles with its host's mark, and makes the one app a host may be handed", () => {
-    const compiled = compileDocument(yours, { system });
+    const compiled = compileDocument(yours, { system, app: "app_yours" });
     expect(compiled.ok, JSON.stringify(compiled.findings)).toBe(true);
     if (!compiled.ok) return;
     expect(compiledAsItsHostsOwn(compiled.app)).toBe(true);
     expect(checkApp(compiled.app).findings.filter((f) => f.code === "host-kind-not-system")).toEqual([]);
-    const unchecked = compileDocumentWithoutCheck(yours, { system });
+    const unchecked = compileDocumentWithoutCheck(yours, { system, app: "app_yours" });
     expect(unchecked.ok && compiledAsItsHostsOwn(unchecked.app)).toBe(true);
 
     // The same app built again from its compiled data — as a page builds it — is not one: the mark does not travel.
@@ -96,7 +96,7 @@ describe("a declaration that keeps a kind in the host", () => {
     expect(edited.ok).toBe(true);
     if (!edited.ok) return;
     expect(refusedAsUnmarked(compileDocument(edited.document).findings)).toBe(true);
-    const marked = compileDocument(edited.document, { system });
+    const marked = compileDocument(edited.document, { system, app: "app_yours" });
     expect(marked.ok).toBe(false);
     expect(marked.findings.map((f) => f.code)).toContain("system-declaration-changed");
   });
@@ -106,14 +106,14 @@ describe("a declaration that keeps a kind in the host", () => {
     const plain = instantiateTemplate(template);
     expect(plain.ok).toBe(false);
     expect(refusedAsUnmarked(plain.ok ? [] : plain.findings)).toBe(true);
-    const marked = instantiateTemplate(template, {}, { system });
+    const marked = instantiateTemplate(template, {}, { system, app: "app_yours" });
     expect(marked.ok).toBe(false);
     expect(refusedAsUnmarked(marked.ok ? [] : marked.findings)).toBe(true);
     expect(refusedAsUnmarked(templateFindings(template))).toBe(true);
   });
 
   it("is refused written in code: a kind or an act that says host on an app no mark compiled", () => {
-    const compiled = compileDocument(yours, { system });
+    const compiled = compileDocument(yours, { system, app: "app_yours" });
     if (!compiled.ok) throw new Error("compiles with its mark");
     const inCode = { ...compiled.app };
     const said = checkApp(inCode as never).findings.filter((f) => f.code === "host-kind-not-system").map((f) => f.where);
@@ -121,8 +121,8 @@ describe("a declaration that keeps a kind in the host", () => {
   });
 
   it("holds a manifest that says no type for a field to no promise at all", () => {
-    expect(() => systemDeclaration({ manifest, hashes: [declarationHash(yours)] })).toThrow(/type/);
-    expect(() => systemDeclaration({ manifest: manifestFixed, hashes: [] })).toThrow(/hashes/);
-    expect(() => systemDeclaration({ manifest: manifestFixed, hashes: ["not a hash"] })).toThrow(/hashes/);
+    expect(() => systemDeclaration({ manifest, hashes: [declarationHash(yours)], app: "app_yours" })).toThrow(/type/);
+    expect(() => systemDeclaration({ manifest: manifestFixed, hashes: [], app: "app_yours" })).toThrow(/hashes/);
+    expect(() => systemDeclaration({ manifest: manifestFixed, hashes: ["not a hash"], app: "app_yours" })).toThrow(/hashes/);
   });
 });

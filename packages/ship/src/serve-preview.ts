@@ -6,6 +6,7 @@ import { editDocument, upgradeDocument } from "@graview/core/document";
 import { formVisitor } from "@graview/core/forms";
 import { randomUUID } from "node:crypto";
 import { compileDocument } from "@graview/core/check";
+import type { KindHost, SystemDeclaration } from "@graview/core/host";
 import { sayFindings, serializeCompiled } from "@graview/core/compiled";
 import { runConnections, type RunConnectionsOptions, type RunningConnections } from "./connections.js";
 import { readEnvFile } from "./connections-file.js";
@@ -69,6 +70,14 @@ export interface PreviewOptions {
   readonly trustSeatHeaders?: boolean;
   /** The universe's in-app end, answering `POST /graview/universe` as the asking seat (`HandlerOptions.universe`). */
   readonly universe?: UniverseAnswerer;
+  /**
+   * THE HOST OF THE KINDS ITS DECLARATION KEEPS THERE (Graview HQ
+   * feature:f-host-backed-kinds), in code: the document is compiled under
+   * the host's mark as the app `app` is its host's id for — refused unless
+   * the mark was made for that app — and its pages read those records as
+   * their seat (`HandlerOptions.kindHost`).
+   */
+  readonly kindHost?: { readonly host: KindHost; readonly system: SystemDeclaration; readonly app: string; readonly name?: string };
   /** Which records of other apps an act may link, as `graview` says from the local hub's registry (`HandlerOptions.refusesLinkTo`). */
   readonly refusesLinkTo?: StoreOptions<AnySchema>["refusesLinkTo"];
   /**
@@ -204,7 +213,8 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
   }
   const code = options.code;
   if ((code === undefined) === (options.document === undefined)) throw new Error("A preview is of a declaration document or of an app in code: hand it one of them.");
-  const compiled = code ? undefined : compileDocument(options.document);
+  const marked = options.kindHost ? { system: options.kindHost.system, app: options.kindHost.app } : {};
+  const compiled = code ? undefined : compileDocument(options.document, marked);
   if (compiled && !compiled.ok) throw new Error(`The document does not compile:\n${sayFindings(compiled.findings)}`);
   const app = code ? code.app : (compiled!.app as GraviewApp<AnySchema>);
   const principal = options.principal ?? previewPrincipal(code ? code.app : options.document);
@@ -222,7 +232,7 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
   const write = (edits: readonly unknown[]) => {
     const edited = editDocument(document as never, edits);
     if (!edited.ok) throw new Error(edited.findings.map((finding) => finding.message).join(" "));
-    const next = compileDocument(edited.document);
+    const next = compileDocument(edited.document, marked);
     if (!next.ok) throw new Error(sayFindings(next.findings));
     document = edited.document;
     handed = JSON.stringify({ document, compiled: serializeCompiled(next), principal, ...drafted });
@@ -392,6 +402,7 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
     app: app as never,
     adapter: (options.adapter ?? createMemoryAdapter()) as never,
     ...(options.universe ? { universe: options.universe } : {}),
+    ...(options.kindHost ? { kindHost: options.kindHost.host, ...(options.kindHost.name ? { kindHostName: options.kindHost.name } : {}) } : {}),
     ...(options.refusesLinkTo ? { refusesLinkTo: options.refusesLinkTo } : {}),
     ...(options.seed ? { seed: options.seed } : {}),
     ...(options.openTail !== undefined ? { openTail: options.openTail } : {}),

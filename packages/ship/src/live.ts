@@ -1,7 +1,7 @@
 import type { ServedStops } from "@graview/core/tidying";
 import type { Cursor } from "./cursor.js";
 import type { GraphSnapshot } from "./snapshot.js";
-import { WIRE_PROTOCOL, type FieldConflict, type FieldRevision, type Lineage, type MutationCall, type Operation, type Presence, type Principal, type RefusalReason, type TalkOptions } from "@graview/core";
+import { WIRE_PROTOCOL, type FieldConflict, type FieldRevision, type HostWindowPart, type Lineage, type MutationCall, type Operation, type Presence, type Principal, type RefusalReason, type TalkOptions } from "@graview/core";
 export { REFUSAL_REASONS } from "@graview/core";
 export type { RefusalReason, WireRefusal } from "@graview/core";
 
@@ -208,6 +208,16 @@ export type LiveServerMessage =
    * know it ignores it, and backs off on `unavailable` as before.
    */
   | { readonly t: "held"; readonly sentence: string | null }
+  /**
+   * THE HOST'S RECORDS OF ONE KIND, AS THIS SOCKET'S SEAT IS SERVED THEM
+   * (Graview HQ feature:f-host-backed-kinds): sent after the welcome, never
+   * inside it, and again when the host says something changed or the window
+   * is read again. `whole`: in place of what the client held of the kind;
+   * else the records read again and those `gone`. `cut`: the host has more
+   * than the window holds. `unreached`: the host could not be read for the
+   * kind, in a sentence. A client before it ignores it.
+   */
+  | ({ readonly t: "host" } & HostWindowPart)
   /**
    * THIS SERVER NO LONGER SERVES THE CLIENT'S PROTOCOL (FR-44). `protocol`
    * is the lowest it serves. Said in answer to `hello`, and nothing

@@ -165,6 +165,15 @@ export function checkUndo(
   }
 
   /*
+   * NOT ONE OF THE HOST'S ACTS (Graview HQ feature:f-host-backed-kinds). It
+   * changed records the host keeps, which this app never held: what it did
+   * is the host's to take back, by an act of its own where it has one.
+   */
+  if (ops.some((op) => op.hostActed !== undefined)) {
+    return { ok: false, ops, blockedBy: [], includeBatches: [], message: "This changed records kept outside this app, which it can't take back here." };
+  }
+
+  /*
    * NOT A PUBLISH WHOSE PREDECESSOR IS BEHIND THE UNDO HORIZON (Roadmap
    * f-publishing-lifecycle, FR-23): said by `@graview/core/publishing`,
    * loaded wherever a store of an app that publishes is served.

@@ -823,6 +823,9 @@ function without(schema: JsonSchema, kept: ReadonlySet<string>): JsonSchema {
   return { ...schema, properties, ...(schema["required"] ? { required } : {}) };
 }
 
+/** What a tool for one of the host's acts says beside what it does. */
+export const HOST_ACT_SAID = "It changes records kept outside this app, and cannot be undone here.";
+
 /**
  * One act as the tool a model is offered: its schema, its title and what
  * it does — without an argument that writes a field the seat's sight never
@@ -837,7 +840,10 @@ function actTool(mutation: AnyMutationDefinition, name: string, kept: ReadonlySe
   // An act that cannot run without an argument this seat is never shown is no tool of its: the store refuses it whatever it is handed (Graview HQ feature:f-sights-say-a-control-plane).
   if (((input as { readonly required?: readonly string[] }).required ?? []).some((name) => kept.has(name))) return undefined;
   const title = actTitle(mutation);
-  const description = tool.nodeRefs.length > 0 ? `${tool.description}${/[.!?]$/.test(tool.description) ? "" : "."} ${BY_NAME}` : tool.description;
+  const said = tool.nodeRefs.length > 0 ? `${tool.description}${/[.!?]$/.test(tool.description) ? "" : "."} ${BY_NAME}` : tool.description;
+  // One of the host's acts changes what the host keeps, which no undo here takes back (Graview HQ feature:f-host-backed-kinds).
+  const hosts = (mutation as { readonly host?: string }).host !== undefined;
+  const description = hosts ? `${said}${/[.!?]$/.test(said) ? "" : "."} ${HOST_ACT_SAID}` : said;
   return {
     name,
     title,

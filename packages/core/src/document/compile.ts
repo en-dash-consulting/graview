@@ -118,11 +118,14 @@ export interface CompileOptions {
    * read from a request or a file is one.
    */
   readonly system?: SystemDeclaration;
+  /** The host's own id for the app compiled, which its mark must have been made for (`SystemDeclaration.app`). */
+  readonly app?: string;
 }
 
-/** What reading a document is told: the host's mark, where the host gives one. */
+/** What reading a document is told: the host's mark, where the host gives one, and the app it is read for. */
 export interface ReadOptions {
   readonly system?: SystemDeclaration;
+  readonly app?: string;
 }
 
 const BUILTIN_REFS = new Set(["subject", "now", "today", "me"]);
@@ -214,11 +217,14 @@ export function readByName(raw: unknown, options: ReadOptions = {}): { readonly 
   const document = namedByName(parsed.data);
   const hosted = hostKeysOf(document);
   if (hosted.length === 0) return { document, findings: validate(document) };
-  const judged = keptInTheHost(given, document, hosted, options.system);
+  const judged = keptInTheHost(given, document, hosted, options.system, options.app);
   // Refused, the document is not handed back at all: no door may go on with what it says.
   if ("refused" in judged) return { findings: judged.refused };
   return { document, findings: [...validate(document), ...judged.findings] };
 }
+
+/** What a compile hands reading: the host's mark and the app it compiles for, where it was given them. */
+export const markedFor = (options: ReadOptions): ReadOptions => (options.system ? { system: options.system, ...(options.app !== undefined ? { app: options.app } : {}) } : {});
 
 /*
  * A KIND KEPT IN THE HOST IS DECLARED ONLY BY A DECLARATION ITS HOST MARKED
@@ -226,9 +232,9 @@ export function readByName(raw: unknown, options: ReadOptions = {}): { readonly 
  * mark, every `host` and `by` is refused; with it, the document must be one
  * of those the mark names, exactly, or it is refused as changed.
  */
-function keptInTheHost(raw: unknown, document: GraviewDocument, paths: readonly string[], system: SystemDeclaration | undefined): { readonly refused: readonly Finding[] } | { readonly findings: readonly Finding[] } {
-  // The mark judges what it covers, and holds the declaration to its host's manifest: kept with the mark, never on a page.
-  const judged = judgedUnder(system, raw, document);
+function keptInTheHost(raw: unknown, document: GraviewDocument, paths: readonly string[], system: SystemDeclaration | undefined, app: string | undefined): { readonly refused: readonly Finding[] } | { readonly findings: readonly Finding[] } {
+  // The mark judges what it covers, for which app, and holds the declaration to its host's manifest: kept with the mark, never on a page.
+  const judged = judgedUnder(system, raw, document, app);
   if (judged) return judged;
   return { refused: paths.map((path) => error("host-kind-not-system", path, "only a declaration its host marked as its own can keep records in the host; this one is not marked", "keep these records in the app: drop host (and by on its acts)")) };
 }
@@ -725,7 +731,7 @@ function argsOf(act: ActSpec, effects: readonly ActEffect[], document: GraviewDo
  * calls only this does not carry it (FR-57).
  */
 export function compileDocumentWithoutCheck(raw: unknown, options: CompileOptions = {}): CompiledDocument | RefusedDocument {
-  const read = readByName(raw, options.system ? { system: options.system } : {});
+  const read = readByName(raw, markedFor(options));
   if (!read.document || hasErrors(read.findings)) return { ok: false, findings: read.findings };
   const document = read.document;
   const findings: Finding[] = [...read.findings];
