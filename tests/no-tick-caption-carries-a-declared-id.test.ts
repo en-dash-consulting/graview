@@ -1,6 +1,9 @@
 import { createSchema, defineNode, Store, z } from "@graview/core";
 import { tickDetails, ticksOf } from "@graview/core/history";
 import { applySteps, sayStep, type MigrationStep } from "@graview/ship";
+import { PagesApp } from "@graview/pages";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error — a plain .mjs module, without types.
 import { mintedIds, namesOf } from "../scripts/lib/watch.mjs";
@@ -12,6 +15,8 @@ import { mintedIds, namesOf } from "../scripts/lib/watch.mjs";
  * for 66 records; its caption and its details are judged here by the
  * watch's own names — the declaration's kinds, keys and acts, and a
  * record's minted id — whether the log was written before this or after.
+ * The pages face's lists of what happened (a home's Recently, a record's
+ * "What has happened") are judged the same way.
  */
 const fields = z.object({ name: z.string(), reactTaxForms: z.number().optional(), reactForms: z.number().optional() });
 const display = { labels: { reactTaxForms: "Tax form classes", reactForms: "Form classes not ready" } };
@@ -51,5 +56,38 @@ describe("a tick's caption and details", () => {
     const shown = idsShown(store as never, sayStep(steps[0]!));
     expect(shown).toContain("trunk-tenant:county0");
     expect(shown).toContain("reactTaxForms");
+  });
+});
+
+/** The rows of a section the page drew, as text. */
+const rowsOf = (html: string, testId: string): string[] => {
+  const section = html.match(new RegExp(`<section[^>]*data-testid="${testId}"[^>]*>[\\s\\S]*?</section>`))?.[0] ?? "";
+  return [...section.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)].map((row) => row[1]!.replace(/<[^>]+>/g, "").replace(/&#x27;|&quot;|&amp;/g, " "));
+};
+
+describe("the pages face's lists of what happened, over a sync an old log kept", () => {
+  const old = `seed sync: ${steps.map((step) => sayStep(step)).join("; ")}`;
+  const synced = () => {
+    const store = new Store({ schema, snapshot: { nodes, edges: [] } as never });
+    applySteps(store, steps, { intent: old });
+    return store;
+  };
+  const principal = { kind: "human" as const };
+
+  it("say it in one line with no declared id on a home's Recently", () => {
+    const store = synced();
+    const rows = rowsOf(renderToStaticMarkup(createElement(PagesApp, { context: { store: store as never, principal }, initialPath: "/" })), "recently");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatch(/^Changed 52 tenants and 14 migration branches — /);
+    expect(idsShown(store as never, rows[0]!)).toEqual([]);
+  });
+
+  it("say it in one line with no declared id on a record's history", () => {
+    const store = synced();
+    const html = renderToStaticMarkup(createElement(PagesApp, { context: { store: store as never, principal }, initialPath: "/trunk-tenant/trunk-tenant:county0" }));
+    const rows = rowsOf(html, "record-history");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatch(/^Changed 52 tenants and 14 migration branches/);
+    expect(idsShown(store as never, rows[0]!)).toEqual([]);
   });
 });
