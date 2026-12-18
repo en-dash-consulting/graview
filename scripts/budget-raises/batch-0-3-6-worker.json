@@ -1,0 +1,5 @@
+{
+  "budget": "Cloud's worker",
+  "bytes": 14100,
+  "note": "Raised with the 0.3.6 batch (2026-12-18): a change said in one line with no ids, on the pages face too (#994, #995), a request named by the credential it came in on (#996), and security and reliability fixes. Measured on the batch: 14,010 B over its budget, held to 14,100. Measured at 3,429,117 B against 3,415,107 B."
+}

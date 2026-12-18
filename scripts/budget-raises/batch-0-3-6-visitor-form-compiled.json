@@ -1,0 +1,6 @@
+{
+  "budget": "a visitor's form handed a compiled app",
+  "minified": 1800,
+  "gzipped": 500,
+  "note": "Raised with the 0.3.6 batch (2026-12-18): a change said in one line with no ids, on the pages face too (#994, #995), a request named by the credential it came in on (#996), and security and reliability fixes. Measured on the batch: 1,798 / 459 B over its budget, held to 1,800 / 500. Measured at 435,796 / 156,403 B against 433,998 / 155,944 B."
+}

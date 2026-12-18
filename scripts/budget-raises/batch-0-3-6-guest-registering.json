@@ -1,0 +1,6 @@
+{
+  "budget": "the guest host, registering a worker view",
+  "minified": 200,
+  "gzipped": 100,
+  "note": "Raised with the 0.3.6 batch (2026-12-18): a change said in one line with no ids, on the pages face too (#994, #995), a request named by the credential it came in on (#996), and security and reliability fixes. Measured on the batch: 164 / 52 B over its budget, held to 200 / 100. Measured at 112,899 / 45,774 B against 112,735 / 45,722 B."
+}

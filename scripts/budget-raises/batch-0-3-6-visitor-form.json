@@ -1,0 +1,6 @@
+{
+  "budget": "a visitor's form alone",
+  "minified": 1400,
+  "gzipped": 400,
+  "note": "Raised with the 0.3.6 batch (2026-12-18): a change said in one line with no ids, on the pages face too (#994, #995), a request named by the credential it came in on (#996), and security and reliability fixes. Measured on the batch: 1,355 / 329 B over its budget, held to 1,400 / 400. Measured at 338,326 / 120,175 B against 336,971 / 119,846 B."
+}
