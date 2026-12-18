@@ -342,9 +342,8 @@ export interface FrameOptions<S extends AnySchema = AnySchema> {
   readonly barActions?: readonly BarAction[];
   /**
    * THE ONE MENU AS THE HOST FILLS IT (Graview HQ feature:f-one-menu-as-drawn):
-   * a card opened from the person's indicator at the bar's top right — the
-   * Graview symbol, shortened, its tile holding `avatar` or the person's
-   * initials. The app's part, headed by the app's mark and name with the
+   * a card opened from the person's indicator at the bar's top right — a
+   * tile holding `avatar` or the person's initials, and a dot under it. The app's part, headed by the app's mark and name with the
    * person in the corner, is a grid of short
    * items — the framework's own (the scene and the pages, History, Chat,
    * Notifications, Display, the keeper's ways in) and the host's `app`

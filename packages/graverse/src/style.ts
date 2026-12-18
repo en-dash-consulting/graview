@@ -32,7 +32,7 @@ background:radial-gradient(120% 90% at 55% 40%,#0d111d 0%,#070910 55%,#030408 10
 .gv-lb:hover,.gv-lb.on{color:#fff}
 .gv-veil{position:absolute;inset:0 auto 0 0;width:420px;pointer-events:none;background:linear-gradient(90deg,rgba(5,7,12,.92) 0%,rgba(5,7,12,.78) 62%,rgba(5,7,12,0) 100%)}
 .gv-you{position:absolute;top:10px;right:16px}
-.gv-person{pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;height:40px;padding:0 4px;border:0;border-radius:10px;background:none;color:var(--gv-ink);line-height:0;cursor:pointer;text-decoration:none}
+.gv-person{pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:44px;height:44px;padding:0 4px;border:0;border-radius:10px;background:none;color:var(--gv-ink);line-height:0;cursor:pointer;text-decoration:none}
 span.gv-person{cursor:default}
 .gv-person:is(:hover,:focus-visible){background:rgba(255,255,255,.08)}
 .gv-top{position:absolute;top:18px;left:24px;right:96px;display:flex;align-items:baseline;gap:20px;pointer-events:none;min-width:0}

@@ -337,12 +337,12 @@ describe("the Graverse page's outline", () => {
 
 /*
  * THE PERSON'S INDICATOR, FREE-STANDING AT THE TOP RIGHT (Graview HQ
- * feature:f-one-menu-as-drawn): the same shortened Graview symbol every
+ * feature:f-one-menu-as-drawn): the same indicator (a tile and a dot, shape B) every
  * app's bar opens its menu with, its tile holding the person the host names,
- * pressed as the host says; with no host, the symbol alone.
+ * pressed as the host says; with no host, the tile empty.
  */
 describe("the Graverse page stands the person's indicator at its top right", () => {
-  it("draws the symbol alone, with an empty tile, on the local hub", async () => {
+  it("draws the indicator alone, with an empty tile, on the local hub", async () => {
     const { client } = fakeHost([app(1)]);
     const root = await mount({ client });
     const indicator = root.querySelector<HTMLElement>("[data-testid=person-indicator]")!;
@@ -358,7 +358,7 @@ describe("the Graverse page stands the person's indicator at its top right", () 
     const root = await mount({ client, person: { name: "Nora Quinn", onOpen: (at) => opened.push(at) } });
     const indicator = root.querySelector<HTMLButtonElement>("button[data-testid=person-indicator]")!;
     expect(indicator.getAttribute("aria-label")).toBe("Nora Quinn — menu");
-    expect(indicator.querySelector("svg text")?.textContent).toBe("N"); // One initial at a bar's size, drawn to be read.
+    expect(indicator.querySelector("svg text")?.textContent).toBe("NQ"); // Both initials, as the bar's indicator holds them.
     indicator.click();
     expect(opened).toEqual([indicator]);
     mounted?.destroy();
