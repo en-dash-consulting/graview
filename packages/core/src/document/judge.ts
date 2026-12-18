@@ -2,7 +2,7 @@ import { isTouchedField, TOUCHED_FIELDS } from "../graph/touched.js";
 import { namesReadingTouched, readsTouchedThrough } from "../graph/touched-reads.js";
 import { derivedActOf } from "../mutations/derived-names.js";
 import { isBindingAct } from "../binding-served.js";
-import { linkedEdges, localEdges } from "../schema/linked.js";
+import { hostedKindsOf, linkedEdges, localEdges } from "../schema/linked.js";
 import { documentRelationActOf } from "./relation-acts.js";
 import { didYouMeanAct } from "./act-spellings.js";
 import { analyzeExpr } from "./expr/analyze.js";
@@ -42,9 +42,10 @@ export function judgeDocument(document: GraviewDocument): Finding[] {
   const kinds = new Set(Object.keys(document.kinds));
   const acts = document.acts ?? {};
   const roles = new Set(document.roles ?? []);
-  const relations = new Set(Object.values(document.kinds).flatMap((spec) => Object.keys(localEdges(spec.edges))));
-  // Relations to other apps' kinds (FR-171): kept on the record that links, set by its edit, walked by name.
-  const linkedHere = (kind: string, name: string) => linkedEdges(document.kinds[kind]?.edges).has(name);
+  const hosted = hostedKindsOf(document);
+  const relations = new Set(Object.entries(document.kinds).flatMap(([kind, spec]) => Object.keys(localEdges(spec.edges, hosted, kind))));
+  // Relations to other apps' kinds (FR-171), and to kinds the host keeps: kept on the record that links, set by its edit, walked by name.
+  const linkedHere = (kind: string, name: string) => linkedEdges(document.kinds[kind]?.edges, hosted, kind).has(name);
   const linkedAnywhere = (name: string) => Object.keys(document.kinds).some((kind) => linkedHere(kind, name));
   const parsed = <T>(parse: () => T): T | undefined => {
     try {

@@ -36,6 +36,8 @@ import {
   isAnyRecordRelation,
   linkedRefsOf,
   linkedRelations,
+  hostLinkedRecords,
+  isHostRelation,
   linkedValueIn,
   parseLinkedTarget,
   nameOfAuthor,
@@ -301,7 +303,7 @@ const linkedAnswer = (record: LinkedRecord, relation: LinkedRelation) => ({
 });
 
 /** `find_linked`: another app's records, found or read through the host, as this seat (FR-171). */
-async function findLinked(seen: Store<AnySchema>, principal: Principal, args: Record<string, unknown>, host: LinkedRecords | undefined): Promise<ToolResult<AnySchema>> {
+async function findLinked(seen: Store<AnySchema>, principal: Principal, args: Record<string, unknown>, outer: LinkedRecords | undefined): Promise<ToolResult<AnySchema>> {
   const asked = String(args["relation"] ?? "");
   const [kindAsked, nameAsked] = asked.includes(".") ? (asked.split(".", 2) as [string, string]) : [undefined, asked];
   const every = seen.schema.definitions.flatMap((definition) => [...linkedRelations(definition)].map(([name, relation]) => ({ kind: definition.kind, name, relation })));
@@ -312,6 +314,8 @@ async function findLinked(seen: Store<AnySchema>, principal: Principal, args: Re
   }
   const { kind, name, relation } = found[0]!;
   const any = isAnyRecordRelation(relation);
+  // A link to a record the app's host keeps is read from what this seat was served of it, and never asked of the reader of other apps (Graview HQ feature:f-host-backed-kinds).
+  const host = isHostRelation(relation) ? hostLinkedRecords(seen as never, undefined) : outer;
   if (!host) return { ok: false, error: `This seat cannot read ${any ? "other apps" : relation.address}: its host reads no other app's records. Nothing was changed.` };
   // Who the seat acts for goes with it: the far app judges an agent as the person it sits with, as this one does.
   const viewer = { kind: principal.kind, ...(principal.id === undefined ? {} : { id: principal.id }), ...(principal.roles ? { roles: principal.roles } : {}), ...(principal.onBehalfOf ? { onBehalfOf: principal.onBehalfOf } : {}), ...(principal.boundBy ? { boundBy: principal.boundBy } : {}) };
@@ -323,7 +327,7 @@ async function findLinked(seen: Store<AnySchema>, principal: Principal, args: Re
     const answers = await Promise.all(refs.map((ref) => Promise.resolve().then(() => host.resolve(ref, viewer)).catch(() => null)));
     return {
       ok: true,
-      data: { relation: `${kind}.${name}`, app: any ? "any app" : relation.address, records: answers.map((answer, at) => (answer === null ? { value: linkedValueIn(relation, refs[at]!), missing: true } : "denied" in answer ? { denied: true, said: "linked record (no access)" } : linkedAnswer(answer, relation))) },
+      data: { relation: `${kind}.${name}`, app: any ? "any app" : relation.host ? "the app's host" : relation.address, records: answers.map((answer, at) => (answer === null ? { value: linkedValueIn(relation, refs[at]!), missing: true } : "denied" in answer ? { denied: true, said: "linked record (no access)" } : linkedAnswer(answer, relation))) },
       reads: [of],
     };
   }
@@ -335,8 +339,8 @@ async function findLinked(seen: Store<AnySchema>, principal: Principal, args: Re
   const answer = await Promise.resolve()
     .then(() => host.find({ address, kinds: target.kind === undefined ? relation.kinds : [target.kind], query: String(args["query"] ?? ""), limit }, viewer))
     .catch(() => [] as const);
-  if (!Array.isArray(answer)) return { ok: true, data: { relation: `${kind}.${name}`, app: address, denied: true, said: "linked record (no access)" } };
-  return { ok: true, data: { relation: `${kind}.${name}`, app: address, records: answer.map((record) => linkedAnswer(record, relation)), link: `edit-${kind} with ${name} set to a record's value` } };
+  if (!Array.isArray(answer)) return { ok: true, data: { relation: `${kind}.${name}`, app: relation.host ? "the app's host" : address, denied: true, said: "linked record (no access)" } };
+  return { ok: true, data: { relation: `${kind}.${name}`, app: relation.host ? "the app's host" : address, records: answer.map((record) => linkedAnswer(record, relation)), link: `edit-${kind} with ${name} set to a record's value` } };
 }
 
 /** The `add-view` edit `keep_lens` hands the host. */

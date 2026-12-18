@@ -255,7 +255,7 @@ export function LinkedPicker({ relation, value, onChange, onCancel, label }: Lin
   if (!host) {
     return (
       <span data-graview-linked-picker="" data-graview-linked-state="no-host" style={MUTED}>
-        This page cannot read {any ? "other apps" : relation.address}, so nothing there can be linked here.
+        This page cannot read {any ? "other apps" : relation.host ? "those records" : relation.address}, so nothing there can be linked here.
       </span>
     );
   }

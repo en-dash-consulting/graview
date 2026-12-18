@@ -23,3 +23,4 @@ export { hostKindsOf } from "./host/declared.js";
 export { hostKindFindings, type HostKindCheck } from "./host/findings.js";
 export { bindKindHost, readHostWindow, servedHostRecord, HOST_DEADLINE_MS, HOST_REREAD_MS, type HostBinding } from "./host/window.js";
 export { actOnHost, hostActorOf, HostBusy, HostUnreached, isHostAct, type HostActDone } from "./host/act.js";
+export { hostLinkJudge, HOST_LINK_NOT_SERVED } from "./host/links.js";

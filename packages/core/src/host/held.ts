@@ -2,6 +2,8 @@ import type { Graph } from "../graph/graph.js";
 import type { HostHeld } from "../graph/host-held.js";
 import type { GraphNodeBase } from "../graph/types.js";
 import type { AnySchema } from "../schema/schema.js";
+import { labelOf } from "../schema/define-node.js";
+import { HOST_ADDRESS, isHostRef, type LinkedRecordAnswer, type LinkedRecordRef, type LinkedRecords } from "../schema/linked.js";
 import type { HostRecord } from "./types.js";
 
 /*
@@ -118,4 +120,67 @@ export function holdHostRecords<S extends AnySchema>(graph: Graph<S>, kinds: Ite
 export function hostWindowStateOf(graph: object, kind: string): HostWindowState | undefined {
   const held = (graph as { readonly heldFromHost?: HostHeld }).heldFromHost;
   return held && "stateOf" in held ? (held as HostRecordsHeld).stateOf(kind) : undefined;
+}
+
+/** A store as a page reads the host's records through it: its schema and its graph. */
+interface HostReading {
+  readonly schema: AnySchema;
+  readonly graph: object & { getNode(id: string): unknown };
+}
+
+/** A page's reader of linked records that answers a link to the host's records at once, from the window (`answerNow`), and asks `outer` of the rest. */
+export interface HostLinkedRecords extends LinkedRecords {
+  /** A link to the host's records, answered from the window as it is now: never kept, so read again on every draw. */
+  answerNow(ref: LinkedRecordRef): LinkedRecordAnswer;
+}
+
+/** The most records a link's picker lists from the window at once. */
+const PICKED_MOST = 50;
+
+/**
+ * THE HOST'S RECORDS A LINK ON A PAGE NAMES, READ FROM WHAT THE SEAT WAS
+ * SERVED (Graview HQ feature:f-host-backed-kinds). A record kept here may
+ * link a record its host keeps (`isHostRef`); what that record is, is the
+ * seat's own window's to say — its label and the fields it was served —
+ * and nothing else's: a record the window does not hold reads "no access",
+ * whether it is gone, never was, or is somebody else's, and one whose kind
+ * the host could not be reached for, or whose window was cut at the most,
+ * reads as not read. Every other link is
+ * the host's `outer` reader's, as before; a link to the host's records is
+ * never asked of it. Read at once, never kept, so a record that leaves the
+ * window is gone from every link to it on the next read.
+ */
+export function hostLinkedRecords(store: HostReading, outer: LinkedRecords | undefined): HostLinkedRecords {
+  const held = () => (store.graph as { readonly heldFromHost?: HostHeld }).heldFromHost;
+  const answer = (ref: LinkedRecordRef): LinkedRecordAnswer => {
+    const holding = held();
+    if (!holding?.kinds.has(ref.kind)) return { denied: true };
+    const node = holding.getNode(ref.id) as (GraphNodeBase & Record<string, unknown>) | undefined;
+    if (!node || node.kind !== ref.kind) {
+      // Not reached, or cut at the most: the record may be one the seat is served past it, so it is not read rather than said to be no one's.
+      const state = hostWindowStateOf(store.graph, ref.kind);
+      return state?.unreached !== undefined || state?.cut ? null : { denied: true };
+    }
+    const { id: _id, kind: _kind, ...fields } = node;
+    return { address: HOST_ADDRESS, kind: ref.kind, id: ref.id, label: labelOf(store.schema.tryDefinition(ref.kind) as never, node as never), fields };
+  };
+  return {
+    answerNow: answer,
+    resolve: (ref, viewer) => (isHostRef(ref) ? Promise.resolve(answer(ref)) : outer ? outer.resolve(ref, viewer) : Promise.resolve(null)),
+    find(search, viewer) {
+      if (search.address !== HOST_ADDRESS) return outer ? outer.find(search, viewer) : Promise.resolve([]);
+      const holding = held();
+      const words = search.query.trim().toLowerCase();
+      const found = search.kinds
+        .filter((kind) => holding?.kinds.has(kind))
+        .flatMap((kind) => holding!.nodesOfKind(kind))
+        .flatMap((node) => {
+          const one = answer({ address: HOST_ADDRESS, kind: node.kind, id: node.id });
+          return one && !("denied" in one) && (words.length === 0 || one.label.toLowerCase().includes(words)) ? [one] : [];
+        });
+      return Promise.resolve(found.slice(0, Math.max(0, Math.min(search.limit, PICKED_MOST))));
+    },
+    ...(outer?.walk ? { walk: (walk: Parameters<NonNullable<LinkedRecords["walk"]>>[0], viewer: Parameters<NonNullable<LinkedRecords["walk"]>>[1]) => (isHostRef(walk.from) ? Promise.resolve(null) : outer.walk!(walk, viewer)) } : {}),
+    ...(outer?.open ? { open: (ref: LinkedRecordRef, viewer: Parameters<NonNullable<LinkedRecords["open"]>>[1]) => (isHostRef(ref) ? undefined : outer.open!(ref, viewer)) } : {}),
+  };
 }

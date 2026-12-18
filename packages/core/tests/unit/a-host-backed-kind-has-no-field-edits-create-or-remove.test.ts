@@ -3,6 +3,7 @@ import { compileDocument } from "../../src/check.js";
 import { declarationHash, systemDeclaration } from "../../src/host.js";
 import { nodeJsonSchema } from "../../src/json-schema.js";
 import { deriveMutations } from "../../src/mutations/derive-edits.js";
+import { linkedRelations } from "../../src/schema/linked.js";
 import { Store } from "../../src/store.js";
 
 /*
@@ -41,7 +42,9 @@ describe("a host-backed kind", () => {
     const derived = deriveMutations(app.schema, app.mutations ?? []).map((m) => m.name);
     expect(derived.filter((name) => /(^|-)(app|workspace)s?($|-)/.test(name) && !name.endsWith("-pin") && !/-pin-/.test(name))).toEqual([]);
     expect(derived).toEqual(expect.arrayContaining(["edit-pin", "remove-pin"]));
-    expect(derived.some((name) => /pin/.test(name) && /app/.test(name))).toBe(true);
+    // The pin's link to an app is kept on the pin, set by its own edit: no act links it as a link of the graph.
+    expect(derived.some((name) => /pin/.test(name) && /app/.test(name))).toBe(false);
+    expect(linkedRelations(app.schema.tryDefinition("pin") as never).get("app")).toMatchObject({ kinds: ["app"], host: true });
   });
 
   it("offers a store only the host's act on it, said with who may run it", () => {

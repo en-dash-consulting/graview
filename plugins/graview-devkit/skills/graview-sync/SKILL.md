@@ -91,6 +91,13 @@ a sentence, where that system owns it. Storing and serving the app is
    `createStoreHandler({ ..., kindHost })`, your `KindHost` answering
    `read`, `find` and `act` as the seat it is handed; call
    `handler.hostChanged({ kind, ids? })` when your records change.
+   A kind the app keeps may link one of yours, `"edges": { "app": { "to":
+   ["app"] } }`: the record keeps only the far id (`app:a1`), linked only
+   where your `read` answers it for the seat linking it (one sentence
+   refuses another seat's record and one that never was), and a page reads
+   it from that seat's own records. Your kind linking the app's
+   (`host-kind-points-at-stored`), a relation to both (`host-kind-mixed`),
+   and a rule or a sight that reads the link stay refused.
 
 ## Then find out whether it worked
 
