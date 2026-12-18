@@ -703,6 +703,8 @@ async function opening<S extends AnySchema>(
     invariants: app.invariants ?? [],
     // Whose page this is: what it offers and judges is that seat's, never a host's.
     ...(options.principal ? { principal: options.principal } : {}),
+    // A link to a record the app's host keeps is judged by the server, which asks the host as this seat (Graview HQ feature:f-host-backed-kinds).
+    hostLinksJudgedByServer: true,
     ...(app.policy ? { policy: app.policy } : {}), ...(app.publishing ? { publishing: app.publishing } : {}), ...(app.tidying ? { tidying: app.tidying } : {}),
     ...(app.modules ? { modules: app.modules } : {}),
     ...(enabledModules ? { enabledModules } : {}),

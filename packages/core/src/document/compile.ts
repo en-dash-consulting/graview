@@ -27,7 +27,7 @@ import {
   type KindSpec,
   type ValueSpec,
 } from "./schema.js";
-import { linkedEdges, localEdges, reachesAnotherApp } from "../schema/linked.js";
+import { hostedKindsOf, linkedEdges, localEdges, reachesAnotherApp } from "../schema/linked.js";
 import type { TemplatePart } from "./template.js";
 import { parseTemplate, TemplateError } from "./template-parse.js";
 import { upgradeDocument } from "./upgrade.js";
@@ -252,9 +252,10 @@ interface EdgeInfo {
 
 function edgeIndex(document: GraviewDocument): Map<string, EdgeInfo> {
   const edges = new Map<string, EdgeInfo>();
+  const hosted = hostedKindsOf(document);
   for (const [kind, spec] of Object.entries(document.kinds)) {
-    // A relation to another app's kinds is kept on the record that links (FR-171): no link of this graph is one.
-    for (const [name, edge] of Object.entries(localEdges(spec.edges))) {
+    // A relation to another app's kinds is kept on the record that links (FR-171): no link of this graph is one. Nor is one to kinds the host keeps.
+    for (const [name, edge] of Object.entries(localEdges(spec.edges, hosted, kind))) {
       const prior = edges.get(name);
       edges.set(name, {
         name,
@@ -269,14 +270,15 @@ function edgeIndex(document: GraviewDocument): Map<string, EdgeInfo> {
 
 export function kindShapes(document: GraviewDocument): Map<string, KindShape> {
   const shapes = new Map<string, KindShape>();
+  const hosted = hostedKindsOf(document);
   for (const [kind, spec] of Object.entries(document.kinds)) {
     const computed = parsedComputed(spec);
-    const linked = linkedEdges(spec.edges);
+    const linked = linkedEdges(spec.edges, hosted, kind);
     // What cites each cited field (Roadmap f-field-cites-marker), which `uncited(…)` reads.
     const cites = new Map(Object.entries(spec.fields).flatMap(([name, field]) => (field.cites ? [[name, field.cites] as const] : [])));
     shapes.set(kind, {
       fields: new Set([...Object.keys(spec.fields), ...linked.keys(), ...TOUCHED_FIELDS]),
-      edges: new Map(Object.entries(localEdges(spec.edges)).map(([name, e]) => [name, e.cardinality ?? "many"])),
+      edges: new Map(Object.entries(localEdges(spec.edges, hosted, kind)).map(([name, e]) => [name, e.cardinality ?? "many"])),
       ...(computed ? { computed } : {}),
       ...(linked.size > 0 ? { linked } : {}),
       ...(cites.size > 0 ? { cites } : {}),
@@ -361,7 +363,7 @@ function validate(document: GraviewDocument): Finding[] {
   const acts = document.acts ?? {};
   const roles = new Set(document.roles ?? []);
   // Relations to other apps' kinds (FR-171): kept on the record that links, set by its edit, walked by name.
-  const linkedHere = (kind: string, name: string) => linkedEdges(document.kinds[kind]?.edges).has(name);
+  const linkedHere = (kind: string, name: string) => linkedEdges(document.kinds[kind]?.edges, hostedKindsOf(document), kind).has(name);
   const linkedAnywhere = (name: string) => Object.keys(document.kinds).some((kind) => linkedHere(kind, name));
 
   /*
@@ -691,7 +693,7 @@ function argsOf(act: ActSpec, effects: readonly ActEffect[], document: GraviewDo
       const relation = "connect" in effect ? effect.connect : effect.sever;
       const edge = edges.get(relation);
       // From the subject, the far end is what the subject's own kinds declare it reaches, not every declaring kind's targets.
-      const own = refName(effect.from) === "subject" && subjectKinds.length > 0 ? subjectKinds.map((kind) => localEdges(document.kinds[kind]?.edges)[relation]?.to) : [];
+      const own = refName(effect.from) === "subject" && subjectKinds.length > 0 ? subjectKinds.map((kind) => localEdges(document.kinds[kind]?.edges, hostedKindsOf(document), kind)[relation]?.to) : [];
       const reached = own.length > 0 && own.every(Boolean) ? (own.includes("*") ? "*" : [...new Set(own.flat() as string[])]) : undefined;
       for (const [end, value] of [["from", effect.from], ["to", effect.to]] as const) {
         const arg = refName(value);

@@ -1,4 +1,4 @@
-import { linkedEdges, reachesAnotherApp } from "../schema/linked.js";
+import { hostedKindsOf, linkedEdges, reachesAnotherApp } from "../schema/linked.js";
 import { analyzeExpr } from "./expr/analyze.js";
 import { parseExpr } from "./expr/parse.js";
 import { effectsOf } from "./compile.js";
@@ -17,7 +17,7 @@ import { linkedRelationFindings } from "./linked-relation-findings.js";
 /** What a document says of its relations to other apps that it cannot mean: in its relations, its acts and its rules. */
 export function linkedFindings(document: GraviewDocument): Finding[] {
   const findings: Finding[] = [];
-  const linkedHere = (kind: string, name: string) => linkedEdges(document.kinds[kind]?.edges).has(name);
+  const linkedHere = (kind: string, name: string) => linkedEdges(document.kinds[kind]?.edges, hostedKindsOf(document), kind).has(name);
   const linkedAnywhere = (name: string) => Object.keys(document.kinds).some((kind) => linkedHere(kind, name));
   const local = (name: string) => Object.values(document.kinds).some((spec) => spec.edges?.[name] !== undefined && !reachesAnotherApp(spec.edges[name]!));
   const written = (path: string, kind: string, name: string) => error("act-linked", path, `${kind}'s ${name} links a record in another app, and a declared act does not set it`, `let the derived edit change it ("edit-${kind}"), which picks a record there`);

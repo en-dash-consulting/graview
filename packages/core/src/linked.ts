@@ -42,7 +42,7 @@ import type { AnySchema } from "./schema/schema.js";
 import type { AnyNodeDefinition } from "./schema/types.js";
 import type { Principal } from "./permissions/types.js";
 import type { Operation } from "./ops/types.js";
-import { isAnyRecordRelation, linkedKeyOf, linksInto, parseLinkedKey } from "./schema/linked.js";
+import { isAnyRecordRelation, isHostRef, isHostRelation, linkedKeyOf, linksInto, parseLinkedKey } from "./schema/linked.js";
 import { FAR_KEPT, LINK_STATE, LINK_WRITERS, linkWriteKey, type ApplyOptions, type ApplyResult, type LinkAnswers, type LinkWrite, type Store } from "./store.js";
 import type { MutationCall } from "./mutations/types.js";
 import { writersOf } from "./ops/writers.js";
@@ -440,6 +440,8 @@ export function linkedRelationWords(name: string, relation: LinkedRelation, edit
   }
   const kinds = relation.kinds.join(" or ");
   const many = relation.cardinality === "many";
+  // Kept by this app's host: read as the seat, and linked only where the host answers it for the seat linking it (Graview HQ feature:f-host-backed-kinds).
+  if (isHostRelation(relation)) return `${name} → ${many ? "records of" : "one"} ${kinds}, kept by the app's host (read as the viewer; link ${many ? "them" : "one"} by setting ${name} to ${many ? "a list of " : ""}"${relation.kinds[0]}:<id>"${editAct ? ` with ${editAct}` : ""}, the id of a ${relation.kinds[0]} this seat can see)`;
   const how = `link ${many ? "them" : "one"} by setting ${name} to ${many ? "a list of " : ""}"${relation.kinds[0]}:<id>"${editAct ? ` with ${editAct}` : ""}, an id found in that app (find_linked)`;
   return `${name} → ${many ? "records of" : "one"} ${kinds} in the app ${relation.address} (another app, read as the viewer; ${how})`;
 }
@@ -465,9 +467,10 @@ export const checksLinks = (store: Store<AnySchema>): boolean => linkCheckOf(sto
  * wait. Nothing is applied or kept here. A host that keeps its own order of
  * changes asks here first and applies in its turn; `applyChecked` does both.
  */
-export async function askLinks(store: Store<AnySchema>, calls: readonly MutationCall[], options: Pick<ApplyOptions, "author" | "lineage"> = {}): Promise<LinkAnswers> {
+export async function askLinks(store: Store<AnySchema>, calls: readonly MutationCall[], options: Pick<ApplyOptions, "author" | "lineage"> & { readonly host?: HostLinkJudge } = {}): Promise<LinkAnswers> {
   const check = linkCheckOf(store);
-  if (!check || !linksAnywhere(store)) return new Map();
+  const host = options.host && linksTheHost(store) ? options.host : undefined;
+  if ((!check && !host) || !linksAnywhere(store)) return new Map();
   const gathered: LinkWrite[] = [];
   const was = store[LINK_STATE];
   store[LINK_STATE] = { gathered };
@@ -479,9 +482,22 @@ export async function askLinks(store: Store<AnySchema>, calls: readonly Mutation
     store[LINK_STATE] = was;
   }
   const asked = new Map<string, LinkWrite>();
-  for (const link of gathered) asked.set(linkWriteKey(link), link);
-  return new Map(await Promise.all([...asked].map(async ([key, link]) => [key, await check(link)] as const)));
+  const toHost = new Map<string, LinkWrite>();
+  // A link to the host's records is asked of the host alone, as the seat: never of the resolver of other apps.
+  for (const link of gathered) (isHostRef(link.ref) ? toHost : asked).set(linkWriteKey(link), link);
+  const [far, kept] = await Promise.all([
+    check ? Promise.all([...asked].map(async ([key, link]) => [key, await check(link)] as const)) : Promise.resolve([] as (readonly [string, string | undefined])[]),
+    host && toHost.size > 0 ? host([...toHost.values()]) : Promise.resolve(new Map<string, string | undefined>()),
+  ]);
+  // Only an answer for a link that was asked: what the judge says of any other is not one.
+  return new Map([...far, ...[...kept].filter(([key]) => toHost.has(key))]);
 }
+
+/** How the server that holds the host judges the links to its records a change writes: each link's key (`linkWriteKey`) and its refusal, or undefined where it may (`hostLinkJudge`, `@graview/core/host`). */
+export type HostLinkJudge = (links: readonly LinkWrite[]) => Promise<ReadonlyMap<string, string | undefined>>;
+
+/** Whether any kind of a store links a record its host keeps. */
+export const linksTheHost = (store: Store<AnySchema>): boolean => (store.schema.kinds as readonly string[]).some((kind) => [...linkedRelations(store.schema.tryDefinition(kind)).values()].some(isHostRelation));
 
 /** `applyAll`, once the host has answered for every link the change writes (`askLinks`). A store whose host says nothing of links applies at once. */
 export async function applyChecked<S extends AnySchema>(store: Store<S>, calls: readonly MutationCall[], options: ApplyOptions = {}): Promise<ApplyResult<S>> {

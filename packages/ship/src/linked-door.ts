@@ -1,4 +1,4 @@
-import { MOST_WALKED, type LinkedRecordRef, type LinkedRecords, type LinkedSearch, type LinkedWalk } from "@graview/core";
+import { HOST_ADDRESS, MOST_WALKED, type LinkedRecordRef, type LinkedRecords, type LinkedSearch, type LinkedWalk } from "@graview/core";
 
 /*
  * RECORDS OF ANOTHER APP, ASKED OF AN APP'S OWN SERVER (HQ
@@ -37,6 +37,13 @@ function refOf(value: unknown): LinkedRecordRef | undefined {
 
 /** A question as a sender sent it, held to its shape; a refusal in a sentence for anything else. */
 export function linkedQuestionOf(body: unknown): LinkedQuestion | { readonly refused: string } {
+  const read = linkedQuestionRead(body);
+  // The records the app's own host keeps are never another app's: read on the host's own door, as the seat (Graview HQ feature:f-host-backed-kinds).
+  const addressed = "ref" in read ? read.ref?.address : "walk" in read ? read.walk?.from.address : "search" in read ? read.search?.address : undefined;
+  return addressed === HOST_ADDRESS ? { refused: "Those records are kept by the app's host, and read only as the window it serves this seat." } : read;
+}
+
+function linkedQuestionRead(body: unknown): LinkedQuestion | { readonly refused: string } {
   const sent = (typeof body === "object" && body !== null ? body : {}) as Record<string, unknown>;
   const asked = ["ref", "search", "walk"].filter((key) => sent[key] !== undefined);
   if (asked.length !== 1) return { refused: "Ask for one of a record (ref), a search or a walk." };

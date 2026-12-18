@@ -1,4 +1,4 @@
-import { askLinks, checksLinks } from "@graview/core/linked";
+import { askLinks, checksLinks, linksTheHost } from "@graview/core/linked";
 import { lowerFirst } from "@graview/core/words";
 import {
   FieldRevisions,
@@ -54,7 +54,7 @@ import {
   readsSightClock,
 } from "@graview/core";
 import { pastOf } from "@graview/core/past";
-import { actOnHost, HostBusy, HostUnreached, isHostAct, readHostWindow, type HostBinding } from "@graview/core/host";
+import { actOnHost, hostLinkJudge, HostBusy, HostUnreached, isHostAct, readHostWindow, type HostBinding } from "@graview/core/host";
 // Whether a seat bounded by another's sight was served less than the seat alone (Graview HQ feature:f-seat-bounded-by-another-seat), said beside what it is served.
 import { leftOut } from "@graview/core/seat";
 // What a seat is served keeps the fields its sight keeps (Roadmap f-field-sight): the protocol judges them.
@@ -1709,13 +1709,15 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
   const land = (seat: Principal, via: string, change: Change, bytes: number, applied?: (ops: readonly Operation[]) => void): Promise<Landing> => {
     // One of the host's acts is asked of the host, as the seat, never applied here (Graview HQ feature:f-host-backed-kinds).
     if (options.kindHost && change.t === "call" && change.calls.some((call) => isHostAct(served, call))) return landOnHost(options.kindHost, seat, via, change, applied);
-    if (!checksLinks(store as unknown as Store<AnySchema>)) return landNow(seat, via, change, bytes, undefined, applied);
+    // A link to a record the app's host keeps is judged by the host as this seat, as another app's link is by its host (Graview HQ feature:f-host-backed-kinds).
+    const hostLinks = options.kindHost && linksTheHost(store as unknown as Store<AnySchema>) ? options.kindHost : undefined;
+    if (!checksLinks(store as unknown as Store<AnySchema>) && !hostLinks) return landNow(seat, via, change, bytes, undefined, applied);
     // The next change's turn comes once this one is applied (or refused), not once it is saved.
     let release!: () => void;
     const done = new Promise<void>((settle) => (release = settle));
     const turn = linkTurn.then(async () => {
       // An answer not in by the deadline is no answer: the change is refused the link, and the store is not held.
-      const asked = change.t === "call" ? askLinks(store as unknown as Store<AnySchema>, change.calls, { author: seat, ...(change.lineage !== undefined ? { lineage: change.lineage as Lineage } : {}) }).catch(() => undefined) : Promise.resolve(undefined);
+      const asked = change.t === "call" ? askLinks(store as unknown as Store<AnySchema>, change.calls, { author: seat, ...(change.lineage !== undefined ? { lineage: change.lineage as Lineage } : {}), ...(hostLinks ? { host: hostLinkJudge(hostLinks, served, seat) } : {}) }).catch(() => undefined) : Promise.resolve(undefined);
       let timer: ReturnType<typeof setTimeout> | undefined;
       const links = await Promise.race([asked, new Promise<undefined>((settle) => (timer = setTimeout(() => settle(undefined), LINK_ANSWER_MS)))]);
       clearTimeout(timer);

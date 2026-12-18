@@ -51,8 +51,10 @@ export function hostUseFindings(document: GraviewDocument, options: Pick<HostKin
   const reaching = new Set<string>();
   for (const [kind, spec] of Object.entries(document.kinds)) for (const [relation, edge] of Object.entries(spec.edges ?? {})) if (kept(kind) || (Array.isArray(edge.to) && edge.to.some(kept))) reaching.add(relation);
 
-  // Expressions: a sweep of such a kind, or a walk through a relation to one.
-  const judged = (source: string | undefined, path: string, what: string) => {
+  // A stored kind's links to the host's records, by kind: kept as values (`hostRelationOfSpec`), read as each seat and never by a rule.
+  const hostLinks = new Map<string, ReadonlySet<string>>(Object.entries(document.kinds).flatMap(([kind, spec]) => (kept(kind) ? [] : [[kind, new Set(Object.entries(spec.edges ?? {}).filter(([, edge]) => Array.isArray(edge.to) && edge.to.length > 0 && edge.to.every(kept)).map(([relation]) => relation))] as const])));
+  // Expressions: a sweep of such a kind, a walk through a relation to one, or a read of a link to one on the record judged (`on`).
+  const judged = (source: string | undefined, path: string, what: string, on: readonly string[] = []) => {
     if (!source) return;
     let shape: ReturnType<typeof analyzeExpr>;
     try {
@@ -62,12 +64,14 @@ export function hostUseFindings(document: GraviewDocument, options: Pick<HostKin
     }
     const swept = shape.sweeps.find(kept);
     const walked = shape.edges.find((edge) => reaching.has(edge));
+    const linkRead = [...shape.names].find((name) => on.some((kind) => hostLinks.get(kind)?.has(name)));
     if (swept) findings.push(error("host-kind-read-by-rule", path, `${what} reads every ${swept}, which the host keeps and the app never holds all of`, "read it from the host's own records, or drop it"));
+    else if (linkRead) findings.push(error("host-kind-read-by-rule", path, `${what} reads "${linkRead}", a link to a record the host keeps, which is read as each seat and never by a rule`, "drop it; a page shows the linked record as the seat reads it"));
     else if (walked) findings.push(error("host-kind-read-by-rule", path, `${what} walks "${walked}" to records the host keeps, which the app does not hold`, "drop the walk; a page shows the linked record as the seat reads it"));
   };
   for (const [kind, spec] of Object.entries(document.kinds)) {
     if (kept(kind)) continue; // Its own computed fields are refused by the shape (`host-kind-computed`).
-    for (const [name, computed] of Object.entries(spec.computed ?? {})) judged(typeof computed === "string" ? computed : computed.expr, `kinds.${kind}.computed.${name}`, `${kind}'s ${name}`);
+    for (const [name, computed] of Object.entries(spec.computed ?? {})) judged(typeof computed === "string" ? computed : computed.expr, `kinds.${kind}.computed.${name}`, `${kind}'s ${name}`, [kind]);
   }
   for (const [name, computed] of Object.entries(document.computed ?? {})) judged(typeof computed === "string" ? computed : computed.expr, `computed.${name}`, `The fact ${name}`);
   for (const [name, rule] of Object.entries(document.rules ?? {})) {
@@ -76,15 +80,16 @@ export function hostUseFindings(document: GraviewDocument, options: Pick<HostKin
       continue;
     }
     if (rule.covers && (kept(rule.covers.every) || reaching.has(rule.covers.through) || (rule.covers.via !== undefined && reaching.has(rule.covers.via)))) findings.push(error("host-kind-in-rule", `rules.${name}.covers`, `The rule "${name}" follows links to records the host keeps, which the app does not hold`, "drop the rule, or cover a kind kept here"));
-    judged(rule.when, `rules.${name}.when`, `The rule "${name}"`);
-    judged(rule.require, `rules.${name}.require`, `The rule "${name}"`);
+    const over = rule.over === "graph" ? [] : [rule.over];
+    judged(rule.when, `rules.${name}.when`, `The rule "${name}"`, over);
+    judged(rule.require, `rules.${name}.require`, `The rule "${name}"`, over);
   }
   for (const [name, act] of Object.entries(document.acts ?? {})) {
     // The host's own act may read its record's own fields; a walk or a sweep reads what the app does not hold.
-    judged(act.allowedWhen, `acts.${name}.allowedWhen`, `"${name}"'s condition`);
+    judged(act.allowedWhen, `acts.${name}.allowedWhen`, `"${name}"'s condition`, asArray(act.on));
     for (const [i, effect] of (act.effects ?? []).entries()) {
       if (!("set" in effect) || !isRecord(effect.set)) continue;
-      for (const [field, value] of Object.entries(effect.set)) if (isRecord(value) && typeof value["expr"] === "string") judged(value["expr"], `acts.${name}.effects.${i}.set.${field}`, `"${name}"`);
+      for (const [field, value] of Object.entries(effect.set)) if (isRecord(value) && typeof value["expr"] === "string") judged(value["expr"], `acts.${name}.effects.${i}.set.${field}`, `"${name}"`, asArray(act.on));
     }
   }
 
@@ -112,7 +117,9 @@ export function hostUseFindings(document: GraviewDocument, options: Pick<HostKin
   }
   for (const [name, form] of Object.entries(document.forms ?? {})) {
     const act = document.acts?.[form.act];
-    if (act && (act.host !== undefined || [...asArray(act.on), ...asArray(act.creates)].some(kept))) findings.push(error("host-kind-in-form", `forms.${name}.act`, `The form "${name}" runs "${form.act}", which changes records the host keeps: a visitor never reaches the host`, "point the form at an act on a kind kept here"));
+    // A visitor is no seat the host answers: a form that links one of its records is refused too.
+    const linksHost = act !== undefined && [...asArray(act.on), ...asArray(act.creates)].some((kind) => asArray(act.writes).some((field) => hostLinks.get(kind)?.has(field)));
+    if (act && (act.host !== undefined || linksHost || [...asArray(act.on), ...asArray(act.creates)].some(kept))) findings.push(error("host-kind-in-form", `forms.${name}.act`, `The form "${name}" runs "${form.act}", which changes records the host keeps: a visitor never reaches the host`, "point the form at an act on a kind kept here"));
   }
 
   // Sights: the host is the judge of whose record it is, so a sight on such a kind says roles, a field's value and what it hides.

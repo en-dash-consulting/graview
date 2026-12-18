@@ -1,4 +1,4 @@
-import { isAnyRecordRelation, linkedEdges, localEdges } from "../schema/linked.js";
+import { hostedKindsOf, isAnyRecordRelation, linkedEdges, localEdges } from "../schema/linked.js";
 import type { FieldSpec, GraviewDocument } from "../document/schema.js";
 
 /*
@@ -105,7 +105,7 @@ export function documentTypes(document: GraviewDocument, from = "the document"):
       if (f.repeats) body += `  /** How ${key(field)} repeats; ${key(field)} is the first occurrence. */\n  readonly ${key(`${field}Repeat`)}?: Repeat | null;\n`;
     }
     // A link to another app's record (FR-171) is kept on this record: "<kind>:<id>", or a list of them.
-    for (const [edge, relation] of linkedEdges(spec.edges)) {
+    for (const [edge, relation] of linkedEdges(spec.edges, hostedKindsOf(document), kind)) {
       const what = isAnyRecordRelation(relation) ? `in any app, each named whole as "@<app address>/<kind>:<id>"` : `of ${relation.kinds.join(" or ")} in the app ${relation.address}, as "<kind>:<id>"`;
       body += `  /** ${relation.cardinality === "one" ? "A record" : "Records"} ${what}. */\n  readonly ${key(edge)}?: ${relation.cardinality === "one" ? "string" : "readonly string[]"};\n`;
     }
@@ -113,7 +113,7 @@ export function documentTypes(document: GraviewDocument, from = "the document"):
   }
   out.push(`/** Every kind's record, by kind. */\nexport type Kinds = {\n${kinds.map((kind) => `  readonly ${key(kind)}: ${names.get(kind)};\n`).join("")}};\n`);
   const edges = Object.entries(document.kinds).map(([kind, spec]) => {
-    const relations = Object.entries(localEdges(spec.edges));
+    const relations = Object.entries(localEdges(spec.edges, hostedKindsOf(document), kind));
     if (relations.length === 0) return `  readonly ${key(kind)}: {};\n`;
     const lines = relations.map(([edge, e]) => `${comment(e.description, "    ")}    readonly ${key(edge)}: ${e.to === "*" ? "keyof Kinds" : union(e.to)};\n`);
     return `  readonly ${key(kind)}: {\n${lines.join("")}  };\n`;

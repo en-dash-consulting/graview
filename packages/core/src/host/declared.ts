@@ -37,6 +37,10 @@ export function hostShapeFindings(document: GraviewDocument): Finding[] {
     const at = `kinds.${kind}`;
     for (const [relation, edge] of Object.entries(spec.edges ?? {})) {
       const to = edge.to === "*" ? ["*"] : edge.to;
+      if (!kept(kind) && to.some((target) => target !== "*" && kept(target)) && !to.every((target) => target !== "*" && kept(target))) {
+        // A link to a host's record is kept on the record here, as a value; one to a record kept here is a link of the graph. One relation is one or the other.
+        findings.push(error("host-kind-mixed", `${at}.edges.${relation}.to`, `${kind}'s relation "${relation}" reaches both kinds the host keeps and kinds kept here`, "split it in two: one relation to the kinds the host keeps, one to the kinds kept here"));
+      }
       if (kept(kind)) {
         // A host's record links only to what the host keeps: the framework cannot hold it to a record the app may remove.
         for (const target of to) if (target === "*" || isLinkedTarget(target) || !kept(target)) findings.push(error("host-kind-points-at-stored", `${at}.edges.${relation}.to`, `${kind} is kept by the host, and its relation "${relation}" reaches ${target === "*" ? "any record" : target}, which the host does not keep`, "a kind the host keeps links only to kinds the host keeps; link from the app's own kind to it instead"));

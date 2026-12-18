@@ -65,7 +65,7 @@ import { tellTheWatchOfAStore, tellTheWatchOfAnAuthor, tellTheWatchOfARefusal, t
 import { capitalize } from "./capital.js";
 import { dayOf, type Tick } from "./clock.js";
 import { pluralOf } from "./schema/define-node.js";
-import { linkedReaderOf, linkedRefsOf, linkedRelations, type LinkedRecordRef } from "./schema/linked.js";
+import { isHostRelation, linkedReaderOf, linkedRefsOf, linkedRelations, type LinkedRecordRef } from "./schema/linked.js";
 import { onPublish, PUBLISH, PUBLISHING, type Publishing } from "./publish.js";
 import { FORMATS } from "./format-error.js";
 import { formatStamp } from "./formats.js";
@@ -265,6 +265,16 @@ export interface StoreOptions<S extends AnySchema> {
    */
   readonly refusesLinkTo?: (link: LinkWrite) => string | undefined | Promise<string | undefined>;
   /**
+   * A PAGE'S STORE, WHOSE SERVER JUDGES A LINK TO THE HOST'S RECORDS (Graview
+   * HQ feature:f-host-backed-kinds). A record of a kind this app's host keeps
+   * is linked only where the host answered it for the seat writing it, asked
+   * by the server that holds the host (`hostLinkAnswers`,
+   * `@graview/core/host`): every other store refuses one it was not handed
+   * the answer for. A page's own store, which judges what it offers before
+   * the server judges again, lets it through: true there and nowhere else.
+   */
+  readonly hostLinksJudgedByServer?: boolean;
+  /**
    * The app's declared intelligence providers, so an AGENT is held to the
    * allowlist it was declared with.
    *
@@ -368,6 +378,8 @@ export const linkWriteKey = (link: LinkWrite): string => JSON.stringify([link.wr
 
 /** The sentence a link is refused in when its host's answer is not in yet: `apply` cannot wait for one, and a host hands its answers in (`ApplyOptions.links`, `askLinks`). */
 const LINK_UNCHECKED = "it was not checked before the change";
+/** Why a link to the host's records is refused where the host was not asked of it. */
+const HOST_LINK_UNCHECKED = "it is a record this app's host keeps, and only the server that holds the host links one";
 
 /**
  * WHERE A CHANGE FROM ANOTHER APP IS KEPT (`far:<key>`, Graview HQ
@@ -846,6 +858,10 @@ export class Store<S extends AnySchema> {
   private toldOfOwnSecret = false;
   /** Which far records an act may link, as the host said (`StoreOptions.refusesLinkTo`). */
   private readonly refusesLinkTo: StoreOptions<S>["refusesLinkTo"];
+  /** Whether a link to the host's records is the server's to judge (`StoreOptions.hostLinksJudgedByServer`): a page's store. */
+  private readonly hostLinksJudgedByServer: boolean;
+  /** Whether any kind links the host's records: one that has none never looks. */
+  private readonly linksHost: boolean;
   /** While `askLinks` gathers the links a change writes, or a change applies with `ApplyOptions.links`: those links, or the host's answers (`@graview/core/linked`). */
   [LINK_STATE]?: LinkState;
   private readonly validate: boolean;
@@ -950,6 +966,8 @@ export class Store<S extends AnySchema> {
     this.mayAttach = options.mayAttach;
     this.seatMarks = options.seatMarks;
     this.refusesLinkTo = options.refusesLinkTo;
+    this.hostLinksJudgedByServer = options.hostLinksJudgedByServer === true;
+    this.linksHost = (this.schema.definitions as readonly unknown[]).some((definition) => [...linkedRelations(definition as never).values()].some(isHostRelation));
     this.validate = options.validate ?? true;
     const tag = storeTag();
     this.batchTag = options.batchIds ? undefined : tag;
@@ -2432,7 +2450,7 @@ export class Store<S extends AnySchema> {
       throw new ActRefusal(`"${definition.title ?? definition.name}" cannot say whose record a person is: only binding an account to it does.`);
     }
     // A record of another app the host says this app may not link (Graview HQ feature:f-any-record-reference): refused in the host's words.
-    const linkRefused = this.refusesLinkTo && this.linkRefusal(compiled.primitives, as as Principal);
+    const linkRefused = (this.refusesLinkTo || this.linksHost) && this.linkRefusal(compiled.primitives, as as Principal);
     if (linkRefused) throw new ActRefusal(`"${definition.title ?? definition.name}" can't link that record: ${linkRefused}`, "forbidden");
     if (isAutomated(as)) {
       const refused = tidyingRefusal(this.schema, this.graph, compiled.primitives, this.authorName(as), { declaration: !this.suggesting && !decided });
@@ -2450,9 +2468,35 @@ export class Store<S extends AnySchema> {
       if (!written || kind === undefined || id === undefined) continue;
       for (const [field, relation] of linkedRelations(this.schema.tryDefinition(kind as string) as never)) {
         if (!Object.hasOwn(written, field)) continue;
+        const host = isHostRelation(relation);
+        // Only another app's links its host judges; only a link to the host's records the host does.
+        if (!host && !this.refusesLinkTo) continue;
+        /*
+         * A LINK TO THE HOST'S RECORDS is judged where it is made: a record it
+         * already held stays without asking, so taking one off (or keeping
+         * another beside it) never asks of a record the writer may no longer
+         * be served, and says nothing of it.
+         */
+        const had = host && one.op === "patch-node" ? new Set(linkedRefsOf(one.before[field], relation).map((ref) => ref.id)) : undefined;
         for (const ref of linkedRefsOf((written as Record<string, unknown>)[field], relation)) {
+          if (had?.has(ref.id)) continue;
           const link: LinkWrite = { ref, writer, by: actingAs(writer).id, record: { kind: kind as string, id }, relation: field };
           const state = this[LINK_STATE];
+          if (host) {
+            if (state?.gathered) {
+              state.gathered.push(link);
+              continue;
+            }
+            const key = linkWriteKey(link);
+            if (state?.answered?.has(key)) {
+              const refused = state.answered.get(key);
+              if (refused) return refused;
+              continue;
+            }
+            // Not asked of the host: a page lets it through for its server to judge, a preview to show; anywhere else it is refused.
+            if (this.hostLinksJudgedByServer || this.rehearsing) continue;
+            return HOST_LINK_UNCHECKED;
+          }
           // Gathered for `askLinks`: nothing is asked yet.
           if (state?.gathered) {
             state.gathered.push(link);
