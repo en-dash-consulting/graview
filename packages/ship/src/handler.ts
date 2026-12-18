@@ -572,6 +572,9 @@ export function seatFromHeaders(request: Request, { system = false }: { readonly
   const forId = header(SEAT_HEADERS.for);
   const forRoles = list(header(SEAT_HEADERS.forRoles));
   const forName = decoded(header(SEAT_HEADERS.forName));
+  // The record each came in on (`Principal.credential`).
+  const credential = decoded(header(SEAT_HEADERS.credential));
+  const forCredential = decoded(header(SEAT_HEADERS.forCredential));
   // A visitor's seat, and the one visitor behind it: what keeps each visitor's own as their own.
   const visitorOf = (name: string) => {
     const [flags = "", key] = header(name)?.split(":") ?? [];
@@ -588,9 +591,10 @@ export function seatFromHeaders(request: Request, { system = false }: { readonly
     ...(id ? { id } : {}),
     ...(roles ? { roles } : {}),
     ...(name ? { name } : {}),
+    ...(credential ? { credential } : {}),
     ...profile(SEAT_HEADERS.profile, SEAT_HEADERS.profileName),
     ...visitorOf(SEAT_HEADERS.visitor),
-    ...(forId ? { onBehalfOf: { kind: forKind, ...visitorOf(SEAT_HEADERS.forVisitor), ...withinOf(header(SEAT_HEADERS.forWithin)), id: forId, ...(forRoles ? { roles: forRoles } : {}), ...(forName ? { name: forName } : {}), ...profile(SEAT_HEADERS.forProfile, SEAT_HEADERS.forProfileName) } } : {}),
+    ...(forId ? { onBehalfOf: { kind: forKind, ...visitorOf(SEAT_HEADERS.forVisitor), ...withinOf(header(SEAT_HEADERS.forWithin)), id: forId, ...(forRoles ? { roles: forRoles } : {}), ...(forName ? { name: forName } : {}), ...(forCredential ? { credential: forCredential } : {}), ...profile(SEAT_HEADERS.forProfile, SEAT_HEADERS.forProfileName) } } : {}),
   });
 }
 

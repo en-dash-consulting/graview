@@ -65,4 +65,43 @@ describe("whether a profile may stop a kind of suggestion", () => {
     expect(servedStops(store, mia)?.stops.length).toBe(1);
     expect(servedStops(store, leo)?.stops ?? []).toEqual([]);
   });
+
+  it("serves each credential of one account its own account of the stops, whichever is asked first in the tick", () => {
+    const explorer = defineNode("explorer", { people: true, fields: z.object({ name: z.string() }) } as never);
+    const rock = defineNode("rock", { fields: z.object({ title: z.string(), signed: z.string().optional() }) } as never);
+    const key = defineNode("key", { fields: z.object({ title: z.string() }), edges: { opens: { to: ["rock"], cardinality: "many" } } } as never);
+    const schema = createSchema([explorer, rock, key]);
+    const { defineMutation } = bindSchema(schema);
+    const sign = defineMutation("sign", { title: "Sign it", subject: { kinds: ["rock"], arg: "id" }, input: z.object({ id: nodeRef(["rock"]) }), apply: (ctx: any, args: any) => ctx.patchNode(args.id, { signed: "yes" }) } as never);
+    const store = new Store({
+      schema,
+      mutations: [sign] as never,
+      policy: {
+        roles: ["family"],
+        grants: [{ roles: ["family"], mutations: "*" }],
+        credentials: ["key"],
+        sees: [
+          { name: "own-key", roles: ["family"], kinds: ["key"], credential: true },
+          { roles: ["family"], kinds: ["rock"], reachedFrom: { kind: "key", relation: "opens", seenBy: ["own-key"], credential: true } },
+          { roles: ["family"], kinds: ["explorer"] },
+        ],
+      },
+      snapshot: {
+        nodes: [
+          { id: "user:nick", kind: "explorer", name: "Nick" },
+          { id: "rock:jade", kind: "rock", title: "Jade" },
+          { id: "key:a", kind: "key", title: "A" },
+          { id: "key:b", kind: "key", title: "B" },
+        ],
+        edges: [{ id: "edge:opens:a:jade", kind: "opens", from: "key:a", to: "rock:jade" }],
+      } as never,
+    }) as unknown as Store<AnySchema>;
+    const onA: Principal = { ...nick, credential: "key:a" };
+    const onB: Principal = { ...nick, credential: "key:b" };
+    const suggestion = suggest(store, [JADE], { author: actor, lineage: { basis: "It was found together", confidence: 0.8 } })!;
+    stopSuggesting(store, suggestion.id, { author: onA });
+    // A key that opens Jade is told of the stop; one that opens nothing, of the same account in the same tick, is not.
+    expect(servedStops(store, onA)?.stops).toHaveLength(1);
+    expect(servedStops(store, onB)?.stops ?? []).toEqual([]);
+  });
 });

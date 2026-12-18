@@ -66,7 +66,7 @@ export function useLinkedReads<S extends AnySchema>(store: Store<S>, host: Linke
       });
     };
     // Who the viewer acts for goes with it, so the far app judges a delegated seat as the person it sits with.
-    const made = linkedReads(host, { kind: viewer.kind, ...(viewer.id === undefined ? {} : { id: viewer.id }), ...(viewer.roles ? { roles: viewer.roles } : {}), ...(viewer.onBehalfOf ? { onBehalfOf: viewer.onBehalfOf } : {}), ...(viewer.boundBy ? { boundBy: viewer.boundBy } : {}) }, answered);
+    const made = linkedReads(host, { kind: viewer.kind, ...(viewer.id === undefined ? {} : { id: viewer.id }), ...(viewer.roles ? { roles: viewer.roles } : {}), ...(viewer.onBehalfOf ? { onBehalfOf: viewer.onBehalfOf } : {}), ...(viewer.boundBy ? { boundBy: viewer.boundBy } : {}), ...(viewer.credential !== undefined ? { credential: viewer.credential } : {}) }, answered);
     // What an expression walks reads the host's records from the window too, as it is when read.
     readLinkedThrough(graph, "answerNow" in host ? readingTheWindow(made, host as HostLinkedRecords).read : made.read);
     setReads(made);
@@ -75,6 +75,6 @@ export function useLinkedReads<S extends AnySchema>(store: Store<S>, host: Linke
       live = false;
       readLinkedThrough(graph, undefined);
     };
-  }, [store, host, viewer.kind, viewer.id, roles, behalf, within]);
+  }, [store, host, viewer.kind, viewer.id, roles, behalf, within, viewer.credential]);
   return reads;
 }

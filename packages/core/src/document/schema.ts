@@ -299,6 +299,8 @@ function build() {
     mentionable: z.optional(z.boolean()),
     /** Its records say who holds which role in which record: what a sight's or a grant's `heldIn` reads (Graview HQ feature:f-sights-say-a-control-plane). */
     membership: z.optional(MembershipSpec),
+    /** Its records are what a host lets a request in by — a chat's grant, a token — so a host may name one as a seat's credential (`Principal.credential`), and a sight may ask of it (Graview HQ feature:f-principal-names-its-grant). */
+    credential: z.optional(z.boolean()),
     /** This kind is an agent's persona: a name, an `owner` relation to the people, `rules`, and who acts as it now (`heldBy`, `heldByName`, `heldFor`, `heldUntil`). */
     persona: z.optional(z.boolean()),
     /** `false`: its records are kept or removed, never archived — the kind is given no `archive-`, `unarchive-` or `merge-<kind>` (FR-173). */
@@ -532,10 +534,20 @@ function build() {
     where: z.optional(conditions),
     unless: z.optional(conditions),
     follows: z.optional(z.union([edgeName, z.strictObject({ relation: edgeName, seenBy })])),
-    reachedFrom: z.optional(z.strictObject({ kind: name("kind"), relation: edgeName, seenBy: z.optional(seenBy) })),
+    reachedFrom: z.optional(z.strictObject({ kind: name("kind"), relation: edgeName, seenBy: z.optional(seenBy), credential: z.optional(z.literal(true)) })),
     mine: z.optional(edgeName),
     /** Only the records the seat holds a role in, or whose relation `through` names one it does: read from a membership kind (Graview HQ feature:f-sights-say-a-control-plane). */
     heldIn: z.optional(HeldInSpec),
+    /*
+     * THE CREDENTIAL THE SEAT CAME IN ON (Graview HQ
+     * feature:f-principal-names-its-grant): `credential` shows only that one
+     * record, and `whileCredential` holds the sight only while it is a
+     * record of `kind` the seat sees — by one of `seenBy`, or by any sight.
+     * A `reachedFrom` that says `credential` counts only it as what
+     * reaches a record. A seat that names none is shown nothing by them.
+     */
+    credential: z.optional(z.literal(true)),
+    whileCredential: z.optional(z.strictObject({ kind: name("kind"), seenBy: z.optional(seenBy) })),
   });
 
   const PolicySpec = z

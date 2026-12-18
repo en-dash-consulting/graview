@@ -1,4 +1,4 @@
-import type { HeldIn, Membership, Sight, SightReachedFrom, SightTest } from "@graview/core";
+import type { HeldIn, Membership, Sight, SightReachedFrom, SightTest, SightWhileCredential } from "@graview/core";
 
 /** A node as the studio keeps it: a record of its own fields. */
 type Held = { readonly [key: string]: unknown };
@@ -37,13 +37,28 @@ const REACHES_NOTHING: SightReachedFrom = { kind: "", relation: "", seenBy: [UNR
 /** A sight's `reachedFrom` read back from the studio's JSON of it. */
 function reachedFromOf(said: string): SightReachedFrom {
   try {
-    const value = JSON.parse(said) as { kind?: unknown; relation?: unknown; seenBy?: unknown } | null;
-    if (value && typeof value === "object" && typeof value.kind === "string" && typeof value.relation === "string" && (value.seenBy === undefined || (Array.isArray(value.seenBy) && value.seenBy.every((one) => typeof one === "string"))))
-      return { kind: value.kind, relation: value.relation, ...(value.seenBy !== undefined ? { seenBy: [...(value.seenBy as string[])] } : {}) };
+    const value = JSON.parse(said) as { kind?: unknown; relation?: unknown; seenBy?: unknown; credential?: unknown } | null;
+    if (value && typeof value === "object" && typeof value.kind === "string" && typeof value.relation === "string" && (value.seenBy === undefined || (Array.isArray(value.seenBy) && value.seenBy.every((one) => typeof one === "string"))) && (value.credential === undefined || value.credential === true))
+      return { kind: value.kind, relation: value.relation, ...(value.seenBy !== undefined ? { seenBy: [...(value.seenBy as string[])] } : {}), ...(value.credential === true ? { credential: true as const } : {}) };
   } catch {
     // Unreadable: judged as reaching nothing.
   }
   return REACHES_NOTHING;
+}
+
+/** A `whileCredential` held for nothing: what one the studio cannot read becomes, never none, which would hold the sight for every seat. */
+const HOLDS_FOR_NOTHING: SightWhileCredential = { kind: "", seenBy: [UNREADABLE_NAME] };
+
+/** A sight's `whileCredential` read back from the studio's JSON of it (Graview HQ feature:f-principal-names-its-grant). */
+function whileCredentialOf(said: string): SightWhileCredential {
+  try {
+    const value = JSON.parse(said) as { kind?: unknown; seenBy?: unknown } | null;
+    if (value && typeof value === "object" && Object.keys(value).every((key) => key === "kind" || key === "seenBy") && typeof value.kind === "string" && (value.seenBy === undefined || (Array.isArray(value.seenBy) && value.seenBy.every((one) => typeof one === "string"))))
+      return { kind: value.kind, ...(value.seenBy !== undefined ? { seenBy: [...(value.seenBy as string[])] } : {}) };
+  } catch {
+    // Unreadable: held for nothing.
+  }
+  return HOLDS_FOR_NOTHING;
 }
 
 /** A test of neither `is`, `empty`, `after` nor `before`: one no sight can judge. */
@@ -77,6 +92,9 @@ export function sightHeldFields(sight: Sight): Record<string, unknown> {
   if (sight.reachedFrom) out["reachedFrom"] = JSON.stringify(sight.reachedFrom);
   if (sight.mine) out["mine"] = sight.mine;
   if (sight.heldIn) out["heldIn"] = JSON.stringify(sight.heldIn);
+  // The credential the seat came in on (Graview HQ feature:f-principal-names-its-grant).
+  if (sight.credential === true) out["credential"] = true;
+  if (sight.whileCredential) out["whileCredential"] = JSON.stringify(sight.whileCredential);
   if (sight.name) out["name"] = sight.name;
   if (sight.description) out["sightDescription"] = sight.description;
   if (sight.notes) out["notes"] = sight.notes;
@@ -84,8 +102,8 @@ export function sightHeldFields(sight: Sight): Record<string, unknown> {
 }
 
 /** The sight's held parts read back from its node: what `sightHeldFields` wrote. */
-export function sightHeld(node: Held): Pick<Sight, "where" | "unless" | "follows" | "reachedFrom" | "mine" | "heldIn" | "name" | "description" | "notes"> {
-  const out: { -readonly [K in "where" | "unless" | "follows" | "reachedFrom" | "mine" | "heldIn" | "name" | "description" | "notes"]?: Sight[K] } = {};
+export function sightHeld(node: Held): Pick<Sight, "where" | "unless" | "follows" | "reachedFrom" | "mine" | "heldIn" | "credential" | "whileCredential" | "name" | "description" | "notes"> {
+  const out: { -readonly [K in "where" | "unless" | "follows" | "reachedFrom" | "mine" | "heldIn" | "credential" | "whileCredential" | "name" | "description" | "notes"]?: Sight[K] } = {};
   for (const key of ["where", "unless"] as const) {
     const field = str(node, `${key}Field`);
     const is = node[`${key}Is`];
@@ -102,6 +120,8 @@ export function sightHeld(node: Held): Pick<Sight, "where" | "unless" | "follows
   if (str(node, "reachedFrom") !== undefined) out.reachedFrom = reachedFromOf(str(node, "reachedFrom")!);
   if (str(node, "mine")) out.mine = str(node, "mine")!;
   if (str(node, "heldIn") !== undefined) out.heldIn = heldInOf(str(node, "heldIn"));
+  if (node["credential"] === true) out.credential = true;
+  if (str(node, "whileCredential") !== undefined) out.whileCredential = whileCredentialOf(str(node, "whileCredential")!);
   if (str(node, "name")) out.name = str(node, "name")!;
   if (str(node, "sightDescription")) out.description = str(node, "sightDescription")!;
   if (str(node, "notes")) out.notes = str(node, "notes")!;
