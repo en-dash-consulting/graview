@@ -111,8 +111,8 @@ jobs:
           - { renderer: dom, shard: "long-text, growing, kind-stop", run: "node scripts/verify-all.mjs --serial long-text growing kind-stop" }
           # ~1,080 s: drawn-once 398, viewport 179, declared 173, rooms 163, brand 151, typed-together.
           - { renderer: dom, shard: "drawn-once, viewport, declared, rooms, brand, typed-together", run: "node scripts/verify-all.mjs --serial drawn-once viewport declared rooms brand typed-together" }
-          # ~960 s: twenty-two of a minute or so each, first-load 176 the longest.
-          - { renderer: dom, shard: "hosted, device, screen-reader, present-together, inline-ai, notify, told, offline, face-recipe, date-inputs, nav-styles, files, video-embeds, app-links, repeats, workflows, field-types, blank-facts, facts, frame-lines, first-load, scene-at-scale", run: "node scripts/verify-all.mjs --serial hosted device screen-reader present-together inline-ai notify told offline face-recipe date-inputs nav-styles files video-embeds app-links repeats workflows field-types blank-facts facts frame-lines first-load scene-at-scale" }
+          # ~1,040 s: twenty-three of a minute or so each, first-load 176 the longest.
+          - { renderer: dom, shard: "hosted, device, screen-reader, present-together, inline-ai, notify, told, offline, face-recipe, date-inputs, nav-styles, files, video-embeds, app-links, repeats, workflows, field-types, blank-facts, facts, frame-lines, first-load, scene-at-scale, view-place", run: "node scripts/verify-all.mjs --serial hosted device screen-reader present-together inline-ai notify told offline face-recipe date-inputs nav-styles files video-embeds app-links repeats workflows field-types blank-facts facts frame-lines first-load scene-at-scale view-place" }
           - { renderer: gpu, shard: "renderer, navigation, menu, quick-ask", run: "node scripts/verify-all.mjs --serial renderer navigation menu quick-ask" }
     steps:
       - uses: actions/checkout@v4
