@@ -55,16 +55,16 @@ describe("a hosted menu's opener", () => {
   it.each(faces)("is the person's indicator holding the host's picture of them on %s, the mark heading the host's part only", async (_, mounter, face) => {
     await opened(mounter, { ...face, principal: nick, menu: { mark: { icon: CLOUD_MARK, label: "Graview" }, avatar: AVATAR, host: { items: [{ label: "Graverse", href: "/graverse" }] } } } as Partial<EmbedOptions>, async (host) => {
       const opener = host.querySelector('[data-testid="app-menu-open"]');
-      expect(tileOf(opener)).toEqual({ indicator: true, picture: AVATAR, initials: "N", mark: false });
+      expect(tileOf(opener)).toEqual({ indicator: true, picture: AVATAR, initials: "ND", mark: false });
       const menu = await openAppMenu(host);
-      expect(tileOf(menu.querySelector('[data-testid="profile-open"]'))).toEqual({ indicator: true, picture: AVATAR, initials: "N", mark: false });
+      expect(tileOf(menu.querySelector('[data-testid="profile-open"]'))).toEqual({ indicator: true, picture: AVATAR, initials: "ND", mark: false });
       expect(menu.querySelector('[data-menu-part="host"] [data-cloud-mark]')).not.toBeNull();
     });
   });
 
-  it.each(faces)("holds the person's initial where the host gives no picture, on %s, for a person the app's graph does not hold", async (_, mounter, face) => {
+  it.each(faces)("holds the person's initials where the host gives no picture, on %s, for a person the app's graph does not hold", async (_, mounter, face) => {
     await opened(mounter, { ...face, principal: nick, menu: { mark: { icon: CLOUD_MARK, label: "Graview" }, host: { items: [{ label: "Graverse", href: "/graverse" }] } } } as Partial<EmbedOptions>, async (host) => {
-      expect(tileOf(host.querySelector('[data-testid="app-menu-open"]'))).toMatchObject({ indicator: true, picture: null, initials: "N", mark: false });
+      expect(tileOf(host.querySelector('[data-testid="app-menu-open"]'))).toMatchObject({ indicator: true, picture: null, initials: "ND", mark: false });
     });
   });
 });

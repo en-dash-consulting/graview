@@ -433,13 +433,14 @@ export function OneMenu({
         {...(faces
           ? { "data-scene": faces.scene.label, "data-pages": faces.pages.label }
           : {})}
-        style={{ ...toolStyle, padding: "0 3px" }}
+        // The indicator drawn about 30px tall, in a hit area at least 44 by 44 (INDICATOR_HIT).
+        style={{ ...toolStyle, minWidth: INDICATOR_HIT, height: INDICATOR_HIT, padding: "0 3px" }}
       >
         <Indicator
           who={named ? who : ""}
           visitor={visitor}
           picture={menu?.avatar}
-          size={28}
+          size={INDICATOR_SIZE}
           testId="profile-mark"
         />
       </button>
@@ -693,12 +694,18 @@ function MarkIcon({
   );
 }
 
+/** The person's indicator's height in the bar, in CSS pixels. */
+const INDICATOR_SIZE = 30;
+/** The least width and height of the control the indicator opens, so a finger finds it. */
+const INDICATOR_HIT = 44;
+
 /**
- * THE PERSON'S INDICATOR (Graview HQ feature:f-one-menu-as-drawn): the
- * Graview symbol, shortened, its top tile holding the person — the host's
- * picture of them, else their initials — and empty for nobody in particular
- * or a visitor not signed in. The same at the bar's top right on every
- * page, whatever the app's nav (`personIndicator`, `@graview/core`).
+ * THE PERSON'S INDICATOR (Graview HQ feature:f-one-menu-as-drawn, shape B
+ * by feature:f-indicator-shape-b): a tile holding the person — the host's
+ * picture of them, else their initials — and a dot under it, the tile empty
+ * for nobody in particular or a visitor not signed in. The same at the bar's
+ * top right on every page, whatever the app's nav (`personIndicator`,
+ * `@graview/core`, which the Graverse page draws too).
  */
 function Indicator({
   who,

@@ -50,6 +50,7 @@ import { at, portFor } from "./lib/ports.mjs";
 import { unfold } from "./lib/menu-more.mjs";
 import { openAppMenu, openProblems, pressInTheMenu } from "./lib/bar.mjs";
 import { settled } from "./lib/settled.mjs";
+import { indicatorShape, isShapeB } from "./lib/person-indicator.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE = engineName();
@@ -1665,8 +1666,10 @@ try {
             const y = Math.min(one.at.bottom, two.at.bottom) - Math.max(one.at.top, two.at.top);
             if (x > 1 && y > 1) overlaps.push(`${named(one.el)} × ${named(two.el)}`);
           }
-        // The person's indicator may stand just outside a pill that stops short of it (f-one-menu-as-drawn): inside the window, on the row's line.
-        const outside = rects.filter(({ el, at }) => at.top < row.top - 1 || at.bottom > row.bottom + 1 || at.left < box.left - 1 || at.right > (el.getAttribute("data-testid") === "app-menu-open" ? document.documentElement.clientWidth : box.right) + 1).map(({ el }) => named(el));
+        // The person's indicator may stand just outside a pill that stops short of it (f-one-menu-as-drawn): inside the window, and within the bar's
+        // height rather than the pill's, its control 44px tall where a phone's pill is 36 (f-indicator-shape-b).
+        const opener = (el) => el.getAttribute("data-testid") === "app-menu-open";
+        const outside = rects.filter(({ el, at }) => at.top < (opener(el) ? box.top : row.top) - 1 || at.bottom > (opener(el) ? box.bottom : row.bottom) + 1 || at.left < box.left - 1 || at.right > (opener(el) ? document.documentElement.clientWidth : box.right) + 1).map(({ el }) => named(el));
         const shown = (id) => {
           const el = bar.querySelector(`[data-testid="${id}"]`);
           return el !== null && el.getBoundingClientRect().width > 1;
@@ -1696,6 +1699,7 @@ try {
     const shares = {};
     const iconOnly = {};
     const finds = {};
+    const indicators = {};
     for (const width of WIDTHS) {
       const height = width < 500 ? 844 : 900;
       for (const colorScheme of SCHEMES) {
@@ -1721,6 +1725,9 @@ try {
             still: first !== null && again !== null && JSON.stringify(first.controls) === JSON.stringify(again.controls),
             ok: first !== null && again !== null && JSON.stringify(first.controls) === JSON.stringify(again.controls) && first.height <= 48 && first.overlaps.length === 0 && first.outside.length === 0,
           };
+          /* The person's indicator (Graview HQ feature:f-indicator-shape-b): shape B, the tile and the dot and nothing else, about 30px tall, its control at least 44 by 44. */
+          const shape = await page.evaluate(indicatorShape, '[data-testid="app-bar"] [data-testid="app-menu-open"]');
+          indicators[key] = { shape, ok: isShapeB(shape) };
           /*
            * Find (f-one-menu-as-drawn): put away at every width, nothing of it on the bar; Search in the one menu opens the box over the
            * row with the keyboard in it, and Escape puts it away and gives the keyboard back to the mark.
@@ -1985,6 +1992,7 @@ try {
     const all = (one) => Object.values(one).every((said) => said.ok);
     report.checks.theBarHoldsStillAndNothingOnItOverlapsAtEveryWidth = { ...stillness, ok: all(stillness) };
     report.checks.findIsPutAwayUntilTheMenusSearchOpensItOverTheRow = { ...finds, ok: all(finds) };
+    report.checks.thePersonsIndicatorIsATileAndADotThirtyPixelsTallInAFortyFourPixelControl = { ...indicators, ok: all(indicators) };
     report.checks.oneMenuAtTheTopRightIsACardOfTheAppsPartThenTheHostsPart = { ...menus, ok: all(menus) };
     report.checks.aPersonPicksTheSchemeByKeyboardAndTheHostsChoiceMovesThePress = { ...schemes, ok: all(schemes) };
     report.checks.oneInboxIsOneBellWithOneCountAndThreeTabs = { ...inboxes, ok: all(inboxes) };
