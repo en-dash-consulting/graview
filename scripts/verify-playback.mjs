@@ -23,7 +23,10 @@
  * archived change is never asked for the archive at all. And "History",
  * one row in the app menu beside the app's name, reached by the keyboard,
  * opens the same timeline at now on both faces, and says "No changes yet"
- * before anything has happened (Roadmap f-host-opens-history).
+ * before anything has happened (Roadmap f-host-opens-history). And a sync
+ * that patched every record, kept in the log as every record's id joined,
+ * is captioned in two lines at most at 1280 and 390 wide, with no record's
+ * id or field's key, and what it did kind by kind behind "Details".
  *
  *   node scripts/verify-playback.mjs [--engine=chromium|webkit|firefox] [--quick] [--headed]
  *
@@ -294,6 +297,54 @@ const drawnBehind = (page, seq) =>
     };
   }, [seq, PAST]);
 
+/*
+ * A SYNC THAT PATCHED EVERY RECORD, AS A LOG KEPT IT BEFORE (the BLT
+ * Navigator's timeline): one op by the app itself, its intent every
+ * record's id and every field's key joined — "t-deposit is patched: due;
+ * …" — as `graview sync-seed` wrote it. The timeline is opened at now on
+ * it and read: the caption's lines as drawn, whether it holds a record's id
+ * or a field's key, and what "Details" lists once opened.
+ */
+const AN_OLD_SYNC = (page) =>
+  page.evaluate(() => {
+    const store = window.__playbackStores.find((one) => one.schema.kinds.includes("task"));
+    const records = store.graph.allNodes().filter((node) => node.kind === "task" || node.kind === "list");
+    const primitives = records.map((node) =>
+      node.kind === "task"
+        ? { op: "patch-node", id: node.id, before: { due: node.due ?? "\u0000graview:unset" }, after: { due: "2026-09-30" } }
+        : { op: "patch-node", id: node.id, before: { order: node.order }, after: { order: node.order + 100 } },
+    );
+    const intent = `seed sync: ${primitives.map((one) => `${one.id} is patched: ${Object.keys(one.after).join(", ")}`).join("; ")}`;
+    const at = new Date().toISOString();
+    store.receive([{ id: `sync:${at}`, seq: -1, batch: `sync:${at}`, author: { kind: "system", id: "ship:sync-seed" }, intent, mutation: null, primitives, reads: [], writes: records.map((node) => node.id), at }]);
+    return { records: records.length, kinds: [...new Set(records.map((node) => node.kind))].length, intent: intent.length };
+  });
+
+/** The timeline's caption as drawn: its lines, whether it is cut, and any record id or field key it or its details show. */
+const captionRead = (page) =>
+  page.evaluate(async () => {
+    const store = window.__playbackStores.find((one) => one.schema.kinds.includes("task"));
+    const caption = document.querySelector('[data-testid="timeline-caption"]');
+    const style = getComputedStyle(caption);
+    const lineHeight = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.2;
+    const details = document.querySelector('[data-testid="timeline-details"]');
+    if (details && !details.open) details.querySelector("summary").click();
+    await new Promise((done) => setTimeout(done, 150));
+    const lines = [...(details?.querySelectorAll("li") ?? [])].map((li) => li.textContent ?? "");
+    // What the watch calls a declared id: a record's id (not a plain word), a field's key, a kind's name.
+    const ids = new Set(store.graph.allNodes().map((node) => node.id).filter((id) => !/^\p{L}+$/u.test(id)));
+    const keys = new Set(store.schema.definitions.flatMap((definition) => [definition.kind, ...Object.keys(definition.fields?.shape ?? {}).filter((key) => /[A-Z_-]/.test(key))]));
+    const said = (text) => text.split(/[^\p{L}\p{N}:_-]+/u).filter((word) => ids.has(word) || keys.has(word));
+    return {
+      text: caption.textContent ?? "",
+      lines: Math.round(caption.getBoundingClientRect().height / lineHeight),
+      cut: caption.scrollHeight > caption.clientHeight + 1,
+      ids: said(caption.textContent ?? ""),
+      details: { present: details !== null, open: details?.open ?? false, lines, ids: lines.flatMap(said) },
+      timelineHeight: document.querySelector('[data-testid="timeline"]').getBoundingClientRect().height,
+    };
+  });
+
 /** A fresh page grown and compacted under the host `archive` names, with the timeline open on its oldest kept change. */
 const compactedUnder = async (page, archive) => {
   await arriveWithoutWebfonts(page, SCENE(`&fresh=1&archive=${archive}`));
@@ -418,6 +469,26 @@ try {
       }, [restoredTo, PAST, TOUCHED]);
       await context.close();
 
+      // A sync's tick from a log kept before, every record's id in its intent: one line or two, no id, the rest behind "Details" — wide and on a phone.
+      run.oldSync = [];
+      for (const width of [1280, 390]) {
+        const syncContext = await browser.newContext({ viewport: { width, height: 844 } });
+        await syncContext.addInitScript(KEEP_THE_STORE);
+        const synced = await syncContext.newPage();
+        synced.on("pageerror", (error) => run.errors.push(String(error).slice(0, 200)));
+        await arriveWithoutWebfonts(synced, SCENE("&fresh=1"));
+        await ready(synced);
+        const sync = await AN_OLD_SYNC(synced);
+        await synced.waitForTimeout(300);
+        const opened = await historyFromTheAppMenu(synced);
+        await synced.waitForTimeout(300);
+        await shot(synced, `${engine}-history-one-line-${width}`);
+        const read = await captionRead(synced);
+        await shot(synced, `${engine}-history-details-${width}`);
+        run.oldSync.push({ width, sync, opened: opened.shown.timeline, read });
+        await syncContext.close();
+      }
+
       // FR-196: a compacted store, its archive handed back by the host; then a host that refuses, and one that keeps none.
       const behindContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
       await behindContext.addInitScript(KEEP_THE_STORE);
@@ -511,6 +582,10 @@ report.checks = {
   aHostsKeptWindowIsAQuietLineWithItsLinkNotAnAlert: every((run) => [run.window, run.before].every((at) => at?.store.kept?.startsWith(KEPT_SENTENCE) && at.store.keptHref === "#plans" && at.store.alerts === 0 && at.store.refused === null && at.store.present)),
   theScrubbersFirstStopIsTheEpochTheArchiveBeginsAtDrawnAsItStood: every((run) => run.window?.keptFrom > 0 && run.window.keptFrom < run.window.horizon && run.window.shown.past === String(run.window.keptFrom) && run.window.shown.index === 0 && run.window.store.key === run.window.was.key && exactly(run.window.shown, run.window.was) && run.window.after.store.key === run.window.after.was.key && exactly(run.window.after.shown, run.window.after.was)),
   aRangeWhollyBeforeTheKeptTimeIsNeverAsked: every((run) => run.before?.store.asked.length === 0 && run.before.shown.past === String(run.before.horizon) && run.before.shown.index === 0),
+  // A change of many records is said in a line or two a person reads, never a wall of ids: wide and at a phone's width.
+  aSyncOfManyRecordsIsCaptionedInTwoLinesAtMost: every((run) => run.oldSync?.length === 2 && run.oldSync.every((at) => at.sync.records >= 10 && at.opened && at.read.text.length > 0 && at.read.lines <= 2 && !at.read.cut)),
+  noTickCaptionShowsARecordsIdOrAFieldsKey: every((run) => run.oldSync?.length === 2 && run.oldSync.every((at) => at.read.ids.length === 0 && at.read.details.ids.length === 0)),
+  whatAChangeDidKindByKindIsBehindDetails: every((run) => run.oldSync?.length === 2 && run.oldSync.every((at) => at.read.details.present && at.read.details.open && at.read.details.lines.length === at.sync.kinds)),
   noPageErrors: every((run) => run.errors.length === 0),
 };
 report.ok = Object.values(report.checks).every(Boolean) && !report.error;

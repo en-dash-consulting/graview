@@ -1,7 +1,7 @@
 import { UNSET, type MigrationDeclaration, type Primitive } from "@graview/core";
 import { coerce, type FieldSpec, type FieldType } from "@graview/core/document";
 import { applyToSnapshot, type GraphSnapshot } from "./snapshot.js";
-import { withArticle } from "@graview/core";
+import { fieldWords, humanizeField, numberAsRead, withArticle } from "@graview/core";
 
 /**
  * A MIGRATION AS DATA: what a stored graph needs when the declaration
@@ -60,8 +60,78 @@ export type MigrationStep =
   /** A tie the graph should no longer have. */
   | { readonly what: "drop-edge"; readonly edge: GraphSnapshot["edges"][number] };
 
-/** One sentence for a step, for the migration's title and for the person about to apply it. */
-export function sayStep(step: MigrationStep): string {
+/** Where a step's words come from: the declaration, when one is at hand. */
+type Declared = { tryDefinition(kind: string): unknown };
+const fieldSaid = (schema: Declared | undefined, kind: string | undefined, key: string): string =>
+  schema && kind !== undefined ? fieldWords(schema.tryDefinition(kind) as never, key) : humanizeField(key);
+const lowered = (text: string): string => (/^.\p{Lu}/u.test(text) ? text : text.charAt(0).toLowerCase() + text.slice(1));
+const listed = (items: readonly string[]): string => (items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : (items[0] ?? ""));
+const firstFew = (items: readonly string[], few: number, more: (n: number) => string): string =>
+  items.length <= few + 1 ? listed(items) : listed([...items.slice(0, few), more(items.length - few)]);
+const counted = (n: number, one: string, many: string): string => `${numberAsRead(n)} ${n === 1 ? one : many}`;
+
+/**
+ * ONE SENTENCE FOR STEPS, as a person reads it: a migration's title, where
+ * nothing of the stored graph is known yet — counted, fields by their
+ * labels where the declaration is at hand, never a record's id. "Changed
+ * tax forms on 66 records; added 3 links". A content run against a live
+ * graph is said from what it did instead (`changeWords`, in
+ * `contentOperation`), with each record's kind. The per-step listing a
+ * developer reads before applying is `sayStep`.
+ */
+export function saySteps(steps: readonly MigrationStep[], schema?: Declared): string {
+  const put = new Map<string, number>();
+  const patched = new Set<string>();
+  const fields = new Map<string, number>();
+  let dropped = 0;
+  let tied = 0;
+  let cut = 0;
+  const declared: string[] = [];
+  for (const step of steps) {
+    if (step.what === "put-node") put.set(step.node.kind, (put.get(step.node.kind) ?? 0) + 1);
+    else if (step.what === "patch-node") {
+      if (Object.keys(step.fields).every((key) => key === "id" || key === "kind")) continue;
+      patched.add(step.id);
+      const kind = schema ? kindOfId(step.id, schema) : undefined;
+      for (const key of Object.keys(step.fields)) {
+        if (key === "id" || key === "kind") continue;
+        const words = lowered(fieldSaid(schema, kind, key));
+        fields.set(words, (fields.get(words) ?? 0) + 1);
+      }
+    } else if (step.what === "drop-node") dropped++;
+    else if (step.what === "put-edge") tied++;
+    else if (step.what === "drop-edge") cut++;
+    else declared.push(sayStep(step));
+  }
+  const parts: string[] = [];
+  if (declared.length > 0) parts.push(firstFew(declared, 2, (n) => `${numberAsRead(n)} more changes to the declaration`));
+  if (put.size > 0) {
+    const plural = (kind: string) => ((schema?.tryDefinition(kind) as { plural?: string } | undefined)?.plural ?? `${humanizeField(kind).toLowerCase()}s`);
+    const noun = (kind: string) => ((schema?.tryDefinition(kind) as { noun?: string } | undefined)?.noun ?? humanizeField(kind).toLowerCase());
+    // One record, by its own label where it carries one; never its id.
+    const one = put.size === 1 && [...put.values()][0] === 1 ? steps.find((step) => step.what === "put-node") : undefined;
+    const label = one?.what === "put-node" && typeof one.node["label"] === "string" && one.node["label"].trim().length > 0 ? one.node["label"].trim() : undefined;
+    parts.push(label ? `added “${label}”` : `added ${firstFew([...put].map(([kind, n]) => counted(n, noun(kind), plural(kind))), 3, (n) => `${numberAsRead(n)} more kinds`)}`);
+  }
+  if (patched.size > 0) {
+    const said = [...fields].sort((a, b) => b[1] - a[1]).map(([words]) => words);
+    parts.push(`changed ${firstFew(said, 2, (n) => `${numberAsRead(n)} more fields`)} on ${counted(patched.size, "record", "records")}`);
+  }
+  if (dropped > 0) parts.push(`removed ${counted(dropped, "record", "records")}`);
+  if (tied > 0) parts.push(`added ${counted(tied, "link", "links")}`);
+  if (cut > 0) parts.push(`removed ${counted(cut, "link", "links")}`);
+  const sentence = listed(parts);
+  // A declaration's step begins with the kind's own name, which is never re-cased: "plot records become bed".
+  return sentence.length === 0 ? "Nothing to change" : declared.length > 0 ? sentence : sentence.charAt(0).toUpperCase() + sentence.slice(1);
+}
+
+/**
+ * One sentence for a step, for the developer about to apply it: the
+ * listing `graview sync-seed` and the studio print, record by record. A
+ * migration's title, an operation's intent and anything a person reads in
+ * the app say steps together (`saySteps`), never this joined.
+ */
+export function sayStep(step: MigrationStep, schema?: Declared): string {
   switch (step.what) {
     case "remove-kind":
       return `${step.kind} records go`;
@@ -84,7 +154,7 @@ export function sayStep(step: MigrationStep): string {
     case "put-node":
       return `${step.node.kind} ${step.node.id} is put`;
     case "patch-node":
-      return `${step.id} is patched: ${Object.keys(step.fields).join(", ") || "nothing"}`;
+      return `${step.id} is patched: ${Object.keys(step.fields).map((key) => (schema ? lowered(fieldSaid(schema, kindOfId(step.id, schema), key)) : key)).join(", ") || "nothing"}`;
     case "drop-node":
       return `${step.id} goes`;
     case "put-edge":
@@ -93,6 +163,12 @@ export function sayStep(step: MigrationStep): string {
       return `${step.edge.from} ${step.edge.kind} ${step.edge.to} is cut`;
   }
 }
+
+/** A record's kind as its minted id says it (`kind:slug`), where the declaration has that kind. */
+const kindOfId = (id: string, schema: Declared): string | undefined => {
+  const at = id.indexOf(":");
+  return at > 0 && schema.tryDefinition(id.slice(0, at)) ? id.slice(0, at) : undefined;
+};
 
 const sameEdge = (a: GraphSnapshot["edges"][number], b: GraphSnapshot["edges"][number]): boolean =>
   a.kind === b.kind && a.from === b.from && a.to === b.to;
@@ -231,7 +307,7 @@ export function stepsMigration(declared: {
   return {
     from: declared.from,
     to: declared.to,
-    title: declared.title ?? declared.steps.map(sayStep).join("; "),
+    title: declared.title ?? saySteps(declared.steps),
     apply: (snapshot) => primitivesForSteps(declared.steps, snapshot as GraphSnapshot),
   };
 }

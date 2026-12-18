@@ -1,7 +1,7 @@
 import { ARCHIVED, freshAddress, humanizeField, isWithheld, labelOf, nameOfAuthor, type AnySchema, type Author, type Batch, type Operation } from "@graview/core";
 import { viaSaid } from "@graview/core/words";
 import { lineageWords } from "@graview/core/provenance";
-import { digestWords, foldDigests, typedRowWords } from "@graview/core/history";
+import { changeLine, digestWords, foldDigests, typedRowWords } from "@graview/core/history";
 import { lazyModule, POPOVER_STYLE, useGoTo, useGraview, useLiveStore, usePlayback, usePopover } from "@graview/react/provider";
 import { prefetchTimeline } from "../past-bar.js";
 import { useHistoryOffered } from "../history-offered.js";
@@ -102,7 +102,8 @@ const EXAMPLES_WORDS = "Example records from the template";
 
 /** One batch as a row of Activity. */
 const changeOf = (store: { readonly schema: AnySchema }, batch: Batch, carried: ReadonlyMap<string, string> = carriedNames(store, [batch])): Change => ({
-  intent: isExamples(batch) ? EXAMPLES_WORDS : batchWords(batch),
+  // A sync's or a migration's intent that named every record it touched is said in one line, as the timeline says it (`changeLine`).
+  intent: isExamples(batch) ? EXAMPLES_WORDS : "graph" in store ? changeLine(store as never, batchWords(batch), batch.ops.filter((op) => !isWithheld(op))) : batchWords(batch),
   ...(isExamples(batch) ? { examples: true as const } : {}),
   author: batch.author.kind,
   ...(batch.author.id ? { authorId: batch.author.id } : {}),

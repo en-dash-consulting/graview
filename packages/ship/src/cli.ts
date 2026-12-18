@@ -556,7 +556,7 @@ export async function syncSeed(argv: readonly string[]): Promise<number> {
           ? `${JSON.stringify({ steps, refused, applied: null }, null, 2)}\n`
           : `graview sync-seed: ${refused.length} of ${steps.length} step${steps.length === 1 ? "" : "s"} would be refused by what ${app.name} declares, so the store would take none of them:\n` +
               sayRefusals(refused) +
-              (fits.length > 0 ? `The other ${fits.length} fit${fits.length === 1 ? "s" : ""}:\n${fits.map((step) => `  ${sayStep(step)}\n`).join("")}` : "") +
+              (fits.length > 0 ? `The other ${fits.length} fit${fits.length === 1 ? "s" : ""}:\n${fits.map((step) => `  ${sayStep(step, app.schema)}\n`).join("")}` : "") +
               `Nothing was written. Change these records in the seed, or the declaration, and run this again.\n`,
       );
       return 1;
@@ -566,7 +566,7 @@ export async function syncSeed(argv: readonly string[]): Promise<number> {
         json
           ? `${JSON.stringify({ steps, applied: null }, null, 2)}\n`
           : `graview sync-seed: ${steps.length} step${steps.length === 1 ? "" : "s"} would bring ${backend.where} in step with the seed:\n` +
-              steps.map((step) => `  ${sayStep(step)}\n`).join("") +
+              steps.map((step) => `  ${sayStep(step, app.schema)}\n`).join("") +
               (holder
                 ? `Nothing was written. A ${holder.command} (pid ${holder.pid}${holder.url ? `, ${holder.url}` : ""}) holds ${backend.where}: stop it before adding --apply, or the apply will be refused.\n`
                 : `Nothing was written. Add --apply to land them as one undoable operation.\n`),
@@ -583,7 +583,7 @@ export async function syncSeed(argv: readonly string[]): Promise<number> {
       json
         ? `${JSON.stringify({ steps, applied: { id: landed.id, batch: landed.batch, primitives: landed.primitives.length } }, null, 2)}\n`
         : `graview sync-seed: landed ${landed.primitives.length} change${landed.primitives.length === 1 ? "" : "s"} on ${backend.where} as batch ${landed.batch}.\n` +
-            steps.map((step) => `  ${sayStep(step)}\n`).join("") +
+            steps.map((step) => `  ${sayStep(step, app.schema)}\n`).join("") +
             `Undo with: graview apply <entry> --undo ${JSON.stringify(landed.batch)} [--data|--sqlite as above]\n`,
     );
     return 0;
