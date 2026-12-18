@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
 /*
@@ -66,6 +66,8 @@ export const FIRST_SCREEN = 60;
 const BLOCKS_A_STEP = 1;
 /** How far past the window, above and below, rows are drawn: a screen, and at least this many pixels. */
 const MARGIN_LEAST = 400;
+/** How long a step may stay undrawn before it is taken as let go of, in milliseconds. */
+const STEP_GIVEN_UP = 1000;
 /** A row's height before any row has been measured. */
 const ROW_GUESS = 48;
 
@@ -73,6 +75,13 @@ const ROW_GUESS = 48;
 export interface RowBlockSaid {
   readonly key: string;
   readonly ids: readonly string[];
+  /**
+   * The run of blocks it stands in, one under another in the page: a
+   * board's column. Blocks of one run are in the page's order top to
+   * bottom, so the ones near the window are found by halving the run, not
+   * by measuring every block. Left out, the blocks are one run: a list.
+   */
+  readonly run?: string;
 }
 
 /** What the rows are drawn with: whether a block's rows are drawn, and, where not, how tall it stands. */
@@ -176,9 +185,21 @@ export function NearRows({
   const rows = useMemo(() => draw(nearNow), [draw, nearNow]);
 
   const list = useRef<HTMLElement | null>(null);
-  const live = useRef({ blocks, drawnKeys, growing, rowAttribute });
-  live.current = { blocks, drawnKeys, growing, rowAttribute };
+  /** How tall the list stood when it was last measured, in the page's own pixels. */
+  const tall = useRef(0);
+  const live = useRef({ blocks, drawnKeys, growing, rowAttribute, near });
+  live.current = { blocks, drawnKeys, growing, rowAttribute, near };
   /** The blocks near the window as the page stands, at most `cap` of them not drawn yet; `more` when more were near. */
+  /*
+   * A STEP MEASURES ONLY WHAT IS NEAR (Graview HQ
+   * feature:f-long-board-scrolls-with-headroom-on-a-phone). A board of two
+   * thousand cards stands as two hundred and fifty blocks, and each step
+   * asked every one of their boxes where it was: on a phone, a step of the
+   * scroll that was mostly measuring. Each run's blocks stand one under
+   * another, so the first near the window is found by halving the run, and
+   * the ones after it are read only until one is past the window; the
+   * blocks drawn are read for their heights, as they were.
+   */
   const measure = useCallback((cap: number): { readonly near: ReadonlySet<string>; readonly more: boolean; readonly resized: boolean } | undefined => {
     const { blocks, drawnKeys, rowAttribute } = live.current;
     const element = list.current;
@@ -186,6 +207,8 @@ export function NearRows({
     const box = element.getBoundingClientRect();
     // Not laid out (put away, or no layout at all): where the window is cannot be said.
     if (box.width === 0 && box.height === 0) return undefined;
+    // How tall the list stands, read while the page is laid out: what a step holds it at, never read again in the middle of one.
+    tall.current = element.offsetHeight;
     // Another type size or width than the blocks were measured at: what was measured is another size now.
     const at = `${getComputedStyle(document.documentElement).fontSize}|${getComputedStyle(element).fontSize}|${element.offsetWidth}`;
     const resized = measuredAt.current !== null && measuredAt.current !== at;
@@ -193,35 +216,82 @@ export function NearRows({
     measuredAt.current = at;
     const seen = seenThrough(element);
     const margin = Math.max(seen.bottom - seen.top, MARGIN_LEAST);
-    const within = (top: number, bottom: number) => bottom >= seen.top - margin && top <= seen.bottom + margin;
+    const isDrawn = (key: string) => drawnKeys === null || drawnKeys.has(key);
     const far = new Map<string, Element>();
     for (const spacer of element.querySelectorAll("[data-graview-far]")) far.set(spacer.getAttribute("data-graview-far")!, spacer);
-    const found = new Set<string>();
-    const coming: { readonly key: string; readonly distance: number }[] = [];
+    // The rows drawn, by record: few, read once each rather than looked for block by block.
+    const rowsOf = new Map<string, HTMLElement>();
+    for (const row of element.querySelectorAll<HTMLElement>(`[${rowAttribute}]`)) {
+      const id = row.getAttribute(rowAttribute);
+      if (id !== null && !rowsOf.has(id)) rowsOf.set(id, row);
+    }
+    // The blocks drawn: their height, in the page's own pixels, whatever scales the page on the screen.
     let measured = 0;
     let measuredRows = 0;
+    const drawnBox = new Map<string, { readonly top: number; readonly bottom: number }>();
     for (const block of blocks) {
-      const spacer = far.get(block.key);
-      if (spacer && !(drawnKeys === null || drawnKeys.has(block.key))) {
-        const at = spacer.getBoundingClientRect();
-        if (within(at.top, at.bottom)) coming.push({ key: block.key, distance: at.bottom < seen.top ? seen.top - at.bottom : at.top > seen.bottom ? at.top - seen.bottom : 0 });
-        continue;
-      }
-      const head = element.querySelector<HTMLElement>(`[${rowAttribute}="${CSS.escape(block.ids[0]!)}"]`);
-      const foot = element.querySelector<HTMLElement>(`[${rowAttribute}="${CSS.escape(block.ids[block.ids.length - 1]!)}"]`);
+      if (far.has(block.key) && !isDrawn(block.key)) continue;
+      const head = rowsOf.get(block.ids[0]!);
+      const foot = rowsOf.get(block.ids[block.ids.length - 1]!);
       if (!head || !foot) continue;
-      const a = head.getBoundingClientRect();
-      const b = foot.getBoundingClientRect();
-      // In the page's own pixels, whatever scales the page on the screen.
-      const tall = foot.offsetTop + foot.offsetHeight - head.offsetTop;
-      if (tall > 0) {
-        heights.current.set(block.key, tall);
-        measured += tall;
+      const tallBlock = foot.offsetTop + foot.offsetHeight - head.offsetTop;
+      if (tallBlock > 0) {
+        heights.current.set(block.key, tallBlock);
+        measured += tallBlock;
         measuredRows += block.ids.length;
       }
-      if (within(Math.min(a.top, b.top), Math.max(a.bottom, b.bottom))) found.add(block.key);
+      const a = head.getBoundingClientRect();
+      const b = foot.getBoundingClientRect();
+      drawnBox.set(block.key, { top: Math.min(a.top, b.top), bottom: Math.max(a.bottom, b.bottom) });
     }
     if (measuredRows > 0) perRow.current = measured / measuredRows;
+    /** Where a block stands on the screen: its empty item's box, or its rows' — undefined where neither is in the page. */
+    const boxOf = (block: RowBlockSaid): { readonly top: number; readonly bottom: number; readonly drawn: boolean } | undefined => {
+      const spacer = far.get(block.key);
+      if (spacer && !isDrawn(block.key)) {
+        const at = spacer.getBoundingClientRect();
+        return { top: at.top, bottom: at.bottom, drawn: false };
+      }
+      const rows = drawnBox.get(block.key);
+      return rows ? { ...rows, drawn: true } : undefined;
+    };
+    const found = new Set<string>();
+    const coming: { readonly key: string; readonly distance: number }[] = [];
+    const take = (block: RowBlockSaid, at: { readonly top: number; readonly bottom: number; readonly drawn: boolean }) => {
+      if (at.drawn) found.add(block.key);
+      else coming.push({ key: block.key, distance: at.bottom < seen.top ? seen.top - at.bottom : at.top > seen.bottom ? at.top - seen.bottom : 0 });
+    };
+    const above = seen.top - margin;
+    const below = seen.bottom + margin;
+    // Each run: the first block whose foot is past the window's top margin, by halving; then on, until one starts past its bottom margin.
+    for (let start = 0; start < blocks.length; ) {
+      let end = start + 1;
+      while (end < blocks.length && blocks[end]!.run === blocks[start]!.run) end++;
+      let low = start;
+      let high = end;
+      let halved = true;
+      while (low < high) {
+        const middle = (low + high) >> 1;
+        const at = boxOf(blocks[middle]!);
+        // A block in neither form (a slot the keyboard holds open): the run is read whole instead.
+        if (!at) {
+          halved = false;
+          break;
+        }
+        if (at.bottom < above) low = middle + 1;
+        else high = middle;
+      }
+      for (let index = halved ? low : start; index < end; index++) {
+        const at = boxOf(blocks[index]!);
+        if (!at) continue;
+        if (at.top > below) {
+          if (halved) break;
+          continue;
+        }
+        if (at.bottom >= above) take(blocks[index]!, at);
+      }
+      start = end;
+    }
     coming.sort((a, b) => a.distance - b.distance);
     for (const one of coming.slice(0, cap)) found.add(one.key);
     return { near: found, more: coming.length > cap, resized };
@@ -238,20 +308,60 @@ export function NearRows({
    * scrolled to the end of a long list, Safari jumped back up by the blocks
    * let go of (1,825 pixels on the gauntlet's Sessions), and its last row
    * never came clear of the foot. So the list is held at the height it
-   * stood, the step drawn and laid out at once under the hold, and then let
-   * go: nothing is laid out shorter than the page is.
+   * stood until the step is drawn and laid out, and then let go: nothing is
+   * laid out shorter than the page is.
+   *
+   * AND IS DRAWN BESIDE THE FRAME, NOT IN IT (Graview HQ
+   * feature:f-long-board-scrolls-with-headroom-on-a-phone). A step drew its
+   * rows in the frame that measured them, read the list's height back and
+   * laid the page out at once under the hold: on a phone, a board's step —
+   * eight cards drawn, laid out and painted in one task — sat at the 50 ms
+   * of a long task. Now the frame measures and holds, writing the height it
+   * has just read (`tall`) and reading nothing back; the rows are drawn as
+   * a transition, which React works on a few milliseconds at a time between
+   * frames; and the hold is let go two frames after they are in the page,
+   * once the browser has laid them out. The blocks a step draws stand a
+   * screen past the window, so a frame or two later is before anybody sees
+   * them, and no step is asked while one is being drawn.
    */
-  const stepHoldingTheHeight = useCallback((step: () => void) => {
+  const held = useRef<{ readonly was: string; release: number } | null>(null);
+  /** The rows a step asked for, and when: in the page once the list's state holds them. */
+  const stepping = useRef<{ readonly near: ReadonlySet<string>; readonly at: number } | null>(null);
+  const step = useCallback(
+    (next: ReadonlySet<string>) => {
+      const { near } = live.current;
+      if (same(near, next)) return;
+      const element = list.current;
+      if (element && tall.current > 0) {
+        const hold = held.current;
+        if (hold) {
+          // Held already, at the height the list stood before the first of these steps: kept there, never raised to a height read under the hold.
+          if (hold.release) cancelAnimationFrame(hold.release);
+          hold.release = 0;
+        } else {
+          held.current = { was: element.style.minHeight, release: 0 };
+          element.style.minHeight = `${tall.current}px`;
+        }
+      }
+      stepping.current = { near: next, at: performance.now() };
+      startTransition(() => settle(next));
+    },
+    [settle],
+  );
+  /** A step is in the page, or will never be: the hold is let go once the browser has laid it out. */
+  const stepped = useCallback(() => {
+    stepping.current = null;
+    const hold = held.current;
     const element = list.current;
-    const was = element?.style.minHeight ?? "";
-    if (element) element.style.minHeight = `${element.offsetHeight}px`;
-    try {
-      flushSync(step);
-      // Laid out once while held, so nothing is ever laid out shorter.
-      void element?.offsetHeight;
-    } finally {
-      if (element) element.style.minHeight = was;
-    }
+    if (!hold || !element) return void (held.current = null);
+    if (hold.release) cancelAnimationFrame(hold.release);
+    hold.release = requestAnimationFrame(() => {
+      hold.release = requestAnimationFrame(() => {
+        if (held.current !== hold) return;
+        held.current = null;
+        element.style.minHeight = hold.was;
+      });
+    });
   }, []);
   // Once a frame, after a scroll or a step: what is near now.
   const frame = useRef(0);
@@ -259,14 +369,17 @@ export function NearRows({
     if (frame.current) return;
     frame.current = requestAnimationFrame(() => {
       frame.current = 0;
+      // A step still being drawn asks again once it is in the page; one React let go of (its list started over meanwhile) is given up after a second.
+      if (stepping.current && performance.now() - stepping.current.at < STEP_GIVEN_UP) return;
+      if (stepping.current) stepped();
       const now = measure(BLOCKS_A_STEP);
       if (!now) return;
       // Measured at another size: every empty item drawn again at once, not held at the height it had.
       if (now.resized) flushSync(() => settle(now.near, true));
-      else stepHoldingTheHeight(() => settle(now.near));
-      if (now.more) ask();
+      else step(now.near);
+      if (now.more && !stepping.current) ask();
     });
-  }, [measure, settle, stepHoldingTheHeight]);
+  }, [measure, settle, step]);
   useEffect(() => {
     if (all) return;
     // Any scroll at all, the window's or a box's the list is in.
@@ -291,6 +404,8 @@ export function NearRows({
    */
   const painted = useRef<string | null>(null);
   useLayoutEffect(() => {
+    // The step's own rows committed, not another draw while it is still being worked on.
+    if (stepping.current && stepping.current.near === near) stepped();
     if (all) return;
     if (painted.current === growing) return ask();
     const now = measure(Infinity);
