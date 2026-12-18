@@ -16,7 +16,8 @@ import { BINDING_ACTS } from "../../src/binding-served.js";
  * still refuses the page's compile: a kind kept in the host without its
  * host's mark, an act under a name the framework keeps, a grant of the
  * binding act, and a sight the store would read as showing more than it
- * says (a `follows` naming nothing, an `unless` naming no field).
+ * says (a `follows` naming no relation to a kind of this app, an `unless`
+ * naming no field or a value its field never holds).
  */
 const form = JSON.parse(readFileSync(new URL("fixtures/exit-interview.gdd.json", import.meta.url), "utf8")) as GraviewDocument;
 const codes = (compiled: { readonly findings: readonly { readonly code: string }[] }) => compiled.findings.map((one) => one.code);
@@ -59,10 +60,14 @@ describe("a document compiled on a page", () => {
     for (const refused of [hostKept, named, withGrant({ roles: ["leaver"], mutations: [binding] })]) expect(compileDocumentWithoutCheck(refused).ok).toBe(false);
   });
 
-  it("is refused for a sight that would show more than it says, which the store reads as written: follows naming nothing a kind holds, unless naming no field", () => {
+  it("is refused for a sight that would show more than it says, which the store reads as written: follows naming no relation to a kind of this app, unless naming no field or a value it never holds", () => {
     for (const [code, document] of [
       ["sight-follows-no-relation", withSight({ roles: ["leaver"], kinds: ["answer"], follows: "forInterviw" })],
       ["sight-field", withSight({ roles: ["leaver"], kinds: ["interview"], unless: { field: "submited", is: [true] } })],
+      // A field is no relation: a record whose field is empty names nothing, and would be shown whatever it follows.
+      ["sight-follows-no-relation", withSight({ roles: ["leaver"], kinds: ["answer"], follows: "text" })],
+      // A value its field never holds keeps nothing back.
+      ["sight-field", withSight({ roles: ["leaver"], kinds: ["interview"], unless: { field: "submitted", is: ["yes"] } })],
       ["sight-field", withSight({ roles: ["leaver"], kinds: ["interview"], unless: [{ field: "title", is: ["x"] }, { field: "finishd", before: "now" }] })],
     ] as const) {
       const page = compileDocumentWithoutCheck(document);

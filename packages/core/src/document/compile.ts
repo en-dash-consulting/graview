@@ -38,6 +38,7 @@ import { isRecord } from "./respell.js";
 import { askedOrder } from "./page-fields.js";
 import { followsOf } from "../permissions/conditions/follows.js";
 import { testsOf } from "../permissions/conditions/types.js";
+import { holds } from "./sight-holds.js";
 import { hostKeysOf, isSystemDeclaration, judgedUnder, markCompiled, type SystemDeclaration } from "../host/mark.js";
 import {
   build,
@@ -638,12 +639,14 @@ export function compileJudged(raw: unknown, options: CompileOptions = {}, judge?
 }
 
 /*
- * A SIGHT THAT WOULD SHOW MORE THAN IT SAYS, refused by every compile. Each
- * condition a sight reads fails closed on a name it cannot read but two:
- * `follows` naming neither a relation nor a field of a kind it shows names
- * no record, and so holds; `unless` naming a field a kind lacks keeps
- * nothing back. Said here in few words, on a page too; the checked compile
- * says them in full (`sight-conditions.ts`, through `judge.ts`).
+ * A SIGHT THAT WOULD SHOW MORE THAN IT SAYS, refused by every compile. The
+ * store reads a sight as it is written, and most names it cannot read show
+ * less; these show more: a `follows` that names no relation of a kind it
+ * shows to a kind of this app (a field, a link to another app or nothing
+ * names no record, and so holds), and an `unless` that names a field a kind
+ * lacks or a value its field never holds (it keeps nothing back). Said here
+ * in few words, on a page too; the checked compile says them in full
+ * (`sight-conditions.ts`, through `judge.ts`).
  */
 function sightsThatShowMore(document: GraviewDocument): Finding[] {
   const out: Finding[] = [];
@@ -651,10 +654,14 @@ function sightsThatShowMore(document: GraviewDocument): Finding[] {
     const shown = sight.kinds.map((kind) => [kind, document.kinds[kind]] as const).filter((one): one is readonly [string, KindSpec] => one[1] !== undefined);
     const followed = followsOf(sight as never)?.relation;
     for (const [kind, spec] of shown) {
-      if (typeof followed === "string" && !spec.edges?.[followed] && !spec.fields[followed]) out.push(error("sight-follows-no-relation", `policy.sees.${i}.follows`, `${kind} has no relation "${followed}" to follow`));
+      if (typeof followed === "string" && !own(localEdges(spec.edges), followed)) out.push(error("sight-follows-no-relation", `policy.sees.${i}.follows`, `${kind} has no relation "${followed}" to a kind of this app to follow`));
       testsOf(sight.unless as never).forEach((test, at) => {
-        const field = (test as { readonly field?: unknown }).field;
-        if (typeof field === "string" && !spec.fields[field] && !isTouchedField(field)) out.push(error("sight-field", `policy.sees.${i}.unless${Array.isArray(sight.unless) ? `.${at}` : ""}.field`, `${kind} has no field "${field}" to keep back by`));
+        const { field, is } = test as { readonly field?: unknown; readonly is?: unknown };
+        if (typeof field !== "string" || isTouchedField(field)) return;
+        const path = `policy.sees.${i}.unless${Array.isArray(sight.unless) ? `.${at}` : ""}`;
+        const declared = own(spec.fields, field);
+        if (!declared) out.push(error("sight-field", `${path}.field`, `${kind} has no field "${field}" to keep back by`));
+        else if (Array.isArray(is) && is.some((value) => !holds(declared, value))) out.push(error("sight-field", `${path}.is`, `${kind}'s "${field}" never holds a value this keeps back by`));
       });
     }
   });
