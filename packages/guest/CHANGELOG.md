@@ -1,21 +1,5 @@
 # @graview/guest
 
-## 0.3.6
-
-### Patch Changes
-
-- 73eec63: A sight may read the credential a seat came in on (Graview HQ feature:f-principal-names-its-grant): the one record a host let the request in by, a chat's grant or a token. The host names it on the principal, `Principal.credential` (an id; which principal a request is stays the host's), and a kind says its records may be one, `kinds.<kind>.credential: true` (`Policy.credentials` in code). A sight then asks of that record alone: `credential: true` shows only it, never another record of its kind; `reachedFrom: { kind, relation, seenBy?, credential: true }` counts only it as what reaches a record; and `whileCredential: { kind, seenBy? }` holds the sight only while it is a record of `kind` the seat sees, so a role given for one grant loses what it shows the moment the grant is revoked or runs out. Two chats of one person on different grants are two seats, each served what its own credential reaches on every surface: the graph, counts, the served log, an open socket, search, an agent's tools and linked reads. A seat that names no credential, or names a record of a kind no credential is, or one set aside, is shown nothing by any of these. An agent acting for a seat reads that seat's credential alone, never one of its own, and an op a seat writes, a publish and a vote included, keeps no credential. The seat headers carry it (`x-graview-credential`, `x-graview-for-credential`), a linked viewer keeps it, a seat's key (`seatKeyOf`) says it, and a webhook's owner is keyed as its sight is, so two seats of one account on different credentials each list, keep and are sent their own hooks.
-  
-  `graview check` holds each to what the declaration says, with the edit that fixes it: `sight-credential-not-a-credential` (a sight asking of a kind that is no credential), `credential-kind-unknown` (a policy in code naming a kind the app lacks), and the warning `credential-self-granted` (a role such a sight is for may make or change a record of the credential's kind). The edit `set-credential` (`{ kind, credential }`) says a kind is one, `add-sight` and `remove-sight` take the new keys, `rename-kind` carries `whileCredential.kind`, and `remove-kind` takes a sight held on that kind with it. The policy's words say it ("only while they see the agent grant they came in on"). The studio carries the kinds and the keys through its graph, and reads what it cannot parse as holding for nothing. The `graview-sight` skill teaches it with a worked chat grant.
-  
-  Compatibility: additive. New document keys `kinds.<kind>.credential`, `policy.sees[].credential`, `policy.sees[].whileCredential` and `policy.sees[].reachedFrom.credential`, which a build before this one refuses by path; `Principal.credential`, `Policy.credentials`, `Sight.credential`, `Sight.whileCredential`, `SightReachedFrom.credential` and the `SightWhileCredential` type on `@graview/core`; `LinkedViewer.credential`; the `credential` sight condition; the edit `set-credential`; the seat headers `x-graview-credential` and `x-graview-for-credential` on `@graview/ship`'s `SEAT_HEADERS`; and the checker codes above, none of which fires on a declaration that says none of the new keys. `seatKeyOf` of a seat that names a credential differs from the same seat's without one, and the host API keys a hook's owner by it, so a hook is listed to, and judged as, the seat that made it as it was then: its roles, the seat bounding it and its credential.
-- Updated dependencies [f4d86b7]
-- Updated dependencies [73eec63]
-- Updated dependencies [37c02db]
-- Updated dependencies [6deb376]
-  - @graview/core@0.3.6
-  - @graview/react@0.3.6
-
 ## 0.3.5
 
 ### Patch Changes
