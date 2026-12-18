@@ -1,4 +1,4 @@
-import { nounOf, permits, withArticle, type AnySchema, type Policy, type Principal } from "@graview/core";
+import { nounOf, OFFERED, permits, withArticle, type AnySchema, type Policy, type Principal } from "@graview/core";
 import { useGraview, type ViewProps } from "@graview/react";
 import type { ReactElement } from "react";
 import { hueFor } from "../default-views.js";
@@ -12,7 +12,8 @@ import { Chip } from "../primitives/index.js";
  * kind they act on, a mark where the policy says yes. It is read through
  * `permits` — the same function the store refuses with — so the grid and
  * the refusals can never disagree. Where a mark comes from a self grant it
- * says so: that role may, on its own record only.
+ * says so: that role may, on its own record only; and where from a grant
+ * held in a record, that role may where it holds a role in the record.
  *
  * Registered over the installation's users with a title, it is a place:
  * "Who may do what", one press from anywhere the keeper of an installation
@@ -23,7 +24,8 @@ export interface ReachCell {
   readonly role: string;
   readonly act: string;
   readonly kind: string | null;
-  readonly may: "yes" | "self" | "no";
+  /** `held`: only where the role holds a role in the record, by a membership (`heldIn`). */
+  readonly may: "yes" | "self" | "held" | "no";
 }
 
 export interface Reach {
@@ -49,7 +51,9 @@ export function buildReach(
       const kind = column.kind ?? undefined;
       const anyone = permits(policy, someone, column.name, kind).ok;
       const self = !anyone && permits(policy, someone, column.name, kind, undefined, "themselves").ok;
-      cells.push({ role, act: column.name, kind: column.kind, may: anyone ? "yes" : self ? "self" : "no" });
+      // Held in a record: offered as the store offers it, and judged by the store on each record.
+      const held = !anyone && !self && permits(policy, someone, column.name, kind, undefined, undefined, undefined, undefined, undefined, undefined, OFFERED).ok;
+      cells.push({ role, act: column.name, kind: column.kind, may: anyone ? "yes" : self ? "self" : held ? "held" : "no" });
     }
   }
   return { roles, acts: columns, cells };
@@ -81,7 +85,7 @@ export function ReachView<S extends AnySchema>({ label, fidelity, mode }: ViewPr
   }
   const page = mode === "fullscreen";
   const mark = (may: ReachCell["may"]) =>
-    may === "yes" ? "●" : may === "self" ? "◐" : "·";
+    may === "yes" ? "●" : may === "self" ? "◐" : may === "held" ? "◑" : "·";
   return (
     <div
       data-testid="reach-lens"
@@ -99,7 +103,7 @@ export function ReachView<S extends AnySchema>({ label, fidelity, mode }: ViewPr
       <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
         <span style={{ fontFamily: "var(--graview-font-display)", fontSize: "1.125rem", fontWeight: 600 }}>{title}</span>
         <span style={{ marginLeft: "auto", fontSize: "0.75rem", color: "var(--graview-ink-faint)" }}>
-          ● may · ◐ on their own record · read from the policy
+          ● may · ◐ on their own record · ◑ where they hold a role in it · read from the policy
         </span>
       </div>
       <div data-scroller style={{ overflowX: "auto" }}>
@@ -134,7 +138,7 @@ export function ReachView<S extends AnySchema>({ label, fidelity, mode }: ViewPr
                     <td
                       key={`${act.name}|${act.kind ?? ""}`}
                       data-graview-reach={cell.may}
-                      title={`${role} ${cell.may === "yes" ? "may" : cell.may === "self" ? "may, on their own record," : "may not"} ${act.title.toLowerCase()}`}
+                      title={`${role} ${cell.may === "yes" ? "may" : cell.may === "self" ? "may, on their own record," : cell.may === "held" ? "may, where they hold a role in it," : "may not"} ${act.title.toLowerCase()}`}
                       style={{
                         padding: "6px 10px",
                         textAlign: "center",

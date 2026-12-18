@@ -20,6 +20,7 @@ import {
   type FieldRevision,
   type GraviewApp,
   type MutationCall,
+  type ServedHeld,
   type Operation,
   type Presence,
   type PresenceChannel,
@@ -28,6 +29,8 @@ import {
   type Lineage,
   type WireRefusal,
   EMPTY_DIFF,
+  ActRefusal,
+  holdHostRecords,
   markServed,
   type TalkOptions,
 } from "@graview/core";
@@ -109,6 +112,8 @@ export interface RemoteState {
    * server before it. A record that is not the seat's is never named.
    */
   readonly own?: readonly string[];
+  /** The roles this seat holds in the records served, where its page cannot read the memberships they are held by (`heldServedTo`): absent where the app reads none, or from a server before it. Read on the page as `servedHeld`. */
+  readonly heldRoles?: readonly ServedHeld[];
   /** The seat's own mark on the ids it mints (`Store.seatMarkOf`), so the ids this page mints are the ones its host makes; absent for nobody, or from a server before it. */
   readonly mark?: string;
   /** Something this seat alone would see was left out of what it is served, its sight bounded by another's (`Principal.boundBy`); absent where nothing was. Read on the page as `servedLeftOut`. */
@@ -701,6 +706,8 @@ async function opening<S extends AnySchema>(
     invariants: app.invariants ?? [],
     // Whose page this is: what it offers and judges is that seat's, never a host's.
     ...(options.principal ? { principal: options.principal } : {}),
+    // A link to a record the app's host keeps is judged by the server, which asks the host as this seat (Graview HQ feature:f-host-backed-kinds).
+    hostLinksJudgedByServer: true,
     ...(app.policy ? { policy: app.policy } : {}), ...(app.publishing ? { publishing: app.publishing } : {}), ...(app.tidying ? { tidying: app.tidying } : {}),
     ...(app.modules ? { modules: app.modules } : {}),
     ...(enabledModules ? { enabledModules } : {}),
@@ -740,7 +747,7 @@ async function opening<S extends AnySchema>(
     ...(options.storeOptions ?? {}),
   });
   // Made from what its seat is served: never read as the host's own store, whoever it was given; told the four as its server says (`offersTouches`), and which records are its own where it says (`servedOwn`).
-  markServed(store, state.toldTouches, state.own, state.leftOut === true);
+  markServed(store, state.toldTouches, state.own, state.leftOut === true, state.heldRoles);
   /*
    * What the host served this seat is what it may see: a sight that hides a
    * field was judged there (Roadmap f-field-sight). THIS store shows what it
@@ -893,8 +900,8 @@ async function opening<S extends AnySchema>(
    * again.
    */
   /** What the host says of the stops this page's log does not hold: for its tray, its bell and its way back. */
-  const hearStops = (said: Pick<RemoteState, "stops" | "stoppedKinds" | "toldTouches" | "own" | "leftOut">): void => {
-    if (typeof said.toldTouches === "boolean") markServed(store, said.toldTouches, said.own, said.leftOut === true);
+  const hearStops = (said: Pick<RemoteState, "stops" | "stoppedKinds" | "toldTouches" | "own" | "leftOut" | "heldRoles">): void => {
+    if (typeof said.toldTouches === "boolean") markServed(store, said.toldTouches, said.own, said.leftOut === true, said.heldRoles);
     const stops = said.stops ?? [];
     const kinds = said.stoppedKinds ?? [];
     if (stops.length === 0 && kinds.length === 0 && !store.stopsServed) return;
@@ -964,7 +971,7 @@ async function opening<S extends AnySchema>(
 
   const since = async (seq: number): Promise<Operation[]> => {
     const response = await reach(`${options.url}/graview/since?seq=${cursorAt(seq)}&opFormat=${FORMATS.op}`, { headers });
-    const answer = (await response.json()) as { ops?: Operation[]; version?: number; build?: string; reset?: boolean; stops?: RemoteState["stops"]; stoppedKinds?: RemoteState["stoppedKinds"]; toldTouches?: boolean; own?: readonly string[]; leftOut?: true };
+    const answer = (await response.json()) as { ops?: Operation[]; version?: number; build?: string; reset?: boolean; stops?: RemoteState["stops"]; stoppedKinds?: RemoteState["stoppedKinds"]; toldTouches?: boolean; own?: readonly string[]; heldRoles?: readonly ServedHeld[]; leftOut?: true };
     if (moved(answer)) return [];
     // Said on an answer that brings ops: one with none says nothing of stops, and what was said stands.
     if ((answer.ops?.length ?? 0) > 0) hearStops(answer);
@@ -1264,7 +1271,7 @@ async function opening<S extends AnySchema>(
         return;
       }
       case "ops":
-        if (typeof message.toldTouches === "boolean") markServed(store, message.toldTouches, message.own, message.leftOut === true);
+        if (typeof message.toldTouches === "boolean") markServed(store, message.toldTouches, message.own, message.leftOut === true, message.heldRoles);
         land(message.ops ?? []);
         return;
       case "ack": {
@@ -1316,6 +1323,9 @@ async function opening<S extends AnySchema>(
         return;
       case "held":
         hearHeld(message.sentence);
+        return;
+      case "host":
+        heardFromHost(message);
         return;
       case "declaration":
         if (typeof message.version === "number" && message.version !== state.version) void declarationChanged(message.version);
@@ -1509,6 +1519,25 @@ async function opening<S extends AnySchema>(
     (lapse as { unref?: () => void }).unref?.();
   };
   /** A socket gone — closed, or one the host no longer knows: forgotten, and another opened after a backoff. */
+  /*
+   * THE HOST'S RECORDS THIS PAGE'S SEAT WAS SERVED (Graview HQ
+   * feature:f-host-backed-kinds), held beside the store's graph: every read
+   * of a kind the app keeps in its host answers from them, and nothing is
+   * saved. A socket that drops leaves them said as from before it.
+   */
+  const hostKinds = store.schema.definitions.flatMap((definition) => ((definition as { readonly host?: string }).host !== undefined ? [definition.kind as string] : []));
+  function heardFromHost(part: Extract<LiveServerMessage, { t: "host" }>): void {
+    if (hostKinds.length === 0 || typeof part.kind !== "string" || !Array.isArray(part.records)) return;
+    const { t: _t, ...window } = part;
+    holdHostRecords(store.graph, hostKinds).fold(window);
+    store.reread();
+  }
+  function hostRecordsStale(): void {
+    if (hostKinds.length === 0) return;
+    holdHostRecords(store.graph, hostKinds).staleAll();
+    store.reread();
+  }
+
   function dropped(made: LiveSocketLike): void {
     if (socket !== made) return;
     const wasUp = welcomed;
@@ -1519,6 +1548,7 @@ async function opening<S extends AnySchema>(
     if (wasUp) {
       become("offline");
       lapseHeld();
+      hostRecordsStale();
     }
     reconnect();
   }
@@ -1648,6 +1678,23 @@ async function opening<S extends AnySchema>(
         ? []
         : op.primitives.flatMap((one) => (one.op === "splice-text" && !skip.has(one.id) && !skip.has(`${one.id}\u0000${one.field}`) ? [{ node: one.id, field: one.field, rev: seen }] : [])),
     );
+  /** Whether a gesture is one of the host's acts: those are never applied here. */
+  const hostActIn = (calls: readonly MutationCall[]): boolean => hostKinds.length > 0 && calls.some((call) => (store.declaredAct(call.name) as { readonly host?: string } | undefined)?.host !== undefined);
+  /**
+   * ONE OF THE HOST'S ACTS, PRESSED ON THIS PAGE: nothing of the host's is
+   * changed here, so it is held as one line of history with no change —
+   * taken back with the rest of a refused gesture, and in place of the
+   * server's own op once it is acked. The server asks the host, as this
+   * seat, and sends its records read again before the ack.
+   */
+  const hostActPending = (calls: readonly MutationCall[], applyOptions: Parameters<typeof store.applyAll>[1]): ReturnType<typeof store.applyAll> => {
+    if (calls.length !== 1) throw new ActRefusal("One of the host's acts is sent alone.", "invalid");
+    const call = calls[0]!;
+    const act = store.declaredAct(call.name);
+    const author = (applyOptions?.author ?? options.principal ?? { kind: "human" }) as Principal;
+    const ops = store.append([{ author, intent: applyOptions?.intent ?? act?.title ?? call.name, mutation: call, primitives: [], ...(applyOptions?.via ? { via: applyOptions.via } : {}) }]);
+    return { ops, batch: ops[0]!.batch, diff: EMPTY_DIFF, primitives: [], reads: [], writes: [], intent: ops[0]!.intent, introduces: [], resolves: [], violationsAfter: [] } as unknown as ReturnType<typeof store.applyAll>;
+  };
   store.applyAll = ((asItWas, applyOptions) => {
     /*
      * What this browser's earlier presses, still pending, wrote: a field
@@ -1664,7 +1711,8 @@ async function opening<S extends AnySchema>(
      * this fixes is the one that does not, which would otherwise meet a
      * refusal about a person who is not sitting there.
      */
-    const result = appliedAll(asItWas, {
+    // One of the host's acts changes nothing here: it is kept as a line of history while the server asks the host (Graview HQ feature:f-host-backed-kinds).
+    const result = hostActIn(asItWas) ? hostActPending(asItWas, applyOptions) : appliedAll(asItWas, {
       ...(options.principal ? { author: options.principal } : {}),
       ...applyOptions,
     });

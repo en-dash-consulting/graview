@@ -394,5 +394,7 @@ function appActsOf(store: Store<AnySchema>, app: GraviewApp, principal: Principa
     if (!input) continue;
     acts[tool.name] = { ...(tool.title ? { title: tool.title } : {}), description: tool.description, input };
   }
-  return { ...(app.name ? { name: app.name } : {}), kinds: [...(store.schema.kinds as readonly string[])], acts };
+  // The kinds its host keeps (Graview HQ feature:f-host-backed-kinds): another app's plan or link leaves them alone.
+  const hostKinds = (store.schema.kinds as readonly string[]).filter((kind) => (store.schema.tryDefinition(kind) as { readonly host?: string } | undefined)?.host !== undefined);
+  return { ...(app.name ? { name: app.name } : {}), kinds: [...(store.schema.kinds as readonly string[])], acts, ...(hostKinds.length > 0 ? { hostKinds } : {}) };
 }

@@ -5,7 +5,8 @@ import { checkContextOf } from "./cli/check/context-of.js";
 import type { Finding as CheckFinding } from "./cli/check/context.js";
 import { actFindings } from "./document/act-findings.js";
 import { viewItemShapeFindings } from "./document/view-items-shape.js";
-import { compileDocumentWithoutCheck, type CompiledDocument, type RefusedDocument } from "./document/compile.js";
+import { compileJudged, type CompiledDocument, type RefusedDocument } from "./document/compile.js";
+import { judgeDocument } from "./document/judge.js";
 import { computedFindings } from "./document/computed.js";
 import { derivesFindings } from "./document/derives-findings.js";
 import { exprTypeFindings } from "./document/expr-type-findings.js";
@@ -28,14 +29,18 @@ import type { AnySchema } from "./schema/schema.js";
  * offered that the host would then refuse: an act, a rule, a computed value,
  * a format, a link to another app, a job, an alias, the shape of the app's
  * views (`views.items`), a view's keys, and of
- * the framework's checks the pages' routes and the lenses' bindings.
+ * the framework's checks the pages' routes and the lenses' bindings —
+ * after what the checked compile tells an author of the document's own
+ * sentences (`judgeDocument`: its sights, grants and memberships, a label or
+ * a rule naming nothing), which a page's compile leaves out.
  * Not asked: the city, the brand's contrast, the look, the arrangement and
  * the rest of `checkApp`, which stay with the host that keeps the change
  * (`compileDocument`, `@graview/core/check`). Errors refuse; warnings and
  * notes are the host's to say.
  */
 export function compileForAChange(document: GraviewDocument): CompiledDocument | RefusedDocument {
-  const compiled = compileDocumentWithoutCheck(document);
+  // Judged as the checked compile judges its own sentences (`judge.ts`): a sight, a grant, a label the host would refuse is refused here.
+  const compiled = compileJudged(document, {}, judgeDocument);
   if (!compiled.ok) return compiled;
   const own: Finding[] = [...viewItemShapeFindings(document), ...actFindings(document), ...derivesFindings(document), ...formatFindings(document), ...computedFindings(document), ...exprTypeFindings(document), ...factFindings(document), ...roleFindings(document), ...linkedFindings(document), ...viewKeys(document.views, "views", undefined, itemsOfDocument(document)), ...documentJobFindings(document), ...documentAliasFindings(document), ...nameMeansBothFindings(document, compiled.app)];
   if (hasErrors(own)) return { ok: false, findings: [...compiled.findings, ...own] };

@@ -1,0 +1,6 @@
+{
+  "budget": "the guest host, registering a worker view",
+  "minified": 100,
+  "gzipped": 0,
+  "note": "Raised with the 0.3.5 batch (2026-12-17): a hosted page that loads the checker only where findings are shown (#990), a role held in a record honored on the page and in the agent's tools (#992), a record kept here linking a record its host keeps (#991), and security and reliability fixes. Measured on the batch: 5 / 0 B over its budget, held to 100 / 0. Measured at 112,640 / 45,712 B against 112,635 / 45,722 B."
+}

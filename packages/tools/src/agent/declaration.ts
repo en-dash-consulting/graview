@@ -23,6 +23,6 @@ export function mayChangeDeclaration<S extends AnySchema>(store: Store<S>, princ
   if (!policy) return true;
   const roles = principal?.roles ?? [];
   return policy.grants.some(
-    (grant) => grant.mutations === "*" && !grant.self && (grant.kinds === undefined || grant.kinds === "*") && (grant.roles === "*" || roles.some((role) => (grant.roles as readonly string[]).includes(role))),
+    (grant) => grant.mutations === "*" && !grant.self && !grant.ownEnd && !grant.heldIn && (grant.kinds === undefined || grant.kinds === "*") && (grant.roles === "*" || roles.some((role) => (grant.roles as readonly string[]).includes(role))),
   );
 }

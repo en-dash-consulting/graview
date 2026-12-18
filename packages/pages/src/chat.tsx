@@ -13,6 +13,7 @@ import { TalkMark, useTalkDock } from "./talk-door.js";
 import { supportRowLabel, supportThreadOf, useSupportHere, useSupportThread, type SupportHere } from "./support-door.js";
 import { AttachButton, AttachedPictures, usePictureAttach } from "./chat-pictures.js";
 import { useMentionPicker } from "./mention-picker.js";
+import { roomHeightOnThePage } from "./room-fit.js";
 
 /*
  * A ROOM, DRAWN (Graview HQ feature:f-chat-rooms): what was said, live as
@@ -125,6 +126,17 @@ export function ChatLog({ context, room, about, label, fill, empty, readOnly }: 
   const near = useRef(true);
   // On its way to the end after "New messages": not "away", whatever the scroll says on the way.
   const jumping = useRef(false);
+  /*
+   * The log's height and scroll as last seen: a scroll that comes with a new
+   * height and the scroll where it was is the log resized under it (the room
+   * fitted, a phone's keyboard), not the reader.
+   */
+  const laid = useRef<{ readonly height: number; readonly top: number } | undefined>(undefined);
+  const note = (at: HTMLElement) => void (laid.current = { height: at.clientHeight, top: at.scrollTop });
+  const pin = (at: HTMLElement) => {
+    at.scrollTop = at.scrollHeight;
+    note(at);
+  };
   const narrow = useNarrow();
   const [editing, setEditing] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
@@ -175,7 +187,7 @@ export function ChatLog({ context, room, about, label, fill, empty, readOnly }: 
     seen.current = { roots: threads.length, last: lastRoot?.id };
     const mine = lastRoot !== undefined && lastRoot.author === me && was !== null && was.last !== lastRoot.id;
     if (was === null || near.current || mine) {
-      at.scrollTop = at.scrollHeight;
+      pin(at);
       near.current = true;
       setBelow(0);
     } else if (was.last !== lastRoot?.id && threads.length > was.roots) setBelow((n) => n + (threads.length - was.roots));
@@ -185,7 +197,8 @@ export function ChatLog({ context, room, about, label, fill, empty, readOnly }: 
     const at = box.current;
     if (!at || typeof ResizeObserver === "undefined") return;
     const keep = new ResizeObserver(() => {
-      if (near.current) at.scrollTop = at.scrollHeight;
+      if (near.current) pin(at);
+      else note(at);
     });
     keep.observe(at);
     const list = at.firstElementChild;
@@ -332,6 +345,10 @@ export function ChatLog({ context, room, about, label, fill, empty, readOnly }: 
         {...(fill ? { "data-fill": "" } : {})}
         onScroll={(event) => {
           const at = event.currentTarget;
+          const was = laid.current;
+          // Resized, not scrolled by the reader: at the end, it stays at the end.
+          if (near.current && (was === undefined || (was.height !== at.clientHeight && Math.abs(was.top - at.scrollTop) < 1))) return pin(at);
+          note(at);
           const gap = at.scrollHeight - at.scrollTop - at.clientHeight;
           if (jumping.current && gap >= NEAR_THE_END) return;
           jumping.current = false;
@@ -591,11 +608,24 @@ function useFillsTheScreen(inside: { readonly current: HTMLElement | null }, emb
       while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
       if (scroller === document.documentElement || scroller === document.body) scroller = null;
       const seen = window.visualViewport;
-      const shown = seen ? seen.height : window.innerHeight;
-      const top = scroller ? main.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop : main.getBoundingClientRect().top + window.scrollY;
-      // In a box that scrolls, what of it the keyboard leaves in sight.
-      const tall = scroller ? Math.min(scroller.clientHeight, (seen ? seen.offsetTop + seen.height : window.innerHeight) - scroller.getBoundingClientRect().top) : shown;
-      const height = Math.max(320, Math.round(tall - top));
+      let height: number;
+      if (scroller) {
+        const top = main.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+        // In a box that scrolls, what of it the keyboard leaves in sight.
+        const tall = Math.min(scroller.clientHeight, (seen ? seen.offsetTop + seen.height : window.innerHeight) - scroller.getBoundingClientRect().top);
+        height = Math.max(320, Math.round(tall - top));
+      } else {
+        // On the page the window scrolls: to where what is seen ends as the page is scrolled now, which is where WebKit put the field above a phone's keyboard.
+        const layout = document.documentElement.clientHeight || window.innerHeight;
+        const zoomed = !!seen && seen.scale > 1.01;
+        height = roomHeightOnThePage({
+          top: main.getBoundingClientRect().top + window.scrollY,
+          window: layout,
+          // Pinched in, what is seen is not the keyboard's doing: the room fills the window as it would.
+          seenTop: seen && !zoomed ? (typeof seen.pageTop === "number" ? seen.pageTop : window.scrollY + seen.offsetTop) : window.scrollY,
+          seen: seen && !zoomed ? seen.height : layout,
+        });
+      }
       // The level control, where it stands over the field: the field stands above it. Under a phone's keyboard it is out of sight, and so out of the way.
       const field = main.querySelector<HTMLElement>('[data-testid="composer"] .gv-box, [data-testid="composer-closed"]')?.getBoundingClientRect();
       const dock = document.querySelector("[data-graview-one-face-dock]")?.getBoundingClientRect();
@@ -608,13 +638,32 @@ function useFillsTheScreen(inside: { readonly current: HTMLElement | null }, emb
     };
     measure();
     const later = [150, 600, 1500].map((ms) => setTimeout(soon, ms));
+    // A field taking or giving up the keyboard: measured again as the keyboard comes and goes, where a browser says so late or not at all.
+    const settling: ReturnType<typeof setTimeout>[] = [];
+    const focusMoved = () => {
+      soon();
+      settling.splice(0).forEach(clearTimeout);
+      settling.push(...[120, 360, 720].map((ms) => setTimeout(soon, ms)));
+    };
+    // The page scrolled while a keyboard stands over it: where what is seen ends has moved (a browser need not say so on the visual viewport).
+    const scrolled = () => {
+      const seen = window.visualViewport;
+      if (seen && seen.height < (document.documentElement.clientHeight || window.innerHeight) - 1) soon();
+    };
     window.addEventListener("resize", soon);
+    window.addEventListener("scroll", scrolled, { passive: true });
     window.visualViewport?.addEventListener("resize", soon);
     window.visualViewport?.addEventListener("scroll", soon);
+    document.addEventListener("focusin", focusMoved);
+    document.addEventListener("focusout", focusMoved);
     return () => {
       cancelAnimationFrame(frame);
       later.forEach(clearTimeout);
+      settling.forEach(clearTimeout);
+      document.removeEventListener("focusin", focusMoved);
+      document.removeEventListener("focusout", focusMoved);
       window.removeEventListener("resize", soon);
+      window.removeEventListener("scroll", scrolled);
       window.visualViewport?.removeEventListener("resize", soon);
       window.visualViewport?.removeEventListener("scroll", soon);
     };

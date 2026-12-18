@@ -42,7 +42,7 @@ import { screenPlaceOf } from "@graview/core/devices";
 import { withRooms } from "@graview/core/rooms";
 import * as z from "zod";
 import { DECLARED_KIND, type FieldType } from "./meta.js";
-import { sightHeld } from "./sight-held.js";
+import { heldInOf, membershipOf, sightHeld } from "./sight-held.js";
 import { fieldTypeOf, lensNodeId, studioLenses } from "./from-declaration.js";
 
 /*
@@ -88,7 +88,7 @@ const str = (node: Node, key: string): string | undefined => (typeof node[key] =
 const bool = (node: Node, key: string): boolean => node[key] === true;
 const list = (node: Node, key: string): string[] | undefined => (Array.isArray(node[key]) ? (node[key] as unknown[]).map(String) : undefined);
 /** What a sight asks of what a record holds, as the studio keeps it on the sight's node. */
-const held = (sight: Node): Pick<Sight, "where" | "unless" | "follows" | "mine" | "name" | "description" | "notes"> => sightHeld(sight);
+const held = (sight: Node): Pick<Sight, "where" | "unless" | "follows" | "reachedFrom" | "mine" | "heldIn" | "name" | "description" | "notes"> => sightHeld(sight);
 const name = (node: Node): string => str(node, "label") ?? node.id;
 
 /** A computed field as a declaration writes it: the expression alone, or with the words it is shown by. */
@@ -472,12 +472,21 @@ export function graphToDeclaration(snapshot: GraphSnapshot | Reading, options: D
       ...(bool(g, "self") ? { self: true } : {}),
       ...(bool(g, "ownEnd") ? { ownEnd: true } : {}),
       ...(list(g, "propose")?.length ? { propose: list(g, "propose")!.includes("*") ? ("*" as const) : list(g, "propose")! } : {}),
+      // Held in a record as written; JSON the studio cannot read is held by nobody, never by everybody (Graview HQ feature:f-sights-say-a-control-plane).
+      ...(str(g, "heldIn") !== undefined ? { heldIn: heldInOf(str(g, "heldIn")) } : {}),
     };
+  });
+  // Who holds which role in which record, from the kinds that say so, by the names the kinds have now.
+  const memberships = read.ofKind("kind").flatMap((kind) => {
+    const membership = membershipOf(kindName.get(kind.id) ?? name(kind), str(kind, "membership"));
+    return membership ? [membership] : [];
   });
   /*
    * WHO SEES WHAT, read from the sights in the graph (FR-02), kept to the
    * kinds still declared — a sight whose every kind is gone keeps nothing.
    */
+  // A kind a sight is reached from, renamed here, is named by its new name (Graview HQ feature:f-sights-say-a-control-plane).
+  const reachedFollowing = <T extends Pick<Sight, "reachedFrom">>(sight: T): T => (sight.reachedFrom && sight.reachedFrom.kind !== "" ? { ...sight, reachedFrom: { ...sight.reachedFrom, kind: follow(sight.reachedFrom.kind) } } : sight);
   const sees: Sight[] = read
     .ofKind("sight")
     .map((sight) => ({
@@ -488,12 +497,12 @@ export function graphToDeclaration(snapshot: GraphSnapshot | Reading, options: D
       ...(list(sight, "fields") ? { fields: list(sight, "fields")! } : {}),
       ...(list(sight, "hide")?.length ? { hide: list(sight, "hide")! } : {}),
       ...(bool(sight, "bindsOwner") ? { owner: "bound" as const } : {}),
-      ...held(sight),
+      ...reachedFollowing(held(sight)),
       ...(str(sight, "describe") ? { describe: str(sight, "describe")! } : {}),
     }))
     .filter((sight) => sight.kinds.length > 0);
   const policy: Policy | undefined =
-    roles.length > 0 || grants.length > 0 || sees.length > 0 ? { grants, ...(roles.length > 0 ? { roles } : {}), ...(sees.length > 0 ? { sees } : {}) } : undefined;
+    roles.length > 0 || grants.length > 0 || sees.length > 0 ? { grants, ...(roles.length > 0 ? { roles } : {}), ...(sees.length > 0 ? { sees } : {}), ...(memberships.length > 0 ? { memberships } : {}) } : undefined;
 
   /*
    * A LENS'S BINDINGS FOLLOW THE KINDS THEY NAME — and let go of the ones

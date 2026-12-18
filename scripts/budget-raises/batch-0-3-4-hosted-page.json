@@ -1,0 +1,7 @@
+{
+  "budget": "a hosted page",
+  "minified": 1200,
+  "gzipped": 600,
+  "changeset": "batch-0-3-4-up-front.md",
+  "note": "Raised with the 0.3.4 batch (2026-12-17): kinds a host keeps, declared and guarded under its host's own mark (#972) and read live as the seat (#978), a role held in one record by a membership (#987), a sight that names the sights the record it follows must be seen by and a record seen through one that names it (#985), a host keeping one peer per socket (#984), a room's message box staying above a phone's keyboard (#986), and security and reliability fixes. Measured on the batch: 18,117 / 5,490 B over its budget, held to 18,200 / 5,600. Measured at 861,986 / 299,528 B against 843,869 / 294,039 B. Taken down to 1,200 / 600 with the 0.3.5 batch (2026-12-18), whose hosted page loads the checker only where findings are shown: measured at 844,963 / 294,562 B."
+}

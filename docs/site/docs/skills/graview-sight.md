@@ -22,9 +22,13 @@ A served store sends a seat only what it sees, withholds the rest of the log in 
 
 1. **Hide a field, not only a kind.** `hide` and `fields` keep some of a record's fields from a role — the parents see every player's name, not their phone — and need the field judge loaded where the store is: `examples/field-sight.md`.
 
-1. **Edit it as a document.** `add-sight` and `remove-sight` take each key, `where`, `unless`, `follows`, `mine` too (a record's state: `examples/exit-interview.md`); what its kinds lack is refused.
+1. **Edit it as a document.** `add-sight` and `remove-sight` take each key, `where`, `unless`, `follows`, `reachedFrom`, `mine`, `heldIn` too (a record's state: `examples/exit-interview.md`); what its kinds lack is refused.
+
+1. **Only where they hold a role in it.** A membership kind says who holds which role in which record, and `heldIn` shows only what the seat is a member of: `{ roles: ["person"], kinds: ["app"], heldIn: { through: "inWorkspace", as: ["owner", "admin"] } }`. Archived or removed, a membership gives nothing at once, on every surface: `graview-permissions/examples/team-membership.md`.
 
 1. **Until a time, and say what it is.** A test may read the clock: `where: [{ field: "revokedAt", empty: true }, { field: "expiresAt", after: "now" }]` shows a grant until it runs out or is revoked, and it leaves every surface, an open page too, at that instant with nothing written. Name the sight, describe it, and keep `notes` for maintainers (never told to a model): `examples/time-and-names.md`.
+
+1. **Through another record, by name.** `follows: { relation, seenBy: [names] }` counts the record followed only where one of those sights shows it, and `reachedFrom: { kind, relation, seenBy? }` shows a record while some record of `kind` naming it is seen — support sees an app while its grant is live: `examples/through-another-record.md`.
 
 1. **A notification is a read too.** "Notify me" (`@graview/core/subscriptions`) judges each commit as the subscriber's seat: a change to a record they cannot see never matches, a field kept from them is neither said in the match nor read by its condition, and a change withheld from them says "Someone". Prove it: `matchSubscriptions(store, ops, [sub])` for a world with the hidden record answers `[]` (`packages/core/tests/unit/a-subscription-is-told-what-its-subscriber-may-see.test.ts`).
 
@@ -67,6 +71,7 @@ pnpm build && npx graview check ./dist/domain/app.js
 - `sight-unnamed-kind`: a kind no sight names, seen by nobody but the system. The field findings are `examples/field-sight.md`'s.
 - `act-reads-hidden-kind` (a warning): an act a role may run reads a kind that role may not see — its condition, its refusal, a value it sets, or what a TypeScript act declares it `reads`. Let the role see the kind, keep the act from it, or read only what it sees.
 - `sight-binds-the-owner`, `sight-owner-exempt` and `sight-skips-a-bound-owner`: whether the owner is held to a sight.
+- `membership-*` and `sight-held-in-*`, `membership-self-granted` (a warning: a role the sight is for could write its own membership) and `membership-kept-by-host` (a warning: the host keeps the membership kind, so nothing is held in it): `graview-permissions/examples/team-membership.md`.
 - `rule-says-hidden-fact` (a warning): a rule's message says a fact over a kind some role told of it may not see in full. A seat's problems are judged over what it sees.
 
 **And try it.** The test that matters is a world with the hidden record and the same world without it: everything the seat reads — its snapshot, its log, its problems, what Find says, an act's answer — must be the same. `examples/field-sight.md` shows the comparison in full.
@@ -185,6 +190,33 @@ If the two differ, the field leaked somewhere the seat reads; the key that diffe
 - Whether the fields kept are the ones the people involved expect kept. Ask them, then open the app as each role and look.
 
 *From `examples/field-sight.md`.*
+
+### A sight read through another record, by name
+
+A workspace is seen by its members while it is open, and by everybody as a public page. An app follows its workspace — but only as its members see it, so a visitor to the public page sees none of its apps. Staff see an app while a live support grant names it. Said in a document:
+
+```json
+[
+  { "name": "workspace-members", "roles": ["person"], "kinds": ["workspace"], "where": { "field": "open", "is": [true] } },
+  { "name": "public-page", "roles": "*", "kinds": ["workspace"], "where": { "field": "public", "is": [true] } },
+  { "roles": ["person"], "kinds": ["app"],
+    "follows": { "relation": "inWorkspace", "seenBy": ["workspace-members"] } },
+  { "name": "live-support", "roles": ["support"], "kinds": ["support-grant"],
+    "where": [{ "field": "revokedAt", "empty": true }, { "field": "expiresAt", "after": "now" }] },
+  { "roles": ["support"], "kinds": ["app"],
+    "reachedFrom": { "kind": "support-grant", "relation": "supportFor", "seenBy": ["live-support"] },
+    "unless": { "field": "status", "is": ["deleted"] } }
+]
+```
+
+- **`follows` asks EVERY record it names** to be seen; with `seenBy`, seen by one of those sights, each judged in full (its roles, its tests, the owner's binding). Bare, any sight counts — `graview check` notes `follows-inherits-every-sight` where the same roles see that kind more than one way.
+- **`reachedFrom` asks SOME record** of `kind` whose `relation` names this one to be seen, by one of `seenBy` or by any sight. A record set aside (archived) reaches nothing; a kind reached from itself is refused (`sight-reached-from-self`). It composes with time: the grant runs out, and the app leaves every surface at that instant.
+- **Names must be there.** A `seenBy` name no sight has (`sight-seen-by-unknown`), or a sight of another kind (`sight-seen-by-wrong-kind`), counts nothing; a relation the kind lacks is `sight-reached-from-no-relation`.
+- **Who may make the record that reaches.** A role that may create a grant, or link one, may show itself what it names: `reached-from-self-granted` warns. Grant those acts to someone else.
+
+Prove it: read the app as staff, revoke the grant (an op on the grant alone), and read again — the seat's graph, `logSeenBy` and an open page say it is gone (`packages/core/tests/unit/support-sees-an-app-only-while-its-grant-is-live.test.ts`).
+
+*From `examples/through-another-record.md`.*
 
 ### A sight until a time, named
 

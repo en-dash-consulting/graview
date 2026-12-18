@@ -1,7 +1,7 @@
 import { isTouchedField } from "../graph/touched.js";
 import type { ComputedField } from "../schema/types.js";
 import { analyzeExpr, costDegree } from "./expr/analyze.js";
-import { linkedEdges } from "../schema/linked.js";
+import { hostedKindsOf, linkedEdges } from "../schema/linked.js";
 import { ExprSyntaxError, parseExpr, type Expr } from "./expr/parse.js";
 import { error, warning, type Finding } from "./findings.js";
 
@@ -159,7 +159,7 @@ export function validateComputed(kinds: ReadonlyMap<string, ComputedKind>, at: (
  * where it is read, as any value out of its budget is.
  */
 export function computedFindings(document: { readonly kinds: Readonly<Record<string, { readonly fields: object; readonly edges?: object } & Parameters<typeof computedOf>[0]>> } & Parameters<typeof computedOf>[0]): Finding[] {
-  const kinds = new Map<string, ComputedKind>(Object.entries(document.kinds).map(([kind, spec]) => [kind, { fields: new Set(Object.keys(spec.fields)), edges: new Set(Object.keys(spec.edges ?? {})), computed: computedOf(spec), linked: new Set(linkedEdges(spec.edges as never).keys()) }]));
+  const kinds = new Map<string, ComputedKind>(Object.entries(document.kinds).map(([kind, spec]) => [kind, { fields: new Set(Object.keys(spec.fields)), edges: new Set(Object.keys(spec.edges ?? {})), computed: computedOf(spec), linked: new Set(linkedEdges(spec.edges as never, hostedKindsOf(document as never), kind).keys()) }]));
   return validateComputed(withFacts(kinds, document), (kind, name) => (kind === WHOLE_GRAPH ? `computed.${name}` : `kinds.${kind}.computed.${name}`));
 }
 

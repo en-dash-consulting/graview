@@ -1,5 +1,39 @@
 # @graview/tools
 
+## 0.3.5
+
+### Patch Changes
+
+- ddca83d: A record the app keeps may link a record of a kind its host keeps: a pin about an app, declared as any relation, `"edges": { "app": { "to": ["app"] } }`. The pin keeps only the far record's id (`app:a1`), never the record, so the store, its log and an export hold nothing of the host's. A server that holds the host links it only where the host answers that record for the seat linking it, read by its id as that seat and judged by the declaration's sight, and refuses it in one sentence otherwise, whether the record is another seat's or never was; taking a link off, or taking a change back, asks the host nothing. A page reads the linked record from its seat's own window: its name where the window holds it, "no access" where it does not, and not read while the host can't be reached. Another app's reader, the page's door to other apps' records and an agent's `find_linked` are never asked for one. A relation from a kind the host keeps to one kept here (`host-kind-points-at-stored`), a relation to both (`host-kind-mixed`), and a rule, a computed value, a condition, a visitor's form or a sight that reads the link (`host-kind-read-by-rule`, `host-kind-in-form`, `host-kind-followed`) stay refused.
+  
+  Compatibility: a declaration its host marked as its own that relates a kind kept here to a kind its host keeps now keeps that relation as a value on the record rather than a link of the graph; a store that no server holding the host stands in front of refuses such a link, and a page's store (`hostLinksJudgedByServer`) lets its server judge it. A relation to kinds kept here and kinds the host keeps at once is refused (`host-kind-mixed`). Nothing changes for an app with no kind its host keeps.
+- ba8e77b: Security and reliability fixes. A role held in a record is honored wherever a grant is judged: a page that is served no memberships draws and offers what its host allows, because the host now says which roles the seat holds in the records it is served; the agent's tools offer an act derived from a kind to a seat that holds its role in the record; `graview check` no longer says a field has no writer when a role held in a record writes it; and the reach lens marks a role that may act where it holds a role (◑). The sight checks name exactly the acts that let a seat widen what it sees, and say an act reads only some records of a kind where a role sees only some.
+  
+  Compatibility: new checker code `membership-kept-by-host` (a warning), so a declaration that passed before may now warn, and `reached-from-self-granted`, `membership-self-granted` and `act-reads-hidden-kind` may name other acts than before. The live wire's welcome, `ops` message and poll answer may carry `heldRoles` (`ServedHeld[]`), read by `markServed`'s new fifth argument; a server before it says none. `heldServedTo` and the `ServedHeld` type are on `@graview/core/seat`, `OFFERED` and the `ServedHeld` type on the main entry. `ReachCell.may` gains `"held"`.
+- Updated dependencies [a784d94]
+- Updated dependencies [85dca11]
+- Updated dependencies [ddca83d]
+- Updated dependencies [ba8e77b]
+- Updated dependencies [41e110f]
+  - @graview/core@0.3.5
+  - @graview/ship@0.3.5
+
+## 0.3.4
+
+### Patch Changes
+
+- d67c6d4: A kind its host keeps is read live as the person asking, and changed through the host's own acts (Graview HQ feature:f-host-backed-kinds). A host hands its `KindHost` to `createStoreHandler({ kindHost, kindHostName })`, and only for the app compiled under its own mark for that app: `systemDeclaration({ manifest, hashes, app })` now names the one app it covers, and `compileDocument(raw, { system, app })` refuses the same declaration compiled for any other app (`system-declaration-for-another-app`), so a mark made for one app cannot be replayed for a copy or another account's. After each socket's welcome, never inside it, the server reads up to 500 records of each such kind from the host as that socket's seat, serves only those the declaration's sight also admits, with the fields its sight keeps cleared and any field the kind does not declare left out, and sends them as `{ t: "host" }`; the page holds them beside its graph (`holdHostRecords`), so lists, record pages, Find and lenses read them as any kind's records, and nothing of them is saved, logged or exported. `handler.hostChanged({ kind, ids?, seat? })` reads them again for each open socket as its own seat and sends only what changed by version; open sockets are read again every minute (`rereadEveryMs`), so a change the host did not tell still arrives. A host that is slow or down leaves the app's own records served, and the list says in one line which kind it could not reach; a socket that drops leaves what the page held said as from before until it is read again. A press of one of the host's acts is judged before the host is asked — `by` on the seat's kind of author, the policy's grant, the record as the host answers it for that seat, the act's condition, and whether the host still answers the act — then asked of the host once, with the change's batch as its request id; the host's refusal is said as it said it, a limit as a wait, and a host that does not answer in time keeps the change to be sent again under the same request id, never as a new press. A change sent again while the host is still answering it is asked once. It leaves one op of history with no change (`hostActed`), served whole only to the seat that made it and the system, which no undo or "Restore to here" takes back. An agent is offered only the host's acts that say `agent`, each saying it cannot be undone here. A page that polls reads its seat's window at `/graview/host`. `servePreview` takes `kindHost: { host, system, app, name? }` to preview such an app with its host in code.
+  
+  Compatibility: a declaration that keeps no kind in its host, and a handler handed no `kindHost`, behave as before. `systemDeclaration` now requires `app`, and a compile under a mark is refused unless it names that app as `app` (`system-declaration-for-another-app`, a new error code); `createStoreHandler` throws when handed a `kindHost` for an app that keeps a kind in its host and was not compiled under its host's mark for it; one that keeps none is served without asking the host. New on the wire: the server message `{ t: "host", kind, records, whole?, gone?, cut?, unreached? }`, which a client before it ignores, and the route `GET /graview/host`; `WIRE_PROTOCOL` is unchanged. New on `Operation`: `hostActed: { kind, act, ids }`, on an op with no primitives that a build before it reads as a change that touched nothing. In an app that keeps a kind in its host, every seat but the system is served its own reading of the log, as under a sight. `StoreHandler` gains `hostChanged`; `LiveProtocol` gains `hostRead` and `hostWindow`; `Graph` gains `holdFromHost` and `heldFromHost`; `@graview/core/host` gains `bindKindHost`, `readHostWindow`, `servedHostRecord`, `actOnHost`, `isHostAct`, `hostActorOf`, `HostBusy`, `HostUnreached`, `HOST_DEADLINE_MS` and `HOST_REREAD_MS`; `@graview/core` gains `holdHostRecords`, `hostNodeOf`, `hostWindowStateOf` and `HOST_WINDOW_MOST`. A derived agent tool for one of the host's acts says it cannot be undone here.
+- Updated dependencies [d67c6d4]
+- Updated dependencies [d67c6d4]
+- Updated dependencies [d67c6d4]
+- Updated dependencies [d67c6d4]
+- Updated dependencies [d67c6d4]
+- Updated dependencies [d67c6d4]
+  - @graview/ship@0.3.4
+  - @graview/core@0.3.4
+
 ## 0.3.3
 
 ### Patch Changes

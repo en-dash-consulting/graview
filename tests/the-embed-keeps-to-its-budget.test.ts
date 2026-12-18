@@ -86,8 +86,8 @@ describe("the embed's bundle budget", () => {
     // 415_000 with the 0.3.0 batch (2026-12-16): one list of views, one menu, a nav each app chooses, personas, the Graverse page's host options and security and reliability fixes, measured against main at 414_898, 7_398 over the 407_500 line before it.
     // 425_000 with the 0.3.2 batch (2026-12-17): sights that end at a time, a sight that may keep a field its kind requires, a long list measured again when its text size changes, and security and reliability fixes, over the 415_000 line before it.
     // A byte ceiling like the budget's own: a pull request that is not a batch warns of it (`GRAVIEW_BUDGET=warn`), and the batch, main and Nightly fail on it.
-    // 427_000 with the 0.3.3 batch (2026-12-17): the menu as drawn (a quiet bar, one menu in three parts, the person's indicator), a worker view that keeps its place in the address, the Graverse page arriving alive, and words typed offline landing whole, measured at 424_952, 48 under the 425_000 line before it.
-    if (budgetMode() === "fail") expect(form.minified).toBeLessThan(427_000);
+    // 434_000 with the 0.3.4 batch (2026-12-17): kinds a host keeps, read live as the person asking, a role held in one record, follows naming the sights that count, a record seen through one that names it, and security and reliability fixes, measured at 432_558, over the 427_000 line before it.
+    if (budgetMode() === "fail") expect(form.minified).toBeLessThan(434_000);
     expect(form.minified).toBeLessThan(pages.minified * 0.6);
   }, 60_000);
 

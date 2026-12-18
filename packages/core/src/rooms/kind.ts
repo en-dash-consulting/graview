@@ -806,7 +806,7 @@ function framework<T extends object>(part: T): T {
  */
 export function editorRolesOf(policy: Policy | undefined): readonly string[] | "*" {
   if (!policy) return "*";
-  const whole = policy.grants.filter((grant) => !FRAMEWORK.has(grant) && grant.mutations === "*" && !grant.self && !grant.ownEnd && (grant.kinds === undefined || grant.kinds === "*"));
+  const whole = policy.grants.filter((grant) => !FRAMEWORK.has(grant) && grant.mutations === "*" && !grant.self && !grant.ownEnd && !grant.heldIn && (grant.kinds === undefined || grant.kinds === "*"));
   if (whole.some((grant) => grant.roles === "*")) return "*";
   return [...new Set(whole.flatMap((grant) => grant.roles as readonly string[]))];
 }

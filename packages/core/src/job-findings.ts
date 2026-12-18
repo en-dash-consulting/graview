@@ -8,7 +8,7 @@ import { PurposeSpec } from "./document/purpose-spec.js";
 import { documentListFields } from "./kind-list.js";
 import { derivedActOf, givenWhenNeverArchived } from "./mutations/derived-names.js";
 import { deriveMutations, subjectKindsOf } from "./mutations/derive-edits.js";
-import { linkedEdges, linkedRelations, localEdges } from "./schema/linked.js";
+import { hostedKindsOf, linkedEdges, linkedRelations, localEdges } from "./schema/linked.js";
 import type { AnySchema } from "./schema/schema.js";
 import { analyzeExpr } from "./document/expr/analyze.js";
 import { ExprSyntaxError, parseExpr } from "./document/expr/parse.js";
@@ -204,8 +204,8 @@ export function jobWorldOfDocument(document: GraviewDocument): JobWorld {
   for (const [kind, spec] of Object.entries(document.kinds)) {
     const listed = documentListFields(spec);
     // A relation to another app's kind is kept in a field of the record that links (FR-171): read like a relation, sorted by nothing.
-    const linked = Object.fromEntries([...linkedEdges(spec.edges).keys()].map((name) => [name, { type: "other" as const }]));
-    kinds.set(kind, { fields: { ...listed.fields, ...linked }, computed: listed.computed, edges: new Set(Object.keys(localEdges(spec.edges))), linked: new Set(Object.keys(linked)) });
+    const linked = Object.fromEntries([...linkedEdges(spec.edges, hostedKindsOf(document), kind).keys()].map((name) => [name, { type: "other" as const }]));
+    kinds.set(kind, { fields: { ...listed.fields, ...linked }, computed: listed.computed, edges: new Set(Object.keys(localEdges(spec.edges, hostedKindsOf(document), kind))), linked: new Set(Object.keys(linked)) });
   }
   const acts = document.acts ?? {};
   return {

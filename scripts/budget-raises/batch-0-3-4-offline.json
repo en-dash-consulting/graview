@@ -1,0 +1,6 @@
+{
+  "budget": "the offline embed handed a compiled app, as one file",
+  "minified": 8400,
+  "gzipped": 2600,
+  "note": "Raised with the 0.3.4 batch (2026-12-17): kinds a host keeps, declared and guarded under its host's own mark (#972) and read live as the seat (#978), a role held in one record by a membership (#987), a sight that names the sights the record it follows must be seen by and a record seen through one that names it (#985), a host keeping one peer per socket (#984), a room's message box staying above a phone's keyboard (#986), a worker view's first drawing given four times its limit (#982), and security and reliability fixes. Measured on the batch: 8,111 / 2,515 B over its budget, held to 8,200 / 2,600. Measured at 2,447,711 / 831,713 B against 2,439,600 / 829,200 B. Raised again to 8,400 / 2,600 once #982 was merged in."
+}

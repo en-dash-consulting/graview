@@ -1,7 +1,7 @@
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { describe, expect, it } from "vitest";
 import { documentJsonSchema } from "../../src/cli/document-schema.js";
-import { readDocument } from "../../src/document/compile.js";
+import { readDocument } from "../../src/document/read.js";
 
 /*
  * THE SCHEMA SAYS AN ACT'S ARGUMENTS AND A WORKFLOW'S TRIGGERS AND STEPS

@@ -33,6 +33,7 @@ import {
   type StoreOptions,
   isBounded,
 } from "@graview/core";
+import { bindKindHost, HOST_REREAD_MS, type HostBinding, type KindHost } from "@graview/core/host";
 import { judgeWithLines } from "@graview/core/lines";
 import { holdTypingRuns, matchSubscriptions } from "@graview/core/subscriptions";
 import { memoryFriction, type FrictionStore } from "@graview/core/friction";
@@ -125,6 +126,9 @@ loadPersonas();
  * host adds (who a bearer token is, which tenant, how much) goes in
  * `seatOf` and around these routes, never inside them.
  */
+/** Where a page that polls reads the records its app's host keeps, as its seat (Graview HQ feature:f-host-backed-kinds). */
+export const HOST_DOOR_PATH = "/graview/host";
+
 /** Where a serving app answers one universe question. */
 export const UNIVERSE_PATH = "/graview/universe";
 
@@ -142,6 +146,7 @@ export const WIRE = [
   { method: "GET", path: FRICTION_PATH, says: "the asking seat's own friction (what it searched for and found nothing, asked and was not answered, pressed and was refused) and the counts across people, never who; POST `{ event }` keeps one, its author the session's, never the body's: 201, 202 for a visitor (never kept), 400 for what is not one of the four, 413 over 2 KB, 429 with `Retry-After` past the rate, 410 where the host keeps none" },
   { method: "GET", path: VIEWS_PATH, says: "the views the asking seat may tidy from the place menu: what is hidden, what was deleted in the last thirty days, and `may`; POST `{ hide | show | remove | restore: name }` for a script view the host keeps, `{ declared: set-view-hidden | set-view-export | remove-view }` for a declared view (set-view-hidden and set-view-export on a kind for its list) where the host writes the declaration; answered with the state after it, 403 with a sentence where the seat may not" },
   { method: "POST", path: UNIVERSE_PATH, says: "one question of the universe (`@graview/hub/runtime`'s AppQuestion: facts, find, route, may-run, cloud or linked) answered as the asking seat, inside the question's own budget; 410 where the host answers none, 400 with a sentence for a question it cannot read, 403 for the system seat" },
+  { method: "GET", path: HOST_DOOR_PATH, says: "the records of each kind the app's host keeps, as the asking seat is served them (`HostWindowPart[]`): read from the host as that seat, judged by the declaration's sight; empty where the host keeps none" },
   { method: "GET", path: LIVE_PATH, says: "the live wire: a WebSocket of hello/welcome, call/undo/ack/refused/conflict/busy, ops and presence, declaration and reload; 426 to a plain request" },
 ] as const;
 
@@ -350,6 +355,16 @@ interface HandlerOptions<S extends AnySchema> {
    * Off unless said; `graview serve` turns it on.
    */
   readonly hostApi?: HostApi;
+  /**
+   * THE HOST THE APP KEEPS KINDS IN (Graview HQ feature:f-host-backed-kinds):
+   * its records are read from it as each seat asks, and its acts asked of
+   * it. Handed only for an app compiled under its own mark for that app
+   * (`systemDeclaration`, `@graview/core/host`): the handler refuses to be
+   * made with one for any other. `kindHostName` is what people read it
+   * called ("Graview Cloud").
+   */
+  readonly kindHost?: KindHost;
+  readonly kindHostName?: string;
 }
 
 /**
@@ -503,6 +518,14 @@ export interface StoreHandler<S extends AnySchema> {
    * see the person. Bound, so it can be handed on as it is.
    */
   readonly onCall: (call: { readonly principal: Principal }) => void;
+  /**
+   * THE HOST SAYS SOMETHING IT KEEPS CHANGED (Graview HQ
+   * feature:f-host-backed-kinds): every open socket — only those of `seat`
+   * when it is given — reads it again as its own seat, the records `ids` of
+   * `kind` or the kind's whole window, and is sent what changed. With no
+   * socket open, nothing is read. Resolves once each is sent.
+   */
+  readonly hostChanged: (changed: { readonly kind: string; readonly ids?: readonly string[]; readonly seat?: Principal }) => Promise<void>;
   /**
    * HOLD THE APP READ-ONLY FOR NOW (FR-66), saying why in a sentence for
    * the person: every change is refused `unavailable` in it until
@@ -722,7 +745,20 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
   const flush = async (landed: readonly Operation[] = []): Promise<void> => {
     await serving.flush?.(landed);
   };
-  const serve = (app: GraviewApp<AnySchema>, store: Store<AnySchema>, flushing: ((landed: readonly Operation[]) => Promise<void>) | undefined, migrated: readonly string[]): Serving => ({
+  /*
+   * THE HOST OF THE KINDS AN APP KEEPS THERE, bound to the app served: one
+   * that keeps a kind there and was not compiled under its host's own mark
+   * for it is refused (`bindKindHost`); one that keeps none needs no host.
+   * Bound before anything changes, so a declaration refused leaves the one
+   * served as it was.
+   */
+  const kindHostFor = (app: GraviewApp<AnySchema>): HostBinding | undefined => {
+    if (!options.kindHost) return undefined;
+    const definitions = (app.schema as { readonly definitions?: readonly { readonly host?: string }[] }).definitions ?? [];
+    if (!definitions.some((definition) => definition.host !== undefined)) return undefined;
+    return bindKindHost(app, options.kindHost, options.kindHostName !== undefined ? { name: options.kindHostName } : {});
+  };
+  const serve = (app: GraviewApp<AnySchema>, store: Store<AnySchema>, flushing: ((landed: readonly Operation[]) => Promise<void>) | undefined, migrated: readonly string[], kindHost: HostBinding | undefined = kindHostFor(app)): Serving => ({
     app,
     store,
     flush: flushing,
@@ -744,6 +780,7 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       ...(options.limit ? { limit: options.limit } : {}),
       ...(options.admit ? { admit: options.admit } : {}),
       ...(options.openTail !== undefined ? { openTail: options.openTail } : {}),
+      ...(kindHost ? { kindHost } : {}),
       held: () => holding,
     }),
   });
@@ -891,6 +928,8 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       }
     }
 
+    if (url.pathname === HOST_DOOR_PATH) return send(200, { parts: await serving.protocol.hostWindow(await seat()) });
+
     if (url.pathname === "/graview/who") return send(200, { who: wire.whoFor(await seat(), alive()) });
 
     if (url.pathname === "/graview/here" && request.method === "POST") {
@@ -1020,6 +1059,25 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
     readonly socket: LiveSocket;
   }
   const sockets = new Set<Live>();
+  /*
+   * A CHANGE THE HOST DID NOT TELL COSTS A MINUTE, NOT A WRONG PAGE (Graview
+   * HQ feature:f-host-backed-kinds): while any socket is open, each reads
+   * its seat's window again every `rereadEveryMs` and is sent what changed.
+   * One timer a handler; none while no socket is open.
+   */
+  let rereading: ReturnType<typeof setInterval> | undefined;
+  const rereadEvery = (): void => {
+    if (!options.kindHost) return;
+    if (sockets.size === 0) {
+      if (rereading) clearInterval(rereading);
+      rereading = undefined;
+      return;
+    }
+    if (rereading) return;
+    const every = typeof options.kindHost.rereadEveryMs === "number" && options.kindHost.rereadEveryMs > 0 ? options.kindHost.rereadEveryMs : HOST_REREAD_MS;
+    rereading = setInterval(() => void serving.protocol.hostRead([...sockets].filter((live) => live.open)).catch(() => {}), every);
+    (rereading as { unref?(): void }).unref?.();
+  };
   const agentsFor = options.announceAgents === false ? 0 : typeof options.announceAgents === "number" ? options.announceAgents : VISITOR_PRESENCE_TTL_MS;
   const watch = (store: Store<AnySchema>): (() => void) => {
     // A sight that reads the clock moves at each instant it flips, and the sockets it took a record from are reset (Graview HQ feature:f-sights-say-a-control-plane): one timer a store, however many host it.
@@ -1247,6 +1305,7 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       }
       if (live.cursor !== undefined) {
         sockets.add(live);
+        rereadEvery();
         // What landed while this socket's own answer waited for its flush, after its ack.
         serving.protocol.publish([], [live]);
       }
@@ -1272,6 +1331,7 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       close() {
         live.open = false;
         sockets.delete(live);
+        rereadEvery();
         if (live.participant) {
           forget(live.participant);
           delete live.participant;
@@ -1293,10 +1353,11 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
     let done: () => void = () => {};
     changing = new Promise<void>((resolve) => (done = resolve));
     try {
+      const kindHost = kindHostFor(app);
       await flush();
       const next = await open();
       unsubscribe();
-      serving = serve(app, next.store, next.flush ?? serving.flush, next.migrated);
+      serving = serve(app, next.store, next.flush ?? serving.flush, next.migrated, kindHost);
       unsubscribe = watch(serving.store);
       serving.protocol.declared(sockets);
       if (leadsJudgedAgain()) tellWhoIsHere();
@@ -1317,6 +1378,7 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
     seatFor,
     announce,
     onCall,
+    hostChanged: (changed) => serving.protocol.hostRead([...sockets], changed),
     hold(sentence) {
       const said = sentence.trim();
       holding = said.length > 0 ? said : "This app takes no changes for now.";
@@ -1349,6 +1411,7 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
         }
       }
       sockets.clear();
+      rereadEvery();
       unsubscribe();
       options.hostApi?.close();
       told.flush();

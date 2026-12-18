@@ -138,11 +138,17 @@ These are pinned by tests, not by convention:
   what a change broke, said with the change (`compareViewRevision`,
   `picturedCoverage`, `problemsMade`, `beyondAsked`) on `/revisions`, on no page,
   binding a joining account to the person entered for it (`bindPerson`) on `/binding`, on no page,
+  kinds the host keeps — the host's mark on its own declarations (`systemDeclaration`, `declarationHash`, `compiledAsItsHostsOwn`), the `KindHost` shapes and what the checker says of them (`hostKindFindings`) — on `/host`, on no page,
   where a view drawn where the page cannot read shows its records (`judgeRecordBoxes`, `recordBoxesOf`, the one face's lines) on `/record-boxes`,
   the address an app claims, read, written and tidied (`parseAppAddress`, `formatAppAddress`, `normalizeAppAddress`) on `/app-address`, which a page may fetch,
   what a project is due when Graview moves on — the migrations each breaking release adds, a declaration moved by them, what a source file must change by hand (`MIGRATIONS`, `migrateDocument`, `handChanges`) — on `/migrate`, on no page,
   and a kind's JSON Schema and an act's tool schema on `/json-schema`
   (`packages/core/tests/unit/the-main-entry-carries-only-what-a-page-draws-with.test.ts`).
+  A page compiling a document (`compileDocumentWithoutCheck`) judges only
+  what the app it builds relies on and what guards it; a check that tells
+  an author what to fix goes in `document/judge.ts`, which the checked
+  compile, the composer and `readDocument` ask and no page reaches
+  (`tests/a-checker-code-adds-nothing-to-a-hosted-page.test.ts`).
   A page its host hands a compiled app imports `@graview/core/compiled`
   and nothing from `/document` up front, which would bring the compiler
   back (`pnpm verify hosted`).
@@ -239,7 +245,7 @@ pinned at 1.49.1 on purpose.
   records the change.
 - **Public API is `src/index.ts` → `exports` in `package.json`**, with the
   entries listed there (core's `./document`, `./compiled`, `./retry`, `./check`, `./migrate`, `./scene`, `./city`, `./provenance`, `./history`, `./past`, `./linked`, `./tidying`, `./catalog`, `./jobs`, `./devices`, `./workflows`, `./compose`, `./composer`, `./traits`, `./subscriptions`, `./friction`, `./learn`, `./told`, `./revisions`, `./head`, `./record-boxes`, `./app-address`,
-  `./figures`, `./blocks`, `./describe`, `./arrange`, `./shown`, `./csv`, `./navigate`, `./forms`, `./json-schema`, `./search`, `./words`, `./markdown`, `./field-sight`, `./publishing`, `./binding`, `./typing`, `./seat`, `./typed`, `./sync`, `./import`, `./snapshot`, `./conformance`, `./scaffold`,
+  `./figures`, `./blocks`, `./describe`, `./arrange`, `./shown`, `./csv`, `./navigate`, `./forms`, `./json-schema`, `./search`, `./words`, `./markdown`, `./field-sight`, `./publishing`, `./binding`, `./host`, `./typing`, `./seat`, `./typed`, `./sync`, `./import`, `./snapshot`, `./conformance`, `./scaffold`,
   `./lines`, `./testing`, the `./document.schema.json` the build writes and `./starters/*` (a starter's template, views and add-ons, as `graview create --template` reads them); layout's `./view`, `./sizes` and `./view-moves`; guest's `./host/frame`; react's `./provider` and `./drawing`;
   tools' `./frame`, `./edit`, `./suggest`, `./derive`, `./go`, `./draft`, `./keep`, `./turn`, `./several`, `./inline-ai`, `./reshape` (a seat's words read as a change to the app) and `./tidy` (the app's own actor's judges and `dream`, on no page); embed's `./pages`, `./form` (a visitor's form alone), `./offline` (an app handed compiled and no model: every face a reader sees, and no studio, compiler or AI, built as one file) and `./first-draw` (what a face's first draw opens, for a host's build); pages' `./static` (a place, or the whole app as one file, as static HTML, no React), `./device` (a place on a fixed e-ink screen with what each region does, no React) and `./visitor-form`;
   hub's `./runtime` (the universe: `UniverseHost`, `describeUniverse`, `findEverywhere`, `route`, `universeTools`, `shapeOf`, `shapeSeenBy`; across apps `universeLinkedRecords`, `tellLinkers`, `readForLinks`, `universeFarApps`, `actInApp`) and `./runtime/in-app` (`answerInApp` alone);

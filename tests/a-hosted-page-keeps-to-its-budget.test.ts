@@ -263,8 +263,8 @@ describe("a hosted page", () => {
     // 1278 KB with the 0.2.46 batch (2026-12-15): security and reliability fixes, measured against main: the pages face measured 1_307_799 B, 2_213 more than main and 1_176 over the 1276 KB ceiling before it.
     // 1298 KB with the 0.3.0 batch (2026-12-16): one list of views, one menu, a nav each app chooses, personas, the Graverse page's host options and security and reliability fixes, measured against main: the pages face measured 1_328_465 B, 19_794 over the 1278 KB ceiling before it; the scene face 1_308_576 B, 95 under it.
     // 1312 KB with the 0.3.2 batch (2026-12-17): sights that end at a time, a sight that may keep a field its kind requires, a long list measured again when its text size changes, and security and reliability fixes, over the 1298 KB ceiling before it.
-    // 1318 KB with the 0.3.3 batch (2026-12-17): the menu as drawn (a quiet bar, one menu in three parts, the person's indicator), a worker view that keeps its place in the address, the Graverse page arriving alive, and words typed offline landing whole; the pages face measured 1_348_547 B, over the 1312 KB ceiling before it.
-    for (const [face, one] of Object.entries(measured.beforeDrawn)) expect(holdBytes({ name: `a hosted page before its ${face} face draws`, minified: one.minified, budget: { minified: 1318 * 1024 - 1 } })).toEqual([]);
+    // 1319 KB with the 0.3.5 batch (2026-12-18), down from 0.3.4's 1336 KB: a hosted page that loads the checker only where findings are shown, a role held in a record counted on the page and in the agent's tools, and a record kept here linking a record its host keeps; the pages face measured 1_350_127 B.
+    for (const [face, one] of Object.entries(measured.beforeDrawn)) expect(holdBytes({ name: `a hosted page before its ${face} face draws`, minified: one.minified, budget: { minified: 1319 * 1024 - 1 } })).toEqual([]);
   });
 
   it("fetches the inspector's pane, and the seat's tools behind it, when an act is first wanted or the page is idle, not with the scene", () => {

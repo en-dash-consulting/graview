@@ -24,6 +24,8 @@ import {
   isAutomated,
   isSystem,
   nodeRefArgs,
+  actingAs,
+  OFFERED,
   permits,
   permittedMutations,
   onPublish,
@@ -34,6 +36,8 @@ import {
   isAnyRecordRelation,
   linkedRefsOf,
   linkedRelations,
+  hostLinkedRecords,
+  isHostRelation,
   linkedValueIn,
   parseLinkedTarget,
   nameOfAuthor,
@@ -299,7 +303,7 @@ const linkedAnswer = (record: LinkedRecord, relation: LinkedRelation) => ({
 });
 
 /** `find_linked`: another app's records, found or read through the host, as this seat (FR-171). */
-async function findLinked(seen: Store<AnySchema>, principal: Principal, args: Record<string, unknown>, host: LinkedRecords | undefined): Promise<ToolResult<AnySchema>> {
+async function findLinked(seen: Store<AnySchema>, principal: Principal, args: Record<string, unknown>, outer: LinkedRecords | undefined): Promise<ToolResult<AnySchema>> {
   const asked = String(args["relation"] ?? "");
   const [kindAsked, nameAsked] = asked.includes(".") ? (asked.split(".", 2) as [string, string]) : [undefined, asked];
   const every = seen.schema.definitions.flatMap((definition) => [...linkedRelations(definition)].map(([name, relation]) => ({ kind: definition.kind, name, relation })));
@@ -310,6 +314,8 @@ async function findLinked(seen: Store<AnySchema>, principal: Principal, args: Re
   }
   const { kind, name, relation } = found[0]!;
   const any = isAnyRecordRelation(relation);
+  // A link to a record the app's host keeps is read from what this seat was served of it, and never asked of the reader of other apps (Graview HQ feature:f-host-backed-kinds).
+  const host = isHostRelation(relation) ? hostLinkedRecords(seen as never, undefined) : outer;
   if (!host) return { ok: false, error: `This seat cannot read ${any ? "other apps" : relation.address}: its host reads no other app's records. Nothing was changed.` };
   // Who the seat acts for goes with it: the far app judges an agent as the person it sits with, as this one does.
   const viewer = { kind: principal.kind, ...(principal.id === undefined ? {} : { id: principal.id }), ...(principal.roles ? { roles: principal.roles } : {}), ...(principal.onBehalfOf ? { onBehalfOf: principal.onBehalfOf } : {}), ...(principal.boundBy ? { boundBy: principal.boundBy } : {}) };
@@ -321,7 +327,7 @@ async function findLinked(seen: Store<AnySchema>, principal: Principal, args: Re
     const answers = await Promise.all(refs.map((ref) => Promise.resolve().then(() => host.resolve(ref, viewer)).catch(() => null)));
     return {
       ok: true,
-      data: { relation: `${kind}.${name}`, app: any ? "any app" : relation.address, records: answers.map((answer, at) => (answer === null ? { value: linkedValueIn(relation, refs[at]!), missing: true } : "denied" in answer ? { denied: true, said: "linked record (no access)" } : linkedAnswer(answer, relation))) },
+      data: { relation: `${kind}.${name}`, app: any ? "any app" : relation.host ? "the app's host" : relation.address, records: answers.map((answer, at) => (answer === null ? { value: linkedValueIn(relation, refs[at]!), missing: true } : "denied" in answer ? { denied: true, said: "linked record (no access)" } : linkedAnswer(answer, relation))) },
       reads: [of],
     };
   }
@@ -333,8 +339,8 @@ async function findLinked(seen: Store<AnySchema>, principal: Principal, args: Re
   const answer = await Promise.resolve()
     .then(() => host.find({ address, kinds: target.kind === undefined ? relation.kinds : [target.kind], query: String(args["query"] ?? ""), limit }, viewer))
     .catch(() => [] as const);
-  if (!Array.isArray(answer)) return { ok: true, data: { relation: `${kind}.${name}`, app: address, denied: true, said: "linked record (no access)" } };
-  return { ok: true, data: { relation: `${kind}.${name}`, app: address, records: answer.map((record) => linkedAnswer(record, relation)), link: `edit-${kind} with ${name} set to a record's value` } };
+  if (!Array.isArray(answer)) return { ok: true, data: { relation: `${kind}.${name}`, app: relation.host ? "the app's host" : address, denied: true, said: "linked record (no access)" } };
+  return { ok: true, data: { relation: `${kind}.${name}`, app: relation.host ? "the app's host" : address, records: answer.map((record) => linkedAnswer(record, relation)), link: `edit-${kind} with ${name} set to a record's value` } };
 }
 
 /** The `add-view` edit `keep_lens` hands the host. */
@@ -823,6 +829,9 @@ function without(schema: JsonSchema, kept: ReadonlySet<string>): JsonSchema {
   return { ...schema, properties, ...(schema["required"] ? { required } : {}) };
 }
 
+/** What a tool for one of the host's acts says beside what it does. */
+export const HOST_ACT_SAID = "It changes records kept outside this app, and cannot be undone here.";
+
 /**
  * One act as the tool a model is offered: its schema, its title and what
  * it does — without an argument that writes a field the seat's sight never
@@ -837,7 +846,10 @@ function actTool(mutation: AnyMutationDefinition, name: string, kept: ReadonlySe
   // An act that cannot run without an argument this seat is never shown is no tool of its: the store refuses it whatever it is handed (Graview HQ feature:f-sights-say-a-control-plane).
   if (((input as { readonly required?: readonly string[] }).required ?? []).some((name) => kept.has(name))) return undefined;
   const title = actTitle(mutation);
-  const description = tool.nodeRefs.length > 0 ? `${tool.description}${/[.!?]$/.test(tool.description) ? "" : "."} ${BY_NAME}` : tool.description;
+  const said = tool.nodeRefs.length > 0 ? `${tool.description}${/[.!?]$/.test(tool.description) ? "" : "."} ${BY_NAME}` : tool.description;
+  // One of the host's acts changes what the host keeps, which no undo here takes back (Graview HQ feature:f-host-backed-kinds).
+  const hosts = (mutation as { readonly host?: string }).host !== undefined;
+  const description = hosts ? `${said}${/[.!?]$/.test(said) ? "" : "."} ${HOST_ACT_SAID}` : said;
   return {
     name,
     title,
@@ -959,7 +971,8 @@ export function toolDefinitions<S extends AnySchema>(
     ...permittedMutations(app.policy, principal, acts.filter((act) => !act.derived && !(publishes && act.name === PUBLISH))).map((act) => act.name),
     ...(publishes && !publishRefusal(app.publishing, principal) ? [PUBLISH] : []),
     ...acts
-      .filter((act) => act.derived !== undefined && permits(app.policy, principal, act.name, act.derived.kind, derivedVia(app.schema as AnySchema, every as never, act as never)).ok)
+      // As the store offers them (`permittedMutations`): a grant held in a record, or on the seat's own, is offered, and the store judges each call.
+      .filter((act) => act.derived !== undefined && permits(app.policy, principal, act.name, act.derived.kind, derivedVia(app.schema as AnySchema, every as never, act as never), actingAs(principal).id, undefined, undefined, undefined, undefined, OFFERED).ok)
       .map((act) => act.name),
   ]);
   // A seat kept from every person is nobody here: an act done as `$me` is not offered it.

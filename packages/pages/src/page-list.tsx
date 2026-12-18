@@ -21,6 +21,8 @@ import {
   type NodeOfSchema,
   offersTouches,
   kindListOf,
+  hostWindowStateOf,
+  HOST_WINDOW_MOST,
 } from "@graview/core";
 import { describeSearched, matchNode, parseQuery } from "@graview/core/search";
 import { readableFields, whoIn } from "@graview/core/words";
@@ -920,6 +922,8 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
               </button>
             ) : null}
           </div>
+          {/* Records the host keeps, as far as this page could read them (Graview HQ feature:f-host-backed-kinds): said in a line, and the rest of the page drawn as ever. */}
+          <HostWindowLine graph={store.graph} kind={kind} tick={tick} />
           {/*
             * THE WAY INTO THE RECORDS, the press after adding one (the
             * eleventh and twelfth walks): between the heading and the first
@@ -1298,4 +1302,24 @@ function StretchedRowLink({ to, label }: { readonly to: string; readonly label: 
   const link = useRef<HTMLAnchorElement>(null);
   useEndsAboveItsList(link);
   return <Link ref={link} to={to} aria-label={label} style={{ position: "absolute", inset: 0, borderRadius: 6 }} />;
+}
+
+/**
+ * WHAT THIS PAGE COULD READ OF A KIND ITS HOST KEEPS (Graview HQ
+ * feature:f-host-backed-kinds), in one quiet line: the host could not be
+ * reached for it (what is shown is from before), the page is reading it
+ * again after the connection dropped, or it shows the first of more than
+ * a window holds. Nothing for a kind kept here, or a window whole and fresh.
+ */
+function HostWindowLine({ graph, kind, tick }: { readonly graph: object; readonly kind: string; readonly tick: unknown }) {
+  void tick;
+  const state = hostWindowStateOf(graph, kind);
+  if (!state) return null;
+  const said = state.unreached ?? (state.stale ? "Updating…" : state.cut ? `Showing the first ${HOST_WINDOW_MOST}.` : undefined);
+  if (!said) return null;
+  return (
+    <p role="status" data-testid="host-window" data-host-window={state.unreached ? "unreached" : state.stale ? "stale" : "cut"} style={{ margin: 0, color: "var(--graview-ink-muted)", fontSize: "0.9em" }}>
+      {said}
+    </p>
+  );
 }

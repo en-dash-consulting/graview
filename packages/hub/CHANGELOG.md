@@ -1,5 +1,35 @@
 # @graview/hub
 
+## 0.3.5
+
+### Patch Changes
+
+- Updated dependencies [a784d94]
+- Updated dependencies [85dca11]
+- Updated dependencies [ddca83d]
+- Updated dependencies [ba8e77b]
+- Updated dependencies [41e110f]
+  - @graview/core@0.3.5
+  - @graview/ship@0.3.5
+  - @graview/tools@0.3.5
+
+## 0.3.4
+
+### Patch Changes
+
+- d67c6d4: A kind may be kept by its host rather than the app (Graview HQ feature:f-host-backed-kinds): a service's own tables, a payments account or a code host holds its records, and the app reads them as the person asking and changes them only through the host's own acts. A kind says `"host": "<collection>"`, and each act that changes one says `"host": "<act>"` and who may run it, `"by": ["person", "agent"]` (a person alone when unsaid). The framework derives no edit, create, remove, archive, merge, repeat or link act for such a kind, its JSON schema says every field is read-only, and without a host the host's act changes nothing here. Only a declaration its host marked as its own may say any of it: the new `@graview/core/host` entry makes the mark in code, `systemDeclaration({ manifest, hashes })`, naming each declaration it covers by `declarationHash`, and `compileDocument` and `compileDocumentWithoutCheck` take it as `system`. Graview Cloud marks only its own apps; somebody serving their own app marks theirs in their server's code and checks it with `graview check --system <module>`. Under the mark, the checker holds the declaration to the host's manifest and refuses what an app cannot do with records it never holds: a computed value, a rule or a workflow over such a kind, a connection or a visitor's form on it, a sight that follows a link through it, and another app's link into it. The Graverse's merge, bulk edit and move leave such a kind alone, saying why; a bundle names the kinds its host keeps and is refused when it holds a record of one. The `graview-sync` skill says how to declare and check one. The entry also carries the `KindHost` shapes a store, a handler and the hub will be handed for such an app.
+  
+  Compatibility: a declaration that says neither `host` nor `by` compiles and checks as before. One that does is refused with `host-kind-not-system` unless it is compiled with its host's mark, and with `system-declaration-changed` if it differs from every declaration the mark names; a template is refused whatever mark it is handed, and `checkApp` refuses an app that says `host` and was not compiled under a mark. New error codes `host-collection-unknown`, `host-field-unknown`, `host-field-type`, `host-relation-unknown`, `host-act-unknown`, `host-act-shape`, `host-kind-written`, `act-by-without-host`, `host-kind-points-at-stored`, `host-kind-computed`, `host-kind-follows`, `host-kind-tidied`, `host-kind-people`, `host-kind-read-by-rule`, `host-kind-in-rule`, `host-kind-in-workflow`, `host-kind-connected`, `host-kind-in-form`, `host-kind-sight`, `host-kind-followed` and `host-kind-not-linkable`, and the warning `host-kind-unseen`, apply only to such a declaration. `readDocument` and `readByName` take an optional `{ system }`; a mutation may say `host`, `hostKind` and `by`, a node definition `host`; `FarAppShape` (and an app's acts answered to the hub) may say `hostKinds`; a hub app shape's kind may say `host: true`; an `AppBundle` may say `hostKinds`. The wire is unchanged.
+- Updated dependencies [d67c6d4]
+- Updated dependencies [d67c6d4]
+- Updated dependencies [d67c6d4]
+- Updated dependencies [d67c6d4]
+- Updated dependencies [d67c6d4]
+- Updated dependencies [d67c6d4]
+  - @graview/ship@0.3.4
+  - @graview/core@0.3.4
+  - @graview/tools@0.3.4
+
 ## 0.3.3
 
 ### Patch Changes
