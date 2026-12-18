@@ -1,6 +1,7 @@
 export * from "./schema.js";
 export * from "./findings.js";
-export { compileDocumentWithoutCheck, readDocument, effectsOf, kindShapes, ActRefusal } from "./compile.js";
+export { compileDocumentWithoutCheck, effectsOf, kindShapes, ActRefusal } from "./compile.js";
+export { readDocument } from "./read.js";
 export type { ActEffect, CompiledDocument, RefusedDocument, CompileOptions, ReplaceEffect } from "./compile.js";
 export { appFrom, serializeCompiled, COMPILED_FORMAT } from "./compiled.js";
 export type { ActPlan, AppFromOptions, ArgPlan, CompiledApp, EdgePlan, KindPlan, RulePlan } from "./compiled.js";

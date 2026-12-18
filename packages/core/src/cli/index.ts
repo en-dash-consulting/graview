@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { GraviewApp } from "../app.js";
 import type { AnySchema } from "../schema/schema.js";
 import { checkApp, formatFindings } from "./check.js";
-import { readDocument } from "../document/compile.js";
+import { readDocument } from "../document/read.js";
 import { compileDocument } from "../document/compile-checked.js";
 import { sayFindings, warning } from "../document/findings.js";
 import { isGraviewTemplate } from "../document/graview-template.js";

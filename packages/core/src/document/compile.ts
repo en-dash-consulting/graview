@@ -1,21 +1,17 @@
-import { isTouchedField, namesReadingTouched, readsTouchedThrough, TOUCHED_FIELDS, touchedTakenFix, touchedTakenSaid } from "../graph/touched.js";
+import { isTouchedField, TOUCHED_FIELDS, touchedTakenFix, touchedTakenSaid } from "../graph/touched.js";
 import type { FarAppResolver } from "../workflows/far.js";
 import type { HostView } from "../views/types.js";
-import { derivedActOf } from "../mutations/derived-names.js";
 import { BINDING_ACTS, isBindingAct } from "../binding-served.js";
 import { bindingActTaken, bindingUngranted } from "../binding-ungranted.js";
-import { documentRelationActOf } from "./relation-acts.js";
-import { actsSpelledAsGiven, didYouMeanAct } from "./act-spellings.js";
+import { actsSpelledAsGiven } from "./act-spellings.js";
 import { brandOf } from "./brand.js";
 import { ActRefusal } from "../refused.js";
 import { analyzeExpr } from "./expr/analyze.js";
 import { GRAPH_FACTS, type KindShape } from "./expr/evaluate.js";
 import { ExprSyntaxError, parseExpr, type Expr } from "./expr/parse.js";
-import { error, hasErrors, warning, type Finding } from "./findings.js";
-import { viewItemShapeFindings } from "./view-items-shape.js";
-import { grantHeldInProblems, membershipProblems, sightConditionProblems } from "./sight-conditions.js";
+import { error, hasErrors, type Finding } from "./findings.js";
 import { namedByName } from "./named.js";
-import { own, plainData } from "../own.js";
+import { own } from "../own.js";
 import {
   DocumentSpec,
   FieldSpec,
@@ -35,11 +31,14 @@ import { homeOf, validateViews, viewsOf } from "./views.js";
 import { farEnd } from "./far-end.js";
 import { lossesOf } from "./loses.js";
 import { resolveCovers } from "./covers.js";
-import { parsedComputed, workedOutAlone } from "./computed.js";
+import { parsedComputed } from "./computed.js";
 import { durationsOf } from "./durations.js";
 import { fieldsKeptInStep } from "./kept-in-step.js";
 import { isRecord } from "./respell.js";
-import { askedOrder, pageFieldFindings } from "./page-fields.js";
+import { askedOrder } from "./page-fields.js";
+import { followsOf } from "../permissions/conditions/follows.js";
+import { testsOf } from "../permissions/conditions/types.js";
+import { holds } from "./sight-holds.js";
 import { hostKeysOf, isSystemDeclaration, judgedUnder, markCompiled, type SystemDeclaration } from "../host/mark.js";
 import {
   build,
@@ -154,13 +153,6 @@ function protoNames(raw: unknown): Finding[] {
   };
   walk(raw, [], 0);
   return out;
-}
-
-/** A document read and judged, as plain data for whoever asked (Graview HQ feature:f-public-values-cross-workerd-rpc). */
-export function readDocument(raw: unknown, options: ReadOptions = {}): { readonly document?: GraviewDocument; readonly findings: readonly Finding[] } {
-  const read = readByName(raw, options);
-  // Judged whole, the shape of its views too (`views.items`), which the compile a page runs leaves to the checker.
-  return read.document ? { findings: [...read.findings, ...viewItemShapeFindings(read.document)], document: plainData(read.document) } : read;
 }
 
 /** The same, its tables of names read by name: what the compile and the checker read. */
@@ -359,71 +351,11 @@ function validate(document: GraviewDocument): Finding[] {
   const kinds = new Set(Object.keys(document.kinds));
   const edges = edgeIndex(document);
   const acts = document.acts ?? {};
-  const roles = new Set(document.roles ?? []);
   // Relations to other apps' kinds (FR-171): kept on the record that links, set by its edit, walked by name.
   const linkedHere = (kind: string, name: string) => linkedEdges(document.kinds[kind]?.edges).has(name);
   const linkedAnywhere = (name: string) => Object.keys(document.kinds).some((kind) => linkedHere(kind, name));
 
-  /*
-   * WHEN A RECORD WAS MADE OR TOUCHED IS KEPT AS EACH SEAT MAY SEE IT
-   * (`touched.ts`): a seat from whom a sight keeps anything is told none of
-   * the four, so a rule, an act's condition or a computed value that reads
-   * them cannot be judged for it. Said, not refused.
-   */
-  const sights = (document.policy as { readonly sees?: readonly Record<string, unknown>[] } | undefined)?.sees ?? [];
-  const keepsSomething = sights.some((sight) => sight["hide"] !== undefined || sight["fields"] !== undefined || sight["own"] !== undefined || sight["via"] !== undefined || sight["owner"] !== undefined) ||
-    (sights.length > 0 && new Set(sights.flatMap((sight) => (Array.isArray(sight["kinds"]) ? (sight["kinds"] as string[]) : []))).size < Object.keys(document.kinds).length) ||
-    // A declared role no sight names sees nothing at all.
-    (sights.length > 0 && !sights.some((sight) => sight["roles"] === "*") && (document.roles ?? []).some((role) => !sights.some((sight) => Array.isArray(sight["roles"]) && (sight["roles"] as string[]).includes(role))));
-  const parsedOr = (source: unknown): unknown => {
-    if (typeof source !== "string") return undefined;
-    try {
-      return parseExpr(source);
-    } catch {
-      return undefined;
-    }
-  };
-  // Every computed value and fact that reads them, however it reaches them: a warning may say too much, never too little.
-  const sourceOf = (value: unknown): unknown => (typeof value === "string" ? value : (value as { readonly expr?: unknown } | undefined)?.expr);
-  const computedShapes = new Map<string, { readonly computed: ReadonlyMap<string, unknown> }>([
-    ...Object.entries(document.kinds).map(([kind, spec]) => [kind, { computed: new Map(Object.entries(spec.computed ?? {}).map(([name, value]) => [name, parsedOr(sourceOf(value))])) }] as const),
-    ["", { computed: new Map(Object.entries((document as { readonly computed?: Record<string, unknown> }).computed ?? {}).map(([name, value]) => [name, parsedOr(sourceOf(value))])) }],
-  ]);
-  const touchedNames = keepsSomething ? namesReadingTouched(computedShapes) : new Set<string>();
-  const readsKept = (source: unknown, path: string, what: string, template = false) => {
-    if (!keepsSomething || typeof source !== "string") return;
-    let parsed: unknown;
-    try {
-      parsed = template ? parseTemplate(source) : parseExpr(source);
-    } catch {
-      return;
-    }
-    if (readsTouchedThrough(parsed, touchedNames)) findings.push(warning("touched-read-kept", path, `${what} reads when a record was made or last touched, which a seat the policy keeps anything from is not told: it cannot be judged for that seat`, "judge by a field of the record's own, or keep nothing from the seats that act or read it"));
-  };
-  for (const [name, rule] of Object.entries(document.rules ?? {})) {
-    for (const key of ["when", "require"] as const) readsKept((rule as Record<string, unknown>)[key], `rules.${name}.${key}`, `The rule "${name}"`);
-    readsKept((rule as Record<string, unknown>)["says"], `rules.${name}.says`, `The rule "${name}"`, true);
-  }
-  for (const [at, job] of ((document as { readonly purpose?: { readonly jobs?: readonly Record<string, unknown>[] } }).purpose?.jobs ?? []).entries()) {
-    readsKept(job["where"], `purpose.jobs.${at}.where`, `The job "${String(job["name"] ?? at)}"`);
-    const by = typeof job["sort"] === "string" ? job["sort"] : (job["sort"] as { readonly by?: unknown } | undefined)?.by;
-    readsKept(by, `purpose.jobs.${at}.sort`, `The job "${String(job["name"] ?? at)}"`);
-  }
-  for (const [name, act] of Object.entries(document.acts ?? {})) {
-    const spec = act as Record<string, unknown>;
-    readsKept(spec["allowedWhen"], `acts.${name}.allowedWhen`, `The act "${name}"`);
-    readsKept(spec["refusal"], `acts.${name}.refusal`, `The act "${name}"`, true);
-    // A value an effect works out (`{ expr }`), wherever in its effects it is.
-    const exprsIn = (value: unknown, at: string): void => {
-      if (value === null || typeof value !== "object") return;
-      if (!Array.isArray(value) && typeof (value as { readonly expr?: unknown }).expr === "string") return readsKept((value as { readonly expr: string }).expr, at, `The act "${name}"`);
-      for (const [key, inner] of Object.entries(value)) exprsIn(inner, `${at}.${key}`);
-    };
-    exprsIn(spec["effects"], `acts.${name}.effects`);
-  }
-  for (const [kind, spec] of Object.entries(document.kinds)) for (const [name, value] of Object.entries(spec.computed ?? {})) readsKept(sourceOf(value), `kinds.${kind}.computed.${name}`, `${kind}'s ${name}`);
-  for (const [name, value] of Object.entries((document as { readonly computed?: Record<string, unknown> }).computed ?? {})) readsKept(sourceOf(value), `computed.${name}`, `The fact "${name}"`);
-
+  // What only tells the author — a sight, a grant or a membership naming what the app lacks, a label, a glance or a page naming no field, a rule naming nothing, a value a seat is not told — is `judge.ts`'s: the checked compile's and the composer's, never a page's.
   for (const [kind, spec] of Object.entries(document.kinds)) {
     const at = `kinds.${kind}`;
     for (const [name, edge] of Object.entries(spec.edges ?? {})) {
@@ -438,38 +370,14 @@ function validate(document: GraviewDocument): Finding[] {
       }
     }
     if (spec.lifecycle && !spec.fields[spec.lifecycle.field]) findings.push(error("lifecycle-field", `${at}.lifecycle.field`, `${kind} has no field "${spec.lifecycle.field}"`));
-    // A glance may say a computed field: the surfaces that draw a glance work it out over the seat's graph (FR-83). And one of the four every record keeps (`touched.ts`).
-    const computedHere = (name: string) => spec.computed !== undefined && Object.hasOwn(spec.computed, name);
-    for (const field of spec.glance ?? []) {
-      if (!spec.fields[field] && !computedHere(field) && !isTouchedField(field)) findings.push(error("glance-field", `${at}.glance`, `a glance at ${kind} is to say "${field}", and ${kind} has no field or computed field called that`, `use one of: ${[...Object.keys(spec.fields), ...Object.keys(spec.computed ?? {}), ...TOUCHED_FIELDS].join(", ")}`));
-    }
-    findings.push(...pageFieldFindings(kind, spec));
+    // Each parses here, where the plan reads it; the names it reads are judged with the checker (`judge.ts`).
     for (const key of ["label", "describe"] as const) {
       const source = spec[key];
-      if (!source) continue;
-      const parts = tryTemplate(source, `${at}.${key}`, findings);
-      for (const part of parts ?? []) {
-        if (!part.expr) continue;
-        for (const name of analyzeExpr(part.expr).names) {
-          if (spec.fields[name] || isTouchedField(name)) continue;
-          // A computed field worked out from the record alone is said like a field; one that reads beyond it cannot be, with no graph in hand.
-          if (computedHere(name)) {
-            if (!workedOutAlone(spec, name)) findings.push(error("template-field", `${at}.${key}`, `${kind}'s ${name} is worked out from beyond the record, and a ${key} is said with no graph to read`, `show it in a view instead, or name a computed field worked out from ${kind}'s own fields`));
-            continue;
-          }
-          findings.push(error("template-field", `${at}.${key}`, `${kind} has no field "${name}" for its ${key} to show`, key === "label" ? "a label can only show the record's own fields and what they work out" : undefined));
-        }
-      }
+      if (source) tryTemplate(source, `${at}.${key}`, findings);
     }
     // What it follows (Roadmap f-keep-linked): its expressions parse here; the names they read are the checker's (`derives-findings.ts`).
     for (const [field, value] of Object.entries(spec.derives?.set ?? {})) if (isRecord(value) && "expr" in value) tryExpr(String(value.expr), `${at}.derives.set.${field}`, findings);
     for (const [field, f] of Object.entries(spec.fields)) {
-      if (f.default !== undefined && f.type === "enum") {
-        // A choice that takes several (FR-233) starts as a list of its options; one that takes one, as one of them.
-        const given = f.multiple ? (Array.isArray(f.default) ? f.default : [f.default]) : [f.default];
-        const outside = given.find((one) => !f.options?.includes(String(one)));
-        if (outside !== undefined || (!f.multiple && Array.isArray(f.default))) findings.push(error("default-option", `${at}.fields.${field}.default`, `"${String(outside ?? f.default)}" is not one of ${field}'s options`));
-      }
       // How a date repeats is kept beside it, as `<field>Repeat`: nothing else of the kind may have that name.
       const kept = `${field}Repeat`;
       if (f.repeats && (spec.fields[kept] || spec.edges?.[kept] || spec.computed?.[kept])) findings.push(error("repeat-clash", `${at}.fields.${field}.repeats`, `${kind} already has "${kept}", where how ${field} repeats is kept`));
@@ -562,61 +470,24 @@ function validate(document: GraviewDocument): Finding[] {
         else findings.push(error("rule-covers-relation", `${at}.covers.${key}`, message, fix));
       }
     }
+    // Each parses here, where the plan reads it; what it names, and the repairs it offers, are judged with the checker (`judge.ts`).
     for (const key of ["when", "require"] as const) {
       const source = rule[key];
-      if (!source) continue;
-      const expr = tryExpr(source, `${at}.${key}`, findings);
-      if (!expr) continue;
-      const shape = analyzeExpr(expr, { linked: (name, bare) => (bare ? rule.over !== "graph" && linkedHere(rule.over, name) : linkedAnywhere(name)) });
-      for (const n of shape.names) {
-        if (rule.over === "graph") findings.push(error("rule-name", `${at}.${key}`, `"${n}" means nothing in a rule over the whole graph`, "name a kind in \"over\", or use all('kind')"));
-        else if (spec && !spec.fields[n] && !isTouchedField(n) && !spec.edges?.[n] && spec.computed?.[n] === undefined) {
-          const hyphenated = Object.keys(spec.edges ?? {}).find((e) => e.includes("-") && e.split("-").includes(n));
-          findings.push(error("rule-name", `${at}.${key}`, `${rule.over} has no field or relation called "${n}"`, hyphenated ? `"${hyphenated}" reads as a subtraction in a rule; rename the relation to one camelCase word, like "${hyphenated.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase())}"` : undefined));
-        }
-      }
-      for (const e of shape.edges) if (!edges.has(e) && !linkedAnywhere(e)) findings.push(error("rule-edge", `${at}.${key}`, `"${e}" is not a relation any kind declares`));
-      for (const k of shape.sweeps) {
-        if (!kinds.has(k)) findings.push(error("rule-kind", `${at}.${key}`, `"${k}" is not a kind this document declares`));
-        else if (rule.over !== "graph") findings.push(warning("rule-cost", `${at}.${key}`, `this rule looks at every ${k} for every ${rule.over}, which grows slowly as the app grows`, "walk a relation with out()/in() instead of all() where you can"));
-      }
+      if (source) tryExpr(source, `${at}.${key}`, findings);
     }
     if (rule.says) tryTemplate(rule.says, `${at}.says`, findings);
-    (rule.repairs ?? []).forEach((repair, i) => {
-      if (!acts[repair.act] && !derivedActOf(repair.act) && !documentRelationActOf(repair.act, document.kinds)) findings.push(error("repair-act", `${at}.repairs.${i}.act`, `"${repair.act}" is not an act this document declares`, didYouMeanAct(repair.act, document)));
-    });
   }
 
   // A name the framework keeps for an act of its own is never the document's (`binding-act-taken`).
   for (const kept of BINDING_ACTS) if (Object.hasOwn(acts, kept)) findings.push(error("binding-act-taken", `acts.${kept}`, `${bindingActTaken(kept)}: no act of the document's may take it`, "give the act another name"));
-  // A kind that says who holds which role in which record: a relation to that record, one to the person, a field for the role (Graview HQ feature:f-sights-say-a-control-plane).
-  for (const kind of Object.keys(document.kinds)) for (const problem of membershipProblems(document.kinds, kind)) findings.push(error(problem.code, `kinds.${kind}.${problem.key}`, problem.message, problem.fix));
-  const policy = document.policy;
-  if (policy) {
-    policy.grants.forEach((grant, i) => {
-      if (grant.roles !== "*" && roles.size > 0) for (const r of grant.roles) if (!roles.has(r)) findings.push(error("grant-role", `policy.grants.${i}.roles`, `"${r}" is not one of the document's roles`));
-      // A grant held in a record reads a membership kind of the record it is on, as a sight's does.
-      for (const problem of grantHeldInProblems(document.kinds, grant)) findings.push(error(problem.code, `policy.grants.${i}.${problem.key}`, problem.message, problem.fix));
-      for (const key of ["mutations", "propose"] as const) {
-        const named = grant[key];
-        if (named === undefined || named === "*") continue;
-        for (const m of named) {
-          // Binding an account to a person is the host's, as an invitation is accepted: no grant gives it (`grant-gives-binding`).
-          if (isBindingAct(m)) findings.push(error("grant-gives-binding", `policy.grants.${i}.${key}`, bindingUngranted(m), `remove "${m}" from the grant`));
-          else if (!acts[m] && !derivedActOf(m) && !documentRelationActOf(m, document.kinds)) findings.push(error("grant-act", `policy.grants.${i}.${key}`, `"${m}" is not an act this document declares`, didYouMeanAct(m, document)));
-        }
-      }
-    });
-    (policy.sees ?? []).forEach((sight, i) => {
-      for (const k of sight.kinds) if (!kinds.has(k)) findings.push(error("sight-kind", `policy.sees.${i}.kinds`, `"${k}" is not a kind this document declares`));
-      if (sight.roles !== "*" && roles.size > 0) for (const r of sight.roles) if (!roles.has(r)) findings.push(error("sight-role", `policy.sees.${i}.roles`, `"${r}" is not one of the document's roles`));
-      // What it asks of what a record holds: a field each kind has, a relation it can follow, one that names the people (Graview HQ feature:f-sight-follows-record-state).
-      for (const problem of sightConditionProblems(document.kinds, sight, policy.sees)) {
-        const path = `policy.sees.${i}.${problem.key}`;
-        findings.push(problem.severity === "note" ? { severity: "note", code: problem.code, path, message: problem.message, fix: problem.fix } : (problem.severity === "warning" ? warning : error)(problem.code, path, problem.message, problem.fix));
-      }
-    });
-  }
+  // Binding an account to a person is the host's, as an invitation is accepted: no grant gives it (`grant-gives-binding`), on a page too.
+  (document.policy?.grants ?? []).forEach((grant, i) => {
+    for (const key of ["mutations", "propose"] as const) {
+      const named = grant[key];
+      if (named === undefined || named === "*") continue;
+      for (const m of named) if (isBindingAct(m)) findings.push(error("grant-gives-binding", `policy.grants.${i}.${key}`, bindingUngranted(m), `remove "${m}" from the grant`));
+    }
+  });
   findings.push(...validateViews(document));
   // The shape of the app's views, and the format-1 shapes format 2 refuses (`views.items`), are the checker's: `compileDocument` refuses them before a host keeps the document (compile-checked.ts), and a page reads the views it is handed defensively (`itemsOfDocument`).
   // A kind's computed fields are judged with the checker (`computedFindings`): one a page cannot work out is refused where it is read, not built wrong.
@@ -730,18 +601,34 @@ function argsOf(act: ActSpec, effects: readonly ActEffect[], document: GraviewDo
 }
 
 /**
- * A DOCUMENT COMPILED WITHOUT THE FRAMEWORK'S CHECKER: its own sentences
- * still judged, `checkApp` not asked. For a page drawing a document its host
- * has already judged — Graview Cloud's shell compiles in the browser what the
- * room checked when it was kept — and for a test that wants the app and not
- * the verdict. The checker is the whole of `graview check`; a page that
- * calls only this does not carry it (FR-57).
+ * A DOCUMENT COMPILED WITHOUT THE FRAMEWORK'S CHECKER: read, and judged
+ * for what the app it builds relies on and what guards it — every sentence
+ * parses, every name an act or a rule stands on is there, a kind kept in
+ * the host only under its host's mark, nothing given the framework's own
+ * acts — and `checkApp` not asked. For a page drawing a document its host
+ * has already judged — Graview Cloud's shell compiles in the browser what
+ * the room checked when it was kept — and for a test that wants the app and
+ * not the verdict. What only tells the author what to fix (`judge.ts`) and
+ * the checker are the whole of `graview check`; a page that calls only this
+ * carries neither (FR-57, Graview HQ feature:f-hosted-page-leaves-the-checker-out).
  */
 export function compileDocumentWithoutCheck(raw: unknown, options: CompileOptions = {}): CompiledDocument | RefusedDocument {
+  return compileJudged(raw, options);
+}
+
+/**
+ * The compile, with what the author is told judged beside the document's
+ * own sentences: `judge` is `judgeDocument` (`judge.ts`) where findings are
+ * shown — the checked compile, the composer — and nothing on a page, which
+ * then reaches none of it. A refusal says both at once, as one judgment.
+ */
+export function compileJudged(raw: unknown, options: CompileOptions = {}, judge?: (document: GraviewDocument) => readonly Finding[]): CompiledDocument | RefusedDocument {
   const read = readByName(raw, markedFor(options));
-  if (!read.document || hasErrors(read.findings)) return { ok: false, findings: read.findings };
+  if (!read.document) return { ok: false, findings: read.findings };
   const document = read.document;
-  const findings: Finding[] = [...read.findings];
+  // With no judge, the sights that would show more than they say are still refused: the store reads them as written (`sightsThatShowMore`).
+  const findings: Finding[] = [...read.findings, ...(judge ? judge(document) : sightsThatShowMore(document))];
+  if (hasErrors(findings)) return { ok: false, findings };
   if (options.previous) findings.push(...renamesFromNothing(document, options.previous));
   const plan = planOf(document, findings);
   if (hasErrors(plan.findings)) return { ok: false, findings: plan.findings };
@@ -749,6 +636,36 @@ export function compileDocumentWithoutCheck(raw: unknown, options: CompileOption
   // An app that keeps kinds in the host, compiled under its host's mark: the one app a store or a handler may hand a host (`compiledAsItsHostsOwn`).
   if (built.ok && hostKeysOf(document).length > 0 && isSystemDeclaration(options.system)) markCompiled(built.app);
   return built;
+}
+
+/*
+ * A SIGHT THAT WOULD SHOW MORE THAN IT SAYS, refused by every compile. The
+ * store reads a sight as it is written, and most names it cannot read show
+ * less; these show more: a `follows` that names no relation of a kind it
+ * shows to a kind of this app (a field, a link to another app or nothing
+ * names no record, and so holds), and an `unless` that names a field a kind
+ * lacks or a value its field never holds (it keeps nothing back). Said here
+ * in few words, on a page too; the checked compile says them in full
+ * (`sight-conditions.ts`, through `judge.ts`).
+ */
+function sightsThatShowMore(document: GraviewDocument): Finding[] {
+  const out: Finding[] = [];
+  (document.policy?.sees ?? []).forEach((sight, i) => {
+    const shown = sight.kinds.map((kind) => [kind, document.kinds[kind]] as const).filter((one): one is readonly [string, KindSpec] => one[1] !== undefined);
+    const followed = followsOf(sight as never)?.relation;
+    for (const [kind, spec] of shown) {
+      if (typeof followed === "string" && !own(localEdges(spec.edges), followed)) out.push(error("sight-follows-no-relation", `policy.sees.${i}.follows`, `${kind} has no relation "${followed}" to a kind of this app to follow`));
+      testsOf(sight.unless as never).forEach((test, at) => {
+        const { field, is } = test as { readonly field?: unknown; readonly is?: unknown };
+        if (typeof field !== "string" || isTouchedField(field)) return;
+        const path = `policy.sees.${i}.unless${Array.isArray(sight.unless) ? `.${at}` : ""}`;
+        const declared = own(spec.fields, field);
+        if (!declared) out.push(error("sight-field", `${path}.field`, `${kind} has no field "${field}" to keep back by`));
+        else if (Array.isArray(is) && is.some((value) => !holds(declared, value))) out.push(error("sight-field", `${path}.is`, `${kind}'s "${field}" never holds a value this keeps back by`));
+      });
+    }
+  });
+  return out;
 }
 
 /**

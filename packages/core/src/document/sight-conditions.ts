@@ -2,6 +2,7 @@ import { isTouchedField } from "../graph/touched.js";
 import { listed } from "../capital.js";
 import { nounWords, peopleKinds, pluralWords } from "./policy-words.js";
 import type { GraviewDocument } from "./schema.js";
+import { holds } from "./sight-holds.js";
 import { testsOf } from "../permissions/conditions/types.js";
 import { offsetOf } from "../permissions/conditions/time.js";
 import type { SightConditionName } from "../permissions/conditions/types.js";
@@ -76,27 +77,6 @@ const json = (value: unknown): string => JSON.stringify(value).replace(/":/g, '"
 /** The type a field holds, as `add-field` says it, for a value a condition names. */
 const typeOf = (value: unknown): string => (typeof value === "boolean" ? "boolean" : typeof value === "number" ? "number" : "string");
 
-/** Whether a field of this spec can hold the value. */
-function holds(spec: Kinds[string]["fields"][string], value: unknown): boolean {
-  switch (spec.type) {
-    case "boolean":
-      return typeof value === "boolean";
-    case "number":
-    case "integer":
-    case "duration":
-      return typeof value === "number";
-    case "enum":
-      return typeof value === "string" && (spec.options ?? []).includes(value);
-    case "list":
-    case "image":
-    case "video":
-    case "file":
-    case "place":
-      return false;
-    default:
-      return typeof value === "string";
-  }
-}
 
 /**
  * What one sight asks that its kinds cannot give. `sees` is the policy's

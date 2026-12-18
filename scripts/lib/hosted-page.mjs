@@ -467,6 +467,32 @@ export const COMPILER_MODULES = [
   "core/src/document/expr/analyze.ts",
 ];
 
+/*
+ * WHERE A DOCUMENT'S CHECKS ARE WRITTEN (Graview HQ
+ * feature:f-hosted-page-leaves-the-checker-out): what the checked compile
+ * (`compileDocument`, `@graview/core/check`) and the composer judge a
+ * document by beyond what the app it compiles to relies on: its sights,
+ * grants and memberships, and every sentence that says to its author what
+ * to fix. A code added to any of them, with its words, must cost a hosted
+ * page nothing up front.
+ */
+export const CHECKER_WORDS = ["core/src/document/judge.ts", "core/src/document/sight-conditions.ts", "core/src/document/compile-checked.ts"];
+
+/** Each of these modules with a kilobyte of words more, said at its top level: kept in any bundle that reaches the module at all. */
+export function withWordsAdded(repo, modules = CHECKER_WORDS) {
+  const files = new Set(modules.map((module) => join(repo, "packages", module)));
+  const words = "a check the checker added, and the sentence that tells its author what to fix: ".repeat(13);
+  return {
+    name: "with-words-added",
+    setup(b) {
+      b.onLoad({ filter: /\.ts$/ }, (args) => {
+        if (!files.has(args.path)) return undefined;
+        return { contents: `${readFileSync(args.path, "utf8")}\n;(globalThis as { checkerWords?: string }).checkerWords = ${JSON.stringify(words)};\n`, loader: "ts", resolveDir: dirname(args.path) };
+      });
+    },
+  };
+}
+
 /** zod's ~50 translated message packs, resolved to English alone (Cloud's `englishOnly`). */
 export const englishOnly = {
   name: "zod-english-only",
@@ -540,7 +566,7 @@ export function packageOf(input) {
  * dynamic import external): what the first chunk needs for itself.
  * `files` is the chunks as built, for a reader of the code itself.
  */
-export async function measureHostedPage(repo, entry = HOSTED_PAGE_ENTRY, { minify = true, eagerOnly = false } = {}) {
+export async function measureHostedPage(repo, entry = HOSTED_PAGE_ENTRY, { minify = true, eagerOnly = false, plugins = [] } = {}) {
   const require = createRequire(join(repo, "packages", "embed", "package.json"));
   const esbuild = require("esbuild");
   const result = await esbuild.build({
@@ -557,7 +583,8 @@ export async function measureHostedPage(repo, entry = HOSTED_PAGE_ENTRY, { minif
     entryNames: "[name].[hash]",
     chunkNames: "chunk.[hash]",
     define: { "process.env.NODE_ENV": '"production"' },
-    plugins: [...(eagerOnly ? [leaveDoorsShut] : []), englishOnly, noStudio, workspaceSources(repo)],
+    // `plugins` first: one that rewrites a source (`withWordsAdded`) loads it before the workspace's own resolution reads it.
+    plugins: [...plugins, ...(eagerOnly ? [leaveDoorsShut] : []), englishOnly, noStudio, workspaceSources(repo)],
     logLevel: "silent",
   });
   const outputs = result.metafile.outputs;
