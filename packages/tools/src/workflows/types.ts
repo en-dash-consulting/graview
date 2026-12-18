@@ -1,4 +1,5 @@
-import type { AnySchema, Author, GraviewApp, Lineage, LinkedRecord, MutationCall, Operation, Store, Via } from "@graview/core";
+import type { AnyGraphNode, AnySchema, Author, GraviewApp, Lineage, LinkedRecord, MutationCall, Operation, Store, Via } from "@graview/core";
+import type { HostBinding } from "@graview/core/host";
 import type { FarAppShape, WorkflowApproval, WorkflowOrigin, WorkflowPolicy, WorkflowStep } from "@graview/core/workflows";
 import type { HostAi } from "../ai.js";
 import type { Severity } from "../tidy/policy.js";
@@ -30,6 +31,8 @@ export type WorkflowRunTrigger =
   /** `by`: another workflow's run made the change (`FiredTrigger.by` from `triggeredBy`); the run carries its chain. */
   | { readonly kind: "made" | "changed"; readonly records: readonly string[]; readonly by?: WorkflowOrigin }
   | { readonly kind: "synced"; readonly connection: string }
+  /** The host said records of `of`, a kind it keeps, changed (`records`, or the kind's whole window when none are named); `by` as for a change here. */
+  | { readonly kind: "hostChanged"; readonly of: string; readonly records: readonly string[]; readonly by?: WorkflowOrigin }
   | { readonly kind: "byHand"; readonly who?: string };
 
 /** What one step's model calls spent. */
@@ -268,8 +271,20 @@ export interface RunWorkflowOptions<S extends AnySchema = AnySchema> {
   readonly log: WorkflowLog;
   /** The host's AI, for an agent step: its `complete` proposes. Without one an agent step is skipped. */
   readonly ai?: HostAi;
-  /** Who runs: an automated system author, `workflow:<name>` named by its title, when unsaid. */
+  /**
+   * Who runs, for a workflow that says no `runsAs`: an automated system
+   * author, `workflow:<name>` named by its title, when unsaid. A workflow
+   * that says `runsAs` is always that seat (`workflowSeat`), whatever this says.
+   */
   readonly principal?: Author;
+  /**
+   * THE HOST, for a workflow that reaches a kind it keeps (Graview HQ
+   * feature:f-host-backed-kinds): `bindKindHost`'s binding for this app. A
+   * `hostChanged` run reads the records the host named through it as the
+   * run's seat, and an act step asks the host's own acts through it. Without
+   * it, such a step is skipped and the run says so.
+   */
+  readonly host?: HostBinding;
   /** What its changes come through, as the log records it. `workflow:<name>` when unsaid. */
   readonly via?: Via;
   /** How deep a chain of workflows started by each other's changes may go before a run is held (`MOST_CHAIN`, 3, when unsaid). */
@@ -352,6 +367,20 @@ export interface StepContext<S extends AnySchema = AnySchema> {
   note(said: string): void;
   /** The step did not run, and the run is `partial` for it. */
   skipped(why: string): void;
+  /**
+   * THE HOST'S RECORDS THIS RUN READ (Graview HQ feature:f-host-backed-kinds):
+   * those of `kind` the host said changed, as the run's seat is served them;
+   * undefined where the run read none of that kind (it was not started by
+   * the host's change to it, or no host was handed).
+   */
+  hostRecords(kind: string): readonly AnyGraphNode[] | undefined;
+  /**
+   * THE DOOR TO THE HOST: one of its acts, asked as the run's seat
+   * (`actOnHost`) — said and not asked in a dry run, held back unless the
+   * step's changes apply (a host's act is never suggested), and refused in
+   * the host's words.
+   */
+  changeHost(change: { readonly call: MutationCall; readonly basis: string }): Promise<ChangeOutcome>;
   /** What this step published, or would publish, kept on the run's `published` and said in its notes. */
   published(what: Omit<WorkflowPublished, "step">): void;
   /** What a model call of this step spent, counted on the run's `spent`. */

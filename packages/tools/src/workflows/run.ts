@@ -1,9 +1,11 @@
-import { ARCHIVED, isAutomated, type AnySchema, type Lineage, type MutationCall, type Primitive, type Principal, type Store } from "@graview/core";
+import { ARCHIVED, hostNodeOf, isAutomated, type AnyGraphNode, type AnySchema, type Lineage, type MutationCall, type Primitive, type Principal, type Store } from "@graview/core";
+import { actOnHost, readHostWindow } from "@graview/core/host";
 import { suggest } from "@graview/core/tidying";
 import { hostSentence } from "./refusal.js";
-import { declaredWorkflows, policiesOf, resolveWorkflow, workflowAuthor, workflowSpecHash, workflowWorldOfApp } from "@graview/core/workflows";
+import { declaredWorkflows, policiesOf, resolveWorkflow, workflowAuthor, workflowSeat, workflowSpecHash, workflowWorldOfApp } from "@graview/core/workflows";
 import { routeOf } from "../tidy/policy.js";
 import { askedOf } from "./ask.js";
+import { noteHostAsk } from "./host-echo.js";
 import { stepRunnerOf } from "./steps.js";
 import { MOST_CHAIN, type ChangeOutcome, type FarActAnswer, type FarApp, type FarOrigin, type FarStepChange, type FarWrite, type RunWorkflowOptions, type SpendSaid, type StepChange, type StepContext, type StepSpend, type WorkflowOutcome, type WorkflowPublished, type WorkflowRun, type WorkflowSpend } from "./types.js";
 
@@ -41,6 +43,13 @@ import { MOST_CHAIN, type ChangeOutcome, type FarActAnswer, type FarApp, type Fa
  * of workflows behind it (`chain`), read from the starting run in the log;
  * one deeper than `chainLimit` (3 when unsaid) is held, and says so, so
  * two workflows that wake each other stop.
+ *
+ * A workflow that says `runsAs` runs as that seat (`workflowSeat`): an
+ * automated agent holding that role, judged by sight and grants as any
+ * seat. One that reaches a kind the host keeps and says none does not run.
+ * Started by the host's change (`hostChanged`), it reads the records the
+ * host named, as that seat, before its first step (`hostRecords`), and asks
+ * the host's own acts through one more door (`changeHost`).
  */
 
 const said = (error: unknown): string => (error instanceof Error ? error.message : String(error));
@@ -85,7 +94,8 @@ export async function runWorkflow<S extends AnySchema>(options: RunWorkflowOptio
   if (!declared) throw new Error(`The app has no workflow "${options.workflow}"${Object.keys(workflows).length > 0 ? `; it has ${Object.keys(workflows).map((name) => `"${name}"`).join(", ")}` : ""}.`);
   const world = workflowWorldOfApp(options.app);
   const workflow = resolveWorkflow(options.workflow, declared, world);
-  const principal = options.principal ?? workflowAuthor(workflow);
+  // A workflow that says the seat it acts as is that seat, whatever the host hands: never the app's own actor.
+  const principal: Principal = workflow.runsAs !== undefined ? workflowSeat(workflow) : ((options.principal ?? workflowAuthor(workflow)) as Principal);
   if (!isAutomated(principal)) throw new Error("A workflow runs as the app's own actor: an author that says automated: true (a system or agent seat, never a person).");
   const via = options.via ?? (`workflow:${workflow.name}` as never);
   const now = options.now === undefined ? Date.now() : new Date(options.now).getTime();
@@ -112,7 +122,7 @@ export async function runWorkflow<S extends AnySchema>(options: RunWorkflowOptio
   const reached = new Map<string, Promise<FarApp | { readonly refused: string }>>();
 
   // The chain behind a run another workflow's change started: the starting run's own, and it.
-  const by = trigger.kind === "made" || trigger.kind === "changed" ? trigger.by : undefined;
+  const by = trigger.kind === "made" || trigger.kind === "changed" || trigger.kind === "hostChanged" ? trigger.by : undefined;
   const parent = by ? options.log.runs(by.workflow).find((run) => (by.run === undefined ? true : run.id === by.run)) : undefined;
   const chain: readonly string[] = by ? [...(parent?.chain ?? []), by.workflow] : [];
   const chainLimit = options.chainLimit ?? MOST_CHAIN;
@@ -137,6 +147,13 @@ export async function runWorkflow<S extends AnySchema>(options: RunWorkflowOptio
     return finish("held", true, cursor);
   }
 
+  // It reaches what the host keeps with no seat to act as: the host would answer the app's own actor as the system.
+  const hostKinds = [...new Set([...workflow.when.flatMap((one) => ("hostChanged" in one ? [one.hostChanged] : [])), ...(trigger.kind === "hostChanged" ? [trigger.of] : []), ...workflow.reads, ...workflow.writes])].filter((kind) => world.hosted.has(kind));
+  if (hostKinds.length > 0 && workflow.runsAs === undefined) {
+    notes.push(`“${workflow.title}” reaches ${hostKinds.map((kind) => world.noun(kind)).join(" and ")}, which the host keeps, and says no seat to act as (runsAs): it did not run.`);
+    return finish("held", true, cursor);
+  }
+
   // Paused: a clock or a change starts nothing; a person's Run now is a dry run.
   if (workflow.status === "paused" && trigger.kind !== "byHand") {
     notes.push(`“${workflow.title}” is paused: it did not run.`);
@@ -155,7 +172,22 @@ export async function runWorkflow<S extends AnySchema>(options: RunWorkflowOptio
   const follows = policiesOf(store.graph as never, store.schema, declared.follows);
   const since = store.log.all().filter((op) => op.seq >= cursor);
   const through = headOf(store);
-  const seen = store.seenBy(principal as Principal);
+  const seen = store.seenBy(principal);
+
+  // What the host said changed, read as the run's seat: a record the host or the sight keeps from it is not read.
+  const fromHost = new Map<string, readonly AnyGraphNode[]>();
+  // Only a workflow that starts on that kind's change, as the seat it says: never the app's own actor, which the host would answer as the system.
+  if (trigger.kind === "hostChanged" && world.hosted.has(trigger.of) && workflow.runsAs !== undefined && workflow.when.some((one) => "hostChanged" in one && one.hostChanged === trigger.of)) {
+    if (!options.host) notes.push(`The host was not handed to this run, so the ${world.noun(trigger.of)} records it said changed were not read.`);
+    else {
+      const parts = await readHostWindow(options.host, store, principal, { kind: trigger.of, ...(trigger.records.length > 0 ? { ids: trigger.records } : {}) });
+      for (const part of parts) {
+        if (part.unreached) notes.push(part.unreached);
+        fromHost.set(part.kind, part.records.map((record) => hostNodeOf(part.kind, record) as AnyGraphNode));
+      }
+    }
+  }
+  let asking = 0;
 
   /** What a change's primitives made, changed and set aside, counted on the run. */
   const count = (primitives: readonly Primitive[]) => {
@@ -305,6 +337,45 @@ export async function runWorkflow<S extends AnySchema>(options: RunWorkflowOptio
             ...(change.key ? { key: change.key } : {}),
           });
           return answer;
+        },
+        hostRecords: (kind) => fromHost.get(kind),
+        async changeHost({ call, basis }): Promise<ChangeOutcome> {
+          const act = store.declaredAct(call.name) as { readonly title?: string; readonly subject?: { readonly arg: string } } | undefined;
+          const title = act?.title ?? call.name;
+          const subjectArg = act?.subject?.arg;
+          const subject = subjectArg !== undefined && typeof call.args?.[subjectArg] === "string" ? (call.args[subjectArg] as string) : undefined;
+          if (!options.host) {
+            skipped = true;
+            heldBack.push({ step: index, why: `${at}: the host was not handed to this run, so “${title}” was not asked of it.` });
+            return { as: "dropped" };
+          }
+          if (dry) {
+            notes.push(`${at}: it would ask ${options.host.name} to “${title}”${basis ? ` (${basis})` : ""}; nothing was asked.`);
+            if (subject) changed.add(subject);
+            return { as: "previewed", ops: [] };
+          }
+          // The host's act changes what the app cannot take back: asked only where the step's changes apply.
+          if (approve !== "apply") {
+            heldBack.push({ step: index, why: `${at}: “${title}” is the host's act, asked only when the step's changes apply (approve: "apply"), never suggested.` });
+            return { as: "dropped" };
+          }
+          // Noted before the host answers: a change it says meanwhile is this run's own.
+          if (subject) noteHostAsk(options.log, workflow.name, subject, now);
+          try {
+            asking += 1;
+            // Kept under the run's lineage, so Activity says it with the run.
+            const lineage = { basis: basis.slice(0, 500), run: id, actor: `workflow:${workflow.name}`.slice(0, 120) } as Lineage;
+            const done = await actOnHost(options.host, store, principal, call, { requestId: `${id}:${index}:${asking}`, via, land: (op, batch) => store.append([{ ...op, lineage }], batch ? { batch } : {}) });
+            for (const one of done.changed) for (const changedId of one.ids ?? []) {
+              changed.add(changedId);
+              noteHostAsk(options.log, workflow.name, changedId, now);
+            }
+            return { as: "applied", ops: done.ops };
+          } catch (error) {
+            refused = true;
+            heldBack.push({ step: index, why: `${at}: ${said(error)}` });
+            return { as: "refused", error: said(error) };
+          }
         },
         published: (what) => void published.push({ step: index, ...what }),
         spent(usage: SpendSaid) {

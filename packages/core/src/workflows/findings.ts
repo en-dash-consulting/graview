@@ -31,6 +31,8 @@ import type { FarAppResolver } from "./far.js";
  *   workflow-far-app-unknown      another app the host's resolver does not know (error; only with `resolveFarApp`)
  *   workflow-far-args             what an act step hands another app's act that it does not take, or leaves out what it requires (error; only with `resolveFarApp`)
  *   workflow-publish-live         a publish step in an app that is live, with nothing to publish (error)
+ *   workflow-host-trigger         `hostChanged` names a kind kept here, or `made`/`changed` one the host keeps (error)
+ *   workflow-runs-as-unknown      `runsAs` names no role of the app (error)
  *   workflow-shape                anything else not shaped as a workflow (error)
  *
  * Another app's kind or act a step names (`@<address>/<name>`, `./far.ts`)
@@ -49,9 +51,9 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const quoted = (names: Iterable<string>): string => [...names].map((name) => `"${name}"`).join(", ") || "none";
 
 /** The key each trigger is known by (`WorkflowTriggerSpec`), and each shape as an example. */
-const TRIGGER_KEYS = ["every", "cron", "made", "changed", "synced", "byHand"] as const;
+const TRIGGER_KEYS = ["every", "cron", "made", "changed", "synced", "hostChanged", "byHand"] as const;
 const TRIGGER_SHAPES =
-  'A trigger is one of { "every": "sunday 18:00" }, { "cron": "0 18 * * 0" }, { "made": "<kind>", "where"?: "<rule>" }, { "changed": "<kind>", "fields"?: ["<field>"], "where"?: "<rule>" }, { "synced": "<connection>" } or { "byHand": true }.';
+  'A trigger is one of { "every": "sunday 18:00" }, { "cron": "0 18 * * 0" }, { "made": "<kind>", "where"?: "<rule>" }, { "changed": "<kind>", "fields"?: ["<field>"], "where"?: "<rule>" }, { "synced": "<connection>" }, { "hostChanged": "<kind the host keeps>" } or { "byHand": true }.';
 
 /** What is wrong with a value's shape, as zod says it, at paths under the workflow. */
 function shapeIssues(spec: { safeParse(value: unknown): { success: boolean; error?: { issues: readonly { path: readonly PropertyKey[]; message: string; keys?: readonly string[] }[] } } }, value: unknown, prefix: string): { path: string; message: string }[] {
@@ -103,12 +105,22 @@ export function workflowFindingsOf(name: string, raw: unknown, world: WorkflowWo
     if ("synced" in trigger && !world.connections.has(trigger.synced)) {
       out.push({ code: "workflow-connection-unknown", severity: "error", path: `when.${at}.synced`, message: `${said} starts when “${trigger.synced}” finishes a pass, and the app has no connection called that.`, fix: world.connections.size > 0 ? `Name one of ${quoted(world.connections.keys())}.` : "The app declares no connection; declare one under connections, or start it another way." });
     }
+    if ("hostChanged" in trigger) {
+      const kindName = trigger.hostChanged;
+      if (!world.kinds.has(kindName)) out.push({ code: "workflow-kind-unknown", severity: "error", path: `when.${at}.hostChanged`, message: `${said} starts when the host changes a “${kindName}” record, and “${kindName}” is not a kind of this app.`, fix: world.hosted.size > 0 ? `Name a kind the host keeps: ${quoted(world.hosted)}.` : "The app keeps no kind in its host." });
+      else if (!world.hosted.has(kindName)) out.push({ code: "workflow-host-trigger", severity: "error", path: `when.${at}.hostChanged`, message: `${said} starts when the host changes a “${kindName}” record, and the app keeps ${kindName} itself, so the host never says it changed.`, fix: `Say { "changed": "${kindName}" } for a change made here.`, edits: [{ op: "set-workflow", name, workflow: { ...raw, when: when.map((one, i) => (i === at ? { changed: kindName } : one)) } }] });
+    }
     if ("made" in trigger || "changed" in trigger) {
       const kindName = "made" in trigger ? trigger.made : trigger.changed;
       const key = "made" in trigger ? "made" : "changed";
       const kind = world.kinds.get(kindName);
       if (!kind) {
         out.push({ code: "workflow-kind-unknown", severity: "error", path: `when.${at}.${key}`, message: `${said} starts when a “${kindName}” record is ${key}, and “${kindName}” is not a kind of this app.`, fix: `Name one of its kinds: ${quoted(world.kinds.keys())}.` });
+        return;
+      }
+      if (world.hosted.has(kindName)) {
+        // Its records are never made or changed here: the host says when they change.
+        out.push({ code: "workflow-host-trigger", severity: "error", path: `when.${at}.${key}`, message: `${said} starts when a “${kindName}” record is ${key} here, and the host keeps ${kindName}: it is changed only in the host, which says so.`, fix: `Say { "hostChanged": "${kindName}" }, and the seat it runs as (runsAs).`, edits: [{ op: "set-workflow", name, workflow: { ...raw, when: when.map((one, i) => (i === at ? { hostChanged: kindName } : one)) } }] });
         return;
       }
       if ("changed" in trigger) {
@@ -124,6 +136,9 @@ export function workflowFindingsOf(name: string, raw: unknown, world: WorkflowWo
   });
 
   out.push(...followsFindings(declared.follows, world));
+  if (declared.runsAs !== undefined && !world.roles.has(declared.runsAs)) {
+    out.push({ code: "workflow-runs-as-unknown", severity: "error", path: "runsAs", message: `${said} runs as “${declared.runsAs}”, which is not one of the app's roles.`, fix: world.roles.size > 0 ? `Name one of ${quoted(world.roles)}: the role whose sight and grants it acts with.` : "The app declares no roles; declare the role it acts as, and what that role may see and do." });
+  }
 
   // Said, not refused: a step that writes to another system unasked.
   stepsOk.forEach((step, index) => {
