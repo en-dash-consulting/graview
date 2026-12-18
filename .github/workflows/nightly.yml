@@ -8,13 +8,18 @@
 # nobody heard until a walk's review a day later. This is the run nobody has
 # to remember, and the release workflow will not publish while it is red.
 #
-# Chromium every night, across eleven runners at once; WebKit and Firefox
-# once a week, through `pnpm engines`, on a runner of their own. `shrunk`, `panning` and `scale` are left out: the GPU capture
-# path needs Chrome Canary, and the other two time frames against a GPU the
-# runner does not have.
+# Every harness in the chain every night, across seventeen runners at once
+# (a harness that walks three engines walks them in its shard); WebKit and
+# Firefox again once a week, through `pnpm engines`, on a runner of their
+# own. `shrunk`, `panning` and `scale` are left out: the GPU capture path
+# needs Chrome Canary, and the other two time frames against a GPU the
+# runner does not have. A harness the chain gains joins a shard here, or
+# tests/nightly-runs-every-harness-in-the-chain.test.ts fails: until
+# 2026-12-17 forty-one were in none, and a green Nightly said nothing of
+# them (typed-together's words typed offline reached npm scrambled in 0.3.2).
 #
 # BOTH PATHS, where they differ. The scene draws on the GPU where a browser
-# can capture into WebGPU and on the DOM path elsewhere. Nine shards run
+# can capture into WebGPU and on the DOM path elsewhere. Sixteen shards run
 # with GRAVIEW_RENDERER=dom; one runs with GRAVIEW_RENDERER=gpu in
 # Google Chrome with element capture switched on and WebGPU on SwiftShader
 # (engine.mjs's GPU_ARGS). A runner whose Chrome cannot make an adapter, or
@@ -53,9 +58,15 @@ jobs:
   # SHARDS SIDE BY SIDE, balanced by the harness times of 2026-10-18's run
   # on main (site 823s, gauntlet 721s, journeys on todo, seedbed, rota and
   # discography 808s together, a11y 261s, audit 221s, pages 198s, lines
-  # 179s): the slowest shard is ~14 minutes of harness, not 26. Each shard
+  # 179s): the slowest shard was ~14 minutes of harness, not 26. Each shard
   # is its own machine, so its ports and its CPU are its own; within a
   # shard the harnesses run one at a time.
+  #
+  # THE SIX SHARDS OF 2026-12-17, the forty-one harnesses no shard ran,
+  # balanced by their times in a whole-chain verify.yml run on a runner that
+  # day: each about 16–19 minutes of harness, under the a11y shard's 26.
+  # `quiet` runs by engine, its six parts a shard each engine (2,132 s
+  # whole); the `whole` job below judges it made of its parts.
   #
   # THE GPU LEG IS ONE SHARD. On the runner's Chrome before 157 the scene drew
   # on the DOM path (docs/renderer.json says so: its capture hit-tests where
@@ -90,6 +101,18 @@ jobs:
           - { renderer: dom, shard: "journeys (gauntlet)", run: "node scripts/verify-journeys.mjs gauntlet" }
           - { renderer: dom, shard: "journeys (todo, seedbed)", run: "node scripts/verify-journeys.mjs todo seedbed" }
           - { renderer: dom, shard: "journeys (rota, discography)", run: "node scripts/verify-journeys.mjs rota discography" }
+          # ~1,100 s: quiet's 721 in Chromium, view-return 261, graverse 91, graverse-app, hub, linked-apps.
+          - { renderer: dom, shard: "quiet (Chromium), view-return, graverse, graverse-app, hub, linked-apps", run: "node scripts/verify-all.mjs --serial quiet.chromium-steady quiet.chromium-standing quiet.chromium-picks quiet.chromium-boxes quiet.chromium-notices quiet.chromium-rest view-return graverse graverse-app hub linked-apps" }
+          # ~1,090 s: quiet's 644 in Firefox, focus-clear 328, playback 116.
+          - { renderer: dom, shard: "quiet (Firefox), focus-clear, playback", run: "node scripts/verify-all.mjs --serial quiet.firefox-steady quiet.firefox-standing quiet.firefox-picks quiet.firefox-boxes quiet.firefox-notices quiet.firefox-rest focus-clear playback" }
+          # ~1,090 s: quiet's 767 in WebKit, chrome 267, preview 56.
+          - { renderer: dom, shard: "quiet (WebKit), chrome, preview", run: "node scripts/verify-all.mjs --serial quiet.webkit-steady quiet.webkit-standing quiet.webkit-picks quiet.webkit-boxes quiet.webkit-notices quiet.webkit-rest chrome preview" }
+          # ~1,140 s: long-text 743, growing 228, kind-stop 168.
+          - { renderer: dom, shard: "long-text, growing, kind-stop", run: "node scripts/verify-all.mjs --serial long-text growing kind-stop" }
+          # ~1,080 s: drawn-once 398, viewport 179, declared 173, rooms 163, brand 151, typed-together.
+          - { renderer: dom, shard: "drawn-once, viewport, declared, rooms, brand, typed-together", run: "node scripts/verify-all.mjs --serial drawn-once viewport declared rooms brand typed-together" }
+          # ~1,040 s: twenty-three of a minute or so each, first-load 176 the longest.
+          - { renderer: dom, shard: "hosted, device, screen-reader, present-together, inline-ai, notify, told, offline, face-recipe, date-inputs, nav-styles, files, video-embeds, app-links, repeats, workflows, field-types, blank-facts, facts, frame-lines, first-load, scene-at-scale, view-place", run: "node scripts/verify-all.mjs --serial hosted device screen-reader present-together inline-ai notify told offline face-recipe date-inputs nav-styles files video-embeds app-links repeats workflows field-types blank-facts facts frame-lines first-load scene-at-scale view-place" }
           - { renderer: gpu, shard: "renderer, navigation, menu, quick-ask", run: "node scripts/verify-all.mjs --serial renderer navigation menu quick-ask" }
     steps:
       - uses: actions/checkout@v4
@@ -151,6 +174,12 @@ jobs:
         env:
           GRAVIEW_JOURNEYS_PARALLEL: "2"
           GRAVIEW_RENDERER: ${{ matrix.renderer }}
+          # A byte ceiling over (hosted's), as verify.yml takes it on the branch
+          # (lib/budget-mode.mjs, budgetModeOnBranch): a failure on main, a
+          # batch and the Version packages branch, where the schedule and the
+          # release's gate run; a warning on a build's frozen head, whose pull
+          # request warns and may not write a raise.
+          GRAVIEW_BUDGET: ${{ (github.ref_name == 'main' || startsWith(github.ref_name, 'batch/') || startsWith(github.ref_name, 'changeset-release/')) && 'fail' || 'warn' }}
         run: ${{ matrix.run }}
 
       - name: The verdicts, for reading
@@ -162,6 +191,26 @@ jobs:
             docs/*.json
             docs/watch/
           if-no-files-found: ignore
+
+  # A harness run in parts on several shards (quiet, by engine) has no shard
+  # that sees the whole of it: a claim no part made is false only once every
+  # part's verdict is read together, as verify.yml judges it.
+  whole:
+    needs: harnesses
+    if: always()
+    name: The harnesses made of their parts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: verdicts-dom-*
+          path: verdicts
+      - run: node scripts/verify-whole.mjs verdicts
 
   engines:
     if: github.event.schedule == '17 9 * * 1' || inputs.engines
