@@ -72,6 +72,9 @@ import { MenuOpenerContext } from "./menu-opener.js";
  * (`useFromTheMark`), and the keyboard goes back to the mark.
  */
 
+/** The person's indicator's height in the bar, in CSS pixels. */
+const INDICATOR_SIZE = 30;
+
 const MENU_CSS = `
 .graview-one-menu{box-sizing:border-box;width:min(340px,calc(100vw - 16px));max-height:min(80vh,640px);overflow:auto;padding:16px;border-radius:14px;border:1px solid var(--graview-edge);background:var(--graview-float);box-shadow:var(--graview-lift-high);color:var(--graview-ink);font-family:var(--graview-font-body,system-ui)}
 .graview-one-menu[hidden]{display:none}
@@ -113,6 +116,7 @@ const MENU_CSS = `
 .graview-one-menu-person{display:grid;gap:4px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--graview-ink) 4%,transparent)}
 .graview-one-menu-person[hidden]{display:none}
 .graview-one-menu-opener{position:relative}
+.graview-one-menu-opener::before{content:"";position:absolute;inset:calc(50% - 22px) 0}
 .graview-one-menu-opener:hover{background:color-mix(in srgb,var(--graview-ink) 7%,transparent)!important}
 .graview-bar-menu-at:has([data-testid=inbox-count],[data-testid=inbox-dot]) .graview-one-menu-opener::after{content:"";position:absolute;top:3px;right:3px;width:8px;height:8px;border-radius:999px;background:var(--graview-accent);box-shadow:0 0 0 2px var(--graview-bar)}`;
 
@@ -433,8 +437,8 @@ export function OneMenu({
         {...(faces
           ? { "data-scene": faces.scene.label, "data-pages": faces.pages.label }
           : {})}
-        // The indicator drawn about 30px tall, in a hit area at least 44 by 44 (INDICATOR_HIT).
-        style={{ ...toolStyle, minWidth: INDICATOR_HIT, height: INDICATOR_HIT, padding: "0 3px" }}
+        // A tool's size on the bar like every other control, the indicator drawn about 30px tall in it; its ::before reaches 44px tall about its middle, and it is wider than 44 already, so a finger finds it.
+        style={{ ...toolStyle, padding: "0 3px" }}
       >
         <Indicator
           who={named ? who : ""}
@@ -693,11 +697,6 @@ function MarkIcon({
     </span>
   );
 }
-
-/** The person's indicator's height in the bar, in CSS pixels. */
-const INDICATOR_SIZE = 30;
-/** The least width and height of the control the indicator opens, so a finger finds it. */
-const INDICATOR_HIT = 44;
 
 /**
  * THE PERSON'S INDICATOR (Graview HQ feature:f-one-menu-as-drawn, shape B

@@ -1666,10 +1666,8 @@ try {
             const y = Math.min(one.at.bottom, two.at.bottom) - Math.max(one.at.top, two.at.top);
             if (x > 1 && y > 1) overlaps.push(`${named(one.el)} × ${named(two.el)}`);
           }
-        // The person's indicator may stand just outside a pill that stops short of it (f-one-menu-as-drawn): inside the window, and within the bar's
-        // height rather than the pill's, its control 44px tall where a phone's pill is 36 (f-indicator-shape-b).
-        const opener = (el) => el.getAttribute("data-testid") === "app-menu-open";
-        const outside = rects.filter(({ el, at }) => at.top < (opener(el) ? box.top : row.top) - 1 || at.bottom > (opener(el) ? box.bottom : row.bottom) + 1 || at.left < box.left - 1 || at.right > (opener(el) ? document.documentElement.clientWidth : box.right) + 1).map(({ el }) => named(el));
+        // The person's indicator may stand just outside a pill that stops short of it (f-one-menu-as-drawn): inside the window, on the row's line.
+        const outside = rects.filter(({ el, at }) => at.top < row.top - 1 || at.bottom > row.bottom + 1 || at.left < box.left - 1 || at.right > (el.getAttribute("data-testid") === "app-menu-open" ? document.documentElement.clientWidth : box.right) + 1).map(({ el }) => named(el));
         const shown = (id) => {
           const el = bar.querySelector(`[data-testid="${id}"]`);
           return el !== null && el.getBoundingClientRect().width > 1;
@@ -1725,7 +1723,7 @@ try {
             still: first !== null && again !== null && JSON.stringify(first.controls) === JSON.stringify(again.controls),
             ok: first !== null && again !== null && JSON.stringify(first.controls) === JSON.stringify(again.controls) && first.height <= 48 && first.overlaps.length === 0 && first.outside.length === 0,
           };
-          /* The person's indicator (Graview HQ feature:f-indicator-shape-b): shape B, the tile and the dot and nothing else, about 30px tall, its control at least 44 by 44. */
+          /* The person's indicator (Graview HQ feature:f-indicator-shape-b): shape B, the tile and the dot and nothing else, about 30px tall, its control a tool's size and pressed across 44 by 44 around it. */
           const shape = await page.evaluate(indicatorShape, '[data-testid="app-bar"] [data-testid="app-menu-open"]');
           indicators[key] = { shape, ok: isShapeB(shape) };
           /*

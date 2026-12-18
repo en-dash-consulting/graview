@@ -705,7 +705,7 @@ try {
             return { symbol: one.querySelector("svg[data-graview-indicator]") !== null, top: Math.round(box.top), fromRight: Math.round(innerWidth - box.right), inALandmark: one.closest("header, nav") !== null, over: overlaps.map((o) => o.className || `${o.tagName.toLowerCase()}${o.id ? `#${o.id}` : ""}`), clearOfTheHead: overlaps.length === 0 };
           });
           claim("thePersonsIndicatorStandsFreeAtTheTopRight", where, { indicator, ok: indicator !== null && indicator.symbol && indicator.top <= 16 && indicator.fromRight <= 24 && indicator.inALandmark && indicator.clearOfTheHead });
-          // Drawn as every app's bar draws it (Graview HQ feature:f-indicator-shape-b): the tile and the dot and nothing else, about 30px tall, at least 44 by 44.
+          // Drawn as every app's bar draws it (Graview HQ feature:f-indicator-shape-b): the tile and the dot and nothing else, about 30px tall, pressed across 44 by 44 around it.
           const shape = await page.evaluate(indicatorShape, '[data-testid="person-indicator"]');
           claim("thePersonsIndicatorIsATileAndADotThirtyPixelsTallInAFortyFourPixelControl", where, { shape, ok: isShapeB(shape) });
           const three = await page.evaluate(() => window.__THREE__ ?? null);
