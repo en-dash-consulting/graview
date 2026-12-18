@@ -14,6 +14,7 @@ import { PERSON_SEAT } from "./graph/archived.js";
 import { seatsKept, unseated } from "./binding-served.js";
 import { clockOptions, FIELD_SIGHT, fieldsJudged, linksJudgedEach, movedElsewhere, partialSight, readsSightClock, recordsOf, scopedSight, sees, sightReaches, type Judged, type Records } from "./permissions/sight.js";
 import type { Principal } from "./permissions/types.js";
+import { credentialIdOf } from "./permissions/conditions/credential.js";
 import { diffSnapshots } from "./graph/diff.js";
 import { isTouchedField, judgedOnTouches, TOUCHED_FIELDS } from "./graph/touched.js";
 import { nodeRefKinds } from "./mutations/node-ref.js";
@@ -664,13 +665,16 @@ function seatKey(principal: Principal): string {
   const visitor = visitorAskerOf(principal);
   // A seat bounded by another's sight is never the seat alone: its view is kept under both (Graview HQ feature:f-seat-bounded-by-another-seat).
   if (isBounded(principal)) return seatsOf(principal).map(seatKey).join("|within:");
-  return `${principal.kind}|${judged.id ?? ""}|${(judged.roles ?? []).join(",")}|${principal.onBehalfOf ? `for:${principal.id ?? ""}` : ""}${profileOf(principal) || meOf(principal) !== actingAs(principal).id ? `|as:${seatPersonOf(principal) ?? ""}>${meOf(principal) ?? ""}` : ""}${visitor !== undefined ? `${VISITOR_PART}${visitor}` : ""}${isLinkVisitor(principal) ? "|link" : ""}`;
+  // The record the seat came in on (`Principal.credential`): two chats of one person are two seats, each served what its own credential reaches.
+  const credential = credentialIdOf(principal);
+  return `${principal.kind}|${judged.id ?? ""}|${(judged.roles ?? []).join(",")}|${principal.onBehalfOf ? `for:${principal.id ?? ""}` : ""}${profileOf(principal) || meOf(principal) !== actingAs(principal).id ? `|as:${seatPersonOf(principal) ?? ""}>${meOf(principal) ?? ""}` : ""}${visitor !== undefined ? `${VISITOR_PART}${visitor}` : ""}${isLinkVisitor(principal) ? "|link" : ""}${credential !== undefined ? `|credential:${credential}` : ""}`;
 }
 
 /**
  * A SEAT'S KEY, for a cache of what a seat is shown: everything serving
  * reads of the principal — its kind, the id and roles its sight is judged
- * by, whom it acts for, which visitor it is, and the seat bounding it — so
+ * by, whom it acts for, which visitor it is, the seat bounding it, and the
+ * credential it came in on — so
  * two principals one key names are shown the same.
  */
 export const seatKeyOf = (principal: Principal): string => seatKey(principal);

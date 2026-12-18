@@ -48,7 +48,7 @@ to remember.
    `examples/field-sight.md`.
 
 3. **Edit it as a document.** `add-sight` and `remove-sight` take each
-   key, `where`, `unless`, `follows`, `reachedFrom`, `mine`, `heldIn` too (a record's state:
+   key, `where`, `unless`, `follows`, `reachedFrom`, `mine`, `heldIn`, `credential` too (a record's state:
    `examples/exit-interview.md`); what its kinds lack is refused.
 
 4. **Only where they hold a role in it.** A membership kind says who
@@ -70,6 +70,11 @@ to remember.
    `reachedFrom: { kind, relation, seenBy? }` shows a record while some
    record of `kind` naming it is seen — support sees an app while its grant
    is live: `examples/through-another-record.md`.
+   **By the credential a seat came in on.** The host names it
+   (`Principal.credential`, a kind saying `credential: true`):
+   `credential: true`, `reachedFrom.credential` and `whileCredential` read
+   that one grant, so two chats of one person are two seats:
+   `examples/the-credential-a-seat-came-in-on.md`.
 
 7. **A notification is a read too.** "Notify me" (`@graview/core/subscriptions`)
    judges each commit as the subscriber's seat: a change to a record they

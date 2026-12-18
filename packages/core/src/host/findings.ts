@@ -120,12 +120,12 @@ export function hostUseFindings(document: GraviewDocument, options: Pick<HostKin
   for (const [i, sight] of (sees ?? []).entries()) {
     const at = `policy.sees.${i}`;
     if (sight.kinds.some(kept)) {
-      const own = (["own", "via", "follows", "reachedFrom", "mine", "heldIn", "owner"] as const).find((key) => sight[key] !== undefined);
+      const own = (["own", "via", "follows", "reachedFrom", "mine", "heldIn", "owner", "credential", "whileCredential"] as const).find((key) => sight[key] !== undefined);
       if (own) findings.push(error("host-kind-sight", `${at}.${own}`, `A sight on ${sight.kinds.filter(kept).join(", ")}, which the host keeps, cannot say "${own}": the host judges whose record it is`, "say roles, where and hide; the host answers each seat for itself"));
     }
     // Read through another record: what it names, what names it, or the record a role is held in.
     const follows = typeof sight.follows === "string" ? sight.follows : sight.follows?.relation;
-    const through = ([sight.via, follows, sight.mine, sight.reachedFrom?.relation, sight.heldIn?.through] as const).find((relation) => relation !== undefined && reaching.has(relation)) ?? (sight.reachedFrom !== undefined && kept(sight.reachedFrom.kind) ? sight.reachedFrom.relation : undefined);
+    const through = ([sight.via, follows, sight.mine, sight.reachedFrom?.relation, sight.heldIn?.through] as const).find((relation) => relation !== undefined && reaching.has(relation)) ?? (sight.reachedFrom !== undefined && kept(sight.reachedFrom.kind) ? sight.reachedFrom.relation : undefined) ?? (sight.whileCredential !== undefined && kept(sight.whileCredential.kind) ? "whileCredential" : undefined);
     if (through) findings.push(error("host-kind-followed", at, `A sight follows "${through}" to records the host keeps, which are read as each seat and never as another`, "follow a relation between kinds kept here"));
   }
   if (sees) {

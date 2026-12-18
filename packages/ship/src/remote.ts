@@ -2090,6 +2090,9 @@ export function seatHeaders(principal: Principal | undefined): Record<string, st
   for (const [seat, name] of [[principal, SEAT_HEADERS.visitor], [person, SEAT_HEADERS.forVisitor]] as const) {
     if (seat && (seat.shared || seat.kind === "visitor" || seat.linkVisitor)) headers[name] = `${seat.shared ? "s" : ""}${seat.kind === "visitor" ? "v" : ""}${seat.linkVisitor ? "l" : ""}:${encodeURIComponent(seat.visitorKey ?? "")}`;
   }
+  // The record each came in on (`Principal.credential`).
+  if (principal.credential) headers[SEAT_HEADERS.credential] = encodeURIComponent(principal.credential);
+  if (person?.credential) headers[SEAT_HEADERS.forCredential] = encodeURIComponent(person.credential);
   // The seat whose sight bounds this one, and the one bounding the person it acts for: every part of each its sight reads.
   if (principal.boundBy) headers[SEAT_HEADERS.within] = boundSaid(principal.boundBy);
   if (person?.boundBy) headers[SEAT_HEADERS.forWithin] = boundSaid(person.boundBy);

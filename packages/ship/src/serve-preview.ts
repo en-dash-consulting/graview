@@ -354,7 +354,7 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
     const address = question.ref?.address ?? question.walk?.from.address ?? question.search?.address;
     if (address === undefined || (!linksAnyApp && !linkedAddresses.has(address))) return json(200, { answer: question.search ? [] : null });
     const asking = seatFromHeaders(request);
-    const same = asking.kind === principal.kind && asking.id === principal.id && (asking.roles ?? []).join(",") === (principal.roles ?? []).join(",") && !asking.onBehalfOf && !isBounded(asking);
+    const same = asking.kind === principal.kind && asking.id === principal.id && (asking.roles ?? []).join(",") === (principal.roles ?? []).join(",") && asking.credential === principal.credential && !asking.onBehalfOf && !isBounded(asking);
     // Another seat is answered as an address with no app.
     if (!options.linked || !same) return json(200, { answer: question.search ? [] : null });
     return json(200, { answer: (await options.linked(question).catch(() => null)) ?? null });

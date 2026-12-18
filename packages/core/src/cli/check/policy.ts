@@ -32,6 +32,7 @@ import { isRoomsOwn } from "../../rooms/kind.js";
  */
 import type { CheckContext } from "./context.js";
 import { checkMemberships } from "./memberships.js";
+import { checkCredentials } from "./credentials.js";
 
 /*
  * THE ACTS EVERY STORE ANSWERS beside an app's own and those it derives per
@@ -67,6 +68,8 @@ export function checkPolicy<S extends AnySchema>(ctx: CheckContext<S>): void {
     // A membership a role held in a record could write itself (Graview HQ feature:f-sights-say-a-control-plane).
     checkMemberships(ctx);
     reachedFromSelfGranted(ctx);
+    // What a sight asks of the credential a seat came in on (Graview HQ feature:f-principal-names-its-grant).
+    checkCredentials(ctx);
     sightNameFindings(app.policy.sees ?? [], add);
     const roles = rolesOf(app.policy);
     for (const mutation of app.mutations ?? []) {
@@ -407,7 +410,7 @@ function sightNameFindings(sights: readonly Sight[], add: CheckContext<AnySchema
     seen.add(sight.name);
   });
   sights.forEach((sight, at) => {
-    const reads = [...(typeof sight.follows === "object" && sight.follows !== null ? [["follows", sight.follows.seenBy] as const] : []), ...(sight.reachedFrom?.seenBy ? [["reachedFrom", sight.reachedFrom.seenBy] as const] : [])];
+    const reads = [...(typeof sight.follows === "object" && sight.follows !== null ? [["follows", sight.follows.seenBy] as const] : []), ...(sight.reachedFrom?.seenBy ? [["reachedFrom", sight.reachedFrom.seenBy] as const] : []), ...(sight.whileCredential?.seenBy ? [["whileCredential", sight.whileCredential.seenBy] as const] : [])];
     for (const [key, names] of reads)
       for (const name of names ?? [])
         if (!seen.has(name)) add({ severity: "error", code: "sight-seen-by-unknown", where: `policy.sees.${at}.${key}.seenBy`, message: `No sight is called "${name}", so the record it reads never counts as seen by it.`, fix: `Name a sight of the policy${seen.size > 0 ? `: ${[...seen].map((one) => `"${one}"`).join(", ")}` : ", naming it first"}.` });

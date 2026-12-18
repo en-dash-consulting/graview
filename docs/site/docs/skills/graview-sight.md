@@ -22,13 +22,13 @@ A served store sends a seat only what it sees, withholds the rest of the log in 
 
 1. **Hide a field, not only a kind.** `hide` and `fields` keep some of a record's fields from a role — the parents see every player's name, not their phone — and need the field judge loaded where the store is: `examples/field-sight.md`.
 
-1. **Edit it as a document.** `add-sight` and `remove-sight` take each key, `where`, `unless`, `follows`, `reachedFrom`, `mine`, `heldIn` too (a record's state: `examples/exit-interview.md`); what its kinds lack is refused.
+1. **Edit it as a document.** `add-sight` and `remove-sight` take each key, `where`, `unless`, `follows`, `reachedFrom`, `mine`, `heldIn`, `credential` too (a record's state: `examples/exit-interview.md`); what its kinds lack is refused.
 
 1. **Only where they hold a role in it.** A membership kind says who holds which role in which record, and `heldIn` shows only what the seat is a member of: `{ roles: ["person"], kinds: ["app"], heldIn: { through: "inWorkspace", as: ["owner", "admin"] } }`. Archived or removed, a membership gives nothing at once, on every surface: `graview-permissions/examples/team-membership.md`.
 
 1. **Until a time, and say what it is.** A test may read the clock: `where: [{ field: "revokedAt", empty: true }, { field: "expiresAt", after: "now" }]` shows a grant until it runs out or is revoked, and it leaves every surface, an open page too, at that instant with nothing written. Name the sight, describe it, and keep `notes` for maintainers (never told to a model): `examples/time-and-names.md`.
 
-1. **Through another record, by name.** `follows: { relation, seenBy: [names] }` counts the record followed only where one of those sights shows it, and `reachedFrom: { kind, relation, seenBy? }` shows a record while some record of `kind` naming it is seen — support sees an app while its grant is live: `examples/through-another-record.md`.
+1. **Through another record, by name.** `follows: { relation, seenBy: [names] }` counts the record followed only where one of those sights shows it, and `reachedFrom: { kind, relation, seenBy? }` shows a record while some record of `kind` naming it is seen — support sees an app while its grant is live: `examples/through-another-record.md`. **By the credential a seat came in on.** The host names it (`Principal.credential`, a kind saying `credential: true`): `credential: true`, `reachedFrom.credential` and `whileCredential` read that one grant, so two chats of one person are two seats: `examples/the-credential-a-seat-came-in-on.md`.
 
 1. **A notification is a read too.** "Notify me" (`@graview/core/subscriptions`) judges each commit as the subscriber's seat: a change to a record they cannot see never matches, a field kept from them is neither said in the match nor read by its condition, and a change withheld from them says "Someone". Prove it: `matchSubscriptions(store, ops, [sub])` for a world with the hidden record answers `[]` (`packages/core/tests/unit/a-subscription-is-told-what-its-subscriber-may-see.test.ts`).
 
@@ -190,6 +190,44 @@ If the two differ, the field leaked somewhere the seat reads; the key that diffe
 - Whether the fields kept are the ones the people involved expect kept. Ask them, then open the app as each role and look.
 
 *From `examples/field-sight.md`.*
+
+### A sight read by the credential a seat came in on
+
+A chat is let into a person's apps by a grant. Its seat is its person's account, so a sight that reads "a live grant" would count any of that person's grants, and one chat would see what another was granted. The host says which grant this request came in on, and the sights read that one alone.
+
+The host hands the principal the record it authenticated the request with:
+
+```ts
+const chat: Principal = { kind: "agent", id: account.id, roles: grant.allApps ? ["chat", "chat-all"] : ["chat"], credential: grant.id };
+```
+
+Which principal a request is stays the host's; the store only reads the id. The kind says it is one a request is let in by, and the sights ask of it:
+
+```json
+{
+  "kinds": { "agent-grant": { "credential": true, "fields": { "revokedAt": { "type": "datetime" }, "endsAt": { "type": "datetime" } },
+    "edges": { "namedApps": { "to": ["app"], "cardinality": "many" } } } },
+  "policy": { "sees": [
+    { "name": "chat-sees-its-live-grant", "roles": ["chat"], "kinds": ["agent-grant"], "credential": true,
+      "where": [{ "field": "revokedAt", "empty": true }, { "field": "endsAt", "after": "now", "ifEmpty": true }] },
+    { "roles": ["chat"], "kinds": ["app"],
+      "reachedFrom": { "kind": "agent-grant", "relation": "namedApps", "seenBy": ["chat-sees-its-live-grant"], "credential": true } },
+    { "roles": ["chat-all"], "kinds": ["app"],
+      "whileCredential": { "kind": "agent-grant", "seenBy": ["chat-sees-its-live-grant"] } }
+  ] }
+}
+```
+
+- **`credential: true`** shows only the record the seat came in on — its own grant, never another grant of the person.
+- **`reachedFrom.credential`** counts only that record as what reaches one: an app is seen while the chat's own grant names it.
+- **`whileCredential: { kind, seenBy? }`** holds a sight only while the credential is a record of `kind` the seat sees. A role given for one grant (`chat-all`) loses its sight the moment the grant is revoked or runs out, on every surface, an open socket too, though no app changed.
+- **Fails closed.** A seat that names no credential, names a record of a kind that says no `credential`, or one set aside, is shown nothing by any of these.
+- **The check.** Asking of a kind that is no credential is `sight-credential-not-a-credential` (fix: `set-credential`); a policy in code naming a kind the app lacks in `credentials` is `credential-kind-unknown`; a role such a sight is for that may make or change a grant is warned, `credential-self-granted`.
+- **Two seats.** Two chats of one person on different grants are cached and served apart (`seatKeyOf` says the credential); an op a chat writes keeps no credential.
+
+Prove it: two chats of one person, each on its own grant; read both, revoke one grant, read again — each seat's graph, `logSeenBy` and an open page hold only what its own grant reaches (`packages/tools/tests/unit/a-sight-read-through-a-credential-serves-alike-on-every-surface.test.ts`).
+
+*From `examples/the-credential-a-seat-came-in-on.md`.*
 
 ### A sight read through another record, by name
 

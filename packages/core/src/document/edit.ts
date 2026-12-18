@@ -89,7 +89,7 @@ import { capitalize, listed as listOf } from "../capital.js";
 import { quoted } from "./quote.js";
 import { grantHeldInProblems, membershipProblems, sightConditionProblems } from "./sight-conditions.js";
 import { testsOf } from "../permissions/conditions/types.js";
-import { FIRST_GRANT, FIRST_SIGHT, grantBody, grantGone, grantSentence, NO_GRANT_LEFT, NO_SIGHT_LEFT, membershipSentence, peopleKinds, peopleSentence, appTidyingSentence, archivesSentence, tidyingSentence, nounWords, pluralWords as pluralOf, sightGone, sightSentence, sightWords, whoWords, type GrantWords, type SightWords } from "./policy-words.js";
+import { FIRST_GRANT, FIRST_SIGHT, grantBody, grantGone, grantSentence, NO_GRANT_LEFT, NO_SIGHT_LEFT, membershipSentence, credentialSentence, peopleKinds, peopleSentence, appTidyingSentence, archivesSentence, tidyingSentence, nounWords, pluralWords as pluralOf, sightGone, sightSentence, sightWords, whoWords, type GrantWords, type SightWords } from "./policy-words.js";
 import { own, plainData } from "../own.js";
 import { navFindings, navSentences } from "../nav-findings.js";
 
@@ -282,6 +282,7 @@ export const EDIT_OPS = [
   "set-computed",
   "set-people",
   "set-membership",
+  "set-credential",
   "set-archives",
   "set-tidying",
   "set-app-tidying",
@@ -476,6 +477,7 @@ function buildShapes(): Record<EditOp, z.ZodMiniType> {
     "set-people": z.strictObject({ op: z.literal("set-people"), kind: kindName, people: z.boolean() }),
     // A kind whose records say who holds which role in which record (Graview HQ feature:f-sights-say-a-control-plane); null, it says none.
     "set-membership": z.strictObject({ op: z.literal("set-membership"), kind: kindName, membership: z.union([MembershipSpec, z.null()]) }),
+    "set-credential": z.strictObject({ op: z.literal("set-credential"), kind: kindName, credential: z.boolean() }),
     // Whether a kind's records are archived and merged, or only kept and removed (FR-173).
     "set-archives": z.strictObject({ op: z.literal("set-archives"), kind: kindName, archives: z.boolean() }),
     // What the app's own actor may do on its own to a kind, or to one relation of it (`@graview/core/tidying`).
@@ -1305,6 +1307,8 @@ class Editor {
         return this.setPeople(i, e);
       case "set-membership":
         return this.setMembership(i, e);
+      case "set-credential":
+        return this.setCredential(i, e);
       case "set-archives":
         return this.setArchives(i, e);
       case "set-tidying":
@@ -2644,6 +2648,22 @@ class Editor {
     this.said.push(membershipSentence(this.doc.kinds, e.kind, spec.membership, JSON.stringify(was) === JSON.stringify(spec.membership)));
   }
 
+  /**
+   * A KIND WHOSE RECORDS A HOST LETS A REQUEST IN BY (Graview HQ
+   * feature:f-principal-names-its-grant): a chat's grant, a token — or none.
+   * What the sights that ask of a seat's credential make of it is judged
+   * once the change is whole (`peopleProblems`).
+   */
+  private setCredential(i: number, e: Doc) {
+    const spec = this.kind(i, e.kind);
+    if (!spec) return;
+    this.lastPolicyEdit = i;
+    const already = (spec.credential === true) === e.credential;
+    if (e.credential) spec.credential = true;
+    else delete spec.credential;
+    this.said.push(credentialSentence(this.doc.kinds, e.kind, e.credential, already));
+  }
+
   /** A kind's records kept or removed, never archived (FR-173) — or archived and merged again. */
   private setArchives(i: number, e: Doc) {
     const spec = this.kind(i, e.kind);
@@ -2933,7 +2953,7 @@ class Editor {
   private removePolicyPart(i: number, part: Doc, sight: boolean) {
     const list: Doc[] = (sight ? this.doc.policy?.sees : this.doc.policy?.grants) ?? [];
     const sameSet = (a: unknown, b: unknown) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x) => b.includes(x)));
-    const keys = sight ? ["own", "via", "owner", "where", "unless", "follows", "reachedFrom", "mine", "heldIn"] : ["kinds", "self", "ownEnd", "propose", "describe", "heldIn"];
+    const keys = sight ? ["own", "via", "owner", "where", "unless", "follows", "reachedFrom", "mine", "heldIn", "credential", "whileCredential"] : ["kinds", "self", "ownEnd", "propose", "describe", "heldIn"];
     // A role held in a record said alike, its roles in any order.
     const heldKey = (value: unknown) => JSON.stringify(Object.entries(value as Record<string, unknown>).map(([key, inner]) => [key, Array.isArray(inner) ? [...inner].map(String).sort() : inner]).sort(([a], [b]) => (String(a) < String(b) ? -1 : 1)));
     // Tests said alike, in any order and with their values in any order.
@@ -2958,7 +2978,7 @@ class Editor {
       const there = list.map(say);
       return this.fail(i, "", `no ${what} ${sight ? "shows" : "says"} ${say(part)}${there.length ? `; the ${what}s ${sight ? "show" : "say"} ${there.length > 1 ? `${there.slice(0, -1).join("; ")}; and ${there.at(-1)}` : there[0]}` : `; the app has no ${what}s`}`);
     }
-    if (matches.length > 1) return this.fail(i, "", `${matches.length} ${what}s ${sight ? "show" : "say"} ${say(part)}`, `say ${sight ? "own, via, owner, where, unless, follows, reachedFrom, mine or heldIn" : "ownEnd, self, kinds, describe or heldIn"} as the one to remove says them`);
+    if (matches.length > 1) return this.fail(i, "", `${matches.length} ${what}s ${sight ? "show" : "say"} ${say(part)}`, `say ${sight ? "own, via, owner, where, unless, follows, reachedFrom, mine, heldIn, credential or whileCredential" : "ownEnd, self, kinds, describe or heldIn"} as the one to remove says them`);
     const gone = matches[0]!;
     list.splice(list.indexOf(gone), 1);
     this.said.push(sight ? sightGone(this.doc, gone as SightWords) : grantGone(this.doc, gone as GrantWords));
@@ -3069,7 +3089,7 @@ class Editor {
     if (Object.keys(this.doc.kinds).length === 1) return this.fail(i, "kind", "an app keeps at least one kind");
     // The last sight gone would show everyone everything, every other kind included: the policy's to change first, as a relation a sight reads is.
     const sees: Doc[] = this.doc.policy?.sees ?? [];
-    if (sees.length > 0 && sees.every((sight) => sight.kinds.every((k: string) => k === kind) || sight.reachedFrom?.kind === kind)) {
+    if (sees.length > 0 && sees.every((sight) => sight.kinds.every((k: string) => k === kind) || sight.reachedFrom?.kind === kind || sight.whileCredential?.kind === kind)) {
       return this.fail(i, "kind", `every sight shows only ${pluralWords(this.doc, kind)}, so with them gone everyone would see everything`, `remove those sights first, in the same change ({"op": "remove-sight", …}), which says so`);
     }
     const gone: string[] = [];
@@ -3147,6 +3167,10 @@ class Editor {
       // So would one reached from the kind (Graview HQ feature:f-sights-say-a-control-plane).
       const through = this.doc.policy.sees.filter((s: Doc) => (typeof s.via === "string" && !declared.has(s.via) && s.kinds.some((k: string) => k !== kind)) || s.reachedFrom?.kind === kind);
       if (through.length > 0) gone.push(`${through.length === 1 ? "the sight" : "the sights"} through ${listOf([...new Set<string>(through.map((s: Doc) => `"${String(s.via ?? s.reachedFrom?.relation)}"`))])}`);
+      // And one held while a seat's credential of the kind is seen, which no seat could come in on any more (Graview HQ feature:f-principal-names-its-grant).
+      const held = this.doc.policy.sees.filter((s: Doc) => !through.includes(s) && s.whileCredential?.kind === kind);
+      if (held.length > 0) gone.push(`${held.length === 1 ? "the sight" : "the sights"} held while a seat's ${nounOf(this.doc, kind)} is seen`);
+      through.push(...held);
       this.doc.policy.sees = this.doc.policy.sees.filter((s: Doc) => !through.includes(s)).map((s: Doc) => ({ ...s, kinds: s.kinds.filter((k: string) => k !== kind) })).filter((s: Doc) => s.kinds.length > 0);
       if (this.doc.policy.sees.length === 0) delete this.doc.policy.sees;
     }
@@ -3842,6 +3866,7 @@ class Editor {
       for (const s of doc.policy.sees ?? []) {
         s.kinds = s.kinds.map(swap);
         if (s.reachedFrom?.kind === r.from) s.reachedFrom = { ...s.reachedFrom, kind: r.to };
+        if (s.whileCredential?.kind === r.from) s.whileCredential = { ...s.whileCredential, kind: r.to };
       }
       if (JSON.stringify(doc.policy) !== before) touched.push("the policy");
     }
@@ -4284,6 +4309,8 @@ function peopleProblems(doc: Doc, at: string): Finding[] {
    */
   for (const kind of Object.keys(kinds)) for (const problem of membershipProblems(kinds, kind)) out.push(error(problem.code, at, problem.message, problem.fix));
   for (const sight of policy?.sees ?? []) for (const problem of sight.heldIn ? sightConditionProblems(kinds, sight).filter((one) => one.code.includes("held-in") || one.code === "membership-ambiguous") : []) out.push(error(problem.code, at, problem.message, problem.fix));
+  // And what a sight asks of a seat's credential: a kind a request is let in by, still (Graview HQ feature:f-principal-names-its-grant).
+  for (const sight of policy?.sees ?? []) for (const problem of sight.credential !== undefined || sight.whileCredential !== undefined || sight.reachedFrom?.credential !== undefined ? sightConditionProblems(kinds, sight, policy?.sees ?? []).filter((one) => one.code === "sight-credential-not-a-credential") : []) out.push(error(problem.code, at, problem.message, problem.fix));
   for (const grant of policy?.grants ?? []) for (const problem of grantHeldInProblems(kinds, grant)) out.push(error(problem.code, at, problem.message, problem.fix));
   return out;
 }

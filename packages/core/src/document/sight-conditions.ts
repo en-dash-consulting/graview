@@ -36,6 +36,10 @@ import { followsOf } from "../permissions/conditions/follows.js";
  *   - a `seenBy`, in `follows` or `reachedFrom`, names sights the policy
  *     has (`sight-seen-by-unknown`) that show the kind of the record it
  *     reads (`sight-seen-by-wrong-kind`);
+ *   - `credential`, `reachedFrom.credential` and `whileCredential` ask of
+ *     a kind the app says a request is let in by (`credential: true` on
+ *     the kind; `sight-credential-not-a-credential`), and a
+ *     `whileCredential`'s `seenBy` names sights that show it;
  *   - and, a note, a bare `follows` whose record the same roles see by
  *     sights that ask different things of it (`follows-inherits-every-sight`):
  *     the record counts however it is seen, the widest of them included.
@@ -62,6 +66,7 @@ export interface SightConditionProblem {
     | "sight-reached-from-no-relation"
     | "sight-reached-from-self"
     | "follows-inherits-every-sight"
+    | "sight-credential-not-a-credential"
     | HeldInCode;
   /** A warning or a note rides along with the change; anything else refuses it. */
   readonly severity?: "warning" | "note";
@@ -274,6 +279,8 @@ const CHECKS: { readonly [K in SightConditionName]: (kinds: Kinds, sight: Sight,
         });
     }
     if (reached.seenBy !== undefined) out.push(...seenByProblems(kinds, sight, sees, reached.seenBy, [from], "reachedFrom.seenBy", withA(nounWords(kinds, from))));
+    // Reached from the seat's own credential alone: a kind a seat may come in on (Graview HQ feature:f-principal-names-its-grant).
+    if (reached.credential === true && kinds[from]!.credential !== true) out.push(notACredential(kinds, [from], "reachedFrom.credential", `so nothing reaches what the sight shows`));
     return out;
   },
   mine(kinds, sight) {
@@ -305,7 +312,46 @@ const CHECKS: { readonly [K in SightConditionName]: (kinds: Kinds, sight: Sight,
   // `via` and `own` are judged where the compile reads a relation to the people kind (`sight-via-misses-people`).
   "via-own": () => [],
   "held-in": (kinds, sight) => (sight.heldIn === undefined ? [] : heldInProblems(kinds, shownBy(kinds, sight), sight.heldIn, "sight")),
+  credential(kinds, sight, sees) {
+    const out: SightConditionProblem[] = [];
+    if (sight.credential === true) {
+      const loose = shownBy(kinds, sight).filter((kind) => kinds[kind]!.credential !== true);
+      if (loose.length > 0) out.push(notACredential(kinds, loose, "credential", `so the sight shows no ${listed(loose.map((kind) => nounWords(kinds, kind)), "or")} by it`));
+    }
+    const holding = sight.whileCredential;
+    if (holding !== undefined) {
+      if (kinds[holding.kind] === undefined) out.push({ code: "sight-credential-not-a-credential", key: "whileCredential.kind", message: `"${holding.kind}" is not a kind of this app, so no seat's credential is one and the sight shows nothing`, fix: credentialFix(kinds) });
+      else if (kinds[holding.kind]!.credential !== true) out.push(notACredential(kinds, [holding.kind], "whileCredential.kind", "so no seat's credential is one and the sight shows nothing"));
+      else if (holding.seenBy !== undefined) out.push(...seenByProblems(kinds, sight, sees, holding.seenBy, [holding.kind], "whileCredential.seenBy", `the ${nounWords(kinds, holding.kind)} the seat came in on`));
+    }
+    return out;
+  },
 };
+
+/** The kinds a seat may come in on: what `credential: true` on a kind says. */
+const credentialKinds = (kinds: Kinds): string[] => Object.keys(kinds).filter((kind) => kinds[kind]!.credential === true);
+
+/** How to say a kind is one a seat may come in on. */
+const credentialFix = (kinds: Kinds, kind?: string): string => {
+  const held = credentialKinds(kinds);
+  const say = json({ op: "set-credential", kind: kind ?? "<the kind a request is let in by>", credential: true });
+  return held.length > 0 && kind === undefined ? `name ${listed(held.map((one) => `"${one}"`), "or")}, or say which kind is one: ${say}` : `say the kind is one a request is let in by, first in the same change: ${say}`;
+};
+
+/**
+ * A SIGHT ASKING OF A SEAT'S CREDENTIAL ON A KIND NO SEAT COMES IN ON (Graview
+ * HQ feature:f-principal-names-its-grant): a host names a record as a
+ * seat's credential only of a kind the app says is one (`credential: true`
+ * on the kind), and any other is no credential, so the sight shows nothing.
+ */
+function notACredential(kinds: Kinds, loose: readonly string[], key: string, so: string): SightConditionProblem {
+  return {
+    code: "sight-credential-not-a-credential",
+    key,
+    message: `${listed(loose.map((kind) => pluralWords(kinds, kind)))} are not what a request is let in by, so no seat's credential is one, ${so}`,
+    fix: credentialFix(kinds, loose[0]),
+  };
+}
 
 /** What a `heldIn` may go wrong by, said of a sight or of a grant. */
 type HeldInCode = "sight-held-in-no-membership" | "sight-held-in-two-hops" | "sight-held-in-unknown-role" | "grant-held-in-no-membership" | "grant-held-in-two-hops" | "grant-held-in-unknown-role" | "grant-held-in-no-kinds" | "membership-ambiguous";
@@ -476,7 +522,7 @@ function seenByProblems(kinds: Kinds, sight: Sight, sees: readonly Sight[], seen
 }
 
 /** What a sight asks of a record, apart from who and which fields: two sights that ask alike show the same records. */
-const asks = (one: Sight): string => JSON.stringify([one.own ?? false, one.via ?? null, one.where ?? null, one.unless ?? null, one.follows ?? null, one.reachedFrom ?? null, one.mine ?? null, one.heldIn ?? null, one.owner ?? null]);
+const asks = (one: Sight): string => JSON.stringify([one.own ?? false, one.via ?? null, one.where ?? null, one.unless ?? null, one.follows ?? null, one.reachedFrom ?? null, one.mine ?? null, one.heldIn ?? null, one.owner ?? null, one.credential ?? null, one.whileCredential ?? null]);
 
 /** Whether two sights may show the same seat: one is for everyone, or they share a role. */
 const shareRoles = (one: Sight, other: Sight): boolean => one.roles === "*" || other.roles === "*" || one.roles.some((role) => (other.roles as readonly string[]).includes(role));

@@ -158,7 +158,7 @@ interface Reads {
 /** Whether two seats are one: who, with which roles, for whom. */
 // The seat the reader was made for, the seat bounding it included.
 const sameSeat = (a: LinkedViewer | undefined, b: Principal): boolean =>
-  a !== undefined && a.kind === b.kind && a.id === b.id && (a.roles ?? []).join("\u0000") === (b.roles ?? []).join("\u0000") && JSON.stringify(a.onBehalfOf ?? null) === JSON.stringify(b.onBehalfOf ?? null) && JSON.stringify(a.boundBy ?? null) === JSON.stringify(b.boundBy ?? null);
+  a !== undefined && a.kind === b.kind && a.id === b.id && (a.roles ?? []).join("\u0000") === (b.roles ?? []).join("\u0000") && JSON.stringify(a.onBehalfOf ?? null) === JSON.stringify(b.onBehalfOf ?? null) && JSON.stringify(a.boundBy ?? null) === JSON.stringify(b.boundBy ?? null) && a.credential === b.credential;
 
 /** A worker view off its page, kept to be gone back to (Graview HQ f-custom-pages-do-not-flash). */
 interface KeptView extends KeptDrawing {

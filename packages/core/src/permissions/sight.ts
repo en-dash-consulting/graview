@@ -5,6 +5,7 @@ import { actingAs, boundPersonOf, grantsTo, isBounded, isLinkVisitor, isSystem, 
 import type { SeatLens } from "../ops/withheld.js";
 import type { Policy, Principal, Sight } from "./types.js";
 import type { AnySchema } from "../schema/schema.js";
+import { credentialIdOf } from "./conditions/credential.js";
 import { SIGHT_CONDITIONS, SIGHT_CONDITIONS_SAID, type Joined, type SeesOptions } from "./conditions/index.js";
 
 export { mineBy } from "./conditions/mine.js";
@@ -528,7 +529,8 @@ function linksJudgedFor(store: Pick<Judged, "graph" | "log">, principal: Princip
   if (!FIELD_SIGHT.served.has(store) || isSystem(principal)) return false;
   const me = actingAs(principal).id;
   // The seat the store was opened for (`Store`'s own, as `offersTouches` reads it).
-  if (me === undefined || seat === undefined || isSystem(seat) || actingAs(seat).id !== me || !sameRoles(actingAs(seat).roles, actingAs(principal).roles)) return false;
+  // The same credential too (`Principal.credential`): a store served to one chat is never another's.
+  if (me === undefined || seat === undefined || isSystem(seat) || actingAs(seat).id !== me || !sameRoles(actingAs(seat).roles, actingAs(principal).roles) || credentialIdOf(seat) !== credentialIdOf(principal)) return false;
   const bound = boundPersonOf(principal);
   // A person a rehearsal made itself (a profile's, made first as `apply` would) is none the host served: it has no link the host read.
   const made = (store as { readonly rehearsing?: boolean }).rehearsing === true ? madeInRehearsal(store.log.all()) : undefined;

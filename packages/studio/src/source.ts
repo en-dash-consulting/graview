@@ -647,6 +647,8 @@ export function declarationFiles(snapshot: GraphSnapshot | Reading, options: Sou
       ...sights,
       // Who holds which role in which record, as the kinds in the studio say it (Graview HQ feature:f-sights-say-a-control-plane).
       ...membershipLines(read),
+      // What a request is let in by, as the kinds in the studio say it (Graview HQ feature:f-principal-names-its-grant).
+      ...credentialLines(read),
       `};`,
       ``,
     ].join("\n");
@@ -662,6 +664,12 @@ function membershipLines(read: Read): string[] {
     return membership ? [membership] : [];
   });
   return memberships.length === 0 ? [] : [`  memberships: [`, ...memberships.map((membership) => `    ${printedTests(membership)},`), `  ],`];
+}
+
+/** The kinds a request is let in by, as a policy line. */
+function credentialLines(read: Read): string[] {
+  const kinds = read.ofKind("kind").flatMap((kind) => (bool(kind, "credential") ? [label(kind)] : []));
+  return kinds.length === 0 ? [] : [`  credentials: [${kinds.map(q).join(", ")}],`];
 }
 
 /** The sights in the studio as policy lines; one whose every kind is gone keeps nothing and is left out. */

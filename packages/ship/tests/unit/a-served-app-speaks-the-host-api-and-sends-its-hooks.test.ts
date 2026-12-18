@@ -241,6 +241,25 @@ describe("the host API on a served store", () => {
     expect(got.map((one) => (one.body["record"] as { kind: string }).kind)).toEqual(["task"]);
   });
 
+  it("keeps the hooks of two seats of one account on different credentials apart, each listed to its own and judged as its own", async () => {
+    const one = await receive();
+    const url = await serve();
+    const on = (credential: string) => ({ [SEAT_HEADERS.credential]: credential });
+    const made = await call(url, ana, "/api/hooks", { method: "POST", headers: on("grant:a"), body: JSON.stringify({ app: "chores", url: one.url, events: ["record.created"] }) });
+    expect(made.status).toBe(201);
+    await call(url, ana, "/api/hooks", { method: "POST", headers: on("grant:b"), body: JSON.stringify({ app: "chores", url: one.url, events: ["record.created"] }) });
+    const listed = async (credential: string) => ((await (await call(url, ana, "/api/hooks", { headers: on(credential) })).json()) as { hooks: unknown[] }).hooks.length;
+    expect(await listed("grant:a")).toBe(1);
+    expect(await listed("grant:b")).toBe(1);
+    expect(((await (await call(url, ana, "/api/hooks")).json()) as { hooks: unknown[] }).hooks).toEqual([]);
+
+    await call(url, ana, "/api/apps/chores/acts/add-task", { method: "POST", body: JSON.stringify({ args: { label: "Book the van" } }) });
+    await until(() => one.got.length >= 2);
+    await new Promise((settle) => setTimeout(settle, 100));
+    // Two owners, two judgings: each hook is sent once.
+    expect(one.got).toHaveLength(2);
+  });
+
   it("tries a failed delivery again under the same delivery id, and sends a removed hook nothing", async () => {
     let answers = 0;
     const { url: at, got } = await receive(() => (++answers === 1 ? 500 : 200));
