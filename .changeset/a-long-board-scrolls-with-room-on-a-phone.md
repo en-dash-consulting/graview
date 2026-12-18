@@ -1,8 +1,0 @@
----
-"@graview/core": patch
-"@graview/primitives": patch
----
-
-A long status board scrolls on a phone with room under a long task's 50 ms. On a phone slowed four times, a board of two thousand cards took about 50 ms for each step of the scroll, and on a slower runner went past it: each step measured every block of every column, drew its next eight cards in the same frame, had each new card build its own size observer and measure itself there and then, and read the list's height back to lay the page out at once under the hold that keeps WebKit's scroll in place. Now a step measures only the blocks near the window (each column's blocks found by halving it, the rows drawn read once), holds the list at the height it has just read without reading it back, and draws its cards as a React transition beside the frame rather than in it, letting the hold go once they are laid out; a column whose blocks read the same is the same column, so a step passes the others by. A panel (`Panel`) makes its size observer once and measures itself only when the observer answers, after the browser has laid the page out. A card's moves no longer compile a step whose condition refuses the card: its refusal is read from the act's condition, in the same words, without throwing.
-
-Compatibility: a long list's or board's rows near the screen are drawn a frame or two after the scroll that brings them near, rather than in the frame that measured them; a test that read the rows in that frame waits for them. `RowBlockSaid` takes an optional `run`: blocks that stand one under another (a board's column), which `NearRows` measures by halving.
