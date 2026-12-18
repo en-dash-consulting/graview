@@ -1,0 +1,7 @@
+{
+  "budget": "a hosted page handed a compiled app",
+  "minified": 3600,
+  "gzipped": 1100,
+  "changeset": "batch-0-3-6-up-front.md",
+  "note": "Raised with the 0.3.6 batch (2026-12-18): a change said in one line with no ids, on the pages face too (#994, #995), a request named by the credential it came in on (#996), and security and reliability fixes. Measured on the batch: 3,586 / 1,069 B over its budget, held to 3,600 / 1,100. Measured at 786,083 / 274,271 B against 782,497 / 273,202 B."
+}

@@ -88,7 +88,7 @@ const str = (node: Node, key: string): string | undefined => (typeof node[key] =
 const bool = (node: Node, key: string): boolean => node[key] === true;
 const list = (node: Node, key: string): string[] | undefined => (Array.isArray(node[key]) ? (node[key] as unknown[]).map(String) : undefined);
 /** What a sight asks of what a record holds, as the studio keeps it on the sight's node. */
-const held = (sight: Node): Pick<Sight, "where" | "unless" | "follows" | "reachedFrom" | "mine" | "heldIn" | "name" | "description" | "notes"> => sightHeld(sight);
+const held = (sight: Node): Pick<Sight, "where" | "unless" | "follows" | "reachedFrom" | "mine" | "heldIn" | "credential" | "whileCredential" | "name" | "description" | "notes"> => sightHeld(sight);
 const name = (node: Node): string => str(node, "label") ?? node.id;
 
 /** A computed field as a declaration writes it: the expression alone, or with the words it is shown by. */
@@ -481,12 +481,18 @@ export function graphToDeclaration(snapshot: GraphSnapshot | Reading, options: D
     const membership = membershipOf(kindName.get(kind.id) ?? name(kind), str(kind, "membership"));
     return membership ? [membership] : [];
   });
+  // What a request is let in by, from the kinds that say so, by the names they have now (Graview HQ feature:f-principal-names-its-grant).
+  const credentials = read.ofKind("kind").flatMap((kind) => (bool(kind, "credential") ? [kindName.get(kind.id) ?? name(kind)] : []));
   /*
    * WHO SEES WHAT, read from the sights in the graph (FR-02), kept to the
    * kinds still declared — a sight whose every kind is gone keeps nothing.
    */
   // A kind a sight is reached from, renamed here, is named by its new name (Graview HQ feature:f-sights-say-a-control-plane).
-  const reachedFollowing = <T extends Pick<Sight, "reachedFrom">>(sight: T): T => (sight.reachedFrom && sight.reachedFrom.kind !== "" ? { ...sight, reachedFrom: { ...sight.reachedFrom, kind: follow(sight.reachedFrom.kind) } } : sight);
+  const reachedFollowing = <T extends Pick<Sight, "reachedFrom" | "whileCredential">>(sight: T): T => {
+    const reached = sight.reachedFrom && sight.reachedFrom.kind !== "" ? { ...sight, reachedFrom: { ...sight.reachedFrom, kind: follow(sight.reachedFrom.kind) } } : sight;
+    // And the kind a seat's credential must be (Graview HQ feature:f-principal-names-its-grant).
+    return reached.whileCredential && reached.whileCredential.kind !== "" ? { ...reached, whileCredential: { ...reached.whileCredential, kind: follow(reached.whileCredential.kind) } } : reached;
+  };
   const sees: Sight[] = read
     .ofKind("sight")
     .map((sight) => ({
@@ -502,7 +508,7 @@ export function graphToDeclaration(snapshot: GraphSnapshot | Reading, options: D
     }))
     .filter((sight) => sight.kinds.length > 0);
   const policy: Policy | undefined =
-    roles.length > 0 || grants.length > 0 || sees.length > 0 ? { grants, ...(roles.length > 0 ? { roles } : {}), ...(sees.length > 0 ? { sees } : {}), ...(memberships.length > 0 ? { memberships } : {}) } : undefined;
+    roles.length > 0 || grants.length > 0 || sees.length > 0 ? { grants, ...(roles.length > 0 ? { roles } : {}), ...(sees.length > 0 ? { sees } : {}), ...(memberships.length > 0 ? { memberships } : {}), ...(credentials.length > 0 ? { credentials } : {}) } : undefined;
 
   /*
    * A LENS'S BINDINGS FOLLOW THE KINDS THEY NAME — and let go of the ones

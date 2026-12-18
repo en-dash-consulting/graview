@@ -70,6 +70,27 @@ import { onPublish, PUBLISH, PUBLISHING, type Publishing } from "./publish.js";
 import { FORMATS } from "./format-error.js";
 import { formatStamp } from "./formats.js";
 
+
+/**
+ * A SEAT AS AN OP KEEPS IT: everything but the record it came in on
+ * (`Principal.credential`, Graview HQ feature:f-principal-names-its-grant),
+ * which is the host's to hand the store for this request alone and no
+ * reader's to be told. The seat itself when it names none.
+ */
+/** An op with its author as an op keeps it (`keptAuthor`): what an op built elsewhere, judged as the seat whole, is written as. */
+const keptAuthorOn = (op: Operation): Operation => {
+  const author = keptAuthor(op.author);
+  return author === op.author ? op : { ...op, author };
+};
+
+function keptAuthor<A extends Author>(author: A): A {
+  const seat = author as A & { readonly credential?: unknown; readonly onBehalfOf?: Author };
+  const person = seat.onBehalfOf === undefined ? undefined : keptAuthor(seat.onBehalfOf);
+  if (seat.credential === undefined && person === seat.onBehalfOf) return author;
+  const { credential: _credential, ...rest } = seat;
+  return (person === undefined ? rest : { ...rest, onBehalfOf: person }) as A;
+}
+
 export interface StoreOptions<S extends AnySchema> {
   readonly schema: S;
   readonly mutations?: readonly AnyMutationDefinition<S>[];
@@ -1609,7 +1630,7 @@ export class Store<S extends AnySchema> {
       id: this.nextId(),
       seq: this.log.length,
       batch,
-      author,
+      author: keptAuthor(author),
       intent: planned.ops.map((one) => one.intent).join("; "),
       ...given("batchIntent", intent),
       mutation: null,
@@ -2973,7 +2994,7 @@ export class Store<S extends AnySchema> {
         if (named || decided || person) (permitted(call, as), declared(call, as));
         const definition = this.mutation(call.name);
         if (definition === this.publisher) {
-          const op = PUBLISHING.op!(this, { id: this.nextId(), at: this.now() }, call, batch, as as Principal, { ...options, ...given("lineage", lined) });
+          const op = PUBLISHING.op!(this, { id: this.nextId(), at: this.now() }, call, batch, keptAuthor(as as Principal), { ...options, ...given("lineage", lined) });
           ops.push(op);
           intents.push(op.intent);
           continue;
@@ -2981,7 +3002,7 @@ export class Store<S extends AnySchema> {
         if (definition === this.voter) {
           // A vote on a suggestion (Roadmap f-suggestion-votes): its op, judged as the voter sees the suggestion, and nothing of the graph.
           if (!VOTING.op) throw new GraphError("Load @graview/core/tidying to vote on a suggestion.");
-          const op = VOTING.op(this, { id: this.nextId(), at: this.now() }, call, batch, as as Principal, options);
+          const op = keptAuthorOn(VOTING.op(this, { id: this.nextId(), at: this.now() }, call, batch, as as Principal, options));
           this.log.append(op);
           ops.push(op);
           intents.push(op.intent);
@@ -3029,7 +3050,7 @@ export class Store<S extends AnySchema> {
           id: this.nextId(),
           seq: this.log.length,
           batch,
-          author: as,
+          author: keptAuthor(as),
           /*
            * THE ACT'S OWN SENTENCE, kept; what the gesture was for goes
            * beside it (FR-18). An act with no `describe` has no sentence of
@@ -3215,7 +3236,7 @@ export class Store<S extends AnySchema> {
         id: made.id ?? this.nextId(),
         seq: this.log.length + index,
         batch: made.batch ?? options.batch ?? (batch ??= this.mintBatch("batch")),
-        author: made.author,
+        author: keptAuthor(made.author),
         intent: made.intent,
         ...given("batchIntent", made.batchIntent),
         mutation: made.mutation ?? null,
@@ -3288,7 +3309,7 @@ export class Store<S extends AnySchema> {
         id: this.nextId(),
         seq: this.log.length,
         batch,
-        author,
+        author: keptAuthor(author),
         intent,
         mutation: null,
         primitives: recorded,
@@ -3447,7 +3468,7 @@ export class Store<S extends AnySchema> {
         id: this.nextId(),
         seq: this.log.length,
         batch,
-        author,
+        author: keptAuthor(author),
         intent: `Undo: ${target.intent}`,
         ...given("batchIntent", options.intent),
         mutation: null,
@@ -3746,7 +3767,7 @@ export class Store<S extends AnySchema> {
       id: this.nextId(),
       seq: this.log.length,
       batch,
-      author,
+      author: keptAuthor(author),
       intent: `${person.name} joins`,
       mutation: null,
       // The owner entered already is bound to their seat; anybody else's person is made.

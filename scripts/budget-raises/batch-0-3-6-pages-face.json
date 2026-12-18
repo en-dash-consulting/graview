@@ -1,0 +1,6 @@
+{
+  "budget": "the pages face alone",
+  "minified": 3200,
+  "gzipped": 1100,
+  "note": "Raised with the 0.3.6 batch (2026-12-18): a change said in one line with no ids, on the pages face too (#994, #995), a request named by the credential it came in on (#996), and security and reliability fixes. Measured on the batch: 3,169 / 1,002 B over its budget, held to 3,200 / 1,100. Measured at 983,876 / 359,499 B against 980,707 / 358,497 B."
+}

@@ -31,6 +31,7 @@
  * may run them accepts it — made as the reviewer, its lineage naming the
  * proposal and its proposer — or declines it, or the proposer withdraws it.
  */
+import { credentialIdOf } from "./permissions/conditions/credential.js";
 import { GraphError } from "./graph/graph.js";
 import type { MutationCall } from "./mutations/types.js";
 import {
@@ -398,6 +399,8 @@ const seatKey = (who: Principal): string =>
           who.onBehalfOf?.linkVisitor,
           visitorAskerOf(who),
           profileOf(who)?.id,
+          // The record the seat came in on (Graview HQ feature:f-principal-names-its-grant).
+          credentialIdOf(who),
         ]);
 
 /** An id no record has, for asking what a grant says of any record of a kind. */

@@ -50,6 +50,7 @@ import { at, portFor } from "./lib/ports.mjs";
 import { unfold } from "./lib/menu-more.mjs";
 import { openAppMenu, openProblems, pressInTheMenu } from "./lib/bar.mjs";
 import { settled } from "./lib/settled.mjs";
+import { indicatorShape, isShapeB } from "./lib/person-indicator.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE = engineName();
@@ -1696,6 +1697,7 @@ try {
     const shares = {};
     const iconOnly = {};
     const finds = {};
+    const indicators = {};
     for (const width of WIDTHS) {
       const height = width < 500 ? 844 : 900;
       for (const colorScheme of SCHEMES) {
@@ -1721,6 +1723,9 @@ try {
             still: first !== null && again !== null && JSON.stringify(first.controls) === JSON.stringify(again.controls),
             ok: first !== null && again !== null && JSON.stringify(first.controls) === JSON.stringify(again.controls) && first.height <= 48 && first.overlaps.length === 0 && first.outside.length === 0,
           };
+          /* The person's indicator (Graview HQ feature:f-indicator-shape-b): shape B, the tile and the dot and nothing else, about 30px tall, its control a tool's size and pressed across 44 by 44 around it. */
+          const shape = await page.evaluate(indicatorShape, '[data-testid="app-bar"] [data-testid="app-menu-open"]');
+          indicators[key] = { shape, ok: isShapeB(shape) };
           /*
            * Find (f-one-menu-as-drawn): put away at every width, nothing of it on the bar; Search in the one menu opens the box over the
            * row with the keyboard in it, and Escape puts it away and gives the keyboard back to the mark.
@@ -1985,6 +1990,7 @@ try {
     const all = (one) => Object.values(one).every((said) => said.ok);
     report.checks.theBarHoldsStillAndNothingOnItOverlapsAtEveryWidth = { ...stillness, ok: all(stillness) };
     report.checks.findIsPutAwayUntilTheMenusSearchOpensItOverTheRow = { ...finds, ok: all(finds) };
+    report.checks.thePersonsIndicatorIsATileAndADotThirtyPixelsTallInAFortyFourPixelControl = { ...indicators, ok: all(indicators) };
     report.checks.oneMenuAtTheTopRightIsACardOfTheAppsPartThenTheHostsPart = { ...menus, ok: all(menus) };
     report.checks.aPersonPicksTheSchemeByKeyboardAndTheHostsChoiceMovesThePress = { ...schemes, ok: all(schemes) };
     report.checks.oneInboxIsOneBellWithOneCountAndThreeTabs = { ...inboxes, ok: all(inboxes) };

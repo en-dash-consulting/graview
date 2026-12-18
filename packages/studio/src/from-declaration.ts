@@ -112,6 +112,8 @@ export function declarationToGraph<S extends AnySchema>(folded: GraviewApp<S>): 
       ...(def.archives === false ? { neverArchived: true } : {}),
       // Who holds which role in which record, said by the policy of a kind's records (Graview HQ feature:f-sights-say-a-control-plane).
       ...membershipFields(app.policy?.memberships?.find((membership) => membership.kind === def.kind)),
+      // What a request is let in by (Graview HQ feature:f-principal-names-its-grant).
+      ...(app.policy?.credentials?.includes(def.kind) ? { credential: true } : {}),
     });
     const fields = shapeOf(def.fields);
     for (const [name, type] of Object.entries(fields)) {

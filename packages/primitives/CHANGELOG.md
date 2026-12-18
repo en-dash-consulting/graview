@@ -1,5 +1,26 @@
 # @graview/primitives
 
+## 0.3.6
+
+### Patch Changes
+
+- 425f1c3: A change says itself in one line a person reads. A seed sync, a migration and any change the app made on its own were said as every record's id and every field's key joined ("trunk-tenant:baycounty is patched: reactTaxForms; …"), and the timeline showed that sentence whole, a wall that filled the screen for a sync of 66 records. Now they are counted by kind in the declaration's words, fields by their labels and a lone record by its own label, with a long list cut to its first few and "and N more": "Changed tax form classes and form classes not ready on 52 tenants and 14 migration branches". The timeline's caption is two lines at most, and what the change did kind by kind, records named by their labels, is behind a "Details" disclosure. A log written before this is said the same way: a tick or a row of Activity whose sentence is long or names a record by id is said again from what it did.
+  
+  Compatibility: the intent `contentOperation` and `applySteps` write (`@graview/ship`) is now that sentence rather than `seed sync: <each step>` (pass `intent` to keep your own; `contentOperation` takes the declaration as a new `schema` option, and `applySteps` passes the store's); a migration's title from `stepsMigration` is said the same way (new `saySteps`); `sayStep` takes the declaration as an optional second argument and still lists one step, record id and all, for a developer. `PlaybackTick.said` from `ticksOf`, and so `historyInWords`, may differ from the batch's intent where that was long or named a record by id. `@graview/core/history` adds `changeWords`, `changeLine`, `sayableAsSaid`, `tickDetails` and `CHANGE_LINE_MAX`.
+- 5b6bac4: The person's indicator at the bar's top right is a tile and a dot under it, and nothing else: the stem and the lower tile of the Graview symbol are gone, and the tile is taller and less tilted. The tile holds the person's picture, cut to its shape, or both their initials, bold, on a faint fill of the ink, and it reads the same in light and dark. It is drawn 30px tall in a control at least 44 by 44, in every app's bar and on the Graverse page alike, which draw the one `personIndicator`. The menu's own part keeps the full Graview logo.
+  
+  Compatibility: `personIndicator` draws in a 64 by 44 box (`INDICATOR_VIEWBOX` is `0 0 64 44`), 30px tall unless told, and holds two initials at every size. A host that sized the indicator by the old box, or read one initial from it, reads the new ones; nothing a host passes changes.
+- Updated dependencies [425f1c3]
+- Updated dependencies [425f1c3]
+- Updated dependencies [425f1c3]
+- Updated dependencies [425f1c3]
+- Updated dependencies [5b6bac4]
+  - @graview/core@0.3.6
+  - @graview/tools@0.3.6
+  - @graview/react@0.3.6
+  - @graview/layout@0.3.6
+  - @graview/render@0.3.6
+
 ## 0.3.5
 
 ### Patch Changes

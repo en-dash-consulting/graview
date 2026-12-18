@@ -1,5 +1,5 @@
 import { layer, momentAsRead, type AnySchema, type Operation, type Principal, type Store } from "@graview/core";
-import { makerOf, makerWords, restoreBatches, ticksOf, type Maker, type PlaybackTick } from "@graview/core/history";
+import { changeLine, makerOf, makerWords, restoreBatches, tickDetails, ticksOf, type Maker, type PlaybackTick } from "@graview/core/history";
 import { useGraviewIfAny, useLiveStore, usePlayback } from "@graview/react/provider";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { TimelineFace } from "./past-bar.js";
@@ -15,6 +15,8 @@ import "./frame.js"; // A door: tied to what the page drew first (TIED DOORS, pa
 
 const ANYONE: Principal = { kind: "human" };
 const SPEEDS = [1, 2, 4, 8] as const;
+/** Who made a change, as a caption begins: "The system", never "the system". */
+const upperFirst = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 /** How long a change stands at 1×, in milliseconds. */
 const STEP_MS = 900;
 
@@ -37,8 +39,8 @@ function stopsOf(ticks: readonly PlaybackTick[], horizon: number, behind: readon
   return [...new Set([...behind, horizon, ...ticks.map((tick) => tick.seq)])].sort((a, b) => a - b);
 }
 
-/** A moment read from the archive, as a tick: the last op folded into it, by whom and what it was. */
-function archivedTick(op: Operation, me: Principal): PlaybackTick {
+/** A moment read from the archive, as a tick: the last op folded into it, by whom and what it was — in one line, as every tick is (`changeLine`). */
+function archivedTick<S extends AnySchema>(op: Operation, me: Principal, store: Store<S>): PlaybackTick {
   const withheld = op.withheld === true;
   return {
     seq: op.seq + 1,
@@ -47,7 +49,8 @@ function archivedTick(op: Operation, me: Principal): PlaybackTick {
     batch: op.batch,
     maker: withheld ? "person" : makerOf(op.author, me),
     author: withheld ? undefined : op.author,
-    said: op.batchIntent ?? op.intent,
+    // Said from every op of its batch the fold holds, as a tick of the live log is: a migration is one op a step.
+    said: withheld ? (op.batchIntent ?? op.intent) : changeLine(store, op.batchIntent ?? op.intent, store.log.all().filter((one) => one.batch === op.batch && one.withheld !== true)),
     declaration: false,
     withheld,
   };
@@ -96,10 +99,12 @@ export function Timeline({ face }: { readonly face: TimelineFace }) {
   const last = stops.length - 1;
   const folded = seq < horizon && playback.past?.seq === seq ? playback.past.store.log.all().at(-1) : undefined;
   const tick = folded
-    ? archivedTick(folded, principal)
+    ? archivedTick(folded, principal, playback.past!.store)
     : seq < horizon
       ? undefined
       : ([...ticks].reverse().find((one) => one.seq <= seq && one.seq > (stops[index - 1] ?? -1)) ?? [...ticks].reverse().find((one) => one.seq <= seq));
+  // What the shown change did, kind by kind, behind "Details": never in the caption, which stays two lines at most.
+  const details = useMemo(() => (tick && !folded ? tickDetails(live, tick) : []), [live, tick?.batch, tick?.seq, folded, length]);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(1);
   const [refused, setRefused] = useState<string | null>(null);
@@ -127,7 +132,7 @@ export function Timeline({ face }: { readonly face: TimelineFace }) {
         ? "Nothing this far back is kept"
         : "Reading the older changes from the archive…"
     : tick
-      ? `${who(tick) === "you" ? "You" : who(tick)}: ${tick.said}`
+      ? `${upperFirst(who(tick))}: ${tick.said}`
       : length === 0 && horizon === 0
         ? "No changes yet"
         : "Nothing had happened yet";
@@ -228,7 +233,12 @@ export function Timeline({ face }: { readonly face: TimelineFace }) {
         <strong data-testid="as-of" role="status" style={{ fontWeight: 600 }}>
           {reading ? "Archived changes" : asOf ? `As of ${asOf}` : "Now"}
         </strong>
-        <span data-testid="timeline-caption" style={{ color: "var(--graview-ink-muted)", minWidth: 0, overflowWrap: "anywhere" }}>
+        {/* One change in a line or two, never a wall: what it did kind by kind is behind "Details". */}
+        <span
+          data-testid="timeline-caption"
+          title={caption}
+          style={{ color: "var(--graview-ink-muted)", minWidth: 0, flex: "1 1 16rem", overflowWrap: "anywhere", display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2, overflow: "hidden" }}
+        >
           {caption}
         </span>
         {asOf ? (
@@ -237,6 +247,17 @@ export function Timeline({ face }: { readonly face: TimelineFace }) {
           </span>
         ) : null}
       </div>
+
+      {details.length > 0 ? (
+        <details data-testid="timeline-details" style={{ color: "var(--graview-ink-muted)" }}>
+          <summary style={{ cursor: "pointer", width: "fit-content" }}>Details</summary>
+          <ul style={{ margin: "4px 0 0", paddingLeft: 18, maxHeight: "8.5rem", overflowY: "auto", overflowWrap: "anywhere" }}>
+            {details.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
 
       <div style={{ position: "relative", height: 22 }} aria-hidden="true">
         {/* A tick per change, where the scrubber stops; a change to the declaration stands taller. */}

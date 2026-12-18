@@ -112,9 +112,12 @@ function heldWords(document: GraviewDocument, sight: SightWords, person: string 
     where.length > 0 ? `, only those ${where.map(testWords).join(" and ")}` : "",
     unless.length > 0 ? `, not those ${unless.map(testWords).join(", nor those ")}` : "",
     follows ? `, only while they see the ${followed(follows.relation)} ${quoted(follows.relation)} names${by(follows.seenBy)}` : "",
-    reached ? `, only those ${withA(nounWords(document.kinds, reached.kind))} names by ${quoted(reached.relation)} while they see it${by(reached.seenBy)}` : "",
+    reached ? `, only those ${reached.credential ? `the ${nounWords(document.kinds, reached.kind)} they came in on` : withA(nounWords(document.kinds, reached.kind))} names by ${quoted(reached.relation)} while they see it${by(reached.seenBy)}` : "",
     sight.mine ? `, only those whose ${quoted(sight.mine)} is their own ${person ? nounWords(document.kinds, person) : "record"}` : "",
     sight.heldIn ? `, only ${heldInWords(document, sight.kinds, sight.heldIn)}` : "",
+    // The credential the seat came in on (Graview HQ feature:f-principal-names-its-grant): ", only the one they came in on", ", only while they see the agent grant they came in on".
+    sight.credential ? ", only the one they came in on" : "",
+    sight.whileCredential ? `, only while they see the ${nounWords(document.kinds, sight.whileCredential.kind)} they came in on${by(sight.whileCredential.seenBy)}` : "",
   ].join("");
 }
 
@@ -130,6 +133,13 @@ export function heldInWords(document: GraviewDocument, kinds: readonly string[] 
   const to = new Set((Array.isArray(kinds) ? kinds : []).flatMap((kind) => [document.kinds[kind]?.edges?.[through]?.to ?? []].flat()).filter((one) => one !== "*"));
   const named = to.size > 0 ? listed([...to].map((kind) => nounWords(document.kinds, kind)), "or") : "record";
   return `those where they are ${as} of the ${named} ${quoted(through)} names`;
+}
+
+/** A kind a request is let in by, said or unsaid: "An agent grant is what a request may be let in by: a sight may ask of the one a seat came in on." (Graview HQ feature:f-principal-names-its-grant) */
+export function credentialSentence(kinds: Kinds, kind: string, credential: boolean, already = false): string {
+  const noun = capitalize(withA(nounWords(kinds, kind)));
+  if (!credential) return already ? `${noun} already is nothing a request is let in by.` : `${noun} is no longer what a request may be let in by.`;
+  return `${noun} ${already ? "already is" : "is"} what a request may be let in by: a sight may ask of the one a seat came in on.`;
 }
 
 /** A kind whose records say who holds which role, said or unsaid: "A workspace member says who holds which role in a workspace: “memberAccount” names the person, “role” the role." */

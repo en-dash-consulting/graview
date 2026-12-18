@@ -299,6 +299,14 @@ export function documentEdits(document: GraviewDocument, before: Reading, after:
     if (is) edits.push({ op: "set-membership", kind: label(kind), membership: said });
     else membershipsGone.push({ op: "set-membership", kind: label(kind), membership: null });
   }
+  // What a request is let in by (Graview HQ feature:f-principal-names-its-grant): one said after the policy that stops asking of it, as a membership taken away is.
+  for (const [id, kind] of kindsAfter) {
+    const was = kindsBefore.get(id)?.["credential"] === true;
+    const is = kind["credential"] === true;
+    if (was === is) continue;
+    if (is) edits.push({ op: "set-credential", kind: label(kind), credential: true });
+    else membershipsGone.push({ op: "set-credential", kind: label(kind), credential: false });
+  }
   // Never archived (FR-173), on a kind that stays or one just added: a kind starts out archived when set aside.
   for (const [id, kind] of kindsAfter) {
     const was = kindsBefore.get(id)?.["neverArchived"] === true;

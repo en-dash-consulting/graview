@@ -1,3 +1,4 @@
+import { CREDENTIAL_CONDITION, CREDENTIAL_SAID } from "./credential.js";
 import { FIELD_CONDITION, FIELD_SAID } from "./field.js";
 import { FOLLOWS_CONDITION, FOLLOWS_SAID } from "./follows.js";
 import { HELD_IN_CONDITION, HELD_IN_SAID } from "./held-in.js";
@@ -15,9 +16,9 @@ import { VIA_OWN_CONDITION, VIA_OWN_SAID } from "./via-own.js";
  * sight clock each read this list, so a condition is added here once and
  * every one of them knows it (`every-sight-condition-says-what-moves-it`).
  */
-export const SIGHT_CONDITIONS: readonly SightCondition[] = [FIELD_CONDITION, TIME_CONDITION, FOLLOWS_CONDITION, REACHED_FROM_CONDITION, MINE_CONDITION, VIA_OWN_CONDITION, HELD_IN_CONDITION];
+export const SIGHT_CONDITIONS: readonly SightCondition[] = [FIELD_CONDITION, TIME_CONDITION, FOLLOWS_CONDITION, REACHED_FROM_CONDITION, MINE_CONDITION, VIA_OWN_CONDITION, HELD_IN_CONDITION, CREDENTIAL_CONDITION];
 
 /** The same conditions, in the same order, as each says what it is without judging a record (`SightConditionSaid`): what telling one sight from another reads. */
-export const SIGHT_CONDITIONS_SAID: readonly SightConditionSaid[] = [FIELD_SAID, TIME_SAID, FOLLOWS_SAID, REACHED_FROM_SAID, MINE_SAID, VIA_OWN_SAID, HELD_IN_SAID];
+export const SIGHT_CONDITIONS_SAID: readonly SightConditionSaid[] = [FIELD_SAID, TIME_SAID, FOLLOWS_SAID, REACHED_FROM_SAID, MINE_SAID, VIA_OWN_SAID, HELD_IN_SAID, CREDENTIAL_SAID];
 
 export type { Judging, Joined, SeesOptions, SightCondition, SightConditionSaid } from "./types.js";

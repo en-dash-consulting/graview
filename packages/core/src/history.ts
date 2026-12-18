@@ -18,6 +18,9 @@ import { humanizeField, nounOf } from "./schema/define-node.js";
 import { profileOf } from "./permissions/policy.js";
 import { nameOfAuthor } from "./who.js";
 import type { Epoch } from "./ops/log.js";
+import type { Primitive } from "./graph/primitives.js";
+import { CHANGE_LINE_MAX, changeWords, namesById, sayableAsSaid, type ChangeWordsContext } from "./ops/change-words.js";
+import { labelOf } from "./schema/define-node.js";
 import { joinRuns, sameTypist, typedRun, typingSentence, typingWords, type TypedRun } from "./text/typing-words.js";
 import { typedSpans } from "./text/typing-spans.js";
 import type { TextSplice } from "./text/splice.js";
@@ -174,6 +177,81 @@ export function makerOf(author: Author, me?: Principal): Maker {
 
 const opsSeen = (batch: Batch) => batch.ops.filter((op) => op.withheld !== true);
 
+/** What a store says a change against: its declaration, and its records as they are now. */
+const wordsIn = <S extends AnySchema>(store: Store<S>): ChangeWordsContext => ({
+  schema: store.schema as never,
+  node: (id) => store.graph.getNode(id) as never,
+});
+
+/**
+ * A GESTURE SAID IN ONE LINE: its intent where that is short and names no
+ * record by id, else what it did, counted by kind in the declaration's
+ * words ("Changed tax forms on 52 tenants and 14 migration branches") —
+ * never every record's id joined into a wall (`changeWords`).
+ */
+export function changeLine<S extends AnySchema>(store: Store<S>, intent: string, ops: readonly Operation[]): string {
+  const primitives = ops.flatMap((op) => op.primitives);
+  return sayableAsSaid(intent, primitives, labelIsId(store, primitives)) ? intent : changeWords(primitives, wordsIn(store)).line;
+}
+
+/** Whether a record's own label is its id: then a sentence quoting it names the record as a person does. */
+const labelIsId =
+  <S extends AnySchema>(store: Store<S>, primitives: readonly Primitive[]) =>
+  (id: string): boolean => {
+    // The record as the change held it first: one removed since is gone from the graph read now.
+    const held = primitives.find((one) => (one.op === "add-node" || one.op === "remove-node") && one.node.id === id);
+    // Else the graph now, else, for a record removed since, the log's last word of it (rare: only an id the sentence quotes).
+    const logged = () =>
+      store.log
+        .all()
+        .flatMap((op) => op.primitives)
+        .filter((one) => (one.op === "add-node" || one.op === "remove-node") && one.node.id === id)
+        .at(-1) as { node?: unknown } | undefined;
+    const node = ((held as { node?: unknown } | undefined)?.node ?? store.graph.getNode(id) ?? logged()?.node) as ({ id: string; kind: string } & Record<string, unknown>) | undefined;
+    if (!node) return false;
+    try {
+      return labelOf(store.schema.tryDefinition(node.kind) as never, node) === id;
+    } catch {
+      return false;
+    }
+  };
+
+/**
+ * A DECLARATION CHANGE'S SENTENCE ON THE TICK OF THE MIGRATION THAT MADE IT:
+ * as it was said where it fits; cut to its first clause where it is only
+ * long; said from what the migration did only where it named records by
+ * id, which only the old per-step listing did.
+ */
+function markSaid<S extends AnySchema>(store: Store<S>, sentence: string, ops: readonly Operation[]): string {
+  const primitives = ops.flatMap((op) => op.primitives);
+  return namesById(sentence, primitives, labelIsId(store, primitives)) ? changeWords(primitives, wordsIn(store)).line : cutSentence(sentence);
+}
+
+/** A declaration's sentence too long to show whole, cut to its first clause and a count of the rest. */
+function cutSentence(sentence: string): string {
+  if (sentence.length <= CHANGE_LINE_MAX) return sentence;
+  const clauses = sentence.split(/;\s+/);
+  const first = clauses[0]!.length <= CHANGE_LINE_MAX ? clauses[0]! : `${clauses[0]!.slice(0, CHANGE_LINE_MAX - 1).replace(/\s+\S*$/, "")}…`;
+  return clauses.length > 1 ? `${first}, and ${clauses.length - 1} more ${clauses.length === 2 ? "change" : "changes"}` : first;
+}
+
+/**
+ * WHAT A TICK DID, KIND BY KIND (`changeWords`'s details): the lines a
+ * timeline's "Details" shows under its one-line caption, records named by
+ * their labels and never their ids. Empty for a tick that touched one
+ * record or none, typing, or what this seat may not see.
+ */
+export function tickDetails<S extends AnySchema>(store: Store<S>, tick: PlaybackTick): readonly string[] {
+  if (tick.withheld || tick.typed || tick.batch === undefined) return [];
+  const ops = store.log.all().filter((op) => op.batch === tick.batch && op.seq >= tick.from && op.seq < tick.seq && op.withheld !== true);
+  const summary = changeWords(
+    ops.flatMap((op) => op.primitives),
+    wordsIn(store),
+  );
+  // One record changed is said whole by its caption: details are for a change of several.
+  return summary.records > 1 ? summary.details : [];
+}
+
 /**
  * THE TIMELINE OF A STORE: one tick per gesture, in the order they ended,
  * then each declaration change at its seq — on the gesture that made it
@@ -202,7 +280,7 @@ export function ticksOf<S extends AnySchema>(store: Store<S>, options: { readonl
       batch: batch.id,
       maker: withheld ? "person" : makerOf(batch.author, options.me),
       author: withheld ? undefined : batch.author,
-      said: typed ? typingWords(typed, store.schema, store.graph, false) : batch.intent,
+      said: typed ? typingWords(typed, store.schema, store.graph, false) : withheld ? batch.intent : changeLine(store, batch.intent, opsSeen(batch)),
       declaration: false,
       withheld,
       ...(typed ? { batches: [batch.id], typed } : {}),
@@ -219,7 +297,10 @@ export function ticksOf<S extends AnySchema>(store: Store<S>, options: { readonl
     if (mark.seq < store.log.horizon || mark.seq > store.log.length) continue;
     const at = ticks.findIndex((tick) => tick.seq === mark.seq);
     if (at >= 0 && !ticks[at]!.withheld) {
-      ticks[at] = { ...ticks[at]!, declaration: true, said: mark.sentence };
+      // A migration's sentence that listed every record it touched is said as the gesture that made it is.
+      const batch = ticks[at]!.batch;
+      const ops = batch === undefined ? [] : store.log.all().filter((op) => op.batch === batch && op.seq >= ticks[at]!.from && op.seq < mark.seq);
+      ticks[at] = { ...ticks[at]!, declaration: true, said: markSaid(store, mark.sentence, opsSeen({ ops } as never)) };
       continue;
     }
     ticks.push({
@@ -229,7 +310,7 @@ export function ticksOf<S extends AnySchema>(store: Store<S>, options: { readonl
       batch: undefined,
       maker: mark.author ? makerOf(mark.author, options.me) : "app",
       author: mark.author,
-      said: mark.sentence,
+      said: cutSentence(mark.sentence),
       declaration: true,
       withheld: false,
     });
@@ -378,6 +459,8 @@ export function historyInWords<S extends AnySchema>(store: Store<S>, options: { 
     });
 }
 
+export { changeWords, namesById, sayableAsSaid, CHANGE_LINE_MAX } from "./ops/change-words.js";
+export type { ChangeSummary, ChangeWordsContext } from "./ops/change-words.js";
 export { typedCounts, typedRun, typingSentence, typingWords } from "./text/typing-words.js";
 export { typedSpans } from "./text/typing-spans.js";
 export type { TypedRun } from "./text/typing-words.js";
