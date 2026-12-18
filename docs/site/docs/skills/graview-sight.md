@@ -71,7 +71,7 @@ pnpm build && npx graview check ./dist/domain/app.js
 - `sight-unnamed-kind`: a kind no sight names, seen by nobody but the system. The field findings are `examples/field-sight.md`'s.
 - `act-reads-hidden-kind` (a warning): an act a role may run reads a kind that role may not see — its condition, its refusal, a value it sets, or what a TypeScript act declares it `reads`. Let the role see the kind, keep the act from it, or read only what it sees.
 - `sight-binds-the-owner`, `sight-owner-exempt` and `sight-skips-a-bound-owner`: whether the owner is held to a sight.
-- `membership-*` and `sight-held-in-*`, and `membership-self-granted` (a warning: a role the sight is for could write its own membership): `graview-permissions/examples/team-membership.md`.
+- `membership-*` and `sight-held-in-*`, `membership-self-granted` (a warning: a role the sight is for could write its own membership) and `membership-kept-by-host` (a warning: the host keeps the membership kind, so nothing is held in it): `graview-permissions/examples/team-membership.md`.
 - `rule-says-hidden-fact` (a warning): a rule's message says a fact over a kind some role told of it may not see in full. A seat's problems are judged over what it sees.
 
 **And try it.** The test that matters is a world with the hidden record and the same world without it: everything the seat reads — its snapshot, its log, its problems, what Find says, an act's answer — must be the same. `examples/field-sight.md` shows the comparison in full.

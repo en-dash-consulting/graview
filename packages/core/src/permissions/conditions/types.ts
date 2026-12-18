@@ -35,6 +35,13 @@ export interface SeesOptions {
   readonly now?: number | undefined;
   /** The zone a `today` test reads the day in: the app's, as `today()` reads it. UTC when unsaid. */
   readonly timeZone?: string | undefined;
+  /**
+   * THE KINDS TURNED OFF HERE (FR-12): a record of one is seen by no seat
+   * but the host's own, so a sight that reads another record — what it
+   * follows, what reaches it, the membership a role is held in — reads none
+   * of these (Graview HQ feature:f-sight-sharp-edges-after-0-3-4).
+   */
+  readonly turnedOff?: ReadonlySet<string> | undefined;
 }
 
 /** One record judged by one sight's conditions. */

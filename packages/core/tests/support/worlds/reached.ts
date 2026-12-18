@@ -37,9 +37,17 @@ export interface ReachedWorld {
   readonly sights: readonly Sight[];
   readonly viewer: { readonly kind: "human"; readonly id: string; readonly roles: readonly string[] };
   readonly steps: readonly Step[];
+  /** The kinds a module the workspace has off keeps (Graview HQ feature:f-sight-sharp-edges-after-0-3-4): seen by no seat, and lending none sight. */
+  readonly off: readonly string[];
 }
 
 export const reachedPolicy = (w: Pick<ReachedWorld, "sights">): Policy => ({ grants: [{ roles: "*", mutations: "*" }], sees: w.sights });
+
+/** A module a kind for every kind but the one every sight is about, and the world's off: what a store is opened with. */
+export const reachedModules = (w: Pick<ReachedWorld, "off">) => ({
+  modules: Object.fromEntries(["workspace", "grant", "ticket"].map((kind) => [kind, { kinds: [kind] }])),
+  enabledModules: ["workspace", "grant", "ticket"].filter((kind) => !w.off.includes(kind)),
+});
 
 /** A record as the world keeps it, its title a word no other record's title holds, so a search for it finds it alone. */
 export const titleOf = (n: number) => `Zq${n}x`;
@@ -176,7 +184,10 @@ export function reachedWorld(seed: number): ReachedWorld {
     });
     seq++;
   }
-  return { seed, sights, viewer, steps };
+  // Drawn apart, so a world draws the same sights and steps it always has: a third of them have a kind off.
+  const o = rng(seed * 7919 + 13);
+  const off = o() < 0.35 ? [["workspace", "grant", "ticket"][Math.floor(o() * 3)]!] : [];
+  return { seed, sights, viewer, steps, off };
 }
 
 /** The world as it stands after some steps: each record, each link, who made each record. */
@@ -201,9 +212,10 @@ export interface Held {
  *     that names nothing names nothing to follow;
  *   - `reachedFrom`: some record of the kind, not set aside, links to this
  *     one by the relation and is seen by the seat — by any sight, or by one
- *     of `seenBy`; a kind reached from itself reaches nothing.
+ *     of `seenBy`; a kind reached from itself reaches nothing;
+ *   - and a record of a kind turned off is seen by no sight at all.
  */
-export function reachedHere(w: Pick<ReachedWorld, "sights" | "viewer">, held: Held, now: number): (id: string) => boolean {
+export function reachedHere(w: Pick<ReachedWorld, "sights" | "viewer"> & Partial<Pick<ReachedWorld, "off">>, held: Held, now: number): (id: string) => boolean {
   const { records, links, creatorOf } = held;
   const memo = new Map<string, boolean>();
   const empty = (value: unknown) => value === undefined || value === null || value === "";
@@ -249,7 +261,8 @@ export function reachedHere(w: Pick<ReachedWorld, "sights" | "viewer">, held: He
     if (known !== undefined) return known;
     const record = records.get(id);
     // The kinds read one another in one direction only (app ← workspace, grant; grant ← ticket), so nothing here asks of itself.
-    const answer = record !== undefined && w.sights.some((sight) => forViewer(sight, record.kind) && (by === undefined || (sight.name !== undefined && by.includes(sight.name))) && shows(sight, record));
+    // A kind turned off is seen by nobody, here or read through from another record.
+    const answer = record !== undefined && !(w.off ?? []).includes(record.kind) && w.sights.some((sight) => forViewer(sight, record.kind) && (by === undefined || (sight.name !== undefined && by.includes(sight.name))) && shows(sight, record));
     memo.set(key, answer);
     return answer;
   };

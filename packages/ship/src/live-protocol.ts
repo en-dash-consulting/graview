@@ -56,7 +56,7 @@ import {
 import { pastOf } from "@graview/core/past";
 import { actOnHost, HostBusy, HostUnreached, isHostAct, readHostWindow, type HostBinding } from "@graview/core/host";
 // Whether a seat bounded by another's sight was served less than the seat alone (Graview HQ feature:f-seat-bounded-by-another-seat), said beside what it is served.
-import { leftOut } from "@graview/core/seat";
+import { heldServedTo, leftOut, type ServedHeld } from "@graview/core/seat";
 // What a seat is served keeps the fields its sight keeps (Roadmap f-field-sight): the protocol judges them.
 import { ownServedTo } from "@graview/core/field-sight";
 import "@graview/core/publishing";
@@ -884,9 +884,9 @@ export interface Wire<S extends AnySchema> {
    */
   behind(principal: Principal, seq: number): boolean;
   /** `{ servedThrough }` for a seat of an app that publishes, as a cursor (the position after the last op it is served); nothing otherwise. */
-  servedOf(principal: Principal, stops?: boolean): { servedThrough?: Cursor; stops?: ServedStops["stops"]; stoppedKinds?: ServedStops["kinds"]; toldTouches: boolean; own?: readonly string[] };
-  /** The records served that are the seat's own, where its page cannot read its links to them (`ownServedTo`); nothing where nothing is said. */
-  ownOf(principal: Principal): { own?: readonly string[] };
+  servedOf(principal: Principal, stops?: boolean): { servedThrough?: Cursor; stops?: ServedStops["stops"]; stoppedKinds?: ServedStops["kinds"]; toldTouches: boolean; own?: readonly string[]; heldRoles?: readonly ServedHeld[] };
+  /** The records served that are the seat's own, where its page cannot read its links to them (`ownServedTo`), and the roles it holds in them, where its page cannot read the memberships (`heldServedTo`); nothing where nothing is said. */
+  ownOf(principal: Principal): { own?: readonly string[]; heldRoles?: readonly ServedHeld[] };
   /** The store as the seat sees it. */
   seenFor(principal: Principal): Store<S>;
   /** The store's log as the seat sees it: every op in place, withheld ones under an opaque batch. */
@@ -1169,9 +1169,11 @@ export function wireOf<S extends AnySchema>(store: Store<S>, withheldKey?: strin
     return out;
   };
   /** The records served that are this seat's own, where its page cannot read its links to them (`ownServedTo`): only when asked, and never where nothing is said. */
-  const ownOf = (principal: Principal, asked = true): { own?: readonly string[] } => {
+  const ownOf = (principal: Principal, asked = true): { own?: readonly string[]; heldRoles?: readonly ServedHeld[] } => {
     const own = asked ? ownServedTo(store as never, principal) : undefined;
-    return own !== undefined ? { own } : {};
+    // And the roles the seat holds in the records it is served, where its page cannot read the memberships (Graview HQ feature:f-held-in-everywhere-it-is-judged).
+    const heldRoles = asked ? heldServedTo(store as never, principal) : undefined;
+    return { ...(own !== undefined ? { own } : {}), ...(heldRoles !== undefined ? { heldRoles } : {}) };
   };
   // Where a seat is served through: the head in a live app, without judging its sight; what was published, for a reader of one that publishes.
   const servedTo = (principal: Principal): number => (store.publishing?.mode === "on-publish" ? seenBy(store, principal).servedSeq : store.log.length);

@@ -9,8 +9,22 @@ import { fieldOf, judgedBy, type Joined, type Judging, type SightCondition, type
  * every membership kind the policy holds. A kind `by` names that is no
  * membership kind reads none, so it shows nothing.
  */
-export const membershipsRead = (policy: Pick<Policy, "memberships"> | undefined, heldIn: Pick<HeldIn, "by">): readonly Membership[] =>
-  (policy?.memberships ?? []).filter((membership) => heldIn.by === undefined || membership.kind === heldIn.by);
+export const membershipsRead = (policy: Pick<Policy, "memberships"> | undefined, heldIn: Pick<HeldIn, "by">, turnedOff?: ReadonlySet<string>): readonly Membership[] =>
+  // A membership kind turned off holds no role: its records are kept from every seat (FR-12).
+  (policy?.memberships ?? []).filter((membership) => (heldIn.by === undefined || membership.kind === heldIn.by) && turnedOff?.has(membership.kind) !== true);
+
+/**
+ * The roles the host said a seat holds in the records it served, where the
+ * page cannot read the memberships (`servedHeld`): a graph a served store
+ * holds answers for the seat it was served to, and for no other.
+ */
+type HeldServedBy = { heldServed?(principal: Principal): readonly { readonly of: string; readonly through?: string; readonly kind: string; readonly role: string }[] | undefined };
+
+/** The roles the host said a seat holds in what `of`'s relation `through` names — or in `of` itself, without one — by these memberships. */
+function servedRoles(graph: Joined, principal: Principal, of: string, through: string | undefined, memberships: readonly Membership[]): string[] {
+  const served = (graph as HeldServedBy).heldServed?.(principal) ?? [];
+  return served.filter((one) => one.of === of && one.through === through && memberships.some((membership) => membership.kind === one.kind)).map((one) => one.role);
+}
 
 /**
  * THE RECORD A ROLE IS HELD IN, for a record judged: the record itself, or,
@@ -54,6 +68,8 @@ export function rolesIn(principal: Principal, target: string, memberships: reado
       roles.push(typeof role === "string" ? role : "");
     }
   }
+  // And what the host that served this seat read of memberships the page does not hold (Graview HQ feature:f-held-in-everywhere-it-is-judged).
+  roles.push(...servedRoles(graph, principal, target, undefined, memberships));
   return roles;
 }
 
@@ -63,10 +79,20 @@ export function rolesIn(principal: Principal, target: string, memberships: reado
  * `through` names — and the seat's own person, with a role among `as`, or
  * any role without it. What a sight's and a grant's `heldIn` both ask.
  */
-export function holdsIn(policy: Pick<Policy, "memberships"> | undefined, principal: Principal, heldIn: HeldIn, node: { readonly id: string; readonly kind: string }, graph: Joined): boolean {
+export function holdsIn(policy: Pick<Policy, "memberships"> | undefined, principal: Principal, heldIn: HeldIn, node: { readonly id: string; readonly kind: string }, graph: Joined, turnedOff?: ReadonlySet<string>): boolean {
   const target = heldTarget(node, heldIn, graph);
-  if (target === undefined) return false;
-  const roles = rolesIn(principal, target, membershipsRead(policy, heldIn), graph);
+  if (target === undefined) {
+    // A record the seat is not served, named by one it is: the host said the roles held there, by the record that names it (Graview HQ feature:f-held-in-everywhere-it-is-judged).
+    if (heldIn.through === undefined || signedOut(principal)) return false;
+    const roles = servedRoles(graph, principal, node.id, heldIn.through, membershipsRead(policy, heldIn, turnedOff));
+    return heldIn.as === undefined ? roles.length > 0 : roles.some((role) => heldIn.as!.includes(role));
+  }
+  // Nor is a role held in a record of a kind turned off.
+  if (turnedOff !== undefined && turnedOff.size > 0) {
+    const kind = target === node.id ? node.kind : graph.getNode?.(target)?.kind;
+    if (kind !== undefined && turnedOff.has(kind)) return false;
+  }
+  const roles = rolesIn(principal, target, membershipsRead(policy, heldIn, turnedOff), graph);
   return heldIn.as === undefined ? roles.length > 0 : roles.some((role) => heldIn.as!.includes(role));
 }
 
@@ -86,8 +112,8 @@ export const HELD_IN_SAID: SightConditionSaid = {
   readsClock: false,
 };
 
-export const HELD_IN_CONDITION: SightCondition = /* @__PURE__ */ judgedBy(HELD_IN_SAID, ({ policy, principal, sight, node, graph, linksJudged }: Judging): boolean => {
+export const HELD_IN_CONDITION: SightCondition = /* @__PURE__ */ judgedBy(HELD_IN_SAID, ({ policy, principal, sight, node, graph, linksJudged, options }: Judging): boolean => {
   // Held where the host served this seat, and its own record left there with every link to it: the host read the membership, and served the record for it, as it reads `via`.
   if (linksJudged) return true;
-  return holdsIn(policy, principal, sight.heldIn!, node, graph);
+  return holdsIn(policy, principal, sight.heldIn!, node, graph, options.turnedOff);
 });

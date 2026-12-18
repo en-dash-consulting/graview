@@ -1,7 +1,7 @@
 import type { GraviewApp } from "../app.js";
 import type { Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
-import { clockOptions, sees } from "../permissions/sight.js";
+import { sees, sightOptions } from "../permissions/sight.js";
 import type { Policy } from "../permissions/types.js";
 import { hidesFrom, seatLens } from "../seen.js";
 import { HOST_WINDOW_MOST, hostNodeOf, type HostWindowPart } from "./held.js";
@@ -105,7 +105,7 @@ export function servedHostRecord(binding: HostBinding, store: Judging, seat: Pri
   const node = hostNodeOf(kind, { id: record.id, fields, version: record.version });
   if (!hidesFrom(store, seat)) return { id: record.id, fields, version: record.version };
   // The kind's sight first: a record the host answered is still no record the seat sees until a sight says it does.
-  if (!sees((store as { readonly policy?: Policy }).policy, seat, node, store.graph as never, { ...clockOptions(store as never) })) return undefined;
+  if (!sees((store as { readonly policy?: Policy }).policy, seat, node, store.graph as never, { ...sightOptions(store as never) })) return undefined;
   const served = seatLens(store, seat).served(node);
   if (!served) return undefined;
   const { id: _id, kind: _kind, ...kept } = served as unknown as Record<string, unknown>;
