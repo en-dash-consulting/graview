@@ -68,7 +68,8 @@ export interface GraverseOptions {
   readonly controls?: Node;
   /**
    * THE PERSON'S INDICATOR AT THE TOP RIGHT (Graview HQ
-   * feature:f-one-menu-as-drawn): a tile and a dot under it, the tile
+   * feature:f-one-menu-as-drawn, the tile alone by
+   * feature:f-indicator-bigger-tile-no-dot): a tile and nothing else, the tile
    * holding the person — the same one every app's bar draws, here
    * free-standing, since the page has no bar. The host gives who it is and
    * what pressing it does (`onOpen`, handed the indicator to hang a menu
@@ -172,7 +173,7 @@ function initialsOf(name: string): string {
 
 /** The person's indicator, free-standing at the page's top right: a button, a link, or — with nothing to open — the symbol alone. */
 function indicatorOf(person: GraversePerson | undefined): HTMLElement {
-  const drawn = personIndicator({ size: 30, id: "gv-indicator", ...(person?.picture ? { picture: person.picture } : {}), initials: initialsOf(person?.name ?? "") });
+  const drawn = personIndicator({ size: 26, id: "gv-indicator", ...(person?.picture ? { picture: person.picture } : {}), initials: initialsOf(person?.name ?? "") });
   const label = person?.label ?? (person?.name ? `${person.name} — menu` : "Graview");
   if (person?.href !== undefined) return el("a", { class: "gv-person", href: person.href, "aria-label": label, title: label, "data-testid": "person-indicator" }, drawn);
   if (person?.onOpen) {

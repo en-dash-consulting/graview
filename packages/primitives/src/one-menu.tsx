@@ -72,8 +72,8 @@ import { MenuOpenerContext } from "./menu-opener.js";
  * (`useFromTheMark`), and the keyboard goes back to the mark.
  */
 
-/** The person's indicator's height in the bar, in CSS pixels. */
-const INDICATOR_SIZE = 30;
+/** The person's indicator's height in the bar, in CSS pixels: the tile's own, in a control a tool's size (30px). */
+const INDICATOR_SIZE = 26;
 
 const MENU_CSS = `
 .graview-one-menu{box-sizing:border-box;width:min(340px,calc(100vw - 16px));max-height:min(80vh,640px);overflow:auto;padding:16px;border-radius:14px;border:1px solid var(--graview-edge);background:var(--graview-float);box-shadow:var(--graview-lift-high);color:var(--graview-ink);font-family:var(--graview-font-body,system-ui)}
@@ -437,7 +437,7 @@ export function OneMenu({
         {...(faces
           ? { "data-scene": faces.scene.label, "data-pages": faces.pages.label }
           : {})}
-        // A tool's size on the bar like every other control, the indicator drawn about 30px tall in it; its ::before reaches 44px tall about its middle, and it is wider than 44 already, so a finger finds it.
+        // A tool's size on the bar like every other control, the indicator's tile drawn 26px tall in it; its ::before reaches 44px tall about its middle, and it is wider than 44 already, so a finger finds it.
         style={{ ...toolStyle, padding: "0 3px" }}
       >
         <Indicator
@@ -506,7 +506,7 @@ export function OneMenu({
                         who={named ? who : ""}
                         visitor={visitor}
                         picture={menu?.avatar}
-                        size={26}
+                        size={22}
                         testId="app-menu-avatar"
                       />
                     </button>
@@ -700,8 +700,9 @@ function MarkIcon({
 
 /**
  * THE PERSON'S INDICATOR (Graview HQ feature:f-one-menu-as-drawn, shape B
- * by feature:f-indicator-shape-b): a tile holding the person — the host's
- * picture of them, else their initials — and a dot under it, the tile empty
+ * by feature:f-indicator-shape-b, the tile alone by
+ * feature:f-indicator-bigger-tile-no-dot): a tile holding the person — the
+ * host's picture of them, else their initials — and nothing else, the tile empty
  * for nobody in particular or a visitor not signed in. The same at the bar's
  * top right on every page, whatever the app's nav (`personIndicator`,
  * `@graview/core`, which the Graverse page draws too).
