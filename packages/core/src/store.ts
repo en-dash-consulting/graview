@@ -2477,9 +2477,9 @@ export class Store<S extends AnySchema> {
          * another beside it) never asks of a record the writer may no longer
          * be served, and says nothing of it.
          */
-        const had = host && one.op === "patch-node" ? new Set(linkedRefsOf(one.before[field], relation).map((ref) => ref.id)) : undefined;
+        const had = host && one.op === "patch-node" ? new Set(linkedRefsOf(one.before[field], relation).map((ref) => `${ref.kind}:${ref.id}`)) : undefined;
         for (const ref of linkedRefsOf((written as Record<string, unknown>)[field], relation)) {
-          if (had?.has(ref.id)) continue;
+          if (had?.has(`${ref.kind}:${ref.id}`)) continue;
           const link: LinkWrite = { ref, writer, by: actingAs(writer).id, record: { kind: kind as string, id }, relation: field };
           const state = this[LINK_STATE];
           if (host) {

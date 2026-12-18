@@ -106,7 +106,7 @@ export function documentTypes(document: GraviewDocument, from = "the document"):
     }
     // A link to another app's record (FR-171) is kept on this record: "<kind>:<id>", or a list of them.
     for (const [edge, relation] of linkedEdges(spec.edges, hostedKindsOf(document), kind)) {
-      const what = isAnyRecordRelation(relation) ? `in any app, each named whole as "@<app address>/<kind>:<id>"` : `of ${relation.kinds.join(" or ")} in the app ${relation.address}, as "<kind>:<id>"`;
+      const what = relation.host ? `of ${relation.kinds.join(" or ")} the app's host keeps, as "<kind>:<id>"` : isAnyRecordRelation(relation) ? `in any app, each named whole as "@<app address>/<kind>:<id>"` : `of ${relation.kinds.join(" or ")} in the app ${relation.address}, as "<kind>:<id>"`;
       body += `  /** ${relation.cardinality === "one" ? "A record" : "Records"} ${what}. */\n  readonly ${key(edge)}?: ${relation.cardinality === "one" ? "string" : "readonly string[]"};\n`;
     }
     out.push(`${body}}\n`);

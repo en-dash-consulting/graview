@@ -5,6 +5,8 @@ import { declarationHash, systemDeclaration } from "@graview/core/host";
 import { createStoreHandler, exportBundle, linkedQuestionOf, LIVE_PATH, type LiveServerMessage } from "../../src/runtime.js";
 import { HOST_ADDRESS } from "@graview/core";
 import { ada, FakeHost, manifest, record, SEATS, storeOf, yours } from "../support/host-kinds.js";
+import type { HostManifest, HostRecord, KindHost } from "@graview/core/host";
+import type { Principal } from "@graview/core";
 
 /*
  * A RECORD KEPT HERE LINKS A RECORD THE HOST KEEPS (Graview HQ
@@ -192,5 +194,32 @@ describe("a record kept here links a record the host keeps", () => {
       expect(linkedQuestionOf(question)).toHaveProperty("refused");
     }
     expect(linkedQuestionOf({ ref: { address: "@nick/house", kind: "house", id: "h1" } })).toEqual({ ref: { address: "@nick/house", kind: "house", id: "h1" } });
+  });
+
+  it("asks again of a record of another kind under an id the link already held", async () => {
+    // Two kinds the host keeps, one relation to both: Ada is served the app a1 and no workspace at all.
+    const doc = linking() as ReturnType<typeof linking> & { kinds: Record<string, Record<string, unknown>> };
+    doc.kinds["workspace"] = { host: "workspaces", label: "{name}", fields: { name: { type: "string", required: true } } };
+    doc.kinds["pin"]!["edges"] = { target: { to: ["app", "workspace"], cardinality: "one" } };
+    (doc as unknown as { policy: { sees: { kinds: string[] }[] } }).policy.sees.forEach((sight) => sight.kinds.push("workspace"));
+    const both: HostManifest = { collections: { ...manifest.collections, workspaces: { fields: { name: "string" }, acts: [] } } };
+    const made = compileDocument(doc, { system: systemDeclaration({ manifest: both, hashes: [declarationHash(doc)], app: "app_yours" }), app: "app_yours" });
+    if (!made.ok) throw new Error(JSON.stringify(made.findings));
+    const app = made.app as GraviewApp<AnySchema>;
+    const host = new (class extends FakeHost implements KindHost {
+      override async read(seat: Principal, kind: string, ids: readonly string[]): Promise<readonly (HostRecord | null)[]> {
+        const answered = await super.read(seat, kind, ids);
+        return kind === "app" ? answered : ids.map(() => null);
+      }
+    })();
+    host.apps.set("ada", [record("a1", { name: "Ledger" })]);
+    const store = storeOf(app);
+    const handler = await createStoreHandler({ app, store, seatOf: () => ada, kindHost: host, kindHostName: "Graview Cloud" });
+    store.applyAll([{ name: "add-pin", args: { note: "A pin" } }], { author: ada });
+    const pin = pinOf(store)["id"] as string;
+    const post = (target: string) => handler.handle(at("/graview/ops", "ada", { method: "POST", body: JSON.stringify({ calls: [{ name: "edit-pin", args: { id: pin, target } }] }) }));
+    expect((await post("app:a1")).status).toBe(200);
+    expect((await post("workspace:a1")).status).toBe(409);
+    expect(pinOf(store)["target"]).toBe("app:a1");
   });
 });

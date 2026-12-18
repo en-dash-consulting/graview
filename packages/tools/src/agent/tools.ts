@@ -325,7 +325,7 @@ async function findLinked(seen: Store<AnySchema>, principal: Principal, args: Re
     const answers = await Promise.all(refs.map((ref) => Promise.resolve().then(() => host.resolve(ref, viewer)).catch(() => null)));
     return {
       ok: true,
-      data: { relation: `${kind}.${name}`, app: any ? "any app" : relation.address, records: answers.map((answer, at) => (answer === null ? { value: linkedValueIn(relation, refs[at]!), missing: true } : "denied" in answer ? { denied: true, said: "linked record (no access)" } : linkedAnswer(answer, relation))) },
+      data: { relation: `${kind}.${name}`, app: any ? "any app" : relation.host ? "the app's host" : relation.address, records: answers.map((answer, at) => (answer === null ? { value: linkedValueIn(relation, refs[at]!), missing: true } : "denied" in answer ? { denied: true, said: "linked record (no access)" } : linkedAnswer(answer, relation))) },
       reads: [of],
     };
   }
@@ -337,8 +337,8 @@ async function findLinked(seen: Store<AnySchema>, principal: Principal, args: Re
   const answer = await Promise.resolve()
     .then(() => host.find({ address, kinds: target.kind === undefined ? relation.kinds : [target.kind], query: String(args["query"] ?? ""), limit }, viewer))
     .catch(() => [] as const);
-  if (!Array.isArray(answer)) return { ok: true, data: { relation: `${kind}.${name}`, app: address, denied: true, said: "linked record (no access)" } };
-  return { ok: true, data: { relation: `${kind}.${name}`, app: address, records: answer.map((record) => linkedAnswer(record, relation)), link: `edit-${kind} with ${name} set to a record's value` } };
+  if (!Array.isArray(answer)) return { ok: true, data: { relation: `${kind}.${name}`, app: relation.host ? "the app's host" : address, denied: true, said: "linked record (no access)" } };
+  return { ok: true, data: { relation: `${kind}.${name}`, app: relation.host ? "the app's host" : address, records: answer.map((record) => linkedAnswer(record, relation)), link: `edit-${kind} with ${name} set to a record's value` } };
 }
 
 /** The `add-view` edit `keep_lens` hands the host. */

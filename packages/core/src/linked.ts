@@ -315,7 +315,7 @@ export function recordsLinking(store: Store<AnySchema>, ref: LinkedRecordRef): r
   const found: { id: string; relation: string; writer: string | undefined }[] = [];
   for (const kind of store.schema.kinds as readonly string[]) {
     for (const [relation, link] of linkedRelations(store.schema.tryDefinition(kind))) {
-      if (!linksInto(link, ref)) continue;
+      if (isHostRelation(link) || !linksInto(link, ref)) continue;
       for (const node of store.graph.nodesOfKind(kind as never, { archived: "all" }) as unknown as Record<string, unknown>[]) {
         if (!linkedRefsOf(node[relation], link).some((one) => (isAnyRecordRelation(link) ? linkedKeyOf(one) : linkedValue(one)) === kept(link))) continue;
         const id = node["id"] as string;
@@ -391,6 +391,8 @@ export function linkedAppsOf(store: Store<AnySchema>): readonly LinkedApp[] {
     if (relations.size === 0) continue;
     for (const node of store.graph.nodesOfKind(kind as never, { archived: "all" }) as unknown as Record<string, unknown>[]) {
       for (const [relation, link] of relations) {
+        // A link to the app's own host's records is no far app's: never said as one.
+        if (isHostRelation(link)) continue;
         const refs = linkedRefsOf(node[relation], link);
         for (const ref of refs) {
           const writer = linkWriterOf(store, node["id"] as string, relation, isAnyRecordRelation(link) ? linkedKeyOf(ref) : linkedValue(ref));

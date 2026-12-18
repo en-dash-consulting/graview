@@ -3,6 +3,8 @@
 "@graview/ship": patch
 "@graview/react": patch
 "@graview/tools": patch
+"@graview/primitives": patch
+"@graview/guest": patch
 "@graview/skills": patch
 ---
 

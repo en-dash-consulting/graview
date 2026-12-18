@@ -234,7 +234,9 @@ export function linkedRelationOfSpec(edge: DeclaredRelation): LinkedRelation | u
 
 /** What a value of a relation to another app is, said where one is refused. */
 export const linkedValueWords = (relation: Pick<LinkedRelation, "address" | "kinds">): string =>
-  isAnyRecordRelation(relation)
+  relation.address === HOST_ADDRESS
+    ? `a record of ${relation.kinds.join(" or ")} the app's host keeps, as "<kind>:<id>"`
+    : isAnyRecordRelation(relation)
     ? `a record in another app, named whole as "@<app address>/<kind>:<id>", like "@nick/house/house:h1"`
     : `a record of ${relation.kinds.join(" or ")} in ${relation.address}, as "<kind>:<id>"`;
 

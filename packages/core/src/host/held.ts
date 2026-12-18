@@ -144,7 +144,8 @@ const PICKED_MOST = 50;
  * seat's own window's to say — its label and the fields it was served —
  * and nothing else's: a record the window does not hold reads "no access",
  * whether it is gone, never was, or is somebody else's, and one whose kind
- * the host could not be reached for reads as not read. Every other link is
+ * the host could not be reached for, or whose window was cut at the most,
+ * reads as not read. Every other link is
  * the host's `outer` reader's, as before; a link to the host's records is
  * never asked of it. Read at once, never kept, so a record that leaves the
  * window is gone from every link to it on the next read.
@@ -155,7 +156,11 @@ export function hostLinkedRecords(store: HostReading, outer: LinkedRecords | und
     const holding = held();
     if (!holding?.kinds.has(ref.kind)) return { denied: true };
     const node = holding.getNode(ref.id) as (GraphNodeBase & Record<string, unknown>) | undefined;
-    if (!node || node.kind !== ref.kind) return hostWindowStateOf(store.graph, ref.kind)?.unreached !== undefined ? null : { denied: true };
+    if (!node || node.kind !== ref.kind) {
+      // Not reached, or cut at the most: the record may be one the seat is served past it, so it is not read rather than said to be no one's.
+      const state = hostWindowStateOf(store.graph, ref.kind);
+      return state?.unreached !== undefined || state?.cut ? null : { denied: true };
+    }
     const { id: _id, kind: _kind, ...fields } = node;
     return { address: HOST_ADDRESS, kind: ref.kind, id: ref.id, label: labelOf(store.schema.tryDefinition(ref.kind) as never, node as never), fields };
   };

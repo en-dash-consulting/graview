@@ -3,6 +3,7 @@ import { compileDocument } from "../../src/check.js";
 import { declarationHash, systemDeclaration } from "../../src/host.js";
 import { holdHostRecords, hostLinkedRecords, HOST_ADDRESS, linkedRelations, Store, type AnySchema, type GraviewApp, type LinkedRecords } from "../../src/index.js";
 import { search } from "../../src/search.js";
+import { linkedAppsOf, recordsLinking } from "../../src/linked.js";
 import { ada, APP_ID, manifest, record, yours } from "../support/host-kinds.js";
 
 /*
@@ -16,7 +17,7 @@ import { ada, APP_ID, manifest, record, yours } from "../support/host-kinds.js";
  * apps is never asked of one.
  */
 
-const linking = (to: readonly string[] = ["app"]) => {
+const linking = (to: string[] = ["app"]) => {
   const doc = JSON.parse(JSON.stringify(yours)) as typeof yours & { kinds: Record<string, Record<string, unknown>> };
   doc.kinds["pin"]!["edges"] = { app: { to, cardinality: "one" } };
   return doc;
@@ -45,7 +46,7 @@ describe("a link from a record kept here to one the host keeps", () => {
   it("is a value on the record kept here, never a link of the graph", () => {
     const made = compiled(linking());
     expect(made.findings.filter((finding) => finding.severity === "error")).toEqual([]);
-    const app = made.app as GraviewApp<AnySchema>;
+    const app = (made as { app: GraviewApp<AnySchema> }).app;
     const relation = linkedRelations(app.schema.tryDefinition("pin") as never).get("app");
     expect(relation).toEqual({ address: HOST_ADDRESS, kinds: ["app"], cardinality: "one", host: true });
     expect(app.schema.edge("app")).toBeUndefined();
@@ -67,9 +68,13 @@ describe("a link from a record kept here to one the host keeps", () => {
     // The host could not be reached: not read, rather than said to be no one's.
     held.fold({ kind: "app", records: [], unreached: "Couldn't reach Graview Cloud for your apps." });
     expect(reader.answerNow(ref("a1"))).toBeNull();
+    // Cut at the most, a record the window lacks may still be hers: not read, rather than said to be no one's.
+    held.fold({ kind: "app", whole: true, cut: true, records: [] });
+    expect(reader.answerNow(ref("a1"))).toBeNull();
     // Picking one lists only what her window holds.
     held.fold({ kind: "app", whole: true, records: [record("a1", { name: "Ledger" }), record("a2", { name: "Garden" })] });
-    expect((await reader.find({ address: HOST_ADDRESS, kinds: ["app"], query: "gar", limit: 10 }, ada)).map((one) => ("label" in one ? one.label : one))).toEqual(["Garden"]);
+    const picked = await reader.find({ address: HOST_ADDRESS, kinds: ["app"], query: "gar", limit: 10 }, ada);
+    expect(Array.isArray(picked) ? picked.map((one) => one.label) : picked).toEqual(["Garden"]);
     // And the reader of other apps is asked of none of it.
     expect(far.asked).toEqual([]);
     expect(await reader.resolve({ address: "@nick/house", kind: "house", id: "h1" }, ada)).toBeNull();
@@ -83,6 +88,9 @@ describe("a link from a record kept here to one the host keeps", () => {
     const pin = store.graph.nodesOfKind("pin" as never)[0] as unknown as { id: string };
     store.applyAll([{ name: "edit-pin", args: { id: pin.id, app: "app:a1" } }], { author: ada });
     expect((store.graph.getNode(pin.id) as unknown as Record<string, unknown>)["app"]).toBe("app:a1");
+    // It is no far app's: nothing that tells other apps who links them names it.
+    expect(linkedAppsOf(store)).toEqual([]);
+    expect(recordsLinking(store, { address: HOST_ADDRESS, kind: "app", id: "a1" })).toEqual([]);
     const kept = JSON.stringify({ snapshot: store.graph.snapshot(), log: store.log.all() });
     expect(kept).not.toContain("Ledger");
     expect(kept).not.toContain("Kept-secret");
@@ -94,7 +102,7 @@ describe("a link from a record kept here to one the host keeps", () => {
     store.applyAll([{ name: "add-pin", args: { note: "Quarterly" } }], { author: ada });
     const pin = store.graph.nodesOfKind("pin" as never)[0] as unknown as { id: string };
     store.applyAll([{ name: "edit-pin", args: { id: pin.id, app: "app:a1" } }], { author: ada });
-    const kindsFound = (words: string) => search(store, words, { principal: ada } as never).hits.map((hit) => `${hit.kind}:${hit.id}`);
+    const kindsFound = (words: string) => search(store, words, { principal: ada } as never).hits.map((hit) => `${(hit as { kind?: string }).kind}:${(hit as { id?: string }).id}`);
     expect(kindsFound("Quarterly")).toEqual([`pin:${pin.id}`]);
     // The app is found as itself, from the window; the pin is not found by the app's name.
     expect(kindsFound("Ledger")).toEqual(["app:a1"]);
