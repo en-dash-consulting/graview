@@ -1,0 +1,6 @@
+{
+  "budget": "a visitor's form handed a compiled app",
+  "minified": 1400,
+  "gzipped": 400,
+  "note": "Raised with the 0.3.5 batch (2026-12-17): a hosted page that loads the checker only where findings are shown (#990), a role held in a record honored on the page and in the agent's tools (#992), a record kept here linking a record its host keeps (#991), and security and reliability fixes. Measured on the batch: 1,322 / 312 B over its budget, held to 1,400 / 400. Measured at 433,920 / 155,856 B against 432,598 / 155,544 B."
+}

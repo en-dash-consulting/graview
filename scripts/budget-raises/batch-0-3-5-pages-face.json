@@ -1,0 +1,6 @@
+{
+  "budget": "the pages face alone",
+  "minified": 3500,
+  "gzipped": 1300,
+  "note": "Raised with the 0.3.5 batch (2026-12-17): a hosted page that loads the checker only where findings are shown (#990), a role held in a record honored on the page and in the agent's tools (#992), a record kept here linking a record its host keeps (#991), and security and reliability fixes. Measured on the batch: 3,382 / 1,156 B over its budget, held to 3,500 / 1,300. Measured at 980,589 / 358,353 B against 977,207 / 357,197 B."
+}

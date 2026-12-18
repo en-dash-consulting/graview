@@ -1,0 +1,5 @@
+{
+  "budget": "Cloud's worker",
+  "bytes": 21800,
+  "note": "Raised with the 0.3.5 batch (2026-12-17): a hosted page that loads the checker only where findings are shown (#990), a role held in a record honored on the page and in the agent's tools (#992), a record kept here linking a record its host keeps (#991), and security and reliability fixes. Measured on the batch: 21,732 B over its budget, held to 21,800. Measured at 3,415,039 B against 3,393,307 B."
+}
