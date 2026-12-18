@@ -1,0 +1,6 @@
+{
+  "budget": "embed with the studio handed in",
+  "minified": 6100,
+  "gzipped": 1800,
+  "note": "Raised with the 0.3.7 batch (2026-12-18): a workflow that starts when its host says a kind it keeps changed and acts as the seat it declares (#1002), and a long board that scrolls with room on a phone (#1003). Measured on the batch: 6,073 / 1,791 B over its budget, held to 6,100 / 1,800. Measured at 2,372,202 / 835,123 B against 2,366,129 / 833,332 B."
+}
