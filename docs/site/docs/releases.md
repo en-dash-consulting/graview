@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.3.5`](https://graview.dev/docs/releases.html#v0-3-5)
 - [`0.3.4`](https://graview.dev/docs/releases.html#v0-3-4)
 - [`0.3.3`](https://graview.dev/docs/releases.html#v0-3-3)
 - [`0.3.2`](https://graview.dev/docs/releases.html#v0-3-2)
@@ -128,9 +129,26 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.3.5
+
+Published December 18, 2026 · the current version
+
+A hosted page loads the checker only where findings are shown, a role held in a record counts on the page and in the agent's tools, and a record kept here can link a record its host keeps.
+
+- **A hosted page loads the checker only where findings are shown.** A page that draws an app its host already judged compiles the document with what the app relies on, and fetches what tells an author what to fix only where findings are shown: 16.6 KB less up front.
+- **A role held in a record counts on the page and in the agent's tools.** A person who owns one workspace and is a plain member of the next is offered what that role allows in each, on a page that was never sent the memberships and in an agent's tools alike. The reach lens marks a role that may act where it holds a role in the record (◑), and `graview check` no longer says a field has no writer when such a role writes it.
+- **A record kept here can link a record its host keeps.** A pin about an app is declared as any relation to the host's kind. The pin keeps only the far record's id, never the record, and the server links it only where the host serves that record to the person linking it. A page shows the linked record's name where the person may read it, and "no access" where they may not.
+- **Nightly runs every harness**, so a green Nightly means each claim held.
+- Security and reliability fixes.
+- A hosted page handed a compiled app carries 3.0 KB more up front.
+
+**Before you upgrade:** Breaks for a host: `compileDocumentWithoutCheck` no longer refuses a document for the checks only an author needs to see: `membership-*`, `people-unsaid`, `grant-role`, `grant-act`, `grant-held-in-*`, `sight-kind`, `sight-role`, `sight-mine-misses-people`, `sight-time-*`, `sight-held-in-*`, `sight-seen-by-*`, `sight-reached-from-*`, a `sight-field` on `where`, a `sight-follows-no-relation` on a relation of this app that names the kind's own records or any kind, `glance-field`, `page-field`, `page-field-twice`, `page-group-twice`, `template-field`, `default-option`, `rule-name`, `rule-edge`, `repair-act` and the `rule-kind` of an `all()` sweep, nor says `rule-cost`, `touched-read-kept`, `sight-empty-on-a-required-field` or `follows-inherits-every-sight`. A host that judged a document with it before keeping it judges it with `compileDocument` (`@graview/core/check`), which refuses and says all of them as before. It still refuses a sentence that does not parse, a missing kind, field or relation an act or a rule's `over` names, a kind kept in the host without its host's mark, an act under a name the framework keeps, a grant of the binding act, and a sight the store would read as showing more than it says. Where `compileDocument` refuses for more than one reason, the findings of sights, grants, memberships, labels and rules now come after the document's other sentences. In an app its host marked as its own, a relation from a kind kept here to a kind its host keeps is now kept as a value field on the record (the far record's id, as `app:a1`) rather than as a link of the graph; a store that no server holding the host stands in front of refuses such a link, and a page's store (`hostLinksJudgedByServer`) lets its server judge it. A relation to kinds kept here and kinds the host keeps at once is refused (`host-kind-mixed`). A new checker warning, `membership-kept-by-host`, may appear on a declaration that passed before, and `reached-from-self-granted`, `membership-self-granted` and `act-reads-hidden-kind` may name other acts than before. On the wire, the live welcome, the `ops` message and the poll answer may carry `heldRoles` (`ServedHeld[]`), read by `markServed`'s new fifth argument; a server before it says none, and `WIRE_PROTOCOL` is unchanged. New: `heldServedTo` and the `ServedHeld` type on `@graview/core/seat`; `OFFERED` and the `ServedHeld` type on `@graview/core`; `ReachCell.may` gains `"held"`; and `StoreOptions.hostLinksJudgedByServer`. No export moves between entries, and `readDocument` stays on `@graview/core/document`. A hosted page's first load is 16.6 KB smaller, and 3.0 KB larger handed a compiled app. Ops and stored formats are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.5) · [The full changelog for 0.3.5](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#035)
+
 ## 0.3.4
 
-Published December 17, 2026 · the current version
+Published December 17, 2026
 
 Kinds a host keeps, read live as the person asking, and sights that follow roles held in a record and the sights that count.
 
