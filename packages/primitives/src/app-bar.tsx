@@ -432,8 +432,8 @@ export interface BarMenuSearch {
  * full logo — an inline `<svg>`, an image's address, an emoji or a glyph —
  * drawn whole as given, at its own width, at the head of the host's part of
  * the menu, and the host's name, which a reader hears for it. The menu itself opens from the person's
- * indicator at the bar's top right — the Graview symbol, shortened, its
- * tile holding the person (`avatar`, else their initials) — the same on
+ * indicator at the bar's top right — a tile holding the person (`avatar`,
+ * else their initials) and a dot under it — the same on
  * every page whatever the host.
  */
 export interface BarMark {

@@ -1,0 +1,6 @@
+{
+  "budget": "embed without the studio",
+  "minified": 0,
+  "gzipped": 1100,
+  "note": "Raised with the 0.3.6 batch (2026-12-18): a change said in one line with no ids, on the pages face too (#994, #995), a request named by the credential it came in on (#996), and security and reliability fixes. Measured on the batch: 0 / 1,018 B over its budget, held to 0 / 1,100. Measured at 585,844 / 206,623 B against 727,953 / 205,605 B."
+}

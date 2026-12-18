@@ -8,7 +8,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { AppBar, appOrder, Inbox, menuParts, registerDefaultViews, searchAt, type BarAction, type BarFaces, type BarMenu, type BarMenuItem } from "../../src/index.js";
+import { AppBar, appOrder, Inbox, menuParts, registerDefaultViews, searchAt, type BarAction, type BarFaces, type BarMenu, type BarMenuItem, TOOL } from "../../src/index.js";
 
 /**
  * THE ONE MENU, AS DRAWN (Graview HQ feature:f-one-menu-as-drawn). 0.3.0's
@@ -184,8 +184,15 @@ describe("the bar", () => {
     const at = bar({ faces, menu: cloudMenu() });
     const control = at.querySelector('[data-testid="app-menu-open"]')!;
     expect(control.getAttribute("aria-label")).toBe("Ada Okafor — menu: Homeflow and Graview");
-    // The indicator: the Graview symbol shortened, its tile holding the person's initials; the host's mark heads the host's part, not the control.
-    expect(control.querySelector('[data-testid="profile-mark"] svg[data-graview-indicator] text')!.textContent).toBe("A"); // One initial at a bar's size, drawn larger to be read.
+    // The indicator: a tile holding the person's initials and a dot under it, about 30px tall in a control a tool's size like the bar's others, pressed across 44 by 44 around it; the host's mark heads the host's part, not the control.
+    const mark = control.querySelector('[data-testid="profile-mark"] svg[data-graview-indicator]')!;
+    expect(mark.querySelector("text")!.textContent).toBe("AO");
+    expect(mark.getAttribute("height")).toBe("30");
+    expect(mark.querySelectorAll("path").length).toBe(0);
+    const style = (control as HTMLElement).style;
+    expect(parseFloat(style.height)).toBe(TOOL);
+    const sheet = [...at.ownerDocument.querySelectorAll("style")].map((one) => one.textContent ?? "").join("\n");
+    expect(sheet).toMatch(/\.graview-one-menu-opener::before\{[^}]*inset:calc\(50% - 22px\) 0/);
     expect(control.querySelector('[data-testid="app-menu-host-mark"]')).toBeNull();
     // At the right end: the last of the bar's tools.
     expect(at.querySelector(".graview-bar-tools")!.lastElementChild!.contains(control)).toBe(true);

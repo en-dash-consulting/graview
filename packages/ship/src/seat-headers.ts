@@ -52,6 +52,13 @@ export const SEAT_HEADERS = {
    */
   within: "x-graview-within",
   forWithin: "x-graview-for-within",
+  /**
+   * The record the request was let in by (`Principal.credential`, Graview
+   * HQ feature:f-principal-names-its-grant), and the one of the person an
+   * agent acts for, URI-encoded. Believed exactly when the seat is.
+   */
+  credential: "x-graview-credential",
+  forCredential: "x-graview-for-credential",
 } as const;
 
 /** A seat's parts as a bound is said in `SEAT_HEADERS.within`: what its sight reads, nothing else. */
@@ -63,6 +70,7 @@ interface SaidSeat {
   readonly shared?: true;
   readonly linkVisitor?: true;
   readonly visitorKey?: string;
+  readonly credential?: string;
   readonly onBehalfOf?: SaidSeat;
   readonly boundBy?: SaidSeat;
 }
@@ -75,6 +83,7 @@ interface SeatParts {
   readonly shared?: boolean | undefined;
   readonly linkVisitor?: boolean | undefined;
   readonly visitorKey?: string | undefined;
+  readonly credential?: string | undefined;
   readonly onBehalfOf?: SeatParts | undefined;
   readonly boundBy?: SeatParts | undefined;
 }
@@ -92,6 +101,7 @@ function partsOf(seat: SeatParts, depth: number): SaidSeat {
     ...(seat.shared ? { shared: true as const } : {}),
     ...(seat.linkVisitor ? { linkVisitor: true as const } : {}),
     ...(seat.visitorKey !== undefined ? { visitorKey: seat.visitorKey } : {}),
+    ...(seat.credential !== undefined ? { credential: seat.credential } : {}),
     ...(seat.onBehalfOf ? { onBehalfOf: partsOf(seat.onBehalfOf, depth + 1) } : {}),
     ...(seat.boundBy ? { boundBy: partsOf(seat.boundBy, depth + 1) } : {}),
   };
@@ -106,7 +116,7 @@ function seatRead(said: unknown, kinds: ReadonlySet<string>, depth: number): Sai
   if (depth >= BOUND_DEPTH || !said || typeof said !== "object") return undefined;
   const one = said as Record<string, unknown>;
   const text = (value: unknown) => value === undefined || typeof value === "string";
-  if (typeof one["kind"] !== "string" || !kinds.has(one["kind"]) || !text(one["id"]) || !text(one["visitorKey"])) return undefined;
+  if (typeof one["kind"] !== "string" || !kinds.has(one["kind"]) || !text(one["id"]) || !text(one["visitorKey"]) || !text(one["credential"])) return undefined;
   const roles = one["roles"];
   if (roles !== undefined && !(Array.isArray(roles) && roles.every((role) => typeof role === "string"))) return undefined;
   const profile = one["profile"] as { id?: unknown; name?: unknown } | undefined;
@@ -127,6 +137,7 @@ function seatRead(said: unknown, kinds: ReadonlySet<string>, depth: number): Sai
     ...(one["shared"] === true ? { shared: true as const } : {}),
     ...(one["linkVisitor"] === true ? { linkVisitor: true as const } : {}),
     ...(one["visitorKey"] !== undefined ? { visitorKey: one["visitorKey"] as string } : {}),
+    ...(one["credential"] !== undefined ? { credential: one["credential"] as string } : {}),
     ...acting,
     ...within,
   };

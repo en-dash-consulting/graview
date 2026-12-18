@@ -638,6 +638,67 @@ async function pagesWalk(browser, { width, scheme, seat, who }) {
 
 /* -------------------------------------------------------------- the run */
 
+/*
+ * A SYNC AN OLD LOG KEPT, ON THE PAGES FACE'S LISTS OF WHAT HAPPENED (the
+ * BLT Navigator's wall): one op by the app itself patching forty talks and
+ * twenty-six speakers, its intent every record's id and every field's key
+ * joined, as `graview sync-seed` once wrote it. A home's Recently and a
+ * talk's "What has happened" are read for that row: one line or two, and
+ * no record's id.
+ */
+async function anOldSync(browser) {
+  report.oldSync = [];
+  for (const width of WIDTHS) {
+    const page = await newPage(browser, width, "light");
+    await page.addInitScript(() => {
+      const watch = (window.__graviewWatch ??= {});
+      const handed = watch.store;
+      watch.store = (store) => {
+        handed?.(store);
+        (window.__syncStores ??= []).push(store);
+      };
+    });
+    const where = { face: "pages", width, scheme: "light", seat: "chair" };
+    const seen = {};
+    await reach(page, where, "an old sync's row on a home's Recently and a talk's history", async () => {
+      await open(page, "/?fresh=1", { scheme: "light", seat: "u-4f1c9a" });
+      const talk = await page.evaluate(() => {
+        const store = window.__syncStores.find((one) => one.schema.kinds.includes("talk"));
+        const records = [...store.graph.nodesOfKind("talk").slice(0, 40), ...store.graph.nodesOfKind("speaker").slice(0, 26)];
+        const primitives = records.map((node) => {
+          const key = Object.keys(node).find((one) => !["id", "kind"].includes(one) && typeof node[one] === "string");
+          return { op: "patch-node", id: node.id, before: { [key]: node[key] }, after: { [key]: `${node[key]}` } };
+        });
+        const intent = `seed sync: ${primitives.map((one) => `${one.id} is patched: ${Object.keys(one.after).join(", ")}`).join("; ")}`;
+        const at = new Date().toISOString();
+        store.receive([{ id: `sync:${at}`, seq: -1, batch: `sync:${at}`, author: { kind: "system", id: "ship:sync-seed" }, intent, mutation: null, primitives, reads: [], writes: records.map((node) => node.id), at }]);
+        return records[0].id;
+      });
+      const read = (selector) =>
+        page.evaluate((selector) => {
+          const store = window.__syncStores.find((one) => one.schema.kinds.includes("talk"));
+          const ids = new Set(store.graph.allNodes().map((node) => node.id).filter((id) => !/^\p{L}+$/u.test(id)));
+          const row = [...document.querySelectorAll(selector)].find((one) => /^(Changed |seed sync)/.test((one.textContent ?? "").trim()));
+          const said = row?.querySelector("span") ?? row;
+          const text = said?.textContent?.trim() ?? null;
+          return { text, lines: said ? said.getClientRects().length : 0, ids: text ? text.split(/[^\p{L}\p{N}:_-]+/u).filter((word) => ids.has(word)) : [] };
+        }, selector);
+      await page.waitForSelector('[data-testid="recently-row"]', { timeout: 15_000 });
+      seen.home = await read('[data-testid="recently-row"]');
+      // To the talk's page in the same load, as a link would take a person: the store keeps the op.
+      await page.evaluate((path) => {
+        window.history.pushState({}, "", path);
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      }, pagePath("talks", talk));
+      await page.waitForSelector('[data-testid="record-history"] li', { timeout: 15_000 });
+      seen.record = await read('[data-testid="record-history"] li');
+      return { reached: seen.home.text !== null && seen.record.text !== null, detail: seen };
+    });
+    report.oldSync.push({ width, ...seen });
+    await page.context().close();
+  }
+}
+
 let browser;
 let app;
 try {
@@ -647,6 +708,7 @@ try {
   // `--seat=volunteer` walks one seat and skips the landings: for working on the walk, never for a verdict.
   const only = process.argv.find((arg) => arg.startsWith("--seat="))?.slice("--seat=".length);
   if (!only) await landings(browser);
+  if (!only) await anOldSync(browser);
 
   /*
    * The walks, one per seat, spread over the widths and schemes so every
@@ -740,6 +802,10 @@ report.checks = {
     reached("an act pressed from the keyboard", (one) => one.seat !== "u-anon-0") &&
     reached("the turn taken back from the activity", (one) => one.seat !== "u-anon-0"),
   // Nothing the harness asked threw inside the harness.
+  // A sync an old log kept is one short line on a home's Recently and on a record's history, naming no record by id (BLT Navigator's wall).
+  thePagesFaceSaysAnOldSyncInOneLineWithNoId:
+    report.oldSync?.length === WIDTHS.length &&
+    report.oldSync.every((at) => ["home", "record"].every((list) => at[list]?.text && /^Changed /.test(at[list].text) && at[list].lines <= 2 && at[list].ids.length === 0)),
   noStepThrew: report.states.every((one) => !one.error) && !report.error,
   // And nothing threw inside the page.
   noPageErrors: report.pageErrors.length === 0,

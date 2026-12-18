@@ -21,7 +21,7 @@ export type { IDBFactoryLike } from "./indexed-entries.js";
 export { migrateSnapshot, pendingMigrations } from "./migrations.js";
 export { migrateProfilePeople, profilePeopleCount, profilePeopleRenames, renameProfilePeople } from "./profile-people.js";
 export type { ProfilePeopleCount, ProfilePeopleMeta, ProfilePeopleOptions, ProfilePeopleRun, StoredParts } from "./profile-people.js";
-export { countSteps, primitivesFor, primitivesForSteps, sayStep, stepsMigration } from "./steps.js";
+export { countSteps, primitivesFor, primitivesForSteps, sayStep, saySteps, stepsMigration } from "./steps.js";
 export { applySteps, contentOperation, SEED_SYNC_AUTHOR, sayRefusals, seedRefusals, seedSteps } from "./sync-seed.js";
 export type { SeedRefusal, SeedSyncOptions } from "./sync-seed.js";
 export type { MigrationStep, StepCount } from "./steps.js";

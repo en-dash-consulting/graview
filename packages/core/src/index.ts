@@ -369,7 +369,7 @@ export type { ConnectorKit, ConnectorRoute, Kit, KitEndCap, KitOverrides, KitStr
 export { layer, layerProperty, layerVariables, LAYERS, LOCAL_LAYERS, ONE_FACE_LAYERS, SCENE_LAYERS } from "./theme/layers.js";
 export type { Layer } from "./theme/layers.js";
 export type { Brand, BrandLogo, BrandViewFont, BrandViews, FaviconSpec, Scheme, TextPair, ThemeTokens } from "./theme/types.js";
-export type { Grant, HeldIn, Membership, Policy, Principal, Refusal, Sight, SightFollows, SightReachedFrom, SightTest } from "./permissions/types.js";
+export type { Grant, HeldIn, Membership, Policy, Principal, Refusal, Sight, SightFollows, SightReachedFrom, SightTest, SightWhileCredential } from "./permissions/types.js";
 export { FIELD_SIGHT, movedElsewhere, ownerBoundKinds, readsSightClock, recordsOf, sees, sightedKinds, sightReaches } from "./permissions/sight.js";
 export { actsFromCode, everyKindSeenWhole } from "./permissions/total-sight.js";
 export { writersOf, type Writers } from "./ops/writers.js";
@@ -597,3 +597,5 @@ export { suggestionsMayWait } from "./suggestions-may-wait.js";
 // The host's records a page was served, held beside its graph (Graview HQ feature:f-host-backed-kinds): what a page folds the wire's `{ t: "host" }` into.
 export { holdHostRecords, hostLinkedRecords, hostNodeOf, hostWindowStateOf, HOST_WINDOW_MOST, type HostLinkedRecords, type HostRecordsHeld, type HostWindowPart, type HostWindowState } from "./host/held.js";
 export type { HostHeld } from "./graph/host-held.js";
+// A change in one line as a page's list first draws it: its own sentence where that fits, else counted by kind (`@graview/core/history` has the fuller words).
+export { changeInOneLine } from "./ops/one-line.js";

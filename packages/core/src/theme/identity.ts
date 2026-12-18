@@ -150,19 +150,22 @@ export function graviewSymbol(options: SymbolOptions = {}): string {
 }
 
 /**
- * THE PERSON'S INDICATOR (Graview HQ feature:f-one-menu-as-drawn): the
- * Graview symbol, shortened — its stem and base drawn up so it sits in a
- * bar's height — with its top tile a mask that holds the person: their
- * picture, else their initials, else nothing (a page with nobody signed in).
- * The one opener of a person's menu and settings, the same on every page:
- * each app's bar, the Graverse page, a host's own pages.
+ * THE PERSON'S INDICATOR (Graview HQ feature:f-one-menu-as-drawn, drawn as
+ * shape B by feature:f-indicator-shape-b): a tile, taller and less tilted
+ * than the logo's, and a dot under it; no stem, no lower tile. The tile is a
+ * mask that holds the person: their picture, cut to the tile, else their
+ * initials on a faint fill of the ink, else nothing (a page with nobody
+ * signed in). The one opener of a person's menu and settings, the same on
+ * every page: each app's bar, the Graverse page, a host's own pages. The
+ * menu's own part keeps the full Graview logo; only the indicator is cut.
  *
- * An inline SVG string in `currentColor`. `id` names the tile's mask, so
- * two drawn on one page each say their own; `title` names it for a reader
- * (absent, it is decorative beside a control that says what it opens).
+ * An inline SVG string in `currentColor`, so it reads the same in light and
+ * dark. `id` names the tile's mask, so two drawn on one page each say their
+ * own; `title` names it for a reader (absent, it is decorative beside a
+ * control that says what it opens).
  */
 export interface IndicatorOptions {
-  /** The displayed height in CSS pixels; 32 unless told. */
+  /** The displayed height in CSS pixels; 30 unless told. */
   readonly size?: number;
   /** The person's picture: an image's address, drawn in the tile. */
   readonly picture?: string | undefined;
@@ -173,38 +176,34 @@ export interface IndicatorOptions {
   readonly title?: string;
 }
 
-/** The shortened symbol's box: the regular cut's, its base drawn 26 units nearer the tile. */
-export const INDICATOR_VIEWBOX = "0 4 196 126";
-const TILE = "81,63 15,49 84,12 181,12 120,56";
+/** Shape B's box: the tile, and the dot under it. */
+export const INDICATOR_VIEWBOX = "0 0 64 44";
+/** The tile: a parallelogram 20 units tall, its top edge 18 units right of its bottom. */
+const TILE = "8,28 26,8 58,8 40,28";
 
 export function personIndicator(options: IndicatorOptions = {}): string {
-  const size = options.size ?? 32;
+  const size = options.size ?? 30;
   const [, , w, h] = INDICATOR_VIEWBOX.split(" ").map(Number) as [number, number, number, number];
   const width = Math.round(((size * w) / h) * 100) / 100;
   const escape = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
   const id = escape(options.id ?? "graview-indicator");
   const named = options.title ? `role="img" aria-label="${escape(options.title)}"` : 'aria-hidden="true"';
-  // Two letters where the drawing is large enough to read them; one, drawn larger, where it is a bar's size.
-  const letters = [...(options.initials ?? "").trim().toUpperCase()];
-  const initials = letters.slice(0, size < 36 ? 1 : 2).join("");
+  const initials = [...(options.initials ?? "").trim().toUpperCase()].slice(0, 2).join("");
   // The initials under the picture: a picture that loads covers them, one a page's policy or the network refused leaves the person said, never an empty tile.
   const inside =
     (initials
-      ? `<text x="98" y="39" text-anchor="middle" dominant-baseline="central" font-size="${[...initials].length > 1 ? 44 : 58}" font-weight="700" font-family="inherit" fill="currentColor" stroke="none">${escape(initials)}</text>`
+      ? `<text x="33" y="18" text-anchor="middle" dominant-baseline="central" font-size="${[...initials].length > 1 ? 11 : 13}" font-weight="700" font-family="inherit" fill="currentColor" stroke="none" clip-path="url(#${id})">${escape(initials)}</text>`
       : "") +
     (options.picture
-      ? `<image href="${escape(options.picture)}" x="15" y="12" width="166" height="51" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`
+      ? `<image href="${escape(options.picture)}" x="8" y="8" width="50" height="20" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`
       : "");
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${INDICATOR_VIEWBOX}" width="${width}" height="${size}" ${named} focusable="false" data-graview-indicator="">` +
     `<defs><clipPath id="${id}"><polygon points="${TILE}"/></clipPath></defs>` +
-    `<polygon points="${TILE}" style="fill:var(--graview-indicator-tile, color-mix(in srgb, currentColor 10%, transparent));stroke:none"/>` +
+    `<polygon data-part="fill" points="${TILE}" style="fill:var(--graview-indicator-tile, color-mix(in srgb, currentColor 14%, transparent));stroke:none"/>` +
     inside +
-    '<g fill="none" stroke="currentColor" stroke-width="8.4" stroke-linejoin="round">' +
-    `<polygon points="${TILE}"/>` +
-    '<path d="M60 74 L15 101 L101 124 L179 81 L123 72"/>' +
-    '<path d="M101 87 V99" stroke-linecap="round"/></g>' +
-    '<circle cx="101" cy="74" r="10" fill="var(--graview-mark-point, currentColor)"/>' +
+    `<polygon data-part="tile" points="${TILE}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/>` +
+    '<circle cx="35" cy="37" r="3.2" fill="currentColor"/>' +
     "</svg>"
   );
 }

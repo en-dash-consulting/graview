@@ -87,7 +87,8 @@ describe("the content steps", () => {
       to: 2,
       steps: [{ what: "put-node", node: v2.nodes[1]! }, { what: "put-edge", edge: v2.edges[0]! }],
     });
-    expect(migration.title).toBe("task t-van is put; today holds t-van is tied");
+    // Said as a person reads it: the record by its label, never its id (the per-step listing is `sayStep`'s).
+    expect(migration.title).toBe("Added “Book the van” and added 1 link");
     expect(migration.apply(v1).map((p) => p.op)).toEqual(["add-node", "add-edge"]);
     // Against a graph that already has it, the same migration is silent.
     expect(migration.apply({ nodes: [...v1.nodes, v2.nodes[1]!], edges: [...v1.edges, v2.edges[0]!] })).toEqual([]);
@@ -130,7 +131,7 @@ describe("the seed diffed against the live store", () => {
     const op = contentOperation(seedSteps(v2, v1), v1, { now: () => "2026-09-28T00:00:00.000Z" });
     expect(op).not.toBeNull();
     expect(op!.author).toEqual({ kind: "system", id: "ship:sync-seed" });
-    expect(op!.intent).toMatch(/^seed sync: today is patched: label; task t-van is put; today holds t-van is tied$/);
+    expect(op!.intent).toBe("Added “Book the van”, changed name on “Today” and added 1 link");
     expect(op).not.toHaveProperty("inverse");
     expect(inverseOf(op!)).toHaveLength(op!.primitives.length);
     expect([...op!.writes].sort()).toEqual(["t-van", "today"]);

@@ -84,7 +84,7 @@ export interface Judging {
  *     every reading when it passes the next instant a record's answer flips.
  */
 /** The names the registry knows its conditions by: a module each (`SIGHT_CONDITIONS`). */
-export type SightConditionName = "field" | "time" | "follows" | "reached-from" | "mine" | "via-own" | "held-in";
+export type SightConditionName = "field" | "time" | "follows" | "reached-from" | "mine" | "via-own" | "held-in" | "credential";
 
 export interface SightCondition {
   /** What the registry calls it. */

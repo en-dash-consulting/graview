@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.3.6`](https://graview.dev/docs/releases.html#v0-3-6)
 - [`0.3.5`](https://graview.dev/docs/releases.html#v0-3-5)
 - [`0.3.4`](https://graview.dev/docs/releases.html#v0-3-4)
 - [`0.3.3`](https://graview.dev/docs/releases.html#v0-3-3)
@@ -129,9 +130,25 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.3.5
+## 0.3.6
 
 Published December 18, 2026 · the current version
+
+A change is said in one line everywhere, with what it did behind Details and no ids, and a request is named by the credential it came in on.
+
+- **A change is said in one line everywhere.** A seed sync, a migration and a change the app made on its own were said as every record's id and every field's key joined, a wall that filled the screen. Now each is counted by kind in the declaration's words — "Changed 40 talks and 26 speakers" — on the timeline, in Activity, on a home's Recently and in a record's "What has happened", and what it did kind by kind, records named by their labels, is behind a "Details" disclosure. A log written before this is said the same way.
+- **A request is named by the credential it came in on.** A host names the one record it let a request in by — a chat's grant or a token — and a kind says its records may be one. A sight can then show only that record, count only it as what reaches a record, or hold only while it is live, so a role given for one grant loses what it shows the moment the grant is revoked or runs out. Two chats of one person on different grants are two seats, each served what its own credential reaches on every surface, and `graview check` says where a sight asks of a kind that is no credential.
+- The person's indicator at the top right is a tile and a dot alone: a taller tile with less tilt holding your picture or two initials.
+- Security and reliability fixes.
+- A hosted page carries 3.6 KB more up front, and 3.5 KB more handed a compiled app.
+
+**Before you upgrade:** Breaks for a host: the intent `contentOperation` and `applySteps` write (`@graview/ship`) is now the one-line sentence ("Changed 40 talks and 26 speakers") rather than `seed sync: <each step>`, so a host that matched on that prefix or read record ids out of it reads them no more; pass `intent` to keep your own. A migration's title from `stepsMigration` is said the same way, `PlaybackTick.said` from `ticksOf` (and so `historyInWords`) may differ from the op's intent where that was long or named a record by id, and a row of a home's Recently or a record's history may read differently from the op's `intent` for the same reason. `seatKeyOf` of a seat that names a credential differs from the same seat's without one, and the host API keys a webhook's owner by it, so a hook is listed to, and judged as, the seat that made it as it was then. New: `contentOperation`'s `schema` option, `saySteps`, and `sayStep`'s optional second argument (the declaration) on `@graview/ship`; `changeWords`, `changeLine`, `sayableAsSaid`, `tickDetails` and `CHANGE_LINE_MAX` on `@graview/core/history`; `changeInOneLine` on `@graview/core`. The document keys `kinds.<kind>.credential`, `policy.sees[].credential`, `policy.sees[].whileCredential` and `policy.sees[].reachedFrom.credential`, which a build before this one refuses by path; `Principal.credential`, `Policy.credentials`, `Sight.credential`, `Sight.whileCredential`, `SightReachedFrom.credential` and the `SightWhileCredential` type on `@graview/core`; `LinkedViewer.credential`; the `credential` sight condition; the edit `set-credential`; the seat headers `x-graview-credential` and `x-graview-for-credential` on `@graview/ship`'s `SEAT_HEADERS`; and the checker codes `sight-credential-not-a-credential` and `credential-kind-unknown` (errors) and `credential-self-granted` (a warning), none of which fires on a declaration that says none of the new keys. No export moves between entries. A hosted page's first load is 3.6 KB larger, and 3.5 KB larger handed a compiled app. `personIndicator` draws in a 64 by 44 box (`INDICATOR_VIEWBOX` is `0 0 64 44`), 30px tall unless told, and holds two initials at every size, so a host that sized the indicator by the old box, or read one initial from it, reads the new ones; nothing a host passes changes. Ops and stored formats are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.6) · [The full changelog for 0.3.6](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#036)
+
+## 0.3.5
+
+Published December 18, 2026
 
 A hosted page loads the checker only where findings are shown, a role held in a record counts on the page and in the agent's tools, and a record kept here can link a record its host keeps.
 

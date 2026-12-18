@@ -1,0 +1,6 @@
+{
+  "budget": "the offline embed handed a compiled app, as one file",
+  "minified": 9800,
+  "gzipped": 3600,
+  "note": "Raised with the 0.3.6 batch (2026-12-18): a change said in one line with no ids, on the pages face too (#994, #995), a request named by the credential it came in on (#996), and security and reliability fixes. Measured on the batch: 9,755 / 3,586 B over its budget, held to 9,800 / 3,600. Measured at 2,461,955 / 836,786 B against 2,452,200 / 833,200 B."
+}

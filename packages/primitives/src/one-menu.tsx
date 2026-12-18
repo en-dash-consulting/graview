@@ -72,6 +72,9 @@ import { MenuOpenerContext } from "./menu-opener.js";
  * (`useFromTheMark`), and the keyboard goes back to the mark.
  */
 
+/** The person's indicator's height in the bar, in CSS pixels. */
+const INDICATOR_SIZE = 30;
+
 const MENU_CSS = `
 .graview-one-menu{box-sizing:border-box;width:min(340px,calc(100vw - 16px));max-height:min(80vh,640px);overflow:auto;padding:16px;border-radius:14px;border:1px solid var(--graview-edge);background:var(--graview-float);box-shadow:var(--graview-lift-high);color:var(--graview-ink);font-family:var(--graview-font-body,system-ui)}
 .graview-one-menu[hidden]{display:none}
@@ -113,6 +116,7 @@ const MENU_CSS = `
 .graview-one-menu-person{display:grid;gap:4px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--graview-ink) 4%,transparent)}
 .graview-one-menu-person[hidden]{display:none}
 .graview-one-menu-opener{position:relative}
+.graview-one-menu-opener::before{content:"";position:absolute;inset:calc(50% - 22px) 0}
 .graview-one-menu-opener:hover{background:color-mix(in srgb,var(--graview-ink) 7%,transparent)!important}
 .graview-bar-menu-at:has([data-testid=inbox-count],[data-testid=inbox-dot]) .graview-one-menu-opener::after{content:"";position:absolute;top:3px;right:3px;width:8px;height:8px;border-radius:999px;background:var(--graview-accent);box-shadow:0 0 0 2px var(--graview-bar)}`;
 
@@ -433,13 +437,14 @@ export function OneMenu({
         {...(faces
           ? { "data-scene": faces.scene.label, "data-pages": faces.pages.label }
           : {})}
+        // A tool's size on the bar like every other control, the indicator drawn about 30px tall in it; its ::before reaches 44px tall about its middle, and it is wider than 44 already, so a finger finds it.
         style={{ ...toolStyle, padding: "0 3px" }}
       >
         <Indicator
           who={named ? who : ""}
           visitor={visitor}
           picture={menu?.avatar}
-          size={28}
+          size={INDICATOR_SIZE}
           testId="profile-mark"
         />
       </button>
@@ -694,11 +699,12 @@ function MarkIcon({
 }
 
 /**
- * THE PERSON'S INDICATOR (Graview HQ feature:f-one-menu-as-drawn): the
- * Graview symbol, shortened, its top tile holding the person — the host's
- * picture of them, else their initials — and empty for nobody in particular
- * or a visitor not signed in. The same at the bar's top right on every
- * page, whatever the app's nav (`personIndicator`, `@graview/core`).
+ * THE PERSON'S INDICATOR (Graview HQ feature:f-one-menu-as-drawn, shape B
+ * by feature:f-indicator-shape-b): a tile holding the person — the host's
+ * picture of them, else their initials — and a dot under it, the tile empty
+ * for nobody in particular or a visitor not signed in. The same at the bar's
+ * top right on every page, whatever the app's nav (`personIndicator`,
+ * `@graview/core`, which the Graverse page draws too).
  */
 function Indicator({
   who,

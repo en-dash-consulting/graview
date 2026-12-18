@@ -5,6 +5,7 @@ import { actingAs, boundPersonOf, grantsTo, isBounded, isLinkVisitor, isSystem, 
 import type { SeatLens } from "../ops/withheld.js";
 import type { Policy, Principal, Sight } from "./types.js";
 import type { AnySchema } from "../schema/schema.js";
+import { credentialIdOf } from "./conditions/credential.js";
 import { SIGHT_CONDITIONS, SIGHT_CONDITIONS_SAID, type Joined, type SeesOptions } from "./conditions/index.js";
 
 export { mineBy } from "./conditions/mine.js";
@@ -545,7 +546,8 @@ export function servedToSeat(store: object, principal: Principal, seat: Principa
   if (!FIELD_SIGHT.served.has(store) || isSystem(principal)) return false;
   const me = actingAs(principal).id;
   // The seat the store was opened for (`Store`'s own, as `offersTouches` reads it).
-  return me !== undefined && seat !== undefined && !isSystem(seat) && actingAs(seat).id === me && sameRoles(actingAs(seat).roles, actingAs(principal).roles);
+  // The same credential too (`Principal.credential`): a store served to one chat is never another's.
+  return me !== undefined && seat !== undefined && !isSystem(seat) && actingAs(seat).id === me && sameRoles(actingAs(seat).roles, actingAs(principal).roles) && credentialIdOf(seat) === credentialIdOf(principal);
 }
 
 /** `ownLinksJudgedThere` for one seat, against the seat the store was opened for. */

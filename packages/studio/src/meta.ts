@@ -71,9 +71,11 @@ export const kindNode = defineNode("kind", {
     neverArchived: z.boolean().optional(),
     /** Its records say who holds which role in which record (`membership`, Graview HQ feature:f-sights-say-a-control-plane), kept whole as JSON. */
     membership: z.string().optional(),
+    /** Its records are what a request is let in by (`credential: true`, Graview HQ feature:f-principal-names-its-grant). */
+    credential: z.boolean().optional(),
   }),
   label: (node) => node.label,
-  display: { labels: { label: "name", lifecycleField: "lifecycle field", retired: "retired when", people: "stands for the people", neverArchived: "never archived" } },
+  display: { labels: { label: "name", lifecycleField: "lifecycle field", retired: "retired when", people: "stands for the people", neverArchived: "never archived", credential: "what a request is let in by" } },
 });
 
 export const fieldNode = defineNode("field", {
@@ -359,6 +361,9 @@ export const sightNode = defineNode("sight", {
     unlessTests: z.string().optional(),
     /** Only the records they hold a role in (`heldIn`, Graview HQ feature:f-sights-say-a-control-plane), kept whole as JSON. */
     heldIn: z.string().optional(),
+    /** Only the credential the seat came in on (`credential`), and held only while it is seen (`whileCredential`, kept whole as JSON): Graview HQ feature:f-principal-names-its-grant. */
+    credential: z.boolean().optional(),
+    whileCredential: z.string().optional(),
     /** What the policy calls it, what it is for, and the maintainers' notes on it (never told to a model). */
     name: z.string().optional(),
     sightDescription: z.string().optional(),

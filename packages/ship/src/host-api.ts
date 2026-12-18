@@ -1,4 +1,4 @@
-import { askedArguments, isAiRoomAct, isArchived, labelOf, roomsOfferedIn, roomsOpenToPrincipal, type AnyMutationDefinition, type AnySchema, type GraviewApp, type MutationCall, type Operation, type Principal, type Store } from "@graview/core";
+import { askedArguments, isAiRoomAct, isArchived, labelOf, seatKeyOf, roomsOfferedIn, roomsOpenToPrincipal, type AnyMutationDefinition, type AnySchema, type GraviewApp, type MutationCall, type Operation, type Principal, type Store } from "@graview/core";
 import { argumentsNeverShown, mutationToolSchema, type JsonSchema } from "@graview/core/json-schema";
 import { isFrameworkActName, isFrameworkRoom, MESSAGE_KIND } from "@graview/core/rooms";
 import { search } from "@graview/core/search";
@@ -257,8 +257,8 @@ export async function signatureOf(secret: string, body: string, at = Math.floor(
 
 const minted = (prefix: string, bytes = 16): string => `${prefix}_${HEX(crypto.getRandomValues(new Uint8Array(bytes)).buffer)}`;
 
-/** Whose a hook is: the seat that made it, by kind and id (and, for an agent, whom it acts for). */
-const ownerKey = (seat: Principal): string => `${seat.kind}:${seat.id ?? ""}:${seat.onBehalfOf?.id ?? ""}`;
+/** Whose a hook is: the seat that made it, keyed as its sight is (`seatKeyOf`): its kind, id, roles, whom it acts for, the seat bounding it and the credential it came in on. */
+const ownerKey = (seat: Principal): string => seatKeyOf(seat);
 
 /** The seat a hook keeps: what judging a delivery needs, nothing of the request. */
 const ownerOf = (seat: Principal): Principal => ({
@@ -269,6 +269,8 @@ const ownerOf = (seat: Principal): Principal => ({
   ...(seat.onBehalfOf ? { onBehalfOf: seat.onBehalfOf } : {}),
   // A seat bounded by another's sight keeps its bound: every delivery is judged as it would be read.
   ...(seat.boundBy ? { boundBy: seat.boundBy } : {}),
+  // And the record it came in on (`Principal.credential`): a delivery is judged as that credential would read it, and stops when it no longer may.
+  ...(seat.credential !== undefined ? { credential: seat.credential } : {}),
 });
 
 /** A hook as the API says it: never its secret, but on the answer that made it. */

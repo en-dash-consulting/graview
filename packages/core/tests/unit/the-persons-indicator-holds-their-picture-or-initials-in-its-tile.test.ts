@@ -3,10 +3,11 @@ import { describe, expect, it } from "vitest";
 import { INDICATOR_VIEWBOX, personIndicator } from "../../src/index.js";
 
 /**
- * THE PERSON'S INDICATOR (Graview HQ feature:f-one-menu-as-drawn): the
- * Graview symbol, shortened, at the top right of every page, its top tile a
- * mask that holds the person — their picture, else their initials, else
- * nothing for somebody not signed in — and the one opener of their menu.
+ * THE PERSON'S INDICATOR (Graview HQ feature:f-one-menu-as-drawn, drawn as
+ * shape B by feature:f-indicator-shape-b): at the top right of every page, a
+ * tile — taller, less tilted than the logo's — that is a mask holding the
+ * person (their picture, else their initials, else nothing for somebody not
+ * signed in), and a dot under it. Nothing else: no stem, no lower tile.
  */
 const drawn = (markup: string): SVGSVGElement => {
   const at = document.createElement("div");
@@ -15,6 +16,51 @@ const drawn = (markup: string): SVGSVGElement => {
 };
 
 describe("personIndicator", () => {
+  it("is shape B: the tile and the dot in a 64 by 44 box, and nothing else drawn", () => {
+    const svg = drawn(personIndicator({ initials: "NB" }));
+    expect(INDICATOR_VIEWBOX).toBe("0 0 64 44");
+    expect(svg.getAttribute("viewBox")).toBe("0 0 64 44");
+    const outline = svg.querySelector('polygon[data-part="tile"]')!;
+    expect(outline.getAttribute("points")).toBe("8,28 26,8 58,8 40,28");
+    expect(outline.getAttribute("stroke")).toBe("currentColor");
+    expect(Number(outline.getAttribute("stroke-width"))).toBeCloseTo(2.6, 1);
+    expect(outline.getAttribute("stroke-linejoin")).toBe("round");
+    expect(outline.getAttribute("fill")).toBe("none");
+    // The mask is the same tile.
+    expect(svg.querySelector("clipPath polygon")!.getAttribute("points")).toBe("8,28 26,8 58,8 40,28");
+    const dots = svg.querySelectorAll("circle");
+    expect(dots.length).toBe(1);
+    expect([dots[0]!.getAttribute("cx"), dots[0]!.getAttribute("cy"), dots[0]!.getAttribute("r")]).toEqual(["35", "37", "3.2"]);
+    expect(dots[0]!.getAttribute("fill")).toBe("currentColor");
+    // No stem, no lower tile: no path and no line anywhere, and the only polygons are the tile (its fill, its outline, its mask).
+    expect(svg.querySelectorAll("path, line, polyline").length).toBe(0);
+    for (const polygon of svg.querySelectorAll("polygon")) expect(polygon.getAttribute("points")).toBe("8,28 26,8 58,8 40,28");
+  });
+
+  it("holds the initials centered in the tile, bold, on a faint fill of the ink", () => {
+    const svg = drawn(personIndicator({ initials: "NB", size: 30 }));
+    const text = svg.querySelector("text")!;
+    expect(text.textContent).toBe("NB");
+    expect(text.getAttribute("font-weight")).toBe("700");
+    expect(text.getAttribute("text-anchor")).toBe("middle");
+    // The tile's center: halfway between its top (8) and bottom (28), and between its corners' x (8..58).
+    expect([text.getAttribute("x"), text.getAttribute("y")]).toEqual(["33", "18"]);
+    expect(text.getAttribute("clip-path")).toBe(`url(#${svg.querySelector("clipPath")!.id})`);
+    const fill = svg.querySelector('polygon[data-part="fill"]')!;
+    expect(fill.getAttribute("style")).toContain("currentColor 14%");
+  });
+
+  it("covers the tile with the picture, cut to the tile's shape", () => {
+    const svg = drawn(personIndicator({ picture: "/people/nb.jpg", initials: "NB", id: "nb" }));
+    const image = svg.querySelector("image")!;
+    expect(image.getAttribute("preserveAspectRatio")).toBe("xMidYMid slice");
+    expect([image.getAttribute("x"), image.getAttribute("y"), image.getAttribute("width"), image.getAttribute("height")]).toEqual(["8", "8", "50", "20"]);
+    expect(image.getAttribute("clip-path")).toBe("url(#nb)");
+    // The outline over the picture, so the picture never covers the tile's edge.
+    const outline = svg.querySelector('polygon[data-part="tile"]')!;
+    expect(image.compareDocumentPosition(outline) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("draws the picture in the tile, clipped by the tile's own mask named by the id given", () => {
     const svg = drawn(personIndicator({ picture: "/people/ada.jpg", initials: "AO", id: "ada-tile" }));
     const image = svg.querySelector("image")!;
@@ -22,18 +68,19 @@ describe("personIndicator", () => {
     expect(image.getAttribute("clip-path")).toBe("url(#ada-tile)");
     expect(svg.querySelector("clipPath")!.id).toBe("ada-tile");
     // The picture over the initials: where it loads it covers them, where it is refused they still say the person.
-    expect(svg.querySelector("text")!.textContent).toBe("A");
+    expect(svg.querySelector("text")!.textContent).toBe("AO");
     expect(svg.querySelector("text")!.compareDocumentPosition(image) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(svg.getAttribute("viewBox")).toBe(INDICATOR_VIEWBOX);
   });
 
-  it("draws the initials where there is no picture, at most two, in capitals, and one, larger, at a bar's size", () => {
+  it("draws the initials where there is no picture, at most two, in capitals, at any size, and one letter larger", () => {
     const large = drawn(personIndicator({ initials: "ada", size: 48 }));
     expect(large.querySelector("image")).toBeNull();
     expect(large.querySelector("text")!.textContent).toBe("AD");
-    const small = drawn(personIndicator({ initials: "ada", size: 28 }));
-    expect(small.querySelector("text")!.textContent).toBe("A");
-    expect(Number(small.querySelector("text")!.getAttribute("font-size"))).toBeGreaterThan(Number(large.querySelector("text")!.getAttribute("font-size")));
+    const small = drawn(personIndicator({ initials: "ada", size: 30 }));
+    expect(small.querySelector("text")!.textContent).toBe("AD");
+    const one = drawn(personIndicator({ initials: "a", size: 30 }));
+    expect(Number(one.querySelector("text")!.getAttribute("font-size"))).toBeGreaterThan(Number(small.querySelector("text")!.getAttribute("font-size")));
   });
 
   it("leaves the tile empty for nobody in particular", () => {
@@ -58,7 +105,8 @@ describe("personIndicator", () => {
     expect(svg.getAttribute("aria-label")).toBe('<b>"x"</b>');
   });
 
-  it("is as tall as asked, its width in the shortened symbol's proportion", () => {
+  it("is about 30 pixels tall unless asked, its width in the tile's box's proportion", () => {
+    expect(Number(drawn(personIndicator()).getAttribute("height"))).toBe(30);
     const svg = drawn(personIndicator({ size: 63 }));
     const [, , w, h] = INDICATOR_VIEWBOX.split(" ").map(Number) as [number, number, number, number];
     expect(Number(svg.getAttribute("height"))).toBe(63);

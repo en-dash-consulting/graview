@@ -29,6 +29,8 @@ const KEYS = {
   reachedFrom: "reached-from",
   mine: "mine",
   heldIn: "held-in",
+  credential: "credential",
+  whileCredential: "credential",
   fields: "which fields: the record is shown, in part",
   hide: "which fields: the record is shown, in part",
   owner: "whom it binds: the owner is a seat it names, or not",
@@ -46,6 +48,8 @@ const carrying: { readonly [K in keyof typeof KEYS]?: Partial<Sight> } = {
   reachedFrom: { reachedFrom: { kind: "support-grant", relation: "supportFor", seenBy: ["live-support"] } },
   mine: { mine: "assignee" },
   heldIn: { heldIn: { through: "workspace", as: ["admin"] } },
+  credential: { credential: true },
+  whileCredential: { whileCredential: { kind: "agent-grant", seenBy: ["live-grant"] } },
 };
 const SAMPLES: Record<SightConditionName, readonly Partial<Sight>[]> = {
   field: [{ where: { field: "status", is: ["open"] } }, { unless: [{ field: "revokedAt", empty: false }] }],
@@ -55,6 +59,7 @@ const SAMPLES: Record<SightConditionName, readonly Partial<Sight>[]> = {
   mine: [carrying.mine!],
   "via-own": [carrying.own!, carrying.via!],
   "held-in": [carrying.heldIn!, { heldIn: {} }],
+  credential: [carrying.credential!, carrying.whileCredential!],
 };
 const sight = (part: Partial<Sight>): Sight => ({ roles: ["staff"], kinds: ["grant"], ...part });
 

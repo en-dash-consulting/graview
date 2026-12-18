@@ -56,6 +56,20 @@ export interface Principal extends Author {
    * `leftOut` (`@graview/core/seat`), yes or no.
    */
   readonly boundBy?: Principal;
+  /**
+   * THE RECORD THIS REQUEST WAS LET IN BY (Graview HQ
+   * feature:f-principal-names-its-grant): a chat's grant, a token, a paired
+   * device — the one record, of a kind the policy holds as a credential
+   * (`Policy.credentials`), that the host authenticated the request with.
+   * Which principal a request is stays the host's; the store only reads the
+   * id it is handed. A sight asks of it with `credential`,
+   * `reachedFrom.credential` and `whileCredential`, so two chats of one
+   * person are two seats, each shown what its own credential reaches. A
+   * seat that names none, or names a record that is not a live credential,
+   * is shown nothing by them. An agent acting for a seat reads that seat's
+   * alone, never one of its own. Never kept on an op the seat writes.
+   */
+  readonly credential?: string;
 }
 
 /**
@@ -239,6 +253,25 @@ export interface Sight {
    */
   readonly heldIn?: HeldIn;
   /**
+   * ONLY THE SEAT'S OWN CREDENTIAL (Graview HQ
+   * feature:f-principal-names-its-grant): the one record the request was
+   * let in by (`Principal.credential`), and no other record of its kind —
+   * a chat sees its own grant, never another grant of the same person. A
+   * seat that names no credential is shown nothing by it.
+   */
+  readonly credential?: true;
+  /**
+   * ONLY WHILE THE SEAT'S CREDENTIAL IS SEEN (Graview HQ
+   * feature:f-principal-names-its-grant): the sight holds while the record
+   * the request was let in by is a record of `kind`, not set aside, that
+   * the seat sees — by one of the sights `seenBy` names, or by any sight.
+   * How a role given for one grant (an all-apps chat's) is taken away the
+   * moment the grant is revoked or runs out, on every surface, though no
+   * record the sight shows was touched. A seat that names no credential is
+   * shown nothing by it.
+   */
+  readonly whileCredential?: SightWhileCredential;
+  /**
    * ONLY THESE FIELDS of the records it shows (Roadmap f-field-sight): an
    * allow list, so a field added tomorrow is kept from these roles until a
    * sight shows it. Absent, every field.
@@ -321,6 +354,14 @@ export interface SightReachedFrom {
   readonly kind: string;
   readonly relation: string;
   readonly seenBy?: readonly string[];
+  /** Only the seat's own credential counts as what reaches the record (`Principal.credential`, Graview HQ feature:f-principal-names-its-grant). */
+  readonly credential?: true;
+}
+
+/** A sight's `whileCredential`: the kind the seat's credential must be, and the sights (by `name`) that must show it; any sight when unsaid. */
+export interface SightWhileCredential {
+  readonly kind: string;
+  readonly seenBy?: readonly string[];
 }
 
 export interface Policy {
@@ -343,6 +384,14 @@ export interface Policy {
    * says it on each such kind (`membership`), and the compile gathers it here.
    */
   readonly memberships?: readonly Membership[];
+  /**
+   * THE KINDS A HOST MAY NAME AS THE RECORD A REQUEST WAS LET IN BY
+   * (`Principal.credential`, Graview HQ feature:f-principal-names-its-grant):
+   * a chat's grant, a token. A credential of any other kind is none. A
+   * document says it on each such kind (`credential: true`), and the
+   * compile gathers it here.
+   */
+  readonly credentials?: readonly string[];
 }
 
 /** Why an action is not available, in terms someone can act on. */

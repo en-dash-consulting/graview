@@ -87,7 +87,8 @@ describe("the embed's bundle budget", () => {
     // 425_000 with the 0.3.2 batch (2026-12-17): sights that end at a time, a sight that may keep a field its kind requires, a long list measured again when its text size changes, and security and reliability fixes, over the 415_000 line before it.
     // A byte ceiling like the budget's own: a pull request that is not a batch warns of it (`GRAVIEW_BUDGET=warn`), and the batch, main and Nightly fail on it.
     // 434_000 with the 0.3.4 batch (2026-12-17): kinds a host keeps, read live as the person asking, a role held in one record, follows naming the sights that count, a record seen through one that names it, and security and reliability fixes, measured at 432_558, over the 427_000 line before it.
-    if (budgetMode() === "fail") expect(form.minified).toBeLessThan(434_000);
+    // 436_500 with the 0.3.6 batch (2026-12-18): a change said in one line everywhere, a request named by the credential it came in on, the person's indicator a tile and a dot, and security and reliability fixes, measured at 435_796, over the 434_000 line before it.
+    if (budgetMode() === "fail") expect(form.minified).toBeLessThan(436_500);
     expect(form.minified).toBeLessThan(pages.minified * 0.6);
   }, 60_000);
 
