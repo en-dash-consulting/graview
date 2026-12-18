@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { describe, expect, it } from "vitest";
 import { documentJsonSchema, documentSchemaUrl } from "../../src/cli/document-schema.js";
-import { readDocument } from "../../src/document/compile.js";
+import { readDocument } from "../../src/document/read.js";
 import { isGraviewTemplate } from "../../src/document/graview-template.js";
 
 /**

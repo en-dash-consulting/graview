@@ -14,7 +14,8 @@ import { exprTypeFindings } from "./expr-type-findings.js";
 import { brandFindings } from "./brand-check.js";
 import { formatFindings } from "./format-findings.js";
 import { frameworkPath, inDocumentText } from "./framework-path.js";
-import { compileDocumentWithoutCheck, inDocumentWords, markedFor, readByName, type CompiledDocument, type CompileOptions, type RefusedDocument } from "./compile.js";
+import { compileJudged, inDocumentWords, markedFor, readByName, type CompiledDocument, type CompileOptions, type RefusedDocument } from "./compile.js";
+import { judgeDocument } from "./judge.js";
 import { hasErrors, type Finding } from "./findings.js";
 import { itemsOfDocument, viewBraces, viewKeys } from "./views.js";
 import { viewItemShapeFindings } from "./view-items-shape.js";
@@ -40,7 +41,8 @@ import { hostUseFindings } from "../host/findings.js";
  * it is handed, and what `graview check` says of one.
  */
 export function compileDocument(raw: unknown, options: CompileOptions = {}): CompiledDocument | RefusedDocument {
-  const compiled = compileDocumentWithoutCheck(raw, options);
+  // What its author is told is judged with its own sentences (`judge.ts`): a refusal says both, and a page's compile reaches neither.
+  const compiled = compileJudged(raw, options, judgeDocument);
   const farCheck = options.resolveFarApp ? { resolveFarApp: options.resolveFarApp } : {};
   if (!compiled.ok) {
     // A range and the other end of a link are judged here too (FR-114, FR-115), so a refusal says all of what is wrong.
