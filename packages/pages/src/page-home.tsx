@@ -1,4 +1,4 @@
-import { counted as countOf, isCurrent, isWithheld, numberAsRead, type AnySchema, type Operation, type Violation } from "@graview/core";
+import { changeInOneLine, counted as countOf, isCurrent, isWithheld, numberAsRead, type AnySchema, type Operation, type Violation } from "@graview/core";
 import { PageOfItsOwn, bleeds, bleedsFull, HomeFallsBack, type ViewProps } from "@graview/react/provider";
 import { useCallback, useState, type ComponentType } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -342,7 +342,7 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
             <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gap: 6 }}>
               {recent.map((op) => (
                 <li key={op.id} style={quiet} data-testid="recently-row">
-                  <span style={{ color: "var(--graview-ink)" }}>{op.intent}</span> — {whoDid(op, principal, { graph: store.graph as never, schema: store.schema, ...(context.seats ? { seats: context.seats } : {}), ...(context.people ? { people: context.people } : {}) })}
+                  <span style={{ color: "var(--graview-ink)" }}>{changeInOneLine(store, op.intent, [op])}</span> — {whoDid(op, principal, { graph: store.graph as never, schema: store.schema, ...(context.seats ? { seats: context.seats } : {}), ...(context.people ? { people: context.people } : {}) })}
                 </li>
               ))}
             </ul>

@@ -1,4 +1,4 @@
-import { isArchived, isLeftAlone, isWithheld, labelOf, nounOf, type AnySchema, type Place, type Principal, type Violation } from "@graview/core";
+import { changeInOneLine, isArchived, isLeftAlone, isWithheld, labelOf, nounOf, type AnySchema, type Place, type Principal, type Violation } from "@graview/core";
 import { describeNode, keptInStepWith } from "@graview/core/words";
 import { lineageWords } from "@graview/core/provenance";
 import { DefaultViewElsewhere, RecordInteractionsDoor, EditableValue, Files, NotifyButton, pageSays, ROVING_ITEM, useLined, useRoving } from "@graview/primitives/pages";
@@ -441,7 +441,7 @@ export function DefaultRecordPage<S extends AnySchema>({ context }: { context: P
           <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gap: 6 }}>
             {history.map((op) => (
               <li key={op.id} style={quiet}>
-                <span style={{ color: "var(--graview-ink)" }}>{op.intent}</span>
+                <span style={{ color: "var(--graview-ink)" }}>{changeInOneLine(store, op.intent, [op])}</span>
                 {/* What it was based on, when its maker said (FR-172). */}
                 {op.lineage ? <span data-graview-lineage=""> · {lineageWords(op.lineage)}</span> : null} — {whoDid(op, principal, { graph: store.graph as never, schema: store.schema, ...(context.seats ? { seats: context.seats } : {}), ...(context.people ? { people: context.people } : {}) })}
               </li>
