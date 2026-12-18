@@ -262,6 +262,7 @@ export {
   NO_SEAT,
   MOST_BOUNDS,
   unbounded,
+  OFFERED,
   permits,
   permittedMutations,
   proposes,
@@ -379,6 +380,7 @@ export { boundPeopleFor, hidesFrom, seatKeyOf, toldTouches, logSeenBy, namedAuth
 export { touchesSaid, valuesSaid } from "./touches-said.js";
 // Asked by a page and a guest without the seat's judging (`served-touches.ts`).
 export { markServed, offersTouches, servedLeftOut } from "./served-touches.js";
+export type { ServedHeld } from "./served-touches.js";
 export { onPublish, PUBLISH, readsPublished, type Publishing } from "./publish.js";
 // Notify me (Roadmap f-notify-subscriptions): what a subscription is, and the store a page keeps them in; the matcher and their words are `@graview/core/subscriptions`.
 export { keptSubscription, memorySubscriptions, subscriberOf, subscriptionId } from "./subscription-shape.js";

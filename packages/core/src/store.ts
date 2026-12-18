@@ -6,7 +6,7 @@ import { talkOfSchema } from "./rooms/kind.js";
 import type { TalkOptions, TalkSwitch } from "./rooms/talk-shape.js";
 import { judgedOnTouches } from "./graph/touched.js";
 import { everBound, hidesFrom, readingOf, seatLens, seenBy, seesEveryRecord, seesId, SERVED_GRAPHS, toldTouches, type SeenOptions } from "./seen.js";
-import { offersTouches, servedLike, servedTold, TOLD_TO, UNSEATED } from "./served-touches.js";
+import { offersTouches, servedHeld, servedLike, servedTold, TOLD_TO, UNSEATED } from "./served-touches.js";
 import { dayZoneFor, isoToday, localeFor } from "./days.js";
 import type { IntelligenceProviderDeclaration } from "./app.js";
 import { Graph, GraphError, MissingRecordError } from "./graph/graph.js";
@@ -54,7 +54,7 @@ import { MOST_PROPOSED, PROPOSE_CHANGES, proposeChangesMutation } from "./mutati
 import { namesUnseen, redact } from "./ops/withheld.js";
 import { writersBehind } from "./ops/writers.js";
 import { nounOf, withArticle } from "./schema/define-node.js";
-import { behind, clockOptions, FIELD_SIGHT, fieldsJudged, holdsOwner, mayKeepField, partialSight, readsSightClock, recordsOf, sees, sightReaches, type SightClock } from "./permissions/sight.js";
+import { behind, FIELD_SIGHT, fieldsJudged, holdsOwner, mayKeepField, partialSight, readsSightClock, recordsOf, sees, servedToSeat, sightOptions, sightReaches, type SightClock } from "./permissions/sight.js";
 import { nextFlipOf } from "./permissions/conditions/time.js";
 import { PermissionDeniedError, type HeldIn, type Policy, type Principal, type Refusal } from "./permissions/types.js";
 import { holdsIn } from "./permissions/conditions/held-in.js";
@@ -1017,6 +1017,8 @@ export class Store<S extends AnySchema> {
     // Whom each seat was ever bound to, so who touched a record is said as the person by whatever reads the graph (`personSaidFor`).
     this.graph.everBound = () => everBound(this as never);
     this.graph.servedTold = () => servedTold(this);
+    // What its server said its own seat holds where the page holds no membership to read, for that seat alone (Graview HQ feature:f-held-in-everywhere-it-is-judged).
+    this.graph.heldServed = (principal) => (servedToSeat(this, principal) ? servedHeld(this) : undefined);
 
     /*
      * A HYDRATED STORE COUNTS ON FROM WHERE THE LOG LEFT OFF.
@@ -1637,7 +1639,9 @@ export class Store<S extends AnySchema> {
       for (const node of far) {
         const edit = editMutationName(node.kind);
         const own = this.mutations.get(edit);
-        const verdict = own ? this.permits({ name: edit, args: { [own.subject?.arg ?? "id"]: node.id } }, principal) : permits(this.policy, principal, edit, node.kind, editVia(this.schema, all, node.kind), node.id, this.words);
+        // With no edit of its own, judged by the acts that write it — and a grant held in a record on the record itself, as the store reads it.
+        const held = (heldIn: HeldIn): boolean => holdsIn(this.policy, principal, heldIn, node, this.graph as never, this.modules.disabledKinds);
+        const verdict = own ? this.permits({ name: edit, args: { [own.subject?.arg ?? "id"]: node.id } }, principal) : permits(this.policy, principal, edit, node.kind, editVia(this.schema, all, node.kind), node.id, this.words, undefined, undefined, undefined, held);
         if (verdict.ok) continue;
         const title = this.words.act?.(mutation.name) ?? mutation.name;
         const label = (this.labels ??= new LabelIndex(this.graph)).labelOf(node.id) ?? node.id;
@@ -1692,11 +1696,12 @@ export class Store<S extends AnySchema> {
    */
   private holdsAcross(principal: Principal, heldIn: HeldIn, subject: { readonly id: string; readonly kind: string }, mutation: AnyMutationDefinition<S>, call: MutationCall): boolean {
     const graph = this.graph as never;
-    if (!holdsIn(this.policy, principal, heldIn, subject, graph)) return false;
+    const off = this.modules.disabledKinds;
+    if (!holdsIn(this.policy, principal, heldIn, subject, graph, off)) return false;
     const itself: HeldIn = { ...(heldIn.as !== undefined ? { as: heldIn.as } : {}), ...(heldIn.by !== undefined ? { by: heldIn.by } : {}) };
     for (const id of this.namedIn(call, false)) {
       const other = this.graph.getNode(id);
-      if (other && id !== subject.id && other.kind === subject.kind && !holdsIn(this.policy, principal, heldIn, other, graph)) return false;
+      if (other && id !== subject.id && other.kind === subject.kind && !holdsIn(this.policy, principal, heldIn, other, graph, off)) return false;
     }
     if (heldIn.through === undefined) return true;
     let primitives: readonly Primitive[];
@@ -1709,7 +1714,7 @@ export class Store<S extends AnySchema> {
     for (const one of primitives) {
       if (one.op !== "add-edge" || one.edge.kind !== heldIn.through || one.edge.from !== subject.id) continue;
       const far = this.graph.getNode(one.edge.to);
-      if (!far || !holdsIn(this.policy, principal, itself, far, graph)) return false;
+      if (!far || !holdsIn(this.policy, principal, itself, far, graph, off)) return false;
     }
     return true;
   }
@@ -3675,7 +3680,7 @@ export class Store<S extends AnySchema> {
     if (!hidesFrom(this, author)) return true;
     if (this.modules.disabledKinds.has(person.kind) && !isSystem(author)) return false;
     // A person not made yet is judged as the seat's own: the seat bound to it, as it will be.
-    return this.graph.has(person.id) ? seesId(this, author)(person.id) : sees(this.policy, asBoundTo(author, person.id), person, { out: () => [], in: () => [] }, { records: recordsOf(this.log), judged: fieldsJudged(this), ...clockOptions(this) });
+    return this.graph.has(person.id) ? seesId(this, author)(person.id) : sees(this.policy, asBoundTo(author, person.id), person, { out: () => [], in: () => [] }, { records: recordsOf(this.log), judged: fieldsJudged(this), ...sightOptions(this) });
   }
 
   /**

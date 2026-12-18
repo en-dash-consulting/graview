@@ -20,6 +20,7 @@ import {
   type FieldRevision,
   type GraviewApp,
   type MutationCall,
+  type ServedHeld,
   type Operation,
   type Presence,
   type PresenceChannel,
@@ -111,6 +112,8 @@ export interface RemoteState {
    * server before it. A record that is not the seat's is never named.
    */
   readonly own?: readonly string[];
+  /** The roles this seat holds in the records served, where its page cannot read the memberships they are held by (`heldServedTo`): absent where the app reads none, or from a server before it. Read on the page as `servedHeld`. */
+  readonly heldRoles?: readonly ServedHeld[];
   /** The seat's own mark on the ids it mints (`Store.seatMarkOf`), so the ids this page mints are the ones its host makes; absent for nobody, or from a server before it. */
   readonly mark?: string;
   /** Something this seat alone would see was left out of what it is served, its sight bounded by another's (`Principal.boundBy`); absent where nothing was. Read on the page as `servedLeftOut`. */
@@ -742,7 +745,7 @@ async function opening<S extends AnySchema>(
     ...(options.storeOptions ?? {}),
   });
   // Made from what its seat is served: never read as the host's own store, whoever it was given; told the four as its server says (`offersTouches`), and which records are its own where it says (`servedOwn`).
-  markServed(store, state.toldTouches, state.own, state.leftOut === true);
+  markServed(store, state.toldTouches, state.own, state.leftOut === true, state.heldRoles);
   /*
    * What the host served this seat is what it may see: a sight that hides a
    * field was judged there (Roadmap f-field-sight). THIS store shows what it
@@ -895,8 +898,8 @@ async function opening<S extends AnySchema>(
    * again.
    */
   /** What the host says of the stops this page's log does not hold: for its tray, its bell and its way back. */
-  const hearStops = (said: Pick<RemoteState, "stops" | "stoppedKinds" | "toldTouches" | "own" | "leftOut">): void => {
-    if (typeof said.toldTouches === "boolean") markServed(store, said.toldTouches, said.own, said.leftOut === true);
+  const hearStops = (said: Pick<RemoteState, "stops" | "stoppedKinds" | "toldTouches" | "own" | "leftOut" | "heldRoles">): void => {
+    if (typeof said.toldTouches === "boolean") markServed(store, said.toldTouches, said.own, said.leftOut === true, said.heldRoles);
     const stops = said.stops ?? [];
     const kinds = said.stoppedKinds ?? [];
     if (stops.length === 0 && kinds.length === 0 && !store.stopsServed) return;
@@ -966,7 +969,7 @@ async function opening<S extends AnySchema>(
 
   const since = async (seq: number): Promise<Operation[]> => {
     const response = await reach(`${options.url}/graview/since?seq=${cursorAt(seq)}&opFormat=${FORMATS.op}`, { headers });
-    const answer = (await response.json()) as { ops?: Operation[]; version?: number; build?: string; reset?: boolean; stops?: RemoteState["stops"]; stoppedKinds?: RemoteState["stoppedKinds"]; toldTouches?: boolean; own?: readonly string[]; leftOut?: true };
+    const answer = (await response.json()) as { ops?: Operation[]; version?: number; build?: string; reset?: boolean; stops?: RemoteState["stops"]; stoppedKinds?: RemoteState["stoppedKinds"]; toldTouches?: boolean; own?: readonly string[]; heldRoles?: readonly ServedHeld[]; leftOut?: true };
     if (moved(answer)) return [];
     // Said on an answer that brings ops: one with none says nothing of stops, and what was said stands.
     if ((answer.ops?.length ?? 0) > 0) hearStops(answer);
@@ -1266,7 +1269,7 @@ async function opening<S extends AnySchema>(
         return;
       }
       case "ops":
-        if (typeof message.toldTouches === "boolean") markServed(store, message.toldTouches, message.own, message.leftOut === true);
+        if (typeof message.toldTouches === "boolean") markServed(store, message.toldTouches, message.own, message.leftOut === true, message.heldRoles);
         land(message.ops ?? []);
         return;
       case "ack": {

@@ -12,7 +12,7 @@ import { labelOf } from "./schema/define-node.js";
 import { actingAs, grantsTo, isBounded, NO_SEAT, isLinkVisitor, isSystem, meOf, profileOf, seatedIn, seatPersonOf, seatsOf, visitorAskerOf } from "./permissions/policy.js";
 import { PERSON_SEAT } from "./graph/archived.js";
 import { seatsKept, unseated } from "./binding-served.js";
-import { clockOptions, FIELD_SIGHT, fieldsJudged, linksJudgedEach, movedElsewhere, partialSight, readsSightClock, recordsOf, scopedSight, sees, sightReaches, type Judged, type Records } from "./permissions/sight.js";
+import { FIELD_SIGHT, fieldsJudged, linksJudgedEach, movedElsewhere, partialSight, readsSightClock, recordsOf, scopedSight, sees, sightOptions, sightReaches, type Judged, type Records } from "./permissions/sight.js";
 import type { Principal } from "./permissions/types.js";
 import { diffSnapshots } from "./graph/diff.js";
 import { isTouchedField, judgedOnTouches, TOUCHED_FIELDS } from "./graph/touched.js";
@@ -169,7 +169,7 @@ export function seesId(store: Judged, asked: Principal): (id: string) => boolean
     // The seat as it is bound now, read as each id is asked: a view held across a binding, or its undo, judges as the seat is (`seatedIn`).
     const principal = seatedIn(store.graph, asked);
     const records = recordsOf(store.log);
-    const clock = clockOptions(store);
+    const clock = sightOptions(store);
     const node = store.graph.getNode(id);
     if (node) return !off.has(node.kind) && sees(store.policy, principal, node, store.graph, { records, judged: fieldsJudged(store), linksJudged: linksJudgedEach(store, principal), ...clock });
     const kind = records.kindOf(id) ?? unplaced(store, records, id);
@@ -224,7 +224,7 @@ function pinnedSight(store: Judged, asked: Principal, judged: Map<string, boolea
   const records = recordsOf(store.log);
   const linksJudged = linksJudgedEach(store, principal);
   // The sight clock as it stands now, taken once with the rest: a pinned reading is of one moment.
-  const clock = clockOptions(store);
+  const clock = sightOptions(store);
   return (id) => {
     const held = judged.get(id);
     if (held !== undefined) return held;

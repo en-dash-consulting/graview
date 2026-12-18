@@ -54,10 +54,28 @@ export function offersTouches(store: object): boolean {
 /** What `offersTouches` answered of a store, while its log is as long and ends on the same op. */
 const OFFERED = new WeakMap<object, { readonly length: number; readonly last: string | undefined; readonly told: boolean }>();
 
+/**
+ * ONE ROLE A SEAT HOLDS IN A RECORD, AS ITS HOST READ IT (`heldServedTo`,
+ * Graview HQ feature:f-held-in-everywhere-it-is-judged): in a record it is
+ * served (`of`), or — with `through` — in the one record that served
+ * record's relation of that name names, where that one is not served; the
+ * membership kind it is held by, and the role (`""` for a membership that
+ * holds none). Said where the page cannot read the membership itself, and
+ * never naming it, nor a record the seat is not served.
+ */
+export interface ServedHeld {
+  readonly of: string;
+  readonly through?: string;
+  readonly kind: string;
+  readonly role: string;
+}
+
 /** What a store's server said of the seat it was made for (`markServed`). */
 interface ServedMark {
   readonly told?: boolean;
   readonly own?: ReadonlySet<string>;
+  /** The roles its seat holds in the records it was served, where the page cannot read them (`heldServedTo`). */
+  readonly held?: readonly ServedHeld[];
   /** Whether its server said something the seat alone would see was left out of what it served (`leftOut`). */
   readonly leftOut?: boolean;
 }
@@ -78,6 +96,14 @@ export const servedTold = (store: object): boolean | undefined => markOf(store)?
 export const servedOwn = (store: object): ReadonlySet<string> | undefined => markOf(store)?.own;
 
 /**
+ * THE ROLES A STORE'S SERVER SAID ITS SEAT HOLDS IN THE RECORDS IT SERVED,
+ * where its page cannot read the memberships they are held by (`markServed`'s
+ * `held`): undefined where it said nothing, or it is no served store.
+ * Read only for the seat it was served to (`servedToSeat`).
+ */
+export const servedHeld = (store: object): readonly ServedHeld[] | undefined => markOf(store)?.held;
+
+/**
  * WHETHER A STORE'S SERVER SAID SOMETHING WAS LEFT OUT (Graview HQ
  * feature:f-seat-bounded-by-another-seat): the store holds what a seat
  * bounded by another's sight is served (`Principal.boundBy`), and the seat
@@ -93,11 +119,15 @@ export const servedLeftOut = (store: object): boolean => markOf(store)?.leftOut 
  * that seat is told a record's four (`toldTouches`), is what it answers;
  * `own`, where its server said which of the records it served are the
  * seat's own, is what a field sight that reads the seat's links reads
- * (`servedOwn`). Said once, `own` stands until it is said again.
+ * (`servedOwn`). Said once, `own` stands until it is said again; so does
+ * `held`, the roles its seat holds in the records it served where the page
+ * cannot read the memberships (`servedHeld`).
  */
-export function markServed<T extends object>(store: T, told?: boolean, own?: Iterable<string>, leftOut?: boolean): T {
-  const held = own !== undefined ? new Set(own) : markOf(store)?.own;
-  const mark: ServedMark = { ...(typeof told === "boolean" ? { told } : {}), ...(held !== undefined ? { own: held } : {}), ...(leftOut === true ? { leftOut } : {}) };
+export function markServed<T extends object>(store: T, told?: boolean, own?: Iterable<string>, leftOut?: boolean, held?: readonly ServedHeld[]): T {
+  const ownHeld = own !== undefined ? new Set(own) : markOf(store)?.own;
+  // Said once, as `own` is; only entries of the shape a server says are kept.
+  const roles = Array.isArray(held) ? held.filter((one) => typeof one?.of === "string" && typeof one.kind === "string" && typeof one.role === "string" && (one.through === undefined || typeof one.through === "string")) : markOf(store)?.held;
+  const mark: ServedMark = { ...(typeof told === "boolean" ? { told } : {}), ...(ownHeld !== undefined ? { own: ownHeld } : {}), ...(leftOut === true ? { leftOut } : {}), ...(roles !== undefined ? { held: roles } : {}) };
   Object.defineProperty(store, SERVED_STORE, { value: mark, enumerable: false, configurable: true, writable: false });
   return store;
 }

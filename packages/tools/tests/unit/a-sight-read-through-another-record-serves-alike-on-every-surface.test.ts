@@ -2,7 +2,7 @@ import { findLinkedRecords, readLinkedRecord } from "@graview/core/linked";
 import { logSeenBy, redact, seatLens, seenBy, Store, type AnySchema, type Operation } from "@graview/core";
 import { liveProtocol, type LivePeer, type LiveServerMessage } from "@graview/ship";
 import { describe, expect, it } from "vitest";
-import { reachedHere, reachedPolicy, reachedWorld, REACHED_KINDS, REACHED_SCHEMA, T0, type ReachedWorld } from "../../../core/tests/support/worlds/reached.js";
+import { reachedHere, reachedModules, reachedPolicy, reachedWorld, REACHED_KINDS, REACHED_SCHEMA, T0, type ReachedWorld } from "../../../core/tests/support/worlds/reached.js";
 import { createToolRuntime } from "../../src/index.js";
 
 /**
@@ -16,6 +16,9 @@ import { createToolRuntime } from "../../src/index.js";
  * live wire hold exactly the records the oracle says; at the end, the
  * agent's `get_node` and `search_graph`, and another app's linked read and
  * find, answer the same. Nothing is served that the rule does not show.
+ * In a third of the worlds a module is off: its kind is seen by nobody,
+ * and lends no sight to a record that follows it or is reached from it
+ * (Graview HQ feature:f-sight-sharp-edges-after-0-3-4).
  */
 const WORLDS = 1000;
 
@@ -56,7 +59,7 @@ const sorted = (ids: Iterable<string>) => [...ids].sort();
 
 async function walk(w: ReachedWorld): Promise<string | undefined> {
   const clock = { wall: T0 };
-  const store = new Store<AnySchema>({ schema: REACHED_SCHEMA, policy: reachedPolicy(w), sightClock: () => clock.wall });
+  const store = new Store<AnySchema>({ schema: REACHED_SCHEMA, policy: reachedPolicy(w), sightClock: () => clock.wall, ...reachedModules(w) });
   const page = await pageOn(store, w.viewer);
   const records = new Map<string, Held>();
   const links = new Map<string, { id: string; kind: string; from: string; to: string }>();
@@ -137,10 +140,12 @@ describe("a sight read through another record serves alike on every surface", ()
     const wrong: string[] = [];
     let reached = 0;
     let named = 0;
+    let off = 0;
     for (let seed = 1; seed <= WORLDS && wrong.length < 5; seed++) {
       const w = reachedWorld(seed);
       if (w.sights.some((sight) => sight.reachedFrom !== undefined)) reached++;
       if (w.sights.some((sight) => typeof sight.follows === "object")) named++;
+      if (w.off.length > 0) off++;
       const answer = await walk(w);
       if (answer) wrong.push(answer);
     }
@@ -148,5 +153,6 @@ describe("a sight read through another record serves alike on every surface", ()
     // The worlds reach what they are for: many read a sight through a record that names theirs, and many follow by name.
     expect(reached).toBeGreaterThan(WORLDS / 4);
     expect(named).toBeGreaterThan(WORLDS / 10);
+    expect(off).toBeGreaterThan(WORLDS / 4);
   }, 600_000);
 });

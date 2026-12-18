@@ -48,7 +48,15 @@ export interface HeldWorld {
   /** The account a world's records count as the seat's own: its id, or the person an agent acts for. */
   readonly account: string;
   readonly ops: readonly Operation[];
+  /** The kinds a module the workspace has off keeps (Graview HQ feature:f-sight-sharp-edges-after-0-3-4): seen by no seat, holding no role and lending no sight. */
+  readonly off: readonly string[];
 }
+
+/** A module a kind for each kind a world may turn off, and the world's off: what a store is opened with. */
+export const heldModules = (w: Pick<HeldWorld, "off">) => ({
+  modules: Object.fromEntries(["team", "member", "doc"].map((kind) => [kind, { kinds: [kind] }])),
+  enabledModules: ["team", "member", "doc"].filter((kind) => !w.off.includes(kind)),
+});
 
 /** The policy a world is judged by: everyone may act, and members of a team hold its role. */
 export const heldPolicy = (w: Pick<HeldWorld, "sights">): Policy => ({
@@ -157,7 +165,10 @@ export function heldWorld(seed: number): HeldWorld {
     }
     if (prims.length > 0) op(prims, author);
   }
-  return { seed, sights, viewer, account, ops };
+  // Drawn apart, so a world draws the same sights and ops it always has: a third of them have a kind off.
+  const o = rng(seed * 7919 + 29);
+  const off = o() < 0.35 ? [["team", "member", "doc"][Math.floor(o() * 3)]!] : [];
+  return { seed, sights, viewer, account, ops, off };
 }
 
 /** What a world holds at one step, as the oracle reads it: its records, its links and who made each record. */
@@ -203,11 +214,14 @@ export function foldHeld(state: { records: Map<string, Record<string, unknown> &
  *     member record, not set aside, has a `team` link to it and exactly one
  *     `who` link, to the seat's own person — its account's id, or the
  *     person record bound to that account — and its role is one of `as`
- *     (any role, or none, without `as`).
+ *     (any role, or none, without `as`);
+ *   - and a record of a kind turned off is seen by no sight, holds no role,
+ *     and no membership of one holds a role.
  *
  * The seat's roles are its own, or for an agent its person's.
  */
-export function heldHere(w: Pick<HeldWorld, "sights" | "viewer" | "account">, state: HeldState): (id: string) => boolean {
+export function heldHere(w: Pick<HeldWorld, "sights" | "viewer" | "account"> & Partial<Pick<HeldWorld, "off">>, state: HeldState): (id: string) => boolean {
+  const off = new Set(w.off ?? []);
   const memo = new Map<string, boolean>();
   const asking = new Set<string>();
   const seatRoles = (w.viewer.onBehalfOf ?? w.viewer).roles ?? [];
@@ -221,8 +235,10 @@ export function heldHere(w: Pick<HeldWorld, "sights" | "viewer" | "account">, st
       if (named.length !== 1) return false;
       target = named[0]!;
     }
+    // A record of a kind turned off holds no role, nor does a membership of one.
+    if (off.has(state.records.get(target)?.kind ?? "")) return false;
     return [...state.records.values()].some((member) => {
-      if (member.kind !== "member" || member[ARCHIVED] === true) return false;
+      if (member.kind !== "member" || off.has("member") || member[ARCHIVED] === true) return false;
       if (!out(member.id, "team").includes(target)) return false;
       const who = out(member.id, "who");
       if (who.length !== 1 || !mine(who[0]!)) return false;
@@ -249,7 +265,7 @@ export function heldHere(w: Pick<HeldWorld, "sights" | "viewer" | "account">, st
     const known = memo.get(id);
     if (known !== undefined) return known;
     const record = state.records.get(id);
-    if (!record || asking.has(id)) return false;
+    if (!record || asking.has(id) || off.has(record.kind)) return false;
     asking.add(id);
     const answer = w.sights.some((sight) => sight.kinds.includes(record.kind) && (sight.roles === "*" || sight.roles.some((role) => seatRoles.includes(role))) && shows(sight, record));
     asking.delete(id);

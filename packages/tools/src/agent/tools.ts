@@ -24,6 +24,8 @@ import {
   isAutomated,
   isSystem,
   nodeRefArgs,
+  actingAs,
+  OFFERED,
   permits,
   permittedMutations,
   onPublish,
@@ -965,7 +967,8 @@ export function toolDefinitions<S extends AnySchema>(
     ...permittedMutations(app.policy, principal, acts.filter((act) => !act.derived && !(publishes && act.name === PUBLISH))).map((act) => act.name),
     ...(publishes && !publishRefusal(app.publishing, principal) ? [PUBLISH] : []),
     ...acts
-      .filter((act) => act.derived !== undefined && permits(app.policy, principal, act.name, act.derived.kind, derivedVia(app.schema as AnySchema, every as never, act as never)).ok)
+      // As the store offers them (`permittedMutations`): a grant held in a record, or on the seat's own, is offered, and the store judges each call.
+      .filter((act) => act.derived !== undefined && permits(app.policy, principal, act.name, act.derived.kind, derivedVia(app.schema as AnySchema, every as never, act as never), actingAs(principal).id, undefined, undefined, undefined, undefined, OFFERED).ok)
       .map((act) => act.name),
   ]);
   // A seat kept from every person is nobody here: an act done as `$me` is not offered it.

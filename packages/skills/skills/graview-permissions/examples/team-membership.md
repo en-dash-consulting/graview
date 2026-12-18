@@ -59,13 +59,16 @@ sight or a grant asks for it with `heldIn`.
   draws less than the server allows, never more.
 
 A host reads the roles a seat holds in a record with `rolesHeld(store,
-principal, recordId)` from `@graview/core/seat` (`["owner"]`), to label a
-seat or compare with its own control plane.
+principal, recordId)` from `@graview/core/seat` (`["owner"]`, and nothing
+for a record the seat does not see), to label a seat or compare with its
+own control plane. A page served no memberships still judges by them: the
+host says the roles held (`heldServedTo`) and the page reads them.
 
 **Who keeps the members.** Give the act that makes, edits, brings back,
-merges or reconnects a membership to a role the sight is not for (here `staff`), or
-anyone could name themselves: `membership-self-granted` (a warning) names
-the act. `graview check` also says `membership-of-not-one`,
+merges or reconnects a membership — from either end — to a role the sight
+is not for (here `staff`), or anyone could name themselves:
+`membership-self-granted` (a warning) names the act. Keep the membership
+kind in the app: one the host keeps holds nothing (`membership-kept-by-host`). `graview check` also says `membership-of-not-one`,
 `membership-person-misses-people`, `membership-role-not-a-field`,
 `membership-ambiguous`, and for a sight or a grant
 `sight-held-in-no-membership`, `sight-held-in-unknown-role`,

@@ -1,8 +1,8 @@
-import { Graph, logSeenBy, redact, seatLens, seenBy, Store, type AnySchema, type GraphSnapshot, type Operation } from "@graview/core";
+import { FIELD_SIGHT, Graph, logSeenBy, markServed, redact, seatLens, seenBy, Store, type AnySchema, type GraphSnapshot, type Operation, type ServedHeld } from "@graview/core";
 import { liveProtocol, type LivePeer, type LiveServerMessage } from "@graview/ship";
 import { describe, expect, it } from "vitest";
 import { seesEveryRecord } from "../../../core/src/seen.js";
-import { foldHeld, HELD_KINDS, HELD_SCHEMA, heldHere, heldPolicy, heldWorld, type HeldState, type HeldWorld } from "../../../core/tests/support/worlds/held-in.js";
+import { foldHeld, HELD_KINDS, HELD_SCHEMA, heldHere, heldModules, heldPolicy, heldWorld, type HeldState, type HeldWorld } from "../../../core/tests/support/worlds/held-in.js";
 import { createToolRuntime } from "../../src/index.js";
 
 /**
@@ -19,8 +19,15 @@ import { createToolRuntime } from "../../src/index.js";
  *   - whether the seat sees every record of a kind (`seesEveryRecord`),
  *     which may never say so of a kind it does not;
  *   - the served log, kept from op to op, as one served fresh;
- *   - what a page open on the live wire holds, with no reload;
+ *   - what a page open on the live wire holds, with no reload, and what a
+ *     page opened on what it holds shows its seat by its own judgment, with
+ *     the roles its host said the seat holds where the page cannot read the
+ *     memberships (Graview HQ feature:f-held-in-everywhere-it-is-judged);
  *   - and the agent's `get_node` and `search_graph`, at the end.
+ *
+ * In a third of the worlds a module is off: its kind is seen by nobody,
+ * holds no role and lends no sight (Graview HQ
+ * feature:f-sight-sharp-edges-after-0-3-4).
  *
  * The seat is a person, an account bound to a person's record, or an agent
  * acting for one. A failing world is named by its seed and comes back the
@@ -32,6 +39,12 @@ const WORLDS = 1000;
 async function pageOn(store: Store<AnySchema>, viewer: HeldWorld["viewer"]) {
   const live = liveProtocol({ store });
   let held: GraphSnapshot = { nodes: [], edges: [] };
+  // What the host said of the seat, said once and standing until said again (`markServed`).
+  let said: { own?: readonly string[]; heldRoles?: readonly ServedHeld[] } = {};
+  const hear = (message: { own?: readonly string[]; heldRoles?: readonly ServedHeld[] }) => {
+    if (message.own !== undefined) said = { ...said, own: message.own };
+    if (message.heldRoles !== undefined) said = { ...said, heldRoles: message.heldRoles };
+  };
   const folded = (from: GraphSnapshot, ops: readonly Operation[]) => {
     const graph = Graph.from(HELD_SCHEMA, from as never);
     for (const op of ops) graph.applyPrimitives(op.primitives);
@@ -41,6 +54,7 @@ async function pageOn(store: Store<AnySchema>, viewer: HeldWorld["viewer"]) {
     ...live.open(viewer, "web"),
     send: (text) => {
       const message = JSON.parse(text) as LiveServerMessage;
+      if (message.t === "welcome" || message.t === "ops") hear(message as never);
       if (message.t === "welcome") {
         const state = (message as { state?: { snapshot: GraphSnapshot } }).state;
         if (state) held = state.snapshot;
@@ -50,7 +64,15 @@ async function pageOn(store: Store<AnySchema>, viewer: HeldWorld["viewer"]) {
   };
   await live.receive(peer, JSON.stringify({ t: "hello" }));
   store.subscribe((_diff, ops) => live.publish(ops, [peer]));
-  return () => held.nodes.map((node) => node.id).sort();
+  return { ids: () => held.nodes.map((node) => node.id).sort(), snapshot: () => held, said: () => said };
+}
+
+/** A page's own store, opened on what its seat is served and what its host said of it, as `openRemote` opens one. */
+function pageStore(w: HeldWorld, snapshot: GraphSnapshot, log: readonly Operation[], said: { own?: readonly string[]; heldRoles?: readonly ServedHeld[] }): Store<AnySchema> {
+  const store = new Store<AnySchema>({ schema: HELD_SCHEMA, policy: heldPolicy(w), principal: w.viewer, snapshot: snapshot as never, log: [...log], ...heldModules(w) });
+  markServed(store, true, said.own, false, said.heldRoles);
+  FIELD_SIGHT.served.add(store);
+  return store;
 }
 
 const settled = async () => {
@@ -58,7 +80,7 @@ const settled = async () => {
 };
 
 async function walk(w: HeldWorld): Promise<string | undefined> {
-  const store = new Store<AnySchema>({ schema: HELD_SCHEMA, policy: heldPolicy(w) });
+  const store = new Store<AnySchema>({ schema: HELD_SCHEMA, policy: heldPolicy(w), ...heldModules(w) });
   const page = await pageOn(store, w.viewer);
   const state: HeldState & Parameters<typeof foldHeld>[0] = { records: new Map(), edges: [], creatorOf: new Map() };
   const everyId = new Set<string>();
@@ -85,8 +107,12 @@ async function walk(w: HeldWorld): Promise<string | undefined> {
     if (JSON.stringify(kept) !== JSON.stringify(fresh)) return `${at}: the served log kept differs from one served fresh`;
 
     await settled();
-    const held = page();
+    const held = page.ids();
     if (JSON.stringify(held) !== JSON.stringify(want)) return `${at}: the open page holds ${JSON.stringify(held)}, the oracle ${JSON.stringify(want)}`;
+    // The page judges what it holds as its seat: it shows every record it was served, and no other.
+    const own = pageStore(w, page.snapshot(), kept, page.said());
+    const shown = seenBy(own, w.viewer).graph.allNodes({ archived: "all" }).map((node) => node.id).sort();
+    if (JSON.stringify(shown) !== JSON.stringify(want)) return `${at}: the page shows its seat ${JSON.stringify(shown)}, the oracle ${JSON.stringify(want)}`;
   }
   const seen = heldHere(w, state);
   const runtime = createToolRuntime(store, { author: w.viewer });
@@ -106,10 +132,14 @@ async function walk(w: HeldWorld): Promise<string | undefined> {
 describe("a seat sees a world held in memberships alike on every surface", () => {
   it(`in ${WORLDS} worlds, after every op`, async () => {
     const wrong: string[] = [];
+    let off = 0;
     for (let seed = 1; seed <= WORLDS && wrong.length < 5; seed++) {
-      const said = await walk(heldWorld(seed));
+      const w = heldWorld(seed);
+      if (w.off.length > 0) off++;
+      const said = await walk(w);
       if (said) wrong.push(said);
     }
     expect(wrong).toEqual([]);
+    expect(off).toBeGreaterThan(WORLDS / 4);
   }, 600_000);
 });
