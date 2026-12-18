@@ -597,3 +597,5 @@ export { suggestionsMayWait } from "./suggestions-may-wait.js";
 // The host's records a page was served, held beside its graph (Graview HQ feature:f-host-backed-kinds): what a page folds the wire's `{ t: "host" }` into.
 export { holdHostRecords, hostLinkedRecords, hostNodeOf, hostWindowStateOf, HOST_WINDOW_MOST, type HostLinkedRecords, type HostRecordsHeld, type HostWindowPart, type HostWindowState } from "./host/held.js";
 export type { HostHeld } from "./graph/host-held.js";
+// A change in one line as a page's list first draws it: its own sentence where that fits, else counted by kind (`@graview/core/history` has the fuller words).
+export { changeInOneLine } from "./ops/one-line.js";
