@@ -47,7 +47,7 @@ export function keepsTheApp(store: Store<AnySchema>, seat: Principal): boolean {
   const policy = store.policy;
   if (!policy) return true;
   const roles = actingAs(seat).roles ?? [];
-  return policy.grants.some((grant) => grant.mutations === "*" && !grant.self && !grant.heldIn && (grant.kinds === undefined || grant.kinds === "*") && (grant.roles === "*" || roles.some((role) => (grant.roles as readonly string[]).includes(role))));
+  return policy.grants.some((grant) => grant.mutations === "*" && !grant.self && !grant.ownEnd && !grant.heldIn && (grant.kinds === undefined || grant.kinds === "*") && (grant.roles === "*" || roles.some((role) => (grant.roles as readonly string[]).includes(role))));
 }
 
 const isDeclaredEdit = (edit: unknown): edit is DeclaredViewEdit => {

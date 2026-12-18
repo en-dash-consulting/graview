@@ -33,7 +33,7 @@ import { ActRefusal } from "../refused.js";
 import * as z from "../schema/zod.js";
 import { fileSchema } from "../schema/files.js";
 import { appLinkSchema } from "../schema/app-link.js";
-import { linkedEdges, localEdges, type LinkedReader } from "../schema/linked.js";
+import { hostedKindsOf, linkedEdges, localEdges, type LinkedReader } from "../schema/linked.js";
 import { linkedSchema } from "../schema/linked-schema.js";
 import { repeatKey, repeatSchema } from "../repeat.js";
 import { geoKey, geoSchema } from "../geo.js";
@@ -457,16 +457,18 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
   // And so are the locale a value the language says is said in and the clock it builds a moment on (`format`, `datetime`): the app's, never the reader's.
   const saying = { ...(document.brand?.locale ? { locale: document.brand.locale } : {}), ...(zone ? { timeZone: zone } : {}) };
   const edges = new Map<string, EdgePlan>(plan.edges.map(([name, edge]) => [name, edge]));
+  // A relation from a kind kept here to kinds the host keeps is a link kept on the record, as one to another app is (Graview HQ feature:f-host-backed-kinds).
+  const hosted = hostedKindsOf(document);
   const shapes = new Map<string, KindShape>();
   for (const [kind, spec] of Object.entries(document.kinds)) {
     const computed = plan.kinds[kind]?.computed;
-    const linked = linkedEdges(spec.edges);
+    const linked = linkedEdges(spec.edges, hosted, kind);
     const choices = new Map(Object.entries(spec.fields).flatMap(([name, f]) => (f.type === "enum" ? [[name, f.optionLabels ?? {}] as const] : [])));
     // What cites each cited field (Roadmap f-field-cites-marker), which `uncited(…)` reads.
     const cites = new Map(Object.entries(spec.fields).flatMap(([name, f]) => (f.cites ? [[name, f.cites] as const] : [])));
     shapes.set(kind, {
       fields: new Set([...Object.keys(spec.fields), ...linked.keys(), ...TOUCHED_FIELDS]),
-      edges: new Map(Object.entries(localEdges(spec.edges)).map(([name, e]) => [name, e.cardinality ?? "many"])),
+      edges: new Map(Object.entries(localEdges(spec.edges, hosted, kind)).map(([name, e]) => [name, e.cardinality ?? "many"])),
       ...(computed ? { computed: new Map(computed) } : {}),
       ...(linked.size > 0 ? { linked } : {}),
       ...(choices.size > 0 ? { choices } : {}),
@@ -523,7 +525,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
      * undo, history and sight are the record's own, and the far app is
      * never written. Never required: a record is made before it is linked.
      */
-    for (const [name, relation] of linkedEdges(spec.edges)) shape[name] = z.optional(linkedSchema(relation));
+    for (const [name, relation] of linkedEdges(spec.edges, hosted, kind)) shape[name] = z.optional(linkedSchema(relation));
     const { label: labelParts, describe: describeParts, durations } = plan.kinds[kind] ?? {};
     const computed = Object.entries(spec.computed ?? {}).map(([name, field]) => [name, typeof field === "string" ? { expr: field } : field] as const);
     // A computed field's words are said like a field's: its label, where it has one.
@@ -550,7 +552,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
     const defaults = Object.fromEntries(Object.entries(spec.fields).filter(([, f]) => f.default !== undefined).map(([n, f]) => [n, f.default]));
     madeAs.set(kind, defaults);
     // A relation as the kind declares it, less the name it had in the version before, which is the migration's.
-    const edgeDecls = Object.fromEntries(Object.entries(localEdges(spec.edges)).map(([n, { renamedFrom: _, notes: _notes, ...e }]) => [n, e]));
+    const edgeDecls = Object.fromEntries(Object.entries(localEdges(spec.edges, hosted, kind)).map(([n, { renamedFrom: _, notes: _notes, ...e }]) => [n, e]));
     // What the definition says as the document says it, where it is said.
     const fieldAliases = Object.entries(spec.fields).flatMap(([n, f]) => (f.aliases ? [[n, f.aliases] as const] : []));
     const said = <K extends "plural" | "noun" | "aliases" | "description" | "figure" | "fieldRoles" | "lifecycle" | "people" | "mentionable" | "persona">(key: K) => (spec[key] ? { [key]: spec[key] } : {});

@@ -56,6 +56,16 @@ export function clockOptions(store: Pick<Judged, "sightClock">): Pick<SeesOption
   return clock ? { now: clock.now, ...(clock.timeZone !== undefined ? { timeZone: clock.timeZone } : {}) } : {};
 }
 
+/**
+ * WHAT A JUDGMENT OVER A STORE READS OF THE STORE BESIDE ITS RECORDS: its
+ * sight clock (`clockOptions`), and the kinds its modules have off, which
+ * lend no sight to a record that reads one of theirs.
+ */
+export function sightOptions(store: Pick<Judged, "sightClock" | "modules">): Pick<SeesOptions, "now" | "timeZone" | "turnedOff"> {
+  const off = store.modules?.disabledKinds;
+  return { ...clockOptions(store), ...(off !== undefined && off.size > 0 ? { turnedOff: off } : {}) };
+}
+
 /** Which fields of a record a seat may not see: a test of a field, or undefined when it sees them all. */
 export type FieldsKept = (node: { readonly id: string; readonly kind: string }) => ((field: string) => boolean) | undefined;
 
@@ -456,6 +466,8 @@ function seesBy(policy: Policy | undefined, principal: Principal, node: { readon
   const linksJudged = typeof linksJudgedAsked === "boolean" ? linksJudgedAsked : (linksJudgedAsked[0] ?? false);
   // The system sees what it keeps; an agent sees what it AND its person may (FR-06, FR-17).
   if (isSystem(principal)) return true;
+  // A kind turned off is seen by nobody else, here or read through from another record (FR-12).
+  if (options.turnedOff?.has(node.kind)) return false;
   const judged = options.judged ?? FIELD_SIGHT.on === true;
   // A sight that shows only some fields shows nothing until they can be judged: it fails closed (Roadmap f-field-sight).
   const sights = policy.sees.filter((sight) => sight.kinds.includes(node.kind) && (judged || !partialSight(sight)) && (by === undefined || (sight.name !== undefined && by.includes(sight.name))));
@@ -523,17 +535,27 @@ export function linksJudgedEach(store: Pick<Judged, "graph" | "log">, principal:
   return seats.map((seat, at) => served.length === seats.length && linksJudgedFor(store, seat, served[at]));
 }
 
-/** `ownLinksJudgedThere` for one seat, against the seat the store was opened for. */
-function linksJudgedFor(store: Pick<Judged, "graph" | "log">, principal: Principal, seat: Principal | undefined): boolean {
+/**
+ * WHETHER A STORE HOLDS WHAT ITS HOST SERVED THIS SEAT (`FIELD_SIGHT.served`):
+ * the seat it was opened for, with the roles it was served as. What its
+ * host said of that seat is read for it alone — never for another seat
+ * judged on the same store, or the same one with other roles.
+ */
+export function servedToSeat(store: object, principal: Principal, seat: Principal | undefined = (store as { readonly by?: Principal }).by): boolean {
   if (!FIELD_SIGHT.served.has(store) || isSystem(principal)) return false;
   const me = actingAs(principal).id;
   // The seat the store was opened for (`Store`'s own, as `offersTouches` reads it).
-  if (me === undefined || seat === undefined || isSystem(seat) || actingAs(seat).id !== me || !sameRoles(actingAs(seat).roles, actingAs(principal).roles)) return false;
+  return me !== undefined && seat !== undefined && !isSystem(seat) && actingAs(seat).id === me && sameRoles(actingAs(seat).roles, actingAs(principal).roles);
+}
+
+/** `ownLinksJudgedThere` for one seat, against the seat the store was opened for. */
+function linksJudgedFor(store: Pick<Judged, "graph" | "log">, principal: Principal, seat: Principal | undefined): boolean {
+  if (!servedToSeat(store, principal, seat)) return false;
   const bound = boundPersonOf(principal);
   // A person a rehearsal made itself (a profile's, made first as `apply` would) is none the host served: it has no link the host read.
   const made = (store as { readonly rehearsing?: boolean }).rehearsing === true ? madeInRehearsal(store.log.all()) : undefined;
   const held = (id: string) => store.graph.getNode(id) !== undefined && made?.has(id) !== true;
-  return !held(me) && (bound === undefined || !held(bound));
+  return !held(actingAs(principal).id!) && (bound === undefined || !held(bound));
 }
 
 /** The records a rehearsal's own ops made (batch `preview`, `Store.previewAll`): a store mints that batch only while it rehearses, so no host keeps one. */

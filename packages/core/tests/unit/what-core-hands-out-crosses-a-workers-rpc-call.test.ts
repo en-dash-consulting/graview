@@ -1,7 +1,8 @@
 import { deserialize, serialize } from "node:v8";
 import { describe, expect, it } from "vitest";
 import { compileDocument } from "../../src/document/compile-checked.js";
-import { compileDocumentWithoutCheck, readDocument } from "../../src/document/compile.js";
+import { compileDocumentWithoutCheck } from "../../src/document/compile.js";
+import { readDocument } from "../../src/document/read.js";
 import { appFrom, serializeCompiled } from "../../src/document/compiled.js";
 import { editDocument } from "../../src/document/edit.js";
 import { toDocument } from "../../src/document/to-document.js";

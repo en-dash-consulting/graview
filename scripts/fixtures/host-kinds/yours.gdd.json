@@ -2,14 +2,71 @@
   "format": "graview-document",
   "formatVersion": 2,
   "name": "Yours",
-  "roles": ["member"],
+  "roles": [
+    "member"
+  ],
   "kinds": {
-    "app": { "host": "apps", "label": "{name}", "plural": "Apps", "fields": { "name": { "type": "string", "required": true } } },
-    "pin": { "label": "{note}", "fields": { "note": { "type": "string", "required": true } } }
+    "app": {
+      "host": "apps",
+      "label": "{name}",
+      "plural": "Apps",
+      "fields": {
+        "name": {
+          "type": "string",
+          "required": true
+        }
+      }
+    },
+    "pin": {
+      "label": "{note}",
+      "fields": {
+        "note": {
+          "type": "string",
+          "required": true
+        }
+      },
+      "edges": {
+        "app": {
+          "to": [
+            "app"
+          ],
+          "cardinality": "one",
+          "description": "The app this pin is about."
+        }
+      }
+    }
   },
   "acts": {
-    "add-pin": { "title": "Add a pin", "creates": "pin", "writes": ["note"] },
-    "rename-app": { "title": "Rename", "on": "app", "host": "app.rename", "by": ["person"], "args": { "name": { "type": "string", "required": true } } }
+    "add-pin": {
+      "title": "Add a pin",
+      "creates": "pin",
+      "writes": [
+        "note"
+      ]
+    },
+    "rename-app": {
+      "title": "Rename",
+      "on": "app",
+      "host": "app.rename",
+      "by": [
+        "person"
+      ],
+      "args": {
+        "name": {
+          "type": "string",
+          "required": true
+        }
+      }
+    }
   },
-  "policy": { "grants": [{ "roles": ["member"], "mutations": "*" }] }
+  "policy": {
+    "grants": [
+      {
+        "roles": [
+          "member"
+        ],
+        "mutations": "*"
+      }
+    ]
+  }
 }

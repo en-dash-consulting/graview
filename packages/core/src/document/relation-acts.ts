@@ -1,11 +1,11 @@
 import { relationActName, relationActOf, type RelationActName } from "../mutations/derived-names.js";
-import { localEdges } from "../schema/linked.js";
+import { hostedKindsOf, localEdges } from "../schema/linked.js";
 
 type Kinds = Readonly<Record<string, { readonly edges?: Readonly<Record<string, { readonly to: readonly string[] | "*"; readonly appendOnly?: boolean | undefined }>> | undefined }>>;
 
 /** Each kind and the relations it declares to a kind of this document: what is given a connect and a disconnect (a relation to another app's kind is a field). */
 export const documentRelations = (kinds: Kinds): (readonly [string, string[]])[] =>
-  Object.entries(kinds).map(([kind, spec]) => [kind, Object.keys(localEdges(spec?.edges as never))] as const);
+  Object.entries(kinds).map(([kind, spec]) => [kind, Object.keys(localEdges(spec?.edges as never, hostedKindsOf({ kinds: kinds as never }), kind))] as const);
 
 /** The relation act a document's name says — `connect-moment-taken-on` — read against its kinds. */
 export const documentRelationActOf = (name: string, kinds: Kinds): { readonly act: RelationActName; readonly kind: string; readonly relation: string } | undefined =>

@@ -1,6 +1,8 @@
 import { humanizeField, labelOf } from "../schema/define-node.js";
 import type { AnySchema, NodeOfSchema } from "../schema/schema.js";
 import type { HostHeld } from "./host-held.js";
+import type { Principal } from "../permissions/types.js";
+import type { ServedHeld } from "../served-touches.js";
 import { SchemaError } from "../schema/schema.js";
 import { assertKnownValues, unknownPrimitive } from "../format-error.js";
 import { applySplice } from "../text/splice.js";
@@ -345,6 +347,9 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
 
   /** Whether the store this graph is the state of was told by its server that its seat is told a record's four (`markServed`): set by the store; unsaid, nothing was said. */
   servedTold?: () => boolean | undefined;
+
+  /** The roles its server said a seat holds in the records it served, where this graph holds none of the memberships (`servedHeld`): set by the store, answered for the seat it was served to alone. */
+  heldServed?: (principal: Principal) => readonly ServedHeld[] | undefined;
 
   /** Whether what judges on this graph is told when each record was made and touched: false only where its server said its seat is not. */
   get toldTouches(): boolean | undefined {

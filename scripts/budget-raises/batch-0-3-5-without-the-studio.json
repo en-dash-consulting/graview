@@ -1,0 +1,6 @@
+{
+  "budget": "embed without the studio",
+  "minified": 0,
+  "gzipped": 1200,
+  "note": "Raised with the 0.3.5 batch (2026-12-17): a hosted page that loads the checker only where findings are shown (#990), a role held in a record honored on the page and in the agent's tools (#992), a record kept here linking a record its host keeps (#991), and security and reliability fixes. Measured on the batch: 0 / 1,114 B over its budget, held to 0 / 1,200. Measured at 582,586 / 205,519 B against 727,953 / 204,405 B."
+}

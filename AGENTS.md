@@ -144,6 +144,11 @@ These are pinned by tests, not by convention:
   what a project is due when Graview moves on — the migrations each breaking release adds, a declaration moved by them, what a source file must change by hand (`MIGRATIONS`, `migrateDocument`, `handChanges`) — on `/migrate`, on no page,
   and a kind's JSON Schema and an act's tool schema on `/json-schema`
   (`packages/core/tests/unit/the-main-entry-carries-only-what-a-page-draws-with.test.ts`).
+  A page compiling a document (`compileDocumentWithoutCheck`) judges only
+  what the app it builds relies on and what guards it; a check that tells
+  an author what to fix goes in `document/judge.ts`, which the checked
+  compile, the composer and `readDocument` ask and no page reaches
+  (`tests/a-checker-code-adds-nothing-to-a-hosted-page.test.ts`).
   A page its host hands a compiled app imports `@graview/core/compiled`
   and nothing from `/document` up front, which would bring the compiler
   back (`pnpm verify hosted`).

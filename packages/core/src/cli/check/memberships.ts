@@ -6,6 +6,7 @@ import type { HeldIn, Membership } from "../../permissions/types.js";
 import type { AnySchema } from "../../schema/schema.js";
 import type { CheckContext } from "./context.js";
 import { THEMSELVES } from "./people.js";
+import { linksOn, makesOrRestores, writesOn } from "./widens-sight.js";
 
 /*
  * A MEMBERSHIP A SEAT COULD WRITE ITSELF (Graview HQ
@@ -19,21 +20,24 @@ import { THEMSELVES } from "./people.js";
  * who keeps the members, and the checker says who could.
  */
 
-/** Whether an act can make or change a membership so that it names somebody, a record, or a role: what a seat could grant itself by. */
-function writesMembership(mutation: AnyMutationDefinition<AnySchema>, membership: Membership, reached: ReadonlySet<string> | "*"): boolean {
+/**
+ * Whether an act can make or change a membership so that it names somebody,
+ * a record, or a role: what a seat could grant itself by. Linking a
+ * membership to its record or its person counts from either end — an act
+ * on the record that joins a membership to it too (Graview HQ
+ * feature:f-sight-sharp-edges-after-0-3-4) — and a relation of the same
+ * name on another kind does not.
+ */
+function writesMembership(schema: AnySchema, mutation: AnyMutationDefinition<AnySchema>, membership: Membership, reached: ReadonlySet<string> | "*"): boolean {
   const { kind, of, person, role } = membership;
-  if ((mutation.creates as readonly string[] | undefined)?.includes(kind)) return true;
+  if (makesOrRestores(mutation, kind)) return true;
   const derived = mutation.derived;
   // A merge hands the one folded away's ties to the one that stays: merging a record a role is held in, or a person, moves every membership naming it.
   if (derived?.act === "merge" && (reached === "*" || reached.has(derived.kind))) return true;
-  if (derived?.kind === kind) {
-    if (derived.act === "unarchive" || derived.act === "merge") return true;
-    if (derived.act === "edit") return role !== undefined;
-    if ((derived.act === "connect" || derived.act === "disconnect") && (derived.relation === of || derived.relation === person)) return true;
-  }
-  const onKind = mutation.subject !== undefined && (mutation.subject.kinds === "*" || (mutation.subject.kinds as readonly string[]).includes(kind));
-  if (onKind && ((mutation.connects ?? []).some((relation) => relation === of || relation === person) || (role !== undefined && (mutation.writes ?? []).includes(role)))) return true;
-  return role !== undefined && (mutation.writesOther?.[kind] ?? []).includes(role);
+  // Taking a link away gives nothing, but a link of one taken away is a link replaced: a disconnect of the membership's own relation is said with its connect.
+  if (derived?.kind === kind && derived.act === "disconnect" && (derived.relation === of || derived.relation === person)) return true;
+  if (linksOn(schema, mutation, kind, of) || linksOn(schema, mutation, kind, person)) return true;
+  return role !== undefined && writesOn(schema, mutation, kind, new Set([role]));
 }
 
 /** The edges a kind declares, by name, with what each reaches. */
@@ -59,6 +63,17 @@ export function checkMemberships<S extends AnySchema>(ctx: CheckContext<S>): voi
       add({ severity: "error", code: key === "of" ? "membership-of-not-one" : "membership-person-misses-people", where: `policy.memberships (kind "${membership.kind}")`, message: `"${membership.kind}" reads its ${key === "of" ? "record" : "person"} by "${relation}", which is no relation of one it declares, so it holds a role in nothing.`, fix: `Declare "${relation}" on "${membership.kind}" as a relation with cardinality "one", or name one it declares.` });
     }
   }
+  /*
+   * A MEMBERSHIP KIND THE HOST KEEPS (Graview HQ
+   * feature:f-sight-sharp-edges-after-0-3-4): its records are the host's,
+   * read live and never held in the app's graph, so a sight or a grant held
+   * in a record reads none of them and holds nothing. Said, so it does not
+   * fail closed in silence.
+   */
+  for (const membership of policy.memberships ?? []) {
+    if ((app.schema.tryDefinition(membership.kind) as { host?: string } | undefined)?.host === undefined) continue;
+    add({ severity: "warning", code: "membership-kept-by-host", where: `policy.memberships (kind "${membership.kind}")`, message: `"${membership.kind}" is kept by the host, so the app holds none of its records: a sight or a grant held in a record that reads it holds nothing.`, fix: `Keep "${membership.kind}" records in the app, or read roles from a membership kind the app keeps.` });
+  }
   const unread = [...(policy.sees ?? []), ...policy.grants].filter((one) => one.heldIn !== undefined && membershipsRead(policy, one.heldIn).length === 0);
   for (const one of unread) {
     const sight = "kinds" in one && !("mutations" in one);
@@ -78,7 +93,7 @@ export function checkMemberships<S extends AnySchema>(ctx: CheckContext<S>): voi
       const reaches = [edges[membership.of]?.to, edges[membership.person]?.to];
       const reached: ReadonlySet<string> | "*" = reaches.includes("*") ? "*" : new Set(reaches.flatMap((to) => (to === undefined || to === "*" ? [] : to)));
       for (const mutation of mutations.values()) {
-        if (!writesMembership(mutation as AnyMutationDefinition<AnySchema>, membership, reached)) continue;
+        if (!writesMembership(app.schema as AnySchema, mutation as AnyMutationDefinition<AnySchema>, membership, reached)) continue;
         const via = derivedVia(app.schema, declaredMutations, mutation);
         for (const role of asked) {
           const seat = { kind: "human" as const, id: "themselves", roles: role === undefined ? [] : [role] };

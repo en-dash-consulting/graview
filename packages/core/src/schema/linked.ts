@@ -86,7 +86,31 @@ export interface LinkedRelation {
   readonly cardinality: "one" | "many";
   /** The relation's own sentence, where the declaration gave one. */
   readonly description?: string;
+  /** To a kind this app's host keeps (`HOST_ADDRESS`): read from the seat's own window, never asked of another app. */
+  readonly host?: true;
 }
+
+/*
+ * A RELATION TO A KIND THIS APP'S HOST KEEPS (Graview HQ
+ * feature:f-host-backed-kinds). Declared as any relation, `"to": ["app"]`,
+ * where every kind it names says `host`: it is kept as a link to another
+ * app is, a value on the record that links (`app:a1`), never a link of the
+ * graph, so the app's store, log and export hold only the id. What the far
+ * record is, is read from the host's records the seat was served, and from
+ * nothing else. Its address is no app's (it is not one `isAppAddress`
+ * reads), so no resolver of other apps is ever asked for one.
+ */
+export const HOST_ADDRESS = "~host";
+
+/** Whether a relation goes to a kind this app's host keeps. */
+export const isHostRelation = (relation: Pick<LinkedRelation, "address"> & { readonly host?: true }): boolean => relation.host === true && relation.address === HOST_ADDRESS;
+
+/** The kinds a declaration says its host keeps (`host` on a kind), by name. */
+export const hostedKindsOf = (document: { readonly kinds?: Readonly<Record<string, { readonly host?: string | undefined }>> }): ReadonlySet<string> =>
+  new Set(Object.entries(document.kinds ?? {}).flatMap(([kind, spec]) => (spec?.host !== undefined ? [kind] : [])));
+
+/** Whether a far record named by a link is one this app's host keeps. */
+export const isHostRef = (ref: Pick<LinkedRecordRef, "address">): boolean => ref.address === HOST_ADDRESS;
 
 /** One record in another app: which app, which kind, which id. */
 export interface LinkedRecordRef {
@@ -210,7 +234,9 @@ export function linkedRelationOfSpec(edge: DeclaredRelation): LinkedRelation | u
 
 /** What a value of a relation to another app is, said where one is refused. */
 export const linkedValueWords = (relation: Pick<LinkedRelation, "address" | "kinds">): string =>
-  isAnyRecordRelation(relation)
+  relation.address === HOST_ADDRESS
+    ? `a record of ${relation.kinds.join(" or ")} the app's host keeps, as "<kind>:<id>"`
+    : isAnyRecordRelation(relation)
     ? `a record in another app, named whole as "@<app address>/<kind>:<id>", like "@nick/house/house:h1"`
     : `a record of ${relation.kinds.join(" or ")} in ${relation.address}, as "<kind>:<id>"`;
 
@@ -229,16 +255,33 @@ export const linksInto = (relation: Pick<LinkedRelation, "address" | "kinds">, r
 /** Whether a document's relation reaches out of the document at all: any of its targets names another app. */
 export const reachesAnotherApp = (edge: DeclaredRelation): boolean => edge.to !== "*" && edge.to.some((target) => typeof target === "string" && target.startsWith("@"));
 
-/** A document kind's relations within the document, its relations to other apps aside. */
-export function localEdges<E extends DeclaredRelation>(edges: Readonly<Record<string, E>> | undefined): Record<string, E> {
-  return Object.fromEntries(Object.entries(edges ?? {}).filter(([, edge]) => !reachesAnotherApp(edge)));
+/**
+ * The relation to kinds this app's host keeps a stored kind's relation
+ * declares, where every kind it names is one of `hosted` — or undefined.
+ * A kind the host keeps declares none of these: its own relations are the
+ * host's (`hosted` says nothing of it here; `from` does).
+ */
+export function hostRelationOfSpec(edge: DeclaredRelation, hosted: ReadonlySet<string> | undefined, from?: string): LinkedRelation | undefined {
+  if (!hosted || hosted.size === 0 || edge.to === "*" || edge.to.length === 0) return undefined;
+  if (from !== undefined && hosted.has(from)) return undefined;
+  if (!edge.to.every((target) => typeof target === "string" && hosted.has(target))) return undefined;
+  return { address: HOST_ADDRESS, kinds: [...new Set(edge.to)], cardinality: edge.cardinality ?? "many", host: true, ...(edge.description ? { description: edge.description } : {}) };
 }
 
-/** A document kind's relations to other apps, by name. */
-export function linkedEdges(edges: Readonly<Record<string, DeclaredRelation>> | undefined): Map<string, LinkedRelation> {
+/**
+ * A document kind's relations within the document, its relations to other
+ * apps aside — and, where `hosted` names the kinds its host keeps, those to
+ * them from a kind kept here (`hostRelationOfSpec`), which are kept as links.
+ */
+export function localEdges<E extends DeclaredRelation>(edges: Readonly<Record<string, E>> | undefined, hosted?: ReadonlySet<string>, from?: string): Record<string, E> {
+  return Object.fromEntries(Object.entries(edges ?? {}).filter(([, edge]) => !reachesAnotherApp(edge) && !hostRelationOfSpec(edge, hosted, from)));
+}
+
+/** A document kind's relations to other apps, by name — and to kinds its host keeps, where `hosted` names them. */
+export function linkedEdges(edges: Readonly<Record<string, DeclaredRelation>> | undefined, hosted?: ReadonlySet<string>, from?: string): Map<string, LinkedRelation> {
   const found = new Map<string, LinkedRelation>();
   for (const [name, edge] of Object.entries(edges ?? {})) {
-    const relation = linkedRelationOfSpec(edge);
+    const relation = linkedRelationOfSpec(edge) ?? hostRelationOfSpec(edge, hosted, from);
     if (relation) found.set(name, relation);
   }
   return found;

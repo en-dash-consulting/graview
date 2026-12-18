@@ -1,7 +1,7 @@
 import { editVia, fieldWriters, subjectKindsOf, unwrittenFields } from "../../mutations/derive-edits.js";
 import { nodeRefArgs } from "../../mutations/node-ref.js";
 import { withArticle } from "../../schema/define-node.js";
-import { permits, rolesOf } from "../../permissions/policy.js";
+import { OFFERED, permits, rolesOf } from "../../permissions/policy.js";
 import type { AnySchema } from "../../schema/schema.js";
 
 /**
@@ -72,12 +72,13 @@ export function checkEditableFields<S extends AnySchema>(ctx: CheckContext<S>): 
         }
       } else if (app.policy) {
         const via = editVia(app.schema, declaredMutations, definition.kind);
+        // A grant held in a record reaches the edit where the role is held: offered, as the store offers it.
         const reachable =
           via.length > 0 &&
           (roles.some((role) =>
-            permits(app.policy, { kind: "human", roles: [role] }, derivedName, definition.kind, via).ok,
+            permits(app.policy, { kind: "human", roles: [role] }, derivedName, definition.kind, via, undefined, undefined, undefined, undefined, undefined, OFFERED).ok,
           ) ||
-            permits(app.policy, { kind: "human", roles: [] }, derivedName, definition.kind, via).ok);
+            permits(app.policy, { kind: "human", roles: [] }, derivedName, definition.kind, via, undefined, undefined, undefined, undefined, undefined, OFFERED).ok);
         if (!reachable) {
           reason =
             via.length === 0

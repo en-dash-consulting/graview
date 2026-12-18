@@ -4,6 +4,8 @@ import { logSeenBy } from "../../src/index.js";
 import { restoreBatches } from "../../src/history.js";
 
 const SYSTEM: Principal = { kind: "system" };
+// An id no minted one can hold: a batch id is `batch:<tag>:<n>`, its tag lowercase base 36, and an op's time has no Q, X or V.
+const SECRET_ID = "app-QXV";
 import { ada, APP_ID, compiledYours, FakeHost, manifest, record, storeOf, yours } from "../support/host-kinds.js";
 import type { AnySchema, GraviewApp, Principal } from "../../src/index.js";
 import { compileDocument } from "../../src/check.js";
@@ -22,9 +24,9 @@ describe("the op one of the host's acts leaves", () => {
     const app = compiledYours();
     const store = storeOf(app);
     const host = new FakeHost();
-    host.apps.set("ada", [record("a1", { name: "Secret project" })]);
+    host.apps.set("ada", [record(SECRET_ID, { name: "Secret project" })]);
     host.answer = () => ({ ok: true, said: "Left Secret project" });
-    await actOnHost(bindKindHost(app, host), store, ada, { name: "leave-app", args: { id: "a1" } }, { requestId: "r1" });
+    await actOnHost(bindKindHost(app, host), store, ada, { name: "leave-app", args: { id: SECRET_ID } }, { requestId: "r1" });
     store.applyAll([{ name: "add-pin", args: { note: "hello" } }], { author: ada });
 
     expect(logSeenBy(store, ada).map((op) => op.intent)).toEqual(["Left Secret project", expect.any(String)]);
@@ -33,7 +35,7 @@ describe("the op one of the host's acts leaves", () => {
     const served = logSeenBy(store, other);
     expect(served[0]).toMatchObject({ withheld: true });
     expect(JSON.stringify(served[0])).not.toContain("Secret");
-    expect(JSON.stringify(served[0])).not.toContain("a1");
+    expect(JSON.stringify(served[0])).not.toContain(SECRET_ID);
     // The pin, which the other seat sees, is served it as ever.
     expect(served[1]!.withheld).toBeUndefined();
   });

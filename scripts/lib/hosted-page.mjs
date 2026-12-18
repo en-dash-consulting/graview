@@ -467,6 +467,32 @@ export const COMPILER_MODULES = [
   "core/src/document/expr/analyze.ts",
 ];
 
+/*
+ * WHERE A DOCUMENT'S CHECKS ARE WRITTEN (Graview HQ
+ * feature:f-hosted-page-leaves-the-checker-out): what the checked compile
+ * (`compileDocument`, `@graview/core/check`) and the composer judge a
+ * document by beyond what the app it compiles to relies on: its sights,
+ * grants and memberships, and every sentence that says to its author what
+ * to fix. A code added to any of them, with its words, must cost a hosted
+ * page nothing up front.
+ */
+export const CHECKER_WORDS = ["core/src/document/judge.ts", "core/src/document/sight-conditions.ts", "core/src/document/compile-checked.ts"];
+
+/** Each of these modules with a kilobyte of words more, said at its top level: kept in any bundle that reaches the module at all. */
+export function withWordsAdded(repo, modules = CHECKER_WORDS) {
+  const files = new Set(modules.map((module) => join(repo, "packages", module)));
+  const words = "a check the checker added, and the sentence that tells its author what to fix: ".repeat(13);
+  return {
+    name: "with-words-added",
+    setup(b) {
+      b.onLoad({ filter: /\.ts$/ }, (args) => {
+        if (!files.has(args.path)) return undefined;
+        return { contents: `${readFileSync(args.path, "utf8")}\n;(globalThis as { checkerWords?: string }).checkerWords = ${JSON.stringify(words)};\n`, loader: "ts", resolveDir: dirname(args.path) };
+      });
+    },
+  };
+}
+
 /** zod's ~50 translated message packs, resolved to English alone (Cloud's `englishOnly`). */
 export const englishOnly = {
   name: "zod-english-only",
@@ -540,7 +566,7 @@ export function packageOf(input) {
  * dynamic import external): what the first chunk needs for itself.
  * `files` is the chunks as built, for a reader of the code itself.
  */
-export async function measureHostedPage(repo, entry = HOSTED_PAGE_ENTRY, { minify = true, eagerOnly = false } = {}) {
+export async function measureHostedPage(repo, entry = HOSTED_PAGE_ENTRY, { minify = true, eagerOnly = false, plugins = [] } = {}) {
   const require = createRequire(join(repo, "packages", "embed", "package.json"));
   const esbuild = require("esbuild");
   const result = await esbuild.build({
@@ -557,7 +583,8 @@ export async function measureHostedPage(repo, entry = HOSTED_PAGE_ENTRY, { minif
     entryNames: "[name].[hash]",
     chunkNames: "chunk.[hash]",
     define: { "process.env.NODE_ENV": '"production"' },
-    plugins: [...(eagerOnly ? [leaveDoorsShut] : []), englishOnly, noStudio, workspaceSources(repo)],
+    // `plugins` first: one that rewrites a source (`withWordsAdded`) loads it before the workspace's own resolution reads it.
+    plugins: [...plugins, ...(eagerOnly ? [leaveDoorsShut] : []), englishOnly, noStudio, workspaceSources(repo)],
     logLevel: "silent",
   });
   const outputs = result.metafile.outputs;
@@ -744,8 +771,8 @@ export const COMPOSER_ENTRY = `${HOSTED_PAGE_COMPILED_ENTRY}\nglobalThis.compose
 // The door raised by 700 B minified with the 0.2.41 batch together (2026-12-11): a kind's own list taking roles and a declared job offered from the bar, measured at 349,759 / 118,628 B, 459 over.
 // The door raised by 3,000 / 1,300 B with the 0.2.41 batch again (2026-12-11): a large app quicker to type in and redraw (a store keeping what it judged for each state of its graph) and quicker to open and scroll (a record's computed values worked out once for what they read), measured at 352,409 / 119,755 B, 2,409 / 1,055 over.
 // The door raised to 364_000 / 124_000 with the 0.3.0 batch (2026-12-16): one list of views, one menu, a nav each app chooses, personas, the Graverse page's host options and security and reliability fixes, measured against main at 363,642 / 123,609 B, 10,642 / 3,609 over.
-// The door raised to 384_500 / 130_000 with the 0.3.4 batch (2026-12-17): kinds a host keeps, read live as the person asking, a role held in one record, follows naming the sights that count, a record seen through one that names it, and security and reliability fixes; measured 384_134 / 129_620.
-export const COMPOSER_BUDGET = { door: { minified: 384_500, gzipped: 130_000 }, upFront: { minified: 10_000, gzipped: 3_600, zod: 2_048 } };
+// The door raised to 386_500 / 130_500 with the 0.3.5 batch (2026-12-18): a hosted page that loads the checker only where findings are shown, a role held in a record counted on the page and in the agent's tools, and a record kept here linking a record its host keeps; measured 385_798 / 130_235.
+export const COMPOSER_BUDGET = { door: { minified: 386_500, gzipped: 130_500 }, upFront: { minified: 10_000, gzipped: 3_600, zod: 2_048 } };
 export const COMPOSER_LACKS = ["core/src/cli/check.ts", "core/src/document/compile-checked.ts", "core/src/starting-document.ts", "core/src/traits.ts", "core/src/compose.ts"];
 /** The framework's own checks a page's composer asks: every other file under `cli/check/` stays with the host. */
 export const COMPOSER_CHECKS = ["core/src/cli/check/context-of.ts", "core/src/cli/check/context.ts", "core/src/cli/check/lenses.ts", "core/src/cli/check/routes.ts"];

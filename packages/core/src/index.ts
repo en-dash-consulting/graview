@@ -37,7 +37,7 @@ export type { AppResolution, LinkedApp, ResolveApp } from "./schema/app-link.js"
 export { appLinkField } from "./schema/app-link-field.js";
 // A relation to a kind in another app (FR-171): the link kept on the record, and the host that reads the far record as the viewer.
 // Any record in any app (Graview HQ feature:f-any-record-reference): `"to": ["@*"]`, `linkedRecordField("@*")`, each value the record named whole.
-export { ANY_APP, ANY_RECORD_TARGET, isAnyRecordRelation, isLinkedTarget, linkedKeyOf, linkedRefOf, linkedRefsOf, linkedRelationOf, linkedRelations, linkedTargetOf, linkedValue, linkedValueIn, linksInto, MOST_WALKED, parseLinkedKey, parseLinkedTarget, readLinkedThrough } from "./schema/linked.js";
+export { ANY_APP, ANY_RECORD_TARGET, HOST_ADDRESS, isAnyRecordRelation, isHostRef, isHostRelation, isLinkedTarget, linkedKeyOf, linkedRefOf, linkedRefsOf, linkedRelationOf, linkedRelations, linkedTargetOf, linkedValue, linkedValueIn, linksInto, MOST_WALKED, parseLinkedKey, parseLinkedTarget, readLinkedThrough } from "./schema/linked.js";
 export type { LinkedRead, LinkedReader, LinkedRecord, LinkedRecordAnswer, LinkedRecordRef, LinkedRecords, LinkedRelation, LinkedSearch, LinkedViewer, LinkedWalk, LinkedWalkAnswer, LinkedWalked } from "./schema/linked.js";
 export { linkedRecordField } from "./schema/linked-field.js";
 export { linkedReads } from "./schema/linked-reads.js";
@@ -262,6 +262,7 @@ export {
   NO_SEAT,
   MOST_BOUNDS,
   unbounded,
+  OFFERED,
   permits,
   permittedMutations,
   proposes,
@@ -379,6 +380,7 @@ export { boundPeopleFor, hidesFrom, seatKeyOf, toldTouches, logSeenBy, namedAuth
 export { touchesSaid, valuesSaid } from "./touches-said.js";
 // Asked by a page and a guest without the seat's judging (`served-touches.ts`).
 export { markServed, offersTouches, servedLeftOut } from "./served-touches.js";
+export type { ServedHeld } from "./served-touches.js";
 export { onPublish, PUBLISH, readsPublished, type Publishing } from "./publish.js";
 // Notify me (Roadmap f-notify-subscriptions): what a subscription is, and the store a page keeps them in; the matcher and their words are `@graview/core/subscriptions`.
 export { keptSubscription, memorySubscriptions, subscriberOf, subscriptionId } from "./subscription-shape.js";
@@ -593,5 +595,5 @@ export { FRESH_KEY, freshAddress } from "./fresh.js";
 export type { FreshStorage } from "./fresh.js";
 export { suggestionsMayWait } from "./suggestions-may-wait.js";
 // The host's records a page was served, held beside its graph (Graview HQ feature:f-host-backed-kinds): what a page folds the wire's `{ t: "host" }` into.
-export { holdHostRecords, hostNodeOf, hostWindowStateOf, HOST_WINDOW_MOST, type HostRecordsHeld, type HostWindowPart, type HostWindowState } from "./host/held.js";
+export { holdHostRecords, hostLinkedRecords, hostNodeOf, hostWindowStateOf, HOST_WINDOW_MOST, type HostLinkedRecords, type HostRecordsHeld, type HostWindowPart, type HostWindowState } from "./host/held.js";
 export type { HostHeld } from "./graph/host-held.js";

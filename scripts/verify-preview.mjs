@@ -981,6 +981,29 @@ try {
     const keptShown = await ada.evaluate(() => document.body.innerText.includes("Books"));
     slow = false;
     report.checks.aHostThatDoesNotAnswerIsSaidInALineAndTheRestStays = { line, keptShown, ok: typeof line === "string" && line.includes("Couldn't reach the host") && keptShown };
+
+    // A pin kept here links an app the host keeps: linked only where the host answers it for her, read from her own window, and gone from the link when it leaves it.
+    await hosting.served.hostChanged({ kind: "app" });
+    const ops = (body) => fetch(`${hosting.address.replace(/\/(\?|$)/, "/graview/ops$1")}`, { method: "POST", headers: { ...seatHeaders(hosting.principal), "content-type": "application/json" }, body: JSON.stringify(body) });
+    await ops({ calls: [{ name: "add-pin", args: { note: "About the books" } }] });
+    const pinState = await (await fetch(`${hosting.address.replace(/\/(\?|$)/, "/graview/state$1")}`, { headers: seatHeaders(hosting.principal) })).json();
+    const pin = (pinState.snapshot?.nodes ?? []).find((node) => node.kind === "pin" && node.note === "About the books");
+    const othersRefused = (await ops({ calls: [{ name: "edit-pin", args: { id: pin?.id, app: "app:b1" } }] })).status === 409;
+    const linked = (await ops({ calls: [{ name: "edit-pin", args: { id: pin?.id, app: "app:a1" } }] })).status === 200;
+    await ada.goto(`${hosting.address.replace(/\/(\?|$)/, `/pins/${encodeURIComponent(pin?.id ?? "none")}$1`)}`, { waitUntil: "load" });
+    await ada.waitForFunction(() => window.__graviewReady === true, null, { timeout: 60_000 });
+    const named = await ada
+      .waitForFunction(() => [...document.querySelectorAll("[data-graview-linked-state=found]")].some((one) => one.textContent.includes("Books")), null, { timeout: 20_000 })
+      .then(() => true, () => false);
+    const othersNamed = await ada.evaluate(() => document.body.innerText.includes("Bo's own"));
+    kept.set("ada", kept.get("ada").filter((one) => one.id !== "a1"));
+    await hosting.served.hostChanged({ kind: "app" });
+    const goneFromTheLink = await ada
+      .waitForFunction(() => document.querySelector("[data-graview-linked-state=denied]") !== null && ![...document.querySelectorAll("[data-graview-linked]")].some((one) => one.textContent.includes("Books")), null, { timeout: 15_000 })
+      .then(() => true, () => false);
+    const savedState = await (await fetch(`${hosting.address.replace(/\/(\?|$)/, "/graview/state$1")}`, { headers: seatHeaders(hosting.principal) })).json();
+    const keptOnlyTheId = (savedState.snapshot?.nodes ?? []).find((node) => node.id === pin?.id)?.app === "app:a1" && !(savedState.snapshot?.nodes ?? []).some((node) => node.kind === "app") && !JSON.stringify(savedState.snapshot).includes("Books");
+    report.checks.aPinLinksOnlyAnAppItsSeatIsServedAndReadsItFromItsOwnWindow = { othersRefused, linked, named, othersNamed, goneFromTheLink, keptOnlyTheId, ok: othersRefused && linked && named && !othersNamed && goneFromTheLink && keptOnlyTheId };
   } finally {
     await hosting.close();
   }

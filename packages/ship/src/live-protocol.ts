@@ -1,4 +1,4 @@
-import { askLinks, checksLinks } from "@graview/core/linked";
+import { askLinks, checksLinks, linksTheHost } from "@graview/core/linked";
 import { lowerFirst } from "@graview/core/words";
 import {
   FieldRevisions,
@@ -54,9 +54,9 @@ import {
   readsSightClock,
 } from "@graview/core";
 import { pastOf } from "@graview/core/past";
-import { actOnHost, HostBusy, HostUnreached, isHostAct, readHostWindow, type HostBinding } from "@graview/core/host";
+import { actOnHost, hostLinkJudge, HostBusy, HostUnreached, isHostAct, readHostWindow, type HostBinding } from "@graview/core/host";
 // Whether a seat bounded by another's sight was served less than the seat alone (Graview HQ feature:f-seat-bounded-by-another-seat), said beside what it is served.
-import { leftOut } from "@graview/core/seat";
+import { heldServedTo, leftOut, type ServedHeld } from "@graview/core/seat";
 // What a seat is served keeps the fields its sight keeps (Roadmap f-field-sight): the protocol judges them.
 import { ownServedTo } from "@graview/core/field-sight";
 import "@graview/core/publishing";
@@ -884,9 +884,9 @@ export interface Wire<S extends AnySchema> {
    */
   behind(principal: Principal, seq: number): boolean;
   /** `{ servedThrough }` for a seat of an app that publishes, as a cursor (the position after the last op it is served); nothing otherwise. */
-  servedOf(principal: Principal, stops?: boolean): { servedThrough?: Cursor; stops?: ServedStops["stops"]; stoppedKinds?: ServedStops["kinds"]; toldTouches: boolean; own?: readonly string[] };
-  /** The records served that are the seat's own, where its page cannot read its links to them (`ownServedTo`); nothing where nothing is said. */
-  ownOf(principal: Principal): { own?: readonly string[] };
+  servedOf(principal: Principal, stops?: boolean): { servedThrough?: Cursor; stops?: ServedStops["stops"]; stoppedKinds?: ServedStops["kinds"]; toldTouches: boolean; own?: readonly string[]; heldRoles?: readonly ServedHeld[] };
+  /** The records served that are the seat's own, where its page cannot read its links to them (`ownServedTo`), and the roles it holds in them, where its page cannot read the memberships (`heldServedTo`); nothing where nothing is said. */
+  ownOf(principal: Principal): { own?: readonly string[]; heldRoles?: readonly ServedHeld[] };
   /** The store as the seat sees it. */
   seenFor(principal: Principal): Store<S>;
   /** The store's log as the seat sees it: every op in place, withheld ones under an opaque batch. */
@@ -1169,9 +1169,11 @@ export function wireOf<S extends AnySchema>(store: Store<S>, withheldKey?: strin
     return out;
   };
   /** The records served that are this seat's own, where its page cannot read its links to them (`ownServedTo`): only when asked, and never where nothing is said. */
-  const ownOf = (principal: Principal, asked = true): { own?: readonly string[] } => {
+  const ownOf = (principal: Principal, asked = true): { own?: readonly string[]; heldRoles?: readonly ServedHeld[] } => {
     const own = asked ? ownServedTo(store as never, principal) : undefined;
-    return own !== undefined ? { own } : {};
+    // And the roles the seat holds in the records it is served, where its page cannot read the memberships (Graview HQ feature:f-held-in-everywhere-it-is-judged).
+    const heldRoles = asked ? heldServedTo(store as never, principal) : undefined;
+    return { ...(own !== undefined ? { own } : {}), ...(heldRoles !== undefined ? { heldRoles } : {}) };
   };
   // Where a seat is served through: the head in a live app, without judging its sight; what was published, for a reader of one that publishes.
   const servedTo = (principal: Principal): number => (store.publishing?.mode === "on-publish" ? seenBy(store, principal).servedSeq : store.log.length);
@@ -1709,13 +1711,15 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
   const land = (seat: Principal, via: string, change: Change, bytes: number, applied?: (ops: readonly Operation[]) => void): Promise<Landing> => {
     // One of the host's acts is asked of the host, as the seat, never applied here (Graview HQ feature:f-host-backed-kinds).
     if (options.kindHost && change.t === "call" && change.calls.some((call) => isHostAct(served, call))) return landOnHost(options.kindHost, seat, via, change, applied);
-    if (!checksLinks(store as unknown as Store<AnySchema>)) return landNow(seat, via, change, bytes, undefined, applied);
+    // A link to a record the app's host keeps is judged by the host as this seat, as another app's link is by its host (Graview HQ feature:f-host-backed-kinds).
+    const hostLinks = options.kindHost && linksTheHost(store as unknown as Store<AnySchema>) ? options.kindHost : undefined;
+    if (!checksLinks(store as unknown as Store<AnySchema>) && !hostLinks) return landNow(seat, via, change, bytes, undefined, applied);
     // The next change's turn comes once this one is applied (or refused), not once it is saved.
     let release!: () => void;
     const done = new Promise<void>((settle) => (release = settle));
     const turn = linkTurn.then(async () => {
       // An answer not in by the deadline is no answer: the change is refused the link, and the store is not held.
-      const asked = change.t === "call" ? askLinks(store as unknown as Store<AnySchema>, change.calls, { author: seat, ...(change.lineage !== undefined ? { lineage: change.lineage as Lineage } : {}) }).catch(() => undefined) : Promise.resolve(undefined);
+      const asked = change.t === "call" ? askLinks(store as unknown as Store<AnySchema>, change.calls, { author: seat, ...(change.lineage !== undefined ? { lineage: change.lineage as Lineage } : {}), ...(hostLinks ? { host: hostLinkJudge(hostLinks, served, seat) } : {}) }).catch(() => undefined) : Promise.resolve(undefined);
       let timer: ReturnType<typeof setTimeout> | undefined;
       const links = await Promise.race([asked, new Promise<undefined>((settle) => (timer = setTimeout(() => settle(undefined), LINK_ANSWER_MS)))]);
       clearTimeout(timer);

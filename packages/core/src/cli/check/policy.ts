@@ -5,6 +5,7 @@ import { derivedVia } from "../../mutations/derive-edits.js";
 import { nodeRefKinds } from "../../mutations/node-ref.js";
 import { nearestAct } from "../../mutations/act-spelling.js";
 import type { AnySchema } from "../../schema/schema.js";
+import type { AnyMutationDefinition } from "../../mutations/types.js";
 import { BIND_PERSON, BINDING_ACTS, isBindingAct, BIND_OWN_RECORD } from "../../binding-served.js";
 import { KEEP_LINK } from "../../mutations/keep-link.js";
 import { PUBLISH } from "../../publish.js";
@@ -32,6 +33,7 @@ import { isRoomsOwn } from "../../rooms/kind.js";
  */
 import type { CheckContext } from "./context.js";
 import { checkMemberships } from "./memberships.js";
+import { linksOn, makesOrRestores, readBy, writesOn } from "./widens-sight.js";
 
 /*
  * THE ACTS EVERY STORE ANSWERS beside an app's own and those it derives per
@@ -358,25 +360,35 @@ export function givesBinding(grant: Pick<Grant, "mutations" | "propose">): boole
  * A SIGHT REACHED FROM A RECORD ITS OWN ROLES COULD MAKE (Graview HQ
  * feature:f-sights-say-a-control-plane). `reachedFrom` shows a record
  * while some record naming it is seen, so a role that may make such a
- * record — run an act that creates one, or links one by the relation —
- * may show itself whatever it names. A warning, since a host may mean it
- * (a person files a request and then sees it), naming the acts.
+ * record, bring one back, link one by the relation, or change what that
+ * record's own sight reads of it (Graview HQ
+ * feature:f-sight-sharp-edges-after-0-3-4) may show itself whatever it
+ * names. A warning, since a host may mean it (a person files a request and
+ * then sees it), naming exactly those acts — never one that links a
+ * relation of the same name on another kind.
  */
 function reachedFromSelfGranted<S extends AnySchema>(ctx: CheckContext<S>): void {
   const { app, mutations, declaredMutations, add } = ctx;
   const policy = app.policy!;
+  const schema = app.schema as AnySchema;
   (policy.sees ?? []).forEach((sight, at) => {
     const reached = sight.reachedFrom;
-    if (reached === undefined || typeof reached.kind !== "string") return;
+    if (reached === undefined || typeof reached.kind !== "string" || typeof reached.relation !== "string") return;
     const roles = sight.roles === "*" ? [...rolesOf(policy)] : [...sight.roles];
+    // What the reaching record's own sights read of it: the ones `seenBy` names, or every one of its kind.
+    const own = (policy.sees ?? []).filter((one) => one.kinds.includes(reached.kind) && (reached.seenBy === undefined || (one.name !== undefined && reached.seenBy.includes(one.name))));
+    const read = readBy(own, schema, reached.kind);
+    const relations = new Set([reached.relation, ...read.relations]);
     const found = new Map<string, Set<string>>();
     for (const mutation of mutations.values()) {
-      const makes = ((mutation.creates ?? []) as readonly string[]).includes(reached.kind) || (mutation.connects ?? []).includes(reached.relation);
-      if (!makes) continue;
+      const act = mutation as AnyMutationDefinition<AnySchema>;
+      const widens = makesOrRestores(act, reached.kind) || [...relations].some((relation) => linksOn(schema, act, reached.kind, relation)) || writesOn(schema, act, reached.kind, read.fields);
+      if (!widens) continue;
       const subjectKinds = mutation.subject && mutation.subject.kinds !== "*" ? (mutation.subject.kinds as readonly string[]) : [undefined];
       const via = derivedVia(app.schema, declaredMutations, mutation);
       for (const role of roles)
-        if (subjectKinds.some((kind) => permits(policy, { kind: "human", id: "themselves", roles: [role] }, mutation.name, kind, via, "themselves", undefined, THEMSELVES).ok)) {
+        // A grant held in a record lets the role run it where it holds one: offered, as the store offers it.
+        if (subjectKinds.some((kind) => permits(policy, { kind: "human", id: "themselves", roles: [role] }, mutation.name, kind, via, "themselves", undefined, THEMSELVES, undefined, undefined, mutation.subject ? OFFERED : undefined).ok)) {
           if (!found.has(role)) found.set(role, new Set());
           found.get(role)!.add(mutation.name);
         }

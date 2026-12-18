@@ -46,7 +46,7 @@ import {
 import { createPointerStore, type PointerStore, type ScenePoint } from "./pointer.js";
 import { HostAssetsContext, HostFilesContext, HostReelContext, HostViewerStateContext } from "./files.js";
 import { KeptDrawingsContext, useOwnKeptDrawings } from "./kept-drawings.js";
-import { useLinkedReads } from "./linked-reads.js";
+import { useLinkedReads, useLinkedRecords } from "./linked-reads.js";
 import type { HostMenuItem, MenuColumn, MenuPage, MenuSectionSource } from "./menu-types.js";
 import type { MenuViewSection } from "./view-places.js";
 
@@ -1135,7 +1135,8 @@ export function GraviewProvider<S extends AnySchema>({
     aiDesk.reseat();
   }, [aiDesk, seatedId]);
   // Another app's records, read as this seat (FR-171): only where the host reads them and the app links one.
-  const linkedReads = useLinkedReads(store, linkedRecords, who);
+  const linkedThrough = useLinkedRecords(store, linkedRecords);
+  const linkedReads = useLinkedReads(store, linkedThrough, who);
   const takeSeat = useCallback(
     (next: Principal) => {
       setSeated(next);
@@ -1408,7 +1409,7 @@ export function GraviewProvider<S extends AnySchema>({
       session,
       ai,
       resolveApp,
-      linkedRecords,
+      linkedRecords: linkedThrough,
       menuSections: hostSections,
       ...(hostItems ? { menuItems: hostItems } : {}),
       ...(hostLink ? { menuLink: hostLink } : {}),
@@ -1477,7 +1478,7 @@ export function GraviewProvider<S extends AnySchema>({
       session,
       ai,
       resolveApp,
-      linkedRecords,
+      linkedThrough,
       hostSections,
       hostItems,
       hostLink,

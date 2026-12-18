@@ -1,4 +1,4 @@
-import { OWNER_ROLE, ownerBoundKinds } from "../../permissions/sight.js";
+import { OWNER_ROLE, ownerBoundKinds, scopedSight } from "../../permissions/sight.js";
 import { documentOf } from "../../document/to-document.js";
 import { parseExpr, type Expr } from "../../document/expr/parse.js";
 import { perMember } from "../../document/expr/analyze.js";
@@ -37,8 +37,13 @@ import type { CheckContext } from "./context.js";
  *   - a TypeScript `apply` is not read. An act that reads the graph says so
  *     with `reads`, or the check cannot know.
  *
- * A role that sees a kind only where it is its own (`own: true`) is not
- * named: it sees some. A warning, never an error: the act may be meant.
+ * A role that sees a kind only by sights that show some of its records —
+ * its own (`own: true`), what a field or the clock keeps, what a role held
+ * in a record shows (Graview HQ feature:f-sight-sharp-edges-after-0-3-4) —
+ * may give such a record to the act, so an argument of that kind is not
+ * named; an act that reads the kind beyond what it is handed is, as
+ * reading only those that role sees. A warning, never an error: the act
+ * may be meant.
  */
 
 type Source = string;
@@ -189,10 +194,10 @@ export function checkHiddenReads<S extends AnySchema>(ctx: CheckContext<S>): voi
   if (!app.policy || sights.length === 0) return;
   const schema = app.schema as AnySchema;
   const acts = (documentOf(app)?.acts ?? {}) as Record<string, Record<string, unknown>>;
-  /** A role sees a kind when some sight names it for the role, and not only where it is the role's own. */
+  /** A role sees a kind — any of it, or with `all`, every record of it: by a sight that shows only some (`scopedSight`), never all. */
   // The owner, on a kind that binds them, is shown it only by a sight that says so (`owner: "bound"`).
   const bound = ownerBoundKinds({ sees: sights });
-  const sees = (role: string, kind: string) => sights.some((sight) => sight.kinds.includes(kind) && (sight.roles === "*" || sight.roles.includes(role)) && (role !== OWNER_ROLE || sight.owner === "bound" || !bound.has(kind)));
+  const sees = (role: string, kind: string, all = false) => sights.some((sight) => sight.kinds.includes(kind) && (sight.roles === "*" || sight.roles.includes(role)) && !(all && scopedSight(sight)) && (role !== OWNER_ROLE || sight.owner === "bound" || !bound.has(kind)));
   const roles = [...new Set([...rolesOf(app.policy), ...sights.flatMap((sight) => (sight.roles === "*" ? [] : sight.roles))])].sort();
   for (const mutation of declaredMutations) {
     const reads = Object.prototype.hasOwnProperty.call(acts, mutation.name) ? documentActReads(acts[mutation.name]!, schema) : new Map<string, Source>();
@@ -208,16 +213,22 @@ export function checkHiddenReads<S extends AnySchema>(ctx: CheckContext<S>): voi
       const runs = subjects.some((kind) => permits(app.policy, { kind: "human", id: "themselves", roles: [role] }, mutation.name, kind, undefined, "themselves", undefined, THEMSELVES, undefined, undefined, OFFERED).ok);
       if (!runs) continue;
       for (const [kind, why] of reads) {
-        if (sees(role, kind)) continue;
+        if (sees(role, kind, true)) continue;
         const argument = why.startsWith("its argument");
+        const some = sees(role, kind);
+        // A record of a kind the role sees some of may be handed to the act: only what it reads beyond what it is handed is said.
+        if (some && argument) continue;
+        const noun = humanizeField(kind).toLowerCase();
         add({
           severity: "warning",
           code: "act-reads-hidden-kind",
           where: mutation.name,
           message: argument
             ? `"${mutation.name}" asks for ${kind} records (${why}), and "${role}" may run it but may not see one, so "${role}" can never give one: the store refuses it as missing.`
-            : `"${mutation.name}" reads ${kind} records (${why}), which "${role}" may run it but may not see: run by "${role}", it reads none, and is allowed, refuses and writes as though no ${humanizeField(kind).toLowerCase()} existed.`,
-          fix: `Let "${role}" see ${kind}, keep "${mutation.name}" from "${role}", or say what must hold across every ${kind} as an invariant.`,
+            : some
+              ? `"${mutation.name}" reads ${kind} records (${why}), of which "${role}" may run it but sees only some: run by "${role}", it reads only those, and is allowed, refuses and writes as though no other ${noun} existed.`
+              : `"${mutation.name}" reads ${kind} records (${why}), which "${role}" may run it but may not see: run by "${role}", it reads none, and is allowed, refuses and writes as though no ${noun} existed.`,
+          fix: `Let "${role}" see ${some ? "every" : ""}${some ? " " : ""}${kind}, keep "${mutation.name}" from "${role}", or say what must hold across every ${kind} as an invariant.`,
         });
       }
     }

@@ -73,15 +73,17 @@ describe("a record's facts, in order", () => {
     expect(readableFields(email, definitionOf(glanced), { glance: true, limit: 2 }).map((field) => field.key)).toEqual(["subject"]);
   });
 
-  it("a page naming a field the kind does not have, or one twice, does not compile", () => {
+  it("a page naming a field the kind does not have, or one twice, does not compile where it is checked, and a page drawing it reads past it", () => {
     const unknown = { ...workshop, kinds: { deliverable: { ...workshop.kinds["deliverable"]!, page: { fields: ["subject", "body"] } } } } as GraviewDocument;
-    const findings = compileDocumentWithoutCheck(unknown);
+    // Told to its author by the checked compile (Graview HQ feature:f-hosted-page-leaves-the-checker-out); a page drawing what its host kept orders by the names it knows.
+    expect(compileDocumentWithoutCheck(unknown).ok).toBe(true);
+    const findings = compileDocument(unknown);
     expect(findings.ok).toBe(false);
     if (findings.ok) return;
     expect(findings.findings[0]).toMatchObject({ code: "page-field", path: "kinds.deliverable.page.fields.1" });
     expect(findings.findings[0]!.message).toMatch(/"body"/);
     const twice = { ...workshop, kinds: { deliverable: { ...workshop.kinds["deliverable"]!, page: { fields: ["subject"], groups: [{ title: "Email", fields: ["subject"] }] } } } } as GraviewDocument;
-    const again = compileDocumentWithoutCheck(twice);
+    const again = compileDocument(twice);
     expect(again.ok).toBe(false);
     if (!again.ok) expect(again.findings[0]!.code).toBe("page-field-twice");
   });
