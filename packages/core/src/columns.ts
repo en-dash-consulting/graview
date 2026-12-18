@@ -256,7 +256,8 @@ export function columnActs<S extends AnySchema>(schema: S, mutations: readonly A
 /** The words an act's condition refuses this record in, judged before the act is compiled; undefined where it holds or cannot be judged without compiling. */
 function refusedFirst<S extends AnySchema>(store: Store<S>, act: AnyMutationDefinition<S>, record: { readonly id: string }, args: Readonly<Record<string, unknown>>): string | undefined {
   const condition = act.condition;
-  if (!condition) return undefined;
+  // The host's act is refused for what the host keeps before its condition is read: the compile says so.
+  if (!condition || (act as { readonly host?: unknown }).host !== undefined) return undefined;
   const subject = store.graph.getNode(record.id);
   if (!subject) return undefined;
   // An argument the call leaves out may have a default the condition reads: the compile judges that one.

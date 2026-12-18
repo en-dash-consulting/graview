@@ -66,6 +66,8 @@ export const FIRST_SCREEN = 60;
 const BLOCKS_A_STEP = 1;
 /** How far past the window, above and below, rows are drawn: a screen, and at least this many pixels. */
 const MARGIN_LEAST = 400;
+/** How long a step may stay undrawn before it is taken as let go of, in milliseconds. */
+const STEP_GIVEN_UP = 1000;
 /** A row's height before any row has been measured. */
 const ROW_GUESS = 48;
 
@@ -323,7 +325,8 @@ export function NearRows({
    * them, and no step is asked while one is being drawn.
    */
   const held = useRef<{ readonly was: string; release: number } | null>(null);
-  const stepping = useRef(false);
+  /** The rows a step asked for, and when: in the page once the list's state holds them. */
+  const stepping = useRef<{ readonly near: ReadonlySet<string>; readonly at: number } | null>(null);
   const step = useCallback(
     (next: ReadonlySet<string>) => {
       const { near } = live.current;
@@ -331,18 +334,23 @@ export function NearRows({
       const element = list.current;
       if (element && tall.current > 0) {
         const hold = held.current;
-        if (hold?.release) cancelAnimationFrame(hold.release);
-        held.current = { was: hold ? hold.was : element.style.minHeight, release: 0 };
-        element.style.minHeight = `${tall.current}px`;
+        if (hold) {
+          // Held already, at the height the list stood before the first of these steps: kept there, never raised to a height read under the hold.
+          if (hold.release) cancelAnimationFrame(hold.release);
+          hold.release = 0;
+        } else {
+          held.current = { was: element.style.minHeight, release: 0 };
+          element.style.minHeight = `${tall.current}px`;
+        }
       }
-      stepping.current = true;
+      stepping.current = { near: next, at: performance.now() };
       startTransition(() => settle(next));
     },
     [settle],
   );
-  /** A step is in the page: the hold is let go once the browser has laid it out. */
+  /** A step is in the page, or will never be: the hold is let go once the browser has laid it out. */
   const stepped = useCallback(() => {
-    stepping.current = false;
+    stepping.current = null;
     const hold = held.current;
     const element = list.current;
     if (!hold || !element) return void (held.current = null);
@@ -361,8 +369,9 @@ export function NearRows({
     if (frame.current) return;
     frame.current = requestAnimationFrame(() => {
       frame.current = 0;
-      // A step still being drawn asks again once it is in the page.
-      if (stepping.current) return;
+      // A step still being drawn asks again once it is in the page; one React let go of (its list started over meanwhile) is given up after a second.
+      if (stepping.current && performance.now() - stepping.current.at < STEP_GIVEN_UP) return;
+      if (stepping.current) stepped();
       const now = measure(BLOCKS_A_STEP);
       if (!now) return;
       // Measured at another size: every empty item drawn again at once, not held at the height it had.
@@ -395,7 +404,8 @@ export function NearRows({
    */
   const painted = useRef<string | null>(null);
   useLayoutEffect(() => {
-    if (stepping.current) stepped();
+    // The step's own rows committed, not another draw while it is still being worked on.
+    if (stepping.current && stepping.current.near === near) stepped();
     if (all) return;
     if (painted.current === growing) return ask();
     const now = measure(Infinity);

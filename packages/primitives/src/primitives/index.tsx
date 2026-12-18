@@ -117,6 +117,11 @@ function useOverflowing(ref: { current: HTMLElement | null }): Overflow {
     const observer = new ResizeObserver(check);
     const watched = new Set<Element>();
     const watch = () => {
+      for (const child of watched) {
+        if (child.parentElement === element) continue;
+        watched.delete(child);
+        observer.unobserve(child);
+      }
       for (const child of element.children) {
         if (watched.has(child)) continue;
         watched.add(child);
@@ -125,14 +130,28 @@ function useOverflowing(ref: { current: HTMLElement | null }): Overflow {
     };
     observer.observe(element);
     watch();
-    // Children change as the graph does: a new one is watched, and what it adds is read once it is laid out.
-    const added = typeof MutationObserver === "function" ? new MutationObserver(watch) : null;
-    added?.observe(element, { childList: true });
+    /*
+     * Children change as the graph does: a new one is watched, one gone is
+     * let go, and words that change where no box does (a bare string, or a
+     * child drawn as its contents alone) are read once the frame after.
+     */
+    let later = 0;
+    const changed = () => {
+      watch();
+      if (later) return;
+      later = requestAnimationFrame(() => {
+        later = 0;
+        check();
+      });
+    };
+    const added = typeof MutationObserver === "function" ? new MutationObserver(changed) : null;
+    added?.observe(element, { childList: true, characterData: true, subtree: true });
     // Scrolling changes which edge has more past it, and nothing resizes.
     element.addEventListener("scroll", check, { passive: true });
     return () => {
       observer.disconnect();
       added?.disconnect();
+      cancelAnimationFrame(later);
       element.removeEventListener("scroll", check);
     };
   }, [ref]);

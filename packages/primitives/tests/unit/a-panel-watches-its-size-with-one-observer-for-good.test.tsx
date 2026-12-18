@@ -73,3 +73,24 @@ describe("a panel drawn again and again", () => {
     await act(async () => root.unmount());
   });
 });
+
+describe("a panel whose words grow where no box does", () => {
+  it("becomes a stop once its bare words outgrow it", async () => {
+    let tall = 0;
+    Object.defineProperty(HTMLElement.prototype, "scrollHeight", { configurable: true, get: () => tall });
+    const root = createRoot(host);
+    await act(async () => {
+      root.render(<Panel title="The week">A few words.</Panel>);
+    });
+    expect(host.querySelector(".graview-scroll")?.getAttribute("tabindex")).toBeNull();
+    tall = 4000;
+    await act(async () => {
+      root.render(<Panel title="The week">{"Many more words. ".repeat(400)}</Panel>);
+    });
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 50));
+    });
+    expect(host.querySelector(".graview-scroll")?.getAttribute("tabindex")).toBe("0");
+    await act(async () => root.unmount());
+  });
+});
