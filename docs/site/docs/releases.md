@@ -4,7 +4,6 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
-- [`0.3.7`](https://graview.dev/docs/releases.html#v0-3-7)
 - [`0.3.6`](https://graview.dev/docs/releases.html#v0-3-6)
 - [`0.3.5`](https://graview.dev/docs/releases.html#v0-3-5)
 - [`0.3.4`](https://graview.dev/docs/releases.html#v0-3-4)
@@ -131,24 +130,9 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.3.7
-
-Published December 18, 2026 · the current version
-
-A workflow can start when the host says a kind it keeps changed, and acts as the seat it declares, and a long board scrolls on a phone without a long task.
-
-- **A workflow can start when the host changes what it keeps.** A kind kept by the host, not the app, could not start a workflow: nothing here saw its records change. Now a workflow says `hostChanged` with the kind, and starts on the same change the host hands the page. It reads the records the host named and asks the host's own acts over them.
-- **A workflow acts as the seat it declares.** A workflow that says `runsAs` with a role runs as an agent holding that role alone, judged by its sight and grants like any seat, never as the app's own actor. A run that only says what it would do asks the host nothing, and a change the run's own act made never starts it again. `graview check` says where a workflow reaching a kind the host keeps names no seat, names a seat that cannot see the kind, or uses a trigger that kind cannot fire, each with the edit that fixes it.
-- **A long board scrolls on a phone without a long task.** On a phone slowed four times, a board of two thousand cards took about 50 ms for each step of the scroll. Now a step measures only the cards near the screen and draws the next ones just after the frame rather than in it, and each panel watches its own size with one observer for good.
-- The embed's faces carry about 6.6 KB more, and Cloud's worker about 7.1 KB more.
-
-**Before you upgrade:** Breaks for a host: a workflow that says `runsAs` now runs as that role's agent seat, and `RunWorkflowOptions.principal` applies only to one that says none; one that says none runs as before. `host-kind-in-workflow` is narrowed: it no longer fires on a `made` or `changed` trigger (that is now `workflow-host-trigger`) nor on an act step over the records a `hostChanged` trigger names, and it now also refuses a host act run over records of a kind other than its own. A long list's or board's rows near the screen are drawn a frame or two after the scroll that brings them near, rather than in the frame that measured them, so a test that read the rows in that frame waits for them. A host that builds its own step context supplies `StepContext`'s new `hostRecords` and `changeHost`. New: the document keys `workflows.<name>.when[].hostChanged` and `workflows.<name>.runsAs`, optional in `graview-document@1` and refused by path by a build before this one; the checker codes `workflow-runs-as-missing`, `workflow-runs-as-unseeing`, `workflow-runs-as-unknown`, `workflow-host-trigger` and `workflow-host-act-by`, which fire only on a declaration that keeps a kind in its host, save `workflow-runs-as-unknown`; `workflowSeat` and the type `HostChange` on `@graview/core/workflows`; `workflowsOnHostChanged` and `HOST_ECHO_MS` on `@graview/tools/workflows`, with `runWorkflow` and `seatWorkflows` taking the host's binding as `host`; `WorkflowCommit` may be `{ hostChanged: HostChange }`, `WorkflowRunTrigger` `{ kind: "hostChanged", of, records, by? }`, `WorkflowWorld` gains `hosted` and `ResolvedWorkflow` `runsAs`; and `RowBlockSaid` takes an optional `run`, blocks that stand one under another, which `NearRows` measures by halving. No export moves between entries. Ops, stored formats and the wire are unchanged.
-
-[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.7) · [The full changelog for 0.3.7](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#037)
-
 ## 0.3.6
 
-Published December 18, 2026
+Published December 18, 2026 · the current version
 
 A change is said in one line everywhere, with what it did behind Details and no ids, and a request is named by the credential it came in on.
 
