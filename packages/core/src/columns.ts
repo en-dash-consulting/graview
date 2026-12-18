@@ -8,6 +8,7 @@ import type { AnySchema } from "./schema/schema.js";
 import type { Store } from "./store.js";
 import { defOf } from "./schema/zod.js";
 import { own } from "./own.js";
+import { namesRead } from "./expr-names.js";
 
 /**
  * A STATUS BOARD'S COLUMNS AND ITS MOVES (FR-97).
@@ -155,6 +156,20 @@ export function columnChoices<S extends AnySchema>(store: Store<S>, principal: P
         refused ??= permitted.refusal?.message ?? `You may not ${act.title ?? act.name}.`;
         continue;
       }
+      /*
+       * ITS CONDITION JUDGED FIRST, AS WORDS (Graview HQ
+       * feature:f-long-board-scrolls-with-headroom-on-a-phone): a refused
+       * step was found by compiling it and catching what it threw, and a
+       * long board on a phone asked that of every card it drew as it
+       * scrolled. The act's condition says its refusal without throwing
+       * (`condition.refusedBy`, the one judgment `apply` throws on); judged
+       * here where it reads nothing the call leaves out, as `mayRun` judges it.
+       */
+      const said = refusedFirst(store, act, record, args);
+      if (said !== undefined) {
+        refused ??= said;
+        continue;
+      }
       try {
         compileMutation(store.graph, act, args);
       } catch (error) {
@@ -237,3 +252,22 @@ export function columnActs<S extends AnySchema>(schema: S, mutations: readonly A
     })
     .sort((a, b) => Number(a.derived !== undefined) - Number(b.derived !== undefined));
 }
+
+/** The words an act's condition refuses this record in, judged before the act is compiled; undefined where it holds or cannot be judged without compiling. */
+function refusedFirst<S extends AnySchema>(store: Store<S>, act: AnyMutationDefinition<S>, record: { readonly id: string }, args: Readonly<Record<string, unknown>>): string | undefined {
+  const condition = act.condition;
+  if (!condition) return undefined;
+  const subject = store.graph.getNode(record.id);
+  if (!subject) return undefined;
+  // An argument the call leaves out may have a default the condition reads: the compile judges that one.
+  const taken = Object.keys((act.input as { shape?: object }).shape ?? {});
+  const reads = namesRead(condition.expr);
+  if (taken.some((name) => args[name] === undefined && reads.has(name))) return undefined;
+  try {
+    return condition.refusedBy(store.graph as never, subject as never, args as Record<string, unknown>);
+  } catch {
+    // One it cannot judge here is compiled, and refused in the compile's own words.
+    return undefined;
+  }
+}
+
