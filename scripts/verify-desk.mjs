@@ -26,6 +26,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { engineName, launchEngine } from "./lib/engine.mjs";
 import { serving, vacant } from "./lib/serve.mjs";
 import { at, movedIn, portFor } from "./lib/ports.mjs";
+import { settled } from "./lib/settled.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE = engineName();
@@ -81,6 +82,33 @@ const storeKey = await new Promise((ready, fail) => {
     fail(new Error(`the store server exited with ${code}`));
   });
 });
+
+/*
+ * THE PERSON'S MENU, OPENED AS A PERSON OPENS IT: the one opener a person
+ * sees (the pages face draws another for a phone's pill, put away at this
+ * width), pressed once the page has settled; then the menu itself, its
+ * dialog no longer hidden. A press that does not open it is not swallowed:
+ * what stopped it is said, with what held the keyboard and what stood open.
+ */
+async function openThePersonsMenu(on) {
+  const opener = on.locator('[data-testid="app-menu-open"]').locator("visible=true").first();
+  const menu = on.locator('[data-testid="app-menu"][role="dialog"]').locator("visible=true").first();
+  const shown = await opener.waitFor({ state: "visible", timeout: 40_000 }).then(() => true, () => false);
+  if (!shown) return { opened: false, menu, why: "no menu opener was shown" };
+  await settled(on, { most: 5_000 });
+  const refused = await opener.click({ timeout: 8000 }).then(() => null, (error) => String(error).split("\n")[0]);
+  if (refused) return { opened: false, menu, why: `the opener refused the press: ${refused}` };
+  if (await menu.waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false)) return { opened: true, menu, why: null };
+  const state = await on.evaluate(() => ({
+    expanded: [...document.querySelectorAll('[data-testid="app-menu-open"]')].map((one) => one.getAttribute("aria-expanded")),
+    panes: [...document.querySelectorAll('[data-testid="app-menu"]')].map((one) => (one.hidden ? "hidden" : "drawn")),
+    keyboard: document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.tagName ?? null,
+    standingOpen: [...document.querySelectorAll('[role="dialog"]:not([hidden]), [data-graview-overlay]:not([hidden])')]
+      .filter((one) => one.getClientRects().length > 0)
+      .map((one) => one.getAttribute("data-testid") ?? one.getAttribute("aria-label") ?? one.tagName),
+  })).catch((error) => ({ unread: String(error).split("\n")[0] }));
+  return { opened: false, menu, why: `the press did not open the menu: ${JSON.stringify(state)}` };
+}
 
 const desk = await serving("launcher", portFor("launcher"), repoRoot);
 const demos = Object.fromEntries(
@@ -244,7 +272,7 @@ try {
     await bellPage.locator('[data-testid="switch-home"]').first().click({ timeout: 8000 }).catch(() => {});
     await bellPage.waitForSelector('[data-testid="inbox-button"]', { state: "attached", timeout: 8000 }).catch(() => {});
     // The bell is Notifications in the one menu (Graview HQ feature:f-one-menu-as-drawn): measured with the menu open.
-    await bellPage.locator('[data-testid="app-menu-open"]').locator("visible=true").first().click({ timeout: 8000 }).catch(() => {});
+    const opened = await openThePersonsMenu(bellPage);
     await bellPage.waitForSelector('[data-testid="app-menu"] [data-testid="inbox-button"]', { timeout: 8000 }).catch(() => {});
     const bell = await bellPage.evaluate(() => {
       const button = document.querySelector('[data-testid="app-menu"] [data-testid="inbox-button"]');
@@ -254,7 +282,7 @@ try {
       return { position: style.position, width: Math.round(box.width), height: Math.round(box.height), styled: [...document.querySelectorAll("style")].some((one) => /\.graview-bar-badge\{position:absolute/.test(one.textContent ?? "")) };
     });
     await bellPage.close();
-    report.checks.theDeskDrawsTheBellWithItsOwnLook = { bell, ok: bell !== null && bell.position === "relative" && bell.width >= 24 && bell.height >= 24 && bell.styled };
+    report.checks.theDeskDrawsTheBellWithItsOwnLook = { bell, ...(opened.why ? { why: opened.why } : {}), ok: bell !== null && bell.position === "relative" && bell.width >= 24 && bell.height >= 24 && bell.styled };
   }
 
   /*
@@ -391,18 +419,23 @@ try {
       barSaysGraview: /Graview/.test(document.querySelector('[data-testid="app-bar"] [data-testid="app-name"]')?.textContent ?? ""),
       shown: [...document.querySelectorAll('[data-testid="graview-signature"]')].some((one) => one.getClientRects().length > 0),
     }));
-    // The one opener a person sees: the pages face draws another for a phone's pill, put away at this width.
-    await page.locator('[data-testid="app-menu-open"]').locator("visible=true").first().click({ timeout: 8000 }).catch(() => {});
-    const line = page.locator('[data-testid="graview-signature"]').locator("visible=true");
-    await line.waitFor({ state: "visible", timeout: 10_000 }).catch(() => undefined);
+    const menu = await openThePersonsMenu(page);
+    const line = menu.menu.locator('[data-testid="graview-signature"]').locator("visible=true");
+    const signature = menu.opened ? await line.waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false) : false;
     const link = line.getByRole("link", { name: "Graview", exact: true });
     signed[face] = {
       ...before,
-      line: (await line.count()) > 0 ? (await line.innerText()).replace(/\s+/g, " ").trim() : null,
-      named: (await link.count()) === 1,
-      href: (await link.count()) === 1 ? await link.getAttribute("href") : null,
+      line: signature ? (await line.innerText()).replace(/\s+/g, " ").trim() : null,
+      named: signature && (await link.count()) === 1,
+      href: signature && (await link.count()) === 1 ? await link.getAttribute("href") : null,
+      // Where it read nothing, why: no opener shown, the press refused, the menu not opened, or no signature in it.
+      ...(menu.why
+        ? { why: menu.why }
+        : signature
+          ? {}
+          : { why: `the menu opened without a signature line in it: ${await menu.menu.innerText().then((words) => JSON.stringify(words.replace(/\s+/g, " ").trim().slice(0, 200)), () => "its words unread")}` }),
     };
-    await page.keyboard.press("Escape");
+    if (menu.opened) await page.keyboard.press("Escape");
   }
   report.checks.theExamplesSignThemselvesQuietlyInThePersonsMenu = {
     signed,
