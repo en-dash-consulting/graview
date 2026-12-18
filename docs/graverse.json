@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-17T04:31:26.994Z",
+  "at": "2026-12-18T21:25:11.872Z",
   "engines": [
     "chromium",
     "webkit",
@@ -207,19 +207,19 @@
             },
             {
               "label": "Hollis Cup final",
-              "said": "Fixtures19 days ago",
+              "said": "Fixtures20 days ago",
               "href": "/@club/fixtures/matches/match-0",
               "onScreen": true
             },
             {
               "label": "League match",
-              "said": "Fixtures20 days ago",
+              "said": "Fixtures21 days ago",
               "href": "/@club/fixtures/matches/match-1",
               "onScreen": true
             },
             {
               "label": "Friendly",
-              "said": "Fixtures21 days ago",
+              "said": "Fixtures22 days ago",
               "href": "/@club/fixtures/matches/match-2",
               "onScreen": true
             }
@@ -256,19 +256,19 @@
             },
             {
               "label": "Hollis Cup final",
-              "said": "Fixtures19 days ago",
+              "said": "Fixtures20 days ago",
               "href": "/@club/fixtures/matches/match-0",
               "onScreen": true
             },
             {
               "label": "League match",
-              "said": "Fixtures20 days ago",
+              "said": "Fixtures21 days ago",
               "href": "/@club/fixtures/matches/match-1",
               "onScreen": true
             },
             {
               "label": "Friendly",
-              "said": "Fixtures21 days ago",
+              "said": "Fixtures22 days ago",
               "href": "/@club/fixtures/matches/match-2",
               "onScreen": true
             }
@@ -305,19 +305,19 @@
             },
             {
               "label": "Hollis Cup final",
-              "said": "Fixtures19 days ago",
+              "said": "Fixtures20 days ago",
               "href": "/@club/fixtures/matches/match-0",
               "onScreen": true
             },
             {
               "label": "League match",
-              "said": "Fixtures20 days ago",
+              "said": "Fixtures21 days ago",
               "href": "/@club/fixtures/matches/match-1",
               "onScreen": true
             },
             {
               "label": "Friendly",
-              "said": "Fixtures21 days ago",
+              "said": "Fixtures22 days ago",
               "href": "/@club/fixtures/matches/match-2",
               "onScreen": true
             }
@@ -354,19 +354,19 @@
             },
             {
               "label": "Hollis Cup final",
-              "said": "Fixtures19 days ago",
+              "said": "Fixtures20 days ago",
               "href": "/@club/fixtures/matches/match-0",
               "onScreen": true
             },
             {
               "label": "League match",
-              "said": "Fixtures20 days ago",
+              "said": "Fixtures21 days ago",
               "href": "/@club/fixtures/matches/match-1",
               "onScreen": true
             },
             {
               "label": "Friendly",
-              "said": "Fixtures21 days ago",
+              "said": "Fixtures22 days ago",
               "href": "/@club/fixtures/matches/match-2",
               "onScreen": true
             }
@@ -403,19 +403,19 @@
             },
             {
               "label": "Hollis Cup final",
-              "said": "Fixtures19 days ago",
+              "said": "Fixtures20 days ago",
               "href": "/@club/fixtures/matches/match-0",
               "onScreen": true
             },
             {
               "label": "League match",
-              "said": "Fixtures20 days ago",
+              "said": "Fixtures21 days ago",
               "href": "/@club/fixtures/matches/match-1",
               "onScreen": true
             },
             {
               "label": "Friendly",
-              "said": "Fixtures21 days ago",
+              "said": "Fixtures22 days ago",
               "href": "/@club/fixtures/matches/match-2",
               "onScreen": true
             }
@@ -439,19 +439,19 @@
             },
             {
               "label": "Hollis Cup final",
-              "said": "Fixtures19 days ago",
+              "said": "Fixtures20 days ago",
               "href": "/@club/fixtures/matches/match-0",
               "onScreen": true
             },
             {
               "label": "League match",
-              "said": "Fixtures20 days ago",
+              "said": "Fixtures21 days ago",
               "href": "/@club/fixtures/matches/match-1",
               "onScreen": true
             },
             {
               "label": "Friendly",
-              "said": "Fixtures21 days ago",
+              "said": "Fixtures22 days ago",
               "href": "/@club/fixtures/matches/match-2",
               "onScreen": true
             }
@@ -1492,7 +1492,7 @@
             "Fixtures"
           ],
           "opened": {
-            "origin": "http://127.0.0.1:36969",
+            "origin": "http://127.0.0.1:40659",
             "path": "/",
             "title": "Fixtures",
             "failed": null
@@ -1507,8 +1507,8 @@
           },
           "again": {
             "x": 195,
-            "y": 212.625,
-            "depth": 358.6911084317165
+            "y": 225.125,
+            "depth": 387.5945015366092
           },
           "chosen": [
             "Everything",
@@ -1516,7 +1516,7 @@
             "Fixtures"
           ],
           "opened": {
-            "origin": "http://127.0.0.1:36969",
+            "origin": "http://127.0.0.1:40659",
             "path": "/",
             "title": "Fixtures",
             "failed": null
@@ -1540,7 +1540,7 @@
             "Fixtures"
           ],
           "opened": {
-            "origin": "http://127.0.0.1:36969",
+            "origin": "http://127.0.0.1:40659",
             "path": "/",
             "title": "Fixtures",
             "failed": null
@@ -1555,8 +1555,8 @@
           },
           "again": {
             "x": 195,
-            "y": 212.625,
-            "depth": 358.69110843171654
+            "y": 225.125,
+            "depth": 387.5945015366092
           },
           "chosen": [
             "Everything",
@@ -1564,7 +1564,7 @@
             "Fixtures"
           ],
           "opened": {
-            "origin": "http://127.0.0.1:36969",
+            "origin": "http://127.0.0.1:40659",
             "path": "/",
             "title": "Fixtures",
             "failed": null
@@ -1656,7 +1656,7 @@
           "afterEnter": "detail-heading",
           "onOpen": "open",
           "app": {
-            "origin": "http://127.0.0.1:35695",
+            "origin": "http://127.0.0.1:41903",
             "path": "/",
             "title": "Kitchen",
             "failed": null
@@ -1668,7 +1668,7 @@
           "afterEnter": "detail-heading",
           "onOpen": "open",
           "app": {
-            "origin": "http://127.0.0.1:35695",
+            "origin": "http://127.0.0.1:41903",
             "path": "/",
             "title": "Kitchen",
             "failed": null
@@ -1680,7 +1680,7 @@
           "afterEnter": "detail-heading",
           "onOpen": "open",
           "app": {
-            "origin": "http://127.0.0.1:35695",
+            "origin": "http://127.0.0.1:41903",
             "path": "/",
             "title": "Kitchen",
             "failed": null
@@ -1696,7 +1696,7 @@
           "onRecord": "record:player-0",
           "label": "Ann Hollis",
           "record": {
-            "origin": "http://127.0.0.1:41727",
+            "origin": "http://127.0.0.1:38107",
             "path": "/players/player-0",
             "title": "Roster",
             "failed": null
@@ -1708,7 +1708,7 @@
           "onRecord": "record:player-0",
           "label": "Ann Hollis",
           "record": {
-            "origin": "http://127.0.0.1:41727",
+            "origin": "http://127.0.0.1:38107",
             "path": "/players/player-0",
             "title": "Roster",
             "failed": null
@@ -1720,7 +1720,7 @@
           "onRecord": "record:player-0",
           "label": "Ann Hollis",
           "record": {
-            "origin": "http://127.0.0.1:41727",
+            "origin": "http://127.0.0.1:38107",
             "path": "/players/player-0",
             "title": "Roster",
             "failed": null
@@ -1752,13 +1752,13 @@
           "gliding": false,
           "at": {
             "x": 195,
-            "y": 212.625,
-            "depth": 434.4364313819524
+            "y": 225.12499999999994,
+            "depth": 469.44339603803223
           },
           "middle": {
             "x": 195,
-            "y": 212.625,
-            "depth": 434.4364313819524
+            "y": 225.12499999999994,
+            "depth": 469.44339603803223
           },
           "centered": 0,
           "ok": true
@@ -1782,13 +1782,13 @@
           "gliding": false,
           "at": {
             "x": 195,
-            "y": 212.625,
-            "depth": 434.4364313819524
+            "y": 225.12499999999994,
+            "depth": 469.44339603803223
           },
           "middle": {
             "x": 195,
-            "y": 212.625,
-            "depth": 434.4364313819524
+            "y": 225.12499999999994,
+            "depth": 469.44339603803223
           },
           "centered": 0,
           "ok": true
@@ -2716,6 +2716,196 @@
         }
       }
     },
+    "thePersonsIndicatorStandsFreeAtTheTopRight": {
+      "ok": true,
+      "runs": {
+        "chromium desk": {
+          "indicator": {
+            "symbol": true,
+            "top": 10,
+            "fromRight": 16,
+            "inALandmark": true,
+            "over": [],
+            "clearOfTheHead": true
+          },
+          "ok": true
+        },
+        "chromium phone": {
+          "indicator": {
+            "symbol": true,
+            "top": 10,
+            "fromRight": 16,
+            "inALandmark": true,
+            "over": [],
+            "clearOfTheHead": true
+          },
+          "ok": true
+        },
+        "webkit desk": {
+          "indicator": {
+            "symbol": true,
+            "top": 10,
+            "fromRight": 16,
+            "inALandmark": true,
+            "over": [],
+            "clearOfTheHead": true
+          },
+          "ok": true
+        },
+        "webkit phone": {
+          "indicator": {
+            "symbol": true,
+            "top": 10,
+            "fromRight": 16,
+            "inALandmark": true,
+            "over": [],
+            "clearOfTheHead": true
+          },
+          "ok": true
+        },
+        "firefox desk": {
+          "indicator": {
+            "symbol": true,
+            "top": 10,
+            "fromRight": 16,
+            "inALandmark": true,
+            "over": [],
+            "clearOfTheHead": true
+          },
+          "ok": true
+        },
+        "firefox phone": {
+          "indicator": {
+            "symbol": true,
+            "top": 10,
+            "fromRight": 16,
+            "inALandmark": true,
+            "over": [],
+            "clearOfTheHead": true
+          },
+          "ok": true
+        }
+      }
+    },
+    "thePersonsIndicatorIsTheTileAloneAToolsSizeInAFortyFourPixelControl": {
+      "ok": true,
+      "runs": {
+        "chromium desk": {
+          "shape": {
+            "parts": [
+              "polygon:fill",
+              "polygon:tile"
+            ],
+            "tile": "1,21 19,1 51,1 33,21",
+            "masked": true,
+            "tall": 26,
+            "tileTall": 26,
+            "drawnIn": "69x30",
+            "controlTall": 30,
+            "hit": {
+              "width": 44,
+              "height": 44
+            }
+          },
+          "ok": true
+        },
+        "chromium phone": {
+          "shape": {
+            "parts": [
+              "polygon:fill",
+              "polygon:tile"
+            ],
+            "tile": "1,21 19,1 51,1 33,21",
+            "masked": true,
+            "tall": 26,
+            "tileTall": 26,
+            "drawnIn": "69x30",
+            "controlTall": 30,
+            "hit": {
+              "width": 44,
+              "height": 44
+            }
+          },
+          "ok": true
+        },
+        "webkit desk": {
+          "shape": {
+            "parts": [
+              "polygon:fill",
+              "polygon:tile"
+            ],
+            "tile": "1,21 19,1 51,1 33,21",
+            "masked": true,
+            "tall": 26,
+            "tileTall": 26,
+            "drawnIn": "69x30",
+            "controlTall": 30,
+            "hit": {
+              "width": 44,
+              "height": 44
+            }
+          },
+          "ok": true
+        },
+        "webkit phone": {
+          "shape": {
+            "parts": [
+              "polygon:fill",
+              "polygon:tile"
+            ],
+            "tile": "1,21 19,1 51,1 33,21",
+            "masked": true,
+            "tall": 26,
+            "tileTall": 26,
+            "drawnIn": "69x30",
+            "controlTall": 30,
+            "hit": {
+              "width": 44,
+              "height": 44
+            }
+          },
+          "ok": true
+        },
+        "firefox desk": {
+          "shape": {
+            "parts": [
+              "polygon:fill",
+              "polygon:tile"
+            ],
+            "tile": "1,21 19,1 51,1 33,21",
+            "masked": true,
+            "tall": 26,
+            "tileTall": 26,
+            "drawnIn": "69x30",
+            "controlTall": 30,
+            "hit": {
+              "width": 44,
+              "height": 44
+            }
+          },
+          "ok": true
+        },
+        "firefox phone": {
+          "shape": {
+            "parts": [
+              "polygon:fill",
+              "polygon:tile"
+            ],
+            "tile": "1,21 19,1 51,1 33,21",
+            "masked": true,
+            "tall": 26,
+            "tileTall": 26,
+            "drawnIn": "69x30",
+            "controlTall": 30,
+            "hit": {
+              "width": 44,
+              "height": 44
+            }
+          },
+          "ok": true
+        }
+      }
+    },
     "withWebGLOffTheIndexFindAndEveryPanelWorkFromTheKeyboardAndThreeIsNeverLoaded": {
       "ok": true,
       "runs": {
@@ -3544,33 +3734,33 @@
     "stopped"
   ],
   "timing": {
-    "wall": 153,
-    "cpu": 181.3,
+    "wall": 154,
+    "cpu": 168.7,
     "serverStartup": 0,
     "servers": [],
-    "beforeFirstBrowser": 4289,
+    "beforeFirstBrowser": 4231,
     "browsers": 3,
-    "browserLaunch": 507,
+    "browserLaunch": 1141,
     "fixedWaits": 12550,
     "fixedWaitCount": 67,
     "fixedWaitSites": [
       {
-        "at": "verify-graverse.mjs:240",
+        "at": "verify-graverse.mjs:241",
         "ms": 7950,
         "count": 53
       },
       {
-        "at": "verify-graverse.mjs:677",
+        "at": "verify-graverse.mjs:678",
         "ms": 3000,
         "count": 6
       },
       {
-        "at": "verify-graverse.mjs:417",
+        "at": "verify-graverse.mjs:418",
         "ms": 1200,
         "count": 4
       },
       {
-        "at": "verify-graverse.mjs:468",
+        "at": "verify-graverse.mjs:469",
         "ms": 400,
         "count": 4
       }
@@ -3578,7 +3768,6 @@
     "settledWaits": 0,
     "settledWaitCount": 0,
     "settledWaitSites": [],
-    "worker": 0,
-    "look": "second"
+    "worker": 0
   }
 }
