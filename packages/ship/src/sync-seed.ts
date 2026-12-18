@@ -11,6 +11,7 @@ import {
 } from "@graview/core";
 import type { GraphSnapshot } from "./snapshot.js";
 import { applyToSnapshot } from "./snapshot.js";
+import { changeWords } from "@graview/core/history";
 import { primitivesFor, primitivesForSteps, sayStep, type MigrationStep } from "./steps.js";
 
 /**
@@ -159,6 +160,14 @@ export function sayRefusals(refused: readonly SeedRefusal[]): string {
   return refused.map((one) => `  ${sayStep(one.step)}\n${one.said.split("\n").map((line) => `      ${line.trim()}\n`).join("")}`).join("");
 }
 
+const indexed = new WeakMap<GraphSnapshot, Map<string, GraphSnapshot["nodes"][number]>>();
+/** A snapshot's records by id, made once per snapshot. */
+function nodesOf(snapshot: GraphSnapshot): Map<string, GraphSnapshot["nodes"][number]> {
+  let byId = indexed.get(snapshot);
+  if (!byId) indexed.set(snapshot, (byId = new Map(snapshot.nodes.map((node) => [node.id, node]))));
+  return byId;
+}
+
 export const SEED_SYNC_AUTHOR: Principal = { kind: "system", id: "ship:sync-seed" };
 
 /**
@@ -174,6 +183,8 @@ export function contentOperation(
   options: {
     readonly author?: Principal;
     readonly intent?: string;
+    /** The declaration, for the sentence the change is said in: plurals and field labels. Without it, kinds and fields are said as their names in words. */
+    readonly schema?: { tryDefinition(kind: string): unknown };
     readonly id?: string;
     readonly batch?: string;
     readonly now?: () => string;
@@ -189,7 +200,8 @@ export function contentOperation(
     seq: -1,
     batch: options.batch ?? `sync:${at}`,
     author,
-    intent: options.intent ?? `seed sync: ${steps.map(sayStep).join("; ")}`,
+    // Said as a person reads it: counted by kind in the declaration's words, never every record's id (`changeWords`).
+    intent: options.intent ?? changeWords(primitives, { ...(options.schema ? { schema: options.schema } : {}), node: (id) => nodesOf(live).get(id) }).line,
     mutation: null,
     primitives,
     reads: [],
@@ -209,7 +221,7 @@ export function applySteps<S extends AnySchema>(
   steps: readonly MigrationStep[],
   options: Parameters<typeof contentOperation>[2] = {},
 ): Operation | null {
-  const op = contentOperation(steps, store.graph.snapshot() as GraphSnapshot, options);
+  const op = contentOperation(steps, store.graph.snapshot() as GraphSnapshot, { schema: store.schema as never, ...options });
   if (!op) return null;
   const [landed] = store.receive([op]);
   return landed ?? null;
