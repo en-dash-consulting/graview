@@ -40,9 +40,9 @@ const handed = await measureHostedPage(repoRoot, HOSTED_PAGE_COMPILED_ENTRY);
 const compilerUpFront = COMPILER_MODULES.filter((module) => Object.keys(handed.upFront.modules).includes(module));
 /*
  * THE BYTE CEILINGS, as CI takes them on this branch (lib/budget-mode.mjs):
- * with GRAVIEW_BUDGET=warn — a build's branch, dispatched by verify.yml —
- * one that is over holds and keeps what it is over by as `warned`; on
- * main, a batch, Nightly and the release it fails. Zod's share and what
+ * with GRAVIEW_BUDGET=warn — a build's branch, dispatched by verify.yml or
+ * Nightly — one that is over holds and keeps what it is over by as
+ * `warned`; on main, a batch and the release it fails. Zod's share and what
  * the page carries are guards against a mistake, and fail everywhere.
  */
 const upFrontMeasure = { name: "a hosted page", minified: upFront.minified, gzipped: upFront.gzipped, budget: HOSTED_PAGE_BUDGET };
