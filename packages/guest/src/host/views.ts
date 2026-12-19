@@ -10,8 +10,8 @@
  */
 export { registerWorkerView, workerHome, workerView } from "./worker-react.js";
 export type { WorkerHomeContext, WorkerViewDefinition } from "./worker-react.js";
-export { checkFrameView, checkManifest, checkProposedManifest, placeProblems, edgesReadWithoutTheirKinds, edgesReadWithoutTheirKindsProblems, edgesReadWithoutTheirKindsSaid, farKindKey, manifestActs, ownKindRelations, readsComputed, unreadEdges, unreadEdgesSentence, workerViewProps } from "./manifest.js";
-export type { ComputedOn, FrameViewManifest, ManifestAccept, ManifestAct, WorkerViewManifest, WorkerViewPropsInput } from "./manifest.js";
+export { checkFrameView, checkFrameViewAlone, FRAME_VIEW_OPTIONS, unknownFrameOptions, checkManifest, checkProposedManifest, placeProblems, edgesReadWithoutTheirKinds, edgesReadWithoutTheirKindsProblems, edgesReadWithoutTheirKindsSaid, farKindKey, manifestActs, ownKindRelations, readsComputed, unreadEdges, unreadEdgesSentence, workerViewProps } from "./manifest.js";
+export type { ComputedOn, FrameOptionTakes, FrameViewApp, FrameViewManifest, FrameViewOption, ManifestAccept, ManifestAct, WorkerViewManifest, WorkerViewPropsInput } from "./manifest.js";
 export { judgeCodeAct, sightIsTotal } from "./writes.js";
 export type { CodeActContext, Judged, Prefilled, Press, PressedField } from "./writes.js";
 export { checkSharedViewSource, checkViewSource, SHARED_VIEW_SCRIPT, withSharedScript } from "./view-source.js";

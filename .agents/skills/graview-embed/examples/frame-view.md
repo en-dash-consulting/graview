@@ -20,6 +20,25 @@ client shows one of the frame's own `data-slide`s at a time, stepped by the
 host's keys or keys in the frame, and says which, so the count agrees. The
 guest reads `props.deck` and opens it with `guest.present(n)`.
 
+`FRAME_VIEW_OPTIONS`, beside `checkFrameView`, lists every option a manifest
+takes, with what each does and its values.
+
+**Put a finished page on an app with `graview view push`.** Never paste its
+HTML into a tool call: the command sends the file.
+
+```sh
+graview view push page.html --app <address> --manifest manifest.json --declaration <app>
+```
+
+`{ "name": "front", "attach": "home", "cardinality": "many", "bleed": "full" }`
+is the home, edge to edge. It is checked first and nothing is sent when that
+fails (leave `--declaration` out when you have no copy of the app: its host
+then judges the kinds and roles, and keeps nothing it refuses). The same
+`name` replaces the view. `--check` keeps nothing. The token is
+`GRAVIEW_TOKEN`'s, or piped in with `--token-stdin`, never a flag. To try
+it here, push to the address `graview preview` printed and load its page
+again.
+
 The page needs no build. Inline `@graview/guest/client.js` (or serve it at
 a path of your own) and connect:
 

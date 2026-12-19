@@ -1174,7 +1174,7 @@ graview.here("members")         // its own place (a tab, an open record) in the 
 <h3>Registering it</h3>
 <div class="code" data-scroller><pre><code class="language-ts">import { registerWorkerView } from "@graview/guest/host/views";
 views: (schema, registry) =&gt; registerWorkerView(registry, { manifest, worker: { source } }),</code></pre></div>
-<p>A view with <code>attach: "home"</code> is the home's own view, the page the app opens on. The home, code fetched when first drawn, and what a definition opens to a view (origins, assets, faces, limits) are <code>examples/host.md</code>.</p>
+<p>A view with <code>attach: "home"</code> is the home's own view, the page the app opens on. The home, code fetched when first drawn, and what a definition opens to a view (origins, assets, faces, limits) are <code>examples/host.md</code>. A whole HTML page (a frame view) is put on an app with <code>graview view push</code>, never typed: <code>graview-embed/examples/frame-view.md</code>.</p>
 <h3>Then find out whether it worked</h3>
 <ol>
 <li><code>graview check</code> the app the view names. <code>checkManifest(manifest, store)</code> and <code>checkViewSource(source)</code> from <code>@graview/guest/host/views</code> must both say nothing.</li>

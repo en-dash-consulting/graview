@@ -113,6 +113,14 @@ unsaid, a note), `placesOf(app, { views })` (each listed with `view`),
 as a view's place) and `runWorkerViewHeadless({ …, views })`, whose check
 then knows a link to a titled view's place; unsaid, it says such a link
 as a doubt, not as going nowhere.
+A finished HTML page is delivered as a file: `graview view push page.html
+--app <address> --manifest m.json` posts it to `/api/apps/{app}/views`,
+which your host answers with `hostApi({ frameViews: { store, check, max } })`
+(`@graview/ship`): who may add a view, the size and the whole check are
+judged there, whatever the client checked. Serve the page with
+`FRAME_VIEW_HEADERS` and yours that draws it with `FRAME_VIEWS_PAGE_POLICY`, register it with `registerFrameView`, and draw your
+settings form from `FRAME_VIEW_OPTIONS` (`@graview/guest/host/views`), the
+list `checkFrameView` reads.
 The place menu's Hide on a kind's list reaches `keptViews.lens` as
 `{ op: "set-view-hidden", title: "<kind>", hidden }`: written into
 `pages.hide`, as any declared lens's is.
