@@ -437,7 +437,7 @@ A face says which view is its page's own (`PageOfItsOwn`, the routed face and th
 guest.onAway((away) => (away ? music.suspend() : music.resume()));
 ```
 
-What a view keeps (`graview.mine`) it keeps by its name, for this viewer. A view that names acts, files it accepts or a deck, in an app where every member sees every record, keeps values of its own there, under `<name>:everyone` in the host's `viewerState`; everywhere else it keeps them under `<name>`. So such a view begins with its defaults the first time it is drawn on this version, as on a first visit, and a host's store takes a colon in the name.
+What a view keeps (`graview.mine`) it keeps by its name, for this viewer. A view that names acts, files it accepts or a deck, in an app where every member sees every record, keeps values of its own there, under `<name>:everyone` in the host's own store; everywhere else it keeps them under `<name>`. So such a view begins with its defaults the first time it is drawn on this version, as on a first visit, and a host's store takes a colon in the name.
 
 A host that mounts views by hand has the same in `rest` and `wake` on what `mountWorkerView` and `mountGuestView` answer. A first visit waits for the view's code and for what its host keeps for the viewer (`graview.mine`). Both are fetched ahead where a person comes to a link or a bar place by a pointer, a finger or the keyboard, and the code of the first four places once the page is idle: each view once, at most 24 a page, only what the seat may go to, and nothing where the browser says to save data. Nothing of the view runs ahead of its page.
 

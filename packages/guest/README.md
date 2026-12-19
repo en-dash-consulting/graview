@@ -1152,7 +1152,7 @@ guest.onAway((away) => (away ? music.suspend() : music.resume()));
 What a view keeps (`graview.mine`) it keeps by its name, for this viewer. A
 view that names acts, files it accepts or a deck, in an app where every
 member sees every record, keeps values of its own there, under
-`<name>:everyone` in the host's `viewerState`; everywhere else it keeps them
+`<name>:everyone` in the host's own store; everywhere else it keeps them
 under `<name>`. So such a view begins with its defaults the first time it is
 drawn on this version, as on a first visit, and a host's store takes a colon
 in the name.

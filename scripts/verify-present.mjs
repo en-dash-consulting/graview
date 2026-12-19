@@ -63,7 +63,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { engineName, launchEngine } from "./lib/engine.mjs";
+import { ENGINES, engineName, launchEngine } from "./lib/engine.mjs";
 import { vacant } from "./lib/serve.mjs";
 import { graviewSources } from "./lib/graview-sources.mjs";
 import { portFor } from "./lib/ports.mjs";
@@ -71,6 +71,8 @@ import { deadline } from "./lib/deadline.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE = engineName();
+/* The change asked in a deck is walked in every engine, unless one was asked for or the run is quick. */
+const EVERY = process.argv.some((arg) => arg.startsWith("--engine=")) || process.argv.includes("--quick") || process.env["GRAVIEW_QUICK"] === "1" || process.env["GRAVIEW_ENGINE"] ? [ENGINE] : ENGINES;
 const SHOTS = process.env.GRAVIEW_PRESENT_SHOTS;
 const report = { at: new Date().toISOString(), engine: ENGINE, checks: {} };
 let browser;
@@ -790,7 +792,12 @@ try {
   }
 
   reach("aChangeAskedInADeckStandsOverItUntilItIsAnswered");
-  {
+  const everyEngine = {};
+  for (const engine of EVERY) {
+    await browser.close();
+    browser = await launchEngine(engine, { headless: !process.argv.includes("--headed") });
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+    page.on("pageerror", (error) => errors.push(`${engine}: ${error.message}`));
     const DIALOG = "dialog[data-graview-confirm-act]";
     const CONFIRM = `${DIALOG} [data-confirm]`;
     const status = () => page.evaluate(() => window.__handle.store.graph.getNode("t1").status);
@@ -819,7 +826,7 @@ try {
     for (const [name, key] of [["fullScreenThenTheChange", "a"], ["theChangeThenFullScreen", "b"]]) {
       const inside = await open(key);
       const first = await stands();
-      await shot(page, `sheet-${name}`);
+      await shot(page, `sheet-${engine}-${name}`);
       /* In full screen and out of it. */
       const moved = await page.evaluate(() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).then(() => true, () => false));
       await page.waitForTimeout(700);
@@ -846,8 +853,9 @@ try {
       return { modal: document.querySelector(":modal") !== null, answers: Boolean(heading && at && (heading.contains(at) || at.contains(heading))) };
     });
     runs.theDeckClosed = { gone, declined, ...pressed, status: await status(), ok: gone && declined && !pressed.modal && pressed.answers && (await status()) === "todo" };
-    report.checks.aChangeAskedInADeckStandsOverItUntilItIsAnswered = { ...runs, ok: Object.values(runs).every((one) => one.ok) };
+    everyEngine[engine] = { ...runs, ok: Object.values(runs).every((one) => one.ok) };
   }
+  report.checks.aChangeAskedInADeckStandsOverItUntilItIsAnswered = { ...everyEngine, ok: Object.values(everyEngine).every((one) => one.ok) };
 
   reach.done();
   report.pageErrors = errors;
