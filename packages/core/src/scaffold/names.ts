@@ -1,4 +1,5 @@
 import { isDeclaredAddress, normalizeAppAddress } from "../app-address.js";
+import { accentProblem, documentSchemes } from "../theme/accent.js";
 /*
  * WHAT A NEW PROJECT IS CALLED, and every way that name is spelled: a slug
  * for paths, a title for people, camel and pascal for code, and the escapes
@@ -87,6 +88,9 @@ export function validateScaffoldOptions(options: {
   }
   if (options.accent !== undefined && !/^#[0-9a-fA-F]{6}$/.test(options.accent)) {
     problems.push(`the accent "${options.accent}" must be a six-digit hex color like #2e7d32`);
+  } else if (options.accent !== undefined && !documentSchemes(options.accent).ok) {
+    // The brand the project writes would throw on it: said here, with a shade that works.
+    problems.push(`the accent cannot be used: ${accentProblem(options.accent)?.sentence ?? "no scheme derives from it, so pick another color."}`);
   }
   if (options.address !== undefined && !isDeclaredAddress(options.address)) {
     const better = normalizeAppAddress(options.address);

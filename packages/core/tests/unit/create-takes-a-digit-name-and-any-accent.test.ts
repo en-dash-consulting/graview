@@ -86,6 +86,19 @@ describe("an accent that shares a hue with the warning color", () => {
   });
 });
 
+describe("an accent no scheme derives from", () => {
+  it("is refused before any file is written, with a shade that is taken", () => {
+    for (const accent of ["#000000", "#88ff22", "#113388"]) {
+      const [problem, ...more] = validateScaffoldOptions({ name: "Colleton Lane", accent });
+      expect(more).toEqual([]);
+      expect(problem).toContain(accent);
+      const shade = /(#[0-9a-f]{6}) would pass\./.exec(problem ?? "")?.[1];
+      expect(shade).toBeDefined();
+      expect(validateScaffoldOptions({ name: "Colleton Lane", accent: shade! })).toEqual([]);
+    }
+  });
+});
+
 describe("what create says at the end", () => {
   it("names the address the written main.tsx mounts the routed face at", async () => {
     const out: string[] = [];
