@@ -38,6 +38,11 @@ are `.ndx/rex/workflow.md`. Don't restate them in a brief: point at them.
 - Changesets `patch`; budget raises as files; en-US; never "open source";
   no 1.0 prep. Report each harness's failing claim by name.
 - Only remove worktrees this pass made.
+- Stop only the programs this pass started, by task or process id. Never
+  `pkill`, `killall` or a kill by parent: say so to every build.
+- Asked something in HQ's Comments? The answer may not name you. Before
+  saying nobody replied, read the record's messages (`find` kind
+  `message`, or `history`), not only the events that name the framework.
 - The Bash tool's shell is zsh, which does not split `$var` into words: run
   any loop that does (`for p in "a b"; do set -- $p`) under `bash -c`.
 - Only a person can move it on (a decision, a secret, a key, an approval)?
