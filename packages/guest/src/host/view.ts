@@ -4,11 +4,14 @@ import { keepClicked } from "./clicked.js";
 import { guestPlacesOf } from "./links-words.js";
 import { listSeenBy, type AnySchema, type AppVideo, type FileValue, type HostFiles, type LinkedReader, type PagesArrangement, type Principal, type ViewItem, type SignIn, type Store, type ViewerState } from "@graview/core";
 import { readsOnlyUnseen, unseenOf, viewKinds } from "./unseen.js";
+import { beingAsked } from "./asked.js";
+import { confirmsWith } from "./confirming.js";
 import { createMine, keptForTheVisit, viewerOf, visitOf } from "./mine.js";
 import { storedFilesOf } from "./marks.js";
 import { retryingImport } from "@graview/core/retry";
 import type { GuestDeck, GuestDomEvent, GuestPlace, GuestProps, GuestTheme } from "../protocol.js";
-import { hereRefusal } from "../here.js";
+import { hereRefusal, SEAT_PLACE } from "../here.js";
+import { keepsApart, keptUnder, sightIsTotal, kindsRead } from "./total.js";
 import { PART_SHARE } from "../part.js";
 import { createViewRecords } from "./view-records.js";
 import { checkManifest, checkProposedManifest, edgesReadWithoutTheirKindsProblems, readsComputed, workerViewProps, type ComputedOn, type WorkerViewManifest } from "./manifest.js";
@@ -16,7 +19,7 @@ import type { OpenDrawing, ViewRefusal } from "./open-draw.js";
 import { createGuestHost, createGuestLimiter, type GuestHost, type GuestLimits, type GuestStats, type GuestViewInput } from "./session.js";
 import { startWorker, type GuestWorkerSource, type StartedWorker } from "./worker-start.js";
 import { mintNonce } from "./nonce.js";
-import { judgeCodeAct, type DropGrant } from "./writes.js";
+import { judgeCodeAct, type DropGrant, type Press } from "./writes.js";
 import { createDrawBudget } from "./draw-budget.js";
 import { PACE_CEILING, fitBudget, keepStart, paceOf } from "./device-pace.js";
 import { checkSharedViewSource, checkViewSource, SHARED_SCRIPT_SAID } from "./view-source.js";
@@ -525,9 +528,17 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
    * keep is handed back, whatever somebody typed into the address.
    */
   let hereKept: string | undefined;
+  /* Whether what it keeps is its own or its seat's (total.ts). */
+  const apart = keepsApart(options.store, manifest);
+  let forOneSeat = !sightIsTotal(options.store, kindsRead(manifest));
   const hereNow = (): string | undefined => {
     const lent = options.here?.();
-    const said = lent ? lent.value : hereKept;
+    let said = lent ? lent.value : hereKept;
+    if (typeof said === "string" && said.startsWith(SEAT_PLACE)) {
+      if (apart) return undefined;
+      said = said.slice(SEAT_PLACE.length);
+      forOneSeat = true;
+    }
     return typeof said === "string" && said !== "" && hereRefusal(said) === undefined ? said : undefined;
   };
   /* Back on the page with something changed since: a press waits for the push that answers it (`wake`). */
@@ -1295,14 +1306,32 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
         () => options.onProblem?.(`A press in the view "${manifest.title ?? manifest.name}" was refused: ${pressed.message ?? pressed.reason ?? "not applied"}`, { code: "press-refused" }),
       );
     };
+    /*
+     * A PRESS JUDGED, APPLIED: at once, or, where the person is shown its
+     * values first (`Judged.ask`), once they say so. `then` hears what became
+     * of it; whether it has yet is what this answers.
+     */
+    const applies = (press: Press, then: (pressed: NonNullable<GuestDomEvent["pressed"]>) => void): boolean => {
+      const judged = judgePress(options.store, manifest, shown, press);
+      if (!judged.ok || !judged.ask) {
+        const outcome = session!.pressed(judged);
+        tally();
+        then({ as: press.as, ...outcome });
+        return true;
+      }
+      void session!.asked(judged).then((outcome) => {
+        if (failed) return;
+        tally();
+        then({ as: press.as, ...outcome });
+      });
+      return false;
+    };
     /* A field saved as the person types (FR-191): judged and applied as a press is. */
     const saver = createSaver({
       reader,
       save: (press, field) => {
         if (!session) return;
-        const outcome = session.pressed(judgePress(options.store, manifest, shown, press));
-        tally();
-        acted(field, { as: press.as, ...outcome });
+        applies(press, (pressed) => acted(field, pressed));
       },
     });
     const leaving = () => saver.flush();
@@ -1430,6 +1459,12 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
          * gone, or asks something else (a row drawn over for another record),
          * the press was for what no longer stands, and does nothing.
          */
+        /* Told later than the click itself: with the press's outcome, then as `acted`. */
+        const told = (pressed: NonNullable<GuestDomEvent["pressed"]>) => {
+          const target = drawing?.renderer.idOf(at);
+          if (target !== undefined) send({ type: "dom-event", target, event: event.type, pressed });
+          acted(bound, pressed);
+        };
         if (refreshing) {
           const meant = JSON.stringify(press);
           heldPresses.push(() => {
@@ -1437,21 +1472,20 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
             const now = reader.press(event, at, root);
             /* Not what was pressed any more: said beside the control, and nothing done. */
             if (!now || JSON.stringify(now) !== meant) return acted(bound, { as: press.as, ok: false, reason: "refused", message: "This changed as you pressed it, so nothing was done." });
-            const outcome = session.pressed(judgePress(options.store, manifest, shown, now));
-            tally();
-            const pressed = { as: now.as, ...outcome };
-            const target = drawing?.renderer.idOf(at);
-            if (target !== undefined) send({ type: "dom-event", target, event: event.type, pressed });
-            acted(bound, pressed);
+            applies(now, told);
           });
           return false;
         }
-        const outcome = session.pressed(judgePress(options.store, manifest, shown, press));
-        tally();
-        const pressed = { as: press.as, ...outcome };
         /* Told with the click, and then as `acted`, the one event a view hears every act's outcome by. */
-        queueMicrotask(() => acted(bound, pressed));
-        return { pressed };
+        let pressed: NonNullable<GuestDomEvent["pressed"]> | undefined;
+        let late = false;
+        const now = applies(press, (one) => {
+          if (late) return told(one);
+          pressed = one;
+          queueMicrotask(() => acted(bound, one));
+        });
+        late = true;
+        return now ? { pressed: pressed! } : false;
       },
     });
     dress();
@@ -1472,7 +1506,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
   const hostState = options.draft ? undefined : options.viewerState?.();
   const viewer = viewerOf(options.principal);
   const mine = createMine({
-    view: manifest.name,
+    view: keptUnder(options.store, manifest),
     viewer,
     /* A draft's is its own, for as long as it is drawn: nothing the view it would replace keeps is its to read or write. */
     state: hostState ?? (options.draft ? keptForTheVisit() : visitOf(options.store, viewer)),
@@ -1490,7 +1524,10 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
       made = workerViewProps(options.store, options.principal, { manifest, ...(options.input ? { input: options.input() } : {}), ...(options.linked?.() ? { linked: options.linked()! } : {}), theme: theme(), places: guestPlacesOf(vocabulary()), kept: kept(), ...(computed ? { computed } : {}) });
     });
     const here = hereNow();
-    return { ...made!, mine: mine.values(), ...(here !== undefined ? { here } : {}) };
+    const its = mine.values();
+    /* Kept under its own name, for this seat: a place it keeps from here on is this seat's too. */
+    if (!apart && Object.keys(its).length > 0) forOneSeat = true;
+    return { ...made!, mine: its, ...(here !== undefined ? { here } : {}) };
   };
   const begin = (source: GuestWorkerSource) => (started = startWorker(window, {
     source,
@@ -1541,6 +1578,8 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
           return props;
         },
         ...(pictures ? { hand: pictures.hand } : {}),
+        /* A press whose values the person is shown first. */
+        confirm: confirmsWith(() => region.parentElement ?? element, { store: options.store, principal: options.principal, view: manifest.name, title: manifest.title ?? manifest.name }),
         judgeAct: (name, args) => {
           const judged = judgeCodeAct(options.store, manifest, name, args, { shown, file: (href) => handed.get(href)?.file ?? fileOnShown(href), dropped: (href) => handed.get(href)?.drop });
           /* A dropped file goes in one act, once (FR-193): what this act spent the host hands to none again. */
@@ -1593,7 +1632,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
           const how = asked === "push" && personActed ? "push" : "replace";
           if (how === "push") personActed = false;
           const lent = options.here?.();
-          if (lent) return lent.set(value, how);
+          if (lent) return lent.set(value !== undefined && forOneSeat ? `${SEAT_PLACE}${value}` : value, how);
           if (value === hereKept) return;
           hereKept = value;
           push();
@@ -1613,7 +1652,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
         live.receive(data);
         tally();
         /* Where the view asked to go is the links' to judge, so one that goes nowhere says why (FR-93); one that names no string is refused unsaid. */
-        if (!failed && !resting && data?.nonce === nonce && data.type === "navigate") {
+        if (!failed && !resting && !beingAsked() && data?.nonce === nonce && data.type === "navigate") {
           /* Narrowed and to a section, as it asked: the links hold the filter to the kind's fields. */
           const also = { ...(data.where !== undefined ? { where: data.where } : {}), ...(data.section !== undefined ? { section: data.section } : {}) };
           const to: Destination | false = typeof data.place === "string" ? { place: data.place, ...also } : typeof data.to === "string" && { record: data.to, ...also };

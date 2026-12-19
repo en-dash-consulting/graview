@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { Store, type AnySchema, type GraviewApp, type Principal } from "@graview/core";
+import { Store, z, type AnySchema, type GraviewApp, type Principal } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { allShown, confirmActs, CONFIRM_AFTER_MS } from "../../src/host/confirm-act.js";
@@ -277,17 +277,159 @@ describe("a field the view fills", () => {
 });
 
 describe("a slider", () => {
-  it("is read where both its ends are in sight", () => {
-    const { input } = pressed(storeOf(true), { name: "score", type: "range" }, "set-score", "4", true);
-    const reader = createPressReader(() => true);
-    input.getBoundingClientRect = () => ({ left: 0, right: 900, top: 0, bottom: 20, width: 900, height: 20 }) as DOMRect;
-    const fits = (seen: (x: number) => boolean) => {
-      (document as { elementFromPoint: unknown }).elementFromPoint = (x: number) => (seen(x) ? input : null);
-      reader.heard(new Event("input"), input);
-      return judgePress(storeOf(true), manifest, new Set(["workshop:1"]), reader.collect(input.nextElementSibling!, document.body)!);
+  it("has its act and number shown to the person first, where sight is not total", () => {
+    const slid = { name: "score", type: "range" };
+    expect(pressed(storeOf(true), slid, "set-score", "4", true).judged).toMatchObject({ ok: true, ask: true, args: { score: 4 } });
+    expect(pressed(storeOf(false), slid, "set-score", "4", true).judged).not.toHaveProperty("ask");
+    expect(pressed(storeOf(true), { ...slid, type: "number" }, "set-score", "4", true).judged).not.toHaveProperty("ask");
+  });
+
+  it("applies once they say so, and not where they say no", async () => {
+    const store = storeOf(true);
+    const said = { yes: false, calls: [] as unknown[] };
+    const host = createGuestHost({ store, principal: ANA, view: "workshops", nonce: "n", send: () => {}, confirm: async (calls, _signal, press) => (said.calls.push([calls, press]), said.yes) });
+    const judged = { ok: true as const, ask: true as const, name: "set-score", args: { id: "workshop:1", score: 4 } };
+    await expect(host.asked(judged)).resolves.toMatchObject({ ok: false, reason: "declined" });
+    expect(store.graph.getNode("workshop:1")).not.toHaveProperty("score");
+    said.yes = true;
+    await expect(host.asked(judged)).resolves.toMatchObject({ ok: true });
+    expect(store.graph.getNode("workshop:1")).toMatchObject({ score: 4 });
+    expect(said.calls[0]).toEqual([[{ name: "set-score", args: { id: "workshop:1", score: 4 } }], true]);
+    host.dispose();
+  });
+
+  it("with one end declared runs on from it", () => {
+    const of = (schema: unknown) => boundsOfArg(schema, "range");
+    expect(of(z.number().int().min(1900))).toEqual({ min: "1900", max: "2000", step: "1" });
+    expect(of(z.number().int().min(200))).toEqual({ min: "200", max: "300", step: "1" });
+    expect(of(z.number().int().max(-5))).toEqual({ min: "-105", max: "-5", step: "1" });
+    expect(of(z.number().max(50))).toMatchObject({ min: "0", max: "50" });
+    expect(of(z.number().int().min(20))).toEqual({ min: "20", max: "100", step: "1" });
+    expect(of(z.number().int().gt(200).lt(210))).toEqual({ min: "201", max: "209", step: "1" });
+  });
+});
+
+describe("while the person is asked", () => {
+  it("no view moves where the page stands, and each does once they have answered", async () => {
+    const moves = { navigate: 0, full: 0, deck: 0, leave: 0 };
+    const answer: { give?: (yes: boolean) => void } = {};
+    const make = (view: string) =>
+      createGuestHost({
+        store: storeOf(true), principal: ANA, view, nonce: "n", send: () => {},
+        confirm: () => new Promise<boolean>((resolve) => (answer.give = resolve)),
+        onNavigate: () => (moves.navigate += 1), onFullScreen: () => (moves.full += 1), onDeck: () => (moves.deck += 1), onLeave: () => (moves.leave += 1),
+      });
+    const host = make("workshops");
+    const ask = () => {
+      for (const message of [{ type: "navigate", to: "workshop:1" }, { type: "full-screen" }, { type: "deck", presenting: true }, { type: "leave" }]) host.receive({ nonce: "n", ...message });
     };
-    expect(fits(() => true)).toMatchObject({ ok: true });
-    expect(fits((x) => x < 400)).toMatchObject({ ok: false, reason: "untyped" });
+    host.receive({ type: "act", nonce: "n", id: 1, name: "set-note", args: NOTE });
+    ask();
+    expect(moves).toEqual({ navigate: 0, full: 0, deck: 0, leave: 0 });
+    answer.give!(false);
+    await turn();
+    ask();
+    expect(moves).toEqual({ navigate: 1, full: 1, deck: 1, leave: 1 });
+    host.dispose();
+  });
+});
+
+describe("the dialog on a page that shows other things", () => {
+  const asks = (holder: HTMLElement, signal = new AbortController().signal) => confirmActs(holder, { store: storeOf(true), principal: ANA, title: "Sheet", signal, calls: [{ name: "set-note", args: NOTE }] });
+  /* What is drawn where it stands, as a browser answers: the dialog opened last. */
+  const laidOut = () => {
+    const order: Element[] = [];
+    const was = { show: dialogs.showModal, matches: Element.prototype.matches };
+    dialogs.showModal = function (this: HTMLDialogElement) {
+      order.push(this);
+      this.setAttribute("open", "");
+    };
+    Element.prototype.matches = function (this: Element, said: string) {
+      return said === ":modal" ? this.hasAttribute("open") : was.matches.call(this, said);
+    };
+    (document as { elementFromPoint?: unknown }).elementFromPoint = () => order.filter((one) => one.isConnected && one.hasAttribute("open")).at(-1) ?? null;
+    return () => {
+      dialogs.showModal = was.show!;
+      Element.prototype.matches = was.matches;
+      delete (document as { elementFromPoint?: unknown }).elementFromPoint;
+    };
+  };
+
+  it("is what the person sees and presses until they answer", async () => {
+    const back = laidOut();
+    try {
+      const deck = document.createElement("dialog");
+      const holder = document.createElement("div");
+      deck.append(holder);
+      document.body.append(deck);
+      deck.showModal();
+      const said = vi.fn();
+      void asks(holder).then(said);
+      const confirm = () => open()!.querySelector<HTMLElement>("[data-confirm]")!;
+      await vi.waitFor(() => expect(confirm().getAttribute("aria-disabled")).toBe("false"), { timeout: CONFIRM_AFTER_MS * 5 });
+      deck.close();
+      deck.showModal();
+      confirm().click();
+      await turn();
+      expect(said).not.toHaveBeenCalled();
+      expect((document as unknown as { elementFromPoint(): Element }).elementFromPoint()).toBe(open());
+      expect(confirm().getAttribute("aria-disabled")).toBe("true");
+      await vi.waitFor(() => expect(confirm().getAttribute("aria-disabled")).toBe("false"), { timeout: CONFIRM_AFTER_MS * 5 });
+      confirm().click();
+      await turn();
+      expect(said).toHaveBeenCalledWith(true);
+    } finally {
+      back();
+    }
+  });
+
+  it("is answered no once the deck it is asked in closes, or its place in the page goes", async () => {
+    const deck = document.createElement("dialog");
+    const holder = document.createElement("div");
+    deck.append(holder);
+    document.body.append(deck);
+    deck.showModal();
+    const one = asks(holder);
+    deck.close();
+    await expect(one).resolves.toBe(false);
+    expect(open()).toBeNull();
+    const two = asks(document.body.appendChild(document.createElement("div")));
+    open()!.parentElement!.remove();
+    await expect(two).resolves.toBe(false);
+  });
+
+  it("left unanswered is a no, and the view waits as after any other", async () => {
+    const store = storeOf(true);
+    const holder = document.body.appendChild(document.createElement("div"));
+    const confirm = confirmsWith(() => holder, { store, principal: ANA, view: "sheet", title: "Sheet" }, () => 1_000);
+    const leaving = new AbortController();
+    const calls = [{ name: "set-note", args: NOTE }];
+    const one = confirm(calls, leaving.signal);
+    await vi.waitFor(() => expect(open()).not.toBeNull());
+    leaving.abort();
+    await expect(one).resolves.toBe(false);
+    await expect(confirm(calls, new AbortController().signal)).resolves.toMatchObject({ refused: expect.stringMatching(/a moment ago/) });
+    // A change they have just pressed for is put to them at once.
+    void confirm(calls, new AbortController().signal, true);
+    await vi.waitFor(() => expect(open()).not.toBeNull());
+    open()!.querySelector<HTMLElement>("[data-cancel]")!.click();
+  });
+});
+
+describe("a type the view says again", () => {
+  it("leaves what the person typed theirs, as another box for the same words does", () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    const shadow = host.attachShadow({ mode: "open" });
+    const set: Element[] = [];
+    const drawing = createOpenDrawing(shadow, { origin: "null", send: () => {}, onFieldSet: (field) => set.push(field) });
+    drawing.apply([[0, "~", { id: "i", type: 1, element: "input", attributes: { name: "note", type: "password" }, children: [] }, 0]]);
+    shadow.querySelector("input")!.value = "typed";
+    set.length = 0;
+    drawing.apply([[3, "i", "type", "password", 2]]);
+    drawing.apply([[3, "i", "type", "text", 2]]);
+    expect(set).toEqual([]);
+    drawing.apply([[3, "i", "type", "range", 2]]);
+    expect(set).toHaveLength(1);
   });
 });
 

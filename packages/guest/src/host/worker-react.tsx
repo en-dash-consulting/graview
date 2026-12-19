@@ -516,7 +516,7 @@ export function workerView(definition: WorkerViewDefinition, options: { readonly
   }
   WorkerViewOfKind.displayName = `WorkerView(${definition.manifest.name})`;
   /* Its script, where it was handed here and not fetched: `graview check` says whether it asks for acts from its code where those need a press (`checkViewWrites`). */
-  if (typeof definition.worker === "object" && "source" in definition.worker) (WorkerViewOfKind as { script?: unknown }).script = { name: definition.manifest.name, attach: definition.manifest.attach, ...(definition.manifest.title ? { title: definition.manifest.title } : {}), ...(definition.manifest.accepts ? { accepts: definition.manifest.accepts } : {}), source: definition.worker.source };
+  if (typeof definition.worker === "object" && "source" in definition.worker) (WorkerViewOfKind as { script?: unknown }).script = { name: definition.manifest.name, attach: definition.manifest.attach, ...(definition.manifest.title ? { title: definition.manifest.title } : {}), ...(definition.manifest.accepts ? { accepts: definition.manifest.accepts } : {}), ...(definition.manifest.reads ? { reads: definition.manifest.reads } : {}), source: definition.worker.source };
   /* Fetched ahead of its page by a face that knows a person is on their way; a draft is drawn where it is proposed. */
   if (!definition.draft && !definition.keepsNothing) markAhead(WorkerViewOfKind, (asked) =>
     void workerChunk().then(

@@ -13,10 +13,11 @@ import { plainNode } from "./session.js";
  * The dialog is the page's, modal, in the browser's top layer, so it stands
  * over the frame and the frame is inert under it. The keyboard starts on
  * Cancel; Escape cancels; the button that confirms is named for the act and
- * takes a press once nothing has been pressed for a moment and every value
- * has been in sight. Values longer than the dialog scroll, and the button scrolls them on
- * until the last is seen. Fetched with the first act a
- * frame asks for that needs it.
+ * takes a press once nothing has been pressed for a moment and the last
+ * value has been scrolled to. It is the topmost thing on the page for as
+ * long as it stands, or it is answered no. Values longer than the dialog
+ * scroll, and the button scrolls them on until the last is seen. Fetched
+ * with the first act that needs it.
  */
 
 export interface ActCall {
@@ -38,7 +39,7 @@ export interface ConfirmActsOptions<S extends AnySchema> {
 export const CONFIRM_AFTER_MS = 600;
 
 /**
- * TEXT AS IT IS, NOTHING OF IT UNSEEN: what a font draws nothing for — a
+ * TEXT AS IT IS, WHAT HAS NO SHAPE SAID: what a font draws nothing for — a
  * zero-width or a direction mark, a control, a space that is no plain one,
  * a run of spaces — is said as its code or marked, so what a person reads
  * is what would be written. A mark that joins an emoji is the emoji's.
@@ -117,6 +118,20 @@ dialog[${ATTRIBUTE}]::backdrop{background:rgb(0 0 0 / 0.45)}
 [${ATTRIBUTE}] :is(button,[data-acts]):focus-visible{outline:2px solid var(--graview-accent,Highlight);outline-offset:2px}`;
 
 let made = 0;
+/** How many times one dialog is shown again before it is answered no. */
+const MOST_SHOWN_AGAIN = 5;
+
+/** Whether a modal dialog is what is drawn where it stands: at its confirming button, its title and its values. */
+function isTopmost(dialog: HTMLDialogElement, confirm: HTMLElement): boolean {
+  const root = dialog.getRootNode() as Document | ShadowRoot;
+  const window = dialog.ownerDocument.defaultView;
+  /* Nothing laid out to ask of. */
+  if (!window || typeof root.elementFromPoint !== "function") return dialog.open;
+  if (!dialog.matches(":modal")) return false;
+  const points = [confirm, dialog.querySelector("h2")!, dialog.querySelector("[data-acts]")!].map((one) => one.getBoundingClientRect()).map((box) => [(box.left + box.right) / 2, (box.top + box.bottom) / 2] as const);
+  const inSight = points.filter(([x, y]) => x >= 0 && y >= 0 && x < window.innerWidth && y < window.innerHeight);
+  return inSight.length > 0 && inSight.every(([x, y]) => dialog.contains(root.elementFromPoint(x, y)));
+}
 
 /**
  * ASK THE PERSON: true once they confirm, false where they cancel, press
@@ -177,11 +192,15 @@ export function confirmActs<S extends AnySchema>(holder: HTMLElement, options: C
       answered = true;
       clearTimeout(arming);
       signal.removeEventListener("abort", gone);
+      watching?.disconnect();
+      document.removeEventListener("fullscreenchange", stand);
       if (dialog.open) dialog.close();
       dialog.remove();
       resolve(yes);
     };
     const gone = () => answer(false);
+    /* The dialog it is drawn in, if any (a deck): once that closes, what asked is no longer before the person. */
+    const within = holder.closest("dialog[open]") as HTMLDialogElement | null;
     /* Ready once nothing has been pressed for a moment and the last value has been in sight. */
     let quiet = false;
     let seen = false;
@@ -199,6 +218,28 @@ export function confirmActs<S extends AnySchema>(holder: HTMLElement, options: C
         ready();
       }, CONFIRM_AFTER_MS);
     };
+    /* Topmost again, the moment before a press starting over. */
+    let shownAgain = 0;
+    const stand = () => {
+      if (answered) return;
+      if (!dialog.isConnected || (within && !within.open)) return gone();
+      if (dialog.open && isTopmost(dialog, confirm)) return;
+      if ((shownAgain += 1) > MOST_SHOWN_AGAIN) return gone();
+      quiet = false;
+      clearTimeout(arming);
+      try {
+        if (dialog.open) dialog.close();
+        dialog.showModal();
+      } catch {
+        return gone();
+      }
+      cancel.focus({ preventScroll: true });
+      ready();
+      settle();
+    };
+    /* Whatever the page shows next, this stays on top of it. */
+    const watching = typeof MutationObserver === "function" ? new MutationObserver(stand) : undefined;
+    document.addEventListener("fullscreenchange", stand);
     for (const type of ["pointerdown", "keydown"]) dialog.addEventListener(type, settle);
     acts.addEventListener("scroll", ready, { passive: true });
     /* The keys and presses in it are its own: not the page's, nor the deck's under it. */
@@ -208,15 +249,20 @@ export function confirmActs<S extends AnySchema>(holder: HTMLElement, options: C
       event.preventDefault();
       answer(false);
     });
-    dialog.addEventListener("close", gone);
+    /* Closed and shown again at once, it is open by the time this is heard. */
+    dialog.addEventListener("close", () => {
+      if (!dialog.open) gone();
+    });
     cancel.addEventListener("click", gone);
     confirm.addEventListener("click", () => {
+      if (!isTopmost(dialog, confirm)) return stand();
       if (confirm.getAttribute("aria-disabled") !== "true") answer(true);
       else if (quiet) acts.scrollBy?.({ top: acts.clientHeight * 0.8 });
     });
     signal.addEventListener("abort", gone);
     holder.appendChild(dialog);
     dialog.showModal();
+    watching?.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["open", "popover"] });
     cancel.focus({ preventScroll: true });
     ready();
     settle();

@@ -36,7 +36,8 @@ import { declaredValues, entryFor, kindsRead, refuse, sightIsTotal, type FieldBo
  *   · A slider, a number's arrows and a date's picker move within the
  *     field's bounds, so where sight is not total the bounds are the act's
  *     argument's own (`holdBounds`), and a press that carries one moved
- *     within any others is refused.
+ *     within any others is refused. A press that carries a slider is
+ *     shown to the person first, act and values in words (`Judged.ask`).
  */
 
 const FIELD = new Set(["input", "select", "textarea"]);
@@ -62,17 +63,6 @@ function boundsNow(field: HTMLInputElement): FieldBounds | undefined {
   if (field.localName !== "input" || !BOUNDED.has(field.type)) return undefined;
   const says = (name: string) => (field.hasAttribute(name) ? { [name]: field.getAttribute(name)! } : {});
   return { type: field.type, ...says("min"), ...says("max"), ...says("step") };
-}
-
-/** Whether a slider's two ends are drawn where they can be pressed: a person reads where they put it by them. So where nothing is laid out. */
-function bothEndsSeen(field: HTMLInputElement): boolean {
-  const { left, right, top, bottom, width, height } = field.getBoundingClientRect();
-  const root = field.getRootNode() as Document | ShadowRoot;
-  if (width === 0 || height === 0 || typeof root.elementFromPoint !== "function") return true;
-  const across = width >= height;
-  const [x, y] = [(left + right) / 2, (top + bottom) / 2];
-  const ends = across ? [[left + 2, y], [right - 2, y]] : [[x, top + 2], [x, bottom - 2]];
-  return ends.every(([at, down]) => root.elementFromPoint(at!, down!) === field);
 }
 
 export interface PressReader {
@@ -111,7 +101,7 @@ export function createPressReader(trusted: (event: Event) => boolean = (event) =
         if (isEmpty(element)) origins.delete(element);
         typed.set(element, shows(element));
         const bounds = boundsNow(element);
-        if (bounds) within.set(element, element.type === "range" && !bothEndsSeen(element) ? { ...bounds, partly: true } : bounds);
+        if (bounds) within.set(element, bounds);
         else within.delete(element);
         /* A radio the viewer chose unchooses its group: those are the viewer's too. */
         if (element.type === "radio" && element.name) {
@@ -359,28 +349,34 @@ export function boundsOfArg(schema: unknown, type: string): Omit<FieldBounds, "t
   if (type !== "range" && type !== "number") return {};
   let at = schema as { _zod?: { def?: Record<string, unknown> } } | undefined;
   while (at?._zod?.def && "innerType" in at._zod.def) at = at._zod.def["innerType"] as typeof at;
-  let [min, max, step]: (number | undefined)[] = [];
-  for (const check of (at?._zod?.def?.["checks"] ?? []) as readonly { _zod?: { def?: { check?: string; value?: unknown; inclusive?: boolean; format?: string } } }[]) {
-    const def = check._zod?.def;
-    if (def?.check === "number_format" && /int/.test(def.format ?? "")) step ??= 1;
-    if (typeof def?.value !== "number") continue;
+  const defs = ((at?._zod?.def?.["checks"] ?? []) as readonly { _zod?: { def?: { check?: string; value?: unknown; inclusive?: boolean; format?: string } } }[]).flatMap((check) => check._zod?.def ?? []);
+  const whole = [at?._zod?.def as { format?: string } | undefined, ...defs].some((def) => /int/.test(def?.format ?? ""));
+  let [min, max, step]: (number | undefined)[] = [undefined, undefined, whole ? 1 : undefined];
+  for (const def of defs) {
+    if (typeof def.value !== "number" || !Number.isFinite(def.value)) continue;
+    /* More than 4, of whole numbers, starts at 5; of any others, at 4, which the act refuses by itself. */
+    const next = def.inclusive || !whole || !Number.isInteger(def.value) ? 0 : 1;
     if (def.check === "multiple_of") step = def.value;
-    else if (def.check === "greater_than" && def.inclusive) min = Math.max(min ?? def.value, def.value);
-    else if (def.check === "less_than" && def.inclusive) max = Math.min(max ?? def.value, def.value);
+    else if (def.check === "greater_than") min = Math.max(min ?? -Infinity, def.value + next);
+    else if (def.check === "less_than") max = Math.min(max ?? Infinity, def.value - next);
   }
-  /* Said no step: a hundredth of the slider, to a power of ten; a number takes any. */
-  const said = step ?? (type === "number" ? "any" : 10 ** Math.floor(Math.log10(Math.max(Number.MIN_VALUE, (max ?? 100) - (min ?? 0)) / 100)));
-  /* A slider has both ends, the browser's own said in full; a number that starts nowhere steps from where it stands. */
-  if (type === "range") return { min: String(min ?? 0), max: String(max ?? 100), step: String(said) };
-  if (min === undefined) return { ...(max !== undefined ? { max: String(max) } : {}), step: "any" };
-  return { ...(min !== undefined ? { min: String(min) } : {}), ...(max !== undefined ? { max: String(max) } : {}), step: String(said) };
+  /* A slider has both ends: the browser's own 0 to 100 where they fit what is declared, and else a hundred on from the end that is. */
+  if (type === "range") {
+    const from = min ?? (max !== undefined && max <= 0 ? max - 100 : 0);
+    const to = max ?? (from >= 100 ? from + 100 : 100);
+    /* Said no step: a hundredth of the slider, to a power of ten. */
+    const by = step ?? 10 ** Math.floor(Math.log10(Math.max(Number.MIN_VALUE, to - from) / 100));
+    return { min: String(from), max: String(to), step: String(by) };
+  }
+  /* A number takes any step where none is said, and one that starts nowhere steps from where it stands. */
+  return { ...(min !== undefined ? { min: String(min) } : {}), ...(max !== undefined ? { max: String(max) } : {}), step: min === undefined || step === undefined ? "any" : String(step) };
 }
 
 /** Whether a field moved within these bounds was moved within the argument's own. */
 export function boundsFit(schema: unknown, bounds: FieldBounds, today?: string): boolean {
   const own = boundsOfArg(schema, bounds.type);
   const aDate = bounds.type === "date";
-  return bounds.partly !== true && BOUNDS.every((name) => bounds[name] === own[name] || (aDate && name !== "step" && today !== undefined && bounds[name] === today));
+  return BOUNDS.every((name) => bounds[name] === own[name] || (aDate && name !== "step" && today !== undefined && bounds[name] === today));
 }
 
 /**
@@ -538,12 +534,14 @@ export function judgePress<S extends AnySchema>(store: Store<S>, manifest: Worke
   const declared = new Set(Object.keys(shape));
   const total = sightIsTotal(store, kindsRead(manifest));
   const seen = new Set<string>();
+  let ask: true | undefined;
   for (const field of press.fields) {
     if (!declared.has(field.name) || field.name in args) continue;
     if (seen.has(field.name)) return refuse("malformed", `Two fields here are called “${field.name}”.`);
     seen.add(field.name);
     const arg = shape[field.name];
-    if (!total && field.typed && field.bounds && !boundsFit(arg, field.bounds, store.today() ?? isoToday())) return refuse("untyped", `“${field.name}” was moved within other bounds than the act declares, so it was not sent: the host draws a slider, a number and a date with the argument's own min, max and step, and a slider is drawn whole, both its ends in sight.`);
+    if (!total && field.typed && field.bounds && !boundsFit(arg, field.bounds, store.today() ?? isoToday())) return refuse("untyped", `“${field.name}” was moved within other bounds than the act declares, so it was not sent: the host draws a slider, a number and a date with the argument's own min, max and step.`);
+    if (!total && field.typed && field.bounds?.type === "range") ask = true;
     /*
      * A BLANK THAT IS NO VALUE OF THE ARGUMENT (Roadmap f-views-work-end-to-end):
      * a number field emptied, a date never picked. Sent as "", it was refused
@@ -594,7 +592,7 @@ export function judgePress<S extends AnySchema>(store: Store<S>, manifest: Worke
       else return refuse("untyped", `“${field.name}” was filled in by the view, not typed by you, so it was not sent.`);
     }
   }
-  return { ok: true, name: entry.act, args };
+  return { ok: true, name: entry.act, args, ...(ask ? { ask } : {}) };
 }
 
 /**

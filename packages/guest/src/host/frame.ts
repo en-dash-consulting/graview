@@ -291,6 +291,8 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
   const limiter = createGuestLimiter(options.limits);
   /* Where the app's sight is not total, an act the frame asks for is put to the person first (confirming.ts). */
   const confirm = confirmsWith(() => holder, { store: options.store, principal: options.principal, view: options.view, title: options.title ?? options.view });
+  /* The frame's, for as long as it is mounted. */
+  const kindsHanded = new Set<string>();
   let session: GuestHost | undefined;
   let port: MessagePort | undefined;
   /* Whether its deck is open: said to every document it loads, so one loaded again opens as a deck too. */
@@ -541,6 +543,7 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
       ...(options.linked ? { linked: options.linked } : {}),
       handLinked: linkedHanded,
       confirm,
+      kindsHanded,
       /* Asked at every push: what the frame is handed now may be of a kind with computed values. */
       computed: () => (wantComputed(options.input?.()), computed),
       ...(pictures ? { hand: pictures.hand } : {}),

@@ -76,8 +76,6 @@ export interface FieldBounds {
   readonly min?: string;
   readonly max?: string;
   readonly step?: string;
-  /** A slider moved while one of its ends was out of sight. */
-  readonly partly?: true;
 }
 
 /** Where a field the host filled came from: a field of a record the view was shown (FR-150). */
@@ -128,6 +126,8 @@ export type Judged =
       readonly ok: true;
       readonly name: string;
       readonly args: Record<string, unknown>;
+      /** The person is shown the act and its values before it applies: it carries a slider they moved (press.ts). */
+      readonly ask?: true;
       /** The dropped files this act spent under a drop's exception: the host hands none of them to an act again. */
       readonly spent?: readonly string[];
     }

@@ -564,8 +564,10 @@ the act's argument declares, where sight is not total: the host draws
 `min`, `max` and `step` from the field's own in the declaration, whatever
 the view drew, and a date keeps none but today. So say the range on the
 field (`"score": { "type": "integer", "min": 0, "max": 10 }`) and draw the
-view over the same, a slider whole with both its ends in sight; `graview
-view check` says where the two differ.
+view over the same; `graview view check` says where the two differ. With one
+end declared, a slider runs on from it. A press that carries a slider shows
+the person the act and its number in the host's dialog, and applies once they
+confirm it.
 
 A view cannot fill a field, so to offer a record's own text to change —
 a three-thousand-character draft — it asks the host to (FR-150):
@@ -688,6 +690,12 @@ something typed or dropped allows one, so one press is one entry.
 second time in one handler, on a timer, on the first push to choose a
 default tab) is written in place, so a view cannot fill a person's history
 and Back is never held on its page by entries nobody made.
+
+A place does not begin with `~`: that is the host's own mark, which it
+writes before the place of a view read as its seat and takes off before
+handing it back, so a view in an app where some records are read only by
+some members finds its place as it wrote it. A host that compares the
+address word with a place it knows reads past a leading `~`.
 
 On the routed face the string is the address word `view.here`
 (`VIEW_HERE`, `@graview/pages`): `/?view.here=members`, and
@@ -1140,6 +1148,14 @@ in a shadow root):
 ```ts
 guest.onAway((away) => (away ? music.suspend() : music.resume()));
 ```
+
+What a view keeps (`graview.mine`) it keeps by its name, for this viewer. A
+view that names acts, files it accepts or a deck, in an app where every
+member sees every record, keeps values of its own there, under
+`<name>:everyone` in the host's `viewerState`; everywhere else it keeps them
+under `<name>`. So such a view begins with its defaults the first time it is
+drawn on this version, as on a first visit, and a host's store takes a colon
+in the name.
 
 A host that mounts views by hand has the same in `rest` and `wake` on what
 `mountWorkerView` and `mountGuestView` answer. A first visit waits for

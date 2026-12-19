@@ -98,6 +98,9 @@ interface Drawn {
   parent?: Drawn;
 }
 
+/** The types of input that hold words as they were typed. */
+const WORDS = new Set(["text", "password", "search", "email", "tel", "url"]);
+
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const FIELDS = new Set(["input", "select", "textarea", "option"]);
 const FIELD_ATTRIBUTES = new Set(["value", "checked", "selected"]);
@@ -230,14 +233,14 @@ export function createOpenRenderer(into: Node, options: OpenRendererOptions): Op
       if (given.size > 0) references.set(drawn, given);
       else references.delete(drawn);
     }
-    /* A type the view sets counts as the value it sets does. */
-    const remade = judged.name === "type" && drawn.namespace === "html" && drawn.name === "input" && (field.value !== "" || element.hasAttribute("value"));
+    /* A type that changes what a field is counts as a value the view sets; one it already has, or another box for the same words (a password shown), does not. */
+    const typeWas = judged.name === "type" && drawn.namespace === "html" && drawn.name === "input" && (field.value !== "" || element.hasAttribute("value")) ? field.type : undefined;
     if (judged.value === null) element.removeAttribute(judged.name);
     else element.setAttribute(judged.name, judged.value);
     picture?.(element, judged.name, judged.value === null ? null : (value as string));
     if (settle && (judged.name === "role" || NAMING.includes(judged.name))) settleRole(drawn, judged.name === "role");
     options.onAttribute?.(element, judged.name);
-    if (remade) options.onFieldSet?.(element);
+    if (typeWas !== undefined && typeWas !== field.type && !(WORDS.has(typeWas) && WORDS.has(field.type))) options.onFieldSet?.(element);
     if (!isField) return;
     /* What a field holds live, as well as what it says. */
     if (judged.name === "value" && "value" in field) {
