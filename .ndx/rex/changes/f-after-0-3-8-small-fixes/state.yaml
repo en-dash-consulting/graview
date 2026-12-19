@@ -1,0 +1,8 @@
+schema: "rex/v2"
+items:
+  "0234f31d-00b6-4614-9f3b-f8cc54a51147":
+    status: "completed"
+    startedAt: "2026-12-19T23:19:15Z"
+    completedAt: "2026-12-19T23:19:15Z"
+    lastModified: "2026-12-19T23:19:15Z"
+    resolutionDetail: "#1019, shipped in 0.3.9."
