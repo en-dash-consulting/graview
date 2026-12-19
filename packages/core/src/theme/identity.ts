@@ -151,9 +151,11 @@ export function graviewSymbol(options: SymbolOptions = {}): string {
 
 /**
  * THE PERSON'S INDICATOR (Graview HQ feature:f-one-menu-as-drawn, drawn as
- * shape B by feature:f-indicator-shape-b, and as the tile alone by
- * feature:f-indicator-bigger-tile-no-dot): a tile, taller and less tilted
- * than the logo's, and nothing else; no dot, no stem, no lower tile. Its box
+ * the tile alone by feature:f-indicator-bigger-tile-no-dot, and as the
+ * logo's plane by feature:f-indicator-is-the-logos-plane): the logo's upper
+ * plane, its two open strokes carried on to where they meet, drawn 1.8 times
+ * taller so a face or two initials have room, and nothing else; no dot, no
+ * stem, no lower tile. Its box
  * is the tile and half its stroke, so the tile is as tall as the indicator is
  * drawn. The tile is a mask that holds the person: their picture, cut to the
  * tile, else their initials on a faint fill of the ink, else nothing (a page
@@ -167,7 +169,7 @@ export function graviewSymbol(options: SymbolOptions = {}): string {
  * control that says what it opens).
  */
 export interface IndicatorOptions {
-  /** The displayed height in CSS pixels, which is the tile's own height; 26 unless told. */
+  /** The displayed height in CSS pixels, which is the tile's own height; 28 unless told. */
   readonly size?: number;
   /** The person's picture: an image's address, drawn in the tile. */
   readonly picture?: string | undefined;
@@ -179,12 +181,12 @@ export interface IndicatorOptions {
 }
 
 /** The indicator's box: the tile and half its stroke, nothing else. */
-export const INDICATOR_VIEWBOX = "0 0 52 22";
-/** The tile: a parallelogram 20 units tall, its top edge 18 units right of its bottom, drawn with a stroke 2 units wide. */
-const TILE = "1,21 19,1 51,1 33,21";
+export const INDICATOR_VIEWBOX = "0 0 52 32";
+/** The tile: the logo's upper plane (its left, back, right and front corners), 1.8 times as tall, drawn with a stroke 2 units wide. */
+const TILE = "1,21 22,1 51,1 28,31";
 
 export function personIndicator(options: IndicatorOptions = {}): string {
-  const size = options.size ?? 26;
+  const size = options.size ?? 28;
   const [, , w, h] = INDICATOR_VIEWBOX.split(" ").map(Number) as [number, number, number, number];
   const width = Math.round(((size * w) / h) * 100) / 100;
   const escape = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -192,13 +194,13 @@ export function personIndicator(options: IndicatorOptions = {}): string {
   const named = options.title ? `role="img" aria-label="${escape(options.title)}"` : 'aria-hidden="true"';
   const initials = [...(options.initials ?? "").trim().toUpperCase()].slice(0, 2).join("");
   // The initials under the picture: a picture that loads covers them, one a page's policy or the network refused leaves the person said, never an empty tile.
-  // Centered on the tile's middle (26, 11), sized so two capitals stand well inside its slanted sides.
+  // Where the tile is widest for its height (25, 14), sized so two capitals stand well inside its slanted sides.
   const inside =
     (initials
-      ? `<text x="26" y="11" text-anchor="middle" dominant-baseline="central" font-size="${[...initials].length > 1 ? 10 : 12}" font-weight="700" font-family="inherit" fill="currentColor" stroke="none" clip-path="url(#${id})">${escape(initials)}</text>`
+      ? `<text x="25" y="14" text-anchor="middle" dominant-baseline="central" font-size="${[...initials].length > 1 ? 13 : 16}" font-weight="700" font-family="inherit" fill="currentColor" stroke="none" clip-path="url(#${id})">${escape(initials)}</text>`
       : "") +
     (options.picture
-      ? `<image href="${escape(options.picture)}" x="1" y="1" width="50" height="20" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`
+      ? `<image href="${escape(options.picture)}" x="1" y="1" width="50" height="30" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`
       : "");
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${INDICATOR_VIEWBOX}" width="${width}" height="${size}" ${named} focusable="false" data-graview-indicator="">` +

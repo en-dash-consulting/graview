@@ -786,6 +786,7 @@ const BAR_CSS = `
 .graview-bar-find-open:hover{background:color-mix(in srgb,var(--graview-ink) 7%,transparent)!important;color:var(--graview-ink)!important}
 .graview-bar[data-finding] :is(.graview-bar-app,.graview-bar-mid,.graview-bar-views,.graview-nav-side){display:none}
 @media (pointer:coarse){.graview-bar-find-keys{display:none}}
+.graview-bar:is([data-nav-drawn=pill],[data-nav-drawn=side]){--graview-badge-ring:var(--graview-ground)}
 .graview-bar[data-nav-drawn=pill]{background:var(--graview-ground);border-bottom-color:transparent}
 .graview-bar[data-nav-drawn=pill]>.graview-bar-row{box-sizing:border-box;height:${BAR_HEIGHT - 12}px;margin:6px var(--graview-nav-pill-end,${PILL_INSET}px) 5px ${PILL_INSET}px;padding:0 6px 0 12px;border:1px solid var(--graview-edge);border-radius:999px;background:var(--graview-bar)}
 .graview-bar[data-nav-drawn=pill] .graview-bar-end{position:absolute!important;top:0;bottom:1px;right:${PILL_INSET}px;margin:0}
@@ -820,6 +821,8 @@ const BAR_CSS = `
 @container graview-bar (max-width: ${BAR_PHONE - 1}px){
 .graview-bar[data-nav-drawn=pill]>.graview-bar-row{width:fit-content;max-width:calc(100% - var(--graview-nav-pill-end,${PILL_INSET_PHONE}px) - ${PILL_INSET_PHONE}px);margin-left:${PILL_INSET_PHONE}px;padding:0 4px 0 10px;gap:4px}
 .graview-bar[data-nav-drawn=pill] .graview-bar-app{flex:0 1 auto}
+.graview-bar[data-nav-drawn=pill] .graview-bar-home{min-width:0}
+.graview-bar[data-nav-drawn=pill] .graview-bar-app-name{display:block;white-space:nowrap}
 .graview-bar[data-nav-drawn=pill] .graview-bar-views{flex-shrink:100;font-size:.875rem;min-width:min(100%,calc(var(--graview-place-least,0px) + 26px))}
 .graview-bar[data-nav-drawn=pill] .graview-bar-views .graview-bar-place{height:28px;padding:0 4px;font-weight:500;color:var(--graview-ink-muted)}
 .graview-bar[data-nav-drawn=pill] .graview-bar-end{right:${PILL_INSET_PHONE}px}

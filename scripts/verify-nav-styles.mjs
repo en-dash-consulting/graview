@@ -312,6 +312,24 @@ try {
       const pill = at.drawnAs === "pill" && at.style === style && at.header.height === 48 && at.row.right < at.search.left && at.search.right <= at.menu.left && at.menu.right <= at.window.width && !at.rail;
       // A phone's pill is as small as the app's name and the place you are on, search and the mark opposite, and nothing else on the bar.
       check(`theBarHoldsOnlyTheAppItsPagesSearchChatAndTheMark.phone.${style}.${scheme}`, barHoldsOnly(at.onTheBar) && at.row.right < at.search.left, { onTheBar: at.onTheBar, row: at.row });
+      // A name too long for the pill is cut short on its one line, at 390 and 320, never two lines against the pill's edges (feature:f-after-0-3-8-small-fixes).
+      const long = [];
+      for (const width of [320, PHONE.width]) {
+        await page.setViewportSize({ width, height: PHONE.height });
+        long.push(
+          await page.evaluate(() => {
+            const name = document.querySelector('[data-testid="app-name"]');
+            const was = name.textContent;
+            name.textContent = "Farm Bureau POM Workshop";
+            const box = name.getBoundingClientRect();
+            const line = parseFloat(getComputedStyle(name).lineHeight);
+            const seen = { width: innerWidth, lines: Math.round(box.height / line), cut: name.scrollWidth > name.clientWidth, shown: Math.round(box.width), across: document.documentElement.scrollWidth };
+            name.textContent = was;
+            return seen;
+          }),
+        );
+      }
+      check(`aLongAppNameStaysOnOneLineInThePill.${style}.${scheme}`, long.every((one) => one.lines === 1 && one.cut && one.shown >= 40 && one.across <= one.width), long);
       if (style !== "side") {
         check(`${style}DrawsAsThePillOnAPhone.${scheme}`, pill && !at.placeLine && at.viewsInThePill, at);
       } else {
