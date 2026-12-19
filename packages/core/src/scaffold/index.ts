@@ -13,7 +13,7 @@
  * stranger would, and runs the project's own `verify`.
  */
 import { withArticle } from "../schema/define-node.js";
-import { slugify, titleCase, camel, pascal, validateScaffoldOptions } from "./names.js";
+import { slugify, titleCase, camel, codeStem, pascal, validateScaffoldOptions } from "./names.js";
 import {
   SURVEY_SAYS,
   AUDIT_SAYS,
@@ -194,11 +194,11 @@ export function scaffoldProject(given: ScaffoldOptions): Scaffold {
     Plural: titleCase(plural),
     kindVar: camel(kind),
     KindPascal: pascal(kind),
-    appVar: `${camel(slugify(name))}App`,
-    brandVar: `${camel(slugify(name))}Brand`,
-    schemaVar: `${camel(slugify(name))}Schema`,
-    SchemaType: `${pascal(slugify(name))}Schema`,
-    StoreType: `${pascal(slugify(name))}Store`,
+    appVar: `${codeStem(name)}App`,
+    brandVar: `${codeStem(name)}Brand`,
+    schemaVar: `${codeStem(name)}Schema`,
+    SchemaType: `${pascal(codeStem(name))}Schema`,
+    StoreType: `${pascal(codeStem(name))}Store`,
     accent,
     port,
     link,

@@ -6780,11 +6780,11 @@ Graview ships as packages that share one version. A product built on it lives in
 ### Start with the scaffolder
 
 ```sh
-# from a framework checkout (the packages are not published yet):
+# from anywhere: the packages are on npm
+npm create graview@latest my-app        # or: pnpm create graview my-app
+# or from a framework checkout, consuming it by path:
 pnpm install && pnpm build
 pnpm graview create ../my-app --link . --name "My App" --kind thing
-# once published, from anywhere:
-npm create graview@latest my-app        # or: pnpm create graview my-app
 ```
 
 Put the product BESIDE the framework, never inside its git tree; `--link` names it relative to where you run the command. `--workspace` writes the layout every real product ends up with (a root, the app under `app/`, the harnesses beside it); `--merge` starts in a repository that already has a README, naming collisions rather than writing over them.
