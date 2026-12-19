@@ -492,7 +492,7 @@ export function workerView(definition: WorkerViewDefinition, options: { readonly
     /* A deck (`present: true`) on its own place opens full screen, a slide at a time (Graview HQ feature:f-places-and-views-by-role). */
     if (definition.manifest.present === true && !definition.draft && page !== null && props.mode === "fullscreen" && props.fidelity === "full" && props.cardinality === "many")
       return (
-        <Presenting title={definition.manifest.title ?? definition.manifest.name} name={definition.manifest.name}>
+        <Presenting title={definition.manifest.title ?? definition.manifest.name} name={definition.manifest.name} drawn={definition.manifest}>
           {mount}
         </Presenting>
       );
@@ -515,6 +515,8 @@ export function workerView(definition: WorkerViewDefinition, options: { readonly
     );
   }
   WorkerViewOfKind.displayName = `WorkerView(${definition.manifest.name})`;
+  /* Its script, where it was handed here and not fetched: `graview check` says whether it asks for acts from its code where those need a press (`checkViewWrites`). */
+  if (typeof definition.worker === "object" && "source" in definition.worker) (WorkerViewOfKind as { script?: unknown }).script = { name: definition.manifest.name, attach: definition.manifest.attach, ...(definition.manifest.title ? { title: definition.manifest.title } : {}), ...(definition.manifest.accepts ? { accepts: definition.manifest.accepts } : {}), source: definition.worker.source };
   /* Fetched ahead of its page by a face that knows a person is on their way; a draft is drawn where it is proposed. */
   if (!definition.draft && !definition.keepsNothing) markAhead(WorkerViewOfKind, (asked) =>
     void workerChunk().then(

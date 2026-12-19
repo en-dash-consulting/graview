@@ -1,0 +1,195 @@
+import type { AnySchema, AnyMutationDefinition, Principal, Store } from "@graview/core";
+import { argShape, argumentWords } from "@graview/core/words";
+import { refKindsOf } from "./marks.js";
+import { plainNode } from "./session.js";
+
+/*
+ * AN ACT A FRAME ASKED FOR, CONFIRMED BY THE PERSON, in the host's own
+ * dialog. A press inside a frame is the frame's to see, never the host's,
+ * so where the app's sight is not total the host asks: the act, the record
+ * it is done to and every value it would write, in words, whole. The act
+ * applies when the person says so, as them.
+ *
+ * The dialog is the page's, modal, in the browser's top layer, so it stands
+ * over the frame and the frame is inert under it. The keyboard starts on
+ * Cancel; Escape cancels; the button that confirms is named for the act and
+ * takes a press once the dialog has stood for a moment, so a press meant
+ * for the frame is never an answer to it. Fetched with the first act a
+ * frame asks for that needs it.
+ */
+
+export interface ActCall {
+  readonly name: string;
+  readonly args: Readonly<Record<string, unknown>>;
+}
+
+export interface ConfirmActsOptions<S extends AnySchema> {
+  readonly store: Store<S>;
+  readonly principal: Principal;
+  /** What the view is called. */
+  readonly title: string;
+  readonly calls: readonly ActCall[];
+  /** The view has gone, or what asked has: the dialog goes, answered no. */
+  readonly signal: AbortSignal;
+}
+
+/** How long the dialog stands before its confirming button takes a press, in ms. */
+export const CONFIRM_AFTER_MS = 600;
+
+/**
+ * TEXT AS IT IS, NOTHING OF IT UNSEEN: what a font draws nothing for — a
+ * zero-width or a direction mark, a control, a space that is no plain one,
+ * a run of spaces — is said as its code or marked, so what a person reads
+ * is what would be written. A mark that joins an emoji is the emoji's.
+ */
+export function allShown(text: string): string {
+  return text
+    .replace(/[\p{Cc}\p{Cf}\p{Co}\p{Cs}\p{Cn}\p{Zl}\p{Zp}\p{Zs}\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2800\u3164\ufe00-\ufe0f\uffa0\u{e0100}-\u{e01ef}]/gu, (mark, at: number, all: string) => {
+      if (mark === " " || mark === "\n") return mark;
+      const before = all.slice(Math.max(0, at - 2), at);
+      if ((mark === "\u200d" || mark === "\ufe0f") && (/[\p{Extended_Pictographic}\p{Emoji_Modifier}]$/u.test(before) || (mark === "\u200d" && before.endsWith("\ufe0f")))) return mark;
+      return `[U+${mark.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}]`;
+    })
+    .replace(/^ +| +$| {2,}/gm, (run) => "␣".repeat(run.length))
+    .replace(/\n{3,}/g, (run) => `\n[${run.length - 1} blank lines]\n`);
+}
+
+/** The act's arguments as they were sent, and beside them the defaults its schema fills in. */
+function taken(mutation: AnyMutationDefinition<AnySchema> | undefined, args: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
+  const read = (mutation?.input as { safeParse?: (value: unknown) => { success: boolean; data?: unknown } } | undefined)?.safeParse?.(args);
+  return read?.success && typeof read.data === "object" && read.data !== null ? { ...(read.data as Record<string, unknown>), ...args } : args;
+}
+
+/** One act in words: its title, and each value it would write beside what it is for. */
+export function actSaid<S extends AnySchema>(store: Store<S>, principal: Principal, call: ActCall): { readonly title: string; readonly values: readonly { readonly label: string; readonly value: string }[] } {
+  const mutation = store.allMutations().find((one) => one.name === call.name) as unknown as AnyMutationDefinition<AnySchema> | undefined;
+  const shape = (mutation?.input as { shape?: Record<string, unknown> } | undefined)?.shape ?? {};
+  const graph = store.seenBy(principal).graph;
+  const values = Object.entries(taken(mutation, call.args)).flatMap(([name, value]) => {
+    if (value === undefined) return [];
+    const words = argumentWords(store.schema, mutation as never, name);
+    const arg = Object.hasOwn(shape, name) ? shape[name] : undefined;
+    const names = refKindsOf(arg) !== undefined;
+    const choice = arg !== undefined && argShape(mutation!.input, name).type === "choice";
+    const one = (item: unknown): string => {
+      if (item === null) return "Nothing";
+      if (typeof item === "boolean") return item ? "Yes" : "No";
+      if (typeof item === "string") {
+        if (item === "") return "Empty";
+        const record = names ? graph.getNode(item) : undefined;
+        if (record) {
+          const { kind, label } = plainNode(store, record);
+          return `${label ?? item} (${store.schema.tryDefinition(kind)?.noun ?? kind})`;
+        }
+        return choice ? words.option(item) : item;
+      }
+      return typeof item === "object" ? JSON.stringify(item, null, 2) : String(item);
+    };
+    const said = Array.isArray(value) ? (value.length === 0 ? "None" : value.map((item) => `• ${one(item)}`).join("\n")) : one(value);
+    return [{ label: allShown(words.label), value: allShown(said) }];
+  });
+  return { title: allShown(mutation?.title ?? call.name), values };
+}
+
+const ATTRIBUTE = "data-graview-confirm-act";
+const STYLE_ID = "graview-confirm-act";
+const CSS = `dialog[${ATTRIBUTE}]{box-sizing:border-box;width:min(34rem,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:auto;padding:0;border:1px solid var(--graview-edge,GrayText);border-radius:var(--graview-radius,10px);background:var(--graview-panel,Canvas);color:var(--graview-ink,CanvasText);font:400 1rem/1.5 var(--graview-font,system-ui,sans-serif);text-align:start;letter-spacing:normal;text-transform:none;visibility:visible;opacity:1;pointer-events:auto;user-select:text;overflow:hidden}
+dialog[${ATTRIBUTE}][open]{display:flex;flex-direction:column}
+dialog[${ATTRIBUTE}]::backdrop{background:rgb(0 0 0 / 0.45)}
+[${ATTRIBUTE}] h2{margin:0;padding:18px 20px 0;font-size:1.125rem;line-height:1.35;font-weight:600;overflow-wrap:anywhere}
+[${ATTRIBUTE}] p{margin:0;padding:6px 20px 12px;color:var(--graview-ink-muted,inherit);font-size:0.9375rem;overflow-wrap:anywhere}
+[${ATTRIBUTE}] [data-acts]{overflow:auto;min-height:3rem;padding:12px 20px;border-block:1px solid var(--graview-edge,GrayText)}
+[${ATTRIBUTE}] h3{margin:12px 0 4px;font-size:1rem;font-weight:600}
+[${ATTRIBUTE}] h3:first-child{margin-top:0}
+[${ATTRIBUTE}] dl{margin:0}
+[${ATTRIBUTE}] dt{font-size:0.8125rem;color:var(--graview-ink-muted,inherit)}
+[${ATTRIBUTE}] dd{margin:0 0 10px;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:isolate}
+[${ATTRIBUTE}] dd:last-child{margin-bottom:0}
+[${ATTRIBUTE}] [data-answers]{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding:12px 20px 16px}
+[${ATTRIBUTE}] button{font:inherit;min-height:44px;max-width:100%;padding:6px 16px;border:1px solid var(--graview-edge,GrayText);border-radius:8px;background:none;color:inherit;cursor:pointer;overflow-wrap:anywhere}
+[${ATTRIBUTE}] button[data-confirm]{background:var(--graview-ink,CanvasText);color:var(--graview-panel,Canvas);border-color:transparent}
+[${ATTRIBUTE}] button[aria-disabled=true]{opacity:0.6;cursor:default}
+[${ATTRIBUTE}] :is(button,[data-acts]):focus-visible{outline:2px solid var(--graview-accent,Highlight);outline-offset:2px}`;
+
+let made = 0;
+
+/**
+ * ASK THE PERSON: true once they confirm, false where they cancel, press
+ * Escape, or what asked has gone. `holder` is the element the view is drawn
+ * in, so the dialog wears the app's look.
+ */
+export function confirmActs<S extends AnySchema>(holder: HTMLElement, options: ConfirmActsOptions<S>): Promise<boolean> {
+  const { signal } = options;
+  const document = holder.ownerDocument;
+  const dialog = document.createElement("dialog");
+  /* No dialog of the top layer, no answer: one drawn in the page could be drawn over. */
+  if (signal.aborted || !holder.isConnected || typeof dialog.showModal !== "function") return Promise.resolve(false);
+  if (!document.getElementById(STYLE_ID)) {
+    const style = document.createElement("style");
+    style.id = STYLE_ID;
+    style.textContent = CSS;
+    document.head.appendChild(style);
+  }
+  const make = (name: string, text?: string, attributes: Readonly<Record<string, string>> = {}) => {
+    const element = document.createElement(name);
+    if (text !== undefined) element.textContent = text;
+    for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+    return element;
+  };
+  const said = options.calls.map((call) => actSaid(options.store, options.principal, call));
+  const one = said.length === 1 ? said[0]! : undefined;
+  const id = `graview-confirm-act-${(made += 1)}`;
+  const heading = one ? one.title : `Make ${said.length} changes`;
+  dialog.setAttribute(ATTRIBUTE, "");
+  dialog.setAttribute("role", "alertdialog");
+  dialog.setAttribute("aria-labelledby", `${id}-title`);
+  dialog.setAttribute("aria-describedby", `${id}-who`);
+  const acts = make("div", undefined, { "data-acts": "", role: "group", "aria-label": "What will be written", tabindex: "0" });
+  for (const [at, act] of said.entries()) {
+    if (!one) acts.append(make("h3", `${at + 1}. ${act.title}`));
+    const list = make("dl");
+    for (const { label, value } of act.values) list.append(make("dt", value.length > 300 ? `${label} (${value.length.toLocaleString("en-US")} characters)` : label), make("dd", value, { dir: "auto" }));
+    acts.append(act.values.length > 0 ? list : make("dl"));
+    if (act.values.length === 0) acts.lastElementChild!.replaceWith(make("div", "No values: the act alone."));
+  }
+  const cancel = make("button", "Cancel", { type: "button", "data-cancel": "" });
+  const confirm = make("button", heading, { type: "button", "data-confirm": "", "aria-disabled": "true" });
+  const answers = make("div", undefined, { "data-answers": "" });
+  answers.append(cancel, confirm);
+  dialog.append(
+    make("h2", `${heading}?`, { id: `${id}-title` }),
+    make("p", `The view “${allShown(options.title)}” asks to make ${one ? "this change" : "these changes"} as you. Check what it writes first.`, { id: `${id}-who` }),
+    acts,
+    answers,
+  );
+  return new Promise((resolve) => {
+    let answered = false;
+    const answer = (yes: boolean) => {
+      if (answered) return;
+      answered = true;
+      clearTimeout(arming);
+      signal.removeEventListener("abort", gone);
+      if (dialog.open) dialog.close();
+      dialog.remove();
+      resolve(yes);
+    };
+    const gone = () => answer(false);
+    /* The keys and presses in it are its own: not the page's, nor the deck's under it. */
+    for (const type of ["keydown", "keyup", "keypress", "click", "pointerdown", "pointerup", "mousedown", "touchstart", "focusin", "focusout"]) dialog.addEventListener(type, (event) => event.stopPropagation());
+    dialog.addEventListener("cancel", (event) => {
+      event.stopPropagation();
+      event.preventDefault();
+      answer(false);
+    });
+    dialog.addEventListener("close", gone);
+    cancel.addEventListener("click", gone);
+    confirm.addEventListener("click", () => {
+      if (confirm.getAttribute("aria-disabled") !== "true") answer(true);
+    });
+    signal.addEventListener("abort", gone);
+    holder.appendChild(dialog);
+    dialog.showModal();
+    cancel.focus({ preventScroll: true });
+    const arming = setTimeout(() => confirm.setAttribute("aria-disabled", "false"), CONFIRM_AFTER_MS);
+  });
+}

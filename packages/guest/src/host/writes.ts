@@ -1,6 +1,7 @@
-import { everyKindSeenWhole, isMadeRef, type AnySchema, type FileValue, type Store } from "@graview/core";
+import { isMadeRef, type AnySchema, type FileValue, type Store } from "@graview/core";
 import type { GuestRefusal } from "../protocol.js";
 import { manifestActs, type ManifestAct, type WorkerViewManifest } from "./manifest.js";
+import { kindsRead, sightIsTotal } from "./total.js";
 
 /*
  * WRITES THAT CANNOT LEAK (FR-92).
@@ -12,8 +13,9 @@ import { manifestActs, type ManifestAct, type WorkerViewManifest } from "./manif
  *
  *   An act must be named in the view's manifest, or it is refused.
  *
- *   Where the app's sight is total — every member sees every record — there
- *   is nothing to leak, and an act the view asks for from its own code
+ *   Where the app's sight is total — every member sees every record, and no
+ *   kind is read as the seat from another app or the host — there is
+ *   nothing to leak, and an act the view asks for from its own code
  *   applies with the arguments it gives (`sightIsTotal`).
  *
  *   Otherwise an act applies only from a press the HOST saw — a trusted
@@ -38,16 +40,7 @@ import { manifestActs, type ManifestAct, type WorkerViewManifest } from "./manif
  * (press.ts, fetched with the region's drawing), and judges them there.
  */
 
-/**
- * Whether every member of the app sees every record and every field of it:
- * no sight is declared, or every kind is seen by everybody, whole. A sight
- * that keeps fields (`hide`, or a `fields` list) shows a kind in part, so a
- * kind only such a sight gives everybody is not seen whole: a view run for
- * a seat that sees those fields could write them where the others read.
- */
-export function sightIsTotal<S extends AnySchema>(store: Store<S>): boolean {
-  return everyKindSeenWhole(store);
-}
+export { kindsRead, sightIsTotal } from "./total.js";
 
 /** A field the host read, at the moment of a press. */
 export interface PressedField {
@@ -64,11 +57,25 @@ export interface PressedField {
    */
   readonly chosen?: true;
   /**
+   * A slider, a number or a date that steps: the bounds it had as the viewer
+   * last moved it. Where sight is not total they are the act's argument's
+   * own (`boundsOfArg`), which the host draws it with (`holdBounds`).
+   */
+  readonly bounds?: FieldBounds;
+  /**
    * The host filled it from a record the view was shown (FR-150): that
    * record's field, as this viewer sees it. It goes only back where it came
    * from — to an act that writes that field of that record.
    */
   readonly from?: Prefilled;
+}
+
+/** A field's `min`, `max` and `step`, as it was drawn; undefined where it says none. */
+export interface FieldBounds {
+  readonly type: string;
+  readonly min?: string;
+  readonly max?: string;
+  readonly step?: string;
 }
 
 /** Where a field the host filled came from: a field of a record the view was shown (FR-150). */
@@ -194,14 +201,14 @@ export function judgeCodeAct<S extends AnySchema>(store: Store<S>, manifest: Wor
       return refusal as Judged;
     }
   }
-  if (!sightIsTotal(store)) {
+  if (!sightIsTotal(store, kindsRead(manifest))) {
     /* Every dropped file in the act from drops bound to one record, or every one to none: the change the gesture was made for. */
     const targets = new Set([...drops.values()].map((drop) => drop.target));
     const target = targets.size === 1 ? [...targets][0] : undefined;
     const theirs = (value: unknown): boolean =>
       (looksLikeFile(value) && typeof value.href === "string" && drops.has(value.href)) || isMadeRef(value) || (target !== undefined && value === target && context?.shown.has(target) === true);
     const ofADrop = drops.size > 0 && targets.size === 1 && Object.values(given).every((value) => (Array.isArray(value) ? value.every(theirs) : theirs(value)));
-    if (!ofADrop) return refuse("press-only", "In this app some members may not see some records, so a view's act applies only when you press it.");
+    if (!ofADrop) return refuse("press-only", "In this app some records are read only by some members, so a view's act applies only when you press it.");
     return { ok: true, name: entry.act, args: { ...given, ...(entry.constants ?? {}) }, spent: [...drops.keys()] };
   }
   return { ok: true, name: entry.act, args: { ...given, ...(entry.constants ?? {}) } };

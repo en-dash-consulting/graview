@@ -1263,7 +1263,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
     element.setAttribute("aria-haspopup", "dialog");
     wantMedia(false);
   };
-  void Promise.all([openDrawChunk(), pressChunk()]).then(([{ createOpenDrawing, createPartFallbacks, handedLinks, judgeLink, linkRefusedWords }, { createPressReader, createSaver, fillPrefills, judgePress, markPresses, prefillOf, quietPictures, selectPrefillOf }]) => {
+  void Promise.all([openDrawChunk(), pressChunk()]).then(([{ createOpenDrawing, createPartFallbacks, handedLinks, judgeLink, linkRefusedWords }, { createPressReader, createSaver, fillPrefills, holdBounds, judgePress, markPresses, prefillOf, quietPictures, selectPrefillOf }]) => {
     if (failed) return;
     const reader = createPressReader();
     viewSet = (field) => reader.filled(field);
@@ -1321,6 +1321,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
       /* A card bound to a record is a link once it is drawn whole: whether it holds a field is known only then (pressable.ts). */
       links.refresh(shadow);
       markPresses(shadow);
+      holdBounds(shadow, options.store, manifest, reader);
       quietPictures(shadow);
       /* A record's picture on an element the view took away is let go. */
       pictures?.refresh?.();

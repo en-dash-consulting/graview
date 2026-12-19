@@ -1,5 +1,5 @@
 import { listed } from "../capital.js";
-import { actsFromCode, everyKindSeenWhole } from "../permissions/total-sight.js";
+import { actsFromCode, actsFromFrame, everyKindSeenWhole } from "../permissions/total-sight.js";
 import type { AnySchema } from "../schema/schema.js";
 import type { Policy } from "../permissions/types.js";
 import type { HostView } from "../views/types.js";
@@ -22,11 +22,13 @@ import { canonicalize } from "./canonical.js";
  *   - `view-acts-from-code`: once some members may not see some records, a
  *     kept view's act from its own code is refused, and applies only from a
  *     press the host saw.
+ *   - `frame-acts-confirmed`: a frame view's act is from then on confirmed
+ *     by the person in the host's dialog.
  */
 
 /** A notice a change carries: a warning in the checker's shape, and what it names (`names`: the kinds or the views). */
 export interface ChangeNotice extends Finding {
-  readonly code: "kinds-no-sight-names" | "owner-sees-every-record" | "view-acts-from-code";
+  readonly code: "kinds-no-sight-names" | "owner-sees-every-record" | "view-acts-from-code" | "frame-acts-confirmed";
   readonly names: readonly string[];
 }
 
@@ -100,22 +102,50 @@ type Sighted = { readonly schema: AnySchema; readonly policy?: Policy | undefine
 /**
  * Each kept view whose script asks for an act from its own code, where the
  * change makes the app's sight no longer total: from then on such an act
- * is refused, and applies only from a press the host saw. A view the host
+ * is refused, and applies only from a press the host saw; and each kept
+ * frame view whose page asks for one, confirmed from then on. A view the host
  * handed without its `source` cannot be read, and is not named.
  */
 export function viewActNotices(before: Sighted, after: Sighted, views: readonly HostView[]): ChangeNotice[] {
   if (!everyKindSeenWhole(before) || everyKindSeenWhole(after)) return [];
+  return viewsHeld(after, views, "Once this applies");
+}
+
+/**
+ * Each view that asks for acts in an app whose sight is not total: a script
+ * view's from its own code, refused unless pressed, and a frame view's,
+ * confirmed by the person. What `graview check` says of the views it is
+ * handed, and a change of those it makes so. None where sight is total.
+ */
+export function viewsHeld(app: Sighted, views: readonly HostView[], when: "Once this applies" | "Here"): ChangeNotice[] {
+  if (everyKindSeenWhole(app)) return [];
+  const readable = views.filter((view): view is HostView & { source: string } => typeof view.source === "string");
   // A view files are dropped on may act from its code with those files alone, which the host lets through: not named.
-  const acting = views.filter((view) => !view.frame && !view.accepts?.length && typeof view.source === "string" && actsFromCode(view.source));
-  if (acting.length === 0) return [];
-  const titles = listed(acting.map((view) => `"${view.title ?? view.name}"`));
+  const acting = readable.filter((view) => !view.frame && !view.accepts?.length && actsFromCode(view.source));
+  const framed = readable.filter((view) => view.frame && actsFromFrame(view.source));
+  const named = (some: readonly HostView[]) => `${some.length === 1 ? "The view" : "The views"} ${listed(some.map((view) => `"${view.title ?? view.name}"`))} ${some.length === 1 ? "asks" : "ask"}`;
   return [
-    warning(
-      "view-acts-from-code",
-      "views",
-      acting.map((view) => view.name),
-      `${acting.length === 1 ? "The view" : "The views"} ${titles} ${acting.length === 1 ? "asks" : "ask"} for acts from ${acting.length === 1 ? "its" : "their"} own code (graview.act). Once this applies, some members may not see some records, so each of those acts is refused and applies only when a person presses it.`,
-      `Bind each act to a button the person presses instead (data-act="<the act>", with data-record for its record), and check each view again with graview view check.`,
-    ),
+    ...(acting.length === 0
+      ? []
+      : [
+          warning(
+            "view-acts-from-code",
+            "views",
+            acting.map((view) => view.name),
+            `${named(acting)} for acts from ${acting.length === 1 ? "its" : "their"} own code (graview.act). ${when}, some records are read only by some members, so each of those acts is refused and applies only when a person presses it.`,
+            `Bind each act to a button the person presses instead (data-act="<the act>", with data-record for its record), and check each view again with graview view check.`,
+          ),
+        ]),
+    ...(framed.length === 0
+      ? []
+      : [
+          warning(
+            "frame-acts-confirmed",
+            "views",
+            framed.map((view) => view.name),
+            `${named(framed)} for acts from ${framed.length === 1 ? "its" : "their"} own page (guest.act). ${when}, some records are read only by some members, so the person confirms each of those acts in the host's dialog before it applies.`,
+            `Ask for an act from a button the person presses, once, and read its answer ("declined" where they said no); or draw it as a script view, whose data-act buttons apply at the press.`,
+          ),
+        ]),
   ];
 }

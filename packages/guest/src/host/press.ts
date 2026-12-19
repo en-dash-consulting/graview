@@ -1,9 +1,9 @@
-import { choiceWords, isFrameworkKind, type AnySchema, type Principal, type Store } from "@graview/core";
+import { choiceWords, isFrameworkKind, isoToday, type AnySchema, type Principal, type Store } from "@graview/core";
 import type { ManifestAct, WorkerViewManifest } from "./manifest.js";
 import { refKindsOf } from "./marks.js";
 import { clicksItself, focusable, isKeyControl, isPress, takesRole } from "./pressable.js";
 import { plainNode } from "./session.js";
-import { declaredValues, entryFor, refuse, type Judged, type Prefilled, type Press, type PressedField } from "./writes.js";
+import { declaredValues, entryFor, kindsRead, refuse, sightIsTotal, type FieldBounds, type Judged, type Prefilled, type Press, type PressedField } from "./writes.js";
 
 /*
  * A PRESS, AS THE HOST SEES IT (FR-92): the half of the write rules that
@@ -33,6 +33,10 @@ import { declaredValues, entryFor, refuse, type Judged, type Prefilled, type Pre
  *     only as a value the app itself declares for the argument (an enum's,
  *     a literal's) or a record the view was shown. Otherwise a radio
  *     labeled "Yes" whose value is a hidden record's text would carry it.
+ *   · A slider, a number's arrows and a date's picker move within the
+ *     field's bounds, so where sight is not total the bounds are the act's
+ *     argument's own (`holdBounds`), and a press that carries one moved
+ *     within any others is refused.
  */
 
 const FIELD = new Set(["input", "select", "textarea"]);
@@ -49,6 +53,17 @@ function shows(field: HTMLInputElement): string {
   return `value:${field.value}`;
 }
 
+/** The fields whose arrows, picker or thumb move within `min`, `max` and `step`. */
+const BOUNDED = new Set(["range", "number", "date", "time", "datetime-local", "month", "week"]);
+const BOUNDS = ["min", "max", "step"] as const;
+
+/** The bounds a field is drawn with now; undefined for one that has none to move within. */
+function boundsNow(field: HTMLInputElement): FieldBounds | undefined {
+  if (field.localName !== "input" || !BOUNDED.has(field.type)) return undefined;
+  const says = (name: string) => (field.hasAttribute(name) ? { [name]: field.getAttribute(name)! } : {});
+  return { type: field.type, ...says("min"), ...says("max"), ...says("step") };
+}
+
 export interface PressReader {
   /** An event on what the view drew: a trusted one on a field is the viewer's typing. */
   heard(event: Event, element: Element): void;
@@ -63,12 +78,16 @@ export interface PressReader {
   press(event: Event, element: Element, root: Element): Press | undefined;
   /** What a press on `bound` (an element with `data-act`) would carry now: its record and the fields in its scope (FR-191: a field saved as it is typed). */
   collect(bound: Element, root: Element): Press | undefined;
+  /** The host drew a slider over another range, which may have moved it: it stands again where the viewer last left it, or at its middle. What the view wrote there stays the view's. */
+  settle(field: HTMLInputElement): void;
   /** The host filled a field from a record the view was shown (FR-150): the viewer's to edit, and to send only back where it came from. */
   prefilled(field: Element, from: Prefilled): void;
 }
 
 export function createPressReader(trusted: (event: Event) => boolean = (event) => event.isTrusted): PressReader {
   const typed = new WeakMap<Element, string>();
+  /* The bounds each field had as the viewer last moved it. */
+  const within = new WeakMap<Element, FieldBounds>();
   /* Fields the view wrote into, until the viewer empties them. */
   const written = new WeakSet<Element>();
   /* Fields the host filled from a record, until the viewer empties them or the view writes into them (FR-150). */
@@ -80,6 +99,9 @@ export function createPressReader(trusted: (event: Event) => boolean = (event) =
         if (isChoice(element) || isEmpty(element)) written.delete(element);
         if (isEmpty(element)) origins.delete(element);
         typed.set(element, shows(element));
+        const bounds = boundsNow(element);
+        if (bounds) within.set(element, bounds);
+        else within.delete(element);
         /* A radio the viewer chose unchooses its group: those are the viewer's too. */
         if (element.type === "radio" && element.name) {
           const root = element.getRootNode() as ParentNode;
@@ -140,9 +162,14 @@ export function createPressReader(trusted: (event: Event) => boolean = (event) =
         const numeric = field.type === "number" || field.type === "range";
         const value = numeric && field.value !== "" && Number.isFinite(field.valueAsNumber) ? field.valueAsNumber : field.value;
         const from = mine ? origins.get(field) : undefined;
-        fields.push({ name: field.name, value, typed: mine, empty: field.value === "" && !mine, ...(from ? { from } : {}) });
+        fields.push({ name: field.name, value, typed: mine, empty: field.value === "" && !mine, ...(from ? { from } : {}), ...(mine && within.has(field) ? { bounds: within.get(field)! } : {}) });
       }
       return { as: bound.getAttribute("data-act") ?? "", ...(record && root.contains(record) ? { record: record.getAttribute("data-record")! } : {}), fields };
+    },
+    settle(field) {
+      if (written.has(field)) return;
+      const left = typed.get(field);
+      field.value = left?.startsWith("value:") ? left.slice("value:".length) : "";
     },
     prefilled(field, from) {
       written.delete(field);
@@ -305,6 +332,84 @@ export function createSaver(options: SaverOptions): Saver {
   };
 }
 
+/*
+ * A FIELD THAT STEPS, OVER THE ACT'S OWN RANGE. Where the app's sight is not
+ * total, the host draws `min`, `max` and `step` on a field bound to an act
+ * from that act's argument (a field's `min`, `max` and `step` in the
+ * declaration), whatever the view said: a slider for `score` from 0 to 10
+ * runs from 0 to 10. An argument that declares none has the browser's own —
+ * a slider from 0 to 100. A date's, a time's: none, but today, which a view
+ * may keep as its least or its most. A field no act takes is the view's to
+ * bound.
+ */
+
+/** The bounds a field for this argument is drawn with, by its type. */
+export function boundsOfArg(schema: unknown, type: string): Omit<FieldBounds, "type"> {
+  if (type !== "range" && type !== "number") return {};
+  let at = schema as { _zod?: { def?: Record<string, unknown> } } | undefined;
+  while (at?._zod?.def && "innerType" in at._zod.def) at = at._zod.def["innerType"] as typeof at;
+  let [min, max, step]: (number | undefined)[] = [];
+  for (const check of (at?._zod?.def?.["checks"] ?? []) as readonly { _zod?: { def?: { check?: string; value?: unknown; inclusive?: boolean; format?: string } } }[]) {
+    const def = check._zod?.def;
+    if (def?.check === "number_format" && /int/.test(def.format ?? "")) step ??= 1;
+    if (typeof def?.value !== "number") continue;
+    if (def.check === "multiple_of") step = def.value;
+    else if (def.check === "greater_than" && def.inclusive) min = Math.max(min ?? def.value, def.value);
+    else if (def.check === "less_than" && def.inclusive) max = Math.min(max ?? def.value, def.value);
+  }
+  /* Said no step: a hundredth of the slider, to a power of ten; a number takes any. */
+  const said = step ?? (type === "number" ? "any" : 10 ** Math.floor(Math.log10(Math.max(Number.MIN_VALUE, (max ?? 100) - (min ?? 0)) / 100)));
+  return { ...(min !== undefined ? { min: String(min) } : {}), ...(max !== undefined ? { max: String(max) } : {}), step: String(said) };
+}
+
+/** Whether a field moved within these bounds was moved within the argument's own. */
+export function boundsFit(schema: unknown, bounds: FieldBounds, today?: string): boolean {
+  const own = boundsOfArg(schema, bounds.type);
+  const aDate = bounds.type === "date";
+  return BOUNDS.every((name) => bounds[name] === own[name] || (aDate && name !== "step" && today !== undefined && bounds[name] === today));
+}
+
+/**
+ * Each field an act beside it takes that is drawn with other bounds than
+ * the act's argument has, with the argument's: none where the app's sight is
+ * total. The act is the field's own (one saved as it is typed), or one whose
+ * fieldset or group holds it, or one bound in no group.
+ */
+export function boundsBeside<S extends AnySchema>(fields: readonly { readonly name: string; readonly bounds: FieldBounds; readonly acts: readonly string[] }[], store: Store<S>, manifest: WorkerViewManifest): readonly (Omit<FieldBounds, "type"> | undefined)[] {
+  if (fields.length === 0 || sightIsTotal(store, kindsRead(manifest))) return fields.map(() => undefined);
+  const shapes = new Map(store.allMutations().map((one) => [one.name, (one.input as { shape?: Record<string, unknown> } | undefined)?.shape ?? {}] as const));
+  const today = store.today() ?? isoToday();
+  return fields.map(({ name, bounds, acts }) => {
+    const shape = acts.map((as) => shapes.get(entryFor(manifest, as)?.act ?? "")).find((one) => one !== undefined && Object.hasOwn(one, name));
+    return shape === undefined || boundsFit(shape[name], bounds, today) ? undefined : boundsOfArg(shape[name], bounds.type);
+  });
+}
+
+/** Draw each field an act beside it takes with that argument's own bounds. Run after each batch the view draws; nothing where the app's sight is total. */
+export function holdBounds<S extends AnySchema>(root: ParentNode, store: Store<S>, manifest: WorkerViewManifest, reader?: PressReader): void {
+  const found = [...root.querySelectorAll("input[name]")].flatMap((one) => {
+    const field = one as HTMLInputElement;
+    const bounds = boundsNow(field);
+    return bounds ? [{ field, name: field.name, bounds }] : [];
+  });
+  if (found.length === 0) return;
+  const presses = [...root.querySelectorAll("[data-act]")].map((act) => ({ act, scope: act.closest("fieldset, [role='group']"), as: act.getAttribute("data-act") ?? "" }));
+  const fields = found.map((one) => {
+    const near = presses.filter(({ act, scope }) => act === one.field || !scope || scope.contains(one.field));
+    return { ...one, acts: near.sort((a, b) => Number(b.act === one.field) - Number(a.act === one.field) || Number(b.scope !== null) - Number(a.scope !== null)).map(({ as }) => as) };
+  });
+  const today = store.today() ?? isoToday();
+  for (const [at, own] of boundsBeside(fields, store, manifest).entries()) {
+    if (!own) continue;
+    const { field } = fields[at]!;
+    for (const name of BOUNDS) {
+      if (own[name] !== undefined) field.setAttribute(name, own[name]);
+      else if (field.type !== "date" || name === "step" || field.getAttribute(name) !== today) field.removeAttribute(name);
+    }
+    if (field.type === "range") reader?.settle(field);
+  }
+}
+
 /** The options the host made in a select it filled: a press goes as the person's only while every option is one of these, or a blank the view drew before. */
 const HOST_OPTIONS = new WeakSet<Element>();
 
@@ -417,12 +522,14 @@ export function judgePress<S extends AnySchema>(store: Store<S>, manifest: Worke
   /* The act's arguments, by name: its input object's own keys. */
   const shape = (mutation.input as { shape?: Record<string, unknown> } | undefined)?.shape ?? {};
   const declared = new Set(Object.keys(shape));
+  const total = sightIsTotal(store, kindsRead(manifest));
   const seen = new Set<string>();
   for (const field of press.fields) {
     if (!declared.has(field.name) || field.name in args) continue;
     if (seen.has(field.name)) return refuse("malformed", `Two fields here are called “${field.name}”.`);
     seen.add(field.name);
     const arg = shape[field.name];
+    if (!total && field.typed && field.bounds && !boundsFit(arg, field.bounds, store.today() ?? isoToday())) return refuse("untyped", `“${field.name}” was moved within bounds the act does not declare, so it was not sent: the host draws a slider, a number and a date with the argument's own min, max and step.`);
     /*
      * A BLANK THAT IS NO VALUE OF THE ARGUMENT (Roadmap f-views-work-end-to-end):
      * a number field emptied, a date never picked. Sent as "", it was refused

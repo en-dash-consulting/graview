@@ -45,9 +45,10 @@ import { hereRefusal } from "../here.js";
 import { reelFacts } from "../host/theme.js";
 import { judgeTranscript } from "./judge.js";
 import { countsLeadingNowhere } from "./counts.js";
-import { sightIsTotal } from "../host/writes.js";
+import { kindsRead, sightIsTotal } from "../host/total.js";
 import { judgeHeadlessPress, type HeadlessPress } from "./press.js";
 import type { PressCheck, PressCheckContext } from "./presses.js";
+import { heldMoreClosely } from "./held.js";
 import { againstKept } from "./kept-presses.js";
 import { HEADLESS_ENTRY, HEADLESS_VIEW, type HeadlessFailureReason, type HeadlessInput, type HeadlessTranscript } from "./protocol.js";
 import { HEADLESS_RUNTIME } from "./runtime.generated.js";
@@ -618,8 +619,8 @@ export async function runWorkerViewHeadless<S extends AnySchema>(options: RunWor
    * person pressed it, so a view that asks from a click handler does nothing.
    */
   // A view files are dropped on may act from its code with those files alone, which the host lets through: not said of it.
-  const fromCode = !manifest.accepts && !sightIsTotal(store) && (actsFromCode(source) || (shared !== undefined && actsFromCode(shared)))
-    ? [{ at: "acts", key: `view-acts-from-code:${manifest.name}`, says: `It asks for acts from its own code (graview.act), and in this app some members may not see some records, so the host refuses each of them unless a person pressed it. Bind each act to a button instead: data-act="<the act>", with data-record for its record.` }]
+  const fromCode = !manifest.accepts && !sightIsTotal(store, kindsRead(manifest)) && (actsFromCode(source) || (shared !== undefined && actsFromCode(shared)))
+    ? [{ at: "acts", key: `view-acts-from-code:${manifest.name}`, says: `It asks for acts from its own code (graview.act), and in this app some records are read only by some members, so the host refuses each of them unless a person pressed it. Bind each act to a button instead: data-act="<the act>", with data-record for its record.` }]
     : [];
   /* A count of a kind's records drawn as words that lead nowhere (HQ f-summary-figure-links-its-records): said with the link that fixes it. */
   /* A view of one record counts that record's own ("4 ingredients"), which the kind's whole list is not: it is not judged by this. */
@@ -633,7 +634,7 @@ export async function runWorkerViewHeadless<S extends AnySchema>(options: RunWor
         { clicked: new Set((transcript.clicks ?? []).flatMap((id) => judged.drawn.elementOf(id) ?? [])) },
       )
     : [];
-  const problems = [...fromCode, ...edgesReadWithoutTheirKindsProblems(store, manifest).map(({ says, key }) => ({ at: "reads", says, key })), ...handed.besides.map((says) => ({ at: "pictures", code: "picture-left-out", says })), ...overBudget, ...judged.problems, ...narrowing, ...gestureProblems(manifest, transcript), ...pressProblems, ...(presses?.problems ?? []).map((one) => ({ at: `press ${one.control}`, says: one.says })), ...(presses?.standing ?? []).map((one) => ({ at: `press ${one.control}`, says: `${one.says} It failed the same way in the kept version.` })), ...pinned.map(({ at, says }) => ({ at, says })), ...counts, ...keptUnrun];
+  const problems = [...fromCode, ...heldMoreClosely(judged.drawn.root as unknown as TreeElement, store, manifest), ...edgesReadWithoutTheirKindsProblems(store, manifest).map(({ says, key }) => ({ at: "reads", says, key })), ...handed.besides.map((says) => ({ at: "pictures", code: "picture-left-out", says })), ...overBudget, ...judged.problems, ...narrowing, ...gestureProblems(manifest, transcript), ...pressProblems, ...(presses?.problems ?? []).map((one) => ({ at: `press ${one.control}`, says: one.says })), ...(presses?.standing ?? []).map((one) => ({ at: `press ${one.control}`, says: `${one.says} It failed the same way in the kept version.` })), ...pinned.map(({ at, says }) => ({ at, says })), ...counts, ...keptUnrun];
   const slug = manifest.title ? slugOf(manifest.title) : manifest.name;
   const kind = manifest.attach === "home" ? null : manifest.attach;
   const description: Omit<PlaceDescription, "text"> = {

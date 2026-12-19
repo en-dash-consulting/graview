@@ -1,6 +1,6 @@
 import { createContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { GuestDeck, GuestStep } from "../protocol.js";
-import { openPresenterView, presenterPair, useDeckTogether, useOpenerPair, usePresenterPair, type DeckTogether } from "./together.js";
+import { openPresenterView, presenterPair, useDeckTogether, useOpenerPair, usePresenterPair, type DeckTogether, type DeckView } from "./together.js";
 
 /*
  * A VIEW THAT PRESENTS (Graview HQ feature:f-places-and-views-by-role): a
@@ -208,6 +208,7 @@ export function Presenting({
   heard,
   onDeck,
   name,
+  drawn,
 }: {
   readonly title: string;
   readonly children: ReactNode;
@@ -217,6 +218,8 @@ export function Presenting({
   readonly onDeck?: (deck: DeckLink) => void;
   /** The view's name: what people presenting the same deck lead and follow by (Graview HQ feature:f-present-lead-and-follow). */
   readonly name?: string;
+  /** The view drawn in it, its manifest: which of its slides' names those presenting with it are told (together.ts). */
+  readonly drawn?: DeckView;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const again = useRef<HTMLButtonElement>(null);
@@ -254,6 +257,14 @@ export function Presenting({
   /* Whether a person left the deck, and has pressed or typed in what it draws since: what lets the view open it again. */
   const personLeft = useRef(false);
   const pressedSince = useRef(false);
+  /* How many times a person, or the lead they follow, has moved it: what is said of where it stands moves with it (together.ts). */
+  const stepsMade = useRef(0);
+  const acted = useCallback(() => {
+    pressedSince.current = true;
+    stepsMade.current += 1;
+  }, []);
+  /* How many slides a frame's deck first said it has: where its last one is. */
+  const firstCount = useRef<number | null>(null);
   /* The dialog and its page, as drawn, for putting away once React has let go of the ref. */
   const kept = useRef<{ dialog: HTMLDialogElement | null; document: Document | null }>({ dialog: null, document: null });
 
@@ -469,10 +480,11 @@ export function Presenting({
 
   /* Moved as following, or as its presenter view's opener says: never a step of this person's own. */
   const moveTo = useCallback(
-    (slide: number, steps: number) => {
+    (slide: number, built: number) => {
       const to = count > 0 ? Math.min(slide, count - 1) : slide;
+      stepsMade.current += 1;
       setAt(to);
-      setBuild(remote ? 0 : steps);
+      setBuild(remote ? 0 : built);
       if (remote) {
         sentFrame.current = { slide: to, at: performance.now() };
         if (open.current) remote.step(to);
@@ -491,6 +503,7 @@ export function Presenting({
       if (byView && !open.current && personLeft.current && !pressedSince.current && !inside) return;
       if (slide !== undefined && Number.isInteger(slide) && slide >= 0) {
         const to = count > 0 ? Math.min(slide, count - 1) : slide;
+        if (!byView) stepsMade.current += 1;
         setAt(to);
         setBuild(0);
         togetherNow.current?.moved();
@@ -520,6 +533,10 @@ export function Presenting({
       slide(now, of) {
         setCount(of);
         setAt(now);
+        firstCount.current ??= of;
+        /* The keyboard is in the frame, whose keys the host does not hear: a step it says it took is one slide on or back, or to either end. */
+        const stood = togetherNow.current?.said?.slide ?? 0;
+        if (Math.abs(now - stood) === 1 || now === 0 || (of === firstCount.current && now === of - 1)) stepsMade.current += 1;
         /* A slide the frame stepped to itself, not one it was sent to (or said while slides sent in a quick run arrive): a step of this person's own. */
         const sent = sentFrame.current;
         const echo = sent !== null && performance.now() - sent.at < (sent.slide === now ? FRAME_ECHO_MS * 4 : FRAME_ECHO_MS);
@@ -540,6 +557,7 @@ export function Presenting({
   /* A step of this person's own: a build step on the slide before the next slide, and back through them; Home to the first slide bare, End to the last whole. */
   const stepHere = useCallback(
     (by: number | "first" | "last") => {
+      stepsMade.current += 1;
       togetherNow.current?.moved();
       if (remote) {
         remote.step(by === "first" || by === "last" ? by : by > 0 ? "next" : "previous");
@@ -587,6 +605,8 @@ export function Presenting({
     spot: { slide: shown, build, ...(names?.[shown] ? { key: names[shown] } : {}) },
     slideNamed,
     moveTo,
+    steps: stepsMade,
+    ...(drawn ? { drawn } : {}),
     ...(presenter ? { mirror: paired.heard?.deck ?? null } : {}),
   });
   togetherNow.current = together;
@@ -678,8 +698,8 @@ export function Presenting({
         onPointerMove={onPointer}
         onPointerDown={onPointer}
         /* A person pressing, typing or moving the keyboard into what it draws (a frame's too): the view may open it again. */
-        onPointerDownCapture={() => (pressedSince.current = true)}
-        onKeyDownCapture={() => (pressedSince.current = true)}
+        onPointerDownCapture={acted}
+        onKeyDownCapture={acted}
         onFocusCapture={() => (pressedSince.current = true)}
         onPointerLeave={(event) => {
           if (event.pointerType !== "touch") nearNow(false);

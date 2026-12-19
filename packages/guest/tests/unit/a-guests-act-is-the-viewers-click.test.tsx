@@ -10,7 +10,7 @@ import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";
 import { createGuestHost } from "../../src/host/frame.js";
 import type { GuestAnswer } from "../../src/protocol.js";
-import { bethan, inbox, schema, showroom, staff } from "./showroom.js";
+import { agrees, bethan, inbox, schema, settle, showroom, staff } from "./showroom.js";
 
 /**
  * A GUEST'S REQUESTED ACT IS REFUSED BY POLICY EXACTLY AS THE VIEWER'S
@@ -29,11 +29,13 @@ const clicked = (principal: Principal, call: { name: string; args: Record<string
 };
 
 describe("an act a guest asks for", () => {
-  it("is applied as the viewer, through the view", () => {
+  it("is applied as the viewer, through the view, once the viewer confirms it", async () => {
     const store = showroom();
     const { said, send } = inbox();
-    const host = createGuestHost({ store, principal: bethan, view: "enquiry-card", nonce: "n", send });
+    const host = createGuestHost({ store, principal: bethan, view: "enquiry-card", nonce: "n", send, ...agrees });
     host.receive({ type: "act", nonce: "n", id: 1, name: "ask", args: { shopperId: "shopper:bethan", label: "Is it still there?" } });
+    expect(answers(said)).toEqual([]);
+    await settle();
     expect(answers(said)).toEqual([{ type: "answer", id: 1, ok: true, intent: "Ask “Is it still there?”" }]);
     const op = store.log.all().at(-1)!;
     expect(op.author).toBe(bethan);
@@ -53,7 +55,7 @@ describe("an act a guest asks for", () => {
       const store = showroom();
       const before = store.snapshot();
       const { said, send } = inbox();
-      createGuestHost({ store, principal, view: "card", nonce: "n", send }).receive({ type: "act", nonce: "n", id: 7, ...call });
+      createGuestHost({ store, principal, view: "card", nonce: "n", send, ...agrees }).receive({ type: "act", nonce: "n", id: 7, ...call });
       const click = clicked(principal, call);
       expect(click, `${call.name} is refused to a click`).toBeDefined();
       expect(answers(said)).toEqual([{ type: "answer", id: 7, ok: false, reason: "refused", message: click }]);
@@ -72,13 +74,14 @@ describe("an act a guest asks for", () => {
 describe("the rail", () => {
   it("says the change came through the guest view, by the viewer", async () => {
     const store = showroom();
-    createGuestHost({ store, principal: staff, view: "recipe-card", nonce: "n", send: () => {} }).receive({
+    createGuestHost({ store, principal: staff, view: "recipe-card", nonce: "n", send: () => {}, ...agrees }).receive({
       type: "act",
       nonce: "n",
       id: 1,
       name: "ask",
       args: { shopperId: "shopper:bethan", label: "Test drive?" },
     });
+    await settle();
     const host = document.createElement("div");
     document.body.appendChild(host);
     const root = createRoot(host);

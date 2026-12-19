@@ -11,6 +11,7 @@ import type { GuestPictureHand, GuestPictures, PictureServedAt } from "./picture
 import type { ComputedOn } from "./manifest.js";
 import type { Arrival } from "./links.js";
 import { arriveAt } from "./arrive-at.js";
+import { confirmsWith } from "./confirming.js";
 import type { GoTo } from "@graview/react/provider";
 import { createGuestLogo, readTheme, themeWithBrand, watchTheme, type GuestBrand } from "./theme.js";
 
@@ -254,7 +255,14 @@ interface Moves {
  * its own is not a guest. Each one gets a fresh nonce and port, and the one
  * before is closed, so a document the frame navigated away from keeps
  * nothing. Requests ride the port with the nonce, and the host applies an
- * act as the viewer, never as the guest.
+ * act as the viewer, never as the guest: from the frame's code where every
+ * member of the app sees every record (`sightIsTotal`), and otherwise once
+ * the person confirms it in the host's own dialog, which shows the act and
+ * the values it would write.
+ *
+ * WHERE THE FRAME'S DOCUMENT MAY GO is the page's policy to say: a host
+ * serves the page with a `frame-src` that names the one origin its frame
+ * views are served from, and the browser loads no other address in them.
  */
 export function mountGuestView<S extends AnySchema>(element: HTMLElement, options: MountGuestViewOptions<S>): GuestFrame {
   const document = element.ownerDocument;
@@ -281,6 +289,8 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
   const stats: GuestStats = { applied: 0, refused: 0, dropped: 0 };
   /* The frame's, not a session's: saying "ready" again buys a new nonce, never a new allowance. */
   const limiter = createGuestLimiter(options.limits);
+  /* Where the app's sight is not total, an act the frame asks for is put to the person first (confirming.ts). */
+  const confirm = confirmsWith(() => holder, { store: options.store, principal: options.principal, title: options.title ?? options.view });
   let session: GuestHost | undefined;
   let port: MessagePort | undefined;
   /* Whether its deck is open: said to every document it loads, so one loaded again opens as a deck too. */
@@ -530,6 +540,7 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
       ...(options.reads ? { reads: options.reads } : {}),
       ...(options.linked ? { linked: options.linked } : {}),
       handLinked: linkedHanded,
+      confirm,
       /* Asked at every push: what the frame is handed now may be of a kind with computed values. */
       computed: () => (wantComputed(options.input?.()), computed),
       ...(pictures ? { hand: pictures.hand } : {}),

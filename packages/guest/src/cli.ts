@@ -121,7 +121,7 @@ export async function view(argv: readonly string[]): Promise<number> {
   const typed = Object.fromEntries(argv.flatMap((one, at) => (one === "--type" && argv[at + 1]?.includes("=") ? [[argv[at + 1]!.slice(0, argv[at + 1]!.indexOf("=")), argv[at + 1]!.slice(argv[at + 1]!.indexOf("=") + 1)]] : [])));
   /* A frame view's page (HQ f-view-served-font-weights-and-frames): not run here, its manifest judged and the faces it will not be lent said. */
   if (/\.html?$/i.test(file)) {
-    const said = frameViewCheck(readJson(manifestAt) as FrameViewManifest, store, app.brand?.views?.fonts);
+    const said = frameViewCheck(readJson(manifestAt) as FrameViewManifest, store, app.brand?.views?.fonts, readFileSync(resolve(process.cwd(), file), "utf8"));
     if (argv.includes("--json")) process.stdout.write(`${JSON.stringify(said, null, 2)}\n`);
     else process.stdout.write(`${file} is a frame view's page: its manifest is judged, and it is not run here.\n${said.problems.map((one) => `  ERROR ${one}\n`).join("")}${said.warnings.map((one) => `  warn  ${one.message}\n        fix: ${one.fix}\n`).join("")}`);
     return said.problems.length === 0 ? 0 : 1;
