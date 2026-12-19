@@ -333,8 +333,9 @@ export interface ViewRegistry<S extends AnySchema, V = unknown> {
   items?(): readonly ViewItem[];
   /**
    * THE HOME'S OWN VIEW (FR-81), which no kind owns: what both faces draw
-   * as the home's body in place of the derived one, once there is
-   * something to show. `home` sets it (the last word wins); a registry
+   * as the home's body in place of the derived one: a home written as blocks
+   * once there is something to show, any other view with records or without.
+   * `home` sets it (the last word wins); a registry
    * that was never given one answers undefined and the home is derived.
    *
    * A host's view says its `name` (FR-202), so the host's tidying can keep

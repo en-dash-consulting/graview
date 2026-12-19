@@ -1,5 +1,5 @@
 import { changeInOneLine, counted as countOf, isCurrent, isWithheld, numberAsRead, type AnySchema, type Operation, type Violation } from "@graview/core";
-import { PageOfItsOwn, bleeds, bleedsFull, HomeFallsBack, type ViewProps } from "@graview/react/provider";
+import { PageOfItsOwn, bleeds, bleedsFull, HomeFallsBack, HomeWaits, type ViewProps } from "@graview/react/provider";
 import { useCallback, useState, type ComponentType } from "react";
 import { Link, useSearchParams } from "react-router";
 import { HomeLine } from "@graview/primitives/pages";
@@ -176,7 +176,9 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
    */
   const homeName = context.views?.homes?.().at(-1)?.name;
   const hostsHome = homeName !== undefined;
-  const HomeView = (builtIn && hostsHome) || fellBack ? undefined : (given as ComponentType<ViewProps<S>> | undefined);
+  // Where the host's view stopped, the home the app wrote, once it has a record to draw; the built-in one where it wrote none.
+  const body = fellBack ? context.views?.homes?.().filter((one) => one.name === undefined).at(-1)?.view : given;
+  const HomeView = builtIn && hostsHome ? undefined : (body as ComponentType<ViewProps<S>> | undefined);
   // A home written as blocks says the app's line under its own headline (`HomeLine`), and waits for a record; any other home view, neither.
   const placesItsLine = (HomeView as unknown as Record<symbol, unknown> | undefined)?.[Symbol.for("graview.home-blocks")] === true;
   // Anything this seat may open, from a list it is drawn: not a kind kept from it, and not its own record alone.
@@ -195,7 +197,7 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
     const line = brand?.subtitle && brand.subtitleDrawn !== false ? <p style={{ ...quiet, margin: 0 }} data-testid="app-subtitle" {...(full ? { "data-graview-line-over-view": "" } : {})}>{brand.subtitle}</p> : null;
     return (
       <PageMain context={context} style={wide} bleedTop={full ? "full" : bleeds(HomeView)} spans={full}>
-        <div style={{ display: "grid", gap: 12 }} data-testid="home-view">
+        <div style={{ display: "grid", gap: 12 }} data-testid="home-view" {...(fellBack ? { "data-worker-view-fell-back": fellBack.name, "data-worker-view-failed": fellBack.reason } : {})}>
           {placesItsLine ? null : line}
           <HomeLine.Provider value={placesItsLine ? line : null}>
             {/* Edge to edge on a phone, where the view says `bleed` (Bleed); across the page at every width, where it says "full". */}
@@ -203,9 +205,11 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
               {/* A view that throws says so in its own slot, and the slot is the column again: what gives a view the page's width sees it did not draw. */}
               <ViewBoundary kind="home" view="The home's view" said="" reset={[tick, HomeView]}>
                 <HomeFallsBack.Provider value={fallsBack}>
-                  <PageOfItsOwn.Provider value="home">
-                    <HomeView cardinality="many" fidelity="full" mode="fullscreen" selected={false} {...(flagged.length > 0 ? { flagged } : {})} />
-                  </PageOfItsOwn.Provider>
+                  <HomeWaits.Provider value={!anything}>
+                    <PageOfItsOwn.Provider value="home">
+                      <HomeView cardinality="many" fidelity="full" mode="fullscreen" selected={false} {...(flagged.length > 0 ? { flagged } : {})} />
+                    </PageOfItsOwn.Provider>
+                  </HomeWaits.Provider>
                 </HomeFallsBack.Provider>
               </ViewBoundary>
             </Bleed>
