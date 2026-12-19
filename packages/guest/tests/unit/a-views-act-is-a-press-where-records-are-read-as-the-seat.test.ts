@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { allShown, confirmActs, CONFIRM_AFTER_MS } from "../../src/host/confirm-act.js";
 import { confirmsWith } from "../../src/host/confirming.js";
 import type { WorkerViewManifest } from "../../src/host/manifest.js";
+import { createOpenDrawing } from "../../src/host/open-draw.js";
 import { boundsOfArg, createPressReader, holdBounds, judgePress } from "../../src/host/press.js";
 import { createGuestHost } from "../../src/host/session.js";
 import { judgeCodeAct, sightIsTotal } from "../../src/host/writes.js";
@@ -21,35 +22,35 @@ import type { GuestAnswer, HostMessage } from "../../src/protocol.js";
 const doc = (linked: boolean) => ({
   format: "graview-document",
   formatVersion: 1,
-  name: "Leavers",
+  name: "Workshops",
   roles: ["hr"],
   policy: { grants: [{ roles: ["hr"], mutations: "*" }] },
   kinds: {
-    departure: {
-      noun: "departure",
-      plural: "departures",
+    workshop: {
+      noun: "workshop",
+      plural: "workshops",
       label: "{title}",
       fields: { title: { type: "string", required: true }, note: { type: "string" }, score: { type: "integer", min: 0, max: 10 }, due: { type: "date" } },
       ...(linked
-        ? { edges: { person: { to: ["@nick/org/person"], cardinality: "one", description: "who is leaving" } }, computed: { who: "person.name" } }
+        ? { edges: { person: { to: ["@nick/org/person"], cardinality: "one", description: "who runs it" } }, computed: { who: "person.name" } }
         : {}),
     },
   },
   acts: {
-    "set-note": { title: "Set the note", on: "departure", sets: { note: "$note" } },
-    "set-score": { title: "Score it", on: "departure", sets: { score: "$score" } },
-    "set-due": { title: "Say when", on: "departure", sets: { due: "$due" } },
+    "set-note": { title: "Set the note", on: "workshop", sets: { note: "$note" } },
+    "set-score": { title: "Score it", on: "workshop", sets: { score: "$score" } },
+    "set-due": { title: "Say when", on: "workshop", sets: { due: "$due" } },
   },
 });
 function storeOf(linked: boolean): Store<AnySchema> {
   const result = compileDocument(doc(linked));
   if (!result.ok) throw new Error(JSON.stringify(result.findings.filter((one) => one.severity === "error")));
   const app = result.app as GraviewApp<AnySchema>;
-  return new Store({ schema: app.schema, mutations: app.mutations ?? [], policy: app.policy!, snapshot: { nodes: [{ id: "departure:1", kind: "departure", title: "Ana" }], edges: [] } as never }) as unknown as Store<AnySchema>;
+  return new Store({ schema: app.schema, mutations: app.mutations ?? [], policy: app.policy!, snapshot: { nodes: [{ id: "workshop:1", kind: "workshop", title: "Glazing" }], edges: [] } as never }) as unknown as Store<AnySchema>;
 }
 const ANA: Principal = { kind: "human", id: "person:ana", roles: ["hr"] };
-const manifest: WorkerViewManifest = { name: "leavers", attach: "departure", cardinality: "one", acts: ["set-note", "set-score", "set-due"] };
-const NOTE = { id: "departure:1", note: "Handover booked" };
+const manifest: WorkerViewManifest = { name: "workshops", attach: "workshop", cardinality: "one", acts: ["set-note", "set-score", "set-due"] };
+const NOTE = { id: "workshop:1", note: "Kiln booked" };
 
 /* jsdom's dialog does not open modal: as a browser's does, by its attribute. */
 const dialogs = HTMLDialogElement.prototype as unknown as { showModal?: () => void; close?: () => void };
@@ -91,13 +92,13 @@ function frameOf(store: Store<AnySchema>, confirm: "dialog" | "none" = "dialog")
     view: "price-sheet",
     nonce: "n",
     send: (message: HostMessage) => void (message.type === "answer" && answers.push(message)),
-    ...(confirm === "dialog" ? { confirm: confirmsWith(() => holder, { store, principal: ANA, title: "Price sheet" }) } : {}),
+    ...(confirm === "dialog" ? { confirm: confirmsWith(() => holder, { store, principal: ANA, view: "price-sheet", title: "Price sheet" }) } : {}),
   });
   let id = 0;
   const ask = (name: string, args: unknown) => session.receive({ type: "act", nonce: "n", id: (id += 1), name, args });
   return { session, answers, ask, holder };
 }
-const noteOf = (store: Store<AnySchema>) => (store.graph.getNode("departure:1") as unknown as { note?: string }).note;
+const noteOf = (store: Store<AnySchema>) => (store.graph.getNode("workshop:1") as unknown as { note?: string }).note;
 
 describe("a frame view's act", () => {
   it("applies at once where sight is total, with nothing asked", () => {
@@ -105,7 +106,7 @@ describe("a frame view's act", () => {
     const frame = frameOf(store);
     frame.ask("set-note", NOTE);
     expect(frame.answers).toMatchObject([{ ok: true }]);
-    expect(noteOf(store)).toBe("Handover booked");
+    expect(noteOf(store)).toBe("Kiln booked");
     expect(open()).toBeNull();
   });
 
@@ -121,8 +122,8 @@ describe("a frame view's act", () => {
     expect(dialog.querySelector("h2")!.textContent).toBe("Set the note?");
     expect(dialog.textContent).toContain("Price sheet");
     const said = [...dialog.querySelectorAll("dd")].map((one) => one.textContent);
-    expect(said).toContain("Handover booked");
-    expect(said).toContain("Ana (departure)");
+    expect(said).toContain("Kiln booked");
+    expect(said).toContain("Glazing (workshop)");
     expect(document.activeElement).toBe(dialog.querySelector("[data-cancel]"));
     const confirm = dialog.querySelector<HTMLButtonElement>("[data-confirm]")!;
     confirm.click();
@@ -130,7 +131,7 @@ describe("a frame view's act", () => {
     await vi.waitFor(() => expect(confirm.getAttribute("aria-disabled")).toBe("false"), { timeout: CONFIRM_AFTER_MS * 5 });
     confirm.click();
     await vi.waitFor(() => expect(frame.answers).toMatchObject([{ ok: true }]));
-    expect(noteOf(store)).toBe("Handover booked");
+    expect(noteOf(store)).toBe("Kiln booked");
     expect(open()).toBeNull();
   });
 
@@ -151,7 +152,7 @@ describe("a frame view's act", () => {
   it("is refused unasked where the store would refuse it, where the page has no way to ask, and while another waits", async () => {
     const store = storeOf(true);
     const frame = frameOf(store);
-    frame.ask("set-score", { id: "departure:1", score: 99 });
+    frame.ask("set-score", { id: "workshop:1", score: 99 });
     expect(frame.answers).toMatchObject([{ ok: false, reason: "failed" }]);
     const bare = frameOf(store, "none");
     bare.ask("set-note", NOTE);
@@ -181,7 +182,7 @@ describe("the words of the dialog", () => {
     document.body.append(holder);
     const leaving = new AbortController();
     const long = "x".repeat(400);
-    const asked = confirmActs(holder, { store, principal: ANA, title: "Sheet", signal: leaving.signal, calls: [{ name: "set-note", args: { ...NOTE, note: long } }, { name: "set-score", args: { id: "departure:1", score: 7 } }] });
+    const asked = confirmActs(holder, { store, principal: ANA, title: "Sheet", signal: leaving.signal, calls: [{ name: "set-note", args: { ...NOTE, note: long } }, { name: "set-score", args: { id: "workshop:1", score: 7 } }] });
     const dialog = open()!;
     expect(dialog.querySelector("h2")!.textContent).toBe("Make 2 changes?");
     expect([...dialog.querySelectorAll("h3")].map((one) => one.textContent)).toEqual(["1. Set the note", "2. Score it"]);
@@ -197,7 +198,7 @@ describe("the words of the dialog", () => {
 /** A fieldset with one field and its act, as a view drew it, moved to `value` and pressed. */
 function pressed(store: Store<AnySchema>, field: Readonly<Record<string, string>>, act: string, value: string, hold: boolean) {
   const scope = document.createElement("fieldset");
-  scope.setAttribute("data-record", "departure:1");
+  scope.setAttribute("data-record", "workshop:1");
   const input = document.createElement("input");
   for (const [name, said] of Object.entries(field)) input.setAttribute(name, said);
   const button = document.createElement("button");
@@ -214,11 +215,11 @@ function pressed(store: Store<AnySchema>, field: Readonly<Record<string, string>
   reader.heard(moved, input);
   const click = new MouseEvent("click", { bubbles: true });
   const press = reader.press(click, button, root);
-  return { input, judged: judgePress(store, manifest, new Set(["departure:1"]), press!) };
+  return { input, judged: judgePress(store, manifest, new Set(["workshop:1"]), press!) };
 }
 
 describe("a slider, a number and a date", () => {
-  const VIEWS = { name: "score", type: "range", min: "7", max: "7.5", step: "0.1" };
+  const VIEWS = { name: "score", type: "range", min: "1", max: "5", step: "1" };
 
   it("run over the range the act's argument declares, where sight is not total", () => {
     const { input, judged } = pressed(storeOf(true), VIEWS, "set-score", "4", true);
@@ -233,9 +234,9 @@ describe("a slider, a number and a date", () => {
   });
 
   it("refuse a press whose field was moved within any other", () => {
-    const { judged } = pressed(storeOf(true), VIEWS, "set-score", "7", false);
+    const { judged } = pressed(storeOf(true), VIEWS, "set-score", "3", false);
     expect(judged).toMatchObject({ ok: false, reason: "untyped" });
-    const day = pressed(storeOf(true), { name: "due", type: "date", min: "2031-05-06", max: "2031-05-06" }, "set-due", "2031-05-06", false);
+    const day = pressed(storeOf(true), { name: "due", type: "date", min: "2031-05-01", max: "2031-05-31" }, "set-due", "2031-05-06", false);
     expect(day.judged).toMatchObject({ ok: false, reason: "untyped" });
   });
 
@@ -248,8 +249,77 @@ describe("a slider, a number and a date", () => {
   });
 
   it("have the browser's own where the argument declares none", () => {
-    expect(boundsOfArg(undefined, "range")).toEqual({ step: "1" });
+    expect(boundsOfArg(undefined, "range")).toEqual({ min: "0", max: "100", step: "1" });
     expect(boundsOfArg(undefined, "number")).toEqual({ step: "any" });
     expect(boundsOfArg(undefined, "date")).toEqual({});
+  });
+});
+
+describe("a field the view makes another kind of field", () => {
+  it("is the view's from then on, where it held anything", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const shadow = host.attachShadow({ mode: "open" });
+    const reader = createPressReader(() => true);
+    const drawing = createOpenDrawing(shadow, { origin: "null", send: () => {}, onFieldSet: (field) => reader.filled(field) });
+    const input = { id: "i", type: 1, element: "input", attributes: { name: "note", type: "checkbox", value: "Drawn" }, children: [] };
+    const button = { id: "b", type: 1, element: "button", attributes: { "data-act": "set-note" }, children: [] };
+    drawing.apply([[0, "~", { id: "f", type: 1, element: "fieldset", attributes: { "data-record": "workshop:1" }, children: [input, button] }, 0]]);
+    drawing.apply([[3, "i", "type", "text", 2]]);
+    const field = shadow.querySelector("input")!;
+    expect(field.type).toBe("text");
+    field.value += "!";
+    const typed = new Event("input");
+    reader.heard(typed, field);
+    const press = reader.press(new MouseEvent("click"), shadow.querySelector("button")!, shadow.querySelector("fieldset")!.parentElement ?? shadow.querySelector("fieldset")!);
+    expect(judgePress(storeOf(true), manifest, new Set(["workshop:1"]), press!)).toMatchObject({ ok: false, reason: "untyped" });
+  });
+});
+
+describe("a slider", () => {
+  it("is read where both its ends are in sight", () => {
+    const { input } = pressed(storeOf(true), { name: "score", type: "range" }, "set-score", "4", true);
+    const reader = createPressReader(() => true);
+    input.getBoundingClientRect = () => ({ left: 0, right: 900, top: 0, bottom: 20, width: 900, height: 20 }) as DOMRect;
+    const fits = (seen: (x: number) => boolean) => {
+      (document as { elementFromPoint: unknown }).elementFromPoint = (x: number) => (seen(x) ? input : null);
+      reader.heard(new Event("input"), input);
+      return judgePress(storeOf(true), manifest, new Set(["workshop:1"]), reader.collect(input.nextElementSibling!, document.body)!);
+    };
+    expect(fits(() => true)).toMatchObject({ ok: true });
+    expect(fits((x) => x < 400)).toMatchObject({ ok: false, reason: "untyped" });
+  });
+});
+
+describe("a dialog with more than it shows", () => {
+  it("takes a yes once the last value has been in sight and nothing is being pressed", async () => {
+    const holder = document.createElement("div");
+    document.body.append(holder);
+    const leaving = new AbortController();
+    void confirmActs(holder, { store: storeOf(true), principal: ANA, title: "Sheet", signal: leaving.signal, calls: [{ name: "set-note", args: NOTE }] });
+    const acts = open()!.querySelector<HTMLElement>("[data-acts]")!;
+    const confirm = open()!.querySelector<HTMLElement>("[data-confirm]")!;
+    const pressing = setInterval(() => open()?.dispatchEvent(new Event("pointerdown")), CONFIRM_AFTER_MS / 6);
+    await new Promise((resolve) => setTimeout(resolve, CONFIRM_AFTER_MS * 2));
+    expect(confirm.getAttribute("aria-disabled")).toBe("true");
+    clearInterval(pressing);
+    await vi.waitFor(() => expect(confirm.getAttribute("aria-disabled")).toBe("false"), { timeout: CONFIRM_AFTER_MS * 5 });
+    leaving.abort();
+    const again = new AbortController();
+    Object.defineProperty(HTMLElement.prototype, "scrollHeight", { configurable: true, get: () => 500 });
+    try {
+      void confirmActs(holder, { store: storeOf(true), principal: ANA, title: "Sheet", signal: again.signal, calls: [{ name: "set-note", args: NOTE }] });
+      await new Promise((resolve) => setTimeout(resolve, CONFIRM_AFTER_MS * 1.5));
+      const next = open()!;
+      expect(next.querySelector("[data-confirm]")!.getAttribute("aria-disabled")).toBe("true");
+      expect(next.querySelector("[data-more]")!.textContent).toMatch(/scroll to the end/);
+      next.querySelector("[data-acts]")!.scrollTop = 500;
+      next.querySelector("[data-acts]")!.dispatchEvent(new Event("scroll"));
+      expect(next.querySelector("[data-confirm]")!.getAttribute("aria-disabled")).toBe("false");
+    } finally {
+      delete (HTMLElement.prototype as { scrollHeight?: unknown }).scrollHeight;
+      again.abort();
+    }
+    expect(acts.isConnected).toBe(false);
   });
 });

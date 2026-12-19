@@ -13,8 +13,10 @@ import { plainNode } from "./session.js";
  * The dialog is the page's, modal, in the browser's top layer, so it stands
  * over the frame and the frame is inert under it. The keyboard starts on
  * Cancel; Escape cancels; the button that confirms is named for the act and
- * takes a press once the dialog has stood for a moment, so a press meant
- * for the frame is never an answer to it. Fetched with the first act a
+ * takes a press once nothing has been pressed for a moment and every value
+ * has been in sight, so a press meant for the frame is never an answer to
+ * it. Values longer than the dialog scroll, and the button scrolls them on
+ * until the last is seen. Fetched with the first act a
  * frame asks for that needs it.
  */
 
@@ -33,7 +35,7 @@ export interface ConfirmActsOptions<S extends AnySchema> {
   readonly signal: AbortSignal;
 }
 
-/** How long the dialog stands before its confirming button takes a press, in ms. */
+/** How long the dialog stands with nothing pressed before its confirming button takes a press, in ms. */
 export const CONFIRM_AFTER_MS = 600;
 
 /**
@@ -79,7 +81,9 @@ export function actSaid<S extends AnySchema>(store: Store<S>, principal: Princip
         const record = names ? graph.getNode(item) : undefined;
         if (record) {
           const { kind, label } = plainNode(store, record);
-          return `${label ?? item} (${store.schema.tryDefinition(kind)?.noun ?? kind})`;
+          /* Two of one name are told apart by their ids. */
+          const alone = label !== undefined && graph.nodesOfKind(kind as never).filter((other) => plainNode(store, other).label === label).length === 1;
+          return `${label ?? item} (${store.schema.tryDefinition(kind)?.noun ?? kind}${alone || label === undefined ? "" : `, ${item}`})`;
         }
         return choice ? words.option(item) : item;
       }
@@ -107,6 +111,7 @@ dialog[${ATTRIBUTE}]::backdrop{background:rgb(0 0 0 / 0.45)}
 [${ATTRIBUTE}] dd{margin:0 0 10px;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:isolate}
 [${ATTRIBUTE}] dd:last-child{margin-bottom:0}
 [${ATTRIBUTE}] [data-answers]{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding:12px 20px 16px}
+[${ATTRIBUTE}] [data-more]{flex:1 1 12rem;align-self:center;font-size:0.875rem;color:var(--graview-ink-muted,inherit)}
 [${ATTRIBUTE}] button{font:inherit;min-height:44px;max-width:100%;padding:6px 16px;border:1px solid var(--graview-edge,GrayText);border-radius:8px;background:none;color:inherit;cursor:pointer;overflow-wrap:anywhere}
 [${ATTRIBUTE}] button[data-confirm]{background:var(--graview-ink,CanvasText);color:var(--graview-panel,Canvas);border-color:transparent}
 [${ATTRIBUTE}] button[aria-disabled=true]{opacity:0.6;cursor:default}
@@ -145,7 +150,7 @@ export function confirmActs<S extends AnySchema>(holder: HTMLElement, options: C
   dialog.setAttribute("role", "alertdialog");
   dialog.setAttribute("aria-labelledby", `${id}-title`);
   dialog.setAttribute("aria-describedby", `${id}-who`);
-  const acts = make("div", undefined, { "data-acts": "", role: "group", "aria-label": "What will be written", tabindex: "0" });
+  const acts = make("div", undefined, { "data-acts": "", id: `${id}-acts`, role: "group", "aria-label": "What will be written", tabindex: "0" });
   for (const [at, act] of said.entries()) {
     if (!one) acts.append(make("h3", `${at + 1}. ${act.title}`));
     const list = make("dl");
@@ -156,7 +161,10 @@ export function confirmActs<S extends AnySchema>(holder: HTMLElement, options: C
   const cancel = make("button", "Cancel", { type: "button", "data-cancel": "" });
   const confirm = make("button", heading, { type: "button", "data-confirm": "", "aria-disabled": "true" });
   const answers = make("div", undefined, { "data-answers": "" });
-  answers.append(cancel, confirm);
+  const more = make("span", "", { role: "status", "data-more": "" });
+  answers.append(more, cancel, confirm);
+  /* Short enough to be heard whole as the dialog opens; longer, read in its own group. */
+  if ((acts.textContent ?? "").length <= 600) dialog.setAttribute("aria-describedby", `${id}-who ${id}-acts`);
   dialog.append(
     make("h2", `${heading}?`, { id: `${id}-title` }),
     make("p", `The view “${allShown(options.title.length > 80 ? `${options.title.slice(0, 79)}…` : options.title)}” asks to make ${one ? "this change" : "these changes"} as you. Check what it writes first.`, { id: `${id}-who` }),
@@ -175,6 +183,25 @@ export function confirmActs<S extends AnySchema>(holder: HTMLElement, options: C
       resolve(yes);
     };
     const gone = () => answer(false);
+    /* Ready once nothing has been pressed for a moment and the last value has been in sight. */
+    let quiet = false;
+    let seen = false;
+    let arming: ReturnType<typeof setTimeout> | undefined;
+    const ready = () => {
+      seen ||= acts.scrollTop + acts.clientHeight >= acts.scrollHeight - 4;
+      more.textContent = seen ? "" : "There is more to read above: scroll to the end to confirm.";
+      confirm.setAttribute("aria-disabled", String(!(quiet && seen)));
+    };
+    const settle = () => {
+      if (quiet) return;
+      clearTimeout(arming);
+      arming = setTimeout(() => {
+        quiet = true;
+        ready();
+      }, CONFIRM_AFTER_MS);
+    };
+    for (const type of ["pointerdown", "keydown"]) dialog.addEventListener(type, settle);
+    acts.addEventListener("scroll", ready, { passive: true });
     /* The keys and presses in it are its own: not the page's, nor the deck's under it. */
     for (const type of ["keydown", "keyup", "keypress", "click", "pointerdown", "pointerup", "mousedown", "touchstart", "focusin", "focusout"]) dialog.addEventListener(type, (event) => event.stopPropagation());
     dialog.addEventListener("cancel", (event) => {
@@ -186,11 +213,13 @@ export function confirmActs<S extends AnySchema>(holder: HTMLElement, options: C
     cancel.addEventListener("click", gone);
     confirm.addEventListener("click", () => {
       if (confirm.getAttribute("aria-disabled") !== "true") answer(true);
+      else if (quiet) acts.scrollBy?.({ top: acts.clientHeight * 0.8 });
     });
     signal.addEventListener("abort", gone);
     holder.appendChild(dialog);
     dialog.showModal();
     cancel.focus({ preventScroll: true });
-    const arming = setTimeout(() => confirm.setAttribute("aria-disabled", "false"), CONFIRM_AFTER_MS);
+    ready();
+    settle();
   });
 }

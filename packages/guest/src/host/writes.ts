@@ -76,6 +76,8 @@ export interface FieldBounds {
   readonly min?: string;
   readonly max?: string;
   readonly step?: string;
+  /** A slider moved while one of its ends was out of sight. */
+  readonly partly?: true;
 }
 
 /** Where a field the host filled came from: a field of a record the view was shown (FR-150). */

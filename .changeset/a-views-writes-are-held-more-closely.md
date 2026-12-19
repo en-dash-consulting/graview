@@ -11,8 +11,8 @@ In an app where some records are read only by some members, a view changes a rec
 
 - **A script view** binds each act to a button (`data-act`). `graview.act` from its own code applies only where every member sees every record, no kind links another app's records or is kept by the host, and the view reads no conversation.
 - **A frame view** calls `guest.act` as before. Where not every member sees every record, the host shows the person the act and every value it would write in its own dialog, and the act applies once they confirm it. A no answers `declined`, and the view waits before it may ask again. Ask from a button the person presses, once, and read the answer.
-- **A slider, a number or a date** in a press's form runs over the range the act's argument declares. Say `min`, `max` and `step` on the field in the declaration, and draw the view over the same.
-- **A view that presents** lists its slides' names in its manifest (`slides: ["intro", "close"]`). A slide is followed by a listed name or by a record's id, and any other by its number.
+- **A slider, a number or a date** in a press's form runs over the range the act's argument declares. Say `min`, `max` and `step` on the field in the declaration, and draw the view over the same. Draw a slider whole, both its ends in sight.
+- **A view that presents** lists its slides' names in its manifest (`slides: ["intro", "close"]`). A slide is followed by a listed name or by a record's id, and any other by its number. Where a deck stands is said as the person steps it from the keys or the buttons the host draws.
 
 A host's page says `frame-src` with the one origin its frame views are served from, and the video players' it allows.
 

@@ -230,11 +230,14 @@ export function createOpenRenderer(into: Node, options: OpenRendererOptions): Op
       if (given.size > 0) references.set(drawn, given);
       else references.delete(drawn);
     }
+    /* A field made another kind of field: what it holds from then on is what the view made of it, unless it held nothing. */
+    const remade = judged.name === "type" && drawn.namespace === "html" && drawn.name === "input" && (field.value !== "" || element.hasAttribute("value"));
     if (judged.value === null) element.removeAttribute(judged.name);
     else element.setAttribute(judged.name, judged.value);
     picture?.(element, judged.name, judged.value === null ? null : (value as string));
     if (settle && (judged.name === "role" || NAMING.includes(judged.name))) settleRole(drawn, judged.name === "role");
     options.onAttribute?.(element, judged.name);
+    if (remade) options.onFieldSet?.(element);
     if (!isField) return;
     /* What a field holds live, as well as what it says. */
     if (judged.name === "value" && "value" in field) {

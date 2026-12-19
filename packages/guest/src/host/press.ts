@@ -64,6 +64,17 @@ function boundsNow(field: HTMLInputElement): FieldBounds | undefined {
   return { type: field.type, ...says("min"), ...says("max"), ...says("step") };
 }
 
+/** Whether a slider's two ends are drawn where they can be pressed: a person reads where they put it by them. So where nothing is laid out. */
+function bothEndsSeen(field: HTMLInputElement): boolean {
+  const { left, right, top, bottom, width, height } = field.getBoundingClientRect();
+  const root = field.getRootNode() as Document | ShadowRoot;
+  if (width === 0 || height === 0 || typeof root.elementFromPoint !== "function") return true;
+  const across = width >= height;
+  const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+  const ends = across ? [[left + 2, y], [right - 2, y]] : [[x, top + 2], [x, bottom - 2]];
+  return ends.every(([at, down]) => root.elementFromPoint(at!, down!) === field);
+}
+
 export interface PressReader {
   /** An event on what the view drew: a trusted one on a field is the viewer's typing. */
   heard(event: Event, element: Element): void;
@@ -100,7 +111,7 @@ export function createPressReader(trusted: (event: Event) => boolean = (event) =
         if (isEmpty(element)) origins.delete(element);
         typed.set(element, shows(element));
         const bounds = boundsNow(element);
-        if (bounds) within.set(element, bounds);
+        if (bounds) within.set(element, element.type === "range" && !bothEndsSeen(element) ? { ...bounds, partly: true } : bounds);
         else within.delete(element);
         /* A radio the viewer chose unchooses its group: those are the viewer's too. */
         if (element.type === "radio" && element.name) {
@@ -359,6 +370,9 @@ export function boundsOfArg(schema: unknown, type: string): Omit<FieldBounds, "t
   }
   /* Said no step: a hundredth of the slider, to a power of ten; a number takes any. */
   const said = step ?? (type === "number" ? "any" : 10 ** Math.floor(Math.log10(Math.max(Number.MIN_VALUE, (max ?? 100) - (min ?? 0)) / 100)));
+  /* A slider has both ends, the browser's own said in full; a number that starts nowhere steps from where it stands. */
+  if (type === "range") return { min: String(min ?? 0), max: String(max ?? 100), step: String(said) };
+  if (min === undefined) return { ...(max !== undefined ? { max: String(max) } : {}), step: "any" };
   return { ...(min !== undefined ? { min: String(min) } : {}), ...(max !== undefined ? { max: String(max) } : {}), step: String(said) };
 }
 
@@ -366,7 +380,7 @@ export function boundsOfArg(schema: unknown, type: string): Omit<FieldBounds, "t
 export function boundsFit(schema: unknown, bounds: FieldBounds, today?: string): boolean {
   const own = boundsOfArg(schema, bounds.type);
   const aDate = bounds.type === "date";
-  return BOUNDS.every((name) => bounds[name] === own[name] || (aDate && name !== "step" && today !== undefined && bounds[name] === today));
+  return bounds.partly !== true && BOUNDS.every((name) => bounds[name] === own[name] || (aDate && name !== "step" && today !== undefined && bounds[name] === today));
 }
 
 /**
@@ -529,7 +543,7 @@ export function judgePress<S extends AnySchema>(store: Store<S>, manifest: Worke
     if (seen.has(field.name)) return refuse("malformed", `Two fields here are called “${field.name}”.`);
     seen.add(field.name);
     const arg = shape[field.name];
-    if (!total && field.typed && field.bounds && !boundsFit(arg, field.bounds, store.today() ?? isoToday())) return refuse("untyped", `“${field.name}” was moved within bounds the act does not declare, so it was not sent: the host draws a slider, a number and a date with the argument's own min, max and step.`);
+    if (!total && field.typed && field.bounds && !boundsFit(arg, field.bounds, store.today() ?? isoToday())) return refuse("untyped", `“${field.name}” was moved within other bounds than the act declares, so it was not sent: the host draws a slider, a number and a date with the argument's own min, max and step, and a slider is drawn whole, both its ends in sight.`);
     /*
      * A BLANK THAT IS NO VALUE OF THE ARGUMENT (Roadmap f-views-work-end-to-end):
      * a number field emptied, a date never picked. Sent as "", it was refused

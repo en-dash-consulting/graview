@@ -564,7 +564,8 @@ the act's argument declares, where sight is not total: the host draws
 `min`, `max` and `step` from the field's own in the declaration, whatever
 the view drew, and a date keeps none but today. So say the range on the
 field (`"score": { "type": "integer", "min": 0, "max": 10 }`) and draw the
-view over the same; `graview view check` says where the two differ.
+view over the same, a slider whole with both its ends in sight; `graview
+view check` says where the two differ.
 
 A view cannot fill a field, so to offer a record's own text to change —
 a three-thousand-character draft — it asks the host to (FR-150):

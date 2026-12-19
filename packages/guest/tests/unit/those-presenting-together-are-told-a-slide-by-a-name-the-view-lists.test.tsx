@@ -9,6 +9,7 @@ import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkManifest } from "../../src/host/manifest.js";
+import { Presenting, type DeckHears, type DeckLink, type RemoteDeck } from "../../src/host/present.js";
 import { useDeckTogether, type DeckSpot, type DeckView } from "../../src/host/together.js";
 import { openShowroom, schema, showroom, staff } from "./showroom.js";
 
@@ -18,6 +19,14 @@ import { openShowroom, schema, showroom, staff } from "./showroom.js";
  * is a record's id or one the view's manifest lists (`slides`), any other
  * slide by its number, and where somebody stands is said as they step.
  */
+/* jsdom's dialog neither opens modal nor closes: as a browser's does, by its attribute. */
+const dialogs = HTMLDialogElement.prototype as unknown as { showModal?: () => void; close?: () => void };
+dialogs.showModal ??= function (this: HTMLDialogElement) {
+  this.setAttribute("open", "");
+};
+dialogs.close ??= function (this: HTMLDialogElement) {
+  this.removeAttribute("open");
+};
 let root: Root | undefined;
 afterEach(async () => {
   await act(async () => root?.unmount());
@@ -74,11 +83,54 @@ describe("a slide's name, said to those presenting together", () => {
 
   it("is said as the person steps, one place a step", async () => {
     const one = await deck(showroom(), { attach: "home" });
+    await one.alone({ slide: 4, build: 0 });
+    expect(one.last()).toMatchObject({ slide: 0 });
     await one.step({ slide: 1, build: 0 });
     await one.alone({ slide: 6, build: 0 });
     expect(one.last()).toMatchObject({ slide: 1 });
     await one.step({ slide: 2, build: 0 });
     expect(one.last()).toMatchObject({ slide: 2 });
+  });
+});
+
+describe("a deck drawn in the page", () => {
+  const drawn = async (store: ReturnType<typeof showroom>) => {
+    const said: (PresenceDeck | null)[] = [];
+    const heard = { current: null as DeckHears | null };
+    let link: DeckLink | undefined;
+    const here = { who: new Map(), sharing: { participant: "me", name: "Rhian" }, sayDeck: (one: PresenceDeck | null) => void said.push(one) };
+    const remote: RemoteDeck = { present: () => {}, step: () => {} };
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () =>
+      root!.render(
+        <GraviewProvider store={store as never} views={registerDefaultViews(schema, createViews(schema)) as never} initialView={EMPTY_VIEW} principal={staff}>
+          <PresenceContext.Provider value={here as never}>
+            <Presenting title="Talk" name="talk" remote={remote} heard={heard} onDeck={(one) => (link = one)} drawn={{ attach: "home" }}>
+              <p>Slides</p>
+            </Presenting>
+          </PresenceContext.Provider>
+        </GraviewProvider>,
+      ),
+    );
+    return { host, heard, go: (...args: Parameters<DeckLink["go"]>) => act(async () => link!.go(...args)), last: () => said.filter((one) => one !== null).at(-1)! };
+  };
+
+  it("says where a person's own step took it, the view's own moves with the next of those", async () => {
+    const one = await drawn(showroom());
+    await act(async () => one.heard.current!.slide(1, 9));
+    await one.go(true, 5, true);
+    expect(one.last()).toMatchObject({ slide: 0 });
+    await act(async () => void one.host.querySelector("dialog")!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
+    await act(async () => one.heard.current!.slide(6, 9));
+    expect(one.last().slide).toBeGreaterThan(0);
+  });
+
+  it("says each move as it is made where everybody sees every record", async () => {
+    const one = await drawn(openShowroom());
+    await act(async () => one.heard.current!.slide(1, 9));
+    expect(one.last()).toMatchObject({ slide: 1 });
   });
 });
 

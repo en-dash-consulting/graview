@@ -738,6 +738,8 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
    */
   const unanswered = new Set<number>();
   let handed: ReadonlySet<string> = new Set();
+  /* The kinds of every record it has been handed, beside those it reads: what `sightIsTotal` is asked of. */
+  const kindsHanded = new Set<string>(options.reads?.kinds ?? []);
   /* Off the page for now (`rest`). */
   let resting: GuestRest | undefined;
   let restedSize: number | undefined;
@@ -754,6 +756,7 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
     const deck = options.deck?.();
     const now = deck ? { ...given, deck: { presenting: deck.presenting, slide: deck.slide, slides: deck.slides } } : given;
     handed = new Set([...(now.node ? [now.node.id] : []), ...(now.nodes ?? []).map((node) => node.id)]);
+    for (const node of [...(now.node ? [now.node] : []), ...(now.nodes ?? [])]) kindsHanded.add(node.kind);
     options.send({ type: "props", props: options.hand ? options.hand(now) : now, push: pushes, ...(heres > 0 ? { heres } : {}) });
   };
 
@@ -831,7 +834,7 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
     }
     const asked = (several ? (args as Record<string, unknown>[]) : [args as Record<string, unknown>]).map((one) => ({ name, args: one }));
     const tell = (outcome: Outcome) => options.send(outcome.ok ? ({ type: "answer", id, ok: true, intent: outcome.intent } satisfies GuestAnswer) : ({ type: "answer", id, ok: false, reason: outcome.reason, message: outcome.message } satisfies GuestAnswer));
-    if (options.judgeAct || sightIsTotal(options.store, options.reads?.kinds)) return tell(runAll(asked, options.judgeAct));
+    if (options.judgeAct || sightIsTotal(options.store, [...kindsHanded])) return tell(runAll(asked, options.judgeAct));
     /* What the store would refuse is refused unasked. */
     const calls = judgeAll(asked);
     if ("ok" in calls) return tell(calls);

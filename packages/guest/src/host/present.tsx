@@ -263,8 +263,6 @@ export function Presenting({
     pressedSince.current = true;
     stepsMade.current += 1;
   }, []);
-  /* How many slides a frame's deck first said it has: where its last one is. */
-  const firstCount = useRef<number | null>(null);
   /* The dialog and its page, as drawn, for putting away once React has let go of the ref. */
   const kept = useRef<{ dialog: HTMLDialogElement | null; document: Document | null }>({ dialog: null, document: null });
 
@@ -533,10 +531,6 @@ export function Presenting({
       slide(now, of) {
         setCount(of);
         setAt(now);
-        firstCount.current ??= of;
-        /* The keyboard is in the frame, whose keys the host does not hear: a step it says it took is one slide on or back, or to either end. */
-        const stood = togetherNow.current?.said?.slide ?? 0;
-        if (Math.abs(now - stood) === 1 || now === 0 || (of === firstCount.current && now === of - 1)) stepsMade.current += 1;
         /* A slide the frame stepped to itself, not one it was sent to (or said while slides sent in a quick run arrive): a step of this person's own. */
         const sent = sentFrame.current;
         const echo = sent !== null && performance.now() - sent.at < (sent.slide === now ? FRAME_ECHO_MS * 4 : FRAME_ECHO_MS);
@@ -683,7 +677,10 @@ export function Presenting({
     <>
       {on ? null : (
         <div data-graview-present-again="">
-          <button ref={again} type="button" data-testid="present-again" onClick={() => setOn(true)}>
+          <button ref={again} type="button" data-testid="present-again" onClick={() => {
+              acted();
+              setOn(true);
+            }}>
             Present
           </button>
         </div>

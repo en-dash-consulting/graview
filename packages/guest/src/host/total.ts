@@ -10,9 +10,7 @@ import { everyKindSeenWhole, isFrameworkKind, type AnySchema, type Store } from 
  * Whether every member of the app sees every record and every field of it:
  * no sight is declared, or every kind is seen by everybody, whole. A sight
  * that keeps fields (`hide`, or a `fields` list) shows a kind in part, so a
- * kind only such a sight gives everybody is not seen whole: a view run for
- * a seat that sees those fields could write them where the others read.
- * Nor is it total where a kind links records of another app or is kept by
+ * kind only such a sight gives everybody is not seen whole. Nor is it total where a kind links records of another app or is kept by
  * the host, which are read as the seat (`everyKindSeenWhole`), nor for a
  * view that reads a kind of the framework's own (a conversation), named in
  * `kinds`: those are told to the seats in them.

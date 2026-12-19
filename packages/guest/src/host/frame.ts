@@ -290,7 +290,7 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
   /* The frame's, not a session's: saying "ready" again buys a new nonce, never a new allowance. */
   const limiter = createGuestLimiter(options.limits);
   /* Where the app's sight is not total, an act the frame asks for is put to the person first (confirming.ts). */
-  const confirm = confirmsWith(() => holder, { store: options.store, principal: options.principal, title: options.title ?? options.view });
+  const confirm = confirmsWith(() => holder, { store: options.store, principal: options.principal, view: options.view, title: options.title ?? options.view });
   let session: GuestHost | undefined;
   let port: MessagePort | undefined;
   /* Whether its deck is open: said to every document it loads, so one loaded again opens as a deck too. */

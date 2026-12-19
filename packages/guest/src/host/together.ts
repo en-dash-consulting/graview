@@ -22,8 +22,9 @@ import { kindsRead, sightIsTotal } from "./total.js";
  * shown to them.
  *
  * WHERE THE APP'S SIGHT IS NOT TOTAL, where somebody stands is said as they
- * step: each step, press or key of theirs in the deck, and each move made by
- * following, says one place. A slide's name is said where it is the id of a
+ * step: each step, press or key of theirs the host hears in the deck, and
+ * each move made by following, says one place. A slide a frame steps to from
+ * its own keys is said with the next of those. A slide's name is said where it is the id of a
  * record they see or one the view's manifest lists (`slides`); any other is
  * said by its number.
  */
@@ -139,8 +140,9 @@ export function useDeckTogether({
   /* Where sight is not total, one place a step (above); elsewhere, where it stands. */
   const total = useMemo(() => store === undefined || sightIsTotal(store, drawn ? kindsRead(drawn) : []), [store, drawn]);
   const key = spot.key === undefined || total || drawn?.slides?.includes(spot.key) || (store !== undefined && principal !== undefined && store.seenBy(principal).graph.has(spot.key)) ? spot.key : undefined;
+  /* The first slide, until a step says otherwise. */
   const [stepped, setStepped] = useState<DeckSpot & { readonly moved?: string | undefined }>({ slide: 0, build: 0 });
-  const saidAt = useRef(-1);
+  const saidAt = useRef(0);
   useEffect(() => {
     if (total || saidAt.current === (steps?.current ?? 0)) return;
     if (stepped.slide === spot.slide && stepped.build === spot.build && stepped.key === key) return;

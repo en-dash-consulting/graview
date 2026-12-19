@@ -8,8 +8,7 @@ import { scopedSight } from "./sight.js";
  * WHETHER EVERY MEMBER OF THE APP SEES EVERY RECORD AND EVERY FIELD OF IT:
  * no sight is declared, or every kind is seen by everybody, whole. A sight
  * that keeps fields (`hide`, or a `fields` list) shows a kind in part, so a
- * kind only such a sight gives everybody is not seen whole: a view run for
- * a seat that sees those fields could write them where the others read.
+ * kind only such a sight gives everybody is not seen whole.
  *
  * Nor is a record another party answers for, seat by seat: an app with a
  * relation to another app's records, or with a kind its host keeps, reads
