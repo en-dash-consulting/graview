@@ -27,6 +27,8 @@ export function typeWords(file: { readonly type: string; readonly name?: string 
   if (file.type === "application/pdf") return "PDF";
   const ending = /\.([a-z0-9]{2,5})$/i.exec(file.name ?? "")?.[1];
   if (ending) return ending.toUpperCase();
+  // Bytes of no said kind: their own names ("octet-stream", "macbinary") say nothing to a person, the ending they are kept under does.
+  if (/^application\/(octet-stream|(x-)?mac-?binary)$/i.test(file.type)) return "BIN";
   const sub = file.type.split("/")[1] ?? file.type;
   return sub.replace(/^x-|^vnd\./, "").split(/[.+-]/)[0]!.toUpperCase();
 }

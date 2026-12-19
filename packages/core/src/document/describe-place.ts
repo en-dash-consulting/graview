@@ -310,10 +310,10 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
       /*
        * A VIEW THE HOST KEEPS OF THE HOME IS THE HOME (Graview HQ
        * feature:f-home-view-draws-on-an-empty-app), as the routed face draws
-       * it: the last one this seat is drawn, with records or without — a
+       * it: the last one this seat is drawn and nobody hid, with records or without — a
        * design says its own empty state — ahead of the home's blocks.
        */
-      const homeView = hostViews?.filter((one) => one.attach === "home").at(-1);
+      const homeView = hostViews?.filter((one) => one.attach === "home" && !one.hidden).at(-1);
       if (homeView) {
         drawnBy = `view:${homeView.name}`;
         parts.push({ t: "view", name: homeView.name, ...(homeView.title ? { title: homeView.title } : {}), ...(homeView.parts ? { parts: homeView.parts } : {}) });
