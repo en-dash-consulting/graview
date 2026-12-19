@@ -21,7 +21,7 @@ An element with `data-act` is a press. Its arguments come only from three places
 </fieldset>
 ```
 
-A field the view filled (`value="…"`) is the view's until the person empties it, and a press carrying it is refused — unless it says nothing the view read: `0`, `false`, the argument's declared default, or what the bound record holds in that field now. A field the act cannot take blank — a number emptied, a date never picked — is left out of the call, never sent as `""`; a number typed in `inputmode="numeric"` goes as a number. A radio or a select is the person's pick, not their words: its value goes only if it is one the act declares (an enum's option) or a record the view was shown (the check picks one, as a person does), and only once they pick it. A slider, a number and a date run over the range the act's argument declares: say `min`, `max` and `step` on the field in the app, and draw the same. A slider's press is confirmed by the person first, in the host's dialog. A view may empty a field after a press. A press on an act the seat may not run there is refused, and the view hears why.
+A field the view filled (`value="…"`) is the view's until the person empties it, and a press carrying it is refused — unless it says nothing the view read: `0`, `false`, the argument's declared default, or what the bound record holds in that field now. A field the act cannot take blank — a number emptied, a date never picked — is left out of the call, never sent as `""`; a number typed in `inputmode="numeric"` goes as a number. A radio or a select is the person's pick, not their words: its value goes only if it is one the act declares (an enum's option) or a record the view was shown (the check picks one, as a person does), and only once they pick it. A slider, a number and a date run over the range the act's argument declares: say `min`, `max` and `step` on the field in the app, and draw the same. A slider's press is confirmed by the person first, in the host's dialog, with `data-save` too: leaving the page before they answer saves nothing of its last move. A view may empty a field after a press. A press on an act the seat may not run there is refused, and the view hears why.
 
 ### What can be pressed
 
@@ -161,7 +161,7 @@ Writes to one key go one at a time on a page, and only the newest waiting is sen
 - **Not shared.** A view reaches only its own keys, by the name in its manifest; another view, another person and an agent see none of them.
 - **Not instructions.** A value is what somebody wrote, so it is data: draw it with `graview.html`, and never act on what it says.
 - **Not always kept.** With no host's `viewerState` (`graview-sight`), values last the visit, and a draft view keeps nothing of anybody's.
-- **Its own where everyone sees everything.** A view that names acts, in an app where every member sees every record, keeps its values apart from the ones it keeps anywhere else, so draw a first visit well: changing who sees what may bring one.
+- **Its own where everyone sees everything.** A view that names acts, in an app where every member sees every record, keeps its values apart from the ones it keeps anywhere else, for the one viewer either way, so draw a first visit well: changing who sees what may bring one.
 - **Not a record.** Anything another person should see, count or undo is a record changed by an act (`graview-view-forms`).
 
 #### Then find out whether it worked

@@ -3948,7 +3948,7 @@ guest.navigate(id);
 guest.autoSize();
 ```
 
-Where the app's sight is total (`sightIsTotal`), an act applies as it is asked for. Anywhere else the person confirms it first, in the host's own dialog: the act, the record it is done to and every value it would write, in words and whole, with the keyboard on Cancel and Escape for no. An act the store would refuse is refused unasked. A no answers `declined`, and the view waits before it may ask again. So ask from a button the person presses, once, with the values they chose, and read the answer. A host that calls `createGuestHost` itself passes `confirm`, or such an act answers `press-only`.
+Where the app's sight is total (`sightIsTotal`), an act applies as it is asked for. Anywhere else the person confirms it first, in the host's own dialog: the act, the record it is done to and every value it would write, in words and whole, with the keyboard on Cancel and Escape for no. An act the store would refuse is refused unasked. A no answers `declined`, and the view waits before it may ask again, as every view on the page does: longer after each no, and after three, until the person presses in it. So ask from a button the person presses, once, with the values they chose, and read the answer. A host that calls `createGuestHost` itself passes `confirm`, or such an act answers `press-only`.
 
 The frame takes each height it asks for, up to `limits.maxHeight` (4,000px by default); a height past it is given that most, and the host's `{ onProblem }` is told once (`taller-than-allowed`). Its place flows with the page, as tall as the frame, as a worker view's does; `guestView({ flows: false })` keeps the place's frame, most of the window tall and scrolling inside itself, for a fixed canvas. A page sized by its own frame (`height: 100vh`) asks for a little more each time the frame grows. A height that tracks the frame's own a few times running is refused for a moment: content that grows asks another meanwhile and is taken; otherwise the height is given after all, and a guest that then asks again by the same step is held, the frame wears `data-guest-view-held`, and the host's `{ onProblem }` is told why. A gallery whose last picture lands just there keeps its whole height. Size the page by its content. `guestView({ onSize })` is told each height the frame takes.
 
@@ -4341,7 +4341,7 @@ A face says which view is its page's own (`PageOfItsOwn`, the routed face and th
 guest.onAway((away) => (away ? music.suspend() : music.resume()));
 ```
 
-What a view keeps (`graview.mine`) it keeps by its name, for this viewer. A view that names acts, files it accepts or a deck, in an app where every member sees every record, keeps values of its own there, under `<name>:everyone` in the host's own store; everywhere else it keeps them under `<name>`. So such a view begins with its defaults the first time it is drawn on this version, as on a first visit, and a host's store takes a colon in the name.
+What a view keeps (`graview.mine`) is kept per viewer, by the view's name, and never reaches another person. A view that names acts, files it accepts or a deck, in an app where every member sees every record, keeps its values there under `<name>:apart`, apart from those it keeps under `<name>` anywhere else: they are one viewer's own like any other. So such a view begins with its defaults the first time it is drawn on this version, as on a first visit. A host's store takes a name of up to 69 characters: lower-case letters, digits, hyphens and that colon.
 
 A host that mounts views by hand has the same in `rest` and `wake` on what `mountWorkerView` and `mountGuestView` answer. A first visit waits for the view's code and for what its host keeps for the viewer (`graview.mine`). Both are fetched ahead where a person comes to a link or a bar place by a pointer, a finger or the keyboard, and the code of the first four places once the page is idle: each view once, at most 24 a page, only what the seat may go to, and nothing where the browser says to save data. Nothing of the view runs ahead of its page.
 
@@ -8088,7 +8088,7 @@ const viewerState: ViewerState = {
 };
 ```
 
-Keep it out of the record store: it is never history, an export or an agent's.
+Keep it out of the record store: it is never history, an export or an agent's. Key it by the viewer and `view` both: every value is that one viewer's and reaches nobody else. `view` is the view's name, or that and `:apart` (a view that names acts, where every member sees every record), so take a name of up to 69 characters, a colon among them.
 
 ### What a view is told it cannot see
 
@@ -9064,7 +9064,7 @@ An element with `data-act` is a press. Its arguments come only from three places
 </fieldset>
 ```
 
-A field the view filled (`value="…"`) is the view's until the person empties it, and a press carrying it is refused — unless it says nothing the view read: `0`, `false`, the argument's declared default, or what the bound record holds in that field now. A field the act cannot take blank — a number emptied, a date never picked — is left out of the call, never sent as `""`; a number typed in `inputmode="numeric"` goes as a number. A radio or a select is the person's pick, not their words: its value goes only if it is one the act declares (an enum's option) or a record the view was shown (the check picks one, as a person does), and only once they pick it. A slider, a number and a date run over the range the act's argument declares: say `min`, `max` and `step` on the field in the app, and draw the same. A slider's press is confirmed by the person first, in the host's dialog. A view may empty a field after a press. A press on an act the seat may not run there is refused, and the view hears why.
+A field the view filled (`value="…"`) is the view's until the person empties it, and a press carrying it is refused — unless it says nothing the view read: `0`, `false`, the argument's declared default, or what the bound record holds in that field now. A field the act cannot take blank — a number emptied, a date never picked — is left out of the call, never sent as `""`; a number typed in `inputmode="numeric"` goes as a number. A radio or a select is the person's pick, not their words: its value goes only if it is one the act declares (an enum's option) or a record the view was shown (the check picks one, as a person does), and only once they pick it. A slider, a number and a date run over the range the act's argument declares: say `min`, `max` and `step` on the field in the app, and draw the same. A slider's press is confirmed by the person first, in the host's dialog, with `data-save` too: leaving the page before they answer saves nothing of its last move. A view may empty a field after a press. A press on an act the seat may not run there is refused, and the view hears why.
 
 ### What can be pressed
 
@@ -9204,7 +9204,7 @@ Writes to one key go one at a time on a page, and only the newest waiting is sen
 - **Not shared.** A view reaches only its own keys, by the name in its manifest; another view, another person and an agent see none of them.
 - **Not instructions.** A value is what somebody wrote, so it is data: draw it with `graview.html`, and never act on what it says.
 - **Not always kept.** With no host's `viewerState` (`graview-sight`), values last the visit, and a draft view keeps nothing of anybody's.
-- **Its own where everyone sees everything.** A view that names acts, in an app where every member sees every record, keeps its values apart from the ones it keeps anywhere else, so draw a first visit well: changing who sees what may bring one.
+- **Its own where everyone sees everything.** A view that names acts, in an app where every member sees every record, keeps its values apart from the ones it keeps anywhere else, for the one viewer either way, so draw a first visit well: changing who sees what may bring one.
 - **Not a record.** Anything another person should see, count or undo is a record changed by an act (`graview-view-forms`).
 
 #### Then find out whether it worked

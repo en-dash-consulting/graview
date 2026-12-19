@@ -45,7 +45,7 @@ that key: it is in no `props.mine`, and it goes with the page.
   values last the visit, and a draft view keeps nothing of anybody's.
 - **Its own where everyone sees everything.** A view that names acts, in an
   app where every member sees every record, keeps its values apart from the
-  ones it keeps anywhere else, so draw a first visit well: changing who sees
+  ones it keeps anywhere else, for the one viewer either way, so draw a first visit well: changing who sees
   what may bring one.
 - **Not a record.** Anything another person should see, count or undo is
   a record changed by an act (`graview-view-forms`).
