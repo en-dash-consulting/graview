@@ -153,7 +153,7 @@ fields it changed and what they held `before`. A delivery is a POST carrying
 The views route is answered where the host hands `hostApi({ frameViews: { store, check, max? } })`:
 a store (`memoryFrameViews()`, or `fileFrameViews(folder)`) and the check, `frameViewCheck` from
 `@graview/guest/cli`. A view is taken only from a seat that may hide and delete one
-(`mayTidyViews`, else whoever keeps the app), at most `FRAME_VIEW_MAX_BYTES` (2 MB) unless `max`
+(as the handler's tidying option says, else whoever keeps the app), at most `FRAME_VIEW_MAX_BYTES` (2 MB) unless `max`
 says otherwise, and only when the check finds nothing wrong, whatever the client checked; it is
 refused to a page of another site. `graview serve` keeps them in `frame-views/` beside the data
 and draws none, being the store; `graview preview` keeps them there too (or in memory), draws

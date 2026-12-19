@@ -14,6 +14,7 @@ import { isAutomated, tidyingRefusal } from "./ops/tidying.js";
 import { isUnset, type Primitive } from "./graph/primitives.js";
 import type { AnyGraphNode } from "./graph/types.js";
 import { fieldInPassing, labelOf } from "./schema/define-node.js";
+import { namesRead } from "./expr-names.js";
 
 /*
  * MAY THIS SEAT RUN THIS ACT ON THIS RECORD? — answered without running it.
@@ -90,15 +91,6 @@ function readGiven(mutation: AnyMutationDefinition<AnySchema>, given: Readonly<R
   return { args, toFill };
 }
 
-/** The names an expression reads where an argument could stand: a bare name, and `$arg.<name>`. */
-function namesRead(expr: unknown, names: Set<string> = new Set()): Set<string> {
-  if (!expr || typeof expr !== "object") return names;
-  const node = expr as { readonly t?: string; readonly name?: string; readonly object?: { readonly t?: string; readonly name?: string } };
-  if (node.t === "ident" && node.name) names.add(node.name);
-  if (node.t === "member" && node.object?.t === "ident" && node.object.name === "$arg" && node.name) names.add(node.name);
-  for (const value of Object.values(node)) if (value && typeof value === "object") namesRead(value, names);
-  return names;
-}
 
 /** A refusal `apply` would throw, said by the rule that made it. */
 function saidBy(error: unknown): MayRunAnswer {

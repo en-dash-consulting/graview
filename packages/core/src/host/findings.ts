@@ -4,7 +4,7 @@ import { error, warning, type Finding } from "../document/findings.js";
 import type { GraviewDocument } from "../document/schema.js";
 import { parseLinkedTarget } from "../schema/linked.js";
 import type { FarAppResolver } from "../workflows/far.js";
-import { workflowReach } from "../workflows/resolve.js";
+import { stepKindOf } from "../workflows/steps.js";
 import { workflowWorldOfDocument } from "../workflows/world.js";
 import { hostKindsOf, hostManifestFindings, hostShapeFindings } from "./declared.js";
 import type { HostManifest } from "./types.js";
@@ -94,21 +94,7 @@ export function hostUseFindings(document: GraviewDocument, options: Pick<HostKin
   }
 
   // What runs on its own, keeps in step, or takes a visitor's answer.
-  if (document.workflows) {
-    const world = workflowWorldOfDocument(document);
-    for (const [name, workflow] of Object.entries(document.workflows)) {
-      const spec = workflow as unknown as { when?: readonly unknown[]; steps?: readonly unknown[]; follows?: string };
-      const triggered = asArray(spec.when).flatMap((trigger) => (isRecord(trigger) ? [trigger["made"], trigger["changed"]] : [])).filter((kind): kind is string => typeof kind === "string");
-      let reach: { reads: readonly string[]; writes: readonly string[] } = { reads: [], writes: [] };
-      try {
-        reach = workflowReach((spec.steps ?? []) as never, world);
-      } catch {
-        // A workflow the checker cannot read is said by its own findings.
-      }
-      const named = [...triggered, ...(spec.follows ? [spec.follows] : []), ...reach.reads, ...reach.writes].find(kept);
-      if (named) findings.push(error("host-kind-in-workflow", `workflows.${name}`, `The workflow "${name}" names ${named}, which the host keeps: nothing runs on its records on its own here`, "drop it from the workflow"));
-    }
-  }
+  if (document.workflows) findings.push(...hostWorkflowFindings(document, kept));
   for (const [name, connection] of Object.entries(document.connections ?? {})) {
     const given = isRecord(connection) ? connection : {};
     const kinds = [given["kind"], ...(Array.isArray(given["sources"]) ? given["sources"].map((source) => (isRecord(source) ? source["kind"] : undefined)) : [])];
@@ -138,6 +124,68 @@ export function hostUseFindings(document: GraviewDocument, options: Pick<HostKin
   if (sees) {
     const sighted = new Set(sees.flatMap((sight) => sight.kinds));
     for (const kind of hosted) if (!sighted.has(kind)) findings.push(warning("host-kind-unseen", `kinds.${kind}`, `No sight names ${kind}, so nobody but the system sees what the host keeps of it`, `add a sight: { "roles": [...], "kinds": ["${kind}"] }`));
+  }
+  return findings;
+}
+
+/** Whether a role sees a kind by the declaration's sights: every role does where the policy says no sight, else a sight naming the kind for that role (or everybody). */
+const roleSees = (document: GraviewDocument, role: string, kind: string): boolean => {
+  const sees = document.policy?.sees;
+  if (!sees?.length) return true;
+  return sees.some((sight) => sight.kinds.includes(kind) && (sight.roles === "*" || sight.roles.includes(role)));
+};
+
+/**
+ * A WORKFLOW ON A KIND THE HOST KEEPS (Graview HQ feature:f-host-backed-kinds).
+ * It starts when the host says records of it changed (`hostChanged`), and
+ * only an act step reaches them: over the records the host named, read as
+ * the workflow's seat, or running one of the host's own acts. So it says the
+ * seat it acts as (`runsAs`), a role whose sight sees the kind — never the
+ * app's own actor, which the host would answer as the system. Following
+ * policy records the host keeps, and every other kind of step, reads or
+ * changes what the app never holds all of. A `made` or `changed` trigger on
+ * such a kind is the workflow checker's (`workflow-host-trigger`).
+ */
+function hostWorkflowFindings(document: GraviewDocument, kept: (kind: string) => boolean): Finding[] {
+  const findings: Finding[] = [];
+  const world = workflowWorldOfDocument(document);
+  for (const [name, workflow] of Object.entries(document.workflows ?? {})) {
+    const at = `workflows.${name}`;
+    const spec = workflow as unknown as { when?: readonly unknown[]; steps?: readonly unknown[]; follows?: string; runsAs?: string };
+    const started = new Set(asArray(spec.when).flatMap((trigger) => (isRecord(trigger) && typeof trigger["hostChanged"] === "string" && kept(trigger["hostChanged"]) ? [trigger["hostChanged"]] : [])));
+    const named = new Set<string>(started);
+    if (typeof spec.follows === "string" && kept(spec.follows)) findings.push(error("host-kind-in-workflow", `${at}.follows`, `The workflow "${name}" follows ${spec.follows}, which the host keeps: the app never holds all of its records to read`, "follow a kind kept here"));
+    asArray(spec.steps).forEach((step, index) => {
+      const kind = stepKindOf(step);
+      if (!kind) return; // Said by the workflow's own findings.
+      let touched: { reads: readonly string[]; writes: readonly string[] };
+      try {
+        touched = kind.touches(step as never, world);
+      } catch {
+        return;
+      }
+      const hosted = [...new Set([...touched.reads, ...touched.writes])].filter(kept);
+      if (hosted.length === 0) return;
+      for (const one of hosted) named.add(one);
+      const path = `${at}.steps.${index}`;
+      if (kind.key !== "act") {
+        findings.push(error("host-kind-in-workflow", path, `Step ${index + 1} of "${name}" (${kind.title.toLowerCase()}) reaches ${hosted.join(", ")}, which the host keeps: the app never holds all of its records`, "only an act step reaches them, over the records the host said changed (hostChanged) or by one of the host's own acts"));
+        return;
+      }
+      const act = step as { act: string; over?: { kind?: string } };
+      const over = act.over?.kind;
+      if (over !== undefined && kept(over) && !started.has(over)) findings.push(error("host-kind-in-workflow", `${path}.over.kind`, `Step ${index + 1} of "${name}" runs over every ${over}, which the host keeps and the app never holds all of`, `start the workflow with { "hostChanged": "${over}" }: the step runs over the records the host said changed`));
+      const declared = document.acts?.[act.act];
+      const on = asArray(declared?.on);
+      if (declared?.host !== undefined && over !== undefined && on.length > 0 && !on.includes(over)) findings.push(error("host-kind-in-workflow", `${path}.over.kind`, `Step ${index + 1} of "${name}" runs "${act.act}", the host's act on ${on.join(", ")}, over ${over} records, which are not its records`, `run it over ${on[0]}, the records the host said changed`));
+      if (declared?.host !== undefined && !(declared.by ?? ["person"]).includes("agent")) findings.push(error("workflow-host-act-by", `${path}.act`, `Step ${index + 1} of "${name}" runs "${act.act}", the host's act, which only a person may run: a workflow's run is an agent seat`, `say "by": ["person", "agent"] on "${act.act}", or drop the step`));
+    });
+    if (named.size === 0) continue;
+    if (spec.runsAs === undefined) {
+      findings.push(error("workflow-runs-as-missing", at, `The workflow "${name}" reaches ${[...named].join(", ")}, which the host keeps, and says no seat to act as: it would be answered as the app's own actor`, `say "runsAs": "<role>", a role whose sight sees ${[...named].join(" and ")}`));
+      continue;
+    }
+    for (const kind of named) if (!roleSees(document, spec.runsAs, kind)) findings.push(error("workflow-runs-as-unseeing", `${at}.runsAs`, `The workflow "${name}" runs as "${spec.runsAs}", and no sight lets ${spec.runsAs} see ${kind}, which it reaches`, `run it as a role that sees ${kind}, or add a sight: { "roles": ["${spec.runsAs}"], "kinds": ["${kind}"] }`));
   }
   return findings;
 }

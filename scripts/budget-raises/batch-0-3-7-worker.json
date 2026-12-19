@@ -1,0 +1,5 @@
+{
+  "budget": "Cloud's worker",
+  "bytes": 7100,
+  "note": "Raised with the 0.3.7 batch (2026-12-18): a workflow that starts when its host says a kind it keeps changed and acts as the seat it declares (#1002), and a long board that scrolls with room on a phone (#1003). Measured on the batch: 7,054 B over its budget, held to 7,100. Measured at 3,436,261 B against 3,429,207 B."
+}
