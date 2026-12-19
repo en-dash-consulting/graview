@@ -1,0 +1,6 @@
+{
+  "budget": "every face",
+  "minified": 6700,
+  "gzipped": 2000,
+  "note": "Raised with the 0.3.7 batch (2026-12-18): a workflow that starts when its host says a kind it keeps changed and acts as the seat it declares (#1002), and a long board that scrolls with room on a phone (#1003). Measured on the batch: 6,639 / 1,936 B over its budget, held to 6,700 / 2,000. Measured at 4,000,457 / 1,451,037 B against 3,993,818 / 1,449,101 B."
+}

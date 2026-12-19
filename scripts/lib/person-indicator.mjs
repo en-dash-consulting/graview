@@ -1,18 +1,19 @@
 /**
- * THE PERSON'S INDICATOR AS DRAWN (Graview HQ feature:f-indicator-shape-b):
- * shape B, a tile and a dot under it and nothing else, drawn about 30px tall
- * in a control at least 44 by 44. One reading, shared by every harness that
- * photographs it (the bar in `chrome`, the free-standing one in `graverse`),
- * so they judge the same drawing.
+ * THE PERSON'S INDICATOR AS DRAWN (Graview HQ feature:f-indicator-shape-b,
+ * the tile alone by feature:f-indicator-bigger-tile-no-dot): shape B's tile
+ * and nothing else, filling the indicator, about 26px tall in a control a
+ * tool's size whose hit area is at least 44 by 44. One reading, shared by
+ * every harness that photographs it (the bar in `chrome`, the free-standing
+ * one in `graverse`), so they judge the same drawing.
  */
 
-/** The tile's points and the dot, as `personIndicator` (`@graview/core`) draws them. */
-export const SHAPE_B = Object.freeze({ tile: "8,28 26,8 58,8 40,28", dot: "35,37,3.2" });
+/** The tile's points and stroke, as `personIndicator` (`@graview/core`) draws them. */
+export const THE_TILE = Object.freeze({ points: "1,21 19,1 51,1 33,21", stroke: 2 });
 
 /**
  * Read in the page (`page.evaluate(indicatorShape, selector)`): what the
- * indicator in the control `selector` names draws, how tall it stands and
- * how large the area that presses the control is (read with
+ * indicator in the control `selector` names draws, how tall its tile stands
+ * and how large the area that presses the control is (read with
  * `elementFromPoint` at the 44px square about its middle, not off its box,
  * which is a tool's size on the bar). Self-contained: it runs in the page.
  */
@@ -22,9 +23,12 @@ export function indicatorShape(selector) {
   if (!control || !svg) return null;
   const drawn = [...svg.querySelectorAll("*")].filter((el) => !el.closest("defs"));
   const tile = svg.querySelector('polygon[data-part="tile"]');
-  const dot = svg.querySelector("circle");
   const box = svg.getBoundingClientRect();
   const drawnBox = control.getBoundingClientRect();
+  // The tile as drawn: its outline's geometry in the drawing's units (getBBox, which leaves the stroke out in every engine) and the stroke,
+  // half of it outside on each side, scaled to the pixels the drawing stands in.
+  const scale = box.height / (svg.viewBox?.baseVal?.height || box.height);
+  const tileTall = tile ? Math.round((tile.getBBox().height + Number(tile.getAttribute("stroke-width") ?? 0)) * scale * 10) / 10 : 0;
   // The area that presses it, not the box it is drawn in: the control is a tool's size on the bar, and reaches 44 by 44 around its middle
   // (an invisible ::before). Each corner of the 44px square about its middle, and the middles of its edges, a hair inside, must land on the control.
   const middle = { x: (drawnBox.left + drawnBox.right) / 2, y: (drawnBox.top + drawnBox.bottom) / 2 };
@@ -41,27 +45,32 @@ export function indicatorShape(selector) {
   return {
     parts: drawn.map((el) => `${el.tagName.toLowerCase()}${el.getAttribute("data-part") ? `:${el.getAttribute("data-part")}` : ""}`),
     tile: tile?.getAttribute("points") ?? null,
-    dot: dot ? ["cx", "cy", "r"].map((name) => dot.getAttribute(name)).join(",") : null,
     masked: [...svg.querySelectorAll("image, text")].every((el) => /^url\(#/.test(el.getAttribute("clip-path") ?? "")),
     tall: Math.round(box.height * 10) / 10,
+    tileTall,
     drawnIn: `${Math.round(drawnBox.width)}x${Math.round(drawnBox.height)}`,
+    controlTall: Math.round(drawnBox.height * 10) / 10,
     hit,
   };
 }
 
-/** Shape B and nothing else: the tile, its fill, the dot, and the person inside (a picture, initials, or neither); about 30px tall; a hit area at least 44 by 44. */
-export function isShapeB(shape) {
+/**
+ * The tile alone: its fill, its outline and the person inside (a picture, initials, or neither), no dot or anything else;
+ * the tile 24 to 28px tall and filling the drawing; the control a tool's size (28 to 32px tall); a hit area at least 44 by 44.
+ */
+export function isTheTileAlone(shape) {
   if (!shape) return false;
-  const allowed = new Set(["polygon:fill", "polygon:tile", "circle", "text", "image"]);
+  const allowed = new Set(["polygon:fill", "polygon:tile", "text", "image"]);
   return (
-    shape.tile === SHAPE_B.tile &&
-    shape.dot === SHAPE_B.dot &&
+    shape.tile === THE_TILE.points &&
     shape.parts.every((part) => allowed.has(part)) &&
-    shape.parts.filter((part) => part === "circle").length === 1 &&
     shape.parts.filter((part) => part === "polygon:tile").length === 1 &&
     shape.masked &&
-    shape.tall >= 28 &&
-    shape.tall <= 32 &&
+    shape.tileTall >= 24 &&
+    shape.tileTall <= 28 &&
+    Math.abs(shape.tileTall - shape.tall) <= 1 &&
+    shape.controlTall >= 28 &&
+    shape.controlTall <= 32 &&
     shape.hit.width >= 44 &&
     shape.hit.height >= 44
   );

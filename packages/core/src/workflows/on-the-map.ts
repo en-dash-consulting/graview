@@ -63,7 +63,7 @@ export function workflowsOnTheMap<S extends AnySchema>(app: Pick<GraviewApp<S>, 
     const reads: string[] = [];
     const writes: string[] = [];
     // What starts it on a change reads that kind: a workflow run when a grocery list is made is wired to grocery lists.
-    for (const trigger of (workflow.when ?? []) as unknown as readonly Record<string, unknown>[]) reads.push(...strings(trigger["made"]), ...strings(trigger["changed"]));
+    for (const trigger of (workflow.when ?? []) as unknown as readonly Record<string, unknown>[]) reads.push(...strings(trigger["made"]), ...strings(trigger["changed"]), ...strings(trigger["hostChanged"]));
     for (const step of (workflow.steps ?? []) as unknown as readonly Record<string, unknown>[]) {
       const over = isRecord(step["over"]) ? strings(step["over"]["kind"]) : [];
       const from = Array.isArray(step["from"]) ? step["from"].flatMap((source) => (isRecord(source) ? strings(source["kind"]) : [])) : [];

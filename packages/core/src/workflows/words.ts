@@ -18,6 +18,7 @@ export function triggerWords(trigger: WorkflowTrigger, noun: KindNoun = kindNoun
   if ("made" in trigger) return `when ${withArticle(noun(trigger.made))} is made${trigger.where ? ` where ${trigger.where}` : ""}`;
   if ("changed" in trigger) return `when ${withArticle(noun(trigger.changed))}${trigger.fields?.length ? `'s ${listed(trigger.fields)}` : ""} changes${trigger.where ? ` where ${trigger.where}` : ""}`;
   if ("synced" in trigger) return `when the connection “${trigger.synced}” finishes a pass`;
+  if ("hostChanged" in trigger) return `when the host changes ${withArticle(noun(trigger.hostChanged))}`;
   return "when somebody runs it";
 }
 

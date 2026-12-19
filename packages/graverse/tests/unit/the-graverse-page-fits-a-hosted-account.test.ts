@@ -337,7 +337,7 @@ describe("the Graverse page's outline", () => {
 
 /*
  * THE PERSON'S INDICATOR, FREE-STANDING AT THE TOP RIGHT (Graview HQ
- * feature:f-one-menu-as-drawn): the same indicator (a tile and a dot, shape B) every
+ * feature:f-one-menu-as-drawn): the same indicator (shape B's tile alone) every
  * app's bar opens its menu with, its tile holding the person the host names,
  * pressed as the host says; with no host, the tile empty.
  */

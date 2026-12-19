@@ -95,6 +95,18 @@ export const FAINT_TEXT: CSSProperties = { color: "var(--graview-ink-faint, #625
  */
 function useOverflowing(ref: { current: HTMLElement | null }): Overflow {
   const [overflow, setOverflow] = useState<Overflow>(FITS);
+  /*
+   * WATCHED ONCE, NEVER MEASURED IN THE MIDDLE OF A DRAW (Graview HQ
+   * feature:f-long-board-scrolls-with-headroom-on-a-phone). This ran after
+   * every render with no dependency list, so each card a long board drew
+   * as it scrolled built its observer again and measured itself there and
+   * then: a layout forced per card, in the step that drew it, and on a
+   * phone the step went past 50 ms. The observer is made once for the
+   * element and answers after the browser lays the page out, when the
+   * sizes are there to read for nothing — at first (an observer reports
+   * what it is given to watch), whenever the element or a child changes
+   * size, and for a child added later, which is watched as it comes.
+   */
   useEffect(() => {
     const element = ref.current;
     if (!element || typeof ResizeObserver === "undefined") return;
@@ -102,19 +114,47 @@ function useOverflowing(ref: { current: HTMLElement | null }): Overflow {
       const next = overflowOf(element, parseFloat(getComputedStyle(element).paddingBottom) || 0);
       setOverflow((was) => (was.overflowing === next.overflowing && was.above === next.above && was.below === next.below ? was : next));
     };
-    check();
     const observer = new ResizeObserver(check);
+    const watched = new Set<Element>();
+    const watch = () => {
+      for (const child of watched) {
+        if (child.parentElement === element) continue;
+        watched.delete(child);
+        observer.unobserve(child);
+      }
+      for (const child of element.children) {
+        if (watched.has(child)) continue;
+        watched.add(child);
+        observer.observe(child);
+      }
+    };
     observer.observe(element);
-    for (const child of element.children) observer.observe(child);
+    watch();
+    /*
+     * Children change as the graph does: a new one is watched, one gone is
+     * let go, and words that change where no box does (a bare string, or a
+     * child drawn as its contents alone) are read once the frame after.
+     */
+    let later = 0;
+    const changed = () => {
+      watch();
+      if (later) return;
+      later = requestAnimationFrame(() => {
+        later = 0;
+        check();
+      });
+    };
+    const added = typeof MutationObserver === "function" ? new MutationObserver(changed) : null;
+    added?.observe(element, { childList: true, characterData: true, subtree: true });
     // Scrolling changes which edge has more past it, and nothing resizes.
     element.addEventListener("scroll", check, { passive: true });
     return () => {
       observer.disconnect();
+      added?.disconnect();
+      cancelAnimationFrame(later);
       element.removeEventListener("scroll", check);
     };
-    // No dependency list: children change shape as the graph does, and this
-    // has to stay true across those without every caller remembering to say so.
-  });
+  }, [ref]);
   return overflow;
 }
 
