@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-19T10:21:47.592Z",
+  "at": "2026-12-19T11:16:39.743Z",
   "transport": "worker",
   "engine": "webkit",
   "policy": {
@@ -422,31 +422,31 @@
     "a guest that spins after ready is stopped as silent within limits.silentMs (1500 ms) and one interval of it": {
       "ok": true,
       "detail": {
-        "spun": 1495,
+        "spun": 1620,
         "failedAt": {
-          "builder": 870,
-          "spinner": 1624
+          "builder": 986,
+          "spinner": 1756
         },
         "drewAt": {
-          "spinner": 129
+          "spinner": 136
         },
         "pulse": {
-          "last": 5065,
-          "longest": 153,
-          "ticks": 35,
+          "last": 5057,
+          "longest": 167,
+          "ticks": 38,
           "gaps": [
             [
-              872,
-              153
+              1004,
+              167
             ]
           ]
         },
         "spinnerStopped": true,
         "busyRunning": true,
         "building": {
-          "last": 5065,
-          "longest": 90,
-          "ticks": 10
+          "last": 5057,
+          "longest": 96,
+          "ticks": 13
         },
         "builderStopped": true
       }
@@ -454,20 +454,20 @@
     "the widget's page kept its own timer while a guest spun, never more than 250 ms between 50 ms ticks at the reference's pace": {
       "ok": true,
       "detail": {
-        "last": 5065,
-        "longest": 153,
-        "ticks": 35,
+        "last": 5057,
+        "longest": 167,
+        "ticks": 38,
         "gaps": [
           [
-            872,
-            153
+            1004,
+            167
           ]
         ],
-        "bound": 790,
+        "bound": 860,
         "machine": {
-          "ms": 294,
+          "ms": 320,
           "reference": 93,
-          "factor": 3.16
+          "factor": 3.44
         }
       }
     },
@@ -497,9 +497,9 @@
           ]
         ],
         "building": {
-          "last": 5065,
-          "longest": 90,
-          "ticks": 10
+          "last": 5057,
+          "longest": 96,
+          "ticks": 13
         },
         "stopped": true
       }
@@ -669,9 +669,9 @@
   },
   "pageErrors": [],
   "machine": {
-    "ms": 294,
+    "ms": 320,
     "reference": 93,
-    "factor": 3.16
+    "factor": 3.44
   },
   "findings": {
     "moduleBlobWorker": "ran"

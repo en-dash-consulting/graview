@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-19T10:23:57.447Z",
+  "at": "2026-12-19T11:18:55.324Z",
   "transport": "writes",
   "engine": "chromium",
   "claims": {
@@ -77,7 +77,7 @@
             "author": "person:erin",
             "via": "view:honest",
             "intent": "Say what package:start is: “Coaching and a sprint, to begin”",
-            "batch": "batch:345y5a3i6z0o:3"
+            "batch": "batch:3h066d632643:3"
           }
         ],
         "after": [

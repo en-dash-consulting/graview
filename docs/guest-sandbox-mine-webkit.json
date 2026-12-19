@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-19T10:29:20.179Z",
+  "at": "2026-12-19T11:24:36.439Z",
   "transport": "mine",
   "engine": "webkit",
   "claims": {
@@ -8,8 +8,8 @@
       "detail": {
         "first": "3",
         "asks": [
-          "read quiz:everyone",
-          "read other:everyone"
+          "read quiz:apart",
+          "read other:apart"
         ]
       }
     },
@@ -19,8 +19,8 @@
         "elsewhere": "none",
         "asked": "null",
         "reads": [
-          "quiz:everyone",
-          "other:everyone"
+          "quiz:apart",
+          "other:apart"
         ]
       }
     },
@@ -28,7 +28,7 @@
       "ok": true,
       "detail": {
         "after": {
-          "quiz:everyone": {
+          "quiz:apart": {
             "score": "9"
           },
           "gradebook": {
@@ -110,7 +110,7 @@
       "detail": [
         [
           "read",
-          "rock-page:everyone"
+          "rock-page:apart"
         ]
       ]
     },
@@ -128,16 +128,16 @@
         "made": {
           "node": {
             "name": "Mia",
-            "id": "explorer:1e6swbk04t4wre",
+            "id": "explorer:1prtrii165xgu0",
             "kind": "explorer",
             "$seat": "user:nick~prf_mia",
-            "createdAt": "2026-12-19T10:29:25.329Z",
+            "createdAt": "2026-12-19T11:24:42.024Z",
             "createdBy": "user:nick~prf_mia",
-            "updatedAt": "2026-12-19T10:29:25.336Z",
+            "updatedAt": "2026-12-19T11:24:42.031Z",
             "updatedBy": "user:nick~prf_mia"
           },
           "links": [
-            "explorer:1e6swbk04t4wre"
+            "explorer:1prtrii165xgu0"
           ],
           "said": [
             "Mia (Nick)"

@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-19T10:27:06.318Z",
+  "at": "2026-12-19T11:22:14.780Z",
   "transport": "pictures",
   "engine": "firefox",
   "claims": {
@@ -430,7 +430,7 @@
         ],
         "still": false,
         "paused": false,
-        "time": 0.00002,
+        "time": 0.000027,
         "said": null
       }
     },
@@ -439,7 +439,7 @@
       "detail": {
         "playing": true,
         "paused": false,
-        "time": 0.00002,
+        "time": 0.000027,
         "after": 0
       }
     },
@@ -573,7 +573,7 @@
             "bottom": 589.1833343505859,
             "left": 72
           },
-          "src": "blob:http://127.0.0.1:5282/ac1f004f-a7e5",
+          "src": "blob:http://127.0.0.1:5282/a3e2c783-c8ed",
           "scrollY": 0
         }
       }

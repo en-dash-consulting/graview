@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-19T10:24:11.382Z",
+  "at": "2026-12-19T11:19:09.715Z",
   "transport": "limits",
   "engine": "chromium",
   "claims": {
@@ -9,7 +9,7 @@
         "failure": {
           "reason": "slow",
           "detail": "It took longer than 1,000 ms to draw what it was shown.",
-          "at": 1304.600000000035
+          "at": 1326.6000000000931
         },
         "running": false,
         "face": [
@@ -29,7 +29,7 @@
         "failure": {
           "reason": "silent",
           "detail": "It stopped answering for 1,500 ms.",
-          "at": 1568.7999999999884
+          "at": 1572.9000000001397
         },
         "running": false,
         "face": [
@@ -49,7 +49,7 @@
         "failure": {
           "reason": "flood",
           "detail": "It sent more than 120 messages in 1,000 ms.",
-          "at": 86.90000000002328
+          "at": 93.10000000009313
         },
         "running": false,
         "face": [
@@ -83,7 +83,7 @@
         "failure": {
           "reason": "source",
           "detail": "Its code is longer than the 256,000 bytes a view may be.",
-          "at": 32.79999999998836
+          "at": 36.60000000009313
         },
         "running": false,
         "face": [
@@ -103,7 +103,7 @@
         "failure": {
           "reason": "slow",
           "detail": "What it drew took this page longer than the 100 ms of any one second a view may take to draw.",
-          "at": 257
+          "at": 260
         },
         "running": false,
         "face": [
@@ -116,13 +116,13 @@
         ],
         "note": "This view was stopped. What it drew took this page longer than the 100 ms of any one second a view may take to draw.",
         "pulse": {
-          "last": 2175.8000000000466,
-          "longest": 160.39999999996508,
-          "ticks": 39,
+          "last": 2242.2999999998137,
+          "longest": 161,
+          "ticks": 40,
           "gaps": [
             [
               261,
-              160
+              161
             ]
           ]
         }
@@ -181,20 +181,20 @@
     "the page's own timer kept time while views spun, never more than 250 ms between 50 ms ticks at the reference's pace": {
       "ok": true,
       "detail": {
-        "last": 2175.8000000000466,
-        "longest": 160.39999999996508,
-        "ticks": 39,
+        "last": 2242.2999999998137,
+        "longest": 161,
+        "ticks": 40,
         "gaps": [
           [
             261,
-            160
+            161
           ]
         ],
-        "bound": 333,
+        "bound": 423,
         "machine": {
-          "ms": 94,
+          "ms": 119.1,
           "reference": 70.6,
-          "factor": 1.33
+          "factor": 1.69
         }
       }
     },
@@ -214,7 +214,7 @@
         "spin": {
           "reason": "slow",
           "detail": "It took longer than 1,000 ms to draw what it was shown.",
-          "at": 1304.600000000035
+          "at": 1326.6000000000931
         },
         "slow": 0
       }
@@ -369,7 +369,7 @@
         "spin": {
           "reason": "slow",
           "detail": "It took longer than 4,000 ms to draw what it was shown.",
-          "at": 4597.200000000012
+          "at": 4598.699999999953
         },
         "running": false,
         "face": [
@@ -389,7 +389,7 @@
         "flood": {
           "reason": "flood",
           "detail": "It sent more than 120 messages in 1,000 ms.",
-          "at": 365.20000000001164
+          "at": 368.5
         },
         "running": false
       }
@@ -401,36 +401,36 @@
   },
   "pageErrors": [],
   "machine": {
-    "ms": 94,
+    "ms": 119.1,
     "reference": 70.6,
-    "factor": 1.33
+    "factor": 1.69
   },
   "limits": {
     "failures": {
       "long": {
         "reason": "source",
         "detail": "Its code is longer than the 256,000 bytes a view may be.",
-        "at": 32.79999999998836
+        "at": 36.60000000009313
       },
       "flood": {
         "reason": "flood",
         "detail": "It sent more than 120 messages in 1,000 ms.",
-        "at": 86.90000000002328
+        "at": 93.10000000009313
       },
       "churn": {
         "reason": "slow",
         "detail": "What it drew took this page longer than the 100 ms of any one second a view may take to draw.",
-        "at": 257
+        "at": 260
       },
       "spin": {
         "reason": "slow",
         "detail": "It took longer than 1,000 ms to draw what it was shown.",
-        "at": 1304.600000000035
+        "at": 1326.6000000000931
       },
       "later": {
         "reason": "silent",
         "detail": "It stopped answering for 1,500 ms.",
-        "at": 1568.7999999999884
+        "at": 1572.9000000001397
       }
     },
     "problems": {
@@ -582,13 +582,13 @@
       "parts": 1
     },
     "pulse": {
-      "last": 2175.8000000000466,
-      "longest": 160.39999999996508,
-      "ticks": 39,
+      "last": 2242.2999999998137,
+      "longest": 161,
+      "ticks": 40,
       "gaps": [
         [
           261,
-          160
+          161
         ]
       ]
     }
@@ -725,12 +725,12 @@
       "flood": {
         "reason": "flood",
         "detail": "It sent more than 120 messages in 1,000 ms.",
-        "at": 365.20000000001164
+        "at": 368.5
       },
       "spin": {
         "reason": "slow",
         "detail": "It took longer than 4,000 ms to draw what it was shown.",
-        "at": 4597.200000000012
+        "at": 4598.699999999953
       }
     },
     "pace": {

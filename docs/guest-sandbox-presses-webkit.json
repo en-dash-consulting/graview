@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-19T10:29:09.537Z",
+  "at": "2026-12-19T11:24:24.874Z",
   "transport": "presses",
   "engine": "webkit",
   "claims": {
@@ -711,7 +711,7 @@
           "rate": 90,
           "hours": 60,
           "margin": 22,
-          "updatedAt": "2026-12-19T10:29:13.267Z",
+          "updatedAt": "2026-12-19T11:24:29.103Z",
           "updatedBy": "person:kit"
         }
       }

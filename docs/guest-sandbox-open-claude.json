@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-19T10:22:25.183Z",
+  "at": "2026-12-19T11:17:19.079Z",
   "transport": "open",
   "engine": "chromium",
   "policy": "Claude (claudemcpcontent.com /mcp_apps header, observed 2026-10-04)",
@@ -70,8 +70,8 @@
     "the progress ring turns: its keyframes are drawn and running": {
       "ok": true,
       "detail": {
-        "before": "matrix(8.37758e-05, 1, -1, 8.37758e-05, 0, 0)",
-        "after": "matrix(-0.96579, 0.259325, -0.259325, -0.96579, 0, 0)"
+        "before": "matrix(0.000361283, 1, -1, 0.000361283, 0, 0)",
+        "after": "matrix(-0.965718, 0.259593, -0.259593, -0.965718, 0, 0)"
       }
     },
     "after the app's toggle to dark, the same view takes the dark panel, edge and accent": {
@@ -1104,14 +1104,14 @@
   "requests": [
     "http://127.0.0.1:5282/",
     "http://localhost:5283/proxy/claude.html",
-    "blob:null/7e8fe52a-0c14-4956-8b60-f588cfa1424d",
-    "blob:null/60472a9b-2381-4982-a060-6656dd735f52",
-    "blob:null/3150dc23-8646-4f15-be4f-c55fa7804cb0",
-    "blob:null/bdff7a5d-97ab-4b4c-86ca-ca9872281948",
-    "blob:null/6b7a1cfe-5c98-4450-8b49-9bc0cc566c0c",
-    "blob:null/26674224-a951-4aae-962e-126c52ed0a7c",
-    "blob:null/23eea51b-46d5-4cc3-8da8-6f7ae0aa2d1c",
-    "blob:null/e0d8a7c6-8b9e-4892-94c0-74d0b818c8c0"
+    "blob:null/3b24c02c-0d9e-467b-8cb0-adaf254ff659",
+    "blob:null/7584d272-0672-4637-84ba-844d082d7ae1",
+    "blob:null/b35e758b-aaca-4cf0-8bb2-b89b86ee442f",
+    "blob:null/3a2d8b83-1988-45f7-be3e-5ef6395fc981",
+    "blob:null/56f38efc-0313-4126-8831-452b8936780a",
+    "blob:null/f6e1619d-15c1-4de5-8443-b83ff7de3343",
+    "blob:null/5ce6e0c4-afb0-47ce-9a89-5d5d68d4de5a",
+    "blob:null/c4cf997a-e9fb-47a1-a939-16a6e92effc6"
   ],
   "passed": true
 }

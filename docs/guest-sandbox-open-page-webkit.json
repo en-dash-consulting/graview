@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-19T10:22:15.037Z",
+  "at": "2026-12-19T11:17:08.281Z",
   "transport": "open",
   "engine": "webkit",
   "policy": "the app's own page, with no content security policy",
@@ -70,8 +70,8 @@
     "the progress ring turns: its keyframes are drawn and running": {
       "ok": true,
       "detail": {
-        "before": "matrix(-0.073238, 0.997314, -0.997314, -0.073238, 0, 0)",
-        "after": "matrix(-0.984196, 0.177085, -0.177085, -0.984196, 0, 0)"
+        "before": "matrix(-0.592013, 0.805928, -0.805928, -0.592013, 0, 0)",
+        "after": "matrix(-0.927836, -0.372988, 0.372988, -0.927836, 0, 0)"
       }
     },
     "after the app's toggle to dark, the same view takes the dark panel, edge and accent": {
@@ -1225,14 +1225,14 @@
   },
   "requests": [
     "http://127.0.0.1:5282/",
-    "blob:http://127.0.0.1:5282/f9b1637a-c638-44ac-b979-5b993ce3ad4d",
-    "blob:http://127.0.0.1:5282/3efa5fb7-8e57-4ca6-af44-f8fcbab59cf7",
-    "blob:http://127.0.0.1:5282/513e560d-a3f1-48bf-8276-4bd2a17495cf",
-    "blob:http://127.0.0.1:5282/41a0e529-1b74-407b-8700-1d9df2acdb37",
-    "blob:http://127.0.0.1:5282/7b72f521-3867-44c9-8a70-a0cb339f94cc",
-    "blob:http://127.0.0.1:5282/4d81ecbe-0036-4582-b712-082510d7594b",
-    "blob:http://127.0.0.1:5282/93748582-e978-425b-a9a3-fa963c67e4a3",
-    "blob:http://127.0.0.1:5282/f21a48cc-7035-48ba-9901-acd9ddba2286",
+    "blob:http://127.0.0.1:5282/06edb702-4dc7-4cf7-9d58-5556ae543d32",
+    "blob:http://127.0.0.1:5282/061e8cc0-f510-45f6-a16f-bf48956f0dc1",
+    "blob:http://127.0.0.1:5282/4ef9304c-ac87-4545-ba6d-01de454c6ff5",
+    "blob:http://127.0.0.1:5282/0f1fcad8-7e63-4d37-9da6-e701adb07426",
+    "blob:http://127.0.0.1:5282/fcbefb09-0201-4b81-81bb-c1b615ba13b3",
+    "blob:http://127.0.0.1:5282/178db2f1-b947-4af0-b66c-fb609ed73e59",
+    "blob:http://127.0.0.1:5282/b111f314-073a-4c49-95ad-a2bf2e0ea333",
+    "blob:http://127.0.0.1:5282/85c0c6a7-0ce4-47b6-874b-b430781660a0",
     "https://cars.example/golf"
   ],
   "passed": true

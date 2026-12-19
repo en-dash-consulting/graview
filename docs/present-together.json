@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-19T10:21:52.069Z",
+  "at": "2026-12-19T11:16:49.116Z",
   "engine": "chromium",
   "checks": {
     "aFollowerStaysOnTheLeadsSlideAndBuildStep": {
@@ -220,8 +220,8 @@
         "lin": "You lead",
         "grace": "Following Lin",
         "sessions": [
-          "27e52ddf",
-          "7debbccb"
+          "28ffc1ad",
+          "528bb881"
         ]
       },
       "ok": true
@@ -230,13 +230,13 @@
   "pageErrors": [],
   "passed": true,
   "timing": {
-    "wall": 8,
-    "cpu": 2.4,
+    "wall": 9,
+    "cpu": 2.5,
     "serverStartup": 0,
     "servers": [],
-    "beforeFirstBrowser": 873,
+    "beforeFirstBrowser": 1046,
     "browsers": 1,
-    "browserLaunch": 72,
+    "browserLaunch": 79,
     "fixedWaits": 2500,
     "fixedWaitCount": 3,
     "fixedWaitSites": [

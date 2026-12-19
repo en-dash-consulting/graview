@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-19T10:21:22.925Z",
+  "at": "2026-12-19T11:16:18.952Z",
   "transport": "frame",
   "engine": "chromium",
   "claims": {
@@ -331,8 +331,8 @@
   },
   "passed": true,
   "timing": {
-    "wall": 490,
-    "cpu": 271.3,
+    "wall": 511,
+    "cpu": 309.3,
     "serverStartup": 0,
     "servers": [],
     "beforeFirstBrowser": null,

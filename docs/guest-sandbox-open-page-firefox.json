@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-19T10:22:19.849Z",
+  "at": "2026-12-19T11:17:13.397Z",
   "transport": "open",
   "engine": "firefox",
   "policy": "the app's own page, with no content security policy",
@@ -70,8 +70,8 @@
     "the progress ring turns: its keyframes are drawn and running": {
       "ok": true,
       "detail": {
-        "before": "matrix(-0.173648, 0.984808, -0.984808, -0.173648, 0, 0)",
-        "after": "matrix(-0.996037, 0.0889416, -0.0889416, -0.996037, 0, 0)"
+        "before": "matrix(-0.172471, 0.985015, -0.985015, -0.172471, 0, 0)",
+        "after": "matrix(-0.996333, 0.0855582, -0.0855582, -0.996333, 0, 0)"
       }
     },
     "after the app's toggle to dark, the same view takes the dark panel, edge and accent": {

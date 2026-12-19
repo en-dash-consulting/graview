@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-19T10:24:24.623Z",
+  "at": "2026-12-19T11:19:23.520Z",
   "transport": "limits",
   "engine": "webkit",
   "claims": {
@@ -8,8 +8,8 @@
       "detail": {
         "failure": {
           "reason": "slow",
-          "detail": "It took longer than 1,200 ms to draw what it was shown.",
-          "at": 1358
+          "detail": "It took longer than 1,400 ms to draw what it was shown.",
+          "at": 1648
         },
         "running": false,
         "face": [
@@ -20,7 +20,7 @@
           "AI strategy sprint",
           "Copernicus build"
         ],
-        "note": "This view was stopped. It took longer than 1,200 ms to draw what it was shown."
+        "note": "This view was stopped. It took longer than 1,400 ms to draw what it was shown."
       }
     },
     "a view that spins where no push waits is stopped as silent within silentMs (1500 ms), its plain face drawn and the reason said": {
@@ -29,7 +29,7 @@
         "failure": {
           "reason": "silent",
           "detail": "It stopped answering for 1,500 ms.",
-          "at": 1588
+          "at": 1625.0000000000002
         },
         "running": false,
         "face": [
@@ -49,7 +49,7 @@
         "failure": {
           "reason": "flood",
           "detail": "It sent more than 120 messages in 1,000 ms.",
-          "at": 129
+          "at": 152
         },
         "running": false,
         "face": [
@@ -83,7 +83,7 @@
         "failure": {
           "reason": "source",
           "detail": "Its code is longer than the 256,000 bytes a view may be.",
-          "at": 38
+          "at": 45.00000000000003
         },
         "running": false,
         "face": [
@@ -102,8 +102,8 @@
       "detail": {
         "failure": {
           "reason": "slow",
-          "detail": "What it drew took this page longer than the 120 ms of any one second a view may take to draw.",
-          "at": 323
+          "detail": "What it drew took this page longer than the 140 ms of any one second a view may take to draw.",
+          "at": 394
         },
         "running": false,
         "face": [
@@ -114,15 +114,15 @@
           "AI strategy sprint",
           "Copernicus build"
         ],
-        "note": "This view was stopped. What it drew took this page longer than the 120 ms of any one second a view may take to draw.",
+        "note": "This view was stopped. What it drew took this page longer than the 140 ms of any one second a view may take to draw.",
         "pulse": {
-          "last": 2486,
-          "longest": 199,
-          "ticks": 42,
+          "last": 2275,
+          "longest": 198,
+          "ticks": 38,
           "gaps": [
             [
-              324,
-              199
+              395,
+              198
             ]
           ]
         }
@@ -158,15 +158,15 @@
         ],
         "problems": [
           "The part \"vendors\" of the view \"The packages\" threw, so a note is drawn in its place and the rest of the view is drawn: \"Error: no vendors\"",
-          "The part \"timeline\" of the view \"The packages\" took too long, so a note is drawn in its place and the rest of the view is drawn: \"it took 800 ms, past the 600 ms a part may take of a push, and is left as a note for the next 3 pushes.\""
+          "The part \"timeline\" of the view \"The packages\" took too long, so a note is drawn in its place and the rest of the view is drawn: \"it took 799 ms, past the 700 ms a part may take of a push, and is left as a note for the next 3 pushes.\""
         ]
       }
     },
     "a part busy 800 ms, past a quarter of its view's 2,000 ms push, is drawn as the host's note and said, and the view is kept": {
       "ok": true,
       "detail": {
-        "share": 600,
-        "pace": 1.2,
+        "share": 700,
+        "pace": 1.4,
         "timeline": {
           "part": "timeline",
           "failed": "slow",
@@ -174,27 +174,27 @@
         },
         "problems": [
           "The part \"vendors\" of the view \"The packages\" threw, so a note is drawn in its place and the rest of the view is drawn: \"Error: no vendors\"",
-          "The part \"timeline\" of the view \"The packages\" took too long, so a note is drawn in its place and the rest of the view is drawn: \"it took 800 ms, past the 600 ms a part may take of a push, and is left as a note for the next 3 pushes.\""
+          "The part \"timeline\" of the view \"The packages\" took too long, so a note is drawn in its place and the rest of the view is drawn: \"it took 799 ms, past the 700 ms a part may take of a push, and is left as a note for the next 3 pushes.\""
         ]
       }
     },
     "the page's own timer kept time while views spun, never more than 250 ms between 50 ms ticks at the reference's pace": {
       "ok": true,
       "detail": {
-        "last": 2486,
-        "longest": 199,
-        "ticks": 42,
+        "last": 2275,
+        "longest": 198,
+        "ticks": 38,
         "gaps": [
           [
-            324,
-            199
+            395,
+            198
           ]
         ],
-        "bound": 793,
+        "bound": 870,
         "machine": {
-          "ms": 295,
+          "ms": 324,
           "reference": 93,
-          "factor": 3.17
+          "factor": 3.48
         }
       }
     },
@@ -202,19 +202,19 @@
       "ok": true,
       "detail": {
         "pace": {
-          "spin": 1.2,
-          "later": 1.2,
-          "flood": 1.2,
-          "churn": 1.2,
+          "spin": 1.4,
+          "later": 1.4,
+          "flood": 1.4,
+          "churn": 1.4,
           "long": null,
-          "good": 1.2,
-          "parts": 1.2
+          "good": 1.4,
+          "parts": 1.4
         },
-        "fitted": 1200,
+        "fitted": 1400,
         "spin": {
           "reason": "slow",
-          "detail": "It took longer than 1,200 ms to draw what it was shown.",
-          "at": 1358
+          "detail": "It took longer than 1,400 ms to draw what it was shown.",
+          "at": 1648
         },
         "slow": 0
       }
@@ -369,7 +369,7 @@
         "spin": {
           "reason": "slow",
           "detail": "It took longer than 4,000 ms to draw what it was shown.",
-          "at": 4367
+          "at": 4379
         },
         "running": false,
         "face": [
@@ -389,7 +389,7 @@
         "flood": {
           "reason": "flood",
           "detail": "It sent more than 120 messages in 1,000 ms.",
-          "at": 378
+          "at": 388
         },
         "running": false
       }
@@ -401,42 +401,42 @@
   },
   "pageErrors": [],
   "machine": {
-    "ms": 295,
+    "ms": 324,
     "reference": 93,
-    "factor": 3.17
+    "factor": 3.48
   },
   "limits": {
     "failures": {
       "long": {
         "reason": "source",
         "detail": "Its code is longer than the 256,000 bytes a view may be.",
-        "at": 38
+        "at": 45.00000000000003
       },
       "flood": {
         "reason": "flood",
         "detail": "It sent more than 120 messages in 1,000 ms.",
-        "at": 129
+        "at": 152
       },
       "churn": {
         "reason": "slow",
-        "detail": "What it drew took this page longer than the 120 ms of any one second a view may take to draw.",
-        "at": 323
-      },
-      "spin": {
-        "reason": "slow",
-        "detail": "It took longer than 1,200 ms to draw what it was shown.",
-        "at": 1358
+        "detail": "What it drew took this page longer than the 140 ms of any one second a view may take to draw.",
+        "at": 394
       },
       "later": {
         "reason": "silent",
         "detail": "It stopped answering for 1,500 ms.",
-        "at": 1588
+        "at": 1625.0000000000002
+      },
+      "spin": {
+        "reason": "slow",
+        "detail": "It took longer than 1,400 ms to draw what it was shown.",
+        "at": 1648
       }
     },
     "problems": {
       "parts": [
         "The part \"vendors\" of the view \"The packages\" threw, so a note is drawn in its place and the rest of the view is drawn: \"Error: no vendors\"",
-        "The part \"timeline\" of the view \"The packages\" took too long, so a note is drawn in its place and the rest of the view is drawn: \"it took 800 ms, past the 600 ms a part may take of a push, and is left as a note for the next 3 pushes.\""
+        "The part \"timeline\" of the view \"The packages\" took too long, so a note is drawn in its place and the rest of the view is drawn: \"it took 799 ms, past the 700 ms a part may take of a push, and is left as a note for the next 3 pushes.\""
       ]
     },
     "tooLarge": {
@@ -555,10 +555,10 @@
       "parts": []
     },
     "notes": {
-      "spin": "This view was stopped. It took longer than 1,200 ms to draw what it was shown.",
+      "spin": "This view was stopped. It took longer than 1,400 ms to draw what it was shown.",
       "later": "This view was stopped. It stopped answering for 1,500 ms.",
       "flood": "This view was stopped. It sent more than 120 messages in 1,000 ms.",
-      "churn": "This view was stopped. What it drew took this page longer than the 120 ms of any one second a view may take to draw.",
+      "churn": "This view was stopped. What it drew took this page longer than the 140 ms of any one second a view may take to draw.",
       "long": "This view was stopped. Its code is longer than the 256,000 bytes a view may be.",
       "good": null,
       "parts": null
@@ -573,22 +573,22 @@
       "parts": "6 records"
     },
     "pace": {
-      "spin": 1.2,
-      "later": 1.2,
-      "flood": 1.2,
-      "churn": 1.2,
+      "spin": 1.4,
+      "later": 1.4,
+      "flood": 1.4,
+      "churn": 1.4,
       "long": null,
-      "good": 1.2,
-      "parts": 1.2
+      "good": 1.4,
+      "parts": 1.4
     },
     "pulse": {
-      "last": 2486,
-      "longest": 199,
-      "ticks": 42,
+      "last": 2275,
+      "longest": 198,
+      "ticks": 38,
       "gaps": [
         [
-          324,
-          199
+          395,
+          198
         ]
       ]
     }
@@ -725,12 +725,12 @@
       "flood": {
         "reason": "flood",
         "detail": "It sent more than 120 messages in 1,000 ms.",
-        "at": 378
+        "at": 388
       },
       "spin": {
         "reason": "slow",
         "detail": "It took longer than 4,000 ms to draw what it was shown.",
-        "at": 4367
+        "at": 4379
       }
     },
     "pace": {

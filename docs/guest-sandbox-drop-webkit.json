@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-19T10:27:32.855Z",
+  "at": "2026-12-19T11:22:43.308Z",
   "transport": "drop",
   "engine": "webkit",
   "claims": {
@@ -35,7 +35,7 @@
           }
         ],
         "batches": [
-          "batch:4u580b002031:1"
+          "batch:6i484u20420a:1"
         ],
         "vias": [
           "view:journey"
@@ -69,7 +69,7 @@
           }
         ],
         "batches": [
-          "batch:4u580b002031:1"
+          "batch:6i484u20420a:1"
         ],
         "vias": [
           "view:journey"
@@ -114,7 +114,7 @@
           "add-moment-to-day"
         ],
         "batches": [
-          "batch:2z63295g3d5e:1"
+          "batch:70260t5h5w31:1"
         ],
         "vias": [
           "view:journey-handled"
