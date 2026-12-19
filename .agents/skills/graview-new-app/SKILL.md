@@ -13,11 +13,11 @@ broken it.
 ## Start with the scaffolder
 
 ```sh
-# from a framework checkout (the packages are not published yet):
+# from anywhere: the packages are on npm
+npm create graview@latest my-app        # or: pnpm create graview my-app
+# or from a framework checkout, consuming it by path:
 pnpm install && pnpm build
 pnpm graview create ../my-app --link . --name "My App" --kind thing
-# once published, from anywhere:
-npm create graview@latest my-app        # or: pnpm create graview my-app
 ```
 
 Put the product BESIDE the framework, never inside its git tree; `--link`

@@ -160,7 +160,7 @@ Brings the product in <dir> (default .) up to this release's shapes: runs every 
 graview preview <document.json | app module> [--seed <file>] [--port <n>] [--host <address>]
 ```
 
-[--data <dir> | --sqlite <file>] [--as <id>] [--roles a,b] [--no-sync] [--view <view.js> --manifest <manifest.json>] Serves the store and Graview's own faces over it — the scene and Pages, with the bar — so a document and a snapshot can be looked at with no product. Nothing to build or install: the page ships with graview. An app declared in code is taken as graview check takes it (./dist/domain/app.js), its module bundled for the page with the project's esbuild. The store is in memory unless --data or --sqlite name where to keep it; the page sits as a person holding every role the app declares, unless --as or --roles say who. Its connections run as serve's do, unless --no-sync. --view and --manifest draw a worker view proposed and not kept where it attaches, marked as a draft. Each of the app's forms for visitors is at /forms/<name>, drawn alone and answered as a visitor minted for that page. On 127.0.0.1 each run mints a key, carried by every address it prints: open one of those (the key is traded for a cookie), since nothing but health answers without it. The page's menu offers "Register with local hub", which registers the app with the hub graview hub start runs. A relation to another app's kind is read through that hub, as its person, for a page with no --as or --roles; seated as anyone else, the far app is not open to the page.
+[--data <dir> | --sqlite <file>] [--as <id>] [--roles a,b] [--no-sync] [--view <view.js> --manifest <manifest.json>] Serves the store and Graview's own faces over it — the scene and Pages, with the bar — so a document and a snapshot can be looked at with no product. Nothing to build or install: the page ships with graview. An app declared in code is taken as graview check takes it (./dist/domain/app.js), its module bundled for the page with the project's esbuild. The store is in memory unless --data or --sqlite name where to keep it; the page sits as a person holding every role the app declares, unless --as or --roles say who. Its connections run as serve's do, unless --no-sync. --view and --manifest draw a worker view proposed and not kept where it attaches, marked as a draft. Each of the app's forms for visitors is at /forms/<name>, drawn alone and answered as a visitor minted for that page. On 127.0.0.1 each run mints a key, carried by every address it prints: open one of those (the key is traded for a cookie), since nothing but health answers without it. The page's menu offers "Register with local hub", which registers the app with the hub graview hub start runs. A relation to another app's kind is read through that hub, as its person, for a page with no --as or --roles; seated as anyone else, the far app is not open to the page. graview view push puts a frame view on it, its home included: checked whole, drawn when the page is loaded again, and kept beside the data where there is some.
 
 ## graview serve
 
@@ -187,6 +187,8 @@ graview serve <entry> [--data <dir>] [--port <n>] [--seed <file>] [--sqlite <fil
     registers the app with the local hub as it starts (graview hub start
     runs one), and the hub reads its store through this server; without
     it, a running hub is told where the app answers once it is registered.
+    A frame view pushed to it (graview view push) is checked whole and
+    kept in frame-views/ beside the data, for graview preview to draw.
 
 ```
 

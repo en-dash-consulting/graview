@@ -18,9 +18,9 @@ const FOUND: Record<FirstLookAnchor, string> = {
   problems: '[data-testid="standing"], [data-testid="standing-link"], [data-testid="inbox-button"], [data-testid="app-menu-open"]',
   // What has happened is in the one inbox (Roadmap f-app-bar-calm).
   activity: '[data-testid="inbox-button"], [data-testid="app-menu-open"]',
-  // The quick ask has no control of its own until ⌘K opens it: its hint stands by Find, which is Search in the one menu.
-  ask: '[data-testid="app-find"], [data-testid="app-menu-open"]',
-  find: '[data-testid="app-find"], [data-testid="app-menu-open"]',
+  // The quick ask has no control of its own until ⌘K opens it: its hint stands by Find, its box in the bar or the magnifier it folds to.
+  ask: '[data-testid="app-find"], [data-testid="app-find-open"], [data-testid="app-menu-open"]',
+  find: '[data-testid="app-find"], [data-testid="app-find-open"], [data-testid="app-menu-open"]',
   // Who you are is in the one menu too: a host's hint about it stands by the same control.
   profile: '[data-testid="app-menu-open"]',
   home: '[data-testid="app-home"]',

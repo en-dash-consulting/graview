@@ -1,0 +1,6 @@
+{
+  "budget": "the guest host, registering a worker view",
+  "minified": 7900,
+  "gzipped": 3200,
+  "note": "Raised with the 0.3.8 batch (2026-12-19): security and reliability fixes, with the host's own dialog that confirms what a view writes (#1010). Measured on the batch: 7,761 / 2,876 B over its budget, held to 7,900 / 3,200. Measured at 124,896 / 49,998 B against 117,135 / 47,122 B."
+}

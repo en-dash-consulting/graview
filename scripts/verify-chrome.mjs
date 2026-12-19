@@ -316,7 +316,8 @@ async function openOne(page, entry) {
   } else {
     /*
      * What the bar put away (Graview HQ feature:f-one-menu-as-drawn) is reached as a person reaches it: an item of the one menu
-     * (who else is here, Notifications) once the menu is open from the mark; Find's box once Search in the menu has asked for it.
+     * (who else is here, Notifications) once the menu is open from the mark; Find's box, folded to its magnifier on a narrow bar,
+     * once Search in the menu has asked for it.
      */
     const inTheMenu = await page.evaluate((id) => document.querySelector(`[data-testid="app-menu"] [data-testid="${id}"]`) !== null && document.querySelector('[data-testid="app-menu"]').hidden, entry.trigger);
     if (inTheMenu) {
@@ -488,8 +489,8 @@ async function everyPopoverOn(page, where, size, seen) {
     await page.keyboard.press("Escape");
     await page.waitForTimeout(150);
     const escaped = { open: await isOpen(page, entry), keyboard: await keyboardAt(page, entry) };
-    // Find's box is put away by Escape (f-one-menu-as-drawn): the keyboard goes back to the mark that asked for it.
-    const backAfterEscape = entry.trigger === null ? escaped.keyboard.onCard : entry.trigger === "find-box" ? escaped.keyboard.at === "button[app-menu-open]" : escaped.keyboard.onTrigger;
+    // Find's words are emptied by Escape and the keyboard stays in its box (f-search-box-beside-the-indicator): a second Escape gives it back.
+    const backAfterEscape = entry.trigger === null ? escaped.keyboard.onCard : escaped.keyboard.onTrigger;
     /* A press on bare ground closes it, and the keyboard goes back (a combobox's goes where the press put it). */
     let away = { open: true, keyboard: null };
     /*
@@ -1697,6 +1698,7 @@ try {
     const shares = {};
     const iconOnly = {};
     const finds = {};
+    const typings = {};
     const indicators = {};
     for (const width of WIDTHS) {
       const height = width < 500 ? 844 : 900;
@@ -1727,33 +1729,119 @@ try {
           const shape = await page.evaluate(indicatorShape, '[data-testid="app-bar"] [data-testid="app-menu-open"]');
           indicators[key] = { shape, ok: isTheTileAlone(shape) };
           /*
-           * Find (f-one-menu-as-drawn): put away at every width, nothing of it on the bar; Search in the one menu opens the box over the
-           * row with the keyboard in it, and Escape puts it away and gives the keyboard back to the mark.
+           * SEARCH, THEN CHAT, STAND IN THE BAR JUST LEFT OF THE PERSON'S INDICATOR (Graview HQ feature:f-search-box-beside-the-indicator, feature:f-chat-beside-the-indicator), on
+           * every face and at every width: a box 30px tall where the bar has room, a magnifier a tool's size pressed across 44 by 44
+           * below 900px; on the row's middle beside the indicator, Chat alone between them, a tool's size, and none of the app's nav around it.
            */
-          if (place.hosted || place.name === "the Shell") {
-            let opened = null;
-            if (first !== null && !first.findBox) {
-              await pressInTheMenu(page, '[data-testid="app-menu-search-open"]');
-              await settled(page, { most: 300 });
-              opened = await page.evaluate(() => ({
-                finding: document.querySelector('[data-testid="app-bar"]')?.hasAttribute("data-finding") ?? false,
-                typing: document.activeElement?.tagName === "INPUT",
-                wide: Math.round(document.querySelector('[data-testid="app-find"]')?.getBoundingClientRect().width ?? 0),
-              }));
-              const over = await geometry(page);
-              opened.overlaps = over?.overlaps ?? null;
-              await page.keyboard.press("Escape");
-              await page.keyboard.press("Escape");
-              await settled(page, { most: 300 });
-              opened.back = await page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.tagName);
-              opened.closed = await page.evaluate(() => !document.querySelector('[data-testid="app-bar"]')?.hasAttribute("data-finding"));
-            }
-            finds[key] = {
-              findBox: first?.findBox ?? null,
-              opened,
-              ok: first !== null && !first.findBox && opened !== null && opened.finding && opened.typing && opened.wide >= Math.min(200, width - 120) && opened.overlaps?.length === 0 && opened.closed && opened.back === "app-menu-open",
+          const beside = await page.evaluate(() => {
+            const bar = document.querySelector('[data-testid="app-bar"]');
+            const mark = bar?.querySelector('[data-testid="app-menu-open"]');
+            if (!bar || !mark) return null;
+            const visible = (el) => el && el.getBoundingClientRect().width > 1 && getComputedStyle(el).display !== "none" && getComputedStyle(el).visibility !== "hidden";
+            const box = bar.querySelector('[data-testid="app-find"] input');
+            const magnifier = bar.querySelector('[data-testid="app-find-open"]');
+            const search = visible(box) ? box : visible(magnifier) ? magnifier : null;
+            if (!search) return { search: null };
+            const at = search.getBoundingClientRect();
+            const them = mark.getBoundingClientRect();
+            const middle = (r) => r.top + r.height / 2;
+            const between = [...bar.querySelectorAll(".graview-bar-row :is(a, button, input)")].filter((el) => el !== search && el !== mark && visible(el) && !el.closest('[data-testid="app-menu"], [hidden], .graview-bar-ruler') && el.getBoundingClientRect().left >= at.right - 1 && el.getBoundingClientRect().right <= them.left + 1).map((el) => el.getAttribute("data-testid") ?? el.getAttribute("aria-label"));
+            const talk = bar.querySelector('[data-testid="talk-open"]')?.getBoundingClientRect() ?? null;
+            // A finger's 44 by 44 around the magnifier lands on it.
+            const cx = at.left + at.width / 2;
+            const cy = middle(at);
+            const reach = search === magnifier ? [[0, -20], [0, 20], [-20, 0], [18, 0]].every(([dx, dy]) => magnifier.contains(document.elementFromPoint(cx + dx, cy + dy))) : null;
+            return {
+              search: search === box ? "box" : "magnifier",
+              label: search.getAttribute("aria-label"),
+              role: search === box ? (box.getAttribute("role") ?? (box.type === "search" ? "searchbox" : box.type)) : "button",
+              height: Math.round(at.height),
+              width: Math.round(at.width),
+              chat: talk ? { gap: Math.round(talk.left - at.right), toTheMark: Math.round(them.left - talk.right), width: Math.round(talk.width), height: Math.round(talk.height), offMiddle: Math.round(Math.abs(middle(talk) - middle(them))) } : null,
+              gap: Math.round(them.left - at.right),
+              markLeft: them.left,
+              offMiddle: Math.round(Math.abs(middle(at) - middle(them))),
+              fromTheTop: Math.round(at.top - bar.getBoundingClientRect().top),
+              between,
+              inTheNav: Boolean(search.closest(".graview-bar-mid, .graview-bar-app, .graview-nav-side, .graview-bar-views, [data-testid=app-places-standing]")),
+              reach,
+            };
+          });
+          /* Typed into as a person reaches it — the box pressed, or the magnifier and then the box — it finds a record; Escape twice empties it and gives the keyboard back. */
+          let typed = null;
+          if (beside?.search) {
+            if (beside.search === "magnifier") await page.locator('[data-testid="app-bar"] [data-testid="app-find-open"]').click();
+            else await page.locator('[data-testid="app-bar"] [data-testid="app-find"] input').click();
+            await settled(page, { most: 300 });
+            const opened = await page.evaluate((was) => ({
+              // The indicator stands where it stood, whole in the bar, as the box is used.
+              markMoved: Math.round(Math.abs(document.querySelector('[data-testid="app-bar"] [data-testid="app-menu-open"]').getBoundingClientRect().left - was)),
+              markInTheBar: document.querySelector('[data-testid="app-bar"] [data-testid="app-menu-open"]').getBoundingClientRect().right <= document.querySelector('[data-testid="app-bar"]').getBoundingClientRect().right,
+              finding: document.querySelector('[data-testid="app-bar"]')?.hasAttribute("data-finding") ?? false,
+              typing: Boolean(document.activeElement?.closest('[data-testid="app-find"]')),
+              wide: Math.round(document.querySelector('[data-testid="app-find"]')?.getBoundingClientRect().width ?? 0),
+            }), beside.markLeft);
+            const over = await geometry(page);
+            await page.keyboard.type("deposit", { delay: 30 });
+            const found = await page
+              .waitForFunction(
+                () => [...document.querySelectorAll('[data-testid="search-hit"][data-about="node"], [data-testid="find-list"] [role="option"]')].some((one) => /deposit/i.test(one.textContent ?? "")),
+                undefined,
+                { timeout: 8_000 },
+              )
+              .then(() => true, () => false);
+            await page.keyboard.press("Escape");
+            await page.keyboard.press("Escape");
+            await settled(page, { most: 300 });
+            typed = {
+              ...opened,
+              overlaps: over?.overlaps ?? null,
+              found,
+              emptied: await page.evaluate(() => (document.querySelector('[data-testid="app-find"] input')?.value ?? "") === ""),
+              back: await page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.tagName),
+              closed: await page.evaluate(() => !document.querySelector('[data-testid="app-bar"]')?.hasAttribute("data-finding")),
             };
           }
+          const wide = width >= 900;
+          // Chat is the routed face's: the scene drawn on its own offers none, and the search stands beside the indicator there.
+          const talks = place.face === "pages" || place.name === "the routed face";
+          finds[key] = {
+            beside,
+            typed,
+            ok:
+              beside !== null &&
+              beside.search === (wide ? "box" : "magnifier") &&
+              Boolean(beside.label) &&
+              (beside.search === "magnifier" ? beside.reach === true : beside.role === "searchbox" || beside.role === "combobox") &&
+              beside.height >= 28 &&
+              beside.height <= 32 &&
+              beside.fromTheTop >= 4 &&
+              beside.offMiddle <= 2 &&
+              (talks
+                ? beside.chat !== null &&
+                  [beside.chat.gap, beside.chat.toTheMark].every((gap) => gap >= 0 && gap <= 16) &&
+                  [beside.chat.width, beside.chat.height].every((size) => size >= 28 && size <= 32) &&
+                  beside.chat.offMiddle <= 2 &&
+                  beside.between.join() === "talk-open"
+                : beside.chat === null && beside.gap >= 0 && beside.gap <= 16 && beside.between.length === 0) &&
+              !beside.inTheNav,
+          };
+          typings[key] = {
+            typed,
+            ok:
+              typed !== null &&
+              typed.typing &&
+              typed.markMoved <= 1 &&
+              typed.markInTheBar &&
+              typed.finding === !wide &&
+              typed.wide >= Math.min(160, width - 120) &&
+              typed.overlaps?.length === 0 &&
+              typed.found &&
+              typed.emptied &&
+              typed.closed &&
+              typed.back !== "BODY" &&
+              (wide || typed.back === "app-find-open"),
+          };
           if (place.hosted) {
             /*
              * The one menu (f-one-menu-as-drawn), a card reached by the keyboard from the one control at the bar's right end, the
@@ -1989,7 +2077,8 @@ try {
     }
     const all = (one) => Object.values(one).every((said) => said.ok);
     report.checks.theBarHoldsStillAndNothingOnItOverlapsAtEveryWidth = { ...stillness, ok: all(stillness) };
-    report.checks.findIsPutAwayUntilTheMenusSearchOpensItOverTheRow = { ...finds, ok: all(finds) };
+    report.checks.searchThenChatStandJustLeftOfThePersonsIndicatorAtEveryWidth = { ...finds, ok: all(finds) };
+    report.checks.typingInTheBarsSearchFindsARecordAndEscapeGivesTheKeyboardBack = { ...typings, ok: all(typings) };
     report.checks.thePersonsIndicatorIsTheTileAloneAToolsSizeInAFortyFourPixelControl = { ...indicators, ok: all(indicators) };
     report.checks.oneMenuAtTheTopRightIsACardOfTheAppsPartThenTheHostsPart = { ...menus, ok: all(menus) };
     report.checks.aPersonPicksTheSchemeByKeyboardAndTheHostsChoiceMovesThePress = { ...schemes, ok: all(schemes) };

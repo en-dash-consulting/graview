@@ -13,6 +13,7 @@
  */
 export { checkApp, formatFindings } from "./cli/check.js";
 // What a frame view is not lent, said (HQ f-view-served-font-weights-and-frames): `graview view check` says it of a frame view's page.
+export { actsFromFrame } from "./permissions/acts-from-frame.js";
 export { facesNotLentToFrames, frameFaceFix, frameFaceNotLentSentence } from "./css/frame-faces.js";
 // The names every record keeps of its own, and the code a kind declaring one is refused with (Graview HQ feature:f-record-last-touched), for a host's release gate.
 export { CREATED_AT, CREATED_BY, TOUCHED_FIELD_TAKEN, TOUCHED_FIELDS, UPDATED_AT, UPDATED_BY } from "./graph/touched.js";

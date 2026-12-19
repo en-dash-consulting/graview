@@ -35,6 +35,8 @@ export interface GuestViewOptions {
    * (`views.home(guestView(…))`) is drawn over nothing, and sees what it reads.
    */
   readonly reads?: GuestReads;
+  /** The kind it is a picture of, as its manifest says it (`registerFrameView`). */
+  readonly attach?: string;
   /** The pictures on the records a frame guest is handed, as `data:` images the host made (FR-175, `MountGuestViewOptions.pictures`). */
   readonly pictures?: GuestPictures;
   /** Where a record's file is fetched for those pictures, under the app's base (`MountGuestViewOptions.file`). The page's host's files say where by default (`HostFiles.src`). */
@@ -351,12 +353,13 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
     /* A deck on its own place opens full screen, a slide at a time, as a script view's does (Graview HQ feature:f-frame-view-present). */
     if (presents && Deck)
       return (
-        <Deck title={options.title ?? options.name} name={options.name} remote={remote} heard={deck} onDeck={onDeck}>
+        <Deck title={options.title ?? options.name} name={options.name} remote={remote} heard={deck} onDeck={onDeck} drawn={drawnAs}>
           {drawn}
         </Deck>
       );
     return drawn;
   }
+  const drawnAs = { attach: options.attach ?? "home", ...(options.reads ? { reads: options.reads } : {}) };
   GuestView.displayName = `GuestView(${options.name})`;
   /*
    * ITS PLACE FLOWS WITH THE PAGE (Graview HQ f-frame-view-autosize-short-on-desk).
@@ -376,7 +379,7 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
 }
 
 /** A frame view as a host keeps it: its manifest, and the rest of what `guestView` takes. */
-export interface FrameViewDefinition extends Omit<GuestViewOptions, "name" | "title" | "reads" | "flows" | "bleed" | "heading" | "create" | "present" | "worker"> {
+export interface FrameViewDefinition extends Omit<GuestViewOptions, "name" | "title" | "reads" | "attach" | "flows" | "bleed" | "heading" | "create" | "present" | "worker"> {
   readonly url: string;
   readonly manifest: FrameViewManifest;
 }
@@ -400,6 +403,7 @@ export function registerFrameView<S extends AnySchema>(views: ReactViewRegistry<
     ...rest,
     url,
     name: manifest.name,
+    attach: manifest.attach,
     ...(manifest.title !== undefined ? { title: manifest.title } : {}),
     ...(manifest.reads ? { reads: manifest.reads } : {}),
     ...(manifest.flows !== undefined ? { flows: manifest.flows } : {}),
@@ -407,6 +411,7 @@ export function registerFrameView<S extends AnySchema>(views: ReactViewRegistry<
     ...(manifest.heading !== undefined ? { heading: manifest.heading } : {}),
     ...(manifest.create !== undefined ? { create: manifest.create } : {}),
     ...(manifest.present === true ? { present: true as const } : {}),
+    ...(manifest.pictures !== undefined ? { pictures: manifest.pictures } : {}),
   }) as unknown as ViewComponent<S>;
   if (manifest.attach === "home") {
     if (!views.home) throw new Error(`The frame view "${manifest.name}" is the home's body: this registry draws no home.`);

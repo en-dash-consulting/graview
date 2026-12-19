@@ -46,11 +46,11 @@ const policy: Policy = {
     { roles: ["shopper"], kinds: ["shopper", "enquiry"], own: true },
   ],
 };
-export const showroom = (more: readonly AnyMutationDefinition<typeof schema>[] = []) =>
+export const showroom = (more: readonly AnyMutationDefinition<typeof schema>[] = [], said: Policy = policy) =>
   new Store({
     schema,
     mutations: [ask, retire, ...more],
-    policy,
+    policy: said,
     snapshot: {
       nodes: [
         { id: "car:golf", kind: "car", label: "Golf" },
@@ -64,6 +64,10 @@ export const showroom = (more: readonly AnyMutationDefinition<typeof schema>[] =
       ],
     },
   });
+/** The same showroom where everybody sees every record: an act a guest asks for applies with nothing asked of the viewer. */
+export const openShowroom = () => showroom([], { grants: policy.grants });
+/** A person who says yes to every change a guest asks for. */
+export const agrees = { confirm: async () => true };
 /** Bethan, carrying a session token the host holds for her: a guest must never be handed it. */
 export const bethan = { kind: "human", id: "shopper:bethan", roles: ["shopper"], token: "sk-session-7f3a" } as Principal;
 export const staff: Principal = { kind: "human", id: "staff:rhian", roles: ["staff"] };

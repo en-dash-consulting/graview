@@ -12,7 +12,8 @@ import { createNoticeBoard, frameworkVoice, NoticeBoardContext, Notices, sceneRe
 import { DraftDoor } from "./draft-door.js";
 import { appKeyOf } from "./reader-lenses.js";
 import { registerReaderLenses } from "./declared-lens-doors.js";
-import { AppBar, type BarAction, type BarMenu, type BarFind, type BarShare, type BarStatus } from "./app-bar.js";
+import { AppBar } from "./whole-bar.js";
+import { type BarAction, type BarMenu, type BarFind, type BarShare, type BarStatus } from "./app-bar.js";
 import { SceneSkips } from "./scene-skips.js";
 import { useScenePlaces } from "./scene-places.js";
 import { SceneBarTools, SceneTrail } from "./scene-bar.js";

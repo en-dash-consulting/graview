@@ -3,7 +3,7 @@
 import { act, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
-import { AppBar, type BarFaces, type BarPlace } from "../../src/index.js";
+import { AppBar, BAR_FIND_FOLDS, TOOL, type BarFaces, type BarPlace } from "../../src/index.js";
 
 /**
  * THE BAR FITS ITS BOX.
@@ -111,15 +111,26 @@ describe("Find on the bar", () => {
   });
 });
 
-describe("Find, put away until it is asked for (Graview HQ feature:f-one-menu-as-drawn)", () => {
-  it("is not drawn on the row at any width, and opened takes the row: the app and its places step aside rather than the row growing", () => {
+describe("search in the bar, just left of the person's indicator (Graview HQ feature:f-search-box-beside-the-indicator)", () => {
+  it("stands as a box where the bar has room, folds to a magnifier a tool's size below BAR_FIND_FOLDS, and opened takes the row: the app and its places step aside rather than the row growing", () => {
     const { root, at } = drawn(<AppBar brand={undefined} name="Seedbed" home={{ go: () => undefined, current: false }} faces={faces} places={places} current="home" reach={{}} tools={null} findBox={<input type="search" aria-label="Find anything" />} />);
     const css = sheet(at);
-    expect(css).toMatch(/\.graview-bar-find\{[^}]*display:none/);
+    expect(css).toMatch(/\.graview-bar-find\{[^}]*display:flex/);
+    // One width, at rest and in use: the indicator beside it never moves as the keyboard comes and goes.
+    expect(css).toMatch(/\.graview-bar-find\{[^}]*width:12rem;flex:0 0 auto/);
+    expect(css).toContain(`@container graview-bar (max-width: ${BAR_FIND_FOLDS - 0.02}px){\n.graview-bar-find:not(:focus-within){display:none}\n.graview-bar-find-open{display:inline-flex}`);
     expect(css).toContain(".graview-bar[data-finding] :is(.graview-bar-app,.graview-bar-mid,.graview-bar-views,.graview-nav-side){display:none}");
-    expect(css).toContain(".graview-bar[data-finding] .graview-bar-find{display:flex}");
-    // No magnifier of its own on the row: Search is the menu's.
-    expect(at.querySelector('[data-testid="app-find-open"]')).toBeNull();
+    expect(css).toContain(".graview-bar[data-finding] .graview-bar-find{display:flex;flex:1 1 auto;width:auto;min-width:0}");
+    // The magnifier: a tool's size, named, pressed across 44 by 44.
+    const open = at.querySelector<HTMLButtonElement>('[data-testid="app-find-open"]')!;
+    expect(open.getAttribute("aria-label")).toBe("Find");
+    expect(parseFloat(open.style.height)).toBe(TOOL);
+    expect(css).toMatch(/\.graview-bar-find-open::before\{[^}]*inset:-7px/);
+    // Search and the indicator stand together, search first and the indicator last: nothing between them, nothing of the nav among them.
+    const end = at.querySelector(".graview-bar-end")!;
+    const order = [...end.querySelectorAll<HTMLElement>("[data-testid]")].map((one) => one.dataset["testid"]).filter((id) => ["app-find-open", "app-find", "app-menu-open"].includes(id!));
+    expect(order).toEqual(["app-find-open", "app-find", "app-menu-open"]);
+    expect(end.querySelector("[data-place-path], [data-testid=app-places-open], [data-testid=app-home]")).toBeNull();
     expect(at.querySelector('[data-testid="app-bar"]')!.hasAttribute("data-finding")).toBe(false);
     act(() => root.unmount());
   });

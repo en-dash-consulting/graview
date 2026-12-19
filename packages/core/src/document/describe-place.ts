@@ -307,7 +307,17 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
       // Nothing the home lists but the seat's own record, and somewhere it may begin: the way in.
       const beginsHere = begins !== undefined && !shown.some((kind) => current(kind).some((node) => node.id !== me));
       const anything = (schema.kinds as readonly string[]).some((kind) => !kept.has(kind) && graph.nodesOfKind(kind).some((node) => node.id !== me));
-      if (app.home && anything) {
+      /*
+       * A VIEW THE HOST KEEPS OF THE HOME IS THE HOME (Graview HQ
+       * feature:f-home-view-draws-on-an-empty-app), as the routed face draws
+       * it: the last one this seat is drawn, with records or without — a
+       * design says its own empty state — ahead of the home's blocks.
+       */
+      const homeView = hostViews?.filter((one) => one.attach === "home").at(-1);
+      if (homeView) {
+        drawnBy = `view:${homeView.name}`;
+        parts.push({ t: "view", name: homeView.name, ...(homeView.title ? { title: homeView.title } : {}), ...(homeView.parts ? { parts: homeView.parts } : {}) });
+      } else if (app.home && anything) {
         drawnBy = "blocks";
         // On the routed face the home is the page: its first headline is the page's own h1.
         parts = say(resolved(null, {}), 0, "views.home");

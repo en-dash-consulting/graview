@@ -79,8 +79,8 @@ const app = compiled.app;
 const seed = ${JSON.stringify(SEED)};
 const nick = { kind: "human", id: "user:nick", name: "Nick", roles: ["family"] };
 const mia = { ...nick, profile: { id: "prf_mia", name: "Mia" } };
-/* The host's store of what views keep, seeded with a score for the quiz and a secret for another view. */
-const kept = new Map([["quiz", new Map([["score", "3"]])], ["gradebook", new Map([["score", "A+"]])]]);
+/* The host's store of what views keep: a view that names an act keeps its own under its name and ":apart", as every member sees every rock. Seeded with a score for the quiz and a secret for another view. */
+const kept = new Map([["quiz:apart", new Map([["score", "3"]])], ["gradebook", new Map([["score", "A+"]])]]);
 const calls = [];
 const viewerState = {
   async read(view) {
@@ -108,7 +108,7 @@ const source = window.VIEW;
 if (asked.get("mode") === "fork") {
   /* A page's own view, proposed and not kept (Make this better on a built-in page): drawn in the page's place, as a host's views say it. */
   const store = new Store({ schema: app.schema, mutations: app.mutations, policy: app.policy, snapshot: structuredClone(seed) });
-  kept.set("rock-page", new Map([["score", "3"]]));
+  kept.set("rock-page:apart", new Map([["score", "3"]]));
   const views = withMemoryRevisions(memoryViews());
   const fork = { manifest: { name: "rock-page", title: "Rocks", attach: "rock", cardinality: "many", replaces: "page", acts: ["find-rock"] }, source, from: { page: "list", kind: "rock" }, said: "" };
   views.draftFork(fork);
@@ -220,7 +220,7 @@ if (asked.get("mode") === "fork") {
     await open("mode=direct");
     const first = await text("quiz", "score");
     const asks = await tab.evaluate(() => window.__calls.map((one) => one.join(" ")));
-    claim("a view's first draw has what it keeps, from one read of its own name and no ask of its own", first === "3" && asks.includes("read quiz") && !asks.some((one) => one.startsWith("write")), { first, asks });
+    claim("a view's first draw has what it keeps, from one read of its own name and no ask of its own", first === "3" && asks.includes("read quiz:apart") && !asks.some((one) => one.startsWith("write")), { first, asks });
 
     const elsewhere = await text("other", "score");
     await view("other").locator("#read").click();
@@ -235,12 +235,12 @@ if (asked.get("mode") === "fork") {
     await tab.evaluate(() => window.__mount("quiz"));
     await until("quiz", "score", "9");
     const again = await text("quiz", "score");
-    claim("what a view keeps goes to the host by the view's name, and is there at draw time when it is drawn again", after.quiz?.score === "9" && after.other === undefined && after.gradebook?.score === "A+" && again === "9", { after, again });
+    claim("what a view keeps goes to the host by the view's name, and is there at draw time when it is drawn again", after["quiz:apart"]?.score === "9" && after["other:apart"] === undefined && after.gradebook?.score === "A+" && again === "9", { after, again });
 
     await view("quiz").locator("#big").click();
     await until("quiz", "said", "A kept value is at most 4 KB, and this one is longer, so it was not kept.");
     const big = await text("quiz", "said");
-    const bigKept = await tab.evaluate(() => window.__kept().quiz.score);
+    const bigKept = await tab.evaluate(() => window.__kept()["quiz:apart"].score);
     const problems = await tab.evaluate(() => window.__problems);
     claim("a value past 4 KB is refused in a sentence the view hears and the host's problems are told, and what stood stands", /4 KB/.test(big) && bigKept === "9" && problems.some((one) => /4 KB/.test(one)) && !problems.some((one) => one.includes("xxxx")), { big, bigKept, problems });
 
@@ -260,7 +260,7 @@ if (asked.get("mode") === "fork") {
     await view("quiz").locator("#keep").click();
     await until("quiz", "said", "kept");
     await tab.waitForTimeout(500);
-    const held = await tab.evaluate(() => window.__kept().quiz.score);
+    const held = await tab.evaluate(() => window.__kept()["quiz:apart"].score);
     claim("a view drawn again with a write on its way cannot have it land over the next drawing's", held === "9" && (await text("quiz", "said")) === "kept", { held });
     await tab.evaluate(() => window.__mount("quiz"));
     await until("quiz", "score", "9");
@@ -321,12 +321,12 @@ if (asked.get("mode") === "fork") {
     await view("rock-page").locator("#wipe").click();
     await until("rock-page", "said", "wiped");
     const forkSaid = await text("rock-page", "said");
-    const hostAfterFork = await tab.evaluate(() => window.__kept()["rock-page"]);
-    const forkWrites = await tab.evaluate(() => window.__calls.filter((one) => one[1] === "rock-page"));
+    const hostAfterFork = await tab.evaluate(() => window.__kept()["rock-page:apart"]);
+    const forkWrites = await tab.evaluate(() => window.__calls.filter((one) => one[1].startsWith("rock-page")));
     claim("a page's own view, drafted and not kept, reads nothing the host keeps and writes nothing to it", forkSaw === "none" && forkSaid === "wiped" && hostAfterFork?.score === "3" && forkWrites.length === 0, { forkSaw, forkSaid, hostAfterFork, forkWrites });
     await tab.evaluate(() => window.__keep());
     await until("rock-page", "score", "3");
-    claim("kept, the same view reads what the host keeps for it", (await text("rock-page", "score")) === "3", await tab.evaluate(() => window.__calls.filter((one) => one[1] === "rock-page")));
+    claim("kept, the same view reads what the host keeps for it", (await text("rock-page", "score")) === "3", await tab.evaluate(() => window.__calls.filter((one) => one[1].startsWith("rock-page"))));
 
     /* ── a seat with a profile, through mount, with the host's ViewerState ── */
     await open("mode=embed");

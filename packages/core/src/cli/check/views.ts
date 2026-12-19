@@ -1,8 +1,10 @@
 import { facesNotLentToFrames, frameFaceFix, frameFaceNotLentSentence } from "../../css/frame-faces.js";
 import { documentOf } from "../../document/to-document.js";
+import { viewsHeld } from "../../document/sight-notices.js";
 import { viewBraces, viewKeys } from "../../document/views.js";
 import { validateViewSpecs } from "../../document/view-specs.js";
 import type { AnySchema } from "../../schema/schema.js";
+import type { HostView } from "../../views/types.js";
 import type { CheckContext } from "./context.js";
 import { itemsOf } from "../../view-items.js";
 
@@ -78,4 +80,23 @@ export function checkFrameFaces<S extends AnySchema>(ctx: CheckContext<S>): void
       fix: `${frameFaceFix(family)}.`,
     });
   }
+}
+
+/** A registered script view's manifest and code, where it was handed with its source (`registerWorkerView`). */
+const scriptOf = (view: unknown): HostView | undefined => ((typeof view === "function" || typeof view === "object") && view !== null ? (view as { script?: HostView }).script : undefined);
+
+/**
+ * A VIEW THAT ASKS FOR ACTS WHERE THE APP'S SIGHT IS NOT TOTAL: which of the
+ * host's views (`CheckOptions.views`, with their source) and of those a
+ * pictures module registers needs a press, and which the person is asked
+ * about, said before a person meets it.
+ */
+export function checkViewWrites<S extends AnySchema>(ctx: CheckContext<S>): void {
+  const views = new Map<string, HostView>();
+  for (const { view } of [...(ctx.app.views?.all() ?? []), ...(ctx.app.views?.homes?.() ?? [])]) {
+    const script = scriptOf(view);
+    if (script) views.set(script.name, script);
+  }
+  for (const view of ctx.views ?? []) views.set(view.name, view);
+  for (const { severity, code, names, message, fix } of viewsHeld(ctx.app, [...views.values()], "Here")) ctx.add({ severity, code, where: `views.${names.join(", ")}`, message, fix: fix ?? "Bind each act to a button the person presses (data-act)." });
 }

@@ -1,5 +1,5 @@
 {
-  "at": "2026-10-24T04:04:41.884Z",
+  "at": "2026-12-19T11:24:03.696Z",
   "transport": "taps",
   "engine": "firefox",
   "claims": {
@@ -20,6 +20,30 @@
     "on a desk, Enter on a threat card opens the threat's page": {
       "ok": true,
       "detail": "/threats/threat%3Aphishing"
+    },
+    "on a desk, a right-click on a threat card in the worker view — on a badge inside it — opens the menu about that threat: headed with its name, its acts offered, and the page not left": {
+      "ok": true,
+      "detail": {
+        "threatName": "Invoice phishing",
+        "title": "Invoice phishing",
+        "acts": [
+          "Acknowledge",
+          "Change the threat …",
+          "Archive the threat",
+          "Leave this one alone",
+          "Merge into another threat …",
+          "Remove the threat"
+        ],
+        "path": "/"
+      }
+    },
+    "on a desk, a right-click on the worker view's own ground, on no card, opens the menu about the place, not about a threat": {
+      "ok": true,
+      "detail": {
+        "title": "Triage",
+        "acts": [],
+        "path": "/"
+      }
     },
     "a <span role=\"button\" data-act> is a press the host made: a button to assistive technology, reached by the keyboard, drawn with a pointer and no double-tap zoom": {
       "ok": true,
@@ -175,7 +199,7 @@
       "ok": true,
       "detail": {
         "stayed": "/",
-        "opened": "http://127.0.0.1:5792/?at=%2Fthreats%2Fthreat%253Aphishing",
+        "opened": "http://127.0.0.1:5282/?at=%2Fthreats%2Fthreat%253Aphishing",
         "href": "/?at=%2Fthreats%2Fthreat%253Aphishing",
         "landedThere": "/threats/threat%3Aphishing"
       }
@@ -207,9 +231,9 @@
           "color": "rgb(0, 23, 105)",
           "ring": {
             "left": 56,
-            "top": 117.10000610351562,
-            "right": 196.78334045410156,
-            "bottom": 146.10000610351562
+            "top": 118.10000610351562,
+            "right": 197.43333435058594,
+            "bottom": 145.10000610351562
           },
           "region": {
             "left": 60,
@@ -231,9 +255,9 @@
           "color": "rgb(0, 23, 105)",
           "ring": {
             "left": 51,
-            "top": 135.3000030517578,
-            "right": 259.8000030517578,
-            "bottom": 174.3000030517578
+            "top": 136.3000030517578,
+            "right": 259.48333740234375,
+            "bottom": 173.3000030517578
           },
           "region": {
             "left": 60,

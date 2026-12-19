@@ -299,6 +299,6 @@ export { DRAWN_ATTRIBUTE, PAINTED_ATTRIBUTE } from "./drawn.js";
 export type { EmbedDraftView, ForkedViewDefaults } from "./draft.js";
 export type { EmbedWhere } from "./where.js";
 export type { EmbedBar, EmbedError, EmbedErrorWhere, EmbedHostContext, EmbedReady, EmbedRemote } from "./frame.js";
-export type { BarMenu, BarMenuItem, BarMenuCard, BarMenuHost, BarMenuSearch, BarMenuSearchAt } from "@graview/primitives/frame";
+export type { BarMenu, BarMenuItem, BarMenuCard, BarMenuHost, BarNotifications, BarMenuSearch, BarMenuSearchAt } from "@graview/primitives/frame";
 export { createNoticeBoard } from "@graview/primitives/frame";
 export type { Notice, NoticeAction, NoticeBoard, NoticeHandle, NoticeReport, NoticeTone } from "@graview/primitives/frame";

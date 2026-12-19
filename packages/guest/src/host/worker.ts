@@ -2,6 +2,7 @@ import type { AnySchema, Principal, Store } from "@graview/core";
 import type { Kit } from "../kit.js";
 import { createKitRenderer, GUEST_KIT_CSS, type KitLinks, type KitRefusal, type KitRenderer } from "./kit.js";
 import { createGuestHost, createGuestLimiter, type GuestHost, type GuestLimits, type GuestStats, type GuestViewInput } from "./session.js";
+import { confirmsWith } from "./confirming.js";
 import { startWorker, type GuestWorkerSource, type StartedWorker } from "./worker-start.js";
 import { createDrawBudget } from "./draw-budget.js";
 
@@ -117,6 +118,7 @@ export function mountGuestWorker<S extends AnySchema>(element: HTMLElement, opti
 
   const stats: GuestStats = { applied: 0, refused: 0, dropped: 0 };
   const limiter = createGuestLimiter(options.limits);
+  const confirm = confirmsWith(() => container, { store: options.store, principal: options.principal, view: options.view, title: options.title ?? options.view });
   const budget = createDrawBudget(() => options.limits?.drawMs ?? 100, () => window.performance.now());
   let session: GuestHost | undefined;
   let renderer: KitRenderer | undefined;
@@ -169,6 +171,7 @@ export function mountGuestWorker<S extends AnySchema>(element: HTMLElement, opti
         view: options.view,
         nonce,
         send: (message) => port.postMessage(message),
+        confirm,
         /* The host's own time drawing the guest, at most `drawMs` of any second (draw-budget.ts). */
         onRender: (records) => {
           if (!budget.draw((spent) => draw.apply(records, spent))) fail("slow");

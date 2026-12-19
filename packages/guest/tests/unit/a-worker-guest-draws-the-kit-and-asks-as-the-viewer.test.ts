@@ -4,7 +4,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { createGuestHost } from "../../src/host/session.js";
 import { createKitRenderer } from "../../src/host/kit.js";
 import { GUEST_PROTOCOL, type HostHello } from "../../src/protocol.js";
-import { bethan, showroom, UNSEEN } from "./showroom.js";
+import { agrees, bethan, showroom, UNSEEN } from "./showroom.js";
 
 /**
  * A GUEST IN A WORKER (FR-68), joined to a real host over a real
@@ -48,6 +48,7 @@ const session = createGuestHost({
   principal: bethan,
   view: "card",
   nonce,
+  ...agrees,
   send: (message) => {
     sent.push(structuredClone(message));
     channel.port1.postMessage(message);

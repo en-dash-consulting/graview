@@ -76,6 +76,15 @@ decides the frame; the app still decides what is in it.**
    store)`, not a remount, keeps the face, the page and the stop, and a
    `label` that was the app's name takes the new name. To remount, pass
    `handle.where()` back as `mount(…, { at })`.
+   **Your own pages outside any app wear the same bar**, never a copy:
+   `mountHostBar(element, { name, mark, home, tabs: [{ label, href,
+   current }], search: { label, onSearch }, menu })` from
+   `@graview/embed/host-bar`, changed with `set`. `menu` is the one you
+   hand an app, plus what only an app could say: `person` (the
+   indicator's initials) and `notifications: { href, unread }` (one row,
+   and the badge), both ignored inside an app, so nothing doubles. Keep
+   its element `min-height: 48px`; `scheme: "page"` wears your tokens.
+   The Graverse page takes it as `bar: (at) => mountHostBar(at, …)`.
 6. **Start what it loads before it asks.** Each face is a chunk of its
    own, fetched as it is first drawn: `preload(face)` starts it beside the
    host's own requests, and `handle.drawn()` waits for the face to be on
@@ -88,7 +97,9 @@ decides the frame; the app still decides what is in it.**
    `mount`; serve each as its bytes' type, `nosniff`. A page with a CSP
    allows the files route in `object-src`, or a record's PDF is its one
    line — name, type, size, Open / Download — and no box. Under a base:
-   `assetsAt`. Keep smaller copies of pictures? Answer
+   `assetsAt`. A page that draws frame views says `frame-src` with the one
+   origin they are served from, beside the video players', and nothing
+   wider. Keep smaller copies of pictures? Answer
    `files.picture(href, width)` with `{ src, bytes }`: a view fetches that
    copy to draw at `width` device pixels and its pictures budget counts
    `bytes`, while the full-screen viewer and downloads get the original.
@@ -113,6 +124,14 @@ unsaid, a note), `placesOf(app, { views })` (each listed with `view`),
 as a view's place) and `runWorkerViewHeadless({ …, views })`, whose check
 then knows a link to a titled view's place; unsaid, it says such a link
 as a doubt, not as going nowhere.
+A finished HTML page is delivered as a file: `graview view push page.html
+--app <address> --manifest m.json` posts it to `/api/apps/{app}/views`,
+which your host answers with `hostApi({ frameViews: { store, check, max } })`
+(`@graview/ship`): who may add a view, the size and the whole check are
+judged there, whatever the client checked. Serve the page with
+`FRAME_VIEW_HEADERS` and yours that draws it with `FRAME_VIEWS_PAGE_POLICY`, register it with `registerFrameView`, and draw your
+settings form from `FRAME_VIEW_OPTIONS` (`@graview/guest/host/views`), the
+list `checkFrameView` reads.
 The place menu's Hide on a kind's list reaches `keptViews.lens` as
 `{ op: "set-view-hidden", title: "<kind>", hidden }`: written into
 `pages.hide`, as any declared lens's is.

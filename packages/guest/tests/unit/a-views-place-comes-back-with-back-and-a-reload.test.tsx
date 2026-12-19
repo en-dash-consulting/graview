@@ -144,14 +144,14 @@ describe.each([
     const { worker, shows, goes } = await opened(hash);
     const entries = window.history.length;
     await goes("members");
-    expect(said()).toBe("members");
+    expect(said()).toBe("~members");
     await shows("at members");
     await goes("detail:car:golf");
-    expect(said()).toBe("detail:car:golf");
+    expect(said()).toBe("~detail:car:golf");
     await shows("at detail:car:golf");
     expect(window.history.length).toBe(entries + 2);
     await step("back");
-    expect(said()).toBe("members");
+    expect(said()).toBe("~members");
     await shows("at members");
     expect(worker.heres.at(-1)).toBe("members");
     await step("back");
@@ -170,13 +170,13 @@ describe.each([
     await goes("zero");
     const entries = window.history.length;
     for (const value of ["one", "two", "three"]) await says({ type: "here", value });
-    expect(said()).toBe("three");
+    expect(said()).toBe("~three");
     await shows("at three");
     expect(window.history.length).toBe(entries);
     // And Back still leaves, to what was open before the app: one press made one entry.
     await goes("members");
     await says({ type: "here", value: "fees" });
-    expect(said()).toBe("fees");
+    expect(said()).toBe("~fees");
     expect(window.history.length).toBe(entries + 1);
   }, 60_000);
 
@@ -187,7 +187,7 @@ describe.each([
     const entries = window.history.length;
     await says({ type: "here", value: "members q=go", replace: true });
     await says({ type: "here", value: "members q=golf", replace: true });
-    expect(said()).toBe("members q=golf");
+    expect(said()).toBe("~members q=golf");
     await shows("at members q=golf");
     expect(window.history.length).toBe(entries);
   }, 60_000);

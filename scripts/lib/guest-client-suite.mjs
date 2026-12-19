@@ -315,7 +315,19 @@ window.__handle.drawn().then(() => { window.__ready = true; });
     claim("it resizes: the frame takes the height the guest asked for", dark.height > 160 && height === `${dark.height}px`, { asked: dark.height, height });
 
     // ── it acts ──
+    const opsBefore = await tab.evaluate(() => window.__handle.store.log.all().length);
     await prices.click("button");
+    /* Lin may not see every offer, so she is shown what it writes first, in the app's own look. */
+    const DIALOG = "dialog[data-graview-confirm-act]";
+    await tab.waitForSelector(`${DIALOG}[open]`, { timeout: 10_000 });
+    const asked = await tab.evaluate((selector) => {
+      const dialog = document.querySelector(selector);
+      return { text: dialog.innerText, background: getComputedStyle(dialog).backgroundColor, focus: document.activeElement?.textContent, ops: window.__handle.store.log.all().length };
+    }, DIALOG);
+    await tab.screenshot({ path: resolve(repoRoot, `docs/survey/guest-confirm-in-app-${browser.browserType().name()}.png`) }).catch(() => undefined);
+    claim("a press in it is shown to Lin before it applies, with the words it writes, in the app's own panel", asked.text.includes("Compared the packages on price") && asked.focus === "Cancel" && asked.ops === opsBefore && asked.background !== "rgba(0, 0, 0, 0)", asked);
+    await tab.waitForSelector(`${DIALOG} [data-confirm][aria-disabled=false]`);
+    await tab.click(`${DIALOG} [data-confirm]`);
     await until(prices, () => document.querySelector("button")?.textContent !== "Note that we compared prices");
     const answer = await prices.evaluate(() => document.querySelector("button")?.textContent);
     const last = await tab.evaluate(() => {

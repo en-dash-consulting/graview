@@ -119,7 +119,7 @@ export function placesTouched<S extends AnySchema>(app: GraviewApp<S>, ops: read
     let drawn: readonly string[];
     let view: TouchedView | undefined;
     if (place.slug === HOME_SLUG) {
-      view = views.find((one) => one.attach === "home");
+      view = views.filter((one) => one.attach === "home").at(-1);
       drawn = view ? (view.reads?.kinds ?? []) : (app.home?.length ?? 0) > 0 ? kindsOfDeclaredHome(app.home, declared) : declared.filter((kind) => !(app.pages?.hide ?? []).includes(kind));
     } else {
       view = place.view !== undefined ? views.find((one) => one.name === place.view) : undefined;

@@ -3,7 +3,8 @@
  * f-app-bar-calm, Graview HQ feature:f-one-menu-as-drawn).
  *
  * The bar's row holds the app, its pages and the mark (`app-menu-open`),
- * which opens the one menu, a card. The scene and the pages, Search, Chat
+ * which opens the one menu, a card; just left of the mark stand the search
+ * and Chat (`openTalk`). The scene and the pages, Search
  * and Notifications are items of that card, drawn only while it is open.
  * What waits for a person and what has happened are one inbox, its item
  * Notifications (`inbox-button`), whose pane opens from the mark as the
@@ -101,8 +102,7 @@ export async function closeInbox(page, { within } = {}) {
 }
 
 /**
- * PRESS ONE OF THE ONE MENU'S ITEMS — Notifications (`inbox-button`), Chat
- * (`talk-open`), Search (`app-menu-search-open`), who else is here
+ * PRESS ONE OF THE ONE MENU'S ITEMS — Notifications (`inbox-button`), Search (`app-menu-search-open`), who else is here
  * (`here-open`) — as a person does: open the menu from the mark, wait for
  * the item, press it. The menu puts itself away.
  */
@@ -117,6 +117,23 @@ export async function pressInTheMenu(page, selector, { within, timeout = 10_000 
   const item = at(page, within, `[data-testid="app-menu"] ${selector}`);
   await item.waitFor({ state: "visible", timeout });
   await item.click({ timeout });
+}
+
+/** Press Chat on the bar, between the search and the person's indicator (Graview HQ feature:f-chat-beside-the-indicator): it opens the Talk panel, or puts it away. */
+export async function openTalk(page, { within, timeout = 10_000 } = {}) {
+  await at(page, within, '[data-testid="app-bar-end"] [data-testid="talk-open"]').click({ timeout });
+}
+
+/** The bar's end as it is read across: the search (its box, or its magnifier), Chat, the person's indicator; `ok` where they stand in that order and none covers another. */
+export async function barOrder(page) {
+  return page.evaluate(() => {
+    const end = document.querySelector('[data-testid="app-bar-end"]');
+    const stands = ["app-find", "app-find-open", "talk-open", "app-menu-open"].flatMap((id) => {
+      const box = end?.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
+      return box && box.width > 0 ? [{ id, left: Math.round(box.left), right: Math.round(box.right) }] : [];
+    });
+    return { stands, ok: stands.length === 3 && stands[1].id === "talk-open" && stands[2].id === "app-menu-open" && stands.every((one, i) => i === 0 || stands[i - 1].right <= one.left) && stands[2].right <= innerWidth };
+  });
 }
 
 /** Open this app's Find over the bar's row, from the one menu's Search, and wait for its box. */

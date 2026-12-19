@@ -185,17 +185,19 @@ export const invariants = [closedInOrder];
 }
 
 export function brandTs(ids: Ids): string {
-  return `import { brandFromAccent, DARK, LIGHT, type Brand } from "@graview/core";
+  return `import { documentSchemes, type Brand } from "@graview/core";
 
 /**
  * One accent, and both schemes derived from it. \`graview check\` measures
  * every text pair against AA rather than trusting the color; if the accent
  * cannot label a pending action legibly, the derivation says which pair
- * failed and why instead of shipping it.
+ * failed and why instead of shipping it. An accent that shares a hue with
+ * the warning color is still taken: the warning is drawn in red instead,
+ * and every warning carries its mark and its words besides.
  */
 const ACCENT = "${ids.accent}";
 
-const derived = brandFromAccent({ accent: ACCENT, base: { dark: DARK, light: LIGHT } });
+const derived = documentSchemes(ACCENT);
 
 if (!derived.ok) {
   throw new Error(
