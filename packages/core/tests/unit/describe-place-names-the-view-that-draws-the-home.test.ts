@@ -55,4 +55,12 @@ describe("describe_place and a home a host's view draws", () => {
     const said = describePlace(store(seed), owner, "home", { app, views: [{ ...front, roles: ["partner"] }] });
     expect(said.ok && said.description.drawnBy).toBe("blocks");
   });
+
+  it("passes over a view somebody hid, as the page does, for the one before it or the home's own blocks", () => {
+    const hidden = { ...front, name: "later", hidden: true };
+    const before = describePlace(store(seed), owner, "home", { app, views: [front, hidden] });
+    expect(before.ok && before.description.drawnBy).toBe("view:front");
+    const none = describePlace(store(seed), owner, "home", { app, views: [hidden] });
+    expect(none.ok && none.description.drawnBy).toBe("blocks");
+  });
 });
