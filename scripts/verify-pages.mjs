@@ -549,6 +549,7 @@ async function everyRouteOfTheOwnFaceIsReachable(axeSource) {
    */
   const routes = ["/", "/tasks", "/tasks/t-deposit", "/lists", "/problems", "/nowhere"];
   const faceFindings = {};
+  const drawnLate = [];
   for (const width of [390, 1280]) {
     for (const theme of ["light", "dark"]) {
       const seen = await browser.newPage({ viewport: { width, height: 900 } });
@@ -556,6 +557,16 @@ async function everyRouteOfTheOwnFaceIsReachable(axeSource) {
         await seen.goto(`${at("todo")}${route}?today=2026-09-01&theme=${theme}`, {
           waitUntil: "networkidle",
         });
+        /*
+         * Read once it is drawn. The network's quiet is not the page's: on a
+         * slow machine Firefox says it before the page has drawn its main
+         * part, and the machine then reads an empty window. One never drawn
+         * is read as it stands, and fails.
+         */
+        const from = Date.now();
+        const drawnAlready = await seen.evaluate(() => Boolean(document.querySelector("main")));
+        await seen.waitForSelector("main", { timeout: 20_000 }).catch(() => undefined);
+        if (!drawnAlready) drawnLate.push({ route: `${width}-${theme}${route}`, ms: Date.now() - from });
         await seen.waitForTimeout(400);
         await seen.addScriptTag({ content: axeSource });
         const found = await seen.evaluate(async () => {
@@ -569,6 +580,7 @@ async function everyRouteOfTheOwnFaceIsReachable(axeSource) {
   }
   report.checks.everyRouteOfTheOwnFaceIsReachable = {
     ...faceFindings,
+    ...(drawnLate.length > 0 ? { drawnLate } : {}),
     ok: Object.keys(faceFindings).length === 0,
   };
 }
@@ -925,6 +937,31 @@ async function aLargeListHasAWayThrough() {
   };
 }
 
+/**
+ * Where a long list scrolled to its end comes to rest: its height and its
+ * last row the same for twenty frames, looked for over ten seconds at most.
+ * Two frames after the scroll is before its steps are done: the gauntlet's
+ * Talks read clear of the foot there, and then went on to rest 12,000
+ * pixels short of its last row, or in WebKit never to rest at all.
+ */
+const endAtRest = (page) =>
+  page.evaluate(async () => {
+    const read = () => {
+      const last = [...document.querySelectorAll('[data-testid="records"] li')].at(-1);
+      return { end: last ? Math.round(last.getBoundingClientRect().bottom) : null, drawn: last ? !last.hasAttribute("data-graview-far") : false, page: document.documentElement.scrollHeight };
+    };
+    const from = performance.now();
+    let was = read();
+    let still = 0;
+    while (still < 20 && performance.now() - from < 10_000) {
+      await new Promise((done) => requestAnimationFrame(done));
+      const now = read();
+      still = now.end === was.end && now.drawn === was.drawn && now.page === was.page ? still + 1 : 0;
+      was = now;
+    }
+    return { ...was, atRest: still >= 20 };
+  });
+
 async function aListReadsOnOneScale() {
   /*
    * A LIST READS WELL BY DEFAULT (the gauntlet's Program, the derived face
@@ -978,7 +1015,7 @@ async function aListReadsOnOneScale() {
           scrolls: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
         };
       }, root);
-      seen.push({ path, width, root, ...read, ...(await hygiene(page)), end: await endClearsTheFoot(page) });
+      seen.push({ path, width, root, ...read, ...(await hygiene(page)), end: await endClearsTheFoot(page), rest: await endAtRest(page) });
     }
     await page.close();
   }
@@ -1004,11 +1041,12 @@ async function aListReadsOnOneScale() {
    * Scrolled to the end, the last row is clear of the foot and within a
    * screen of the window's foot: the last blocks are drawn as the scroll
    * reaches them, and a block's rows taller than the rows measured so far
-   * may carry it a little past the screen, never a page past it.
+   * may carry it a little past the screen, never a page past it. And so
+   * once the list has come to rest (`endAtRest`), which it does.
    */
   report.checks.theLastRowScrollsClearOfTheFoot = {
-    seen: seen.map(({ path, width, root, end }) => ({ path, width, root, ...end })),
-    ok: seen.length === 6 && seen.every((one) => one.end.ok && one.end.end <= 2 * one.end.window),
+    seen: seen.map(({ path, width, root, end, rest }) => ({ path, width, root, ...end, rest })),
+    ok: seen.length === 6 && seen.every((one) => one.end.ok && one.end.end <= 2 * one.end.window && one.rest.atRest && one.rest.drawn && one.rest.end <= 2 * one.end.window),
   };
   report.checks.aListsTypeComesFromTheScale = {
     seen: seen.map(({ path, width, root, sizes, offScale, nameWeight, scrolls, bigEnoughToHit }) => ({ path, width, root, sizes, offScale, nameWeight, scrolls, bigEnoughToHit })),

@@ -142,7 +142,6 @@ export function NearRows({
 }) {
   // `sized` counts the type sizes and widths the rows were measured at: each another, every empty item is drawn again.
   const [state, setState] = useState<{ readonly at: string; readonly near: ReadonlySet<string> | null; readonly pin: string | null; readonly sized: number }>(() => ({ at: growing, near: null, pin: null, sized: 0 }));
-  if (state.at !== growing) setState({ at: growing, near: null, pin: null, sized: state.sized });
   const sized = state.sized;
   const near = state.at === growing ? state.near : null;
   const pin = state.at === growing ? state.pin : null;
@@ -151,9 +150,22 @@ export function NearRows({
   const all = !windowed || whole.find || whole.print;
   const finding = useRef(false);
   finding.current = whole.find;
-  // Each block's height as last drawn, in the page's own pixels, and a row's on average.
+  /*
+   * Each block's height as last drawn, in the page's own pixels, and the
+   * height a row of a block never drawn is guessed at: the average of the
+   * first rows measured, and then kept until the list starts over or its
+   * rows are another size (0: not guessed yet). Guessed again from the
+   * rows of each step, it changed the height of every block never drawn at
+   * once, so a list whose rows differ in height grew and shrank by
+   * thousands of pixels under the window and ended far from its last row.
+   * Kept, a step changes the list by the blocks it draws and no others.
+   */
   const heights = useRef(new Map<string, number>());
-  const perRow = useRef(ROW_GUESS);
+  const perRow = useRef(0);
+  if (state.at !== growing) {
+    perRow.current = 0;
+    setState({ at: growing, near: null, pin: null, sized: state.sized });
+  }
   // What those heights were measured at: the type size, the root's and the list's, and the list's width.
   const measuredAt = useRef<string | null>(null);
   const blockOf = useMemo(() => {
@@ -181,7 +193,7 @@ export function NearRows({
     if (at !== undefined) for (const one of [blocks[at - 1], blocks[at], blocks[at + 1]]) if (one) keys.add(one.key);
     return keys;
   }, [all, near, first, pin, blockOf, blocks]);
-  const nearNow = useMemo<Near>(() => ({ drawn: (key) => drawnKeys === null || drawnKeys.has(key), height: (key, rows) => heights.current.get(key) ?? Math.round(rows * perRow.current) }), [drawnKeys, sized]); // eslint-disable-line react-hooks/exhaustive-deps
+  const nearNow = useMemo<Near>(() => ({ drawn: (key) => drawnKeys === null || drawnKeys.has(key), height: (key, rows) => heights.current.get(key) ?? Math.round(rows * (perRow.current || ROW_GUESS)) }), [drawnKeys, sized]); // eslint-disable-line react-hooks/exhaustive-deps
   const rows = useMemo(() => draw(nearNow), [draw, nearNow]);
 
   const list = useRef<HTMLElement | null>(null);
@@ -212,7 +224,10 @@ export function NearRows({
     // Another type size or width than the blocks were measured at: what was measured is another size now.
     const at = `${getComputedStyle(document.documentElement).fontSize}|${getComputedStyle(element).fontSize}|${element.offsetWidth}`;
     const resized = measuredAt.current !== null && measuredAt.current !== at;
-    if (resized) heights.current.clear();
+    if (resized) {
+      heights.current.clear();
+      perRow.current = 0;
+    }
     measuredAt.current = at;
     const seen = seenThrough(element);
     const margin = Math.max(seen.bottom - seen.top, MARGIN_LEAST);
@@ -244,7 +259,7 @@ export function NearRows({
       const b = foot.getBoundingClientRect();
       drawnBox.set(block.key, { top: Math.min(a.top, b.top), bottom: Math.max(a.bottom, b.bottom) });
     }
-    if (measuredRows > 0) perRow.current = measured / measuredRows;
+    if (measuredRows > 0) perRow.current ||= measured / measuredRows;
     /** Where a block stands on the screen: its empty item's box, or its rows' — undefined where neither is in the page. */
     const boxOf = (block: RowBlockSaid): { readonly top: number; readonly bottom: number; readonly drawn: boolean } | undefined => {
       const spacer = far.get(block.key);
