@@ -86,7 +86,8 @@ export function actSaid<S extends AnySchema>(store: Store<S>, principal: Princip
       return typeof item === "object" ? JSON.stringify(item, null, 2) : String(item);
     };
     const said = Array.isArray(value) ? (value.length === 0 ? "None" : value.map((item) => `• ${one(item)}`).join("\n")) : one(value);
-    return [{ label: allShown(words.label), value: allShown(said) }];
+    /* A record is said by its name, so its argument is no "ID". */
+    return [{ label: allShown(names ? words.label.replace(/ ID$/, "") : words.label), value: allShown(said) }];
   });
   return { title: allShown(mutation?.title ?? call.name), values };
 }
@@ -158,7 +159,7 @@ export function confirmActs<S extends AnySchema>(holder: HTMLElement, options: C
   answers.append(cancel, confirm);
   dialog.append(
     make("h2", `${heading}?`, { id: `${id}-title` }),
-    make("p", `The view “${allShown(options.title)}” asks to make ${one ? "this change" : "these changes"} as you. Check what it writes first.`, { id: `${id}-who` }),
+    make("p", `The view “${allShown(options.title.length > 80 ? `${options.title.slice(0, 79)}…` : options.title)}” asks to make ${one ? "this change" : "these changes"} as you. Check what it writes first.`, { id: `${id}-who` }),
     acts,
     answers,
   );

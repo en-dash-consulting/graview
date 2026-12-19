@@ -54,7 +54,8 @@ same options, so `graview view check` judges what the page will do:
 
 A view runs in a worker the page starts from a `blob:` address. A page
 with a Content-Security-Policy says `worker-src blob:`, and `frame-src`
-for the video providers it allows; without them the view never starts,
+for the origin its frame views are served from and the video providers it
+allows, and nothing wider; without them the view never starts,
 and the note under its plain face names what the policy lacks.
 
 ## Then find out whether it worked

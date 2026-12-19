@@ -96,7 +96,8 @@ or a card with `data-record` (`graview-view-links`); do something with a
 `<button>`, never a `<div>` heard only by `graview.on("click")`, which no
 keyboard reaches (`examples/accessibility.md`). An act must be in the
 manifest. Where every member sees every record, `graview.act` applies it
-as given; anywhere else **only a press applies an act**: a person's click
+as given; anywhere else, an app that links another app's records
+included, **only a press applies an act**: a person's click
 on a `data-act`, or a field of theirs that saves. How those are written
 and heard is `graview-view-forms`.
 

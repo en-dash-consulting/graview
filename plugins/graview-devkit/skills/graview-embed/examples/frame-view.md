@@ -40,6 +40,10 @@ a path of your own) and connect:
 - `guest.act(name, args)` asks for an act; it is applied as the viewer,
   `via: "view:<name>"`, and resolves `{ ok, intent }` or `{ ok: false,
   message }`, the policy's own sentence. `props.acts` lists what they may run.
+  Where not everybody sees every record, or a kind links another app's, the
+  person first confirms it in the host's own dialog, which shows the act and
+  every value: ask from a button they press, once, with what they chose, and
+  read the answer (`reason: "declined"` is their no).
 - `guest.navigate(id)` goes to a record; `guest.navigate({ place: slug })`
   to one of `props.places`.
 - `guest.size(px)` asks for a height; the frame takes it, up to
@@ -54,6 +58,10 @@ a path of your own) and connect:
 painted from the theme, a press that notes something, links to the offers,
 and its own height. It runs under `default-src 'none'; script-src
 'unsafe-inline'`, the policy Graview Cloud serves an uploaded view with.
+
+The page that draws it says where a frame on it may load from: serve it
+with `Content-Security-Policy: frame-src <the origin your views are on>`
+(and the video players' it allows), and keep it that narrow.
 
 A view written as one plain script in a worker instead, drawn by the host
 from what it returns, is `graview-worker-view`; the faces a frame view is

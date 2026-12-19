@@ -56,7 +56,10 @@ view draws otherwise: `examples/a-deck.js` draws thumbnails that open it
 (`props.deck`, `graview.present(n)`); `a-talk.js` leads. A slide about
 one record is named by its id alone (`data-slide="${task.id}"`), never
 its title or a name built around the id: a follower who may not see that
-record is told no name, and holds where they are.
+record is told no name, and holds where they are. Name any other slide in
+the manifest (`slides: ["opening", "close"]`: lower-case letters, digits
+and hyphens); one it does not list is followed by its number where not
+everybody sees every record.
 
 In SVG the same `<a data-record>` is a link — a timeline's dot, a map's
 pin — with its address, the keyboard and Enter: `<svg role="group"

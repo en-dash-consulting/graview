@@ -9,8 +9,8 @@
 //   same one; on a slide their deck does not have, they hold where they are
 //   and are told the lead is on a slide not shown to them. Nothing of that
 //   slide reaches them: each person's deck is drawn from what they may see.
-//   Name a slide by a record's id exactly (here a task's) or by fixed
-//   words: never by a record's own words, which would reach a follower who
+//   Name a slide by a record's id exactly (here a task's) or by a fixed
+//   name the manifest lists (`slides: ["opening", …]`): never by a record's own words, which would reach a follower who
 //   may not see the record, and never a running number. An unnamed deck is
 //   followed by its slide number.
 // - `data-build` marks a build step: each is unseen, its room kept, until

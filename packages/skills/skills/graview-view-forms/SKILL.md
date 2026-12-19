@@ -11,7 +11,9 @@ names. **Where every member sees every record, `graview.act(name, args)`
 applies as given. Anywhere else only a press applies an act** — a
 person's click on an element with `data-act`, or a field of theirs that
 saves — because a view's code is never handed what a person types where
-sight is not total, and so cannot put words in their mouth.
+sight is not total, and so cannot put words in their mouth. An app whose
+kind links another app's records is one of the second sort, whatever its
+own sights say: bind every act there to a press.
 
 ## A press
 
@@ -37,8 +39,10 @@ as `""`; a number typed in `inputmode="numeric"` goes as a number. A
 radio or a select is the person's pick, not their words: its value goes
 only if it is one the act declares (an enum's option) or a record the view
 was shown (the check picks one, as a person does), and only once they
-pick it. A view may
-empty a field after a press. A press on an act the seat may not run there
+pick it. A
+slider, a number and a date run over the range the act's argument declares:
+say `min`, `max` and `step` on the field in the app, and draw the same. A
+view may empty a field after a press. A press on an act the seat may not run there
 is refused, and the view hears why.
 
 ## What can be pressed
