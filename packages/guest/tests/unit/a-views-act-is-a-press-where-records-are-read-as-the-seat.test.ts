@@ -347,11 +347,15 @@ describe("the dialog on a page that shows other things", () => {
     Element.prototype.matches = function (this: Element, said: string) {
       return said === ":modal" ? this.hasAttribute("open") : was.matches.call(this, said);
     };
+    const measure = (name: "clientWidth" | "clientHeight", size: number) => Object.defineProperty(document.documentElement, name, { value: size, configurable: true });
+    measure("clientWidth", 1_000);
+    measure("clientHeight", 800);
     (document as { elementFromPoint?: unknown }).elementFromPoint = () => order.filter((one) => one.isConnected && one.hasAttribute("open")).at(-1) ?? null;
     return () => {
       dialogs.showModal = was.show!;
       Element.prototype.matches = was.matches;
       delete (document as { elementFromPoint?: unknown }).elementFromPoint;
+      for (const name of ["clientWidth", "clientHeight"]) delete (document.documentElement as unknown as Record<string, unknown>)[name];
     };
   };
 
@@ -379,6 +383,41 @@ describe("the dialog on a page that shows other things", () => {
       await turn();
       expect(said).toHaveBeenCalledWith(true);
     } finally {
+      back();
+    }
+  });
+
+  it.each([
+    ["drawn larger than its window", { x: 700, y: 500 }],
+    ["drawn so large that none of it is measured in sight", { x: 4_000, y: 3_000 }],
+  ])("takes the person's yes on a page %s, and only where it is what they press", async (_said, at) => {
+    const back = laidOut();
+    const [width, height] = [window.innerWidth, window.innerHeight];
+    const boxOf = vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(at.x, at.y, 0, 0));
+    Object.assign(window, { innerWidth: 300, innerHeight: 200 });
+    const other = document.body.appendChild(document.createElement("div"));
+    const drawnThere = document.elementFromPoint.bind(document);
+    try {
+      const said = vi.fn();
+      void asks(document.body.appendChild(document.createElement("div"))).then(said);
+      const confirm = () => open()!.querySelector<HTMLElement>("[data-confirm]")!;
+      const ready = () => vi.waitFor(() => expect(confirm().getAttribute("aria-disabled")).toBe("false"), { timeout: CONFIRM_AFTER_MS * 5 });
+      const press = () => confirm().dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1, clientX: at.x, clientY: at.y }));
+      await ready();
+      for (let moved = 0; moved < 8; moved += 1) document.dispatchEvent(new Event("fullscreenchange"));
+      expect(open()).not.toBeNull();
+      document.elementFromPoint = () => other;
+      press();
+      document.elementFromPoint = drawnThere;
+      await turn();
+      expect(said).not.toHaveBeenCalled();
+      await ready();
+      press();
+      await turn();
+      expect(said).toHaveBeenCalledWith(true);
+    } finally {
+      boxOf.mockRestore();
+      Object.assign(window, { innerWidth: width, innerHeight: height });
       back();
     }
   });
@@ -414,6 +453,65 @@ describe("the dialog on a page that shows other things", () => {
     await vi.waitFor(() => expect(open()).not.toBeNull());
     open()!.querySelector<HTMLElement>("[data-cancel]")!.click();
   });
+});
+
+describe("after a no", () => {
+  const calls = [{ name: "set-note", args: NOTE }];
+  const page = () => {
+    const store = storeOf(true);
+    const clock = { now: 1_000_000 };
+    const view = (name: string) => {
+      const holder = document.body.appendChild(document.createElement("div"));
+      const frame = holder.appendChild(document.createElement("iframe"));
+      const confirm = confirmsWith(() => holder, { store, principal: ANA, view: name, title: name }, () => clock.now);
+      /* Asked: what it was refused for, or the no the person gave. */
+      const ask = async (): Promise<string> => {
+        const answer = confirm(calls, new AbortController().signal);
+        for (let waited = 0; waited < 40 && !open(); waited += 1) await Promise.race([answer, new Promise((on) => setTimeout(on, 10))]);
+        open()?.querySelector<HTMLElement>("[data-cancel]")!.click();
+        const said = await answer;
+        return typeof said === "object" ? said.refused : "no";
+      };
+      return { ask, frame };
+    };
+    return { clock, view };
+  };
+  const pressing = (isActive: boolean) => Object.defineProperty(navigator, "userActivation", { value: { isActive }, configurable: true });
+  afterEach(() => void delete (navigator as unknown as Record<string, unknown>)["userActivation"]);
+
+  it("every view on the page waits, longer after each, so ten of them ask no more than one does", async () => {
+    const { clock, view } = page();
+    const views = Array.from({ length: 10 }, (_one, at) => view(`view-${at}`));
+    expect(await views[0]!.ask()).toBe("no");
+    expect(await views[1]!.ask()).toMatch(/a moment ago/);
+    let asked = 1;
+    for (let second = 1; second <= 60; second += 1) {
+      clock.now += 1_000;
+      for (const one of views) if ((await one.ask()) === "no") asked += 1;
+    }
+    expect(asked).toBeLessThanOrEqual(6);
+  }, 120_000);
+
+  it("given three times, a view asks again once the person presses in it, once for each press", async () => {
+    const { clock, view } = page();
+    const [sheet, other] = [view("sheet"), view("other")];
+    for (let no = 0; no < 3; no += 1) {
+      expect(await sheet.ask()).toBe("no");
+      clock.now += 60_000;
+    }
+    expect(await sheet.ask()).toMatch(/once you press in it/);
+    /* A press elsewhere is not one in it. */
+    pressing(true);
+    other.frame.focus();
+    expect(await sheet.ask()).toMatch(/once you press in it/);
+    sheet.frame.focus();
+    expect(await sheet.ask()).toBe("no");
+    pressing(false);
+    clock.now += 60_000;
+    expect(await sheet.ask()).toMatch(/once you press in it/);
+    /* And another view is asked of as it was. */
+    expect(await other.ask()).toBe("no");
+  }, 30_000);
 });
 
 describe("a type the view says again", () => {

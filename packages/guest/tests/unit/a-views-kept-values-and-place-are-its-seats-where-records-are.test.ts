@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import type { AnySchema, Principal, Store, ViewerState } from "@graview/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { WorkerViewManifest } from "../../src/host/manifest.js";
+import { checkManifest, type WorkerViewManifest } from "../../src/host/manifest.js";
+import { keptUnder } from "../../src/host/total.js";
 import { mountWorkerView, type WorkerView } from "../../src/host/view.js";
 import { hereRefusal } from "../../src/here.js";
 import { GUEST_PROTOCOL, type GuestProps, type HostHello } from "../../src/protocol.js";
@@ -144,6 +145,18 @@ describe("a view that names no act", () => {
     const one = await drawn(openShowroom(), CARS, keeper(), address);
     one.worker.say({ type: "here", value: "members" });
     await vi.waitFor(() => expect(address.value).toBe("members"));
+  });
+});
+
+describe("the name a host keeps them under", () => {
+  it("is the view's, or that and :apart, and 69 characters at most", () => {
+    const longest = "a".repeat(63);
+    const manifest = { ...ACTS, name: longest };
+    expect(checkManifest(manifest, openShowroom() as never)).toEqual([]);
+    expect(checkManifest({ ...manifest, name: `${longest}a` }, openShowroom() as never)).not.toEqual([]);
+    expect(keptUnder(openShowroom() as never, manifest)).toBe(`${longest}:apart`);
+    expect(keptUnder(openShowroom() as never, manifest)).toHaveLength(69);
+    expect(keptUnder(showroom() as never, manifest)).toBe(longest);
   });
 });
 

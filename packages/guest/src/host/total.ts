@@ -32,5 +32,5 @@ export function keepsApart<S extends AnySchema>(store: Store<S>, manifest: { rea
   return ((manifest.acts?.length ?? 0) > 0 || (manifest.accepts?.length ?? 0) > 0 || manifest.present === true) && sightIsTotal(store, kindsRead(manifest));
 }
 
-/** The name a view's values are kept under: its own, and for one that keeps them apart, no name another view can have. */
-export const keptUnder = <S extends AnySchema>(store: Store<S>, manifest: { readonly name: string } & Parameters<typeof keepsApart>[1]): string => (keepsApart(store, manifest) ? `${manifest.name}:everyone` : manifest.name);
+/** The name a view's values are kept under, for the one viewer either way: its own, and for one that keeps them apart, that and `:apart`, no name another view can have. At most 69 characters, a view's name being at most 63. */
+export const keptUnder = <S extends AnySchema>(store: Store<S>, manifest: { readonly name: string } & Parameters<typeof keepsApart>[1]): string => (keepsApart(store, manifest) ? `${manifest.name}:apart` : manifest.name);

@@ -68,7 +68,8 @@ asked for. Anywhere else the person confirms it first, in the host's own
 dialog: the act, the record it is done to and every value it would write,
 in words and whole, with the keyboard on Cancel and Escape for no. An act
 the store would refuse is refused unasked. A no answers `declined`, and the
-view waits before it may ask again. So ask from a button the person
+view waits before it may ask again, as every view on the page does: longer
+after each no, and after three, until the person presses in it. So ask from a button the person
 presses, once, with the values they chose, and read the answer. A host
 that calls `createGuestHost` itself passes `confirm`, or such an act
 answers `press-only`.
@@ -1149,13 +1150,14 @@ in a shadow root):
 guest.onAway((away) => (away ? music.suspend() : music.resume()));
 ```
 
-What a view keeps (`graview.mine`) it keeps by its name, for this viewer. A
-view that names acts, files it accepts or a deck, in an app where every
-member sees every record, keeps values of its own there, under
-`<name>:everyone` in the host's own store; everywhere else it keeps them
-under `<name>`. So such a view begins with its defaults the first time it is
-drawn on this version, as on a first visit, and a host's store takes a colon
-in the name.
+What a view keeps (`graview.mine`) is kept per viewer, by the view's name,
+and never reaches another person. A view that names acts, files it accepts
+or a deck, in an app where every member sees every record, keeps its values
+there under `<name>:apart`, apart from those it keeps under `<name>`
+anywhere else: they are one viewer's own like any other. So such a view
+begins with its defaults the first time it is drawn on this version, as on a
+first visit. A host's store takes a name of up to 69 characters: lower-case
+letters, digits, hyphens and that colon.
 
 A host that mounts views by hand has the same in `rest` and `wake` on what
 `mountWorkerView` and `mountGuestView` answer. A first visit waits for

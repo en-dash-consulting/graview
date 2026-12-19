@@ -50,6 +50,7 @@
  *   theControlFadesUntilTheMouseIsNearAndShowsOnTheKeyboardAndATouch
  *   fullScreenGoesOnAndOffByTheButtonAndF
  *   aChangeAskedInADeckStandsOverItUntilItIsAnswered
+ *   aViewToldNoThreeTimesAsksAgainOnceItIsPressed
  *
  * A CHANGE ASKED IN A DECK: "The frame sheet" presents in a frame and asks
  * for a change, which the person confirms in the host's dialog. The dialog
@@ -161,6 +162,7 @@ guest.autoSize();
 const key = (name) => document.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
 const change = () => guest.act("set-status", { id: "t1", status: "done" }).then((answer) => (document.title = answer.ok ? "applied" : answer.reason));
 document.addEventListener("keydown", (event) => {
+  if (event.key === "c") setInterval(change, 1000);
   if (event.key === "a") { key("f"); change(); }
   if (event.key === "b") { change(); key("f"); setTimeout(() => { key("f"); guest.present(1); key("Escape"); }, 300); }
 });
@@ -793,6 +795,7 @@ try {
 
   reach("aChangeAskedInADeckStandsOverItUntilItIsAnswered");
   const everyEngine = {};
+  const pressedAgain = {};
   for (const engine of EVERY) {
     await browser.close();
     browser = await launchEngine(engine, { headless: !process.argv.includes("--headed") });
@@ -853,9 +856,27 @@ try {
       return { modal: document.querySelector(":modal") !== null, answers: Boolean(heading && at && (heading.contains(at) || at.contains(heading))) };
     });
     runs.theDeckClosed = { gone, declined, ...pressed, status: await status(), ok: gone && declined && !pressed.modal && pressed.answers && (await status()) === "todo" };
+    /* Told no three times, a view that goes on asking is asked of again once the person presses in it. */
+    const sheet = await open("c");
+    await page.evaluate((selector) => {
+      window.__asked = 1;
+      new MutationObserver((all) => (window.__asked += all.flatMap((one) => [...one.addedNodes]).filter((one) => one.matches?.(selector)).length)).observe(document.querySelector("dialog[data-graview-present]"), { childList: true, subtree: true });
+    }, DIALOG);
+    await page.keyboard.press("Escape");
+    for (let no = 1; no < 3; no += 1) {
+      await page.waitForSelector(`${DIALOG}[open]`, { timeout: 10_000 });
+      await page.keyboard.press("Escape");
+    }
+    /* Nothing is read of the page meanwhile: a harness's own reading counts as a press in some engines. */
+    await page.waitForTimeout(14_000);
+    const quiet = await page.evaluate(() => window.__asked);
+    await sheet.click("a");
+    const again = await page.waitForSelector(`${DIALOG}[open]`, { timeout: 10_000 }).then(() => true, () => false);
+    pressedAgain[engine] = { quiet, again, ok: quiet === 3 && again };
     everyEngine[engine] = { ...runs, ok: Object.values(runs).every((one) => one.ok) };
   }
   report.checks.aChangeAskedInADeckStandsOverItUntilItIsAnswered = { ...everyEngine, ok: Object.values(everyEngine).every((one) => one.ok) };
+  report.checks.aViewToldNoThreeTimesAsksAgainOnceItIsPressed = { ...pressedAgain, ok: Object.values(pressedAgain).every((one) => one.ok) };
 
   reach.done();
   report.pageErrors = errors;

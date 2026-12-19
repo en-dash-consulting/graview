@@ -121,16 +121,30 @@ let made = 0;
 /** How many times one dialog is shown again before it is answered no. */
 const MOST_SHOWN_AGAIN = 5;
 
-/** Whether a modal dialog is what is drawn where it stands: at its confirming button, its title and its values. */
-function isTopmost(dialog: HTMLDialogElement, confirm: HTMLElement): boolean {
+/**
+ * Whether a modal dialog is what is drawn where it stands: at its confirming
+ * button, its title and its values, each where it is in sight. `undefined`
+ * where none of them is, as on a page a person has drawn larger than its window.
+ */
+function isTopmost(dialog: HTMLDialogElement, confirm: HTMLElement): boolean | undefined {
   const root = dialog.getRootNode() as Document | ShadowRoot;
-  const window = dialog.ownerDocument.defaultView;
   /* Nothing laid out to ask of. */
-  if (!window || typeof root.elementFromPoint !== "function") return dialog.open;
+  if (typeof root.elementFromPoint !== "function") return dialog.open;
   if (!dialog.matches(":modal")) return false;
   const points = [confirm, dialog.querySelector("h2")!, dialog.querySelector("[data-acts]")!].map((one) => one.getBoundingClientRect()).map((box) => [(box.left + box.right) / 2, (box.top + box.bottom) / 2] as const);
-  const inSight = points.filter(([x, y]) => x >= 0 && y >= 0 && x < window.innerWidth && y < window.innerHeight);
-  return inSight.length > 0 && inSight.every(([x, y]) => dialog.contains(root.elementFromPoint(x, y)));
+  /* The page's own measure, which a person drawing it larger leaves as it is. */
+  const { clientWidth, clientHeight } = dialog.ownerDocument.documentElement;
+  const inSight = points.filter(([x, y]) => x >= 0 && y >= 0 && x < clientWidth && y < clientHeight);
+  return inSight.length > 0 ? inSight.every(([x, y]) => dialog.contains(root.elementFromPoint(x, y))) : undefined;
+}
+
+/** Whether the dialog is what is drawn where its confirming button was pressed, or, pressed from the keyboard, where that stands. */
+function isPressed(dialog: HTMLDialogElement, confirm: HTMLElement, event: MouseEvent): boolean {
+  const root = confirm.getRootNode() as Document | ShadowRoot;
+  if (typeof root.elementFromPoint !== "function") return true;
+  if (event.detail === 0) confirm.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  const box = confirm.getBoundingClientRect();
+  return dialog.contains(event.detail === 0 ? root.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2) : root.elementFromPoint(event.clientX, event.clientY));
 }
 
 /**
@@ -223,7 +237,7 @@ export function confirmActs<S extends AnySchema>(holder: HTMLElement, options: C
     const stand = () => {
       if (answered) return;
       if (!dialog.isConnected || (within && !within.open)) return gone();
-      if (dialog.open && isTopmost(dialog, confirm)) return;
+      if (dialog.open && isTopmost(dialog, confirm) !== false) return;
       if ((shownAgain += 1) > MOST_SHOWN_AGAIN) return gone();
       quiet = false;
       clearTimeout(arming);
@@ -254,8 +268,8 @@ export function confirmActs<S extends AnySchema>(holder: HTMLElement, options: C
       if (!dialog.open) gone();
     });
     cancel.addEventListener("click", gone);
-    confirm.addEventListener("click", () => {
-      if (!isTopmost(dialog, confirm)) return stand();
+    confirm.addEventListener("click", (event) => {
+      if (isTopmost(dialog, confirm) === false || !isPressed(dialog, confirm, event)) return stand();
       if (confirm.getAttribute("aria-disabled") !== "true") answer(true);
       else if (quiet) acts.scrollBy?.({ top: acts.clientHeight * 0.8 });
     });
