@@ -4,6 +4,7 @@ import { useCallback, useState, type ComponentType } from "react";
 import { Link, useSearchParams } from "react-router";
 import { HomeLine } from "@graview/primitives/pages";
 import { ViewBoundary } from "@graview/react/drawing";
+import { mayChangeDeclaration } from "@graview/tools/derive";
 import { kindMap } from "./facts.js";
 import { pluralSlug } from "./registry.js";
 import { type PageContext, useStoreTick } from "./page-context.js";
@@ -166,13 +167,21 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
    * there is anything this seat can see. An empty graph keeps the way in
    * below: blocks about records that do not exist yet would be a page of
    * dashes, and the beginning is what an empty installation needs.
+   *
+   * Any other home view — one the host keeps, one the app's code registers —
+   * is drawn whether or not there are records (Graview HQ
+   * feature:f-home-view-draws-on-an-empty-app): a design says its own empty
+   * state, and a view applied to the home that the home then did not draw
+   * read as a change that had not happened.
    */
   const homeName = context.views?.homes?.().at(-1)?.name;
   const hostsHome = homeName !== undefined;
   const HomeView = (builtIn && hostsHome) || fellBack ? undefined : (given as ComponentType<ViewProps<S>> | undefined);
+  // A home written as blocks says the app's line under its own headline (`HomeLine`), and waits for a record; any other home view, neither.
+  const placesItsLine = (HomeView as unknown as Record<symbol, unknown> | undefined)?.[Symbol.for("graview.home-blocks")] === true;
   // Anything this seat may open, from a list it is drawn: not a kind kept from it, and not its own record alone.
   const anything = liveKinds(store, principal).some((kind) => others(store.graph.nodesOfKind(kind as never)));
-  if (HomeView && anything) {
+  if (HomeView && (anything || !placesItsLine)) {
     /*
      * A HOME OF ITS OWN MARKS ITS OWN RECORDS (Roadmap f-problems-in-context).
      * What it draws is the view's to know, so it is handed the records a
@@ -184,8 +193,6 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
     // Across the whole page at every width and from right under the bar, where the view says `bleed: "full"`: the app's line over it is said to a screen reader only (`BLEED_TOP_FULL_CSS`).
     const full = bleedsFull(HomeView);
     const line = brand?.subtitle && brand.subtitleDrawn !== false ? <p style={{ ...quiet, margin: 0 }} data-testid="app-subtitle" {...(full ? { "data-graview-line-over-view": "" } : {})}>{brand.subtitle}</p> : null;
-    // A home written as blocks says the app's line under its own headline (`HomeLine`); any other home view, over it.
-    const placesItsLine = (HomeView as unknown as Record<symbol, unknown>)[Symbol.for("graview.home-blocks")] === true;
     return (
       <PageMain context={context} style={wide} bleedTop={full ? "full" : bleeds(HomeView)} spans={full}>
         <div style={{ display: "grid", gap: 12 }} data-testid="home-view">
@@ -203,7 +210,8 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
               </ViewBoundary>
             </Bleed>
           </HomeLine.Provider>
-          {hostsHome ? (
+          {/* The home the app draws by itself, for a seat that may change the app: to anybody else it is a page nobody chose for them. */}
+          {hostsHome && mayChangeDeclaration(store, principal) ? (
             <p style={{ ...quiet, margin: 0 }} data-testid="home-original">
               <Link to="/?drawn=built-in" style={{ color: "inherit" }} data-testid="built-in-home" aria-label="The original home page">
                 Original
