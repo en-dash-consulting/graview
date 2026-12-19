@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-03T17:15:39.657Z",
+  "at": "2026-12-19T10:24:11.382Z",
   "transport": "limits",
   "engine": "chromium",
   "claims": {
@@ -9,7 +9,7 @@
         "failure": {
           "reason": "slow",
           "detail": "It took longer than 1,000 ms to draw what it was shown.",
-          "at": 1317.2999999970198
+          "at": 1304.600000000035
         },
         "running": false,
         "face": [
@@ -29,7 +29,7 @@
         "failure": {
           "reason": "silent",
           "detail": "It stopped answering for 1,500 ms.",
-          "at": 1561.5999999940395
+          "at": 1568.7999999999884
         },
         "running": false,
         "face": [
@@ -49,7 +49,7 @@
         "failure": {
           "reason": "flood",
           "detail": "It sent more than 120 messages in 1,000 ms.",
-          "at": 75.3999999910593
+          "at": 86.90000000002328
         },
         "running": false,
         "face": [
@@ -83,7 +83,7 @@
         "failure": {
           "reason": "source",
           "detail": "Its code is longer than the 256,000 bytes a view may be.",
-          "at": 31.399999991059303
+          "at": 32.79999999998836
         },
         "running": false,
         "face": [
@@ -103,7 +103,7 @@
         "failure": {
           "reason": "slow",
           "detail": "What it drew took this page longer than the 100 ms of any one second a view may take to draw.",
-          "at": 238.09999999403954
+          "at": 257
         },
         "running": false,
         "face": [
@@ -116,17 +116,13 @@
         ],
         "note": "This view was stopped. What it drew took this page longer than the 100 ms of any one second a view may take to draw.",
         "pulse": {
-          "last": 2142.7999999970198,
-          "longest": 212.3999999910593,
-          "ticks": 37,
+          "last": 2175.8000000000466,
+          "longest": 160.39999999996508,
+          "ticks": 39,
           "gaps": [
             [
-              239,
-              137
-            ],
-            [
-              563,
-              212
+              261,
+              160
             ]
           ]
         }
@@ -185,24 +181,20 @@
     "the page's own timer kept time while views spun, never more than 250 ms between 50 ms ticks at the reference's pace": {
       "ok": true,
       "detail": {
-        "last": 2142.7999999970198,
-        "longest": 212.3999999910593,
-        "ticks": 37,
+        "last": 2175.8000000000466,
+        "longest": 160.39999999996508,
+        "ticks": 39,
         "gaps": [
           [
-            239,
-            137
-          ],
-          [
-            563,
-            212
+            261,
+            160
           ]
         ],
-        "bound": 260,
+        "bound": 333,
         "machine": {
-          "ms": 73.3,
+          "ms": 94,
           "reference": 70.6,
-          "factor": 1.04
+          "factor": 1.33
         }
       }
     },
@@ -213,7 +205,6 @@
           "spin": 1,
           "later": 1,
           "flood": 1,
-          "nodes": 1,
           "churn": 1,
           "long": null,
           "good": 1,
@@ -223,7 +214,7 @@
         "spin": {
           "reason": "slow",
           "detail": "It took longer than 1,000 ms to draw what it was shown.",
-          "at": 1317.2999999970198
+          "at": 1304.600000000035
         },
         "slow": 0
       }
@@ -378,7 +369,7 @@
         "spin": {
           "reason": "slow",
           "detail": "It took longer than 4,000 ms to draw what it was shown.",
-          "at": 4590.600000008941
+          "at": 4597.200000000012
         },
         "running": false,
         "face": [
@@ -398,7 +389,7 @@
         "flood": {
           "reason": "flood",
           "detail": "It sent more than 120 messages in 1,000 ms.",
-          "at": 351.5
+          "at": 365.20000000001164
         },
         "running": false
       }
@@ -410,42 +401,39 @@
   },
   "pageErrors": [],
   "machine": {
-    "ms": 73.3,
+    "ms": 94,
     "reference": 70.6,
-    "factor": 1.04
+    "factor": 1.33
   },
   "limits": {
     "failures": {
       "long": {
         "reason": "source",
         "detail": "Its code is longer than the 256,000 bytes a view may be.",
-        "at": 31.399999991059303
+        "at": 32.79999999998836
       },
       "flood": {
         "reason": "flood",
         "detail": "It sent more than 120 messages in 1,000 ms.",
-        "at": 75.3999999910593
+        "at": 86.90000000002328
       },
       "churn": {
         "reason": "slow",
         "detail": "What it drew took this page longer than the 100 ms of any one second a view may take to draw.",
-        "at": 238.09999999403954
+        "at": 257
       },
       "spin": {
         "reason": "slow",
         "detail": "It took longer than 1,000 ms to draw what it was shown.",
-        "at": 1317.2999999970198
+        "at": 1304.600000000035
       },
       "later": {
         "reason": "silent",
         "detail": "It stopped answering for 1,500 ms.",
-        "at": 1561.5999999940395
+        "at": 1568.7999999999884
       }
     },
     "problems": {
-      "nodes": [
-        "This view is too large to show in full, so only what fits is shown: a view may draw 25,000 things at once."
-      ],
       "parts": [
         "The part \"vendors\" of the view \"The packages\" threw, so a note is drawn in its place and the rest of the view is drawn: \"Error: no vendors\"",
         "The part \"timeline\" of the view \"The packages\" took too long, so a note is drawn in its place and the rest of the view is drawn: \"it took 799 ms, past the 500 ms a part may take of a push, and is left as a note for the next 3 pushes.\""
@@ -466,11 +454,6 @@
         "notice": null,
         "role": null,
         "items": 6
-      },
-      "nodes": {
-        "notice": "This view is too large to show in full, so only what fits is shown: a view may draw 25,000 things at once.",
-        "role": "status",
-        "items": 24975
       },
       "churn": {
         "notice": null,
@@ -497,7 +480,6 @@
       "spin": [],
       "later": [],
       "flood": [],
-      "nodes": [],
       "churn": [],
       "long": [],
       "good": [],
@@ -523,7 +505,6 @@
       "spin": false,
       "later": false,
       "flood": false,
-      "nodes": true,
       "churn": false,
       "long": false,
       "good": true,
@@ -554,7 +535,6 @@
         "AI strategy sprint",
         "Copernicus build"
       ],
-      "nodes": [],
       "churn": [
         "A way in",
         "The whole thing",
@@ -578,7 +558,6 @@
       "spin": "This view was stopped. It took longer than 1,000 ms to draw what it was shown.",
       "later": "This view was stopped. It stopped answering for 1,500 ms.",
       "flood": "This view was stopped. It sent more than 120 messages in 1,000 ms.",
-      "nodes": null,
       "churn": "This view was stopped. What it drew took this page longer than the 100 ms of any one second a view may take to draw.",
       "long": "This view was stopped. Its code is longer than the 256,000 bytes a view may be.",
       "good": null,
@@ -588,7 +567,6 @@
       "spin": null,
       "later": null,
       "flood": null,
-      "nodes": null,
       "churn": null,
       "long": null,
       "good": "6 records",
@@ -598,26 +576,39 @@
       "spin": 1,
       "later": 1,
       "flood": 1,
-      "nodes": 1,
       "churn": 1,
       "long": null,
       "good": 1,
       "parts": 1
     },
     "pulse": {
-      "last": 2142.7999999970198,
-      "longest": 212.3999999910593,
-      "ticks": 37,
+      "last": 2175.8000000000466,
+      "longest": 160.39999999996508,
+      "ticks": 39,
       "gaps": [
         [
-          239,
-          137
-        ],
-        [
-          563,
-          212
+          261,
+          160
         ]
       ]
+    }
+  },
+  "tooLarge": {
+    "failures": {},
+    "problems": {
+      "nodes": [
+        "This view is too large to show in full, so only what fits is shown: a view may draw 25,000 things at once."
+      ]
+    },
+    "tooLarge": {
+      "nodes": {
+        "notice": "This view is too large to show in full, so only what fits is shown: a view may draw 25,000 things at once.",
+        "role": "status",
+        "items": 24975
+      }
+    },
+    "running": {
+      "nodes": true
     }
   },
   "policy": {
@@ -734,12 +725,12 @@
       "flood": {
         "reason": "flood",
         "detail": "It sent more than 120 messages in 1,000 ms.",
-        "at": 351.5
+        "at": 365.20000000001164
       },
       "spin": {
         "reason": "slow",
         "detail": "It took longer than 4,000 ms to draw what it was shown.",
-        "at": 4590.600000008941
+        "at": 4597.200000000012
       }
     },
     "pace": {

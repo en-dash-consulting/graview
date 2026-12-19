@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-10T09:09:21.481Z",
+  "at": "2026-12-19T10:21:52.069Z",
   "engine": "chromium",
   "checks": {
     "aFollowerStaysOnTheLeadsSlideAndBuildStep": {
@@ -184,7 +184,7 @@
         "notes": "Welcome everyone, then the two points.",
         "next": "Write the brief",
         "nextInert": true,
-        "timer": "0:00",
+        "timer": "0:01",
         "pace": "On pace for 6 planned"
       },
       "followedLin": {
@@ -193,7 +193,7 @@
         "notes": "Say who has Write the brief.",
         "next": "Book the hall",
         "nextInert": true,
-        "timer": "0:01",
+        "timer": "0:02",
         "pace": "2 min ahead of 6 planned"
       },
       "stepped": {
@@ -202,7 +202,7 @@
         "notes": "Say who has Book the hall.",
         "next": "Print the flyers",
         "nextInert": true,
-        "timer": "0:01",
+        "timer": "0:02",
         "pace": "3 min ahead of 6 planned"
       },
       "lin": {
@@ -213,15 +213,15 @@
         "together": "Following Lin"
       },
       "timer": {
-        "then": "0:01",
-        "later": "0:02"
+        "then": "0:02",
+        "later": "0:03"
       },
       "stillLeads": {
         "lin": "You lead",
         "grace": "Following Lin",
         "sessions": [
-          "6146d9ad",
-          "aced39a5"
+          "27e52ddf",
+          "7debbccb"
         ]
       },
       "ok": true
@@ -230,13 +230,13 @@
   "pageErrors": [],
   "passed": true,
   "timing": {
-    "wall": 7,
-    "cpu": 5.1,
+    "wall": 8,
+    "cpu": 2.4,
     "serverStartup": 0,
     "servers": [],
-    "beforeFirstBrowser": 669,
+    "beforeFirstBrowser": 873,
     "browsers": 1,
-    "browserLaunch": 313,
+    "browserLaunch": 72,
     "fixedWaits": 2500,
     "fixedWaitCount": 3,
     "fixedWaitSites": [

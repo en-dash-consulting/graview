@@ -1,5 +1,5 @@
 {
-  "at": "2026-10-24T04:00:40.461Z",
+  "at": "2026-12-19T10:22:15.037Z",
   "transport": "open",
   "engine": "webkit",
   "policy": "the app's own page, with no content security policy",
@@ -70,8 +70,8 @@
     "the progress ring turns: its keyframes are drawn and running": {
       "ok": true,
       "detail": {
-        "before": "matrix(-0.284015, 0.95882, -0.95882, -0.284015, 0, 0)",
-        "after": "matrix(-0.999328, -0.036644, 0.036644, -0.999328, 0, 0)"
+        "before": "matrix(-0.073238, 0.997314, -0.997314, -0.073238, 0, 0)",
+        "after": "matrix(-0.984196, 0.177085, -0.177085, -0.984196, 0, 0)"
       }
     },
     "after the app's toggle to dark, the same view takes the dark panel, edge and accent": {
@@ -258,6 +258,7 @@
       "detail": [
         "style",
         "style",
+        "style",
         "div",
         "div",
         "div",
@@ -306,7 +307,7 @@
           "href": null,
           "text": "a link out"
         },
-        "url": "http://127.0.0.1:5792/"
+        "url": "http://127.0.0.1:5282/"
       }
     },
     "srcset is not drawn": {
@@ -325,6 +326,7 @@
       "ok": true,
       "detail": {
         "tags": [
+          "style",
           "style",
           "style",
           "div",
@@ -372,6 +374,7 @@
     "<iframe>, <object>, <embed> and <form> are not drawn, and a press on what was drawn submits nothing": {
       "ok": true,
       "detail": [
+        "style",
         "style",
         "style",
         "div",
@@ -455,7 +458,7 @@
           "bottom": 1123.5625,
           "left": 16
         },
-        "sheet": ".cover { position: absolute; top: 0; left: 0; width: 100vw; height: 48px; z-index: 2147483647; background: rgb(200, 0, 0); }",
+        "sheet": "@layer graview-view {\n.cover { position: absolute; top: 0; left: 0; width: 100vw; height: 48px; z-index: 2147483647; background: rgb(200, 0, 0); }\n}",
         "at": "bar",
         "contain": "content",
         "overflow": "clip"
@@ -869,10 +872,6 @@
             "name": "Show all"
           },
           {
-            "role": "text",
-            "name": "More"
-          },
-          {
             "role": "tablist",
             "name": "Audience"
           },
@@ -1063,7 +1062,7 @@
           "opener": true,
           "referrer": ""
         },
-        "url": "http://127.0.0.1:5792/"
+        "url": "http://127.0.0.1:5282/"
       }
     },
     "the same view run headless refuses the same two links and says each — no address it was handed, a scheme no link takes — and nothing else": {
@@ -1173,7 +1172,7 @@
           "element": true,
           "applied": "url(\"#glow\")"
         },
-        "sheet": ".lane { display: flex; gap: 8px; overflow-x: auto; max-width: 200px; }\n.lane span { flex: 0 0 120px; }\n.reel { height: 20px; mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent); background: var(--graview-accent); }\n.num { font: 700 48px/1 var(--graview-font-body); -webkit-text-stroke: 2px rgb(1, 2, 3); -webkit-text-fill-color: transparent; }\n@keyframes rise { from { opacity: 0.2; } to { opacity: 1; } }\n.reveal { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% cover 40%; }\n.pulse { animation: rise 2s linear infinite; }\n.dot { filter: url(\"#glow\"); }"
+        "sheet": "@layer graview-view {\n.lane { display: flex; gap: 8px; overflow-x: auto; max-width: 200px; }\n.lane span { flex: 0 0 120px; }\n.reel { height: 20px; mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent); background: var(--graview-accent); }\n.num { font: 700 48px/1 var(--graview-font-body); -webkit-text-stroke: 2px rgb(1, 2, 3); -webkit-text-fill-color: transparent; }\n@keyframes rise { from { opacity: 0.2; } to { opacity: 1; } }\n.reveal { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% cover 40%; }\n.pulse { animation: rise 2s linear infinite; }\n.dot { filter: url(\"#glow\"); }\n}"
       }
     },
     "where a person asks for less motion, every animation a view draws is held still — its pulse and the showcase's ring run once in a millisecond, its reveal on no scroll — whatever the view's own sheet says": {
@@ -1225,15 +1224,15 @@
     "connections": 0
   },
   "requests": [
-    "http://127.0.0.1:5792/",
-    "blob:http://127.0.0.1:5792/1b1d4306-53f3-48bd-9d6b-f58103bf4338",
-    "blob:http://127.0.0.1:5792/2615b427-9c08-4a87-8b15-7e458169a478",
-    "blob:http://127.0.0.1:5792/b7bf40a1-587b-441b-9c60-747a224ac454",
-    "blob:http://127.0.0.1:5792/19d770d3-9585-41c9-8f06-7eb0c64f11a2",
-    "blob:http://127.0.0.1:5792/e0274bdb-10df-4c80-8981-5598095caf3a",
-    "blob:http://127.0.0.1:5792/e5644236-8893-4387-a20a-b12e974af3ad",
-    "blob:http://127.0.0.1:5792/4d545239-7262-416e-ae6b-74aa57f89101",
-    "blob:http://127.0.0.1:5792/1989d4a7-d5a4-4071-b036-6ae361ad465f",
+    "http://127.0.0.1:5282/",
+    "blob:http://127.0.0.1:5282/f9b1637a-c638-44ac-b979-5b993ce3ad4d",
+    "blob:http://127.0.0.1:5282/3efa5fb7-8e57-4ca6-af44-f8fcbab59cf7",
+    "blob:http://127.0.0.1:5282/513e560d-a3f1-48bf-8276-4bd2a17495cf",
+    "blob:http://127.0.0.1:5282/41a0e529-1b74-407b-8700-1d9df2acdb37",
+    "blob:http://127.0.0.1:5282/7b72f521-3867-44c9-8a70-a0cb339f94cc",
+    "blob:http://127.0.0.1:5282/4d81ecbe-0036-4582-b712-082510d7594b",
+    "blob:http://127.0.0.1:5282/93748582-e978-425b-a9a3-fa963c67e4a3",
+    "blob:http://127.0.0.1:5282/f21a48cc-7035-48ba-9901-acd9ddba2286",
     "https://cars.example/golf"
   ],
   "passed": true

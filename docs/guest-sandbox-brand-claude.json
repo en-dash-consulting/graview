@@ -1,10 +1,10 @@
 {
-  "at": "2026-11-11T07:39:35.836Z",
+  "at": "2026-12-19T10:25:48.206Z",
   "transport": "brand",
   "engine": "chromium",
   "policy": {
     "name": "claude",
-    "csp": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: data:; font-src 'self' data:; media-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data:; base-uri 'self'; object-src 'none'; frame-ancestors 'self' http://127.0.0.1:5892; form-action 'self'; webrtc 'block'",
+    "csp": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: data:; font-src 'self' data:; media-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data:; base-uri 'self'; object-src 'none'; frame-ancestors 'self' http://127.0.0.1:5282; form-action 'self'; webrtc 'block'",
     "sandbox": "allow-scripts allow-forms"
   },
   "claims": {
@@ -39,17 +39,17 @@
         "ownFaces": [
           "loaded"
         ],
-        "ownFont": "\"graview-view-1lnn0gm Own Face\", monospace",
-        "ownWidth": 118.046875,
-        "ownInlineWidth": 118.046875,
+        "ownFont": "\"graview-view-19zjbw1 Own Face\", monospace",
+        "ownWidth": 119.109375,
+        "ownInlineWidth": 119.109375,
         "ownFamilies": [
-          "graview-view-1lnn0gm Own Face"
+          "graview-view-19zjbw1 Own Face"
         ],
-        "hostOwnWidth": 211.234375,
-        "hostMonoWidth": 211.234375,
-        "ownSheet": "@layer graview-view {\n.mast { display: flex; align-items: center; gap: 12px; padding: 12px; }\n.mast h2 { margin: 0; font-family: var(--graview-font-display); border-radius: var(--graview-radius); border: 1px solid var(--graview-edge); padding: 4px 8px; }\n.mast .lent { color: rgb(1, 2, 3); font-family: monospace; }\n.mast .own { font-family: \"graview-view-1lnn0gm Own Face\", monospace; }\n.mast .big { font-family: \"graview-view-1lnn0gm Big Face\", monospace; }\n}",
-        "balooWidth": 144.546875,
-        "monoWidth": 144.546875,
+        "hostOwnWidth": 211.921875,
+        "hostMonoWidth": 211.921875,
+        "ownSheet": "@layer graview-view {\n.mast { display: flex; align-items: center; gap: 12px; padding: 12px; }\n.mast h2 { margin: 0; font-family: var(--graview-font-display); border-radius: var(--graview-radius); border: 1px solid var(--graview-edge); padding: 4px 8px; }\n.mast .lent { color: rgb(1, 2, 3); font-family: monospace; }\n.mast .own { font-family: \"graview-view-19zjbw1 Own Face\", monospace; }\n.mast .big { font-family: \"graview-view-19zjbw1 Big Face\", monospace; }\n}",
+        "balooWidth": 147.046875,
+        "monoWidth": 147.046875,
         "motion": "fade",
         "radiusSaid": "4px",
         "pushes": 2,
@@ -59,7 +59,7 @@
           "font": "Georgia, \"Times New Roman\", serif"
         },
         "marked": false,
-        "src": "blob:null/6fc36c6c-19a1-4f2e-bf4f-89c0fe988cef",
+        "src": "blob:null/113f610b-e0e3-446f-8d5f-03ca2371c670",
         "bytes": 192
       }
     },
@@ -84,7 +84,7 @@
     "the logo is handed as a blob: URL of the page itself, which the policy lets an image load from": {
       "ok": true,
       "detail": {
-        "src": "blob:null/6fc36c6c-19a1-4f2e-bf4f-89c0fe988cef"
+        "src": "blob:null/113f610b-e0e3-446f-8d5f-03ca2371c670"
       }
     },
     "the view is drawn with the app's stylesheet for every view, a sheet of the host's in the layer after the view's own: the heading takes its letter-spacing and its capitals, and the theme's padding wins where both say one": {
@@ -112,9 +112,9 @@
         "faces": [
           "loaded"
         ],
-        "font": "\"graview-view-1lnn0gm Own Face\", monospace",
-        "own": 118.046875,
-        "mono": 144.546875,
+        "font": "\"graview-view-19zjbw1 Own Face\", monospace",
+        "own": 119.109375,
+        "mono": 147.046875,
         "problems": []
       }
     },
@@ -128,12 +128,12 @@
     "the view's own face draws in the view alone: its style attribute naming it is drawn in it, while the host page's own text that names the same family is drawn as it was, in its fallback, and the page holds no face by the name the view wrote": {
       "ok": true,
       "detail": {
-        "inline": 118.046875,
-        "own": 118.046875,
-        "hostOwn": 211.234375,
-        "hostMono": 211.234375,
+        "inline": 119.109375,
+        "own": 119.109375,
+        "hostOwn": 211.921875,
+        "hostMono": 211.921875,
         "families": [
-          "graview-view-1lnn0gm Own Face"
+          "graview-view-19zjbw1 Own Face"
         ]
       }
     },
@@ -174,17 +174,17 @@
         "ownFaces": [
           "loaded"
         ],
-        "ownFont": "\"graview-view-1lnn0gm Own Face\", monospace",
-        "ownWidth": 113.609375,
-        "ownInlineWidth": 113.609375,
+        "ownFont": "\"graview-view-19zjbw1 Own Face\", monospace",
+        "ownWidth": 113.234375,
+        "ownInlineWidth": 113.234375,
         "ownFamilies": [
-          "graview-view-1lnn0gm Own Face"
+          "graview-view-19zjbw1 Own Face"
         ],
-        "hostOwnWidth": 211.234375,
-        "hostMonoWidth": 211.234375,
-        "ownSheet": "@layer graview-view {\n.mast { display: flex; align-items: center; gap: 12px; padding: 12px; }\n.mast h2 { margin: 0; font-family: var(--graview-font-display); border-radius: var(--graview-radius); border: 1px solid var(--graview-edge); padding: 4px 8px; }\n.mast .lent { color: rgb(1, 2, 3); font-family: monospace; }\n.mast .own { font-family: \"graview-view-1lnn0gm Own Face\", monospace; }\n.mast .big { font-family: \"graview-view-1lnn0gm Big Face\", monospace; }\n}",
-        "balooWidth": 126.484375,
-        "monoWidth": 139.109375,
+        "hostOwnWidth": 211.921875,
+        "hostMonoWidth": 211.921875,
+        "ownSheet": "@layer graview-view {\n.mast { display: flex; align-items: center; gap: 12px; padding: 12px; }\n.mast h2 { margin: 0; font-family: var(--graview-font-display); border-radius: var(--graview-radius); border: 1px solid var(--graview-edge); padding: 4px 8px; }\n.mast .lent { color: rgb(1, 2, 3); font-family: monospace; }\n.mast .own { font-family: \"graview-view-19zjbw1 Own Face\", monospace; }\n.mast .big { font-family: \"graview-view-19zjbw1 Big Face\", monospace; }\n}",
+        "balooWidth": 127.484375,
+        "monoWidth": 139.796875,
         "motion": null,
         "radiusSaid": "16px",
         "pushes": 4,
@@ -194,7 +194,7 @@
           "font": "\"Courier New\", Courier, monospace"
         },
         "marked": true,
-        "src": "blob:null/8080757c-614c-426b-be12-1425f2c2151c",
+        "src": "blob:null/0e3c518f-aab5-4881-83c0-d33909285f1a",
         "bytes": 136
       }
     },
@@ -239,7 +239,7 @@
     "the last logo's blob: URL is let go once the new one is drawn": {
       "ok": true,
       "detail": {
-        "url": "blob:null/6fc36c6c-19a1-4f2e-bf4f-89c0fe988cef"
+        "url": "blob:null/113f610b-e0e3-446f-8d5f-03ca2371c670"
       }
     },
     "nothing else was requested": {

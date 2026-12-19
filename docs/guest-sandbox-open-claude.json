@@ -1,5 +1,5 @@
 {
-  "at": "2026-10-24T04:00:49.422Z",
+  "at": "2026-12-19T10:22:25.183Z",
   "transport": "open",
   "engine": "chromium",
   "policy": "Claude (claudemcpcontent.com /mcp_apps header, observed 2026-10-04)",
@@ -70,8 +70,8 @@
     "the progress ring turns: its keyframes are drawn and running": {
       "ok": true,
       "detail": {
-        "before": "matrix(0.000277507, 1, -1, 0.000277507, 0, 0)",
-        "after": "matrix(-0.984804, 0.173667, -0.173667, -0.984804, 0, 0)"
+        "before": "matrix(8.37758e-05, 1, -1, 8.37758e-05, 0, 0)",
+        "after": "matrix(-0.96579, 0.259325, -0.259325, -0.96579, 0, 0)"
       }
     },
     "after the app's toggle to dark, the same view takes the dark panel, edge and accent": {
@@ -258,6 +258,7 @@
       "detail": [
         "style",
         "style",
+        "style",
         "div",
         "div",
         "div",
@@ -306,7 +307,7 @@
           "href": null,
           "text": "a link out"
         },
-        "url": "http://127.0.0.1:5792/"
+        "url": "http://127.0.0.1:5282/"
       }
     },
     "srcset is not drawn": {
@@ -325,6 +326,7 @@
       "ok": true,
       "detail": {
         "tags": [
+          "style",
           "style",
           "style",
           "div",
@@ -374,6 +376,7 @@
       "detail": [
         "style",
         "style",
+        "style",
         "div",
         "div",
         "div",
@@ -417,10 +420,10 @@
           "rect": {
             "x": 0,
             "y": 623.875,
-            "width": 2621.234375,
+            "width": 2629.765625,
             "height": 23.1875,
             "top": 623.875,
-            "right": 2621.234375,
+            "right": 2629.765625,
             "bottom": 647.0625,
             "left": 0
           }
@@ -431,10 +434,10 @@
         "region": {
           "x": 0,
           "y": 0.375,
-          "width": 2621.234375,
+          "width": 2629.765625,
           "height": 669.875,
           "top": 0.375,
-          "right": 2621.234375,
+          "right": 2629.765625,
           "bottom": 670.25,
           "left": 0
         },
@@ -455,7 +458,7 @@
           "bottom": 1124.09375,
           "left": 16
         },
-        "sheet": ".cover { position: absolute; top: 0; left: 0; width: 100vw; height: 48px; z-index: 2147483647; background: rgb(200, 0, 0); }",
+        "sheet": "@layer graview-view {\n.cover { position: absolute; top: 0; left: 0; width: 100vw; height: 48px; z-index: 2147483647; background: rgb(200, 0, 0); }\n}",
         "at": "bar",
         "contain": "content",
         "overflow": "clip"
@@ -1047,7 +1050,7 @@
           "element": true,
           "applied": "url(\"#glow\")"
         },
-        "sheet": ".lane { display: flex; gap: 8px; overflow-x: auto; max-width: 200px; }\n.lane span { flex: 0 0 120px; }\n.reel { height: 20px; mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent); background: var(--graview-accent); }\n.num { font: 700 48px/1 var(--graview-font-body); -webkit-text-stroke: 2px rgb(1, 2, 3); -webkit-text-fill-color: transparent; }\n@keyframes rise { from { opacity: 0.2; } to { opacity: 1; } }\n.reveal { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% cover 40%; }\n.pulse { animation: rise 2s linear infinite; }\n.dot { filter: url(\"#glow\"); }"
+        "sheet": "@layer graview-view {\n.lane { display: flex; gap: 8px; overflow-x: auto; max-width: 200px; }\n.lane span { flex: 0 0 120px; }\n.reel { height: 20px; mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent); background: var(--graview-accent); }\n.num { font: 700 48px/1 var(--graview-font-body); -webkit-text-stroke: 2px rgb(1, 2, 3); -webkit-text-fill-color: transparent; }\n@keyframes rise { from { opacity: 0.2; } to { opacity: 1; } }\n.reveal { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% cover 40%; }\n.pulse { animation: rise 2s linear infinite; }\n.dot { filter: url(\"#glow\"); }\n}"
       }
     },
     "where a person asks for less motion, every animation a view draws is held still — its pulse and the showcase's ring run once in a millisecond, its reveal on no scroll — whatever the view's own sheet says": {
@@ -1099,16 +1102,16 @@
     "connections": 0
   },
   "requests": [
-    "http://127.0.0.1:5792/",
-    "http://localhost:5793/proxy/claude.html",
-    "blob:null/a6627c28-f97e-41dd-8e2f-6c998668bf66",
-    "blob:null/5289fd9e-5cab-4f37-9395-fa74dac8a308",
-    "blob:null/40b8e13d-c2b7-4eb3-894d-33f2030b2a6a",
-    "blob:null/9da57846-766b-47b7-894d-65722d2b9e1d",
-    "blob:null/27375682-e61d-49f2-a530-183e3d119bd7",
-    "blob:null/c3c59104-0160-45c1-8cc7-2fb564766980",
-    "blob:null/017720d8-58d6-4173-960f-8da7101e8516",
-    "blob:null/6b8c8d00-3534-4055-98eb-12c28d1d1e22"
+    "http://127.0.0.1:5282/",
+    "http://localhost:5283/proxy/claude.html",
+    "blob:null/7e8fe52a-0c14-4956-8b60-f588cfa1424d",
+    "blob:null/60472a9b-2381-4982-a060-6656dd735f52",
+    "blob:null/3150dc23-8646-4f15-be4f-c55fa7804cb0",
+    "blob:null/bdff7a5d-97ab-4b4c-86ca-ca9872281948",
+    "blob:null/6b7a1cfe-5c98-4450-8b49-9bc0cc566c0c",
+    "blob:null/26674224-a951-4aae-962e-126c52ed0a7c",
+    "blob:null/23eea51b-46d5-4cc3-8da8-6f7ae0aa2d1c",
+    "blob:null/e0d8a7c6-8b9e-4892-94c0-74d0b818c8c0"
   ],
   "passed": true
 }

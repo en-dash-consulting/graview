@@ -1,5 +1,5 @@
 {
-  "at": "2026-10-24T04:02:41.305Z",
+  "at": "2026-12-19T10:24:55.589Z",
   "transport": "plain",
   "engine": "webkit",
   "claims": {
@@ -66,12 +66,37 @@
         "started": false
       }
     },
+    "two views handed the app's one shared script run it before their own, and draw with what it declares": {
+      "ok": true,
+      "detail": {
+        "titles": [
+          "AI strategy sprint",
+          "Copernicus build",
+          "Team coaching"
+        ],
+        "count": "3 offers, from one script"
+      }
+    },
+    "a shared script that says import is refused before the view runs, and the refusal names the shared script": {
+      "ok": true,
+      "detail": {
+        "failure": {
+          "reason": "source",
+          "detail": "The app's shared view script says import: a view loads nothing, so the word may not appear in it at all, even in a string or a comment."
+        },
+        "started": false
+      }
+    },
     "no other view failed": {
       "ok": true,
       "detail": {
         "loader": {
           "reason": "source",
           "detail": "It says import: a view loads nothing, so the word may not appear in it at all, even in a string or a comment."
+        },
+        "sharedLoader": {
+          "reason": "source",
+          "detail": "The app's shared view script says import: a view loads nothing, so the word may not appear in it at all, even in a string or a comment."
         }
       }
     },

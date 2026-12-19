@@ -1,5 +1,5 @@
 {
-  "at": "2026-11-10T19:52:27.357Z",
+  "at": "2026-12-19T10:26:12.506Z",
   "transport": "pictures",
   "engine": "chromium",
   "claims": {
@@ -61,259 +61,43 @@
       "ok": true,
       "detail": [
         {
-          "path": "/graview/files/face-0.png",
+          "path": "/graview/files/portrait-0.png",
           "signed": true
         },
         {
-          "path": "/graview/files/face-1.png",
+          "path": "/graview/files/portrait-1.png",
           "signed": true
         },
         {
-          "path": "/graview/files/face-2.png",
+          "path": "/graview/files/portrait-2.png",
           "signed": true
         },
         {
-          "path": "/graview/files/face-3.png",
+          "path": "/graview/files/portrait-3.png",
           "signed": true
         },
         {
-          "path": "/graview/files/face-6.png",
+          "path": "/graview/files/portrait-4.png",
           "signed": true
         },
         {
-          "path": "/graview/files/face-4.png",
+          "path": "/graview/files/portrait-5.png",
           "signed": true
         },
         {
-          "path": "/graview/files/face-5.png",
+          "path": "/graview/files/portrait-6.png",
           "signed": true
         },
         {
-          "path": "/graview/files/face-7.png",
+          "path": "/graview/files/portrait-7.png",
           "signed": true
         },
         {
-          "path": "/graview/files/face-8.png",
+          "path": "/graview/files/portrait-8.png",
           "signed": true
         },
         {
-          "path": "/graview/files/face-9.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-10.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-11.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-12.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-13.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-14.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-15.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-16.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-17.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-18.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-19.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-20.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-21.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-22.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-23.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-24.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-25.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-26.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-27.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-28.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-29.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-30.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-31.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-32.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-33.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-34.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-35.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-36.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-37.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-38.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-39.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-40.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-41.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-42.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-43.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-44.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-45.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-46.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-47.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-48.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-49.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-50.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-51.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-52.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-53.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-54.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-55.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-56.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-57.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-58.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-59.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-60.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-61.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-62.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-63.png",
+          "path": "/graview/files/portrait-9.png",
           "signed": true
         }
       ]
@@ -322,11 +106,11 @@
       "ok": true,
       "detail": [
         {
-          "url": "http://127.0.0.1:5992/graview/files/porch-3f9a.png",
+          "url": "http://127.0.0.1:5282/graview/files/porch-3f9a.png",
           "type": "fetch"
         },
         {
-          "url": "http://127.0.0.1:5992/graview/files/step-77c1.png",
+          "url": "http://127.0.0.1:5282/graview/files/step-77c1.png",
           "type": "fetch"
         }
       ]
@@ -335,11 +119,11 @@
       "ok": true,
       "detail": [
         {
-          "url": "http://127.0.0.1:5992/graview/files/porch-3f9a.png",
+          "url": "http://127.0.0.1:5282/graview/files/porch-3f9a.png",
           "type": "fetch"
         },
         {
-          "url": "http://127.0.0.1:5992/graview/files/step-77c1.png",
+          "url": "http://127.0.0.1:5282/graview/files/step-77c1.png",
           "type": "fetch"
         }
       ]
@@ -384,259 +168,43 @@
       "ok": true,
       "detail": [
         {
-          "path": "/graview/files/face-0.png",
+          "path": "/graview/files/portrait-0.png",
           "signed": true
         },
         {
-          "path": "/graview/files/face-1.png",
+          "path": "/graview/files/portrait-1.png",
           "signed": true
         },
         {
-          "path": "/graview/files/face-2.png",
+          "path": "/graview/files/portrait-2.png",
           "signed": true
         },
         {
-          "path": "/graview/files/face-3.png",
+          "path": "/graview/files/portrait-3.png",
           "signed": true
         },
         {
-          "path": "/graview/files/face-6.png",
+          "path": "/graview/files/portrait-4.png",
           "signed": true
         },
         {
-          "path": "/graview/files/face-4.png",
+          "path": "/graview/files/portrait-5.png",
           "signed": true
         },
         {
-          "path": "/graview/files/face-5.png",
+          "path": "/graview/files/portrait-6.png",
           "signed": true
         },
         {
-          "path": "/graview/files/face-7.png",
+          "path": "/graview/files/portrait-7.png",
           "signed": true
         },
         {
-          "path": "/graview/files/face-8.png",
+          "path": "/graview/files/portrait-8.png",
           "signed": true
         },
         {
-          "path": "/graview/files/face-9.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-10.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-11.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-12.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-13.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-14.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-15.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-16.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-17.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-18.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-19.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-20.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-21.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-22.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-23.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-24.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-25.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-26.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-27.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-28.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-29.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-30.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-31.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-32.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-33.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-34.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-35.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-36.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-37.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-38.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-39.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-40.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-41.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-42.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-43.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-44.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-45.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-46.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-47.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-48.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-49.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-50.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-51.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-52.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-53.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-54.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-55.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-56.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-57.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-58.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-59.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-60.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-61.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-62.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-63.png",
+          "path": "/graview/files/portrait-9.png",
           "signed": true
         }
       ]
@@ -645,11 +213,11 @@
       "ok": true,
       "detail": [
         {
-          "url": "http://127.0.0.1:5992/a/jobs/graview/files/porch-3f9a.png",
+          "url": "http://127.0.0.1:5282/a/jobs/graview/files/porch-3f9a.png",
           "type": "fetch"
         },
         {
-          "url": "http://127.0.0.1:5992/a/jobs/graview/files/step-77c1.png",
+          "url": "http://127.0.0.1:5282/a/jobs/graview/files/step-77c1.png",
           "type": "fetch"
         }
       ]
@@ -666,269 +234,53 @@
       "detail": {
         "asked": [
           {
-            "path": "/graview/files/face-0.png",
+            "path": "/graview/files/portrait-0.png",
             "signed": true
           },
           {
-            "path": "/graview/files/face-1.png",
+            "path": "/graview/files/portrait-1.png",
             "signed": true
           },
           {
-            "path": "/graview/files/face-2.png",
+            "path": "/graview/files/portrait-2.png",
             "signed": true
           },
           {
-            "path": "/graview/files/face-3.png",
+            "path": "/graview/files/portrait-3.png",
             "signed": true
           },
           {
-            "path": "/graview/files/face-6.png",
+            "path": "/graview/files/portrait-4.png",
             "signed": true
           },
           {
-            "path": "/graview/files/face-4.png",
+            "path": "/graview/files/portrait-5.png",
             "signed": true
           },
           {
-            "path": "/graview/files/face-5.png",
+            "path": "/graview/files/portrait-6.png",
             "signed": true
           },
           {
-            "path": "/graview/files/face-7.png",
+            "path": "/graview/files/portrait-7.png",
             "signed": true
           },
           {
-            "path": "/graview/files/face-8.png",
+            "path": "/graview/files/portrait-8.png",
             "signed": true
           },
           {
-            "path": "/graview/files/face-9.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-10.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-11.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-12.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-13.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-14.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-15.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-16.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-17.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-18.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-19.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-20.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-21.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-22.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-23.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-24.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-25.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-26.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-27.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-28.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-29.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-30.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-31.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-32.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-33.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-34.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-35.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-36.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-37.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-38.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-39.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-40.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-41.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-42.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-43.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-44.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-45.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-46.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-47.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-48.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-49.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-50.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-51.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-52.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-53.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-54.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-55.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-56.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-57.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-58.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-59.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-60.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-61.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-62.png",
-            "signed": true
-          },
-          {
-            "path": "/graview/files/face-63.png",
+            "path": "/graview/files/portrait-9.png",
             "signed": true
           }
         ],
         "requests": [
           {
-            "url": "http://127.0.0.1:5992/a/jobs/graview/files/porch-3f9a.png",
+            "url": "http://127.0.0.1:5282/a/jobs/graview/files/porch-3f9a.png",
             "type": "fetch"
           },
           {
-            "url": "http://127.0.0.1:5992/a/jobs/graview/files/step-77c1.png",
+            "url": "http://127.0.0.1:5282/a/jobs/graview/files/step-77c1.png",
             "type": "fetch"
           }
         ]
@@ -953,13 +305,13 @@
             }
           ],
           "papers": [
-            "/a/jobs/graview/files/quote-9e4f.pdf"
+            "/a/jobs/graview/files/quote-9e4f.pdf?download=1"
           ]
         },
         "requests": [
-          "http://127.0.0.1:5992/a/jobs/graview/files/porch-3f9a.png",
-          "http://127.0.0.1:5992/a/jobs/graview/files/step-77c1.png",
-          "http://127.0.0.1:5992/a/jobs/graview/files/plan-02bd.svg"
+          "http://127.0.0.1:5282/a/jobs/graview/files/porch-3f9a.png",
+          "http://127.0.0.1:5282/a/jobs/graview/files/step-77c1.png",
+          "http://127.0.0.1:5282/a/jobs/graview/files/plan-02bd.svg"
         ]
       }
     },
@@ -979,10 +331,29 @@
         "preload": "metadata",
         "label": "The porch, panned, a 1-second video",
         "duration": 1,
+        "read": {
+          "duration": "1",
+          "readyState": 4,
+          "networkState": 1,
+          "error": null,
+          "webm": "probably"
+        },
         "wide": 320,
         "said": "porch.webm 1",
         "videos": 0,
-        "named": 0
+        "named": 0,
+        "asked": [
+          {
+            "path": "/graview/files/clip-5d0a.webm",
+            "signed": true,
+            "range": "bytes=0-"
+          },
+          {
+            "path": "/graview/files/clip-5d0a.webm",
+            "signed": true,
+            "range": "bytes=0-"
+          }
+        ]
       }
     },
     "the view is handed the clip's facts, never its path, and its own drawing holds no <video>": {
@@ -997,259 +368,43 @@
       "ok": true,
       "detail": [
         {
-          "path": "/graview/files/face-0.png",
+          "path": "/graview/files/portrait-0.png",
           "signed": true
         },
         {
-          "path": "/graview/files/face-1.png",
+          "path": "/graview/files/portrait-1.png",
           "signed": true
         },
         {
-          "path": "/graview/files/face-2.png",
+          "path": "/graview/files/portrait-2.png",
           "signed": true
         },
         {
-          "path": "/graview/files/face-3.png",
+          "path": "/graview/files/portrait-3.png",
           "signed": true
         },
         {
-          "path": "/graview/files/face-6.png",
+          "path": "/graview/files/portrait-4.png",
           "signed": true
         },
         {
-          "path": "/graview/files/face-4.png",
+          "path": "/graview/files/portrait-5.png",
           "signed": true
         },
         {
-          "path": "/graview/files/face-5.png",
+          "path": "/graview/files/portrait-6.png",
           "signed": true
         },
         {
-          "path": "/graview/files/face-7.png",
+          "path": "/graview/files/portrait-7.png",
           "signed": true
         },
         {
-          "path": "/graview/files/face-8.png",
+          "path": "/graview/files/portrait-8.png",
           "signed": true
         },
         {
-          "path": "/graview/files/face-9.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-10.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-11.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-12.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-13.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-14.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-15.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-16.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-17.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-18.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-19.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-20.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-21.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-22.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-23.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-24.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-25.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-26.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-27.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-28.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-29.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-30.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-31.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-32.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-33.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-34.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-35.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-36.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-37.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-38.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-39.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-40.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-41.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-42.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-43.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-44.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-45.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-46.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-47.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-48.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-49.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-50.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-51.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-52.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-53.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-54.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-55.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-56.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-57.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-58.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-59.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-60.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-61.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-62.png",
-          "signed": true
-        },
-        {
-          "path": "/graview/files/face-63.png",
+          "path": "/graview/files/portrait-9.png",
           "signed": true
         }
       ]
@@ -1275,7 +430,7 @@
         ],
         "still": false,
         "paused": false,
-        "time": 0.062986,
+        "time": 0.073947,
         "said": null
       }
     },
@@ -1284,7 +439,7 @@
       "detail": {
         "playing": true,
         "paused": false,
-        "time": 0.06398,
+        "time": 0.075045,
         "after": 0
       }
     },
@@ -1390,6 +545,82 @@
       "detail": {
         "asked": 64,
         "distinct": 64
+      }
+    },
+    "at its first draw, a view of 96 full-size portraits fetches only those within a screen of sight": {
+      "ok": true,
+      "detail": {
+        "fetched": 4,
+        "aSecondLater": 4,
+        "atFirst": {
+          "region": {
+            "x": 60,
+            "y": 217.15625,
+            "width": 1160,
+            "height": 35724,
+            "top": 217.15625,
+            "right": 1220,
+            "bottom": 35941.15625,
+            "left": 60
+          },
+          "image": {
+            "x": 72,
+            "y": 229.15625,
+            "width": 640,
+            "height": 360,
+            "top": 229.15625,
+            "right": 712,
+            "bottom": 589.15625,
+            "left": 72
+          },
+          "src": "blob:http://127.0.0.1:5282/ca1f6860-d7f2",
+          "scrollY": 0
+        }
+      }
+    },
+    "scrolled from the first to the last, every one of the 96 portraits is drawn, from an address the host made": {
+      "ok": true,
+      "detail": {
+        "drawn": 96,
+        "missing": [],
+        "addresses": [
+          "blob"
+        ],
+        "swapped": []
+      }
+    },
+    "the view never holds more portraits at once than its 12,000,000 bytes take, ten at 1,125,000": {
+      "ok": true,
+      "detail": {
+        "most": 7
+      }
+    },
+    "none of the 96 is said to wait for room or to be left out, and the view did not fail": {
+      "ok": true,
+      "detail": {
+        "failures": [],
+        "problems": []
+      }
+    },
+    "each portrait was fetched with the reader's session, as it came into sight": {
+      "ok": true,
+      "detail": {
+        "fetched": 96,
+        "distinct": 96
+      }
+    },
+    "a frame view over its pictures budget says each picture it left out, by the code pictures-over-budget: 86 of 96": {
+      "ok": true,
+      "detail": {
+        "over": 86,
+        "said": 86,
+        "failures": []
+      }
+    },
+    "the frame's host fetched only the ten pictures its budget takes": {
+      "ok": true,
+      "detail": {
+        "fetched": 10
       }
     }
   },

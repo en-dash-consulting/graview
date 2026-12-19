@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-19T08:37:35.161Z",
+  "at": "2026-12-19T10:21:47.592Z",
   "transport": "worker",
   "engine": "webkit",
   "policy": {
@@ -422,30 +422,30 @@
     "a guest that spins after ready is stopped as silent within limits.silentMs (1500 ms) and one interval of it": {
       "ok": true,
       "detail": {
-        "spun": 1493,
+        "spun": 1495,
         "failedAt": {
-          "builder": 834,
-          "spinner": 1623
+          "builder": 870,
+          "spinner": 1624
         },
         "drewAt": {
-          "spinner": 130
+          "spinner": 129
         },
         "pulse": {
-          "last": 5035,
-          "longest": 165,
+          "last": 5065,
+          "longest": 153,
           "ticks": 35,
           "gaps": [
             [
               872,
-              165
+              153
             ]
           ]
         },
         "spinnerStopped": true,
         "busyRunning": true,
         "building": {
-          "last": 5035,
-          "longest": 97,
+          "last": 5065,
+          "longest": 90,
           "ticks": 10
         },
         "builderStopped": true
@@ -454,20 +454,20 @@
     "the widget's page kept its own timer while a guest spun, never more than 250 ms between 50 ms ticks at the reference's pace": {
       "ok": true,
       "detail": {
-        "last": 5035,
-        "longest": 165,
+        "last": 5065,
+        "longest": 153,
         "ticks": 35,
         "gaps": [
           [
             872,
-            165
+            153
           ]
         ],
-        "bound": 780,
+        "bound": 790,
         "machine": {
-          "ms": 290,
+          "ms": 294,
           "reference": 93,
-          "factor": 3.12
+          "factor": 3.16
         }
       }
     },
@@ -497,8 +497,8 @@
           ]
         ],
         "building": {
-          "last": 5035,
-          "longest": 97,
+          "last": 5065,
+          "longest": 90,
           "ticks": 10
         },
         "stopped": true
@@ -669,9 +669,9 @@
   },
   "pageErrors": [],
   "machine": {
-    "ms": 290,
+    "ms": 294,
     "reference": 93,
-    "factor": 3.12
+    "factor": 3.16
   },
   "findings": {
     "moduleBlobWorker": "ran"

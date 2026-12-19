@@ -1,5 +1,5 @@
 {
-  "at": "2026-11-10T19:21:16.651Z",
+  "at": "2026-12-19T10:22:19.849Z",
   "transport": "open",
   "engine": "firefox",
   "policy": "the app's own page, with no content security policy",
@@ -10,7 +10,7 @@
         "cards": 2,
         "bars": 4,
         "grid": "grid",
-        "columns": 17,
+        "columns": 15,
         "cardBackground": "rgb(255, 255, 255)",
         "cardBorder": "rgba(24, 33, 58, 0.12)",
         "panel": "rgb(255, 255, 255)",
@@ -31,7 +31,7 @@
         "cards": 2,
         "bars": 4,
         "grid": "grid",
-        "columns": 17,
+        "columns": 15,
         "cardBackground": "rgb(255, 255, 255)",
         "cardBorder": "rgba(24, 33, 58, 0.12)",
         "panel": "rgb(255, 255, 255)",
@@ -52,7 +52,7 @@
         "cards": 2,
         "bars": 4,
         "grid": "grid",
-        "columns": 17,
+        "columns": 15,
         "cardBackground": "rgb(255, 255, 255)",
         "cardBorder": "rgba(24, 33, 58, 0.12)",
         "panel": "rgb(255, 255, 255)",
@@ -70,8 +70,8 @@
     "the progress ring turns: its keyframes are drawn and running": {
       "ok": true,
       "detail": {
-        "before": "matrix(-0.675668, 0.737206, -0.737206, -0.675668, 0, 0)",
-        "after": "matrix(-0.887148, -0.461485, 0.461485, -0.887148, 0, 0)"
+        "before": "matrix(-0.173648, 0.984808, -0.984808, -0.173648, 0, 0)",
+        "after": "matrix(-0.996037, 0.0889416, -0.0889416, -0.996037, 0, 0)"
       }
     },
     "after the app's toggle to dark, the same view takes the dark panel, edge and accent": {
@@ -81,7 +81,7 @@
           "cards": 2,
           "bars": 4,
           "grid": "grid",
-          "columns": 17,
+          "columns": 15,
           "cardBackground": "rgb(255, 255, 255)",
           "cardBorder": "rgba(24, 33, 58, 0.12)",
           "panel": "rgb(255, 255, 255)",
@@ -99,7 +99,7 @@
           "cards": 2,
           "bars": 4,
           "grid": "grid",
-          "columns": 17,
+          "columns": 15,
           "cardBackground": "rgba(19, 27, 52, 0.96)",
           "cardBorder": "rgba(164, 178, 222, 0.18)",
           "panel": "rgba(19, 27, 52, 0.96)",
@@ -307,7 +307,7 @@
           "href": null,
           "text": "a link out"
         },
-        "url": "http://127.0.0.1:5992/"
+        "url": "http://127.0.0.1:5282/"
       }
     },
     "srcset is not drawn": {
@@ -420,10 +420,10 @@
           "rect": {
             "x": 0,
             "y": 633.5,
-            "width": 2632,
+            "width": 2424.800048828125,
             "height": 23.199996948242188,
             "top": 633.5,
-            "right": 2632,
+            "right": 2424.800048828125,
             "bottom": 656.6999969482422,
             "left": 0
           }
@@ -434,10 +434,10 @@
         "region": {
           "x": 0,
           "y": 0.3000030517578125,
-          "width": 2632,
+          "width": 2424.800048828125,
           "height": 679.5999755859375,
           "top": 0.3000030517578125,
-          "right": 2632,
+          "right": 2424.800048828125,
           "bottom": 679.8999786376953,
           "left": 0
         },
@@ -450,12 +450,12 @@
       "detail": {
         "cover": {
           "x": 16,
-          "y": 1085.75,
+          "y": 1082.300048828125,
           "width": 1000,
           "height": 48,
-          "top": 1085.75,
+          "top": 1082.300048828125,
           "right": 1016,
-          "bottom": 1133.75,
+          "bottom": 1130.300048828125,
           "left": 16
         },
         "sheet": "@layer graview-view {\n.cover { position: absolute; top: 0; left: 0; width: 100vw; height: 48px; z-index: 2147483647; background: rgb(200, 0, 0); }\n}",
@@ -1088,7 +1088,7 @@
           "opener": true,
           "referrer": ""
         },
-        "url": "http://127.0.0.1:5992/"
+        "url": "http://127.0.0.1:5282/"
       }
     },
     "the same view run headless refuses the same two links and says each — no address it was handed, a scheme no link takes — and nothing else": {
@@ -1250,7 +1250,7 @@
     "connections": 0
   },
   "requests": [
-    "http://127.0.0.1:5992/",
+    "http://127.0.0.1:5282/",
     "https://cars.example/golf"
   ],
   "passed": true

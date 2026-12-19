@@ -1,5 +1,5 @@
 {
-  "at": "2026-11-10T19:23:02.009Z",
+  "at": "2026-12-19T10:27:54.630Z",
   "transport": "gestures",
   "engine": "webkit",
   "claims": {
@@ -123,7 +123,7 @@
             227.76
           ],
           "heard": "wheel",
-          "scrolled": 245,
+          "scrolled": 14,
           "zoom": 1
         }
       }
@@ -168,7 +168,7 @@
             500
           ],
           "heard": "none",
-          "scrolled": 245,
+          "scrolled": 14,
           "zoom": 1
         },
         "said": [

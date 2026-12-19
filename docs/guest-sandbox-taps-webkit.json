@@ -1,5 +1,5 @@
 {
-  "at": "2026-11-10T19:23:12.516Z",
+  "at": "2026-12-19T10:28:30.605Z",
   "transport": "taps",
   "engine": "webkit",
   "claims": {
@@ -20,6 +20,30 @@
     "on a desk, Enter on a threat card opens the threat's page": {
       "ok": true,
       "detail": "/threats/threat%3Aphishing"
+    },
+    "on a desk, a right-click on a threat card in the worker view — on a badge inside it — opens the menu about that threat: headed with its name, its acts offered, and the page not left": {
+      "ok": true,
+      "detail": {
+        "threatName": "Invoice phishing",
+        "title": "Invoice phishing",
+        "acts": [
+          "Acknowledge",
+          "Change the threat …",
+          "Archive the threat",
+          "Leave this one alone",
+          "Merge into another threat …",
+          "Remove the threat"
+        ],
+        "path": "/"
+      }
+    },
+    "on a desk, a right-click on the worker view's own ground, on no card, opens the menu about the place, not about a threat": {
+      "ok": true,
+      "detail": {
+        "title": "Triage",
+        "acts": [],
+        "path": "/"
+      }
     },
     "a <span role=\"button\" data-act> is a press the host made: a button to assistive technology, reached by the keyboard, drawn with a pointer and no double-tap zoom": {
       "ok": true,
@@ -175,7 +199,7 @@
       "ok": true,
       "detail": {
         "stayed": "/",
-        "opened": "http://127.0.0.1:5992/?at=%2Fthreats%2Fthreat%253Aphishing",
+        "opened": "http://127.0.0.1:5282/?at=%2Fthreats%2Fthreat%253Aphishing",
         "href": "/?at=%2Fthreats%2Fthreat%253Aphishing",
         "landedThere": "/threats/threat%3Aphishing"
       }
@@ -208,7 +232,7 @@
           "ring": {
             "left": 60,
             "top": 121,
-            "right": 191.98025512695312,
+            "right": 193.46875,
             "bottom": 140
           },
           "region": {
@@ -232,7 +256,7 @@
           "ring": {
             "left": 60,
             "top": 144,
-            "right": 249.57843017578125,
+            "right": 250.5078125,
             "bottom": 163
           },
           "region": {
@@ -268,6 +292,23 @@
     "on a phone, a tap on a badge inside the card opens the threat's page too: the press is the card's, from whatever inside it the finger lands on": {
       "ok": true,
       "detail": "/threats/threat%3Aphishing"
+    },
+    "on a phone, a long press on a threat card in the worker view opens the menu about that threat, and opens nothing": {
+      "ok": true,
+      "detail": {
+        "how": "pointer events",
+        "heldName": "Invoice phishing",
+        "title": "Invoice phishing",
+        "acts": [
+          "Acknowledge",
+          "Change the threat …",
+          "Archive the threat",
+          "Leave this one alone",
+          "Merge into another threat …",
+          "Remove the threat"
+        ],
+        "path": "/"
+      }
     },
     "on a phone, a tap on the view's own toggle inside the card toggles it and opens nothing": {
       "ok": true,
