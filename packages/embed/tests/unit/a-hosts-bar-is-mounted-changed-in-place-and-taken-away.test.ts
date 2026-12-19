@@ -40,3 +40,20 @@ it("leaves the element empty and nothing in the page's head once it is destroyed
   bar = null;
   expect(at.innerHTML).toBe("");
 });
+
+it("takes a change that arrives after it is gone as nothing to do", () => {
+  act(() => void (bar = mountHostBar(at, { name: "Workspaces" })));
+  act(() => bar!.destroy());
+  expect(() => bar!.set({ name: "Late" })).not.toThrow();
+  expect(at.innerHTML).toBe("");
+});
+
+it("keeps the keyboard in the search when the page says what it was searched for", () => {
+  const search = { label: "Search", onSearch: () => undefined };
+  act(() => void (bar = mountHostBar(at, { name: "Workspaces", search })));
+  const box = at.querySelector<HTMLInputElement>("input[type=search]")!;
+  box.focus();
+  act(() => bar!.set({ search: { ...search, words: "kitchen" } }));
+  expect(box.isConnected && document.activeElement === box).toBe(true);
+  expect(box.value).toBe("kitchen");
+});

@@ -11,4 +11,4 @@ A host's own pages, outside any app, can wear the bar an app wears. `mountHostBa
 
 The Graverse page takes `bar`: handed the place at its top, the host draws its bar there in place of the page's own head and indicator. Given none, the page is as it was.
 
-Compatibility: additive for a host. `@graview/primitives/host-bar` and `@graview/embed/host-bar` are new entries; `BarNotifications` is exported beside `BarMenu`; `AppBar` takes `placesLabel`, and `BarPlaceGroup` gains `"tabs"`. The Graverse page's rule that gives its buttons and inputs their type weighs less (`.gv :where(button,input)`), so a host's own control in `controls` keeps the rules its own class gives it.
+Compatibility: additive for a host. `@graview/primitives/host-bar` and `@graview/embed/host-bar` are new entries; `BarNotifications` is exported beside `BarMenu`; `AppBar` takes `placesLabel`, and `BarPlaceGroup` gains `"tabs"`.

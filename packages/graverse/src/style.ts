@@ -1,3 +1,5 @@
+import { LOCAL_LAYERS } from "@graview/core";
+
 /*
  * THE GRAVERSE'S LOOK: a dark ground, light where things are, words only
  * where they help. One stylesheet, put in the page once.
@@ -8,7 +10,7 @@ export const STYLE = `
 position:fixed;inset:0;overflow:hidden;color:var(--gv-ink);font:400 0.875rem/1.5 var(--gv-sans);color-scheme:dark;
 background:radial-gradient(120% 90% at 55% 40%,#0d111d 0%,#070910 55%,#030408 100%)}
 .gv *{box-sizing:border-box}
-.gv :where(button,input){font:inherit;color:inherit}
+.gv button:where(:not(.gv-bar *)),.gv input:where(:not(.gv-bar *)){font:inherit;color:inherit}
 .gv :focus-visible{outline:2px solid #9fb4ff;outline-offset:2px}
 .gv .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .gv-stage{position:absolute;inset:0}
@@ -39,8 +41,9 @@ span.gv-person{cursor:default}
 .gv-top{position:absolute;top:calc(18px + var(--gv-barred,0px));left:24px;right:104px;display:flex;align-items:baseline;gap:20px;pointer-events:none;min-width:0}
 .gv-mark{font:300 0.9375rem/1 var(--gv-sans);letter-spacing:.34em;text-transform:uppercase;margin:0;white-space:nowrap}
 /* Under a host's bar, an app bar's height: the rest of the page stands that much lower. */
-.gv-bar{position:absolute;inset:0 0 auto;z-index:1;height:48px;background:#0b0e18}
+.gv-bar{position:absolute;inset:0 0 auto;z-index:${LOCAL_LAYERS.raised};height:48px;background:#0b0e18}
 .gv.barred{--gv-barred:48px}
+.gv-bar .gv-mark{padding:17px 24px}
 .gv-crumbs{display:flex;gap:8px;align-items:baseline;pointer-events:auto;color:var(--gv-dim);min-width:0;overflow:hidden}
 .gv-crumbs ol{display:flex;gap:8px;list-style:none;margin:0;padding:0;min-width:0}
 .gv-crumbs li{display:flex;gap:8px;min-width:0}

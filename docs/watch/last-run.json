@@ -1,138 +1,139 @@
 {
-  "at": "2026-12-19T09:50:02.244Z",
+  "at": "2026-12-01T05:16:46.988Z",
   "run": {
-    "wall": 72,
-    "harnessTime": 72,
-    "workers": 1,
+    "wall": 34,
+    "harnessTime": 21,
+    "workers": 2,
     "quick": true,
     "servers": [],
     "slowest": [
       {
-        "name": "quiet.chromium-rest",
-        "wall": 72,
-        "cpu": 40.2,
+        "name": "graverse",
+        "wall": 17,
+        "cpu": 10.9,
         "serverStartup": 0,
-        "fixedWaits": 4930,
-        "settledWaits": 26555
+        "fixedWaits": 2100,
+        "settledWaits": 0
+      },
+      {
+        "name": "hub",
+        "wall": 4,
+        "cpu": 4.1,
+        "serverStartup": 0,
+        "fixedWaits": 0,
+        "settledWaits": 0
       }
     ]
   },
   "results": [
     {
-      "name": "quiet.chromium-rest",
-      "file": "verify-chrome-quiet.mjs",
+      "name": "hub",
+      "file": "verify-hub.mjs",
       "code": 0,
-      "took": 72,
-      "began": "2026-12-19T09:48:49.996Z",
+      "took": 4,
+      "began": "2026-12-01T05:16:13.171Z",
       "verdict": "held",
       "timing": {
-        "wall": 72,
-        "cpu": 40.2,
+        "wall": 4,
+        "cpu": 4.1,
         "serverStartup": 0,
         "servers": [],
-        "beforeFirstBrowser": 386,
+        "beforeFirstBrowser": 728,
         "browsers": 1,
-        "browserLaunch": 106,
-        "fixedWaits": 4930,
-        "fixedWaitCount": 31,
+        "browserLaunch": 97,
+        "fixedWaits": 0,
+        "fixedWaitCount": 0,
+        "fixedWaitSites": [],
+        "settledWaits": 0,
+        "settledWaitCount": 0,
+        "settledWaitSites": [],
+        "worker": 0
+      }
+    },
+    {
+      "name": "graverse",
+      "file": "verify-graverse.mjs",
+      "code": 1,
+      "took": 17,
+      "began": "2026-12-01T05:16:30.133Z",
+      "verdict": "failed",
+      "timing": {
+        "wall": 17,
+        "cpu": 10.9,
+        "serverStartup": 0,
+        "servers": [],
+        "beforeFirstBrowser": 2588,
+        "browsers": 1,
+        "browserLaunch": 103,
+        "fixedWaits": 2100,
+        "fixedWaitCount": 11,
         "fixedWaitSites": [
           {
-            "at": "lib/host-bar-page.mjs:90",
-            "ms": 800,
-            "count": 2
+            "at": "verify-graverse.mjs:153",
+            "ms": 1200,
+            "count": 8
           },
           {
-            "at": "verify-chrome-quiet.mjs:2112",
-            "ms": 600,
-            "count": 4
+            "at": "verify-graverse.mjs:381",
+            "ms": 500,
+            "count": 1
           },
           {
-            "at": "verify-chrome-quiet.mjs:2115",
-            "ms": 600,
-            "count": 4
-          },
-          {
-            "at": "verify-chrome-quiet.mjs:2118",
-            "ms": 600,
-            "count": 4
-          },
-          {
-            "at": "verify-chrome-quiet.mjs:2126",
-            "ms": 600,
-            "count": 4
-          },
-          {
-            "at": "verify-chrome-quiet.mjs:2057",
-            "ms": 480,
-            "count": 4
-          },
-          {
-            "at": "lib/arranging-line.mjs:148",
-            "ms": 450,
-            "count": 3
-          },
-          {
-            "at": "lib/arranging-line.mjs:134",
+            "at": "verify-graverse.mjs:253",
             "ms": 300,
-            "count": 3
+            "count": 1
           },
           {
-            "at": "verify-chrome-quiet.mjs:2134",
-            "ms": 300,
-            "count": 2
-          },
-          {
-            "at": "verify-chrome-quiet.mjs:2246",
-            "ms": 200,
+            "at": "verify-graverse.mjs:304",
+            "ms": 100,
             "count": 1
           }
         ],
-        "settledWaits": 26555,
-        "settledWaitCount": 66,
-        "settledWaitSites": [
+        "settledWaits": 0,
+        "settledWaitCount": 0,
+        "settledWaitSites": [],
+        "worker": 0,
+        "look": "second"
+      },
+      "firstTiming": {
+        "wall": 17,
+        "cpu": 10.7,
+        "serverStartup": 0,
+        "servers": [],
+        "beforeFirstBrowser": 2653,
+        "browsers": 1,
+        "browserLaunch": 94,
+        "fixedWaits": 2100,
+        "fixedWaitCount": 11,
+        "fixedWaitSites": [
           {
-            "at": "verify-chrome-quiet.mjs:510",
-            "ms": 16524,
-            "count": 50
+            "at": "verify-graverse.mjs:153",
+            "ms": 1200,
+            "count": 8
           },
           {
-            "at": "verify-chrome-quiet.mjs:2647",
-            "ms": 1949,
-            "count": 2
+            "at": "verify-graverse.mjs:381",
+            "ms": 500,
+            "count": 1
           },
           {
-            "at": "verify-chrome-quiet.mjs:2015",
-            "ms": 1667,
-            "count": 2
+            "at": "verify-graverse.mjs:253",
+            "ms": 300,
+            "count": 1
           },
           {
-            "at": "verify-chrome-quiet.mjs:2012",
-            "ms": 1647,
-            "count": 2
-          },
-          {
-            "at": "verify-chrome-quiet.mjs:2034",
-            "ms": 1572,
-            "count": 2
-          },
-          {
-            "at": "verify-chrome-quiet.mjs:2019",
-            "ms": 1568,
-            "count": 2
-          },
-          {
-            "at": "verify-chrome-quiet.mjs:2141",
-            "ms": 1207,
-            "count": 4
-          },
-          {
-            "at": "verify-chrome-quiet.mjs:926",
-            "ms": 421,
-            "count": 2
+            "at": "verify-graverse.mjs:304",
+            "ms": 100,
+            "count": 1
           }
         ],
-        "worker": 0
-      }
+        "settledWaits": 0,
+        "settledWaitCount": 0,
+        "settledWaitSites": [],
+        "worker": 1
+      },
+      "gist": "wrote docs/graverse.json",
+      "missed": []
     }
   ]
 }

@@ -35,13 +35,18 @@ export interface HostBarHandle {
 export function mountHostBar(element: HTMLElement, options: HostBarProps): HostBarHandle {
   const root = createRoot(element);
   let held = options;
+  let gone = false;
   const draw = () => root.render(<HostBar {...held} />);
   draw();
   return {
     set(next) {
       held = { ...held, ...next };
-      draw();
+      // What a host asked for before it left the page may answer after.
+      if (!gone) draw();
     },
-    destroy: () => root.unmount(),
+    destroy() {
+      gone = true;
+      root.unmount();
+    },
   };
 }

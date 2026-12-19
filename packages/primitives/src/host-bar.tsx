@@ -18,7 +18,7 @@
 import { logoScheme, SCHEMES, type Brand, type BrandLogo, type Scheme, type ThemeTokens } from "@graview/core";
 import { retryingImport } from "@graview/core/retry";
 import { lazyModule } from "@graview/react/provider";
-import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AppBar, type BarMenu, type BarPlace } from "./app-bar.js";
 import { BarPartsContext, type BarParts } from "./bar-parts.js";
 import { findBoxStyle, useFindKey } from "./find-box.js";
@@ -59,7 +59,7 @@ export interface HostBarProps {
   readonly menu?: BarMenu;
   /** The level the name is said at: 1 unless told; `false` where the page has a heading of its own. */
   readonly heading?: 1 | 2 | 3 | 4 | 5 | 6 | false;
-  /** The scheme it is drawn in: the reader's system's unless told; `"page"` draws it with the `--graview-*` tokens the page has set. */
+  /** The scheme it is drawn in: the reader's system's unless told; `"page"` draws it with the `--graview-*` tokens the page has set (a mark given for each scheme then follows the reader's system). */
   readonly scheme?: Scheme | "system" | "page";
   /** The host's own tokens for each scheme (a brand's `schemes`); Graview's unless told. */
   readonly schemes?: Readonly<Record<Scheme, ThemeTokens>>;
@@ -76,7 +76,7 @@ const ITEMS: BarParts = {
 export function HostBar({ name, mark, home = "", tabs = NO_TABS, search, menu, heading = 1, scheme = "system", schemes = SCHEMES }: HostBarProps) {
   const scope = `graview-host-bar-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const brand = useMemo(() => ({ name, schemes, ...(mark !== undefined ? { logo: mark } : {}) }) as Brand, [name, mark, schemes]);
-  const css = useMemo(() => (scheme === "page" ? "" : sheetOf(`.${scope}`, scheme, brand)), [scope, scheme, brand]);
+  const css = useMemo(() => sheetOf(`.${scope}`, scheme, brand), [scope, scheme, brand]);
   const places = useMemo(() => tabs.map((tab, at): BarPlace => ({ key: `tab-${at}`, label: tab.label, path: tab.href, group: "tabs" })), [tabs]);
   const current = tabs.findIndex((tab) => tab.current);
   return (
@@ -95,7 +95,7 @@ export function HostBar({ name, mark, home = "", tabs = NO_TABS, search, menu, h
           tools={null}
           history={false}
           find={search !== undefined}
-          findBox={search ? <HostSearch key={search.words ?? ""} {...search} /> : undefined}
+          findBox={search ? <HostSearch {...search} /> : undefined}
           menu={menu}
         />
       </BarPartsContext.Provider>
@@ -108,19 +108,22 @@ const NO_TABS: readonly HostBarTab[] = [];
 const FOLLOWED = { href: (path: string) => path };
 
 /** The bar's tokens on its own element, so nothing of the host's page is dressed and the menu, in the top layer, still has them. */
-function sheetOf(at: string, scheme: Scheme | "system", brand: Brand): string {
+function sheetOf(at: string, scheme: Scheme | "system" | "page", brand: Brand): string {
   const one = (which: Scheme) => {
     // Of a mark given for each scheme, the one this scheme draws.
     const other = logoScheme(brand, which) === "dark" ? "light" : "dark";
-    return `${at}{color-scheme:${which};${themeVariables(brand.schemes[which]).replace(/\s*\n\s*/g, "")}}${at} [data-graview-scheme-only="${other}"]{display:none}`;
+    const tokens = scheme === "page" ? "" : `${at}{color-scheme:${which};${themeVariables(brand.schemes[which]).replace(/\s*\n\s*/g, "")}}`;
+    return `${tokens}${at} [data-graview-scheme-only="${other}"]{display:none}`;
   };
-  return scheme === "system" ? `@media (prefers-color-scheme:light){${one("light")}}@media (prefers-color-scheme:dark){${one("dark")}}` : one(scheme);
+  return scheme === "system" || scheme === "page" ? `@media (prefers-color-scheme:light){${one("light")}}@media (prefers-color-scheme:dark){${one("dark")}}` : one(scheme);
 }
 
 /** The host's search box: an app's Find box, asked with Enter; Escape empties it, and an empty one lets go of the keys, as Find does. */
 function HostSearch({ onSearch, label = "Search", words = "" }: HostBarSearch) {
   const input = useRef<HTMLInputElement>(null);
   const [typed, setTyped] = useState(words);
+  // A page searched again says its new words in the same box, the keyboard where it was.
+  useEffect(() => setTyped(words), [words]);
   useFindKey(input, () => undefined);
   const emptied = (event: KeyboardEvent) => {
     if (event.key !== "Escape") return;

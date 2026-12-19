@@ -119,7 +119,7 @@ export async function readHostBar(page) {
       mark: Boolean(bar.querySelector(".graview-bar-app svg, .graview-bar-app img")),
       controls: boxes.map(({ one, box }) => {
         const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-        return { name: named(one), width: Math.round(box.width), height: Math.round(box.height), pressed: Boolean(hit && (one.contains(hit) || hit.contains(one))), over: boxes.filter((other) => other.one !== one && !one.contains(other.one) && !other.one.contains(one) && !apart(box, other.box)).map((other) => named(other.one)) };
+        return { name: named(one), width: Math.round(box.width), height: Math.round(box.height), pressed: Boolean(hit && one.contains(hit)), over: boxes.filter((other) => other.one !== one && !one.contains(other.one) && !other.one.contains(one) && !apart(box, other.box)).map((other) => named(other.one)) };
       }),
       covers: own.filter((box) => !apart(barBox, box)).length,
       current: bar.querySelector('[aria-current="page"]')?.textContent.trim() ?? null,

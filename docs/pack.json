@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-19T09:48:10.539Z",
+  "at": "2026-12-19T10:04:10.623Z",
   "packages": {
     "@graview/core": {
       "files": 2198,
@@ -13,22 +13,22 @@
     },
     "@graview/embed": {
       "files": 83,
-      "tarballBytes": 130418,
+      "tarballBytes": 130529,
       "ok": true
     },
     "@graview/graverse": {
       "files": 47,
-      "tarballBytes": 101330,
+      "tarballBytes": 97922,
       "ok": true
     },
     "graview": {
       "files": 263,
-      "tarballBytes": 1427725,
+      "tarballBytes": 1428508,
       "ok": true
     },
     "@graview/guest": {
       "files": 440,
-      "tarballBytes": 755349,
+      "tarballBytes": 755351,
       "ok": true
     },
     "@graview/hub": {
@@ -43,12 +43,12 @@
     },
     "@graview/pages": {
       "files": 279,
-      "tarballBytes": 592137,
+      "tarballBytes": 592136,
       "ok": true
     },
     "@graview/primitives": {
       "files": 842,
-      "tarballBytes": 1195062,
+      "tarballBytes": 1195141,
       "ok": true
     },
     "@graview/react": {
@@ -89,8 +89,8 @@
     {
       "name": "the pages face alone",
       "load": "first",
-      "minified": 989507,
-      "gzipped": 361412,
+      "minified": 989479,
+      "gzipped": 361402,
       "chunks": 57,
       "budget": {
         "minified": 985407,
@@ -138,7 +138,7 @@
       "name": "a visitor's form handed a compiled app",
       "load": "first",
       "minified": 435796,
-      "gzipped": 156398,
+      "gzipped": 156399,
       "chunks": 6,
       "budget": {
         "minified": 435798,
@@ -160,8 +160,8 @@
     {
       "name": "embed without the studio",
       "load": "first",
-      "minified": 589757,
-      "gzipped": 207763,
+      "minified": 589729,
+      "gzipped": 207758,
       "chunks": 10,
       "budget": {
         "minified": 727953,
@@ -189,8 +189,8 @@
     {
       "name": "every face",
       "load": "all",
-      "minified": 4005807,
-      "gzipped": 1452585,
+      "minified": 4005779,
+      "gzipped": 1452663,
       "chunks": 245,
       "budget": {
         "minified": 4000518,
@@ -218,8 +218,8 @@
     {
       "name": "embed with the studio handed in",
       "load": "first",
-      "minified": 2376491,
-      "gzipped": 836470,
+      "minified": 2376463,
+      "gzipped": 836477,
       "chunks": 107,
       "budget": {
         "minified": 2372229,
@@ -245,8 +245,8 @@
     {
       "name": "the offline embed handed a compiled app, as one file",
       "load": "all",
-      "minified": 2470209,
-      "gzipped": 839622,
+      "minified": 2470181,
+      "gzipped": 839608,
       "chunks": 1,
       "budget": {
         "minified": 2464700,
@@ -395,8 +395,8 @@
     {
       "name": "the Graverse page, before its drawing",
       "load": "first",
-      "minified": 54461,
-      "gzipped": 20026,
+      "minified": 54725,
+      "gzipped": 20167,
       "chunks": 2,
       "budget": {
         "minified": 53750,
@@ -414,8 +414,8 @@
     {
       "name": "the Graverse page with its drawing",
       "load": "all",
-      "minified": 649870,
-      "gzipped": 174841,
+      "minified": 650134,
+      "gzipped": 174982,
       "chunks": 5,
       "budget": {
         "minified": 649100,
@@ -433,8 +433,8 @@
     {
       "name": "a host's bar alone",
       "load": "first",
-      "minified": 79202,
-      "gzipped": 28692,
+      "minified": 79224,
+      "gzipped": 28706,
       "chunks": 5,
       "budget": {
         "minified": 81000,
@@ -454,8 +454,8 @@
     {
       "name": "a host's bar and its menu",
       "load": "all",
-      "minified": 99744,
-      "gzipped": 36755,
+      "minified": 99766,
+      "gzipped": 36769,
       "chunks": 8,
       "budget": {
         "minified": 102000,

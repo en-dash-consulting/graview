@@ -257,13 +257,14 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     slot.append(options.controls);
     shell.querySelector(".gv-find")!.after(slot);
   }
+  // A landmark of its own at the page's top right, so a reader finds it as they find the rest.
+  const you = () => {
+    const nav = el("nav", { class: "gv-you", "aria-label": "You" });
+    nav.append(indicatorOf(options.person));
+    return nav;
+  };
   if (options.bar) shell.classList.add("barred");
-  else {
-    // A landmark of its own at the page's top right, so a reader finds it as they find the rest.
-    const you = el("nav", { class: "gv-you", "aria-label": "You" });
-    you.append(indicatorOf(options.person));
-    shell.append(you);
-  }
+  else shell.append(you());
   root.append(shell);
   const $ = <T extends Element>(selector: string) => shell.querySelector(selector) as T;
   const stage = $<HTMLElement>(".gv-stage");
@@ -286,8 +287,19 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
   let space: Space | null = null;
   let mountSpace: ((stage: HTMLElement, host: SpaceHost) => Space | null) | null = null;
   let destroyed = false;
-  // Drawn once its place is on the page; one that could not be fetched leaves the page whole under its empty place.
-  const bar = options.bar ? Promise.resolve(options.bar(shell.querySelector<HTMLElement>(".gv-bar")!)).catch(() => null) : null;
+  // Drawn once its place is on the page; where it could not be, the page's own head stands there.
+  const drawBar = async (draw: NonNullable<GraverseOptions["bar"]>) => {
+    const at = $<HTMLElement>(".gv-bar");
+    try {
+      return await draw(at);
+    } catch {
+      const head = el("header", {});
+      head.append(el("h1", { class: "gv-mark" }, "Graverse"), you());
+      at.replaceChildren(head);
+      return null;
+    }
+  };
+  const bar = options.bar ? drawBar(options.bar) : null;
   /*
    * THE PAGE SETTLES IN ONCE. Until the universe is described whole and the
    * records changed lately have come (or stopped being waited for), the
@@ -1017,15 +1029,14 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
   });
   const onKey = (event: KeyboardEvent) => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-    // The host's bar answers its own keys: Escape in its menu closes the menu, and steps nowhere back.
-    if (event.target instanceof Element && event.target.closest(".gv-bar")) return;
     const typingHere = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
     if (event.key === "/" && !typingHere) {
       event.preventDefault();
       input.focus();
       return;
     }
-    if (event.key !== "Escape") return;
+    // Escape pressed in the host's bar is the bar's: it closes its menu, and steps nowhere back.
+    if (event.key !== "Escape" || (event.target instanceof Element && event.target.closest(".gv-bar"))) return;
     // Escape steps back along the breadcrumb; once nothing is chosen, it clears the search.
     const was = chosen;
     if (back()) {

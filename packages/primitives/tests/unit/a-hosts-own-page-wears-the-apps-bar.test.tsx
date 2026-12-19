@@ -140,6 +140,19 @@ describe("a host's page with no app draws the app's bar", () => {
     expect($("[data-testid=app-find-open]")).toBeNull();
   });
 
+  it("draws one of two marks where the page dresses the bar, and none of the bar's own colors", () => {
+    draw(<HostBar name="Workspaces" mark={{ light: "<svg data-l></svg>", dark: "<svg data-d></svg>" }} scheme="page" />);
+    const css = $("[data-graview-host-bar] > style")!.textContent!;
+    expect(css).toContain('[data-graview-scheme-only="dark"]{display:none}');
+    expect(css).toContain('[data-graview-scheme-only="light"]{display:none}');
+    expect(css).not.toContain("--graview-ink:");
+  });
+
+  it("keeps the host's notifications where its menu leaves out an app's tools", () => {
+    draw(<HostBar {...PAGE} menu={{ ...PAGE.menu, omit: ["tools"], notifications: { href: "/n", unread: 4 } }} />);
+    expect($("[data-testid=app-menu-open]")!.getAttribute("aria-label")).toContain("4 unread");
+  });
+
   it("puts the keyboard in its search on / and on the find chord, never while somebody is writing", () => {
     barAs(1280);
     draw(

@@ -258,7 +258,7 @@ bar.set({ menu: { ...menu, notifications: { href: "/notifications" } } });   // 
 bar.destroy();
 ```
 
-`search` is asked with Enter, and `/` and ⌘K reach it. The bar follows the reader's scheme; `scheme` says `"light"`, `"dark"`, or `"page"` to draw it with the `--graview-*` tokens your page sets, and `schemes` hands it a brand's. `heading: false` is for a page with a heading of its own. Its styles stay on its own element. Give that element `min-height: 48px` (`BAR_HEIGHT`) and nothing under it moves as the bar is drawn. It loads about 79 KB (29 KB gzipped) beside React, and the menu's items as the menu is reached for. A React page draws `<HostBar>`, from the same entry.
+`search` is asked with Enter, and `/` and ⌘K reach it. The bar follows the reader's scheme; `scheme` says `"light"`, `"dark"`, or `"page"` to draw it with the `--graview-*` tokens your page sets, and `schemes` hands it a brand's. The indicator stands once its menu holds something: an item, a notifications row or the search. `heading: false` is for a page with a heading of its own. Its styles stay on its own element. Give that element `min-height: 48px` (`BAR_HEIGHT`) and nothing under it moves as the bar is drawn. It loads about 79 KB (29 KB gzipped) beside React, and the menu's items as the menu is reached for. A React page draws `<HostBar>`, from the same entry.
 
 Inside an app `person` and `notifications` are the app's own and neither is read, so one `menu` may be handed to both and nothing is drawn twice.
 

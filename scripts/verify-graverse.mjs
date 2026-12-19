@@ -929,7 +929,7 @@ try {
             const closed = await page.evaluate(() => document.querySelector('[data-testid="app-menu-item"]')?.getClientRects().length ?? 0);
             await page.addScriptTag({ content: AXE });
             const faults = await page.evaluate(async () => (await window.axe.run(document, { resultTypes: ["violations"] })).violations.map((one) => ({ rule: one.id, nodes: one.nodes.map((node) => node.target.join(" ")) })));
-            claim("aHostsBarStandsInPlaceOfThePagesHeadAndTheRestOfThePageUnderIt", where, { ...own, ...seen, ok: own.heads === 0 && own.banners === 1 && wearsTheBar(seen, "Graverse") && seen.current === (width === "desk" ? "Graverse" : seen.current) });
+            claim("aHostsBarStandsInPlaceOfThePagesHeadAndTheRestOfThePageUnderIt", where, { ...own, ...seen, ok: own.heads === 0 && own.banners === 1 && wearsTheBar(seen, "Graverse") && seen.current === "Graverse" });
             claim("aHostsBarOnTheGraverseHasNoAccessibilityFaultAndEscapeClosesItsMenu", where, { closed, faults, ok: closed === 0 && faults.length === 0 });
             const plain = await openHostPage(context, ownPages, "/graverse", errors);
             const head = await plain.evaluate(() => ({ heading: document.querySelector("header.gv-top h1.gv-mark")?.textContent ?? null, top: Math.round(document.querySelector(".gv-top").getBoundingClientRect().top), indicator: Boolean(document.querySelector('.gv-you [data-testid="person-indicator"]')), bar: document.querySelectorAll('.gv-bar, [data-testid="app-bar"]').length }));

@@ -412,9 +412,21 @@ describe("the Graverse page under a host's bar (Graview HQ feature:f-host-pages-
     expect(steps()).toBe(atTheApp - 1);
   });
 
-  it("stands whole where the bar could not be fetched", async () => {
+  it("finds on / pressed in a bar that left it unanswered", async () => {
     const { client } = fakeHost([app(1)]);
-    const root = await mount({ client, bar: () => Promise.reject(new Error("offline")) });
+    const root = await mount({ client, bar: (at) => ((at.innerHTML = `<button>Menu</button>`), { destroy: () => undefined }) });
+    root.querySelector(".gv-bar button")!.dispatchEvent(new KeyboardEvent("keydown", { key: "/", bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(root.querySelector("#gv-q"));
+  });
+
+  it.each([
+    ["could not be fetched", () => Promise.reject(new Error("offline"))],
+    ["threw as it was asked for", () => { throw new Error("no"); }],
+  ])("stands whole, under its own head, where the bar %s", async (_, bar) => {
+    const { client } = fakeHost([app(1)]);
+    const root = await mount({ client, bar });
+    expect([...root.querySelectorAll("h1")].map((one) => one.textContent)).toEqual(["Graverse"]);
+    expect(root.querySelectorAll("[data-testid=person-indicator]")).toHaveLength(1);
     expect(root.querySelector(".gv")!.getAttribute("data-graverse")).toBe("ready");
     expect(root.querySelector("[data-key^='app:']")).not.toBeNull();
   });

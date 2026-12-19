@@ -311,7 +311,8 @@ export function OneMenu({
    * neither draws two. In the host's part where it hands one, else the
    * place's own, where the app's row stands in an app.
    */
-  const notes = graview || menu?.omit?.includes("tools") ? undefined : menu?.notifications;
+  // `omit` leaves out an app's own items; these are the host's, given by it alone.
+  const notes = graview ? undefined : menu?.notifications;
   const noteIn = !notes ? null : menu?.host !== undefined ? "host" : "app";
   const unread = unreadOf(notes);
   const hostActions = actions ?? [];

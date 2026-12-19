@@ -46,8 +46,6 @@ const INBOX_CSS = `
 .graview-inbox-fixes button{min-height:24px;padding:1px 10px;font-size:.75rem}
 .graview-inbox-unread{flex:none;width:7px;height:7px;border-radius:50%;background:var(--graview-accent);transform:translateY(-1px)}`;
 
-/** A count as a badge says it: up to 99, then "99+". */
-
 export interface InboxPaneProps {
   readonly tab: InboxTab;
   readonly choose: (tab: InboxTab) => void;
