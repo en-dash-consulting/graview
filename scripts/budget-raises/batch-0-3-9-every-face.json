@@ -1,6 +1,0 @@
-{
-  "budget": "every face",
-  "minified": 28800,
-  "gzipped": 12100,
-  "note": "Raised with the 0.3.9 batch (2026-12-19): security and reliability fixes, with the host's own dialog that confirms what a view writes (#1010), and the bar a host's own pages wear, its menu taking a person and notifications (#1014). Measured on the batch: 28,702 / 11,834 B over its budget, held to 28,800 / 12,100. Measured at 4,036,720 / 1,465,735 B against 4,008,018 / 1,453,901 B."
-}

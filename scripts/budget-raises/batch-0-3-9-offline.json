@@ -1,6 +1,0 @@
-{
-  "budget": "the offline embed handed a compiled app, as one file",
-  "minified": 20000,
-  "gzipped": 7800,
-  "note": "Raised with the 0.3.9 batch (2026-12-19): security and reliability fixes, with the host's own dialog that confirms what a view writes (#1010), and the bar a host's own pages wear, its menu taking a person and notifications (#1014). Measured on the batch: 19,881 / 7,533 B over its budget, held to 20,000 / 7,800. Measured at 2,491,481 / 847,833 B against 2,471,600 / 840,300 B."
-}

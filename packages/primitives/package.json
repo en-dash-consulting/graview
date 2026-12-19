@@ -1,6 +1,6 @@
 {
   "name": "@graview/primitives",
-  "version": "0.3.8",
+  "version": "0.3.7",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -26,11 +26,7 @@
       "default": "./dist/scene.js"
     },
     "./montserrat.css": "./fonts/montserrat.css",
-    "./montserrat-latin.woff2": "./fonts/montserrat-latin.woff2",
-    "./host-bar": {
-      "types": "./dist/host-bar.d.ts",
-      "default": "./dist/host-bar.js"
-    }
+    "./montserrat-latin.woff2": "./fonts/montserrat-latin.woff2"
   },
   "scripts": {
     "build": "tsc -b"

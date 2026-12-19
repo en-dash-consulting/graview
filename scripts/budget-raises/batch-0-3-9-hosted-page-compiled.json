@@ -1,7 +1,0 @@
-{
-  "budget": "a hosted page handed a compiled app",
-  "changeset": "a-views-writes-are-held-more-closely.md",
-  "minified": 5530,
-  "gzipped": 2300,
-  "note": "Raised with the 0.3.9 batch (2026-12-19): security and reliability fixes, with the host's own dialog that confirms what a view writes (#1010), and the bar a host's own pages wear, its menu taking a person and notifications (#1014). Measured on the batch: 5,321 / 1,954 B over its budget, held to 5,530 / 2,300. Measured at 794,418 / 277,156 B against 789,097 / 275,202 B."
-}

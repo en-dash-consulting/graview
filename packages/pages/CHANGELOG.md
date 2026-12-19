@@ -1,24 +1,5 @@
 # @graview/pages
 
-## 0.3.8
-
-### Patch Changes
-
-- 79b301b: A home view draws on an app with no records, and `describe_place` names the view that draws the home. A view the host keeps of the home, or one the app's code registers, was drawn only once there was a record: a view applied to an empty app was answered as applied, while the home still showed "Nothing here yet." and `describe_place` answered `drawnBy: "derived"`, and with records it answered `"blocks"` and listed the declaration's home. Now such a view is the home with records or without, saying its own empty state, and a host that hands `describePlace` its views is answered `drawnBy: "view:<name>"` with the view's part, ahead of the home's blocks, for the last home view the seat is drawn. A home written as blocks still opens on the way in while the app is empty, and so does one whose host's view fails there. What a change touches (`placesTouched`) names the same last home view. The "Original" link under a host's home view is drawn only for a seat that may change the app. `@graview/tools/derive` exports `mayChangeDeclaration` too, and `@graview/react` exports `HomeWaits`, whether the home still waits for a record.
-  
-  Compatibility: a host that hands `describePlace` a view attached to the home now reads `drawnBy: "view:<name>"` for the home where it read `"derived"` or `"blocks"`, and a `{ t: "view" }` part in place of the home's blocks or its derived lines. A page whose host keeps a home view draws it on an empty app where it drew the derived home. A seat that may not change the app is no longer drawn the "Original" link under a home view.
-- 4bdcb6c: The app bar draws its search again, just left of the person's indicator, on every face. Where the bar has room it is a box 30px tall that says its shortcut; on a narrower bar (under 900px) it is a magnifier a tool's size, pressed across 44 by 44, that opens the box over the bar's row. It stands with the indicator and never among the app's pages: at the end of a full bar, outside a pill together with the indicator, and on its own beside a side nav. It keeps one width, so nothing beside it moves as it is used, and a window narrowed mid-word opens it over the row with the words and the keyboard still in it. Its words go as another page is opened. An app whose own shell places Find, or goes without it, has none in the bar. Typing finds what Find finds, and on the pages face goes to the search page as before. Escape empties the box, in every browser, and a second Escape gives the keyboard back to where it came from. Search in the one menu stays, and puts the keyboard in the same box. A hosted page loads 2.9 KB more up front for it.
-  
-  Compatibility: the bar's row ends in one group, `.graview-bar-end` (`data-testid="app-bar-end"`), holding the search and the one menu's control; on a pill nav that group stands outside the pill, where the control alone stood. The magnifier is `data-testid="app-find-open"` again. A first look's hint for Find points at the box, or at the magnifier on a narrow bar. The bar's slot (`BarFind`) gains `none`, by which a face says it puts no box there, and `left`, by which it says its words were left behind. `BAR_FIND_FOLDS` is exported from `@graview/primitives`. A host that styled `.graview-bar-menu-at` as the pill's end reads `.graview-bar-end`; nothing a host passes changes.
-- Updated dependencies [79b301b]
-- Updated dependencies [f9281e1]
-- Updated dependencies [4bdcb6c]
-  - @graview/core@0.3.8
-  - @graview/tools@0.3.8
-  - @graview/react@0.3.8
-  - @graview/primitives@0.3.8
-  - @graview/layout@0.3.8
-
 ## 0.3.7
 
 ### Patch Changes
