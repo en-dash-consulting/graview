@@ -953,7 +953,7 @@ window.__host = {
   ];
 
   const context = await browser.newContext();
-  /* How much slower this machine's pages are than the one the widget's timer bound was set on (page-pace.mjs): it stretches by it, never shrinks. */
+  /* How much slower this machine's pages are than the reference (page-pace.mjs): written beside the timer's gaps, to read them by. */
   const machine = await pageFactor(context, ENGINE);
   report.machine = machine;
   const tab = await context.newPage();
