@@ -113,6 +113,7 @@ describe("graview view push", () => {
     const apps = (url: string) => (url.endsWith("/api/apps") ? json(200, { apps: [{ id: "homes" }] }) : ok());
     const bearer = (pushed: Awaited<ReturnType<typeof push>>) => pushed.sent.map((one) => new Headers(one.init.headers).get("authorization"));
     expect(bearer(await push([page, "--app", `${LOCAL}/`, "--manifest", good], apps))).toEqual([null, null]);
+    expect((await push([page, "--app", `${LOCAL}/`, "--manifest", good], () => json(401, {}))).err).toContain(`GRAVIEW_TOKEN was not sent to ${LOCAL}`);
     expect(bearer(await push([page, "--app", `${LOCAL}/`, "--manifest", good], apps, { GRAVIEW_TOKEN: TOKEN, GRAVIEW_HOST: LOCAL }))).toEqual([`Bearer ${TOKEN}`, `Bearer ${TOKEN}`]);
     expect(bearer(await push([page, "--app", `${LOCAL}/a/homes?graview_key=run-key`, "--host", "https://graview.cloud", "--manifest", good]))).toEqual([`Bearer ${TOKEN}`]);
   });

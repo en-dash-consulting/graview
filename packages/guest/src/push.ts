@@ -170,6 +170,13 @@ export async function pushView(argv: readonly string[], given: PushWith = {}): P
     token = (said.has("--token-stdin") ? (given.stdin ?? (() => readFileSync(0, "utf8")))() : (target.key ?? envToken ?? "")).trim() || undefined;
     if (token !== undefined && !/^[\x21-\x7e]+$/.test(token)) throw new Stop("The token is not one line of plain characters.");
     if (token !== undefined && target.base.startsWith("http:") && !LOOPBACK.has(at.hostname)) throw new Stop(`${target.base} is plain http, and a token sent there could be read on the way: use its https address.`);
+    /* Why a host that refuses was sent no token, for it to be said; nothing where one was. */
+    const withheld = env["GRAVIEW_TOKEN"] && envToken === undefined && !said.has("--token-stdin");
+    const unsent = token !== undefined
+      ? undefined
+      : withheld
+        ? `GRAVIEW_TOKEN was not sent to ${at.origin}, a server on this machine: give --app the whole address it printed, which carries its key, or set GRAVIEW_HOST to ${at.origin} if the token is that server's.`
+        : "No token was sent: put it in GRAVIEW_TOKEN, or pipe it in with --token-stdin. For graview serve or graview preview, give --app the whole address it printed, which carries its key.";
     const roles = said.get("--roles");
     const as = said.get("--as");
     const headers = {
@@ -202,7 +209,7 @@ export async function pushView(argv: readonly string[], given: PushWith = {}): P
     let app = target.app;
     if (app === undefined) {
       const listed = await send("/api/apps");
-      if (listed.status !== 200) return refused(err, file, html.length, listed, token !== undefined);
+      if (listed.status !== 200) return refused(err, file, html.length, listed, unsent);
       const apps = Array.isArray(listed.body["apps"]) ? (listed.body["apps"] as readonly { readonly id?: unknown }[]) : [];
       if (apps.length !== 1 || typeof apps[0]!.id !== "string") throw new Stop(`${target.base} serves ${apps.length} apps: name one with --app, and the host with --host.`);
       app = apps[0]!.id;
@@ -218,7 +225,7 @@ export async function pushView(argv: readonly string[], given: PushWith = {}): P
       out(`${JSON.stringify({ status: answer.status, ...answer.body }, null, 2)}\n`);
       return kept ? 0 : 1;
     }
-    if (!kept) return refused(err, file, html.length, answer, token !== undefined);
+    if (!kept) return refused(err, file, html.length, answer, unsent);
     const on = (answer.body["app"] ?? {}) as Answer;
     const bytes = typeof answer.body["bytes"] === "number" ? answer.body["bytes"] : html.length;
     const max = answer.body["max"];
@@ -240,14 +247,14 @@ export async function pushView(argv: readonly string[], given: PushWith = {}): P
 }
 
 /** What the host refused, in its own words, with what it found and the most it takes. */
-function refused(err: (said: string) => void, file: string, bytes: number, answer: { readonly status: number; readonly body: Answer }, carried: boolean): 1 {
+function refused(err: (said: string) => void, file: string, bytes: number, answer: { readonly status: number; readonly body: Answer }, unsent: string | undefined): 1 {
   const { body, status } = answer;
   const max = body["max"];
   err(
     `${file} was not kept (${status}): ${text(body["said"]) ?? text(body["error"]) ?? "the host did not say why"}\n` +
       (status === 413 && typeof max === "number" ? `  It is ${size(bytes)}, and the host takes ${size(max)} at most.\n` : "") +
       (Array.isArray(body["findings"]) ? (body["findings"] as readonly unknown[]).map((one) => `  ERROR ${findingSaid(one)}\n`).join("") : "") +
-      (status === 401 ? (carried ? "  The token was not taken: it may have ended, or be another host's.\n" : "  No token was sent: put it in GRAVIEW_TOKEN, or pipe it in with --token-stdin. For graview serve or graview preview, give --app the whole address it printed, which carries its key.\n") : ""),
+      (status === 401 ? `  ${unsent ?? "The token was not taken: it may have ended, or be another host's."}\n` : ""),
   );
   return 1;
 }

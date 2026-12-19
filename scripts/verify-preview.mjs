@@ -58,6 +58,7 @@
  */
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -1056,6 +1057,23 @@ document.head.append(part);
         widths[viewport.width] = { drawn, box, ok: drawn && box.left === 0 && box.width === box.window && box.height >= 600 };
       }
       report.checks.aPushedFrameOf450KBIsTheHomeEdgeToEdge = { bytes: html.length, status: pushed.status, said: scrub(pushed.stdout + pushed.stderr).trim(), widths, ok: html.length === 450_000 && pushed.status === 0 && pushed.stdout.includes("2.00 MB") && Object.values(widths).every((one) => one.ok) };
+      // The page that draws it frames this host and the video players alone.
+      let asked = 0;
+      const elsewhere = createServer((_request, response) => {
+        asked += 1;
+        response.end("elsewhere");
+      });
+      await new Promise((ready) => elsewhere.listen(0, "127.0.0.1", ready));
+      const drawing = await browser.newPage();
+      await drawing.goto(`${base}/`, { waitUntil: "load" });
+      const framed = await drawing.waitForSelector('iframe[data-guest-view="front"]', { timeout: 20_000 }).then((element) => element.contentFrame());
+      await framed.waitForFunction(() => window.partRan === true, null, { timeout: 20_000 });
+      await framed.evaluate((to) => void setTimeout(() => (location.href = to), 0), `http://127.0.0.1:${elsewhere.address().port}/`);
+      await drawing.waitForTimeout(1_500);
+      await drawing.close();
+      elsewhere.closeAllConnections();
+      await new Promise((closed) => elsewhere.close(closed));
+      report.checks.aPageThatDrawsAPushedFrameFramesOnlyItsOwnHost = { asked, ok: asked === 0 };
       // Opened at its own address, where no frame sandboxes it: its answer does.
       const alone = await browser.newPage();
       await alone.goto(`${base}/graview/frames/front`, { waitUntil: "load" });

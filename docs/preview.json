@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-19T08:30:41.599Z",
+  "at": "2026-12-19T08:36:03.684Z",
   "engine": "chromium",
   "document": "packages/core/tests/document/fixtures/org.gdd.json",
   "seed": "packages/core/tests/document/fixtures/org.seed.json",
@@ -35,7 +35,7 @@
     },
     "shotsWritesAPngForEachNamedPlace": {
       "status": 0,
-      "said": "graview shots: 3 pictures of En Dash Org in /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-shots-RyYvfd",
+      "said": "graview shots: 3 pictures of En Dash Org in /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-shots-cOPjQP",
       "pngs": [
         true,
         true,
@@ -50,7 +50,7 @@
     },
     "aFullPagePictureOfALongPlaceShowsTheWholePlace": {
       "status": 0,
-      "said": "graview shots: 1 picture of Threat Watch in /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-shots-RyYvfd/long",
+      "said": "graview shots: 1 picture of Threat Watch in /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-shots-cOPjQP/long",
       "picture": {
         "width": 1280,
         "height": 1408,
@@ -60,7 +60,7 @@
     },
     "shotsPicturesAnAppInCodeAndItsDraftByTitle": {
       "status": 0,
-      "said": "graview shots: 2 pictures of Survey in /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-shots-RyYvfd/in-code",
+      "said": "graview shots: 2 pictures of Survey in /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-shots-cOPjQP/in-code",
       "pngs": [
         true,
         true
@@ -69,7 +69,7 @@
     },
     "aLensPlacesPictureShowsTheLensContent": {
       "status": 0,
-      "said": "graview shots: 2 pictures of Threat Watch in /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-shots-RyYvfd/lens",
+      "said": "graview shots: 2 pictures of Threat Watch in /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-shots-cOPjQP/lens",
       "pictures": {
         "what-to-do": {
           "written": true,
@@ -136,7 +136,7 @@
       "authors": [
         {
           "kind": "visitor",
-          "id": "form:85aa1398-317a-4bda-ad98-0a75a8cc3283",
+          "id": "form:c7aafd51-e5e8-4e85-8b3f-ca7155164b82",
           "roles": [
             "visitor"
           ],
@@ -144,7 +144,7 @@
         },
         {
           "kind": "visitor",
-          "id": "form:dc5d5c1f-1cfc-4872-995a-66a78bff94ff",
+          "id": "form:d252ae14-4f73-4534-857c-4e98f7ff3f5b",
           "roles": [
             "visitor"
           ],
@@ -196,7 +196,7 @@
     },
     "shotsPicturesTheOpeningScreenSettledLightAndDark": {
       "status": 0,
-      "said": "graview shots: 4 pictures of En Dash Org in /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-opening-14yJea/shots",
+      "said": "graview shots: 4 pictures of En Dash Org in /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-opening-NJsZXb/shots",
       "pngs": {
         "opening-screen-light-1280": true,
         "opening-screen-dark-1280": true,
@@ -616,7 +616,7 @@
     "aChangeAtTheHostReachesTheOpenPageWithoutAReload": {
       "arrived": true,
       "told": true,
-      "toldMs": 7,
+      "toldMs": 9,
       "notLoadedAgain": true,
       "ok": true
     },
@@ -678,6 +678,10 @@
       },
       "ok": true
     },
+    "aPageThatDrawsAPushedFrameFramesOnlyItsOwnHost": {
+      "asked": 0,
+      "ok": true
+    },
     "aPushedFrameOpenedAloneReachesNothingOfTheStore": {
       "origin": "null",
       "cookie": "refused",
@@ -698,48 +702,53 @@
   ],
   "passed": true,
   "timing": {
-    "wall": 55,
-    "cpu": 34.6,
+    "wall": 57,
+    "cpu": 34.7,
     "serverStartup": 0,
     "servers": [],
-    "beforeFirstBrowser": 736,
+    "beforeFirstBrowser": 752,
     "browsers": 1,
-    "browserLaunch": 111,
-    "fixedWaits": 20400,
-    "fixedWaitCount": 32,
+    "browserLaunch": 98,
+    "fixedWaits": 21900,
+    "fixedWaitCount": 33,
     "fixedWaitSites": [
       {
-        "at": "verify-preview.mjs:817",
+        "at": "verify-preview.mjs:818",
         "ms": 10800,
         "count": 18
       },
       {
-        "at": "verify-preview.mjs:124",
+        "at": "verify-preview.mjs:125",
         "ms": 4800,
         "count": 6
       },
       {
-        "at": "verify-preview.mjs:740",
+        "at": "verify-preview.mjs:1072",
+        "ms": 1500,
+        "count": 1
+      },
+      {
+        "at": "verify-preview.mjs:741",
         "ms": 1400,
         "count": 2
       },
       {
-        "at": "verify-preview.mjs:744",
+        "at": "verify-preview.mjs:745",
         "ms": 1400,
         "count": 2
       },
       {
-        "at": "verify-preview.mjs:160",
+        "at": "verify-preview.mjs:161",
         "ms": 800,
         "count": 1
       },
       {
-        "at": "verify-preview.mjs:369",
+        "at": "verify-preview.mjs:370",
         "ms": 600,
         "count": 2
       },
       {
-        "at": "verify-preview.mjs:635",
+        "at": "verify-preview.mjs:636",
         "ms": 600,
         "count": 1
       }
