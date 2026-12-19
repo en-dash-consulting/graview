@@ -237,7 +237,9 @@ describe("a board's post never crosses another board or a district's name", () =
  * nothing slower: the same code took 3 ms on the reference machine and 6 to
  * 10 there, where the reference took no longer. How many times a box it was
  * handed is read is the same on every machine, and grows when a place is
- * weighed that need not be. The time is held loosely, for what no count says.
+ * weighed that need not be: a board's place or a name's, since each weighs
+ * the districts. No time is held beside it: the counted boxes slow the
+ * placing for the rest of the file on Node 22 (3 ms became 60).
  */
 function counted(box: Box, reads: { n: number }): Box {
   return { get x() { reads.n++; return box.x; }, y: box.y, width: box.width, height: box.height };
@@ -258,12 +260,5 @@ describe("placing the City's words stays cheap", () => {
     placeSigns({ ...input, tiles: new Map([...many].map(([kind, box]) => [kind, counted(box, reads)])), buildings: blocks.map((box) => counted(box, reads)) });
     // 383,104 today. Each of its three shortcuts left out goes over: a lost place weighed to the end 485,336, no cap on the places tried 394,284, every building weighed 1,953,754.
     expect(reads.n).toBeLessThan(390_000);
-    let ms = Infinity;
-    for (let run = 0; run < 8; run++) {
-      const started = performance.now();
-      placeSigns(input);
-      ms = Math.min(ms, performance.now() - started);
-    }
-    expect(ms, "the quickest of eight, about 3 ms on a laptop and up to 10 on a busy runner").toBeLessThan(40);
   });
 });
