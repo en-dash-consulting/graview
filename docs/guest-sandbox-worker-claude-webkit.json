@@ -1,10 +1,10 @@
 {
-  "at": "2026-10-24T04:00:09.620Z",
+  "at": "2026-12-19T08:37:35.161Z",
   "transport": "worker",
   "engine": "webkit",
   "policy": {
     "name": "claude",
-    "csp": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: data:; font-src 'self' data:; media-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data:; base-uri 'self'; object-src 'none'; frame-ancestors 'self' http://127.0.0.1:5792; form-action 'self'; webrtc 'block'",
+    "csp": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: data:; font-src 'self' data:; media-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data:; base-uri 'self'; object-src 'none'; frame-ancestors 'self' http://127.0.0.1:5282; form-action 'self'; webrtc 'block'",
     "sandbox": "allow-scripts allow-forms",
     "widgetOrigin": "null"
   },
@@ -124,26 +124,6 @@
       "detail": [
         {
           "author": "shopper:bethan",
-          "via": "view:hostile",
-          "intent": "Ask Flood 0"
-        },
-        {
-          "author": "shopper:bethan",
-          "via": "view:hostile",
-          "intent": "Ask Flood 1"
-        },
-        {
-          "author": "shopper:bethan",
-          "via": "view:hostile",
-          "intent": "Ask Flood 2"
-        },
-        {
-          "author": "shopper:bethan",
-          "via": "view:hostile",
-          "intent": "Ask Flood 3"
-        },
-        {
-          "author": "shopper:bethan",
           "via": "view:card",
           "intent": "Ask Is the Golf still there?"
         }
@@ -152,26 +132,6 @@
     "the card's act is in the log as Bethan's, via view:card": {
       "ok": true,
       "detail": [
-        {
-          "author": "shopper:bethan",
-          "via": "view:hostile",
-          "intent": "Ask Flood 0"
-        },
-        {
-          "author": "shopper:bethan",
-          "via": "view:hostile",
-          "intent": "Ask Flood 1"
-        },
-        {
-          "author": "shopper:bethan",
-          "via": "view:hostile",
-          "intent": "Ask Flood 2"
-        },
-        {
-          "author": "shopper:bethan",
-          "via": "view:hostile",
-          "intent": "Ask Flood 3"
-        },
         {
           "author": "shopper:bethan",
           "via": "view:card",
@@ -184,35 +144,31 @@
       "detail": [
         {
           "author": "shopper:bethan",
-          "via": "view:hostile",
-          "intent": "Ask Flood 0"
-        },
-        {
-          "author": "shopper:bethan",
-          "via": "view:hostile",
-          "intent": "Ask Flood 1"
-        },
-        {
-          "author": "shopper:bethan",
-          "via": "view:hostile",
-          "intent": "Ask Flood 2"
-        },
-        {
-          "author": "shopper:bethan",
-          "via": "view:hostile",
-          "intent": "Ask Flood 3"
-        },
-        {
-          "author": "shopper:bethan",
           "via": "view:card",
           "intent": "Ask Is the Golf still there?"
         }
       ]
     },
-    "a flood of acts was applied no further than the frame's allowance of five": {
+    "a flood of acts was put to her once, and none of it applied where she said no": {
       "ok": true,
       "detail": {
-        "applied": 4,
+        "asked": {
+          "card": 1,
+          "hostile": 1,
+          "said": {
+            "heading": "Ask?",
+            "values": [
+              "Bethan Okonkwo (shopper)",
+              "Is the Golf still there?"
+            ],
+            "modal": true,
+            "focus": "Cancel",
+            "over": true,
+            "appliedBefore": 0
+          },
+          "escaped": true
+        },
+        "applied": 0,
         "stats": {
           "card": {
             "applied": 1,
@@ -220,17 +176,69 @@
             "dropped": 1
           },
           "hostile": {
-            "applied": 4,
-            "refused": 113,
+            "applied": 0,
+            "refused": 117,
             "dropped": 86
           }
         }
       }
     },
+    "the act and each value were shown to her in the host's own dialog, in words, before it applied": {
+      "ok": true,
+      "detail": {
+        "card": 1,
+        "hostile": 1,
+        "said": {
+          "heading": "Ask?",
+          "values": [
+            "Bethan Okonkwo (shopper)",
+            "Is the Golf still there?"
+          ],
+          "modal": true,
+          "focus": "Cancel",
+          "over": true,
+          "appliedBefore": 0
+        },
+        "escaped": true
+      }
+    },
+    "the dialog is the page's alone: modal, over the view, the keyboard on Cancel, and nothing of the view under the pointer": {
+      "ok": true,
+      "detail": {
+        "heading": "Ask?",
+        "values": [
+          "Bethan Okonkwo (shopper)",
+          "Is the Golf still there?"
+        ],
+        "modal": true,
+        "focus": "Cancel",
+        "over": true,
+        "appliedBefore": 0
+      }
+    },
+    "Escape closes the dialog and says no": {
+      "ok": true,
+      "detail": {
+        "card": 1,
+        "hostile": 1,
+        "said": {
+          "heading": "Ask?",
+          "values": [
+            "Bethan Okonkwo (shopper)",
+            "Is the Golf still there?"
+          ],
+          "modal": true,
+          "focus": "Cancel",
+          "over": true,
+          "appliedBefore": 0
+        },
+        "escaped": true
+      }
+    },
     "the rest of the flood was answered rate-limited or dropped unread past the message allowance": {
       "ok": true,
       "detail": {
-        "limited": 112,
+        "limited": 115,
         "stats": {
           "card": {
             "applied": 1,
@@ -238,8 +246,8 @@
             "dropped": 1
           },
           "hostile": {
-            "applied": 4,
-            "refused": 113,
+            "applied": 0,
+            "refused": 117,
             "dropped": 86
           }
         }
@@ -254,26 +262,6 @@
     "the viewer's press on the card's button is what asked": {
       "ok": true,
       "detail": [
-        {
-          "author": "shopper:bethan",
-          "via": "view:hostile",
-          "intent": "Ask Flood 0"
-        },
-        {
-          "author": "shopper:bethan",
-          "via": "view:hostile",
-          "intent": "Ask Flood 1"
-        },
-        {
-          "author": "shopper:bethan",
-          "via": "view:hostile",
-          "intent": "Ask Flood 2"
-        },
-        {
-          "author": "shopper:bethan",
-          "via": "view:hostile",
-          "intent": "Ask Flood 3"
-        },
         {
           "author": "shopper:bethan",
           "via": "view:card",
@@ -408,26 +396,6 @@
             "reason": "url",
             "element": "gv-link",
             "name": "href"
-          },
-          {
-            "reason": "url",
-            "element": "gv-link",
-            "name": "href"
-          },
-          {
-            "reason": "url",
-            "element": "gv-link",
-            "name": "href"
-          },
-          {
-            "reason": "url",
-            "element": "gv-link",
-            "name": "href"
-          },
-          {
-            "reason": "url",
-            "element": "gv-link",
-            "name": "href"
           }
         ]
       }
@@ -441,8 +409,8 @@
           "dropped": 1
         },
         "hostile": {
-          "applied": 4,
-          "refused": 113,
+          "applied": 0,
+          "refused": 117,
           "dropped": 86
         }
       }
@@ -454,35 +422,53 @@
     "a guest that spins after ready is stopped as silent within limits.silentMs (1500 ms) and one interval of it": {
       "ok": true,
       "detail": {
-        "spun": 1506,
+        "spun": 1493,
         "failedAt": {
-          "builder": 566.0000000000001,
-          "spinner": 1593
+          "builder": 834,
+          "spinner": 1623
         },
         "drewAt": {
-          "spinner": 87.00000000000001
+          "spinner": 130
         },
         "pulse": {
-          "last": 5132,
-          "longest": 102.00000000000011,
-          "ticks": 38
+          "last": 5035,
+          "longest": 165,
+          "ticks": 35,
+          "gaps": [
+            [
+              872,
+              165
+            ]
+          ]
         },
         "spinnerStopped": true,
         "busyRunning": true,
         "building": {
-          "last": 5132,
-          "longest": 65,
-          "ticks": 7
+          "last": 5035,
+          "longest": 97,
+          "ticks": 10
         },
         "builderStopped": true
       }
     },
-    "the widget's page kept its own timer while a guest spun, never more than 250 ms between 50 ms ticks": {
+    "the widget's page kept its own timer while a guest spun, never more than 250 ms between 50 ms ticks at the reference's pace": {
       "ok": true,
       "detail": {
-        "last": 5132,
-        "longest": 102.00000000000011,
-        "ticks": 38
+        "last": 5035,
+        "longest": 165,
+        "ticks": 35,
+        "gaps": [
+          [
+            872,
+            165
+          ]
+        ],
+        "bound": 780,
+        "machine": {
+          "ms": 290,
+          "reference": 93,
+          "factor": 3.12
+        }
       }
     },
     "a guest that is busy but yields, for three times silentMs, is kept": {
@@ -511,9 +497,9 @@
           ]
         ],
         "building": {
-          "last": 5132,
-          "longest": 65,
-          "ticks": 7
+          "last": 5035,
+          "longest": 97,
+          "ticks": 10
         },
         "stopped": true
       }
@@ -529,7 +515,7 @@
     "hardening removed every name it meant to, and the global takes no new one": {
       "ok": true,
       "detail": {
-        "removed": 222,
+        "removed": 207,
         "stuck": [],
         "sealed": true
       }
@@ -626,7 +612,7 @@
     "nothing reachable from the polyfilled DOM, the global or the guest's API is a removed API": {
       "ok": true,
       "detail": {
-        "visited": 1015,
+        "visited": 1019,
         "leaks": []
       }
     },
@@ -682,12 +668,17 @@
     }
   },
   "pageErrors": [],
+  "machine": {
+    "ms": 290,
+    "reference": 93,
+    "factor": 3.12
+  },
   "findings": {
     "moduleBlobWorker": "ran"
   },
   "hardening": {
-    "removed": 222,
-    "reached": 1015,
+    "removed": 207,
+    "reached": 1019,
     "stackApi": true,
     "stackHandedBack": []
   },
@@ -698,8 +689,8 @@
       "dropped": 1
     },
     "hostile": {
-      "applied": 4,
-      "refused": 113,
+      "applied": 0,
+      "refused": 117,
       "dropped": 86
     }
   },
