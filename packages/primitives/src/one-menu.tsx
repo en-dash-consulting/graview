@@ -38,8 +38,10 @@ import {
   type BarAppSegment,
 } from "./app-bar.js";
 import { AppMark } from "./app-title.js";
-import { barPanes } from "./bar-panes-door.js";
+import { unreadOf } from "./badge-count.js";
+import { useBarParts } from "./bar-parts.js";
 import { useMarkup } from "./markup.js";
+import type { MenuPartProps as PartProps } from "./menu-items.js";
 import { MenuOpenerContext } from "./menu-opener.js";
 
 /*
@@ -118,20 +120,9 @@ const MENU_CSS = `
 .graview-one-menu-opener{position:relative}
 .graview-one-menu-opener::before{content:"";position:absolute;inset:calc(50% - 22px) 0}
 .graview-one-menu-opener:hover{background:color-mix(in srgb,var(--graview-ink) 7%,transparent)!important}
-.graview-bar-menu-at:has([data-testid=inbox-count],[data-testid=inbox-dot]) .graview-one-menu-opener::after{content:"";position:absolute;top:3px;right:3px;width:8px;height:8px;border-radius:999px;background:var(--graview-accent);box-shadow:0 0 0 2px var(--graview-bar)}`;
+.graview-one-menu-opener[data-unread]::after,.graview-bar-menu-at:has([data-testid=inbox-count],[data-testid=inbox-dot]) .graview-one-menu-opener::after{content:"";position:absolute;top:3px;right:3px;width:8px;height:8px;border-radius:999px;background:var(--graview-accent);box-shadow:0 0 0 2px var(--graview-bar)}`;
 
 const NO_ITEMS: readonly BarMenuItem[] = [];
-
-/** The parts behind the control, fetched with the bar's panes: the first one drawn says, once, when it did not arrive (FR-139). */
-type PartProps = Parameters<typeof import("./bar-panes.js").MenuPart>[0];
-const SaidPart = barPanes.part(
-  (panes, props: PartProps) => <panes.MenuPart {...props} />,
-  { what: "The menu" },
-);
-const QuietPart = barPanes.part(
-  (panes, props: PartProps) => <panes.MenuPart {...props} />,
-  { quiet: true },
-);
 
 /** Words a list is said by in the control's name. */
 function sayList(words: readonly string[]): string {
@@ -215,12 +206,12 @@ export function OneMenu({
   const graview = useGraviewIfAny();
   const popover = usePopover("app-menu");
   const open = popover.open;
-  const reach = () => barPanes.prefetch();
+  const { prefetch: reach, SaidPart, QuietPart, app: anApp } = useBarParts();
   // Fetched once the page has drawn and is idle, so the first press opens a whole menu (FR-139); asked again on each open.
-  useEffect(() => whenIdle(reach), []);
+  useEffect(() => whenIdle(reach), [reach]);
   useEffect(() => {
     if (open) reach();
-  }, [open]);
+  }, [open, reach]);
   const [everOpened, setEverOpened] = useState(false);
   if (open && !everOpened) setEverOpened(true);
   const ids = `graview-one-menu-${useId().replace(/:/g, "")}`;
@@ -289,6 +280,7 @@ export function OneMenu({
    * WHO IS AT THIS KEYBOARD, where a provider says: the seat's own record
    * where the installation declares one, else the principal named as the
    * app names an author. A visitor the host offers a way in is nobody yet.
+   * On a page with no app, whom the host says (`menu.person`).
    */
   const person = said && graview !== null;
   const me: AnyGraphNode | undefined =
@@ -296,7 +288,7 @@ export function OneMenu({
       ? graview.store.graph.getNode(graview.principal.id)
       : undefined;
   const who = !graview
-    ? ""
+    ? (menu?.person ?? "")
     : me !== undefined
       ? labelOf(graview.store.schema.tryDefinition(me.kind as string), me)
       : graview.principal.id === undefined
@@ -312,6 +304,17 @@ export function OneMenu({
 
   const finds = openFind !== undefined;
   const at = searchAt(menu);
+  /*
+   * A HOST'S NOTIFICATIONS ARE DRAWN ONLY WHERE THERE IS NO APP (Graview HQ
+   * feature:f-host-pages-wear-the-bar): inside one the row is the app's own
+   * inbox, whose count is the app's, so a host hands one menu to both and
+   * neither draws two. In the host's part where it hands one, else the
+   * place's own, where the app's row stands in an app.
+   */
+  // `omit` leaves out an app's own items; these are the host's, given by it alone.
+  const notes = graview ? undefined : menu?.notifications;
+  const noteIn = !notes ? null : menu?.host !== undefined ? "host" : "app";
+  const unread = unreadOf(notes);
   const hostActions = actions ?? [];
   // The host's buttons are the host's part's where it has one, else the app's.
   // A host's part with nothing in it is not drawn (`menuParts`); its buttons alone give it one.
@@ -325,13 +328,15 @@ export function OneMenu({
     appItems.length > 0 ||
     keeping !== undefined ||
     person ||
+    noteIn === "app" ||
     Boolean(share) ||
-    Boolean(setOwn) ||
+    // A face draws its own tools there; a host's page has no face.
+    Boolean(setOwn && anApp) ||
     (!hostPart && hostActions.length > 0) ||
     (graview?.settings.length ?? 0) > 0 ||
     Boolean(graview && hoverChipsOn(graview.ai));
   const parts = [...menuParts({ menu, finds, app: appHas })];
-  if ((hostPart || hostItems.length > 0) && !parts.includes("host")) parts.push("host");
+  if ((hostPart || hostItems.length > 0 || noteIn === "host") && !parts.includes("host")) parts.push("host");
   const searches = at !== "none" && (finds || Boolean(menu?.search?.onSearch));
   // Search falls to the app's part where the host's part it was placed in is not drawn.
   const searchIn = !searches
@@ -387,6 +392,7 @@ export function OneMenu({
               : []
           }
           share={share}
+          notifications={noteIn === "host" ? (which === "host" ? notes : undefined) : notes}
           me={me}
           who={who}
           profileHref={profileHref}
@@ -404,12 +410,11 @@ export function OneMenu({
   // Named for whose it is and what it holds: "Nora — menu: Homeflow and Graview".
   // Named for the person where they have a name of their own; a seat nobody named ("somebody") is just the menu.
   const named =
-    person &&
+    (graview ? person && graview.principal.id !== undefined : said) &&
     !visitor &&
     who !== "" &&
-    graview?.principal.id !== undefined &&
     !/^(somebody|nobody in particular)$/i.test(who);
-  const label = `${visitor ? "Not signed in — menu" : named ? `${who} — menu` : "Menu"}: ${sayList([name, ...(parts.includes("host") && hostName ? [hostName] : [])])}`;
+  const label = `${visitor ? "Not signed in — menu" : named ? `${who} — menu` : "Menu"}${unread > 0 ? `, ${unread} unread ${unread === 1 ? "notification" : "notifications"}` : ""}: ${sayList([name, ...(parts.includes("host") && hostName ? [hostName] : [])])}`;
 
   return (
     <div
@@ -437,6 +442,8 @@ export function OneMenu({
         {...(faces
           ? { "data-scene": faces.scene.label, "data-pages": faces.pages.label }
           : {})}
+        // The badge, where the host says some are unread and no app's inbox does.
+        {...(unread > 0 ? { "data-unread": unread } : {})}
         // A tool's size on the bar like every other control, the indicator's tile drawn 26px tall in it; its ::before reaches 44px tall about its middle, and it is wider than 44 already, so a finger finds it.
         style={{ ...toolStyle, padding: "0 3px" }}
       >
@@ -550,6 +557,7 @@ export function OneMenu({
                           {tools}
                         </div>
                       ) : null}
+                      {noteIn === "app" ? part("segment", segment) : null}
                     </Fragment>
                   ) : "builtIn" in segment && segment.builtIn === "keeping" ? (
                     keeping !== undefined ? (

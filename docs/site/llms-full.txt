@@ -6,7 +6,7 @@
 - Start a product: `npm create graview@latest my-app` (Node 22.22 or later; Node 24 from March 2027)
 - License: Elastic License 2.0 — source-available, free to build with and to ship products on
 - Source: https://github.com/en-dash-consulting/graview
-- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.3.8)
+- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.3.7)
 - Hosted: Graview Cloud, https://graview.cloud (private alpha, invite-only)
 
 ## Questions, answered plainly
@@ -575,7 +575,7 @@ Brings the product in <dir> (default .) up to this release's shapes: runs every 
 graview preview <document.json | app module> [--seed <file>] [--port <n>] [--host <address>]
 ```
 
-[--data <dir> | --sqlite <file>] [--as <id>] [--roles a,b] [--no-sync] [--view <view.js> --manifest <manifest.json>] Serves the store and Graview's own faces over it — the scene and Pages, with the bar — so a document and a snapshot can be looked at with no product. Nothing to build or install: the page ships with graview. An app declared in code is taken as graview check takes it (./dist/domain/app.js), its module bundled for the page with the project's esbuild. The store is in memory unless --data or --sqlite name where to keep it; the page sits as a person holding every role the app declares, unless --as or --roles say who. Its connections run as serve's do, unless --no-sync. --view and --manifest draw a worker view proposed and not kept where it attaches, marked as a draft. Each of the app's forms for visitors is at /forms/<name>, drawn alone and answered as a visitor minted for that page. On 127.0.0.1 each run mints a key, carried by every address it prints: open one of those (the key is traded for a cookie), since nothing but health answers without it. The page's menu offers "Register with local hub", which registers the app with the hub graview hub start runs. A relation to another app's kind is read through that hub, as its person, for a page with no --as or --roles; seated as anyone else, the far app is not open to the page. graview view push puts a frame view on it, its home included: checked whole, drawn when the page is loaded again, and kept beside the data where there is some.
+[--data <dir> | --sqlite <file>] [--as <id>] [--roles a,b] [--no-sync] [--view <view.js> --manifest <manifest.json>] Serves the store and Graview's own faces over it — the scene and Pages, with the bar — so a document and a snapshot can be looked at with no product. Nothing to build or install: the page ships with graview. An app declared in code is taken as graview check takes it (./dist/domain/app.js), its module bundled for the page with the project's esbuild. The store is in memory unless --data or --sqlite name where to keep it; the page sits as a person holding every role the app declares, unless --as or --roles say who. Its connections run as serve's do, unless --no-sync. --view and --manifest draw a worker view proposed and not kept where it attaches, marked as a draft. Each of the app's forms for visitors is at /forms/<name>, drawn alone and answered as a visitor minted for that page. On 127.0.0.1 each run mints a key, carried by every address it prints: open one of those (the key is traded for a cookie), since nothing but health answers without it. The page's menu offers "Register with local hub", which registers the app with the hub graview hub start runs. A relation to another app's kind is read through that hub, as its person, for a page with no --as or --roles; seated as anyone else, the far app is not open to the page.
 
 ## graview serve
 
@@ -602,8 +602,6 @@ graview serve <entry> [--data <dir>] [--port <n>] [--seed <file>] [--sqlite <fil
     registers the app with the local hub as it starts (graview hub start
     runs one), and the hub reads its store through this server; without
     it, a running hub is told where the app answers once it is registered.
-    A frame view pushed to it (graview view push) is checked whole and
-    kept in frame-views/ beside the data, for graview preview to draw.
 
 ```
 
@@ -1025,7 +1023,7 @@ Ids stay readable slugs when nobody asks for one. Every act that creates — an 
 
 The five surfaces are what stored data, a declaration and a model depend on. From 1.0 the JavaScript a host and a product call is held to semver as well: within a major nothing exported from a package's `exports` entries is removed or renamed, a function's parameters change only by an optional addition, and a type changes only so that what compiled against it still compiles — an interface a host implements (`PersistenceAdapter`, `SubscriptionStore`, `KeptViews`, `RemoteSystem`) gains only optional members, and a union a host reads (`RefusalReason`, `Author["kind"]`) may grow, so a host's `switch` keeps a default. That holds for `Store` and its options, `openStore`, `openRemote`, `createStoreHandler`, `serveStore`, the persistence adapters, `SyncEngine`, the React hooks and providers of `@graview/react`, and the declaration's `define*` functions. What a page draws — the React components of `@graview/primitives`, `@graview/pages` and `@graview/embed`, and their DOM — is the look (below) except where this page names a marker a host reaches. A module a package does not list in `exports`, and anything named internal, is not held.
 
-A host's own items reach every face through one shape (HQ feature:f-one-menu-top-right, 0.3.0; reshaped as drawn in HQ feature:f-one-menu-as-drawn, 0.3.2): `menu`, an optional `BarMenu` (`{ mark?, avatar?, app?: BarMenuItem[], host?: { label?, card?: { label, icon?, items }, items? }, search?: { at?, label?, onSearch? } }`, each item `{ label, icon?, href?, target?, onSelect? }`, exported from `@graview/primitives`, `@graview/primitives/pages` and `@graview/embed`), on `mount`, `<Embed>`, the pages' `mount`, `PagesApp`'s `PageContext` and the Shell, changed by `setMenu` on a handle. The bar holds the app, its pages and the person's indicator (`personIndicator`, `@graview/core`), which opens the one menu as a card: the app's part, then the host's part where `host` is given; search in the host's part unless `search.at` says `"app"` or `"first"`. Its control is `[data-testid="app-menu-open"]`, its pane `[data-testid="app-menu"]` (role `dialog`), each part `[data-testid="app-menu-part-app"]` and `[data-testid="app-menu-part-host"]`, each item `[data-testid="app-menu-item"]`, and the nested card `[data-testid="app-menu-card"]`. It is held as this section says.
+A host's own items reach every face through one shape (HQ feature:f-one-menu-top-right, 0.3.0; reshaped as drawn in HQ feature:f-one-menu-as-drawn, 0.3.2): `menu`, an optional `BarMenu` (`{ mark?, avatar?, app?: BarMenuItem[], host?: { label?, card?: { label, icon?, items }, items? }, search?: { at?, label?, onSearch? } }`, each item `{ label, icon?, href?, target?, onSelect? }`, exported from `@graview/primitives`, `@graview/primitives/pages` and `@graview/embed`), on `mount`, `<Embed>`, the pages' `mount`, `PagesApp`'s `PageContext` and the Shell, changed by `setMenu` on a handle. The bar holds the app, its pages and the person's indicator (`personIndicator`, `@graview/core`), which opens the one menu as a card: the app's part, then the host's part where `host` is given; search in the host's part unless `search.at` says `"app"` or `"first"`. Its control is `[data-testid="app-menu-open"]`, its pane `[data-testid="app-menu"]` (role `dialog`), each part `[data-testid="app-menu-part-app"]` and `[data-testid="app-menu-part-host"]`, each item `[data-testid="app-menu-item"]`, and the nested card `[data-testid="app-menu-card"]`. It is held as this section says. The same bar stands on a host's own page outside any app (HQ feature:f-host-pages-wear-the-bar): `mountHostBar(element, options)` and `HostBar` from `@graview/embed/host-bar` (`HostBar` also from `@graview/primitives/host-bar`), `{ name, mark?, home?, tabs?, search?, menu?, heading?, scheme?, schemes? }`, with two optional members of `BarMenu` only such a page is read for: `person` and `notifications` (`BarNotifications`: `{ href?, target?, onSelect?, unread? }`, its row `[data-testid="app-menu-notifications"]`). Inside an app both are the app's own, and are not read. The Graverse page takes it as `bar` (`GraverseOptions`).
 
 The files that count as each of the five surfaces for the `Compatibility:` line are listed in `scripts/lib/surfaces.mjs`, which since 1.0's foundation also names the sync engine and its state (`packages/core/src/sync/`), subscriptions and their stored file (`/graview/subscriptions`, `subscriptions.ts`, `file-subscriptions.ts`), a host's views and their file (`views.ts`, `remote-views.ts`, `file-views.ts`), presence (`packages/ship/src/presence.ts`) and the refusal codes (`refused.ts`).
 
@@ -1114,7 +1112,6 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
-- [`0.3.8`](https://graview.dev/docs/releases.html#v0-3-8)
 - [`0.3.7`](https://graview.dev/docs/releases.html#v0-3-7)
 - [`0.3.6`](https://graview.dev/docs/releases.html#v0-3-6)
 - [`0.3.5`](https://graview.dev/docs/releases.html#v0-3-5)
@@ -1242,25 +1239,9 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.3.8
-
-Published December 19, 2026 · the current version
-
-Search is back in the bar, just left of your indicator, a finished page goes onto an app with one command, and a home view draws on an app with no records.
-
-- **Search is back in the bar.** It stands just left of the person's indicator, on every page and in all three nav styles. With room it is a small box that says its shortcut; on a phone it is a magnifier that opens the box over the row. It keeps one width, so nothing beside it moves as you type. Escape empties it, and a second Escape gives the keyboard back. Search in the menu stays, and opens the same box.
-- **A finished page goes onto an app with one command.** `graview view push page.html --app <address> --manifest manifest.json` checks the page as `graview view check` does, sends nothing when that fails, and otherwise puts it on the app, its home included, so no model has to type its HTML. `graview serve` and `graview preview` take it now; an app on Graview Cloud takes it once Cloud answers the same route.
-- **A home view draws on an app with no records.** A view made for the home was kept but not drawn until the first record was there. Now it draws at once and says its own empty state, and `describe_place` names it as what draws the home.
-- **`graview create` takes a name that starts with a digit, and any accent that can be read.** A name such as “109 Colleton Lane”, or a gold accent close to the warning color, wrote a project that did not build. An accent too dark or too pale for both schemes is refused before any file is written, with the nearest shade that works.
-- A hosted page loads about 2.9 KB more up front, nearly all of it the search.
-
-**Before you upgrade:** Breaks for a host: a page whose host keeps a home view now draws it on an empty app, where it drew the derived home; a host that hands `describePlace` a view attached to the home reads `drawnBy: "view:<name>"` for the home, where it read `"derived"` or `"blocks"`, and a `{ t: "view" }` part in place of the home's blocks or its derived lines; and a seat that may not change the app is no longer drawn the "Original" link under a home view. The bar's row ends in one group, `.graview-bar-end` (`data-testid="app-bar-end"`), holding the search and the one menu's control; on a pill nav that group stands outside the pill, so a host that styled `.graview-bar-menu-at` as the pill's end reads `.graview-bar-end`. `checkFrameView` now also refuses a frame view's manifest whose `reads` is not two lists of names, whose `pictures` names what the app has not got, or whose view of one record says a `heading`. New: `graview view push`; the route `POST {host}/api/apps/{app}/views`, answered only where a host passes `frameViews` to `hostApi`, as `graview serve` and `graview preview` do, and `graview preview` answers the rest of the host API with it and keeps what was hidden or deleted in `views.json`, as `graview serve` does; `FRAME_VIEW_OPTIONS` on `@graview/guest/host/views`; `FRAME_VIEW_HEADERS` and `FRAME_VIEWS_PAGE_POLICY` on `@graview/ship`; `BarFind`'s optional `none` and `left`, and `BAR_FIND_FOLDS` on `@graview/primitives`; `HomeWaits` on `@graview/react`; and `mayChangeDeclaration` on `@graview/tools/derive`. A project made before keeps its files. Stored formats, ops and the declaration are unchanged.
-
-[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.8) · [The full changelog for 0.3.8](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#038)
-
 ## 0.3.7
 
-Published December 18, 2026
+Published December 18, 2026 · the current version
 
 A workflow can start when the host says a kind it keeps changed, and acts as the seat it declares, and a long board scrolls on a phone without a long task.
 
@@ -3418,7 +3399,7 @@ Source: https://graview.dev/docs/packages/embed.html
 pnpm add @graview/embed
 ```
 
-Entry points: `@graview/embed`, `@graview/embed/pages`, `@graview/embed/offline`, `@graview/embed/form`, `@graview/embed/first-draw`
+Entry points: `@graview/embed`, `@graview/embed/pages`, `@graview/embed/offline`, `@graview/embed/form`, `@graview/embed/first-draw`, `@graview/embed/host-bar`
 
 ## What it is
 
@@ -3644,6 +3625,38 @@ handle.setBarActions([...]);   // changed live; undefined takes them off
 
 `barActions` draws each as an item of the one menu, on every face — in the host's part where there is one, else the app's — named by its label (the `icon` — an emoji, a glyph or an inline `<svg>` — is hidden from a reader who cannot see it). They are the host's only: no declaration and no sandboxed view can put a button on the bar. The whole-page Shell takes the same `barActions`.
 
+### The bar on a page of your own
+
+A service has pages outside any app: a workspace's list, an account, the Graverse. `@graview/embed/host-bar` draws the bar an app wears on them, the same component with no app and no store under it, so a person going between the two sees one bar:
+
+```ts
+import { mountHostBar } from "@graview/embed/host-bar";
+
+const bar = mountHostBar(document.querySelector("#bar"), {
+  name: "Workspaces",                                        // the page's heading, and the way home
+  mark: logoSvg,                                             // or { light, dark }
+  home: "/apps",
+  tabs: [                                                    // on the row while they fit; one control on a phone
+    { label: "Apps", href: "/apps", current: true },
+    { label: "Members", href: "/members" },
+  ],
+  search: { label: "Search your apps", onSearch: (words) => find(words) },
+  menu: {                                                    // the `BarMenu` you hand an app
+    person: "Ada Lovelace",                                  // the indicator's initials and name, where there is no app to say them
+    notifications: { href: "/notifications", unread: 3 },    // one row with its count, and a badge on the indicator
+    host: { items: [{ label: "Account settings", href: "/account" }, { label: "Sign out", onSelect: () => signOut() }] },
+  },
+});
+bar.set({ menu: { ...menu, notifications: { href: "/notifications" } } });   // read: changed in place
+bar.destroy();
+```
+
+`search` is asked with Enter, and `/` and ⌘K reach it. The bar follows the reader's scheme; `scheme` says `"light"`, `"dark"`, or `"page"` to draw it with the `--graview-*` tokens your page sets, and `schemes` hands it a brand's. The indicator stands once its menu holds something: an item, a notifications row or the search. `heading: false` is for a page with a heading of its own. Its styles stay on its own element. Give that element `min-height: 48px` (`BAR_HEIGHT`) and nothing under it moves as the bar is drawn. It loads about 79 KB (29 KB gzipped) beside React, and the menu's items as the menu is reached for. A React page draws `<HostBar>`, from the same entry.
+
+Inside an app `person` and `notifications` are the app's own and neither is read, so one `menu` may be handed to both and nothing is drawn twice.
+
+The Graverse page (`@graview/graverse`) takes the same bar in place of its own head: `mountGraverse(root, { bar: (at) => mountHostBar(at, { …, scheme: "dark" }) })`.
+
 ### The quick ask
 
 Where the host gives a model, ⌘K (Ctrl+K) opens a command bar beside what the reader is on — the selected card on the scene, the record or list on a page — that completes the acts on it, "Show …" for a panel the app can draw of it, its places and its records. Words that complete nothing are asked, and the answer is a card beside the record or the list: a few sentences, what acts on it (a place, a record, a panel), and the changes it proposes waiting as a ghost to be accepted, in part or whole, as one batch with one undo. A follow-up is asked on the card and replaces its answer; it is not a thread. The context menu's "Ask about this…" and Find's last row, "Ask: ‘…’", open the same card. Escape closes it and puts the keyboard back. The host can leave it out:
@@ -3838,7 +3851,7 @@ It asks the hub three things (`hubClient`): the universe described (`POST /unive
 
 At the end of the index, "Apps on this machine" manages which apps the hub knows: each registered app and its checkouts, to remove one or make another current; a folder to add, looked at first so the address it lands at is said before anything is written; and "Find Graview apps on this machine", a scan whose findings arrive as it walks, each added with one press. Its body, fetched the first time it is opened, asks the hub's `/hub/apps`, `/hub/look`, `/hub/use` and `/hub/scan`; looking and scanning read manifests alone, and only adding runs an app's declaration, on the hub.
 
-A host that is not the local hub mounts the same page with `mountGraverse(root, options)`, and every option it leaves out keeps the page as the hub serves it. `manage: false` leaves out "Apps on this machine" and asks nothing of `/hub/*`; `kept: false` leaves out "Kept across apps", Save this search, Bookmark and Choose, and calls no Graverse tool. Its describeCalls (`DESCRIBE_CALLS`, 64, unless told) is how many more describe calls the page makes following `after`, so every app gets its counts; past it the index says how many apps are not counted yet, with Count the rest. `words` gives the host's own `loading`, `empty` and `unreachable`, said as plain text; `controls` is a node placed in a slot after the find box (`.gv-controls`). An app whose host facts carry a `folder` (`host.kind === "cloud"`) is listed under that folder in its space.
+A host that is not the local hub mounts the same page with `mountGraverse(root, options)`, and every option it leaves out keeps the page as the hub serves it. `manage: false` leaves out "Apps on this machine" and asks nothing of `/hub/*`; `kept: false` leaves out "Kept across apps", Save this search, Bookmark and Choose, and calls no Graverse tool. Its describeCalls (`DESCRIBE_CALLS`, 64, unless told) is how many more describe calls the page makes following `after`, so every app gets its counts; past it the index says how many apps are not counted yet, with Count the rest. `words` gives the host's own `loading`, `empty` and `unreachable`, said as plain text; `controls` is a node placed in a slot after the find box (`.gv-controls`). `bar` puts the host's bar in place of the page's own head and indicator: it is handed an element as tall as an app's bar and draws there, so `bar: (at) => mountHostBar(at, { …, scheme: "dark" })` (`@graview/embed/host-bar`) is the bar an app wears, its tabs and its one menu, and the page carries none of it. An app whose host facts carry a `folder` (`host.kind === "cloud"`) is listed under that folder in its space.
 
 Where WebGL is there (`canDrawSpace`), the page fetches its drawing, `@graview/graverse/space` (`mountSpace`), which is the only module that imports `three`. Spaces are faint grounds; an app far away is one point of light, as bright as it is recent; come near and its records gather into its kinds where its city map puts them (`cityMap` from `@graview/core/city`). At rest one label per space shows; while a search is on, every app with matches is labeled with its count.
 
@@ -3983,10 +3996,6 @@ views.home(guestView({ url: frontUrl, name: "front", reads: { kinds: ["package"]
 ```
 
 A guest is handed what it is drawn over and the edges among those records. With `reads` it is also handed every record of the kinds it reads and every edge of the edges it reads between the records it holds, as the viewer sees them (`readAcross`, the rule a worker view's manifest uses too). A guest over packages that reads `offer` and `includes` gets each package's offers, and an offer the viewer may not see is in none of it. Drawn as the home (`views.home`), a guest is drawn over nothing and sees what it reads: it is the routed home's body, the page the app opens on (FR-136).
-
-A finished page is put on an app whole with `graview view push page.html
-
---app <address> --manifest manifest.json`: its manifest is checked first and nothing is sent when that fails, then the file goes to the app's host (`POST /api/apps/{app}/views`), which checks it again and keeps it under its name. The token is read from the environment (`GRAVIEW_TOKEN=…`) or stdin. What a manifest may say is one list, `FRAME_VIEW_OPTIONS` on `@graview/guest/host/views`: each option's name, title, what it does, what it takes, and what is wrong with it, which `checkFrameView` reads in order and a host's settings form can draw itself from.
 
 A relation to another app's kind among the edges it reads (`"to": ["@nick/org/person"]`) hands each record it links as the page's reader says it for the viewer (`linkedReads`, passed by `guestView` and `registerFrameView` from the provider, or `MountGuestViewOptions.linked`): an edge `{ kind: "person", from, to: "@nick/org/person:p1" }` and `props.linked[to]`, the record as its own app tells the viewer, `{ denied: true }` where they may not open that app, or `{ unread: true }` until it is read. `guest.linked(node, "person")` reads them from a record. A record's computed values are handed beside its fields, a link to another app walked through the same reader. A computed value is worked out over everything the viewer may see, so it may count or name records of kinds the frame does not read, as a script view's do.
 
@@ -4698,7 +4707,7 @@ Source: https://graview.dev/docs/packages/primitives.html
 pnpm add @graview/primitives
 ```
 
-Entry points: `@graview/primitives`, `@graview/primitives/frame`, `@graview/primitives/pages`, `@graview/primitives/form`, `@graview/primitives/scene`, `@graview/primitives/montserrat.css`, `@graview/primitives/montserrat-latin.woff2`
+Entry points: `@graview/primitives`, `@graview/primitives/frame`, `@graview/primitives/pages`, `@graview/primitives/form`, `@graview/primitives/scene`, `@graview/primitives/montserrat.css`, `@graview/primitives/montserrat-latin.woff2`, `@graview/primitives/host-bar`
 
 ## What it is
 
@@ -4714,7 +4723,7 @@ A coverage cell over a path selects what it joins — its row, its column and th
 
 **Workbench** — the parts of an interface that are not about the domain: what is selected and what can be done with it, whether the rules hold, what just happened and how to take it back, how to back out of a view. All derived from the schema, the invariants and the op log.
 
-**The app, said once** — `AppBar`: one bar over every face (FR-131) — the brand's mark (`AppMark`, drawn as given, never an SVG that could act) and the app's name as the page's heading, the switch between the scene and the pages (`faces`, FR-137), the place you are on as one control that opens every place (`barPlaces`: the home, the Lists, the Pictures, FR-138; on the scene `useScenePlaces`: everything and each picture, FR-144), the places standing on the row where they fit, the rest under "More" (`placesThatStand`, FR-145), and tools of one size: the Find a face puts in it (`useBarFind`), and at the right end `OneMenu`: the person's indicator, which opens the one menu, a card of the app's part and the host's (`BarMenu`, `menuParts`, `searchAt`); Find, the standing, the inbox and chat are its items, never the bar's. `AppTitle` draws the mark, the name and the line under it elsewhere; `useFavicon` is for a face that owns the page.
+**The app, said once** — `AppBar`: one bar over every face (FR-131) — the brand's mark (`AppMark`, drawn as given, never an SVG that could act) and the app's name as the page's heading, the switch between the scene and the pages (`faces`, FR-137), the place you are on as one control that opens every place (`barPlaces`: the home, the Lists, the Pictures, FR-138; on the scene `useScenePlaces`: everything and each picture, FR-144), the places standing on the row where they fit, the rest under "More" (`placesThatStand`, FR-145), and tools of one size: the Find a face puts in it (`useBarFind`), and at the right end `OneMenu`: the person's indicator, which opens the one menu, a card of the app's part and the host's (`BarMenu`, `menuParts`, `searchAt`); Find, the standing, the inbox and chat are its items, never the bar's. `HostBar`, from `@graview/primitives/host-bar`, is the same bar on a host's own page, outside any app, and carries no store (`mountHostBar`, `@graview/embed/host-bar`, mounts it). `AppTitle` draws the mark, the name and the line under it elsewhere; `useFavicon` is for a face that owns the page.
 
 **Visual system** — `themeCss(scheme, brand)`. Two schemes that are not inversions of each other: dark loses luminance, light loses contrast and gains haze. A brand supplies its own and `graview check` measures it. The sheet is three parts: `themeBaseCss`, what every face draws on; `viewsCss`, the blocks a view spec is drawn with, which each face that draws a view draws beside it; and `sceneCss`, the rules only the scene draws (the districts from altitude, the plots, the village, the billboards), which the one face's city and an embed's Scene draw with: an embed's frame, whose sheet is `themeBaseCss`, writes them only as the city or the Scene is fetched, so its Pages carry none of them.
 
@@ -4777,11 +4786,11 @@ The provider holds the store, the view registry, the current view, the selection
 
 A part fetched only when it is first drawn is a `lazyModule` over `retryingImport(() => import("./part.js"))` (from `@graview/core/retry`), drawn with its `part(draw, { what })`. Until it arrives, its place says so in one line with a "Try again" button (`lazy-part-missing`, `lazy-part-retry`) rather than throwing; it is asked for again when the browser is back online, when it is drawn again, on `prefetch()`, and when the button is pressed (`retryLazyParts`). Every part the framework fetches as it is drawn — the one menu, the problems' rows, the faces, the views and lenses, the studio, the assistant — is one.
 
-## What it exports (195)
+## What it exports (194)
 
 Read off the package's own barrel, so this is what is there today.
 
-`ACTIVITY_HOLD_MS`, `adjustment`, `afterFirstDraw`, `aheadOf`, `alsoWhenSectionsArrive`, `altitudeOpacity`, `anchorOf`, `applySettings`, `AUDIENCE_ROW`, `bandRows`, `BesideTheMap`, `bleeds`, `BLEEDS`, `bleedsFull`, `channelRoute`, `clipPolyline`, `clipQuadratic`, `connectorStrands`, `createAiDesk`, `createHistoryDoor`, `createMotionStore`, `createPartsWatch`, `createPointerStore`, `createSeatTalk`, `createViews`, `DEFAULT_VIEW`, `DefaultDrawnElsewhere`, `districtOf`, `ErrorReportContext`, `Figure`, `firstDrawn`, `foldRobots`, `GoToContext`, `GraviewProvider`, `hasLanded`, `HEARTBEAT_MS`, `HistoryDoorContext`, `HomeFallsBack`, `HomeWaits`, `honorSetting`, `HostAssetsContext`, `HostFilesContext`, `HostMenuItems`, `HostReelContext`, `HostViewerStateContext`, `inTopLayer`, `isDefaultView`, `KeptViewsProvider`, `kitConnector`, `landingIn`, `latticePoints`, `layerViews`, `lazyModule`, `lazyPart`, `listPageViewOf`, `loadSetting`, `mapChoice`, `markActivity`, `markAhead`, `markBleeds`, `markDefaultView`, `markLanded`, `markPreviews`, `markReplacesPage`, `markViewPlace`, `matchWith`, `MenuSections`, `NOTHING_FOUND`, `Occupants`, `onScreen`, `openingView`, `orthogonalPoints`, `outOfViews`, `PageDoor`, `PageDoorContext`, `PageOfItsOwn`, `PanFree`, `partArriving`, `participantOf`, `partsArriving`, `partsWaiting`, `partsWanted`, `PartsWatchContext`, `partsWatchMoved`, `PersonFigure`, `pickedFrom`, `PLACE_MENU_EVENT`, `placeDrawn`, `placeOthers`, `placePane`, `placeWatched`, `PlaybackContext`, `polylineD`, `POPOVER_STYLE`, `POPOVERS`, `prepareAffordances`, `PRESENCE_SETTINGS`, `PresenceContext`, `previewOf`, `PREVIEWS`, `raiseOverPopovers`, `recordBoxesOnPage`, `recordInView`, `rememberSetting`, `REPLACES_PAGE`, `replacesPage`, `ResolvedView`, `retryLazyParts`, `RIBBON_WIDTH`, `ribbonSentence`, `ribbonsOf`, `ribbonWidth`, `ROBOT_REST_MS`, `roundedPolylineD`, `routedQuadratic`, `routePoint`, `Scene`, `ScenePreviewing`, `SeatMarks`, `seatTalkKey`, `sectionsArrive`, `sectionsWanted`, `sectionUnderNow`, `selectionFor`, `setViewPlace`, `SHARE_OVER`, `SHARE_WHERE`, `stackOpacity`, `standingFor`, `tabSession`, `tieRoute`, `TypingContext`, `UrlSync`, `useActivity`, `useAffordances`, `useAiDeskState`, `useAnimatedLayout`, `useApplyAffordance`, `useAttention`, `useBacktrack`, `useDrawnSize`, `useEditableFields`, `useFlagged`, `useFound`, `useGoTo`, `useGraph`, `useGraview`, `useGraviewIfAny`, `useHostAssets`, `useHostFiles`, `useHostReel`, `useHostViewerState`, `useImplicated`, `useJackIn`, `useKeptDrawings`, `useKit`, `useLiveStore`, `useLocalIntelligence`, `useMarqueeRoom`, `useMenuPrepare`, `useMenuSections`, `useNavigation`, `useNode`, `useOwnPlayback`, `usePanFreeContext`, `usePlayback`, `usePopover`, `usePresenceState`, `useReached`, `useReadersServed`, `useRobots`, `useScenePointer`, `useSceneStill`, `useSeatTalkState`, `useSeatWork`, `useSelection`, `useTextMeasure`, `useTheKeyboardLandsSomewhere`, `useTheWatchKnowsWhatIsUnseen`, `useTidiedViews`, `useTopLayer`, `useTouched`, `useUrlSync`, `useViewMode`, `useViolations`, `useWhereIs`, `ViewAhead`, `ViewBoundary`, `ViewContentHeight`, `ViewHereContext`, `ViewModeProvider`, `ViewPlaceMarks`, `viewPlaceOf`, `VISIT_EACH_UP_TO`, `whereIsIn`
+`ACTIVITY_HOLD_MS`, `adjustment`, `afterFirstDraw`, `aheadOf`, `alsoWhenSectionsArrive`, `altitudeOpacity`, `anchorOf`, `applySettings`, `AUDIENCE_ROW`, `bandRows`, `BesideTheMap`, `bleeds`, `BLEEDS`, `bleedsFull`, `channelRoute`, `clipPolyline`, `clipQuadratic`, `connectorStrands`, `createAiDesk`, `createHistoryDoor`, `createMotionStore`, `createPartsWatch`, `createPointerStore`, `createSeatTalk`, `createViews`, `DEFAULT_VIEW`, `DefaultDrawnElsewhere`, `districtOf`, `ErrorReportContext`, `Figure`, `firstDrawn`, `foldRobots`, `GoToContext`, `GraviewProvider`, `hasLanded`, `HEARTBEAT_MS`, `HistoryDoorContext`, `HomeFallsBack`, `honorSetting`, `HostAssetsContext`, `HostFilesContext`, `HostMenuItems`, `HostReelContext`, `HostViewerStateContext`, `inTopLayer`, `isDefaultView`, `KeptViewsProvider`, `kitConnector`, `landingIn`, `latticePoints`, `layerViews`, `lazyModule`, `lazyPart`, `listPageViewOf`, `loadSetting`, `mapChoice`, `markActivity`, `markAhead`, `markBleeds`, `markDefaultView`, `markLanded`, `markPreviews`, `markReplacesPage`, `markViewPlace`, `matchWith`, `MenuSections`, `NOTHING_FOUND`, `Occupants`, `onScreen`, `openingView`, `orthogonalPoints`, `outOfViews`, `PageDoor`, `PageDoorContext`, `PageOfItsOwn`, `PanFree`, `partArriving`, `participantOf`, `partsArriving`, `partsWaiting`, `partsWanted`, `PartsWatchContext`, `partsWatchMoved`, `PersonFigure`, `pickedFrom`, `PLACE_MENU_EVENT`, `placeDrawn`, `placeOthers`, `placePane`, `placeWatched`, `PlaybackContext`, `polylineD`, `POPOVER_STYLE`, `POPOVERS`, `prepareAffordances`, `PRESENCE_SETTINGS`, `PresenceContext`, `previewOf`, `PREVIEWS`, `raiseOverPopovers`, `recordBoxesOnPage`, `recordInView`, `rememberSetting`, `REPLACES_PAGE`, `replacesPage`, `ResolvedView`, `retryLazyParts`, `RIBBON_WIDTH`, `ribbonSentence`, `ribbonsOf`, `ribbonWidth`, `ROBOT_REST_MS`, `roundedPolylineD`, `routedQuadratic`, `routePoint`, `Scene`, `ScenePreviewing`, `SeatMarks`, `seatTalkKey`, `sectionsArrive`, `sectionsWanted`, `sectionUnderNow`, `selectionFor`, `setViewPlace`, `SHARE_OVER`, `SHARE_WHERE`, `stackOpacity`, `standingFor`, `tabSession`, `tieRoute`, `TypingContext`, `UrlSync`, `useActivity`, `useAffordances`, `useAiDeskState`, `useAnimatedLayout`, `useApplyAffordance`, `useAttention`, `useBacktrack`, `useDrawnSize`, `useEditableFields`, `useFlagged`, `useFound`, `useGoTo`, `useGraph`, `useGraview`, `useGraviewIfAny`, `useHostAssets`, `useHostFiles`, `useHostReel`, `useHostViewerState`, `useImplicated`, `useJackIn`, `useKeptDrawings`, `useKit`, `useLiveStore`, `useLocalIntelligence`, `useMarqueeRoom`, `useMenuPrepare`, `useMenuSections`, `useNavigation`, `useNode`, `useOwnPlayback`, `usePanFreeContext`, `usePlayback`, `usePopover`, `usePresenceState`, `useReached`, `useReadersServed`, `useRobots`, `useScenePointer`, `useSceneStill`, `useSeatTalkState`, `useSeatWork`, `useSelection`, `useTextMeasure`, `useTheKeyboardLandsSomewhere`, `useTheWatchKnowsWhatIsUnseen`, `useTidiedViews`, `useTopLayer`, `useTouched`, `useUrlSync`, `useViewMode`, `useViolations`, `useWhereIs`, `ViewAhead`, `ViewBoundary`, `ViewContentHeight`, `ViewHereContext`, `ViewModeProvider`, `ViewPlaceMarks`, `viewPlaceOf`, `VISIT_EACH_UP_TO`, `whereIsIn`
 
 ---
 
@@ -4910,14 +4919,11 @@ An automation tool — n8n now, through `n8n-nodes-graview` — speaks plain HTT
 | GET | `/api/apps/{app}/acts` | the acts the seat may run, each with its arguments as JSON Schema, without one its sight never shows it |
 | GET | `/api/apps/{app}/records` | records by `kind`, words (`text`, as the Find box reads them) and exact values (`where`, JSON), `limit` (up to 200) and `offset`; `total`, and `next` while there are more |
 | POST | `/api/apps/{app}/acts/{act}` | `{ args }`: the act run as the seat, through the wire as a page's call is; the records it touched, or the refusal's sentence |
-| POST | `/api/apps/{app}/views` | a frame view pushed whole (`graview view push`): a multipart form of `html` (the page's file) and `manifest` (its JSON), kept under the manifest's name; `?check=1` keeps nothing. 200 `{ ok, app, view, replaced, bytes, max }`, 422 with `findings`, 413 with `max`; `{app}` is its id or its address |
 | POST | `/api/hooks` | `{ app, url, events }`: a webhook of the seat's own, 201 with its `secret` shown this once; `events` of `HOOK_EVENTS` (`message.created`, `record.created`, `record.changed`); 409 `too_many_here` past `HOOKS_PER_APP` (10) on one app |
 | GET | `/api/hooks`, `/api/hooks/{id}` | the seat's own hooks, never their secrets |
 | DELETE | `/api/hooks/{id}` | 204, or 404 for one that is not the seat's |
 
 Each commit is judged as each hook's owner sees it now: a new message in a room the app declared (never a conversation with its AI), a record made, a record changed with the fields it changed and what they held `before`. A delivery is a POST carrying `Graview-Delivery` (the same on each retry), `Graview-Webhook` and `Graview-Signature` (`signatureOf`, keyed with the hook's secret); one not answered 2xx is tried again after 1, 5 and 30 seconds. On `graview serve` the key it printed is also taken as `Authorization: Bearer <key>`, which is how a client that sends one token carries it.
-
-The views route is answered where the host hands `hostApi({ frameViews: { store, check, max? } })`: a store (`memoryFrameViews()`, or `fileFrameViews(folder)`) and the check, `frameViewCheck` from `@graview/guest/cli`. A view is taken only from a seat that may hide and delete one (as the handler's tidying option says, else whoever keeps the app), at most `FRAME_VIEW_MAX_BYTES` (2 MB) unless `max` says otherwise, and only when the check finds nothing wrong, whatever the client checked; it is refused to a page of another site. `graview serve` keeps them in `frame-views/` beside the data and draws none, being the store; `graview preview` keeps them there too (or in memory), draws each where its manifest attaches it, and serves its page under `FRAME_VIEW_HEADERS`: sandboxed by its own answer, loading nothing from the network. A page that draws them says `FRAME_VIEWS_PAGE_POLICY` in its Content-Security-Policy, as the preview's does.
 
 ### Notify me
 
@@ -5109,11 +5115,11 @@ A third party stands up their own host — a file store or SQLite, `graview serv
 
 Anything **one** deployment needs lives here. Anything only the **operator of many** deployments needs — tenancy, provisioning, deploy-to-URL, billing, fleet upgrades, the builder UX — lives in the `graview-cloud` repo, which consumes this package the way any customer would. If Cloud ever needs a private hook into the framework, that hook is a missing public seam to fix here first.
 
-## What it exports (167)
+## What it exports (160)
 
 Read off the package's own barrel, so this is what is there today.
 
-`actsFor`, `announcePresence`, `answerSubscriptions`, `answerViews`, `applySteps`, `applyToSnapshot`, `askLocalHub`, `assertBundle`, `assertPhotoFits`, `authoredBy`, `backendFrom`, `BROWSER_DATABASE`, `browserFriction`, `browserStartsFresh`, `bundleAppForPage`, `checkoutOf`, `conflictSentence`, `connectionsFileOf`, `contentOperation`, `countSteps`, `createBroadcastPresence`, `createBrowserAdapter`, `createFileAdapter`, `createStoreHandler`, `Cursor`, `cursorAt`, `DELIVERY_RETRIES_MS`, `DELIVERY_TIMEOUT_MS`, `drawnFrameViews`, `eventsOf`, `exportBundle`, `fileConnectionState`, `fileFrameViews`, `fileFriction`, `fileHooks`, `fileLearned`, `filesAt`, `fileSubscriptions`, `fileTold`, `fileViews`, `findBundler`, `findRecords`, `followRemovals`, `forgetFreshParam`, `FRAME_VIEW_HEADERS`, `FRAME_VIEW_MAX_BYTES`, `FRAME_VIEWS_PAGE_POLICY`, `freshHref`, `FRICTION_MAX_BYTES`, `FRICTION_PATH`, `FRICTION_PER_MINUTE`, `frictionDoor`, `frictionFileOf`, `GOOGLE_TOKEN_URL`, `graviewHome`, `health`, `heldBy`, `holdBackend`, `holdFileOf`, `holdStore`, `homeScreenAnswer`, `HOOK_EVENTS`, `HOOKS_PER_APP`, `HOOKS_PER_SEAT`, `HOST_DOOR_PATH`, `hostApi`, `HUB_APPS_PATH`, `HUB_HEALTH_PATH`, `HUB_LINKED_PATH`, `HUB_LOCK`, `hubLockFile`, `isClientBatch`, `keepsTheApp`, `keyedAddress`, `learnedFileOf`, `LINKED_DOOR_PATH`, `linkedQuestionOf`, `linkedRecordsAt`, `LIVE_PATH`, `LIVE_SUBPROTOCOL`, `LIVE_WIRE`, `liveProtocol`, `liveSubprotocol`, `localHub`, `localHubDoor`, `MAX_BODY_BYTES`, `memoryFrameViews`, `memoryHooks`, `migrateProfilePeople`, `migrateSnapshot`, `NO_BUNDLER`, `NO_LOCAL_HUB`, `OPENING_SCREEN_PATH`, `OPENING_SCREEN_SETTLED`, `openRemote`, `openStore`, `opFormatOf`, `opsFor`, `payloadOf`, `pendingMigrations`, `PHOTO_BUDGET_BYTES`, `PHOTO_MAX_BYTES`, `photosUsed`, `PhotoTooLarge`, `presenceChannelName`, `presenceFrom`, `presenceSeenBy`, `preview`, `PREVIEW_APP_PATH`, `previewPrincipal`, `primitivesFor`, `primitivesForSteps`, `PRINCIPAL_KEY`, `profilePeopleCount`, `profilePeopleRenames`, `provenHub`, `readEnvFile`, `REFUSAL_REASONS`, `rememberedPrincipal`, `remoteFriction`, `RemoteRefusedError`, `remoteSubscriptions`, `remoteViews`, `renameProfilePeople`, `runConnections`, `sayHeld`, `sayRefusals`, `sayReport`, `sayStep`, `saySteps`, `scopeDirectory`, `SEAT_HEADERS`, `seatFromHeaders`, `seatHeaders`, `seatOfTab`, `SEED_SYNC_AUTHOR`, `seedRefusals`, `seedSteps`, `seqAt`, `serve`, `SERVE_KEY`, `SERVE_USAGE`, `servedAddress`, `servePreview`, `serverBatchIds`, `serveStore`, `shootOpeningScreen`, `shots`, `signatureOf`, `stepsMigration`, `storageBytes`, `SUBSCRIPTIONS_PATH`, `subscriptionsFileOf`, `syncSeed`, `TOLD_MAX_BYTES`, `TOLD_PATH`, `TOLD_PER_MINUTE`, `toldDoor`, `toldFileOf`, `UNIVERSE_PATH`, `UniverseAnswerer`, `VIEWS_PATH`, `visitorKeyOf`, `visitorPresence`, `whoFor`, `WIRE`, `wireRefusalOf`
+`actsFor`, `announcePresence`, `answerSubscriptions`, `answerViews`, `applySteps`, `applyToSnapshot`, `askLocalHub`, `assertBundle`, `assertPhotoFits`, `authoredBy`, `backendFrom`, `BROWSER_DATABASE`, `browserFriction`, `browserStartsFresh`, `bundleAppForPage`, `checkoutOf`, `conflictSentence`, `connectionsFileOf`, `contentOperation`, `countSteps`, `createBroadcastPresence`, `createBrowserAdapter`, `createFileAdapter`, `createStoreHandler`, `Cursor`, `cursorAt`, `DELIVERY_RETRIES_MS`, `DELIVERY_TIMEOUT_MS`, `eventsOf`, `exportBundle`, `fileConnectionState`, `fileFriction`, `fileHooks`, `fileLearned`, `filesAt`, `fileSubscriptions`, `fileTold`, `fileViews`, `findBundler`, `findRecords`, `forgetFreshParam`, `freshHref`, `FRICTION_MAX_BYTES`, `FRICTION_PATH`, `FRICTION_PER_MINUTE`, `frictionDoor`, `frictionFileOf`, `GOOGLE_TOKEN_URL`, `graviewHome`, `health`, `heldBy`, `holdBackend`, `holdFileOf`, `holdStore`, `homeScreenAnswer`, `HOOK_EVENTS`, `HOOKS_PER_APP`, `HOOKS_PER_SEAT`, `HOST_DOOR_PATH`, `hostApi`, `HUB_APPS_PATH`, `HUB_HEALTH_PATH`, `HUB_LINKED_PATH`, `HUB_LOCK`, `hubLockFile`, `isClientBatch`, `keepsTheApp`, `keyedAddress`, `learnedFileOf`, `LINKED_DOOR_PATH`, `linkedQuestionOf`, `linkedRecordsAt`, `LIVE_PATH`, `LIVE_SUBPROTOCOL`, `LIVE_WIRE`, `liveProtocol`, `liveSubprotocol`, `localHub`, `localHubDoor`, `MAX_BODY_BYTES`, `memoryHooks`, `migrateProfilePeople`, `migrateSnapshot`, `NO_BUNDLER`, `NO_LOCAL_HUB`, `OPENING_SCREEN_PATH`, `OPENING_SCREEN_SETTLED`, `openRemote`, `openStore`, `opFormatOf`, `opsFor`, `payloadOf`, `pendingMigrations`, `PHOTO_BUDGET_BYTES`, `PHOTO_MAX_BYTES`, `photosUsed`, `PhotoTooLarge`, `presenceChannelName`, `presenceFrom`, `presenceSeenBy`, `preview`, `PREVIEW_APP_PATH`, `previewPrincipal`, `primitivesFor`, `primitivesForSteps`, `PRINCIPAL_KEY`, `profilePeopleCount`, `profilePeopleRenames`, `provenHub`, `readEnvFile`, `REFUSAL_REASONS`, `rememberedPrincipal`, `remoteFriction`, `RemoteRefusedError`, `remoteSubscriptions`, `remoteViews`, `renameProfilePeople`, `runConnections`, `sayHeld`, `sayRefusals`, `sayReport`, `sayStep`, `saySteps`, `scopeDirectory`, `SEAT_HEADERS`, `seatFromHeaders`, `seatHeaders`, `seatOfTab`, `SEED_SYNC_AUTHOR`, `seedRefusals`, `seedSteps`, `seqAt`, `serve`, `SERVE_KEY`, `SERVE_USAGE`, `servedAddress`, `servePreview`, `serverBatchIds`, `serveStore`, `shootOpeningScreen`, `shots`, `signatureOf`, `stepsMigration`, `storageBytes`, `SUBSCRIPTIONS_PATH`, `subscriptionsFileOf`, `syncSeed`, `TOLD_MAX_BYTES`, `TOLD_PATH`, `TOLD_PER_MINUTE`, `toldDoor`, `toldFileOf`, `UNIVERSE_PATH`, `UniverseAnswerer`, `VIEWS_PATH`, `visitorKeyOf`, `visitorPresence`, `whoFor`, `WIRE`, `wireRefusalOf`
 
 ---
 
@@ -6073,16 +6079,6 @@ views.home(guestView({ url: frontUrl, name: "front", reads: { kinds: ["package"]
 
 Or keep it by a manifest, as a script view's: `registerFrameView(views, { url, manifest })`, `attach` a kind or `"home"`, judged first by `checkFrameView` (`@graview/guest/host/views`). `bleed`, `heading: "own"` and `create: false` (no add forms) say its place as a script view's do (`graview-worker-view`); `guestView` takes them too. `present: true` opens a place as a deck: the client shows one of the frame's own `data-slide`s at a time, stepped by the host's keys or keys in the frame, and says which, so the count agrees. The guest reads `props.deck` and opens it with `guest.present(n)`.
 
-`FRAME_VIEW_OPTIONS`, beside `checkFrameView`, lists every option a manifest takes, with what each does and its values.
-
-**Put a finished page on an app with `graview view push`.** Never paste its HTML into a tool call: the command sends the file.
-
-```sh
-graview view push page.html --app <address> --manifest manifest.json --declaration <app>
-```
-
-`{ "name": "front", "attach": "home", "cardinality": "many", "bleed": "full" }` is the home, edge to edge. It is checked first and nothing is sent when that fails (leave `--declaration` out when you have no copy of the app: its host then judges the kinds and roles, and keeps nothing it refuses). The same `name` replaces the view. `--check` keeps nothing. The token is `GRAVIEW_TOKEN`'s, or piped in with `--token-stdin`, never a flag. To try it here, push to the address `graview preview` printed and load its page again.
-
 The page needs no build. Inline `@graview/guest/client.js` (or serve it at a path of your own) and connect:
 
 - `GraviewGuest.connect()` returns the guest. `guest.subscribe(fn)` is called with every push of `props`.
@@ -6147,7 +6143,7 @@ Installed into a project by `graview skills install .`, and read by whichever as
 2. **In a chat's widget, let the frame be sized from the embed.** `height: "auto"` with `onIntrinsicHeight` tells the host the height to give it; `hostContext: { theme }` takes the chat's theme; `pagesBelow` swaps the scene for the pages on a phone; `remote` takes an `openRemote` store, `subscriptions` the host's Notify me (`remoteSubscriptions`), `signIn` a visitor's way in.
 3. **A hosted reader sits only as who signed in.** Name members through `people` (and `setPeople`), never as `seats`, which offer "sit as somebody else". Where readers cannot save a declaration, `studio: false` — or `studio: { onApply }` to keep what it applies: return `{ ok: false, sentence, findings }` when you could not (the sentence heads its panel), `offered: true` when you decided who builds, and `place: StudioPlace`, imported, when the page is the studio and should not wait for its chunk. Where only the pages are shown, import `mount` from `@graview/embed/pages` and bundle nothing else.
 4. **Put the host's own furniture inside the embed, never over it.** The bar holds only the app, its pages and the person's indicator (a tile holding `avatar` or their initials, and nothing else), which opens the one menu, a card: `menu: { avatar?, app?, host?, mark?, search?, omit? }` — `app: [{ label, href }]` (or `onSelect` for a press; `items` opens Rename and Move under App settings) first in the app part's grid, a `{ builtIn: "display" }` among them placing the framework's own, `omit` dropping one; `host: { label?, card?: { label, items }, items }`: the card a section of its own, then the host's part headed by `mark`, the full logo drawn whole, with words only if `label`; `search: { at?, label, onSearch, index? }` stands last in the host's part unless `at` or `index` says otherwise; `setMenu` changes it. `barActions` puts a press ("Send feedback") in the menu too; `schemeChoice`, `share` and `notifications` fill the menu's Appearance, Share and the inbox, each with a `set…` on the handle; a notification with `needs: true` stands under Needs you, and is what the bell counts. Popovers are in the top layer: no `z-index` override. `quickAsk: false` draws no quick ask (⌘K). Say the host's own news through `handle.notify({ kind: "toast" | "banner", sentence, tone, action })`, not a toast of your own fixed over the app: it floats at the app's foot, moving nothing. A History in your menu is `handle.showHistory()`, the one menu's own timeline. `onReport({ message, code?, place?, record?, version })` puts a native "Report this" on the framework's own warning and error toasts (not on yours), handing you those four and the version. `firstLook: { seen, onDone, steps }` points at the app's controls once, your `steps` naming a `FIRST_LOOK_ANCHORS` control.
-5. **A changed app keeps the reader's place.** `handle.setApp(app, store)`, not a remount, keeps the face, the page and the stop, and a `label` that was the app's name takes the new name. To remount, pass `handle.where()` back as `mount(…, { at })`.
+5. **A changed app keeps the reader's place.** `handle.setApp(app, store)`, not a remount, keeps the face, the page and the stop, and a `label` that was the app's name takes the new name. To remount, pass `handle.where()` back as `mount(…, { at })`. **Your own pages outside any app wear the same bar**, never a copy: `mountHostBar(element, { name, mark, home, tabs: [{ label, href, current }], search: { label, onSearch }, menu })` from `@graview/embed/host-bar`, changed with `set`. `menu` is the one you hand an app, plus what only an app could say: `person` (the indicator's initials) and `notifications: { href, unread }` (one row, and the badge), both ignored inside an app, so nothing doubles. Keep its element `min-height: 48px`; `scheme: "page"` wears your tokens. The Graverse page takes it as `bar: (at) => mountHostBar(at, …)`.
 6. **Start what it loads before it asks.** Each face is a chunk of its own, fetched as it is first drawn: `preload(face)` starts it beside the host's own requests, and `handle.drawn()` waits for the face to be on the page. What the face opens as it first draws, your build names in the head: `firstDrawChunks(metafile, face)` from `@graview/embed/first-draw`, as `modulepreload` links. `onError` and `onReady` tell the host failures (class and module only) and the time to the first face drawn.
 7. **Serve the files you keep.** `files: { upload, maxBytes, kinds }` on `mount`; serve each as its bytes' type, `nosniff`. A page with a CSP allows the files route in `object-src`, or a record's PDF is its one line — name, type, size, Open / Download — and no box. Under a base: `assetsAt`. Keep smaller copies of pictures? Answer `files.picture(href, width)` with `{ src, bytes }`: a view fetches that copy to draw at `width` device pixels and its pictures budget counts `bytes`, while the full-screen viewer and downloads get the original.
 
@@ -6157,9 +6153,7 @@ Waiting for `data-graview-drawn` or `onDrawn` rather than a timer, a view propos
 
 ### A view the host keeps, in the places
 
-The declaration names a kept view as `view:<its manifest name>` in `pages.order`, `pages.first` and `pages.primary`; the page lists it among the lists where it is ordered once `registerWorkerView` has registered it under that name. The host knows its views and the declaration does not, so it hands their manifests (`HostView`: `name`, `title`, `attach`) as `views` to `editDocument` (a title resolves: `"To do"` is written `view:to-do`), `compileDocument` (a name it does not keep is a warning; unsaid, a note), `placesOf(app, { views })` (each listed with `view`), `describePlace(…, { views })` (a titled view's `/places/<slug>` described as a view's place) and `runWorkerViewHeadless({ …, views })`, whose check then knows a link to a titled view's place; unsaid, it says such a link as a doubt, not as going nowhere. A finished HTML page is delivered as a file: `graview view push page.html
-
---app <address> --manifest m.json` posts it to `/api/apps/{app}/views`, which your host answers with `hostApi({ frameViews: { store, check, max } })` (`@graview/ship`): who may add a view, the size and the whole check are judged there, whatever the client checked. Serve the page with `FRAME_VIEW_HEADERS` and yours that draws it with `FRAME_VIEWS_PAGE_POLICY`, register it with `registerFrameView`, and draw your settings form from `FRAME_VIEW_OPTIONS` (`@graview/guest/host/views`), the list `checkFrameView` reads. The place menu's Hide on a kind's list reaches `keptViews.lens` as `{ op: "set-view-hidden", title: "<kind>", hidden }`: written into `pages.hide`, as any declared lens's is.
+The declaration names a kept view as `view:<its manifest name>` in `pages.order`, `pages.first` and `pages.primary`; the page lists it among the lists where it is ordered once `registerWorkerView` has registered it under that name. The host knows its views and the declaration does not, so it hands their manifests (`HostView`: `name`, `title`, `attach`) as `views` to `editDocument` (a title resolves: `"To do"` is written `view:to-do`), `compileDocument` (a name it does not keep is a warning; unsaid, a note), `placesOf(app, { views })` (each listed with `view`), `describePlace(…, { views })` (a titled view's `/places/<slug>` described as a view's place) and `runWorkerViewHeadless({ …, views })`, whose check then knows a link to a titled view's place; unsaid, it says such a link as a doubt, not as going nowhere. The place menu's Hide on a kind's list reaches `keptViews.lens` as `{ op: "set-view-hidden", title: "<kind>", hidden }`: written into `pages.hide`, as any declared lens's is.
 
 ### Then find out whether it worked
 
@@ -6818,11 +6812,11 @@ Graview ships as packages that share one version. A product built on it lives in
 ### Start with the scaffolder
 
 ```sh
-# from anywhere: the packages are on npm
-npm create graview@latest my-app        # or: pnpm create graview my-app
-# or from a framework checkout, consuming it by path:
+# from a framework checkout (the packages are not published yet):
 pnpm install && pnpm build
 pnpm graview create ../my-app --link . --name "My App" --kind thing
+# once published, from anywhere:
+npm create graview@latest my-app        # or: pnpm create graview my-app
 ```
 
 Put the product BESIDE the framework, never inside its git tree; `--link` names it relative to where you run the command. `--workspace` writes the layout every real product ends up with (a root, the app under `app/`, the harnesses beside it); `--merge` starts in a repository that already has a README, naming collisions rather than writing over them.
@@ -9639,7 +9633,7 @@ import { registerWorkerView } from "@graview/guest/host/views";
 views: (schema, registry) => registerWorkerView(registry, { manifest, worker: { source } }),
 ```
 
-A view with `attach: "home"` is the home's own view, the page the app opens on. The home, code fetched when first drawn, and what a definition opens to a view (origins, assets, faces, limits) are `examples/host.md`. A whole HTML page (a frame view) is put on an app with `graview view push`, never typed: `graview-embed/examples/frame-view.md`.
+A view with `attach: "home"` is the home's own view, the page the app opens on. The home, code fetched when first drawn, and what a definition opens to a view (origins, assets, faces, limits) are `examples/host.md`.
 
 ### Then find out whether it worked
 
@@ -11615,7 +11609,7 @@ Source: https://graview.dev/docs/site.html
 
 # This site is a Graview app
 
-graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 619 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
+graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 620 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
 
 ## The site, running
 
@@ -11631,7 +11625,7 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | --- | --- | --- |
 | `page` | An address graview.dev serves: a web page, the Markdown twin beside it, or a file for crawlers and models. | 77 |
 | `package` | An npm package Graview ships, read off its package.json, its README.md and its barrel. | 16 |
-| `entry` | One subpath a package exports, as a product imports it. | 142 |
+| `entry` | One subpath a package exports, as a product imports it. | 144 |
 | `skill` | An authoring skill an assistant reads before it changes a Graview app, read off its SKILL.md. | 34 |
 | `check` | A thing graview check can say, read out of the checker's source. | 158 |
 | `command` | A graview subcommand, read off the help the CLI prints. | 16 |
@@ -11640,7 +11634,7 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | `chapter` | A step of the garden, grown: a declaration that passes its own check, opened in a browser on every push. | 16 |
 | `example` | An example app in the repository, described by its own package.json. | 5 |
 | `question` | A question the front page answers plainly, read off its FAQ. | 8 |
-| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 132 |
+| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 131 |
 | `scaffold` | What graview create writes, read from the generator itself. | 1 |
 | `starter` | A starter the CLI carries by name for graview create --template, and the add-ons graview add-on takes into a project made from it, read from packages/core/starters/. | 1 |
 

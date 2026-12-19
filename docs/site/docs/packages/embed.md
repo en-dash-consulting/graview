@@ -6,7 +6,7 @@
 pnpm add @graview/embed
 ```
 
-Entry points: `@graview/embed`, `@graview/embed/pages`, `@graview/embed/offline`, `@graview/embed/form`, `@graview/embed/first-draw`
+Entry points: `@graview/embed`, `@graview/embed/pages`, `@graview/embed/offline`, `@graview/embed/form`, `@graview/embed/first-draw`, `@graview/embed/host-bar`
 
 ## What it is
 
@@ -231,6 +231,38 @@ handle.setBarActions([...]);   // changed live; undefined takes them off
 ```
 
 `barActions` draws each as an item of the one menu, on every face — in the host's part where there is one, else the app's — named by its label (the `icon` — an emoji, a glyph or an inline `<svg>` — is hidden from a reader who cannot see it). They are the host's only: no declaration and no sandboxed view can put a button on the bar. The whole-page Shell takes the same `barActions`.
+
+### The bar on a page of your own
+
+A service has pages outside any app: a workspace's list, an account, the Graverse. `@graview/embed/host-bar` draws the bar an app wears on them, the same component with no app and no store under it, so a person going between the two sees one bar:
+
+```ts
+import { mountHostBar } from "@graview/embed/host-bar";
+
+const bar = mountHostBar(document.querySelector("#bar"), {
+  name: "Workspaces",                                        // the page's heading, and the way home
+  mark: logoSvg,                                             // or { light, dark }
+  home: "/apps",
+  tabs: [                                                    // on the row while they fit; one control on a phone
+    { label: "Apps", href: "/apps", current: true },
+    { label: "Members", href: "/members" },
+  ],
+  search: { label: "Search your apps", onSearch: (words) => find(words) },
+  menu: {                                                    // the `BarMenu` you hand an app
+    person: "Ada Lovelace",                                  // the indicator's initials and name, where there is no app to say them
+    notifications: { href: "/notifications", unread: 3 },    // one row with its count, and a badge on the indicator
+    host: { items: [{ label: "Account settings", href: "/account" }, { label: "Sign out", onSelect: () => signOut() }] },
+  },
+});
+bar.set({ menu: { ...menu, notifications: { href: "/notifications" } } });   // read: changed in place
+bar.destroy();
+```
+
+`search` is asked with Enter, and `/` and ⌘K reach it. The bar follows the reader's scheme; `scheme` says `"light"`, `"dark"`, or `"page"` to draw it with the `--graview-*` tokens your page sets, and `schemes` hands it a brand's. The indicator stands once its menu holds something: an item, a notifications row or the search. `heading: false` is for a page with a heading of its own. Its styles stay on its own element. Give that element `min-height: 48px` (`BAR_HEIGHT`) and nothing under it moves as the bar is drawn. It loads about 79 KB (29 KB gzipped) beside React, and the menu's items as the menu is reached for. A React page draws `<HostBar>`, from the same entry.
+
+Inside an app `person` and `notifications` are the app's own and neither is read, so one `menu` may be handed to both and nothing is drawn twice.
+
+The Graverse page (`@graview/graverse`) takes the same bar in place of its own head: `mountGraverse(root, { bar: (at) => mountHostBar(at, { …, scheme: "dark" }) })`.
 
 ### The quick ask
 

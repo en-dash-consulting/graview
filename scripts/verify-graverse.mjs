@@ -38,6 +38,9 @@
  *   index, the breadcrumb, the detail and "Apps on this machine", from the
  *   keyboard, remembered after a reload, with no address changed (Graview
  *   HQ feature:f-hub-names-by-package-or-folder);
+ *   handed a host's bar, the page wears it in place of its own head, and
+ *   given none it draws the head it drew (Graview HQ
+ *   feature:f-host-pages-wear-the-bar);
  *   "Apps on this machine" (Graview HQ feature:f-hub-manages-its-apps),
  *   from the keyboard at a desk and by pointer on a phone: a folder is
  *   looked at before it is added and lands at the address it said, in the
@@ -65,6 +68,7 @@ import { ENGINES, launchEngine } from "./lib/engine.mjs";
 import { FOUND_IN_EACH, HIDDEN, writeGraverseApps } from "./lib/graverse-fixtures.mjs";
 import { portFor } from "./lib/ports.mjs";
 import { scrub } from "./lib/serve-key.mjs";
+import { openHostPage, readHostBar, serveHostBar, wearsTheBar } from "./lib/host-bar-page.mjs";
 import { vacant } from "./lib/serve.mjs";
 import { takeKeyboardOff } from "./lib/leave.mjs";
 import { indicatorShape, isTheTileAlone } from "./lib/person-indicator.mjs";
@@ -906,6 +910,34 @@ try {
           const canceled = await page.locator("[data-testid='scan-progress']").textContent();
           claim("aScanIsCanceledFromThePage", where, { how, said: canceled, ok: /It was stopped|The scan was stopped/.test(canceled ?? "") });
           await page.close();
+        }
+
+        /*
+         * ---- A HOST'S GRAVERSE PAGE WEARS THE HOST'S BAR (Graview HQ feature:f-host-pages-wear-the-bar): the bar an
+         * app wears in place of the page's own head, with the rest of the page under it; and given none, the page's head.
+         */
+        {
+          const ownPages = await serveHostBar(repoRoot);
+          const context = await browser.newContext({ viewport: width === "desk" ? { width: 1280, height: 800 } : PHONE, colorScheme: "light" });
+          try {
+            const page = await openHostPage(context, ownPages, "/graverse?bar", errors);
+            const own = await page.evaluate(() => ({ heads: document.querySelectorAll(".gv-mark, .gv-you, header.gv-top").length, banners: document.querySelectorAll("header").length }));
+            await shoot(page, `${engine}-${width}-host-bar`);
+            const seen = await readHostBar(page);
+            await shoot(page, `${engine}-${width}-host-bar-menu`);
+            await page.keyboard.press("Escape");
+            const closed = await page.evaluate(() => document.querySelector('[data-testid="app-menu-item"]')?.getClientRects().length ?? 0);
+            await page.addScriptTag({ content: AXE });
+            const faults = await page.evaluate(async () => (await window.axe.run(document, { resultTypes: ["violations"] })).violations.map((one) => ({ rule: one.id, nodes: one.nodes.map((node) => node.target.join(" ")) })));
+            claim("aHostsBarStandsInPlaceOfThePagesHeadAndTheRestOfThePageUnderIt", where, { ...own, ...seen, ok: own.heads === 0 && own.banners === 1 && wearsTheBar(seen, "Graverse") && seen.current === "Graverse" });
+            claim("aHostsBarOnTheGraverseHasNoAccessibilityFaultAndEscapeClosesItsMenu", where, { closed, faults, ok: closed === 0 && faults.length === 0 });
+            const plain = await openHostPage(context, ownPages, "/graverse", errors);
+            const head = await plain.evaluate(() => ({ heading: document.querySelector("header.gv-top h1.gv-mark")?.textContent ?? null, top: Math.round(document.querySelector(".gv-top").getBoundingClientRect().top), indicator: Boolean(document.querySelector('.gv-you [data-testid="person-indicator"]')), bar: document.querySelectorAll('.gv-bar, [data-testid="app-bar"]').length }));
+            claim("givenNoBarThePageDrawsTheHeadItDrew", where, { ...head, ok: head.heading === "Graverse" && head.top < 24 && head.indicator && head.bar === 0 });
+          } finally {
+            await context.close();
+            ownPages.stop();
+          }
         }
 
         /* ---- the bare address, opened without the key: what to run, and nothing else */

@@ -105,6 +105,7 @@ export default defineConfig({
       "@graview/primitives/frame": fileURLToPath(new URL("./packages/primitives/src/frame.ts", import.meta.url)),
       "@graview/primitives/pages": fileURLToPath(new URL("./packages/primitives/src/pages.ts", import.meta.url)),
       "@graview/primitives/form": fileURLToPath(new URL("./packages/primitives/src/form.ts", import.meta.url)),
+      "@graview/primitives/host-bar": fileURLToPath(new URL("./packages/primitives/src/host-bar.tsx", import.meta.url)),
       "@graview/primitives/scene": fileURLToPath(new URL("./packages/primitives/src/scene.ts", import.meta.url)),
       "@graview/primitives": src("primitives"),
       "@graview/pages/static": fileURLToPath(new URL("./packages/pages/src/static.ts", import.meta.url)),
@@ -118,6 +119,7 @@ export default defineConfig({
       "@graview/ship": src("ship"),
       // The subpath first, or the bare-name alias swallows it.
       "@graview/embed/pages": fileURLToPath(new URL("./packages/embed/src/pages.tsx", import.meta.url)),
+      "@graview/embed/host-bar": fileURLToPath(new URL("./packages/embed/src/host-bar.tsx", import.meta.url)),
       "@graview/embed/first-draw": fileURLToPath(new URL("./packages/embed/src/first-draw.ts", import.meta.url)),
       "@graview/embed/form": fileURLToPath(new URL("./packages/embed/src/form.tsx", import.meta.url)),
       "@graview/embed": src("embed"),

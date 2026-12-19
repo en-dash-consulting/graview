@@ -26,7 +26,11 @@
       "default": "./dist/scene.js"
     },
     "./montserrat.css": "./fonts/montserrat.css",
-    "./montserrat-latin.woff2": "./fonts/montserrat-latin.woff2"
+    "./montserrat-latin.woff2": "./fonts/montserrat-latin.woff2",
+    "./host-bar": {
+      "types": "./dist/host-bar.d.ts",
+      "default": "./dist/host-bar.js"
+    }
   },
   "scripts": {
     "build": "tsc -b"
