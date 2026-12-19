@@ -163,6 +163,7 @@ import { ENGINES, launchEngine } from "./lib/engine.mjs";
 import { graviewSources } from "./lib/graview-sources.mjs";
 import { at, portFor } from "./lib/ports.mjs";
 import { vacant } from "./lib/serve.mjs";
+import { askTheHostsSearch, openHostPage, readHostBar, serveHostBar, wearsTheBar } from "./lib/host-bar-page.mjs";
 import { partPath } from "./lib/parts.mjs";
 import { closeAppMenu, closeInbox, faceShown, openAppMenu, pressInTheMenu, toFace } from "./lib/bar.mjs";
 import { arrangeByKeyboard, endClearsTheFoot, FIRST_RECORD_WITHIN, listHead } from "./lib/arranging-line.mjs";
@@ -493,7 +494,7 @@ function measure() {
 const BAR_HELPERS = `${[barControls, linesOf, theMenuControl, saysOverview, placesSaid].map(String).join("\n")}\nObject.assign(window, { barControls, linesOf, theMenuControl, saysOverview, placesSaid });`;
 const host = await buildHost();
 const errors = [];
-const results = { steady: [], standing: [], standingResized: [], searchResized: [], searchOpened: [], searchless: [], emptyKinds: [], railed: [], standingPresses: [], heldAcross: [], quickPicks: [], boxes: [], boxMenus: [], firstFrames: [], screens: [], tiles: [], skillRows: [], boards: [], marquees: [], problemCounts: [], problemsByKeyboard: [], notices: [], bars: [], switchPresses: [], deskBars: [], twoPresses: [], repeats: [], homes: [], workshopLists: [], wayBack: [] };
+const results = { hostPages: [], hostSearch: [], steady: [], standing: [], standingResized: [], searchResized: [], searchOpened: [], searchless: [], emptyKinds: [], railed: [], standingPresses: [], heldAcross: [], quickPicks: [], boxes: [], boxMenus: [], firstFrames: [], screens: [], tiles: [], skillRows: [], boards: [], marquees: [], problemCounts: [], problemsByKeyboard: [], notices: [], bars: [], switchPresses: [], deskBars: [], twoPresses: [], repeats: [], homes: [], workshopLists: [], wayBack: [] };
 let browser;
 try {
   for (const engine of engines) {
@@ -509,6 +510,28 @@ try {
         await settled(page, { most: 1200 });
         return { page, close: () => context.close() };
       };
+      /*
+       * ---- A HOST'S OWN PAGE WEARS THE APP'S BAR (Graview HQ feature:f-host-pages-wear-the-bar): no app, no store,
+       * at a desk's width and a phone's; its search asked from the keyboard and from the menu.
+       */
+      if (!ONLY_STEADY && !ONLY_NOTICES && !ONLY_BOXES && !ONLY_PICKS && !ONLY_STANDING) {
+        const ownPages = await serveHostBar(repoRoot);
+        try {
+          for (const viewport of [DESK, PHONE]) {
+            const context = await browser.newContext({ viewport, colorScheme: scheme });
+            const page = await openHostPage(context, ownPages, "/", errors);
+            if (SHOTS) (mkdirSync(SHOTS, { recursive: true }), await page.screenshot({ path: join(SHOTS, `host-page-${viewport.width}-${scheme}-${engine}.png`) }));
+            const seen = await readHostBar(page);
+            if (SHOTS) (await page.waitForTimeout(300), await page.screenshot({ path: join(SHOTS, `host-page-menu-${viewport.width}-${scheme}-${engine}.png`) }));
+            await page.keyboard.press("Escape");
+            results.hostPages.push({ engine, scheme, width: viewport.width, ...seen });
+            results.hostSearch.push({ engine, scheme, width: viewport.width, ...(await askTheHostsSearch(page)) });
+            await context.close();
+          }
+        } finally {
+          ownPages.stop();
+        }
+      }
       /** A place's address on the Pages face, read from its own link on the home. */
       const placePath = async (page, title) =>
         page.evaluate((title) => {
@@ -1359,6 +1382,15 @@ try {
       seen: results.boxMenus,
       ok: results.boxMenus.length === engines.length * SCHEMES.length * 4 && results.boxMenus.every((one) => one.control && /(^|— )Menu: |— menu: /.test(one.name ?? "") && one.says.join() === "Scene,Pages" && one.onTheRow.length === 0),
     },
+  };
+  // A host's own page, with no app and no store, wears the bar an app wears (Graview HQ feature:f-host-pages-wear-the-bar).
+  report.checks.aHostsOwnPageWearsTheAppsBarEachControlAToolsSizeAndCoveringNothing = {
+    seen: results.hostPages,
+    ok: results.hostPages.length === engines.length * SCHEMES.length * 2 && results.hostPages.every((one) => wearsTheBar(one, "Workspaces")),
+  };
+  report.checks.aHostPagesSearchIsAskedFromTheKeyboardAndFromTheMenu = {
+    seen: results.hostSearch,
+    ok: results.hostSearch.length === engines.length * SCHEMES.length * 2 && results.hostSearch.every((one) => one.ok),
   };
   if (!ONLY_NOTICES) Object.assign(report.checks, BOX_CHECKS);
   if (ONLY_NOTICES) {

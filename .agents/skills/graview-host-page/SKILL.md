@@ -76,6 +76,15 @@ decides the frame; the app still decides what is in it.**
    store)`, not a remount, keeps the face, the page and the stop, and a
    `label` that was the app's name takes the new name. To remount, pass
    `handle.where()` back as `mount(…, { at })`.
+   **Your own pages outside any app wear the same bar**, never a copy:
+   `mountHostBar(element, { name, mark, home, tabs: [{ label, href,
+   current }], search: { label, onSearch }, menu })` from
+   `@graview/embed/host-bar`, changed with `set`. `menu` is the one you
+   hand an app, plus what only an app could say: `person` (the
+   indicator's initials) and `notifications: { href, unread }` (one row,
+   and the badge), both ignored inside an app, so nothing doubles. Keep
+   its element `min-height: 48px`; `scheme: "page"` wears your tokens.
+   The Graverse page takes it as `bar: (at) => mountHostBar(at, …)`.
 6. **Start what it loads before it asks.** Each face is a chunk of its
    own, fetched as it is first drawn: `preload(face)` starts it beside the
    host's own requests, and `handle.drawn()` waits for the face to be on

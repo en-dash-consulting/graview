@@ -48,7 +48,11 @@ describe calls the page makes following `after`, so every app gets its counts; p
 index says how many apps are not counted yet, with Count the rest.
 `words` gives the host's own `loading`, `empty` and `unreachable`, said as
 plain text; `controls` is a node placed in a slot after the find box
-(`.gv-controls`). An app whose host facts carry a `folder`
+(`.gv-controls`). `bar` puts the host's bar in place of the page's own
+head and indicator: it is handed an element as tall as an app's bar and
+draws there, so `bar: (at) => mountHostBar(at, { …, scheme: "dark" })`
+(`@graview/embed/host-bar`) is the bar an app wears, its tabs and its one
+menu, and the page carries none of it. An app whose host facts carry a `folder`
 (`host.kind === "cloud"`) is listed under that folder in its space.
 
 Where WebGL is there (`canDrawSpace`), the page fetches its drawing,

@@ -156,7 +156,8 @@
     "whole": 31
   },
   "quiet.chromium-rest": {
-    "whole": 314
+    "whole": 314,
+    "quick": 72
   },
   "quiet.chromium-standing": {
     "whole": 108

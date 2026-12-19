@@ -50,7 +50,9 @@ and tools of one size: the Find a face puts in it (`useBarFind`),
 and at the right end `OneMenu`: the person's indicator, which opens the
 one menu, a card of the app's part and the host's (`BarMenu`,
 `menuParts`, `searchAt`); Find, the standing, the inbox and chat are its
-items, never the bar's. `AppTitle` draws
+items, never the bar's. `HostBar`, from `@graview/primitives/host-bar`, is
+the same bar on a host's own page, outside any app, and carries no store
+(`mountHostBar`, `@graview/embed/host-bar`, mounts it). `AppTitle` draws
 the mark, the name and the line under it elsewhere; `useFavicon` is for a
 face that owns the page.
 

@@ -117,15 +117,16 @@ function sheetOf(at: string, scheme: Scheme | "system", brand: Brand): string {
   return scheme === "system" ? `@media (prefers-color-scheme:light){${one("light")}}@media (prefers-color-scheme:dark){${one("dark")}}` : one(scheme);
 }
 
-/** The host's search box: an app's Find box, asked with Enter; Escape empties it, then gives the keyboard back (the bar's). */
+/** The host's search box: an app's Find box, asked with Enter; Escape empties it, and an empty one lets go of the keys, as Find does. */
 function HostSearch({ onSearch, label = "Search", words = "" }: HostBarSearch) {
   const input = useRef<HTMLInputElement>(null);
   const [typed, setTyped] = useState(words);
   useFindKey(input, () => undefined);
   const emptied = (event: KeyboardEvent) => {
-    if (event.key !== "Escape" || typed === "") return;
+    if (event.key !== "Escape") return;
     event.preventDefault();
-    setTyped("");
+    if (typed) setTyped("");
+    else input.current?.blur();
   };
   return (
     <form
