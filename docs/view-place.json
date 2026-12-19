@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-17T00:34:16.991Z",
+  "at": "2026-12-19T07:06:31.987Z",
   "engines": [
     "chromium",
     "webkit",
@@ -1163,6 +1163,35 @@
       ],
       "ok": true
     },
+    "aHomeViewDrawsOnAnAppWithNoRecords": {
+      "held": [
+        {
+          "engine": "chromium",
+          "drew": true,
+          "inBody": true,
+          "wayIn": false,
+          "lead": "Home drawn",
+          "ok": true
+        },
+        {
+          "engine": "webkit",
+          "drew": true,
+          "inBody": true,
+          "wayIn": false,
+          "lead": "Home drawn",
+          "ok": true
+        },
+        {
+          "engine": "firefox",
+          "drew": true,
+          "inBody": true,
+          "wayIn": false,
+          "lead": "Home drawn",
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
     "noPageThrew": {
       "errors": [],
       "ok": true
@@ -1170,28 +1199,28 @@
   },
   "passed": true,
   "timing": {
-    "wall": 80,
-    "cpu": 52.2,
+    "wall": 83,
+    "cpu": 59.8,
     "serverStartup": 0,
     "servers": [],
-    "beforeFirstBrowser": 717,
+    "beforeFirstBrowser": 597,
     "browsers": 3,
-    "browserLaunch": 611,
+    "browserLaunch": 748,
     "fixedWaits": 4800,
     "fixedWaitCount": 18,
     "fixedWaitSites": [
       {
-        "at": "verify-view-place.mjs:248",
+        "at": "verify-view-place.mjs:256",
         "ms": 1800,
         "count": 6
       },
       {
-        "at": "verify-view-place.mjs:463",
+        "at": "verify-view-place.mjs:480",
         "ms": 1800,
         "count": 6
       },
       {
-        "at": "verify-view-place.mjs:324",
+        "at": "verify-view-place.mjs:332",
         "ms": 1200,
         "count": 6
       }

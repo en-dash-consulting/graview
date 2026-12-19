@@ -52,7 +52,7 @@ export { BLEEDS, bleeds, bleedsFull, DEFAULT_VIEW, isDefaultView, markBleeds, ma
 // Which view a kind's list page draws (FR-238).
 export { listPageViewOf } from "./list-page-view.js";
 export { DefaultDrawnElsewhere } from "./default-elsewhere.js";
-export { HomeFallsBack } from "./home-falls-back.js";
+export { HomeFallsBack, HomeWaits } from "./home-falls-back.js";
 export { PageDoorContext, ViewContentHeight, type PageDoor } from "./content-height.js";
 export type { Cardinality, Fidelity, ReactViewRegistry, ViewCell, ViewComponent, ViewProps } from "./view-registry.js";
 export { ErrorReportContext } from "./error-report.js";

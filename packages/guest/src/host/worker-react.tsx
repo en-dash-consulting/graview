@@ -1,6 +1,6 @@
 import type { ViewProblemSaid } from "./problems.js";
 import type { AnySchema, KindOfSchema, LinkedReader, LinkedViewer, PagesArrangement, Principal, SignIn, Store, ViewItem } from "@graview/core";
-import { DefaultDrawnElsewhere, HomeFallsBack, isDefaultView, markAhead, markPreviews, markViewPlace, markReplacesPage, PageOfItsOwn, useGoTo, useGraviewIfAny, useKeptDrawings, useHostAssets, useHostFiles, useHostReel, useHostViewerState, usePlayback, ViewContentHeight, ViewHereContext, type GoTo, type KeptDrawing, type ReactViewRegistry, type ViewComponent, type ViewHere, type ViewProps } from "@graview/react/provider";
+import { DefaultDrawnElsewhere, HomeFallsBack, HomeWaits, isDefaultView, markAhead, markPreviews, markViewPlace, markReplacesPage, PageOfItsOwn, useGoTo, useGraviewIfAny, useKeptDrawings, useHostAssets, useHostFiles, useHostReel, useHostViewerState, usePlayback, ViewContentHeight, ViewHereContext, type GoTo, type KeptDrawing, type ReactViewRegistry, type ViewComponent, type ViewHere, type ViewProps } from "@graview/react/provider";
 import { setViewPlace } from "@graview/react/drawing";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ContextType, type ReactNode } from "react";
 import type { EmbedHost } from "./embeds.js";
@@ -438,7 +438,8 @@ function FellBack({ name, reason, children }: { readonly name: string; readonly 
  * its limits — `fallback` is drawn in its place.
  */
 export function workerView(definition: WorkerViewDefinition, options: { readonly fallback?: ViewComponent<AnySchema>; readonly beside?: ViewComponent<AnySchema>; readonly home?: boolean } = {}): ViewComponent<AnySchema> {
-  const Fallback = options.fallback;
+  /* The app's home written as blocks waits for a record: until there is one, it stands in for no view that fails. */
+  const blocks = (options.fallback as unknown as Record<symbol, unknown> | undefined)?.[Symbol.for("graview.home-blocks")] === true;
   /* A view that replaces the record's page took the page's facts with it: where it fails, the record's own face is all that is left to say them. */
   const replaces = definition.manifest.replaces === "page";
   function WorkerViewOfKind(props: ViewProps<AnySchema>) {
@@ -449,8 +450,14 @@ export function workerView(definition: WorkerViewDefinition, options: { readonly
     const page = useContext(PageOfItsOwn);
     /* The home's view with no home of the app's to stand in for it: the face that draws the home draws its built-in one instead, where it offers to (Roadmap f-view-budget-fair-to-visitors). */
     const homeFallsBack = useContext(HomeFallsBack);
-    const fallsBack = options.home && !Fallback ? homeFallsBack : null;
+    const waits = useContext(HomeWaits) && blocks;
+    const Fallback = waits ? undefined : options.fallback;
+    const fallsBack = (options.home || waits) && !Fallback ? homeFallsBack : null;
     const [failed, setFailed] = useState<WorkerViewFailure | null>(null);
+    /* Told once both hold, whichever came last: the blocks that stood in for a failed view wait again when the last record goes. */
+    useEffect(() => {
+      if (failed) fallsBack?.(definition.manifest.name, failed);
+    }, [failed, fallsBack]);
     const latest = useRef(props);
     latest.current = props;
     const then = useDefinitionThen(definition);
@@ -484,7 +491,6 @@ export function workerView(definition: WorkerViewDefinition, options: { readonly
         drawsItsOwn={Fallback !== undefined || fallsBack !== null}
         onFailure={(reason, detail) => {
           setFailed(reason);
-          fallsBack?.(definition.manifest.name, reason);
           definition.onFailure?.(reason, detail);
         }}
       />
