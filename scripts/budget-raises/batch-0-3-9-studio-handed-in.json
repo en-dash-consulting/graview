@@ -1,0 +1,6 @@
+{
+  "budget": "embed with the studio handed in",
+  "minified": 7100,
+  "gzipped": 3300,
+  "note": "Raised with the 0.3.9 batch (2026-12-19): security and reliability fixes, with the host's own dialog that confirms what a view writes (#1010), and the bar a host's own pages wear, its menu taking a person and notifications (#1014). Measured on the batch: 6,961 / 3,034 B over its budget, held to 7,100 / 3,300. Measured at 2,382,690 / 839,166 B against 2,375,729 / 836,132 B."
+}
