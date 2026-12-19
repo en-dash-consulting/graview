@@ -8,6 +8,8 @@ acceptanceCriteria:
   - "Search stands just left of the person's indicator at every width, a box where the bar has room and a magnifier with a 44px hit area on a narrow bar, outside a pill with the indicator (harness chrome: theSearchBoxStandsJustLeftOfThePersonsIndicatorAtEveryWidth)"
   - "Typing in it finds a record, and Escape empties it, then gives the keyboard back (harness chrome: typingInTheBarsSearchFindsARecordAndEscapeGivesTheKeyboardBack)"
   - "The bar's tools are search then the mark, each a tool's size and named (harness quiet: theBarsToolsAreSearchThenTheMarkEachAToolsSizeAndNamed)"
+  - "The indicator keeps the bar's end as the window narrows with the keyboard in search, and search folded mid-word keeps its words and the keyboard (harness quiet: theIndicatorKeepsTheBarsEndAsTheWindowNarrowsWithTheKeyboardInSearch, searchFoldedMidWordOpensOverTheRowAndKeepsItsWordsAndTheKeyboard)"
+  - "Its words go as a result or another page is opened, and an app whose shell places Find or goes without has no search in the bar (harness quiet: aResultOpenedFromTheKeyboardPutsTheNarrowBarsSearchAwayEmpty, aBarWhoseAppGoesWithoutFindDrawsNoSearchAndKeepsTheRest)"
 priority: "high"
 tags:
   - "primitives"

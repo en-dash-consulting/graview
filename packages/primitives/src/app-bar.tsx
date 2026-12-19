@@ -288,6 +288,10 @@ export interface BarFind {
   readonly opener?: HTMLElement | null;
   /** The parts the app's nav leaves out (`pages.nav.omit`): the inbox and Talk are not drawn in `own` where it names them. */
   readonly omit?: ReadonlySet<NavPart> | undefined;
+  /** Says whether this face puts no box in the slot (its shell placed Find itself, or goes without): the bar then draws no search. */
+  readonly none?: (none: boolean) => void;
+  /** Says the words were left behind — another page was gone to: a box open over the row is put away, unless the keyboard is in it. */
+  readonly left?: () => void;
 }
 export const BarFindContext = createContext<BarFind | null>(null);
 /** The bar's place for a Find box, when a bar above this face has one. */
@@ -741,6 +745,8 @@ const BAR_CSS = `
 .graview-bar-host-mark{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:16px;height:16px;font-size:.9375rem;line-height:1}
 .graview-bar-host-mark svg{width:16px;height:16px}
 .graview-bar-find{position:relative;display:flex;box-sizing:border-box;width:12rem;flex:0 0 auto;--graview-bar-find-end:3.25em}
+.graview-bar-find[hidden]{display:none}
+.graview-bar-end:not(:has(>.graview-bar-find input))>:is(.graview-bar-find,.graview-bar-find-open){visibility:hidden}
 .graview-bar-find-slot{display:flex;flex:1;min-width:0}
 .graview-bar-find-keys{position:absolute;right:10px;line-height:30px;pointer-events:none;font-size:.75rem;color:var(--graview-ink-faint)}
 .graview-bar-find:is(:focus-within,:has(input:not(:placeholder-shown))){--graview-bar-find-end:10px}
@@ -755,7 +761,7 @@ const BAR_CSS = `
 .graview-bar[data-nav-drawn=pill] .graview-bar-end{position:absolute!important;top:0;bottom:1px;right:${PILL_INSET}px;margin:0}
 .graview-bar[data-nav-drawn=pill] .graview-bar-end>.graview-bar-menu-at{margin:0}
 @container graview-bar (max-width: ${BAR_FIND_FOLDS - 0.02}px){
-.graview-bar-find{display:none}
+.graview-bar-find:not(:focus-within){display:none}
 .graview-bar-find-open{display:inline-flex}
 .graview-bar[data-finding] .graview-bar-find-open{display:none}
 .graview-bar[data-finding] .graview-bar-end{flex:1 1 auto;min-width:0}
@@ -956,13 +962,20 @@ export function AppBar({
    */
   const folded = narrow;
   const [finding, setFinding] = useState(false);
+  /*
+   * THE BAR DRAWS A SEARCH ONLY WHERE A FACE PUTS ONE: its room is kept,
+   * unseen, until the face's box is in it, so nothing moves as it comes; a
+   * face whose shell placed Find itself, or goes without, says so (`none`).
+   */
+  const [none, setNone] = useState(false);
+  const finds = find && !none;
   // Opened over the row only where the box is folded: wide again, the box stands on its own.
   useEffect(() => {
     if (!narrow) {
       setFinding(false);
       return;
     }
-    // Folded while the keyboard is in the box (a window narrowed, a tablet turned): it stays, opened over the row.
+    // Folded while the keyboard is in the box (a window narrowed, a tablet turned): it stays, opened over the row. The rule that folds it leaves a box in use drawn (`:focus-within`): undrawn for one frame, it would lose the keyboard mid-word.
     const active = document.activeElement;
     if (active instanceof Node && findAt.current?.contains(active)) setFinding(true);
   }, [narrow]);
@@ -1031,11 +1044,17 @@ export function AppBar({
       fonts?.removeEventListener?.("loadingdone", weigh);
     };
   }, [weigh]);
+  const findAt = useRef<HTMLDivElement>(null);
+  const leftBehind = useCallback(() => {
+    if (!findAt.current?.contains(document.activeElement)) setFinding(false);
+  }, []);
   const told = useRef(onFind);
   told.current = onFind;
-  useLayoutEffect(() => {
-    told.current?.(find && slot ? { slot, compact: narrow, own, opener: menuOpener, ...(nav.omit.size > 0 ? { omit: nav.omit } : {}) } : null);
-  }, [find, slot, narrow, own, menuOpener, nav.omit]);
+  const barFind = useMemo<BarFind | null>(
+    () => (find && slot ? { slot, compact: narrow, own, opener: menuOpener, none: setNone, left: leftBehind, ...(nav.omit.size > 0 ? { omit: nav.omit } : {}) } : null),
+    [find, slot, narrow, own, menuOpener, nav.omit, leftBehind],
+  );
+  useLayoutEffect(() => void told.current?.(barFind), [barFind]);
   useLayoutEffect(() => () => told.current?.(null), []);
   /*
    * WHERE THE KEYBOARD GOES BACK TO, Escape pressed in an empty box: the
@@ -1044,7 +1063,6 @@ export function AppBar({
   const cameFrom = useRef<HTMLElement | null>(null);
   // Whether the box is being given the keyboard by `openFind`, which has said already where it came from.
   const opening = useRef(false);
-  const findAt = useRef<HTMLDivElement>(null);
   const narrowNow = useRef(narrow);
   narrowNow.current = narrow;
   const openFind = useCallback((from?: HTMLElement | null) => {
@@ -1284,24 +1302,13 @@ export function AppBar({
             <div className="graview-bar-end" data-testid="app-bar-end">
             {find ? (
               <>
-                <button
-                  type="button"
-                  className="graview-bar-find-open"
-                  data-testid="app-find-open"
-                  aria-label="Find"
-                  title={`Find (${findKeys()})`}
-                  aria-keyshortcuts="/ Meta+K Control+K"
-                  onClick={(event) => openFind(event.currentTarget)}
-                  style={{ ...toolStyle, display: undefined }}
-                >
-                  <FindMark />
-                </button>
-                <div ref={findAt} className="graview-bar-find" data-testid="app-find">
+                {finds ? <FindOpen open={openFind} /> : null}
+                <div ref={findAt} className="graview-bar-find" data-testid="app-find" hidden={!finds}>
                   {/* The face's box goes here; the shortcut is said over its end until it is used. */}
                   <div ref={setSlot} className="graview-bar-find-slot">
-                    {findBox}
+                    <BarFindContext.Provider value={barFind}>{findBox}</BarFindContext.Provider>
                   </div>
-                  <FindKeys />
+                  {finds ? <FindKeys /> : null}
                 </div>
               </>
             ) : null}
@@ -1326,8 +1333,8 @@ export function AppBar({
               profileHref={profileHref}
               signature={signature}
               person={person}
-              openFind={find ? menuFind : undefined}
-              findWith={find ? findWith : undefined}
+              openFind={finds ? menuFind : undefined}
+              findWith={finds ? findWith : undefined}
               setOwn={setOwn}
               actions={actions}
               status={status}
@@ -1438,11 +1445,30 @@ function findKeys(): string {
 
 /** Find's shortcut said over its box's end: `/` where the quick ask holds ⌘K (Roadmap f-quick-ask-framework), else ⌘K. */
 function FindKeys() {
-  const asks = useQuickAskDrawn(useGraviewIfAny()?.aiDesk);
   return (
     <span className="graview-bar-find-keys" data-testid="app-find-keys" aria-hidden="true">
-      {asks ? "/" : findKeys()}
+      {useFindKeys()}
     </span>
+  );
+}
+const useFindKeys = (): string => (useQuickAskDrawn(useGraviewIfAny()?.aiDesk) ? "/" : findKeys());
+
+/** The magnifier Find folds to on a narrow bar: the same shortcut in its title. */
+function FindOpen({ open }: { readonly open: (from: HTMLElement) => void }) {
+  const keys = useFindKeys();
+  return (
+    <button
+      type="button"
+      className="graview-bar-find-open"
+      data-testid="app-find-open"
+      aria-label="Find"
+      title={`Find (${keys})`}
+      aria-keyshortcuts={keys === "/" ? "/" : "/ Meta+K Control+K"}
+      onClick={(event) => open(event.currentTarget)}
+      style={{ ...toolStyle, display: undefined }}
+    >
+      <FindMark />
+    </button>
   );
 }
 
@@ -1794,19 +1820,18 @@ function usePlaceGestures(places: readonly BarPlace[], current: string | null, s
  * you are on, so marking one never moves the others), and the room from
  * where the places begin to the search and the one menu's mark at the row's
  * end. The same answer whichever way the places are drawn, so the row
- * never flips between the two at one width. The places begin where they would with the app's name on one
- * line (`nameGiven`), so they stand only where they leave it there, and the
- * name they would squeeze onto two lines never folds them back. Not weighed
- * while Find is in use (`undefined`); none on a phone's bar, when the app's
- * name is wider on one line than its room, or where nothing is laid out
- * (null).
+ * never flips between the two at one width. The places begin where they
+ * would with the app's name on one line (`nameGiven`), so they stand only
+ * where they leave it there, and the name they would squeeze onto two lines
+ * never folds them back. Not weighed while Find is open over the row, the
+ * places put away (`undefined`); none on a phone's bar, when the app's name
+ * is wider on one line than its room, or where nothing is laid out (null).
  */
 function standsIn(header: HTMLElement, current: number, ranks: string): string | null | undefined {
   const ruler = header.querySelector<HTMLElement>("[data-graview-bar-ruler]");
   const mid = header.querySelector<HTMLElement>(".graview-bar-mid");
   if (!ruler || !mid) return null;
-  const find = header.querySelector<HTMLElement>(".graview-bar-find");
-  if (find?.matches(":focus-within")) return undefined;
+  if (header.hasAttribute("data-finding")) return undefined;
   if (header.getBoundingClientRect().width < BAR_PHONE) return null;
   const given = nameGiven(header);
   if (given === null) return null;

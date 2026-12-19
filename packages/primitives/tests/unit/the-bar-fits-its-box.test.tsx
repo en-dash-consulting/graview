@@ -118,7 +118,7 @@ describe("search in the bar, just left of the person's indicator (Graview HQ fea
     expect(css).toMatch(/\.graview-bar-find\{[^}]*display:flex/);
     // One width, at rest and in use: the indicator beside it never moves as the keyboard comes and goes.
     expect(css).toMatch(/\.graview-bar-find\{[^}]*width:12rem;flex:0 0 auto/);
-    expect(css).toContain(`@container graview-bar (max-width: ${BAR_FIND_FOLDS - 0.02}px){\n.graview-bar-find{display:none}\n.graview-bar-find-open{display:inline-flex}`);
+    expect(css).toContain(`@container graview-bar (max-width: ${BAR_FIND_FOLDS - 0.02}px){\n.graview-bar-find:not(:focus-within){display:none}\n.graview-bar-find-open{display:inline-flex}`);
     expect(css).toContain(".graview-bar[data-finding] :is(.graview-bar-app,.graview-bar-mid,.graview-bar-views,.graview-nav-side){display:none}");
     expect(css).toContain(".graview-bar[data-finding] .graview-bar-find{display:flex;flex:1 1 auto;width:auto;min-width:0}");
     // The magnifier: a tool's size, named, pressed across 44 by 44.

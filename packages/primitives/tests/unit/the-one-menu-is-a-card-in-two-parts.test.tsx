@@ -3,12 +3,13 @@
 import axe from "axe-core";
 import { createSchema, defineNode, Store, type Principal, type SignIn } from "@graview/core";
 import { EMPTY_VIEW } from "@graview/layout";
-import { createViews, GraviewProvider, type HostNotification } from "@graview/react";
+import { createViews, GraviewProvider, useGraview, type AiDesk, type HostNotification } from "@graview/react";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { AppBar, appOrder, Inbox, menuParts, registerDefaultViews, searchAt, type BarAction, type BarFaces, type BarMenu, type BarMenuItem, TOOL } from "../../src/index.js";
+import { heldOf, tell } from "../../src/quick-ask-desk.js";
 
 /**
  * THE ONE MENU, AS DRAWN (Graview HQ feature:f-one-menu-as-drawn). 0.3.0's
@@ -327,6 +328,25 @@ describe("the one menu's card", () => {
     act(() => void at.querySelector('[data-testid="find-box"]')!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
     await settled(() => expect(at.querySelector('[data-testid="app-bar"]')!.hasAttribute("data-finding")).toBe(false));
     await settled(() => expect(document.activeElement).toBe(magnifier));
+  });
+
+  it("says on the magnifier the key that opens the box: ⌘K, or / where the quick ask holds ⌘K, as the box does", async () => {
+    barAs(390);
+    let desk: AiDesk | undefined;
+    const Reads = () => ((desk = useGraview().aiDesk), null);
+    const at = bar({ faces, tools: <Reads /> });
+    const says = () => {
+      const magnifier = at.querySelector('[data-testid="app-find-open"]')!;
+      return { title: magnifier.getAttribute("title"), keys: magnifier.getAttribute("aria-keyshortcuts"), box: at.querySelector('[data-testid="app-find-keys"]')!.textContent };
+    };
+    const before = says();
+    expect(before.title).toBe(`Find (${before.box})`);
+    expect(before.keys).toBe("/ Meta+K Control+K");
+    act(() => {
+      heldOf(desk!).drawn = 1;
+      tell(heldOf(desk!));
+    });
+    expect(says()).toEqual({ title: "Find (/)", keys: "/", box: "/" });
   });
 
   it("leaves words typed in the standing box to the box's Escape, and an empty box's Escape gives the keyboard back to where it came from", async () => {

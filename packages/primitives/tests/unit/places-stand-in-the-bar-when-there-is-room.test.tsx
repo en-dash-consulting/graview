@@ -275,6 +275,24 @@ describe("the places standing on the row (FR-145)", () => {
     act(() => over.root.unmount());
   });
 
+  it("are weighed again as the bar narrows while the keyboard is in its search, so the indicator keeps the bar's end", () => {
+    const standing = (at: HTMLElement) => [...at.querySelectorAll('[data-testid="app-places-standing"] > [data-place-path]')].length;
+    const withFind = (current: string) => (
+      <AppBar brand={undefined} name="Farm Bureau POM Workshop" home={{ go: () => undefined, current: false }} faces={faces(true)} places={workshop} current={current} reach={{}} tools={null} findBox={<input type="search" aria-label="Find anything" />} />
+    );
+    layOut(1920);
+    const { root, at } = drawn(withFind("home"));
+    const wide = standing(at);
+    at.querySelector<HTMLInputElement>('[data-testid="app-find"] input')!.focus();
+    vi.restoreAllMocks();
+    layOut(1280);
+    // Weighed again, as the row is when its width moves (no ResizeObserver stands in jsdom).
+    act(() => root.render(withFind("kind:date")));
+    expect(document.activeElement?.closest('[data-testid="app-find"]')).not.toBeNull();
+    expect(standing(at)).toBeLessThan(wide);
+    act(() => root.unmount());
+  });
+
   /*
    * THE BAR HOLDS STILL AT EVERY WIDTH. Cloud's "En Dash Social Media
    * Playbook" flickered: the places stood, squeezed its name onto two
