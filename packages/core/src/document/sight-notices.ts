@@ -1,5 +1,6 @@
 import { listed } from "../capital.js";
 import { actsFromCode, actsFromFrame, everyKindSeenWhole } from "../permissions/total-sight.js";
+import { isPlaceless } from "../rooms/kind.js";
 import type { AnySchema } from "../schema/schema.js";
 import type { Policy } from "../permissions/types.js";
 import type { HostView } from "../views/types.js";
@@ -115,11 +116,14 @@ export function viewActNotices(before: Sighted, after: Sighted, views: readonly 
  * Each view that asks for acts in an app whose sight is not total: a script
  * view's from its own code, refused unless pressed, and a frame view's,
  * confirmed by the person. What `graview check` says of the views it is
- * handed, and a change of those it makes so. None where sight is total.
+ * handed, and a change of those it makes so. Where sight is total, only those
+ * that read a conversation, which is told to the seats in it.
  */
 export function viewsHeld(app: Sighted, views: readonly HostView[], when: "Once this applies" | "Here"): ChangeNotice[] {
-  if (everyKindSeenWhole(app)) return [];
-  const readable = views.filter((view): view is HostView & { source: string } => typeof view.source === "string");
+  const whole = everyKindSeenWhole(app);
+  /* A view that reads a conversation is handed what its seat is told, whatever the app's sight. */
+  const reads = (view: HostView) => [view.attach, ...(view.reads?.kinds ?? [])].some((kind) => isPlaceless(app.schema.tryDefinition(kind)));
+  const readable = views.filter((view): view is HostView & { source: string } => typeof view.source === "string" && (!whole || reads(view)));
   // A view files are dropped on may act from its code with those files alone, which the host lets through: not named.
   const acting = readable.filter((view) => !view.frame && !view.accepts?.length && actsFromCode(view.source));
   const framed = readable.filter((view) => view.frame && actsFromFrame(view.source));
