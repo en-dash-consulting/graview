@@ -36,6 +36,16 @@ drafts). Every key is in `@graview/core/dist/document.schema.json`
 under `workflows`; a trigger that is none of these (`[{}]`) is refused
 naming them.
 
+`"runsAs": "<role>"` makes the run a seat holding that role, judged by
+sights and grants like anyone; unsaid, it is the app's own actor. In a
+declaration its host marked, `{ "hostChanged": "<kind the host keeps>" }`
+starts it when the host says those records changed: it must say `runsAs`,
+a role that sees the kind, and only an act step reaches them — over the
+records the host named, or one of the host's acts that lets an agent run
+it. `graview check` says `workflow-runs-as-missing` and
+`workflow-runs-as-unseeing` otherwise. A record its own run asked the host
+to change does not start it again for a minute.
+
 ## Do this
 
 Pick the recipe that matches the sentence. Each ends the same way: check,

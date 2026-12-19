@@ -1,4 +1,5 @@
 import { pluralOf, type AnyGraphNode, type AnySchema, type MutationCall, type Operation, type Principal, type Store } from "@graview/core";
+import { isHostAct } from "@graview/core/host";
 import { farReferenceOf, isFarReference, keyedId, recordsOver, workflowKey, workflowValue, type ActStep } from "@graview/core/workflows";
 import { refusalSentence } from "./refusal.js";
 import type { StepContext, StepRunner } from "./types.js";
@@ -19,6 +20,11 @@ import type { StepContext, StepRunner } from "./types.js";
  * nothing differing is nothing new. A record a person removed since is not
  * made again: the run holds it back and says so. Without `key`, a call
  * that would change nothing is not made.
+ *
+ * OVER A KIND THE HOST KEEPS (Graview HQ feature:f-host-backed-kinds): the
+ * records are those the host said changed, as the run's seat read them
+ * (`StepContext.hostRecords`), never a sweep of the kind; and an act that is
+ * the host's own goes to the host (`StepContext.changeHost`).
  */
 
 /** The record an earlier run of this workflow made under a key, by the key on the lineage of the op that made it. */
@@ -119,16 +125,34 @@ async function runFarAct(step: ActStep, context: StepContext): Promise<void> {
   if (!Object.hasOwn(app.shape.acts, ref.name)) return context.skipped(`${where} has no act “${ref.name}”.`);
   const store = context.store;
   const now = { at: new Date(context.now).toISOString(), today: context.today };
-  const ids = step.over ? recordsOver(store, step.over, context.principal as Principal) : [undefined];
-  if (step.over && ids.length === 0) context.note(`Step ${context.index + 1}: no ${pluralOf(store.schema, step.over.kind).toLowerCase()} to run over.`);
-  for (const id of ids) {
-    const record = id === undefined ? undefined : (store.graph.getNode(id) as AnyGraphNode | undefined);
+  for (const record of recordsOf(step, context, now)) {
     const args: Record<string, unknown> = {};
     for (const [name, value] of Object.entries(step.args ?? {})) args[name] = workflowValue(value, record, store, now);
     const basis = `“${context.workflow.title}”${record ? ` for ${String((record as Record<string, unknown>)["name"] ?? (record as Record<string, unknown>)["title"] ?? record.id)}` : ""}`;
     const key = step.key !== undefined ? workflowKey(step.key, { ...(record ?? {}), ...args }) : undefined;
-    await context.changeFar({ address: ref.address, app, act: ref.name, args, basis, ...(key !== undefined ? { key } : {}), ...(id !== undefined ? { source: lastWrote(store, id) } : {}) });
+    await context.changeFar({ address: ref.address, app, act: ref.name, args, basis, ...(key !== undefined ? { key } : {}), ...(record !== undefined ? { source: lastWrote(store, record.id) } : {}) });
   }
+}
+
+/** The records a step runs over: none (once, on no record), those `over` picks here, or those the host said changed. */
+function recordsOf(step: ActStep, context: StepContext, now: { readonly at: string; readonly today: string }): (AnyGraphNode | undefined)[] {
+  const store = context.store;
+  if (!step.over) return [undefined];
+  const over = step.over;
+  const kept = (store.schema.tryDefinition(over.kind) as { readonly host?: string } | undefined)?.host !== undefined;
+  const records = kept
+    ? (context.hostRecords(over.kind) ?? []).filter((record) => {
+        if (over.where === undefined) return true;
+        try {
+          return workflowValue({ expr: over.where }, record, store, now) === true;
+        } catch {
+          return false;
+        }
+      })
+    : recordsOver(store, over, context.principal as Principal).map((id) => store.graph.getNode(id) as AnyGraphNode | undefined);
+  const picked = over.limit === undefined || !kept ? records : records.slice(0, over.limit);
+  if (picked.length === 0) context.note(`Step ${context.index + 1}: no ${pluralOf(store.schema, over.kind).toLowerCase()} to run over.`);
+  return picked;
 }
 
 /** The last op that wrote a record (made, changed or removed it), by id; behind the horizon, the horizon. */
@@ -153,16 +177,19 @@ export const runActStep: StepRunner<ActStep> = {
     } catch {
       return context.skipped(`the app has no act “${step.act}”.`);
     }
-    const ids = step.over ? recordsOver(store, step.over, context.principal as Principal) : [undefined];
-    if (step.over && ids.length === 0) context.note(`Step ${context.index + 1}: no ${pluralOf(store.schema, step.over.kind).toLowerCase()} to run over.`);
-    for (const id of ids) {
-      const record = id === undefined ? undefined : (store.graph.getNode(id) as AnyGraphNode | undefined);
+    const toHost = isHostAct(store, { name: step.act, args: {} });
+    const hostKind = (store.declaredAct(step.act) as { readonly hostKind?: string } | undefined)?.hostKind;
+    for (const record of recordsOf(step, context, now)) {
       const args: Record<string, unknown> = {};
       for (const [name, value] of Object.entries(step.args ?? {})) args[name] = workflowValue(value, record, store, now);
-      if (record && subjectArg && args[subjectArg] === undefined) args[subjectArg] = record.id;
+      // The record is the act's subject where the act is on its kind: a host's record is never handed to an act on a kind kept here.
+      const fromHost = record !== undefined && (store.schema.tryDefinition(record.kind as string) as { readonly host?: string } | undefined)?.host !== undefined;
+      const ownKind = toHost ? fromHost && record?.kind === hostKind : !fromHost;
+      if (record && subjectArg && args[subjectArg] === undefined && ownKind) args[subjectArg] = record.id;
       const call: MutationCall = { name: step.act, args };
       const basis = `“${context.workflow.title}”${record ? ` for ${String((record as Record<string, unknown>)["name"] ?? record.id)}` : ""}`;
-      if (step.key !== undefined) keyed(call, workflowKey(step.key, { ...(record ?? {}), ...args }), context, basis);
+      if (toHost) await context.changeHost({ call, basis });
+      else if (step.key !== undefined) keyed(call, workflowKey(step.key, { ...(record ?? {}), ...args }), context, basis);
       else {
         let changes = true;
         try {

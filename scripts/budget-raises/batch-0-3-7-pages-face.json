@@ -1,0 +1,6 @@
+{
+  "budget": "the pages face alone",
+  "minified": 1500,
+  "gzipped": 500,
+  "note": "Raised with the 0.3.7 batch (2026-12-18): a workflow that starts when its host says a kind it keeps changed and acts as the seat it declares (#1002), and a long board that scrolls with room on a phone (#1003). Measured on the batch: 1,422 / 450 B over its budget, held to 1,500 / 500. Measured at 985,329 / 360,047 B against 983,907 / 359,597 B."
+}

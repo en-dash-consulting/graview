@@ -1,5 +1,24 @@
 # @graview/primitives
 
+## 0.3.7
+
+### Patch Changes
+
+- 9287f44: A long status board scrolls on a phone with room under a long task's 50 ms. On a phone slowed four times, a board of two thousand cards took about 50 ms for each step of the scroll, and on a slower runner went past it: each step measured every block of every column, drew its next eight cards in the same frame, had each new card build its own size observer and measure itself there and then, and read the list's height back to lay the page out at once under the hold that keeps WebKit's scroll in place. Now a step measures only the blocks near the window (each column's blocks found by halving it, the rows drawn read once), holds the list at the height it has just read without reading it back, and draws its cards as a React transition beside the frame rather than in it, letting the hold go once they are laid out; a column whose blocks read the same is the same column, so a step passes the others by. The height a block never drawn stands at is guessed once, from the first rows measured, rather than again at every step, so a long list whose rows differ in height no longer grows and shrinks under the scroll, and comes to rest with the list ending at its last row. A panel (`Panel`) makes its size observer once and measures itself only when the observer answers, after the browser has laid the page out. A card's moves no longer compile a step whose condition refuses the card: its refusal is read from the act's condition, in the same words, without throwing.
+  
+  Compatibility: a long list's or board's rows near the screen are drawn a frame or two after the scroll that brings them near, rather than in the frame that measured them; a test that read the rows in that frame waits for them. `RowBlockSaid` takes an optional `run`: blocks that stand one under another (a board's column), which `NearRows` measures by halving.
+- 427c49b: The person's indicator at the bar's top right is the tile alone, and the tile is bigger: the dot under it is gone, and the tile fills the indicator, 26px tall in a control a tool's size, where it stood about 14px tall before. It is the same parallelogram, taller and less tilted than the logo's; the person's picture is cut to it, or both their initials, bold and centered, sit inside it with room, and both grow with it. The control grows wider with the tile, and still answers a press across 44 by 44 around it, in every app's bar and on the Graverse page alike. In the one menu's corner the same tile stands 22px tall, and the Graverse page's head leaves the wider indicator its room.
+  
+  Compatibility: `personIndicator` draws no dot, and its box is the tile and half its stroke (`INDICATOR_VIEWBOX` is `0 0 52 22`, was `0 0 64 44`); it is 26px tall unless told, was 30, and so about 61px wide at that height. A host that sized the indicator by the old box, or looked for its circle, reads the new box; nothing a host passes changes.
+- Updated dependencies [9287f44]
+- Updated dependencies [427c49b]
+- Updated dependencies [9287f44]
+  - @graview/core@0.3.7
+  - @graview/tools@0.3.7
+  - @graview/layout@0.3.7
+  - @graview/react@0.3.7
+  - @graview/render@0.3.7
+
 ## 0.3.6
 
 ### Patch Changes

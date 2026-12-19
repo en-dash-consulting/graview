@@ -84,7 +84,7 @@ describe("a host-backed kind, checked under its host's mark", () => {
 
   it("refuses a workflow, a connection and a visitor's form over it, and a sight that follows a link to it", () => {
     const doc = base();
-    doc.workflows = { tidy: { title: "Tidy", when: [{ changed: "app" }], steps: [{ act: "add-pin", args: {} }] } };
+    doc.workflows = { tidy: { title: "Tidy", when: [{ every: "day" }], runsAs: "member", steps: [{ archive: "app" }] } };
     doc.connections = { calendar: { type: "google-calendar", kind: "app", calendar: "primary", fields: { title: "name" } } };
     doc.forms = { leave: { act: "leave-app" } };
     doc.roles = ["member"];

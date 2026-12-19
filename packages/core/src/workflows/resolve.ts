@@ -1,6 +1,7 @@
 import type { GraviewApp } from "../app.js";
 import type { AnySchema } from "../schema/schema.js";
 import type { Author } from "../ops/types.js";
+import type { Principal } from "../permissions/types.js";
 import { documentOf } from "../document/remembered.js";
 import type { AppWorkflows, WorkflowApproval, WorkflowDeclaration, WorkflowStep, WorkflowTrigger } from "../workflow-shape.js";
 import { stepKindOf } from "./steps.js";
@@ -37,6 +38,8 @@ export interface ResolvedWorkflow {
   readonly sendsOut: boolean;
   /** The other apps its steps read and run acts in (`@<address>/<name>`), when any: none of their kinds is among `reads` and `writes`. */
   readonly reaches?: readonly FarReach[];
+  /** The role it acts as (`runsAs`), when it says one: its run is that seat (`workflowSeat`). */
+  readonly runsAs?: string;
   /** Dreaming: the framework's, not the declaration's. */
   readonly builtIn?: true;
 }
@@ -46,6 +49,15 @@ export const DREAMING = "dreaming";
 
 /** The automated author a workflow runs as: `workflow:<name>`, named by its title. */
 export const workflowAuthor = (workflow: { readonly name: string; readonly title: string }): Author => ({ kind: "system", id: `workflow:${workflow.name}`, name: workflow.title, automated: true });
+
+/**
+ * THE SEAT A WORKFLOW'S RUN IS (Graview HQ feature:f-host-backed-kinds):
+ * with `runsAs`, an automated agent seat, `workflow:<name>` named by its
+ * title, holding that role alone — judged by sight and grants as any seat,
+ * and an agent to a host's act's `by`. Without it, the app's own actor
+ * (`workflowAuthor`), which no policy judges.
+ */
+export const workflowSeat = (workflow: { readonly name: string; readonly title: string; readonly runsAs?: string }): Principal => (workflow.runsAs === undefined ? workflowAuthor(workflow) : { kind: "agent", id: `workflow:${workflow.name}`, name: workflow.title, automated: true, roles: [workflow.runsAs] });
 
 /** What a workflow's steps read and write, and whether one writes through a connection. */
 export function workflowReach(steps: readonly WorkflowStep[], world: WorkflowWorld): { reads: string[]; writes: string[]; sendsOut: boolean } {
@@ -63,7 +75,7 @@ export function workflowReach(steps: readonly WorkflowStep[], world: WorkflowWor
 /** One declared workflow, resolved against what the app may name. */
 export function resolveWorkflow(name: string, declared: WorkflowDeclaration, world: WorkflowWorld): ResolvedWorkflow {
   const reach = workflowReach(declared.steps ?? [], world);
-  const resolved = { name, title: declared.title, when: declared.when ?? [], status: declared.status ?? "active", approve: declared.approve ?? (reach.sendsOut ? "ask" : "apply"), steps: declared.steps ?? [] } as const;
+  const resolved = { name, title: declared.title, when: declared.when ?? [], status: declared.status ?? "active", approve: declared.approve ?? (reach.sendsOut ? "ask" : "apply"), steps: declared.steps ?? [], ...(declared.runsAs !== undefined ? { runsAs: declared.runsAs } : {}) } as const;
   const reaches = farReachOf(resolved.steps);
   return { ...resolved, words: workflowWords(resolved, world.noun), ...reach, ...(reaches.length > 0 ? { reaches } : {}) };
 }
