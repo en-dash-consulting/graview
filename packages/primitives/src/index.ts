@@ -131,7 +131,7 @@ export { GraviewMark } from "./graview-mark.js";
 export { AppMark, AppTitle, useFavicon, useThemeColor } from "./app-title.js";
 export { BarInbox, useInboxWanted } from "./bar-activity.js";
 export { badgeCount, Inbox, inboxWords, type InboxProps, type InboxTab } from "./inbox.js";
-export { AppBar, BarFindContext, barPlaceAt, barPlaces, BAR_HEIGHT, BAR_PHONE, FACE_EVENT, FEWEST_STANDING, HOME_KEY, HOME_PATH, PLACE_GAP, appOrder, isBuiltIn, menuParts, searchAt, OPEN_FIND_EVENT, placesThatStand, TOOL, toolStyle, useBarFind } from "./app-bar.js";
+export { AppBar, BarFindContext, barPlaceAt, barPlaces, BAR_FIND_FOLDS, BAR_HEIGHT, BAR_PHONE, FACE_EVENT, FEWEST_STANDING, HOME_KEY, HOME_PATH, PLACE_GAP, appOrder, isBuiltIn, menuParts, searchAt, OPEN_FIND_EVENT, placesThatStand, TOOL, toolStyle, useBarFind } from "./app-bar.js";
 export { OneMenu } from "./one-menu.js";
 export { scenePlacesOf, useScenePlaces, WHOLE_KEY, WHOLE_LABEL, type ScenePlaces } from "./scene-places.js";
 export { SceneBarTools, SceneTrail } from "./scene-bar.js";

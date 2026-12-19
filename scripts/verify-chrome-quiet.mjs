@@ -314,7 +314,7 @@ async function buildHost() {
         const gone = (seed) => new Set(seed.nodes.filter((node) => node.kind === empty).map((node) => node.id));
         const withIds = (seed) => ({ nodes: seed.nodes.filter((node) => !gone(seed).has(node.id)), edges: seed.edges.filter((edge) => !gone(seed).has(edge.from) && !gone(seed).has(edge.to)).map((edge, i) => ({ id: edge.id ?? "e" + i, ...edge })) });
         /* "places=0": a shell with a rail of its own, which keeps the bar and goes without its places; fetched only when asked, so no other page carries the pages up front. */
-        const railed = asked.get("places") === "0" ? { pages: (await import("@graview/pages")).createPageRegistry(compiled.app.schema).surface("shell", ({ children }) => children, { without: ["places"] }) } : {};
+        const railed = asked.get("places") === "0" ? { pages: (await import("@graview/pages")).createPageRegistry(compiled.app.schema).surface("shell", ({ children }) => children, { without: asked.get("find") === "0" ? ["places", "find"] : ["places"] }) } : {};
         /* A brand whose body face is a wide display face: what the place tiles are measured in (FR-118). */
         const wide = asked.get("font") === "wide" ? { brand: { ...(compiled.app.brand ?? {}), name: compiled.app.name, typography: { body: ${JSON.stringify(WIDE_FONT)} } } } : {};
         window.__handle = mount(document.getElementById("app"), {
@@ -493,7 +493,7 @@ function measure() {
 const BAR_HELPERS = `${[barControls, linesOf, theMenuControl, saysOverview, placesSaid].map(String).join("\n")}\nObject.assign(window, { barControls, linesOf, theMenuControl, saysOverview, placesSaid });`;
 const host = await buildHost();
 const errors = [];
-const results = { steady: [], standing: [], standingResized: [], emptyKinds: [], railed: [], standingPresses: [], heldAcross: [], quickPicks: [], boxes: [], boxMenus: [], firstFrames: [], screens: [], tiles: [], skillRows: [], boards: [], marquees: [], problemCounts: [], problemsByKeyboard: [], notices: [], bars: [], switchPresses: [], deskBars: [], twoPresses: [], repeats: [], homes: [], workshopLists: [], wayBack: [] };
+const results = { steady: [], standing: [], standingResized: [], searchResized: [], searchOpened: [], searchless: [], emptyKinds: [], railed: [], standingPresses: [], heldAcross: [], quickPicks: [], boxes: [], boxMenus: [], firstFrames: [], screens: [], tiles: [], skillRows: [], boards: [], marquees: [], problemCounts: [], problemsByKeyboard: [], notices: [], bars: [], switchPresses: [], deskBars: [], twoPresses: [], repeats: [], homes: [], workshopLists: [], wayBack: [] };
 let browser;
 try {
   for (const engine of engines) {
@@ -601,6 +601,49 @@ try {
             results.standingResized.push({ engine, scheme, face, seen });
             await close();
           }
+          /*
+           * THE BAR'S SEARCH IN USE AS THE WINDOW NARROWS (Graview HQ feature:f-search-box-beside-the-indicator): the places are weighed
+           * again around it, so the indicator keeps the bar's end, in use and after; and folded to its magnifier mid-word, the box opens
+           * over the row with the keyboard and the words still in it.
+           */
+          if (scheme === SCHEMES[0]) {
+            const { page, close } = await open(query, { width: 1400, height: 800 });
+            const search = page.locator('[data-testid="app-bar"] [data-testid="app-find"] input');
+            await search.click();
+            const inUse = [];
+            for (const width of [1400, 1100, 1000, 920]) {
+              await page.setViewportSize({ width, height: 800 });
+              await settled(page, { most: 400 });
+              inUse.push({ width, ...(await page.evaluate(theSearchInUse)) });
+            }
+            await takeKeyboardOff(page);
+            await settled(page, { most: 400 });
+            const after = await page.evaluate(theSearchInUse);
+            await page.setViewportSize({ width: 950, height: 800 });
+            await settled(page, { most: 400 });
+            await search.click();
+            await page.keyboard.type("em", { delay: 40 });
+            await page.setViewportSize({ width: 850, height: 800 });
+            await settled(page, { most: 400 });
+            const folded = await page.evaluate(theSearchInUse);
+            await page.keyboard.type("a", { delay: 40 });
+            await settled(page, { most: 400 });
+            const typedOn = await page.evaluate(theSearchInUse);
+            results.searchResized.push({ engine, face: face === "pages" ? "pages" : "scene", inUse, after, folded, typedOn });
+            /* A result opened from the keyboard: its page's bar stands whole, the box put away and empty. */
+            if (face === "pages") {
+              const open_ = () => page.evaluate(() => document.querySelector('[data-testid="app-bar"]').hasAttribute("data-finding"));
+              const reading = { open: await open_() };
+              await page.waitForSelector('[data-testid="search-hit"] a[href]');
+              await page.keyboard.press("ArrowDown");
+              reading.onAHit = await page.evaluate(() => document.activeElement?.closest('[data-testid="search-hit"]') !== null);
+              await page.keyboard.press("Enter");
+              await page.waitForFunction(() => !document.querySelector('[data-testid="search-hit"]'), null, { timeout: 10_000 }).catch(() => undefined);
+              await settled(page, { most: 800 });
+              results.searchOpened.push({ engine, reading, ...(await page.evaluate(theSearchInUse)), open: await open_(), name: await page.evaluate(() => (document.querySelector('[data-testid="app-bar"] [data-testid="app-home"]')?.getClientRects().length ?? 0) > 0) });
+            }
+            await close();
+          }
         }
         /*
          * An empty kind folds into More until it has a record: the workshop with no decisions, at 1920, then its first
@@ -636,6 +679,22 @@ try {
               })),
             });
             await railed.close();
+            /* And a shell that goes without Find too leaves the bar none: no room kept, no shortcut, no magnifier; the app's name and the mark as ever. */
+            if (face === "pages") {
+              for (const width of [1280, 800]) {
+                const without = await open(`doc=workshop&face=pages&heading=1&places=0&find=0`, { width, height: 800 });
+                results.searchless.push({
+                  engine,
+                  width,
+                  ...(await without.page.evaluate(() => {
+                    const bar = document.querySelector('[data-testid="app-bar"]');
+                    const drawn = (selector) => [...bar.querySelectorAll(selector)].some((one) => one.getClientRects().length > 0);
+                    return { search: drawn('[data-testid="app-find"], [data-testid="app-find-open"], [data-testid="app-find-keys"]'), mark: drawn('[data-testid="app-menu-open"]'), name: drawn('[data-testid="app-home"]'), end: Math.round(bar.querySelector('[data-testid="app-bar-end"]').getBoundingClientRect().width - bar.querySelector('[data-testid="app-menu-open"]').getBoundingClientRect().width) };
+                  })),
+                });
+                await without.close();
+              }
+            }
           }
         }
       }
@@ -1023,10 +1082,10 @@ try {
     seen: results.bars.map(({ engine, scheme, doc, face, viewport, repeated, findBoxes }) => ({ engine, scheme, doc, face, viewport, repeated, findBoxes })),
     ok: results.bars.length > 0 && results.bars.every((one) => one.repeated.length === 0 && one.findBoxes === 1),
   };
-  // The bar's one tool is the mark that opens the one menu (Graview HQ feature:f-one-menu-as-drawn): a tool's size, and named.
-  report.checks.theBarsOneToolIsTheMarkAToolsSizeAndNamed = {
+  // The bar's tools are search — its box, or its magnifier — and then the mark that opens the one menu (Graview HQ feature:f-search-box-beside-the-indicator): each a tool's size, and named.
+  report.checks.theBarsToolsAreSearchThenTheMarkEachAToolsSizeAndNamed = {
     seen: results.bars.map(({ engine, scheme, doc, face, viewport, tools }) => ({ engine, scheme, doc, face, viewport, tools })),
-    ok: results.bars.length > 0 && results.bars.every((one) => one.tools.length === 1 && one.tools.every((tool) => tool.height >= 28 && tool.height <= 32 && tool.named)),
+    ok: results.bars.length > 0 && results.bars.every((one) => one.tools.length === 2 && one.tools[0].search && one.tools[1].mark && one.tools.every((tool) => tool.height >= 28 && tool.height <= 32 && tool.named)),
   };
   const menuSays = (one) =>
     one.switch !== null &&
@@ -1121,6 +1180,23 @@ try {
       ok:
         results.standingResized.length === engines.length * SCHEMES.length * (QUICK ? 1 : 2) &&
         results.standingResized.every(({ seen }) => seen.every((one) => one.lines === 1 && one.height <= BAR_MOST && one.place.seen) && seen[0].place.standing === seen[3].place.standing && seen[0].place.opener === seen[3].place.opener && seen[1].place.standing <= seen[0].place.standing),
+    },
+    /* The bar's search, the window narrowed while the keyboard is in it (Graview HQ feature:f-search-box-beside-the-indicator). */
+    theIndicatorKeepsTheBarsEndAsTheWindowNarrowsWithTheKeyboardInSearch: {
+      seen: results.searchResized.map(({ engine, face, inUse, after }) => ({ engine, face, inUse, after })),
+      ok: results.searchResized.length === engines.length * 2 && results.searchResized.every(({ inUse, after }) => inUse.every((one) => one.keyboard && one.whole && one.clear) && after.whole && after.clear),
+    },
+    searchFoldedMidWordOpensOverTheRowAndKeepsItsWordsAndTheKeyboard: {
+      seen: results.searchResized.map(({ engine, face, folded, typedOn }) => ({ engine, face, folded, typedOn })),
+      ok: results.searchResized.length === engines.length * 2 && results.searchResized.every(({ folded, typedOn }) => folded.words === "em" && folded.keyboard && folded.whole && folded.box >= 300 && typedOn.words === "ema" && typedOn.keyboard),
+    },
+    aResultOpenedFromTheKeyboardPutsTheNarrowBarsSearchAwayEmpty: {
+      seen: results.searchOpened,
+      ok: results.searchOpened.length === engines.length && results.searchOpened.every((one) => one.reading.open && one.reading.onAHit && !one.open && one.words === "" && one.box === 0 && one.name),
+    },
+    aBarWhoseAppGoesWithoutFindDrawsNoSearchAndKeepsTheRest: {
+      seen: results.searchless,
+      ok: results.searchless.length === engines.length * 2 && results.searchless.every((one) => !one.search && one.mark && one.name && one.end <= 0),
     },
     everyPlaceInTheBarIsTwoPressesAwayOnBothFacesByPointerAndKeyboard: {
       seen: results.standingPresses,
@@ -1384,6 +1460,24 @@ function problemCountSaid() {
   return { count, said, dot };
 }
 
+/** The bar's search in use: its words, whether the keyboard is in it, and whether the box and the indicator stand whole in the bar beside each other. */
+function theSearchInUse() {
+  const bar = document.querySelector('[data-testid="app-bar"]');
+  const input = bar.querySelector('[data-testid="app-find"] input');
+  const at = (element) => element.getBoundingClientRect();
+  const box = at(input);
+  const mark = at(bar.querySelector('[data-testid="app-menu-open"]'));
+  const places = [...bar.querySelectorAll('[data-testid="app-places-standing"] > *')].map(at).filter((one) => one.width > 0);
+  return {
+    words: input.value,
+    keyboard: document.activeElement === input,
+    box: Math.round(box.width),
+    whole: mark.width > 0 && mark.right <= at(bar).right && (box.width === 0 || (box.left >= at(bar).left && box.right <= mark.left + 1)),
+    clear: box.width === 0 || places.every((one) => one.right <= box.left + 1),
+    standing: places.length,
+  };
+}
+
 /**
  * THE ONE BAR, AS A PERSON SEES IT (FR-131): how many rows it stands in —
  * the distinct tops of the app, the places and the tools — and whether the
@@ -1430,9 +1524,9 @@ function theBar() {
     repeated.push({ text, where: element.closest("[data-testid]")?.getAttribute("data-testid") ?? element.tagName.toLowerCase() });
   }
   /* Find boxes of the app's own — a lens may carry a box for its own words, which is the picture's, not the bar's. */
-  /* Find is put away until asked for, one item of the one menu (Graview HQ feature:f-one-menu-as-drawn): counted once, whether its box stands open or Search waits in the menu. */
-  const findBoxes = [...document.querySelectorAll('input[type="search"]')].filter((one) => shown(one) && (header?.contains(one) || /^(Find anything|Narrow this list)$/.test(one.getAttribute("aria-label") ?? ""))).length + (header?.querySelector('[data-testid="app-find"]') && header?.querySelector('[data-testid="app-menu-open"]') && !shown(header?.querySelector('[data-testid="find-box"]')) ? 1 : 0);
-  const tools = header ? [...header.querySelectorAll(".graview-bar-tools > *")].flatMap((one) => (one.matches("button, a, input") ? [one] : [...one.querySelectorAll("button, a, input")])).filter((one) => shown(one) && !one.closest('[data-testid="app-menu"], [hidden]')).map((one) => ({ name: one.getAttribute("aria-label") ?? one.textContent.trim(), height: Math.round(one.getBoundingClientRect().height), named: Boolean((one.getAttribute("aria-label") ?? "").trim()) })) : [];
+  /* Find stands in the bar beside the person's indicator (Graview HQ feature:f-search-box-beside-the-indicator): counted once, whether its box stands or it is folded to its magnifier. */
+  const findBoxes = [...document.querySelectorAll('input[type="search"]')].filter((one) => shown(one) && (header?.contains(one) || /^(Find anything|Narrow this list)$/.test(one.getAttribute("aria-label") ?? ""))).length + (shown(header?.querySelector('[data-testid="app-find-open"]')) ? 1 : 0);
+  const tools = header ? [...header.querySelectorAll(".graview-bar-tools > *")].flatMap((one) => (one.matches("button, a, input") ? [one] : [...one.querySelectorAll("button, a, input")])).filter((one) => shown(one) && !one.closest('[data-testid="app-menu"], [hidden]')).map((one) => ({ name: one.getAttribute("aria-label") ?? one.textContent.trim(), height: Math.round(one.getBoundingClientRect().height), named: Boolean((one.getAttribute("aria-label") ?? "").trim()), search: Boolean(one.closest('[data-testid="app-find"]')) || one.matches('[data-testid="app-find-open"]'), mark: one.matches('[data-testid="app-menu-open"]') })) : [];
   return { rows: lines, placeLineUnderTheBar, bars: header ? 1 + others.length : others.length, contentUnderTheBar, headings, name, repeated, findBoxes, tools, switch: theMenuControl(header), saysOverview: saysOverview(root) };
 }
 
@@ -1757,7 +1851,8 @@ async function findInEveryForm(page, engine) {
       const at = document.activeElement;
       if (!at) return null;
       if (at.matches('input[type="search"]') && /^(Find anything|Narrow this list)$/.test(at.getAttribute("aria-label") ?? "")) return at.getBoundingClientRect().width >= 80 ? "box" : "squeezed";
-      // Find is Search in the one menu (Graview HQ feature:f-one-menu-as-drawn): the mark that opens it is the way there.
+      // Folded on a narrow bar, Find is its magnifier (Graview HQ feature:f-search-box-beside-the-indicator), which opens the box.
+      if (at.matches('[data-testid="app-find-open"]')) return "magnifier";
       if (at.matches('[data-testid="app-menu-open"]')) return "opener";
       return null;
     });
@@ -1770,6 +1865,13 @@ async function findInEveryForm(page, engine) {
     await page.keyboard.press(tab);
     const at = await isFind();
     if (at === "box") byTab = true;
+    if (at === "magnifier") {
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(150);
+      tabbedTo = await page.evaluate(() => `${document.activeElement?.tagName.toLowerCase()}[${document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.getAttribute("aria-label") ?? ""}] ${Math.round(document.activeElement?.getBoundingClientRect().width ?? 0)}`);
+      byTab = (await isFind()) === "box";
+      break;
+    }
     if (at === "opener") {
       await page.keyboard.press("Enter");
       // The menu's items are a lazy part: Tab walks them once they are drawn.

@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-15T10:43:29.362Z",
+  "at": "2026-12-19T07:30:53.359Z",
   "engine": "chromium",
   "document": "scripts/fixtures/quiet/org.gdd.json",
   "checks": {
@@ -26,11 +26,19 @@
         },
         "rowRadius": 0,
         "menu": {
-          "left": 1234,
-          "right": 1264,
+          "left": 1201,
+          "right": 1270,
           "top": 9,
           "bottom": 39,
-          "width": 30,
+          "width": 69,
+          "height": 30
+        },
+        "search": {
+          "left": 1001,
+          "right": 1193,
+          "top": 9,
+          "bottom": 39,
+          "width": 192,
           "height": 30
         },
         "rail": null,
@@ -38,16 +46,16 @@
           "left": -1,
           "right": 1220,
           "top": 88,
-          "bottom": 2661,
+          "bottom": 2660,
           "width": 0,
           "height": 0
         },
         "foot": {
           "left": 19,
-          "right": 73,
+          "right": 75,
           "top": 755,
           "bottom": 781,
-          "width": 54,
+          "width": 56,
           "height": 26
         },
         "window": {
@@ -73,12 +81,39 @@
           ":hard-lines",
           ":what-slices-call-for"
         ],
-        "keyboardOnBody": true
+        "keyboardOnBody": true,
+        "onTheBar": [
+          "app-home",
+          "app-place-home",
+          "app-place-kind:person",
+          "app-place-kind:component",
+          "app-place-kind:skill",
+          "app-place-kind:constraint",
+          "app-place-place:component:load-map",
+          "app-places-open",
+          "nav-find",
+          "app-menu-open"
+        ]
       }
     },
     "axeFindsNothingInTheBar.light": {
       "ok": true,
       "detail": []
+    },
+    "theBarHoldsOnlyTheAppItsPagesSearchAndTheMark.desk.bar.light": {
+      "ok": true,
+      "detail": [
+        "app-home",
+        "app-place-home",
+        "app-place-kind:person",
+        "app-place-kind:component",
+        "app-place-kind:skill",
+        "app-place-kind:constraint",
+        "app-place-place:component:load-map",
+        "app-places-open",
+        "nav-find",
+        "app-menu-open"
+      ]
     },
     "pillDrawsAsItselfOnADesk.light": {
       "ok": true,
@@ -95,19 +130,27 @@
         },
         "row": {
           "left": 8,
-          "right": 1234,
+          "right": 995,
           "top": 6,
           "bottom": 42,
-          "width": 1226,
+          "width": 987,
           "height": 36
         },
         "rowRadius": 999,
         "menu": {
-          "left": 1242,
+          "left": 1203,
           "right": 1272,
           "top": 8,
           "bottom": 38,
-          "width": 30,
+          "width": 69,
+          "height": 30
+        },
+        "search": {
+          "left": 1003,
+          "right": 1195,
+          "top": 8,
+          "bottom": 38,
+          "width": 192,
           "height": 30
         },
         "rail": null,
@@ -115,16 +158,16 @@
           "left": -1,
           "right": 1220,
           "top": 88,
-          "bottom": 2661,
+          "bottom": 2660,
           "width": 0,
           "height": 0
         },
         "foot": {
           "left": 19,
-          "right": 73,
+          "right": 75,
           "top": 755,
           "bottom": 781,
-          "width": 54,
+          "width": 56,
           "height": 26
         },
         "window": {
@@ -150,12 +193,39 @@
           ":hard-lines",
           ":what-slices-call-for"
         ],
-        "keyboardOnBody": true
+        "keyboardOnBody": true,
+        "onTheBar": [
+          "app-home",
+          "app-place-home",
+          "app-place-kind:person",
+          "app-place-kind:component",
+          "app-place-kind:skill",
+          "app-place-kind:constraint",
+          "app-place-place:component:load-map",
+          "app-places-open",
+          "nav-find",
+          "app-menu-open"
+        ]
       }
     },
     "axeFindsNothingInThePill.light": {
       "ok": true,
       "detail": []
+    },
+    "theBarHoldsOnlyTheAppItsPagesSearchAndTheMark.desk.pill.light": {
+      "ok": true,
+      "detail": [
+        "app-home",
+        "app-place-home",
+        "app-place-kind:person",
+        "app-place-kind:component",
+        "app-place-kind:skill",
+        "app-place-kind:constraint",
+        "app-place-place:component:load-map",
+        "app-places-open",
+        "nav-find",
+        "app-menu-open"
+      ]
     },
     "sideDrawsAsItselfOnADesk.light": {
       "ok": true,
@@ -164,10 +234,10 @@
           "box": {
             "left": 0,
             "right": 232,
-            "top": 47,
+            "top": 0,
             "bottom": 799,
             "width": 232,
-            "height": 752
+            "height": 799
           },
           "label": "En Dash Org · The app’s views",
           "names": [
@@ -221,25 +291,25 @@
         "rail": {
           "left": 0,
           "right": 232,
-          "top": 47,
+          "top": 0,
           "bottom": 799,
           "width": 232,
-          "height": 752
+          "height": 799
         },
         "main": {
           "left": 247,
           "right": 1260,
           "top": 88,
-          "bottom": 2398,
+          "bottom": 2397,
           "width": 0,
           "height": 0
         },
         "foot": {
           "left": 251,
-          "right": 305,
+          "right": 307,
           "top": 755,
           "bottom": 781,
-          "width": 54,
+          "width": 56,
           "height": 26
         }
       }
@@ -247,6 +317,33 @@
     "axeFindsNothingInTheSide.light": {
       "ok": true,
       "detail": []
+    },
+    "theBarHoldsOnlyTheAppItsPagesSearchAndTheMark.desk.side.light": {
+      "ok": true,
+      "detail": [
+        "app-home",
+        "nav-find",
+        "app-menu-open"
+      ]
+    },
+    "theBarHoldsOnlyTheAppItsPagesSearchAndTheMark.phone.bar.light": {
+      "ok": true,
+      "detail": {
+        "onTheBar": [
+          "app-home",
+          "app-places-open",
+          "app-find-open",
+          "app-menu-open"
+        ],
+        "row": {
+          "left": 4,
+          "right": 199,
+          "top": 6,
+          "bottom": 42,
+          "width": 195,
+          "height": 36
+        }
+      }
     },
     "barDrawsAsThePillOnAPhone.light": {
       "ok": true,
@@ -263,16 +360,24 @@
         },
         "row": {
           "left": 4,
-          "right": 352,
+          "right": 199,
           "top": 6,
           "bottom": 42,
-          "width": 348,
+          "width": 195,
           "height": 36
         },
         "rowRadius": 999,
         "menu": {
-          "left": 356,
+          "left": 317,
           "right": 386,
+          "top": 8,
+          "bottom": 38,
+          "width": 69,
+          "height": 30
+        },
+        "search": {
+          "left": 279,
+          "right": 309,
           "top": 8,
           "bottom": 38,
           "width": 30,
@@ -282,8 +387,8 @@
         "main": {
           "left": -1,
           "right": 370,
-          "top": 133,
-          "bottom": 3431,
+          "top": 88,
+          "bottom": 3385,
           "width": 0,
           "height": 0
         },
@@ -299,9 +404,9 @@
           "width": 390,
           "height": 844
         },
-        "placesOnTheRow": false,
-        "placeLine": true,
-        "viewsInThePill": false,
+        "placesOnTheRow": true,
+        "placeLine": false,
+        "viewsInThePill": true,
         "views": [
           "kind:person",
           "kind:component",
@@ -318,12 +423,37 @@
           ":hard-lines",
           ":what-slices-call-for"
         ],
-        "keyboardOnBody": true
+        "keyboardOnBody": true,
+        "onTheBar": [
+          "app-home",
+          "app-places-open",
+          "app-find-open",
+          "app-menu-open"
+        ]
       }
     },
     "axeFindsNothingInThePillOnAPhone.bar.light": {
       "ok": true,
       "detail": []
+    },
+    "theBarHoldsOnlyTheAppItsPagesSearchAndTheMark.phone.pill.light": {
+      "ok": true,
+      "detail": {
+        "onTheBar": [
+          "app-home",
+          "app-places-open",
+          "app-find-open",
+          "app-menu-open"
+        ],
+        "row": {
+          "left": 4,
+          "right": 199,
+          "top": 6,
+          "bottom": 42,
+          "width": 195,
+          "height": 36
+        }
+      }
     },
     "pillDrawsAsThePillOnAPhone.light": {
       "ok": true,
@@ -340,16 +470,24 @@
         },
         "row": {
           "left": 4,
-          "right": 352,
+          "right": 199,
           "top": 6,
           "bottom": 42,
-          "width": 348,
+          "width": 195,
           "height": 36
         },
         "rowRadius": 999,
         "menu": {
-          "left": 356,
+          "left": 317,
           "right": 386,
+          "top": 8,
+          "bottom": 38,
+          "width": 69,
+          "height": 30
+        },
+        "search": {
+          "left": 279,
+          "right": 309,
           "top": 8,
           "bottom": 38,
           "width": 30,
@@ -359,8 +497,8 @@
         "main": {
           "left": -1,
           "right": 370,
-          "top": 133,
-          "bottom": 3431,
+          "top": 88,
+          "bottom": 3385,
           "width": 0,
           "height": 0
         },
@@ -376,9 +514,9 @@
           "width": 390,
           "height": 844
         },
-        "placesOnTheRow": false,
-        "placeLine": true,
-        "viewsInThePill": false,
+        "placesOnTheRow": true,
+        "placeLine": false,
+        "viewsInThePill": true,
         "views": [
           "kind:person",
           "kind:component",
@@ -395,12 +533,37 @@
           ":hard-lines",
           ":what-slices-call-for"
         ],
-        "keyboardOnBody": true
+        "keyboardOnBody": true,
+        "onTheBar": [
+          "app-home",
+          "app-places-open",
+          "app-find-open",
+          "app-menu-open"
+        ]
       }
     },
     "axeFindsNothingInThePillOnAPhone.pill.light": {
       "ok": true,
       "detail": []
+    },
+    "theBarHoldsOnlyTheAppItsPagesSearchAndTheMark.phone.side.light": {
+      "ok": true,
+      "detail": {
+        "onTheBar": [
+          "app-home",
+          "app-places-open",
+          "app-find-open",
+          "app-menu-open"
+        ],
+        "row": {
+          "left": 4,
+          "right": 199,
+          "top": 6,
+          "bottom": 42,
+          "width": 195,
+          "height": 36
+        }
+      }
     },
     "sideDrawsAsThePillOnAPhoneItsViewsASheet.light": {
       "ok": true,
@@ -418,16 +581,24 @@
           },
           "row": {
             "left": 4,
-            "right": 352,
+            "right": 199,
             "top": 6,
             "bottom": 42,
-            "width": 348,
+            "width": 195,
             "height": 36
           },
           "rowRadius": 999,
           "menu": {
-            "left": 356,
+            "left": 317,
             "right": 386,
+            "top": 8,
+            "bottom": 38,
+            "width": 69,
+            "height": 30
+          },
+          "search": {
+            "left": 279,
+            "right": 309,
             "top": 8,
             "bottom": 38,
             "width": 30,
@@ -438,7 +609,7 @@
             "left": -1,
             "right": 370,
             "top": 88,
-            "bottom": 3386,
+            "bottom": 3385,
             "width": 0,
             "height": 0
           },
@@ -473,7 +644,13 @@
             ":hard-lines",
             ":what-slices-call-for"
           ],
-          "keyboardOnBody": true
+          "keyboardOnBody": true,
+          "onTheBar": [
+            "app-home",
+            "app-places-open",
+            "app-find-open",
+            "app-menu-open"
+          ]
         },
         "sheet": {
           "left": 0,
@@ -527,11 +704,19 @@
         },
         "rowRadius": 0,
         "menu": {
-          "left": 1234,
-          "right": 1264,
+          "left": 1201,
+          "right": 1270,
           "top": 9,
           "bottom": 39,
-          "width": 30,
+          "width": 69,
+          "height": 30
+        },
+        "search": {
+          "left": 1001,
+          "right": 1193,
+          "top": 9,
+          "bottom": 39,
+          "width": 192,
           "height": 30
         },
         "rail": null,
@@ -539,16 +724,16 @@
           "left": -1,
           "right": 1220,
           "top": 88,
-          "bottom": 2661,
+          "bottom": 2660,
           "width": 0,
           "height": 0
         },
         "foot": {
           "left": 19,
-          "right": 73,
+          "right": 75,
           "top": 755,
           "bottom": 781,
-          "width": 54,
+          "width": 56,
           "height": 26
         },
         "window": {
@@ -574,12 +759,39 @@
           ":hard-lines",
           ":what-slices-call-for"
         ],
-        "keyboardOnBody": true
+        "keyboardOnBody": true,
+        "onTheBar": [
+          "app-home",
+          "app-place-home",
+          "app-place-kind:person",
+          "app-place-kind:component",
+          "app-place-kind:skill",
+          "app-place-kind:constraint",
+          "app-place-place:component:load-map",
+          "app-places-open",
+          "nav-find",
+          "app-menu-open"
+        ]
       }
     },
     "axeFindsNothingInTheBar.dark": {
       "ok": true,
       "detail": []
+    },
+    "theBarHoldsOnlyTheAppItsPagesSearchAndTheMark.desk.bar.dark": {
+      "ok": true,
+      "detail": [
+        "app-home",
+        "app-place-home",
+        "app-place-kind:person",
+        "app-place-kind:component",
+        "app-place-kind:skill",
+        "app-place-kind:constraint",
+        "app-place-place:component:load-map",
+        "app-places-open",
+        "nav-find",
+        "app-menu-open"
+      ]
     },
     "pillDrawsAsItselfOnADesk.dark": {
       "ok": true,
@@ -596,19 +808,27 @@
         },
         "row": {
           "left": 8,
-          "right": 1234,
+          "right": 995,
           "top": 6,
           "bottom": 42,
-          "width": 1226,
+          "width": 987,
           "height": 36
         },
         "rowRadius": 999,
         "menu": {
-          "left": 1242,
+          "left": 1203,
           "right": 1272,
           "top": 8,
           "bottom": 38,
-          "width": 30,
+          "width": 69,
+          "height": 30
+        },
+        "search": {
+          "left": 1003,
+          "right": 1195,
+          "top": 8,
+          "bottom": 38,
+          "width": 192,
           "height": 30
         },
         "rail": null,
@@ -616,16 +836,16 @@
           "left": -1,
           "right": 1220,
           "top": 88,
-          "bottom": 2661,
+          "bottom": 2660,
           "width": 0,
           "height": 0
         },
         "foot": {
           "left": 19,
-          "right": 73,
+          "right": 75,
           "top": 755,
           "bottom": 781,
-          "width": 54,
+          "width": 56,
           "height": 26
         },
         "window": {
@@ -651,12 +871,39 @@
           ":hard-lines",
           ":what-slices-call-for"
         ],
-        "keyboardOnBody": true
+        "keyboardOnBody": true,
+        "onTheBar": [
+          "app-home",
+          "app-place-home",
+          "app-place-kind:person",
+          "app-place-kind:component",
+          "app-place-kind:skill",
+          "app-place-kind:constraint",
+          "app-place-place:component:load-map",
+          "app-places-open",
+          "nav-find",
+          "app-menu-open"
+        ]
       }
     },
     "axeFindsNothingInThePill.dark": {
       "ok": true,
       "detail": []
+    },
+    "theBarHoldsOnlyTheAppItsPagesSearchAndTheMark.desk.pill.dark": {
+      "ok": true,
+      "detail": [
+        "app-home",
+        "app-place-home",
+        "app-place-kind:person",
+        "app-place-kind:component",
+        "app-place-kind:skill",
+        "app-place-kind:constraint",
+        "app-place-place:component:load-map",
+        "app-places-open",
+        "nav-find",
+        "app-menu-open"
+      ]
     },
     "sideDrawsAsItselfOnADesk.dark": {
       "ok": true,
@@ -665,10 +912,10 @@
           "box": {
             "left": 0,
             "right": 232,
-            "top": 47,
+            "top": 0,
             "bottom": 799,
             "width": 232,
-            "height": 752
+            "height": 799
           },
           "label": "En Dash Org · The app’s views",
           "names": [
@@ -722,25 +969,25 @@
         "rail": {
           "left": 0,
           "right": 232,
-          "top": 47,
+          "top": 0,
           "bottom": 799,
           "width": 232,
-          "height": 752
+          "height": 799
         },
         "main": {
           "left": 247,
           "right": 1260,
           "top": 88,
-          "bottom": 2398,
+          "bottom": 2397,
           "width": 0,
           "height": 0
         },
         "foot": {
           "left": 251,
-          "right": 305,
+          "right": 307,
           "top": 755,
           "bottom": 781,
-          "width": 54,
+          "width": 56,
           "height": 26
         }
       }
@@ -748,6 +995,33 @@
     "axeFindsNothingInTheSide.dark": {
       "ok": true,
       "detail": []
+    },
+    "theBarHoldsOnlyTheAppItsPagesSearchAndTheMark.desk.side.dark": {
+      "ok": true,
+      "detail": [
+        "app-home",
+        "nav-find",
+        "app-menu-open"
+      ]
+    },
+    "theBarHoldsOnlyTheAppItsPagesSearchAndTheMark.phone.bar.dark": {
+      "ok": true,
+      "detail": {
+        "onTheBar": [
+          "app-home",
+          "app-places-open",
+          "app-find-open",
+          "app-menu-open"
+        ],
+        "row": {
+          "left": 4,
+          "right": 199,
+          "top": 6,
+          "bottom": 42,
+          "width": 195,
+          "height": 36
+        }
+      }
     },
     "barDrawsAsThePillOnAPhone.dark": {
       "ok": true,
@@ -764,16 +1038,24 @@
         },
         "row": {
           "left": 4,
-          "right": 352,
+          "right": 199,
           "top": 6,
           "bottom": 42,
-          "width": 348,
+          "width": 195,
           "height": 36
         },
         "rowRadius": 999,
         "menu": {
-          "left": 356,
+          "left": 317,
           "right": 386,
+          "top": 8,
+          "bottom": 38,
+          "width": 69,
+          "height": 30
+        },
+        "search": {
+          "left": 279,
+          "right": 309,
           "top": 8,
           "bottom": 38,
           "width": 30,
@@ -783,8 +1065,8 @@
         "main": {
           "left": -1,
           "right": 370,
-          "top": 133,
-          "bottom": 3431,
+          "top": 88,
+          "bottom": 3385,
           "width": 0,
           "height": 0
         },
@@ -800,9 +1082,9 @@
           "width": 390,
           "height": 844
         },
-        "placesOnTheRow": false,
-        "placeLine": true,
-        "viewsInThePill": false,
+        "placesOnTheRow": true,
+        "placeLine": false,
+        "viewsInThePill": true,
         "views": [
           "kind:person",
           "kind:component",
@@ -819,12 +1101,37 @@
           ":hard-lines",
           ":what-slices-call-for"
         ],
-        "keyboardOnBody": true
+        "keyboardOnBody": true,
+        "onTheBar": [
+          "app-home",
+          "app-places-open",
+          "app-find-open",
+          "app-menu-open"
+        ]
       }
     },
     "axeFindsNothingInThePillOnAPhone.bar.dark": {
       "ok": true,
       "detail": []
+    },
+    "theBarHoldsOnlyTheAppItsPagesSearchAndTheMark.phone.pill.dark": {
+      "ok": true,
+      "detail": {
+        "onTheBar": [
+          "app-home",
+          "app-places-open",
+          "app-find-open",
+          "app-menu-open"
+        ],
+        "row": {
+          "left": 4,
+          "right": 199,
+          "top": 6,
+          "bottom": 42,
+          "width": 195,
+          "height": 36
+        }
+      }
     },
     "pillDrawsAsThePillOnAPhone.dark": {
       "ok": true,
@@ -841,16 +1148,24 @@
         },
         "row": {
           "left": 4,
-          "right": 352,
+          "right": 199,
           "top": 6,
           "bottom": 42,
-          "width": 348,
+          "width": 195,
           "height": 36
         },
         "rowRadius": 999,
         "menu": {
-          "left": 356,
+          "left": 317,
           "right": 386,
+          "top": 8,
+          "bottom": 38,
+          "width": 69,
+          "height": 30
+        },
+        "search": {
+          "left": 279,
+          "right": 309,
           "top": 8,
           "bottom": 38,
           "width": 30,
@@ -860,8 +1175,8 @@
         "main": {
           "left": -1,
           "right": 370,
-          "top": 133,
-          "bottom": 3431,
+          "top": 88,
+          "bottom": 3385,
           "width": 0,
           "height": 0
         },
@@ -877,9 +1192,9 @@
           "width": 390,
           "height": 844
         },
-        "placesOnTheRow": false,
-        "placeLine": true,
-        "viewsInThePill": false,
+        "placesOnTheRow": true,
+        "placeLine": false,
+        "viewsInThePill": true,
         "views": [
           "kind:person",
           "kind:component",
@@ -896,12 +1211,37 @@
           ":hard-lines",
           ":what-slices-call-for"
         ],
-        "keyboardOnBody": true
+        "keyboardOnBody": true,
+        "onTheBar": [
+          "app-home",
+          "app-places-open",
+          "app-find-open",
+          "app-menu-open"
+        ]
       }
     },
     "axeFindsNothingInThePillOnAPhone.pill.dark": {
       "ok": true,
       "detail": []
+    },
+    "theBarHoldsOnlyTheAppItsPagesSearchAndTheMark.phone.side.dark": {
+      "ok": true,
+      "detail": {
+        "onTheBar": [
+          "app-home",
+          "app-places-open",
+          "app-find-open",
+          "app-menu-open"
+        ],
+        "row": {
+          "left": 4,
+          "right": 199,
+          "top": 6,
+          "bottom": 42,
+          "width": 195,
+          "height": 36
+        }
+      }
     },
     "sideDrawsAsThePillOnAPhoneItsViewsASheet.dark": {
       "ok": true,
@@ -919,16 +1259,24 @@
           },
           "row": {
             "left": 4,
-            "right": 352,
+            "right": 199,
             "top": 6,
             "bottom": 42,
-            "width": 348,
+            "width": 195,
             "height": 36
           },
           "rowRadius": 999,
           "menu": {
-            "left": 356,
+            "left": 317,
             "right": 386,
+            "top": 8,
+            "bottom": 38,
+            "width": 69,
+            "height": 30
+          },
+          "search": {
+            "left": 279,
+            "right": 309,
             "top": 8,
             "bottom": 38,
             "width": 30,
@@ -939,7 +1287,7 @@
             "left": -1,
             "right": 370,
             "top": 88,
-            "bottom": 3386,
+            "bottom": 3385,
             "width": 0,
             "height": 0
           },
@@ -974,7 +1322,13 @@
             ":hard-lines",
             ":what-slices-call-for"
           ],
-          "keyboardOnBody": true
+          "keyboardOnBody": true,
+          "onTheBar": [
+            "app-home",
+            "app-places-open",
+            "app-find-open",
+            "app-menu-open"
+          ]
         },
         "sheet": {
           "left": 0,
@@ -1096,5 +1450,52 @@
       "detail": []
     }
   },
-  "passed": true
+  "passed": true,
+  "timing": {
+    "wall": 31,
+    "cpu": 7.8,
+    "serverStartup": 0,
+    "servers": [],
+    "beforeFirstBrowser": 1014,
+    "browsers": 1,
+    "browserLaunch": 68,
+    "fixedWaits": 13400,
+    "fixedWaitCount": 26,
+    "fixedWaitSites": [
+      {
+        "at": "verify-nav-styles.mjs:176",
+        "ms": 8000,
+        "count": 16
+      },
+      {
+        "at": "verify-nav-styles.mjs:377",
+        "ms": 2400,
+        "count": 2
+      },
+      {
+        "at": "verify-nav-styles.mjs:408",
+        "ms": 1200,
+        "count": 3
+      },
+      {
+        "at": "verify-nav-styles.mjs:324",
+        "ms": 600,
+        "count": 2
+      },
+      {
+        "at": "verify-nav-styles.mjs:333",
+        "ms": 600,
+        "count": 2
+      },
+      {
+        "at": "verify-nav-styles.mjs:364",
+        "ms": 600,
+        "count": 1
+      }
+    ],
+    "settledWaits": 0,
+    "settledWaitCount": 0,
+    "settledWaitSites": [],
+    "worker": 0
+  }
 }

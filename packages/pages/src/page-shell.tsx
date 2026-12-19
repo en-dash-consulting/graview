@@ -1,6 +1,6 @@
 import { supportItemAt, supportItemLabel, useSupportHere } from "./support-door.js";
 import { TalkButton, useTalkDock } from "./talk-door.js";
-import { AppBar, barPlaceAt, barPlaces, focusInto, keysAreWriting, OPEN_FIND_EVENT, SkipLinks, StandingDot, standingWords, toolStyle, useFavicon, useThemeColor } from "@graview/primitives/pages";
+import { AppBar, barPlaceAt, barPlaces, focusInto, keysAreWriting, OPEN_FIND_EVENT, SkipLinks, StandingDot, standingWords, toolStyle, useBarFind, useFavicon, useThemeColor, type BarFind } from "@graview/primitives/pages";
 import { PagesInbox } from "./pages-activity.js";
 import { assetSrc, faviconHref, navOf, PAGES_TITLE, pluralLabel, roomsOn, SCENE_TITLE, talkOn } from "@graview/core";
 import { askerOfReader, readsSharedTalk, talkSeenOf } from "./asker-of-reader.js";
@@ -8,7 +8,6 @@ import type { AnySchema } from "@graview/core";
 import { Link, useHref, useLocation, useNavigate, useSearchParams } from "react-router";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useHostAssets } from "@graview/react/provider";
-import type { BarFind } from "@graview/primitives/pages";
 import type { ReactNode } from "react";
 import { kindOfSlug } from "./registry.js";
 import { useOneFace, useOneFaceComing } from "./one-place-control.js";
@@ -499,14 +498,23 @@ export function PageFind<S extends AnySchema>({
    * address, and an address that caught up after the next key was taken for
    * a change and written over the box — a key typed quickly on a slow phone
    * was lost ("digital" searched as "dgtl"). Words the box handed over are
-   * its own echo.
+   * its own echo, once each, in the order it handed them, and only where it
+   * handed them: on the list it narrows, or on the search page. On any other
+   * page the words were left behind, and the box is empty.
    */
-  const handed = useRef(new Set<string>([addressed]));
+  const handed = useRef<string[]>([]);
+  const path = useRef(location.pathname);
+  const left = useBarFind()?.left;
   useEffect(() => {
-    if (handed.current.has(addressed)) return;
-    handed.current = new Set([addressed]);
+    const here = onSearch || path.current === location.pathname;
+    path.current = location.pathname;
+    const echo = here ? handed.current.indexOf(addressed) : -1;
+    handed.current = echo < 0 ? [] : handed.current.slice(echo + 1);
+    if (echo >= 0) return;
     setTyped(addressed);
-  }, [addressed]);
+    if (!here) left?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read as the address moves, and only then.
+  }, [addressed, location.pathname]);
   /** The address the first key left for the search page: a key before the search page is drawn replaces it. */
   const leftFrom = useRef<string | null>(null);
   const shownKey = useRef(location.key);
@@ -517,7 +525,8 @@ export function PageFind<S extends AnySchema>({
   }, [location.key]);
   const go = (words: string) => {
     setTyped(words);
-    handed.current.add(words);
+    // As the address will say them: no words, where they are only spaces.
+    handed.current.push(words.trim() ? words : "");
     if (onList) {
       const next = new URLSearchParams(params);
       if (words.trim()) next.set("q", words);
@@ -562,6 +571,12 @@ export function PageFind<S extends AnySchema>({
         value={typed}
         onChange={(event) => go(event.target.value)}
         onKeyDown={(event) => {
+          // Escape empties the box, in every engine (Firefox's search field keeps its words); pressed again, the bar gives the keyboard back.
+          if (event.key === "Escape" && typed) {
+            event.preventDefault();
+            go("");
+            return;
+          }
           // The arrow down from the box goes onto the first thing the words found; Enter there goes to it.
           if (event.key !== "ArrowDown" || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
           const first = document.querySelector<HTMLAnchorElement>('[data-testid="search-hit"] a[href]');
