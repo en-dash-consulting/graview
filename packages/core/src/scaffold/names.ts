@@ -32,6 +32,19 @@ export function pascal(slug: string): string {
 }
 
 /**
+ * The stem of the identifiers a project's name is written into (its app,
+ * brand and schema): camel case, starting with a letter. "109 Colleton
+ * Lane" is a street address and a fine name, but `109ColletonLaneApp` is
+ * not JavaScript, so a stem that would start with a digit (or be empty, for
+ * a name with no Latin letter or digit) is led by "app": `app109ColletonLane`.
+ * The name people read is not touched.
+ */
+export function codeStem(name: string): string {
+  const stem = camel(slugify(name));
+  return /^[a-z]/.test(stem) ? stem : `app${stem.charAt(0).toUpperCase()}${stem.slice(1)}`;
+}
+
+/**
  * The reasons a name or a kind cannot be used, said before any file exists.
  * A kind is a TypeScript identifier and a URL segment and an edge target,
  * so it is held to the strictest of those. Asked of the parts of a

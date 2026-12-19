@@ -398,7 +398,7 @@ export async function create(argv: readonly string[], io: CreateIo = defaultIo):
     `\n${scaffold.name} is a product on Graview. Its first kind is "${scaffold.kind}".\n\n` +
       `  cd ${dir}\n` +
       (install ? "" : `  ${pm} install\n`) +
-      `  ${run} dev        # http://localhost:${scaffold.port}  (/pages is the routed face)\n` +
+      `  ${run} dev        # the routed face, at http://localhost:${scaffold.port}/\n` +
       `  ${run} verify     # typecheck, tests, build, graview check\n` +
       (initialized && !committed ? `  git commit -m "${scaffold.name}, on Graview"\n` : "") +
       "\n" +
