@@ -49,6 +49,14 @@
  *   aTallSlideScrollsInTheDeckNotThePage
  *   theControlFadesUntilTheMouseIsNearAndShowsOnTheKeyboardAndATouch
  *   fullScreenGoesOnAndOffByTheButtonAndF
+ *   aChangeAskedInADeckStandsOverItUntilItIsAnswered
+ *   aViewToldNoThreeTimesAsksAgainOnceItIsPressed
+ *
+ * A CHANGE ASKED IN A DECK: "The frame sheet" presents in a frame and asks
+ * for a change, which the person confirms in the host's dialog. The dialog
+ * is what is drawn and pressed until it is answered, in full screen and out
+ * of it, the deck stays as it was meanwhile, and the page is the person's
+ * after.
  */
 import { createServer } from "node:http";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -56,7 +64,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { engineName, launchEngine } from "./lib/engine.mjs";
+import { ENGINES, engineName, launchEngine } from "./lib/engine.mjs";
 import { vacant } from "./lib/serve.mjs";
 import { graviewSources } from "./lib/graview-sources.mjs";
 import { portFor } from "./lib/ports.mjs";
@@ -64,6 +72,8 @@ import { deadline } from "./lib/deadline.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE = engineName();
+/* The change asked in a deck is walked in every engine, unless one was asked for or the run is quick. */
+const EVERY = process.argv.some((arg) => arg.startsWith("--engine=")) || process.argv.includes("--quick") || process.env["GRAVIEW_QUICK"] === "1" || process.env["GRAVIEW_ENGINE"] ? [ENGINE] : ENGINES;
 const SHOTS = process.env.GRAVIEW_PRESENT_SHOTS;
 const report = { at: new Date().toISOString(), engine: ENGINE, checks: {} };
 let browser;
@@ -140,6 +150,23 @@ guest.subscribe((props) => {
 });
 document.getElementById("to-first").addEventListener("click", () => guest.present(0));
 </script></body></html>`;
+const FRAME_SHEET = { name: "frame-sheet", title: "The frame sheet", attach: "task", cardinality: "many", present: true };
+/** Two slides, and a key for each order of a change and full screen. */
+const FRAME_SHEET_PAGE = () => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>The frame sheet</title></head><body>
+<section data-slide><h2>One</h2><p><a href="#one">The first slide.</a></p></section>
+<section data-slide><h2>Two</h2></section>
+<script>${readFileSync(resolve(repoRoot, "packages/guest/client.js"), "utf8").replace(/<\/script/gi, "<\\/script")}</script>
+<script>
+const guest = GraviewGuest.connect();
+guest.autoSize();
+const key = (name) => document.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
+const change = () => guest.act("set-status", { id: "t1", status: "done" }).then((answer) => (document.title = answer.ok ? "applied" : answer.reason));
+document.addEventListener("keydown", (event) => {
+  if (event.key === "c") setInterval(change, 1000);
+  if (event.key === "a") { key("f"); change(); }
+  if (event.key === "b") { change(); key("f"); setTimeout(() => { key("f"); guest.present(1); key("Escape"); }, 300); }
+});
+</script></body></html>`;
 const SEED = {
   nodes: [
     { id: "t1", kind: "task", label: "Write the brief", status: "todo" },
@@ -180,6 +207,7 @@ async function serveHost() {
             registerWorkerView(registry, { manifest: ${JSON.stringify(PLAN)}, worker: { source: ${JSON.stringify(PLAN_SOURCE)} } });
             registerWorkerView(registry, { manifest: ${JSON.stringify(TALK)}, worker: { source: ${JSON.stringify(TALK_SOURCE)} } });
             registerFrameView(registry, { manifest: ${JSON.stringify(FRAME_DECK)}, url: "/frame-deck.html" });
+            registerFrameView(registry, { manifest: ${JSON.stringify(FRAME_SHEET)}, url: "/frame-sheet.html" });
             return registry;
           },
           bar: true,
@@ -219,6 +247,11 @@ async function serveHost() {
     if (path === "/frame-deck.html") {
       response.writeHead(200, { "content-type": "text/html" });
       response.end(FRAME_DECK_PAGE());
+      return;
+    }
+    if (path === "/frame-sheet.html") {
+      response.writeHead(200, { "content-type": "text/html" });
+      response.end(FRAME_SHEET_PAGE());
       return;
     }
     if (path === BASE || path.startsWith(`${BASE}/`)) {
@@ -759,6 +792,91 @@ try {
       };
     }
   }
+
+  reach("aChangeAskedInADeckStandsOverItUntilItIsAnswered");
+  const everyEngine = {};
+  const pressedAgain = {};
+  for (const engine of EVERY) {
+    await browser.close();
+    browser = await launchEngine(engine, { headless: !process.argv.includes("--headed") });
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+    page.on("pageerror", (error) => errors.push(`${engine}: ${error.message}`));
+    const DIALOG = "dialog[data-graview-confirm-act]";
+    const CONFIRM = `${DIALOG} [data-confirm]`;
+    const status = () => page.evaluate(() => window.__handle.store.graph.getNode("t1").status);
+    /** What is drawn where the dialog stands, as the browser says. */
+    const stands = () =>
+      page.evaluate((selector) => {
+        const dialog = document.querySelector(selector);
+        const box = dialog?.querySelector("[data-confirm]")?.getBoundingClientRect();
+        const at = box && document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2);
+        const deck = document.querySelector("dialog[data-graview-present]");
+        return { asked: dialog !== null, topmost: Boolean(at && dialog.contains(at)), keyboard: Boolean(dialog?.contains(document.activeElement)), fullScreen: Boolean(document.fullscreenElement), deck: deck?.open === true, slide: document.querySelector('[data-testid="present-count"]')?.textContent ?? null };
+      }, DIALOG);
+    const open = async (key) => {
+      await ready(page, "/places/the-frame-sheet");
+      await page.waitForFunction(() => document.querySelector('dialog[data-graview-present] iframe[data-guest-view="frame-sheet"]')?.hasAttribute("data-guest-view-drawn"), null, { timeout: 30_000 });
+      await page.waitForFunction(() => document.querySelector('[data-testid="present-count"]')?.textContent === "1 / 2", null, { timeout: 10_000 });
+      const inside = page.frames().find((one) => one.url().endsWith("/frame-sheet.html"));
+      await inside.click("a");
+      await page.keyboard.press(key);
+      await page.waitForSelector(`${DIALOG}[open]`, { timeout: 10_000 });
+      /* Long enough for what was asked to have been heard. */
+      await page.waitForTimeout(1_200);
+      return inside;
+    };
+    const runs = {};
+    for (const [name, key] of [["fullScreenThenTheChange", "a"], ["theChangeThenFullScreen", "b"]]) {
+      const inside = await open(key);
+      const first = await stands();
+      await shot(page, `sheet-${engine}-${name}`);
+      /* In full screen and out of it. */
+      const moved = await page.evaluate(() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).then(() => true, () => false));
+      await page.waitForTimeout(700);
+      const after = await stands();
+      const before = await status();
+      await page.waitForSelector(`${CONFIRM}[aria-disabled=false]`, { timeout: 10_000 });
+      await page.click(CONFIRM, { timeout: 10_000 });
+      await page.waitForFunction((selector) => document.querySelector(selector) === null, DIALOG, { timeout: 10_000 });
+      await page.waitForFunction(() => window.__handle.store.graph.getNode("t1").status === "done", null, { timeout: 10_000 }).catch(() => {});
+      const applied = await status();
+      const told = await inside.waitForFunction(() => document.title === "applied", null, { timeout: 5_000 }).then(() => true, () => false);
+      runs[name] = { first, moved, after, before, applied, told, ok: first.asked && first.topmost && first.keyboard && first.deck && first.slide === "1 / 2" && after.asked && after.topmost && after.keyboard && after.deck && before === "todo" && applied === "done" && told };
+    }
+    /* The deck closed: a no, and the page is the person's. */
+    const inside = await open("b");
+    if (await page.evaluate(() => Boolean(document.fullscreenElement))) await page.evaluate(() => document.exitFullscreen());
+    await page.evaluate(() => document.querySelector("dialog[data-graview-present]").close());
+    const gone = await page.waitForFunction((selector) => document.querySelector(selector) === null, DIALOG, { timeout: 5_000 }).then(() => true, () => false);
+    const declined = await inside.waitForFunction(() => document.title === "declined", null, { timeout: 5_000 }).then(() => true, () => false);
+    const pressed = await page.evaluate(() => {
+      const heading = document.querySelector("[data-graview-bar] a, header a, nav a");
+      const box = heading?.getBoundingClientRect();
+      const at = box && document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2);
+      return { modal: document.querySelector(":modal") !== null, answers: Boolean(heading && at && (heading.contains(at) || at.contains(heading))) };
+    });
+    runs.theDeckClosed = { gone, declined, ...pressed, status: await status(), ok: gone && declined && !pressed.modal && pressed.answers && (await status()) === "todo" };
+    /* Told no three times, a view that goes on asking is asked of again once the person presses in it. */
+    const sheet = await open("c");
+    await page.evaluate((selector) => {
+      window.__asked = 1;
+      new MutationObserver((all) => (window.__asked += all.flatMap((one) => [...one.addedNodes]).filter((one) => one.matches?.(selector)).length)).observe(document.querySelector("dialog[data-graview-present]"), { childList: true, subtree: true });
+    }, DIALOG);
+    await page.keyboard.press("Escape");
+    for (let no = 1; no < 3; no += 1) {
+      await page.waitForSelector(`${DIALOG}[open]`, { timeout: 10_000 });
+      await page.keyboard.press("Escape");
+    }
+    /* Long enough for it to have asked again, with the page left alone. */
+    await page.waitForTimeout(14_000);
+    const quiet = await page.evaluate(() => window.__asked);
+    await sheet.click("a");
+    const again = await page.waitForSelector(`${DIALOG}[open]`, { timeout: 10_000 }).then(() => true, () => false);
+    pressedAgain[engine] = { quiet, again, ok: quiet === 3 && again };
+    everyEngine[engine] = { ...runs, ok: Object.values(runs).every((one) => one.ok) };
+  }
+  report.checks.aChangeAskedInADeckStandsOverItUntilItIsAnswered = { ...everyEngine, ok: Object.values(everyEngine).every((one) => one.ok) };
+  report.checks.aViewToldNoThreeTimesAsksAgainOnceItIsPressed = { ...pressedAgain, ok: Object.values(pressedAgain).every((one) => one.ok) };
 
   reach.done();
   report.pageErrors = errors;

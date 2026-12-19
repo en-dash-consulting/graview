@@ -242,12 +242,12 @@ describe("a worker view drawn as its page's own, on a face that keeps its place"
     await press();
     worker().say({ type: "here", value: "members" });
     await later();
-    expect(wrote).toEqual([["members", "push"]]);
+    expect(wrote).toEqual([["~members", "push"]]);
     expect(worker().heres.at(-1)).toBe("members");
     await words("at members");
     worker().say({ type: "here", value: "members q=ab", replace: true });
     await later();
-    expect(wrote.at(-1)).toEqual(["members q=ab", "replace"]);
+    expect(wrote.at(-1)).toEqual(["~members q=ab", "replace"]);
     expect(worker().heres.at(-1)).toBe("members q=ab");
     await press();
     worker().say({ type: "here", value: null });
@@ -262,20 +262,20 @@ describe("a worker view drawn as its page's own, on a face that keeps its place"
     // On a timer, with nobody pressing anything: kept, and no entry made.
     for (const value of ["one", "two", "three"]) worker().say({ type: "here", value });
     await later();
-    expect(wrote).toEqual([["one", "replace"], ["two", "replace"], ["three", "replace"]]);
+    expect(wrote).toEqual([["~one", "replace"], ["~two", "replace"], ["~three", "replace"]]);
     expect(worker().heres.at(-1)).toBe("three");
     // One press, one entry: the second asked for after it is in place.
     await press();
     worker().say({ type: "here", value: "members" });
     worker().say({ type: "here", value: "fees" });
     await later();
-    expect(wrote.slice(3)).toEqual([["members", "push"], ["fees", "replace"]]);
+    expect(wrote.slice(3)).toEqual([["~members", "push"], ["~fees", "replace"]]);
     // In place spends none of it.
     await press();
     worker().say({ type: "here", value: "fees q=a", replace: true });
     worker().say({ type: "here", value: "open" });
     await later();
-    expect(wrote.slice(5)).toEqual([["fees q=a", "replace"], ["open", "push"]]);
+    expect(wrote.slice(5)).toEqual([["~fees q=a", "replace"], ["~open", "push"]]);
     // A person's presses are not saved up, to be spent on entries later: twelve presses and then twelve asks are one entry.
     for (let pressed = 0; pressed < 12; pressed += 1) await press();
     for (let asked = 0; asked < 12; asked += 1) worker().say({ type: "here", value: `t${asked}` });

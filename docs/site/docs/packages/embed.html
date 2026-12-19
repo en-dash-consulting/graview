@@ -1127,7 +1127,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
       <h1 id="h-what">@graview/embed</h1>
       <p class="lede" style="margin-top: 18px;"><code>@graview/embed</code> is one of the 16 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. Mount a declared Graview app into any element — the scene, the Graview, or the routed pages — without the Shell, sized and themed within the element.</p>
       <div class="cta"><div class="cta-line"><code>pnpm add @graview/embed</code><button type="button" class="copy" data-copy="pnpm add @graview/embed">Copy</button></div></div>
-      <p class="sm dim" style="margin-top: 14px;">Entry points: <code>@graview/embed</code>, <code>@graview/embed/pages</code>, <code>@graview/embed/offline</code>, <code>@graview/embed/form</code>, <code>@graview/embed/first-draw</code></p>
+      <p class="sm dim" style="margin-top: 14px;">Entry points: <code>@graview/embed</code>, <code>@graview/embed/pages</code>, <code>@graview/embed/offline</code>, <code>@graview/embed/form</code>, <code>@graview/embed/first-draw</code>, <code>@graview/embed/host-bar</code></p>
     </section>
     <section id="readme" aria-labelledby="h-readme">
       <div class="head"><span class="tick" aria-hidden="true"></span><h2 id="h-readme">What it is</h2></div>
@@ -1257,6 +1257,30 @@ handle = mount(root, { app, store, at });</code></pre></div>
 });
 handle.setBarActions([...]);   // changed live; undefined takes them off</code></pre></div>
 <p><code>barActions</code> draws each as an item of the one menu, on every face — in the host's part where there is one, else the app's — named by its label (the <code>icon</code> — an emoji, a glyph or an inline <code>&lt;svg&gt;</code> — is hidden from a reader who cannot see it). They are the host's only: no declaration and no sandboxed view can put a button on the bar. The whole-page Shell takes the same <code>barActions</code>.</p>
+<h3>The bar on a page of your own</h3>
+<p>A service has pages outside any app: a workspace's list, an account, the Graverse. <code>@graview/embed/host-bar</code> draws the bar an app wears on them, the same component with no app and no store under it, so a person going between the two sees one bar:</p>
+<div class="code" data-scroller><pre><code class="language-ts">import { mountHostBar } from "@graview/embed/host-bar";
+
+const bar = mountHostBar(document.querySelector("#bar"), {
+  name: "Workspaces",                                        // the page's heading, and the way home
+  mark: logoSvg,                                             // or { light, dark }
+  home: "/apps",
+  tabs: [                                                    // on the row while they fit; one control on a phone
+    { label: "Apps", href: "/apps", current: true },
+    { label: "Members", href: "/members" },
+  ],
+  search: { label: "Search your apps", onSearch: (words) =&gt; find(words) },
+  menu: {                                                    // the `BarMenu` you hand an app
+    person: "Ada Lovelace",                                  // the indicator's initials and name, where there is no app to say them
+    notifications: { href: "/notifications", unread: 3 },    // one row with its count, and a badge on the indicator
+    host: { items: [{ label: "Account settings", href: "/account" }, { label: "Sign out", onSelect: () =&gt; signOut() }] },
+  },
+});
+bar.set({ menu: { ...menu, notifications: { href: "/notifications" } } });   // read: changed in place
+bar.destroy();</code></pre></div>
+<p><code>search</code> is asked with Enter, and <code>/</code> and ⌘K reach it. The bar follows the reader's scheme; <code>scheme</code> says <code>"light"</code>, <code>"dark"</code>, or <code>"page"</code> to draw it with the <code>--graview-*</code> tokens your page sets, and <code>schemes</code> hands it a brand's. The indicator stands once its menu holds something: an item, a notifications row or the search. <code>heading: false</code> is for a page with a heading of its own. Its styles stay on its own element. Give that element <code>min-height: 48px</code> (<code>BAR_HEIGHT</code>) and nothing under it moves as the bar is drawn. It loads about 79 KB (29 KB gzipped) beside React, and the menu's items as the menu is reached for. A React page draws <code>&lt;HostBar&gt;</code>, from the same entry.</p>
+<p>Inside an app <code>person</code> and <code>notifications</code> are the app's own and neither is read, so one <code>menu</code> may be handed to both and nothing is drawn twice.</p>
+<p>The Graverse page (<code>@graview/graverse</code>) takes the same bar in place of its own head: <code>mountGraverse(root, { bar: (at) =&gt; mountHostBar(at, { …, scheme: "dark" }) })</code>.</p>
 <h3>The quick ask</h3>
 <p>Where the host gives a model, ⌘K (Ctrl+K) opens a command bar beside what the reader is on — the selected card on the scene, the record or list on a page — that completes the acts on it, "Show …" for a panel the app can draw of it, its places and its records. Words that complete nothing are asked, and the answer is a card beside the record or the list: a few sentences, what acts on it (a place, a record, a panel), and the changes it proposes waiting as a ghost to be accepted, in part or whole, as one batch with one undo. A follow-up is asked on the card and replaces its answer; it is not a thread. The context menu's "Ask about this…" and Find's last row, "Ask: ‘…’", open the same card. Escape closes it and puts the keyboard back. The host can leave it out:</p>
 <div class="code" data-scroller><pre><code class="language-ts">mount(root, { app, quickAsk: false });

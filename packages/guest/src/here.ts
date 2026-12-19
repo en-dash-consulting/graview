@@ -32,12 +32,20 @@ function utf8Bytes(value: string): number {
 export const HERE_MOST_BYTES = 512;
 
 /**
+ * WHAT A PLACE KEPT FOR ONE SEAT BEGINS WITH IN THE ADDRESS, the host's to
+ * write and to take off: a view that keeps its values apart (`keepsApart`,
+ * host/total.ts) is handed none that begins with it.
+ */
+export const SEAT_PLACE = "~";
+
+/**
  * WHY A PLACE MAY NOT BE KEPT, in a sentence, or nothing: the one rule, for a
  * host and a headless run alike. Never quotes the value, which is the view's.
  */
 export function hereRefusal(value: unknown): string | undefined {
   if (value === null) return undefined;
   if (typeof value !== "string") return "A view's place is a string or null (graview.here(\"members\"), graview.here(null)); JSON.stringify anything else, so this one was not kept.";
+  if (value.startsWith(SEAT_PLACE)) return `A view's place does not begin with "${SEAT_PLACE}", which the host writes itself, so this one was not kept.`;
   /* A string longer in characters than the limit is longer in bytes: not counted to learn so. */
   const bytes = value.length > HERE_MOST_BYTES ? value.length : utf8Bytes(value);
   if (Number.isNaN(bytes)) return "A view's place is whole characters, and this one holds half of one (a surrogate without its pair), which no address carries, so it was not kept.";

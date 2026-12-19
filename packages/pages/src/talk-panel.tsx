@@ -370,7 +370,7 @@ export function TalkPanel({
   useEffect(
     () => () => {
       const back = cameFrom.current;
-      // Back where it came from, else Talk on the bar, else the one menu's control Chat was pressed in — whichever takes it.
+      // Back where it came from, else Talk on the bar, else the one menu's control — whichever takes it.
       for (const one of [
         back?.isConnected ? back : null,
         document.querySelector<HTMLElement>('[data-testid="talk-open"]'),

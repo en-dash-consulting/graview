@@ -1,0 +1,6 @@
+{
+  "budget": "every face",
+  "minified": 7500,
+  "gzipped": 2800,
+  "note": "Raised with the 0.3.8 batch (2026-12-19): the bar's search, standing beside the person's indicator with its phone form and its keyboard (#1008), and a home view drawn on an app with no records (#1009), and the list of what a frame view's manifest takes, which the checker and a host's settings form read, and the route that takes a pushed page (#1011). Measured on the batch: 7,379 / 2,366 B over its budget, held to 7,500 / 2,800. Measured at 4,007,897 / 1,453,467 B against 4,000,518 / 1,451,101 B. The gzipped size was 91 B more once the version was written, which the room covers."
+}

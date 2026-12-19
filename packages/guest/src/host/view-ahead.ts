@@ -3,6 +3,7 @@ import { retryingImport } from "@graview/core/retry";
 import { codeOf, type SharedViewCode, type SharedViewLoad, type WorkerViewCode, type WorkerViewLoad } from "./code-of.js";
 import type { WorkerViewManifest } from "./manifest.js";
 import { readAhead } from "./mine.js";
+import { keptUnder } from "./total.js";
 import { readsOnlyUnseen, unseenOf, viewKinds } from "./unseen.js";
 import { viewRuntime } from "./view-script.js";
 
@@ -29,5 +30,5 @@ export function viewAhead(
   quiet(viewRuntime());
   quiet(openDrawChunk());
   quiet(pressChunk());
-  if (asked.intent && asked.viewerState) readAhead(asked.viewerState, asked.principal, definition.manifest.name);
+  if (asked.intent && asked.viewerState) readAhead(asked.viewerState, asked.principal, keptUnder(asked.store, definition.manifest));
 }

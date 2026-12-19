@@ -1,0 +1,6 @@
+{
+  "budget": "the pages face alone",
+  "minified": 1900,
+  "gzipped": 900,
+  "note": "Raised with the 0.3.8 batch (2026-12-19): security and reliability fixes, with the host's own dialog that confirms what a view writes (#1010), and Chat on the bar beside the indicator, the bar a host's own pages wear, its menu taking a person and notifications (#1014). Measured on the batch: 1,801 / 613 B over its budget, held to 1,900 / 900. Measured at 990,808 / 361,910 B against 989,007 / 361,297 B."
+}

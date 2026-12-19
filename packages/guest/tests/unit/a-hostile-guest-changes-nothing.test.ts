@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createGuestHost, createGuestLimiter } from "../../src/host/frame.js";
 import type { GuestAnswer } from "../../src/protocol.js";
-import { bethan, inbox, showroom, staff } from "./showroom.js";
+import { bethan, inbox, openShowroom, showroom, staff } from "./showroom.js";
 
 /**
  * A HOSTILE GUEST CHANGES NOTHING AND IS RATE-LIMITED (FR-04). What the
@@ -64,7 +64,7 @@ describe("forged messages", () => {
 describe("a flood", () => {
   it("of acts is applied up to the frame's allowance and refused as rate-limited past it", () => {
     let clock = 0;
-    const store = showroom();
+    const store = openShowroom();
     const { said, send } = inbox();
     const host = createGuestHost({ store, principal: staff, view: "card", nonce: "n", send, now: () => clock, limits: { acts: 5, actWindowMs: 60_000 } });
     for (let id = 1; id <= 50; id += 1) host.receive(asking(id));
@@ -92,7 +92,7 @@ describe("a flood", () => {
 
   it("is the frame's to spend, not a session's: saying ready again buys no new allowance", () => {
     const limiter = createGuestLimiter({ acts: 2 }, () => 0);
-    const store = showroom();
+    const store = openShowroom();
     const first = inbox();
     const one = createGuestHost({ store, principal: staff, view: "card", nonce: "one", send: first.send, limiter });
     one.receive(asking(1, "one"));

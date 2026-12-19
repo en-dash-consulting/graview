@@ -26,6 +26,7 @@ import {
 } from "react";
 import { TOOL, useBarFind } from "./app-bar.js";
 import { besideTheMark, useFromTheMark, useMenuOpener } from "./menu-opener.js";
+import { badgeCount } from "./badge-count.js";
 import { barPanes } from "./bar-panes-door.js";
 import { SuggestedCount } from "./bar-suggested.js";
 import type { InboxPaneProps, InboxTab } from "./inbox-pane.js";
@@ -76,9 +77,6 @@ const BELL_CSS = `
 const NO_CALLS: readonly ToolCall[] = [];
 const NO_NOTIFICATIONS: readonly HostNotification[] = [];
 
-/** A count as a badge says it: up to 99, then "99+". */
-export const badgeCount = (count: number): string =>
-  count > 99 ? "99+" : String(count);
 
 /**
  * What the bell is called, its count said in words, and the rules broken among

@@ -99,7 +99,7 @@ in CI with no browser flag.
 ```sh
 npm create graview@latest my-app     # or: pnpm create graview my-app, or: npx graview create my-app
 cd my-app
-npm run dev                          # http://localhost:5170 — the scene; /pages is the routed face
+npm run dev                          # the routed face, at http://localhost:5170/
 npm run verify                       # typecheck, tests, build, graview check
 ```
 

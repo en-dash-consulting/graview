@@ -79,6 +79,7 @@ const NOT_ON_THE_RUNTIME: Readonly<Record<string, string>> = {
   backendFrom: "the CLI",
   subscriptionsFileOf: "the CLI",
   fileViews: "node:fs",
+  fileFrameViews: "node:fs",
   syncSeed: "the CLI",
   StoreBackend: "the CLI",
   holdBackend: "the CLI",

@@ -5,6 +5,7 @@ import type { WorkerViewManifest } from "../host/manifest.js";
 import { isEntry, isPress, linkPressed, notPressable, opensOnPress } from "../host/pressable.js";
 import { judgePress, prefillOf, selectPrefillOf, type SelectFill } from "../host/press.js";
 import { argumentsRefused } from "../host/session.js";
+import { kindsRead, sightIsTotal } from "../host/total.js";
 import type { Press, PressedField } from "../host/writes.js";
 import type { GuestRefusal } from "../protocol.js";
 import type { DrawnTranscript } from "./draw.js";
@@ -219,7 +220,8 @@ export function judgeHeadlessPress<S extends AnySchema>(pressed: NonNullable<Hea
         }
       }
       const act = out.act!;
-      said.push(act.ok ? `It asks for "${act.name}" with ${JSON.stringify(act.args)}: ${act.changes ? `“${act.intent}”, applied for this seat, were it pressed.` : "applied for this seat, it would change nothing."}` : `It asks for "${as}", which the host refuses (${act.reason}): ${act.message}`);
+      const slid = !sightIsTotal(context.store, kindsRead(context.manifest)) && [...below(scope)].some((one) => one.localName === "input" && one.getAttribute("type")?.toLowerCase() === "range" && Object.hasOwn(context.typed ?? {}, one.getAttribute("name") ?? ""));
+      said.push(act.ok ? `It asks for "${act.name}" with ${JSON.stringify(act.args)}: ${act.changes ? `“${act.intent}”, applied for this seat, were it pressed.` : "applied for this seat, it would change nothing."}${slid ? " It carries a slider, so the person is shown the act and its values first." : ""}` : `It asks for "${as}", which the host refuses (${act.reason}): ${act.message}`);
     }
   }
   if (said.length === 0) said.push(`It is bound to no act and lands in no link: the host does nothing there${code.length > 0 ? "" : ", and the view's code does nothing either"}.`);

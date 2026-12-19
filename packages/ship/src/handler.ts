@@ -1024,10 +1024,7 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
     }
 
     if (url.pathname === VIEWS_PATH) {
-      const asking = await seat();
-      const keeps = keepsTheApp(store as never, asking);
-      // A seat bounded by another's sight tidies nothing, whatever its host says of the member.
-      const may = isBounded(asking) ? { views: false, declared: false } : (options.mayTidyViews?.(asking) ?? { views: keeps, declared: keeps });
+      const may = mayTidy(await seat());
       const answer = await answerViews(request.method, request.method === "POST" ? await read(request) : undefined, may, keptViews);
       return send(answer.status, answer.body);
     }
@@ -1103,6 +1100,12 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       if (options.hostApi && ops.length > 0) options.hostApi.committed(ops, hostContext());
     });
   /** What the host API reads and runs through: the store served now, as each seat sees it, and the wire a page's calls land through. */
+  /** What a seat may tidy, and whether it may add a view: one rule for both. */
+  const mayTidy = (asking: Principal): KeptViewsMay => {
+    const keeps = keepsTheApp(serving.store as never, asking);
+    // A seat bounded by another's sight tidies nothing, whatever its host says of the member.
+    return isBounded(asking) ? { views: false, declared: false } : (options.mayTidyViews?.(asking) ?? { views: keeps, declared: keeps });
+  };
   const hostContext = (): HostApiContext => {
     const { app, store, wire, protocol } = serving;
     return {
@@ -1110,6 +1113,8 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       store,
       seenFor: (seat) => wire.seenFor(seat),
       shown: (seat, ops) => wire.shown(seat, ops),
+      mayAddViews: (seat) => mayTidy(seat).views,
+      views: keptViews,
       post: async (seat, body) => {
         const answer = await protocol.post(body, { seat, via: "api" });
         if (answer.landed) heldBackDurable();

@@ -60,7 +60,7 @@ const reach = deadline({
 
 const TASKS = resolve(repoRoot, "packages/core/tests/document/fixtures/tasks.gdd.json");
 const BASE = "/together";
-const TALK = { name: "talk", title: "Our talk", attach: "task", cardinality: "many", present: true };
+const TALK = { name: "talk", title: "Our talk", attach: "task", cardinality: "many", present: true, slides: ["open", "close"] };
 /** An opening with two build steps and notes, a slide for each task the seat sees, named for it, and a close: each with its planned minutes. */
 const TALK_SOURCE = `graview.style(\`
   .ot-slide { box-sizing: border-box; min-height: 100vh; padding: 48px; }

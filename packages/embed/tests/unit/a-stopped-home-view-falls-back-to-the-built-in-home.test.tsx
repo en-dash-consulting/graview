@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-import { createSchema, defineApp, defineNode, z, type Principal } from "@graview/core";
+import { createSchema, defineApp, defineMutation, defineNode, z, type Principal } from "@graview/core";
 import { GUEST_PROTOCOL } from "@graview/guest";
 import { registerWorkerView, type WorkerViewDefinition, type WorkerViewManifest } from "@graview/guest/host/views";
 import type { ReactViewRegistry } from "@graview/react";
@@ -64,11 +64,11 @@ const until = async (done: () => boolean) => {
 /** What the view drew, in the region the host keeps it in. */
 const drawnText = (page: HTMLElement) => [...page.querySelectorAll("*")].map((one) => one.shadowRoot?.textContent ?? "").join("");
 
-async function home(definition: WorkerViewDefinition): Promise<HTMLElement> {
+async function home(definition: WorkerViewDefinition, over: object = {}): Promise<HTMLElement> {
   host = document.createElement("div");
   document.body.appendChild(host);
   await act(async () => {
-    handle = mount(host!, { app, seed, fonts: false, studio: false, face: "pages", path: "/", views: viewsOf(definition), principal: visitor } as unknown as EmbedOptions);
+    handle = mount(host!, { app, seed, fonts: false, studio: false, face: "pages", path: "/", views: viewsOf(definition), principal: visitor, ...over } as unknown as EmbedOptions);
   });
   return host;
 }
@@ -131,5 +131,43 @@ describe("a home view that stopped, on an app that declares no home", () => {
     await turn(100);
     expectTheBuiltInHome(page, "slow");
     expect(FakeWorker.made.length).toBe(made);
+  });
+});
+
+/* Graview HQ feature:f-home-view-draws-on-an-empty-app: a host's home view is run with no records, and the blocks beneath it still wait for one. */
+describe("a home view that stopped, on an app whose own home is blocks", () => {
+  const add = defineMutation("add-player", { title: "Add a player", creates: ["player"], input: z.object({ label: z.string() }), apply: (ctx, args) => void ctx.addNode({ id: "added", kind: "player", label: args.label }) });
+  const drop = defineMutation("remove-player", { title: "Remove a player", input: z.object({ id: z.string() }), apply: (ctx, args) => void ctx.removeNode(args.id) });
+  const written = defineApp({ name: "Eagles", schema: createSchema([player]), mutations: [add, drop], home: [{ headline: "The whole roster" }], policy: { grants: [{ roles: ["owner"], mutations: "*" }], sees: [{ roles: "*", kinds: ["player"] }] } } as never);
+  const stopped: WorkerViewDefinition = { manifest: NEST, worker: { source: "x".repeat(200) }, limits: { maxSourceBytes: 10 } };
+  const owner: Principal = { kind: "human", id: "u:owner", roles: ["owner"] };
+
+  it("opens on the way in while there are no records, never on the blocks, and on the blocks once there is one", async () => {
+    const page = await home(stopped, { app: written, seed: { nodes: [], edges: [] }, principal: owner });
+    await until(() => page.querySelector("[data-worker-view-fell-back]") !== null);
+    expect(page.querySelector("[data-worker-view-fell-back]")?.getAttribute("data-worker-view-failed")).toBe("source");
+    expect(page.querySelector('[data-worker-view-fell-back] [data-testid="standing"]')?.textContent).toBe("Nothing here yet.");
+    expect(page.textContent).toContain("Begin with “Add a player”");
+    expect(page.textContent).not.toContain("The whole roster");
+    await act(async () => void handle!.store.apply({ name: "add-player", args: { label: "Jalen" } }, { author: owner }));
+    await until(() => page.textContent?.includes("The whole roster") ?? false);
+    expect(page.textContent).toContain("The whole roster");
+    expect(page.querySelector("[data-worker-view-fell-back]")?.getAttribute("data-worker-view-fell-back")).toBe("eagles-nest");
+  });
+
+  it("opens on the way in when the last record goes after the view stopped", async () => {
+    const page = await home(stopped, { app: written, seed: { nodes: [{ id: "p1", kind: "player", label: "Jalen" }], edges: [] }, principal: owner });
+    await until(() => page.textContent?.includes("The whole roster") ?? false);
+    expect(page.textContent).toContain("The whole roster");
+    await act(async () => void handle!.store.apply({ name: "remove-player", args: { id: "p1" } }, { author: owner }));
+    await until(() => page.textContent?.includes("Nothing here yet.") ?? false);
+    expect(page.textContent).toContain("Nothing here yet.");
+    expect(page.textContent).not.toContain("The whole roster");
+  });
+
+  it("is drawn the blocks where there are records", async () => {
+    const page = await home(stopped, { app: written, principal: owner });
+    await until(() => page.textContent?.includes("The whole roster") ?? false);
+    expect(page.textContent).toContain("The whole roster");
   });
 });

@@ -1,5 +1,5 @@
 import type { UniverseAnswerer } from "@graview/ship/runtime";
-import type { LinkRefusalFor } from "@graview/ship/cli";
+import type { LinkRefusalFor, ServeWith } from "@graview/ship/cli";
 import type { AppPlaces } from "@graview/core/check";
 import { fileURLToPath } from "node:url";
 import { main as core, USAGE as CORE_USAGE } from "@graview/core/cli";
@@ -57,6 +57,17 @@ async function placesOf(): Promise<((entry: string) => AppPlaces | undefined) | 
   }
 }
 
+/**
+ * A FRAME VIEW'S WHOLE CHECK, handed to `serve` and `preview` (HQ
+ * feature:f-frame-view-delivered-whole), so a view pushed to either is
+ * judged there as `graview view check` judges it. Ship does not import
+ * guest; the tool joins them.
+ */
+async function frameViews(): Promise<{ readonly frameViewCheck: NonNullable<ServeWith["frameViewCheck"]> }> {
+  const { frameViewCheck } = await import("@graview/guest/cli");
+  return { frameViewCheck: (manifest, store, fonts, page) => frameViewCheck(manifest as Parameters<typeof frameViewCheck>[0], store, fonts, page) };
+}
+
 async function linkRefusalFor(): Promise<LinkRefusalFor | undefined> {
   const places = await placesOf();
   if (!places) return undefined;
@@ -75,7 +86,7 @@ export async function main(given: readonly string[]): Promise<number> {
     const { serve } = await import("@graview/ship/cli");
     const universe = await universeAnswerer();
     const refusal = await linkRefusalFor();
-    return serve(rest, { ...(universe ? { universe } : {}), ...(refusal ? { linkRefusalFor: refusal } : {}) });
+    return serve(rest, { ...(await frameViews()), ...(universe ? { universe } : {}), ...(refusal ? { linkRefusalFor: refusal } : {}) });
   }
   if (command === "preview" || command === "shots") {
     // The page they serve is built into this package (`dist/preview/`, by scripts/build-preview-page.mjs): it is the tool's to carry, not a product's dependency's.
@@ -86,7 +97,7 @@ export async function main(given: readonly string[]): Promise<number> {
     if (command === "shots") return shots(rest, { page, splash: splashHtml, splashPage });
     const universe = await universeAnswerer();
     const refusal = await linkRefusalFor();
-    return preview(rest, { page, splash: splashHtml, splashPage, ...(universe ? { universe } : {}), ...(refusal ? { linkRefusalFor: refusal } : {}) });
+    return preview(rest, { ...(await frameViews()), page, splash: splashHtml, splashPage, ...(universe ? { universe } : {}), ...(refusal ? { linkRefusalFor: refusal } : {}) });
   }
   if (command === "sync-seed") {
     const { syncSeed } = await import("@graview/ship/cli");

@@ -122,6 +122,10 @@ const viewerState: ViewerState = {
 ```
 
 Keep it out of the record store: it is never history, an export or an agent's.
+Key it by the viewer and `view` both: every value is that one viewer's and
+reaches nobody else. `view` is the view's name, or that and `:apart` (a view
+that names acts, where every member sees every record), so take a name of up to
+69 characters, a colon among them.
 
 ## What a view is told it cannot see
 

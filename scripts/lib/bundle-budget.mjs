@@ -1069,6 +1069,32 @@ export const BASES = [
     own: ["@graview/graverse", "three"],
     lacks: ["react", "react-dom"],
   },
+  {
+    name: "a host's bar alone",
+    /*
+     * The bar an app wears, on a page of the host's own with no app under it
+     * (Graview HQ feature:f-host-pages-wear-the-bar), beside React: the bar,
+     * the one menu's card and the popover it stands in, and none of the
+     * store, the compiler or what an app's menu fetches. `AppBar` imported
+     * alone was 376_563 / 132_791, since the door to its panes shares their
+     * files with it. Measured at 79_190 / 28_700.
+     */
+    entry: `import { mountHostBar } from "@graview/embed/host-bar"; globalThis.mount = mountHostBar;`,
+    minified: 81_000,
+    gzipped: 29_500,
+    load: "first",
+    lacks: ["zod", "@graview/pages", "@graview/render", "@graview/ship", "@graview/studio", "@graview/guest"],
+    lacksModules: ["core/src/graph/store.ts", "primitives/src/whole-bar.tsx", "primitives/src/menu-pane.tsx", "primitives/src/inbox-pane.tsx", "primitives/src/find.tsx"],
+  },
+  {
+    name: "a host's bar and its menu",
+    /* The same with the menu's items, fetched as the menu is reached for. Measured at 99_730 / 36_760. */
+    entry: `import { mountHostBar } from "@graview/embed/host-bar"; globalThis.mount = mountHostBar;`,
+    minified: 102_000,
+    gzipped: 37_800,
+    load: "all",
+    lacks: ["zod", "@graview/pages", "@graview/render", "@graview/ship", "@graview/studio", "@graview/guest"],
+  },
 ];
 
 /** Where the raises live: one JSON file per change. */

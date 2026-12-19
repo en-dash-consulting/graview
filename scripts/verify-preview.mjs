@@ -48,16 +48,23 @@
  *   host's act is asked of it once and keeps no record, and a host that does
  *   not answer is said in a line while the rest of the page stays.
  *
+ *   And a finished frame view of 450 KB put on the app's home by `graview
+ *   view push` (HQ feature:f-frame-view-delivered-whole): refused and nothing
+ *   sent where its manifest will not do, then drawn on the home from edge to
+ *   edge of a desk and a phone, handed the app's records, and at its own
+ *   address an opaque origin that reaches nothing of the store.
+ *
  * Writes docs/preview.json.
  */
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { engineName, launchEngine } from "./lib/engine.mjs";
 // The previews this starts answer only with the run's key: sent from here, and traded for each browser's cookie.
-import { admit, keyedFetch as fetch, scrub } from "./lib/serve-key.mjs";
+import { admit, keyed, keyedFetch as fetch, scrub } from "./lib/serve-key.mjs";
 import { at, portFor } from "./lib/ports.mjs";
 import { vacant } from "./lib/serve.mjs";
 import { faceShown } from "./lib/bar.mjs";
@@ -1007,6 +1014,75 @@ try {
   } finally {
     await hosting.close();
   }
+  }
+
+  /* ------- a finished frame view of 450 KB, put on the home by graview view push (HQ feature:f-frame-view-delivered-whole) */
+  {
+    const folder = mkdtempSync(join(tmpdir(), "graview-push-"));
+    try {
+      const client = readFileSync(resolve(repoRoot, "packages/guest/client.js"), "utf8");
+      // What a bundled site is: the client and its script in the page, a part of it run from a blob: address, and the rest of its weight as data in the file.
+      const head = `<!doctype html><html lang="en"><meta charset="utf-8"><title>Front</title><style>html,body{margin:0}main{height:600px;font:20px system-ui;background:#134;color:#fff}</style><main><h1>The whole front</h1><p id="people"></p></main><script>${client}</script><script>
+const guest = GraviewGuest.connect();
+guest.subscribe((props) => { document.getElementById("people").textContent = props.nodes.map((node) => node.label).join(", "); });
+guest.size(600);
+const part = document.createElement("script");
+part.src = URL.createObjectURL(new Blob(["window.partRan = true"], { type: "text/javascript" }));
+document.head.append(part);
+</script><script type="text/plain">`;
+      const html = `${head}${"g".repeat(450_000 - head.length - "</script></html>".length)}</script></html>`;
+      const page = join(folder, "front.html");
+      writeFileSync(page, html);
+      const manifest = (name, said) => {
+        writeFileSync(join(folder, name), JSON.stringify({ name: "front", attach: "home", cardinality: "many", bleed: "full", reads: { kinds: ["person"] }, ...said }));
+        return join(folder, name);
+      };
+      const push = (at) => spawnSync(process.execPath, [CLI, "view", "push", page, "--app", keyed(`${base}/`), "--manifest", at, "--declaration", DOCUMENT], { cwd: repoRoot, encoding: "utf8", timeout: 60_000 });
+      const refused = push(manifest("unsound.json", { reads: { kinds: ["castle"] } }));
+      const afterRefusal = (await (await fetch(`${base}/graview/document`)).json()).frameViews ?? null;
+      report.checks.aPushThatFailsItsCheckSendsNothing = { status: refused.status, said: scrub(refused.stderr).trim().replaceAll(folder, "<folder>"), ok: refused.status === 1 && refused.stderr.includes("castle") && refused.stderr.includes("was not sent") && afterRefusal === null };
+      const pushed = push(manifest("sound.json", {}));
+      const widths = {};
+      for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+        const home = await open("/", viewport);
+        const inside = await home.waitForSelector('iframe[data-guest-view="front"]', { timeout: 20_000 }).then((element) => element.contentFrame(), () => null);
+        const drawn = inside ? await inside.waitForFunction((name) => document.getElementById("people")?.textContent.includes(name) && window.partRan === true, person.name, { timeout: 20_000 }).then(() => true, () => false) : false;
+        const box = inside
+          ? await home.evaluate(() => {
+              const { left, width, height, top } = document.querySelector('iframe[data-guest-view="front"]').getBoundingClientRect();
+              return { left: Math.round(left), width: Math.round(width), height: Math.round(height), top: Math.round(top), window: document.documentElement.clientWidth };
+            })
+          : null;
+        await home.close();
+        widths[viewport.width] = { drawn, box, ok: drawn && box.left === 0 && box.width === box.window && box.height >= 600 };
+      }
+      report.checks.aPushedFrameOf450KBIsTheHomeEdgeToEdge = { bytes: html.length, status: pushed.status, said: scrub(pushed.stdout + pushed.stderr).trim(), widths, ok: html.length === 450_000 && pushed.status === 0 && pushed.stdout.includes("2.00 MB") && Object.values(widths).every((one) => one.ok) };
+      // The page that draws it frames this host and the video players alone.
+      let asked = 0;
+      const elsewhere = createServer((_request, response) => {
+        asked += 1;
+        response.end("elsewhere");
+      });
+      await new Promise((ready) => elsewhere.listen(0, "127.0.0.1", ready));
+      const drawing = await browser.newPage();
+      await drawing.goto(`${base}/`, { waitUntil: "load" });
+      const framed = await drawing.waitForSelector('iframe[data-guest-view="front"]', { timeout: 20_000 }).then((element) => element.contentFrame());
+      await framed.waitForFunction(() => window.partRan === true, null, { timeout: 20_000 });
+      await framed.evaluate((to) => void setTimeout(() => (location.href = to), 0), `http://127.0.0.1:${elsewhere.address().port}/`);
+      await drawing.waitForTimeout(1_500);
+      await drawing.close();
+      elsewhere.closeAllConnections();
+      await new Promise((closed) => elsewhere.close(closed));
+      report.checks.aPageThatDrawsAPushedFrameFramesOnlyItsOwnHost = { asked, ok: asked === 0 };
+      // Opened at its own address, where no frame sandboxes it: its answer does.
+      const alone = await browser.newPage();
+      await alone.goto(`${base}/graview/frames/front`, { waitUntil: "load" });
+      const reach = await alone.evaluate(async (at) => ({ origin: self.origin, cookie: (() => { try { return document.cookie === "" ? "none" : "read"; } catch { return "refused"; } })(), store: await fetch(at).then((answer) => answer.status, () => "refused") }), `${base}/graview/state`);
+      await alone.close();
+      report.checks.aPushedFrameOpenedAloneReachesNothingOfTheStore = { ...reach, ok: reach.origin === "null" && reach.cookie === "refused" && reach.store === "refused" };
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   }
 
   report.checks.noPageThrew = { errors, ok: errors.length === 0 };

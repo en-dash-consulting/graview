@@ -4,8 +4,12 @@ import type { GuestPictureLimits } from "./pictures.js";
 import type { Arrival, Destination } from "./links.js";
 import type { Mine } from "./mine.js";
 import type { ComputedOn } from "./manifest.js";
+import { beingAsked } from "./asked.js";
+import { sightIsTotal } from "./total.js";
 import { unseenOf } from "./unseen.js";
 /* The links' judging — a filter held to the kind's fields — fetched with the first navigate, so a frame's host carries none of it before. */
+/** What a view asks that moves where the page stands: nothing of it while the person is asked about a change. */
+const MOVES_THE_PAGE = new Set(["navigate", "full-screen", "deck", "leave"]);
 const linksChunk = () => import("./links.js");
 import type { GuestAct, GuestAnswer, GuestDeck, GuestEdge, GuestLinked, GuestNode, GuestPlace, GuestProps, GuestRefusal, GuestTheme, HostMessage } from "../protocol.js";
 import { MOST_SLIDES } from "../protocol.js";
@@ -249,9 +253,23 @@ export interface GuestHostOptions<S extends AnySchema> {
    * Its answer names the act to apply and the arguments, or a refusal.
    */
   readonly judgeAct?: (name: string, args: Readonly<Record<string, unknown>>) => { readonly ok: true; readonly name: string; readonly args: Record<string, unknown> } | { readonly ok: false; readonly reason: GuestRefusal; readonly message: string };
+  /**
+   * ASK THE PERSON WHETHER AN ACT APPLIES, for a guest with no `judgeAct`
+   * (a frame, a kit worker), where the app's sight is not total
+   * (`sightIsTotal`): the host sees no press in a frame, so it shows what
+   * would be written and the act applies once the person says so. Answers
+   * whether they did. Without it, an act there is refused `press-only`.
+   * Where sight is total it is never asked.
+   */
+  readonly confirm?: (calls: readonly { readonly name: string; readonly args: Readonly<Record<string, unknown>> }[], signal: AbortSignal, pressed?: boolean) => Promise<ConfirmAnswer>;
+  /** The kinds of the records this view is drawn from, kept by its host for as long as it is mounted. */
+  readonly kindsHanded?: Set<string>;
   /** What a worker view keeps for its viewer (`graview.mine`, mine.ts). Without it, a `mine` is dropped unread. */
   readonly mine?: Pick<Mine, "get" | "set">;
 }
+
+/** What the person said of an act a frame asked for: yes, no, or it could not be asked now and why. */
+export type ConfirmAnswer = boolean | { readonly refused: string };
 
 /** How much one frame may still ask: each call spends one, and says whether there was one to spend. */
 export interface GuestLimiter {
@@ -292,6 +310,12 @@ export interface GuestHost {
    * allowance, in the press's own handler.
    */
   pressed(judged: { readonly ok: true; readonly name: string; readonly args: Record<string, unknown> } | { readonly ok: false; readonly reason: GuestRefusal; readonly message: string }): { readonly ok: true; readonly intent: string } | { readonly ok: false; readonly reason: GuestRefusal; readonly message: string };
+  /**
+   * As `pressed`, for a press whose values the person is shown first
+   * (`Judged.ask`): put to them in the host's dialog, and applied once they
+   * say so.
+   */
+  asked(judged: Parameters<GuestHost["pressed"]>[0]): Promise<ReturnType<GuestHost["pressed"]>>;
   /**
    * A change the host itself made of what the viewer did (FR-193: a record
    * per file dropped): applied as the viewer, through the view, under its
@@ -725,6 +749,9 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
    */
   const unanswered = new Set<number>();
   let handed: ReadonlySet<string> = new Set();
+  /* The kinds of every record it has been handed, beside those it reads: what `sightIsTotal` is asked of. */
+  const kindsHanded = options.kindsHanded ?? new Set<string>();
+  for (const kind of options.reads?.kinds ?? []) kindsHanded.add(kind);
   /* Off the page for now (`rest`). */
   let resting: GuestRest | undefined;
   let restedSize: number | undefined;
@@ -741,6 +768,7 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
     const deck = options.deck?.();
     const now = deck ? { ...given, deck: { presenting: deck.presenting, slide: deck.slide, slides: deck.slides } } : given;
     handed = new Set([...(now.node ? [now.node.id] : []), ...(now.nodes ?? []).map((node) => node.id)]);
+    for (const node of [...(now.node ? [now.node] : []), ...(now.nodes ?? [])]) kindsHanded.add(node.kind);
     options.send({ type: "props", props: options.hand ? options.hand(now) : now, push: pushes, ...(heres > 0 ? { heres } : {}) });
   };
 
@@ -759,7 +787,7 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
 
   /** What became of an act, applied or not: the one place an act is applied, from code or from a press. */
   type Outcome = { readonly ok: true; readonly intent: string } | { readonly ok: false; readonly reason: GuestRefusal; readonly message: string };
-  const refused = (reason: GuestRefusal, message: string): Outcome => {
+  const refused = (reason: GuestRefusal, message: string): Extract<Outcome, { ok: false }> => {
     stats.refused += 1;
     return { ok: false, reason, message };
   };
@@ -767,6 +795,11 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
   const run = (name: string, args: Record<string, unknown>, judged?: Judge): Outcome => runAll([{ name, args }], judged);
   /* Several calls are one change, one undo, and one act of the allowance (FR-193). */
   const runAll = (asked: readonly { readonly name: string; readonly args: Record<string, unknown> }[], judged?: Judge, intent?: string): Outcome => {
+    const calls = judgeAll(asked, judged);
+    return "ok" in calls ? calls : applyCalls(calls, intent);
+  };
+  /* One of the allowance spent, and each call judged before the store is asked. */
+  const judgeAll = (asked: readonly { readonly name: string; readonly args: Record<string, unknown> }[], judged?: Judge): Extract<Outcome, { ok: false }> | { name: string; args: Record<string, unknown> }[] => {
     if (resting) return refused("refused", "The page this view is on has been left.");
     if (!limiter.act()) return refused("rate-limited", "Too many acts asked for at once; this one was not applied.");
     const calls: { name: string; args: Record<string, unknown> }[] = [];
@@ -781,12 +814,17 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
       if (!options.store.allMutations().some((mutation) => mutation.name === name)) return refused("unknown-act", "There is no act by that name here.");
       calls.push({ name, args });
     }
+    return calls;
+  };
+  /* `rehearse`: whether the store would take them, nothing applied. */
+  const applyCalls = (calls: readonly { name: string; args: Record<string, unknown> }[], intent?: string, rehearse = false): Outcome => {
     try {
       /*
        * THE VIEWER'S CLICK, NOT THE GUEST'S: the store judges the viewer's
        * principal, refuses a record they may not see before any grant is
        * read, and the op says it came through this view.
        */
+      if (rehearse) return { ok: true, intent: options.store.previewAll(calls, { author: options.principal, via }).intent };
       const result = options.store.applyAll(calls, { author: options.principal, via, ...(intent ? { intent } : {}) });
       stats.applied += 1;
       return { ok: true, intent: result.intent };
@@ -806,8 +844,40 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
       stats.refused += 1;
       return options.send({ type: "answer", id, ok: false, reason: "malformed", message: "An act is asked for by name, with its arguments as an object, or a list of 1 to 100 of them for several as one change." } satisfies GuestAnswer);
     }
-    const outcome = runAll((several ? (args as Record<string, unknown>[]) : [args as Record<string, unknown>]).map((one) => ({ name, args: one })), options.judgeAct);
-    options.send(outcome.ok ? ({ type: "answer", id, ok: true, intent: outcome.intent } satisfies GuestAnswer) : ({ type: "answer", id, ok: false, reason: outcome.reason, message: outcome.message } satisfies GuestAnswer));
+    const asked = (several ? (args as Record<string, unknown>[]) : [args as Record<string, unknown>]).map((one) => ({ name, args: one }));
+    const tell = (outcome: Outcome) => options.send(outcome.ok ? ({ type: "answer", id, ok: true, intent: outcome.intent } satisfies GuestAnswer) : ({ type: "answer", id, ok: false, reason: outcome.reason, message: outcome.message } satisfies GuestAnswer));
+    if (options.judgeAct || sightIsTotal(options.store, [...kindsHanded])) return tell(runAll(asked, options.judgeAct));
+    /* What the store would refuse is refused unasked. */
+    const calls = judgeAll(asked);
+    if ("ok" in calls) return tell(calls);
+    if (asking) return tell(refused("rate-limited", "Another change this view asked for is waiting for an answer; this one was not applied."));
+    const would = applyCalls(calls, undefined, true);
+    if (!would.ok) return tell(would);
+    if (!options.confirm) return tell(refused("press-only", "In this app some records are read only by some members, so a view's act applies only when you confirm it, and this page has no way to ask."));
+    void confirmed(calls, options.confirm).then((outcome) => {
+      if (!disposed) tell(outcome);
+    });
+  };
+
+  /*
+   * A FRAME'S ACT WHERE THE APP'S SIGHT IS NOT TOTAL is put to the person,
+   * one change at a time, and applied once they say so — judged by the store
+   * again then, since what they may do may have moved while it stood.
+   */
+  let asking = false;
+  let leaving = new AbortController();
+  const confirmed = async (calls: readonly { name: string; args: Record<string, unknown> }[], confirm: NonNullable<GuestHostOptions<S>["confirm"]>, pressed?: boolean): Promise<Outcome> => {
+    asking = true;
+    try {
+      const said = await confirm(calls, leaving.signal, pressed);
+      if (disposed || resting) return refused("refused", "The page this view is on has been left.");
+      if (said === true) return applyCalls(calls);
+      return refused("declined", said === false ? "You chose not to make this change." : said.refused);
+    } catch {
+      return refused("failed", "The change could not be put to you, so it was not applied.");
+    } finally {
+      asking = false;
+    }
   };
 
   return {
@@ -835,6 +905,11 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
         options.onProblem?.(`The view "${options.view}" asked to be ${Math.round(data.height)}px tall, more than the ${maxHeight}px it may be here, so it is ${maxHeight}px tall and what it drew below that is cut off.`, { code: "taller-than-allowed" });
       }
       if (data.type === "act" && (typeof data.id === "string" || typeof data.id === "number")) return act(data.id, data.name, data.args);
+      /* While the person is asked about a change, no view moves where the page stands. */
+      if (MOVES_THE_PAGE.has(data.type as string) && (asking || beingAsked())) {
+        stats.dropped += 1;
+        return;
+      }
       /* Off the page, it goes nowhere. */
       if (resting && data.type === "navigate") {
         stats.dropped += 1;
@@ -845,7 +920,7 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
         const to: Destination = typeof data.place === "string" ? { place: data.place, ...also } : { record: data.to as string, ...also };
         const arrive = options.onArrive;
         void linksChunk().then(({ judgeDestination, listsOf, placeVocabulary }) => {
-          if (disposed || resting) return;
+          if (disposed || resting || asking || beingAsked()) return;
           const kept = new Set([...options.store.kindsKeptFrom(options.principal), ...options.store.modules.disabledKinds]);
           /* The one vocabulary (FR-235): the Scene, the home, each kind's list and each titled place, as a worker view's host and the headless check read them. */
           /* A kind's list said for roles this seat holds none of is no navigate's end (Graview HQ feature:f-kind-list-roles-last-doors): its records still are. */
@@ -956,6 +1031,11 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
     push,
     rest(how) {
       resting = how;
+      /* Off the page, what it asked for is asked no longer. */
+      if (how) {
+        leaving.abort();
+        leaving = new AbortController();
+      }
       const height = restedSize;
       if (resting || height === undefined) return;
       restedSize = undefined;
@@ -972,6 +1052,20 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
       }
       return run(judged.name, judged.args);
     },
+    async asked(judged) {
+      if (!judged.ok) {
+        stats.refused += 1;
+        return judged;
+      }
+      if (disposed) return { ok: false, reason: "refused", message: "The view has gone." };
+      const calls = judgeAll([{ name: judged.name, args: judged.args }]);
+      if ("ok" in calls) return calls;
+      if (asking) return refused("rate-limited", "Another change this view asked for is waiting for an answer; this one was not applied.");
+      const would = applyCalls(calls, undefined, true);
+      if (!would.ok) return would;
+      if (!options.confirm) return refused("press-only", "This change is confirmed before it applies, and this page has no way to ask.");
+      return confirmed(calls, options.confirm, true);
+    },
     change(calls, intent) {
       if (disposed) return { ok: false, reason: "refused", message: "The view has gone." };
       return runAll(calls, undefined, intent);
@@ -981,6 +1075,7 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
     },
     dispose() {
       disposed = true;
+      leaving.abort();
       clearTimeout(laterTimer);
       growth.dispose();
       off();

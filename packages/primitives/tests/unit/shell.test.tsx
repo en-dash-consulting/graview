@@ -5,7 +5,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { AgentSeat, registerDefaultViews, Shell } from "../../src/index.js";
-import { MenuPart, type MenuPartProps } from "../../src/menu-pane.js";
+import type { MenuPartProps } from "../../src/menu-items.js";
+import { MenuPart } from "../../src/menu-pane.js";
 
 /**
  * The shell is the one file every app used to write and get slightly wrong.

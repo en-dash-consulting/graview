@@ -189,6 +189,13 @@ function Fallbacks<S extends AnySchema>({
   const location = useLocation();
   // The app bar above the face keeps a place for Find (FR-131): the face's box goes there.
   const bar = useBarFind();
+  // No box of the face's in the bar: it keeps no room for one (Graview HQ feature:f-search-box-beside-the-indicator).
+  const none = bar?.none;
+  const noFind = findPlaced || without.has("find");
+  useLayoutEffect(() => {
+    none?.(noFind);
+    return () => none?.(false);
+  }, [none, noFind]);
   if (!ready) return null;
   const segments = location.pathname.split("/").filter(Boolean);
   const listKind = segments.length === 1 ? kindOfSlug(context.store.schema, segments[0]!) : undefined;
@@ -201,8 +208,8 @@ function Fallbacks<S extends AnySchema>({
   const narrows = listKind !== undefined;
   return (
     <>
-      {!findPlaced && !without.has("find") && bar ? createPortal(<FindInBar context={context} narrowsLists={narrows} />, bar.slot) : null}
-      {!findPlaced && !without.has("find") && !bar ? (
+      {!noFind && bar ? createPortal(<FindInBar context={context} narrowsLists={narrows} />, bar.slot) : null}
+      {!noFind && !bar ? (
         <div
           data-testid="face-find-bar"
           style={{
@@ -218,8 +225,8 @@ function Fallbacks<S extends AnySchema>({
         </div>
       ) : null}
       {!undoPlaced && !without.has("undo") ? <WayBack context={context} docked at={location.pathname + location.search} /> : null}
-      {/* Talk, beside the inbox, wherever the face offers it (Graview HQ feature:f-talk-to-the-app). */}
-      {bar?.own && !bar.omit?.has("talk") ? <TalkButton own={bar.own} /> : null}
+      {/* Chat, on the bar between the search and the indicator, wherever the face offers it (Graview HQ feature:f-chat-beside-the-indicator). */}
+      {bar?.chat && !bar.omit?.has("talk") ? <TalkButton at={bar.chat} /> : null}
       {/* The inbox goes with the way back, and stays wherever the app gives a seat: Activity holds it. */}
       {bar?.own && !bar.omit?.has("inbox") && (!without.has("undo") || context.seat !== undefined) ? <PagesInbox context={context} own={bar.own} /> : null}
     </>

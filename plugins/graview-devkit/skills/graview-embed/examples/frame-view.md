@@ -20,6 +20,25 @@ client shows one of the frame's own `data-slide`s at a time, stepped by the
 host's keys or keys in the frame, and says which, so the count agrees. The
 guest reads `props.deck` and opens it with `guest.present(n)`.
 
+`FRAME_VIEW_OPTIONS`, beside `checkFrameView`, lists every option a manifest
+takes, with what each does and its values.
+
+**Put a finished page on an app with `graview view push`.** Never paste its
+HTML into a tool call: the command sends the file.
+
+```sh
+graview view push page.html --app <address> --manifest manifest.json --declaration <app>
+```
+
+`{ "name": "front", "attach": "home", "cardinality": "many", "bleed": "full" }`
+is the home, edge to edge. It is checked first and nothing is sent when that
+fails (leave `--declaration` out when you have no copy of the app: its host
+then judges the kinds and roles, and keeps nothing it refuses). The same
+`name` replaces the view. `--check` keeps nothing. The token is
+`GRAVIEW_TOKEN`'s, or piped in with `--token-stdin`, never a flag. To try
+it here, push to the address `graview preview` printed and load its page
+again.
+
 The page needs no build. Inline `@graview/guest/client.js` (or serve it at
 a path of your own) and connect:
 
@@ -40,6 +59,10 @@ a path of your own) and connect:
 - `guest.act(name, args)` asks for an act; it is applied as the viewer,
   `via: "view:<name>"`, and resolves `{ ok, intent }` or `{ ok: false,
   message }`, the policy's own sentence. `props.acts` lists what they may run.
+  Where not everybody sees every record, or a kind links another app's, the
+  person first confirms it in the host's own dialog, which shows the act and
+  every value: ask from a button they press, once, with what they chose, and
+  read the answer (`reason: "declined"` is their no).
 - `guest.navigate(id)` goes to a record; `guest.navigate({ place: slug })`
   to one of `props.places`.
 - `guest.size(px)` asks for a height; the frame takes it, up to
@@ -54,6 +77,10 @@ a path of your own) and connect:
 painted from the theme, a press that notes something, links to the offers,
 and its own height. It runs under `default-src 'none'; script-src
 'unsafe-inline'`, the policy Graview Cloud serves an uploaded view with.
+
+The page that draws it says where a frame on it may load from: serve it
+with `Content-Security-Policy: frame-src <the origin your views are on>`
+(and the video players' it allows), and keep it that narrow.
 
 A view written as one plain script in a worker instead, drawn by the host
 from what it returns, is `graview-worker-view`; the faces a frame view is

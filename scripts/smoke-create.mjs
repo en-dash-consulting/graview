@@ -571,10 +571,13 @@ try {
 
   /* =============================================================== link */
   const linked = resolve(scratch, "linked-orders");
-  // Through the CLI's own install this time — and a kind with a hyphen in it.
+  // Through the CLI's own install this time — and a kind with a hyphen in it, a
+  // name that starts with a digit (a street address, a year) and a gold
+  // accent that shares a hue with the warning color: each once wrote a
+  // project that did not build (Graview HQ feature:f-create-digit-names-and-any-accent).
   const linkOut = run(
     process.execPath,
-    [cli, "create", linked, "--name", "Linked Orders", "--kind", "work-order", "--plural", "work-orders", "--link", repoRoot, "--pm", "pnpm"],
+    [cli, "create", linked, "--name", "109 Linked Orders", "--accent", "#d9b26f", "--kind", "work-order", "--plural", "work-orders", "--link", repoRoot, "--pm", "pnpm"],
     scratch,
   );
   report.linked.said = linkOut.split("\n").filter((line) => line.startsWith("graview create:"));
@@ -820,7 +823,7 @@ report.verdict = {
     report.linked.agents?.loop === true && report.linked.agents?.rules === true && report.linked.agents?.skillsListed === true && report.linked.agents?.claude === true,
   // A first commit with everything in it, clean after create and after verify — or, with no git identity, everything staged.
   createMakesTheFirstCommit: report.linked.git?.identity
-    ? report.linked.git?.commit === "Linked Orders, on Graview" && report.linked.git?.statusAfterCreate === "" && report.linked.git?.statusAfterVerify === "" && report.linked.git?.tracksTheAgentDocs === true
+    ? report.linked.git?.commit === "109 Linked Orders, on Graview" && report.linked.git?.statusAfterCreate === "" && report.linked.git?.statusAfterVerify === "" && report.linked.git?.tracksTheAgentDocs === true
     : report.linked.git?.commit === null && (report.linked.git?.staged ?? "").includes("AGENTS.md") && report.linked.said.some((line) => line.includes("user.name")),
   aLinkedProjectIsARepositoryWhoseCiCanBuildTheFramework:
     report.linked.gitInitialized === true && report.linked.ciChecksOutTheFramework === true,
