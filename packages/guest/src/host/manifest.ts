@@ -233,6 +233,15 @@ export interface WorkerViewManifest {
    * screen. Only for a view that is a place.
    */
   readonly present?: true;
+  /**
+   * The names its slides go by (`data-slide="intro"`) beside a record's id,
+   * with `present: true`. Where the app's sight is not total, the people
+   * presenting with somebody are told a slide's name only where it is one of
+   * these or the id of a record; any other slide is told by its number.
+   * Lower-case letters, digits and hyphens, at most 40 of them, and at most
+   * 100 names.
+   */
+  readonly slides?: readonly string[];
 }
 
 /** A field files dropped on a view go in (FR-193): a kind, and its image, video or file field. */
@@ -404,6 +413,18 @@ export interface FrameViewManifest {
   /** The pictures on the records it is handed, as `data:` images the host made (`WorkerViewManifest.pictures`). */
   readonly pictures?: GuestPictures;
 }
+
+/** What is wrong with the names a view says its slides go by. */
+function slidesProblems(view: { readonly present?: unknown; readonly slides?: unknown }): readonly string[] {
+  const { slides } = view;
+  if (slides === undefined) return [];
+  if (view.present !== true) return ["The view names slides and is no deck: slides is for a view that says present true."];
+  if (!Array.isArray(slides) || slides.length > 100) return ["The view's slides is a list of at most 100 names its slides go by (data-slide)."];
+  return slides.filter((one) => typeof one !== "string" || !SLIDE_NAME.test(one)).map((one) => `The view's slide "${String(one).slice(0, 60)}" is no name for one: lower-case letters, digits and hyphens, at most 40 of them.`);
+}
+
+/** A slide's own name, as a view's manifest lists it. */
+const SLIDE_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 /** What is wrong with a view's `present`, a script view's or a frame view's. */
 function presentProblems(view: { readonly attach: string; readonly cardinality: string; readonly title?: string; readonly present?: unknown }): readonly string[] {
@@ -633,6 +654,7 @@ export function checkManifest<S extends AnySchema>(manifest: WorkerViewManifest,
   findings.push(...placeProblems(manifest));
   findings.push(...rolesProblems(manifest.roles, store));
   findings.push(...presentProblems(manifest));
+  findings.push(...slidesProblems(manifest));
   findings.push(...sceneProblems(manifest.scene));
   if (manifest.scene !== undefined && (manifest.attach === "home" || manifest.cardinality !== "many")) findings.push("Only a view of a kind's members is drawn on the Scene as a card: scene needs cardinality many on a kind.");
   findings.push(...picturesProblems(manifest.pictures, store, manifest));

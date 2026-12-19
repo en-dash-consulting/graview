@@ -156,7 +156,7 @@ export async function pushView(argv: readonly string[], given: PushWith = {}): P
 
     /* The same check, before anything is asked of the host. */
     const declaration = said.get("--declaration");
-    const checked = declaration === undefined ? frameViewCheckAlone(manifest) : await checkedAgainst(manifest, declaration);
+    const checked = declaration === undefined ? frameViewCheckAlone(manifest) : await checkedAgainst(manifest, declaration, html.toString("utf8"));
     if (checked.problems.length > 0) {
       err(`${file} was not sent: its manifest will not do.\n${frameCheckText(checked)}`);
       return 1;
@@ -267,11 +267,11 @@ function read(file: string): Buffer {
   }
 }
 
-/** The manifest judged against the app's own declaration, as `graview view check` judges it. */
-async function checkedAgainst(manifest: FrameViewManifest, declaration: string): Promise<FrameViewChecked> {
+/** The manifest and its page judged against the app's own declaration, as `graview view check` judges it. */
+async function checkedAgainst(manifest: FrameViewManifest, declaration: string, page: string): Promise<FrameViewChecked> {
   try {
     const app = await loadApp(declaration);
-    return frameViewCheck(manifest, { schema: app.schema as AnySchema, ...(app.policy ? { policy: app.policy } : {}) }, app.brand?.views?.fonts);
+    return frameViewCheck(manifest, { schema: app.schema as AnySchema, ...(app.policy ? { policy: app.policy } : {}) }, app.brand?.views?.fonts, page);
   } catch (error) {
     throw new Stop(`--declaration ${declaration}: ${error instanceof Error ? error.message : String(error)}`);
   }

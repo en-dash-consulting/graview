@@ -1,7 +1,11 @@
-import { createSchema, defineNode, Store, z, type AnySchema, type Policy, type Principal } from "@graview/core";
+import { bindSchema, createSchema, defineNode, Store, z, type AnySchema, type Policy, type Principal } from "@graview/core";
+import { checkApp } from "@graview/core/check";
+import { createViews } from "@graview/react";
 import { describe, expect, it } from "vitest";
 import { runWorkerViewHeadless } from "../../src/headless/index.js";
 import { nodeIsolate } from "../../src/headless/node.js";
+import { frameViewCheck } from "../../src/frame-check.js";
+import { registerWorkerView } from "../../src/host/worker-react.js";
 import type { WorkerViewManifest } from "../../src/host/views.js";
 
 /*
@@ -45,5 +49,49 @@ describe("the view check, of a view that asks for acts from its code", () => {
   it("says nothing of it where everybody sees everything, nor of a view that asks for none", async () => {
     expect((await problemsOf(everybody, clicks)).some((one) => one.key?.startsWith("view-acts-from-code"))).toBe(false);
     expect((await problemsOf(some, presses)).some((one) => one.key?.startsWith("view-acts-from-code"))).toBe(false);
+  });
+});
+
+describe("the view check, where some records are read only by some members", () => {
+  const form = `graview.onProps(() => graview.render(graview.html\`<fieldset><input type="range" name="size" min="3" max="4"><button data-act="resize">Resize</button></fieldset><section data-slide="The plan">One</section><section data-slide="intro">Two</section>\`));`;
+  const { defineMutation } = bindSchema(createSchema([task] as never) as AnySchema);
+  const resize = defineMutation("resize", { title: "Resize", input: z.object({ size: z.number().int().min(0).max(10) }), apply() {} } as never);
+  const check = async (policy: Policy) => {
+    const store = new Store<AnySchema>({ schema: createSchema([task] as never) as AnySchema, mutations: [resize] as never, policy, snapshot: { nodes: [], edges: [] } as never });
+    const result = await runWorkerViewHeadless({ store, principal: crew, manifest: { ...manifest, present: true, slides: ["intro"], acts: ["resize"] }, source: form, run: nodeIsolate() });
+    if (!result.ok) throw new Error(`${result.reason}: ${result.detail}`);
+    return result.description.problems;
+  };
+
+  it("says a slider drawn over another range than its act declares, and a slide its manifest does not name", async () => {
+    const problems = await check(some);
+    expect(problems.find((one) => one.key === "view-bounds:sweeper:size")?.says).toMatch(/min 3, max 4.*min 0, max 10, step 1/);
+    expect(problems.find((one) => one.key === "view-slides:sweeper")?.says).toMatch(/"The plan" go by names/);
+  });
+
+  it("says neither where everybody sees everything", async () => {
+    expect((await check(everybody)).filter((one) => /^view-(bounds|slides)/.test(one.key ?? ""))).toEqual([]);
+  });
+});
+
+describe("a frame view's page, checked", () => {
+  const page = "<script type=module>const guest = connectGuest(); button.onclick = () => guest.act('finish', {});</script>";
+  it("says its acts are confirmed by the person where some records are read only by some members, and nothing elsewhere", () => {
+    const codes = (policy: Policy, source?: string) => frameViewCheck({ name: "sheet", attach: "task", cardinality: "many" } as never, storeOf(policy), undefined, source).warnings.map((one) => one.code);
+    expect(codes(some, page)).toEqual(["frame-acts-confirmed"]);
+    expect(codes(some, "<p>No acts</p>")).toEqual([]);
+    expect(codes(everybody, page)).toEqual([]);
+  });
+});
+
+describe("graview check, of a pictures module", () => {
+  const check = (policy: Policy) => {
+    const schema = createSchema([task] as never) as AnySchema;
+    const views = registerWorkerView(createViews(schema) as never, { manifest, worker: { source: clicks } });
+    return checkApp({ name: "Chores", schema, mutations: [], policy, views } as never).findings.filter((one) => one.code === "view-acts-from-code");
+  };
+  it("names the script view that needs a press", () => {
+    expect(check(some).map((one) => one.where)).toEqual(["views.sweeper"]);
+    expect(check(everybody)).toEqual([]);
   });
 });

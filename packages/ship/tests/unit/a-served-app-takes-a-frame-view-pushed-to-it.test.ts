@@ -59,6 +59,13 @@ describe("a frame view pushed to a served app", () => {
     expect(store.html("front")).toBe("<p>Second</p>");
   });
 
+  it("is checked with its page, so what the page does is warned of as `graview view check` warns", async () => {
+    const pages: (string | undefined)[] = [];
+    await serve({ check: (_manifest, _store, _fonts, page) => (pages.push(page), { problems: [], warnings: [{ message: "The person confirms each act." }] }) });
+    expect((await push(owner, FRONT)).body).toMatchObject({ ok: true, findings: [{ severity: "warning", message: "The person confirms each act." }] });
+    expect(pages).toEqual([PAGE]);
+  });
+
   it("is checked and not kept with ?check=1", async () => {
     const { store } = await serve();
     expect((await push(owner, FRONT, PAGE, { query: "?check=1" })).body).toMatchObject({ ok: true, replaced: false });

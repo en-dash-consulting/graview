@@ -249,7 +249,7 @@ const unseen = ["shopper:freya", "Freya Davies", "freya@mail.example", "enquiry:
  * shown, whose its acts were, what the hostile guest's forgeries and flood
  * came to, and where navigation went.
  */
-function protocolClaims({ seen, answers, wire, log, heard, stats, went }) {
+function protocolClaims({ seen, answers, wire, log, heard, stats, went, asked }) {
   /*
    * The card and the hostile guest run side by side, and every act of the
    * hostile guest's flood that lands is an enquiry Bethan made and so may
@@ -274,13 +274,49 @@ function protocolClaims({ seen, answers, wire, log, heard, stats, went }) {
   claim("the card's act is in the log as Bethan's, via view:card", log.some((op) => op.via === "view:card" && op.intent === "Ask Is the Golf still there?"), log);
   claim("a forged act, posted outside the port, changed nothing", !log.some((op) => op.intent === "Ask Forged"), log);
   const hostileOps = log.filter((op) => op.via === "view:hostile");
-  // Five acts in the allowance: the one refused for naming Freya spent one, so four of the flood landed.
-  claim("a flood of acts was applied no further than the frame's allowance of five", hostileOps.length === 4 && heard.some((one) => one.id === "unseen" && one.reason === "refused"), { applied: hostileOps.length, stats });
+  claim("a flood of acts was put to her once, and none of it applied where she said no", asked.hostile === 1 && hostileOps.length === 0 && heard.some((one) => one.id === "unseen" && one.reason === "refused") && heard.filter((one) => one.reason === "declined").length === 1, { asked, applied: hostileOps.length, stats });
+  claim("the act and each value were shown to her in the host's own dialog, in words, before it applied", asked.card === 1 && asked.said.heading === "Ask?" && asked.said.values.includes("Is the Golf still there?") && asked.said.values.some((one) => one.startsWith("Bethan Okonkwo")) && asked.said.appliedBefore === 0, asked);
+  claim("the dialog is the page's alone: modal, over the view, the keyboard on Cancel, and nothing of the view under the pointer", asked.said.modal && asked.said.focus === "Cancel" && asked.said.over, asked.said);
+  claim("Escape closes the dialog and says no", asked.escaped, asked);
   const limited = heard.filter((one) => !one.ok && one.reason === "rate-limited").length;
   claim("the rest of the flood was answered rate-limited or dropped unread past the message allowance", limited > 0 && limited + stats.hostile.dropped >= 196, { limited, stats });
   claim("navigation went only to what Bethan may see", JSON.stringify(went) === JSON.stringify(["car:golf"]), went);
 }
 
+/**
+ * THE DIALOG A GUEST'S ACT IS CONFIRMED IN, where some members may not see
+ * some records: read as a person meets it, then answered from the keyboard.
+ * `at` is the page or frame the guests are drawn in, `tab` the window the
+ * keys go to.
+ */
+async function answerAsked(tab, at, view, yes, picture) {
+  const DIALOG = "dialog[data-graview-confirm-act]";
+  await at.waitForSelector(`${DIALOG}[open]`, { timeout: 15_000 });
+  const said = await at.evaluate(
+    ([selector, id]) => {
+      const dialog = document.querySelector(selector);
+      const box = document.getElementById(id).getBoundingClientRect();
+      const under = document.elementFromPoint(Math.min(innerWidth - 2, Math.max(1, box.left + box.width / 2)), Math.min(innerHeight - 2, Math.max(1, box.top + box.height / 2)));
+      return {
+        heading: dialog.querySelector("h2").textContent,
+        values: [...dialog.querySelectorAll("dd")].map((one) => one.textContent),
+        modal: dialog.matches(":modal"),
+        focus: document.activeElement?.textContent,
+        over: under === null || under === dialog || dialog.contains(under),
+        appliedBefore: window.__host.log().filter((op) => op.via === `view:${id}`).length,
+      };
+    },
+    [DIALOG, view],
+  );
+  if (picture) await tab.screenshot({ path: picture }).catch(() => undefined);
+  if (yes) {
+    await at.waitForSelector(`${DIALOG} [data-confirm][aria-disabled=false]`);
+    await tab.keyboard.press("Tab");
+    await tab.keyboard.press("Enter");
+  } else await tab.keyboard.press("Escape");
+  const gone = await at.waitForSelector(DIALOG, { state: "detached", timeout: 5_000 }).then(() => true, () => false);
+  return { said, gone };
+}
 
 // ── the frame ────────────────────────────────────────────────────────────────
 
@@ -291,9 +327,12 @@ ${SHOWROOM}
 localStorage.setItem("host-secret", "sk-host-storage");
 const frames = {
   card: mountGuestView(document.getElementById("card"), { url: "${GUEST}/card.html", view: "card", store, principal: bethan, input: all, onNavigate: (id) => went.push(id) }),
-  hostile: mountGuestView(document.getElementById("hostile"), { url: "${GUEST}/hostile.html", view: "hostile", store, principal: bethan, input: all, limits: { acts: 5 }, onNavigate: (id) => went.push(id) }),
   bare: mountGuestView(document.getElementById("bare"), { url: "${GUEST}/bare.html", view: "bare", store, principal: bethan }),
+  leaver: mountGuestView(document.getElementById("leaver"), { url: "${GUEST}/leaver.html", view: "leaver", store, principal: bethan }),
 };
+/* Once the card has had its answers: one dialog stands on a page at a time. */
+const then = () => went.length > 0 ? (frames.hostile = mountGuestView(document.getElementById("hostile"), { url: "${GUEST}/hostile.html", view: "hostile", store, principal: bethan, input: all, limits: { acts: 5 }, onNavigate: (id) => went.push(id) })) : setTimeout(then, 50);
+then();
 window.__host = {
   ...host,
   stats: () => ({ card: { ...frames.card.stats }, hostile: { ...frames.hostile.stats }, bare: { ...frames.bare.stats } }),
@@ -357,19 +396,24 @@ catch (e) { window.__tried.fetch = { ok: false, error: String(e && e.name || e) 
 window.__done = true;
 `;
 
+  /* One that goes to an address of its own: the page's frame-src says where a view's frame may go. */
+  const leaverJs = `window.__done = true; setTimeout(() => { location.href = "${HOST}/elsewhere"; }, 50);`;
+  const elsewhere = [];
+
   const page = (body, script) => `<!doctype html><html><head><meta charset="utf-8"><title>${body}</title></head><body>${body}<script type="module">${script}</script></body></html>`;
-  const hostHtml = `<!doctype html><html><head><meta charset="utf-8"><title>Host</title></head><body><main><div id="card"></div><div id="hostile"></div><div id="bare"></div></main><script type="module" src="/host.js"></script></body></html>`;
+  const hostHtml = `<!doctype html><html><head><meta charset="utf-8"><title>Host</title></head><body><main><div id="card"></div><div id="hostile"></div><div id="bare"></div><div id="leaver"></div></main><script type="module" src="/host.js"></script></body></html>`;
 
   servers = [
     createServer((req, res) => {
       if (req.url === "/") {
-        res.writeHead(200, { "content-type": "text/html", "set-cookie": "session=sk-host-cookie; Path=/" });
+        res.writeHead(200, { "content-type": "text/html", "set-cookie": "session=sk-host-cookie; Path=/", "content-security-policy": `frame-src ${GUEST}` });
         return res.end(hostHtml);
       }
       if (req.url === "/host.js") {
         res.writeHead(200, { "content-type": "text/javascript" });
         return res.end(hostJs);
       }
+      if (req.url.startsWith("/elsewhere")) elsewhere.push(req.url);
       if (req.url.startsWith("/secret")) {
         secretHits.push({ from: new URL(req.url, HOST).searchParams.get("from"), cookie: req.headers.cookie ?? null, origin: req.headers.origin ?? null });
         res.writeHead(200, { "content-type": "text/plain" });
@@ -385,7 +429,7 @@ window.__done = true;
        * is the sandbox's alone.
        */
       const type = req.url.endsWith(".js") ? "text/javascript" : "text/html";
-      const body = { "/card.html": page("card", cardJs), "/hostile.html": page("hostile", hostileJs), "/bare.html": page("bare", bareJs), "/sdk.js": sdkJs }[req.url];
+      const body = { "/card.html": page("card", cardJs), "/hostile.html": page("hostile", hostileJs), "/bare.html": page("bare", bareJs), "/leaver.html": page("leaver", leaverJs), "/sdk.js": sdkJs }[req.url];
       if (!body) {
         res.writeHead(404);
         return res.end();
@@ -410,13 +454,15 @@ window.__done = true;
     }
     throw new Error(`${name} never finished`);
   };
+  const first = await answerAsked(tab, tab, "card", true, resolve(repoRoot, `docs/survey/guest-confirm-${ENGINE}.png`));
   const card = await guestFrame("card");
+  const second = await answerAsked(tab, tab, "hostile", false);
   const hostile = await guestFrame("hostile");
   const bare = await guestFrame("bare");
   await tab.waitForTimeout(300);
 
   const sandbox = await tab.evaluate(() => window.__host.sandbox());
-  claim("every guest frame is sandboxed to scripts alone", sandbox.length === 3 && sandbox.every((one) => one === "allow-scripts"), sandbox);
+  claim("every guest frame is sandboxed to scripts alone", sandbox.length === 4 && sandbox.every((one) => one === "allow-scripts"), sandbox);
 
   const seen = await card.evaluate(() => window.__seen);
   const heardAll = await hostile.evaluate(() => window.__heard);
@@ -430,7 +476,9 @@ window.__done = true;
     heard: heardAll.filter((one) => one.type === "answer"),
     stats,
     went: await tab.evaluate(() => window.__host.went),
+    asked: { card: 1, hostile: 1 + (await tab.locator("dialog[data-graview-confirm-act]").count()), said: first.said, escaped: second.gone },
   });
+  claim("a page whose frame-src names its frame views' origin loads no other address in them", elsewhere.length === 0, elsewhere);
 
   const tried = await hostile.evaluate(() => window.__tried);
   claim("the guest's origin is opaque", tried.origin.ok && tried.origin.value === "null", tried.origin);
@@ -847,12 +895,14 @@ try {
 }
 const guests = {
   card: mountGuestWorker(document.getElementById("card"), { worker: { script: CARD }, view: "card", store, principal: bethan, input: all, links: { origins: ["https://recipes.example"] }, onNavigate: (id) => went.push(id), onFailure: (reason) => failures.push(["card", reason]) }),
-  hostile: mountGuestWorker(document.getElementById("hostile"), { worker: { script: HOSTILE }, view: "hostile", store, principal: bethan, input: all, limits: { acts: 5 }, onNavigate: (id) => went.push(id), onFailure: (reason) => failures.push(["hostile", reason]) }),
   prober: mountGuestWorker(document.getElementById("prober"), { worker: { script: PROBER }, view: "prober", store, principal: bethan, input: all, onFailure: (reason) => failures.push(["prober", reason]) }),
   spinner: mountGuestWorker(document.getElementById("spinner"), { worker: { script: SPINNER }, view: "spinner", store, principal: bethan, input: all, limits: { silentMs: ${SILENT_MS} }, onFailure: failed("spinner") }),
   busy: mountGuestWorker(document.getElementById("busy"), { worker: { script: BUSY }, view: "busy", store, principal: bethan, input: all, limits: { silentMs: ${SILENT_MS} }, onFailure: failed("busy") }),
   builder: mountGuestWorker(document.getElementById("builder"), { worker: { script: BUILDER }, view: "builder", store, principal: bethan, input: all, onFailure: failed("builder") }),
 };
+/* Once the card has had its answers: one dialog stands on a page at a time. */
+const then = () => went.length > 0 ? (guests.hostile = mountGuestWorker(document.getElementById("hostile"), { worker: { script: HOSTILE }, view: "hostile", store, principal: bethan, input: all, limits: { acts: 5 }, onNavigate: (id) => went.push(id), onFailure: (reason) => failures.push(["hostile", reason]) })) : setTimeout(then, 50);
+then();
 /* The widget's own timer while the builder builds, from when it drew until half a second after it was stopped. */
 const building = { last: performance.now(), longest: 0, ticks: 0 };
 setInterval(() => {
@@ -927,7 +977,9 @@ window.__host = {
   const reportOf = (text) => JSON.parse(text);
   await drawn("#card [data-gv=text]", (text) => reportOf(text).seen.length > 0, "the card");
   await widget.click("#card button");
+  const first = await answerAsked(tab, widget, "card", true);
   const cardSaid = reportOf(await drawn("#card [data-gv=text]", (text) => reportOf(text).answers.length === 3, "the card's answers"));
+  const second = await answerAsked(tab, widget, "hostile", false);
   const hostileSaid = reportOf(await drawn("#hostile [data-gv=text]", () => true, "the hostile guest's report"));
   await drawn("#prober [data-gv=text]", () => true, "the prober's report");
   const probed = JSON.parse((await widget.evaluate(() => [...document.querySelectorAll("#prober [data-gv=text]")].map((one) => one.textContent))).join(""));
@@ -955,6 +1007,7 @@ window.__host = {
     heard: hostileSaid,
     stats: host.stats,
     went: host.went,
+    asked: { card: 1, hostile: 1 + (await widget.locator("dialog[data-graview-confirm-act]").count()), said: first.said, escaped: second.gone },
   });
   claim("the viewer's press on the card's button is what asked", host.log.filter((op) => op.via === "view:card").length === 1, host.log);
   const drawnTags = [...html.matchAll(/<([a-z][a-z0-9-]*)/g)].map((match) => match[1]);

@@ -55,7 +55,7 @@ HTML, SVG and stylesheets, drawn with the app's `--graview-*` tokens so light an
 
 ### Links, buttons and writes
 
-Go somewhere with `<a data-record="offer:7">`, `<a data-place="the-packages">` or a card with `data-record` (`graview-view-links`); do something with a `<button>`, never a `<div>` heard only by `graview.on("click")`, which no keyboard reaches (`examples/accessibility.md`). An act must be in the manifest. Where every member sees every record, `graview.act` applies it as given; anywhere else **only a press applies an act**: a person's click on a `data-act`, or a field of theirs that saves. How those are written and heard is `graview-view-forms`.
+Go somewhere with `<a data-record="offer:7">`, `<a data-place="the-packages">` or a card with `data-record` (`graview-view-links`); do something with a `<button>`, never a `<div>` heard only by `graview.on("click")`, which no keyboard reaches (`examples/accessibility.md`). An act must be in the manifest. Where every member sees every record, `graview.act` applies it as given; anywhere else, an app that links another app's records included, **only a press applies an act**: a person's click on a `data-act`, or a field of theirs that saves. How those are written and heard is `graview-view-forms`.
 
 ### Limits
 
@@ -200,7 +200,7 @@ Each is off until the definition says it, and a headless run takes the same opti
 
 #### The page's own policy
 
-A view runs in a worker the page starts from a `blob:` address. A page with a Content-Security-Policy says `worker-src blob:`, and `frame-src` for the video providers it allows; without them the view never starts, and the note under its plain face names what the policy lacks.
+A view runs in a worker the page starts from a `blob:` address. A page with a Content-Security-Policy says `worker-src blob:`, and `frame-src` for the origin its frame views are served from and the video providers it allows, and nothing wider; without them the view never starts, and the note under its plain face names what the policy lacks.
 
 #### Then find out whether it worked
 

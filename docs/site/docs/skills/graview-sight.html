@@ -1167,7 +1167,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
   read: (view) =&gt; fetchMine(view),                    // that view's values, by its name
   write: (view, key, value) =&gt; keepMine(view, key, value), // { ok: true } or { ok: false, sentence }
 };</code></pre></div>
-<p>Keep it out of the record store: it is never history, an export or an agent's.</p>
+<p>Keep it out of the record store: it is never history, an export or an agent's. Key it by the viewer and <code>view</code> both: every value is that one viewer's and reaches nobody else. <code>view</code> is the view's name, or that and <code>:apart</code> (a view that names acts, where every member sees every record), so take a name of up to 69 characters, a colon among them.</p>
 <h3>What a view is told it cannot see</h3>
 <p>A worker view is handed <code>props.unseen</code> where its seat is kept from some of what it reads, so it says why a part is empty:</p>
 <div class="code" data-scroller><pre><code class="language-js">const { kinds = [], fields = {} } = graview.props.unseen ?? {};

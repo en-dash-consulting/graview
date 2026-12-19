@@ -64,7 +64,7 @@ export interface FrameViewSaid {
 export interface FrameViewDoor {
   readonly store: FrameViewStore;
   /** The whole check, against the app served now: `@graview/guest/cli`'s `frameViewCheck`. */
-  readonly check: (manifest: unknown, store: Pick<Store<AnySchema>, "schema" | "policy">, fonts: readonly unknown[] | undefined) => FrameViewSaid;
+  readonly check: (manifest: unknown, store: Pick<Store<AnySchema>, "schema" | "policy">, fonts: readonly unknown[] | undefined, page?: string) => FrameViewSaid;
   /** The most a page may weigh, in bytes. `FRAME_VIEW_MAX_BYTES` unless said. */
   readonly max?: number;
   /** A line said with a view that was kept: where to see it, for a host that draws no page itself. */
@@ -170,7 +170,7 @@ export async function answerFrameView(request: Request, door: FrameViewDoor, ask
   } catch {
     return refuse(400, "invalid_request", "The manifest is not JSON.");
   }
-  const { problems, warnings } = door.check(manifest, asked.store, asked.app.brand?.views?.fonts);
+  const { problems, warnings } = door.check(manifest, asked.store, asked.app.brand?.views?.fonts, html);
   const warned = warnings.map(({ message, fix }) => ({ severity: "warning", message, ...(fix ? { fix } : {}) }));
   const name = (manifest as { name?: unknown } | null)?.name;
   // The name is a file's on disk, so it is held to its shape here too, whatever the check lent says.

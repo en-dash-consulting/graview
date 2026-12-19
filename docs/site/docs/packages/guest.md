@@ -39,10 +39,12 @@ import { connectGuest } from "@graview/guest";
 const guest = connectGuest();
 guest.subscribe((props) => render(props.node, props.acts));
 const answer = await guest.act("mark-cooked", { recipeId: props.node.id });
-if (!answer.ok) show(answer.message);   // the policy's own sentence
+if (!answer.ok) show(answer.message);   // the policy's own sentence, or that the person said no
 guest.navigate(id);
 guest.autoSize();
 ```
+
+Where the app's sight is total (`sightIsTotal`), an act applies as it is asked for. Anywhere else the person confirms it first, in the host's own dialog: the act, the record it is done to and every value it would write, in words and whole, with the keyboard on Cancel and Escape for no. An act the store would refuse is refused unasked. A no answers `declined`, and the view waits before it may ask again, as every view on the page does: longer after each no, and after three, until the person presses in it. So ask from a button the person presses, once, with the values they chose, and read the answer. A host that calls `createGuestHost` itself passes `confirm`, or such an act answers `press-only`.
 
 The frame takes each height it asks for, up to `limits.maxHeight` (4,000px by default); a height past it is given that most, and the host's `{ onProblem }` is told once (`taller-than-allowed`). Its place flows with the page, as tall as the frame, as a worker view's does; `guestView({ flows: false })` keeps the place's frame, most of the window tall and scrolling inside itself, for a fixed canvas. A page sized by its own frame (`height: 100vh`) asks for a little more each time the frame grows. A height that tracks the frame's own a few times running is refused for a moment: content that grows asks another meanwhile and is taken; otherwise the height is given after all, and a guest that then asks again by the same step is held, the frame wears `data-guest-view-held`, and the host's `{ onProblem }` is told why. A gallery whose last picture lands just there keeps its whole height. Size the page by its content. `guestView({ onSize })` is told each height the frame takes.
 
@@ -215,7 +217,7 @@ A view proposed is held to more than that: `checkProposedManifest` also refuses 
 
 #### Writes that cannot leak
 
-A view runs for every member with that member's sight, and its author is not the member, so the danger is a view reading what this viewer may see and writing it where somebody else may. An act must be named in the manifest. Where the app's sight is total — no sight is declared, or every kind is seen whole by everybody (`sightIsTotal`) — an act the view asks for from its code applies with its arguments as given. Otherwise it applies only from a press the host itself saw:
+A view runs for every member with that member's sight, and its author is not the member, so the danger is a view reading what this viewer may see and writing it where somebody else may. An act must be named in the manifest. Where the app's sight is total — no sight is declared, or every kind is seen whole by everybody, no kind links another app's records or is kept by the host, and the view reads no conversation (`sightIsTotal`) — an act the view asks for from its code applies with its arguments as given. Otherwise it applies only from a press the host itself saw:
 
 ```html
 <fieldset>
@@ -225,6 +227,8 @@ A view runs for every member with that member's sight, and its author is not the
 ```
 
 A trusted click on an element with `data-act` is judged and applied in the click's own handler, before the view hears of it (it hears `pressed`). Its arguments come only from the record the element is bound to (`data-record`, one the view was shown), the manifest's constants for the act (`{ act, as, constants }`), and the fields in the press's `fieldset` the host read itself — each one the viewer's: its last change a trusted `input`, and nothing the view wrote in it since. A field the view filled is the view's until the viewer empties it; a `change` a browser raises when such a field loses focus is not typing; a view that says back what a field shows, or empties it, takes nothing away. Either way an act is applied as the viewer, `via: "view:<name>"`, within the view's allowance, and undoable.
+
+A slider, a number and a date in a press's `fieldset` run over the range the act's argument declares, where sight is not total: the host draws `min`, `max` and `step` from the field's own in the declaration, whatever the view drew, and a date keeps none but today. So say the range on the field (`"score": { "type": "integer", "min": 0, "max": 10 }`) and draw the view over the same; `graview view check` says where the two differ. With one end declared, a slider runs on from it. A press that carries a slider shows the person the act and its number in the host's dialog, and applies once they confirm it.
 
 A view cannot fill a field, so to offer a record's own text to change — a three-thousand-character draft — it asks the host to (FR-150):
 
@@ -274,6 +278,8 @@ graview.on("click", "[role=tab]", (event) => graview.here(event.element.id === "
 `graview.here(value)` writes the string as a new entry in the browser's history, and `graview.here(value, { replace: true })` writes it in place, for what changes as a person types; `null` keeps none. The host hands it back as `props.here` on every push: after the call, on first load, after Back and Forward, after a reload and from a link somebody copied. So a view draws from `props.here` and keeps no copy beside it, and Back needs no code of its own.
 
 A new entry follows something a person did in the view: a click, a key, something typed or dropped allows one, so one press is one entry. `graview.here(value)` called with nothing done since the last new entry (a second time in one handler, on a timer, on the first push to choose a default tab) is written in place, so a view cannot fill a person's history and Back is never held on its page by entries nobody made.
+
+A place does not begin with `~`: that is the host's own mark, which it writes before the place of a view read as its seat and takes off before handing it back, so a view in an app where some records are read only by some members finds its place as it wrote it. A host that compares the address word with a place it knows reads past a leading `~`.
 
 On the routed face the string is the address word `view.here` (`VIEW_HERE`, `@graview/pages`): `/?view.here=members`, and `index.html#/?view.here=members` where the route is in the fragment (`PagesApp`'s `hash`, a page shipped as one file). An embed whose host keeps the address (memory routing) is told it in `onNavigate`, as any other step. The rest of the address stays as it was. The view is the same view through all of it: one worker, pushed again, never drawn anew. A jump within the view (`<a href="#eras">`) still scrolls and adds no entry.
 
@@ -325,7 +331,7 @@ The providers are a closed list (`EMBED_PROVIDERS`: YouTube's no-cookie player a
 
 A poster and a play button stand first: the host's own ground with the `title`, or `poster`, a picture the view may draw already, judged as an `<img src>` is. Nothing is asked of the provider until a person presses play. Then the player is a sandboxed frame (its scripts and its own storage) in the box the poster stood in, `data-shape` `16:9` (a Short `9:16`), `4:3`, `1:1` or `9:16`, so nothing moves; it is told the page's origin alone, which YouTube's player needs. It plays on across the view's redraws, and goes back to its poster when another plays, or when it is hidden or off the page. A link out stands below it throughout, and printed it is the poster and the address. In the Scene's card it is the poster and the link.
 
-A host whose page has a policy allows the two frames (`frame-src https://www.youtube-nocookie.com https://player.vimeo.com`, `EMBED_ORIGINS`); where it does not, a pressed video says so and keeps its link, and `onProblem` hears `embed-not-allowed`. `embeds: { providers: ["vimeo"] }` on `mountWorkerView`, a registered view's definition or `runWorkerViewHeadless` plays from that one alone, and `{ providers: [] }` from none: a provider turned off is drawn as its link. A headless run lists each in `videos` with `provider` and `link`. A frame guest has no `<graview-video>`; what its own document frames is its sandbox's and its own policy's to allow.
+A host serves its page with a `frame-src` that lists the origin its frame views come from and the two players' (`frame-src https://views.example https://www.youtube-nocookie.com https://player.vimeo.com`, `EMBED_ORIGINS`), and no wider: it is what says which addresses load in a frame on the page; where it does not, a pressed video says so and keeps its link, and `onProblem` hears `embed-not-allowed`. `embeds: { providers: ["vimeo"] }` on `mountWorkerView`, a registered view's definition or `runWorkerViewHeadless` plays from that one alone, and `{ providers: [] }` from none: a provider turned off is drawn as its link. A headless run lists each in `videos` with `provider` and `link`. A frame guest has no `<graview-video>`; what its own document frames is its sandbox's and its own policy's to allow.
 
 ##### On its own, and several in turn
 
@@ -434,6 +440,8 @@ A face says which view is its page's own (`PageOfItsOwn`, the routed face and th
 ```ts
 guest.onAway((away) => (away ? music.suspend() : music.resume()));
 ```
+
+What a view keeps (`graview.mine`) is kept per viewer, by the view's name, and never reaches another person. A view that names acts, files it accepts or a deck, in an app where every member sees every record, keeps its values there under `<name>:apart`, apart from those it keeps under `<name>` anywhere else: they are one viewer's own like any other. So such a view begins with its defaults the first time it is drawn on this version, as on a first visit. A host's store takes a name of up to 69 characters: lower-case letters, digits, hyphens and that colon.
 
 A host that mounts views by hand has the same in `rest` and `wake` on what `mountWorkerView` and `mountGuestView` answer. A first visit waits for the view's code and for what its host keeps for the viewer (`graview.mine`). Both are fetched ahead where a person comes to a link or a bar place by a pointer, a finger or the keyboard, and the code of the first four places once the page is idle: each view once, at most 24 a page, only what the seat may go to, and nothing where the browser says to save data. Nothing of the view runs ahead of its page.
 

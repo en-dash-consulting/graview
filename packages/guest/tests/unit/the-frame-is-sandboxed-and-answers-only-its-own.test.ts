@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { mountGuestView } from "../../src/host/frame.js";
 import { GUEST_PROTOCOL, type HostHello, type HostMessage } from "../../src/protocol.js";
-import { bethan, settle, showroom, staff } from "./showroom.js";
+import { bethan, openShowroom, settle, showroom, staff } from "./showroom.js";
 
 /**
  * THE FRAME (FR-04): sandboxed to scripts alone, so its origin is opaque;
@@ -54,7 +54,7 @@ describe("the frame a guest view is drawn in", () => {
   });
 
   it("hands each ready a fresh nonce and port, and closes the one before", async () => {
-    const { frame, posted, guest, store } = mounted(staff);
+    const { frame, posted, guest, store } = mounted(staff, openShowroom());
     from(guest, "null");
     from(guest, "null");
     const [first, second] = posted.mock.calls.map((call) => call as unknown as [HostHello, string, MessagePort[]]);
@@ -81,7 +81,7 @@ describe("the frame a guest view is drawn in", () => {
   it("keeps one allowance of acts across every ready, so reloading buys no more", async () => {
     const element = document.createElement("div");
     document.body.appendChild(element);
-    const store = showroom();
+    const store = openShowroom();
     const frame = mountGuestView(element, { url: "https://cards.example/card.html", view: "card", store, principal: staff, limits: { acts: 1 } });
     const posted = vi.spyOn(frame.iframe.contentWindow!, "postMessage");
     const ask = async (label: string) => {

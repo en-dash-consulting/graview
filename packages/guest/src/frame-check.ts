@@ -1,10 +1,11 @@
-import { facesNotLentToFrames, frameFaceFix, frameFaceNotLentSentence } from "@graview/core/check";
+import { actsFromFrame, facesNotLentToFrames, frameFaceFix, frameFaceNotLentSentence } from "@graview/core/check";
 import { checkFrameView, checkFrameViewAlone, FRAME_VIEW_OPTIONS, unknownFrameOptions, type FrameViewManifest } from "./host/manifest.js";
+import { kindsRead, sightIsTotal } from "./host/total.js";
 
 /** Something a frame view's check warns of: kept all the same. */
 export interface FrameViewWarning {
-  /** A face the app lends by its family alone, or a manifest key no frame view has. */
-  readonly code: "frame-face-not-lent" | "frame-option-unknown";
+  /** A face the app lends by its family alone, a manifest key no frame view has, or an act the person confirms first. */
+  readonly code: "frame-face-not-lent" | "frame-option-unknown" | "frame-acts-confirmed";
   readonly family?: string;
   readonly option?: string;
   readonly message: string;
@@ -31,15 +32,20 @@ const unread = (manifest: unknown): readonly FrameViewWarning[] =>
  * anything), and, warned, each face the app lends by its family alone,
  * which a frame is never handed: its host says so at runtime
  * (`face-not-lent`), and this says it first, with the fix. And each key of
- * the manifest that is no option of a frame view's (`FRAME_VIEW_OPTIONS`).
+ * the manifest that is no option of a frame view's (`FRAME_VIEW_OPTIONS`),
+ * and, given its page, whether each act it asks for is confirmed by the
+ * person first, as it is where the app's sight is not total.
  */
-export function frameViewCheck(manifest: FrameViewManifest, store: Parameters<typeof checkFrameView>[1], fonts: readonly unknown[] | undefined): FrameViewChecked {
+export function frameViewCheck(manifest: FrameViewManifest, store: Parameters<typeof checkFrameView>[1], fonts: readonly unknown[] | undefined, page?: string): FrameViewChecked {
   const name = typeof manifest?.title === "string" && manifest.title.trim() !== "" ? manifest.title : typeof manifest?.name === "string" ? manifest.name : "the view";
   return {
     problems: checkFrameView(manifest, store),
     warnings: [
       ...facesNotLentToFrames(fonts).map(({ family }) => ({ code: "frame-face-not-lent" as const, family, message: frameFaceNotLentSentence(family, [name]), fix: `${frameFaceFix(family)}.` })),
       ...unread(manifest),
+      ...(page !== undefined && actsFromFrame(page) && !sightIsTotal(store, kindsRead(manifest))
+        ? [{ code: "frame-acts-confirmed" as const, message: `"${name}" asks for acts (guest.act), and in this app some records are read only by some members, so the person confirms each one in the host's dialog, which shows the act and its values, before it applies.`, fix: 'Ask for an act from a button the person presses, once, and read its answer: "declined" where they said no. Or draw it as a script view, whose data-act buttons apply at the press.' }]
+        : []),
     ],
   };
 }

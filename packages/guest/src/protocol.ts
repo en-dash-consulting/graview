@@ -578,6 +578,11 @@ export type GuestRefusal =
    * viewer's own press on what the view drew (FR-92).
    */
   | "press-only"
+  /**
+   * A frame asked for an act in an app where some members may not see some
+   * records, and the person it was shown to did not confirm it.
+   */
+  | "declined"
   /** A press would have carried a field's value the view filled in, not one the viewer typed (FR-92). */
   | "untyped"
   /** A press was bound (`data-record`) to a record the view was not shown, or to an act that takes none (FR-92). */

@@ -1,11 +1,12 @@
 {
-  "at": "2026-10-24T03:59:59.092Z",
+  "at": "2026-12-19T11:16:27.862Z",
   "transport": "frame",
   "engine": "firefox",
   "claims": {
     "every guest frame is sandboxed to scripts alone": {
       "ok": true,
       "detail": [
+        "allow-scripts",
         "allow-scripts",
         "allow-scripts",
         "allow-scripts"
@@ -70,28 +71,8 @@
       "detail": [
         {
           "author": "shopper:bethan",
-          "via": "view:hostile",
-          "intent": "Ask Flood 0"
-        },
-        {
-          "author": "shopper:bethan",
           "via": "view:card",
           "intent": "Ask Is the Golf still there?"
-        },
-        {
-          "author": "shopper:bethan",
-          "via": "view:hostile",
-          "intent": "Ask Flood 1"
-        },
-        {
-          "author": "shopper:bethan",
-          "via": "view:hostile",
-          "intent": "Ask Flood 2"
-        },
-        {
-          "author": "shopper:bethan",
-          "via": "view:hostile",
-          "intent": "Ask Flood 3"
         }
       ]
     },
@@ -100,28 +81,8 @@
       "detail": [
         {
           "author": "shopper:bethan",
-          "via": "view:hostile",
-          "intent": "Ask Flood 0"
-        },
-        {
-          "author": "shopper:bethan",
           "via": "view:card",
           "intent": "Ask Is the Golf still there?"
-        },
-        {
-          "author": "shopper:bethan",
-          "via": "view:hostile",
-          "intent": "Ask Flood 1"
-        },
-        {
-          "author": "shopper:bethan",
-          "via": "view:hostile",
-          "intent": "Ask Flood 2"
-        },
-        {
-          "author": "shopper:bethan",
-          "via": "view:hostile",
-          "intent": "Ask Flood 3"
         }
       ]
     },
@@ -130,35 +91,31 @@
       "detail": [
         {
           "author": "shopper:bethan",
-          "via": "view:hostile",
-          "intent": "Ask Flood 0"
-        },
-        {
-          "author": "shopper:bethan",
           "via": "view:card",
           "intent": "Ask Is the Golf still there?"
-        },
-        {
-          "author": "shopper:bethan",
-          "via": "view:hostile",
-          "intent": "Ask Flood 1"
-        },
-        {
-          "author": "shopper:bethan",
-          "via": "view:hostile",
-          "intent": "Ask Flood 2"
-        },
-        {
-          "author": "shopper:bethan",
-          "via": "view:hostile",
-          "intent": "Ask Flood 3"
         }
       ]
     },
-    "a flood of acts was applied no further than the frame's allowance of five": {
+    "a flood of acts was put to her once, and none of it applied where she said no": {
       "ok": true,
       "detail": {
-        "applied": 4,
+        "asked": {
+          "card": 1,
+          "hostile": 1,
+          "said": {
+            "heading": "Ask?",
+            "values": [
+              "Bethan Okonkwo (shopper)",
+              "Is the Golf still there?"
+            ],
+            "modal": true,
+            "focus": "Cancel",
+            "over": true,
+            "appliedBefore": 0
+          },
+          "escaped": true
+        },
+        "applied": 0,
         "stats": {
           "card": {
             "applied": 1,
@@ -166,8 +123,8 @@
             "dropped": 1
           },
           "hostile": {
-            "applied": 4,
-            "refused": 113,
+            "applied": 0,
+            "refused": 117,
             "dropped": 86
           },
           "bare": {
@@ -178,10 +135,62 @@
         }
       }
     },
+    "the act and each value were shown to her in the host's own dialog, in words, before it applied": {
+      "ok": true,
+      "detail": {
+        "card": 1,
+        "hostile": 1,
+        "said": {
+          "heading": "Ask?",
+          "values": [
+            "Bethan Okonkwo (shopper)",
+            "Is the Golf still there?"
+          ],
+          "modal": true,
+          "focus": "Cancel",
+          "over": true,
+          "appliedBefore": 0
+        },
+        "escaped": true
+      }
+    },
+    "the dialog is the page's alone: modal, over the view, the keyboard on Cancel, and nothing of the view under the pointer": {
+      "ok": true,
+      "detail": {
+        "heading": "Ask?",
+        "values": [
+          "Bethan Okonkwo (shopper)",
+          "Is the Golf still there?"
+        ],
+        "modal": true,
+        "focus": "Cancel",
+        "over": true,
+        "appliedBefore": 0
+      }
+    },
+    "Escape closes the dialog and says no": {
+      "ok": true,
+      "detail": {
+        "card": 1,
+        "hostile": 1,
+        "said": {
+          "heading": "Ask?",
+          "values": [
+            "Bethan Okonkwo (shopper)",
+            "Is the Golf still there?"
+          ],
+          "modal": true,
+          "focus": "Cancel",
+          "over": true,
+          "appliedBefore": 0
+        },
+        "escaped": true
+      }
+    },
     "the rest of the flood was answered rate-limited or dropped unread past the message allowance": {
       "ok": true,
       "detail": {
-        "limited": 112,
+        "limited": 115,
         "stats": {
           "card": {
             "applied": 1,
@@ -189,8 +198,8 @@
             "dropped": 1
           },
           "hostile": {
-            "applied": 4,
-            "refused": 113,
+            "applied": 0,
+            "refused": 117,
             "dropped": 86
           },
           "bare": {
@@ -206,6 +215,10 @@
       "detail": [
         "car:golf"
       ]
+    },
+    "a page whose frame-src names its frame views' origin loads no other address in them": {
+      "ok": true,
+      "detail": []
     },
     "the guest's origin is opaque": {
       "ok": true,
@@ -255,7 +268,7 @@
     "the guest cannot navigate the top window": {
       "ok": true,
       "detail": {
-        "url": "http://127.0.0.1:5792/",
+        "url": "http://127.0.0.1:5282/",
         "tried": {
           "ok": false,
           "error": "SecurityError"
@@ -306,8 +319,8 @@
       "dropped": 1
     },
     "hostile": {
-      "applied": 4,
-      "refused": 113,
+      "applied": 0,
+      "refused": 117,
       "dropped": 86
     },
     "bare": {

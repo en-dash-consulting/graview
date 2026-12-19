@@ -9,6 +9,11 @@ export type ViewerStateAnswer = { readonly ok: true } | { readonly ok: false; re
  * never in history, undo, an export or an agent's tools. Each value is a string
  * somebody wrote, data, of at most 4 KB, and a host adds caps of its own by
  * answering a sentence. Without one, a page keeps them for the visit.
+ *
+ * The name is the view's, or the view's and `:apart`, which a view that may
+ * act keeps its own under where every member sees every record: at most 69
+ * characters, letters, digits, hyphens and a colon. Both are one viewer's
+ * own, kept per viewer, and reach nobody else.
  */
 export interface ViewerState {
   /** Every value this view has kept for the viewer. */

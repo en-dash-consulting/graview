@@ -65,7 +65,7 @@ async function placesOf(): Promise<((entry: string) => AppPlaces | undefined) | 
  */
 async function frameViews(): Promise<{ readonly frameViewCheck: NonNullable<ServeWith["frameViewCheck"]> }> {
   const { frameViewCheck } = await import("@graview/guest/cli");
-  return { frameViewCheck: (manifest, store, fonts) => frameViewCheck(manifest as Parameters<typeof frameViewCheck>[0], store, fonts) };
+  return { frameViewCheck: (manifest, store, fonts, page) => frameViewCheck(manifest as Parameters<typeof frameViewCheck>[0], store, fonts, page) };
 }
 
 async function linkRefusalFor(): Promise<LinkRefusalFor | undefined> {
