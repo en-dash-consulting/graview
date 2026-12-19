@@ -23,6 +23,7 @@ function build() {
     z.strictObject({ made: kind, where: z.optional(shapes.expression) }),
     z.strictObject({ changed: kind, fields: z.optional(z.array(z.string().check(z.regex(EDGE_NAME))).check(z.minLength(1), z.maxLength(40))), where: z.optional(shapes.expression) }),
     z.strictObject({ synced: z.string().check(z.regex(NAME, 'connection names are kebab-case, like "calendar"')) }),
+    z.strictObject({ hostChanged: kind }),
     z.strictObject({ byHand: z.literal(true) }),
   ]);
   const StepSpec = z.union(Object.values(STEP_KINDS).map((one) => one.shape(shapes)) as unknown as [z.ZodMiniType, z.ZodMiniType, ...z.ZodMiniType[]]);
@@ -34,6 +35,7 @@ function build() {
     approve: z.optional(shapes.approve),
     steps: z.array(StepSpec).check(z.minLength(1), z.maxLength(MOST_STEPS)),
     follows: z.optional(kind),
+    runsAs: z.optional(str(1, 80)),
   });
   const WorkflowsSpec = z.record(z.string().check(z.regex(NAME, 'workflow names are kebab-case, like "next-weeks-events"')), WorkflowSpec).check(z.refine((all: Record<string, unknown>) => Object.keys(all).length <= MOST_WORKFLOWS, `an app declares at most ${MOST_WORKFLOWS} workflows`));
   return { TriggerSpec, StepSpec, WorkflowSpec, WorkflowsSpec };
