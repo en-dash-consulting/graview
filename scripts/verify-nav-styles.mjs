@@ -245,8 +245,8 @@ const inTheAppsOrder = (keys, views) => {
 };
 
 const isSearch = (id) => id === "nav-find" || id === "find-box" || id === "app-find-open";
-/** Whether what can be pressed on the bar is the app (its mark and name, home), its pages, search (its box, or the magnifier it folds to on a narrow bar), and the mark that opens the one menu: nothing else. */
-const barHoldsOnly = (onTheBar) => onTheBar.includes("app-home") && onTheBar.includes("app-menu-open") && onTheBar.filter(isSearch).length === 1 && onTheBar.every((id) => isSearch(id) || id === "app-home" || id === "app-menu-open" || id === "app-places-open" || id === "app-places-standing" || id.startsWith("app-place-"));
+/** Whether what can be pressed on the bar is the app (its mark and name, home), its pages, search (its box, or the magnifier it folds to on a narrow bar), Chat beside it (feature:f-chat-beside-the-indicator), and the mark that opens the one menu, the last three in that order: nothing else. */
+const barHoldsOnly = (onTheBar) => onTheBar.includes("app-home") && onTheBar.includes("app-menu-open") && onTheBar.filter(isSearch).length === 1 && isSearch(onTheBar.at(-3) ?? "") && onTheBar.at(-2) === "talk-open" && onTheBar.at(-1) === "app-menu-open" && onTheBar.every((id) => isSearch(id) || id === "talk-open" || id === "app-home" || id === "app-menu-open" || id === "app-places-open" || id === "app-places-standing" || id.startsWith("app-place-"));
 
 const shot = async (page, name) => {
   if (!SHOTS) return;
@@ -296,7 +296,7 @@ try {
         check(`theSideNavKeepsThePageClearOfIt.${scheme}`, rail && at.main && at.main.left >= rail.box.right + 8 && (!at.foot || at.foot.left >= rail.box.right), { rail: rail?.box, main: at.main, foot: at.foot });
       }
       check(`axeFindsNothingInThe${style[0].toUpperCase()}${style.slice(1)}.${scheme}`, axe.length === 0, axe);
-      check(`theBarHoldsOnlyTheAppItsPagesSearchAndTheMark.desk.${style}.${scheme}`, barHoldsOnly(at.onTheBar), at.onTheBar);
+      check(`theBarHoldsOnlyTheAppItsPagesSearchChatAndTheMark.desk.${style}.${scheme}`, barHoldsOnly(at.onTheBar), at.onTheBar);
       await context.close();
     }
 
@@ -311,7 +311,7 @@ try {
       await shot(page, `${style}-phone-${scheme}`);
       const pill = at.drawnAs === "pill" && at.style === style && at.header.height === 48 && at.row.right < at.search.left && at.search.right <= at.menu.left && at.menu.right <= at.window.width && !at.rail;
       // A phone's pill is as small as the app's name and the place you are on, search and the mark opposite, and nothing else on the bar.
-      check(`theBarHoldsOnlyTheAppItsPagesSearchAndTheMark.phone.${style}.${scheme}`, barHoldsOnly(at.onTheBar) && at.row.right < at.search.left, { onTheBar: at.onTheBar, row: at.row });
+      check(`theBarHoldsOnlyTheAppItsPagesSearchChatAndTheMark.phone.${style}.${scheme}`, barHoldsOnly(at.onTheBar) && at.row.right < at.search.left, { onTheBar: at.onTheBar, row: at.row });
       if (style !== "side") {
         check(`${style}DrawsAsThePillOnAPhone.${scheme}`, pill && !at.placeLine && at.viewsInThePill, at);
       } else {

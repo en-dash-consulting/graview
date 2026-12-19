@@ -1729,9 +1729,9 @@ try {
           const shape = await page.evaluate(indicatorShape, '[data-testid="app-bar"] [data-testid="app-menu-open"]');
           indicators[key] = { shape, ok: isTheTileAlone(shape) };
           /*
-           * SEARCH STANDS IN THE BAR, JUST LEFT OF THE PERSON'S INDICATOR (Graview HQ feature:f-search-box-beside-the-indicator), on
+           * SEARCH, THEN CHAT, STAND IN THE BAR JUST LEFT OF THE PERSON'S INDICATOR (Graview HQ feature:f-search-box-beside-the-indicator, feature:f-chat-beside-the-indicator), on
            * every face and at every width: a box 30px tall where the bar has room, a magnifier a tool's size pressed across 44 by 44
-           * below 900px; on the row's middle beside the indicator, nothing between them and none of the app's nav around it.
+           * below 900px; on the row's middle beside the indicator, Chat alone between them, a tool's size, and none of the app's nav around it.
            */
           const beside = await page.evaluate(() => {
             const bar = document.querySelector('[data-testid="app-bar"]');
@@ -1746,6 +1746,7 @@ try {
             const them = mark.getBoundingClientRect();
             const middle = (r) => r.top + r.height / 2;
             const between = [...bar.querySelectorAll(".graview-bar-row :is(a, button, input)")].filter((el) => el !== search && el !== mark && visible(el) && !el.closest('[data-testid="app-menu"], [hidden], .graview-bar-ruler') && el.getBoundingClientRect().left >= at.right - 1 && el.getBoundingClientRect().right <= them.left + 1).map((el) => el.getAttribute("data-testid") ?? el.getAttribute("aria-label"));
+            const talk = bar.querySelector('[data-testid="talk-open"]')?.getBoundingClientRect() ?? null;
             // A finger's 44 by 44 around the magnifier lands on it.
             const cx = at.left + at.width / 2;
             const cy = middle(at);
@@ -1756,6 +1757,7 @@ try {
               role: search === box ? (box.getAttribute("role") ?? (box.type === "search" ? "searchbox" : box.type)) : "button",
               height: Math.round(at.height),
               width: Math.round(at.width),
+              chat: talk ? { gap: Math.round(talk.left - at.right), toTheMark: Math.round(them.left - talk.right), width: Math.round(talk.width), height: Math.round(talk.height), offMiddle: Math.round(Math.abs(middle(talk) - middle(them))) } : null,
               gap: Math.round(them.left - at.right),
               markLeft: them.left,
               offMiddle: Math.round(Math.abs(middle(at) - middle(them))),
@@ -1801,6 +1803,8 @@ try {
             };
           }
           const wide = width >= 900;
+          // Chat is the routed face's: the scene drawn on its own offers none, and the search stands beside the indicator there.
+          const talks = place.face === "pages" || place.name === "the routed face";
           finds[key] = {
             beside,
             typed,
@@ -1813,9 +1817,13 @@ try {
               beside.height <= 32 &&
               beside.fromTheTop >= 4 &&
               beside.offMiddle <= 2 &&
-              beside.gap >= 0 &&
-              beside.gap <= 16 &&
-              beside.between.length === 0 &&
+              (talks
+                ? beside.chat !== null &&
+                  [beside.chat.gap, beside.chat.toTheMark].every((gap) => gap >= 0 && gap <= 16) &&
+                  [beside.chat.width, beside.chat.height].every((size) => size >= 28 && size <= 32) &&
+                  beside.chat.offMiddle <= 2 &&
+                  beside.between.join() === "talk-open"
+                : beside.chat === null && beside.gap >= 0 && beside.gap <= 16 && beside.between.length === 0) &&
               !beside.inTheNav,
           };
           typings[key] = {
@@ -2069,7 +2077,7 @@ try {
     }
     const all = (one) => Object.values(one).every((said) => said.ok);
     report.checks.theBarHoldsStillAndNothingOnItOverlapsAtEveryWidth = { ...stillness, ok: all(stillness) };
-    report.checks.theSearchBoxStandsJustLeftOfThePersonsIndicatorAtEveryWidth = { ...finds, ok: all(finds) };
+    report.checks.searchThenChatStandJustLeftOfThePersonsIndicatorAtEveryWidth = { ...finds, ok: all(finds) };
     report.checks.typingInTheBarsSearchFindsARecordAndEscapeGivesTheKeyboardBack = { ...typings, ok: all(typings) };
     report.checks.thePersonsIndicatorIsTheTileAloneAToolsSizeInAFortyFourPixelControl = { ...indicators, ok: all(indicators) };
     report.checks.oneMenuAtTheTopRightIsACardOfTheAppsPartThenTheHostsPart = { ...menus, ok: all(menus) };
