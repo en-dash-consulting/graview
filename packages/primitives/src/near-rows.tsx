@@ -142,6 +142,7 @@ export function NearRows({
 }) {
   // `sized` counts the type sizes and widths the rows were measured at: each another, every empty item is drawn again.
   const [state, setState] = useState<{ readonly at: string; readonly near: ReadonlySet<string> | null; readonly pin: string | null; readonly sized: number }>(() => ({ at: growing, near: null, pin: null, sized: 0 }));
+  if (state.at !== growing) setState({ at: growing, near: null, pin: null, sized: state.sized });
   const sized = state.sized;
   const near = state.at === growing ? state.near : null;
   const pin = state.at === growing ? state.pin : null;
@@ -162,10 +163,6 @@ export function NearRows({
    */
   const heights = useRef(new Map<string, number>());
   const perRow = useRef(0);
-  if (state.at !== growing) {
-    perRow.current = 0;
-    setState({ at: growing, near: null, pin: null, sized: state.sized });
-  }
   // What those heights were measured at: the type size, the root's and the list's, and the list's width.
   const measuredAt = useRef<string | null>(null);
   const blockOf = useMemo(() => {
@@ -223,7 +220,7 @@ export function NearRows({
     tall.current = element.offsetHeight;
     // Another type size or width than the blocks were measured at: what was measured is another size now.
     const at = `${getComputedStyle(document.documentElement).fontSize}|${getComputedStyle(element).fontSize}|${element.offsetWidth}`;
-    const resized = measuredAt.current !== null && measuredAt.current !== at;
+    const resized = measuredAt.current !== at;
     if (resized) {
       heights.current.clear();
       perRow.current = 0;
@@ -423,6 +420,8 @@ export function NearRows({
     if (stepping.current && stepping.current.near === near) stepped();
     if (all) return;
     if (painted.current === growing) return ask();
+    // Started over, and in the page: what was measured and guessed of the rows before is not these rows'.
+    if (!near) measuredAt.current = null;
     const now = measure(Infinity);
     if (now) settle(now.near, now.resized);
     const at = growing;

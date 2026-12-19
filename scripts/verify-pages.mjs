@@ -948,7 +948,9 @@ const endAtRest = (page) =>
   page.evaluate(async () => {
     const read = () => {
       const last = [...document.querySelectorAll('[data-testid="records"] li')].at(-1);
-      return { end: last ? Math.round(last.getBoundingClientRect().bottom) : null, drawn: last ? !last.hasAttribute("data-graview-far") : false, page: document.documentElement.scrollHeight };
+      return { end: last ? Math.round(last.getBoundingClientRect().bottom) : null, drawn: last ? !last.hasAttribute("data-graview-far") : false,
+        // What the list stands taller than its last row: nothing, once no step holds it.
+        past: last ? Math.round(last.closest(".graview-list").getBoundingClientRect().bottom - last.getBoundingClientRect().bottom) : null, page: document.documentElement.scrollHeight };
     };
     const from = performance.now();
     let was = read();
@@ -956,7 +958,7 @@ const endAtRest = (page) =>
     while (still < 20 && performance.now() - from < 10_000) {
       await new Promise((done) => requestAnimationFrame(done));
       const now = read();
-      still = now.end === was.end && now.drawn === was.drawn && now.page === was.page ? still + 1 : 0;
+      still = now.end === was.end && now.drawn === was.drawn && now.past === was.past && now.page === was.page ? still + 1 : 0;
       was = now;
     }
     return { ...was, atRest: still >= 20 };
@@ -1046,7 +1048,7 @@ async function aListReadsOnOneScale() {
    */
   report.checks.theLastRowScrollsClearOfTheFoot = {
     seen: seen.map(({ path, width, root, end, rest }) => ({ path, width, root, ...end, rest })),
-    ok: seen.length === 6 && seen.every((one) => one.end.ok && one.end.end <= 2 * one.end.window && one.rest.atRest && one.rest.drawn && one.rest.end <= 2 * one.end.window),
+    ok: seen.length === 6 && seen.every((one) => one.end.ok && one.end.end <= 2 * one.end.window && one.rest.atRest && one.rest.drawn && Math.abs(one.rest.past) <= 2 && one.rest.end <= 2 * one.end.window),
   };
   report.checks.aListsTypeComesFromTheScale = {
     seen: seen.map(({ path, width, root, sizes, offScale, nameWeight, scrolls, bigEnoughToHit }) => ({ path, width, root, sizes, offScale, nameWeight, scrolls, bigEnoughToHit })),
