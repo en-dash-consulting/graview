@@ -54,8 +54,8 @@ removes it. `mentions: false` reads `@Name` as plain words. Every key is in
   see, newest first, what is new marked (`conversationsOf`). A record
   something is said about has a count on its building at Nearby and on the
   Map that opens its thread (`talkAbout`).
-- **Talk, beside every face.** Talk on the bar opens one panel docked
-  beside the Page, Nearby or the Map (a sheet on a phone): every
+- **Talk, beside every face.** Chat on the bar, between the search and the
+  person's indicator, opens one panel docked beside the Page, Nearby or the Map (a sheet on a phone): every
   conversation the reader may see, narrowed to theirs, the AI's, people's
   or requests, and to the record they are on. Its one composer sends
   where the person put it (the conversation's way, else the way they last

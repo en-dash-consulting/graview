@@ -225,8 +225,8 @@ function Fallbacks<S extends AnySchema>({
         </div>
       ) : null}
       {!undoPlaced && !without.has("undo") ? <WayBack context={context} docked at={location.pathname + location.search} /> : null}
-      {/* Talk, beside the inbox, wherever the face offers it (Graview HQ feature:f-talk-to-the-app). */}
-      {bar?.own && !bar.omit?.has("talk") ? <TalkButton own={bar.own} /> : null}
+      {/* Chat, on the bar between the search and the indicator, wherever the face offers it (Graview HQ feature:f-chat-beside-the-indicator). */}
+      {bar?.chat && !bar.omit?.has("talk") ? <TalkButton at={bar.chat} /> : null}
       {/* The inbox goes with the way back, and stays wherever the app gives a seat: Activity holds it. */}
       {bar?.own && !bar.omit?.has("inbox") && (!without.has("undo") || context.seat !== undefined) ? <PagesInbox context={context} own={bar.own} /> : null}
     </>

@@ -188,7 +188,7 @@ export function OneMenu({
   readonly openFind?: (() => void) | undefined;
   /** Hands a `"first"` box's words to this app's Find. */
   readonly findWith?: ((words: string) => void) | undefined;
-  /** Where the face draws its own tools (Chat, Notifications), among the app part's items. */
+  /** Where the face draws its own tool (Notifications), among the app part's items. */
   readonly setOwn?: ((element: HTMLElement | null) => void) | undefined;
   /** The host's buttons (FR-227), items of the host's part. */
   readonly actions?: readonly BarAction[] | undefined;
@@ -198,7 +198,7 @@ export function OneMenu({
   readonly share?: BarShare | undefined;
   /** Who else is here, beside the avatar. */
   readonly here?: ReactNode;
-  /** The face's tools: the standing, and where a face draws them here, its Chat and Notifications; among the items.  */
+  /** The face's tools: the standing, and where a face draws it here, its Notifications; among the items.  */
   readonly tools?: ReactNode;
   /** Told the control, for a pane opened from inside the menu to hang from. */
   readonly onOpener?: ((element: HTMLElement | null) => void) | undefined;
@@ -247,8 +247,7 @@ export function OneMenu({
   }, [opener]);
 
   /*
-   * A FACE'S OWN TOOL PRESSED IN THE MENU PUTS THE MENU AWAY: Chat docks its
-   * panel beside the face, Notifications opens its pane from the mark. Heard
+   * A FACE'S OWN TOOL PRESSED IN THE MENU PUTS THE MENU AWAY: Notifications opens its pane from the mark. Heard
    * on the element, not through React: the tools are portals from the face's
    * tree, whose presses never bubble through this one.
    */
@@ -543,7 +542,7 @@ export function OneMenu({
                 {segments.map((segment, at) =>
                   "builtIn" in segment && segment.builtIn === "tools" ? (
                     <Fragment key="tools">
-                      {/* The face's own tools — Chat, Notifications — drawn here by the face, whether or not the menu is open. */}
+                      {/* The face's own tool — Notifications — drawn here by the face, whether or not the menu is open. */}
                       {setOwn ? (
                         <div
                           ref={holdOwn}
@@ -551,7 +550,7 @@ export function OneMenu({
                           data-graview-bar-own=""
                         />
                       ) : null}
-                      {/* The face's tools handed to the bar — the standing, and on a shell of the pages' own, its Chat and Notifications. */}
+                      {/* The face's tools handed to the bar — the standing, and on a shell of the pages' own, its Notifications. */}
                       {tools ? (
                         <div ref={holdHanded} className="graview-one-menu-own">
                           {tools}

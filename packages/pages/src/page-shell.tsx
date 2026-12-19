@@ -246,6 +246,8 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
         {...(context.studio !== undefined ? { keeping: context.studio } : {})}
         {...(talk.length > 0 ? { appItems: talk } : {})}
         {...(hostRows.length > 0 ? { hostItems: hostRows } : {})}
+        // Chat: every conversation here, docked beside the face; the face's own controls put it there where a design is under the bar.
+        {...(toldFind || nav.omit.has("talk") ? {} : { chat: <TalkButton /> })}
         tools={
           <>
             {/* The standing, as the problems' own page: a dot and its name, with no count of its own; the bell counts what needs you (Roadmap f-inbox-needs-you-first). */}
@@ -258,8 +260,6 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
               * the bar: one that is is handed the bar's own slot, and its face controls draw the
               * inbox there, so drawing it here too put two side by side on todo's routed face.
               */}
-            {/* Talk: every conversation here, docked beside the face (Graview HQ feature:f-talk-to-the-app). */}
-            {toldFind || nav.omit.has("talk") ? null : <TalkButton />}
             {toldFind || nav.omit.has("inbox") ? null : <PagesInbox context={context} />}
           </>
         }

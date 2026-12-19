@@ -120,10 +120,11 @@ const pressed: CSSProperties = { color: "var(--graview-ink)", background: "color
 
 /**
  * "TALK" ON THE BAR: opens the panel, or closes it; pressed while it is
- * open. In the bar's own slot where a bar above the face has one, else in
- * the derived shell's row.
+ * open. It stands between the search and the person's indicator: in the
+ * bar's place for it (`at`) where a bar above the face has one, else where
+ * it is drawn.
  */
-export function TalkButton({ own }: { readonly own?: HTMLElement | null }) {
+export function TalkButton({ at }: { readonly at?: HTMLElement | null }) {
   const dock = useTalkDock();
   const { open } = useTalkState(dock);
   if (!dock) return null;
@@ -140,11 +141,9 @@ export function TalkButton({ own }: { readonly own?: HTMLElement | null }) {
       style={{ ...toolStyle, ...(open ? pressed : {}) }}
     >
       <TalkMark />
-      {/* Its word, said where it stands among the one menu's items (Graview HQ feature:f-one-menu-as-drawn). */}
-      <span className="graview-bar-tool-word">Chat</span>
     </button>
   );
-  return own ? createPortal(button, own) : button;
+  return at ? createPortal(button, at) : button;
 }
 
 /** A record something is said about: its id, and how many messages there are about it. */

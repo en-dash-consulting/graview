@@ -223,12 +223,12 @@ describe("the one menu's card", () => {
 
   it("lays the app's items out as a grid: the host's first, then the face's own, then History and Display", async () => {
     barAs(1440);
-    const at = bar({ faces, menu: cloudMenu(), tools: <button type="button" className="graview-bar-tool" data-testid="talk-open"><span className="graview-bar-tool-word">Chat</span></button> });
+    const at = bar({ faces, menu: cloudMenu(), tools: <button type="button" className="graview-bar-tool" data-testid="inbox-button"><span className="graview-bar-tool-word">Notifications</span></button> });
     const menu = await opened();
     const items = menu.querySelector('[data-testid="app-menu-items"]')!;
     const said = words(items, ":scope > :is(button, a), :scope > * > :is(button, a), :scope > * > * > :is(button, a)").filter(Boolean);
-    expect(said.slice(0, 4)).toEqual(["Sharing", "Settings", "Rename", "Chat"]);
-    expect(said.indexOf("Chat")).toBeLessThan(said.indexOf("Display"));
+    expect(said.slice(0, 4)).toEqual(["Sharing", "Settings", "Rename", "Notifications"]);
+    expect(said.indexOf("Notifications")).toBeLessThan(said.indexOf("Display"));
     expect(said.slice(-1)).toEqual(["Display"]);
     // Each a short label: no line of explanation under any of them.
     for (const item of items.querySelectorAll('[data-testid="app-menu-item"]')) expect(item.textContent!.length).toBeLessThan(20);

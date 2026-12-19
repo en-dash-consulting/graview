@@ -1,4 +1,4 @@
-import { allLabel, appViews, LOCAL_LAYERS, arrangedEntries, hueFor, navDrawnAs, navOf, ofKinds, type AppView, type Nav, type NavPart, jobPath, jobsOffered, kindPath, listItemTitle, listSeenBy, MOST_STANDING, offeredPlaces, onePerPicture, OVERVIEW_SLUG, placeLabel, placePath, pluralLabel, primaryOf, samePicture, sharesItsName, supportingKinds, type AnySchema, type Brand, type GraviewApp, type PagesArrangement, type Place, type Principal, type Store, type ViewItem } from "@graview/core";
+import { allLabel, appViews, LOCAL_LAYERS, arrangedEntries, hueFor, navDrawnAs, navOf, ofKinds, type AppView, type Nav, type NavPart, jobPath, jobsOffered, kindPath, listItemTitle, listSeenBy, MOST_STANDING, offeredPlaces, onePerPicture, OVERVIEW_SLUG, placeLabel, placePath, pluralLabel, primaryOf, roomsOn, samePicture, sharesItsName, supportingKinds, type AnySchema, type Brand, type GraviewApp, type PagesArrangement, type Place, type Principal, type Store, type ViewItem } from "@graview/core";
 import { POPOVER_STYLE, useGraviewIfAny, usePopover } from "@graview/react/provider";
 import { useQuickAskDrawn } from "./quick-ask-desk.js";
 import { createContext, Suspense, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
@@ -276,6 +276,12 @@ export interface BarFind {
    */
   readonly own: HTMLElement | null;
   /**
+   * Where the face puts Chat: on the bar, between the search and the
+   * person's indicator, never in the one menu (Graview HQ
+   * feature:f-chat-beside-the-indicator). Nothing there, and it takes no room.
+   */
+  readonly chat?: HTMLElement | null;
+  /**
    * The one menu's control, the mark (Graview HQ feature:f-one-menu-as-drawn):
    * `own` is among the menu's items, so a tool drawn there opens its pane
    * from the mark, and the keyboard goes back to the mark (`useFromTheMark`).
@@ -364,7 +370,7 @@ export interface BarMenuItem {
  * THE FRAMEWORK'S OWN ITEMS OF THE APP'S PART, named so a host can place or
  * leave them out (`BarMenu.app`, `BarMenu.omit`): Sharing, the face's
  * conversations and the host's support where it stands there, the face's
- * tools (Chat, Notifications, the standing), the scene and the pages,
+ * tools (Notifications, the standing), the scene and the pages,
  * History, Search where it stands in the app's part, the host's buttons
  * where it has no part of its own, Display, and the keeper's ways in.
  */
@@ -445,7 +451,7 @@ export interface BarMark {
  * a card opened from the mark at the bar's top right, in two parts. The
  * app's — headed by its mark and its name, the person's avatar in the
  * corner — a grid of short items: the framework's own (the scene and the
- * pages, History, Chat, Notifications, Display, the keeper's ways in) and
+ * pages, History, Notifications, Display, the keeper's ways in) and
  * then the host's (`app`: Sharing, Settings, Rename). A rule, then the
  * workspace's card (`host.card`) as a section of its own; a rule, then the
  * host's (`host`), headed by its logo: its items. Search stands where
@@ -761,6 +767,11 @@ const BAR_CSS = `
 .graview-bar-tools{display:contents}
 .graview-bar-end{display:flex;align-items:center;gap:8px;flex:0 0 auto;margin-left:auto}
 .graview-bar-end>.graview-bar-menu-at{margin-right:-6px}
+.graview-bar-chat{display:contents}
+.graview-bar-chat>button{position:relative}
+.graview-bar-chat>button::before{content:"";position:absolute;inset:-7px -4px}
+.graview-bar-chat>button:hover{background:color-mix(in srgb,var(--graview-ink) 7%,transparent)!important;color:var(--graview-ink)!important}
+.graview-bar-end:not(:has(>.graview-bar-find input))>.graview-bar-chat[data-awaited]:empty{display:block;width:${TOOL}px}
 .graview-bar-host-mark{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:16px;height:16px;font-size:.9375rem;line-height:1}
 .graview-bar-host-mark svg{width:16px;height:16px}
 .graview-bar-find{position:relative;display:flex;box-sizing:border-box;width:12rem;flex:0 0 auto;--graview-bar-find-end:3.25em}
@@ -857,6 +868,7 @@ export function AppBar({
   current,
   reach,
   tools,
+  chat,
   find = true,
   description,
   findBox,
@@ -902,6 +914,8 @@ export function AppBar({
   readonly reach: BarGo;
   /** The standing and the person, after Find. */
   readonly tools: ReactNode;
+  /** Chat's button, for a face drawn inside the bar's own tree; otherwise the face puts its own there (`BarFind.chat`). */
+  readonly chat?: ReactNode;
   /** Whether a face puts a Find box in the bar. */
   readonly find?: boolean;
   /** The line under the app's name (the brand's `subtitle`): said on the home, and as the name's hover here. */
@@ -968,8 +982,12 @@ export function AppBar({
   const navWords = JSON.stringify(declaredNav ?? null);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const nav = useMemo(() => navGiven ?? navOf({ nav: declaredNav }), [navGiven, navWords]);
+  // Whether a face will offer Chat here, as `talkOffered` judges it: its room is kept while the face is fetched.
+  const chatStore = graview?.store;
+  const awaitsChat = Boolean(chatStore && !chatStore.readOnly && !nav.omit.has("talk") && Object.keys(roomsOn(chatStore) ?? {}).length > 0);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [own, setOwn] = useState<HTMLElement | null>(null);
+  const [chatAt, setChatAt] = useState<HTMLElement | null>(null);
   const [compact, setCompact] = useState(false);
   // How Find draws what it finds: a sheet as wide as the bar below `BAR_FIND_FOLDS`, the wide strip and its panel above.
   const [narrow, setNarrow] = useState(false);
@@ -1074,8 +1092,8 @@ export function AppBar({
   const told = useRef(onFind);
   told.current = onFind;
   const barFind = useMemo<BarFind | null>(
-    () => (find && slot ? { slot, compact: narrow, own, opener: menuOpener, none: setNone, left: leftBehind, ...(nav.omit.size > 0 ? { omit: nav.omit } : {}) } : null),
-    [find, slot, narrow, own, menuOpener, nav.omit, leftBehind],
+    () => (find && slot ? { slot, compact: narrow, own, chat: chatAt, opener: menuOpener, none: setNone, left: leftBehind, ...(nav.omit.size > 0 ? { omit: nav.omit } : {}) } : null),
+    [find, slot, narrow, own, chatAt, menuOpener, nav.omit, leftBehind],
   );
   useLayoutEffect(() => void told.current?.(barFind), [barFind]);
   useLayoutEffect(() => () => told.current?.(null), []);
@@ -1336,9 +1354,18 @@ export function AppBar({
               </>
             ) : null}
             {/*
+              * CHAT, on the bar between the search and the indicator (Graview HQ
+              * feature:f-chat-beside-the-indicator): the face's own button, put
+              * here by the face. Its room is kept until the face's search is in,
+              * so nothing moves as the two come.
+              */}
+            <div ref={setChatAt} className="graview-bar-chat" data-graview-bar-chat="" {...(awaitsChat ? { "data-awaited": "" } : {})}>
+              {chat}
+            </div>
+            {/*
               * THE ONE MENU, at the bar's right end (Graview HQ feature:f-one-menu-as-drawn):
               * the mark opens a card that holds everything the bar does not —
-              * Search, Chat and Notifications (the face's own tools, drawn into
+              * Search and Notifications (the face's own tool, drawn into
               * `own`), the host's buttons, its Share and status, who else is
               * here, the standing and the person.
               */}

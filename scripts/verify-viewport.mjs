@@ -273,11 +273,11 @@ async function walkTheFields(page, base, embed) {
   await page.waitForTimeout(SETTLE);
   const tag = embed ? "embed" : "todo";
   seen.push(...(await fieldSizes(page, `${tag} list`)));
-  // Find and Chat are items of the one menu, opened from the mark at the bar's top right (Graview HQ feature:f-one-menu-as-drawn).
+  // Find, where the bar's box is folded, is an item of the one menu, opened from the mark at the bar's top right (Graview HQ feature:f-one-menu-as-drawn).
   const inTheMenu = async (selector) => (await pressFirst('[data-testid="app-menu-open"]')) && (await pressFirst(`[data-testid="app-menu"] ${selector}`));
   if ((await pressFirst('input[data-testid="nav-find"]')) || (await inTheMenu('[data-testid="app-menu-search-open"]'))) seen.push(...(await fieldSizes(page, `${tag} find`)));
   await away();
-  if (await inTheMenu('[data-testid="talk-open"]')) seen.push(...(await fieldSizes(page, `${tag} talk`)));
+  if (await pressFirst('[data-testid="app-bar-end"] [data-testid="talk-open"]')) seen.push(...(await fieldSizes(page, `${tag} talk`)));
   else await away();
   await away();
   if (embed) return seen;
