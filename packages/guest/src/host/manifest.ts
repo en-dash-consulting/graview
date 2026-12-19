@@ -242,7 +242,7 @@ export interface ManifestAccept {
 }
 
 /** What a kind's field holds, where it holds files: a picture, a video or a file, one or a list of them. Undefined where it holds none. */
-export function fileFieldOf<S extends AnySchema>(store: Store<S>, kind: string, field: string): { readonly as: FileKind; readonly list: boolean } | undefined {
+export function fileFieldOf<S extends AnySchema>(store: Pick<Store<S>, "schema">, kind: string, field: string): { readonly as: FileKind; readonly list: boolean } | undefined {
   const definition = store.schema.tryDefinition(kind);
   const schema = (definition?.fields as { shape?: Record<string, unknown> } | undefined)?.shape?.[field];
   return schema === undefined ? undefined : fileFieldKind(schema);
@@ -270,7 +270,7 @@ function acceptsProblems<S extends AnySchema>(accepts: unknown, store: Store<S>)
  * its own, or one it reads — and a field one of that kind's that holds a
  * picture or a file.
  */
-function picturesProblems<S extends AnySchema>(pictures: unknown, store: Store<S>, manifest: WorkerViewManifest): readonly string[] {
+function picturesProblems<S extends AnySchema>(pictures: unknown, store: Pick<Store<S>, "schema">, manifest: Pick<WorkerViewManifest, "attach" | "cardinality" | "reads">): readonly string[] {
   if (pictures === undefined || pictures === true) return [];
   const shape = 'The view\'s pictures is true; the kinds whose pictures it draws, ["circuit"]; or { "width": <the widest it draws a picture, in pixels> } with the fields it draws them from, by kind, { "circuit": "photo" }.';
   if (typeof pictures !== "object" || pictures === null) return [shape];
@@ -397,6 +397,8 @@ export interface FrameViewManifest {
    * frame's client steps its own slides. Only on a view that is a place.
    */
   readonly present?: true;
+  /** The pictures on the records it is handed, as `data:` images the host made (`WorkerViewManifest.pictures`). */
+  readonly pictures?: GuestPictures;
 }
 
 /** What is wrong with a view's `present`, a script view's or a frame view's. */
@@ -406,28 +408,185 @@ function presentProblems(view: { readonly attach: string; readonly cardinality: 
   return [];
 }
 
+/** What a frame view's manifest is judged against: the app's kinds and edges, and its roles. */
+export type FrameViewApp = Pick<Store<AnySchema>, "schema"> & { readonly policy?: Store<AnySchema>["policy"] };
+
+/** What an option takes, for a form to draw its control from. */
+export type FrameOptionTakes =
+  | { readonly type: "text"; readonly max: number }
+  /** A kind of the app, or "home". */
+  | { readonly type: "attach" }
+  /** One of these values; left out, what `unsaid` says happens. */
+  | { readonly type: "choice"; readonly choices: readonly { readonly value: string | boolean; readonly title: string }[]; readonly unsaid?: string }
+  /** A list of the app's roles, "visitor" among them. */
+  | { readonly type: "roles" }
+  /** `{ kinds, edges }`, each a list of the app's. */
+  | { readonly type: "reads" }
+  /** `true`, the kinds, or the fields by kind (`GuestPictures`). */
+  | { readonly type: "pictures" };
+
+/** One option of a frame view's manifest (`FRAME_VIEW_OPTIONS`). */
+export interface FrameViewOption {
+  readonly name: keyof FrameViewManifest;
+  readonly title: string;
+  /** What it does, in a sentence a form says beside it. */
+  readonly says: string;
+  readonly takes: FrameOptionTakes;
+  readonly required?: true;
+  /** "place": only for a view that is a place: a title, and cardinality many on a kind. */
+  readonly when?: "place";
+  /** What the manifest says of it wrongly, in sentences; with no app, only what can be judged without its kinds and roles. */
+  readonly wrong: (manifest: FrameViewManifest, app?: FrameViewApp) => readonly string[];
+}
+
+const placeWrong = (name: "bleed" | "heading" | "flows" | "create") => (view: FrameViewManifest) =>
+  placeProblems({ attach: view.attach, cardinality: view.cardinality, ...(view.title !== undefined ? { title: view.title } : {}), [name]: view[name] });
+
+const listOfNames = (said: unknown) => said === undefined || (Array.isArray(said) && said.every((one) => typeof one === "string"));
+const readsWhole = (reads: unknown) => reads === undefined || (typeof reads === "object" && reads !== null && !Array.isArray(reads) && listOfNames((reads as { kinds?: unknown }).kinds) && listOfNames((reads as { edges?: unknown }).edges));
+
+/**
+ * THE OPTIONS OF A FRAME VIEW'S MANIFEST, EACH ONCE (HQ
+ * feature:f-frame-view-delivered-whole): its name, what it does, what it
+ * takes and what is wrong with it. `checkFrameView` is these in order and
+ * nothing else, so a host's settings form drawn from this list offers what
+ * the checker takes, the home and every place option among them.
+ */
+export const FRAME_VIEW_OPTIONS: readonly FrameViewOption[] = [
+  {
+    name: "name",
+    title: "Name",
+    says: "What the app knows the view by: the same name again replaces it.",
+    takes: { type: "text", max: 63 },
+    required: true,
+    wrong: ({ name }) => (typeof name === "string" && /^[a-z0-9][a-z0-9-]{0,62}$/.test(name) ? [] : [`The view's name "${String(name)}" is not lower-case letters, digits and hyphens.`]),
+  },
+  {
+    name: "title",
+    title: "Title",
+    says: "What people call it. With one, a view of many records is a place of its own.",
+    takes: { type: "text", max: 80 },
+    wrong: ({ title }) => (title !== undefined && (typeof title !== "string" || title.trim() === "" || title.length > 80) ? ["The view's title is empty or longer than 80 characters."] : []),
+  },
+  {
+    name: "attach",
+    title: "Draws",
+    says: "The kind it is a picture of, or the app's home.",
+    takes: { type: "attach" },
+    required: true,
+    wrong: ({ attach }, app) =>
+      attach === "home" || (app ? (app.schema.kinds as readonly string[]).includes(attach) : typeof attach === "string" && attach !== "")
+        ? []
+        : [app ? `The view attaches to "${String(attach)}", which is no kind of this app.` : 'The view says nothing it attaches to: a kind of the app, or "home".'],
+  },
+  {
+    name: "cardinality",
+    title: "One or many",
+    says: "Drawn for one record, or for all of its kind. The home's is many.",
+    takes: { type: "choice", choices: [{ value: "many", title: "Many records" }, { value: "one", title: "One record" }] },
+    required: true,
+    wrong: ({ attach, cardinality }) => [
+      ...(cardinality !== "one" && cardinality !== "many" ? [`The view's cardinality is "${String(cardinality)}", not one or many.`] : []),
+      ...(attach === "home" && cardinality !== "many" ? ["A view of the home draws many records: its cardinality is many."] : []),
+    ],
+  },
+  {
+    name: "bleed",
+    title: "Width",
+    says: "How far across the page it is drawn.",
+    takes: { type: "choice", choices: [{ value: true, title: "Edge to edge on a phone" }, { value: "full", title: "The whole page at every width" }], unsaid: "In the page's column" },
+    wrong: placeWrong("bleed"),
+  },
+  {
+    name: "heading",
+    title: "Heading",
+    says: "Whether the view draws its own heading, so its place says the title to a screen reader only.",
+    takes: { type: "choice", choices: [{ value: "own", title: "The view draws its own" }], unsaid: "The place says the title and the count" },
+    when: "place",
+    wrong: placeWrong("heading"),
+  },
+  {
+    name: "flows",
+    title: "Height",
+    says: "Whether its place is as tall as the view draws.",
+    takes: { type: "choice", choices: [{ value: false, title: "A fixed frame, for a map or a chart" }], unsaid: "As tall as it draws" },
+    when: "place",
+    wrong: placeWrong("flows"),
+  },
+  {
+    name: "create",
+    title: "Add forms",
+    says: "Whether its place ends with the forms that add one of its kind.",
+    takes: { type: "choice", choices: [{ value: false, title: "None under it" }], unsaid: "Under the view" },
+    when: "place",
+    wrong: placeWrong("create"),
+  },
+  {
+    name: "roles",
+    title: "Who sees it",
+    says: "The roles it is drawn for, visitors among them; everybody when none is said.",
+    takes: { type: "roles" },
+    // With no app, the list's shape alone: its own roles stand for the app's.
+    wrong: ({ roles }, app) => (app ? rolesProblems(roles, app) : rolesListFindings(roles, Array.isArray(roles) ? roles : [], "The view", "roles").map((finding) => `${finding.message} ${finding.fix}`)),
+  },
+  {
+    name: "present",
+    title: "Slides",
+    says: "Whether its place opens full screen, one slide at a time.",
+    takes: { type: "choice", choices: [{ value: true, title: "Opens as a deck" }], unsaid: "Drawn as any place is" },
+    when: "place",
+    wrong: presentProblems,
+  },
+  {
+    name: "reads",
+    title: "Also reads",
+    says: "The other kinds and the relations it is shown, beyond its own kind.",
+    takes: { type: "reads" },
+    wrong: ({ reads }, app) => {
+      if (!readsWhole(reads)) return ['The view\'s reads is { "kinds": [<kinds>], "edges": [<relations>] }, each a list of names.'];
+      if (!app) return [];
+      const kinds = new Set<string>(app.schema.kinds as readonly string[]);
+      const edges = new Set<string>(app.schema.edgeKinds);
+      // A relation to another app's kind is read as a script view reads it: each record it links handed as the viewer's reader says it (HQ feature:f-frame-views-get-linked-reader).
+      const linkedNames = linkedNamesOf(app.schema);
+      return [
+        ...(reads?.kinds ?? []).filter((kind) => !kinds.has(kind)).map((kind) => `The view reads "${kind}", which is no kind of this app.`),
+        ...(reads?.edges ?? []).filter((edge) => !edges.has(edge) && !linkedNames.has(edge)).map((edge) => `The view reads the edge "${edge}", which no kind of this app declares.`),
+      ];
+    },
+  },
+  {
+    name: "pictures",
+    title: "Pictures",
+    says: "The pictures on its records it is handed, all of them, those of some kinds, or some fields.",
+    takes: { type: "pictures" },
+    wrong: (manifest, app) => (app && readsWhole(manifest.reads) ? picturesProblems(manifest.pictures, app, manifest) : []),
+  },
+];
+
 /**
  * WHAT IS WRONG WITH A FRAME VIEW'S MANIFEST, in sentences: a name that is
  * not a name, a kind or an edge the app does not declare, a place said
  * wrongly. Empty when it is sound. A host keeps none that says anything here.
+ * Each option of `FRAME_VIEW_OPTIONS` judged in turn.
  */
 export function checkFrameView<S extends AnySchema>(manifest: FrameViewManifest, store: Pick<Store<S>, "schema"> & { readonly policy?: Store<S>["policy"] }): readonly string[] {
-  const findings: string[] = [];
-  const kinds = new Set<string>(store.schema.kinds as readonly string[]);
-  const edges = new Set<string>(store.schema.edgeKinds);
-  if (typeof manifest.name !== "string" || !/^[a-z0-9][a-z0-9-]{0,62}$/.test(manifest.name)) findings.push(`The view's name "${String(manifest.name)}" is not lower-case letters, digits and hyphens.`);
-  if (manifest.title !== undefined && (typeof manifest.title !== "string" || manifest.title.trim() === "" || manifest.title.length > 80)) findings.push("The view's title is empty or longer than 80 characters.");
-  if (manifest.attach !== "home" && !kinds.has(manifest.attach)) findings.push(`The view attaches to "${manifest.attach}", which is no kind of this app.`);
-  if (manifest.cardinality !== "one" && manifest.cardinality !== "many") findings.push(`The view's cardinality is "${String(manifest.cardinality)}", not one or many.`);
-  if (manifest.attach === "home" && manifest.cardinality !== "many") findings.push("A view of the home draws many records: its cardinality is many.");
-  findings.push(...placeProblems(manifest));
-  findings.push(...rolesProblems(manifest.roles, store));
-  findings.push(...presentProblems(manifest));
-  for (const kind of manifest.reads?.kinds ?? []) if (!kinds.has(kind)) findings.push(`The view reads "${kind}", which is no kind of this app.`);
-  // A relation to another app's kind is read as a script view reads it: each record it links handed as the viewer's reader says it (HQ feature:f-frame-views-get-linked-reader).
-  const linkedNames = linkedNamesOf(store.schema);
-  for (const edge of manifest.reads?.edges ?? []) if (!edges.has(edge) && !linkedNames.has(edge)) findings.push(`The view reads the edge "${edge}", which no kind of this app declares.`);
-  return findings;
+  return frameWrong(manifest, store as unknown as FrameViewApp);
+}
+
+/** What is wrong with it whatever the app, before its kinds and roles are known: what `graview view push` judges with no declaration to hand. Never a host's whole check. */
+export function checkFrameViewAlone(manifest: FrameViewManifest): readonly string[] {
+  return frameWrong(manifest);
+}
+
+function frameWrong(manifest: unknown, app?: FrameViewApp): readonly string[] {
+  if (typeof manifest !== "object" || manifest === null || Array.isArray(manifest)) return ['The view\'s manifest is one JSON object: { "name", "attach", "cardinality", … }.'];
+  return FRAME_VIEW_OPTIONS.flatMap((option) => option.wrong(manifest as FrameViewManifest, app));
+}
+
+/** What a manifest says that is no option of a frame view's, so nothing reads it. */
+export function unknownFrameOptions(manifest: unknown): readonly string[] {
+  return typeof manifest === "object" && manifest !== null ? Object.keys(manifest).filter((key) => !FRAME_VIEW_OPTIONS.some((option) => option.name === key)) : [];
 }
 
 /**

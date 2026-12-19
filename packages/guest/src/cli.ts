@@ -4,7 +4,8 @@ import { Store, type AnySchema, type Principal } from "@graview/core";
 import { loadApp } from "@graview/core/cli";
 import { readSnapshot } from "@graview/core/snapshot";
 import type { FrameViewManifest, WorkerViewManifest } from "./host/manifest.js";
-import { frameViewCheck } from "./frame-check.js";
+import { frameCheckText, frameViewCheck } from "./frame-check.js";
+import { PUSH_USAGE, pushView } from "./push.js";
 import { HEADLESS_THEME, runWorkerViewHeadless } from "./headless/index.js";
 import { nodeIsolate } from "./headless/node.js";
 import { plainNode } from "./host/session.js";
@@ -72,7 +73,7 @@ export const VIEW_USAGE = `  graview view check <view.js> --app <app> --manifest
       a frame view's page is not run: its manifest is judged as a host
       judges it, and each face the app lends its views by family alone is
       warned of, since a frame is handed only a face's file
-`;
+${PUSH_USAGE}`;
 
 function flag(argv: readonly string[], name: string): string | undefined {
   const at = argv.indexOf(name);
@@ -81,10 +82,14 @@ function flag(argv: readonly string[], name: string): string | undefined {
 
 const readJson = (file: string): unknown => JSON.parse(readFileSync(resolve(process.cwd(), file), "utf8"));
 
+/** The whole check of a frame view, for a host that keeps one pushed to it: what `graview` hands `serve` and `preview` (`@graview/ship`'s `FrameViewDoor.check`). */
+export { frameViewCheck } from "./frame-check.js";
+
 export async function view(argv: readonly string[]): Promise<number> {
   const [command, file] = argv;
+  if (command === "push" && argv.length > 1 && !argv.includes("--help")) return pushView(argv.slice(1));
   if (command !== "check" || !file || file.startsWith("--")) {
-    process.stdout.write(`graview view — a worker view, run where it can reach nothing\n\n${VIEW_USAGE}`);
+    process.stdout.write(`graview view — a view of your own, checked where it can reach nothing and put on an app\n\n${VIEW_USAGE}`);
     return command === undefined || command === "help" || command === "--help" ? 0 : 1;
   }
   const appAt = flag(argv, "--app");
@@ -123,7 +128,7 @@ export async function view(argv: readonly string[]): Promise<number> {
   if (/\.html?$/i.test(file)) {
     const said = frameViewCheck(readJson(manifestAt) as FrameViewManifest, store, app.brand?.views?.fonts);
     if (argv.includes("--json")) process.stdout.write(`${JSON.stringify(said, null, 2)}\n`);
-    else process.stdout.write(`${file} is a frame view's page: its manifest is judged, and it is not run here.\n${said.problems.map((one) => `  ERROR ${one}\n`).join("")}${said.warnings.map((one) => `  warn  ${one.message}\n        fix: ${one.fix}\n`).join("")}`);
+    else process.stdout.write(`${file} is a frame view's page: its manifest is judged, and it is not run here.\n${frameCheckText(said)}`);
     return said.problems.length === 0 ? 0 : 1;
   }
   const manifest = readJson(manifestAt) as WorkerViewManifest;

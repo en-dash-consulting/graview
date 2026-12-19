@@ -1,5 +1,5 @@
 {
-  "at": "2026-10-23T04:54:54.813Z",
+  "at": "2026-12-19T08:08:08.383Z",
   "engine": "chromium",
   "document": "packages/core/tests/document/fixtures/org.gdd.json",
   "seed": "packages/core/tests/document/fixtures/org.seed.json",
@@ -17,12 +17,12 @@
     "theSceneDrawsTheGraphAtTheOverviewsAddress": {
       "first": {
         "sceneOn": true,
-        "districts": 319,
+        "districts": 325,
         "path": "/places/overview"
       },
       "again": {
         "sceneOn": true,
-        "districts": 319,
+        "districts": 325,
         "path": "/places/overview"
       },
       "ok": true
@@ -35,7 +35,7 @@
     },
     "shotsWritesAPngForEachNamedPlace": {
       "status": 0,
-      "said": "graview shots: 3 pictures of En Dash Org in /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-shots-hKHGG0",
+      "said": "graview shots: 3 pictures of En Dash Org in /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-shots-S8yOLw",
       "pngs": [
         true,
         true,
@@ -50,7 +50,7 @@
     },
     "aFullPagePictureOfALongPlaceShowsTheWholePlace": {
       "status": 0,
-      "said": "graview shots: 1 picture of Threat Watch in /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-shots-hKHGG0/long",
+      "said": "graview shots: 1 picture of Threat Watch in /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-shots-S8yOLw/long",
       "picture": {
         "width": 1280,
         "height": 1408,
@@ -60,7 +60,7 @@
     },
     "shotsPicturesAnAppInCodeAndItsDraftByTitle": {
       "status": 0,
-      "said": "graview shots: 2 pictures of Survey in /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-shots-hKHGG0/in-code",
+      "said": "graview shots: 2 pictures of Survey in /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-shots-S8yOLw/in-code",
       "pngs": [
         true,
         true
@@ -69,7 +69,7 @@
     },
     "aLensPlacesPictureShowsTheLensContent": {
       "status": 0,
-      "said": "graview shots: 2 pictures of Threat Watch in /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-shots-hKHGG0/lens",
+      "said": "graview shots: 2 pictures of Threat Watch in /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-shots-S8yOLw/lens",
       "pictures": {
         "what-to-do": {
           "written": true,
@@ -135,16 +135,16 @@
       },
       "authors": [
         {
-          "kind": "human",
-          "id": "form:cdf9cdd5-a6e0-4ea5-9885-51c1729b942a",
+          "kind": "visitor",
+          "id": "form:53d9dab2-a939-4e2c-9912-c3d1f91a5a1c",
           "roles": [
             "visitor"
           ],
           "name": "a visitor via the RSVP form"
         },
         {
-          "kind": "human",
-          "id": "form:0de0a1bd-53f5-402e-ad0c-5e25e527ecc8",
+          "kind": "visitor",
+          "id": "form:634be205-ffb9-4c56-a973-aa855f2bb32b",
           "roles": [
             "visitor"
           ],
@@ -168,9 +168,520 @@
         "Unpublished table"
       ],
       "servedThrough": {
-        "before": 0,
-        "after": 3
+        "before": "s0",
+        "after": "s3"
       },
+      "ok": true
+    },
+    "anOpeningScreenCoversThePageUntilItsPlaceHasDrawn": {
+      "styles": {
+        "shader": {
+          "inFirstHtml": true,
+          "atStart": true,
+          "failed": null,
+          "title": "En Dash Org",
+          "gone": true,
+          "ok": true
+        },
+        "ascii": {
+          "inFirstHtml": true,
+          "atStart": true,
+          "failed": null,
+          "title": "En Dash Org",
+          "gone": true,
+          "ok": true
+        }
+      },
+      "ok": true
+    },
+    "shotsPicturesTheOpeningScreenSettledLightAndDark": {
+      "status": 0,
+      "said": "graview shots: 4 pictures of En Dash Org in /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-opening-E7UKz2/shots",
+      "pngs": {
+        "opening-screen-light-1280": true,
+        "opening-screen-dark-1280": true,
+        "opening-screen-reduced-motion-light-1280": true,
+        "opening-screen-reduced-motion-dark-1280": true
+      },
+      "differ": true,
+      "onlyTheScreen": true,
+      "refused": {
+        "status": 2,
+        "said": "graview shots: En Dash Org has no opening screen to photograph: its document's brand says no splash."
+      },
+      "ok": true
+    },
+    "aDarkAppOpensThroughADarkSplashOnALightDevice": {
+      "device": "light",
+      "scheme": "dark",
+      "ground": "rgb(10, 15, 31)",
+      "ink": "rgb(232, 236, 245)",
+      "groundLightness": 0.05918509803921568,
+      "inkLightness": 0.9247035294117646,
+      "app": "dark",
+      "ok": true
+    },
+    "theHeadOffersHomeScreenIcons": {
+      "icons": [
+        {
+          "rel": "icon",
+          "type": "image/svg+xml",
+          "href": "/icon.svg"
+        }
+      ],
+      "iconsAnswered": [
+        {
+          "href": "/icon.svg",
+          "status": 200,
+          "type": "image/svg+xml",
+          "said": "image/svg+xml"
+        }
+      ],
+      "manifestHref": "/manifest.webmanifest",
+      "manifestType": "application/manifest+json",
+      "manifest": {
+        "name": "En Dash Org",
+        "short_name": "En Dash Org",
+        "icons": [
+          {
+            "src": "/icon.svg",
+            "type": "image/svg+xml",
+            "sizes": "any"
+          }
+        ],
+        "theme_color": "#0a0f1f",
+        "background_color": "#0a0f1f",
+        "display": "standalone",
+        "start_url": "/",
+        "scope": "/"
+      },
+      "manifestIcons": [
+        {
+          "href": "/icon.svg",
+          "status": 200,
+          "type": "image/svg+xml",
+          "said": "image/svg+xml"
+        }
+      ],
+      "themeColors": [
+        {
+          "content": "#0a0f1f",
+          "media": null,
+          "lightness": 0.05918509803921568
+        }
+      ],
+      "ok": true
+    },
+    "theOpeningScreenIsAStatusAxeFindsNothingOn": {
+      "styles": {
+        "plain": {
+          "role": "status",
+          "found": [],
+          "ok": true
+        },
+        "editorial": {
+          "role": "status",
+          "found": [],
+          "ok": true
+        },
+        "shader": {
+          "role": "status",
+          "found": [],
+          "ok": true
+        },
+        "ascii": {
+          "role": "status",
+          "found": [],
+          "ok": true
+        }
+      },
+      "ok": true
+    },
+    "lightThroughWaterDrawsMovesAndStandsStillForLessMotion": {
+      "moving": {
+        "webgl": true,
+        "stays": true,
+        "moves": true
+      },
+      "still": {
+        "webgl": true,
+        "stays": true,
+        "moves": false
+      },
+      "ok": true
+    },
+    "aFirstHomeSaysNoCountOfNothingAt390And1280": {
+      "seen": {
+        "0 at 390": null,
+        "0 at 1280": null,
+        "1 at 390": null,
+        "1 at 1280": null,
+        "2 at 390": null,
+        "2 at 1280": null,
+        "3 at 390": null,
+        "3 at 1280": null
+      },
+      "ok": true
+    },
+    "aFirstHomeStandsNoSectionWithNothingInIt": {
+      "seen": {
+        "0 at 390": {
+          "nothingSaid": null,
+          "empty": [],
+          "sections": []
+        },
+        "0 at 1280": {
+          "nothingSaid": null,
+          "empty": [],
+          "sections": []
+        },
+        "1 at 390": {
+          "nothingSaid": null,
+          "empty": [],
+          "sections": [
+            {
+              "title": "Tools",
+              "rows": 1
+            }
+          ]
+        },
+        "1 at 1280": {
+          "nothingSaid": null,
+          "empty": [],
+          "sections": [
+            {
+              "title": "Tools",
+              "rows": 1
+            }
+          ]
+        },
+        "2 at 390": {
+          "nothingSaid": null,
+          "empty": [],
+          "sections": [
+            {
+              "title": "Skills",
+              "rows": 1
+            },
+            {
+              "title": "Tools",
+              "rows": 1
+            }
+          ]
+        },
+        "2 at 1280": {
+          "nothingSaid": null,
+          "empty": [],
+          "sections": [
+            {
+              "title": "Skills",
+              "rows": 1
+            },
+            {
+              "title": "Tools",
+              "rows": 1
+            }
+          ]
+        },
+        "3 at 390": {
+          "nothingSaid": null,
+          "empty": [],
+          "sections": [
+            {
+              "title": "Which designs are waiting for review?",
+              "rows": 1
+            },
+            {
+              "title": "Designs",
+              "rows": 1
+            },
+            {
+              "title": "Skills",
+              "rows": 1
+            },
+            {
+              "title": "Tools",
+              "rows": 1
+            }
+          ]
+        },
+        "3 at 1280": {
+          "nothingSaid": null,
+          "empty": [],
+          "sections": [
+            {
+              "title": "Which designs are waiting for review?",
+              "rows": 1
+            },
+            {
+              "title": "Designs",
+              "rows": 1
+            },
+            {
+              "title": "Skills",
+              "rows": 1
+            },
+            {
+              "title": "Tools",
+              "rows": 1
+            }
+          ]
+        }
+      },
+      "ok": true
+    },
+    "anEmptyAppIsToldWhatToAddFirst": {
+      "seen": [
+        {
+          "heading": "Nothing here yet.",
+          "begins": true,
+          "built": []
+        },
+        {
+          "heading": "Nothing here yet.",
+          "begins": true,
+          "built": []
+        }
+      ],
+      "ok": true
+    },
+    "aFirstHomeLeadsWithItsJobOnceARecordWaits": {
+      "headings": {
+        "0 at 390": "Nothing here yet.",
+        "0 at 1280": "Nothing here yet.",
+        "1 at 390": "One tool.",
+        "1 at 1280": "One tool.",
+        "2 at 390": "One skill and one tool.",
+        "2 at 1280": "One skill and one tool.",
+        "3 at 390": "Which designs are waiting for review?",
+        "3 at 1280": "Which designs are waiting for review?"
+      },
+      "ok": true
+    },
+    "aBuiltInHomeWithOneToThreeRecordsSaysNoNoneYetAndNoEmptyJob": {
+      "seen": {
+        "0 at 390": {
+          "heading": "Nothing here yet.",
+          "chips": [],
+          "quietJobs": 0,
+          "emptyJobs": 0,
+          "emptyPictures": 0,
+          "zeroCount": null,
+          "nothingSaid": null
+        },
+        "0 at 1280": {
+          "heading": "Nothing here yet.",
+          "chips": [],
+          "quietJobs": 0,
+          "emptyJobs": 0,
+          "emptyPictures": 0,
+          "zeroCount": null,
+          "nothingSaid": null
+        },
+        "1 at 390": {
+          "heading": "1 tool.",
+          "chips": [
+            "Tools 1"
+          ],
+          "quietJobs": 0,
+          "emptyJobs": 0,
+          "emptyPictures": 0,
+          "zeroCount": null,
+          "nothingSaid": null
+        },
+        "1 at 1280": {
+          "heading": "1 tool.",
+          "chips": [
+            "Tools 1"
+          ],
+          "quietJobs": 0,
+          "emptyJobs": 0,
+          "emptyPictures": 0,
+          "zeroCount": null,
+          "nothingSaid": null
+        },
+        "2 at 390": {
+          "heading": "1 skill and 1 tool.",
+          "chips": [
+            "Skills 1",
+            "Tools 1"
+          ],
+          "quietJobs": 0,
+          "emptyJobs": 0,
+          "emptyPictures": 0,
+          "zeroCount": null,
+          "nothingSaid": null
+        },
+        "2 at 1280": {
+          "heading": "1 skill and 1 tool.",
+          "chips": [
+            "Skills 1",
+            "Tools 1"
+          ],
+          "quietJobs": 0,
+          "emptyJobs": 0,
+          "emptyPictures": 0,
+          "zeroCount": null,
+          "nothingSaid": null
+        },
+        "3 at 390": {
+          "heading": "Which designs are waiting for review?",
+          "chips": [
+            "Skills 1",
+            "Designs 1",
+            "Tools 1"
+          ],
+          "quietJobs": 0,
+          "emptyJobs": 0,
+          "emptyPictures": 0,
+          "zeroCount": null,
+          "nothingSaid": null
+        },
+        "3 at 1280": {
+          "heading": "Which designs are waiting for review?",
+          "chips": [
+            "Skills 1",
+            "Designs 1",
+            "Tools 1"
+          ],
+          "quietJobs": 0,
+          "emptyJobs": 0,
+          "emptyPictures": 0,
+          "zeroCount": null,
+          "nothingSaid": null
+        },
+        "4 at 390": {
+          "heading": "Which designs are waiting for review?",
+          "chips": [
+            "Skills 1",
+            "Designs 1",
+            "Tools 2"
+          ],
+          "quietJobs": 1,
+          "emptyJobs": 0,
+          "emptyPictures": 0,
+          "zeroCount": null,
+          "nothingSaid": "No designs right now"
+        },
+        "4 at 1280": {
+          "heading": "Which designs are waiting for review?",
+          "chips": [
+            "Skills 1",
+            "Designs 1",
+            "Tools 2"
+          ],
+          "quietJobs": 1,
+          "emptyJobs": 0,
+          "emptyPictures": 0,
+          "zeroCount": null,
+          "nothingSaid": "No designs right now"
+        }
+      },
+      "ok": true
+    },
+    "aBuiltInHomePastAFewRecordsSaysItsQuietJob": {
+      "seen": [
+        {
+          "heading": "Which designs are waiting for review?",
+          "quietLines": [
+            "Which designs have shipped? No designs right now."
+          ],
+          "jobsSection": true,
+          "chips": [
+            "Skills 1",
+            "Designs 1",
+            "Tools 2"
+          ]
+        },
+        {
+          "heading": "Which designs are waiting for review?",
+          "quietLines": [
+            "Which designs have shipped? No designs right now."
+          ],
+          "jobsSection": true,
+          "chips": [
+            "Skills 1",
+            "Designs 1",
+            "Tools 2"
+          ]
+        }
+      ],
+      "ok": true
+    },
+    "aKindItsHostKeepsIsReadAsTheSeatOnAnOpenPage": {
+      "shown": true,
+      "othersShown": false,
+      "ok": true
+    },
+    "aChangeAtTheHostReachesTheOpenPageWithoutAReload": {
+      "arrived": true,
+      "told": true,
+      "toldMs": 5,
+      "notLoadedAgain": true,
+      "ok": true
+    },
+    "aHostActPressedOnThePageIsAskedOnceAndKeepsNoRecord": {
+      "renamed": true,
+      "actsAsked": 1,
+      "hostActed": [
+        "Renamed to Books"
+      ],
+      "stored": 0,
+      "ok": true
+    },
+    "aHostThatDoesNotAnswerIsSaidInALineAndTheRestStays": {
+      "line": "Couldn't reach the host for your apps.",
+      "keptShown": true,
+      "ok": true
+    },
+    "aPinLinksOnlyAnAppItsSeatIsServedAndReadsItFromItsOwnWindow": {
+      "othersRefused": true,
+      "linked": true,
+      "named": true,
+      "othersNamed": false,
+      "goneFromTheLink": true,
+      "keptOnlyTheId": true,
+      "ok": true
+    },
+    "aPushThatFailsItsCheckSendsNothing": {
+      "status": 1,
+      "said": "<folder>/front.html was not sent: its manifest will not do.\n  ERROR The view reads \"castle\", which is no kind of this app.",
+      "ok": true
+    },
+    "aPushedFrameOf450KBIsTheHomeEdgeToEdge": {
+      "bytes": 450000,
+      "status": 0,
+      "said": "\"front\" was added on En Dash Org, drawing its home: 439.5 KB of the 2.00 MB the host takes (21%).\nAn open page shows it once it is loaded again. It is kept in memory, and gone when the preview stops.\nLook at it: http://localhost:5910",
+      "widths": {
+        "390": {
+          "drawn": true,
+          "box": {
+            "left": 0,
+            "width": 390,
+            "height": 600,
+            "top": 48,
+            "window": 390
+          },
+          "ok": true
+        },
+        "1440": {
+          "drawn": true,
+          "box": {
+            "left": 0,
+            "width": 1440,
+            "height": 600,
+            "top": 48,
+            "window": 1440
+          },
+          "ok": true
+        }
+      },
+      "ok": true
+    },
+    "aPushedFrameOpenedAloneReachesNothingOfTheStore": {
+      "origin": "null",
+      "cookie": "refused",
+      "store": "refused",
       "ok": true
     },
     "noPageThrew": {
@@ -179,11 +690,63 @@
     }
   },
   "said": [
-    "graview preview: En Dash Org on http://127.0.0.1:5810",
-    "  Pages: http://127.0.0.1:5810/   the scene: http://127.0.0.1:5810/places/overview",
+    "graview preview: En Dash Org on http://127.0.0.1:5910",
+    "  Pages: http://127.0.0.1:5910/?graview_key=<key>   the scene: http://127.0.0.1:5910/places/overview?graview_key=<key>",
     "  data: in memory, gone when the preview stops",
     "  sits as You",
     "  53 nodes. Ctrl-C stops it."
   ],
-  "passed": true
+  "passed": true,
+  "timing": {
+    "wall": 55,
+    "cpu": 33.6,
+    "serverStartup": 0,
+    "servers": [],
+    "beforeFirstBrowser": 762,
+    "browsers": 1,
+    "browserLaunch": 104,
+    "fixedWaits": 20400,
+    "fixedWaitCount": 32,
+    "fixedWaitSites": [
+      {
+        "at": "verify-preview.mjs:817",
+        "ms": 10800,
+        "count": 18
+      },
+      {
+        "at": "verify-preview.mjs:124",
+        "ms": 4800,
+        "count": 6
+      },
+      {
+        "at": "verify-preview.mjs:740",
+        "ms": 1400,
+        "count": 2
+      },
+      {
+        "at": "verify-preview.mjs:744",
+        "ms": 1400,
+        "count": 2
+      },
+      {
+        "at": "verify-preview.mjs:160",
+        "ms": 800,
+        "count": 1
+      },
+      {
+        "at": "verify-preview.mjs:369",
+        "ms": 600,
+        "count": 2
+      },
+      {
+        "at": "verify-preview.mjs:635",
+        "ms": 600,
+        "count": 1
+      }
+    ],
+    "settledWaits": 0,
+    "settledWaitCount": 0,
+    "settledWaitSites": [],
+    "worker": 0
+  }
 }

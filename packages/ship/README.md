@@ -137,6 +137,7 @@ answer is as the asking seat may see and do, and every refusal is `{ error, said
 | GET | `/api/apps/{app}/acts` | the acts the seat may run, each with its arguments as JSON Schema, without one its sight never shows it |
 | GET | `/api/apps/{app}/records` | records by `kind`, words (`text`, as the Find box reads them) and exact values (`where`, JSON), `limit` (up to 200) and `offset`; `total`, and `next` while there are more |
 | POST | `/api/apps/{app}/acts/{act}` | `{ args }`: the act run as the seat, through the wire as a page's call is; the records it touched, or the refusal's sentence |
+| POST | `/api/apps/{app}/views` | a frame view pushed whole (`graview view push`): a multipart form of `html` (the page's file) and `manifest` (its JSON), kept under the manifest's name; `?check=1` keeps nothing. 200 `{ ok, app, view, replaced, bytes, max }`, 422 with `findings`, 413 with `max`; `{app}` is its id or its address |
 | POST | `/api/hooks` | `{ app, url, events }`: a webhook of the seat's own, 201 with its `secret` shown this once; `events` of `HOOK_EVENTS` (`message.created`, `record.created`, `record.changed`); 409 `too_many_here` past `HOOKS_PER_APP` (10) on one app |
 | GET | `/api/hooks`, `/api/hooks/{id}` | the seat's own hooks, never their secrets |
 | DELETE | `/api/hooks/{id}` | 204, or 404 for one that is not the seat's |
@@ -148,6 +149,16 @@ fields it changed and what they held `before`. A delivery is a POST carrying
 (`signatureOf`, keyed with the hook's secret); one not answered 2xx is tried again after 1,
 5 and 30 seconds. On `graview serve` the key it printed is also taken as
 `Authorization: Bearer <key>`, which is how a client that sends one token carries it.
+
+The views route is answered where the host hands `hostApi({ frameViews: { store, check, max? } })`:
+a store (`memoryFrameViews()`, or `fileFrameViews(folder)`) and the check, `frameViewCheck` from
+`@graview/guest/cli`. A view is taken only from a seat that may hide and delete one
+(`mayTidyViews`, else whoever keeps the app), at most `FRAME_VIEW_MAX_BYTES` (2 MB) unless `max`
+says otherwise, and only when the check finds nothing wrong, whatever the client checked; it is
+refused to a page of another site. `graview serve` keeps them in `frame-views/` beside the data
+and draws none, being the store; `graview preview` keeps them there too (or in memory), draws
+each where its manifest attaches it, and serves its page under `FRAME_VIEW_HEADERS`: sandboxed
+by its own answer, with no network.
 
 ## Notify me
 

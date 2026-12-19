@@ -107,8 +107,17 @@ async function whole() {
     opening.searchParams.delete("graview-host-top");
     history.replaceState(history.state, "", `${opening.pathname}${opening.search}${opening.hash}`);
   }
+  /*
+   * THE FRAME VIEWS PUSHED HERE (`graview view push`, HQ
+   * feature:f-frame-view-delivered-whole): each registered where its
+   * manifest attaches it, its page at the address the server gave; what
+   * draws a frame is fetched only when there is one.
+   */
+  const frames = handed.frameViews ?? [];
+  const { registerFrameView } = frames.length > 0 ? await import("@graview/guest/host") : {};
   handle = mount(root, {
     app,
+    ...(frames.length > 0 ? { views: (_schema, registry) => frames.reduce((views, { manifest, url }) => registerFrameView(views, { manifest, url }), registry) } : {}),
     remote,
     principal,
     studio: false,

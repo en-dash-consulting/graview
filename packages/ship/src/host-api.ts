@@ -1,7 +1,8 @@
-import { askedArguments, isAiRoomAct, isArchived, labelOf, seatKeyOf, roomsOfferedIn, roomsOpenToPrincipal, type AnyMutationDefinition, type AnySchema, type GraviewApp, type MutationCall, type Operation, type Principal, type Store } from "@graview/core";
+import { askedArguments, isAiRoomAct, isArchived, labelOf, seatKeyOf, roomsOfferedIn, roomsOpenToPrincipal, type AnyMutationDefinition, type AnySchema, type GraviewApp, type KeptViews, type MutationCall, type Operation, type Principal, type Store } from "@graview/core";
 import { argumentsNeverShown, mutationToolSchema, type JsonSchema } from "@graview/core/json-schema";
 import { isFrameworkActName, isFrameworkRoom, MESSAGE_KIND } from "@graview/core/rooms";
 import { search } from "@graview/core/search";
+import { answerFrameView, type FrameViewDoor } from "./frame-views.js";
 
 /**
  * THE HOST API (Graview HQ feature:f-n8n-node): the plain HTTP an
@@ -16,6 +17,7 @@ import { search } from "@graview/core/search";
  *   GET    /api/apps/{app}/acts             the acts this seat may run, each with its arguments' schema
  *   GET    /api/apps/{app}/records          records by kind, words (text) and exact values (where)
  *   POST   /api/apps/{app}/acts/{act}       { args } → the act, run as this seat
+ *   POST   /api/apps/{app}/views            a frame view's page and manifest (multipart: html, manifest) → kept under its name; ?check=1 keeps nothing
  *   POST   /api/hooks                       { app, url, events } → 201, with the secret shown once
  *   GET    /api/hooks, /api/hooks/{id}      this seat's hooks
  *   DELETE /api/hooks/{id}                  204
@@ -73,6 +75,8 @@ export function memoryHooks(): HookStore {
 }
 
 export interface HostApiOptions {
+  /** Where frame views are pushed (`graview view push`), and their check. Unsaid, the route is not answered. */
+  readonly frameViews?: FrameViewDoor;
   /** Where hooks are kept. Memory unless said. */
   readonly hooks?: HookStore;
   /** How a delivery is sent: `fetch` unless said (a test hands its own). */
@@ -91,6 +95,10 @@ export interface HostApiContext {
   readonly seenFor: (seat: Principal) => Store<AnySchema>;
   /** Ops as a seat may see them, withheld in place. */
   readonly shown: (seat: Principal, ops: readonly Operation[]) => readonly Operation[];
+  /** Whether a seat may add a view: as who may hide and delete one is judged (`HandlerOptions.mayTidyViews`). Nobody may, unsaid. */
+  readonly mayAddViews?: (seat: Principal) => boolean;
+  /** The views the place menu tidies. */
+  readonly views?: KeptViews;
   /** Run calls as a seat, through the wire, as a page's would be: judged, limited, made durable. */
   readonly post: (seat: Principal, body: string) => Promise<{ readonly status: number; readonly body: Readonly<Record<string, unknown>> }>;
 }
@@ -351,7 +359,8 @@ export function hostApi(options: HostApiOptions = {}): HostApi {
 
       if (parts[0] === "apps") {
         if (parts.length === 1 && method === "GET") return json(200, { apps: [app] });
-        if (parts[1] !== app.id) return refuse(404, "not_found", `This host serves one app, ${app.id}; there is no app ${parts[1] ?? ""} here.`);
+        // By its id, or its address: the one it declares, or where this host answers.
+        if (parts[1] !== app.id && parts[1] !== context.app.address && parts[1]?.replace(/\/$/, "") !== app.url) return refuse(404, "not_found", `This host serves one app, ${app.id}; there is no app ${parts[1] ?? ""} here.`);
         if (parts.length === 2 && method === "GET") return json(200, app);
         const seen = context.seenFor(asking);
         if (parts[2] === "acts" && parts.length === 3 && method === "GET") return json(200, { app, acts: actsFor(context.store, asking) });
@@ -372,6 +381,10 @@ export function hostApi(options: HostApiOptions = {}): HostApi {
           const limit = number("limit");
           const offset = number("offset");
           return json(200, { app, ...findRecords(seen, asking, { ...(kind ? { kind } : {}), ...(text ? { text } : {}), ...(where ? { where } : {}), ...(limit !== undefined && Number.isFinite(limit) ? { limit } : {}), ...(offset !== undefined && Number.isFinite(offset) ? { offset } : {}) }) });
+        }
+        if (parts[2] === "views" && parts.length === 3 && options.frameViews) {
+          if (method !== "POST") return refuse(405, "invalid_request", `${method} is not answered at ${url.pathname}: a view is pushed with POST.`);
+          return answerFrameView(request, options.frameViews, { app: context.app, store: context.store, named: app, may: context.mayAddViews?.(asking) === true, ...(context.views ? { views: context.views } : {}) });
         }
         if (parts[2] === "acts" && parts.length === 4 && method === "POST") {
           const act = parts[3]!;

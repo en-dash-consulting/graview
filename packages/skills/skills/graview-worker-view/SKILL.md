@@ -136,6 +136,8 @@ views: (schema, registry) => registerWorkerView(registry, { manifest, worker: { 
 A view with `attach: "home"` is the home's own view, the page the app
 opens on. The home, code fetched when first drawn, and what a definition
 opens to a view (origins, assets, faces, limits) are `examples/host.md`.
+A whole HTML page (a frame view) is put on an app with `graview view push`,
+never typed: `graview-embed/examples/frame-view.md`.
 
 ## Then find out whether it worked
 

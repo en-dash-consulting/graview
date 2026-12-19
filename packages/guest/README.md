@@ -111,6 +111,16 @@ package's offers, and an offer the viewer may not see is in none of it.
 Drawn as the home (`views.home`), a guest is drawn over nothing and sees
 what it reads: it is the routed home's body, the page the app opens on (FR-136).
 
+A finished page is put on an app whole with `graview view push page.html
+--app <address> --manifest manifest.json`: its manifest is checked first
+and nothing is sent when that fails, then the file goes to the app's host
+(`POST /api/apps/{app}/views`), which checks it again and keeps it under
+its name. The token is `GRAVIEW_TOKEN`'s or stdin's. What a manifest may
+say is one list, `FRAME_VIEW_OPTIONS` on `@graview/guest/host/views`: each
+option's name, title, what it does, what it takes, and what is wrong with
+it, which `checkFrameView` reads in order and a host's settings form can
+draw itself from.
+
 A relation to another app's kind among the edges it reads (`"to":
 ["@nick/org/person"]`) hands each record it links as the page's reader
 says it for the viewer (`linkedReads`, passed by `guestView` and

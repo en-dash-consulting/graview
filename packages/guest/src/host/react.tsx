@@ -407,6 +407,7 @@ export function registerFrameView<S extends AnySchema>(views: ReactViewRegistry<
     ...(manifest.heading !== undefined ? { heading: manifest.heading } : {}),
     ...(manifest.create !== undefined ? { create: manifest.create } : {}),
     ...(manifest.present === true ? { present: true as const } : {}),
+    ...(manifest.pictures !== undefined ? { pictures: manifest.pictures } : {}),
   }) as unknown as ViewComponent<S>;
   if (manifest.attach === "home") {
     if (!views.home) throw new Error(`The frame view "${manifest.name}" is the home's body: this registry draws no home.`);
