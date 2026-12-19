@@ -1,12 +1,12 @@
 import { bindSchema, createMemoryAdapter, createSchema, defineApp, defineNode, memoryViews, type KeptViews, type Principal } from "@graview/core";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { frameViewCheck } from "../../../guest/src/frame-check.js";
 import { boundSaid } from "../../src/seat-headers.js";
-import { drawnFrameViews, fileFrameViews, FRAME_VIEW_HEADERS, followRemovals, hostApi, memoryFrameViews, removedFrameViews, SEAT_HEADERS, serveStore, type FrameViewDoor, type ServedStore } from "../../src/index.js";
+import { drawnFrameViews, fileFrameViews, fileViews, FRAME_VIEW_HEADERS, followRemovals, hostApi, memoryFrameViews, SEAT_HEADERS, serveStore, type FrameViewDoor, type ServedStore } from "../../src/index.js";
 
 /**
  * A FRAME VIEW PUSHED TO A SERVED APP (HQ
@@ -35,9 +35,9 @@ afterEach(async () => {
   dir = undefined;
 });
 
-async function serve(door: Partial<FrameViewDoor> = {}, views: KeptViews = memoryViews()) {
+async function serve(door: Partial<FrameViewDoor> = {}, views: KeptViews = memoryViews(), more: { maxBodyBytes?: number; mayTidyViews?: () => { views: boolean; declared: boolean } } = {}) {
   const frames: FrameViewDoor = { store: memoryFrameViews(), check: (manifest, store, fonts) => frameViewCheck(manifest as never, store, fonts), ...door };
-  served = await serveStore({ app, adapter: createMemoryAdapter(), trustSeatHeaders: true, host: "127.0.0.1", port: 0, views, hostApi: hostApi({ frameViews: frames }) });
+  served = await serveStore({ app, adapter: createMemoryAdapter(), trustSeatHeaders: true, host: "127.0.0.1", port: 0, views, ...more, hostApi: hostApi({ frameViews: frames }) });
   return frames;
 }
 async function push(seat: Principal | undefined, manifest: unknown, html: string | Uint8Array = PAGE, { query = "", headers = {} as Record<string, string>, to = "homes" } = {}) {
@@ -73,6 +73,11 @@ describe("a frame view pushed to a served app", () => {
     expect((await push(owner, FRONT, PAGE, { headers: { [SEAT_HEADERS.within]: boundSaid(guest as never) } })).status).toBe(403);
     expect(store.list()).toEqual([]);
     expect((await push(owner, FRONT)).status).toBe(200);
+    // Nor where the host lets every seat tidy them.
+    await served!.close({ grace: 10 });
+    await serve({}, memoryViews(), { mayTidyViews: () => ({ views: true, declared: true }) });
+    expect((await push(guest, FRONT)).status).toBe(200);
+    expect((await push(owner, FRONT, PAGE, { headers: { [SEAT_HEADERS.within]: boundSaid(guest as never) } })).status).toBe(403);
   });
 
   it("is refused from another site's page, whose browser would carry its reader's cookies", async () => {
@@ -93,12 +98,24 @@ describe("a frame view pushed to a served app", () => {
     expect((await push(owner, FRONT, "x".repeat(1000))).status).toBe(200);
   });
 
+  it("is refused by what it says it weighs before any of it is read, and told the cap by a server that reads no body so large", async () => {
+    const { store } = await serve({ max: 1000 });
+    let read = false;
+    const body = new ReadableStream({ pull: (stream) => { read = true; stream.close(); } }, { highWaterMark: 0 });
+    const said = await served!.handle(new Request("http://localhost/api/apps/homes/views", { method: "POST", headers: { ...as(owner), "content-type": "multipart/form-data; boundary=x", "content-length": "5000000" }, body, duplex: "half" } as RequestInit));
+    expect([said.status, read]).toEqual([413, false]);
+    await served!.close({ grace: 10 });
+    await serve({ store, max: 1000 }, memoryViews(), { maxBodyBytes: 2000 });
+    expect(await push(owner, FRONT, "x".repeat(3000))).toMatchObject({ status: 413, body: { error: "too_large", max: 1000 } });
+    expect(store.list()).toEqual([]);
+  });
+
   it("is checked whole against the app served, whatever the client checked", async () => {
     const { store } = await serve();
     const refused = await push(owner, { ...FRONT, attach: "castle", roles: ["pilot"] });
     expect(refused.status).toBe(422);
     expect((refused.body["findings"] as { message: string }[]).map((one) => one.message).join(" ")).toMatch(/castle[\s\S]*pilot/);
-    for (const bad of ["{", "null", "5", { ...FRONT, name: "../../etc" }, { ...FRONT, reads: 5 }]) expect((await push(owner, bad)).status, JSON.stringify(bad)).toBeGreaterThanOrEqual(400);
+    for (const bad of ["{", "null", "5", { ...FRONT, name: "../../etc" }, { ...FRONT, reads: 5 }, { ...FRONT, name: { toString: 1 } }, { ...FRONT, attach: { toString: 1 }, cardinality: { toString: 1 }, flows: { toString: 1 }, heading: { toString: 1 } }]) expect((await push(owner, bad)).status, JSON.stringify(bad)).toSatisfy((status: number) => status >= 400 && status < 500);
     expect((await push(owner, FRONT, new Uint8Array([0xff, 0xfe, 0x00]))).status).toBe(400);
     expect((await push(owner, FRONT, "")).status).toBe(400);
     expect(store.list()).toEqual([]);
@@ -124,15 +141,38 @@ describe("a frame view pushed to a served app", () => {
     const step = followRemovals(store, views, () => now);
     await push(owner, FRONT);
     await views.remove("front", { title: "Front", kind: "house" });
-    expect(removedFrameViews(store).map((one) => one.name)).toEqual(["front"]);
+    expect(store.list().map((one) => one.removed?.name)).toEqual(["front"]);
     expect((await push(owner, FRONT)).body).toMatchObject({ replaced: false });
-    expect([views.current().removed, removedFrameViews(store)]).toEqual([[], []]);
+    expect([views.current().removed, store.list().map((one) => one.removed)]).toEqual([[], [undefined]]);
     await views.remove("front");
     await views.restore("front");
     expect(step().map((one) => one.removed)).toEqual([undefined]);
     await views.remove("front");
     now += 31 * 86_400_000;
     expect(step()).toEqual([]);
+  });
+
+  it("deleted under graview serve and restored under graview preview, or the other way round, is the same view to both", async () => {
+    dir = mkdtempSync(join(tmpdir(), "graview-frames-"));
+    const [folder, file] = [join(dir, "frame-views"), join(dir, "views.json")];
+    const lens = { name: "board", title: "Board", at: "2026-12-19T00:00:00Z", until: "2099-01-18T00:00:00Z", lens: { name: "board" } };
+    const store = fileFrameViews(folder);
+    store.put({ name: "front", manifest: FRONT, bytes: PAGE.length, at: "2026-12-19T00:00:00Z" }, PAGE);
+    writeFileSync(file, JSON.stringify({ hidden: [], removed: [lens] }));
+    const start = (lenses?: false) => {
+      const views = fileViews(file, { may: { views: true, declared: true }, ...(lenses === false ? { lenses } : {}) });
+      const frames = fileFrameViews(folder);
+      return { views, frames, step: followRemovals(frames, views) };
+    };
+    await start().views.remove("front");
+    const preview = start(false);
+    expect(preview.step().map((one) => one.removed?.name)).toEqual(["front"]);
+    await preview.views.restore("front");
+    expect(start().step().map((one) => one.removed)).toEqual([undefined]);
+    await start(false).views.remove("front");
+    expect(start().step().map((one) => one.removed?.name)).toEqual(["front"]);
+    // The lens deleted under serve is left as it was by a preview that follows none.
+    expect((JSON.parse(readFileSync(file, "utf8")) as { removed: { name: string }[] }).removed.map((one) => one.name)).toContain("board");
   });
 
   it("is drawn only while the app has what it attaches to, and its page is sandboxed by its own answer", async () => {

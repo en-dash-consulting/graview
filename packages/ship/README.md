@@ -158,7 +158,8 @@ says otherwise, and only when the check finds nothing wrong, whatever the client
 refused to a page of another site. `graview serve` keeps them in `frame-views/` beside the data
 and draws none, being the store; `graview preview` keeps them there too (or in memory), draws
 each where its manifest attaches it, and serves its page under `FRAME_VIEW_HEADERS`: sandboxed
-by its own answer, with no network.
+by its own answer, loading nothing from the network. A page that draws them says
+`FRAME_VIEWS_PAGE_POLICY` in its Content-Security-Policy, as the preview's does.
 
 ## Notify me
 

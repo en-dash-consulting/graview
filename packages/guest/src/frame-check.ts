@@ -34,7 +34,7 @@ const unread = (manifest: unknown): readonly FrameViewWarning[] =>
  * the manifest that is no option of a frame view's (`FRAME_VIEW_OPTIONS`).
  */
 export function frameViewCheck(manifest: FrameViewManifest, store: Parameters<typeof checkFrameView>[1], fonts: readonly unknown[] | undefined): FrameViewChecked {
-  const name = typeof manifest?.title === "string" && manifest.title.trim() !== "" ? manifest.title : String(manifest?.name);
+  const name = typeof manifest?.title === "string" && manifest.title.trim() !== "" ? manifest.title : typeof manifest?.name === "string" ? manifest.name : "the view";
   return {
     problems: checkFrameView(manifest, store),
     warnings: [

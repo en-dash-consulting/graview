@@ -18,8 +18,9 @@ import { frameCheckText, frameViewCheck, frameViewCheckAlone, type FrameViewChec
  *        authorization: Bearer <token>
  *        multipart form: html (the file), manifest (its JSON)
  *
- * The token is read from `GRAVIEW_TOKEN` or stdin, never from an argument a
- * shell would keep, and is written nowhere.
+ * The token is read from `GRAVIEW_TOKEN` or stdin, never from a flag a
+ * shell would keep, and is written nowhere. (The address `graview serve`
+ * printed carries that run's own key, good until it stops.)
  */
 export const PUSH_USAGE = `  graview view push <page.html> --app <address> --manifest <manifest.json>
                     [--declaration <app>] [--host <url>] [--token-stdin]
@@ -38,9 +39,10 @@ export const PUSH_USAGE = `  graview view push <page.html> --app <address> --man
       --host is where the host answers: GRAVIEW_HOST unless said, else
       https://graview.cloud for an app there. The token is GRAVIEW_TOKEN's,
       or read from stdin with --token-stdin; the address graview serve
-      printed carries its own. --as and --roles say who you are to graview
-      serve, as the n8n node does. --check asks the host to check it and
-      keep nothing.
+      printed carries its own, and a server on this machine is sent
+      GRAVIEW_TOKEN only where GRAVIEW_HOST names it. --as and --roles say
+      who you are to graview serve, as the n8n node does. --check asks the
+      host to check it and keep nothing.
 `;
 
 /** Where Graview Cloud's host API answers, whatever address an app there has. */
@@ -99,9 +101,14 @@ export function pushTarget(address: string, host: string | undefined, envHost: s
   const at = host ?? own ?? (envHost || undefined) ?? cloud;
   const base = urlOf(at);
   if (!base) throw new Stop(`The host is an http or https address, such as ${CLOUD}.`);
-  const key = url?.searchParams.get("graview_key") ?? undefined;
+  // A run's key is for the server that printed it, and no other.
+  const key = (base.origin === url?.origin && url.searchParams.get("graview_key")) || undefined;
   const path = `${base.origin}${base.pathname.replace(/\/+$/, "")}`;
-  if (url && url.pathname === "/") return { base: path, ...(key ? { key } : {}) };
+  if (url && url.pathname === "/") {
+    // Only a server's own address may leave the app out: any other host would be asked to guess which one was meant.
+    if (base.origin !== url.origin || path === CLOUD) throw new Stop(`${url.origin} names no app: give its whole address, such as https://<space>.graview.app/a/<app>, or its id.`);
+    return { base: path, ...(key ? { key } : {}) };
+  }
   return { base: path, app: url ? `${url.origin}${url.pathname.replace(/\/+$/, "")}` : address, ...(key ? { key } : {}) };
 }
 
@@ -157,9 +164,12 @@ export async function pushView(argv: readonly string[], given: PushWith = {}): P
     if (checked.warnings.length > 0) err(frameCheckText(checked));
 
     const target = pushTarget(address, said.get("--host"), env["GRAVIEW_HOST"]);
-    token = (said.has("--token-stdin") ? (given.stdin ?? (() => readFileSync(0, "utf8")))() : (target.key ?? env["GRAVIEW_TOKEN"] ?? "")).trim() || undefined;
+    // GRAVIEW_TOKEN is for the host it came from: a server on this machine gets it only where GRAVIEW_HOST names that server.
+    const at = new URL(target.base);
+    const envToken = LOOPBACK.has(at.hostname) && urlOf(env["GRAVIEW_HOST"] ?? "")?.origin !== at.origin ? undefined : env["GRAVIEW_TOKEN"];
+    token = (said.has("--token-stdin") ? (given.stdin ?? (() => readFileSync(0, "utf8")))() : (target.key ?? envToken ?? "")).trim() || undefined;
     if (token !== undefined && !/^[\x21-\x7e]+$/.test(token)) throw new Stop("The token is not one line of plain characters.");
-    if (token !== undefined && target.base.startsWith("http:") && !LOOPBACK.has(new URL(target.base).hostname)) throw new Stop(`${target.base} is plain http, and a token sent there could be read on the way: use its https address.`);
+    if (token !== undefined && target.base.startsWith("http:") && !LOOPBACK.has(at.hostname)) throw new Stop(`${target.base} is plain http, and a token sent there could be read on the way: use its https address.`);
     const roles = said.get("--roles");
     const as = said.get("--as");
     const headers = {
@@ -175,7 +185,7 @@ export async function pushView(argv: readonly string[], given: PushWith = {}): P
         response = await ask(`${target.base}${path}`, { ...init, headers, redirect: "manual" });
       } catch (error) {
         const cause = (error as { cause?: { message?: string } }).cause?.message;
-        throw new Stop(`${target.base} did not answer: ${cause || (error instanceof Error ? error.message : String(error))}`);
+        throw new Stop(`${target.base} did not answer: ${cause || (error instanceof Error ? error.message : String(error))}${init.body && html.length > 2 * 1024 * 1024 ? `. The page is ${size(html.length)}, and a host takes 2.00 MB unless it says otherwise` : ""}`);
       }
       if (response.status >= 300 && response.status < 400) throw new Stop(`${target.base} answers somewhere else (${response.headers.get("location") ?? response.status}): name that host with --host.`);
       const body = await response.text();
@@ -237,7 +247,7 @@ function refused(err: (said: string) => void, file: string, bytes: number, answe
     `${file} was not kept (${status}): ${text(body["said"]) ?? text(body["error"]) ?? "the host did not say why"}\n` +
       (status === 413 && typeof max === "number" ? `  It is ${size(bytes)}, and the host takes ${size(max)} at most.\n` : "") +
       (Array.isArray(body["findings"]) ? (body["findings"] as readonly unknown[]).map((one) => `  ERROR ${findingSaid(one)}\n`).join("") : "") +
-      (status === 401 ? (carried ? "  The token was not taken: it may have ended, or be another host's.\n" : "  No token was sent: put it in GRAVIEW_TOKEN, or pipe it in with --token-stdin.\n") : ""),
+      (status === 401 ? (carried ? "  The token was not taken: it may have ended, or be another host's.\n" : "  No token was sent: put it in GRAVIEW_TOKEN, or pipe it in with --token-stdin. For graview serve or graview preview, give --app the whole address it printed, which carries its key.\n") : ""),
   );
   return 1;
 }

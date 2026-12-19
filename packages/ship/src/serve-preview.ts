@@ -12,8 +12,9 @@ import { runConnections, type RunConnectionsOptions, type RunningConnections } f
 import { readEnvFile } from "./connections-file.js";
 import { seatHeaders } from "./remote.js";
 import { VIEWS_PATH } from "./remote-views.js";
-import { drawnFrameViews, FRAME_VIEW_HEADERS, followRemovals, removedFrameViews, type FrameViewDoor, type KeptFrameView } from "./frame-views.js";
+import { drawnFrameViews, FRAME_VIEW_HEADERS, FRAME_VIEWS_PAGE_POLICY, followRemovals, type FrameViewDoor, type KeptFrameView } from "./frame-views.js";
 import { hostApi } from "./host-api.js";
+import { fileViews } from "./file-views.js";
 import { serveStore, type ServedStore } from "./serve.js";
 import { SERVE_KEY } from "./seat-headers.js";
 
@@ -104,6 +105,8 @@ export interface PreviewOptions {
    * attaches it, as the page's seat may see it.
    */
   readonly frameViews?: FrameViewDoor;
+  /** Where the views a person hid or deleted are kept: the file `graview serve` keeps beside the same store, so the two agree on what is deleted. In memory unless said. */
+  readonly viewsFile?: string;
   /** What an open carries of the log: at most this many of the latest ops (`serveStore`'s `openTail`). The whole log by default. */
   readonly openTail?: number;
   /**
@@ -328,13 +331,9 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
 
   /* The frame views pushed here that the page draws: not one whose kind the app has no more, nor one kept from the page's role. */
   const pushed = options.frameViews;
-  const keeper = memoryViews({
-    may: { views: true, declared: !code },
-    // A preview keeps no file of what was tidied: a pushed view deleted on an earlier run is still among the deleted.
-    ...(pushed ? { initial: { removed: removedFrameViews(pushed.store) } } : {}),
-    // The declaration's lenses among them, which this preview writes into its document; an app in code is not written, so its lenses stay.
-    ...(code ? {} : { declaration }),
-  });
+  // The declaration's lenses among them, which this preview writes into its document; an app in code is not written, so its lenses stay.
+  const tidies = { may: { views: true, declared: !code }, ...(code ? {} : { declaration }) };
+  const keeper = options.viewsFile !== undefined ? fileViews(options.viewsFile, { ...tidies, lenses: false }) : memoryViews(tidies);
   const standing = pushed ? followRemovals(pushed.store, keeper) : () => [];
   const framesNow = (): readonly KeptFrameView[] => {
     if (!pushed || !opened) return [];
@@ -428,7 +427,7 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
       return new Response(page, { headers: { "content-type": TYPES[".html"]!, "cache-control": "no-store" } });
     }
     return new Response(served === index ? pageHtml() : readFileSync(served), {
-      headers: { "content-type": TYPES[extname(served)] ?? "application/octet-stream", "cache-control": served === index ? "no-store" : "max-age=31536000, immutable" },
+      headers: { "content-type": TYPES[extname(served)] ?? "application/octet-stream", "cache-control": served === index ? "no-store" : "max-age=31536000, immutable", ...(served === index && framesNow().length > 0 ? { "content-security-policy": FRAME_VIEWS_PAGE_POLICY } : {}) },
     });
   };
 

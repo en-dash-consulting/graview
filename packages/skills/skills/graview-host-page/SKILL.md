@@ -118,7 +118,7 @@ A finished HTML page is delivered as a file: `graview view push page.html
 which your host answers with `hostApi({ frameViews: { store, check, max } })`
 (`@graview/ship`): who may add a view, the size and the whole check are
 judged there, whatever the client checked. Serve the page with
-`FRAME_VIEW_HEADERS`, register it with `registerFrameView`, and draw your
+`FRAME_VIEW_HEADERS` and yours that draws it with `FRAME_VIEWS_PAGE_POLICY`, register it with `registerFrameView`, and draw your
 settings form from `FRAME_VIEW_OPTIONS` (`@graview/guest/host/views`), the
 list `checkFrameView` reads.
 The place menu's Hide on a kind's list reaches `keptViews.lens` as

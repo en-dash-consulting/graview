@@ -108,6 +108,23 @@ describe("graview view push", () => {
     expect(new Headers(piped.sent[0]!.init.headers).get("authorization")).toBe(`Bearer ${TOKEN}`);
   });
 
+  it("keeps each token to the host it is for", async () => {
+    const LOCAL = "http://127.0.0.1:5903";
+    const apps = (url: string) => (url.endsWith("/api/apps") ? json(200, { apps: [{ id: "homes" }] }) : ok());
+    const bearer = (pushed: Awaited<ReturnType<typeof push>>) => pushed.sent.map((one) => new Headers(one.init.headers).get("authorization"));
+    expect(bearer(await push([page, "--app", `${LOCAL}/`, "--manifest", good], apps))).toEqual([null, null]);
+    expect(bearer(await push([page, "--app", `${LOCAL}/`, "--manifest", good], apps, { GRAVIEW_TOKEN: TOKEN, GRAVIEW_HOST: LOCAL }))).toEqual([`Bearer ${TOKEN}`, `Bearer ${TOKEN}`]);
+    expect(bearer(await push([page, "--app", `${LOCAL}/a/homes?graview_key=run-key`, "--host", "https://graview.cloud", "--manifest", good]))).toEqual([`Bearer ${TOKEN}`]);
+  });
+
+  it("guesses no app for an address that names none", async () => {
+    for (const argv of [["https://homes.graview.app"], ["https://graview.cloud/"], ["http://127.0.0.1:5903/", "--host", "https://graview.cloud"]]) {
+      const pushed = await push([page, "--app", ...argv, "--manifest", good]);
+      expect([pushed.code, pushed.sent.length], argv.join(" ")).toEqual([1, 0]);
+      expect(pushed.err).toContain("names no app");
+    }
+  });
+
   it("asks this machine's own address before GRAVIEW_HOST, and --host before either", () => {
     expect(pushTarget("http://127.0.0.1:5903/", undefined, "https://graview.cloud").base).toBe("http://127.0.0.1:5903");
     expect(pushTarget("app_1", undefined, "https://graview.example/")).toEqual({ base: "https://graview.example", app: "app_1" });

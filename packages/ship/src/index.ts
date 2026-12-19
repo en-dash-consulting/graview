@@ -61,7 +61,7 @@ export { fileFriction } from "./file-friction.js";
 // The host API (Graview HQ feature:f-n8n-node): acts, records and webhooks for an automation client, and the file `graview serve` keeps hooks in.
 export { actsFor, DELIVERY_RETRIES_MS, DELIVERY_TIMEOUT_MS, eventsOf, findRecords, HOOK_EVENTS, HOOKS_PER_APP, HOOKS_PER_SEAT, hostApi, memoryHooks, payloadOf, signatureOf } from "./host-api.js";
 export type { ApiRecord, CommitEvent, HookEvent, HookStore, HostApi, HostApiContext, HostApiOptions, StoredHook } from "./host-api.js";
-export { drawnFrameViews, FRAME_VIEW_HEADERS, FRAME_VIEW_MAX_BYTES, followRemovals, memoryFrameViews, removedFrameViews } from "./frame-views.js";
+export { drawnFrameViews, FRAME_VIEW_HEADERS, FRAME_VIEW_MAX_BYTES, FRAME_VIEWS_PAGE_POLICY, followRemovals, memoryFrameViews } from "./frame-views.js";
 export type { FrameViewDoor, FrameViewSaid, FrameViewStore, KeptFrameView } from "./frame-views.js";
 export { fileHooks } from "./file-hooks.js";
 // What people tell Graview (Roadmap f-menu-learns): the wire's door and `told.json` beside the store.

@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-19T08:08:08.383Z",
+  "at": "2026-12-19T08:30:41.599Z",
   "engine": "chromium",
   "document": "packages/core/tests/document/fixtures/org.gdd.json",
   "seed": "packages/core/tests/document/fixtures/org.seed.json",
@@ -35,7 +35,7 @@
     },
     "shotsWritesAPngForEachNamedPlace": {
       "status": 0,
-      "said": "graview shots: 3 pictures of En Dash Org in /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-shots-S8yOLw",
+      "said": "graview shots: 3 pictures of En Dash Org in /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-shots-RyYvfd",
       "pngs": [
         true,
         true,
@@ -50,7 +50,7 @@
     },
     "aFullPagePictureOfALongPlaceShowsTheWholePlace": {
       "status": 0,
-      "said": "graview shots: 1 picture of Threat Watch in /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-shots-S8yOLw/long",
+      "said": "graview shots: 1 picture of Threat Watch in /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-shots-RyYvfd/long",
       "picture": {
         "width": 1280,
         "height": 1408,
@@ -60,7 +60,7 @@
     },
     "shotsPicturesAnAppInCodeAndItsDraftByTitle": {
       "status": 0,
-      "said": "graview shots: 2 pictures of Survey in /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-shots-S8yOLw/in-code",
+      "said": "graview shots: 2 pictures of Survey in /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-shots-RyYvfd/in-code",
       "pngs": [
         true,
         true
@@ -69,7 +69,7 @@
     },
     "aLensPlacesPictureShowsTheLensContent": {
       "status": 0,
-      "said": "graview shots: 2 pictures of Threat Watch in /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-shots-S8yOLw/lens",
+      "said": "graview shots: 2 pictures of Threat Watch in /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-shots-RyYvfd/lens",
       "pictures": {
         "what-to-do": {
           "written": true,
@@ -136,7 +136,7 @@
       "authors": [
         {
           "kind": "visitor",
-          "id": "form:53d9dab2-a939-4e2c-9912-c3d1f91a5a1c",
+          "id": "form:85aa1398-317a-4bda-ad98-0a75a8cc3283",
           "roles": [
             "visitor"
           ],
@@ -144,7 +144,7 @@
         },
         {
           "kind": "visitor",
-          "id": "form:634be205-ffb9-4c56-a973-aa855f2bb32b",
+          "id": "form:dc5d5c1f-1cfc-4872-995a-66a78bff94ff",
           "roles": [
             "visitor"
           ],
@@ -196,7 +196,7 @@
     },
     "shotsPicturesTheOpeningScreenSettledLightAndDark": {
       "status": 0,
-      "said": "graview shots: 4 pictures of En Dash Org in /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-opening-E7UKz2/shots",
+      "said": "graview shots: 4 pictures of En Dash Org in /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-opening-14yJea/shots",
       "pngs": {
         "opening-screen-light-1280": true,
         "opening-screen-dark-1280": true,
@@ -616,7 +616,7 @@
     "aChangeAtTheHostReachesTheOpenPageWithoutAReload": {
       "arrived": true,
       "told": true,
-      "toldMs": 5,
+      "toldMs": 7,
       "notLoadedAgain": true,
       "ok": true
     },
@@ -699,12 +699,12 @@
   "passed": true,
   "timing": {
     "wall": 55,
-    "cpu": 33.6,
+    "cpu": 34.6,
     "serverStartup": 0,
     "servers": [],
-    "beforeFirstBrowser": 762,
+    "beforeFirstBrowser": 736,
     "browsers": 1,
-    "browserLaunch": 104,
+    "browserLaunch": 111,
     "fixedWaits": 20400,
     "fixedWaitCount": 32,
     "fixedWaitSites": [

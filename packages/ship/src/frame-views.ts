@@ -94,9 +94,6 @@ export function followRemovals(store: FrameViewStore, views: KeptViews, now: () 
   return step;
 }
 
-/** The pushed views deleted and not yet gone, for a `KeptViews` that keeps none of its own between runs to start from. */
-export const removedFrameViews = (store: FrameViewStore): readonly RemovedView[] => store.list().flatMap((view) => (view.removed ? [view.removed] : []));
-
 /** The pushed views the app can draw now: one whose kind the app no longer has would stop the page that registered it. */
 export function drawnFrameViews(door: FrameViewDoor, views: readonly KeptFrameView[], store: Pick<Store<AnySchema>, "schema" | "policy">): readonly KeptFrameView[] {
   return views.filter((view) => door.check(view.manifest, store, undefined).problems.length === 0);
@@ -106,8 +103,9 @@ export function drawnFrameViews(door: FrameViewDoor, views: readonly KeptFrameVi
  * WHAT A PUSHED PAGE IS SERVED WITH. It is somebody's own code, so it is
  * sandboxed by its own answer too, not only by the frame it is drawn in:
  * opened at its address it has no origin of the host's, no cookie and no
- * store. It reaches no network, as under Graview Cloud: everything it needs
- * is in the file, or handed to it over the port.
+ * store. It loads nothing from the network: everything it needs is in the
+ * file, or handed to it over the port. The page that draws it says
+ * `FRAME_VIEWS_PAGE_POLICY` beside this.
  */
 export const FRAME_VIEW_HEADERS: Readonly<Record<string, string>> = {
   "content-type": "text/html; charset=utf-8",
@@ -116,6 +114,9 @@ export const FRAME_VIEW_HEADERS: Readonly<Record<string, string>> = {
   "referrer-policy": "no-referrer",
   "cache-control": "no-store",
 };
+
+/** What a page that draws pushed views is served with: frames only of the host itself, and of the video players a worker view may place (`EMBED_ORIGINS`, `@graview/guest/host/views`). */
+export const FRAME_VIEWS_PAGE_POLICY = "frame-src 'self' blob: https://www.youtube-nocookie.com https://player.vimeo.com";
 
 const json = (status: number, body: unknown): Response => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "access-control-allow-origin": "*" } });
 

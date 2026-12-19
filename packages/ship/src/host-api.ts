@@ -2,7 +2,7 @@ import { askedArguments, isAiRoomAct, isArchived, labelOf, seatKeyOf, roomsOffer
 import { argumentsNeverShown, mutationToolSchema, type JsonSchema } from "@graview/core/json-schema";
 import { isFrameworkActName, isFrameworkRoom, MESSAGE_KIND } from "@graview/core/rooms";
 import { search } from "@graview/core/search";
-import { answerFrameView, type FrameViewDoor } from "./frame-views.js";
+import { answerFrameView, FRAME_VIEW_MAX_BYTES, type FrameViewDoor } from "./frame-views.js";
 
 /**
  * THE HOST API (Graview HQ feature:f-n8n-node): the plain HTTP an
@@ -108,6 +108,8 @@ export interface HostApi {
   answer(request: Request, seat: () => Promise<Principal>, context: HostApiContext): Promise<Response | undefined>;
   /** A commit landed: each hook it concerns is sent what its owner sees of it. */
   committed(ops: readonly Operation[], context: HostApiContext): void;
+  /** The most a pushed frame view may weigh, where one is taken: what a server that refuses a body before it is read says. */
+  readonly frameViewMax?: number;
   /** Stops every delivery waiting to be tried again. */
   close(): void;
 }
@@ -348,6 +350,7 @@ export function hostApi(options: HostApiOptions = {}): HostApi {
   }
 
   return {
+    ...(options.frameViews ? { frameViewMax: options.frameViews.max ?? FRAME_VIEW_MAX_BYTES } : {}),
     async answer(request, seat, context) {
       const url = new URL(request.url, "http://localhost");
       if (!url.pathname.startsWith("/api/")) return undefined;

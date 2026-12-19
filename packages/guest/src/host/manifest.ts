@@ -264,6 +264,11 @@ function acceptsProblems<S extends AnySchema>(accepts: unknown, store: Store<S>)
   return problems;
 }
 
+/** A value a manifest was not meant to hold, in words: one that cannot be made a string among them. */
+const inWords = (value: unknown): string => (typeof value === "string" ? value : String(JSON.stringify(value)));
+
+const PICTURES_SHAPE = 'The view\'s pictures is true; the kinds whose pictures it draws, ["circuit"]; or { "width": <the widest it draws a picture, in pixels> } with the fields it draws them from, by kind, { "circuit": "photo" }.';
+
 /**
  * What `pictures` asks for, said wrongly, in sentences; empty when it is
  * sound. A kind it chooses (FR-220) is one the view is handed records of —
@@ -272,8 +277,7 @@ function acceptsProblems<S extends AnySchema>(accepts: unknown, store: Store<S>)
  */
 function picturesProblems<S extends AnySchema>(pictures: unknown, store: Pick<Store<S>, "schema">, manifest: Pick<WorkerViewManifest, "attach" | "cardinality" | "reads">): readonly string[] {
   if (pictures === undefined || pictures === true) return [];
-  const shape = 'The view\'s pictures is true; the kinds whose pictures it draws, ["circuit"]; or { "width": <the widest it draws a picture, in pixels> } with the fields it draws them from, by kind, { "circuit": "photo" }.';
-  if (typeof pictures !== "object" || pictures === null) return [shape];
+  if (typeof pictures !== "object" || pictures === null) return [PICTURES_SHAPE];
   const handed = new Set<string>([...(manifest.attach === "home" ? [] : [manifest.attach]), ...(manifest.reads?.kinds ?? [])]);
   const kinds = new Set<string>(store.schema.kinds as readonly string[]);
   const problems: string[] = [];
@@ -282,7 +286,7 @@ function picturesProblems<S extends AnySchema>(pictures: unknown, store: Pick<St
     if (!handed.has(name)) problems.push(`The view's pictures chooses "${name}", whose records it is not handed: add "${name}" to its reads.kinds.`);
   };
   if (Array.isArray(pictures)) {
-    if (pictures.length === 0 || !pictures.every((one) => typeof one === "string")) return [shape];
+    if (pictures.length === 0 || !pictures.every((one) => typeof one === "string")) return [PICTURES_SHAPE];
     for (const name of pictures as string[]) kind(name);
     return problems;
   }
@@ -359,8 +363,8 @@ export function placeProblems(view: Pick<WorkerViewManifest, "attach" | "cardina
   const findings: string[] = [];
   const isPlace = view.attach !== "home" && view.cardinality === "many" && view.title !== undefined;
   if (view.bleed !== undefined && typeof view.bleed !== "boolean" && view.bleed !== "full") findings.push(`The view's bleed is ${JSON.stringify(view.bleed)}: it is true (edge to edge on a phone, the column on a desk), "full" (the page's whole width at every width, a desk's included), or left out (view-bleed).`);
-  if (view.heading !== undefined && (view.heading !== "own" || view.attach === "home" || (view.cardinality === "many" ? view.title === undefined : view.replaces !== "page"))) findings.push(`The view's heading is "${String(view.heading)}": it is "own" on a view that is a place (a title, cardinality many) or on a view of one record that replaces its page (replaces "page"), or left out.`);
-  if (view.flows !== undefined && typeof view.flows !== "boolean") findings.push(`The view's flows is "${String(view.flows)}": it is false for a view that keeps its place's frame, or left out.`);
+  if (view.heading !== undefined && (view.heading !== "own" || view.attach === "home" || (view.cardinality === "many" ? view.title === undefined : view.replaces !== "page"))) findings.push(`The view's heading is "${inWords(view.heading)}": it is "own" on a view that is a place (a title, cardinality many) or on a view of one record that replaces its page (replaces "page"), or left out.`);
+  if (view.flows !== undefined && typeof view.flows !== "boolean") findings.push(`The view's flows is "${inWords(view.flows)}": it is false for a view that keeps its place's frame, or left out.`);
   else if (view.flows === false && !isPlace) findings.push("Only a view that is a place keeps a frame: flows false needs a title and cardinality many on a kind.");
   if (view.create !== undefined && view.create !== false) findings.push(`The view's create is ${JSON.stringify(view.create)}: it is false for a place that draws none of its kind's add forms under the view, or left out.`);
   else if (view.create === false && !isPlace) findings.push("Only a view that is a place ends with its kind's add forms: create false needs a title and cardinality many on a kind.");
@@ -459,7 +463,7 @@ export const FRAME_VIEW_OPTIONS: readonly FrameViewOption[] = [
     says: "What the app knows the view by: the same name again replaces it.",
     takes: { type: "text", max: 63 },
     required: true,
-    wrong: ({ name }) => (typeof name === "string" && /^[a-z0-9][a-z0-9-]{0,62}$/.test(name) ? [] : [`The view's name "${String(name)}" is not lower-case letters, digits and hyphens.`]),
+    wrong: ({ name }) => (typeof name === "string" && /^[a-z0-9][a-z0-9-]{0,62}$/.test(name) ? [] : [`The view's name "${inWords(name)}" is not lower-case letters, digits and hyphens.`]),
   },
   {
     name: "title",
@@ -477,7 +481,7 @@ export const FRAME_VIEW_OPTIONS: readonly FrameViewOption[] = [
     wrong: ({ attach }, app) =>
       attach === "home" || (app ? (app.schema.kinds as readonly string[]).includes(attach) : typeof attach === "string" && attach !== "")
         ? []
-        : [app ? `The view attaches to "${String(attach)}", which is no kind of this app.` : 'The view says nothing it attaches to: a kind of the app, or "home".'],
+        : [app ? `The view attaches to "${inWords(attach)}", which is no kind of this app.` : 'The view says nothing it attaches to: a kind of the app, or "home".'],
   },
   {
     name: "cardinality",
@@ -486,7 +490,7 @@ export const FRAME_VIEW_OPTIONS: readonly FrameViewOption[] = [
     takes: { type: "choice", choices: [{ value: "many", title: "Many records" }, { value: "one", title: "One record" }] },
     required: true,
     wrong: ({ attach, cardinality }) => [
-      ...(cardinality !== "one" && cardinality !== "many" ? [`The view's cardinality is "${String(cardinality)}", not one or many.`] : []),
+      ...(cardinality !== "one" && cardinality !== "many" ? [`The view's cardinality is "${inWords(cardinality)}", not one or many.`] : []),
       ...(attach === "home" && cardinality !== "many" ? ["A view of the home draws many records: its cardinality is many."] : []),
     ],
   },
@@ -560,7 +564,11 @@ export const FRAME_VIEW_OPTIONS: readonly FrameViewOption[] = [
     title: "Pictures",
     says: "The pictures on its records it is handed, all of them, those of some kinds, or some fields.",
     takes: { type: "pictures" },
-    wrong: (manifest, app) => (app && readsWhole(manifest.reads) ? picturesProblems(manifest.pictures, app, manifest) : []),
+    wrong: (manifest, app) => {
+      const { pictures } = manifest;
+      if (!app) return pictures === undefined || pictures === true || (typeof pictures === "object" && pictures !== null) ? [] : [PICTURES_SHAPE];
+      return readsWhole(manifest.reads) ? picturesProblems(pictures, app, manifest) : [];
+    },
   },
 ];
 

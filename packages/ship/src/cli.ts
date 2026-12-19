@@ -724,6 +724,8 @@ export async function preview(argv: readonly string[], { page, splash, splashPag
     opened = await servePreview({
       ...previewed(input),
       page,
+      // What was hidden or deleted, as serve keeps it beside the same store.
+      ...(keeps ? { viewsFile: viewsFileOf(backend, named) } : {}),
       // The frame views pushed to it, beside the data when it is kept, as serve keeps them.
       ...(frameViewCheck
         ? { frameViews: { store: keeps ? fileFrameViews(frameViewsFolderOf(backend, named)) : memoryFrameViews(), check: frameViewCheck, said: `An open page shows it once it is loaded again.${keeps ? "" : " It is kept in memory, and gone when the preview stops."}` } }
