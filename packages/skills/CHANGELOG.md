@@ -1,5 +1,20 @@
 # @graview/skills
 
+## 0.3.8
+
+### Patch Changes
+
+- f9281e1: `graview create` writes a project that builds when its name starts with a digit or its accent shares a hue with the warning color. A name such as "109 Colleton Lane" is written into identifiers led by a letter (`app109ColletonLaneApp`, `App109ColletonLaneSchema`), and the name people read is left as given; a gold accent such as `#d9b26f` is taken, the project's brand deriving its schemes with `documentSchemes`, which draws the warning in red where it would share the accent's hue, rather than throwing before the agent docs are written. An accent too dark or too pale for both schemes, such as `#000000`, is refused before any file is written, with the nearest shade that works. The closing message says the routed face is at the dev server's `/`, where the project mounts it, and the graview-new-app skill says the packages are on npm.
+  
+  Compatibility: no surface changes; a project made before keeps its files, and one made now names its app, brand and schema as before unless its name starts with a digit.
+- 3033dea: `graview view push <page.html> --app <address> --manifest <manifest.json>` puts a finished frame view on an app, its home included, as the file it is, so no model has to type its HTML. It is checked as `graview view check` checks it and nothing is sent when that fails (`--declaration <app>` judges the kinds, relations and roles it names here too); then the page and its manifest go to `POST {host}/api/apps/{app}/views`, the route `graview serve` and `graview preview` answer, and Graview Cloud once it does, and the command says the page's size against the most the host takes, what the host answered, and where to look. The same name replaces a view and a new one adds it; `--check` keeps nothing. The token is read from `GRAVIEW_TOKEN` or stdin, never a flag, and is never printed; the address `graview serve` printed carries that run's own key.
+  
+  `graview serve` and `graview preview` answer the route: who may add a view is who may hide and delete one, a page is at most 2 MB, and the whole check is run there whatever the client checked. Both keep what was pushed beside the data, and `graview preview --data` now keeps what was hidden or deleted from the place menu in the same `views.json` `graview serve` does, and `graview preview` draws it where its manifest attaches it. A host of its own turns it on with `hostApi({ frameViews: { store, check, max } })`.
+  
+  `FRAME_VIEW_OPTIONS` (`@graview/guest/host/views`) is the one list of what a frame view's manifest takes — the home among what it attaches to, the width, heading, height, add forms, roles, slides, what it reads and its pictures — with the words and values a settings form needs, and `checkFrameView` is that list read in order. A frame view's manifest may now say `pictures`, as a worker view's does, and `graview view check` warns of a key nothing reads.
+  
+  Compatibility: additive on the wire; `/api/apps/{app}/views` answers only where a host passes `frameViews`, which `graview serve` and `graview preview` now do, and `graview preview` answers the rest of the host API with it. `checkFrameView` now also refuses a frame view's manifest whose `reads` is not two lists of names or whose `pictures` names what the app has not got; neither was read before; and `heading` on a frame view of one record is refused whatever else the manifest says. Stored formats, ops and the declaration are unchanged.
+
 ## 0.3.7
 
 ### Patch Changes

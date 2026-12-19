@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.3.8`](https://graview.dev/docs/releases.html#v0-3-8)
 - [`0.3.7`](https://graview.dev/docs/releases.html#v0-3-7)
 - [`0.3.6`](https://graview.dev/docs/releases.html#v0-3-6)
 - [`0.3.5`](https://graview.dev/docs/releases.html#v0-3-5)
@@ -131,9 +132,25 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.3.8
+
+Published December 19, 2026 · the current version
+
+Search is back in the bar, just left of your indicator, a finished page goes onto an app with one command, and a home view draws on an app with no records.
+
+- **Search is back in the bar.** It stands just left of the person's indicator, on every page and in all three nav styles. With room it is a small box that says its shortcut; on a phone it is a magnifier that opens the box over the row. It keeps one width, so nothing beside it moves as you type. Escape empties it, and a second Escape gives the keyboard back. Search in the menu stays, and opens the same box.
+- **A finished page goes onto an app with one command.** `graview view push page.html --app <address> --manifest manifest.json` checks the page as `graview view check` does, sends nothing when that fails, and otherwise puts it on the app, its home included, so no model has to type its HTML. `graview serve` and `graview preview` take it now; an app on Graview Cloud takes it once Cloud answers the same route.
+- **A home view draws on an app with no records.** A view made for the home was kept but not drawn until the first record was there. Now it draws at once and says its own empty state, and `describe_place` names it as what draws the home.
+- **`graview create` takes a name that starts with a digit, and any accent that can be read.** A name such as “109 Colleton Lane”, or a gold accent close to the warning color, wrote a project that did not build. An accent too dark or too pale for both schemes is refused before any file is written, with the nearest shade that works.
+- A hosted page loads about 2.9 KB more up front, nearly all of it the search.
+
+**Before you upgrade:** Breaks for a host: a page whose host keeps a home view now draws it on an empty app, where it drew the derived home; a host that hands `describePlace` a view attached to the home reads `drawnBy: "view:<name>"` for the home, where it read `"derived"` or `"blocks"`, and a `{ t: "view" }` part in place of the home's blocks or its derived lines; and a seat that may not change the app is no longer drawn the "Original" link under a home view. The bar's row ends in one group, `.graview-bar-end` (`data-testid="app-bar-end"`), holding the search and the one menu's control; on a pill nav that group stands outside the pill, so a host that styled `.graview-bar-menu-at` as the pill's end reads `.graview-bar-end`. `checkFrameView` now also refuses a frame view's manifest whose `reads` is not two lists of names, whose `pictures` names what the app has not got, or whose view of one record says a `heading`. New: `graview view push`; the route `POST {host}/api/apps/{app}/views`, answered only where a host passes `frameViews` to `hostApi`, as `graview serve` and `graview preview` do, and `graview preview` answers the rest of the host API with it and keeps what was hidden or deleted in `views.json`, as `graview serve` does; `FRAME_VIEW_OPTIONS`, `FRAME_VIEW_HEADERS` and `FRAME_VIEWS_PAGE_POLICY` on `@graview/guest/host/views`; `BarFind`'s optional `none` and `left`, and `BAR_FIND_FOLDS` on `@graview/primitives`; `HomeWaits` on `@graview/react`; and `mayChangeDeclaration` on `@graview/tools/derive`. A project made before keeps its files. Stored formats, ops and the declaration are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.8) · [The full changelog for 0.3.8](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#038)
+
 ## 0.3.7
 
-Published December 18, 2026 · the current version
+Published December 18, 2026
 
 A workflow can start when the host says a kind it keeps changed, and acts as the seat it declares, and a long board scrolls on a phone without a long task.
 
