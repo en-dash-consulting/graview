@@ -125,7 +125,7 @@ is what Back skips. A new entry follows something a person did in the view
 (a click, a key, something typed), and one press is one entry: called twice
 in a handler, on a timer, or on the first push to choose a default, it is
 written in place. At most 512
-bytes, ids and words, never a record's text; read it as a guess, since
+bytes, not beginning with `~` (the host's mark), ids and words, never a record's text; read it as a guess, since
 anyone can type one (an unknown tab is the first tab). Only the view drawn
 as its page's own (a home, a list, a record's page, a place) is in the
 address; a card or a preview keeps its place while it is drawn.

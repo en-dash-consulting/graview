@@ -7,7 +7,9 @@ intent: "Security and reliability fixes. Where some records of an app are read o
 acceptanceCriteria:
   - "A script view's act from its code applies where every member sees every record, and needs a press elsewhere, an app with a linked kind included (unit test)"
   - "A frame view's act is confirmed in the host's dialog, modal, keyboard first, closed by Escape, where not every member sees every record, and applies at once where they do (unit tests; the guest harness in three engines)"
-  - "A slider, a number and a date run over the declared range of the act's argument (unit test)"
+  - "A slider, a number and a date run over the declared range of the act's argument; with one end declared a slider runs on from it, and where some records are read only by some members its press is confirmed by the person first (unit tests)"
+  - "The host's dialog is the topmost thing on the page until it is answered, and the page stays where it is meanwhile (unit tests; the present harness in three engines)"
+  - "What a view keeps between visits is its seat's; a view that names acts where every member sees every record keeps its own (unit tests)"
   - "A slide is said to those presenting together by a name its manifest lists or a record's id, and by its number otherwise (unit test; present-together harness)"
   - "graview check, graview view check and a change's notices name the views that need a press or are confirmed (unit tests)"
   - "The skills and the guest README say the rules and the frame-src a host serves"

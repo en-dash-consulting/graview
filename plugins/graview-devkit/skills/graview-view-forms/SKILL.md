@@ -42,6 +42,7 @@ was shown (the check picks one, as a person does), and only once they
 pick it. A
 slider, a number and a date run over the range the act's argument declares:
 say `min`, `max` and `step` on the field in the app, and draw the same. A
+slider's press is confirmed by the person first, in the host's dialog. A
 view may empty a field after a press. A press on an act the seat may not run there
 is refused, and the view hears why.
 
