@@ -190,7 +190,7 @@ function initialsOf(name: string): string {
 
 /** The person's indicator, free-standing at the page's top right: a button, a link, or — with nothing to open — the symbol alone. */
 function indicatorOf(person: GraversePerson | undefined): HTMLElement {
-  const drawn = personIndicator({ size: 26, id: "gv-indicator", ...(person?.picture ? { picture: person.picture } : {}), initials: initialsOf(person?.name ?? "") });
+  const drawn = personIndicator({ size: 28, id: "gv-indicator", ...(person?.picture ? { picture: person.picture } : {}), initials: initialsOf(person?.name ?? "") });
   const label = person?.label ?? (person?.name ? `${person.name} — menu` : "Graview");
   if (person?.href !== undefined) return el("a", { class: "gv-person", href: person.href, "aria-label": label, title: label, "data-testid": "person-indicator" }, drawn);
   if (person?.onOpen) {

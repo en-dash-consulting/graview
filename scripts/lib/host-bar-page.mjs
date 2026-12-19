@@ -125,6 +125,14 @@ export async function readHostBar(page) {
       current: bar.querySelector('[aria-current="page"]')?.textContent.trim() ?? null,
       indicator: bar.querySelector('[data-testid="app-menu-open"]').getAttribute("aria-label"),
       badged: bar.querySelector(".graview-one-menu-opener")?.hasAttribute("data-unread") ?? false,
+      // Where the badge is drawn about the indicator's middle: right of it and below it, whole inside the control (feature:f-indicator-is-the-logos-plane).
+      badgeAt: (() => {
+        const opener = bar.querySelector(".graview-one-menu-opener");
+        const at = opener && getComputedStyle(opener, "::after");
+        if (!at || at.content === "none") return null;
+        const [left, top, wide, tall] = [at.left, at.top, at.width, at.height].map(parseFloat);
+        return { right: Math.round(left + wide / 2 - opener.clientWidth / 2), below: Math.round(top + tall / 2 - opener.clientHeight / 2), inside: left + wide <= opener.clientWidth && top + tall <= opener.clientHeight };
+      })(),
     };
   });
   await page.click('[data-testid="app-menu-open"]');
@@ -157,6 +165,10 @@ export const wearsTheBar = (seen, name) =>
   seen.controls.every((one) => one.height >= 28 && one.width >= 28 && one.pressed && one.over.length === 0) &&
   seen.indicator === `Ada Lovelace — menu, 3 unread notifications: ${name} and Acme` &&
   seen.badged &&
+  seen.badgeAt !== null &&
+  seen.badgeAt.right > 0 &&
+  seen.badgeAt.below > 0 &&
+  seen.badgeAt.inside &&
   seen.menu.whole &&
   seen.menu.notices === 1 &&
   ["Account settings", "Sign out", "Notifications, 3 unread"].every((row) => seen.menu.rows.includes(row));

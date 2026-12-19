@@ -75,7 +75,7 @@ import { MenuOpenerContext } from "./menu-opener.js";
  */
 
 /** The person's indicator's height in the bar, in CSS pixels: the tile's own, in a control a tool's size (30px). */
-const INDICATOR_SIZE = 26;
+const INDICATOR_SIZE = 28;
 
 const MENU_CSS = `
 .graview-one-menu{box-sizing:border-box;width:min(340px,calc(100vw - 16px));max-height:min(80vh,640px);overflow:auto;padding:16px;border-radius:14px;border:1px solid var(--graview-edge);background:var(--graview-float);box-shadow:var(--graview-lift-high);color:var(--graview-ink);font-family:var(--graview-font-body,system-ui)}
@@ -120,7 +120,7 @@ const MENU_CSS = `
 .graview-one-menu-opener{position:relative}
 .graview-one-menu-opener::before{content:"";position:absolute;inset:calc(50% - 22px) 0}
 .graview-one-menu-opener:hover{background:color-mix(in srgb,var(--graview-ink) 7%,transparent)!important}
-.graview-one-menu-opener[data-unread]::after,.graview-bar-menu-at:has([data-testid=inbox-count],[data-testid=inbox-dot]) .graview-one-menu-opener::after{content:"";position:absolute;top:3px;right:3px;width:8px;height:8px;border-radius:999px;background:var(--graview-accent);box-shadow:0 0 0 2px var(--graview-bar)}`;
+.graview-one-menu-opener[data-unread]::after,.graview-bar-menu-at:has([data-testid=inbox-count],[data-testid=inbox-dot]) .graview-one-menu-opener::after{content:"";position:absolute;top:calc(50% + 4.5px);left:calc(50% + 7.5px);width:8px;height:8px;border-radius:999px;background:var(--graview-accent);box-shadow:0 0 0 2px var(--graview-badge-ring,var(--graview-bar))}`;
 
 const NO_ITEMS: readonly BarMenuItem[] = [];
 
@@ -443,7 +443,7 @@ export function OneMenu({
           : {})}
         // The badge, where the host says some are unread and no app's inbox does.
         {...(unread > 0 ? { "data-unread": unread } : {})}
-        // A tool's size on the bar like every other control, the indicator's tile drawn 26px tall in it; its ::before reaches 44px tall about its middle, and it is wider than 44 already, so a finger finds it.
+        // A tool's size on the bar like every other control, the indicator's tile drawn 28px tall in it; its ::before reaches 44px tall about its middle, and it is wider than 44 already, so a finger finds it.
         style={{ ...toolStyle, padding: "0 3px" }}
       >
         <Indicator

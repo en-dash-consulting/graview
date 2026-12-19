@@ -786,6 +786,7 @@ const BAR_CSS = `
 .graview-bar-find-open:hover{background:color-mix(in srgb,var(--graview-ink) 7%,transparent)!important;color:var(--graview-ink)!important}
 .graview-bar[data-finding] :is(.graview-bar-app,.graview-bar-mid,.graview-bar-views,.graview-nav-side){display:none}
 @media (pointer:coarse){.graview-bar-find-keys{display:none}}
+.graview-bar:is([data-nav-drawn=pill],[data-nav-drawn=side]){--graview-badge-ring:var(--graview-ground)}
 .graview-bar[data-nav-drawn=pill]{background:var(--graview-ground);border-bottom-color:transparent}
 .graview-bar[data-nav-drawn=pill]>.graview-bar-row{box-sizing:border-box;height:${BAR_HEIGHT - 12}px;margin:6px var(--graview-nav-pill-end,${PILL_INSET}px) 5px ${PILL_INSET}px;padding:0 6px 0 12px;border:1px solid var(--graview-edge);border-radius:999px;background:var(--graview-bar)}
 .graview-bar[data-nav-drawn=pill] .graview-bar-end{position:absolute!important;top:0;bottom:1px;right:${PILL_INSET}px;margin:0}

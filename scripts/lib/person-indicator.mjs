@@ -1,14 +1,15 @@
 /**
  * THE PERSON'S INDICATOR AS DRAWN (Graview HQ feature:f-indicator-shape-b,
- * the tile alone by feature:f-indicator-bigger-tile-no-dot): shape B's tile
- * and nothing else, filling the indicator, about 26px tall in a control a
+ * the tile alone by feature:f-indicator-bigger-tile-no-dot, the logo's plane
+ * by feature:f-indicator-is-the-logos-plane): the plane and nothing else,
+ * filling the indicator, about 28px tall in a control a
  * tool's size whose hit area is at least 44 by 44. One reading, shared by
  * every harness that photographs it (the bar in `chrome`, the free-standing
  * one in `graverse`), so they judge the same drawing.
  */
 
 /** The tile's points and stroke, as `personIndicator` (`@graview/core`) draws them. */
-export const THE_TILE = Object.freeze({ points: "1,21 19,1 51,1 33,21", stroke: 2 });
+export const THE_TILE = Object.freeze({ points: "1,21 22,1 51,1 28,31", stroke: 2 });
 
 /**
  * Read in the page (`page.evaluate(indicatorShape, selector)`): what the

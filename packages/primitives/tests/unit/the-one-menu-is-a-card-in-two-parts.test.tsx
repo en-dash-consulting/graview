@@ -186,10 +186,10 @@ describe("the bar", () => {
     const at = bar({ faces, menu: cloudMenu() });
     const control = at.querySelector('[data-testid="app-menu-open"]')!;
     expect(control.getAttribute("aria-label")).toBe("Ada Okafor — menu: Homeflow and Graview");
-    // The indicator: the tile alone holding the person's initials, no dot, 26px tall in a control a tool's size like the bar's others, pressed across 44 by 44 around it; the host's mark heads the host's part, not the control.
+    // The indicator: the tile alone holding the person's initials, no dot, 28px tall in a control a tool's size like the bar's others, pressed across 44 by 44 around it; the host's mark heads the host's part, not the control.
     const mark = control.querySelector('[data-testid="profile-mark"] svg[data-graview-indicator]')!;
     expect(mark.querySelector("text")!.textContent).toBe("AO");
-    expect(mark.getAttribute("height")).toBe("26");
+    expect(mark.getAttribute("height")).toBe("28");
     expect(mark.querySelectorAll("path, circle").length).toBe(0);
     const style = (control as HTMLElement).style;
     expect(parseFloat(style.height)).toBe(TOOL);
