@@ -9,24 +9,24 @@
 
 /** What stands for a string, a template's words or a pattern among the marks: no name, and an end a value may have. */
 const WORDS = '"';
-const isName = (token: string | undefined): token is string => token !== undefined && /^[\p{L}_$]/u.test(token);
-const NAME = /[\p{L}\p{N}\p{M}_$\u200c\u200d]+/uy;
-const MARK = /=>|[=!<>]={1,2}|(?:\?\?|\|\||&&)=?|\?\.(?!\d)|[^]/uy;
+const isName = (token: string | undefined): token is string => token !== undefined && /^[A-Za-z_$\u00aa-\uffff]/.test(token);
+const NAME = /[\w$\u00aa-\u1fff\u200c\u200d\u2c00-\uffff]+/y;
+const MARK = /=>|[=!<>]={1,2}|(?:\?\?|\|\||&&)=?|\?\.(?!\d)|[^]/y;
 const NAMED_KEY = /\[\s{0,8}(["'`])([\w$]{1,64})\1\s{0,8}\]/y;
 /** After these words comes a value, so a `/` there begins a pattern. */
-const BEFORE_A_VALUE = new Set(["return", "typeof", "case", "in", "of", "do", "else", "void", "delete", "throw", "await", "yield", "new", "instanceof"]);
+const BEFORE_A_VALUE = /^(?:return|typeof|case|in|of|do|else|void|delete|throw|await|yield|new|instanceof)$/;
 /** What these words' parentheses hold is asked, and a statement follows them. */
-const BEFORE_A_STATEMENT = new Set(["if", "while", "for", "with"]);
-const GLOBALS = new Set(["globalThis", "window", "self"]);
+const BEFORE_A_STATEMENT = /^(?:if|while|for|with)$/;
+const GLOBALS = /^(?:globalThis|window|self)$/;
 /** How many characters it reads in search of a pattern's end where there is none. */
 const MOST_READ_FOR_NO_PATTERN = 2_000_000;
 
 /** A script as its names and marks, and where each `(` is closed: nothing of its comments, and one mark for whatever words it holds. `undefined` past what is read. */
-function tokensOf(source: string): { readonly tokens: string[]; readonly closes: Map<number, number> } | undefined {
+function tokensOf(source: string): readonly [tokens: string[], closes: Map<number, number>] | undefined {
   const tokens: string[] = [];
   const closes = new Map<number, number>();
   /* Each `(` still open, and whether a statement follows its `)`. */
-  const opened: { readonly at: number; readonly statement: boolean }[] = [];
+  const opened: (readonly [at: number, statement: boolean])[] = [];
   /* The depth of braces at which each template goes on being words. */
   const templates: number[] = [];
   let depth = 0;
@@ -66,7 +66,7 @@ function tokensOf(source: string): { readonly tokens: string[]; readonly closes:
     if (last === ")") return statement;
     if (last === "]" || last === WORDS) return false;
     if ((last === "+" || last === "-") && tokens.at(-2) === last) return false;
-    if (/^[\p{L}\p{N}_$]/u.test(last)) return BEFORE_A_VALUE.has(last) && tokens.at(-2) !== ".";
+    if (/^[\w$\u00aa-\uffff]/.test(last)) return BEFORE_A_VALUE.test(last) && tokens.at(-2) !== ".";
     return true;
   };
   for (let at = 0; at < source.length; ) {
@@ -112,11 +112,11 @@ function tokensOf(source: string): { readonly tokens: string[]; readonly closes:
       }
       if (spent > MOST_READ_FOR_NO_PATTERN) return undefined;
     }
-    if (one === "(") opened.push({ at: tokens.length, statement: BEFORE_A_STATEMENT.has(tokens.at(-1) ?? "") && tokens.at(-2) !== "." });
+    if (one === "(") opened.push([tokens.length, BEFORE_A_STATEMENT.test(tokens.at(-1) ?? "") && tokens.at(-2) !== "."]);
     if (one === ")") {
       const its = opened.pop();
-      if (its) closes.set(its.at, tokens.length);
-      statement = its?.statement ?? false;
+      if (its) closes.set(its[0], tokens.length);
+      statement = its?.[1] ?? false;
     }
     if (one === "{") depth += 1;
     if (one === "}") {
@@ -135,26 +135,21 @@ function tokensOf(source: string): { readonly tokens: string[]; readonly closes:
     tokens.push(mark === "?." ? "." : mark);
     at += mark.length;
   }
-  return { tokens, closes };
+  return [tokens, closes];
 }
 
 /** A value as far as a name's is read: the name, or what is called and of what, and where it ends. */
-interface Value {
-  readonly name: string;
-  readonly of?: string | undefined;
-  readonly called: boolean;
-  readonly end: number;
-}
+type Value = readonly [name: string, of: string | undefined, called: boolean, end: number];
 
 /**
  * Whether the code calls `act(…)` of `root`, under whatever name it gives
  * either. A frame's page is also given one by `connectGuest()`, or by
  * `GraviewGuest.connect()` in a page with no build.
  */
-function callsAct(source: string, root: string, frame: boolean): boolean {
+export function callsAct(source: string, root: string, frame: boolean): boolean {
   const read = tokensOf(source);
   if (read === undefined) return true;
-  const { tokens, closes } = read;
+  const [tokens, closes] = read;
   const follows = new Map<string, string[]>();
   /* Every name that is one of these, by another name or its own. */
   const everyNameOf = (names: Set<string>) => {
@@ -176,7 +171,7 @@ function callsAct(source: string, root: string, frame: boolean): boolean {
     let at = from;
     let opened = 0;
     for (; tokens[at] === "(" || tokens[at] === "await"; at += 1) if (tokens[at] === "(") opened += 1;
-    if (GLOBALS.has(tokens[at] ?? "") && tokens[at + 1] === ".") at += 2;
+    if (GLOBALS.test(tokens[at] ?? "") && tokens[at + 1] === ".") at += 2;
     let name = tokens[at];
     if (!isName(name)) return undefined;
     let of: string | undefined;
@@ -186,11 +181,11 @@ function callsAct(source: string, root: string, frame: boolean): boolean {
     if (closed === undefined) return undefined;
     let end = closed;
     for (; opened > 0 && tokens[end + 1] === ")"; end += 1) opened -= 1;
-    return { name, of, called, end };
+    return [name, of, called, end];
   };
 
   /* Each thing given a value: the names given it whole, and the parts a pattern takes of it. */
-  const given: { readonly names: readonly string[]; readonly parts: readonly (readonly [part: string, as: string])[]; readonly value: Value }[] = [];
+  const given: (readonly [names: readonly string[], parts: readonly (readonly [part: string, as: string])[], value: Value])[] = [];
   /* A name with its type said, until what it is given. */
   let typed: string | undefined;
   for (let at = 0; at < tokens.length; at += 1) {
@@ -206,11 +201,12 @@ function callsAct(source: string, root: string, frame: boolean): boolean {
         if (before === "}")
           for (let back = at - 2; back >= 0 && tokens[back] !== "{" && tokens[back] !== "}"; back -= 1)
             if (isName(tokens[back]) && (tokens[back - 1] === "{" || tokens[back - 1] === ",")) parts.push([tokens[back]!, tokens[back + 1] === ":" && isName(tokens[back + 2]) ? tokens[back + 2]! : tokens[back]!]);
-        given.push({ names, parts, value });
-        if (!value.called && tokens[value.end + 1] !== ".") {
-          const its = follows.get(value.name);
+        given.push([names, parts, value]);
+        const [from, , called, end] = value;
+        if (!called && tokens[end + 1] !== ".") {
+          const its = follows.get(from);
           if (its) its.push(...names);
-          else follows.set(value.name, [...names]);
+          else follows.set(from, [...names]);
         }
       }
     }
@@ -219,14 +215,14 @@ function callsAct(source: string, root: string, frame: boolean): boolean {
 
   if (frame) {
     everyNameOf(pages);
-    for (const { names, parts, value } of given) {
-      if (value.called) continue;
-      const part = tokens[value.end + 1] === "." ? tokens[value.end + 2] : undefined;
-      if (part === "connectGuest" || (part === "connect" && pages.has(value.name))) for (const name of names) makers.add(name);
-      if (part === undefined && pages.has(value.name)) for (const [taken, as] of parts) if (taken === "connect") makers.add(as);
+    for (const [names, parts, [from, , called, end]] of given) {
+      if (called) continue;
+      const part = tokens[end + 1] === "." ? tokens[end + 2] : undefined;
+      if (part === "connectGuest" || (part === "connect" && pages.has(from))) for (const name of names) makers.add(name);
+      if (part === undefined && pages.has(from)) for (const [taken, as] of parts) if (taken === "connect") makers.add(as);
     }
     everyNameOf(makers);
-    for (const { names, value } of given) if (value.called && tokens[value.end + 1] !== "." && makes(value.name, value.of)) for (const name of names) guests.add(name);
+    for (const [names, , [from, of, called, end]] of given) if (called && tokens[end + 1] !== "." && makes(from, of)) for (const name of names) guests.add(name);
   }
 
   /* Each call that gives a guest: what it is asked at once, and what is told of it. */
@@ -238,7 +234,7 @@ function callsAct(source: string, root: string, frame: boolean): boolean {
     while (tokens[start - 1] === "." && isName(tokens[start - 2])) start -= 2;
     while (tokens[start - 1] === "await") start -= 1;
     /* `(await connectGuest())`, and not what it is handed to: `open(connectGuest())`. */
-    for (let around = 0; around < 4 && tokens[start - 1] === "(" && tokens[end + 1] === ")" && !(isName(tokens[start - 2]) && !BEFORE_A_VALUE.has(tokens[start - 2]!)) && tokens[start - 2] !== ")"; around += 1) [start, end] = [start - 1, end + 1];
+    for (let around = 0; around < 4 && tokens[start - 1] === "(" && tokens[end + 1] === ")" && !(isName(tokens[start - 2]) && !BEFORE_A_VALUE.test(tokens[start - 2]!)) && tokens[start - 2] !== ")"; around += 1) [start, end] = [start - 1, end + 1];
     if (tokens[end + 1] !== ".") continue;
     if (tokens[end + 2] === "act") return true;
     if (tokens[end + 2] === "then" && tokens[end + 3] === "(") {
@@ -249,11 +245,11 @@ function callsAct(source: string, root: string, frame: boolean): boolean {
   }
   everyNameOf(guests);
 
-  for (const { names, parts, value } of given) {
-    const isGuest = value.called ? makes(value.name, value.of) : guests.has(value.name);
+  for (const [names, parts, [from, of, called, end]] of given) {
+    const isGuest = called ? makes(from, of) : guests.has(from);
     if (!isGuest) continue;
-    if (tokens[value.end + 1] !== ".") for (const [taken, as] of parts) if (taken === "act") acts.add(as);
-    if (tokens[value.end + 1] === "." && tokens[value.end + 2] === "act") for (const name of names) acts.add(name);
+    if (tokens[end + 1] !== ".") for (const [taken, as] of parts) if (taken === "act") acts.add(as);
+    if (tokens[end + 1] === "." && tokens[end + 2] === "act") for (const name of names) acts.add(name);
   }
   everyNameOf(acts);
 
@@ -261,30 +257,8 @@ function callsAct(source: string, root: string, frame: boolean): boolean {
   return tokens.some((token, at) => {
     const own = tokens[at - 1] !== ".";
     if (own && acts.has(token) && callAt(at + 1)) return true;
-    return (own || GLOBALS.has(tokens[at - 2] ?? "")) && guests.has(token) && tokens[at + 1] === "." && tokens[at + 2] === "act" && callAt(at + 3);
+    return (own || GLOBALS.test(tokens[at - 2] ?? "")) && guests.has(token) && tokens[at + 1] === "." && tokens[at + 2] === "act" && callAt(at + 3);
   });
-}
-
-/** What a page runs: its scripts, and its `on…` attributes. A source with no `<script` is a script itself. */
-function scriptsOf(page: string): string[] {
-  const opens = /<script(?=[\s/>])/gi;
-  const shuts = /<\/script/gi;
-  const scripts: string[] = [];
-  let rest = "";
-  let from = 0;
-  for (let open = opens.exec(page); open; open = opens.exec(page)) {
-    const starts = page.indexOf(">", open.index);
-    if (starts < 0) break;
-    shuts.lastIndex = starts;
-    const ends = shuts.exec(page)?.index ?? page.length;
-    rest += page.slice(from, open.index);
-    scripts.push(page.slice(starts + 1, ends));
-    from = ends;
-    opens.lastIndex = ends;
-  }
-  if (scripts.length === 0) return [page];
-  rest += page.slice(from);
-  return [...scripts, ...[...rest.matchAll(/\son[a-z]{1,40}\s{0,8}=\s{0,8}(?:"([^"]*)"|'([^']*)')/gi)].map((one) => one[1] ?? one[2] ?? "")];
 }
 
 /**
@@ -294,6 +268,3 @@ function scriptsOf(page: string): string[] {
  * left out.
  */
 export const actsFromCode = (source: string): boolean => callsAct(source, "graview", false);
-
-/** Whether a frame view's page asks for an act: `guest.act(…)`, or `act(…)` of what `connectGuest()` answered (`GraviewGuest.connect()` in a page with no build), which the host confirms with the person where the app's sight is not total. */
-export const actsFromFrame = (source: string): boolean => callsAct(scriptsOf(source).join("\n;\n"), "guest", true);

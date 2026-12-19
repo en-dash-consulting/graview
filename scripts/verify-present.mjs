@@ -867,7 +867,7 @@ try {
       await page.waitForSelector(`${DIALOG}[open]`, { timeout: 10_000 });
       await page.keyboard.press("Escape");
     }
-    /* Nothing is read of the page meanwhile: a harness's own reading counts as a press in some engines. */
+    /* Long enough for it to have asked again, with the page left alone. */
     await page.waitForTimeout(14_000);
     const quiet = await page.evaluate(() => window.__asked);
     await sheet.click("a");

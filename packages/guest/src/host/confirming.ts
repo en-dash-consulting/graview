@@ -19,7 +19,7 @@ const answers = new WeakMap<object, { readonly page: Answered; readonly views: M
 const MOST_WAIT_MS = 60_000;
 /** After this many noes a view asks nothing more until the person presses in it. */
 const MOST_NOES = 3;
-/** A press is in the view, and not the one that said no, from this long after that: longer than a browser goes on counting one (`navigator.userActivation`). */
+/** From this long after a no, a press in a frame counts as one in its view. */
 const PRESS_AFTER_MS = 8_000;
 /** How long a press in a frame may take to be known to the page. */
 const PRESS_HEARD_MS = 150;

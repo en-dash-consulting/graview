@@ -1,5 +1,4 @@
-import { facesNotLentToFrames, frameFaceFix, frameFaceNotLentSentence } from "@graview/core/check";
-import { actsFromFrame } from "@graview/core";
+import { actsFromFrame, facesNotLentToFrames, frameFaceFix, frameFaceNotLentSentence } from "@graview/core/check";
 import { checkFrameView, type FrameViewManifest } from "./host/manifest.js";
 import { kindsRead, sightIsTotal } from "./host/total.js";
 

@@ -1,5 +1,6 @@
 import { listed } from "../capital.js";
-import { actsFromCode, actsFromFrame } from "../permissions/acts-from-code.js";
+import { actsFromCode } from "../permissions/acts-from-code.js";
+import { actsFromFrame } from "../permissions/acts-from-frame.js";
 import { everyKindSeenWhole } from "../permissions/total-sight.js";
 import { isPlaceless } from "../rooms/kind.js";
 import type { AnySchema } from "../schema/schema.js";
