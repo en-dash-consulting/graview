@@ -1023,10 +1023,10 @@ try {
     seen: results.bars.map(({ engine, scheme, doc, face, viewport, repeated, findBoxes }) => ({ engine, scheme, doc, face, viewport, repeated, findBoxes })),
     ok: results.bars.length > 0 && results.bars.every((one) => one.repeated.length === 0 && one.findBoxes === 1),
   };
-  // The bar's one tool is the mark that opens the one menu (Graview HQ feature:f-one-menu-as-drawn): a tool's size, and named.
-  report.checks.theBarsOneToolIsTheMarkAToolsSizeAndNamed = {
+  // The bar's tools are search — its box, or its magnifier — and then the mark that opens the one menu (Graview HQ feature:f-search-box-beside-the-indicator): each a tool's size, and named.
+  report.checks.theBarsToolsAreSearchThenTheMarkEachAToolsSizeAndNamed = {
     seen: results.bars.map(({ engine, scheme, doc, face, viewport, tools }) => ({ engine, scheme, doc, face, viewport, tools })),
-    ok: results.bars.length > 0 && results.bars.every((one) => one.tools.length === 1 && one.tools.every((tool) => tool.height >= 28 && tool.height <= 32 && tool.named)),
+    ok: results.bars.length > 0 && results.bars.every((one) => one.tools.length === 2 && one.tools[0].search && one.tools[1].mark && one.tools.every((tool) => tool.height >= 28 && tool.height <= 32 && tool.named)),
   };
   const menuSays = (one) =>
     one.switch !== null &&
@@ -1430,9 +1430,9 @@ function theBar() {
     repeated.push({ text, where: element.closest("[data-testid]")?.getAttribute("data-testid") ?? element.tagName.toLowerCase() });
   }
   /* Find boxes of the app's own — a lens may carry a box for its own words, which is the picture's, not the bar's. */
-  /* Find is put away until asked for, one item of the one menu (Graview HQ feature:f-one-menu-as-drawn): counted once, whether its box stands open or Search waits in the menu. */
-  const findBoxes = [...document.querySelectorAll('input[type="search"]')].filter((one) => shown(one) && (header?.contains(one) || /^(Find anything|Narrow this list)$/.test(one.getAttribute("aria-label") ?? ""))).length + (header?.querySelector('[data-testid="app-find"]') && header?.querySelector('[data-testid="app-menu-open"]') && !shown(header?.querySelector('[data-testid="find-box"]')) ? 1 : 0);
-  const tools = header ? [...header.querySelectorAll(".graview-bar-tools > *")].flatMap((one) => (one.matches("button, a, input") ? [one] : [...one.querySelectorAll("button, a, input")])).filter((one) => shown(one) && !one.closest('[data-testid="app-menu"], [hidden]')).map((one) => ({ name: one.getAttribute("aria-label") ?? one.textContent.trim(), height: Math.round(one.getBoundingClientRect().height), named: Boolean((one.getAttribute("aria-label") ?? "").trim()) })) : [];
+  /* Find stands in the bar beside the person's indicator (Graview HQ feature:f-search-box-beside-the-indicator): counted once, whether its box stands or it is folded to its magnifier. */
+  const findBoxes = [...document.querySelectorAll('input[type="search"]')].filter((one) => shown(one) && (header?.contains(one) || /^(Find anything|Narrow this list)$/.test(one.getAttribute("aria-label") ?? ""))).length + (shown(header?.querySelector('[data-testid="app-find-open"]')) ? 1 : 0);
+  const tools = header ? [...header.querySelectorAll(".graview-bar-tools > *")].flatMap((one) => (one.matches("button, a, input") ? [one] : [...one.querySelectorAll("button, a, input")])).filter((one) => shown(one) && !one.closest('[data-testid="app-menu"], [hidden]')).map((one) => ({ name: one.getAttribute("aria-label") ?? one.textContent.trim(), height: Math.round(one.getBoundingClientRect().height), named: Boolean((one.getAttribute("aria-label") ?? "").trim()), search: Boolean(one.closest('[data-testid="app-find"]')) || one.matches('[data-testid="app-find-open"]'), mark: one.matches('[data-testid="app-menu-open"]') })) : [];
   return { rows: lines, placeLineUnderTheBar, bars: header ? 1 + others.length : others.length, contentUnderTheBar, headings, name, repeated, findBoxes, tools, switch: theMenuControl(header), saysOverview: saysOverview(root) };
 }
 
@@ -1757,7 +1757,8 @@ async function findInEveryForm(page, engine) {
       const at = document.activeElement;
       if (!at) return null;
       if (at.matches('input[type="search"]') && /^(Find anything|Narrow this list)$/.test(at.getAttribute("aria-label") ?? "")) return at.getBoundingClientRect().width >= 80 ? "box" : "squeezed";
-      // Find is Search in the one menu (Graview HQ feature:f-one-menu-as-drawn): the mark that opens it is the way there.
+      // Folded on a narrow bar, Find is its magnifier (Graview HQ feature:f-search-box-beside-the-indicator), which opens the box.
+      if (at.matches('[data-testid="app-find-open"]')) return "magnifier";
       if (at.matches('[data-testid="app-menu-open"]')) return "opener";
       return null;
     });
@@ -1770,6 +1771,13 @@ async function findInEveryForm(page, engine) {
     await page.keyboard.press(tab);
     const at = await isFind();
     if (at === "box") byTab = true;
+    if (at === "magnifier") {
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(150);
+      tabbedTo = await page.evaluate(() => `${document.activeElement?.tagName.toLowerCase()}[${document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.getAttribute("aria-label") ?? ""}] ${Math.round(document.activeElement?.getBoundingClientRect().width ?? 0)}`);
+      byTab = (await isFind()) === "box";
+      break;
+    }
     if (at === "opener") {
       await page.keyboard.press("Enter");
       // The menu's items are a lazy part: Tab walks them once they are drawn.

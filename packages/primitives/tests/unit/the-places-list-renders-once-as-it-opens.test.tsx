@@ -35,7 +35,8 @@ function layOut() {
     const box = (left: number, width: number, height = 30) => ({ left, right: left + width, width, top: 0, bottom: height, height, x: left, y: 0, toJSON: () => ({}) }) as DOMRect;
     if (this.matches(".graview-bar")) return box(0, barWidth, 48);
     if (this.matches(".graview-bar-mid")) return box(420, 300);
-    if (this.matches(".graview-bar-find")) return box(barWidth - 264, 144);
+    // Search and the one menu's mark, together at the row's end.
+    if (this.matches(".graview-bar-end")) return box(barWidth - 264, 264);
     if (this.matches(".graview-bar-app-name")) return box(16, 200, 19);
     if (this.closest(".graview-bar-ruler")) return box(0, (this.textContent ?? "").length * 8 + 16);
     return box(0, 0, 0);

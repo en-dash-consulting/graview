@@ -562,6 +562,12 @@ export function PageFind<S extends AnySchema>({
         value={typed}
         onChange={(event) => go(event.target.value)}
         onKeyDown={(event) => {
+          // Escape empties the box, in every engine (Firefox's search field keeps its words); pressed again, the bar gives the keyboard back.
+          if (event.key === "Escape" && typed) {
+            event.preventDefault();
+            go("");
+            return;
+          }
           // The arrow down from the box goes onto the first thing the words found; Enter there goes to it.
           if (event.key !== "ArrowDown" || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
           const first = document.querySelector<HTMLAnchorElement>('[data-testid="search-hit"] a[href]');

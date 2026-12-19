@@ -187,7 +187,7 @@ describe("the scene's place control (FR-144)", () => {
 describe("the places standing on the row (FR-145)", () => {
   /*
    * A row laid out as a browser would: the bar 1920 wide, the places
-   * beginning at 420, Find ending at 1800 at its least 120 — and each
+   * beginning at 420, search and the mark beginning at 1656 — and each
    * place's width eight pixels a letter and its padding. The app's name
    * stands on one line 200 wide; `squeezed`, the places have pressed it
    * onto two lines that much narrower, and they begin that much sooner.
@@ -196,8 +196,9 @@ describe("the places standing on the row (FR-145)", () => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
       const box = (left: number, width: number, height = 30) => ({ left, right: left + width, width, top: 0, bottom: height, height, x: left, y: 0, toJSON: () => ({}) }) as DOMRect;
       if (this.matches(".graview-bar")) return box(0, barWidth, 48);
-      // The menu's control, last on the row: past the bar's end by `runsOver`.
-      if (this.matches(".graview-bar-menu-at")) return box(barWidth - 44 + runsOver, 44);
+      // Search and the menu's control, together last on the row: grown past the bar's end by `runsOver`, as a wider indicator draws them.
+      if (this.matches(".graview-bar-end")) return box(barWidth - 264, 264 + runsOver);
+      if (this.matches(".graview-bar-menu-at")) return box(barWidth - 44, 44 + runsOver);
       if (this.matches(".graview-bar-mid")) return box(420 - squeezed, 300);
       if (this.matches(".graview-bar-find")) return box(barWidth - 264, 144);
       if (this.matches(".graview-bar-app")) return box(16, 228 - squeezed);

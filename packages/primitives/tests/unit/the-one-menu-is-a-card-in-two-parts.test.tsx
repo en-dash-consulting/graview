@@ -159,19 +159,20 @@ describe("which of the one menu's parts are drawn, and where search stands (menu
 });
 
 describe("the bar", () => {
-  it.each([1280, 390])("holds only the app, its places and the menu's control at %i px: no Find, no inbox, no host's buttons standing", (width) => {
+  it.each([1280, 390])("holds the app, its places, search and the menu's control at %i px: no inbox, no host's buttons standing", (width) => {
     barAs(width);
     const at = bar({ faces, menu: cloudMenu(), actions: [{ label: "Send feedback", onSelect: () => undefined }], status: { label: "Only you", description: "Only you can open this app." } });
     const header = at.querySelector('[data-testid="app-bar"]')!;
     const outsideTheMenu = [...header.querySelectorAll<HTMLElement>("button, a, input")].filter((one) => !one.closest('[data-testid="app-menu"]') && !one.closest(".graview-bar-ruler"));
     const named = outsideTheMenu.map((one) => one.dataset["testid"] ?? one.getAttribute("aria-label"));
     // The places: on a desk's row, or as one control in a phone's pill.
-    for (const one of named) expect(["app-home", "app-menu-open", "find-box", "app-places-open", "app-place-home"]).toContain(one);
+    for (const one of named) expect(["app-home", "app-menu-open", "find-box", "app-find-open", "app-places-open", "app-place-home"]).toContain(one);
     expect(named).toContain("app-home");
     expect(named.filter((one) => one === "app-menu-open")).toHaveLength(1);
-    // Find's box is kept, put away, until it is asked for.
+    // Search stands in the bar (Graview HQ feature:f-search-box-beside-the-indicator), its box or its magnifier, not opened over the row.
     expect(header.hasAttribute("data-finding")).toBe(false);
-    expect(header.querySelector('[data-testid="app-find-open"]')).toBeNull();
+    expect(named).toContain("find-box");
+    expect(named).toContain("app-find-open");
     // What the bar held before is in the menu now.
     for (const id of ["host-bar-action", "app-status", "app-share-open", "inbox-button", "here-open"]) {
       const found = header.querySelector(`[data-testid="${id}"]`);
@@ -293,8 +294,8 @@ describe("the one menu's card", () => {
     expect(image.getAttribute("alt")).toBe("");
   });
 
-  it("opens this app's Find over the bar's row from Search, the keyboard in its box, and gives the keyboard back to the control on Escape", async () => {
-    barAs(1440);
+  it("opens this app's Find over the bar's row from Search where the box is folded, the keyboard in its box, and gives the keyboard back to the control on Escape", async () => {
+    barAs(390);
     const at = bar({ faces, menu: cloudMenu() });
     const menu = await opened();
     act(() => menu.querySelector<HTMLButtonElement>('[data-testid="app-menu-search-open"]')!.click());
@@ -306,8 +307,47 @@ describe("the one menu's card", () => {
     await settled(() => expect(document.activeElement).toBe($('[data-testid="app-menu-open"]')));
   });
 
-  it("opens Find when it is asked for while its box is put away (graview:open-find)", async () => {
+  it("puts the keyboard in the box standing in the bar from Search, where the bar has room for it, without opening it over the row", async () => {
     barAs(1440);
+    const at = bar({ faces, menu: cloudMenu() });
+    const menu = await opened();
+    act(() => menu.querySelector<HTMLButtonElement>('[data-testid="app-menu-search-open"]')!.click());
+    await settled(() => expect(document.activeElement).toBe(at.querySelector('[data-testid="find-box"]')));
+    expect(at.querySelector('[data-testid="app-bar"]')!.hasAttribute("data-finding")).toBe(false);
+  });
+
+  it("opens the box over the row from the magnifier where it is folded, and Escape in the empty box puts it away and gives the keyboard back to the magnifier", async () => {
+    barAs(390);
+    const at = bar({ faces, menu: cloudMenu() });
+    const magnifier = at.querySelector<HTMLButtonElement>('[data-testid="app-find-open"]')!;
+    magnifier.focus();
+    act(() => magnifier.click());
+    await settled(() => expect(document.activeElement).toBe(at.querySelector('[data-testid="find-box"]')));
+    expect(at.querySelector('[data-testid="app-bar"]')!.hasAttribute("data-finding")).toBe(true);
+    act(() => void at.querySelector('[data-testid="find-box"]')!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    await settled(() => expect(at.querySelector('[data-testid="app-bar"]')!.hasAttribute("data-finding")).toBe(false));
+    await settled(() => expect(document.activeElement).toBe(magnifier));
+  });
+
+  it("leaves words typed in the standing box to the box's Escape, and an empty box's Escape gives the keyboard back to where it came from", async () => {
+    barAs(1440);
+    const at = bar({ faces, menu: cloudMenu() });
+    const home = at.querySelector<HTMLElement>('[data-testid="app-home"]')!;
+    const box = at.querySelector<HTMLInputElement>('[data-testid="find-box"]')!;
+    home.focus();
+    act(() => box.focus());
+    box.value = "boiler";
+    act(() => void box.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(document.activeElement).toBe(box);
+    box.value = "";
+    act(() => void box.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    await settled(() => expect(document.activeElement).toBe(home));
+    expect(at.querySelector('[data-testid="app-bar"]')!.hasAttribute("data-finding")).toBe(false);
+  });
+
+  it("opens Find when it is asked for while its box is put away (graview:open-find)", async () => {
+    barAs(390);
     const at = bar({ faces });
     act(() => void at.querySelector('[data-testid="app-bar"]')!.dispatchEvent(new CustomEvent("graview:open-find")));
     await settled(() => expect(at.querySelector('[data-testid="app-bar"]')!.hasAttribute("data-finding")).toBe(true));
