@@ -14,8 +14,7 @@ import { plainNode } from "./session.js";
  * over the frame and the frame is inert under it. The keyboard starts on
  * Cancel; Escape cancels; the button that confirms is named for the act and
  * takes a press once nothing has been pressed for a moment and every value
- * has been in sight, so a press meant for the frame is never an answer to
- * it. Values longer than the dialog scroll, and the button scrolls them on
+ * has been in sight. Values longer than the dialog scroll, and the button scrolls them on
  * until the last is seen. Fetched with the first act a
  * frame asks for that needs it.
  */
@@ -128,7 +127,7 @@ export function confirmActs<S extends AnySchema>(holder: HTMLElement, options: C
   const { signal } = options;
   const document = holder.ownerDocument;
   const dialog = document.createElement("dialog");
-  /* No dialog of the top layer, no answer: one drawn in the page could be drawn over. */
+  /* It is asked in a modal dialog or not at all. */
   if (signal.aborted || !holder.isConnected || typeof dialog.showModal !== "function") return Promise.resolve(false);
   if (!document.getElementById(STYLE_ID)) {
     const style = document.createElement("style");

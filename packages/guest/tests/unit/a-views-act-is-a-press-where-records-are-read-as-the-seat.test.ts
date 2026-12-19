@@ -255,8 +255,8 @@ describe("a slider, a number and a date", () => {
   });
 });
 
-describe("a field the view makes another kind of field", () => {
-  it("is the view's from then on, where it held anything", () => {
+describe("a field the view fills", () => {
+  it("is the view's, whatever its type", () => {
     const host = document.createElement("div");
     document.body.append(host);
     const shadow = host.attachShadow({ mode: "open" });

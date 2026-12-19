@@ -230,7 +230,7 @@ export function createOpenRenderer(into: Node, options: OpenRendererOptions): Op
       if (given.size > 0) references.set(drawn, given);
       else references.delete(drawn);
     }
-    /* A field made another kind of field: what it holds from then on is what the view made of it, unless it held nothing. */
+    /* A type the view sets counts as the value it sets does. */
     const remade = judged.name === "type" && drawn.namespace === "html" && drawn.name === "input" && (field.value !== "" || element.hasAttribute("value"));
     if (judged.value === null) element.removeAttribute(judged.name);
     else element.setAttribute(judged.name, judged.value);
