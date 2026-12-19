@@ -782,10 +782,10 @@ const BAR_CSS = `
 .graview-bar-mid{display:none}
 }
 @container graview-bar (max-width: ${BAR_PHONE - 1}px){
-.graview-bar[data-nav-drawn=pill]>.graview-bar-row{width:fit-content;max-width:calc(100% - var(--graview-nav-pill-end,${PILL_INSET_PHONE}px) - ${PILL_INSET_PHONE}px);margin-left:${PILL_INSET_PHONE}px;padding:0 4px 0 12px;gap:6px}
+.graview-bar[data-nav-drawn=pill]>.graview-bar-row{width:fit-content;max-width:calc(100% - var(--graview-nav-pill-end,${PILL_INSET_PHONE}px) - ${PILL_INSET_PHONE}px);margin-left:${PILL_INSET_PHONE}px;padding:0 4px 0 10px;gap:4px}
 .graview-bar[data-nav-drawn=pill] .graview-bar-app{flex:0 1 auto}
-.graview-bar[data-nav-drawn=pill] .graview-bar-views{flex-shrink:100;min-width:min(100%,calc(var(--graview-place-least,0px) + 30px))}
-.graview-bar[data-nav-drawn=pill] .graview-bar-views .graview-bar-place{height:28px;padding:0 6px;font-weight:500;color:var(--graview-ink-muted)}
+.graview-bar[data-nav-drawn=pill] .graview-bar-views{flex-shrink:100;min-width:min(100%,calc(var(--graview-place-least,0px) + 26px))}
+.graview-bar[data-nav-drawn=pill] .graview-bar-views .graview-bar-place{height:28px;padding:0 4px;font-weight:500;color:var(--graview-ink-muted)}
 .graview-bar[data-nav-drawn=pill] .graview-bar-end{right:${PILL_INSET_PHONE}px}
 .graview-bar[data-nav-drawn=pill][data-finding] .graview-bar-end{left:${PILL_INSET_PHONE}px}
 }
