@@ -454,6 +454,10 @@ export function workerView(definition: WorkerViewDefinition, options: { readonly
     const Fallback = waits ? undefined : options.fallback;
     const fallsBack = (options.home || waits) && !Fallback ? homeFallsBack : null;
     const [failed, setFailed] = useState<WorkerViewFailure | null>(null);
+    /* Told once both hold, whichever came last: the blocks that stood in for a failed view wait again when the last record goes. */
+    useEffect(() => {
+      if (failed) fallsBack?.(definition.manifest.name, failed);
+    }, [failed, fallsBack]);
     const latest = useRef(props);
     latest.current = props;
     const then = useDefinitionThen(definition);
@@ -487,7 +491,6 @@ export function workerView(definition: WorkerViewDefinition, options: { readonly
         drawsItsOwn={Fallback !== undefined || fallsBack !== null}
         onFailure={(reason, detail) => {
           setFailed(reason);
-          fallsBack?.(definition.manifest.name, reason);
           definition.onFailure?.(reason, detail);
         }}
       />
