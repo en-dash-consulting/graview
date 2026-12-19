@@ -1,0 +1,6 @@
+{
+  "budget": "the pages face alone",
+  "minified": 3600,
+  "gzipped": 1100,
+  "note": "Raised with the 0.3.8 batch (2026-12-19): the bar's search, standing beside the person's indicator with its phone form and its keyboard (#1008), and a home view drawn on an app with no records (#1009). Measured on the batch: 3,548 / 1,029 B over its budget, held to 3,600 / 1,100. Measured at 988,955 / 361,126 B against 985,407 / 360,097 B."
+}

@@ -1,0 +1,6 @@
+{
+  "budget": "embed without the studio",
+  "minified": 0,
+  "gzipped": 600,
+  "note": "Raised with the 0.3.8 batch (2026-12-19): the bar's search, standing beside the person's indicator with its phone form and its keyboard (#1008), and a home view drawn on an app with no records (#1009). Measured on the batch: 0 / 514 B over its budget, held to 0 / 600. Measured at 588,611 / 207,219 B against 727,953 / 206,705 B."
+}
