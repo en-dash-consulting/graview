@@ -953,7 +953,7 @@ window.__host = {
   ];
 
   const context = await browser.newContext();
-  /* How much slower this machine's pages are than the one the widget's timer bound was set on (page-pace.mjs): it stretches by it, never shrinks. */
+  /* How much slower this machine's pages are than the reference (page-pace.mjs): written beside the timer's gaps, to read them by. */
   const machine = await pageFactor(context, ENGINE);
   report.machine = machine;
   const tab = await context.newPage();
@@ -1025,13 +1025,14 @@ window.__host = {
   /* It drew, spun 50 ms later, and was stopped once silentMs had passed since its last answer, checked every quarter of it. */
   claim(`a guest that spins after ready is stopped as silent within limits.silentMs (${SILENT_MS} ms) and one interval of it`, JSON.stringify(host.failures.filter(([name]) => name === "spinner")) === JSON.stringify([["spinner", "silent"]]) && watchdog.spinnerStopped && spun >= SILENT_MS - SILENT_MS / 4 && spun <= SILENT_MS + SILENT_MS / 4 + 250, { spun, ...watchdog });
   /*
-   * The longest gap while the spinner spins is the host drawing the builder to its 100 ms budget and stopping it
-   * (173–178 ms on a laptop, 251–323 ms on GitHub's runners, verify.yml 44315293358, 44324221246, 44327255373): the
-   * budget is wall-clock, the stopping is CPU work, so 250 ms holds where it was set and stretches by how much slower
-   * this machine's pages are (page-pace.mjs).
+   * A guest that held the page's own thread would hold its timer until it was stopped, silentMs (1,500 ms) at the least.
+   * The longest gap of a page it doesn't hold is the host drawing the builder to its 100 ms budget and stopping it:
+   * 173–178 ms on a laptop, 251–447 ms on GitHub's runners. Half of silentMs stands clear of both. It was 250 ms
+   * stretched by the machine's pace (page-pace.mjs), and the pace moved more than the gap did: a gap of 356 ms failed
+   * at a pace of 1.32 where 447 ms had held at 2.02 (nightly.yml 50542496126, 50500359835).
    */
-  const ticked = 250 * machine.factor;
-  claim("the widget's page kept its own timer while a guest spun, never more than 250 ms between 50 ms ticks at the reference's pace", watchdog.pulse.ticks > 20 && watchdog.pulse.longest < ticked, { ...watchdog.pulse, bound: Math.round(ticked), machine });
+  const ticked = SILENT_MS / 2;
+  claim(`the widget's page kept its own timer while a guest spun, never half of limits.silentMs (${ticked} ms) between 50 ms ticks`, watchdog.pulse.ticks > 20 && watchdog.pulse.longest < ticked, { ...watchdog.pulse, bound: ticked, machine });
   claim(`a guest that is busy but yields, for three times silentMs, is kept`, !host.failures.some(([name]) => name === "busy") && watchdog.busyRunning, { failures: host.failures, busyRunning: watchdog.busyRunning });
   claim(
     "a guest that builds and takes away a thousand badges a hundred times a message is stopped as slow, and the widget's timer kept time while it built, never more than 250 ms between 50 ms ticks",
