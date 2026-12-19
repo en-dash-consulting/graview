@@ -77,6 +77,23 @@ export interface GraverseOptions {
    * nothing, as on the local hub.
    */
   readonly person?: GraversePerson;
+  /**
+   * THE HOST'S BAR IN PLACE OF THE PAGE'S OWN HEAD (Graview HQ
+   * feature:f-host-pages-wear-the-bar): handed a place at the page's top as
+   * tall as an app's bar, the host draws the bar its other pages wear there
+   * — `mountHostBar` from `@graview/embed/host-bar`, in the `"dark"` scheme
+   * this page is in, whose name is then the page's heading. With it the page
+   * draws no mark and no indicator of its own (`person` is the bar's menu's);
+   * the breadcrumb and what is found stand under it. It may be fetched as it
+   * is asked for: the room is kept from the first paint, and nothing moves.
+   * The page carries none of the bar itself.
+   */
+  readonly bar?: (at: HTMLElement) => GraverseBar | Promise<GraverseBar>;
+}
+
+/** A host's bar as drawn, taken away with the page. */
+export interface GraverseBar {
+  destroy(): void;
 }
 
 /** Who the indicator holds, and what pressing it does. */
@@ -209,14 +226,17 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
 
   if (!document.getElementById("gv-style")) document.head.append(el("style", { id: "gv-style" }, STYLE));
   const shell = el("div", { class: drawsSpace ? "gv" : "gv flat", "data-graverse": "loading" });
+  // Under a host's bar the breadcrumb's row is no header of its own: the bar is the page's.
+  const top = options.bar ? "div" : "header";
   shell.innerHTML = `
     <div class="gv-stage" aria-hidden="true"></div>
     <div class="gv-veil"></div>
-    <header class="gv-top">
-      <h1 class="gv-mark">Graverse</h1>
+    ${options.bar ? `<div class="gv-bar" data-testid="host-bar"></div>` : ""}
+    <${top} class="gv-top">
+      ${options.bar ? "" : `<h1 class="gv-mark">Graverse</h1>`}
       <nav class="gv-crumbs" aria-label="Where you are"></nav>
       <div class="gv-pill" role="status" hidden></div>
-    </header>
+    </${top}>
     <div class="gv-body">
       <section class="gv-index" aria-labelledby="gv-index-h">
         <h2 id="gv-index-h" class="sr-only">Every app</h2>
@@ -237,10 +257,13 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     slot.append(options.controls);
     shell.querySelector(".gv-find")!.after(slot);
   }
-  // A landmark of its own at the page's top right, so a reader finds it as they find the rest.
-  const you = el("nav", { class: "gv-you", "aria-label": "You" });
-  you.append(indicatorOf(options.person));
-  shell.append(you);
+  if (options.bar) shell.classList.add("barred");
+  else {
+    // A landmark of its own at the page's top right, so a reader finds it as they find the rest.
+    const you = el("nav", { class: "gv-you", "aria-label": "You" });
+    you.append(indicatorOf(options.person));
+    shell.append(you);
+  }
   root.append(shell);
   const $ = <T extends Element>(selector: string) => shell.querySelector(selector) as T;
   const stage = $<HTMLElement>(".gv-stage");
@@ -263,6 +286,8 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
   let space: Space | null = null;
   let mountSpace: ((stage: HTMLElement, host: SpaceHost) => Space | null) | null = null;
   let destroyed = false;
+  // Drawn once its place is on the page; one that could not be fetched leaves the page whole under its empty place.
+  const bar = options.bar ? Promise.resolve(options.bar(shell.querySelector<HTMLElement>(".gv-bar")!)).catch(() => null) : null;
   /*
    * THE PAGE SETTLES IN ONCE. Until the universe is described whole and the
    * records changed lately have come (or stopped being waited for), the
@@ -992,6 +1017,8 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
   });
   const onKey = (event: KeyboardEvent) => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    // The host's bar answers its own keys: Escape in its menu closes the menu, and steps nowhere back.
+    if (event.target instanceof Element && event.target.closest(".gv-bar")) return;
     const typingHere = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
     if (event.key === "/" && !typingHere) {
       event.preventDefault();
@@ -1100,6 +1127,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
       space?.destroy();
       void manage?.then((body) => body?.destroy());
       void kept?.then((panel) => panel?.destroy());
+      void bar?.then((one) => one?.destroy());
       shell.remove();
     },
   };

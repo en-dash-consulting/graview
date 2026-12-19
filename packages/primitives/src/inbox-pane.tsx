@@ -1,3 +1,4 @@
+import { badgeCount } from "./badge-count.js";
 import type { AnySchema, Repair, Violation } from "@graview/core";
 import type { AiInteraction } from "@graview/core/catalog";
 import { failureWords } from "@graview/core/words";
@@ -46,7 +47,6 @@ const INBOX_CSS = `
 .graview-inbox-unread{flex:none;width:7px;height:7px;border-radius:50%;background:var(--graview-accent);transform:translateY(-1px)}`;
 
 /** A count as a badge says it: up to 99, then "99+". */
-const badgeCount = (count: number): string => (count > 99 ? "99+" : String(count));
 
 export interface InboxPaneProps {
   readonly tab: InboxTab;

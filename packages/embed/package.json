@@ -34,6 +34,10 @@
     "./first-draw": {
       "types": "./dist/first-draw.d.ts",
       "default": "./dist/first-draw.js"
+    },
+    "./host-bar": {
+      "types": "./dist/host-bar.d.ts",
+      "default": "./dist/host-bar.js"
     }
   },
   "scripts": {

@@ -8,7 +8,7 @@ export const STYLE = `
 position:fixed;inset:0;overflow:hidden;color:var(--gv-ink);font:400 0.875rem/1.5 var(--gv-sans);color-scheme:dark;
 background:radial-gradient(120% 90% at 55% 40%,#0d111d 0%,#070910 55%,#030408 100%)}
 .gv *{box-sizing:border-box}
-.gv button,.gv input{font:inherit;color:inherit}
+.gv :where(button,input){font:inherit;color:inherit}
 .gv :focus-visible{outline:2px solid #9fb4ff;outline-offset:2px}
 .gv .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .gv-stage{position:absolute;inset:0}
@@ -36,8 +36,11 @@ background:radial-gradient(120% 90% at 55% 40%,#0d111d 0%,#070910 55%,#030408 10
 .gv-person::before{content:"";position:absolute;inset:calc(50% - 22px) 0}
 span.gv-person{cursor:default}
 .gv-person:is(:hover,:focus-visible){background:rgba(255,255,255,.08)}
-.gv-top{position:absolute;top:18px;left:24px;right:104px;display:flex;align-items:baseline;gap:20px;pointer-events:none;min-width:0}
+.gv-top{position:absolute;top:calc(18px + var(--gv-barred,0px));left:24px;right:104px;display:flex;align-items:baseline;gap:20px;pointer-events:none;min-width:0}
 .gv-mark{font:300 0.9375rem/1 var(--gv-sans);letter-spacing:.34em;text-transform:uppercase;margin:0;white-space:nowrap}
+/* Under a host's bar, an app bar's height: the rest of the page stands that much lower. */
+.gv-bar{position:absolute;inset:0 0 auto;z-index:1;height:48px;background:#0b0e18}
+.gv.barred{--gv-barred:48px}
 .gv-crumbs{display:flex;gap:8px;align-items:baseline;pointer-events:auto;color:var(--gv-dim);min-width:0;overflow:hidden}
 .gv-crumbs ol{display:flex;gap:8px;list-style:none;margin:0;padding:0;min-width:0}
 .gv-crumbs li{display:flex;gap:8px;min-width:0}
@@ -50,7 +53,7 @@ span.gv-person{cursor:default}
 .gv-pill b{font-weight:500;color:#fff;overflow:hidden;text-overflow:ellipsis}
 .gv-pill button{padding:2px 10px;border:0;border-radius:12px;background:rgba(226,189,120,.25);cursor:pointer}
 .gv-pill button:hover{background:rgba(226,189,120,.42)}
-.gv-index{position:absolute;top:60px;bottom:52px;left:24px;width:300px;display:flex;flex-direction:column;min-height:0}
+.gv-index{position:absolute;top:calc(60px + var(--gv-barred,0px));bottom:52px;left:24px;width:300px;display:flex;flex-direction:column;min-height:0}
 .gv-find input{width:100%;padding:9px 2px;background:none;color:var(--gv-ink);border:0;border-bottom:1px solid var(--gv-hair);border-radius:0;font:300 1rem/1.2 var(--gv-sans)}
 .gv-find input::placeholder{color:var(--gv-faint)}
 .gv-find input:focus{outline:none;border-bottom-color:rgba(200,212,245,.7)}
@@ -97,7 +100,7 @@ span.gv-person{cursor:default}
 .gv-said code{font:0.75rem var(--gv-mono);color:#c8cfdd}
 .gv-ask{margin-top:6px;padding:4px 12px;background:none;border:1px solid var(--gv-hair);border-radius:3px;cursor:pointer;color:#c8cfdd}
 .gv-ask:hover{border-color:rgba(200,212,245,.55);color:#fff}
-.gv-detail{position:absolute;top:60px;right:24px;width:320px;max-height:calc(100% - 120px);overflow-y:auto;padding:16px 18px 18px;background:var(--gv-glass);border:1px solid var(--gv-hair);border-radius:4px;backdrop-filter:blur(14px)}
+.gv-detail{position:absolute;top:calc(60px + var(--gv-barred,0px));right:24px;width:320px;max-height:calc(100% - 120px - var(--gv-barred,0px));overflow-y:auto;padding:16px 18px 18px;background:var(--gv-glass);border:1px solid var(--gv-hair);border-radius:4px;backdrop-filter:blur(14px)}
 .gv-detail[hidden]{display:none}
 .gv-over{font:500 0.6562rem/1.3 var(--gv-sans);letter-spacing:.16em;text-transform:uppercase;color:var(--gv-faint)}
 .gv-detail h2{margin:6px 0 2px;font:300 1.375rem/1.2 var(--gv-sans);overflow-wrap:anywhere}
@@ -136,13 +139,17 @@ span.gv-person{cursor:default}
 .gv.flat{overflow-y:auto}
 .gv.flat .gv-stage,.gv.flat .gv-veil,.gv.flat .gv-hint{display:none}
 .gv.flat .gv-top{position:static;margin:22px auto 0;max-width:62rem;padding:0 88px 0 24px}
+.gv.flat .gv-bar{position:sticky;inset:0 auto auto}
+.gv.flat.barred .gv-detail{top:calc(16px + var(--gv-barred,0px))}
+.gv.barred .gv-top{right:24px}
+.gv.flat.barred .gv-top{padding-right:24px}
 .gv.flat .gv-body{display:flex;gap:28px;align-items:flex-start;max-width:62rem;margin:0 auto;padding:12px 24px 40px}
 .gv.flat .gv-index{position:static;flex:1 1 0;width:auto;min-width:0}
 .gv.flat .gv-list{overflow:visible}
 .gv.flat .gv-detail{position:sticky;top:16px;flex:0 0 330px;width:auto;max-height:none}
 @media (max-width:720px){
 .gv-veil,.gv-hint{display:none}
-.gv-top{top:12px;left:16px;right:96px;gap:12px;flex-wrap:wrap}
+.gv-top{top:calc(12px + var(--gv-barred,0px));left:16px;right:96px;gap:12px;flex-wrap:wrap}
 .gv-pill{margin-left:0;max-width:100%}
 .gv-mark{font-size:0.8125rem}
 .gv-crumbs button{max-width:40vw}

@@ -4,14 +4,8 @@ import { useQuickAskDrawn } from "./quick-ask-desk.js";
 import { createContext, Suspense, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { AppMark } from "./app-title.js";
 import { OneMenu } from "./one-menu.js";
-import { barPanes } from "./bar-panes-door.js";
+import { useBarParts } from "./bar-parts.js";
 import { useHistoryOffered } from "./history-offered.js";
-/* The places' foot, Hidden and Recently deleted (Roadmap f-place-menu-views): fetched with the panes, and the tidying with it, once there is something to list and the list is open. */
-const TidyFoot = barPanes.part((panes, props: { readonly id: string; readonly scene: boolean; readonly reach: BarGo; readonly done: () => void }) => <panes.TidyFoot {...props} />, { quiet: true });
-
-
-/* Who else is here (FR-155): drawn once somebody is, so a reader alone never fetches it. */
-const Here = barPanes.part((panes, props: { readonly scene: boolean; readonly compact: boolean }) => <panes.Here {...props} />, { quiet: true });
 /**
  * A CHANGE MADE AWAY FROM THIS KEYBOARD IS SAID ALOUD, whether or not anybody
  * is shown here (Roadmap f-changes-heard-without-presence). It was said
@@ -24,6 +18,7 @@ const Here = barPanes.part((panes, props: { readonly scene: boolean; readonly co
  */
 function TheirChanges() {
   const graview = useGraviewIfAny();
+  const panes = useBarParts().app?.panes;
   const [said, setSaid] = useState("");
   // Said a beat after it lands, so the bar may be gone by then: say nothing into a bar that went.
   const here = useRef(true);
@@ -38,9 +33,9 @@ function TheirChanges() {
       if (here.current) setSaid(words);
     };
     return graview?.store.subscribe((_diff, ops) => {
-      if (ops.some((op) => op.author.id !== graview.principal.id)) void barPanes.load().then((panes) => panes.sayTheirChange(ops, graview, say), String);
+      if (ops.some((op) => op.author.id !== graview.principal.id)) void panes?.load().then((here) => here.sayTheirChange(ops, graview, say), String);
     });
-  }, [graview]);
+  }, [graview, panes]);
   return (
     <span role="status" className="graview-bar-said">
       {said}
@@ -89,8 +84,8 @@ function TheirChanges() {
  * has room and is the magnifier sooner, below `BAR_FIND_FOLDS`.
  */
 
-/** Which of the places a place is: the home, a kind's list, or a picture. */
-export type BarPlaceGroup = "home" | "lists" | "pictures";
+/** Which of the places a place is: the home, a kind's list, or a picture; on a host's own page, one of its tabs. */
+export type BarPlaceGroup = "home" | "lists" | "pictures" | "tabs";
 
 /** One of the app's places, as the bar's place control lists it: what it is called, and where it is on the routed face. */
 export interface BarPlace {
@@ -458,6 +453,20 @@ export interface BarMark {
  */
 export interface BarMenu {
   readonly mark?: BarMark;
+  /**
+   * Who is at this page, by name, where there is no app to say (Graview HQ
+   * feature:f-host-pages-wear-the-bar): their initials in the indicator's
+   * tile, and the indicator's name. Inside an app the person is the one who
+   * sits at it, and this is not read.
+   */
+  readonly person?: string;
+  /**
+   * The host's own notifications, on a page with no app: one row in the menu
+   * and a badge on the indicator, as an app's inbox has. Inside an app the
+   * row is the app's (`notifications` on the embed, the frame or the Shell),
+   * and this one is not drawn, so one menu may be handed to both.
+   */
+  readonly notifications?: BarNotifications;
   /** The person's picture, in the indicator's tile at the bar's top right and in the app part's corner: an image's address or an inline `<svg>`. Unsaid, their initials. */
   readonly avatar?: string;
   /**
@@ -471,6 +480,16 @@ export interface BarMenu {
   readonly omit?: readonly BarBuiltIn[];
   readonly host?: BarMenuHost;
   readonly search?: BarMenuSearch;
+}
+
+/** A host's notifications, as one row of the menu: where they are read, and how many are unread. */
+export interface BarNotifications {
+  /** The host's page of them; without one, a press (`onSelect`). */
+  readonly href?: string;
+  readonly target?: string;
+  readonly onSelect?: () => void;
+  /** How many are unread: the badge, and the count said in the indicator's name. None at 0. */
+  readonly unread?: number;
 }
 
 /** The menu's parts in the order they are drawn: a search box first only where the host asks for one there. */
@@ -858,6 +877,7 @@ export function AppBar({
   share,
   status,
   nav: navGiven,
+  placesLabel,
 }: {
   readonly brand: Brand | undefined;
   readonly name: string;
@@ -935,9 +955,12 @@ export function AppBar({
    * nav listing the app's views; every style the pill on a phone.
    */
   readonly nav?: Nav | undefined;
+  /** What the places are called to a reader: "The app’s places" unless told (a host's own page names its tabs). */
+  readonly placesLabel?: string | undefined;
 }) {
   const bar = useRef<HTMLElement>(null);
   const graview = useGraviewIfAny();
+  const Here = useBarParts().app?.Here;
   // Anybody else here, by the provider's presence (FR-155); none where no provider is.
   const company = graview?.who.size;
   // One nav for as long as the declaration says the same of it: what reads it (the face's Find, the inbox) is told again only when it changes.
@@ -1202,10 +1225,10 @@ export function AppBar({
   const drawnAs = navDrawnAs(nav, compact);
   // A side nav's places are its rail on a desk, and one control in the pill on a phone, its list a sheet: none stand on the row.
   const stands = list && !compact && !side && standing !== null && !(currentAt < 0 && list.here) ? standing.split(",").map(Number).filter((at) => at < list.places.length) : null;
-  const placeControl = list && !side ? <Places places={list.places} current={list.current} here={list.here} reach={list.reach} scene={scene} stands={stands} /> : null;
+  const placeControl = list && !side ? <Places places={list.places} current={list.current} here={list.here} reach={list.reach} scene={scene} stands={stands} label={placesLabel} /> : null;
   const rail = list && side && !compact ? list : null;
   // On a phone every style is the pill (`navDrawnAs`): the place you are on stands in it after the app's name, its list a sheet.
-  const sheet = list && compact ? <Places places={list.places} current={list.current} here={list.here} reach={list.reach} scene={scene} stands={null} sheet /> : null;
+  const sheet = list && compact ? <Places places={list.places} current={list.current} here={list.here} reach={list.reach} scene={scene} stands={null} label={placesLabel} sheet /> : null;
   const said = list ? list.places.map((place) => place.label).join("\n") : "";
   // What the row holds changed — the name, the places, the face, the brand — so the places and the words may fit now, or no longer.
   useLayoutEffect(weigh, [weigh, name, brand, said, list?.current, onPages, compact, folded, find]);
@@ -1340,7 +1363,7 @@ export function AppBar({
               status={status}
               share={share}
               here={
-                company && !nav.omit.has("people") ? (
+                company && Here && !nav.omit.has("people") ? (
                   <Suspense fallback={null}>
                     <Here scene={!onPages} compact />
                   </Suspense>
@@ -1538,7 +1561,7 @@ function PlaceMark({ place }: { readonly place: BarPlace }) {
   );
 }
 
-const GROUPS: readonly { readonly group: BarPlaceGroup; readonly heading?: string }[] = [{ group: "home" }, { group: "lists", heading: "Lists" }, { group: "pictures", heading: "Pictures" }];
+const GROUPS: readonly { readonly group: BarPlaceGroup; readonly heading?: string }[] = [{ group: "tabs" }, { group: "home" }, { group: "lists", heading: "Lists" }, { group: "pictures", heading: "Pictures" }];
 
 /** The word the places that do not stand on the row fold under (FR-145). */
 const MORE = "More";
@@ -1570,7 +1593,8 @@ function PlaceEntry({ place, current, reach, standing, done }: { readonly place:
         reach.go(place);
       }}
     >
-      {standing ? null : (
+      {/* A host's tab has no mark: a kind's plot says nothing of it. */}
+      {standing || place.group === "tabs" ? null : (
         <span className="graview-bar-mark">
           <PlaceMark place={place} />
         </span>
@@ -1590,7 +1614,7 @@ function PlaceGroups({ places, current, reach, id, done }: { readonly places: re
         if (listed.length === 0) return null;
         const named = `${id}-${group}`;
         return (
-          <div key={group} role="group" {...(heading ? { "aria-labelledby": named } : { "aria-label": listed[0]!.label })} data-place-group={group}>
+          <div key={group} role="group" {...(heading ? { "aria-labelledby": named } : group === "tabs" ? { role: undefined } : { "aria-label": listed[0]!.label })} data-place-group={group}>
             {heading ? <p id={named}>{heading}</p> : null}
             <ul>
               {listed.map((place) => (
@@ -1621,7 +1645,7 @@ function PlaceGroups({ places, current, reach, id, done }: { readonly places: re
  * `app-places`, as the one control and its list are, so a place that does
  * not stand is reached by the same two presses either way.
  */
-function Places({ places, current, here: named, reach, scene, stands: weighed, sheet = false }: { readonly places: readonly BarPlace[]; readonly current: string | null; readonly here?: string | undefined; readonly reach: BarGo; readonly scene: boolean; readonly stands: readonly number[] | null; readonly sheet?: boolean }) {
+function Places({ places, current, here: named, reach, scene, stands: weighed, label, sheet = false }: { readonly places: readonly BarPlace[]; readonly current: string | null; readonly here?: string | undefined; readonly reach: BarGo; readonly scene: boolean; readonly stands: readonly number[] | null; readonly label?: string | undefined; readonly sheet?: boolean }) {
   const popover = usePopover("places");
   /*
    * THE LIST RENDERS ONCE AS IT OPENS (FR-158). The row is weighed again
@@ -1648,10 +1672,11 @@ function Places({ places, current, here: named, reach, scene, stands: weighed, s
    * the host lists changes the registry the provider hands down.
    */
   const graview = useGraviewIfAny();
+  const TidyFoot = useBarParts().app?.TidyFoot;
   const tidied = graview?.keptViews?.current();
   const tidies = Boolean(tidied && (tidied.removed.length > 0 || graview!.views.places().some((place) => place.hidden) || (tidied.may.declared && (graview!.views.arrangement?.()?.hide?.length ?? 0) > 0)));
   return (
-    <nav className={stands ? "graview-bar-places" : "graview-bar-place-at"} aria-label={scene ? "What the scene shows" : "The app’s places"} {...(stands ? { "data-testid": "app-places-standing" } : {})} {...gestures}>
+    <nav className={stands ? "graview-bar-places" : "graview-bar-place-at"} aria-label={label ?? (scene ? "What the scene shows" : "The app’s places")} {...(stands ? { "data-testid": "app-places-standing" } : {})} {...gestures}>
       {stands?.map((at) => <PlaceEntry key={places[at]!.key} place={places[at]!} current={current} reach={reach} standing done={() => undefined} />)}
       {rest.length > 0 || tidies ? (
         <>
@@ -1676,7 +1701,7 @@ function Places({ places, current, here: named, reach, scene, stands: weighed, s
           </button>
           <div {...popover.pane} data-testid="app-places" hidden={!popover.open} className="graview-bar-list" {...(sheet ? { "data-sheet": "" } : {})} style={POPOVER_STYLE}>
             <PlaceGroups places={rest} current={current} reach={reach} id={popover.pane.id} done={() => popover.setOpen(false)} />
-            {tidies && popover.open ? (
+            {tidies && TidyFoot && popover.open ? (
               <Suspense fallback={null}>
                 <TidyFoot id={popover.pane.id} scene={scene} reach={reach} done={() => popover.setOpen(false)} />
               </Suspense>
@@ -1797,15 +1822,16 @@ function useSideNavRoom(bar: { readonly current: HTMLElement | null }, drawn: bo
  */
 function usePlaceGestures(places: readonly BarPlace[], current: string | null, scene: boolean) {
   const setMenuAt = useGraviewIfAny()?.setMenuAt;
+  const panes = useBarParts().app?.panes;
   const heard = (event: MouseEvent | KeyboardEvent | PointerEvent) => {
     const element = (event.target as Element).closest?.<HTMLElement>("[data-place-path],[data-testid=app-places-open]");
-    if (!element || !setMenuAt) return;
+    if (!element || !setMenuAt || !panes) return;
     // A finger resting is only a finger until it has rested: when it lifted, for `placeGesture` to tell.
     const lifted = { at: 0 };
     if (event.type === "pointerdown") document.addEventListener("pointerup", () => (lifted.at ||= Date.now()), { once: true });
     else event.preventDefault();
     const native = event.nativeEvent;
-    void barPanes.load().then((panes) => panes.placeGesture(native, element, places, current, scene, setMenuAt, lifted), String);
+    void panes?.load().then((here) => here.placeGesture(native, element, places, current, scene, setMenuAt, lifted), String);
   };
   return {
     onContextMenu: (event: MouseEvent) => event.shiftKey || heard(event),

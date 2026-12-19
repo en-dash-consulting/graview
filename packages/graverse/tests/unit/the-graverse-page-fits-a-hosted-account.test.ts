@@ -371,3 +371,60 @@ describe("the Graverse page stands the person's indicator at its top right", () 
     expect(link.querySelector("svg text")?.textContent).toBe("N");
   });
 });
+
+describe("the Graverse page under a host's bar (Graview HQ feature:f-host-pages-wear-the-bar)", () => {
+  it("hands the host the place at its top and draws no head or indicator of its own, the breadcrumb under it", async () => {
+    const { client } = fakeHost([app(1), app(2)]);
+    const taken = vi.fn();
+    const root = await mount({
+      client,
+      person: { name: "Ada Lovelace" },
+      bar: (at) => {
+        at.innerHTML = `<header><h1>Graverse</h1></header>`;
+        return { destroy: taken };
+      },
+    });
+    const bar = root.querySelector<HTMLElement>(".gv-bar")!;
+    expect(root.querySelectorAll("h1")).toHaveLength(1);
+    expect(bar.querySelector("h1")!.textContent).toBe("Graverse");
+    expect(root.querySelector(".gv-mark")).toBeNull();
+    expect(root.querySelector("[data-testid=person-indicator]")).toBeNull();
+    expect(root.querySelectorAll("header")).toHaveLength(1);
+    expect(root.querySelector(".gv-crumbs li")).not.toBeNull();
+    // Before the page's own controls, so the keyboard reaches it first.
+    expect(bar.compareDocumentPosition(root.querySelector("#gv-q")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    mounted!.destroy();
+    mounted = null;
+    await Promise.resolve();
+    expect(taken).toHaveBeenCalledOnce();
+  });
+
+  it("leaves Escape pressed in the bar to the bar, and answers it anywhere else", async () => {
+    const { client } = fakeHost([app(1)]);
+    const root = await mount({ client, bar: (at) => ((at.innerHTML = `<button>Menu</button>`), { destroy: () => undefined }) });
+    root.querySelector<HTMLElement>("[data-key^='app:']")!.click();
+    const steps = () => root.querySelectorAll(".gv-crumbs li").length;
+    const atTheApp = steps();
+    const escape = (at: Element) => at.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    escape(root.querySelector(".gv-bar button")!);
+    expect(steps()).toBe(atTheApp);
+    escape(document.body);
+    expect(steps()).toBe(atTheApp - 1);
+  });
+
+  it("stands whole where the bar could not be fetched", async () => {
+    const { client } = fakeHost([app(1)]);
+    const root = await mount({ client, bar: () => Promise.reject(new Error("offline")) });
+    expect(root.querySelector(".gv")!.getAttribute("data-graverse")).toBe("ready");
+    expect(root.querySelector("[data-key^='app:']")).not.toBeNull();
+  });
+
+  it("given none, draws the head and the indicator it drew", async () => {
+    const { client } = fakeHost([app(1)]);
+    const root = await mount({ client });
+    expect(root.querySelector("header.gv-top h1.gv-mark")!.textContent).toBe("Graverse");
+    expect(root.querySelector(".gv-you [data-testid=person-indicator]")).not.toBeNull();
+    expect(root.querySelector(".gv-bar")).toBeNull();
+    expect(root.querySelector(".gv")!.classList.contains("barred")).toBe(false);
+  });
+});
