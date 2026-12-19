@@ -6,7 +6,7 @@
 - Start a product: `npm create graview@latest my-app` (Node 22.22 or later; Node 24 from March 2027)
 - License: Elastic License 2.0 — source-available, free to build with and to ship products on
 - Source: https://github.com/en-dash-consulting/graview
-- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.3.8)
+- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.3.9)
 - Hosted: Graview Cloud, https://graview.cloud (private alpha, invite-only)
 
 ## Questions, answered plainly
@@ -1114,6 +1114,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.3.9`](https://graview.dev/docs/releases.html#v0-3-9)
 - [`0.3.8`](https://graview.dev/docs/releases.html#v0-3-8)
 - [`0.3.6`](https://graview.dev/docs/releases.html#v0-3-6)
 - [`0.3.5`](https://graview.dev/docs/releases.html#v0-3-5)
@@ -1241,9 +1242,25 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.3.8
+## 0.3.9
 
 Published December 19, 2026 · the current version
+
+Your indicator is the logo's own plane, with unread at its bottom right, and a long app name stays on one line on a phone.
+
+- **The person's indicator is the logo's own plane.** It was an even parallelogram. Now it is the upper plane of the Graview symbol, drawn taller so a face or two initials have room, and narrower on the bar than before.
+- **Unread stands at its bottom right**, where it stood at the top right, clear of the initials.
+- **A long app name stays on one line on a phone.** It is cut short in the bar's pill, where it stood on two lines against the pill's edges.
+- **A hidden home view is no longer named as what draws the home.** `describe_place`, and the places a change is said to touch, pass over it as the page does.
+- **A file field that takes `.bin` files says “BIN files”**, where it said “OCTET files and MACBINARY files”.
+
+**Before you upgrade:** Breaks for a host: `INDICATOR_VIEWBOX` is `0 0 52 32`, was `0 0 52 22`, and `personIndicator` draws 28px tall unless told, was 26, so at one height it is about a third narrower than it was; a host that sized or placed anything by the old box reads the new one. A host that hands `describePlace` a hidden view of the home is answered the view before it, or `"blocks"` or `"derived"`, where 0.3.8 answered `view:<name>`, so it need not take that view out first; `placesTouched` passes over it too. Nothing a host passes changes, and no export moves. The declaration, ops, stored formats and the wire are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.9) · [The full changelog for 0.3.9](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#039)
+
+## 0.3.8
+
+Published December 19, 2026
 
 Search and chat stand on the bar, just left of your indicator, a finished page goes onto an app with one command, and a view's writes are held more closely.
 
@@ -11647,7 +11664,7 @@ Source: https://graview.dev/docs/site.html
 
 # This site is a Graview app
 
-graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 621 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
+graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 622 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
 
 ## The site, running
 
@@ -11672,7 +11689,7 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | `chapter` | A step of the garden, grown: a declaration that passes its own check, opened in a browser on every push. | 16 |
 | `example` | An example app in the repository, described by its own package.json. | 5 |
 | `question` | A question the front page answers plainly, read off its FAQ. | 8 |
-| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 132 |
+| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 133 |
 | `scaffold` | What graview create writes, read from the generator itself. | 1 |
 | `starter` | A starter the CLI carries by name for graview create --template, and the add-ons graview add-on takes into a project made from it, read from packages/core/starters/. | 1 |
 

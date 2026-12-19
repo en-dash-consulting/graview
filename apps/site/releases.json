@@ -2,6 +2,14 @@
   "about": "The release records of graview.dev: one per version in packages/core/CHANGELOG.md, newest first, written with the Version packages pull request. A version npm never got says which version carried it (shippedIn) and is said inside that version's section. The date is the day npm published it (UTC). tests/the-releases-page-says-what-each-version-brought.test.ts fails while a version in the changelog has no record here.",
   "releases": [
     {
+      "version": "0.3.9",
+      "date": "2026-12-19",
+      "headline": "Your indicator is the logo's own plane, with unread at its bottom right, and a long app name stays on one line on a phone.",
+      "summary": "- **The person's indicator is the logo's own plane.** It was an even parallelogram. Now it is the upper plane of the Graview symbol, drawn taller so a face or two initials have room, and narrower on the bar than before.\n- **Unread stands at its bottom right**, where it stood at the top right, clear of the initials.\n- **A long app name stays on one line on a phone.** It is cut short in the bar's pill, where it stood on two lines against the pill's edges.\n- **A hidden home view is no longer named as what draws the home.** `describe_place`, and the places a change is said to touch, pass over it as the page does.\n- **A file field that takes `.bin` files says “BIN files”**, where it said “OCTET files and MACBINARY files”.",
+      "compatibility": "Breaks for a host: `INDICATOR_VIEWBOX` is `0 0 52 32`, was `0 0 52 22`, and `personIndicator` draws 28px tall unless told, was 26, so at one height it is about a third narrower than it was; a host that sized or placed anything by the old box reads the new one. A host that hands `describePlace` a hidden view of the home is answered the view before it, or `\"blocks\"` or `\"derived\"`, where 0.3.8 answered `view:<name>`, so it need not take that view out first; `placesTouched` passes over it too. Nothing a host passes changes, and no export moves. The declaration, ops, stored formats and the wire are unchanged.",
+      "published": true
+    },
+    {
       "version": "0.3.8",
       "date": "2026-12-19",
       "headline": "Search and chat stand on the bar, just left of your indicator, a finished page goes onto an app with one command, and a view's writes are held more closely.",

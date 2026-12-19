@@ -1,5 +1,25 @@
 # @graview/primitives
 
+## 0.3.9
+
+### Patch Changes
+
+- 7825dd6: Three fixes from a host taking 0.3.8. `describePlace` and `placesTouched` pass over a view of the home that is `hidden`, as the page does: 0.3.8 named it as what draws the home. A file field that takes bytes of no said kind (`application/octet-stream`, MacBinary) says "BIN files", once, where it said "OCTET files and MACBINARY files". On a phone, an app's name too long for the bar's pill is cut short on one line, where it stood on two against the pill's edges; on a wider bar it still takes two lines before it is cut.
+  
+  Compatibility: a host that took a hidden home view out of the views it hands `describePlace` need not. With one left in, the home answers the view before it, or `"blocks"` or `"derived"`, where 0.3.8 answered `view:<name>`. The declaration, ops, stored formats and the wire are unchanged.
+- 9274d4c: The person's indicator is the logo's own plane. Its tile was an even parallelogram; now it is the upper plane of the Graview symbol, drawn 1.8 times as tall so a face or two initials have room. It is 28px tall on the bar and about 16px narrower than before. The unread badge stands at its bottom right, where it stood at the top right, and its ring is the color it stands on in every nav style.
+  
+  With the two small fixes beside it, it costs a hosted page 0.3 KB more up front, and a page handed a compiled app the same 0.3 KB.
+  
+  Compatibility: `INDICATOR_VIEWBOX` is `0 0 52 32`, was `0 0 52 22`, and `personIndicator` draws 28px tall unless told, was 26, so at one height it is about a third narrower than it was. A host that sized or placed anything by the old box reads the new one. Nothing a host passes changes. The declaration, ops, stored formats and the wire are unchanged.
+- Updated dependencies [7825dd6]
+- Updated dependencies [9274d4c]
+  - @graview/core@0.3.9
+  - @graview/layout@0.3.9
+  - @graview/react@0.3.9
+  - @graview/render@0.3.9
+  - @graview/tools@0.3.9
+
 ## 0.3.8
 
 ### Patch Changes
