@@ -55,6 +55,17 @@ describe("an ask about a record whose long text has not arrived", () => {
     for (const state of seen) expect(state).not.toContain("…");
   });
 
+  it("on a list, asks for every record of its kind; at a place, for every record", async () => {
+    const onList = opened();
+    await suggestHere({ fast: onList.fast }, { store: onList.store, target: { on: "list", kind: "brief" }, principal: me });
+    expect(onList.asked).toEqual([["b1"]]);
+    expect(onList.store.isDeferred("b1", "body")).toBe(false);
+    const atPlace = opened();
+    await answerHere({ fast: atPlace.fast }, { store: atPlace.store, target: { on: "place", place: "home" }, principal: me, said: "What is open?" });
+    expect(atPlace.asked).toEqual([undefined]);
+    expect(atPlace.store.isDeferred("b1", "body")).toBe(false);
+  });
+
   it("and so does a question in words", async () => {
     const { store, asked, fast } = opened();
     await answerHere({ fast }, { store, target: { on: "field", id: "b1", field: "body" }, principal: me, said: "What does it end with?" });

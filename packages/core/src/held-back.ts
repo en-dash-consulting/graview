@@ -92,7 +92,9 @@ export class HeldBackText {
         out.push({ id, field, preview: held.preview, value });
       }
     }
-    for (const { id, field } of out) {
+    for (const { id, field, preview, value } of out) {
+      // A whole text that itself carries its preview's end and "…" (a word cut through, a "…" at the cut) cannot be told from it: that preview is no longer refused by its words.
+      if (typeof value === "string" && carries(value, [preview.slice(0, -1)])) this.previews.delete(preview.slice(0, -1));
       const byField = this.held.get(id)!;
       byField.delete(field);
       if (byField.size === 0) this.held.delete(id);
@@ -123,6 +125,10 @@ const TAIL = 40;
 export const WAIT = "That text has not finished loading here yet. Try again in a moment.";
 
 /**
+ * A BACKSTOP, NOT THE GUARD: what draws an editor, a form, a view's field or
+ * an ask never shows a preview to be edited (it waits for the whole text),
+ * and this only catches a call that slipped through still carrying one.
+ *
  * Whether a value carries one of the previews as text: the preview whole,
  * "…" and all, or its last words and the "…" it ends in, so a preview whose
  * start was edited is still known. The whole text never has its "…" there.

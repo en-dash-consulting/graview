@@ -43,10 +43,33 @@ describe("a field the host fills from text still on its way", () => {
     const shown = shownTo(s);
     const done = new WeakSet<Element>();
     const fill = () => fillPrefills(shadow, reader, done, (asked) => prefillOf(s, nick, manifest, shown, asked), undefined, (asked) => s.isDeferred(asked.record, asked.field));
-    fill();
     const field = shadow.querySelector("textarea")!;
+    fill();
     expect(field.value).toBe("");
     expect(field.value).not.toBe(textPreview(EMAIL_DRAFT));
+    expect(field.readOnly).toBe(true);
+    s.fill({ [EMAIL]: { draft: EMAIL_DRAFT } });
+    fill();
+    expect(field.value).toBe(EMAIL_DRAFT);
+    expect(field.readOnly).toBe(false);
+    host.remove();
+  });
+
+  it("waits read-only even where something was put in it before the host first filled it, and starts from the whole text", () => {
+    const s = opened();
+    setDeferredFiller(s, async () => undefined);
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const shadow = host.attachShadow({ mode: "open" });
+    const reader = createPressReader(() => true);
+    const drawing = createOpenDrawing(shadow, { origin: "null", send: () => {}, onFieldSet: (field) => reader.filled(field) });
+    drawing.apply([[0, "~", { id: "w1", type: 1, element: "fieldset", attributes: { "data-record": EMAIL }, children: [{ id: "w2", type: 1, element: "textarea", attributes: { name: "draft", "data-prefill": "draft" }, children: [] }, { id: "w3", type: 1, element: "button", attributes: { "data-act": "set-draft" }, children: [] }] }, 0]]);
+    const shown = shownTo(s);
+    const done = new WeakSet<Element>();
+    const fill = () => fillPrefills(shadow, reader, done, (asked) => prefillOf(s, nick, manifest, shown, asked), undefined, (asked) => s.isDeferred(asked.record, asked.field));
+    const field = shadow.querySelector("textarea")!;
+    field.value = "Typed before the host filled it";
+    fill();
     expect(field.readOnly).toBe(true);
     s.fill({ [EMAIL]: { draft: EMAIL_DRAFT } });
     fill();

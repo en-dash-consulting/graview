@@ -226,16 +226,22 @@ interface Asked {
   readonly meter: (usage: AiUsage) => void;
 }
 
-/** The records an ask is about, whose long text it reads whole (Graview HQ feature:f-page-keeps-its-copy). */
-function recordsAskedOf(target: AiTarget, selection?: readonly string[]): string[] {
-  const ids = target.on === "record" || target.on === "field" ? [target.id] : target.on === "selection" ? [...target.ids] : target.on === "act" && target.id !== undefined ? [target.id] : [];
+/**
+ * The records an ask is about, whose long text it reads whole (Graview HQ
+ * feature:f-page-keeps-its-copy): those it names; a list's, or a lens's on
+ * one kind, every record of the kind; a place, every record (`undefined`).
+ */
+function recordsAskedOf<S extends AnySchema>(store: Store<S>, target: AiTarget, selection?: readonly string[]): string[] | undefined {
+  if (target.on === "place" || (target.on === "lens" && target.kind === undefined)) return undefined;
+  const kind = target.on === "list" || target.on === "lens" ? target.kind : undefined;
+  const ids = kind !== undefined ? (store.graph.nodesOfKind(kind as never) as readonly { readonly id: string }[]).map((node) => node.id) : target.on === "record" || target.on === "field" ? [target.id] : target.on === "selection" ? [...target.ids] : target.on === "act" && target.id !== undefined ? [target.id] : [];
   return [...new Set([...ids, ...(selection ?? [])])];
 }
 
 async function begin<S extends AnySchema>(ai: HostAi, ask: InlineAsk<S>): Promise<Asked> {
   // What it is about is read whole: a model handed a preview as the text would answer, or write, from its first words.
-  const about = recordsAskedOf(ask.target, ask.selection);
-  if (about.length > 0) await whenFilled(ask.store, about);
+  const about = recordsAskedOf(ask.store, ask.target, ask.selection);
+  if (about === undefined || about.length > 0) await whenFilled(ask.store, about);
   const id = ask.interaction ?? interactionId();
   const catalog = catalogOf(ask.store, ask.target, { principal: ask.principal, ...(ask.acts ? { acts: ask.acts } : {}), ...(ask.places ? { places: ask.places } : {}) });
   const state = aiContextOf(ask.store, ask.target, { principal: ask.principal, ...(ask.place ? { place: ask.place } : {}), ...(ask.selection ? { selection: ask.selection } : {}), ...(ask.purpose ? { purpose: ask.purpose } : {}) });

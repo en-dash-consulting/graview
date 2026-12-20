@@ -172,6 +172,20 @@ describe("long text arrives after the first draw", () => {
     expect(body(s)).toBe(`Changed ${LONG.slice(10)} and more`);
   });
 
+  it("a whole text that itself runs on past the cut with a \"…\" is never mistaken for its preview", () => {
+    // One long word through the cut, and a "…" right after it in the text itself: the preview is cut mid-word, and its end is in the whole text.
+    const text = `A few words then ${"x".repeat(300)}…y and more words after it`;
+    const sent = deferLongText({ nodes: [{ id: "n1", kind: "note", title: "One", body: text }], edges: [] } as never, 280);
+    expect(sent.deferred).toEqual({ n1: ["body"] });
+    const s = new Store<AnySchema>({ schema: schema as unknown as AnySchema, mutations: [setBody, setTitle] as never, snapshot: sent.snapshot as never, deferred: sent.deferred! });
+    const preview = body(s) as string;
+    s.fill({ n1: { body: text } });
+    s.apply({ name: "set-body", args: { id: "n1", body: `${text} edited` } });
+    expect(body(s)).toBe(`${text} edited`);
+    // The preview's end and a "…" are in the whole text too: the two cannot be told apart by their words, so the whole text is not refused for it (what draws an editor never shows a preview).
+    expect(text).toContain(preview.slice(-41));
+  });
+
   it("a merge of the server's ops over a pending write never leaves a preview standing as the value", () => {
     const s = opened();
     // Pending here: a rename. The server's op writes the body whole, with the whole text before it.

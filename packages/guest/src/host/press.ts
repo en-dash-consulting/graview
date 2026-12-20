@@ -498,15 +498,9 @@ export function fillPrefills(
     const asked = field.getAttribute("data-prefill") ?? "";
     if (asked === "" || field.getAttribute("name") !== asked) continue;
     if (field.localName === "input" && !FILLABLE.has(field.type)) continue;
-    /* Something is in it already — the view's words, or the viewer's: the host writes over neither. */
-    if (field.value !== "") {
-      done.add(field);
-      continue;
-    }
     const bound = boundOf(field);
-    if (!bound) continue;
-    const { record } = bound;
-    if (waiting?.({ record, field: asked })) {
+    // Asked first, whatever is in it: a field over text still on its way waits, read-only, so nothing typed over it saves as the whole text.
+    if (bound && waiting?.({ record: bound.record, field: asked })) {
       // Never filled with its first words: a save of them would write them as the whole text.
       if (!field.hasAttribute("data-graview-waiting")) {
         field.setAttribute("data-graview-waiting", field.readOnly ? "read-only" : "");
@@ -520,6 +514,13 @@ export function fillPrefills(
       // Typed into before it was read-only, or by a script: what it holds is not the record's text, so it starts from it.
       field.value = "";
     }
+    /* Something is in it already — the view's words, or the viewer's: the host writes over neither. */
+    if (field.value !== "") {
+      done.add(field);
+      continue;
+    }
+    if (!bound) continue;
+    const { record } = bound;
     const value = valueOf({ record, field: asked, acts: bound.acts });
     if (value === undefined) continue;
     field.value = value;
