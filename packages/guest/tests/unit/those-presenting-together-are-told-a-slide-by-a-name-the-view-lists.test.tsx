@@ -221,6 +221,17 @@ describe("a deck whose slides the page draws", () => {
     expect(one.last()).toMatchObject({ slide: 2, build: 0 });
   });
 
+  it("says a step once the view has drawn another count of slides only where the step names its end", async () => {
+    const one = await drawnHere(showroom(), `<section data-slide>A</section><section data-slide>B</section><section data-slide>C</section><section data-slide>D</section>`);
+    await one.key("ArrowRight");
+    expect(one.last()).toMatchObject({ slide: 1, build: 0 });
+    await act(async () => void one.shadow().lastElementChild!.remove());
+    await one.key("ArrowRight");
+    expect(one.last()).toMatchObject({ slide: 1, build: 0 });
+    await one.key("End");
+    expect(one.last()).toMatchObject({ slide: 2, build: 0 });
+  });
+
   it("shows each slide whole and moves on a slide with each step forward", async () => {
     const one = await drawnHere(showroom(), `<section data-slide><i data-build>1</i><i data-build>2</i></section><section data-slide>B</section><section data-slide>C</section>`);
     const first = one.shadow().querySelector("section")!;

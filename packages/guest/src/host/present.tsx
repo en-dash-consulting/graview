@@ -290,7 +290,11 @@ export function Presenting({
     if (!element || remote) return;
     const { shadow, slides } = slidesIn(element);
     /* Counted where it draws slides: a view that draws a thumbnail grid once left, and its slides again as it opens, keeps the count it had meanwhile. */
-    if (count !== slides.length && slides.length > 0) setCount(slides.length);
+    if (count !== slides.length && slides.length > 0) {
+      /* Another count drawn after the first: a step on from there is no place of the person's own until one names its end. */
+      if (count > 0) own.current = { ...own.current, unsure: true };
+      setCount(slides.length);
+    }
     /* Moved by what the view drew, not by a step: no place of the person's own. */
     if (slides.length > 0 && at > slides.length - 1) {
       own.current = { ...own.current, unsure: true };
