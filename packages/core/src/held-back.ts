@@ -2,8 +2,9 @@
  * WHAT A STORE HOLDS BACK OF ITS LONG TEXT (`deferred.ts`): each field that
  * arrived as a preview, the preview it arrived as, and the seq from which a
  * whole value fetched for it is current. A field is held back while the
- * record holds that preview: a write of a whole value takes it out (seen),
- * and putting that write back (a refused call rolled back) puts it in again.
+ * record holds that preview: an op that lands from the server with a whole
+ * value takes it out (seen). A write made here waits for the whole text,
+ * whatever it writes: what it was made from may have been the preview.
  */
 import type { DeferredFields, FilledValues } from "./deferred.js";
 import type { MutationCall } from "./mutations/types.js";
@@ -32,7 +33,8 @@ export class HeldBackText {
       if (!node || !Array.isArray(fields)) continue;
       for (const field of fields) {
         const preview = node[field];
-        if (typeof preview !== "string") continue;
+        // Only what was cut: a field a host named that ends otherwise was sent whole.
+        if (typeof preview !== "string" || !preview.endsWith("…")) continue;
         let byField = this.held.get(id);
         if (!byField) this.held.set(id, (byField = new Map()));
         byField.set(field, { preview, at });
@@ -93,8 +95,7 @@ export class HeldBackText {
   /**
    * Why a call may not land here, or nothing: it carries a preview this
    * store holds back as though it were the value (an edit form saved before
-   * its text arrived, "Restore to here" over a field not fetched yet), or it
-   * types into a field still held back.
+   * its text arrived), or it types into a field still held back.
    */
   refusal(read: Read, calls: readonly MutationCall[], typing: string): string | undefined {
     if (this.held.size === 0) return undefined;
@@ -109,7 +110,7 @@ export class HeldBackText {
   }
 }
 
-const WAIT = "That text has not finished loading here yet. Try again in a moment.";
+export const WAIT = "That text has not finished loading here yet. Try again in a moment.";
 
 /** Whether a value carries one of the previews as text: the preview whole, "…" and all. */
 function carries(value: unknown, previews: readonly string[], depth = 0): boolean {

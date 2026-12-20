@@ -980,13 +980,14 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       const via = await viaFor(request, author, otherwise);
       const build = buildOf(author, via);
       const opFormat = opFormatOf(url);
-      return { seat: author, via, ...(build ? { build } : {}), ...(opFormat !== undefined ? { opFormat } : {}) };
+      return { seat: author, via, ...(build ? { build } : {}), ...(opFormat !== undefined ? { opFormat } : {}), ...(url.searchParams.get("whole") === "1" ? { whole: true } : {}) };
     };
     const answered = (answer: WireAnswer) => send(answer.status, answer.body, answer.headers);
 
     if (url.pathname === "/graview/state") return answered(serving.protocol.state(await asked("api")));
 
     // The whole long text of some records, as the asking seat is served them (`openDeferAbove`).
+    if (url.pathname === FIELDS_PATH && request.method !== "GET" && request.method !== "HEAD") return send(405, { error: "/graview/fields is read with GET." });
     if (url.pathname === FIELDS_PATH) return answered(serving.protocol.fields(idsOf(url), await asked("api")));
 
     if (url.pathname === "/graview/since") {

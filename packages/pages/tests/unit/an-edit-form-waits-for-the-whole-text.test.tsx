@@ -18,8 +18,7 @@ const brief = defineNode("brief", { fields: z.object({ title: z.string(), body: 
 const schema = createSchema([brief]);
 const { defineMutation } = bindSchema(schema);
 // As the framework's own "Edit" is: a form that starts from what the record holds.
-const edit = defineMutation("edit-brief", {
-  derived: { act: "edit", kind: "brief" },
+const made = defineMutation("edit-brief", {
   writes: ["title", "body"],
   title: "Edit the brief",
   subject: { kinds: ["brief"], arg: "id" },
@@ -28,6 +27,7 @@ const edit = defineMutation("edit-brief", {
     ctx.patchNode(args.id, { ...(args.title !== undefined ? { title: args.title } : {}), ...(args.body !== undefined ? { body: args.body } : {}) });
   },
 });
+const edit: typeof made = { ...made, derived: { act: "edit", kind: "brief" } };
 
 describe("an edit form opened on a record whose long text has not arrived", () => {
   it("asks for it, cannot be sent until it is here, and starts from the whole text", async () => {

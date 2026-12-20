@@ -70,7 +70,7 @@ import { onPublish, PUBLISH, PUBLISHING, type Publishing } from "./publish.js";
 import { FORMATS } from "./format-error.js";
 import { formatStamp } from "./formats.js";
 import { holdBackIn, type DeferredFields, type FilledValues } from "./deferred.js";
-import { HeldBackText } from "./held-back.js";
+import { HeldBackText, WAIT as HELD_WAIT } from "./held-back.js";
 
 
 /**
@@ -2336,7 +2336,7 @@ export class Store<S extends AnySchema> {
     // A store whose seat is told none of a record's four (a page's, as its server said) reports no rule its judgment read them for: it was judged on blanks.
     const told = offersTouches(this) ? all : all.filter((violation) => !judgedOnTouches(violation));
     // A rule over a record whose long text has not arrived is pending, not broken (Graview HQ feature:f-page-keeps-its-copy).
-    const judged = this.heldBack.any && over === this.graph ? told.filter((violation) => !this.pendingOnText(violation)) : told;
+    const judged = this.heldBack.any ? told.filter((violation) => !this.pendingOnText(violation)) : told;
     if (keeps) this.judgedKept.set(over, [state, said, invariants, judged]);
     return keeps ? [...judged] : judged;
   }
@@ -2878,7 +2878,9 @@ export class Store<S extends AnySchema> {
     const before = this.violations(meta.context);
     const trial = Graph.from(this.schema, this.graph.snapshot());
     const diff = trial.applyPrimitives(primitives, { restoring: meta.restoring === true });
-    const after = evaluate(trial, this.allInvariants(), this.judging(meta.context));
+    const judged = evaluate(trial, this.allInvariants(), this.judging(meta.context));
+    // Pending over text not here yet, as `violations` says before (Graview HQ feature:f-page-keeps-its-copy).
+    const after = this.heldBack.any ? judged.filter((violation) => !this.pendingOnText(violation)) : judged;
 
     return {
       diff,
@@ -2924,7 +2926,7 @@ export class Store<S extends AnySchema> {
     this.writable(calls[0]?.name ?? "apply");
     // Never a preview written back as the value, nor typing into text not here yet (Graview HQ feature:f-page-keeps-its-copy).
     const waiting = this.heldBack.any ? this.heldBack.refusal(this.readNode, calls, TYPE_TEXT) : undefined;
-    if (waiting !== undefined) throw new GraphError(waiting, waiting);
+    if (waiting !== undefined) throw new GraphError(waiting);
     const batch = this.ownBatch(options.batch, options[FAR_BATCH]) ?? this.mintBatch("batch");
     const author = withValidProfile(options.author ?? this.by);
     // A seat bounded by another's sight changes nothing, whatever the policy (Graview HQ feature:f-seat-bounded-by-another-seat).
@@ -3067,6 +3069,8 @@ export class Store<S extends AnySchema> {
          */
         // A record an act adds is made by this op, whatever it said of its making (`touched.ts`).
         const made = this.asSplices(compiled.primitives, options.base).map(normalize).map(madeBare);
+        // A write over text whose whole has not arrived waits for it: what it was made from may be the preview (Graview HQ feature:f-page-keeps-its-copy).
+        if (this.heldBack.any && made.some((one) => one.op === "patch-node" && Object.keys(one.after).some((field) => this.isDeferred(one.id, field)))) throw new GraphError(HELD_WAIT);
         this.graph.applyPrimitives(made);
         const following = keepsLinked(this.schema) ? keepLinked(this.schema, this.graph, made, { mayWriteBack: this.writesBack(as as Principal) }).map(normalize) : [];
         madeIds[at] =compiled.primitives.find((primitive): primitive is Extract<Primitive, { op: "add-node" }> => primitive.op === "add-node")?.node.id;

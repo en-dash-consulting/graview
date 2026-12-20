@@ -46,13 +46,17 @@ export function textPreview(text: string, chars: number = DEFERRED_PREVIEW_CHARS
 
 /** Whether a field of a record is one a host may send as a preview: a string, longer than `above`, and none of the record's own names. */
 export function defersField(field: string, value: unknown, above: number): value is string {
-  return typeof value === "string" && value.length > above && value.length > DEFERRED_PREVIEW_CHARS && field !== "id" && field !== "kind" && !isTouchedField(field);
+  return typeof value === "string" && value.length > above && value.length > DEFERRED_PREVIEW_CHARS && field !== "id" && field !== "kind" && !isTouchedField(field) && READS_AS_PROSE.test(value.slice(0, DEFERRED_PREVIEW_CHARS));
 }
+
+/** Words with spaces between them in the first of it: an address, a data URL or a token is one long word, sent whole, since its first characters would be a value that is not one. */
+const READS_AS_PROSE = /\S\s+\S.*\s+\S/s;
 
 /**
  * A SNAPSHOT WITH ITS LONG TEXTS AS PREVIEWS, for a host to send on open:
  * each string field longer than `above` characters replaced by its
- * preview, and the fields replaced named record by record. Links are
+ * preview, and the fields replaced named record by record. Text that
+ * does not read as words (an address, a data URL) and links are
  * untouched. `above` that is not a positive number defers nothing.
  */
 export function deferLongText<N extends { readonly id: string; readonly kind: string }>(
@@ -128,21 +132,26 @@ export function holdsBack(store: object, ids?: Iterable<string>): boolean {
 /** What a graph's store still holds back of a record: the fields read as previews. */
 export type HeldBackOf = (id: string) => readonly string[];
 
-const HELD_BACK = new WeakMap<object, HeldBackOf>();
+/**
+ * WHERE A GRAPH SAYS WHAT ITS STORE HOLDS BACK: a property of the graph
+ * under a symbol every copy of this module shares, so what reads a graph
+ * alone (a computed value, a list written as CSV) asks it without
+ * importing this module, which would split what a page loads first into
+ * one more chunk. A seat's view of the graph reads it through.
+ */
+export const HELD_BACK = Symbol.for("@graview/core:held-back");
 
-const STORES = new WeakMap<object, object>();
+/** What a graph carries under `HELD_BACK`. */
+export type GraphHoldsBack = { readonly fieldsOf: HeldBackOf; readonly whenFilled: () => Promise<void> };
 
-/** Says what a store's graph holds back, for what reads the graph alone (a computed value, a list written as CSV). */
+/** Says what a store's graph holds back, for what reads the graph alone. */
 export function holdBackIn(graph: object, of: HeldBackOf | undefined, store?: object): void {
-  if (of) HELD_BACK.set(graph, of);
-  else HELD_BACK.delete(graph);
-  if (store) STORES.set(graph, store);
-}
-
-/** Once the long text of whatever a graph's store holds back has arrived: at once where it holds nothing back. */
-export function whenGraphFilled(graph: object): Promise<void> {
-  const store = STORES.get(graph) ?? STORES.get(ALIASES.get(graph) ?? graph);
-  return store ? whenFilled(store) : Promise.resolve();
+  if (!of) {
+    Reflect.deleteProperty(graph, HELD_BACK);
+    return;
+  }
+  const said: GraphHoldsBack = { fieldsOf: of, whenFilled: () => (store ? whenFilled(store) : Promise.resolve()) };
+  Object.defineProperty(graph, HELD_BACK, { value: said, configurable: true, enumerable: false, writable: false });
 }
 
 const ALIASES = new WeakMap<object, object>();
@@ -150,10 +159,4 @@ const ALIASES = new WeakMap<object, object>();
 /** Says a seat's view of a store, or of its graph, reads what that store holds back (`seatView`). */
 export function heldBackAlias(view: object, of: object): void {
   ALIASES.set(view, of);
-}
-
-/** The fields of a record a graph's store still holds back: none where it holds nothing back. */
-export function heldBackIn(graph: object, id: string): readonly string[] {
-  const of = HELD_BACK.get(graph) ?? HELD_BACK.get(ALIASES.get(graph) ?? graph);
-  return of?.(id) ?? [];
 }

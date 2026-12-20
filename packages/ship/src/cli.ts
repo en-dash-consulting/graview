@@ -377,14 +377,15 @@ const linkRefusalOf = (argv: readonly string[], given: LinkRefusalFor | undefine
 
 /** `--defer-long-text <chars>`: the store handler's `openDeferAbove`, where it names a number of characters. */
 export function deferLongTextOf(argv: readonly string[]): { readonly openDeferAbove?: number } {
-  const said = Number(flag(argv, "--defer-long-text"));
+  const joined = argv.find((one) => one.startsWith("--defer-long-text="));
+  const said = Number(joined !== undefined ? joined.slice("--defer-long-text=".length) : flag(argv, "--defer-long-text"));
   return Number.isInteger(said) && said > 0 ? { openDeferAbove: said } : {};
 }
 
 export async function serve(argv: readonly string[], given: ServeWith = {}): Promise<number> {
   const app = await entryOf(argv, "serve", SERVE_USAGE);
   if (typeof app === "number") return app;
-  if (argv.includes("--defer-long-text") && deferLongTextOf(argv).openDeferAbove === undefined) {
+  if (argv.some((one) => one === "--defer-long-text" || one.startsWith("--defer-long-text=")) && deferLongTextOf(argv).openDeferAbove === undefined) {
     process.stderr.write("--defer-long-text takes a number of characters: --defer-long-text 280.\n");
     return 1;
   }

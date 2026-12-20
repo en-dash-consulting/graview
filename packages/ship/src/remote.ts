@@ -701,7 +701,8 @@ async function opening<S extends AnySchema>(
   };
 
   const fetchState = async (first = false): Promise<RemoteState> => {
-    const url = `${options.url}/graview/state?opFormat=${FORMATS.op}`;
+    // Asked again after a gap, whole: what this page holds of its long text, and typing in it, never goes back to previews (`openDeferAbove`).
+    const url = `${options.url}/graview/state?opFormat=${FORMATS.op}${first ? "" : "&whole=1"}`;
     const reached = first ? await call(url, { headers }) : await reach(url, { headers });
     if (!reached.ok) throw new Error(((await reached.json().catch(() => ({}))) as { error?: string }).error ?? `The server refused (${reached.status})`);
     return (await reached.json()) as RemoteState;
@@ -1891,59 +1892,6 @@ async function opening<S extends AnySchema>(
         }, every)
       : null;
 
-  if (live) {
-    connect();
-    let waited: ReturnType<typeof setTimeout> | undefined;
-    await Promise.race([openedLive, new Promise<void>((done) => (waited = setTimeout(done, options.openTimeoutMs ?? 3000)))]);
-    clearTimeout(waited);
-  }
-
-  /*
-   * CALLS CARRIED HERE — from the store this one replaces, or across a
-   * reload — offered again now it is open, each under the batch it was
-   * sent in. One the server's log already holds landed before the change
-   * and is not made twice; one that no longer fits is named, in words.
-   */
-  if (offered.length > 0 && !retiring) {
-    const lost: string[] = [];
-    const landed = new Set(store.log.all().map((op) => op.batch));
-    for (const one of offered) {
-      if (one.batch !== undefined && landed.has(one.batch)) continue;
-      try {
-        store.applyAll(one.calls, { ...(one.intent ? { intent: one.intent } : {}), ...(one.batch ? { batch: one.batch } : {}), ...(one.via ? { via: one.via } : {}), ...lined(one) });
-      } catch (error) {
-        lost.push(named(one, error));
-      }
-    }
-    if (lost.length > 0) {
-      unheard.push(refused(`${lostSaid} ${lost.length === 1 ? "One no longer fits and was not made" : `${lost.length} no longer fit and were not made`}: ${lost.join("; ")}.`));
-    }
-  }
-
-  /*
-   * TYPING TOGETHER, ON DEMAND (Roadmap f-collab-text, phase 3): the runs a
-   * field's typing holds and sends are `./remote-typing.ts`'s, loaded with
-   * `@graview/core/typing` the first time a field is typed into.
-   */
-  const typings = new Map<string, Promise<RemoteTyping>>();
-  // What the door is handed of this store's insides; it makes its wire of them (`wireOf`).
-  const typingInsides = (): TypingInsides => ({
-    store: store as unknown as Store<AnySchema>,
-    author: options.principal,
-    appliedAll: appliedAll as never,
-    pending,
-    provisional,
-    asked,
-    answers,
-    letGo,
-    sent: (batch, calls) => track(transmit({ calls, batch }, batch).catch((error: unknown) => takeBack(batch, error))),
-    settle,
-    land,
-    seen: () => seen,
-    taking: () => resyncing,
-    gone: () => closed || retiring,
-  });
-
   /*
    * LONG TEXT SENT AS PREVIEWS, FETCHED WHOLE (Graview HQ
    * feature:f-page-keeps-its-copy). `/graview/fields` answers the values
@@ -2013,6 +1961,72 @@ async function opening<S extends AnySchema>(
   setDeferredFiller(store, fillDeferred);
   // With no page to draw first (an agent's or a script's client), the whole text is fetched from the start.
   if (typeof (globalThis as { document?: unknown }).document === "undefined" && store.deferredIds().length > 0) void fillDeferred();
+
+  if (live) {
+    connect();
+    let waited: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([openedLive, new Promise<void>((done) => (waited = setTimeout(done, options.openTimeoutMs ?? 3000)))]);
+    clearTimeout(waited);
+  }
+
+  /*
+   * CALLS CARRIED HERE — from the store this one replaces, or across a
+   * reload — offered again now it is open, each under the batch it was
+   * sent in. One the server's log already holds landed before the change
+   * and is not made twice; one that no longer fits is named, in words.
+   */
+  if (offered.length > 0 && !retiring) {
+    // What they write over may have opened as its first words: the records they name are filled first, so they land over the whole text.
+    const held = new Set(store.deferredIds());
+    if (held.size > 0) {
+      const naming = new Set<string>();
+      const walk = (value: unknown, depth = 0): void => {
+        if (typeof value === "string") {
+          if (held.has(value)) naming.add(value);
+        } else if (value && typeof value === "object" && depth < 6) for (const one of Object.values(value)) walk(one, depth + 1);
+      };
+      for (const one of offered) walk(one.calls.map((call) => call.args));
+      if (naming.size > 0) await fillDeferred([...naming]);
+    }
+    const lost: string[] = [];
+    const landed = new Set(store.log.all().map((op) => op.batch));
+    for (const one of offered) {
+      if (one.batch !== undefined && landed.has(one.batch)) continue;
+      try {
+        store.applyAll(one.calls, { ...(one.intent ? { intent: one.intent } : {}), ...(one.batch ? { batch: one.batch } : {}), ...(one.via ? { via: one.via } : {}), ...lined(one) });
+      } catch (error) {
+        lost.push(named(one, error));
+      }
+    }
+    if (lost.length > 0) {
+      unheard.push(refused(`${lostSaid} ${lost.length === 1 ? "One no longer fits and was not made" : `${lost.length} no longer fit and were not made`}: ${lost.join("; ")}.`));
+    }
+  }
+
+  /*
+   * TYPING TOGETHER, ON DEMAND (Roadmap f-collab-text, phase 3): the runs a
+   * field's typing holds and sends are `./remote-typing.ts`'s, loaded with
+   * `@graview/core/typing` the first time a field is typed into.
+   */
+  const typings = new Map<string, Promise<RemoteTyping>>();
+  // What the door is handed of this store's insides; it makes its wire of them (`wireOf`).
+  const typingInsides = (): TypingInsides => ({
+    store: store as unknown as Store<AnySchema>,
+    author: options.principal,
+    appliedAll: appliedAll as never,
+    pending,
+    provisional,
+    asked,
+    answers,
+    letGo,
+    sent: (batch, calls) => track(transmit({ calls, batch }, batch).catch((error: unknown) => takeBack(batch, error))),
+    settle,
+    land,
+    seen: () => seen,
+    taking: () => resyncing,
+    gone: () => closed || retiring,
+  });
+
 
   const remote: RemoteStore<S> = {
     store,

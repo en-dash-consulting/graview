@@ -83,6 +83,13 @@ describe("long text arrives after the first draw", () => {
     expect(deferLongText(full as never, 100_000)).toEqual({ snapshot: full });
   });
 
+  it("sends whole what does not read as words: an address, a data URL, a token", () => {
+    const address = `https://example.com/${"a".repeat(600)}`;
+    const picture = `data:image/png;base64,${"QUFB".repeat(200)}`;
+    const sent = deferLongText({ nodes: [{ id: "x", kind: "note", title: address, body: picture }], edges: [] } as never, 280);
+    expect(sent.deferred).toBeUndefined();
+  });
+
   it("a read gives the preview, isDeferred says so, and fill puts the whole value in as no op", () => {
     const s = opened();
     expect(body(s)).toBe(textPreview(LONG));
@@ -108,25 +115,28 @@ describe("long text arrives after the first draw", () => {
     expect(body(s)).toBe(LONG);
   });
 
-  it("a write of a whole value counts as seen, and a fill does not write over it", () => {
+  it("a write over text not here yet waits for it, whatever it writes, and a write of another field lands", () => {
     const s = opened();
-    s.apply({ name: "set-body", args: { id: "n1", body: "A new body" } });
-    expect(s.isDeferred("n1", "body")).toBe(false);
-    expect(s.isDeferred("n1", "summary")).toBe(true);
+    // What a write was made from may have been the preview, so even a wholly new value waits.
+    expect(() => s.apply({ name: "set-body", args: { id: "n1", body: "A new body" } })).toThrow(/not finished loading/);
+    expect(s.log.length).toBe(0);
+    expect(s.isDeferred("n1", "body")).toBe(true);
+    // Another field of the same record is no preview: it lands, and an undo of it leaves the text held back.
+    const renamed = s.apply({ name: "set-title", args: { id: "n1", title: "Renamed" } });
+    s.undo(renamed.batch);
+    expect(s.isDeferred("n1", "body")).toBe(true);
     s.fill({ n1: { body: LONG, summary: OTHER } });
-    expect(body(s)).toBe("A new body");
+    expect(body(s)).toBe(LONG);
     expect(body(s, "n1", "summary")).toBe(OTHER);
   });
 
-  it("undo of a write over a preview puts the preview back held back, never as a value", () => {
+  it("undo of a write made once the text was here puts the whole text back, never the preview", () => {
     const s = opened();
+    s.fill({ n1: { body: LONG } });
     const made = s.apply({ name: "set-body", args: { id: "n1", body: "A new body" } });
     s.undo(made.batch);
-    expect(body(s)).toBe(textPreview(LONG));
-    // Held back again, so the whole value still fills it.
-    expect(s.isDeferred("n1", "body")).toBe(true);
-    s.fill({ n1: { body: LONG } });
     expect(body(s)).toBe(LONG);
+    expect(s.isDeferred("n1", "body")).toBe(false);
   });
 
   it("an edit form saved on a preview is refused, never written back as the value, and lands once filled", () => {
@@ -135,6 +145,8 @@ describe("long text arrives after the first draw", () => {
     // Saved as it stood, and with words typed after the preview.
     expect(() => s.apply({ name: "set-body", args: { id: "n1", body: preview } })).toThrow(/not finished loading/);
     expect(() => s.apply({ name: "set-body", args: { id: "n1", body: `${preview} and more` } })).toThrow(/not finished loading/);
+    // And with a word of the preview changed, so it no longer reads as the preview.
+    expect(() => s.apply({ name: "set-body", args: { id: "n1", body: `Changed ${preview.slice(10, 120)}` } })).toThrow(/not finished loading/);
     // Nor copied into another record.
     expect(() => s.apply({ name: "set-body", args: { id: "n2", body: preview } })).toThrow(/not finished loading/);
     expect(s.log.length).toBe(0);

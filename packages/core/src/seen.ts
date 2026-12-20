@@ -1149,7 +1149,6 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
     return batchesOf(all, undoneIn(all));
   };
   // What its store holds back of its long text reads the same through this view (Graview HQ feature:f-page-keeps-its-copy).
-  heldBackAlias(graph, full);
   const log = new Proxy(store.log, {
     get(target, prop) {
       if (open()) return bound(target, prop);

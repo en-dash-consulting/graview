@@ -295,7 +295,7 @@ export function EditableValue<S extends AnySchema>({
         onClick={() => {
           setRefused(undefined);
           // Opened on the whole text, never its first words (Graview HQ feature:f-page-keeps-its-copy): at once where it is here.
-          if (holdsBack(store, [nodeId])) void whenFilled(store, [nodeId]).then(() => setEditing(true));
+          if (holdsBack(store, [nodeId])) void whenFilled(store, [nodeId]).then(() => setEditing(!holdsBack(store, [nodeId])));
           else setEditing(true);
         }}
         style={{
@@ -850,7 +850,7 @@ function EditableProse<S extends AnySchema>({ nodeId, field, label, value, label
             data-graview-editable={editable.mutation}
             aria-label={`Edit the ${words}`}
             title={`${editable.title} — changes the ${words}, and can be undone`}
-            onClick={() => (holdsBack(store, [nodeId]) ? void whenFilled(store, [nodeId]).then(() => setEditing(true)) : setEditing(true))}
+            onClick={() => (holdsBack(store, [nodeId]) ? void whenFilled(store, [nodeId]).then(() => setEditing(!holdsBack(store, [nodeId]))) : setEditing(true))}
             style={EDIT_BUTTON}
           >
             Edit

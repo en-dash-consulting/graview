@@ -516,6 +516,12 @@ export interface WireAsked {
    * is answered every op with its inverse written out (format 1).
    */
   readonly opFormat?: number;
+  /**
+   * The state asked for whole (`?whole=1`, `wholeOf`): a page that already
+   * holds the app and asks again after a gap, whose long text, and typing
+   * in it, must not go back to previews (`openDeferAbove`).
+   */
+  readonly whole?: boolean;
 }
 
 /**
@@ -1710,7 +1716,8 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
       seq: cursorAt(peer.cursor),
       ops: [],
       ...wire.servedOf(seat),
-      state: { version: options.version ?? 1, ...openedGraph(seen), ...openedLog(seat), migrated: [...(options.migrated ?? [])], enabledModules: wire.enabledModules(), ...(store.chat ? {} : { chat: false as const }), ...(store.talk ? { talk: store.talk } : {}) },
+      // Whole: this page holds the app already, and its long text and any typing in it stay whole (`openDeferAbove`).
+      state: { version: options.version ?? 1, snapshot: seen.snapshot(), ...openedLog(seat), migrated: [...(options.migrated ?? [])], enabledModules: wire.enabledModules(), ...(store.chat ? {} : { chat: false as const }), ...(store.talk ? { talk: store.talk } : {}) },
     } as LiveServerMessage);
   };
 
@@ -2355,7 +2362,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
       const opened = openedLog(asked.seat);
       return reply(200, {
         ...answering(asked),
-        ...openedGraph(seen),
+        ...(asked.whole ? { snapshot: seen.snapshot() } : openedGraph(seen)),
         ...opened,
         log: opsFor(asked.opFormat, opened.log, served),
         cursor: cursorAt(opened.log.at(-1)?.seq ?? (opened.horizon ?? 0) - 1),

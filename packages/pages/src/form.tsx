@@ -692,14 +692,21 @@ export function DerivedForm<S extends AnySchema>({
    */
   const subjectId = typeof subject === "string" ? subject : undefined;
   const [loading, setLoading] = useState(() => subjectId !== undefined && holdsBack(store, [subjectId]));
+  const [unloaded, setUnloaded] = useState(false);
   useEffect(() => {
     if (!loading || subjectId === undefined) return;
     let gone = false;
+    const cut = new Set((store as { deferredFieldsOf?(id: string): readonly string[] }).deferredFieldsOf?.(subjectId) ?? []);
     void whenFilled(store, [subjectId]).then(() => {
       if (gone) return;
+      // Not here, the fetch having failed: the form stays unsent, and says so (the store refuses a write over a preview whatever sends it).
+      if (holdsBack(store, [subjectId])) {
+        setUnloaded(true);
+        return;
+      }
       const whole = startOf();
-      // What the person already typed stands; every field they left as it began starts from the whole text.
-      setValues((current) => ({ ...current, ...Object.fromEntries(Object.entries(whole).filter(([name]) => current[name] === start[name])) }));
+      // A field that opened as its first words starts from the whole text, whatever was typed over them; every other field keeps what the person typed.
+      setValues((current) => ({ ...current, ...Object.fromEntries(Object.entries(whole).filter(([name]) => cut.has(name) || current[name] === start[name])) }));
       setStart(whole);
       setLoading(false);
     });
@@ -824,7 +831,7 @@ export function DerivedForm<S extends AnySchema>({
       ) : null}
       {loading ? (
         <p data-testid="loading-text" data-graview-part="loading" role="status">
-          Loading the rest of the text…
+          {unloaded ? "The rest of the text could not be loaded. Reload the page to change it." : "Loading the rest of the text…"}
         </p>
       ) : null}
       <button type="submit" data-graview-part="submit" disabled={loading} {...(proposing ? { "data-graview-proposes": "", title: `${label ?? mutation.title ?? mutation.name}: you may propose it, and somebody who may make it decides` } : {})}>
