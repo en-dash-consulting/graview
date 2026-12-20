@@ -22,6 +22,7 @@ import {
   type MutationCall,
   type WireRefusal,
   type OnSubscriptionMatch,
+  type Person,
   type Subscription,
   type SubscriptionMatch,
   type SubscriptionStore,
@@ -35,7 +36,7 @@ import {
 } from "@graview/core";
 import { bindKindHost, HOST_REREAD_MS, type HostBinding, type KindHost } from "@graview/core/host";
 import { judgeWithLines } from "@graview/core/lines";
-import { holdTypingRuns, matchSubscriptions } from "@graview/core/subscriptions";
+import { holdTypingRuns, matchSubscriptions, mentionSubscriptions } from "@graview/core/subscriptions";
 import { memoryFriction, type FrictionStore } from "@graview/core/friction";
 import { exportBundle } from "./export.js";
 import { health } from "./health.js";
@@ -324,6 +325,17 @@ interface HandlerOptions<S extends AnySchema> {
    * this, or removes their subscriptions when it changes them.
    */
   readonly subscriberNow?: (who: Principal) => Principal | undefined | Promise<Principal | undefined>;
+  /**
+   * THE MEMBERS THE HOST KNOWS (Graview HQ
+   * feature:f-at-offers-an-apps-members): the directory its pages are handed
+   * as `people`, ids as `seatOf` answers them. Given, everybody a message
+   * names is told through `onSubscriptionMatch` without subscribing (`when.on:
+   * "mentioned"`), each as `subscriberNow` says they are: in an app that
+   * declares no people kind these members, in one that does its people. A
+   * function is asked at each commit. Unsaid, a mention is told only to
+   * whoever subscribed to theirs.
+   */
+  readonly people?: readonly Person[] | (() => readonly Person[] | Promise<readonly Person[]>);
   /**
    * WHERE THE FRICTION LOG IS KEPT (Roadmap f-friction-log): the host's
    * `FrictionStore`, posted to and read at `/graview/friction`. Unsaid,
@@ -1140,10 +1152,10 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
   );
   function notify(store: Store<AnySchema>, ops: readonly Operation[]): void {
     const app = serving.app.name;
-    const match = (all: readonly Subscription[]) => {
+    const match = (all: readonly Subscription[], members: readonly Person[] | undefined) => {
       let matches: SubscriptionMatch[];
       try {
-        matches = matchSubscriptions(store, ops, all, { app });
+        matches = matchSubscriptions(store, ops, all, { app, ...(members ? { people: members } : {}) });
       } catch (error) {
         report(error);
         return;
@@ -1151,14 +1163,21 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       for (const match of matches) told.tell(match);
     };
     /* Each subscriber as the host says they are now, when it says: at once where it answers at once. */
-    const tell = (all: readonly Subscription[]) => {
+    const tellAs = (listed: readonly Subscription[], members: readonly Person[] | undefined) => {
+      // Everybody a message names is told unasked, where the host says who its members are.
+      const all = members ? [...listed, ...mentionSubscriptions(store, ops, listed.filter((one) => one.app === app), app, members)] : listed;
       const now = options.subscriberNow;
-      if (!now) return match(all);
+      if (!now) return match(all, members);
       const mine = all.filter((one) => one.app === app);
       const answers = mine.map((one) => now(one.who));
       const judged = (whos: readonly (Principal | undefined)[]) => mine.flatMap((one, at) => (whos[at] === undefined ? [] : [{ ...one, who: whos[at]! }]));
-      if (answers.every((answer) => !(answer instanceof Promise))) return match(judged(answers as readonly (Principal | undefined)[]));
-      void Promise.all(answers).then((whos) => match(judged(whos)), report);
+      if (answers.every((answer) => !(answer instanceof Promise))) return match(judged(answers as readonly (Principal | undefined)[]), members);
+      void Promise.all(answers).then((whos) => match(judged(whos), members), report);
+    };
+    const tell = (all: readonly Subscription[]) => {
+      const asked = typeof options.people === "function" ? options.people() : options.people;
+      if (asked instanceof Promise) void asked.then((members) => tellAs(all, members)).catch(report);
+      else tellAs(all, asked);
     };
     try {
       const listed = subscriptions.list();

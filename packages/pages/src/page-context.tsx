@@ -33,7 +33,7 @@ export interface PageContext<S extends AnySchema> {
    * the principal's id, where the app has no installation to look it up in.
    */
   readonly seats?: readonly { readonly label: string; readonly principal: Principal }[];
-  /** Who else the history may name: a host's directory, which offers nobody a seat (FR-13). */
+  /** Who else the history may name: a host's directory, which offers nobody a seat (FR-13); and whom chat's `@` offers where the app declares no people kind (`Person.mentionable`). */
   readonly people?: readonly Person[];
   readonly brand?: Brand;
   /**

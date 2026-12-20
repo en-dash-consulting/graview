@@ -78,6 +78,8 @@ A person subscribes once — from the context menu, a record's page, after an ac
 
 A subscription keeps its person as they were when they subscribed, roles and all. A host whose people's roles change says who each subscriber is now with `subscriberNow(who)` — their present principal, or undefined for one it no longer knows, who is told nothing — and every commit is judged as that person is now. Unsaid, a subscription is judged with the person as they subscribed: such a host removes a person's subscriptions when it takes a role away.
 
+Hand `people` (`[{ id, name, kind?, mentionable? }]`, or a function that answers it) and everybody a chat message names is told without subscribing (`when.on: "mentioned"`): in an app that declares no people kind, these members, whom chat's `@` offers a page handed the same list.
+
 ```ts
 createStoreHandler({
   app, adapter, seatOf,

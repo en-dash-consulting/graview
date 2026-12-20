@@ -76,6 +76,7 @@ import {
   SupportConversation,
 } from "./chat.js";
 import { useSupportHere } from "./support-door.js";
+import { MentionButton, useMentionPicker } from "./mention-picker.js";
 import { useStoreTick, type PageContext } from "./page-context.js";
 import { SMALL, quiet } from "./page-typography.js";
 import { kindOfSlug } from "./registry.js";
@@ -337,8 +338,11 @@ export function TalkPanel({
   );
   const reads = useRoomReads(roomReadsFor(context.viewerState, me));
   const people = useMemo(
-    () => mentionablesOf(store.graph as never, store.schema),
-    [store, tick],
+    () =>
+      mentionablesOf(store.graph as never, store.schema, {
+        people: context.people,
+      }),
+    [store, tick, context.people],
   );
 
   /* THE PANEL TAKES ITS ROOM AT THE RIGHT on a desk, and gives it back when it closes. */
@@ -1245,6 +1249,20 @@ function TalkComposer({
     attaching.busy === null &&
     target !== null &&
     target.why === undefined;
+  // The @ picker, as a room's composer has it (Graview HQ feature:f-at-offers-an-apps-members); asking the AI, it says that tells nobody.
+  const picking = useMentionPicker({
+    context,
+    field,
+    text,
+    setText,
+    on:
+      target !== null && (target.way === "ai" || target.room?.mentions === true),
+    ...(target?.way === "ai"
+      ? { note: "You are asking the AI, so nobody you name is told." }
+      : target?.room
+        ? { room: target.room }
+        : {}),
+  });
   const send = () => {
     const body = text.trim();
     if (
@@ -1366,8 +1384,10 @@ function TalkComposer({
         </div>
       ) : null}
       <AttachedPictures attaching={attaching} field={field} />
-      <div className="gv-box">
+      <div className="gv-box" style={{ position: "relative" }}>
+        {picking.picker}
         <AttachButton attaching={attaching} />
+        <MentionButton picking={picking} />
         <textarea
           ref={field}
           className="gv-field"
@@ -1376,6 +1396,7 @@ function TalkComposer({
             target ? `Say something — ${target.label}` : "Say something"
           }
           aria-describedby={hint}
+          {...picking.fieldProps}
           value={text}
           maxLength={LONGEST_MESSAGE}
           rows={1}
@@ -1390,8 +1411,12 @@ function TalkComposer({
           onChange={(event) => {
             setText(event.target.value);
             if (said) setSaid(null);
+            picking.follow();
           }}
+          onSelect={picking.follow}
+          onBlur={picking.leave}
           onKeyDown={(event) => {
+            if (picking.onKeyDown(event)) return;
             if (sends(event)) {
               event.preventDefault();
               send();

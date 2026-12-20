@@ -172,6 +172,11 @@ export interface FrameOptions<S extends AnySchema = AnySchema> {
    * offered every reader the chance to sit as each of them. A directory
    * names authors in the rail, the pages and presence, and offers no seat.
    * `setPeople` changes it after mount, for an agent who first acts later.
+   * In an app that declares no people kind, chat's `@` offers them too: a
+   * person unless `mentionable: false`, an agent only with `mentionable:
+   * true`. Hand only whom this reader may know of, the reader among them,
+   * and the same directory to the server (`people` on the store handler, or
+   * `matchSubscriptions`), so whoever is named is told.
    */
   readonly people?: readonly Person[];
   /** "auto" follows the host: the host context's theme, else the page's `data-theme` stamp, else the system's preference, as each changes. */

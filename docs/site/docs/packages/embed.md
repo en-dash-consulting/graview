@@ -393,7 +393,7 @@ const handle = mount(root, {
   app,
   remote,                       // the store, and who is here, from the server
   principal,                    // who signed in: the only seat a hosted reader has
-  people,                       // [{ id, name, kind? }]: names for the rail, offering nobody a seat
+  people,                       // [{ id, name, kind?, mentionable? }]: names for the rail and chat's @, offering nobody a seat
   height: "auto",               // the Pages as tall as the page
   pagesBelow: 560,              // narrower than this, the scene gives way to the pages
   hostContext: { theme },       // the chat's theme, over the page's own

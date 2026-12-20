@@ -12,7 +12,7 @@ import { threadWanted, wantThread } from "./thread-wanted.js";
 import { TalkMark, useTalkDock } from "./talk-door.js";
 import { supportRowLabel, supportThreadOf, useSupportHere, useSupportThread, type SupportHere } from "./support-door.js";
 import { AttachButton, AttachedPictures, usePictureAttach } from "./chat-pictures.js";
-import { useMentionPicker } from "./mention-picker.js";
+import { MentionButton, useMentionPicker } from "./mention-picker.js";
 import { roomHeightOnThePage } from "./room-fit.js";
 
 /*
@@ -66,7 +66,7 @@ function useRoom(context: PageContext<AnySchema>, room: string, about: string | 
     const reader = { id: me, roles: roleWords === "" ? [] : roleWords.split("\u0000"), ...(seat.visitor ? { visitor: seat.visitor } : {}), ...(seat.linkVisitor ? { linkVisitor: true as const } : {}) };
     return messagesIn(store.graph as never, room, about).filter((one) => mayReadAiTurn(one, asker) && mayReadShared(one, reader, editors) && mayReadToOwners(declared, one, reader, declared?.to === "owners" ? editors : "*"));
   }, [store, tick, room, about, me, asker, roleWords, seat.linkVisitor, context.principal ? seatKeyOf(context.principal) : ""]);
-  const people = useMemo(() => mentionablesOf(store.graph as never, store.schema), [store, tick]);
+  const people = useMemo(() => mentionablesOf(store.graph as never, store.schema, { people: context.people }), [store, tick, context.people]);
   return { messages, people };
 }
 
@@ -494,7 +494,7 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
   }, [focus]);
   useGrows(area, text);
   // The @ picker (Graview HQ feature:f-mention-any-marked-kind-and-act-as): where the room reads mentions.
-  const picking = useMentionPicker({ store: context.store, field: area, text, setText, on: room.mentions });
+  const picking = useMentionPicker({ context, field: area, text, setText, on: room.mentions, room });
   // A read-only store takes no message, and says nothing of it (Graview HQ feature:f-embed-read-only-mount).
   if (context.store.readOnly) return null;
   if (!mayPostIn(room, principal.roles, visitorTalk(context))) {
@@ -540,6 +540,7 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
       <AttachedPictures attaching={attaching} field={area} />
       <div className="gv-box">
         <AttachButton attaching={attaching} />
+        <MentionButton picking={picking} />
         <textarea
           ref={area}
           id={id}
@@ -547,7 +548,7 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
           data-testid="composer-field"
           aria-label={label}
           {...(reply ? {} : { "aria-describedby": hint })}
-          {...(picking.open ? { "aria-autocomplete": "list" as const, "aria-controls": picking.listId, ...(picking.activeId ? { "aria-activedescendant": picking.activeId } : {}) } : {})}
+          {...picking.fieldProps}
           value={text}
           maxLength={LONGEST_MESSAGE}
           rows={1}
@@ -558,6 +559,7 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
             picking.follow();
           }}
           onSelect={picking.follow}
+          onBlur={picking.leave}
           onKeyDown={(event) => {
             if (picking.onKeyDown(event)) return;
             if (sends(event)) {
@@ -980,7 +982,7 @@ export function ConversationsPage({ context }: { readonly context: PageContext<A
   const support = useSupportHere();
   const store = context.store;
   const rooms = roomsHere(store);
-  const people = useMemo(() => mentionablesOf(store.graph as never, store.schema), [store, tick]);
+  const people = useMemo(() => mentionablesOf(store.graph as never, store.schema, { people: context.people }), [store, tick, context.people]);
   // What the seat is served, the seat bounding it included: a conversation on a record it may not see is never listed.
   const list = conversationsOf(talkSeenBy(typeof store.seenBy === "function" ? store.seenBy(principal).graph : store.graph, roomsOfSchema(store.schema), principal, editorRolesOf(store.policy)) as never, { rooms, ...(principal.id !== undefined ? { person: principal.id } : {}), ...(talkSeatOf(principal).visitor ? { asker: askerSeenAs(talkSeatOf(principal)) } : {}), ...(principal.roles ? { roles: principal.roles } : {}), readUpTo: reads, people, titleOf: frameworkRoomTitle });
   useEffect(() => {

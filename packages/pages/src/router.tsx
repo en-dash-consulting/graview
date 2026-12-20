@@ -1098,11 +1098,11 @@ function RoomNotices({ context, onNotices }: { readonly context: PageContext<Any
   const support = useContext(SupportHereContext);
   const [replies, setReplies] = useState(0);
   useEffect(() => {
-    const said = work ? work.roomNotices(context.store as never, principal, reads) : [];
+    const said = work ? work.roomNotices(context.store as never, principal, reads, context.people) : [];
     const notices: HostNotificationLike[] = said.map((one) => ({ id: one.id, title: one.title, ...(one.body ? { body: one.body } : {}), ...(one.at ? { at: one.at } : {}), read: false, ...(one.needs ? { needs: true } : {}), onSelect: () => navigate(one.path) }));
     if (support && replies > 0) notices.unshift({ id: "support:replies", title: `${supportRowLabel(support.support.title).replace(/^Chat with /, "")} replied`, body: replies === 1 ? "A reply is waiting in your chat." : `${replies} replies are waiting in your chat.`, read: false, needs: true, onSelect: support.open });
     onNotices(notices);
-  }, [work, tick, reads, principal, context.store, replies, support]);
+  }, [work, tick, reads, principal, context.store, context.people, replies, support]);
   return support ? <SupportCount here={support} onCount={setReplies} /> : null;
 }
 

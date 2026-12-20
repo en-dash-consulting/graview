@@ -1,4 +1,4 @@
-import { excerpt, labelOf, recordPath, roomsOn, type AnySchema, type Principal, type Store } from "@graview/core";
+import { excerpt, labelOf, recordPath, roomsOn, type AnySchema, type Person, type Principal, type Store } from "@graview/core";
 import { editorRolesOf, isSetAside, threadRootOf, mentionablesOf, mentionsIn, reaches, messageGist, messagesIn, roomsOf, speakerOf, talkSeenBy, unreadFor, mayReadRoom } from "@graview/core/rooms";
 
 /*
@@ -20,14 +20,15 @@ export interface RoomNotice {
   readonly needs?: true;
 }
 
-export function roomNotices(store: Store<AnySchema>, principal: Principal, readUpTo: Readonly<Record<string, string>>): readonly RoomNotice[] {
+/** What is new for this person; `members` is the directory the host handed the page, named where the app declares no people. */
+export function roomNotices(store: Store<AnySchema>, principal: Principal, readUpTo: Readonly<Record<string, string>>, members?: readonly Person[]): readonly RoomNotice[] {
   // Nothing on the bell where the host turned chat off (Graview HQ feature:f-host-turns-chat-off).
   const declared = roomsOn(store);
   if (!declared) return [];
   const rooms = roomsOf({ rooms: declared }).filter((room) => mayReadRoom(room, principal.roles));
   // A conversation with the owners counted only for whoever began it and the owners (Graview HQ feature:f-talk-to-the-app).
   const graph = talkSeenBy(store.graph, declared, principal, editorRolesOf(store.policy)) as never;
-  const people = mentionablesOf(graph, store.schema);
+  const people = mentionablesOf(graph, store.schema, { people: members });
   const unread = unreadFor(principal.id, graph, readUpTo, people);
   const out: RoomNotice[] = [];
   for (const [key, count] of Object.entries(unread.byRoom)) {

@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-17T19:19:24.821Z",
+  "at": "2026-12-20T00:06:26.449Z",
   "engine": "chromium",
   "checks": {
     "twoSeatsSeeEachOtherLive": {
@@ -50,7 +50,7 @@
     "unreadCounts": {
       "bell": "Inbox — 1 needs you: 1 rule broken",
       "listed": [
-        "2 new in Household, unreadSam: And the recycling.Dec 17, 7:19 PM"
+        "1 new in Household, unreadSam: Bins go out tonight.Dec 19, 7:06 PM"
       ],
       "afterReading": [],
       "ok": true
@@ -58,7 +58,7 @@
     "aMentionReachesTheirNotices": {
       "bell": "Inbox — 2 need you: 1 rule broken",
       "listed": [
-        "Sam mentioned you in Household, unreadSam: @Nora can you take the van back on Monday?Dec 17, 7:19 PM"
+        "Sam mentioned you in Household, unreadSam: @Nora can you take the van back on Monday?Dec 19, 7:06 PM"
       ],
       "shownAsMention": [
         "@Nora:user-nora"
@@ -86,7 +86,7 @@
           "badgeIs": "agent"
         }
       ],
-      "pointsAt": "_r_12_-0",
+      "pointsAt": "_r_1a_-0",
       "written": "Ask @Planner ",
       "closed": true,
       "kept": {
@@ -95,26 +95,43 @@
       },
       "ok": true
     },
-    "conversationsFromThePersonsMenu": {
-      "inMenu": true,
-      "menuRows": [
-        "Chat"
-      ],
-      "oneTalkRow": true,
+    "everyConversationFromChatOnTheBar": {
+      "order": {
+        "stands": [
+          {
+            "id": "app-find",
+            "left": 1139,
+            "right": 1331
+          },
+          {
+            "id": "talk-open",
+            "left": 1339,
+            "right": 1369
+          },
+          {
+            "id": "app-menu-open",
+            "left": 1377,
+            "right": 1430
+          }
+        ],
+        "ok": true
+      },
+      "menuRows": [],
+      "noTalkRow": true,
       "panelOpened": true,
       "url": "/lists",
       "listed": [
         {
           "key": "household",
           "unread": "1",
-          "at": "2026-12-17T19:19:47.146Z",
-          "text": "SHouseholdSam: @Nora can you take the van back on Monday?7:19 PM1 new · you"
+          "at": "2026-12-20T00:06:44.846Z",
+          "text": "SHouseholdSam: @Nora can you take the van back on Monday?7:06 PM1 new · you"
         },
         {
           "key": "task-talk@t-book",
           "unread": null,
-          "at": "2026-12-17T19:19:38.954Z",
-          "text": "NBook the vanComments · You: Then Saturday it is.7:19 PM"
+          "at": "2026-12-20T00:06:38.287Z",
+          "text": "NBook the vanComments · You: Then Saturday it is.7:06 PM"
         }
       ],
       "newestFirst": true,
@@ -126,14 +143,14 @@
         "count": "3",
         "label": "3 messages about Book the van: read them",
         "box": {
-          "x": 220.875,
-          "y": 425.09375,
-          "width": 34,
+          "x": 221.125,
+          "y": 425.6875,
+          "width": 34.484375,
           "height": 24,
-          "top": 425.09375,
-          "right": 254.875,
-          "bottom": 449.09375,
-          "left": 220.875
+          "top": 425.6875,
+          "right": 255.609375,
+          "bottom": 449.6875,
+          "left": 221.125
         }
       },
       "onItsBuilding": true,
@@ -343,9 +360,9 @@
     },
     "theMessageMenuIsQuietUntilAsked": {
       "quietly": {
-        "id": "message:household-af814666e0",
+        "id": "message:household-88ec62f03c",
         "tools": "0",
-        "says": "7:20 PM\n\nI'll take them.",
+        "says": "7:07 PM\n\nI'll take them.",
         "menus": 0,
         "wordsOnButtons": 0
       },
@@ -546,9 +563,9 @@
         "roles": [
           "member"
         ],
-        "version": "0.3.3",
+        "version": "0.3.9",
         "friction": [],
-        "at": "2026-12-17T19:20:34.342Z"
+        "at": "2026-12-20T00:07:26.045Z"
       },
       "reply": true,
       "panel": {
@@ -560,7 +577,7 @@
       "closed": true,
       "back": {
         "body": false,
-        "on": "app-menu-open"
+        "on": "talk-open"
       },
       "ok": true
     },
@@ -584,9 +601,9 @@
         "roles": [
           "member"
         ],
-        "version": "0.3.3",
+        "version": "0.3.9",
         "friction": [],
-        "at": "2026-12-17T19:20:37.509Z"
+        "at": "2026-12-20T00:07:29.831Z"
       },
       "reply": true,
       "panel": {
@@ -598,7 +615,7 @@
       "closed": true,
       "back": {
         "body": false,
-        "on": "app-menu-open"
+        "on": "talk-open"
       },
       "ok": true
     },
@@ -699,6 +716,7 @@
           "talk-way-owners",
           "talk-way-people",
           "composer-attach",
+          "composer-mention",
           "talk-field"
         ],
         "unusable": {
@@ -710,7 +728,7 @@
           "gone": true,
           "focus": {
             "body": false,
-            "on": "app-menu-open"
+            "on": "talk-open"
           },
           "given": "0px"
         }
@@ -784,6 +802,7 @@
           "talk-way-owners",
           "talk-way-people",
           "composer-attach",
+          "composer-mention",
           "talk-field"
         ],
         "unusable": {
@@ -795,7 +814,7 @@
           "gone": true,
           "focus": {
             "body": false,
-            "on": "app-menu-open"
+            "on": "talk-open"
           },
           "given": "0px"
         }
@@ -831,7 +850,7 @@
         "count": 43,
         "between": 9,
         "sameElement": true,
-        "first": 1,
+        "first": 0.993575,
         "last": 0.12
       },
       "after": {
@@ -953,10 +972,10 @@
         "scrollers": [],
         "pageScroll": 1641,
         "inside": 0,
-        "thread": 2143,
+        "thread": 1922,
         "log": {
-          "height": 1991,
-          "scrollHeight": 1991
+          "height": 1770,
+          "scrollHeight": 1770
         },
         "window": 900
       },
@@ -982,7 +1001,7 @@
       "opened": true,
       "inTheFold": {
         "expanded": "true",
-        "resolvedSays": "Resolved by you · 7:21 PM"
+        "resolvedSays": "Resolved by you · 7:08 PM"
       },
       "reopened": true,
       "afterReopen": {
@@ -1021,92 +1040,297 @@
         "held": 2
       },
       "ok": true
+    },
+    "anAtListsTheMembersAHostNames": {
+      "both": [
+        "People: Sam",
+        "People: Nora Park"
+      ],
+      "written": "@Nora Park ",
+      "heard": [
+        "Sam mentioned you in Everyone, unreadSam: @Nora Park the gate is fixedDec 19, 7:08 PM"
+      ],
+      "ok": true
+    },
+    "anAtWithNobodyToNameSaysSo": {
+      "member": {
+        "says": "Nobody to name here yet.",
+        "after": 0,
+        "sent": true
+      },
+      "owner": {
+        "says": "Nobody to name here yet. Give this app a list of its people or its agents, and they show here.",
+        "after": 0,
+        "sent": true
+      },
+      "ok": true
+    },
+    "theAtButtonOpensTheListByMouseTouchAndKeyboard": {
+      "ways": {
+        "mouse at 1280": {
+          "name": "Mention somebody",
+          "who": [
+            "People: Sam",
+            "People: Nora Park",
+            "Agents: Desk"
+          ],
+          "on": true,
+          "laid": {
+            "field": 620,
+            "button": {
+              "width": 40,
+              "height": 40
+            },
+            "apart": true,
+            "inside": true,
+            "list": true,
+            "sideways": false
+          },
+          "written": "@Nora Park ",
+          "ok": true
+        },
+        "keyboard at 1280": {
+          "name": "Mention somebody",
+          "who": [
+            "People: Sam",
+            "People: Nora Park",
+            "Agents: Desk"
+          ],
+          "on": true,
+          "laid": {
+            "field": 620,
+            "button": {
+              "width": 40,
+              "height": 40
+            },
+            "apart": true,
+            "inside": true,
+            "list": true,
+            "sideways": false
+          },
+          "written": "@Nora Park ",
+          "ok": true
+        },
+        "mouse, in Talk at 1280": {
+          "name": "Mention somebody",
+          "who": [
+            "People: Sam",
+            "People: Nora Park",
+            "Agents: Desk"
+          ],
+          "on": true,
+          "laid": {
+            "field": 251,
+            "button": {
+              "width": 40,
+              "height": 40
+            },
+            "apart": true,
+            "inside": true,
+            "list": true,
+            "sideways": false
+          },
+          "written": "@Nora Park ",
+          "ok": true
+        },
+        "keyboard, in Talk at 1280": {
+          "name": "Mention somebody",
+          "who": [
+            "People: Sam",
+            "People: Nora Park",
+            "Agents: Desk"
+          ],
+          "on": true,
+          "laid": {
+            "field": 251,
+            "button": {
+              "width": 40,
+              "height": 40
+            },
+            "apart": true,
+            "inside": true,
+            "list": true,
+            "sideways": false
+          },
+          "written": "@Nora Park ",
+          "ok": true
+        },
+        "touch at 390": {
+          "name": "Mention somebody",
+          "who": [
+            "People: Sam",
+            "People: Nora Park",
+            "Agents: Desk"
+          ],
+          "on": true,
+          "laid": {
+            "field": 250,
+            "button": {
+              "width": 40,
+              "height": 40
+            },
+            "apart": true,
+            "inside": true,
+            "list": true,
+            "sideways": false
+          },
+          "written": "@Nora Park ",
+          "ok": true
+        },
+        "touch, in Talk at 390": {
+          "name": "Mention somebody",
+          "who": [
+            "People: Sam",
+            "People: Nora Park",
+            "Agents: Desk"
+          ],
+          "on": true,
+          "laid": {
+            "field": 258,
+            "button": {
+              "width": 40,
+              "height": 40
+            },
+            "apart": true,
+            "inside": true,
+            "list": true,
+            "sideways": false
+          },
+          "written": "@Nora Park ",
+          "ok": true
+        },
+        "touch at 320": {
+          "name": "Mention somebody",
+          "who": [
+            "People: Sam",
+            "People: Nora Park",
+            "Agents: Desk"
+          ],
+          "on": true,
+          "laid": {
+            "field": 180,
+            "button": {
+              "width": 40,
+              "height": 40
+            },
+            "apart": true,
+            "inside": true,
+            "list": true,
+            "sideways": false
+          },
+          "written": "@Nora Park ",
+          "ok": true
+        },
+        "touch, in Talk at 320": {
+          "name": "Mention somebody",
+          "who": [
+            "People: Sam",
+            "People: Nora Park",
+            "Agents: Desk"
+          ],
+          "on": true,
+          "laid": {
+            "field": 188,
+            "button": {
+              "width": 40,
+              "height": 40
+            },
+            "apart": true,
+            "inside": true,
+            "list": true,
+            "sideways": false
+          },
+          "written": "@Nora Park ",
+          "ok": true
+        }
+      },
+      "ok": true
     }
   },
   "pageErrors": [],
   "passed": true,
   "timing": {
-    "wall": 147,
-    "cpu": 43,
+    "wall": 173,
+    "cpu": 118.5,
     "serverStartup": 0,
     "servers": [
       {
         "name": "todo",
-        "port": 5193,
-        "ms": 108,
+        "port": 5703,
+        "ms": 143,
         "borrowed": true
       },
       {
         "name": "gauntlet",
-        "port": 5191,
-        "ms": 35,
+        "port": 5701,
+        "ms": 142,
         "borrowed": true
       }
     ],
-    "beforeFirstBrowser": 987,
+    "beforeFirstBrowser": 596,
     "browsers": 1,
-    "browserLaunch": 66,
-    "fixedWaits": 72350,
-    "fixedWaitCount": 107,
+    "browserLaunch": 110,
+    "fixedWaits": 84550,
+    "fixedWaitCount": 142,
     "fixedWaitSites": [
       {
-        "at": "verify-rooms.mjs:218",
+        "at": "verify-rooms.mjs:227",
         "ms": 28000,
         "count": 35
       },
       {
-        "at": "verify-rooms.mjs:248",
+        "at": "verify-rooms.mjs:257",
         "ms": 10800,
         "count": 12
       },
       {
-        "at": "verify-rooms.mjs:1228",
+        "at": "verify-rooms.mjs:1635",
+        "ms": 9600,
+        "count": 24
+      },
+      {
+        "at": "verify-rooms.mjs:1236",
         "ms": 4200,
         "count": 6
       },
       {
-        "at": "verify-rooms.mjs:854",
+        "at": "verify-rooms.mjs:864",
         "ms": 1600,
         "count": 2
       },
       {
-        "at": "verify-rooms.mjs:989",
+        "at": "verify-rooms.mjs:1599",
+        "ms": 1600,
+        "count": 8
+      },
+      {
+        "at": "verify-rooms.mjs:265",
+        "ms": 1500,
+        "count": 5
+      },
+      {
+        "at": "verify-rooms.mjs:997",
         "ms": 1500,
         "count": 1
       },
       {
-        "at": "verify-rooms.mjs:1471",
+        "at": "verify-rooms.mjs:1479",
         "ms": 1500,
         "count": 1
       },
       {
-        "at": "verify-rooms.mjs:1233",
+        "at": "verify-rooms.mjs:1241",
         "ms": 1400,
         "count": 2
       },
       {
-        "at": "verify-rooms.mjs:256",
-        "ms": 1200,
-        "count": 4
-      },
-      {
-        "at": "verify-rooms.mjs:501",
+        "at": "verify-rooms.mjs:511",
         "ms": 1200,
         "count": 1
       },
       {
-        "at": "verify-rooms.mjs:994",
+        "at": "verify-rooms.mjs:1002",
         "ms": 1200,
-        "count": 1
-      },
-      {
-        "at": "verify-rooms.mjs:1146",
-        "ms": 1200,
-        "count": 1
-      },
-      {
-        "at": "verify-rooms.mjs:888",
-        "ms": 1100,
         "count": 1
       }
     ],

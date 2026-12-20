@@ -35,6 +35,8 @@ export const OWN = {
   "preview-host": 5217,
   /** `graview serve` of Things' data, for `verify-rooms` to sit two people in one room from two browsers (Graview HQ feature:f-chat-rooms). */
   "rooms-served": 5206,
+  /** A host's page for an app that declares no people, for `verify-rooms` to name the host's members in chat (Graview HQ feature:f-at-offers-an-apps-members). */
+  "rooms-members": 5218,
   /** `graview preview` of a Cloud document and its seed, for `verify-preview`; and the `graview shots` it runs after. */
   preview: 5200,
   "preview-shots": 5201,
