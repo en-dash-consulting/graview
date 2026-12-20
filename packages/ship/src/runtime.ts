@@ -17,7 +17,7 @@ export { homeScreenAnswer } from "./home-screen.js";
 // Records of another app, asked of an app's own server for its page (HQ feature:f-linked-records-in-views): the door's question, read from a sender, and the page's end.
 export { HUB_LINKED_PATH, LINKED_DOOR_PATH, linkedQuestionOf, linkedRecordsAt } from "./linked-door.js";
 export type { LinkedQuestion } from "./linked-door.js";
-export type { AdapterStoreHandlerOptions, DeclarationChange, HeldStoreHandlerOptions, StoreHandler, StoreHandlerOptions } from "./handler.js";
+export type { AdapterStoreHandlerOptions, DeclarationChange, FormTaken, HeldStoreHandlerOptions, StoreHandler, StoreHandlerOptions } from "./handler.js";
 // Notify me (Roadmap f-notify-subscriptions): the wire's route, and its client.
 export { answerSubscriptions } from "./subscriptions.js";
 export { remoteSubscriptions, SUBSCRIPTIONS_PATH } from "./remote-subscriptions.js";

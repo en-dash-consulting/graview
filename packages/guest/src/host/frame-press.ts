@@ -23,6 +23,21 @@ export interface FramePress {
   dispose(): void;
 }
 
+/*
+ * WHETHER ANOTHER FRAME IS THERE TO BE PRESSED. A press in it is no more
+ * the page's to see than one in this, and some browsers let a frame take
+ * the keyboard from another just after: the page cannot say which of them
+ * was pressed. Looked for at a press alone, down through the shadow roots a
+ * view's own player stands in.
+ */
+function anotherFrame(root: Document | ShadowRoot, iframe: HTMLIFrameElement): boolean {
+  for (const one of root.querySelectorAll("*")) {
+    if (one !== iframe && /^(iframe|frame|object|embed)$/.test(one.localName) && one.getClientRects().length > 0) return true;
+    if (one.shadowRoot && anotherFrame(one.shadowRoot, iframe)) return true;
+  }
+  return false;
+}
+
 export function watchFramePress(window: Window, iframe: HTMLIFrameElement, now: () => number = Date.now): FramePress {
   /* The last press in the page itself, or one of the frame's that has answered. */
   let spent = -Infinity;
@@ -37,7 +52,7 @@ export function watchFramePress(window: Window, iframe: HTMLIFrameElement, now: 
     async take() {
       if (!(inFrame() && acted() === true)) await new Promise((after) => setTimeout(after, HEARD_MS));
       if (!inFrame() || acted() === false) return "no";
-      const sure = acted() === true && now() - spent > COUNTS_MS;
+      const sure = acted() === true && now() - spent > COUNTS_MS && !anotherFrame(window.document, iframe);
       spent = now();
       return sure ? "yes" : "unsure";
     },

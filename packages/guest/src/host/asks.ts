@@ -1,9 +1,9 @@
 import "@graview/core"; // A door: tied to what the page drew first (TIED DOORS, packages/primitives/src/frame.ts).
-import type { HostForms, AnySchema, VisitorFormAnswer } from "@graview/core";
+import type { HostForms, AnySchema, Operation, VisitorFormAnswer } from "@graview/core";
 import type { GuestAskRefusal, GuestFileHanded, GuestFormSent, GuestNotDone, GuestOpened } from "../protocol.js";
 import type { SaidFirst } from "./confirm-act.js";
 import type { Pressed } from "./frame-press.js";
-import { fieldOf, NO_SUCH_RECORD, opensWhat, readsFile } from "./opens.js";
+import { fieldOf, keptFile, NO_SUCH_RECORD, NOT_KEPT, opensWhat, readsFile } from "./opens.js";
 import { fileFieldKind, storedFilesOf } from "./marks.js";
 import type { ConfirmAnswer, GuestAskLimits } from "./session.js";
 
@@ -53,6 +53,8 @@ export interface GuestAsksOptions {
   readonly confirm: (said: SaidFirst, signal: AbortSignal, pressed: boolean) => Promise<ConfirmAnswer>;
   /** Whether an answer sent from the view is shown to the person first: a member, where what the view is handed is not what every member reads. */
   readonly showsForm: () => boolean;
+  /** What was written here, oldest first. */
+  readonly log?: () => readonly Operation[];
   /** One of the frame's allowance of acts. */
   readonly act: () => boolean;
   readonly now?: () => number;
@@ -69,6 +71,7 @@ const isName = (value: unknown): value is string => typeof value === "string" &&
 export function createGuestAsks(options: GuestAsksOptions): (ask: FrameAsk, by: AskedBy) => Promise<Answered> {
   const { window } = options;
   const now = options.now ?? Date.now;
+  const mounted = now();
   const perFile = options.limits?.fileBytes ?? 10_000_000;
   const perMinute = options.limits?.filesBytes ?? 40_000_000;
 
@@ -127,8 +130,22 @@ export function createGuestAsks(options: GuestAsksOptions): (ask: FrameAsk, by: 
     link.remove();
     return true;
   };
-  const opened = async (address: string, said: SaidFirst, by: AskedBy): Promise<GuestOpened> => {
-    const refused = await agreed(() => said, by.signal);
+  /*
+   * WHOSE ADDRESS IT IS. One a view wrote, or that was written while this
+   * one stood here, is shown before it is opened: the press says the
+   * person wants a link, not that they know where it goes.
+   */
+  const latelyWritten = (record: string, field: string): boolean => {
+    const log = options.log?.() ?? [];
+    for (let at = log.length - 1; at >= 0; at -= 1) {
+      const op = log[at]!;
+      const wrote = op.primitives.some((one) => (one.op === "add-node" ? one.node.id === record && field in one.node : one.op === "patch-node" ? one.id === record && field in one.after : one.op === "splice-text" && one.id === record && one.field === field));
+      if (wrote) return (op.via?.startsWith("view:") ?? false) || !(Date.parse(op.at) < mounted);
+    }
+    return false;
+  };
+  const opened = async (address: string, said: SaidFirst, by: AskedBy, first = false): Promise<GuestOpened> => {
+    const refused = await agreed(() => said, by.signal, first);
     if (refused) return refused;
     const open = () => {
       const done = /^https?:/.test(address) ? inTab(address) : inApp(address);
@@ -154,7 +171,7 @@ export function createGuestAsks(options: GuestAsksOptions): (ask: FrameAsk, by: 
       return opened(at, { title: "Open this file", values: [{ label: "File", value: short(what.file.name, 300) }], confirm: "Open" }, by);
     }
     const noun = { url: "link", email: "email", phone: "call" }[what.as];
-    return opened(what.address, { title: what.as === "phone" ? "Start this call" : what.as === "email" ? "Write to this address" : "Open this link", values: [{ label: noun === "link" ? "Address" : noun === "call" ? "Number" : "Email", value: what.address.replace(/^(mailto|tel):/, "") }], confirm: what.as === "phone" ? "Call" : what.as === "email" ? "Write" : "Open" }, by);
+    return opened(what.address, { title: what.as === "phone" ? "Start this call" : what.as === "email" ? "Write to this address" : "Open this link", values: [{ label: noun === "link" ? "Address" : noun === "call" ? "Number" : "Email", value: what.address.replace(/^(mailto|tel):/, "") }], confirm: what.as === "phone" ? "Call" : what.as === "email" ? "Write" : "Open" }, by, latelyWritten(record, field));
   };
 
   /** The form by its name, where the manifest names it and the app declares it. */
@@ -237,6 +254,7 @@ export function createGuestAsks(options: GuestAsksOptions): (ask: FrameAsk, by: 
         if (!fileFieldKind(fieldOf(options.schema, kind, field))) return no("refused", `“${short(field, 60)}” holds no file.`);
         const value = storedFilesOf(held[field])[index ?? 0];
         if (!value) return no("refused", `The record holds no file in “${short(field, 60)}”.`);
+        if (!keptFile(value.href)) return no("refused", NOT_KEPT);
         const tooLarge = () => no("too-large", `The file is larger than the ${mb(perFile)} a view is handed.`);
         const enough = () => no("too-large", `The view has been handed ${mb(perMinute)} of files in a minute, as much as it may be. Ask again in a moment.`);
         if (value.bytes > perFile) return tooLarge();
@@ -273,6 +291,21 @@ export function createGuestAsks(options: GuestAsksOptions): (ask: FrameAsk, by: 
 /** A form's values as plain data, or undefined where they are none, or too much: what crossed the port may hold anything that can be cloned. */
 export function plainValues(values: unknown): Readonly<Record<string, unknown>> | undefined {
   if (typeof values !== "object" || values === null || Array.isArray(values) || Object.keys(values).length > MOST_FIELDS) return undefined;
+  /* Measured before it is written out: what crossed the port may hold one thing a million times over. */
+  let left = MOST_VALUES;
+  const fits = (value: unknown, depth: number): boolean => {
+    left -= typeof value === "string" ? value.length + 1 : 1;
+    if (left < 0 || depth > 20) return false;
+    if (typeof value !== "object" || value === null) return true;
+    if (Array.isArray(value)) {
+      if (value.length > left) return false;
+      for (const one of value) if (!fits(one, depth + 1)) return false;
+      return true;
+    }
+    for (const key in value) if ((left -= key.length) < 0 || !fits((value as Record<string, unknown>)[key], depth + 1)) return false;
+    return true;
+  };
+  if (!fits(values, 0)) return undefined;
   try {
     const said = JSON.stringify(values);
     if (said.length > MOST_VALUES) return undefined;

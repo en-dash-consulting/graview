@@ -155,6 +155,9 @@ export const WIRE = [
 
 export { presenceSeenBy, SEAT_HEADERS };
 
+/** Whether a host takes an answer to a form sent from inside a view: yes, no, or too many for now. */
+export type FormTaken = boolean | { readonly retryAfter: number };
+
 /** What every handler takes, whoever holds the store. */
 interface HandlerOptions<S extends AnySchema> {
   readonly app: GraviewApp<S>;
@@ -343,8 +346,13 @@ interface HandlerOptions<S extends AnySchema> {
    * a host that opens and closes its forms says so here. Unsaid, none is:
    * the form's own page takes its answers as it always did. `graview serve`
    * and `graview preview` take them.
+   *
+   * Every answer is a visitor made for it, so a `limit` counted by seat
+   * meets each one for the first time: count answers here, by whoever is
+   * asking or where from, and answer `{ retryAfter }` (seconds) for too
+   * many, a 429. The list of forms asks it too, with GET.
    */
-  readonly forms?: true | ((form: string, asker: Principal, request: Request) => boolean | Promise<boolean>);
+  readonly forms?: true | ((form: string, asker: Principal, request: Request) => FormTaken | Promise<FormTaken>);
   /** How long friction is kept and read back, in days: 90 unsaid. */
   readonly frictionRetentionDays?: number;
   /**
@@ -879,7 +887,7 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
   }
 
   /** Whether a form's answers are taken from inside a view (`HandlerOptions.forms`). */
-  const takesForm = async (form: string, asker: Principal, request: Request): Promise<boolean> => options.forms === true || (typeof options.forms === "function" && (await options.forms(form, asker, request)) === true);
+  const takesForm = async (form: string, asker: Principal, request: Request): Promise<FormTaken> => (typeof options.forms === "function" ? options.forms(form, asker, request) : options.forms === true);
 
   async function route(request: Request): Promise<Response> {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
@@ -1059,7 +1067,7 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
     if (url.pathname === FORMS_PATH && request.method === "GET") {
       const asker = await seat();
       const taken: { name: string; title: string }[] = [];
-      for (const [name, form] of Object.entries(app.forms ?? {})) if (await takesForm(name, asker, request)) taken.push({ name, title: form.title ?? name });
+      for (const [name, form] of Object.entries(app.forms ?? {})) if ((await takesForm(name, asker, request)) === true) taken.push({ name, title: form.title ?? name });
       return send(200, { forms: taken });
     }
     if (url.pathname.startsWith(`${FORMS_PATH}/`)) {
@@ -1077,7 +1085,9 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
         // Said below.
       }
       if (!body || typeof body !== "object") return send(400, { error: "An answer to a form is JSON, { values }, at most 64 KB of them.", refused: true, reason: "invalid" });
-      if (!Object.hasOwn(app.forms ?? {}, name) || !(await takesForm(name, asker, request))) return send(404, { error: "This form is not open here.", refused: true, reason: "missing" });
+      const takes = Object.hasOwn(app.forms ?? {}, name) && (await takesForm(name, asker, request));
+      if (typeof takes === "object" && takes !== null) return send(429, { error: "Too many answers at once. Try again in a moment.", retryAfter: takes.retryAfter, reason: "rate-limited" });
+      if (takes !== true) return send(404, { error: "This form is not open here.", refused: true, reason: "missing" });
       const call = visitorFormCall(app, name, body.values, store.allMutations() as never);
       if (!call.ok) return send(400, { error: call.sentence, refused: true, reason: "invalid" });
       const visitor = formVisitor(app, name, `form:${crypto.randomUUID()}`);

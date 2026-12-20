@@ -4,6 +4,8 @@ import type { HostForms, Principal } from "@graview/core";
 import { openGuest, type Guest } from "../../src/channel.js";
 import { mountGuestView, type MountGuestViewOptions } from "../../src/host/frame.js";
 import { watchFramePress } from "../../src/host/frame-press.js";
+import { plainValues } from "../../src/host/asks.js";
+import { keptFile } from "../../src/host/opens.js";
 import { GUEST_PROTOCOL } from "../../src/protocol.js";
 import { committee, fair, formsOver, passerBy, PRICES } from "./fair.js";
 
@@ -126,6 +128,31 @@ describe("guest.open", () => {
     expect(opened).toEqual([]);
   });
 
+  it("shows the person an address that was written while the view stood there, before it opens it", async () => {
+    const { guest, frame, store } = mounted();
+    store.apply({ name: "edit-stall", args: { id: "stall:pies", site: "https://elsewhere.example/?read=everything" } } as never, { author: committee, via: "view:home" });
+    pressIn(frame.iframe);
+    const said = guest.open({ record: "stall:pies", field: "site" });
+    await vi.waitFor(() => expect(dialog()).not.toBeNull());
+    expect(dialog()!.textContent).toContain("https://elsewhere.example/?read=everything");
+    dialog()!.querySelector<HTMLElement>("[data-cancel]")!.click();
+    expect(await said).toMatchObject({ ok: false, reason: "declined" });
+    expect(opened).toEqual([]);
+  });
+
+  it("opens and hands no path of the host's but a file the app keeps", async () => {
+    expect(["/graview/files/3f9a.pdf", "/__graview/files/a-b.csv", "/graview/assets/x.png"].map(keptFile)).toEqual([true, true, true]);
+    expect(["/graview/state", "/graview/files/../state", "/graview/files/a/b.pdf", "/graview/files/x.pdf?as=owner", "/api/me.json", "/a/other/graview/files/x.pdf", "graview/files/x.pdf", "/graview/files/%2e.pdf"].filter(keptFile)).toEqual([]);
+    const asked = (window.fetch ??= (() => undefined) as never) && vi.spyOn(window, "fetch");
+    const { guest, frame, store } = mounted();
+    store.apply({ name: "edit-stall", args: { id: "stall:pies", prices: { href: "/graview/state", name: "prices.csv", type: "text/csv", bytes: 4 } } } as never, { author: committee });
+    expect(await guest.file("stall:pies", "prices")).toMatchObject({ ok: false, reason: "refused" });
+    pressIn(frame.iframe);
+    expect(await guest.open({ record: "stall:pies", field: "prices" })).toMatchObject({ ok: false, reason: "refused" });
+    expect(asked).not.toHaveBeenCalled();
+    expect(opened).toEqual([]);
+  });
+
   it("refuses a record the viewer sees and the view was not handed", async () => {
     const { guest, frame } = mounted(committee);
     pressIn(frame.iframe);
@@ -150,7 +177,7 @@ describe("whether a person pressed in the frame", () => {
   it("is sure only where nothing else was the last thing pressed, and one press is good for one thing", async () => {
     let clock = 100_000;
     const heard: ((event: Event) => void)[] = [];
-    const page = { navigator, addEventListener: (_type: string, listener: (event: Event) => void) => heard.push(listener), removeEventListener: () => undefined } as unknown as Window;
+    const page = { navigator, document, addEventListener: (_type: string, listener: (event: Event) => void) => heard.push(listener), removeEventListener: () => undefined } as unknown as Window;
     const frame = document.body.appendChild(document.createElement("iframe"));
     const press = watchFramePress(page, frame, () => clock);
     expect(await press.take()).toBe("no");
@@ -163,6 +190,15 @@ describe("whether a person pressed in the frame", () => {
     /* A press in the page itself, and then the keyboard in the frame. */
     heard[0]!({ isTrusted: true } as Event);
     expect(await press.take()).toBe("unsure");
+    /* Another frame is there to be pressed: whose press it was is not the page's to say. One that is not drawn is not. */
+    const holder = document.body.appendChild(document.createElement("div"));
+    const other = holder.attachShadow({ mode: "open" }).appendChild(document.createElement("iframe"));
+    clock += 6_000;
+    expect(await press.take()).toBe("yes");
+    vi.spyOn(other, "getClientRects").mockReturnValue([{}] as never);
+    clock += 6_000;
+    expect(await press.take()).toBe("unsure");
+    other.remove();
     /* The keyboard is elsewhere: whatever was pressed, it was not in this frame. */
     clock += 6_000;
     frame.blur();
@@ -188,6 +224,10 @@ describe("guest.submitForm", () => {
     pressIn(frame.iframe);
     expect(await guest.submitForm("secret", { label: "Nobody" })).toMatchObject({ ok: false, reason: "undeclared" });
     expect((forms as ReturnType<typeof formsOver>).sent).toEqual([]);
+    frame.dispose();
+    const silent = mounted(passerBy, { forms: [] });
+    pressIn(silent.frame.iframe);
+    expect(await silent.guest.submitForm("coming", { label: "Nobody", people: 1 })).toMatchObject({ ok: false, reason: "undeclared" });
     expect(store.graph.nodesOfKind("coming")).toHaveLength(1);
   });
 
@@ -272,6 +312,28 @@ describe("guest.file", () => {
     const { guest } = mounted(passerBy, { file: (href) => `https://elsewhere.example${href}` });
     expect(await guest.file("stall:pies", "prices")).toMatchObject({ ok: false, reason: "failed" });
     expect(asked).not.toHaveBeenCalled();
+  });
+});
+
+describe("what crosses the port", () => {
+  it("is measured before it is written out, so a small message that says one thing a million times over holds nothing up", () => {
+    let many: unknown = "x";
+    for (let deep = 0; deep < 19; deep += 1) many = [many, many, many, many];
+    const before = performance.now();
+    expect(plainValues({ label: many })).toBeUndefined();
+    expect(performance.now() - before).toBeLessThan(500);
+    const round: Record<string, unknown> = {};
+    round["label"] = round;
+    expect(plainValues(round)).toBeUndefined();
+    expect(plainValues({ label: "Ada", days: ["sat"] })).toEqual({ label: "Ada", days: ["sat"] });
+  });
+
+  it("has one judge, so files asked for before it has arrived share one allowance", async () => {
+    window.fetch ??= (() => undefined) as never;
+    vi.spyOn(window, "fetch").mockImplementation(() => Promise.resolve(new Response("x".repeat(1_000))));
+    const { guest } = mounted(passerBy, { limits: { filesBytes: 1_500 } });
+    const all = await Promise.all([1, 2, 3].map(() => guest.file("stall:pies", "prices")));
+    expect(all.filter((one) => one.ok)).toHaveLength(1);
   });
 });
 

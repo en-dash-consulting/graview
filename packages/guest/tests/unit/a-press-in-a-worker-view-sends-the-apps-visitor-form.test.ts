@@ -66,6 +66,11 @@ describe("a worker view's data-form", () => {
     expect(sendsForm(draw('<button data-form="coming" data-act="say-coming">Send</button>').button)).toBe(false);
   });
 
+  it("never takes a list the view picked from for the person's own words", () => {
+    const { root, button } = draw('<select multiple name="days"><option value="" selected></option><option value="what the view read" selected></option></select><button data-form="coming">Send</button>');
+    expect(formValues(button, root, reading().fields(button, root)).theirs).toBe(false);
+  });
+
   it("sends several boxes of one name as the list of those ticked", () => {
     const { root, button } = draw('<input type="checkbox" name="days" value="sat" checked><input type="checkbox" name="days" value="sun"><button data-form="coming">Send</button>');
     expect(formValues(button, root, reading().fields(button, root)).values).toEqual({ days: ["sat"] });

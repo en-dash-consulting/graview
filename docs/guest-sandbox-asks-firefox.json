@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-20T00:28:11.921Z",
+  "at": "2026-12-20T00:58:42.421Z",
   "transport": "asks",
   "engine": "firefox",
   "claims": {
@@ -10,7 +10,7 @@
           "top": 0,
           "height": 852,
           "width": 1280,
-          "at": 42
+          "at": 41
         },
         "top0": {
           "top": 48,
@@ -28,7 +28,7 @@
           "top": 2400,
           "height": 852,
           "width": 1280,
-          "at": 136
+          "at": 141
         },
         "down": {
           "top": -2352,
@@ -217,6 +217,18 @@
         "tabs": []
       }
     },
+    "a press in another frame on the page opens nothing for this one: the person is asked, or it is refused": {
+      "ok": true,
+      "detail": {
+        "put": "asked",
+        "lent": {
+          "ok": false,
+          "reason": "declined",
+          "message": "You chose not to."
+        },
+        "tabs": []
+      }
+    },
     "a press opens the form's own page": {
       "ok": true,
       "detail": {
@@ -251,14 +263,14 @@
             "label": "Ada Byron",
             "people": 2,
             "lunch": "pie",
-            "id": "coming:ada-byron.1b51227",
+            "id": "coming:ada-byron.1ipab6q",
             "kind": "coming",
-            "createdAt": "2026-12-20T00:29:02.089Z",
-            "updatedAt": "2026-12-20T00:29:02.089Z"
+            "createdAt": "2026-12-20T00:59:37.452Z",
+            "updatedAt": "2026-12-20T00:59:37.452Z"
           },
           "author": {
             "kind": "visitor",
-            "id": "form:c5920965-2e9b-43d3-84a2-bca0442a2908",
+            "id": "form:968ba104-1da1-462c-91b4-331159d366aa",
             "name": "a visitor via the Are you coming? form",
             "roles": [
               "visitor"
@@ -271,10 +283,10 @@
             "label": "Ada Byron",
             "people": 2,
             "lunch": "pie",
-            "id": "coming:ada-byron.1dx9sdc",
+            "id": "coming:ada-byron.0x48q1w",
             "kind": "coming",
-            "createdAt": "2026-12-20T00:29:03.094Z",
-            "updatedAt": "2026-12-20T00:29:03.094Z"
+            "createdAt": "2026-12-20T00:59:38.796Z",
+            "updatedAt": "2026-12-20T00:59:38.796Z"
           },
           "author": {
             "kind": "visitor",
@@ -295,14 +307,14 @@
             "label": "Ada Byron",
             "people": 2,
             "lunch": "pie",
-            "id": "coming:ada-byron.03ccuqo",
+            "id": "coming:ada-byron.0e8ugvh",
             "kind": "coming",
-            "createdAt": "2026-12-20T00:29:02.728Z",
-            "updatedAt": "2026-12-20T00:29:02.728Z"
+            "createdAt": "2026-12-20T00:59:38.293Z",
+            "updatedAt": "2026-12-20T00:59:38.293Z"
           },
           "author": {
             "kind": "visitor",
-            "id": "form:0a7d82fb-d16a-48bd-9ca1-856d28455507",
+            "id": "form:f37c38cf-69a8-43f2-b766-6dc87585e707",
             "name": "a visitor via the Are you coming? form",
             "roles": [
               "visitor"
@@ -315,10 +327,10 @@
             "label": "Ada Byron",
             "people": 2,
             "lunch": "pie",
-            "id": "coming:ada-byron.1dx9sdc",
+            "id": "coming:ada-byron.0x48q1w",
             "kind": "coming",
-            "createdAt": "2026-12-20T00:29:03.094Z",
-            "updatedAt": "2026-12-20T00:29:03.094Z"
+            "createdAt": "2026-12-20T00:59:38.796Z",
+            "updatedAt": "2026-12-20T00:59:38.796Z"
           },
           "author": {
             "kind": "visitor",

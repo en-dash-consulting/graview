@@ -314,7 +314,7 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
   const confirm = confirmsWith(() => holder, { store: options.store, principal: options.principal, view: options.view, title: options.title ?? options.view });
   /* What a person pressed, as the page knows it: heard from the mount on, so a press in the page is told from one in the frame. */
   const press = watchFramePress(window, iframe);
-  let asks: ReturnType<typeof createGuestAsks> | undefined;
+  let asks: Promise<ReturnType<typeof createGuestAsks>> | undefined;
   const asksOptions: GuestAsksOptions = {
     window: window as Window & typeof globalThis,
     schema: options.store.schema as AnySchema,
@@ -326,6 +326,7 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
     ...(options.file ? { file: options.file } : {}),
     ...(options.limits ? { limits: options.limits } : {}),
     press,
+    log: () => options.store.log.all(),
     confirm: (said, signal, pressed) => confirm([], signal, pressed, said),
     /* A visitor is handed what anybody is; a member's view is held to what its acts are (0.3.8). */
     showsForm: () => !signedOut(options.principal) && !sightIsTotal(options.store, [...kindsHanded]),
@@ -600,8 +601,13 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
       nonce,
       send: (message, transfer) => channel.port1.postMessage(message, [...(transfer ?? [])]),
       onAsk: async (ask, by) => {
-        asks ??= (await asksChunk()).createGuestAsks(asksOptions);
-        return asks(ask, by);
+        /* One judge, however many ask before it has arrived; a part that did not arrive is asked for again. */
+        asks ??= asksChunk().then(({ createGuestAsks }) => createGuestAsks(asksOptions));
+        const judged = await asks.catch((error: unknown) => {
+          asks = undefined;
+          throw error;
+        });
+        return judged(ask, by);
       },
       onHears: (events) => {
         hearsViewport = events.includes("viewport");

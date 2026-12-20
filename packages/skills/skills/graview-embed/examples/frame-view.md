@@ -81,7 +81,8 @@ a path of your own) and connect:
   `{ ok: true, said, next }` or `{ ok: false, message }`: show it.
   Opening and sending are done from a button's press, one thing a press.
 - `guest.file(id, "prices")` hands a file's bytes, `{ ok, name, type, data }`,
-  where the manifest says `files: ["stall.prices"]`; 10 MB at most.
+  where the manifest says `files: ["stall.prices"]`; 10 MB at most, and a file the app keeps
+  (`/graview/files/…` or `/graview/assets/…`).
 - On a host older than these each answers `{ ok: false, reason:
   "unsupported" }`, and `onViewport` says nothing: see the sentinels below.
 - A frame the host keeps across pages (`guestView({ keeps: true })`) is

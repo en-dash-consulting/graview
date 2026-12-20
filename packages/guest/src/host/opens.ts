@@ -64,13 +64,22 @@ export function opensWhat(schema: AnySchema, record: Readonly<Record<string, unk
   const nothing = { ok: false, says: `The record holds nothing in “${field}” to open.` } as const;
   if (as === "file") {
     const file = storedFilesOf(record[field])[index];
-    return file ? { ok: true, as, file } : nothing;
+    return !file ? nothing : keptFile(file.href) ? { ok: true, as, file } : { ok: false, says: NOT_KEPT };
   }
   const value = record[field];
   if (typeof value !== "string" || value.trim() === "") return nothing;
   const address = as === "url" ? webAddress(value.trim()) : as === "phone" ? telHref(value) : /^[^\s@?&#%/:]+@[^\s@?&#%/:]+$/.test(value.trim()) ? `mailto:${value.trim()}` : undefined;
   return address ? { ok: true, as, address } : { ok: false, says: `What the record holds in “${field}” is no address this page opens.` };
 }
+
+/*
+ * A FILE THE HOST KEEPS, and nothing else it serves: where an upload
+ * (`/graview/files/…`, the dev door's `/__graview/files/…`) or the app's own
+ * asset is, by its name alone. A record's file says any path of the host's,
+ * and whoever may write the field wrote it.
+ */
+export const keptFile = (href: string): boolean => /^\/(?:graview\/(?:files|assets)|__graview\/files)\/[\w-][\w.-]*$/.test(href);
+export const NOT_KEPT = "A view is handed only a file this app keeps, and the record's is an address of another kind.";
 
 /** A manifest's `files`, read: whether one of them is this kind's field. */
 export const readsFile = (files: readonly string[] | undefined, kind: string, field: string): boolean => (files ?? []).includes(`${kind}.${field}`);

@@ -20,9 +20,10 @@ export function formValues(button: Element, root: Element, fields: readonly Pres
   for (const { name, value } of fields) Object.defineProperty(values, name, { value, enumerable: true, configurable: true, writable: true });
   /* Several boxes of one name are one answer, the values of those ticked; a select that takes several, the same. */
   for (const [name, all] of boxes) if (all.length > 1) values[name] = all.filter((one) => one.checked).map((one) => one.value);
-  for (const one of scope.querySelectorAll<HTMLSelectElement>("select[multiple][name]")) values[one.name] = [...one.selectedOptions].map((option) => option.value);
+  const lists = scope.querySelectorAll<HTMLSelectElement>("select[multiple][name]");
+  for (const one of lists) values[one.name] = [...one.selectedOptions].map((option) => option.value);
   /* All of it typed by the person, or empty: nothing in it is the view's. */
-  const theirs = boxes.size === 0 && fields.every((field) => field.empty || (field.typed && !field.chosen && !field.from && !field.bounds));
+  const theirs = boxes.size === 0 && lists.length === 0 && fields.every((field) => field.empty || (field.typed && !field.chosen && !field.from && !field.bounds));
   return { values, theirs };
 }
 

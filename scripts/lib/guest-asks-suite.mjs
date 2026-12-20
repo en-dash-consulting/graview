@@ -334,6 +334,17 @@ export const serve = () => createStoreHandler({ app: fairApp, adapter: createMem
     const stolen = await taken;
     claim("a press in the page opens nothing for a frame that takes the keyboard after it: the person is asked, or it is refused", stolen.ok === false && ["no-press", "declined"].includes(stolen.reason) && tabs.length === 0, { dialog, stolen, tabs: tabs.map((one) => one.url()) });
 
+    /* And a press in another frame on the page is that frame's. */
+    await rested();
+    await tab.evaluate(() => { const other = document.createElement("iframe"); other.id = "other"; other.setAttribute("sandbox", "allow-scripts"); other.srcdoc = "<button style='position:fixed;inset:0'>Another view</button>"; other.style.cssText = "position:fixed;right:0;bottom:0;width:120px;height:60px;z-index:2147483647"; document.body.append(other); });
+    await tab.frameLocator("#other").locator("button").click();
+    const borrowed = frame.evaluate(() => { window.focus(); document.getElementById("site").focus(); return window.__guest.open({ record: "stall:pies", field: "site" }); });
+    const put = await until(() => Promise.race([borrowed.then(() => "answered"), tab.locator(`${DIALOG}[open]`).count().then((count) => (count > 0 ? "asked" : undefined))]));
+    if (put === "asked") await tab.keyboard.press("Escape");
+    const lent = await borrowed;
+    claim("a press in another frame on the page opens nothing for this one: the person is asked, or it is refused", lent.ok === false && ["no-press", "declined"].includes(lent.reason) && tabs.length === 0, { put, lent, tabs: tabs.map((one) => one.url()) });
+    await tab.evaluate(() => document.getElementById("other").remove());
+
     // ── the app's form, sent from inside the view ──
     await rested();
     const page0 = await press("page");

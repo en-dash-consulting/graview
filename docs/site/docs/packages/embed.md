@@ -381,6 +381,8 @@ mount(el, { app, form: "rsvp", principal: token, remote, height: "100dvh", onSub
 
 `principal` is the minted id (`"form:<token>"`) or the visitor whole. A form the declaration has not got is refused by its name. `graview preview` serves each form at `/forms/<name>`. The `graview-visitor-forms` skill says the declaration and its grant.
 
+A view an owner drew may hold the form itself. `forms` on `mount` and `<Embed>` (`HostForms`: `href(form)` the form's own page, `submit(form, values, { view })` an answer sent from inside a view, and `declared` the forms by name) is handed to every view; `remoteForms({ url, href })` from `@graview/ship/browser` is one over a served store, and `runVisitorForm` from `@graview/core/forms` runs one over a store the host holds. Without it a view is told that this page sends none.
+
 Bundled for the browser without React, the Pages alone are about 500 KB minified (165 KB gzipped); the whole embed loads about 750 KB (190 KB) before a face is fetched, and every face about 1.28 MB (370 KB); `node scripts/inspect-pack.mjs` fails CI when one passes its budget (`scripts/lib/bundle-budget.mjs`).
 
 ### In a chat's widget

@@ -129,14 +129,18 @@ message }`.
   `ArrayBuffer` of the frame's own. A field is named in the manifest's
   `files`, as `"stall.prices"`. At most 10 MB a file and 40 MB a minute
   (`limits.fileBytes`, `limits.filesBytes`), read with the page's session
-  and from its own origin alone.
+  and from its own origin alone. Only a file the app keeps is opened or
+  handed: one at `/graview/files/<name>`, `/graview/assets/<name>` or the
+  dev door's `/__graview/files/<name>`, as the record holds it.
 
 Opening and sending are done from a person's press in the frame, and one
 press does one thing. With none they answer `no-press`. Where the page
-cannot tell that the press was this frame's, just now, the person is shown
+cannot tell that the press was this frame's, just now — another frame is
+drawn on it, or the page itself was pressed a moment ago — the person is shown
 what would be opened or sent in the host's own dialog first; so is a member
 sending a form where not everybody sees every record, since what the view
-fills in is the view's. A record the viewer may not see and one that is not
+fills in is the view's; and so is an address a view wrote, or that was
+written while this one stood on the page. A record the viewer may not see and one that is not
 there are refused alike.
 
 The host says what it does in its hello (`asks`), so against an older host

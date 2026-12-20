@@ -8,7 +8,7 @@
  * A visitor sees the stalls that are open and nobody's answer; a member of
  * the committee sees every stall and every answer.
  */
-import { bindSchema, createSchema, defineApp, defineNode, fileField, phoneField, z, type Policy, type Principal } from "@graview/core";
+import { bindSchema, createSchema, defineApp, defineNode, fileField, nodeRef, phoneField, z, type Policy, type Principal } from "@graview/core";
 
 const stall = defineNode("stall", {
   fields: z.object({ label: z.string().min(1).max(60), site: z.url().optional(), email: z.email().optional(), phone: phoneField().optional(), prices: fileField().optional(), note: z.string().max(400).optional() }),
@@ -49,7 +49,17 @@ const policy: Policy = {
 };
 const forms = { coming: { act: "say-coming", title: "Are you coming?", fields: ["label", "people", "lunch"], say: "The gate opens at ten." } };
 
-export const fairApp = defineApp({ name: "The fair", schema: fairSchema, mutations: [say], policy, forms });
+const edit = defineMutation("edit-stall", {
+  title: "Edit a stall",
+  subject: { kinds: ["stall"], arg: "id" },
+  writes: ["site", "prices"],
+  input: z.object({ id: nodeRef(["stall"]), site: z.url().optional(), prices: fileField().optional() }),
+  apply(ctx, { id, ...fields }) {
+    ctx.patchNode(id, Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)));
+  },
+});
+
+export const fairApp = defineApp({ name: "The fair", schema: fairSchema, mutations: [say, edit], policy, forms });
 
 /** Somebody who never joined, as a host seats everybody signed out. */
 export const passerBy: Principal = { kind: "visitor", id: "visitor", shared: true, roles: ["visitor"] };

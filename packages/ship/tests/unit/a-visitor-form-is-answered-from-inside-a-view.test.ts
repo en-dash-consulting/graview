@@ -56,6 +56,12 @@ describe("a visitor form sent from a view over a served store", () => {
     expect([...closed.answers(), ...says.answers()]).toHaveLength(2);
   });
 
+  it("is told to wait where the host has had too many from whoever is asking", async () => {
+    const { forms, answers } = await serving({ forms: () => ({ retryAfter: 60 }) });
+    expect(await forms.submit!("coming", { label: "Ada", people: 2 }, { view: "home" })).toEqual({ ok: false, sentence: "Too many answers at once. Try again in a moment." });
+    expect(answers()).toHaveLength(1);
+  });
+
   it("answers nobody the host does not seat", async () => {
     const handler = await createStoreHandler({ app: fairApp as never, adapter: createMemoryAdapter(), seed: fairSeed as never });
     const answer = await handler.handle(new Request("https://fair.example/graview/forms/coming", { method: "POST", body: JSON.stringify({ values: { label: "Ada", people: 1 } }) }));
