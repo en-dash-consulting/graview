@@ -6,7 +6,6 @@ import { evaluateExpr, ExprEvalError, GRAPH_FACTS, NodeSet, unreadSaid, type Kin
 import { linkedReaderOf, type LinkedReader } from "../schema/linked.js";
 import { appLocaleFor, dayZoneFor, isoToday, localeFor, zoneFor } from "../days.js";
 import { shapesOfSchema } from "./rules.js";
-import { namesRead } from "../expr-names.js";
 
 /*
  * A RECORD'S COMPUTED VALUES, READ (FR-83).
@@ -57,19 +56,10 @@ export function computedValues(
   node: AnyGraphNode | null,
   options: ComputedOptions = {},
 ): ComputedValues {
-  const answer = computedOver(schema, graph, node, options);
-  // A value read from long text that has not arrived is pending, never worked out from its preview (Graview HQ feature:f-page-keeps-its-copy).
-  // What the store holds back of this record (`HELD_BACK`, `deferred.ts`), read without importing it.
-  const held = node ? ((graph as { [HELD]?: { fieldsOf(id: string): readonly string[] } })[HELD]?.fieldsOf(node.id) ?? []) : [];
-  if (held.length === 0) return answer;
-  const values = { ...answer.values };
-  const refused = { ...answer.refused };
-  for (const [name, expr] of shapesFor(schema).get(node!.kind)?.computed ?? []) {
-    if (![...namesRead(expr)].some((read) => held.includes(read))) continue;
-    delete values[name];
-    refused[name] = STILL_LOADING;
-  }
-  return { values, refused };
+  // A value that reads text whose whole has not arrived, on this record or any it reaches, is pending, never worked out from its first words (Graview HQ feature:f-page-keeps-its-copy).
+  // What the store holds back (`HELD_BACK`, `deferred.ts`), read without importing it.
+  const held = (graph as { [HELD]?: { holds(id: string, field: string): boolean } })[HELD];
+  return computedOver(schema, graph, node, held ? { ...options, heldText: held } : options);
 }
 
 /** What a computed value read from long text that has not arrived says. */
@@ -137,6 +127,8 @@ export interface ComputedOptions {
   readonly locale?: string | undefined;
   /** How far records are read, as the viewer (FR-171); else the reader registered for the graph. */
   readonly linked?: LinkedReader;
+  /** What says which text has not arrived (`computedValues` hands it on from the graph). */
+  readonly heldText?: { holds(id: string, field: string): boolean };
 }
 
 /** A walk or a sweep one evaluation made, and the records it answered. */
@@ -271,7 +263,12 @@ function workOut(schema: AnySchema, kinds: Map<string, KindShape>, graph: GraphR
   for (const [name, expr] of kinds.get(node ? node.kind : GRAPH_FACTS)?.computed ?? []) {
     try {
       const unread: UnreadLink[] = [];
-      const value = evaluateExpr(expr, { graph, subject: node, kinds, ...(options.today ? { today: options.today } : {}), ...(options.timeZone ? { timeZone: options.timeZone } : {}), ...(options.locale ? { locale: options.locale } : {}), ...(options.budget ? { budget: options.budget } : {}), ...(options.linked ? { linked: options.linked } : {}), onUnread: (u) => unread.push(u) });
+      let pending = false;
+      const value = evaluateExpr(expr, { graph, subject: node, kinds, ...(options.today ? { today: options.today } : {}), ...(options.timeZone ? { timeZone: options.timeZone } : {}), ...(options.locale ? { locale: options.locale } : {}), ...(options.budget ? { budget: options.budget } : {}), ...(options.linked ? { linked: options.linked } : {}), onUnread: (u) => unread.push(u), ...(options.heldText ? { heldText: options.heldText, onHeld: () => void (pending = true) } : {}) });
+      if (pending) {
+        refused[name] = STILL_LOADING;
+        continue;
+      }
       /*
        * A VALUE READ THROUGH A LINK THAT COULD NOT BE READ (FR-171) is said,
        * not guessed: nothing it could have been is shown, and why — the

@@ -254,3 +254,71 @@ describe("a rule or a computed value that reads long text not here yet is pendin
     expect(values().values).toEqual({ named: "A brief", size: LONG.length });
   });
 });
+
+describe("a judgment is pending exactly when what it reads includes text not here yet", () => {
+  const doc = {
+    format: "graview-document",
+    formatVersion: 1,
+    name: "Work",
+    kinds: {
+      brief: { fields: { title: { type: "string", required: true }, body: { type: "text" }, flagged: { type: "boolean" }, summary: { type: "string" } } },
+      task: {
+        fields: { name: { type: "string", required: true } },
+        edges: { about: { to: ["brief"], cardinality: "one" } },
+        computed: { reading: { expr: "sum(out('about'), len(body))" } },
+      },
+    },
+    rules: {
+      // Reads another record's long text: on its preview it would be broken.
+      "about-a-long-brief": { title: "About a long brief", over: "task", require: "count(out('about') where len(body) < 300) == 0", says: "{name} is about a short brief" },
+      // Reads no long text, on a record that has some: judged as ever.
+      "titled-at-length": { title: "Titled at length", over: "brief", require: "len(title) > 20", says: "{title} is a short title" },
+    },
+    acts: {
+      flag: { title: "Flag it", on: "brief", allowedWhen: "len(body) > 300", effects: [{ set: { flagged: true } }] },
+      sum: { title: "Sum it up", on: "brief", effects: [{ set: { summary: { expr: "concat(title, ': ', len(body))" } } }] },
+    },
+  };
+  function storeOf() {
+    const compiled = compileDocument(doc);
+    if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings.filter((f) => f.severity === "error")));
+    const app = compiled.app as GraviewApp<AnySchema>;
+    const sent = deferLongText({ nodes: [{ id: "b1", kind: "brief", title: "A brief", body: LONG }, { id: "t1", kind: "task", name: "Read it" }], edges: [{ kind: "about", from: "t1", to: "b1" }] } as never, 280);
+    return new Store<AnySchema>({ schema: app.schema, mutations: (app.mutations ?? []) as never, invariants: (app.invariants ?? []) as never, snapshot: sent.snapshot as never, deferred: sent.deferred! });
+  }
+  const broken = (s: Store<AnySchema>, rule: string) => s.violations().filter((one) => one.invariant.includes(rule));
+
+  it("a rule that reads another record's text is pending until it arrives, then judged on the whole", () => {
+    const s = storeOf();
+    expect(s.isDeferred("b1", "body")).toBe(true);
+    expect(broken(s, "about-a-long-brief")).toEqual([]);
+    s.fill({ b1: { body: LONG } });
+    expect(broken(s, "about-a-long-brief")).toEqual([]);
+    s.apply({ name: "edit-brief", args: { id: "b1", body: "Short now" } } as never);
+    expect(broken(s, "about-a-long-brief")).toHaveLength(1);
+  });
+
+  it("a rule that reads no text still on its way is judged as ever, on a record that has some", () => {
+    const s = storeOf();
+    expect(broken(s, "titled-at-length")).toHaveLength(1);
+  });
+
+  it("a computed value that reads another record's text is still loading, then worked out whole", () => {
+    const s = storeOf();
+    const values = () => computedValues(s.schema, s.graph, s.graph.getNode("t1") as AnyGraphNode);
+    expect(values().refused).toEqual({ reading: "Still loading." });
+    s.fill({ b1: { body: LONG } });
+    expect(values().values).toEqual({ reading: LONG.length });
+  });
+
+  it("an act whose condition, or a value it works out, reads text still on its way waits for it", () => {
+    const s = storeOf();
+    expect(() => s.apply({ name: "flag", args: { id: "b1" } })).toThrow(/not finished loading/);
+    expect(() => s.apply({ name: "sum", args: { id: "b1" } })).toThrow(/not finished loading/);
+    expect(s.log.length).toBe(0);
+    s.fill({ b1: { body: LONG } });
+    s.apply({ name: "flag", args: { id: "b1" } });
+    s.apply({ name: "sum", args: { id: "b1" } });
+    expect(s.graph.getNode("b1")).toMatchObject({ flagged: true, summary: `A brief: ${LONG.length}` });
+  });
+});

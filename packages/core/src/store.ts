@@ -69,7 +69,7 @@ import { isHostRelation, linkedReaderOf, linkedRefsOf, linkedRelations, type Lin
 import { onPublish, PUBLISH, PUBLISHING, type Publishing } from "./publish.js";
 import { FORMATS } from "./format-error.js";
 import { formatStamp } from "./formats.js";
-import { holdBackIn, type DeferredFields, type FilledValues } from "./deferred.js";
+import { HELD_BACK, holdBackIn, type DeferredFields, type FilledValues } from "./deferred.js";
 import { HeldBackText, WAIT as HELD_WAIT } from "./held-back.js";
 
 
@@ -2336,7 +2336,7 @@ export class Store<S extends AnySchema> {
     // A store whose seat is told none of a record's four (a page's, as its server said) reports no rule its judgment read them for: it was judged on blanks.
     const told = offersTouches(this) ? all : all.filter((violation) => !judgedOnTouches(violation));
     // A rule over a record whose long text has not arrived is pending, not broken (Graview HQ feature:f-page-keeps-its-copy).
-    const judged = this.heldBack.any ? told.filter((violation) => !this.pendingOnText(violation)) : told;
+    const judged = this.heldBack.any ? told.filter((violation) => !this.pendingOnText(violation, invariants)) : told;
     if (keeps) this.judgedKept.set(over, [state, said, invariants, judged]);
     return keeps ? [...judged] : judged;
   }
@@ -2877,10 +2877,13 @@ export class Store<S extends AnySchema> {
   ): Preview<S> {
     const before = this.violations(meta.context);
     const trial = Graph.from(this.schema, this.graph.snapshot());
+    // What it holds back holds on the copy too, so a rule that reads it is pending after as before (Graview HQ feature:f-page-keeps-its-copy).
+    const holds = this.heldBack.any ? (this.graph as unknown as Record<symbol, unknown>)[HELD_BACK] : undefined;
+    if (holds) Object.defineProperty(trial, HELD_BACK, { value: holds, configurable: true });
     const diff = trial.applyPrimitives(primitives, { restoring: meta.restoring === true });
     const judged = evaluate(trial, this.allInvariants(), this.judging(meta.context));
     // Pending over text not here yet, as `violations` says before (Graview HQ feature:f-page-keeps-its-copy).
-    const after = this.heldBack.any ? judged.filter((violation) => !this.pendingOnText(violation)) : judged;
+    const after = this.heldBack.any ? judged.filter((violation) => !this.pendingOnText(violation, this.allInvariants())) : judged;
 
     return {
       diff,
@@ -4161,7 +4164,14 @@ export class Store<S extends AnySchema> {
       },
     });
   }
-  private pendingOnText(violation: Violation): boolean {
+  /**
+   * A rule written in the rule language says itself when it read text not
+   * here yet, and is pending exactly then (`onHeld`, the evaluator). One
+   * written as a function says nothing of what it read: it is pending
+   * while any record it names has text not here yet.
+   */
+  private pendingOnText(violation: Violation, invariants: readonly InvariantDefinition<S>[]): boolean {
+    if (invariants.find((one) => one.name === violation.invariant)?.judgment !== undefined) return false;
     for (const id of [...violation.nodeIds, ...(violation.subjectId !== undefined ? [violation.subjectId] : [])]) if (this.heldBack.fieldsOf(this.readNode, id).length > 0) return true;
     return false;
   }

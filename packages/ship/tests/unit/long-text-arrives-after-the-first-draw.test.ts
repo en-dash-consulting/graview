@@ -1,28 +1,8 @@
 import { gzipSync } from "node:zlib";
-import {
-  bindSchema,
-  createSchema,
-  defineApp,
-  defineNode,
-  nodeRef,
-  Store,
-  textPreview,
-  whenFilled,
-  type Policy,
-  type Principal,
-} from "@graview/core";
+import { bindSchema, createSchema, defineApp, defineNode, nodeRef, Store, textPreview, whenFilled, type Policy, type Principal } from "@graview/core";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import {
-  createStoreHandler,
-  FIELDS_PATH,
-  idsOf,
-  idsQuery,
-  openRemote,
-  type LiveConnection,
-  type LiveServerMessage,
-  type LiveSocketLike,
-} from "../../src/index.js";
+import { createStoreHandler, FIELDS_PATH, idsOf, idsQuery, openRemote, type LiveConnection, type LiveServerMessage, type LiveSocketLike } from "../../src/index.js";
 import { deferLongTextOf } from "../../src/cli.js";
 
 /*
@@ -122,13 +102,9 @@ function storeOf(count = 3) {
     snapshot: { nodes, edges: [] } as never,
   });
 }
-const seatOf = (request: Request): Principal =>
-  request.headers.get("x-graview-seat-id") === "gus" ? guest : staff;
+const seatOf = (request: Request): Principal => (request.headers.get("x-graview-seat-id") === "gus" ? guest : staff);
 const asking = (seat: Principal) => ({ "x-graview-seat-id": seat.id! });
-const fetcherFor = (
-  handler: { handle(request: Request): Promise<Response> },
-  seat: Principal,
-) =>
+const fetcherFor = (handler: { handle(request: Request): Promise<Response> }, seat: Principal) =>
   (async (url: string, init?: RequestInit) =>
     handler.handle(
       new Request(url, {
@@ -139,16 +115,8 @@ const fetcherFor = (
         },
       }),
     )) as typeof fetch;
-const read = async (
-  handler: { handle(request: Request): Promise<Response> },
-  path: string,
-  seat: Principal,
-) =>
-  (
-    await handler.handle(
-      new Request(`http://x${path}`, { headers: asking(seat) }),
-    )
-  ).json() as Promise<Record<string, unknown>>;
+const read = async (handler: { handle(request: Request): Promise<Response> }, path: string, seat: Principal) =>
+  (await handler.handle(new Request(`http://x${path}`, { headers: asking(seat) }))).json() as Promise<Record<string, unknown>>;
 const tick = (ms = 5) => new Promise((done) => setTimeout(done, ms));
 async function until(done: () => boolean, ms = 2000): Promise<void> {
   const by = Date.now() + ms;
@@ -157,16 +125,12 @@ async function until(done: () => boolean, ms = 2000): Promise<void> {
     await tick();
   }
 }
-const field = (store: Store<never>, id: string, name: string) =>
-  (store.graph.getNode(id) as Record<string, unknown> | undefined)?.[name];
+const field = (store: Store<never>, id: string, name: string) => (store.graph.getNode(id) as Record<string, unknown> | undefined)?.[name];
 
 describe("an open sends long text as its first words (openDeferAbove)", () => {
   it("in /graview/state: previews and the fields they stand for; short fields and the log as ever", async () => {
     const store = storeOf();
-    store.apply(
-      { name: "set-body", args: { id: "b0", body: `${BODY(0)} again` } },
-      { author: staff },
-    );
+    store.apply({ name: "set-body", args: { id: "b0", body: `${BODY(0)} again` } }, { author: staff });
     const handler = await createStoreHandler({
       app,
       store,
@@ -201,9 +165,7 @@ describe("an open sends long text as its first words (openDeferAbove)", () => {
       deferred?: unknown;
     };
     expect(again.deferred).toBeUndefined();
-    expect(again.snapshot.nodes.find((node) => node.id === "b0")!.body).toBe(
-      `${BODY(0)} again`,
-    );
+    expect(again.snapshot.nodes.find((node) => node.id === "b0")!.body).toBe(`${BODY(0)} again`);
     await handler.close();
   });
 
@@ -215,27 +177,15 @@ describe("an open sends long text as its first words (openDeferAbove)", () => {
       openDeferAbove: 280,
     });
     const heard: LiveServerMessage[] = [];
-    const connection = await handler.connect(
-      new Request("https://store.example/graview/live"),
-      {
-        send: (text) => void heard.push(JSON.parse(text) as LiveServerMessage),
-      },
-    );
+    const connection = await handler.connect(new Request("https://store.example/graview/live"), {
+      send: (text) => void heard.push(JSON.parse(text) as LiveServerMessage),
+    });
     if (connection instanceof Response) throw new Error("refused");
     connection.receive(JSON.stringify({ t: "hello" }));
     await tick();
-    const welcome = heard.find((message) => message.t === "welcome") as Extract<
-      LiveServerMessage,
-      { t: "welcome" }
-    >;
+    const welcome = heard.find((message) => message.t === "welcome") as Extract<LiveServerMessage, { t: "welcome" }>;
     expect(welcome.state?.deferred?.b0).toEqual(["body", "notes"]);
-    expect(
-      (
-        welcome.state?.snapshot.nodes.find(
-          (node) => node.id === "b0",
-        ) as Record<string, unknown>
-      ).body,
-    ).toBe(textPreview(BODY(0)));
+    expect((welcome.state?.snapshot.nodes.find((node) => node.id === "b0") as Record<string, unknown>).body).toBe(textPreview(BODY(0)));
     await handler.close();
     const plain = await createStoreHandler({
       app,
@@ -247,9 +197,7 @@ describe("an open sends long text as its first words (openDeferAbove)", () => {
       snapshot: { nodes: Record<string, unknown>[] };
     };
     expect(whole.deferred).toBeUndefined();
-    expect(whole.snapshot.nodes.find((node) => node.id === "b0")!.body).toBe(
-      BODY(0),
-    );
+    expect(whole.snapshot.nodes.find((node) => node.id === "b0")!.body).toBe(BODY(0));
     await plain.close();
   });
 
@@ -262,19 +210,13 @@ describe("an open sends long text as its first words (openDeferAbove)", () => {
         seatOf,
         ...(above !== undefined ? { openDeferAbove: above } : {}),
       });
-      const text = await (
-        await handler.handle(
-          new Request("http://x/graview/state", { headers: asking(staff) }),
-        )
-      ).text();
+      const text = await (await handler.handle(new Request("http://x/graview/state", { headers: asking(staff) }))).text();
       await handler.close();
       return gzipSync(text).length;
     };
     const before = await sizeOf();
     const after = await sizeOf(280);
-    console.log(
-      `An open of 300 briefs, gzipped: ${before} bytes whole, ${after} bytes with openDeferAbove 280.`,
-    );
+    console.log(`An open of 300 briefs, gzipped: ${before} bytes whole, ${after} bytes with openDeferAbove 280.`);
     expect(after).toBeLessThan(before / 3);
   });
 });
@@ -287,22 +229,14 @@ describe("/graview/fields answers the whole text under the seat's own sight", ()
       seatOf,
       openDeferAbove: 280,
     });
-    const mine = (await read(
-      handler,
-      `${FIELDS_PATH}?ids=b0,b1,b2,nope`,
-      staff,
-    )) as { values: Record<string, Record<string, string>>; cursor: unknown };
+    const mine = (await read(handler, `${FIELDS_PATH}?ids=b0,b1,b2,nope`, staff)) as { values: Record<string, Record<string, string>>; cursor: unknown };
     expect(mine.values).toEqual({
       b0: { body: BODY(0), notes: NOTES(0) },
       b1: { body: BODY(1), notes: NOTES(1) },
       b2: { body: BODY(2), notes: NOTES(2) },
     });
     expect(mine.cursor).toBeDefined();
-    const theirs = (await read(
-      handler,
-      `${FIELDS_PATH}?ids=b0,b1,b2,nope`,
-      guest,
-    )) as { values: Record<string, Record<string, string>> };
+    const theirs = (await read(handler, `${FIELDS_PATH}?ids=b0,b1,b2,nope`, guest)) as { values: Record<string, Record<string, string>> };
     // A record it may not see answers as one that is not there; a field it may not see is never said.
     expect(theirs.values).toEqual({
       b0: { body: BODY(0) },
@@ -321,23 +255,13 @@ describe("/graview/fields answers the whole text under the seat's own sight", ()
       openDeferAbove: 280,
     });
     const many = Array.from({ length: 201 }, (_, n) => `x${n}`).join(",");
-    expect(
-      (await handler.handle(new Request(`http://x${FIELDS_PATH}?ids=${many}`)))
-        .status,
-    ).toBe(400);
-    expect(
-      (
-        await handler.handle(
-          new Request(`http://x${FIELDS_PATH}?ids=b0`, { method: "POST" }),
-        )
-      ).status,
-    ).toBe(405);
+    expect((await handler.handle(new Request(`http://x${FIELDS_PATH}?ids=${many}`))).status).toBe(400);
+    expect((await handler.handle(new Request(`http://x${FIELDS_PATH}?ids=b0`, { method: "POST" }))).status).toBe(405);
+    // What a seat is served is never kept by a cache between it and the server.
+    expect((await handler.handle(new Request(`http://x${FIELDS_PATH}?ids=b0`))).headers.get("cache-control")).toBe("no-store");
+    expect((await handler.handle(new Request("http://x/graview/state"))).headers.get("cache-control")).toBe("no-store");
     await handler.close();
-    expect(idsOf(new URL(`http://x/?${idsQuery(["a", "b,c", "d"])}`))).toEqual([
-      "a",
-      "d",
-      "b,c",
-    ]);
+    expect(idsOf(new URL(`http://x/?${idsQuery(["a", "b,c", "d"])}`))).toEqual(["a", "d", "b,c"]);
   });
 
   it("answers by sight as it is now, after a change takes a record from the seat", async () => {
@@ -348,10 +272,7 @@ describe("/graview/fields answers the whole text under the seat's own sight", ()
       seatOf,
       openDeferAbove: 280,
     });
-    store.apply(
-      { name: "set-status", args: { id: "b0", status: "private" } },
-      { author: staff },
-    );
+    store.apply({ name: "set-status", args: { id: "b0", status: "private" } }, { author: staff });
     const theirs = (await read(handler, `${FIELDS_PATH}?ids=b0,b2`, guest)) as {
       values: Record<string, unknown>;
     };
@@ -402,11 +323,7 @@ describe("a page's store opened on previews", () => {
 
   it("an edit form saved on a preview never reaches the server; saved on the whole text, it lands", async () => {
     const { handler, store, remote } = await opened();
-    const preview = field(
-      remote.store as unknown as Store<never>,
-      "b0",
-      "body",
-    ) as string;
+    const preview = field(remote.store as unknown as Store<never>, "b0", "body") as string;
     expect(() =>
       remote.store.apply({
         name: "set-body",
@@ -451,25 +368,18 @@ describe("a page's store opened on previews", () => {
     await remote.pull();
     await whenFilled(remote.store, ["b2"]);
     // The page holds the whole text the server's undo put back, never the preview as a value.
-    expect(field(remote.store as unknown as Store<never>, "b2", "body")).toBe(
-      BODY(2),
-    );
+    expect(field(remote.store as unknown as Store<never>, "b2", "body")).toBe(BODY(2));
     remote.close();
     await handler.close();
   });
 
   it("somebody else's write of a held-back field fills it whole", async () => {
     const { handler, store, remote } = await opened();
-    store.apply(
-      { name: "set-body", args: { id: "b0", body: `${BODY(0)} by Sam` } },
-      { author: staff },
-    );
+    store.apply({ name: "set-body", args: { id: "b0", body: `${BODY(0)} by Sam` } }, { author: staff });
     await remote.pull();
     // Written whole, or typed together and so sent as a splice the preview cannot take: either way the whole text is fetched again at once.
     await whenFilled(remote.store, ["b0"]);
-    expect(field(remote.store as unknown as Store<never>, "b0", "body")).toBe(
-      `${BODY(0)} by Sam`,
-    );
+    expect(field(remote.store as unknown as Store<never>, "b0", "body")).toBe(`${BODY(0)} by Sam`);
     expect(remote.store.isDeferred("b0", "body")).toBe(false);
     remote.close();
     await handler.close();
@@ -483,10 +393,7 @@ describe("a page's store opened on previews", () => {
       trustSeatHeaders: true,
       openDeferAbove: 280,
     });
-    const socket = (
-      url: string,
-      headers: Readonly<Record<string, string>>,
-    ): LiveSocketLike => {
+    const socket = (url: string, headers: Readonly<Record<string, string>>): LiveSocketLike => {
       let connection: LiveConnection | undefined;
       const client: LiveSocketLike & { readyState: number } = {
         readyState: 0,
@@ -494,11 +401,7 @@ describe("a page's store opened on previews", () => {
         onmessage: null,
         onclose: null,
         onerror: null,
-        send: (text) =>
-          void (
-            client.readyState === 1 &&
-            queueMicrotask(() => connection?.receive(text))
-          ),
+        send: (text) => void (client.readyState === 1 && queueMicrotask(() => connection?.receive(text))),
         close() {
           if (client.readyState === 3) return;
           client.readyState = 3;
@@ -507,16 +410,11 @@ describe("a page's store opened on previews", () => {
       };
       void handler
         .connect(new Request(url.replace(/^ws/, "http"), { headers }), {
-          send: (text) =>
-            queueMicrotask(
-              () =>
-                client.readyState === 1 && client.onmessage?.({ data: text }),
-            ),
+          send: (text) => queueMicrotask(() => client.readyState === 1 && client.onmessage?.({ data: text })),
           close: () => client.close(),
         })
         .then((made) => {
-          if (made instanceof Response)
-            throw new Error(`refused: ${made.status}`);
+          if (made instanceof Response) throw new Error(`refused: ${made.status}`);
           connection = made;
           client.readyState = 1;
           client.onopen?.({});
@@ -532,8 +430,7 @@ describe("a page's store opened on previews", () => {
           principal: guest,
           live: true,
           socket,
-          fetch: ((url: string, init?: RequestInit) =>
-            handler.handle(new Request(url, init))) as typeof fetch,
+          fetch: ((url: string, init?: RequestInit) => handler.handle(new Request(url, init))) as typeof fetch,
           pollMs: 0,
         });
       } finally {
@@ -545,19 +442,9 @@ describe("a page's store opened on previews", () => {
     expect(page.graph.getNode("b1")).toBeUndefined();
     expect(remote.store.isDeferred("b0", "body")).toBe(true);
     // b0 leaves the guest's sight, b1 comes into it: the host sends the page the whole state again.
-    store.apply(
-      { name: "set-status", args: { id: "b0", status: "private" } },
-      { author: staff },
-    );
-    store.apply(
-      { name: "set-status", args: { id: "b1", status: "public" } },
-      { author: staff },
-    );
-    await until(
-      () =>
-        page.graph.getNode("b1") !== undefined &&
-        page.graph.getNode("b0") === undefined,
-    );
+    store.apply({ name: "set-status", args: { id: "b0", status: "private" } }, { author: staff });
+    store.apply({ name: "set-status", args: { id: "b1", status: "public" } }, { author: staff });
+    await until(() => page.graph.getNode("b1") !== undefined && page.graph.getNode("b0") === undefined);
     // A page that holds the app already is sent the state again whole: its long text, and typing in it, never go back to previews.
     expect(remote.store.isDeferred("b1", "body")).toBe(false);
     expect(remote.store.deferredIds()).toEqual([]);
@@ -588,9 +475,7 @@ describe("a page's store opened on previews", () => {
     await whenFilled(remote.store);
     await tick(20);
     expect(remote.store.deferredIds()).toEqual([]);
-    expect(field(remote.store as unknown as Store<never>, "b0", "body")).toBe(
-      BODY(0),
-    );
+    expect(field(remote.store as unknown as Store<never>, "b0", "body")).toBe(BODY(0));
     remote.close();
     await handler.close();
   });
@@ -605,8 +490,6 @@ describe("graview serve takes it as a flag", () => {
       openDeferAbove: 300,
     });
     expect(deferLongTextOf(["app.ts"])).toEqual({});
-    expect(deferLongTextOf(["app.ts", "--defer-long-text", "lots"])).toEqual(
-      {},
-    );
+    expect(deferLongTextOf(["app.ts", "--defer-long-text", "lots"])).toEqual({});
   });
 });

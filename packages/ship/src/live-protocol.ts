@@ -365,6 +365,9 @@ export interface LiveProtocolOptions<S extends AnySchema> {
 /** The most records one `GET /graview/fields` may ask for. */
 export const FIELDS_MOST = 200;
 
+/** What a seat is served, said never to be kept by a cache between it and the server: it is that seat's, as it stands now. */
+const NOT_KEPT: Readonly<Record<string, string>> = { "cache-control": "no-store" };
+
 /** A change the host's `admit` answered: thrown through the store, which puts the change back. */
 class NotAdmitted extends Error {
   constructor(readonly answer: LimitAnswer) {
@@ -2375,7 +2378,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
         ...(store.chat ? {} : { chat: false as const }),
         // The host's rooms (Graview HQ feature:f-talk-to-the-app): the page folds the same ones in.
         ...(store.talk ? { talk: store.talk } : {}),
-      });
+      }, { ...NOT_KEPT });
     },
     fields(ids, asked) {
       if (!Array.isArray(ids) || ids.length > FIELDS_MOST) return reply(400, { error: `Ask for at most ${FIELDS_MOST} records at once.`, refused: true, reason: "invalid", ...answering(asked) });
@@ -2390,7 +2393,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
         for (const [field, value] of Object.entries(node)) if (defersField(field, value, above)) (values[id] ??= {})[field] = value;
       }
       const at = wire.servedSeq(asked.seat) - 1;
-      return reply(200, { values, cursor: cursorAt(at), ...answering(asked) });
+      return reply(200, { values, cursor: cursorAt(at), ...answering(asked) }, { ...NOT_KEPT });
     },
     since(seq, asked) {
       const ops = wire.since(asked.seat, seq);

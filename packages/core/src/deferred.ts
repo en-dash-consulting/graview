@@ -142,7 +142,7 @@ export type HeldBackOf = (id: string) => readonly string[];
 export const HELD_BACK = Symbol.for("@graview/core:held-back");
 
 /** What a graph carries under `HELD_BACK`. */
-export type GraphHoldsBack = { readonly fieldsOf: HeldBackOf; readonly whenFilled: () => Promise<void> };
+export type GraphHoldsBack = { readonly fieldsOf: HeldBackOf; readonly holds: (id: string, field: string) => boolean; readonly whenFilled: () => Promise<void> };
 
 /** Says what a store's graph holds back, for what reads the graph alone. */
 export function holdBackIn(graph: object, of: HeldBackOf | undefined, store?: object): void {
@@ -150,7 +150,7 @@ export function holdBackIn(graph: object, of: HeldBackOf | undefined, store?: ob
     Reflect.deleteProperty(graph, HELD_BACK);
     return;
   }
-  const said: GraphHoldsBack = { fieldsOf: of, whenFilled: () => (store ? whenFilled(store) : Promise.resolve()) };
+  const said: GraphHoldsBack = { fieldsOf: of, holds: (id, field) => of(id).includes(field), whenFilled: () => (store ? whenFilled(store) : Promise.resolve()) };
   Object.defineProperty(graph, HELD_BACK, { value: said, configurable: true, enumerable: false, writable: false });
 }
 
