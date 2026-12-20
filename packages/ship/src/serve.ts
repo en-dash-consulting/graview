@@ -75,12 +75,7 @@ export interface ServeOptions<S extends AnySchema> extends AdapterStoreHandlerOp
   readonly maxBodyBytes?: number;
 }
 
-/**
- * What a change came through, where its page says a view (`viaClaimed`):
- * kept in the log as the page's word, so history says which view. It is
- * believed for nothing else: no grant, sight or limit of the store's reads it.
- */
-export const viewClaimed = (_peer: unknown, claimed: string | undefined): string | undefined => (claimed !== undefined && /^view:[a-z0-9][a-z0-9-]*$/.test(claimed) ? claimed : undefined);
+export { viewClaimed } from "./view-claimed.js";
 
 /** The largest body a request may carry unless the host says otherwise: what a live message may (`websocket.ts`). */
 export const MAX_BODY_BYTES = 16 * 1024 * 1024;

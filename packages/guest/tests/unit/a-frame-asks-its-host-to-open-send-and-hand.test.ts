@@ -154,6 +154,7 @@ describe("guest.open", () => {
     ["the viewer wrote", passerBy, undefined],
     ["an agent of the viewer's wrote", { kind: "agent", id: "claude", onBehalfOf: { kind: "visitor", id: "visitor" } } as Principal, undefined],
     ["somebody else wrote through a view", somebody, "view:home"],
+    ["a visitor's answer to a form wrote", { kind: "visitor", id: "form:3f9a" } as Principal, undefined],
     ["somebody with no name wrote", { kind: "human", roles: ["committee"] } as Principal, undefined],
   ])("shows the person an address %s, before it opens it", async (_who, author, via) => {
     const { guest, frame, store } = mounted(passerBy, {}, undefined, null);

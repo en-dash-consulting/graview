@@ -75,13 +75,13 @@ const short = (text: string, most = 80) => (text.length > most ? `${text.slice(0
 const isIndex = (value: unknown): value is number | undefined => value === undefined || (Number.isInteger(value) && (value as number) >= 0 && (value as number) < 10_000);
 const isName = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= 200;
 
-/** Whether an author is known to be a person, and neither the viewer nor anyone who acts for them or whom they act for. */
+/** Whether an author is known to be a person of the app's, and no visitor, and neither the viewer nor anyone who acts for them or whom they act for. */
 function isAnother(author: Author, viewer: Author | undefined, personOf: (seat: string) => string | undefined = () => undefined): boolean {
   const names = (one: Author) => [one.id, one.profile && `${one.id}~${one.profile.id}`].flatMap((id) => (id ? [id, personOf(id) ?? id] : []));
   const all = (one: Author | undefined): Author[] => (one ? [one, ...all(one.onBehalfOf)] : []);
   const [theirs, ours] = [all(author), all(viewer)];
   const person = theirs.at(-1)!;
-  return ours.length > 0 && !author.automated && (person.kind === "human" || person.kind === "visitor") && [...theirs, ...ours].every((one) => Boolean(one.id) && one.id !== "someone") && !theirs.flatMap(names).some((one) => ours.flatMap(names).includes(one));
+  return ours.length > 0 && !author.automated && person.kind === "human" && [...theirs, ...ours].every((one) => Boolean(one.id) && one.id !== "someone") && !theirs.flatMap(names).some((one) => ours.flatMap(names).includes(one));
 }
 
 export function createGuestAsks(options: GuestAsksOptions): (ask: FrameAsk, by: AskedBy) => Promise<Answered> {

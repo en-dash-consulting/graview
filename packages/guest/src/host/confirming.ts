@@ -22,6 +22,8 @@ const MOST_WAIT_MS = 60_000;
 const MOST_NOES = 3;
 /** From this long after a no, a press in a frame counts as one in its view. */
 const PRESS_AFTER_MS = 8_000;
+/** The most put to a person at once, in characters: more could not be read, nor drawn in good time. */
+const MOST_SAID = 200_000;
 /** How long a press in a frame may take to be known to the page. */
 const PRESS_HEARD_MS = 150;
 
@@ -74,6 +76,7 @@ export function confirmsWith<S extends AnySchema>(holder: () => HTMLElement, opt
       }
     }
     if (signal.aborted) return false;
+    if (JSON.stringify(said ?? calls).length > MOST_SAID) return { refused: "This is too long to be shown to you whole, so it was not done." };
     if (beingAsked()) return { refused: "Another view is waiting for your answer, so this change was not put to you." };
     const over = standsAsked();
     try {

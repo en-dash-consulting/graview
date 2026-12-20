@@ -71,6 +71,7 @@ import { memoryTold, type ToldStore } from "@graview/core/told";
 import { SUBSCRIPTIONS_PATH } from "./remote-subscriptions.js";
 import { VIEWS_PATH } from "./remote-views.js";
 import { FORMS_PATH } from "./remote-forms.js";
+import { viewClaimed } from "./view-claimed.js";
 import { answerViews, keepsTheApp } from "./views.js";
 import type { GraphSnapshot } from "./snapshot.js";
 import { cursorAt, seqAt } from "./cursor.js";
@@ -254,7 +255,9 @@ interface HandlerOptions<S extends AnySchema> {
    * `liveProtocol`'s `viaOf`, for the socket and every post. `viaOf` above
    * reads the request; this reads a call's own `via` claim — a guest
    * view's `view:<name>` — and answers the via to record, or nothing to
-   * keep the host's. Absent, a claim is never read.
+   * keep the host's. Absent, a view's name is kept and no other claim is
+   * read; a host that judges claims itself keeps `view:` names too, since a
+   * page is warier of what a view wrote.
    */
   readonly viaClaimed?: (peer: ServedSocket, claimed: string | undefined) => string | undefined;
   /**
@@ -368,7 +371,8 @@ interface HandlerOptions<S extends AnySchema> {
    * Every answer is a visitor made for it, and is counted as whoever sent
    * it: `limit` and `admit` are asked of it with the seat that asked, never
    * the visitor's. A host with no `limit` takes 30 a minute from one seat,
-   * and 120 from everybody signed out together. A host that counts by
+   * and 120 from everybody signed out together, so one busy visitor can
+   * make the others wait a minute. A host that counts by
    * where an answer came from does so here, and answers `{ retryAfter }`
    * (seconds) for too many: a 429, said as `/graview/ops` says one. The
    * list of forms asks it too, with GET.
@@ -819,7 +823,7 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       ...(options.build ? { build: options.build } : {}),
       ...(options.minProtocol !== undefined ? { minProtocol: options.minProtocol } : {}),
       ...(options.minHostProtocol !== undefined ? { minHostProtocol: options.minHostProtocol } : {}),
-      ...(options.viaClaimed ? { viaOf: options.viaClaimed } : {}),
+      viaOf: options.viaClaimed ?? viewClaimed,
       ...(options.seatOfKey ? { seatOf: options.seatOfKey } : {}),
       ...(options.refusal ? { refusal: options.refusal } : {}),
       ...(options.withheldKey !== undefined ? { withheldKey: options.withheldKey } : {}),

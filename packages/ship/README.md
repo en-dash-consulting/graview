@@ -349,7 +349,7 @@ Every `liveProtocol` option is an option of `createStoreHandler` and `serveStore
 host gets it either way: `limit`, `admit`, `build` (a string, or a function of the socket),
 `minProtocol`, `minHostProtocol`, `refusal` and `withheldKey` by the same names; and, where
 the handler already has a name that reads the request, the protocol's `viaOf` as
-`viaClaimed` and its `seatOf` as `seatOfKey` — with `seatKey(seat)`, handed the seat without
+`viaClaimed` (unsaid, the handler keeps a view's `view:<name>` and no other claim) and its `seatOf` as `seatOfKey` — with `seatKey(seat)`, handed the seat without
 its session (`seatOfTab`), the key a socket the
 handler opens keeps in its state instead of the principal.
 

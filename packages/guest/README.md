@@ -144,8 +144,9 @@ would be opened or sent in the host's own dialog first; and so is a member
 sending a form where not everybody sees every record, since what the view
 fills in is the view's. An address (a link, an email, a phone) is shown
 before it is opened unless the app's log says that another person wrote it,
-and through no view: one the viewer wrote, one a view wrote, and one the log
-does not say, such as a seed's, is shown. A record the viewer may not see and
+and through no view: one the viewer wrote, one a view wrote, one a visitor
+sent, and one the log does not say, such as a seed's, is shown. What is too
+long to be read there (200,000 characters) is refused. A record the viewer may not see and
 one that is not there are refused alike.
 
 The host says what it does in its hello (`asks`), so against an older host

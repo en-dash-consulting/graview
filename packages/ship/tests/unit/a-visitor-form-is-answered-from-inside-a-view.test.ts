@@ -112,8 +112,8 @@ describe("a visitor form sent from a view over a served store", () => {
 });
 
 describe("what a served store keeps of where a change came through", () => {
-  it("is the view its page says, and no other word of the page's", async () => {
-    const { handler } = await serving({ viaClaimed: viewClaimed });
+  it.each([["by default", {}], ["asked for by name", { viaClaimed: viewClaimed }]])("is the view its page says, and no other word of the page's: %s", async (_how, asked) => {
+    const { handler } = await serving(asked);
     const through = async (via: string) => {
       await handler.handle(new Request("https://fair.example/graview/ops", { method: "POST", headers: passing, body: JSON.stringify({ calls: [{ name: "say-coming", args: { label: "Ada", people: 1 } }], via }) }));
       return handler.store.log.all().at(-1)!.via;
