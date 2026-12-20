@@ -704,7 +704,7 @@ function toastOverThePopover(page, pane) {
   }, pane);
 }
 
-/** The host's notices, said through the handle: drawn, on top, aloud, gone or kept, changed in place, over a popover opened after them. */
+/** The host's notices, said through the handle: drawn, on top, aloud (two said in the same moment are both read out, in order), gone or kept, changed in place, over a popover opened after them. */
 async function theHostsNotices(page) {
   const said = {};
   await page.evaluate(() => {
@@ -1484,7 +1484,7 @@ try {
         const drawn = (one) => one !== null && one.topLayer && one.onTop && one.inTheViewport && one.floatingPanel && one.contrast >= 4.5;
         notices[`${size.width}×${size.height} ${colorScheme}`] = {
           ...said,
-          ok: drawn(said.banner) && drawn(said.toast) && said.aloud === "The app was changed — now version 4" && said.overTheProfile === true && said.toastGone && said.bannerStays && said.changedInPlace && said.alarm === "That change was refused." && said.cleared,
+          ok: drawn(said.banner) && drawn(said.toast) && said.aloud === "A newer version is available — reload when convenient. The app was changed — now version 4" && said.overTheProfile === true && said.toastGone && said.bannerStays && said.changedInPlace && said.alarm === "That change was refused." && said.cleared,
         };
       }
     }
