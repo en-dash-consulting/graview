@@ -125,8 +125,8 @@ message }`.
   limits. It is answered `{ ok: true, said, next? }`, what the form's page
   says, and nothing of the record. A form is named in the manifest's
   `forms`.
-- `guest.file(record, field, index?)` hands a file's bytes as an
-  `ArrayBuffer` of the frame's own. A field is named in the manifest's
+- `guest.file(record, field, index?)` hands a file's bytes, an
+  array buffer of the frame's own. A field is named in the manifest's
   `files`, as `"stall.prices"`. At most 10 MB a file and 40 MB a minute
   (`limits.fileBytes`, `limits.filesBytes`), read with the page's session
   and from its own origin alone. Only a file the app keeps is opened or
