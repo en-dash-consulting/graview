@@ -42,6 +42,7 @@ import type { ServedStops } from "@graview/core/tidying";
 import type { StorageLike } from "./browser-adapter.js";
 import { cursorAt, seqAt } from "./cursor.js";
 import { FRICTION_PATH } from "./remote-friction.js";
+import { copyKeyOf, type KeptCopies } from "./kept-copy.js";
 import { LIVE_PATH, LIVE_SUBPROTOCOL, LIVE_WIRE, type LiveClientMessage, type LiveServerMessage } from "./live.js";
 import type { RemoteTyping, TypingInsides } from "./remote-typing.js";
 import { boundSaid, SEAT_HEADERS, SERVE_KEY, servedAddress } from "./seat-headers.js";
@@ -124,6 +125,40 @@ export interface RemoteState {
   readonly leftOut?: true;
   /** The fields of `snapshot` sent as previews, by record id (the host's `openDeferAbove`); absent where none were. Fetched whole by `fillDeferred`. */
   readonly deferred?: DeferredFields;
+  /** The key of what this seat is judged under (`sightKeyOf`), kept beside a page's copy and said back when it opens on it or comes back; absent from a server before it. */
+  readonly sight?: string;
+  /** Why the copy a page opened on was dropped (`CopyDropped`): this state is served in its place. Absent where it opened on none, or its copy held. */
+  readonly dropped?: string;
+}
+
+/** How long the store stays still before its copy is written again: a burst of changes is one write. */
+const COPY_QUIET_MS = 1500;
+
+/** A kept copy read back, or undefined where it is none this page wrote (another format, or not JSON). */
+function keptStateOf(text: string | null): KeptState | undefined {
+  if (text === null) return undefined;
+  try {
+    const kept = JSON.parse(text) as Partial<KeptState>;
+    const state = kept.state;
+    if (kept.v !== 1 || typeof kept.doc !== "number" || typeof kept.sight !== "string" || typeof kept.through !== "number") return undefined;
+    if (!state || !state.snapshot || !Array.isArray(state.snapshot.nodes) || !Array.isArray(state.snapshot.edges) || !Array.isArray(state.log)) return undefined;
+    return kept as KeptState;
+  } catch {
+    return undefined;
+  }
+}
+
+/** What `/graview/state` answers a page that opened on a copy that still holds: the ops since it, and where they end, beside what the host says about itself. */
+type DeltaAnswer = Omit<RemoteState, "snapshot" | "log" | "deferred" | "horizon" | "dropped"> & { readonly since: readonly Operation[]; readonly through: string };
+
+/** A page's copy as it is kept (`KeptCopies`): what it is of, and the state it opens on. */
+interface KeptState {
+  readonly v: 1;
+  readonly doc: number;
+  readonly sight: string;
+  readonly through: number;
+  readonly last?: string;
+  readonly state: Pick<RemoteState, "snapshot" | "log" | "horizon" | "deferred">;
 }
 
 export interface RemoteOptions<S extends AnySchema> {
@@ -278,6 +313,17 @@ export interface RemoteOptions<S extends AnySchema> {
    * said; where there is no document, always true.
    */
   readonly visible?: () => boolean;
+  /**
+   * THE PAGE KEEPS ITS COPY (Graview HQ feature:f-page-keeps-its-copy):
+   * where (`keptCopies()` in a page) and under what key (the app's, say;
+   * the seat is joined to it, so a copy is one person's). Given, and with no
+   * `state` handed, the store opens on the copy by asking only for the ops
+   * since — drawn only once the server's answer says the copy still holds,
+   * else from the whole state that answer brings — and keeps the copy
+   * current as it goes. Nothing is kept for a visitor or a seat with no id.
+   * Drop every copy on sign-out (`copies.forget()`).
+   */
+  readonly copy?: { readonly copies: KeptCopies; readonly key: string };
 }
 
 /**
@@ -707,7 +753,27 @@ async function opening<S extends AnySchema>(
     if (!reached.ok) throw new Error(((await reached.json().catch(() => ({}))) as { error?: string }).error ?? `The server refused (${reached.status})`);
     return (await reached.json()) as RemoteState;
   };
-  const state = options.state ?? (await fetchState(true));
+  /*
+   * OPENED ON THE COPY THIS PAGE KEPT (Graview HQ feature:f-page-keeps-its-copy):
+   * the server is told what the copy is of and answers the ops since, when
+   * they bring it to exactly what the seat is served now — or the whole
+   * state, which is what opens then. Nothing of the copy is read into a
+   * store before that answer: a copy from a wider sight is never drawn.
+   */
+  const keeping = options.copy && options.principal?.id !== undefined && options.principal.kind !== "visitor" ? { copies: options.copy.copies, key: copyKeyOf(options.copy.key, options.principal) } : undefined;
+  let delta: DeltaAnswer | undefined;
+  const openState = async (): Promise<RemoteState> => {
+    const kept = keeping ? await keeping.copies.read(keeping.key).then(keptStateOf, () => undefined) : undefined;
+    if (!kept) return fetchState(true);
+    const asked = new URLSearchParams({ opFormat: String(FORMATS.op), since: cursorAt(kept.through), doc: String(kept.doc), sight: kept.sight, ...(kept.last ? { last: kept.last } : {}) });
+    const reached = await call(`${options.url}/graview/state?${asked}`, { headers });
+    if (!reached.ok) throw new Error(((await reached.json().catch(() => ({}))) as { error?: string }).error ?? `The server refused (${reached.status})`);
+    const answer = (await reached.json()) as RemoteState | DeltaAnswer;
+    if (!("since" in answer) || !Array.isArray(answer.since)) return answer as RemoteState;
+    delta = answer;
+    return { ...answer, ...kept.state, version: answer.version } as RemoteState;
+  };
+  const state = options.state ?? (await openState());
   // A polling client has its first answer; a live one is connecting until its socket is welcomed.
   if (!live) status = "online";
   // Opened during a hold — or on a new declaration after one ended: known from the first answer (FR-66).
@@ -791,6 +857,8 @@ async function opening<S extends AnySchema>(
   };
 
   let seen = state.log.at(-1)?.seq ?? (state.horizon ?? 0) - 1;
+  /** The key of what this seat was last judged under, as the server said it: said back in every hello, and kept beside the copy. */
+  let sight = typeof state.sight === "string" ? state.sight : undefined;
   /** Every field's revision as the server's ops this client has say it (FR-05). */
   let revisions = FieldRevisions.of(state.log, { horizon: state.horizon ?? 0 });
 
@@ -896,6 +964,7 @@ async function opening<S extends AnySchema>(
       seen = Math.max(seen, ...ops.map((op) => op.seq));
       revisions.note(ops);
       caughtUp();
+      keepCopy();
     }
     for (const batch of dropping) provisional.delete(batch);
     for (const batch of echoed) tellAnswered(batch, ops);
@@ -943,6 +1012,7 @@ async function opening<S extends AnySchema>(
             return;
           }
           hearStops(next);
+          heardSight(next.sight);
           const held = new Set(next.log.map((op) => op.batch));
           const answered = pending.filter((batch) => held.has(batch));
           for (const batch of answered) settle(batch);
@@ -963,6 +1033,7 @@ async function opening<S extends AnySchema>(
           caughtUp();
           // What the state sent as previews again is fetched again, once fetching has begun.
           if (fillBegun && store.deferredIds().length > 0) void fillDeferred();
+          keepCopy();
           for (const batch of answered) tellAnswered(batch, next.log);
         })
         .then(
@@ -1278,6 +1349,7 @@ async function opening<S extends AnySchema>(
         }
         welcomed = true;
         attempts = 0;
+        heardSight(message.sight);
         if (typeof message.participant === "string") self = message.participant;
         // Held, or not, as of this welcome: a hold released while this socket was away ends here (FR-66).
         hearHeld(message.held);
@@ -1507,7 +1579,7 @@ async function opening<S extends AnySchema>(
       if (socket !== made) return;
       // From the last op this client has: the welcome brings exactly the ones after it.
       // Which codec, which protocol and which build this page speaks (FR-44).
-      made.send(JSON.stringify({ t: "hello", seq: cursorAt(seen), protocol: WIRE_PROTOCOL, wire: LIVE_WIRE, opFormat: FORMATS.op, ...(options.build ? { build: options.build.slice(0, 64) } : {}), ...(options.hostProtocol !== undefined ? { hostProtocol: options.hostProtocol } : {}) } satisfies LiveClientMessage));
+      made.send(JSON.stringify({ t: "hello", seq: cursorAt(seen), ...(sight !== undefined ? { sight } : {}), protocol: WIRE_PROTOCOL, wire: LIVE_WIRE, opFormat: FORMATS.op, ...(options.build ? { build: options.build.slice(0, 64) } : {}), ...(options.hostProtocol !== undefined ? { hostProtocol: options.hostProtocol } : {}) } satisfies LiveClientMessage));
     };
     made.onmessage = (event) => {
       if (socket !== made) return;
@@ -1902,6 +1974,49 @@ async function opening<S extends AnySchema>(
    * changed since it was read (`Store.fill`).
    */
   const fillWaiters: { readonly seq: number; readonly go: () => void }[] = [];
+  /*
+   * KEEPING THE COPY CURRENT: written a moment after the store last moved,
+   * and only while it holds nothing but what the server confirmed — no
+   * provisional op, no state on its way. The host's own records are never
+   * kept: they are sent again whole on every hello.
+   */
+  let copyTimer: ReturnType<typeof setTimeout> | undefined;
+  function keepCopy(): void {
+    if (!keeping || sight === undefined || retiring) return;
+    if (copyTimer) clearTimeout(copyTimer);
+    copyTimer = setTimeout(writeCopy, COPY_QUIET_MS);
+  }
+  function writeCopy(): void {
+    copyTimer = undefined;
+    if (!keeping || sight === undefined || retiring || closed) return;
+    if (pending.length > 0 || provisional.size > 0 || resyncing) return keepCopy();
+    const snapshot = store.snapshot() as GraphSnapshot;
+    const deferred: Record<string, readonly string[]> = {};
+    for (const id of store.deferredIds()) deferred[id] = store.deferredFieldsOf(id);
+    const log = store.log.all();
+    const kept: KeptState = {
+      v: 1,
+      doc: state.version,
+      sight,
+      through: seen,
+      ...(log.at(-1)?.seq === seen ? { last: log.at(-1)!.id } : {}),
+      state: {
+        snapshot: hostKinds.length > 0 ? { nodes: snapshot.nodes.filter((node) => !hostKinds.includes(node.kind)), edges: snapshot.edges } : snapshot,
+        log,
+        horizon: store.log.horizon,
+        ...(Object.keys(deferred).length > 0 ? { deferred } : {}),
+      },
+    };
+    void keeping.copies.write(keeping.key, JSON.stringify(kept)).catch(() => {});
+  }
+  /** The server said what the seat is judged under now: a copy kept under anything else is dropped at once, and kept again from what is served. */
+  function heardSight(said: unknown): void {
+    if (typeof said !== "string" || said === sight) return;
+    const was = sight;
+    sight = said;
+    if (keeping && was !== undefined) void keeping.copies.write(keeping.key, null).catch(() => {});
+  }
+
   function caughtUp(): void {
     for (const waiter of [...fillWaiters]) {
       if (waiter.seq > seen) continue;
@@ -1961,6 +2076,16 @@ async function opening<S extends AnySchema>(
   setDeferredFiller(store, fillDeferred);
   // With no page to draw first (an agent's or a script's client), the whole text is fetched from the start.
   if (typeof (globalThis as { document?: unknown }).document === "undefined" && store.deferredIds().length > 0) void fillDeferred();
+
+  /*
+   * THE OPS SINCE THE COPY, landed on it before anything draws or the socket
+   * says where this page stands; then the copy is kept again from here.
+   */
+  if (delta) {
+    land(delta.since);
+    delta = undefined;
+  }
+  keepCopy();
 
   if (live) {
     connect();

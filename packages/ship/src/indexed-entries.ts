@@ -39,6 +39,8 @@ export interface IDBObjectStoreLike {
   get(key: string): IDBRequestLike<unknown>;
   put(value: string, key: string): IDBRequestLike<unknown>;
   delete(key: string): IDBRequestLike<unknown>;
+  /** Every entry dropped: a fake that has none drops nothing. */
+  clear?(): IDBRequestLike<unknown>;
 }
 
 /** Entries read and written a transaction at a time: `null` is "absent" on a read and "delete" on a write. */
@@ -47,6 +49,8 @@ export interface IndexedEntries {
   ready(): Promise<void>;
   read(keys: readonly string[]): Promise<(string | null)[]>;
   write(entries: ReadonlyMap<string, string | null>): Promise<void>;
+  /** Drops every entry. */
+  clear(): Promise<void>;
 }
 
 const STORE = "entries";
@@ -106,6 +110,11 @@ export function indexedEntries(factory: IDBFactoryLike, name: string): IndexedEn
           if (value === null) store.delete(key);
           else store.put(value, key);
         }
+        return () => undefined;
+      }),
+    clear: () =>
+      transact("readwrite", (store) => {
+        store.clear?.();
         return () => undefined;
       }),
   };

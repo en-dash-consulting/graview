@@ -56,12 +56,13 @@ import {
   defersField,
   DEFERRED_PREVIEW_CHARS,
   type DeferredFields,
+  type Graph,
 } from "@graview/core";
 import type { GraphSnapshot } from "./snapshot.js";
 import { pastOf } from "@graview/core/past";
 import { actOnHost, hostLinkJudge, HostBusy, HostUnreached, isHostAct, readHostWindow, type HostBinding } from "@graview/core/host";
 // Whether a seat bounded by another's sight was served less than the seat alone (Graview HQ feature:f-seat-bounded-by-another-seat), said beside what it is served.
-import { heldServedTo, leftOut, type ServedHeld } from "@graview/core/seat";
+import { heldServedTo, leftOut, sightKeyOf, type ServedHeld } from "@graview/core/seat";
 // What a seat is served keeps the fields its sight keeps (Roadmap f-field-sight): the protocol judges them.
 import { ownServedTo } from "@graview/core/field-sight";
 import "@graview/core/publishing";
@@ -525,6 +526,70 @@ export interface WireAsked {
    * in it, must not go back to previews (`openDeferAbove`).
    */
   readonly whole?: boolean;
+  /**
+   * The copy the asking page kept and opens on (`?since=&doc=&sight=`,
+   * `keptOf`): `GET /graview/state` then answers the ops since it, or the
+   * whole state with why the copy was dropped (Graview HQ
+   * feature:f-page-keeps-its-copy).
+   */
+  readonly kept?: KeptCopy;
+}
+
+/**
+ * WHAT A PAGE'S KEPT COPY IS OF, as it says it when it opens on it (Graview
+ * HQ feature:f-page-keeps-its-copy): the seq of the last op it holds (read
+ * from the cursor its server gave), the declaration version it was built on,
+ * the key of what its seat was judged under (`sightKeyOf`, said with every
+ * whole state and welcome), and the id of the op it ends with, when it says
+ * it.
+ */
+export interface KeptCopy {
+  readonly since: number;
+  readonly doc?: number;
+  readonly sight?: string;
+  readonly last?: string;
+}
+
+/**
+ * WHY A KEPT COPY WAS DROPPED, said beside the whole state served in its
+ * place: `horizon` (the ops after it are no longer kept, or it is of another
+ * log), `doc` (another declaration version: a migration rewrites records),
+ * `sight` (the seat is judged under something else now, or a record left or
+ * entered its sight with no op it is served), `published` (the seat is
+ * served what was published, which a publish moves).
+ */
+export type CopyDropped = "horizon" | "doc" | "sight" | "published";
+
+/** The kept copy a request names (`?since=<cursor>&doc=<version>&sight=<key>&last=<op id>`), or undefined when it names none or names it badly. */
+export function keptOf(url: URL | string): KeptCopy | undefined {
+  const params = (typeof url === "string" ? new URL(url, "http://graview.invalid") : url).searchParams;
+  const since = seqAt(params.get("since"));
+  if (since === undefined) return undefined;
+  const doc = Number(params.get("doc"));
+  const sight = params.get("sight");
+  const last = params.get("last");
+  return { since, ...(Number.isInteger(doc) && doc > 0 ? { doc } : {}), ...(sight ? { sight: sight.slice(0, 64) } : {}), ...(last ? { last: last.slice(0, 128) } : {}) };
+}
+
+/** Whether two snapshots hold the same records, each with the same fields and values, and the same links: what a page holds compared with what it is served. */
+function sameSnapshot(a: GraphSnapshot, b: GraphSnapshot): boolean {
+  if (a.nodes.length !== b.nodes.length || a.edges.length !== b.edges.length) return false;
+  const nodes = (snapshot: GraphSnapshot): string[] => snapshot.nodes.map((node) => canonical(node)).sort();
+  const edges = (snapshot: GraphSnapshot): string[] => snapshot.edges.map((edge) => canonical(edge)).sort();
+  const same = (x: readonly string[], y: readonly string[]) => x.every((one, at) => one === y[at]);
+  return same(nodes(a), nodes(b)) && same(edges(a), edges(b));
+}
+
+/** JSON with every object's keys in order: two values written alike whatever order their fields were set in. */
+function canonical(value: unknown): string {
+  if (value === undefined) return "null";
+  if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  return `{${Object.keys(value)
+    .filter((key) => (value as Record<string, unknown>)[key] !== undefined)
+    .sort()
+    .map((key) => `${JSON.stringify(key)}:${canonical((value as Record<string, unknown>)[key])}`)
+    .join(",")}}`;
 }
 
 /**
@@ -1716,12 +1781,64 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
       version: options.version ?? 1,
       ...said,
       ...(peer.participant ? { participant: peer.participant } : {}),
+      // What the seat is judged under now: a page keeps it beside what it holds, and says it back when it comes again.
+      sight: sightKeyOf(store, seat),
       seq: cursorAt(peer.cursor),
       ops: [],
       ...wire.servedOf(seat),
       // Whole: this page holds the app already, and its long text and any typing in it stay whole (`openDeferAbove`).
       state: { version: options.version ?? 1, snapshot: seen.snapshot(), ...openedLog(seat), migrated: [...(options.migrated ?? [])], enabledModules: wire.enabledModules(), ...(store.chat ? {} : { chat: false as const }), ...(store.talk ? { talk: store.talk } : {}) },
     } as LiveServerMessage);
+  };
+
+  /*
+   * A COPY A PAGE KEPT, JUDGED BEFORE IT IS CAUGHT UP (Graview HQ
+   * feature:f-page-keeps-its-copy, feature:f-reconnect-sends-missed-ops).
+   * A page that held what its seat was served through `since` is sent only
+   * the ops after it when, and only when, those ops bring it to exactly
+   * what the seat is served now. Otherwise it is sent the whole state, and
+   * told why (`CopyDropped`), so it drops what it held: a delta never shows
+   * a seat anything the whole state would not.
+   */
+  const copyDropped = (seat: Principal, kept: KeptCopy): CopyDropped | undefined => {
+    // A migration rewrites records with no op the seat is served: a copy is of one declaration only.
+    if (kept.doc !== (options.version ?? 1)) return "doc";
+    // A reader of an app that publishes is served what was published, which a publish moves without an op it is served.
+    if (store.publishing?.mode === "on-publish" && (readsPublished(store.publishing, seat) || wire.servedSeq(seat) !== store.log.length)) return "published";
+    const since = kept.since;
+    if (!Number.isInteger(since) || since + 1 < store.log.horizon || since > store.log.length - 1) return "horizon";
+    // The op the copy ends with is the one this log holds there, or the copy is of another log (one restored, or begun again).
+    if (kept.last !== undefined && since >= store.log.horizon && store.log.opsFrom(since)[0]?.id !== kept.last) return "horizon";
+    if (kept.sight !== sightKeyOf(store, seat)) return "sight";
+    return copyHolds(seat, since) ? undefined : "sight";
+  };
+  /*
+   * WHETHER THE OPS SINCE BRING A COPY TO WHAT THE SEAT IS SERVED NOW. A
+   * record leaves a seat's sight by an op on a record it follows, by an op
+   * on itself it is no longer served, or by the clock, and no op served
+   * takes it off the page. So what the seat was served through `since` is
+   * read from the app as it stood then (`pastOf`), the ops it would be sent
+   * are folded on as a page folds them, and the result is held against what
+   * it is served now, record by record, field by field and link by link.
+   * Equal, the ops are enough; anything else, or anything that cannot be
+   * read, is the whole state. Where the clock moves sight, the past is
+   * judged by today's clock and cannot say what was served then: the whole
+   * state. Asked only once the key of what the seat is judged under matched.
+   */
+  const copyHolds = (seat: Principal, since: number): boolean => {
+    if (!wire.sighted(seat)) return true;
+    if (readsSightClock(store.policy)) return false;
+    const ops = wire.since(seat, since);
+    if (ops.length === 0) return true;
+    try {
+      const before = pastOf(store as never, since + 1).seenBy(seat).snapshot() as GraphSnapshot;
+      const Graphs = store.graph.constructor as typeof Graph;
+      const graph = Graphs.from(store.schema, before as never, { validate: false });
+      for (const op of ops) graph.applyPrimitives(op.primitives);
+      return sameSnapshot(graph.snapshot() as GraphSnapshot, wire.seenFor(seat).snapshot() as GraphSnapshot);
+    } catch {
+      return false;
+    }
   };
 
   /** The host's hold, in its sentence, or nothing: the app takes changes (FR-66). */
@@ -2120,14 +2237,30 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
            * with no op the seat is served, so it is sent the state again.
            */
           const movesUnseen = wire.sighted(seat) && (readsSightClock(store.policy) || movedElsewhere(store.policy).length > 0);
-          const seq = asked !== undefined && (wire.behind(seat, asked) || movesUnseen) ? undefined : asked;
+          /*
+           * A PAGE THAT SAYS WHAT ITS SEAT WAS JUDGED UNDER (`sight`, Graview
+           * HQ feature:f-reconnect-sends-missed-ops) is sent the ops it missed
+           * whenever they bring it to exactly what it is served now, and the
+           * whole state when its seat is judged under anything else now or a
+           * record left its sight while it was away (`copyHolds`). A page that
+           * says nothing is judged as before: where anything can move sight
+           * unseen, the whole state.
+           */
+          const sightSaid = typeof message.sight === "string" ? message.sight : undefined;
+          const reader = store.publishing?.mode === "on-publish" && readsPublished(store.publishing, seat);
+          const caughtUpBy = (from: number): boolean => {
+            if (wire.behind(seat, from)) return false;
+            if (sightSaid === undefined || reader) return !movesUnseen;
+            return sightSaid === sightKeyOf(store, seat) && copyHolds(seat, from);
+          };
+          const seq = asked !== undefined && caughtUpBy(asked) ? asked : undefined;
           peer.cursor = wire.servedSeq(seat) - 1;
           // Its own key, built from the seat, so the client can leave itself out of who is here (FR-47).
           peer.participant ??= participantKey({ kind: seat.kind, ...(seat.id ? { id: seat.id } : {}), session: mintSession() });
           const participant = peer.participant;
           const build = buildFor(served);
           const held = heldNow();
-          const said = { protocol: WIRE_PROTOCOL, wire: LIVE_WIRE, version: options.version ?? 1, participant, ...(build ? { build } : {}), ...(held ? { held } : {}) };
+          const said = { protocol: WIRE_PROTOCOL, wire: LIVE_WIRE, version: options.version ?? 1, participant, ...(build ? { build } : {}), ...(held ? { held } : {}), sight: sightKeyOf(store, seat) };
           if (seq === undefined) {
             const seen = wire.seenFor(seat);
             holding(peer, seen.snapshot().nodes);
@@ -2361,10 +2494,35 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
       return { ...reply(200, { ops: opsFor(reads, wire.shown(asked.seat, landing.result.ops), served), batch: landing.result.batch, ...said }), landed: landing.saved };
     },
     state(asked) {
+      const sight = sightKeyOf(store, asked.seat);
+      /*
+       * OPENED ON A COPY THE PAGE KEPT (`kept`, Graview HQ
+       * feature:f-page-keeps-its-copy): the ops since it, and where they end,
+       * when they bring it to exactly what the seat is served now; else the
+       * whole state below, with why the copy was dropped.
+       */
+      const dropped = asked.kept ? copyDropped(asked.seat, asked.kept) : undefined;
+      if (asked.kept && dropped === undefined) {
+        const ops = wire.since(asked.seat, asked.kept.since);
+        return reply(200, {
+          ...answering(asked),
+          sight,
+          since: opsFor(asked.opFormat, ops, served),
+          through: cursorAt(ops.at(-1)?.seq ?? asked.kept.since),
+          ...wire.servedOf(asked.seat),
+          ...markOf(store, asked.seat),
+          migrated: [...(options.migrated ?? [])],
+          enabledModules: wire.enabledModules(),
+          ...(store.chat ? {} : { chat: false as const }),
+          ...(store.talk ? { talk: store.talk } : {}),
+        }, { ...NOT_KEPT });
+      }
       const seen = wire.seenFor(asked.seat);
       const opened = openedLog(asked.seat);
       return reply(200, {
         ...answering(asked),
+        sight,
+        ...(dropped ? { dropped } : {}),
         ...(asked.whole ? { snapshot: seen.snapshot() } : openedGraph(seen)),
         ...opened,
         log: opsFor(asked.opFormat, opened.log, served),

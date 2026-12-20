@@ -36,6 +36,8 @@ export type { StoredMeta } from "./meta.js";
 export { health } from "./health.js";
 export type { HealthReport } from "./health.js";
 export { openRemote, RemoteRefusedError, seatHeaders } from "./remote.js";
+// Where a page keeps its copy of the app, to open on it and ask only for what changed (Graview HQ feature:f-page-keeps-its-copy).
+export { copiesIn, copyKeyOf, KEPT_COPIES_DB, keptCopies, type KeptCopies } from "./kept-copy.js";
 export { filesAt } from "./files-at.js";
 export { homeScreenAnswer } from "./home-screen.js";
 export { createBroadcastPresence, presenceChannelName } from "./presence.js";
@@ -86,8 +88,8 @@ export { fileConnectionState, readEnvFile } from "./connections-file.js";
 export type { AdapterStoreHandlerOptions, DeclarationChange, FormTaken, HeldStoreHandlerOptions, StoreHandler, StoreHandlerOptions } from "./handler.js";
 // Long text that arrives after the first draw (Graview HQ feature:f-page-keeps-its-copy): the route a page fetches it from, and how its ids are said.
 export { FIELDS_PATH, idsOf, idsQuery } from "./fields-path.js";
-export { announcePresence, authoredBy, FIELDS_MOST, isClientBatch, liveProtocol, opFormatOf, opsFor, presenceFrom, seatOfTab, serverBatchIds, visitorPresence, whoFor, wireRefusalOf } from "./live-protocol.js";
-export type { BatchClaim, LivePeer, LiveProtocol, LiveProtocolOptions, LiveReceived, LiveSocketState, ServedSocket, WireAnswer, WireAsked } from "./live-protocol.js";
+export { announcePresence, authoredBy, FIELDS_MOST, isClientBatch, keptOf, liveProtocol, opFormatOf, opsFor, presenceFrom, seatOfTab, serverBatchIds, visitorPresence, whoFor, wireRefusalOf } from "./live-protocol.js";
+export type { BatchClaim, CopyDropped, KeptCopy, LivePeer, LiveProtocol, LiveProtocolOptions, LiveReceived, LiveSocketState, ServedSocket, WireAnswer, WireAsked } from "./live-protocol.js";
 export { MAX_BODY_BYTES, SEAT_HEADERS, seatFromHeaders, serveStore, WIRE } from "./serve.js";
 export { SERVE_KEY, servedAddress } from "./seat-headers.js";
 export { visitorKeyOf } from "./visitor-key.js";
