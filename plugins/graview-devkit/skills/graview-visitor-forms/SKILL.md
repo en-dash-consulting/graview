@@ -86,7 +86,7 @@ told afterwards.
    your own hands `forms: { href, submit }` to `mount` or the provider —
    `remoteForms({ url })` from `@graview/ship/browser` for a store served
    with `createStoreHandler({ forms: true })`, or a function of which forms
-   are open.
+   are open. Each answer counts toward the host's `limit` as whoever sent it.
 
 ## Worked examples
 

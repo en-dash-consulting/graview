@@ -27,7 +27,8 @@ frame.dispose();
 of the host's is reachable from it. A `guest-ready` is answered only from
 that frame's own window and from the opaque origin, with a fresh nonce and a
 MessageChannel; every request over the port carries the nonce. Acts are
-rate-limited per frame (30 a minute by default, `limits`), and a flood of
+rate-limited per frame (30 a minute by default, `limits`), their arguments
+plain values alone (at most 200,000, and 12 million characters), and a flood of
 messages past 120 a second is dropped unread. `createGuestHost` is the same
 host without the DOM. Where the frame is served from, and its CSP, are the
 host's business: a separate registrable domain with `connect-src 'none'` is
@@ -129,19 +130,23 @@ message }`.
   array buffer of the frame's own. A field is named in the manifest's
   `files`, as `"stall.prices"`. At most 10 MB a file and 40 MB a minute
   (`limits.fileBytes`, `limits.filesBytes`), read with the page's session
-  and from its own origin alone. Only a file the app keeps is opened or
+  and from its own origin alone; one that could not be read counts toward
+  the minute's. Only a file the app keeps is opened or
   handed: one at `/graview/files/<name>`, `/graview/assets/<name>` or the
   dev door's `/__graview/files/<name>`, as the record holds it.
 
 Opening and sending are done from a person's press in the frame, and one
 press does one thing. With none they answer `no-press`. Where the page
 cannot tell that the press was this frame's, just now — another frame is
-drawn on it, or the page itself was pressed a moment ago — the person is shown
-what would be opened or sent in the host's own dialog first; so is a member
+drawn on it or has just left it, the view itself was come to in the last five
+seconds, or the page was pressed a moment ago — the person is shown what
+would be opened or sent in the host's own dialog first; and so is a member
 sending a form where not everybody sees every record, since what the view
-fills in is the view's; and so is an address a view wrote, or that was
-written while this one stood on the page. A record the viewer may not see and one that is not
-there are refused alike.
+fills in is the view's. An address (a link, an email, a phone) is shown
+before it is opened unless the app's log says that another person wrote it,
+and through no view: one the viewer wrote, one a view wrote, and one the log
+does not say, such as a seed's, is shown. A record the viewer may not see and
+one that is not there are refused alike.
 
 The host says what it does in its hello (`asks`), so against an older host
 each call answers `unsupported` at once. A host that mounts the app hands

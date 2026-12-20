@@ -313,7 +313,7 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
   /* Where the app's sight is not total, an act the frame asks for is put to the person first (confirming.ts). */
   const confirm = confirmsWith(() => holder, { store: options.store, principal: options.principal, view: options.view, title: options.title ?? options.view });
   /* What a person pressed, as the page knows it: heard from the mount on, so a press in the page is told from one in the frame. */
-  const press = watchFramePress(window, iframe);
+  const press = watchFramePress(window, iframe, undefined, element);
   let asks: Promise<ReturnType<typeof createGuestAsks>> | undefined;
   const asksOptions: GuestAsksOptions = {
     window: window as Window & typeof globalThis,
@@ -326,6 +326,8 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
     ...(options.file ? { file: options.file } : {}),
     ...(options.limits ? { limits: options.limits } : {}),
     press,
+    viewer: options.principal,
+    personOf: (seat) => options.store.graph.personBoundTo(seat) ?? options.store.graph.everBound?.().get(seat),
     log: () => options.store.log.all(),
     confirm: (said, signal, pressed) => confirm([], signal, pressed, said),
     /* A visitor is handed what anybody is; a member's view is held to what its acts are (0.3.8). */
@@ -737,6 +739,7 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
         return false;
       }
       resting = { shelf, theme: look };
+      press.moved();
       /* Told it is off the page (HQ f-kept-frame-told-off-page): its client pauses what it plays, and its code hears it. */
       port?.postMessage({ type: "away", away: true } satisfies HostMessage);
       /* Nothing of it is in sight; what it said of its records stands for when it is. */
@@ -765,6 +768,7 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
       was.shelf.remove();
       onto.removeAttribute("aria-busy");
       session.rest(undefined);
+      press.moved();
       port?.postMessage({ type: "away", away: false } satisfies HostMessage);
       recordBoxesMoved(iframe);
       push();

@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-20T00:58:42.421Z",
+  "at": "2026-12-20T02:34:29.770Z",
   "transport": "asks",
   "engine": "firefox",
   "claims": {
@@ -10,7 +10,7 @@
           "top": 0,
           "height": 852,
           "width": 1280,
-          "at": 41
+          "at": 23
         },
         "top0": {
           "top": 48,
@@ -28,7 +28,7 @@
           "top": 2400,
           "height": 852,
           "width": 1280,
-          "at": 141
+          "at": 81
         },
         "down": {
           "top": -2352,
@@ -139,17 +139,26 @@
         ]
       }
     },
+    "an address somebody else wrote opens from the press alone": {
+      "ok": true,
+      "detail": {
+        "asked": false,
+        "answer": {
+          "ok": true
+        }
+      }
+    },
     "a press writes to the email and calls the phone a record holds, from the page and leaving no tab behind": {
       "ok": true,
       "detail": {
         "email": {
-          "asked": false,
+          "asked": true,
           "answer": {
             "ok": true
           }
         },
         "phone": {
-          "asked": false,
+          "asked": true,
           "answer": {
             "ok": true
           }
@@ -159,6 +168,23 @@
           "tel:+442079460958"
         ],
         "tabs": []
+      }
+    },
+    "an address nobody is known to have written is shown to the person before it is opened": {
+      "ok": true,
+      "detail": {
+        "email": {
+          "asked": true,
+          "answer": {
+            "ok": true
+          }
+        },
+        "phone": {
+          "asked": true,
+          "answer": {
+            "ok": true
+          }
+        }
       }
     },
     "a press opens the file a record holds": {
@@ -229,6 +255,18 @@
         "tabs": []
       }
     },
+    "a view acts only from a press in it, whatever else was on the page": {
+      "ok": true,
+      "detail": {
+        "about": "asked",
+        "after": {
+          "ok": false,
+          "reason": "declined",
+          "message": "You chose not to."
+        },
+        "tabs": []
+      }
+    },
     "a press opens the form's own page": {
       "ok": true,
       "detail": {
@@ -247,6 +285,24 @@
       "ok": true,
       "detail": "[[{\"view\":\"front\",\"nodes\":[{\"id\":\"stall:pies\",\"kind\":\"stall\",\"label\":\"Pies\",\"site\":\"https://pies.example/menu\",\"email\":\"hello@pies.example\",\"phone\":\"+44 20 7946 0958\",\"prices\":{\"href\":\"/graview/assets/prices.csv\",\"name\":\"prices.csv\",\"type\":\"text/csv\",\"bytes\":17},\"note\":\"https://elsewhere.example/\"},{\"id\":\"stall:books\",\"kind\":\"stall\",\"label\":\"Books\"}],\"edges\":[],\"fidelity\":\"full\",\"cardinality\":\"many\",\"mode\":\"fullscreen\",\"selected\":false,\"acts\":[{\"name\":\"say-coming\",\"title\":\"Say you are coming\"},{\"name\":\"edit-coming\",\"title\":\"Change the answer\",\"description\":\"Change what was set when this answer"
     },
+    "a view acts only from a press in it, however the person came to it": {
+      "ok": true,
+      "detail": {
+        "came": {
+          "send": {
+            "ok": false,
+            "reason": "declined",
+            "message": "You chose not to."
+          },
+          "prices": {
+            "ok": false,
+            "reason": "no-press",
+            "message": "Nothing was pressed in the view, so this was not done."
+          }
+        },
+        "tabs": []
+      }
+    },
     "a signed-out visitor's answer sent from the frame makes the record the form's own page makes, as a visitor made for it, and is answered in the form's own words": {
       "ok": true,
       "detail": {
@@ -263,14 +319,14 @@
             "label": "Ada Byron",
             "people": 2,
             "lunch": "pie",
-            "id": "coming:ada-byron.1ipab6q",
+            "id": "coming:ada-byron.0fsiegh",
             "kind": "coming",
-            "createdAt": "2026-12-20T00:59:37.452Z",
-            "updatedAt": "2026-12-20T00:59:37.452Z"
+            "createdAt": "2026-12-20T02:35:35.732Z",
+            "updatedAt": "2026-12-20T02:35:35.732Z"
           },
           "author": {
             "kind": "visitor",
-            "id": "form:968ba104-1da1-462c-91b4-331159d366aa",
+            "id": "form:461f3d81-896f-4150-a8f3-334fcf12a54e",
             "name": "a visitor via the Are you coming? form",
             "roles": [
               "visitor"
@@ -283,10 +339,10 @@
             "label": "Ada Byron",
             "people": 2,
             "lunch": "pie",
-            "id": "coming:ada-byron.0x48q1w",
+            "id": "coming:ada-byron.0xulfe8",
             "kind": "coming",
-            "createdAt": "2026-12-20T00:59:38.796Z",
-            "updatedAt": "2026-12-20T00:59:38.796Z"
+            "createdAt": "2026-12-20T02:35:37.322Z",
+            "updatedAt": "2026-12-20T02:35:37.322Z"
           },
           "author": {
             "kind": "visitor",
@@ -307,14 +363,14 @@
             "label": "Ada Byron",
             "people": 2,
             "lunch": "pie",
-            "id": "coming:ada-byron.0e8ugvh",
+            "id": "coming:ada-byron.1poaj8h",
             "kind": "coming",
-            "createdAt": "2026-12-20T00:59:38.293Z",
-            "updatedAt": "2026-12-20T00:59:38.293Z"
+            "createdAt": "2026-12-20T02:35:37.026Z",
+            "updatedAt": "2026-12-20T02:35:37.026Z"
           },
           "author": {
             "kind": "visitor",
-            "id": "form:f37c38cf-69a8-43f2-b766-6dc87585e707",
+            "id": "form:06324395-a87d-488a-b719-5381ee103acf",
             "name": "a visitor via the Are you coming? form",
             "roles": [
               "visitor"
@@ -327,10 +383,10 @@
             "label": "Ada Byron",
             "people": 2,
             "lunch": "pie",
-            "id": "coming:ada-byron.0x48q1w",
+            "id": "coming:ada-byron.0xulfe8",
             "kind": "coming",
-            "createdAt": "2026-12-20T00:59:38.796Z",
-            "updatedAt": "2026-12-20T00:59:38.796Z"
+            "createdAt": "2026-12-20T02:35:37.322Z",
+            "updatedAt": "2026-12-20T02:35:37.322Z"
           },
           "author": {
             "kind": "visitor",
