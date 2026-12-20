@@ -68,6 +68,22 @@ a path of your own) and connect:
 - `guest.size(px)` asks for a height; the frame takes it, up to
   `limits.maxHeight` (4,000px by default). `guest.autoSize()` asks for
   each height the document grows to.
+- `guest.onViewport(({ top, height, width }) => …)` says which part of the
+  frame a person sees, in its own pixels, as the page scrolls: place a bar
+  at `top`. Or say `height: "window"` in the manifest of a place or the
+  home: the frame is the visible area and scrolls inside itself, so
+  `position: sticky` pins.
+- `guest.open({ record: id, field: "site" })` opens the link, email, phone
+  or file that record holds. The frame cannot open a tab or say an address.
+- `guest.submitForm("rsvp", values)` sends the app's visitor form
+  (`graview-visitor-forms`), and `guest.openForm("rsvp")` opens its page;
+  name it in the manifest, `forms: ["rsvp"]`. The answer is
+  `{ ok: true, said, next }` or `{ ok: false, message }`: show it.
+  Opening and sending are done from a button's press, one thing a press.
+- `guest.file(id, "prices")` hands a file's bytes, `{ ok, name, type, data }`,
+  where the manifest says `files: ["stall.prices"]`; 10 MB at most.
+- On a host older than these each answers `{ ok: false, reason:
+  "unsupported" }`, and `onViewport` says nothing: see the sentinels below.
 - A frame the host keeps across pages (`guestView({ keeps: true })`) is
   told it is off the page and back: the client pauses its playing
   `<video>` and `<audio>`, and `guest.onAway(fn)` hears it for a sound of
@@ -81,6 +97,18 @@ and its own height. It runs under `default-src 'none'; script-src
 The page that draws it says where a frame on it may load from: serve it
 with `Content-Security-Policy: frame-src <the origin your views are on>`
 (and the video players' it allows), and keep it that narrow.
+
+**How much it may weigh.** On Graview Cloud an app's views total 8 MB, all
+of them together; a push past it is refused, with the most as `max`. Keep
+pictures and files on records, not inlined in the page.
+
+**The scroll position on an older host.** Where `onViewport` is never
+called, lay sentinels down the page, each 70 px tall and 100 in all for
+7,000 px (`position: absolute`, no pointer events), and watch them with one
+`IntersectionObserver` of 101 thresholds (0 to 1 by hundredths). A frame's
+observer sees the page's window: the first sentinel in sight and how much
+of it say the top, to about a pixel. Its `rootBounds` is null in a frame
+from another origin.
 
 A view written as one plain script in a worker instead, drawn by the host
 from what it returns, is `graview-worker-view`; the faces a frame view is
@@ -102,8 +130,11 @@ pnpm build && npx graview check ./dist/domain/app.js   # the declaration is stil
 the frame. Judge its manifest with `checkFrameView(manifest, store)`
 (`@graview/guest/host/views`): it returns each sentence the host would
 refuse it with — a kind or an edge the app lacks, a role the policy does not
-know, a `bleed`, `heading`, `flows`, `create` or `present` said on a view
-that is not a place — and nothing when it is whole. Then
+know, a `bleed`, `heading`, `flows`, `create`, `present` or `height` said on
+a view that is not a place, a `files` entry that is no file field, a form
+the app does not declare — and nothing when it is whole. `graview view check
+page.html --app <app> --manifest manifest.json` makes each call the page
+makes of its host once, on the seed, and fails what would be refused. Then
 open the place: the frame draws under the app's theme in both schemes,
 a press applies as the viewer and is undone by undo, a seat without the
 act sees it refused with the policy's sentence, and a link lands on the

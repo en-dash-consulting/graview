@@ -1,0 +1,400 @@
+{
+  "at": "2026-12-20T00:27:23.350Z",
+  "transport": "asks",
+  "engine": "chromium",
+  "claims": {
+    "a frame 7,000 px tall on the home, full bleed, hears the window it is seen through: where it starts in the frame, its height and its width": {
+      "ok": true,
+      "detail": {
+        "first": {
+          "top": 0,
+          "height": 852,
+          "width": 1280,
+          "at": 29.5
+        },
+        "top0": {
+          "top": 48,
+          "bottom": 7048,
+          "height": 7000,
+          "width": 1280,
+          "window": 900
+        }
+      }
+    },
+    "scrolled 2,400 px down, it is told the part of it a person sees, to a pixel": {
+      "ok": true,
+      "detail": {
+        "after": {
+          "top": 2400,
+          "height": 852,
+          "width": 1280,
+          "at": 129.10000000149012
+        },
+        "down": {
+          "top": -2352,
+          "bottom": 4648,
+          "height": 7000,
+          "width": 1280,
+          "window": 900
+        }
+      }
+    },
+    "while the page scrolls it is told no more than once an animation frame, however many scrolls one frame holds": {
+      "ok": true,
+      "detail": {
+        "since": 40,
+        "frames": 40,
+        "before": 42
+      }
+    },
+    "scrolled out of sight, it is told nothing while the page goes on scrolling": {
+      "ok": true,
+      "detail": {
+        "away": {
+          "top": -12196,
+          "bottom": -5196,
+          "height": 7000,
+          "width": 1280,
+          "window": 900
+        },
+        "more": 0
+      }
+    },
+    "back in sight, it is told again": {
+      "ok": true,
+      "detail": {
+        "quiet": 42,
+        "now": 43
+      }
+    },
+    "with nothing pressed, nothing is opened and no form is sent": {
+      "ok": true,
+      "detail": {
+        "unasked": {
+          "open": {
+            "ok": false,
+            "reason": "no-press",
+            "message": "Nothing was pressed in the view, so this was not done."
+          },
+          "form": {
+            "ok": false,
+            "reason": "no-press",
+            "message": "Nothing was pressed in the view, so this was not done."
+          },
+          "send": {
+            "ok": false,
+            "reason": "no-press",
+            "message": "Nothing was pressed in the view, so this was not done."
+          }
+        },
+        "tabs": 0
+      }
+    },
+    "a declared file is handed as its bytes under connect-src 'none', and an undeclared field or a record nobody passing by may see is refused": {
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "name": "prices.csv",
+        "type": "text/csv",
+        "text": "item,price\npie,4\n",
+        "refused": {
+          "undeclared": {
+            "ok": false,
+            "reason": "undeclared",
+            "message": "The view's manifest does not name “stall.note” in its files."
+          },
+          "unseen": {
+            "ok": false,
+            "reason": "refused",
+            "message": "This view was handed no such record."
+          }
+        }
+      }
+    },
+    "a press opens the link a record holds in a tab of its own, with no opener and no referrer": {
+      "ok": true,
+      "detail": {
+        "site": {
+          "asked": false,
+          "answer": {
+            "ok": true
+          }
+        },
+        "tabs": [
+          "https://pies.example/menu"
+        ],
+        "visited": [
+          {
+            "url": "https://pies.example/menu",
+            "referer": null
+          },
+          {
+            "url": "https://pies.example/menu",
+            "referer": null
+          },
+          {
+            "url": "https://pies.example/menu",
+            "referer": null
+          }
+        ]
+      }
+    },
+    "a press writes to the email and calls the phone a record holds, from the page and leaving no tab behind": {
+      "ok": true,
+      "detail": {
+        "email": {
+          "asked": false,
+          "answer": {
+            "ok": true
+          }
+        },
+        "phone": {
+          "asked": false,
+          "answer": {
+            "ok": true
+          }
+        },
+        "went": [
+          "mailto:hello@pies.example",
+          "tel:+442079460958"
+        ],
+        "tabs": []
+      }
+    },
+    "a press opens the file a record holds": {
+      "ok": true,
+      "detail": {
+        "prices": {
+          "asked": false,
+          "answer": {
+            "ok": true
+          }
+        },
+        "tabs": [
+          "about:blank"
+        ]
+      }
+    },
+    "pressed, a field that holds no address and a record nobody passing by may see are refused in a sentence": {
+      "ok": true,
+      "detail": {
+        "noted": {
+          "asked": false,
+          "answer": {
+            "ok": false,
+            "reason": "refused",
+            "message": "A view opens a url, an email, a phone or a file a record holds, and “note” is none."
+          }
+        },
+        "unseen": {
+          "asked": false,
+          "answer": {
+            "ok": false,
+            "reason": "refused",
+            "message": "This view was handed no such record."
+          }
+        }
+      }
+    },
+    "one press opens one thing: the second is put to the person in the host's own dialog": {
+      "ok": true,
+      "detail": {
+        "both": true,
+        "second": {
+          "ok": true
+        }
+      }
+    },
+    "a press in the page opens nothing for a frame that takes the keyboard after it: the person is asked, or it is refused": {
+      "ok": true,
+      "detail": {
+        "dialog": "asked",
+        "stolen": {
+          "ok": false,
+          "reason": "declined",
+          "message": "You chose not to."
+        },
+        "tabs": []
+      }
+    },
+    "a press opens the form's own page": {
+      "ok": true,
+      "detail": {
+        "page": {
+          "asked": false,
+          "answer": {
+            "ok": true
+          }
+        },
+        "tabs": [
+          "http://127.0.0.1:5892/forms/coming"
+        ]
+      }
+    },
+    "the frame was handed nothing of anybody's answer, its own included": {
+      "ok": true,
+      "detail": "[[{\"view\":\"front\",\"nodes\":[{\"id\":\"stall:pies\",\"kind\":\"stall\",\"label\":\"Pies\",\"site\":\"https://pies.example/menu\",\"email\":\"hello@pies.example\",\"phone\":\"+44 20 7946 0958\",\"prices\":{\"href\":\"/graview/assets/prices.csv\",\"name\":\"prices.csv\",\"type\":\"text/csv\",\"bytes\":17},\"note\":\"https://elsewhere.example/\"},{\"id\":\"stall:books\",\"kind\":\"stall\",\"label\":\"Books\"}],\"edges\":[],\"fidelity\":\"full\",\"cardinality\":\"many\",\"mode\":\"fullscreen\",\"selected\":false,\"acts\":[{\"name\":\"say-coming\",\"title\":\"Say you are coming\"},{\"name\":\"edit-coming\",\"title\":\"Change the answer\",\"description\":\"Change what was set when this answer"
+    },
+    "a signed-out visitor's answer sent from the frame makes the record the form's own page makes, as a visitor made for it, and is answered in the form's own words": {
+      "ok": true,
+      "detail": {
+        "sent": {
+          "asked": false,
+          "answer": {
+            "ok": true,
+            "said": "Received — thank you.",
+            "next": "The gate opens at ten."
+          }
+        },
+        "fromFrame": {
+          "record": {
+            "label": "Ada Byron",
+            "people": 2,
+            "lunch": "pie",
+            "id": "coming:ada-byron.0kjhkg8",
+            "kind": "coming",
+            "createdAt": "2026-12-20T00:28:09.781Z",
+            "updatedAt": "2026-12-20T00:28:09.781Z"
+          },
+          "author": {
+            "kind": "visitor",
+            "id": "form:99bd6ff4-246e-4e39-ae28-f85c74c8965e",
+            "name": "a visitor via the Are you coming? form",
+            "roles": [
+              "visitor"
+            ]
+          },
+          "via": "web"
+        },
+        "own": {
+          "record": {
+            "label": "Ada Byron",
+            "people": 2,
+            "lunch": "pie",
+            "id": "coming:ada-byron.1nz7fet",
+            "kind": "coming",
+            "createdAt": "2026-12-20T00:28:10.474Z",
+            "updatedAt": "2026-12-20T00:28:10.474Z"
+          },
+          "author": {
+            "kind": "visitor",
+            "id": "form:own-page",
+            "name": "a visitor via the Are you coming? form",
+            "roles": [
+              "visitor"
+            ]
+          }
+        }
+      }
+    },
+    "a worker view's data-form does the same, and says so beside the button": {
+      "ok": true,
+      "detail": {
+        "fromWorker": {
+          "record": {
+            "label": "Ada Byron",
+            "people": 2,
+            "lunch": "pie",
+            "id": "coming:ada-byron.0oj4eoq",
+            "kind": "coming",
+            "createdAt": "2026-12-20T00:28:10.295Z",
+            "updatedAt": "2026-12-20T00:28:10.295Z"
+          },
+          "author": {
+            "kind": "visitor",
+            "id": "form:f5286bc8-a68d-45f2-97cf-7cfea5d81bcd",
+            "name": "a visitor via the Are you coming? form",
+            "roles": [
+              "visitor"
+            ]
+          },
+          "via": "web"
+        },
+        "own": {
+          "record": {
+            "label": "Ada Byron",
+            "people": 2,
+            "lunch": "pie",
+            "id": "coming:ada-byron.1nz7fet",
+            "kind": "coming",
+            "createdAt": "2026-12-20T00:28:10.474Z",
+            "updatedAt": "2026-12-20T00:28:10.474Z"
+          },
+          "author": {
+            "kind": "visitor",
+            "id": "form:own-page",
+            "name": "a visitor via the Are you coming? form",
+            "roles": [
+              "visitor"
+            ]
+          }
+        },
+        "said": "Received — thank you. The gate opens at ten."
+      }
+    },
+    "an answer the form does not take makes nothing, and says why beside the button": {
+      "ok": true,
+      "detail": {
+        "refused": "“Say you are coming” was not made: People — too big: expected number to be <=12.",
+        "answers": 3
+      }
+    },
+    "a frame whose height is the window's is exactly the part of it a person sees, below the page's own bar": {
+      "ok": true,
+      "detail": {
+        "top": 48,
+        "bottom": 900,
+        "height": 852,
+        "width": 1280,
+        "window": 900,
+        "told": {
+          "top": 0,
+          "height": 852,
+          "width": 1280
+        },
+        "inner": {
+          "height": 852,
+          "scrolls": true
+        },
+        "page": 48
+      }
+    },
+    "it scrolls inside itself, and a bar it makes position: sticky pins to its top": {
+      "ok": true,
+      "detail": {
+        "bar": 0,
+        "scrolled": 900
+      }
+    },
+    "and it follows the window as it is made smaller": {
+      "ok": true,
+      "detail": {
+        "top": 48,
+        "bottom": 640,
+        "height": 592,
+        "width": 1000,
+        "window": 640,
+        "told": {
+          "top": 0,
+          "height": 592,
+          "width": 1000
+        },
+        "inner": {
+          "height": 592,
+          "scrolls": true
+        },
+        "page": 48
+      }
+    },
+    "the host page throws nothing": {
+      "ok": true,
+      "detail": []
+    }
+  },
+  "pageErrors": [],
+  "engineNotes": {
+    "engine": "chromium",
+    "askedForSite": false
+  },
+  "passed": true
+}

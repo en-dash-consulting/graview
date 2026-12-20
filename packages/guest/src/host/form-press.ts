@@ -37,7 +37,7 @@ export function createFormPresses(options: Omit<GuestAsksOptions, "press" | "sho
     async send(form, values, by) {
       shown = by.shown;
       const answer = await ask({ type: "submit-form", form, values }, { record: () => undefined, signal: by.signal });
-      if (answer.ok) return { ok: true, intent: "said" in answer ? answer.said : "" };
+      if (answer.ok) return { ok: true, intent: "said" in answer ? [answer.said, answer.next].filter(Boolean).join(" ") : "" };
       const reason: GuestRefusal = answer.reason === "undeclared" || answer.reason === "rate-limited" || answer.reason === "declined" || answer.reason === "malformed" || answer.reason === "refused" ? answer.reason : "failed";
       return { ok: false, reason, message: answer.message };
     },

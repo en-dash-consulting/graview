@@ -39,7 +39,7 @@ describe("a worker view's data-form", () => {
     const { values, theirs } = formValues(button, root, reader.fields(button, root));
     expect(values).toEqual({ label: "Ada Byron", people: 2, lunch: "" });
     expect(theirs).toBe(false); // the select's pick is the view's words
-    expect(await presses.send("coming", values, { shown: false, signal: new AbortController().signal })).toEqual({ ok: true, intent: "Received — thank you." });
+    expect(await presses.send("coming", values, { shown: false, signal: new AbortController().signal })).toEqual({ ok: true, intent: "Received — thank you. The gate opens at ten." });
     expect(store.graph.nodesOfKind("coming").find((one) => one.label === "Ada Byron")).toMatchObject({ people: 2 });
     expect(await presses.send("other", values, { shown: false, signal: new AbortController().signal })).toMatchObject({ ok: false, reason: "undeclared" });
   });

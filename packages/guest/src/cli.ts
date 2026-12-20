@@ -71,8 +71,11 @@ export const VIEW_USAGE = `  graview view check <view.js> --app <app> --manifest
       said as KEPT, among the problems, and fails nothing
   graview view check <page.html> --app <app> --manifest <manifest.json> [--json]
       a frame view's page is not run: its manifest is judged as a host
-      judges it, and each face the app lends its views by family alone is
-      warned of, since a frame is handed only a face's file
+      judges it, each call the page makes of its host (open, openForm,
+      submitForm, file, onViewport) is made once on the seed's records and
+      fails the check where the host would refuse it, and each face the app
+      lends its views by family alone is warned of, since a frame is handed
+      only a face's file
 ${PUSH_USAGE}`;
 
 function flag(argv: readonly string[], name: string): string | undefined {
