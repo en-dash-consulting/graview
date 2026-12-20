@@ -58,7 +58,7 @@ const OFF_THE_PAGE = {
   // Roadmap f-view-export-csv: a kind's list as its page shows it, which "Export CSV" writes — the list page's alone.
   "@graview/core/shown": { from: shown, names: ["shownList"] },
   // Roadmap f-view-export-csv: a place's list written as a spreadsheet, fetched when somebody presses "Export CSV".
-  "@graview/core/csv": { from: csv, names: ["CSV_BOM", "csvCell", "csvFileName", "csvSafe", "listCsv", "listCsvRows", "saveShownList", "switchExport", "toCsv"] },
+  "@graview/core/csv": { from: csv, names: ["CSV_BOM", "csvCell", "csvFileName", "csvSafe", "listCsv", "listCsvRows", "saveShownList", "saveShownListWhole", "switchExport", "toCsv"] },
   // Roadmap f-revisions-say-what-broke: what a revised view, a picture or an act broke, said with the change — a host's, on no page.
   "@graview/core/revisions": { from: revisions, names: ["beyondAsked", "compareViewRevision", "datesPinned", "MEASURE_PICTURED_PAGE", "namesInSelector", "picturedCoverage", "placesTouched", "problemsMade", "sectionsOfDrawing", "selectorsOfStylesheet", "stringsOfSource", "viewProblemKey", "viewsPolicyBreaks", "viewsRefusedByPolicy"] },
   // Roadmap f-app-wide-view-theme: the one CSS sanitizer — the guest host's as it first draws on the open kit, and the checker's for a document's `brand.views.css`.
