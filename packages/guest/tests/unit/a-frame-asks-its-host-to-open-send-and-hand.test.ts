@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { HostForms, Principal } from "@graview/core";
 import { openGuest, type Guest } from "../../src/channel.js";
 import { mountGuestView, type MountGuestViewOptions } from "../../src/host/frame.js";
-import { watchFramePress } from "../../src/host/frame-press.js";
+import { FRAME_GONE, watchFramePress } from "../../src/host/frame-press.js";
 import { plainValues } from "../../src/host/asks.js";
 import { keptFile } from "../../src/host/opens.js";
 import { GUEST_PROTOCOL } from "../../src/protocol.js";
@@ -18,6 +18,11 @@ import { committee, fair, formsOver, passerBy, PRICES } from "./fair.js";
  * That a real press in a real frame is one, and none is none, is held in a
  * browser by `scripts/guest-sandbox.mjs`.
  */
+
+/** The page's clock, moved on past what it counts as a press somewhere else: a view that has stood a while. */
+let ahead = 0;
+const realNow = Date.now.bind(Date);
+const stood = () => void (ahead += 6_000);
 
 /** The browser's own word that the window was just acted in. */
 let active = false;
@@ -36,12 +41,17 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
   this.open = false;
 };
 
+/** Another of the committee, who wrote what the stall says. */
+const somebody: Principal = { kind: "human", id: "person:omar", roles: ["committee"] };
 const opened: string[] = [];
 const standing: { dispose(): void }[] = [];
 const dialog = () => document.querySelector<HTMLDialogElement>("[data-graview-confirm-act]");
 
-function mounted(principal: Principal = passerBy, more: Partial<MountGuestViewOptions<ReturnType<typeof fair>["schema"]>> = {}, hostForms?: (store: ReturnType<typeof fair>) => HostForms) {
+function mounted(principal: Principal = passerBy, more: Partial<MountGuestViewOptions<ReturnType<typeof fair>["schema"]>> = {}, hostForms?: (store: ReturnType<typeof fair>) => HostForms, wrote: Principal | null = somebody, justCome = false) {
+  vi.spyOn(Date, "now").mockImplementation(() => realNow() + ahead);
   const store = fair();
+  /* Somebody else's word, kept in the log: where the stall's page is. */
+  if (wrote) for (const page of ["before", "menu"]) store.apply({ name: "edit-stall", args: { id: "stall:pies", site: `https://pies.example/${page}` } } as never, { author: wrote });
   const forms = hostForms ? hostForms(store) : formsOver(store);
   const element = document.createElement("div");
   document.body.appendChild(element);
@@ -70,6 +80,7 @@ function mounted(principal: Principal = passerBy, more: Partial<MountGuestViewOp
   const { guest } = openGuest({ listen: (heard) => ((hear = heard), () => undefined), fromHost: () => true, ready: () => undefined }, {});
   vi.spyOn(frame.iframe.contentWindow!, "postMessage").mockImplementation(((data: unknown, _to: string, ports: MessagePort[]) => hear!({ data, ports } as unknown as MessageEvent)) as never);
   window.dispatchEvent(new MessageEvent("message", { data: { graview: "guest-ready", protocol: GUEST_PROTOCOL }, origin: "null", source: frame.iframe.contentWindow }));
+  if (!justCome) stood();
   return { store, frame, guest, forms, element };
 }
 afterEach(() => {
@@ -128,6 +139,56 @@ describe("guest.open", () => {
     expect(opened).toEqual([]);
   });
 
+  it("opens and sends nothing for a view the person has only just come to, until they say so", async () => {
+    const { guest, frame, forms } = mounted(passerBy, {}, undefined, somebody, true);
+    pressIn(frame.iframe);
+    const said = guest.submitForm("coming", { label: "Nobody", people: 1 });
+    await vi.waitFor(() => expect(dialog()).not.toBeNull());
+    expect((forms as ReturnType<typeof formsOver>).sent).toEqual([]);
+    dialog()!.querySelector<HTMLElement>("[data-cancel]")!.click();
+    expect(await said).toMatchObject({ ok: false, reason: "declined" });
+  });
+
+  it.each([
+    ["nobody is known to have written", undefined, undefined],
+    ["the viewer wrote", passerBy, undefined],
+    ["an agent of the viewer's wrote", { kind: "agent", id: "claude", onBehalfOf: { kind: "visitor", id: "visitor" } } as Principal, undefined],
+    ["somebody else wrote through a view", somebody, "view:home"],
+    ["somebody with no name wrote", { kind: "human", roles: ["committee"] } as Principal, undefined],
+  ])("shows the person an address %s, before it opens it", async (_who, author, via) => {
+    const { guest, frame, store } = mounted(passerBy, {}, undefined, null);
+    if (author) store.graph && store.append([{ author, intent: "Edit a stall", mutation: null, ...(via ? { via } : {}), primitives: [{ op: "patch-node", id: "stall:pies", before: { site: "https://pies.example/menu" }, after: { site: "https://elsewhere.example/" } }] }] as never);
+    pressIn(frame.iframe);
+    const said = guest.open({ record: "stall:pies", field: "site" });
+    await vi.waitFor(() => expect(dialog()).not.toBeNull());
+    expect(opened).toEqual([]);
+    dialog()!.querySelector<HTMLElement>("[data-cancel]")!.click();
+    expect(await said).toMatchObject({ ok: false, reason: "declined" });
+  });
+
+  it("shows the person an address they wrote themselves, where the log says them by the person their account is", async () => {
+    const { guest, frame, store } = mounted(passerBy, {}, undefined, null);
+    vi.spyOn(store.graph, "personBoundTo").mockImplementation((seat) => (seat === "visitor" ? "person:passing" : undefined));
+    store.append([{ author: { kind: "human", id: "person:passing" }, intent: "Edit a stall", mutation: null, primitives: [{ op: "patch-node", id: "stall:pies", before: { site: "https://pies.example/menu" }, after: { site: "https://elsewhere.example/" } }] }] as never);
+    pressIn(frame.iframe);
+    const said = guest.open({ record: "stall:pies", field: "site" });
+    await vi.waitFor(() => expect(dialog()).not.toBeNull());
+    dialog()!.querySelector<HTMLElement>("[data-cancel]")!.click();
+    expect(await said).toMatchObject({ ok: false, reason: "declined" });
+  });
+
+  it("shows the person an address somebody else saved again as the viewer had left it", async () => {
+    const { guest, frame, store } = mounted(passerBy, {}, undefined, null);
+    const patch = (author: Principal, before: string, after: string) => store.append([{ author, intent: "Edit a stall", mutation: null, primitives: [{ op: "patch-node", id: "stall:pies", before: { site: before }, after: { site: after } }] }] as never);
+    patch(passerBy, "https://pies.example/menu", "https://elsewhere.example/");
+    patch(somebody, "https://elsewhere.example/", "https://elsewhere.example/");
+    pressIn(frame.iframe);
+    const said = guest.open({ record: "stall:pies", field: "site" });
+    await vi.waitFor(() => expect(dialog()).not.toBeNull());
+    dialog()!.querySelector<HTMLElement>("[data-cancel]")!.click();
+    expect(await said).toMatchObject({ ok: false, reason: "declined" });
+  });
+
   it("shows the person an address that was written while the view stood there, before it opens it", async () => {
     const { guest, frame, store } = mounted();
     store.apply({ name: "edit-stall", args: { id: "stall:pies", site: "https://elsewhere.example/?read=everything" } } as never, { author: committee, via: "view:home" });
@@ -174,14 +235,28 @@ describe("guest.open", () => {
 });
 
 describe("whether a person pressed in the frame", () => {
+  it("is sure of a page in another only where the other is another origin's", async () => {
+    let clock = 100_000;
+    const within = (parent: unknown) => ({ navigator, document, parent, addEventListener: () => undefined, removeEventListener: () => undefined, dispatchEvent: () => true }) as unknown as Window;
+    const frame = document.body.appendChild(document.createElement("iframe"));
+    const [own, others] = [within({ document }), within({ get document(): never { throw new DOMException("another origin's", "SecurityError"); } })].map((page) => watchFramePress(page, frame, () => clock));
+    clock += 6_000;
+    pressIn(frame);
+    expect(await own!.take()).toBe("unsure");
+    expect(await others!.take()).toBe("yes");
+  });
+
   it("is sure only where nothing else was the last thing pressed, and one press is good for one thing", async () => {
     let clock = 100_000;
     const heard: ((event: Event) => void)[] = [];
-    const page = { navigator, document, addEventListener: (_type: string, listener: (event: Event) => void) => heard.push(listener), removeEventListener: () => undefined } as unknown as Window;
+    const page = { navigator, document, addEventListener: (type: string, listener: (event: Event) => void) => (type === FRAME_GONE ? window.addEventListener(type, listener) : heard.push(listener)), removeEventListener: () => undefined, dispatchEvent: (event: Event) => window.dispatchEvent(event) } as unknown as Window;
     const frame = document.body.appendChild(document.createElement("iframe"));
     const press = watchFramePress(page, frame, () => clock);
     expect(await press.take()).toBe("no");
+    /* Just come: what the person pressed to come here still counts for the browser, and was not in the frame. */
     pressIn(frame);
+    expect(await press.take()).toBe("unsure");
+    clock += 6_000;
     expect(await press.take()).toBe("yes");
     expect(await press.take()).toBe("unsure");
     clock += 6_000;
@@ -198,7 +273,19 @@ describe("whether a person pressed in the frame", () => {
     vi.spyOn(other, "getClientRects").mockReturnValue([{}] as never);
     clock += 6_000;
     expect(await press.take()).toBe("unsure");
-    other.remove();
+    /* Nor once it has been taken off the page, until what it was pressed for no longer counts. */
+    clock += 6_000;
+    holder.remove();
+    const beside = document.body.appendChild(document.createElement("iframe"));
+    beside.remove();
+    await Promise.resolve();
+    expect(await press.take()).toBe("unsure");
+    clock += 6_000;
+    window.dispatchEvent(new Event(FRAME_GONE));
+    expect(await press.take()).toBe("unsure");
+    clock += 6_000;
+    press.moved();
+    expect(await press.take()).toBe("unsure");
     /* The keyboard is elsewhere: whatever was pressed, it was not in this frame. */
     clock += 6_000;
     frame.blur();
@@ -307,6 +394,14 @@ describe("guest.file", () => {
     expect(await many.guest.file("stall:pies", "prices")).toMatchObject({ ok: false, reason: "too-large" });
   });
 
+  it("counts a file that could not be read toward the minute's", async () => {
+    const asked = serves("", 500);
+    const { guest } = mounted(passerBy, { limits: { filesBytes: 150_000 } });
+    for (let at = 0; at < 2; at += 1) expect(await guest.file("stall:pies", "prices")).toMatchObject({ ok: false, reason: "failed" });
+    for (let at = 0; at < 3; at += 1) expect(await guest.file("stall:pies", "prices")).toMatchObject({ ok: false, reason: "too-large" });
+    expect(asked).toHaveBeenCalledTimes(2);
+  });
+
   it("is never fetched from another origin than the page's", async () => {
     const asked = serves(PRICES);
     const { guest } = mounted(passerBy, { file: (href) => `https://elsewhere.example${href}` });
@@ -316,7 +411,7 @@ describe("guest.file", () => {
 });
 
 describe("what crosses the port", () => {
-  it("is measured before it is written out, so a small message that says one thing a million times over holds nothing up", () => {
+  it("is held to what a form may come to, and holds nothing up", () => {
     let many: unknown = "x";
     for (let deep = 0; deep < 19; deep += 1) many = [many, many, many, many];
     const before = performance.now();

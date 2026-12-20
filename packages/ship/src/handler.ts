@@ -147,13 +147,17 @@ export const WIRE = [
   { method: "GET", path: TOLD_PATH, says: "what people told Graview (`Telling`, `@graview/core/told`) the asking seat may read: whoever keeps the app every one, anybody else their own and the others' that worked where two people agree, only those about records the seat sees; POST `{ telling }` keeps one, its author the session's (201, 202 for a visitor); PATCH /<id> `{ change }` its outcome, rating and what it should have done (its teller), pinned or excluded (an owner); DELETE /<id> (its teller or an owner, 204); 410 where the host keeps none" },
   { method: "GET", path: FRICTION_PATH, says: "the asking seat's own friction (what it searched for and found nothing, asked and was not answered, pressed and was refused) and the counts across people, never who; POST `{ event }` keeps one, its author the session's, never the body's: 201, 202 for a visitor (never kept), 400 for what is not one of the four, 413 over 2 KB, 429 with `Retry-After` past the rate, 410 where the host keeps none" },
   { method: "GET", path: VIEWS_PATH, says: "the views the asking seat may tidy from the place menu: what is hidden, what was deleted in the last thirty days, and `may`; POST `{ hide | show | remove | restore: name }` for a script view the host keeps, `{ declared: set-view-hidden | set-view-export | remove-view }` for a declared view (set-view-hidden and set-view-export on a kind for its list) where the host writes the declaration; answered with the state after it, 403 with a sentence where the seat may not" },
-  { method: "GET", path: FORMS_PATH, says: "the names and titles of the visitor forms whose answers the host takes from inside a view (`createStoreHandler({ forms })`; none unsaid); POST `/graview/forms/<name>` `{ values }` takes one answer sent from inside a view, by the form's own fields and run as a visitor made for it, never as the asking seat, through the limits a change on `/graview/ops` meets: 200 `{ said, next? }`, what the form's page says and nothing of the record; 400 with a sentence for a field the form does not ask for, 404 for a form there is none of or that is not open, and 409, 429 and 503 as `/graview/ops` answers them" },
+  { method: "GET", path: FORMS_PATH, says: "the names and titles of the visitor forms whose answers the host takes from inside a view (`createStoreHandler({ forms })`; none unsaid); POST `/graview/forms/<name>` `{ values }` takes one answer sent from inside a view, by the form's own fields and run as a visitor made for it, never as the asking seat, counted as whoever sent it, through the limits a change on `/graview/ops` meets (30 a minute a seat where the host has none): 200 `{ said, next? }`, what the form's page says and nothing of the record; 400 with a sentence for a field the form does not ask for, 404 for a form there is none of or that is not open, 415 for a body not said to be `application/json`, and 409, 429 and 503 as `/graview/ops` answers them" },
   { method: "POST", path: UNIVERSE_PATH, says: "one question of the universe (`@graview/hub/runtime`'s AppQuestion: facts, find, route, may-run, cloud or linked) answered as the asking seat, inside the question's own budget; 410 where the host answers none, 400 with a sentence for a question it cannot read, 403 for the system seat" },
   { method: "GET", path: HOST_DOOR_PATH, says: "the records of each kind the app's host keeps, as the asking seat is served them (`HostWindowPart[]`): read from the host as that seat, judged by the declaration's sight; empty where the host keeps none" },
   { method: "GET", path: LIVE_PATH, says: "the live wire: a WebSocket of hello/welcome, call/undo/ack/refused/conflict/busy, ops and presence, declaration and reload; 426 to a plain request" },
 ] as const;
 
 export { presenceSeenBy, SEAT_HEADERS };
+
+/** The most answers one seat may send from inside views in a minute, and everybody with no seat of their own together, where the host has no `limit`. */
+const FORMS_PER_MINUTE = 30;
+const FORMS_PER_MINUTE_TOGETHER = 120;
 
 /** Whether a host takes an answer to a form sent from inside a view: yes, no, or too many for now. */
 export type FormTaken = boolean | { readonly retryAfter: number };
@@ -347,10 +351,13 @@ interface HandlerOptions<S extends AnySchema> {
    * the form's own page takes its answers as it always did. `graview serve`
    * and `graview preview` take them.
    *
-   * Every answer is a visitor made for it, so a `limit` counted by seat
-   * meets each one for the first time: count answers here, by whoever is
-   * asking or where from, and answer `{ retryAfter }` (seconds) for too
-   * many, a 429. The list of forms asks it too, with GET.
+   * Every answer is a visitor made for it, and is counted as whoever sent
+   * it: `limit` and `admit` are asked of it with the seat that asked, never
+   * the visitor's. A host with no `limit` takes 30 a minute from one seat,
+   * and 120 from everybody signed out together. A host that counts by
+   * where an answer came from does so here, and answers `{ retryAfter }`
+   * (seconds) for too many: a 429, said as `/graview/ops` says one. The
+   * list of forms asks it too, with GET.
    */
   readonly forms?: true | ((form: string, asker: Principal, request: Request) => FormTaken | Promise<FormTaken>);
   /** How long friction is kept and read back, in days: 90 unsaid. */
@@ -802,13 +809,29 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       ...(options.seatOfKey ? { seatOf: options.seatOfKey } : {}),
       ...(options.refusal ? { refusal: options.refusal } : {}),
       ...(options.withheldKey !== undefined ? { withheldKey: options.withheldKey } : {}),
-      ...(options.limit ? { limit: options.limit } : {}),
-      ...(options.admit ? { admit: options.admit } : {}),
+      ...(options.limit ? { limit: (asked) => options.limit!(sentBy(asked)) } : {}),
+      ...(options.admit ? { admit: (asked, planned) => options.admit!(sentBy(asked), planned) } : {}),
       ...(options.openTail !== undefined ? { openTail: options.openTail } : {}),
       ...(kindHost ? { kindHost } : {}),
       held: () => holding,
     }),
   });
+  /** Who sent each answer to a form, by the visitor made for it: whose limit it spends. */
+  const senders = new WeakMap<Principal, Principal>();
+  const sentBy = (asked: LimitAsked): LimitAsked => (senders.has(asked.seat) ? { ...asked, seat: senders.get(asked.seat)! } : asked);
+  /* Where the host counts nothing, the answers of this minute, by who sent them. */
+  let answers = { since: 0, counts: new Map<string, number>() };
+  const tooMany = (asker: Principal): number | undefined => {
+    if (options.limit) return undefined;
+    const now = Date.now();
+    if (now - answers.since >= 60_000) answers = { since: now, counts: new Map() };
+    const together = asker.visitorKey === undefined && (asker.shared === true || asker.kind === "visitor" || !asker.id);
+    const one = asker.visitorKey ?? asker.id ?? "";
+    const used = answers.counts.get(one) ?? 0;
+    if (used >= (together ? FORMS_PER_MINUTE_TOGETHER : FORMS_PER_MINUTE)) return Math.max(1, answers.since + 60_000 - now);
+    answers.counts.set(one, used + 1);
+    return undefined;
+  };
   /** The sentence the app is held in (FR-66), or nothing: it takes changes. Read by every protocol made over it. */
   let holding: string | undefined;
   /** Where "Notify me" is kept: the host's, else this handler's memory for as long as it runs. */
@@ -1072,6 +1095,8 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
     }
     if (url.pathname.startsWith(`${FORMS_PATH}/`)) {
       if (request.method !== "POST") return send(405, { error: "An answer to a form is POSTed, as JSON: { values }.", reason: "invalid" });
+      // As JSON, said so: a browser asks before another site's page sends that, and sends plain text unasked.
+      if (!/^application\/json\s*(;|$)/i.test(request.headers.get("content-type") ?? "")) return send(415, { error: "An answer to a form is sent as application/json: { values }.", refused: true, reason: "invalid" });
       // Whoever may ask anything here may answer a form; a seat that only looks sends nothing.
       const asker = await seat();
       if (isBounded(asker)) return send(403, { error: "This seat only looks: it sends no form.", refused: true, reason: "forbidden" });
@@ -1085,12 +1110,17 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
         // Said below.
       }
       if (!body || typeof body !== "object") return send(400, { error: "An answer to a form is JSON, { values }, at most 64 KB of them.", refused: true, reason: "invalid" });
+      // Said as `/graview/ops` says it: milliseconds in the body, seconds in the header.
+      const tooSoon = (ms: number) => send(429, { error: "Too many answers at once. Try again in a moment.", busy: true, retryAfter: Math.max(0, Math.ceil(ms)) }, { "retry-after": String(Math.max(0, Math.ceil(ms / 1_000))) });
       const takes = Object.hasOwn(app.forms ?? {}, name) && (await takesForm(name, asker, request));
-      if (typeof takes === "object" && takes !== null) return send(429, { error: "Too many answers at once. Try again in a moment.", retryAfter: takes.retryAfter, reason: "rate-limited" });
+      if (typeof takes === "object" && takes !== null) return tooSoon(takes.retryAfter * 1_000);
       if (takes !== true) return send(404, { error: "This form is not open here.", refused: true, reason: "missing" });
       const call = visitorFormCall(app, name, body.values, store.allMutations() as never);
       if (!call.ok) return send(400, { error: call.sentence, refused: true, reason: "invalid" });
+      const wait = tooMany(asker);
+      if (wait !== undefined) return tooSoon(wait);
       const visitor = formVisitor(app, name, `form:${crypto.randomUUID()}`);
+      senders.set(visitor, asker);
       const answer = await serving.protocol.post(JSON.stringify({ calls: [call.call], ...(typeof body.via === "string" ? { via: body.via } : {}) }), { seat: visitor, via: await viaFor(request, visitor, "web") });
       if (answer.landed) heldBackDurable();
       return answer.status === 200 ? send(200, formReceived(call.form)) : answered(answer);

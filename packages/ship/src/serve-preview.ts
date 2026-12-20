@@ -15,7 +15,7 @@ import { VIEWS_PATH } from "./remote-views.js";
 import { drawnFrameViews, FRAME_VIEW_HEADERS, FRAME_VIEWS_PAGE_POLICY, followRemovals, type FrameViewDoor, type KeptFrameView } from "./frame-views.js";
 import { hostApi } from "./host-api.js";
 import { fileViews } from "./file-views.js";
-import { serveStore, type ServedStore } from "./serve.js";
+import { serveStore, viewClaimed, type ServedStore } from "./serve.js";
 import { SERVE_KEY } from "./seat-headers.js";
 
 /** Where the store answers a seat its state. */
@@ -445,6 +445,7 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
     trustSeatHeaders: true,
     // A form a view opens or sends is taken as its own page's is.
     forms: true,
+    viaClaimed: viewClaimed,
     // And only its own page: a page on another site, or one rebinding its own name to this machine, may not sit in that seat.
     ownOrigin: true,
     where: options.where ?? "memory (gone when the preview stops)",

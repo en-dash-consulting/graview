@@ -4,6 +4,7 @@ import type { GuestPictureLimits } from "./pictures.js";
 import type { Arrival, Destination } from "./links.js";
 import type { Mine } from "./mine.js";
 import type { ComputedOn } from "./manifest.js";
+import { isPlain, MOST_ACT, plainCopy } from "./plain.js";
 import { beingAsked } from "./asked.js";
 import { sightIsTotal } from "./total.js";
 import { unseenOf } from "./unseen.js";
@@ -858,13 +859,15 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
     }
   };
 
-  const act = (id: string | number, name: unknown, args: unknown) => {
+  const act = (id: string | number, name: unknown, sent: unknown) => {
     /* Several of one act, as one change: a list of 1 to 100 argument objects (FR-193). */
-    const several = Array.isArray(args);
-    if (typeof name !== "string" || (several ? args.length === 0 || args.length > 100 || !args.every(isRecord) : !isRecord(args))) {
+    const several = Array.isArray(sent);
+    const copy = typeof name === "string" && (several ? sent.length > 0 && sent.length <= 100 && sent.every(isPlain) : isPlain(sent)) ? plainCopy(sent, MOST_ACT) : undefined;
+    if (typeof name !== "string" || !copy || (several && !(copy.value as unknown[]).every(isPlain))) {
       stats.refused += 1;
-      return options.send({ type: "answer", id, ok: false, reason: "malformed", message: "An act is asked for by name, with its arguments as an object, or a list of 1 to 100 of them for several as one change." } satisfies GuestAnswer);
+      return options.send({ type: "answer", id, ok: false, reason: "malformed", message: "An act is asked for by name, with its arguments as an object of plain values, or a list of 1 to 100 of them for several as one change, and no more of them than a record holds." } satisfies GuestAnswer);
     }
+    const args = copy.value;
     const asked = (several ? (args as Record<string, unknown>[]) : [args as Record<string, unknown>]).map((one) => ({ name, args: one }));
     const tell = (outcome: Outcome) => options.send(outcome.ok ? ({ type: "answer", id, ok: true, intent: outcome.intent } satisfies GuestAnswer) : ({ type: "answer", id, ok: false, reason: outcome.reason, message: outcome.message } satisfies GuestAnswer));
     if (options.judgeAct || sightIsTotal(options.store, [...kindsHanded])) return tell(runAll(asked, options.judgeAct));

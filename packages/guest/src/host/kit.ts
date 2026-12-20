@@ -1,4 +1,5 @@
 import { GUEST_KIT, KIT_HOST_ATTRIBUTES, KIT_HOST_EVENTS, KIT_HOST_TAGS, KIT_LINK_TARGETS, KIT_MAX_TEXT, type Kit, type KitComponent, type KitProperty } from "../kit.js";
+import { isPlain } from "./plain.js";
 
 /*
  * THE HOST'S HALF OF THE KIT (FR-68, FR-69): Remote DOM mutation records
@@ -106,6 +107,11 @@ interface Drawn {
 
 const own = (object: object, key: string) => Object.prototype.hasOwnProperty.call(object, key);
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+/** The most children and names one batch may bring. */
+const MOST_VISITS = 100_000;
+const STOPPED = {};
+/** A word the view sent: a list or an object is none. */
+const said = (value: unknown): string => (typeof value === "string" ? value : typeof value === "number" || typeof value === "boolean" ? String(value) : "");
 
 /** The host attribute a property is drawn as. */
 export function hostAttribute(name: string, property: KitProperty): string {
@@ -171,6 +177,7 @@ function sound(component: KitComponent): boolean {
 export function createKitRenderer(into: HTMLElement, options: KitRendererOptions): KitRenderer {
   const kit: Kit = options.kit ?? GUEST_KIT;
   const maxNodes = options.maxNodes ?? 2_000;
+  const maxVisits = Math.max(MOST_VISITS, maxNodes * 16);
   const document = into.ownerDocument;
   const refused: KitRefusal[] = [];
   const byId = new Map<string, Drawn>();
@@ -250,7 +257,22 @@ export function createKitRenderer(into: HTMLElement, options: KitRendererOptions
     for (const child of drawn.children) forget(child);
   };
 
+  /* Every child and every name a batch brings is counted. */
+  let visits = 0;
+  let asks: (() => boolean) | undefined;
+  const visit = () => {
+    visits += 1;
+    if (visits > maxVisits || (visits % 32 === 0 && asks?.())) throw STOPPED;
+  };
+  const entries = (of: unknown): [string, unknown][] => {
+    if (!isPlain(of)) return [];
+    const all = Object.keys(of);
+    for (let at = 0; at < all.length; at += 1) visit();
+    return all.map((key) => [key, of[key]]);
+  };
+
   const build = (raw: unknown, parent: Drawn): Drawn => {
+    visit();
     if (!isRecord(raw) || typeof raw["id"] !== "string" || byId.has(raw["id"])) {
       refuse({ reason: "record" });
       return placeholder();
@@ -271,7 +293,7 @@ export function createKitRenderer(into: HTMLElement, options: KitRendererOptions
         refuse({ reason: "child", element: parent.name! });
         return placeholder();
       }
-      const drawn: Drawn = { dom: document.createTextNode(String(raw["data"] ?? "").slice(0, KIT_MAX_TEXT)), children: [], text: true, listeners: new Map(), id };
+      const drawn: Drawn = { dom: document.createTextNode(said(raw["data"]).slice(0, KIT_MAX_TEXT)), children: [], text: true, listeners: new Map(), id };
       byId.set(id, drawn);
       size += 1;
       return drawn;
@@ -280,7 +302,7 @@ export function createKitRenderer(into: HTMLElement, options: KitRendererOptions
       refuse({ reason: "record" });
       return placeholder();
     }
-    const name = String(raw["element"]);
+    const name = said(raw["element"]);
     if (!own(kit, name) || !sound(kit[name]!)) {
       refuse({ reason: "element", element: name });
       return placeholder();
@@ -302,9 +324,9 @@ export function createKitRenderer(into: HTMLElement, options: KitRendererOptions
     const drawn: Drawn = { dom: element, name, component, children: [], listeners: new Map(), id };
     byId.set(id, drawn);
     size += 1;
-    if (isRecord(raw["properties"])) for (const [key, value] of Object.entries(raw["properties"])) setProperty(drawn, key, value);
-    if (isRecord(raw["attributes"])) for (const key of Object.keys(raw["attributes"])) refuse({ reason: "attribute", element: name, name: key });
-    if (isRecord(raw["eventListeners"])) for (const [key, value] of Object.entries(raw["eventListeners"])) setListener(drawn, key, value);
+    for (const [key, value] of entries(raw["properties"])) setProperty(drawn, key, value);
+    for (const [key] of entries(raw["attributes"])) refuse({ reason: "attribute", element: name, name: key });
+    for (const [key, value] of entries(raw["eventListeners"])) setListener(drawn, key, value);
     if (Array.isArray(raw["children"])) {
       for (const child of raw["children"]) {
         const built = build(child, drawn);
@@ -341,11 +363,11 @@ export function createKitRenderer(into: HTMLElement, options: KitRendererOptions
       }
       case UPDATE_TEXT:
         if (!target.text) return refuse({ reason: "record" });
-        (target.dom as Text).data = String(record[2] ?? "").slice(0, KIT_MAX_TEXT);
+        (target.dom as Text).data = said(record[2]).slice(0, KIT_MAX_TEXT);
         return;
       case UPDATE_PROPERTY: {
         if (target === root || target.text) return refuse({ reason: "record" });
-        const name = String(record[2]);
+        const name = said(record[2]);
         const kind = record[4] ?? PROPERTY;
         if (kind === PROPERTY) return setProperty(target, name, record[3]);
         if (kind === EVENT_LISTENER) return setListener(target, name, record[3]);
@@ -363,12 +385,19 @@ export function createKitRenderer(into: HTMLElement, options: KitRendererOptions
         refuse({ reason: "record" });
         return true;
       }
-      for (let index = 0; index < records.length; index += 1) {
-        /* Asked every 32 records: often enough that no batch holds the page past its budget by much. */
-        if (spent && index % 32 === 0 && spent()) return false;
-        one(records[index]);
+      visits = 0;
+      asks = spent;
+      try {
+        for (let index = 0; index < records.length; index += 1) {
+          /* Asked every 32 records: often enough that no batch holds the page past its budget by much. */
+          if (spent && index % 32 === 0 && spent()) return false;
+          one(records[index]);
+        }
+        return true;
+      } catch (error) {
+        if (error !== STOPPED) throw error;
+        return false;
       }
-      return true;
     },
     get refused() {
       return refused;

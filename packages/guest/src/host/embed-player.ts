@@ -346,6 +346,8 @@ export function createEmbedPlayers(window: Window & typeof globalThis, options: 
         const nowhere = document.activeElement === null || document.activeElement === document.body;
         const had = shadow.activeElement === frameOf || (keyboard && nowhere);
         frameOf.remove();
+        /* Heard by a frame view that judges whether a press was its own (frame-press.ts): what was pressed here is gone. */
+        window.dispatchEvent(new window.Event("graview:frame-gone"));
         player = undefined;
         auto = false;
         speaking = false;

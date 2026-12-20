@@ -1,10 +1,11 @@
 import "@graview/core"; // A door: tied to what the page drew first (TIED DOORS, packages/primitives/src/frame.ts).
-import type { HostForms, AnySchema, Operation, VisitorFormAnswer } from "@graview/core";
+import type { HostForms, AnySchema, Author, Operation, VisitorFormAnswer } from "@graview/core";
 import type { GuestAskRefusal, GuestFileHanded, GuestFormSent, GuestNotDone, GuestOpened } from "../protocol.js";
 import type { SaidFirst } from "./confirm-act.js";
 import type { Pressed } from "./frame-press.js";
 import { fieldOf, keptFile, NO_SUCH_RECORD, NOT_KEPT, opensWhat, readsFile } from "./opens.js";
 import { fileFieldKind, storedFilesOf } from "./marks.js";
+import { isPlain, plainCopy } from "./plain.js";
 import type { ConfirmAnswer, GuestAskLimits } from "./session.js";
 
 /*
@@ -24,6 +25,8 @@ import type { ConfirmAnswer, GuestAskLimits } from "./session.js";
 /** The most a visitor form's values may come to, as JSON. */
 const MOST_VALUES = 64_000;
 const MOST_FIELDS = 200;
+/** What a file that could not be read counts as, of a minute's bytes, at the least. */
+const LEAST_UNREAD = 100_000;
 /** The most files a frame may be waiting for at once. */
 const MOST_WAITING = 50;
 
@@ -53,6 +56,10 @@ export interface GuestAsksOptions {
   readonly confirm: (said: SaidFirst, signal: AbortSignal, pressed: boolean) => Promise<ConfirmAnswer>;
   /** Whether an answer sent from the view is shown to the person first: a member, where what the view is handed is not what every member reads. */
   readonly showsForm: () => boolean;
+  /** Who is looking: unsaid, every address is shown before it is opened. */
+  readonly viewer?: Author;
+  /** The record of the people kind a seat is bound to: a served log may say the person where the viewer is known by the seat. */
+  readonly personOf?: (seat: string) => string | undefined;
   /** What was written here, oldest first. */
   readonly log?: () => readonly Operation[];
   /** One of the frame's allowance of acts. */
@@ -68,10 +75,18 @@ const short = (text: string, most = 80) => (text.length > most ? `${text.slice(0
 const isIndex = (value: unknown): value is number | undefined => value === undefined || (Number.isInteger(value) && (value as number) >= 0 && (value as number) < 10_000);
 const isName = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= 200;
 
+/** Whether an author is known to be a person, and neither the viewer nor anyone who acts for them or whom they act for. */
+function isAnother(author: Author, viewer: Author | undefined, personOf: (seat: string) => string | undefined = () => undefined): boolean {
+  const names = (one: Author) => [one.id, one.profile && `${one.id}~${one.profile.id}`].flatMap((id) => (id ? [id, personOf(id) ?? id] : []));
+  const all = (one: Author | undefined): Author[] => (one ? [one, ...all(one.onBehalfOf)] : []);
+  const [theirs, ours] = [all(author), all(viewer)];
+  const person = theirs.at(-1)!;
+  return ours.length > 0 && !author.automated && (person.kind === "human" || person.kind === "visitor") && [...theirs, ...ours].every((one) => Boolean(one.id) && one.id !== "someone") && !theirs.flatMap(names).some((one) => ours.flatMap(names).includes(one));
+}
+
 export function createGuestAsks(options: GuestAsksOptions): (ask: FrameAsk, by: AskedBy) => Promise<Answered> {
   const { window } = options;
   const now = options.now ?? Date.now;
-  const mounted = now();
   const perFile = options.limits?.fileBytes ?? 10_000_000;
   const perMinute = options.limits?.filesBytes ?? 40_000_000;
 
@@ -131,16 +146,26 @@ export function createGuestAsks(options: GuestAsksOptions): (ask: FrameAsk, by: 
     return true;
   };
   /*
-   * WHOSE ADDRESS IT IS. One a view wrote, or that was written while this
-   * one stood here, is shown before it is opened: the press says the
-   * person wants a link, not that they know where it goes.
+   * WHOSE ADDRESS IT IS. It is shown before it is opened unless the log
+   * proves that somebody other than the viewer wrote it, as it now stands
+   * and through no view: the press says the person wants a link, not that
+   * they know where it goes, and what a view has written in the viewer's
+   * name is the viewer's to the log. Read by what each change says, never
+   * by when: two machines' clocks do not agree.
    */
-  const latelyWritten = (record: string, field: string): boolean => {
+  const anothersWord = (record: string, field: string, value: unknown): boolean => {
     const log = options.log?.() ?? [];
     for (let at = log.length - 1; at >= 0; at -= 1) {
       const op = log[at]!;
-      const wrote = op.primitives.some((one) => (one.op === "add-node" ? one.node.id === record && field in one.node : one.op === "patch-node" ? one.id === record && field in one.after : one.op === "splice-text" && one.id === record && one.field === field));
-      if (wrote) return (op.via?.startsWith("view:") ?? false) || !(Date.parse(op.at) < mounted);
+      for (let nth = op.primitives.length - 1; nth >= 0; nth -= 1) {
+        const one = op.primitives[nth]!;
+        if (one.op === "splice-text" ? one.id === record && one.field === field : one.op === "remove-node" && one.node.id === record) return false;
+        const wrote = one.op === "add-node" && one.node.id === record ? (one.node as Readonly<Record<string, unknown>>) : one.op === "patch-node" && one.id === record ? one.after : undefined;
+        if (!wrote || !Object.hasOwn(wrote, field)) continue;
+        /* Saved again as it stood: the word is still whoever wrote it before. */
+        if (one.op === "patch-node" && one.before[field] === wrote[field]) continue;
+        return typeof value === "string" && wrote[field] === value && op.undoes === undefined && !op.via?.startsWith("view:") && isAnother(op.author, options.viewer, options.personOf);
+      }
     }
     return false;
   };
@@ -171,7 +196,7 @@ export function createGuestAsks(options: GuestAsksOptions): (ask: FrameAsk, by: 
       return opened(at, { title: "Open this file", values: [{ label: "File", value: short(what.file.name, 300) }], confirm: "Open" }, by);
     }
     const noun = { url: "link", email: "email", phone: "call" }[what.as];
-    return opened(what.address, { title: what.as === "phone" ? "Start this call" : what.as === "email" ? "Write to this address" : "Open this link", values: [{ label: noun === "link" ? "Address" : noun === "call" ? "Number" : "Email", value: what.address.replace(/^(mailto|tel):/, "") }], confirm: what.as === "phone" ? "Call" : what.as === "email" ? "Write" : "Open" }, by, latelyWritten(record, field));
+    return opened(what.address, { title: what.as === "phone" ? "Start this call" : what.as === "email" ? "Write to this address" : "Open this link", values: [{ label: noun === "link" ? "Address" : noun === "call" ? "Number" : "Email", value: what.address.replace(/^(mailto|tel):/, "") }], confirm: what.as === "phone" ? "Call" : what.as === "email" ? "Write" : "Open" }, by, !anothersWord(record, field, by.record(record)?.[field]));
   };
 
   /** The form by its name, where the manifest names it and the app declares it. */
@@ -243,6 +268,12 @@ export function createGuestAsks(options: GuestAsksOptions): (ask: FrameAsk, by: 
     if (!isName(record) || !isName(field) || !isIndex(index)) return Promise.resolve(no("malformed", "A file is asked for by a record's id and the name of its field."));
     if (waiting >= MOST_WAITING) return Promise.resolve(no("rate-limited", `The view is waiting for ${MOST_WAITING} files already.`));
     waiting += 1;
+    /* One that could not be read was asked of the server all the same, and counts. */
+    let weighs = 0;
+    const unread = () => {
+      if (weighs > 0) spent.push({ at: now(), bytes: Math.max(weighs, LEAST_UNREAD) });
+      return no("failed", "The file could not be read.");
+    };
     const mine = turn.then(async (): Promise<GuestFileHanded> => {
       try {
         if (by.signal.aborted) return no("refused", GONE);
@@ -262,15 +293,16 @@ export function createGuestAsks(options: GuestAsksOptions): (ask: FrameAsk, by: 
         const at = hostFile(value.href);
         if (at === undefined) return no("failed", "This page does not serve that file.");
         const most = Math.min(perFile, left());
+        weighs = Math.max(value.bytes, 1);
         const read = await bytesOf(window, at, most, by.signal);
         if (by.signal.aborted) return no("refused", GONE);
         if (read === "over") spent.push({ at: now(), bytes: most });
         if (read === "over") return most < perFile ? enough() : tooLarge();
-        if (read === undefined) return no("failed", "The file could not be read.");
+        if (read === undefined) return unread();
         spent.push({ at: now(), bytes: read.byteLength });
         return { ok: true, name: value.name, type: value.type, data: read };
       } catch {
-        return no("failed", "The file could not be read.");
+        return by.signal.aborted ? no("refused", GONE) : unread();
       } finally {
         waiting -= 1;
       }
@@ -288,32 +320,11 @@ export function createGuestAsks(options: GuestAsksOptions): (ask: FrameAsk, by: 
   };
 }
 
-/** A form's values as plain data, or undefined where they are none, or too much: what crossed the port may hold anything that can be cloned. */
+/** A form's values as plain data, or undefined where they are none, or too much. */
 export function plainValues(values: unknown): Readonly<Record<string, unknown>> | undefined {
-  if (typeof values !== "object" || values === null || Array.isArray(values) || Object.keys(values).length > MOST_FIELDS) return undefined;
-  /* Measured before it is written out: what crossed the port may hold one thing a million times over. */
-  let left = MOST_VALUES;
-  const fits = (value: unknown, depth: number): boolean => {
-    left -= typeof value === "string" ? value.length + 1 : 1;
-    if (left < 0 || depth > 20) return false;
-    if (typeof value !== "object" || value === null) return true;
-    if (Array.isArray(value)) {
-      if (value.length > left) return false;
-      for (const one of value) if (!fits(one, depth + 1)) return false;
-      return true;
-    }
-    for (const key in value) if ((left -= key.length) < 0 || !fits((value as Record<string, unknown>)[key], depth + 1)) return false;
-    return true;
-  };
-  if (!fits(values, 0)) return undefined;
-  try {
-    const said = JSON.stringify(values);
-    if (said.length > MOST_VALUES) return undefined;
-    const read = JSON.parse(said) as unknown;
-    return typeof read === "object" && read !== null && !Array.isArray(read) ? (read as Record<string, unknown>) : undefined;
-  } catch {
-    return undefined;
-  }
+  if (!isPlain(values) || Object.keys(values).length > MOST_FIELDS) return undefined;
+  const copy = plainCopy(values, { values: MOST_VALUES, text: MOST_VALUES });
+  return copy && JSON.stringify(copy.value).length <= MOST_VALUES ? (copy.value as Record<string, unknown>) : undefined;
 }
 
 /** A file's bytes, read no further than `most`: "over" where there are more. */

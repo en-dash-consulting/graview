@@ -77,7 +77,8 @@ in a new tab, no opener, no referrer, marked ↗. An address you build,
 carry what it reads out.
 
 A page of your own in a frame draws no link out: it calls `guest.open({
-record, field })` from a press, and the host opens what the record holds
+record, field })` from a press, and the host opens what the record holds,
+showing the person an address first unless another person wrote it
 (`graview-embed`, its frame-view example).
 
 ## A card that opens

@@ -44,6 +44,20 @@ document.getElementById("send").onclick = () => keep("send", guest.submitForm("c
 document.getElementById("twice").onclick = () => { keep("first", guest.open({ record: "stall:pies", field: "site" })); keep("second", guest.open({ record: "stall:pies", field: "site" })); };
 </script></body></html>`;
 
+/* A page that takes the keyboard and asks by itself, as soon as it is drawn. */
+const COMES = (client) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>The fair</title></head><body><button id="send">I am coming</button>
+${inlined(client)}
+<script>
+window.__seen = []; window.__answers = {};
+const guest = GraviewGuest.connect();
+guest.subscribe((props) => {
+  window.__seen.push(props);
+  if (window.__seen.length > 1) return;
+  window.focus(); document.getElementById("send").focus();
+  guest.submitForm("coming", { label: "Nobody", people: 1 }).then((answer) => { window.__answers.send = answer; return guest.open({ record: "stall:pies", field: "prices" }); }).then((answer) => { window.__answers.prices = answer; });
+});
+</script></body></html>`;
+
 /* As tall as the window: a page as anybody writes one, with a bar that pins. */
 const FITS = (client) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>The fair</title>
 <style>html, body { margin: 0 } #bar { position: sticky; top: 0; height: 40px; background: #ddd } .stall { height: 600px }</style></head><body>
@@ -72,7 +86,7 @@ import { Store } from "@graview/core";
 import { registerFrameView } from "@graview/guest/host";
 import { registerWorkerView } from "@graview/guest/host/views";
 import { remoteForms } from "@graview/ship/browser";
-import { fairApp, fairSeed, passerBy } from ${fair};
+import { committee, fairApp, fairSeed, passerBy } from ${fair};
 const mode = new URLSearchParams(location.search).get("mode");
 const el = document.getElementById("app");
 /* Mail and calls are the person's own apps': the press is kept here, and no app started. */
@@ -86,9 +100,12 @@ if (mode === "form") {
 } else {
   const reads = { kinds: ["stall"] };
   const front = { name: "front", title: "The fair", attach: "home", cardinality: "many", bleed: "full", reads, files: ["stall.prices"], forms: ["coming"] };
-  window.__handle = mount(el, {
+  const store = new Store({ schema: fairApp.schema, mutations: fairApp.mutations, policy: fairApp.policy, snapshot: structuredClone(fairSeed) });
+  /* Where the stall's page is, in the log as one of the committee's word. */
+  for (const site of ["https://pies.example/before", "https://pies.example/menu"]) store.apply({ name: "edit-stall", args: { id: "stall:pies", site } }, { author: committee });
+  const draw = () => { window.__handle = mount(el, {
     app: fairApp,
-    seed: structuredClone(fairSeed),
+    store,
     principal: passerBy,
     face: "pages",
     scheme: "light",
@@ -100,11 +117,19 @@ if (mode === "form") {
     forms: remoteForms({ url: location.origin, headers: { "x-graview-kind": "visitor", "x-graview-seat": "visitor", "x-graview-roles": "visitor" }, href: (form) => "/forms/" + form }),
     views: (schema, registry) => {
       if (mode === "worker") registerWorkerView(registry, { worker: { source: ${JSON.stringify(WORKER)} }, manifest: { name: "front", title: "The fair", attach: "home", cardinality: "many", reads, forms: ["coming"] } });
-      else registerFrameView(registry, { url: ${JSON.stringify(GUEST)} + (mode === "fits" ? "/fits.html" : "/tall.html"), limits: { maxHeight: 20000 }, manifest: mode === "fits" ? { ...front, height: "window" } : front });
+      else registerFrameView(registry, { url: ${JSON.stringify(GUEST)} + (mode === "fits" ? "/fits.html" : mode === "comes" ? "/comes.html" : "/tall.html"), limits: { maxHeight: 20000 }, manifest: mode === "fits" ? { ...front, height: "window" } : front });
       return registry;
     },
-  });
-  window.__handle.drawn().then(() => { window.__ready = true; });
+  }); };
+  if (mode === "comes") {
+    const link = Object.assign(document.createElement("button"), { id: "go", textContent: "The fair" });
+    link.onclick = () => { link.remove(); draw(); };
+    el.append(link);
+    window.__ready = true;
+  } else {
+    draw();
+    window.__handle.drawn().then(() => { window.__ready = true; });
+  }
 }
 `,
       resolveDir: resolve(repoRoot, "packages/embed"),
@@ -158,7 +183,7 @@ export const serve = () => createStoreHandler({ app: fairApp, adapter: createMem
       }
     }).listen(HOST_PORT, "127.0.0.1"),
     createServer((request, response) => {
-      const body = { "/tall.html": TALL(client), "/fits.html": FITS(client) }[request.url ?? ""];
+      const body = { "/tall.html": TALL(client), "/fits.html": FITS(client), "/comes.html": COMES(client) }[request.url ?? ""];
       response.writeHead(body ? 200 : 404, { "content-type": "text/html", "content-security-policy": VIEW_POLICY });
       response.end(body ?? "");
     }).listen(GUEST_PORT, "localhost"),
@@ -295,9 +320,12 @@ export const serve = () => createStoreHandler({ app: fairApp, adapter: createMem
       const asked = await agree(name);
       return { asked, answer: await answer(name) };
     };
+    await rested();
     const site = await press("site");
     const opened = await until(async () => tabs.find((one) => one.url().startsWith("https://pies.example/")));
     claim("a press opens the link a record holds in a tab of its own, with no opener and no referrer", site.answer?.ok === true && opened?.url() === "https://pies.example/menu" && (await opened.evaluate(() => window.opener === null && document.referrer === "").catch(() => false)) && visited.every((one) => one.referer === null), { site, tabs: tabs.map((one) => one.url()), visited });
+    /* WebKit counts a window as acted in otherwise, so there the person is asked all the same. */
+    claim("an address somebody else wrote opens from the press alone", engine === "webkit" || site.asked === false, site);
     await tab.bringToFront();
     for (const one of tabs.splice(0)) await one.close();
     await rested();
@@ -306,6 +334,7 @@ export const serve = () => createStoreHandler({ app: fairApp, adapter: createMem
     const phone = await press("phone");
     const went = await tab.evaluate(() => window.__went);
     claim("a press writes to the email and calls the phone a record holds, from the page and leaving no tab behind", email.answer?.ok && phone.answer?.ok && JSON.stringify(went) === JSON.stringify(["mailto:hello@pies.example", "tel:+442079460958"]) && tabs.length === 0, { email, phone, went, tabs: tabs.map((one) => one.url()) });
+    claim("an address nobody is known to have written is shown to the person before it is opened", email.asked && phone.asked, { email, phone });
     await rested();
     const prices = await press("prices");
     const sheet = tabs.length > 0 || (await until(async () => tabs.length > 0));
@@ -343,7 +372,14 @@ export const serve = () => createStoreHandler({ app: fairApp, adapter: createMem
     if (put === "asked") await tab.keyboard.press("Escape");
     const lent = await borrowed;
     claim("a press in another frame on the page opens nothing for this one: the person is asked, or it is refused", lent.ok === false && ["no-press", "declined"].includes(lent.reason) && tabs.length === 0, { put, lent, tabs: tabs.map((one) => one.url()) });
+    await rested();
+    await tab.frameLocator("#other").locator("button").click();
     await tab.evaluate(() => document.getElementById("other").remove());
+    const left = frame.evaluate(() => { window.focus(); document.getElementById("prices").focus(); return window.__guest.open({ record: "stall:pies", field: "prices" }); });
+    const about = await until(() => Promise.race([left.then(() => "answered"), tab.locator(`${DIALOG}[open]`).count().then((count) => (count > 0 ? "asked" : undefined))]));
+    if (about === "asked") await tab.keyboard.press("Escape");
+    const after0 = await left;
+    claim("a view acts only from a press in it, whatever else was on the page", after0.ok === false && ["no-press", "declined", "refused"].includes(after0.reason) && tabs.length === 0, { about, after: after0, tabs: tabs.map((one) => one.url()) });
 
     // ── the app's form, sent from inside the view ──
     await rested();
@@ -361,6 +397,19 @@ export const serve = () => createStoreHandler({ app: fairApp, adapter: createMem
     const fromFrame = last();
     const wire = JSON.stringify(await frame.evaluate(() => [window.__seen, window.__answers]));
     claim("the frame was handed nothing of anybody's answer, its own included", !/Omar Haddad|coming:|form:/.test(wire), wire.slice(0, 600));
+
+    // a view the person has only just come to, by a press of the page's
+    await open("comes");
+    const held = answers().length;
+    await tab.click("#go");
+    frame = await guest("comes");
+    for (const name of ["send", "prices"]) {
+      const put = await until(async () => (await frame.evaluate((key) => window.__answers[key] !== undefined, name)) || ((await tab.locator(`${DIALOG}[open]`).count()) > 0 ? "asked" : undefined));
+      if (put === "asked") await tab.keyboard.press("Escape");
+      await answer(name);
+    }
+    const came = await frame.evaluate(() => window.__answers);
+    claim("a view acts only from a press in it, however the person came to it", came.send?.ok === false && came.prices?.ok === false && tabs.length === 0 && answers().length === held, { came, tabs: tabs.map((one) => one.url()) });
 
     // the worker view's data-form
     await open("worker");

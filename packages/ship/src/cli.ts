@@ -18,7 +18,7 @@ import { LIVE_PATH } from "./live.js";
 import { openStore } from "./open-store.js";
 import { pendingMigrations } from "./migrations.js";
 import { profilePeopleCount } from "./profile-people.js";
-import { serveStore } from "./serve.js";
+import { serveStore, viewClaimed } from "./serve.js";
 import { SERVE_KEY } from "./seat-headers.js";
 import type { GraphSnapshot } from "./snapshot.js";
 import { sayStep } from "./steps.js";
@@ -410,9 +410,10 @@ export async function serve(argv: readonly string[], given: ServeWith = {}): Pro
     // Notify me: kept beside the store, and each match said here, where a host would deliver it.
     subscriptions: fileSubscriptions(subscriptionsFileOf(backend, app.name)),
     views,
-    // What people could not do, kept beside the store for ninety days, or not at all.
     // A visitor's answer sent from inside a view is taken as its form's page's is.
     forms: true,
+    viaClaimed: viewClaimed,
+    // What people could not do, kept beside the store for ninety days, or not at all.
     friction: argv.includes("--no-friction") ? false : fileFriction(frictionFileOf(backend, app.name)),
     // What people told Graview, kept beside the store for a year, or not at all.
     told: argv.includes("--no-told") ? false : fileTold(toldFileOf(backend, app.name)),
