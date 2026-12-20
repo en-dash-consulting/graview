@@ -2,7 +2,7 @@ import type { ViewProblem, ViewProblemSaid } from "./problems.js";
 import { imageRefusedWords } from "./open-judge.js";
 import { keepClicked } from "./clicked.js";
 import { guestPlacesOf } from "./links-words.js";
-import { listSeenBy, type AnySchema, type AppVideo, type FileValue, type HostFiles, type LinkedReader, type PagesArrangement, type Principal, type ViewItem, type SignIn, type Store, type ViewerState } from "@graview/core";
+import { listSeenBy, type AnySchema, type AppVideo, type FileValue, type HostFiles, type HostForms, type LinkedReader, type PagesArrangement, type Principal, type ViewItem, type SignIn, type Store, type ViewerState } from "@graview/core";
 import { readsOnlyUnseen, unseenOf, viewKinds } from "./unseen.js";
 import { beingAsked } from "./asked.js";
 import { confirmsWith } from "./confirming.js";
@@ -11,7 +11,7 @@ import { storedFilesOf } from "./marks.js";
 import { retryingImport } from "@graview/core/retry";
 import type { GuestDeck, GuestDomEvent, GuestPlace, GuestProps, GuestTheme } from "../protocol.js";
 import { hereRefusal, SEAT_PLACE } from "../here.js";
-import { keepsApart, keptUnder, sightIsTotal, kindsRead } from "./total.js";
+import { keepsApart, keptUnder, sightIsTotal, signedOut, kindsRead } from "./total.js";
 import { PART_SHARE } from "../part.js";
 import { createViewRecords } from "./view-records.js";
 import { checkManifest, checkProposedManifest, edgesReadWithoutTheirKindsProblems, readsComputed, workerViewProps, type ComputedOn, type WorkerViewManifest } from "./manifest.js";
@@ -33,6 +33,8 @@ import type { GuestMedia } from "./media.js";
 import type { GuestDrops } from "./drop.js";
 import type { GuestGestures } from "./gestures.js";
 import type { GuestSections } from "./sections.js";
+import type { FormPresses } from "./form-press.js";
+import { sendsForm } from "./pressable.js";
 import type { RefusalNotes } from "./refused-note.js";
 import { createGuestLogo, readTheme, themeWithBrand, watchTheme, type GuestBrand } from "./theme.js";
 
@@ -65,6 +67,7 @@ const gesturesChunk = retryingImport(() => import("./gestures.js"));
 /* A record's computed values (Roadmap f-computed-in-views), fetched only for a view whose kinds have them, before it starts. */
 const computedChunk = retryingImport(() => import("./computed.js"));
 /* A jump, what is in sight and a record's file (Roadmap f-views-scroll-and-anchors), fetched with the first view that draws one. */
+const formPressChunk = retryingImport(() => import("./form-press.js"));
 const sectionsChunk = retryingImport(() => import("./sections.js"));
 /* Why a press was refused, said beside it (Roadmap f-views-work-end-to-end), fetched with the first refusal no view said itself. */
 const refusedChunk = retryingImport(() => import("./refused-note.js"));
@@ -247,6 +250,8 @@ export interface MountWorkerViewOptions<S extends AnySchema> {
    * and `onProblem` says why. Read at each push (`update`).
    */
   readonly reel?: () => AppVideo | undefined;
+  /** How the page sends the app's visitor forms, for the buttons the view marks `data-form` (HQ feature:f-frame-view-window-open-form-file). Without it, such a press is refused in a sentence. */
+  readonly hostForms?: () => HostForms | undefined;
   readonly limits?: WorkerViewLimits;
   /** The view is not going to be shown, and why: the reason, and a sentence saying it. */
   readonly onFailure?: (reason: WorkerViewFailure, detail?: string) => void;
@@ -490,6 +495,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
 
   const stats: GuestStats = { applied: 0, refused: 0, dropped: 0 };
   const limiter = createGuestLimiter(options.limits);
+  const confirms = confirmsWith(() => region.parentElement ?? element, { store: options.store, principal: options.principal, view: options.manifest.name, title: options.manifest.title ?? options.manifest.name });
   /*
    * THE LIMITS, AS GIVEN: `pushMs` and `drawMs` are the host's base — its
    * own numbers, else the defaults — and are fitted to the device once the
@@ -627,8 +633,12 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
   let notes: RefusalNotes | undefined;
   /* Where the view hears `acted`: a refused press there is its own to say. */
   let actedAt: readonly string[] = [];
+  /* A visitor form a press sends (form-press.ts): what it was waiting on the person for is asked no longer once the view goes or rests. */
+  let formPresses: FormPresses | undefined;
+  let formsStop = new AbortController();
   const stop = () => {
     flushSaves();
+    formsStop.abort();
     flushSaves = () => {};
     letGoOfMine();
     sections?.dispose();
@@ -1292,16 +1302,17 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
      * The view hears what became of an act a press or a save asked for as `acted` on the element bound to it (FR-191);
      * one refused where the view does not listen is said beside the control by the host (Roadmap f-views-work-end-to-end).
      */
-    const acted = (bound: Element, pressed: NonNullable<GuestDomEvent["pressed"]>) => {
+    const acted = (bound: Element, pressed: NonNullable<GuestDomEvent["pressed"]>, form = false) => {
       const target = drawing?.renderer.idOf(bound);
       if (target !== undefined) send({ type: "dom-event", target, event: "acted", pressed });
-      if (pressed.ok) return notes?.clear(bound);
+      if (pressed.ok && !form) return notes?.clear(bound);
       if (hearsActed(bound)) return;
       void refusedChunk().then(
         ({ createRefusalNotes }) => {
           if (failed || !bound.isConnected) return;
           notes ??= createRefusalNotes(shadow);
-          notes.say(bound, pressed.message ?? "That was not applied.");
+          if (pressed.ok) notes.done(bound, pressed.intent ?? "");
+          else notes.say(bound, pressed.message ?? "That was not applied.");
         },
         () => options.onProblem?.(`A press in the view "${manifest.title ?? manifest.name}" was refused: ${pressed.message ?? pressed.reason ?? "not applied"}`, { code: "press-refused" }),
       );
@@ -1325,6 +1336,37 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
         then({ as: press.as, ...outcome });
       });
       return false;
+    };
+    const sendForm = (button: Element, root: Element) => {
+      const form = button.getAttribute("data-form")!;
+      const fields = reader.fields(button, root);
+      const { signal } = formsStop;
+      const told = (pressed: NonNullable<GuestDomEvent["pressed"]>) => {
+        if (failed || signal.aborted) return;
+        tally();
+        acted(button, pressed, true);
+      };
+      notes?.clear(button);
+      void formPressChunk()
+        .then(({ createFormPresses, formValues }) => {
+          formPresses ??= createFormPresses({
+            window,
+            schema: options.store.schema as AnySchema,
+            view: manifest.name,
+            title: manifest.title ?? manifest.name,
+            forms: manifest.forms!,
+            ...(options.hostForms ? { hostForms: options.hostForms } : {}),
+            confirm: (said, signal, pressed) => confirms([], signal, pressed, said),
+            act: limiter.act,
+          });
+          const { values, theirs } = formValues(button, root, fields);
+          /* Where what the view is handed is not what every member reads, a member is shown an answer that holds anything they did not type. */
+          return formPresses.send(form, values, { shown: !theirs && !signedOut(options.principal) && !sightIsTotal(options.store, kindsRead(manifest)), signal });
+        })
+        .then(
+          (answer) => told({ as: form, ...answer }),
+          () => told({ as: form, ok: false, reason: "failed", message: "The form could not be sent. Try again in a moment." }),
+        );
     };
     /* A field saved as the person types (FR-191): judged and applied as a press is. */
     const saver = createSaver({
@@ -1444,6 +1486,13 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
           event.preventDefault();
           if (sections) sections.jump(at, root);
           else void wantSections().then((loaded) => loaded?.jump(at, root));
+        }
+        /* A visitor form's button (`data-form`): the press sends the fields in its scope, and the view hears what became of it as `acted`. */
+        const sends = manifest.forms?.length && event.type === "click" && event.isTrusted && session ? at.closest("[data-form]") : null;
+        if (sends && root.contains(sends) && sendsForm(sends)) {
+          event.preventDefault();
+          event.stopPropagation();
+          return sendForm(sends, root);
         }
         const press = reader.press(event, at, root);
         if (!press || !session) return;
@@ -1579,7 +1628,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
         },
         ...(pictures ? { hand: pictures.hand } : {}),
         /* A press whose values the person is shown first. */
-        confirm: confirmsWith(() => region.parentElement ?? element, { store: options.store, principal: options.principal, view: manifest.name, title: manifest.title ?? manifest.name }),
+        confirm: (calls, signal, pressed) => confirms(calls, signal, pressed),
         judgeAct: (name, args) => {
           const judged = judgeCodeAct(options.store, manifest, name, args, { shown, file: (href) => handed.get(href)?.file ?? fileOnShown(href), dropped: (href) => handed.get(href)?.drop });
           /* A dropped file goes in one act, once (FR-193): what this act spent the host hands to none again. */
@@ -1738,6 +1787,8 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
     };
     letGoOfMedia();
     heldPresses = [];
+    formsStop.abort();
+    formsStop = new AbortController();
     const was = resting;
     session.rest({
       push: false,

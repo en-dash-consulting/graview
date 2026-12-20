@@ -25,12 +25,23 @@ export interface ActCall {
   readonly args: Readonly<Record<string, unknown>>;
 }
 
+/** What is put to the person that is no act of the app's: an address to open, a visitor form to send (HQ feature:f-frame-view-window-open-form-file). */
+export interface SaidFirst {
+  /** What it would do, with no mark at its end: "Open this link". */
+  readonly title: string;
+  readonly values: readonly { readonly label: string; readonly value: string }[];
+  /** The button that does it. */
+  readonly confirm: string;
+}
+
 export interface ConfirmActsOptions<S extends AnySchema> {
   readonly store: Store<S>;
   readonly principal: Principal;
   /** What the view is called. */
   readonly title: string;
   readonly calls: readonly ActCall[];
+  /** In place of `calls`. */
+  readonly said?: SaidFirst;
   /** The view has gone, or what asked has: the dialog goes, answered no. */
   readonly signal: AbortSignal;
 }
@@ -170,7 +181,8 @@ export function confirmActs<S extends AnySchema>(holder: HTMLElement, options: C
     for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
     return element;
   };
-  const said = options.calls.map((call) => actSaid(options.store, options.principal, call));
+  const other = options.said;
+  const said = other ? [{ title: allShown(other.title), values: other.values.map(({ label, value }) => ({ label: allShown(label), value: allShown(value) })) }] : options.calls.map((call) => actSaid(options.store, options.principal, call));
   const one = said.length === 1 ? said[0]! : undefined;
   const id = `graview-confirm-act-${(made += 1)}`;
   const heading = one ? one.title : `Make ${said.length} changes`;
@@ -178,7 +190,7 @@ export function confirmActs<S extends AnySchema>(holder: HTMLElement, options: C
   dialog.setAttribute("role", "alertdialog");
   dialog.setAttribute("aria-labelledby", `${id}-title`);
   dialog.setAttribute("aria-describedby", `${id}-who`);
-  const acts = make("div", undefined, { "data-acts": "", id: `${id}-acts`, role: "group", "aria-label": "What will be written", tabindex: "0" });
+  const acts = make("div", undefined, { "data-acts": "", id: `${id}-acts`, role: "group", "aria-label": other ? other.title : "What will be written", tabindex: "0" });
   for (const [at, act] of said.entries()) {
     if (!one) acts.append(make("h3", `${at + 1}. ${act.title}`));
     const list = make("dl");
@@ -187,7 +199,7 @@ export function confirmActs<S extends AnySchema>(holder: HTMLElement, options: C
     if (act.values.length === 0) acts.lastElementChild!.replaceWith(make("div", "No values: the act alone."));
   }
   const cancel = make("button", "Cancel", { type: "button", "data-cancel": "" });
-  const confirm = make("button", heading, { type: "button", "data-confirm": "", "aria-disabled": "true" });
+  const confirm = make("button", other?.confirm ?? heading, { type: "button", "data-confirm": "", "aria-disabled": "true" });
   const answers = make("div", undefined, { "data-answers": "" });
   const more = make("span", "", { role: "status", "data-more": "" });
   answers.append(more, cancel, confirm);
@@ -195,7 +207,7 @@ export function confirmActs<S extends AnySchema>(holder: HTMLElement, options: C
   if ((acts.textContent ?? "").length <= 600) dialog.setAttribute("aria-describedby", `${id}-who ${id}-acts`);
   dialog.append(
     make("h2", `${heading}?`, { id: `${id}-title` }),
-    make("p", `The view “${allShown(options.title.length > 80 ? `${options.title.slice(0, 79)}…` : options.title)}” asks to make ${one ? "this change" : "these changes"} as you. Check what it writes first.`, { id: `${id}-who` }),
+    make("p", `The view “${allShown(options.title.length > 80 ? `${options.title.slice(0, 79)}…` : options.title)}” asks ${other ? "for this. Check it first." : `to make ${one ? "this change" : "these changes"} as you. Check what it writes first.`}`, { id: `${id}-who` }),
     acts,
     answers,
   );

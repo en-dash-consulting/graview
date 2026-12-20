@@ -26,7 +26,7 @@ export type { MenuViewSection, ViewPlaceDraft, ViewPlaceDrawing, ViewPlaceHandle
 // Whether a panel beside the map lists a district opened from altitude.
 export { BesideTheMap } from "./beside-the-map.js";
 // The host's files (FR-163), where a file field's editor finds them.
-export { HostAssetsContext, HostFilesContext, HostReelContext, HostViewerStateContext, useHostAssets, useHostFiles, useHostReel, useHostViewerState } from "./files.js";
+export { HostAssetsContext, HostFilesContext, HostFormsContext, HostReelContext, HostViewerStateContext, useHostAssets, useHostFiles, useHostForms, useHostReel, useHostViewerState } from "./files.js";
 // What a view drew on a page left, kept for the visit so the page stands at once when it is gone back to.
 export { PageOfItsOwn, useKeptDrawings } from "./kept-drawings.js";
 export type { KeptDrawing, KeptDrawings } from "./kept-drawings.js";

@@ -69,11 +69,13 @@ import { TOLD_PATH, toldDoor } from "./told.js";
 import { memoryTold, type ToldStore } from "@graview/core/told";
 import { SUBSCRIPTIONS_PATH } from "./remote-subscriptions.js";
 import { VIEWS_PATH } from "./remote-views.js";
+import { FORMS_PATH } from "./remote-forms.js";
 import { answerViews, keepsTheApp } from "./views.js";
 import type { GraphSnapshot } from "./snapshot.js";
 import { cursorAt, seqAt } from "./cursor.js";
 // Acting as a persona, loaded before any app is (Graview HQ feature:f-mention-any-marked-kind-and-act-as): a persona kind is given its acts here with no import of the app's own.
 import { loadPersonas } from "@graview/core/rooms";
+import { formReceived, formVisitor, MOST_FORM_BYTES, visitorFormCall } from "@graview/core/forms";
 loadPersonas();
 
 /**
@@ -145,6 +147,7 @@ export const WIRE = [
   { method: "GET", path: TOLD_PATH, says: "what people told Graview (`Telling`, `@graview/core/told`) the asking seat may read: whoever keeps the app every one, anybody else their own and the others' that worked where two people agree, only those about records the seat sees; POST `{ telling }` keeps one, its author the session's (201, 202 for a visitor); PATCH /<id> `{ change }` its outcome, rating and what it should have done (its teller), pinned or excluded (an owner); DELETE /<id> (its teller or an owner, 204); 410 where the host keeps none" },
   { method: "GET", path: FRICTION_PATH, says: "the asking seat's own friction (what it searched for and found nothing, asked and was not answered, pressed and was refused) and the counts across people, never who; POST `{ event }` keeps one, its author the session's, never the body's: 201, 202 for a visitor (never kept), 400 for what is not one of the four, 413 over 2 KB, 429 with `Retry-After` past the rate, 410 where the host keeps none" },
   { method: "GET", path: VIEWS_PATH, says: "the views the asking seat may tidy from the place menu: what is hidden, what was deleted in the last thirty days, and `may`; POST `{ hide | show | remove | restore: name }` for a script view the host keeps, `{ declared: set-view-hidden | set-view-export | remove-view }` for a declared view (set-view-hidden and set-view-export on a kind for its list) where the host writes the declaration; answered with the state after it, 403 with a sentence where the seat may not" },
+  { method: "GET", path: FORMS_PATH, says: "the names and titles of the visitor forms whose answers the host takes from inside a view (`createStoreHandler({ forms })`; none unsaid); POST `/graview/forms/<name>` `{ values }` takes one answer sent from inside a view, by the form's own fields and run as a visitor made for it, never as the asking seat, through the limits a change on `/graview/ops` meets: 200 `{ said, next? }`, what the form's page says and nothing of the record; 400 with a sentence for a field the form does not ask for, 404 for a form there is none of or that is not open, and 409, 429 and 503 as `/graview/ops` answers them" },
   { method: "POST", path: UNIVERSE_PATH, says: "one question of the universe (`@graview/hub/runtime`'s AppQuestion: facts, find, route, may-run, cloud or linked) answered as the asking seat, inside the question's own budget; 410 where the host answers none, 400 with a sentence for a question it cannot read, 403 for the system seat" },
   { method: "GET", path: HOST_DOOR_PATH, says: "the records of each kind the app's host keeps, as the asking seat is served them (`HostWindowPart[]`): read from the host as that seat, judged by the declaration's sight; empty where the host keeps none" },
   { method: "GET", path: LIVE_PATH, says: "the live wire: a WebSocket of hello/welcome, call/undo/ack/refused/conflict/busy, ops and presence, declaration and reload; 426 to a plain request" },
@@ -332,6 +335,16 @@ interface HandlerOptions<S extends AnySchema> {
    * none: the route answers 410, and a client stops sending.
    */
   readonly friction?: FrictionStore | false;
+  /**
+   * WHETHER A VISITOR'S ANSWER IS TAKEN FROM INSIDE A VIEW (HQ
+   * feature:f-frame-view-window-open-form-file) at `POST
+   * /graview/forms/<name>`: `true` for every form the app declares, or the
+   * host's word on each, asked with the form's name and whoever is asking —
+   * a host that opens and closes its forms says so here. Unsaid, none is:
+   * the form's own page takes its answers as it always did. `graview serve`
+   * and `graview preview` take them.
+   */
+  readonly forms?: true | ((form: string, asker: Principal, request: Request) => boolean | Promise<boolean>);
   /** How long friction is kept and read back, in days: 90 unsaid. */
   readonly frictionRetentionDays?: number;
   /**
@@ -865,6 +878,9 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
     (visitorsGo as { unref?: () => void }).unref?.();
   }
 
+  /** Whether a form's answers are taken from inside a view (`HandlerOptions.forms`). */
+  const takesForm = async (form: string, asker: Principal, request: Request): Promise<boolean> => options.forms === true || (typeof options.forms === "function" && (await options.forms(form, asker, request)) === true);
+
   async function route(request: Request): Promise<Response> {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     const url = new URL(request.url, "http://localhost");
@@ -1032,6 +1048,42 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
     if (options.hostApi && url.pathname.startsWith("/api/")) {
       const answer = await options.hostApi.answer(request, seat, hostContext());
       if (answer) return answer;
+    }
+
+    /*
+     * A VISITOR'S ANSWER FROM INSIDE A VIEW (HQ
+     * feature:f-frame-view-window-open-form-file): the form's own page posts
+     * its act as the visitor it was minted; a view has no such visitor, so
+     * one is minted here, and the act goes the same way.
+     */
+    if (url.pathname === FORMS_PATH && request.method === "GET") {
+      const asker = await seat();
+      const taken: { name: string; title: string }[] = [];
+      for (const [name, form] of Object.entries(app.forms ?? {})) if (await takesForm(name, asker, request)) taken.push({ name, title: form.title ?? name });
+      return send(200, { forms: taken });
+    }
+    if (url.pathname.startsWith(`${FORMS_PATH}/`)) {
+      if (request.method !== "POST") return send(405, { error: "An answer to a form is POSTed, as JSON: { values }.", reason: "invalid" });
+      // Whoever may ask anything here may answer a form; a seat that only looks sends nothing.
+      const asker = await seat();
+      if (isBounded(asker)) return send(403, { error: "This seat only looks: it sends no form.", refused: true, reason: "forbidden" });
+      const text = await request.text();
+      let name = "";
+      let body: { readonly values?: unknown; readonly via?: unknown } | null | undefined;
+      try {
+        name = decodeURIComponent(url.pathname.slice(FORMS_PATH.length + 1));
+        body = text.length > MOST_FORM_BYTES * 2 ? undefined : (JSON.parse(text) as { values?: unknown; via?: unknown } | null);
+      } catch {
+        // Said below.
+      }
+      if (!body || typeof body !== "object") return send(400, { error: "An answer to a form is JSON, { values }, at most 64 KB of them.", refused: true, reason: "invalid" });
+      if (!Object.hasOwn(app.forms ?? {}, name) || !(await takesForm(name, asker, request))) return send(404, { error: "This form is not open here.", refused: true, reason: "missing" });
+      const call = visitorFormCall(app, name, body.values, store.allMutations() as never);
+      if (!call.ok) return send(400, { error: call.sentence, refused: true, reason: "invalid" });
+      const visitor = formVisitor(app, name, `form:${crypto.randomUUID()}`);
+      const answer = await serving.protocol.post(JSON.stringify({ calls: [call.call], ...(typeof body.via === "string" ? { via: body.via } : {}) }), { seat: visitor, via: await viaFor(request, visitor, "web") });
+      if (answer.landed) heldBackDurable();
+      return answer.status === 200 ? send(200, formReceived(call.form)) : answered(answer);
     }
 
     if (url.pathname === "/graview/ops" && request.method === "POST") {

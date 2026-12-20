@@ -443,6 +443,8 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
     host,
     // On loopback only this machine reaches it; any other host is refused above unless the network is said to be trusted.
     trustSeatHeaders: true,
+    // A form a view opens or sends is taken as its own page's is.
+    forms: true,
     // And only its own page: a page on another site, or one rebinding its own name to this machine, may not sit in that seat.
     ownOrigin: true,
     where: options.where ?? "memory (gone when the preview stops)",

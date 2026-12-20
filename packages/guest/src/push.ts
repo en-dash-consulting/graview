@@ -271,7 +271,7 @@ function read(file: string): Buffer {
 async function checkedAgainst(manifest: FrameViewManifest, declaration: string, page: string): Promise<FrameViewChecked> {
   try {
     const app = await loadApp(declaration);
-    return frameViewCheck(manifest, { schema: app.schema as AnySchema, ...(app.policy ? { policy: app.policy } : {}) }, app.brand?.views?.fonts, page);
+    return frameViewCheck(manifest, { schema: app.schema as AnySchema, ...(app.policy ? { policy: app.policy } : {}), forms: app.forms ?? {} }, app.brand?.views?.fonts, page);
   } catch (error) {
     throw new Stop(`--declaration ${declaration}: ${error instanceof Error ? error.message : String(error)}`);
   }

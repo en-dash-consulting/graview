@@ -40,7 +40,8 @@ describe("the client", () => {
     // 5 000 until a kept frame was told it is off the page and its media paused (Graview HQ feature:f-kept-frame-told-off-page): about 0.5 KB more.
     // 5 500 until a frame that presents stepped its own slides on the host's keys and its own (Graview HQ feature:f-frame-view-present): about 2 KB more.
     // 7 500 until a frame that presents set its own slide, went to one by its place and asked for full screen by F (Graview HQ feature:f-present-mode-view-control): about 0.2 KB more.
-    expect(file.length).toBeLessThan(8_000);
+    // 8 000 until a frame heard the window it is seen through, and asked its host to open, send and hand (HQ feature:f-frame-view-window-open-form-file): about 1.3 KB more.
+    expect(file.length).toBeLessThan(9_300);
   });
 
   it("is in the package's tarball and its exports, at a fixed path", () => {

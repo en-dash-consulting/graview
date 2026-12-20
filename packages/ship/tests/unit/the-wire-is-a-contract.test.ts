@@ -54,6 +54,7 @@ describe("the wire", () => {
       "/graview/told",
       "/graview/friction",
       "/graview/views",
+      "/graview/forms",
       "/graview/universe",
       "/graview/host",
       "/graview/live",

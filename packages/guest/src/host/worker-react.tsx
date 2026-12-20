@@ -1,6 +1,6 @@
 import type { ViewProblemSaid } from "./problems.js";
 import type { AnySchema, KindOfSchema, LinkedReader, LinkedViewer, PagesArrangement, Principal, SignIn, Store, ViewItem } from "@graview/core";
-import { DefaultDrawnElsewhere, HomeFallsBack, HomeWaits, isDefaultView, markAhead, markPreviews, markViewPlace, markReplacesPage, PageOfItsOwn, useGoTo, useGraviewIfAny, useKeptDrawings, useHostAssets, useHostFiles, useHostReel, useHostViewerState, usePlayback, ViewContentHeight, ViewHereContext, type GoTo, type KeptDrawing, type ReactViewRegistry, type ViewComponent, type ViewHere, type ViewProps } from "@graview/react/provider";
+import { DefaultDrawnElsewhere, HomeFallsBack, HomeWaits, isDefaultView, markAhead, markPreviews, markViewPlace, markReplacesPage, PageOfItsOwn, useGoTo, useGraviewIfAny, useKeptDrawings, useHostAssets, useHostFiles, useHostForms, useHostReel, useHostViewerState, usePlayback, ViewContentHeight, ViewHereContext, type GoTo, type KeptDrawing, type ReactViewRegistry, type ViewComponent, type ViewHere, type ViewProps } from "@graview/react/provider";
 import { setViewPlace } from "@graview/react/drawing";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ContextType, type ReactNode } from "react";
 import type { EmbedHost } from "./embeds.js";
@@ -145,6 +145,7 @@ interface Reads {
   onFailure: MountProps["onFailure"];
   brand: GuestBrand | undefined;
   reel: ReturnType<typeof useHostReel>;
+  forms: ReturnType<typeof useHostForms>;
   hostFiles: ReturnType<typeof useHostFiles>;
   hostAssets: ReturnType<typeof useHostAssets>;
   viewerState: ReturnType<typeof useHostViewerState>;
@@ -219,9 +220,12 @@ function WorkerViewMount({ definition: given, store, principal, input, goTo, pla
   const told = useContext(ViewContentHeight);
   // The logo a view is handed is fetched from the page's origin: a path under /graview/assets/ is fetched where the host serves it.
   const served = useMemo(() => brandUnder(brand, hostAssets), [brand, hostAssets]);
+  /* How the page sends the app's visitor forms, beside the forms the app declares (HQ feature:f-frame-view-window-open-form-file). */
+  const formsAround = useHostForms();
   /* The host's way in for a visitor (FR-183): drawn in the view's place where everything it reads is kept from the seat. */
   const graviewHere = useGraviewIfAny<AnySchema>();
   const signIn = graviewHere?.signIn;
+  const forms = formsAround && { ...(graviewHere?.app?.forms ? { declared: graviewHere.app.forms } : {}), ...formsAround };
   /* The page's reader of other apps' records, as this seat: only where the view is drawn for the seat the provider reads as. */
   // Compared with whom the reader was made for, never the provider's seat now: the reader follows a change of seat a render late.
   const linked = graviewHere?.linkedReads && sameSeat(graviewHere.linkedReads.viewer, principal) ? graviewHere.linkedReads.read : undefined;
@@ -236,8 +240,8 @@ function WorkerViewMount({ definition: given, store, principal, input, goTo, pla
    */
   const lent = useContext(ViewHereContext);
   const here = keptAs !== undefined && !given.draft && !given.keepsNothing ? lent : null;
-  const latest = useRef<Reads>({ input, goTo, places, arrangement, items, onFailure, brand: served, reel, hostFiles, hostAssets, viewerState, told, signIn, linked, deck, here });
-  latest.current = { input, goTo, places, arrangement, items, onFailure, brand: served, reel, hostFiles, hostAssets, viewerState, told, signIn, linked, deck, here };
+  const latest = useRef<Reads>({ input, goTo, places, arrangement, items, onFailure, brand: served, reel, forms, hostFiles, hostAssets, viewerState, told, signIn, linked, deck, here });
+  latest.current = { input, goTo, places, arrangement, items, onFailure, brand: served, reel, forms, hostFiles, hostAssets, viewerState, told, signIn, linked, deck, here };
   /*
    * THE PAGE IS LEFT, AND GONE BACK TO (Graview HQ
    * f-custom-pages-do-not-flash). The view is put by as it stands when the
@@ -330,6 +334,7 @@ function WorkerViewMount({ definition: given, store, principal, input, goTo, pla
         items: () => box.reads.current.items?.() ?? [],
         brand: () => box.reads.current.brand,
         reel: () => box.reads.current.reel,
+        hostForms: () => box.reads.current.forms,
         /* Off its page, a view that fails is let go, and judged afresh where its page is gone back to. */
         onFailure: (reason, detail) => (box.away ? box.gone() : box.reads.current.onFailure(reason, detail)),
         ...(drawsItsOwn ? { fallback: false as const } : {}),
