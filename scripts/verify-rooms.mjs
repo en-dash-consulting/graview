@@ -1606,10 +1606,12 @@ try {
     const WHO = "People: Sam,People: Nora Park,Agents: Desk";
     const ways = {};
     const pressed = async (way, where, field, press) => {
-      const page = await jobs({ people: "team" }, { ...where, touch: way === "touch" });
+      const page = await jobs({ people: "team", ...(where.pictures ? { files: "on" } : {}) }, { ...where, touch: way === "touch" });
       if (where.talk) await openTalk(page);
       await page.waitForSelector(field, { timeout: 30_000 });
       const button = page.locator('[data-testid="composer-mention"]').first();
+      // A host that takes pictures puts one more button in the row: there before the row is measured.
+      if (where.pictures) await page.waitForSelector(".gv-attach", { timeout: 10_000 });
       const name = await button.getAttribute("aria-label");
       await press(page, button, field);
       const who = await offeredAtTheAt(page);
@@ -1625,7 +1627,7 @@ try {
       const written = await page.locator(field).inputValue();
       await page.context().close();
       const ok = name === "Mention somebody" && who.join() === WHO && on && written === "@Nora Park " && laid.apart && laid.inside && laid.list === true && !laid.sideways && laid.field >= 110;
-      ways[`${way}${where.talk ? ", in Talk" : ""} at ${where.width}`] = { name, who, on, laid, written, ok };
+      ways[`${way}${where.talk ? ", in Talk" : ""}${where.pictures ? ", beside a picture button" : ""} at ${where.width}`] = { name, who, on, laid, written, ok };
     };
     const TALK = '[data-testid="talk-field"]';
     const byKeyboard = async (page, button) => {
@@ -1644,6 +1646,8 @@ try {
       } else {
         await pressed("touch", room, JOBS_FIELD, (_page, button) => button.tap());
         await pressed("touch", talk, TALK, (_page, button) => button.tap());
+        await pressed("touch", { ...room, pictures: true }, JOBS_FIELD, (_page, button) => button.tap());
+        await pressed("touch", { ...talk, pictures: true }, TALK, (_page, button) => button.tap());
       }
     }
     report.checks.theAtButtonOpensTheListByMouseTouchAndKeyboard = { ways, ok: Object.values(ways).every((one) => one.ok) };
