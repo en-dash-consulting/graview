@@ -96,6 +96,11 @@ describe("a document says which kinds a request is let in by", () => {
       expect(named).toHaveLength(1);
       expect(named[0]!.message).toContain('"chat-sees-any-grant"');
       expect(named[0]!.message).not.toContain('"chat-sees-its-live-grant"');
+      // The sight that carries it is never what holds it, even of the credential's own kind.
+      expect(findingsOf(changed((doc) => {
+        unsaid(doc);
+        (doc.policy.sees[2] as { kinds: string[] }).kinds = ["app", "agent-grant"];
+      }))).toEqual([]);
       // A policy in code is held alike.
       const compiled = compileDocument(DOC);
       if (!compiled.ok) throw new Error("did not compile");
