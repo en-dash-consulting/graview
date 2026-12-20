@@ -775,7 +775,8 @@ export const COMPOSER_ENTRY = `${HOSTED_PAGE_COMPILED_ENTRY}\nglobalThis.compose
 // The door raised to 389_500 / 131_000 with the 0.3.6 batch (2026-12-18): a change said in one line everywhere, a request named by the credential it came in on, the person's indicator a tile and a dot, and security and reliability fixes; measured 388_862 / 130_983.
 // The door raised to 389_500 / 131_300 with the 0.3.7 batch (2026-12-18): a workflow the host starts acting as the seat it declares, and a long board that scrolls on a phone; measured 389_414 / 131_199.
 // The door raised to 391_000 / 132_000 with the 0.3.8 batch (2026-12-19): security and reliability fixes, with the host's own dialog that confirms what a view writes (#1010); measured 390_533 / 131_712.
-export const COMPOSER_BUDGET = { door: { minified: 391_000, gzipped: 132_000 }, upFront: { minified: 10_000, gzipped: 3_600, zod: 2_048 } };
+// The door raised to 391_500 / 132_100 with the 0.3.11 batch (2026-12-20): a public app found by search and AI, long text arriving after the first draw, and security and reliability fixes for what a view asks of a person; measured 391_253 / 132_039.
+export const COMPOSER_BUDGET = { door: { minified: 391_500, gzipped: 132_100 }, upFront: { minified: 10_000, gzipped: 3_600, zod: 2_048 } };
 export const COMPOSER_LACKS = ["core/src/cli/check.ts", "core/src/document/compile-checked.ts", "core/src/starting-document.ts", "core/src/traits.ts", "core/src/compose.ts"];
 /** The framework's own checks a page's composer asks: every other file under `cli/check/` stays with the host. */
 export const COMPOSER_CHECKS = ["core/src/cli/check/context-of.ts", "core/src/cli/check/context.ts", "core/src/cli/check/lenses.ts", "core/src/cli/check/routes.ts"];
