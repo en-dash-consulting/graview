@@ -30,6 +30,7 @@ import {
   isFrameworkKind,
   isImage,
   labelOf,
+  localeFor,
   OVERVIEW_SLUG,
   recordPath,
   sayingIn,
@@ -221,6 +222,9 @@ function recordLine(seen: Store<AnySchema>, node: Node, title: string, locale: s
   return line ? oneLine(line, 200) : undefined;
 }
 
+/** The locale the outputs say days and numbers in: the reader's, the brand's, else en-US. */
+const localeOf = (app: GraviewApp<AnySchema>, options: FoundOptions): string => localeFor(options.locale ?? options.look?.brand?.locale ?? app.brand?.locale);
+
 /** What the reader's options say of a place, for `readPlace`. */
 const readOptions = (options: FoundOptions, seat: Principal) => ({ viewer: seat, brand: options.look?.brand, locale: options.locale, today: options.today });
 
@@ -231,6 +235,11 @@ const readOptions = (options: FoundOptions, seat: Principal) => ({ viewer: seat,
  * moves, aside), then each record of a kind it sees that is not set aside.
  */
 export function foundSite<S extends AnySchema>(store: Store<S>, app: GraviewApp<S>, options: FoundOptions): FoundSite {
+  return siteOf(store, app, options, true);
+}
+
+/** The site, each record's line said only where asked (`lines`): what `llms.txt` reads, and the sitemap and one page do not. */
+function siteOf<S extends AnySchema>(store: Store<S>, app: GraviewApp<S>, options: FoundOptions, lines: boolean): FoundSite {
   const seat = options.seat ?? SIGNED_OUT;
   const declared = app as unknown as GraviewApp<AnySchema>;
   const isPublic = options.public ?? servesSignedOut(store, app, seat);
@@ -244,17 +253,15 @@ export function foundSite<S extends AnySchema>(store: Store<S>, app: GraviewApp<
     const hidden = hiddenOf(declared);
     const { seen, kept } = sightOf(store, seat);
     const entries: FoundEntry[] = [];
-    let locale = "en-US";
+    const locale = localeOf(declared, options);
+    // Each place the seat is drawn that is not over a kind kept from it: what the static page finds there (`readPlace`'s `there`).
     for (const place of placesOf(app, { principal: seat })) {
       if (place.slug === OVERVIEW_SLUG || hidden.place(place)) continue;
       if (place.kind !== null && (kept.has(place.kind) || hidden.kinds.has(place.kind))) continue;
-      const read = readPlace(store, app, place, readOptions(options, seat));
-      locale = read.locale;
-      if (!read.there || !read.described.ok) continue;
       const home = place.address === "/";
       const definition = place.kind !== null ? seen.schema.tryDefinition(place.kind) : undefined;
       const description = home ? words.description : (definition?.description ?? undefined);
-      entries.push({ address: place.address, title: home ? words.title : read.described.description.place.title, ...(description ? { description: oneLine(description, 200) } : {}), place: true, ...(place.kind !== null ? { kind: place.kind } : {}) });
+      entries.push({ address: place.address, title: home ? words.title : place.title, ...(description ? { description: oneLine(description, 200) } : {}), place: true, ...(place.kind !== null ? { kind: place.kind } : {}) });
     }
     for (const kind of seen.schema.kinds as readonly string[]) {
       if (kept.has(kind) || hidden.kinds.has(kind)) continue;
@@ -263,7 +270,7 @@ export function foundSite<S extends AnySchema>(store: Store<S>, app: GraviewApp<
       for (const node of seen.graph.nodesOfKind(kind) as readonly Node[]) {
         if (hidden.records.has(node.id) || !isCurrent(definition, node as never)) continue;
         const title = labelOf(definition, node as never);
-        const description = recordLine(seen as Store<AnySchema>, node, title, locale);
+        const description = lines ? recordLine(seen as Store<AnySchema>, node, title, locale) : undefined;
         entries.push({ address: recordPath(seen.schema, kind, node.id), title, ...(description ? { description } : {}), place: false, kind, id: node.id });
       }
     }
@@ -356,7 +363,11 @@ function pageAt<S extends AnySchema>(store: Store<S>, app: GraviewApp<S>, found:
   const there = read.there && read.described.ok;
   const description = there ? read.described.description : undefined;
   const canonicalPath = description ? (description.drawnBy === "record" ? recordPath(read.seen.schema, description.place.kind!, description.place.slug) : description.place.address) : address;
-  const entry = found.entries.find((one) => one.address === canonicalPath);
+  const listed = found.entries.find((one) => one.address === canonicalPath);
+  // A record's line, said for its own page where the site was read without them.
+  const node = listed && !listed.place && listed.description === undefined ? (read.seen.graph.getNode(listed.id!) as Node | undefined) : undefined;
+  const line = node ? recordLine(read.seen, node, listed!.title, read.locale) : undefined;
+  const entry = line ? { ...listed!, description: line } : listed;
   return { read, there, description, canonicalPath, entry };
 }
 
@@ -630,7 +641,7 @@ const answer = (status: number, type: string, body: string, headers: Record<stri
  * hands this the asking seat.
  */
 export function answerFound<S extends AnySchema>(store: Store<S>, app: GraviewApp<S>, path: string, options: FoundOptions & { readonly pages?: boolean }): FoundAnswer | undefined {
-  const found = foundSite(store, app, options);
+  const found = siteOf(store, app, options, path === "/llms.txt");
   const noindex = { "x-robots-tag": "noindex" };
   if (path === "/robots.txt") return answer(200, TEXT, robotsTxt(found));
   if (!found.public) return undefined;
