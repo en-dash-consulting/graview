@@ -302,6 +302,9 @@ export interface StoreOptions<S extends AnySchema> {
    * `@graview/core/host`): every other store refuses one it was not handed
    * the answer for. A page's own store, which judges what it offers before
    * the server judges again, lets it through: true there and nowhere else.
+   * A store that judges links for others (`refusesLinkTo`) refuses it when
+   * made, and one that serves others or is handed the host (a live
+   * protocol, `askLinks`'s host judge, a workflow run's host) refuses it there.
    */
   readonly hostLinksJudgedByServer?: boolean;
   /**
@@ -410,6 +413,20 @@ export const linkWriteKey = (link: LinkWrite): string => JSON.stringify([link.wr
 const LINK_UNCHECKED = "it was not checked before the change";
 /** Why a link to the host's records is refused where the host was not asked of it. */
 const HOST_LINK_UNCHECKED = "it is a record this app's host keeps, and only the server that holds the host links one";
+
+/** Why a page's store (`StoreOptions.hostLinksJudgedByServer`) may not stand where links to the host's records are judged. */
+export const HOST_LINKS_JUDGED_ELSEWHERE = "hostLinksJudgedByServer is for a page's own store, whose server judges each link to the host's records again: a store that holds the host, judges links or serves others must judge them itself.";
+
+/**
+ * REFUSE A PAGE'S STORE WHERE IT WOULD BE THE JUDGE (Graview HQ
+ * feature:f-host-links-after-0-3-5): a store made with
+ * `hostLinksJudgedByServer` lets a link to the host's records through for
+ * its server to judge, so a server serving others from it, or handing it
+ * the host, would judge none. Throws there; `where` says which door.
+ */
+export function refuseHostLinksJudgedElsewhere(store: { readonly hostLinksJudgedByServer?: boolean }, where: string): void {
+  if (store.hostLinksJudgedByServer === true) throw new TypeError(`${where}: ${HOST_LINKS_JUDGED_ELSEWHERE}`);
+}
 
 /**
  * WHERE A CHANGE FROM ANOTHER APP IS KEPT (`far:<key>`, Graview HQ
@@ -890,8 +907,8 @@ export class Store<S extends AnySchema> {
   private toldOfOwnSecret = false;
   /** Which far records an act may link, as the host said (`StoreOptions.refusesLinkTo`). */
   private readonly refusesLinkTo: StoreOptions<S>["refusesLinkTo"];
-  /** Whether a link to the host's records is the server's to judge (`StoreOptions.hostLinksJudgedByServer`): a page's store. */
-  private readonly hostLinksJudgedByServer: boolean;
+  /** Whether a link to the host's records is the server's to judge (`StoreOptions.hostLinksJudgedByServer`): a page's store, which no server may serve others from or hand the host (`refuseHostLinksJudgedElsewhere`). */
+  readonly hostLinksJudgedByServer: boolean;
   /** Whether any kind links the host's records: one that has none never looks. */
   private readonly linksHost: boolean;
   /** While `askLinks` gathers the links a change writes, or a change applies with `ApplyOptions.links`: those links, or the host's answers (`@graview/core/linked`). */
@@ -999,6 +1016,7 @@ export class Store<S extends AnySchema> {
     this.seatMarks = options.seatMarks;
     this.refusesLinkTo = options.refusesLinkTo;
     this.hostLinksJudgedByServer = options.hostLinksJudgedByServer === true;
+    if (this.hostLinksJudgedByServer && options.refusesLinkTo) throw new TypeError(HOST_LINKS_JUDGED_ELSEWHERE);
     this.linksHost = (this.schema.definitions as readonly unknown[]).some((definition) => [...linkedRelations(definition as never).values()].some(isHostRelation));
     this.validate = options.validate ?? true;
     const tag = storeTag();

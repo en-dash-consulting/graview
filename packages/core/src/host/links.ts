@@ -1,6 +1,7 @@
 import type { HostLinkJudge } from "../linked.js";
 import type { Principal } from "../permissions/types.js";
-import { isHostRef } from "../schema/linked.js";
+import { HOST_ADDRESS, isHostRef, type LinkedRecords } from "../schema/linked.js";
+import { heldHostRecords, hostLinkedRecords } from "./held.js";
 import { linkWriteKey, type LinkWrite } from "../store.js";
 import { readHostWindow, type HostBinding } from "./window.js";
 
@@ -44,5 +45,35 @@ export function hostLinkJudge(binding: HostBinding, store: Parameters<typeof rea
       }),
     );
     return answers;
+  };
+}
+
+/**
+ * A LINK TO THE HOST'S RECORDS, READ ON A SERVER AS A PAGE READS IT (Graview
+ * HQ feature:f-host-links-after-0-3-5): where no page holds the seat's
+ * window — an agent's `find_linked` on the server — each record is read
+ * from the host by its id as `seat` and judged by the declaration's sight,
+ * the same judge that serves the seat its window, and answered by the
+ * page's own reader: its name where served, "no access" where not, not read
+ * where the host can't be reached. A find lists the seat's window, as the
+ * page's picker does. Nothing read is kept past the reader. A host's, on no page.
+ */
+export function hostLinksAsSeat(binding: HostBinding, store: Parameters<typeof readHostWindow>[1], seat: Principal, signal?: AbortSignal): LinkedRecords {
+  const held = heldHostRecords(binding.kinds.keys());
+  const reader = hostLinkedRecords({ schema: binding.app.schema }, undefined, held);
+  const read = async (asked: { readonly kind: string; readonly ids?: readonly string[]; readonly linked?: boolean }) => {
+    for (const part of await readHostWindow(binding, store, seat, { ...asked, ...(signal ? { signal } : {}) })) held.fold(part);
+  };
+  return {
+    async resolve(ref) {
+      if (!isHostRef(ref)) return null;
+      if (binding.kinds.has(ref.kind)) await read({ kind: ref.kind, ids: [ref.id], linked: true });
+      return reader.answerNow(ref);
+    },
+    async find(search, viewer) {
+      if (search.address !== HOST_ADDRESS) return [];
+      await Promise.all(search.kinds.filter((kind) => binding.kinds.has(kind)).map((kind) => read({ kind })));
+      return reader.find(search, viewer);
+    },
   };
 }

@@ -1,4 +1,4 @@
-import { askLinks, checksLinks, linksTheHost } from "@graview/core/linked";
+import { askLinks, checksLinks, linksTheHost, refuseHostLinksJudgedElsewhere } from "@graview/core/linked";
 import { lowerFirst } from "@graview/core/words";
 import {
   FieldRevisions,
@@ -62,7 +62,7 @@ import {
 } from "@graview/core";
 import type { GraphSnapshot } from "./snapshot.js";
 import { pastOf } from "@graview/core/past";
-import { actOnHost, hostLinkJudge, HostBusy, HostUnreached, isHostAct, readHostWindow, type HostBinding } from "@graview/core/host";
+import { actOnHost, hostIdsWrittenFor, hostLinkJudge, HostBusy, HostUnreached, isHostAct, readHostWindow, type HostBinding } from "@graview/core/host";
 // Whether a seat bounded by another's sight was served less than the seat alone (Graview HQ feature:f-seat-bounded-by-another-seat), said beside what it is served.
 import { heldServedTo, leftOut, sightKeyOf, type ServedHeld } from "@graview/core/seat";
 // What a seat is served keeps the fields its sight keeps (Roadmap f-field-sight): the protocol judges them.
@@ -1499,6 +1499,8 @@ const lost = (peer: LivePeer): void => {
  */
 export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S>): LiveProtocol<S> {
   const { store } = options;
+  // What it serves, it judges: a page's store, which leaves links to the host's records to its server, serves nobody (Graview HQ feature:f-host-links-after-0-3-5).
+  refuseHostLinksJudgedElsewhere(store, "A store served to others");
   const wire = wireOf(store, options.withheldKey);
   /** The store, as what a reader before op format 3 is sent is read from: each splice whole (`opsFor`). */
   const served = store as unknown as Store<AnySchema>;
@@ -2013,7 +2015,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
    * kind, by version, so a read again sends only what changed. Kept while
    * the socket is, never across seats.
    */
-  const hostSent = new WeakMap<object, { readonly seat: string; readonly kinds: Map<string, { readonly versions: Map<string, string>; readonly cut: boolean }> }>();
+  const hostSent = new WeakMap<object, { readonly seat: string; readonly kinds: Map<string, { readonly versions: Map<string, string>; readonly cut: boolean; readonly outside: Set<string> }> }>();
   /*
    * ONE READ AT A TIME FOR EACH SOCKET: the welcome's, the timer's, a
    * change the host told and the read again before an act's ack each wait
@@ -2034,7 +2036,8 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
   const sendHostNow = async (peer: LivePeer, seat: Principal, asked: { readonly kind?: string; readonly ids?: readonly string[] }): Promise<void> => {
     const binding = options.kindHost;
     if (!binding) return;
-    const parts = await readHostWindow(binding, served, seat, asked).catch(() => [] as HostWindowPart[]);
+    // Past a cut, the records the seat's own records link are read too, by id as the seat (Graview HQ feature:f-host-links-after-0-3-5).
+    const parts = await readHostWindow(binding, served, seat, { ...asked, linked: true }).catch(() => [] as HostWindowPart[]);
     // What was sent is the seat's: a socket whose seat changed is sent its window whole again.
     const seatKey = JSON.stringify(seat);
     let sent = hostSent.get(peer);
@@ -2053,24 +2056,49 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
       if (part.whole) {
         const versions = new Map(part.records.map((record) => [record.id, record.version]));
         const cut = part.cut === true;
-        if (!had || had.cut !== cut) {
-          kinds.set(part.kind, { versions, cut });
+        const outside = new Set(part.outside ?? []);
+        // What was read past the cut changed: sent whole, so the page says "no access" of exactly what was read and not served.
+        if (!had || had.cut !== cut || had.outside.size !== outside.size || [...outside].some((id) => !had.outside.has(id))) {
+          kinds.set(part.kind, { versions, cut, outside });
           say(peer, { t: "host", ...part });
           continue;
         }
         const records = part.records.filter((record) => had.versions.get(record.id) !== record.version);
         const gone = [...had.versions.keys()].filter((id) => !versions.has(id));
-        kinds.set(part.kind, { versions, cut });
+        kinds.set(part.kind, { versions, cut, outside });
         if (records.length > 0 || gone.length > 0) say(peer, { t: "host", kind: part.kind, records, ...(gone.length > 0 ? { gone } : {}) });
         continue;
       }
       const versions = had?.versions ?? new Map<string, string>();
+      const outside = had?.outside ?? new Set<string>();
       const records = part.records.filter((record) => versions.get(record.id) !== record.version);
       const gone = (part.gone ?? []).filter((id) => versions.has(id));
+      // Read past the cut by id for the first time: said, so one not served reads "no access" there.
+      const newlyOutside = had?.cut ? (part.outside ?? []).filter((id) => !outside.has(id)) : [];
       for (const record of records) versions.set(record.id, record.version);
       for (const id of gone) versions.delete(id);
-      kinds.set(part.kind, { versions, cut: had?.cut ?? false });
-      if (records.length > 0 || gone.length > 0) say(peer, { t: "host", kind: part.kind, records, ...(gone.length > 0 ? { gone } : {}) });
+      for (const id of newlyOutside) outside.add(id);
+      kinds.set(part.kind, { versions, cut: had?.cut ?? false, outside });
+      if (records.length > 0 || gone.length > 0 || newlyOutside.length > 0) say(peer, { t: "host", kind: part.kind, records, ...(gone.length > 0 ? { gone } : {}), ...(newlyOutside.length > 0 ? { outside: newlyOutside } : {}) });
+    }
+  };
+  /*
+   * A LINK MADE TO A HOST'S RECORD PAST A SEAT'S CUT (Graview HQ
+   * feature:f-host-links-after-0-3-5): the window the socket holds stops at
+   * the most, so a record a change now links, that the seat is served the
+   * linking record of, is read by its id as that seat and sent, and reads
+   * by its name or "no access" as one within the window does.
+   */
+  const readLinkedPastTheCut = (peer: LivePeer, seat: Principal, ops: readonly Operation[]): void => {
+    if (!options.kindHost) return;
+    const sent = hostSent.get(peer);
+    if (!sent || sent.seat !== JSON.stringify(seat)) return;
+    const cutKinds = [...sent.kinds].filter(([, kind]) => kind.cut);
+    if (cutKinds.length === 0) return;
+    const written = hostIdsWrittenFor(served, seat, ops);
+    for (const [kind, had] of cutKinds) {
+      const ids = [...(written.get(kind) ?? [])].filter((id) => !had.versions.has(id) && !had.outside.has(id));
+      if (ids.length > 0) void sendHost(peer, seat, { kind, ids });
     }
   };
   /** Whether a socket's seat is the one a host's change names: the same kind of author with the same id. */
@@ -2218,6 +2246,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
     const ops = wire.shown(seat, own);
     say(peer, { t: "ack", cid, seq: cursorAt(ops.at(-1)?.seq ?? peer.cursor!), batch, ops });
     settle(peer, seat, own);
+    readLinkedPastTheCut(peer, seat, own);
     return { cursor: peer.cursor!, ...(saved && saved.length > 0 ? { landed: saved } : {}) };
   };
 
@@ -2471,7 +2500,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
       await Promise.all(reading);
     },
     async hostWindow(seat) {
-      return options.kindHost ? readHostWindow(options.kindHost, served, seat) : [];
+      return options.kindHost ? readHostWindow(options.kindHost, served, seat, { linked: true }) : [];
     },
     publish(ops, peers) {
       const sight = aSight();
@@ -2482,6 +2511,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
         else {
           catchUp(peer, ops, seat, sight);
           settle(peer, seat, ops, sight);
+          readLinkedPastTheCut(peer, seat, ops);
         }
       }
     },

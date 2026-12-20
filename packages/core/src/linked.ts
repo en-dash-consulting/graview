@@ -43,7 +43,7 @@ import type { AnyNodeDefinition } from "./schema/types.js";
 import type { Principal } from "./permissions/types.js";
 import type { Operation } from "./ops/types.js";
 import { isAnyRecordRelation, isHostRef, isHostRelation, linkedKeyOf, linksInto, parseLinkedKey } from "./schema/linked.js";
-import { FAR_KEPT, LINK_STATE, LINK_WRITERS, linkWriteKey, type ApplyOptions, type ApplyResult, type LinkAnswers, type LinkWrite, type Store } from "./store.js";
+import { FAR_KEPT, LINK_STATE, LINK_WRITERS, linkWriteKey, refuseHostLinksJudgedElsewhere, type ApplyOptions, type ApplyResult, type LinkAnswers, type LinkWrite, type Store } from "./store.js";
 import type { MutationCall } from "./mutations/types.js";
 import { writersOf } from "./ops/writers.js";
 
@@ -472,6 +472,8 @@ export const checksLinks = (store: Store<AnySchema>): boolean => linkCheckOf(sto
  * changes asks here first and applies in its turn; `applyChecked` does both.
  */
 export async function askLinks(store: Store<AnySchema>, calls: readonly MutationCall[], options: Pick<ApplyOptions, "author" | "lineage"> & { readonly host?: HostLinkJudge } = {}): Promise<LinkAnswers> {
+  // A page's store judges no link to the host's records: one handed the host's judge is standing where the server should.
+  if (options.host) refuseHostLinksJudgedElsewhere(store, "askLinks was handed the host's judge");
   const check = linkCheckOf(store);
   const host = options.host && linksTheHost(store) ? options.host : undefined;
   if ((!check && !host) || !linksAnywhere(store)) return new Map();
@@ -523,7 +525,7 @@ LINK_WRITERS.behind = (store, nodes) => {
   return behind;
 };
 
-export { FAR_BATCH, isFarBatch } from "./store.js";
+export { FAR_BATCH, isFarBatch, HOST_LINKS_JUDGED_ELSEWHERE, refuseHostLinksJudgedElsewhere } from "./store.js";
 export type { KeptFar } from "./ops/log.js";
 import type { KeptFar } from "./ops/log.js";
 

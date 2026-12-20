@@ -2,6 +2,7 @@ import type { GraviewApp } from "../app.js";
 import type { Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
 import { sees, sightOptions } from "../permissions/sight.js";
+import { isHostRelation, linkedRefsOf, linkedRelations } from "../schema/linked.js";
 import type { Policy } from "../permissions/types.js";
 import { hidesFrom, seatLens } from "../seen.js";
 import { HOST_WINDOW_MOST, hostNodeOf, type HostWindowPart } from "./held.js";
@@ -113,14 +114,100 @@ export function servedHostRecord(binding: HostBinding, store: Judging, seat: Pri
 }
 
 /**
+ * THE HOST'S RECORDS THIS SEAT'S OWN RECORDS LINK, by kind: every id a
+ * record kept here links in a kind the host keeps, read only from the
+ * records the seat is served and the fields it is served of them. An id
+ * named here is a question to ask the host as the seat, never an answer.
+ */
+export function hostIdsLinkedFor(store: Judging, seat: Principal): Map<string, Set<string>> {
+  const linked = new Map<string, Set<string>>();
+  const graph = store.graph as unknown as { nodesOfKind(kind: string): readonly ({ readonly id: string; readonly kind: string } & Record<string, unknown>)[] };
+  const judged = hidesFrom(store, seat) ? seatLens(store, seat) : undefined;
+  const schema = store.schema as unknown as AnySchema;
+  for (const definition of schema.definitions) {
+    const relations = [...linkedRelations(definition as never)].filter(([, relation]) => isHostRelation(relation));
+    if (relations.length === 0) continue;
+    for (const node of graph.nodesOfKind(definition.kind as string)) {
+      const served = judged ? (judged.served(node as never) as unknown as Record<string, unknown> | undefined) : node;
+      if (!served) continue;
+      for (const [field, relation] of relations) {
+        for (const ref of linkedRefsOf(served[field], relation)) {
+          const ids = linked.get(ref.kind) ?? new Set<string>();
+          ids.add(ref.id);
+          linked.set(ref.kind, ids);
+        }
+      }
+    }
+  }
+  return linked;
+}
+
+/**
+ * THE HOST'S RECORDS A CHANGE LINKED, AS THIS SEAT IS SERVED THE RECORDS
+ * THAT LINK THEM, by kind: for each record the ops added or changed, the ids
+ * its host relations name now, read only where the seat is served that
+ * record and that field. What a server reads again past a seat's cut.
+ */
+export function hostIdsWrittenFor(store: Judging, seat: Principal, ops: readonly { readonly primitives: readonly { readonly op: string; readonly id?: string; readonly node?: { readonly id: string } }[] }[]): Map<string, Set<string>> {
+  const linked = new Map<string, Set<string>>();
+  const written = new Set<string>();
+  for (const op of ops) for (const one of op.primitives) if (one.op === "add-node" && one.node) written.add(one.node.id);
+  else if (one.op === "patch-node" && typeof one.id === "string") written.add(one.id);
+  if (written.size === 0) return linked;
+  const graph = store.graph as unknown as { getNode(id: string): ({ readonly id: string; readonly kind: string } & Record<string, unknown>) | undefined };
+  const judged = hidesFrom(store, seat) ? seatLens(store, seat) : undefined;
+  for (const id of written) {
+    const node = graph.getNode(id);
+    if (!node) continue;
+    const relations = [...linkedRelations((store.schema as unknown as AnySchema).tryDefinition(node.kind) as never)].filter(([, relation]) => isHostRelation(relation));
+    if (relations.length === 0) continue;
+    const served = judged ? (judged.served(node as never) as unknown as Record<string, unknown> | undefined) : node;
+    if (!served) continue;
+    for (const [field, relation] of relations) {
+      for (const ref of linkedRefsOf(served[field], relation)) {
+        const ids = linked.get(ref.kind) ?? new Set<string>();
+        ids.add(ref.id);
+        linked.set(ref.kind, ids);
+      }
+    }
+  }
+  return linked;
+}
+
+/** Asked of the host by id as the seat, a window's most at a time: each served, and every id asked. */
+async function readByIds(binding: HostBinding, store: Judging, seat: Principal, kind: string, ids: readonly string[], signal: AbortSignal | undefined): Promise<{ readonly records: HostRecord[]; readonly gone: string[] }> {
+  const records: HostRecord[] = [];
+  const gone: string[] = [];
+  for (let from = 0; from < ids.length; from += HOST_WINDOW_MOST) {
+    const asked = ids.slice(from, from + HOST_WINDOW_MOST);
+    const answered = await withinDeadline(binding, (inner) => binding.host.read(seat, kind, asked, inner), signal);
+    asked.forEach((id, at) => {
+      const one = Array.isArray(answered) ? answered[at] : undefined;
+      // Only the record asked for: an answer under another id is not one this read may serve.
+      const served = one && one.id === id ? servedHostRecord(binding, store, seat, kind, one) : undefined;
+      if (served) records.push(served);
+      else gone.push(id);
+    });
+  }
+  return { records, gone };
+}
+
+/**
  * EACH KIND'S WINDOW, AS THIS SEAT IS SERVED IT: up to `HOST_WINDOW_MOST`
  * records of each kind the host keeps, in the host's own order, asked of
  * the host as the seat. A kind the host does not answer in time, or throws
  * for, is `unreached` in a sentence, and the others are served as ever.
  * With `ids`, only those records of one kind are read again: each answered
  * is in `records`, each the host no longer answers for this seat in `gone`.
+ * With `linked`, a window cut at the most is read on past the cut for the
+ * records the seat's own records link (`hostIdsLinkedFor`), each by its id
+ * as the seat: those served join `records`, and every id so asked is in
+ * `outside`, so a page says "no access" of one not served rather than not
+ * reading it.
  */
-export async function readHostWindow(binding: HostBinding, store: Judging, seat: Principal, asked: { readonly kind?: string; readonly ids?: readonly string[]; readonly signal?: AbortSignal } = {}): Promise<HostWindowPart[]> {
+export async function readHostWindow(binding: HostBinding, store: Judging, seat: Principal, asked: { readonly kind?: string; readonly ids?: readonly string[]; readonly signal?: AbortSignal; readonly linked?: boolean } = {}): Promise<HostWindowPart[]> {
+  let linkedIds: Map<string, Set<string>> | undefined;
+  const linkedOf = (kind: string): ReadonlySet<string> => (linkedIds ??= hostIdsLinkedFor(store, seat)).get(kind) ?? new Set();
   const kinds = asked.kind !== undefined ? (binding.kinds.has(asked.kind) ? [asked.kind] : []) : [...binding.kinds.keys()];
   return Promise.all(
     kinds.map(async (kind): Promise<HostWindowPart> => {
@@ -128,17 +215,8 @@ export async function readHostWindow(binding: HostBinding, store: Judging, seat:
         if (asked.ids !== undefined) {
           const ids = [...new Set(asked.ids.filter((id) => typeof id === "string" && id.length > 0))].slice(0, HOST_WINDOW_MOST);
           if (ids.length === 0) return { kind, records: [] };
-          const answered = await withinDeadline(binding, (signal) => binding.host.read(seat, kind, ids, signal), asked.signal);
-          const records: HostRecord[] = [];
-          const gone: string[] = [];
-          ids.forEach((id, at) => {
-            const one = Array.isArray(answered) ? answered[at] : undefined;
-            // Only the record asked for: an answer under another id is not one this read may serve.
-            const served = one && one.id === id ? servedHostRecord(binding, store, seat, kind, one) : undefined;
-            if (served) records.push(served);
-            else gone.push(id);
-          });
-          return { kind, records, ...(gone.length > 0 ? { gone } : {}) };
+          const { records, gone } = await readByIds(binding, store, seat, kind, ids, asked.signal);
+          return { kind, records, ...(gone.length > 0 ? { gone } : {}), ...(asked.linked ? { outside: ids } : {}) };
         }
         const found = await withinDeadline(binding, (signal) => binding.host.find(seat, kind, { limit: HOST_WINDOW_MOST }, signal), asked.signal);
         const answered = Array.isArray(found?.records) ? found.records.slice(0, HOST_WINDOW_MOST) : [];
@@ -150,7 +228,12 @@ export async function readHostWindow(binding: HostBinding, store: Judging, seat:
           return [served];
         });
         const cut = found.records.length > HOST_WINDOW_MOST || found.next !== undefined || (typeof found.total === "number" && found.total > answered.length);
-        return { kind, records, whole: true, ...(cut ? { cut: true as const } : {}) };
+        if (!cut) return { kind, records, whole: true };
+        // Past the cut, the records the seat's own records link are read by id as the seat, so a link reads the same in the window and out of it.
+        const outside = asked.linked ? [...linkedOf(kind)].filter((id) => id.length > 0 && !seen.has(id)) : [];
+        if (outside.length === 0) return { kind, records, whole: true, cut: true };
+        const past = await readByIds(binding, store, seat, kind, outside, asked.signal);
+        return { kind, records: [...records, ...past.records], whole: true, cut: true, outside };
       } catch {
         return { kind, records: [], unreached: unreachedSentence(binding, kind) };
       }
