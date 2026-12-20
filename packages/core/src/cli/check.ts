@@ -23,6 +23,7 @@ import {
   checkAccents,
   checkJobs,
   checkDevices,
+  checkFindable,
   checkWorkflows,
   checkRooms,
   checkAliases,
@@ -181,6 +182,7 @@ export function checkApp<S extends AnySchema>(given: GraviewApp<S>, options: Che
   checkClockRules(ctx);
   checkJobs(ctx);
   checkDevices(ctx);
+  checkFindable(ctx);
   checkWorkflows(ctx);
   checkRooms(ctx);
   checkAliases(ctx);

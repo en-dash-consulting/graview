@@ -49,3 +49,23 @@ export function plainCopy(value: unknown, most: PlainMost): { readonly value: un
     throw error;
   }
 }
+
+/** Whether any string in a value, at any depth, is one `test` names. */
+export function anyText(value: unknown, test: (text: string) => boolean): boolean {
+  if (typeof value === "string") return test(value);
+  if (Array.isArray(value)) return value.some((one) => anyText(one, test));
+  if (typeof value === "object" && value !== null) return Object.values(value).some((one) => anyText(one, test));
+  return false;
+}
+
+/**
+ * Plain data with its text composed (NFC): what is put to a person is what is
+ * written, letter for letter, where one letter may be stored two ways and
+ * drawn the same.
+ */
+export function composed<T>(value: T): T {
+  if (typeof value === "string") return value.normalize("NFC") as T;
+  if (Array.isArray(value)) return value.map((one) => composed(one)) as T;
+  if (typeof value === "object" && value !== null) return Object.fromEntries(Object.entries(value).map(([key, one]) => [key, composed(one)])) as T;
+  return value;
+}

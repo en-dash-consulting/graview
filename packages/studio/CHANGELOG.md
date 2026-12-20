@@ -1,5 +1,23 @@
 # @graview/studio
 
+## 0.3.11
+
+### Patch Changes
+
+- 637ec34: A public app is found by search engines, answer engines and AI assistants. Each page says what it is: its title, description, canonical address, share card and schema.org data. A sitemap and robots rules list only what a signed-out visitor may open, `llms.txt` lists the app's public places for an assistant, and each public page is readable as plain HTML or as Markdown (`.md`) without running the page. Everything is read as the seat a signed-out visitor is served, so a record or a field a visitor may not see, or an edit not yet published, is in none of it. One key in the declaration, `findable`, says how: a title and description of the app's own, whether AI crawlers may read it, the kinds, places and records to leave out (hide holds on every page), and what each kind is (`event`, `place`, `product`, `article`, `person` or `faq`) with the field that fills each property; `findable: false` turns it off and every page says noindex. `graview check` names what it points at that the app has not got (`findable-kind`, `findable-place`, `findable-property`, `findable-field`) and warns of a question with no answer and a title or description too long for a result. `@graview/pages/found` answers every route (`answerFound`) and writes a page's head alone (`foundHead`) for a host of its own; `graview serve` answers them for an app whose policy shows signed-out visitors its records, at the address `--site` names. The found pages are answered from a cache until the app changes or publishes. `@graview/core/findable` holds the properties each type fills and the checker's words.
+  
+  Compatibility: additive. `findable` is a new optional key of the declaration and the document (`false` or an object), carried by the studio; an app that says none is found with defaults only where its host serves it signed out. `graview serve` now answers `/robots.txt` for every app, and, for one whose own policy shows the signed-out seat a record, `/sitemap.xml`, `/llms.txt`, a page's Markdown and a page's plain HTML at its address, where it answered 404 before; the store's own routes are unchanged. `renderPlace` takes `head` (a title and markup for its head). New entries `@graview/core/findable` and `@graview/pages/found`.
+- Updated dependencies [637ec34]
+- Updated dependencies [958acb3]
+- Updated dependencies [e014673]
+  - @graview/core@0.3.11
+  - @graview/pages@0.3.11
+  - @graview/ship@0.3.11
+  - @graview/react@0.3.11
+  - @graview/primitives@0.3.11
+  - @graview/tools@0.3.11
+  - @graview/layout@0.3.11
+
 ## 0.3.10
 
 ### Patch Changes

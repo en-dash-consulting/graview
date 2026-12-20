@@ -1,5 +1,6 @@
 schema: "rex/v2"
 items:
-  "f99acc6a-bd74-4f77-bb46-3a5b78923af3":
-    status: "pending"
-    lastModified: "2026-12-19T06:35:00Z"
+  "6601599b-cc50-4f40-85d0-68dc045b3215":
+    status: "in_progress"
+    startedAt: "2026-12-20T00:05:00Z"
+    lastModified: "2026-12-20T00:45:00Z"

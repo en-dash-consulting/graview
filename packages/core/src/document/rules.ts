@@ -106,12 +106,17 @@ export function expressionRule(
     const unread: UnreadLink[] = [];
     let touched = false;
     const onTouched = () => void (touched = true);
-    const ctx = { graph, subject, kinds: shapes, today: day, ...(timeZone ? { timeZone } : {}), ...(linked ? { linked } : {}), onUnread: (u: UnreadLink) => unread.push(u), onTouched };
+    // A rule that read text whose whole has not arrived is pending, never judged on its first words (Graview HQ feature:f-page-keeps-its-copy).
+    let pending = false;
+    const onHeld = () => void (pending = true);
+    const ctx = { graph, subject, kinds: shapes, today: day, ...(timeZone ? { timeZone } : {}), ...(linked ? { linked } : {}), onUnread: (u: UnreadLink) => unread.push(u), onTouched, onHeld };
     try {
       if (when && evaluateExpr(when, ctx) !== true) return [];
       if (evaluateExpr(require, ctx) === true) return [];
+      if (pending) return [];
       if (unread.length > 0) throw new ExprEvalError(`it reads ${unreadSaid(unread[0]!)}`, 0);
     } catch (error) {
+      if (pending) return [];
       if (error instanceof ExprBudgetError) throw new RuleBudgetError(error.sentence);
       if (error instanceof ExprEvalError) throw new Error(error.sentence);
       throw error;
@@ -199,10 +204,15 @@ export function coverageRule(name: string, spec: CoverageRuleSpec, options: { re
     const shapes = shapesOf(graph);
     let touched = false;
     const onTouched = () => void (touched = true);
-    const ctx = { graph, subject, kinds: shapes, today: day, ...(timeZone ? { timeZone } : {}), onTouched };
+    let pending = false;
+    const onHeld = () => void (pending = true);
+    const ctx = { graph, subject, kinds: shapes, today: day, ...(timeZone ? { timeZone } : {}), onTouched, onHeld };
     try {
       if (when && evaluateExpr(when, ctx) !== true) return [];
+      // Pending while what it reads has not arrived (Graview HQ feature:f-page-keeps-its-copy).
+      if (pending) return [];
     } catch (error) {
+      if (pending) return [];
       if (error instanceof ExprBudgetError) throw new RuleBudgetError(error.sentence);
       if (error instanceof ExprEvalError) throw new Error(error.sentence);
       throw error;

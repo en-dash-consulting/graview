@@ -184,6 +184,8 @@ export function callsAct(source: string, root: string, frame: boolean): boolean 
     return [name, of, called, end];
   };
 
+  /* Names given as a property of something: read as one whatever they are read from. */
+  const properties = new Set<string>();
   /* Each thing given a value: the names given it whole, and the parts a pattern takes of it. */
   const given: (readonly [names: readonly string[], parts: readonly (readonly [part: string, as: string])[], value: Value])[] = [];
   /* A name with its type said, until what it is given. */
@@ -196,7 +198,10 @@ export function callsAct(source: string, root: string, frame: boolean): boolean 
     if (token === "=" || token === "??=" || token === "||=" || token === "&&=") {
       const value = valueAt(at + 1);
       if (value) {
-        const names = [...(isName(before) && tokens[at - 2] !== "." ? [before] : []), ...(typed !== undefined ? [typed] : [])];
+        /* `this.g = graview`, `window.g = graview`: the property is a name of it too, wherever it is read from. */
+        const property = isName(before) && tokens[at - 2] === ".";
+        if (property) properties.add(before);
+        const names = [...(isName(before) ? [before] : []), ...(typed !== undefined ? [typed] : [])];
         const parts: (readonly [string, string])[] = [];
         if (before === "}")
           for (let back = at - 2; back >= 0 && tokens[back] !== "{" && tokens[back] !== "}"; back -= 1)
@@ -255,9 +260,12 @@ export function callsAct(source: string, root: string, frame: boolean): boolean 
 
   const callAt = (at: number) => tokens[at] === "(" || (tokens[at] === "." && tokens[at + 1] === "(");
   return tokens.some((token, at) => {
-    const own = tokens[at - 1] !== ".";
-    if (own && acts.has(token) && callAt(at + 1)) return true;
-    return (own || GLOBALS.test(tokens[at - 2] ?? "")) && guests.has(token) && tokens[at + 1] === "." && tokens[at + 2] === "act" && callAt(at + 3);
+    /* `(graview).act(…)`, `((act))(…)`: what parentheses hold alone is what they hold. */
+    let [back, after] = [at - 1, at + 1];
+    while (tokens[back] === "(" && tokens[after] === ")") [back, after] = [back - 1, after + 1];
+    const own = tokens[back] !== "." || properties.has(token);
+    if (own && acts.has(token) && callAt(after)) return true;
+    return (own || GLOBALS.test(tokens[back - 1] ?? "")) && guests.has(token) && tokens[after] === "." && tokens[after + 1] === "act" && callAt(after + 2);
   });
 }
 

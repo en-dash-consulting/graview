@@ -72,10 +72,16 @@ guest.onViewport(({ top, height, width }) => place(bar, top));
 Where the app's sight is total (`sightIsTotal`), an act applies as it is
 asked for. Anywhere else the person confirms it first, in the host's own
 dialog: the act, the record it is done to and every value it would write,
-in words and whole, with the keyboard on Cancel and Escape for no. An act
-the store would refuse is refused unasked. A no answers `declined`, and the
-view waits before it may ask again, as every view on the page does: longer
-after each no, and after three, until the person presses in it. So ask from a button the person
+in words and whole, with the keyboard on Cancel and Escape for no. Its
+text is composed (NFC) as it is shown and as it is written. It stands where
+the host mounts the app, a shadow root too, and while it stands the page's
+root element carries `data-graview-asking`, and the page's own notices
+wait. An act the store would refuse is refused unasked. A no answers
+`declined`, and the view waits before it may ask again, as every view on
+the page does, of every app on it: longer after each no, and after three,
+until the person presses in it (a frame's view, while another frame
+stands on the page, until the page is loaded again, and the person is told
+so). So ask from a button the person
 presses, once, with the values they chose, and read the answer. A host
 that calls `createGuestHost` itself passes `confirm`, or such an act
 answers `press-only`.

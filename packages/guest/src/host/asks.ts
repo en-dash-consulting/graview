@@ -5,7 +5,7 @@ import type { SaidFirst } from "./confirm-act.js";
 import type { Pressed } from "./frame-press.js";
 import { fieldOf, keptFile, NO_SUCH_RECORD, NOT_KEPT, opensWhat, readsFile } from "./opens.js";
 import { fileFieldKind, storedFilesOf } from "./marks.js";
-import { isPlain, plainCopy } from "./plain.js";
+import { composed, isPlain, plainCopy } from "./plain.js";
 import type { ConfirmAnswer, GuestAskLimits } from "./session.js";
 
 /*
@@ -230,8 +230,10 @@ export function createGuestAsks(options: GuestAsksOptions): (ask: FrameAsk, by: 
     const form = formNamed(ask["form"]);
     if ("ok" in form) return form;
     if (!form.host.submit) return no("unsupported", "This page sends no form from a view.");
-    const values = plainValues(ask["values"]);
-    if (!values) return no("malformed", "A form is sent as its fields by name, at most 64 KB of them.");
+    const read = plainValues(ask["values"]);
+    if (!read) return no("malformed", "A form is sent as its fields by name, at most 64 KB of them.");
+    /* Shown to the person, it is sent as it was shown: its text composed. */
+    const values = options.showsForm() ? composed(read) : read;
     if (sending) return no("rate-limited", "An answer from this view is still being sent.");
     sending = true;
     try {

@@ -1,5 +1,21 @@
 # @graview/embed
 
+## 0.3.11
+
+### Patch Changes
+
+- Updated dependencies [637ec34]
+- Updated dependencies [958acb3]
+- Updated dependencies [e014673]
+  - @graview/core@0.3.11
+  - @graview/pages@0.3.11
+  - @graview/studio@0.3.11
+  - @graview/react@0.3.11
+  - @graview/primitives@0.3.11
+  - @graview/tools@0.3.11
+  - @graview/guest@0.3.11
+  - @graview/layout@0.3.11
+
 ## 0.3.10
 
 ### Patch Changes

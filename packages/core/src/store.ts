@@ -69,6 +69,8 @@ import { isHostRelation, linkedReaderOf, linkedRefsOf, linkedRelations, type Lin
 import { onPublish, PUBLISH, PUBLISHING, type Publishing } from "./publish.js";
 import { FORMATS } from "./format-error.js";
 import { formatStamp } from "./formats.js";
+import { HELD_BACK, holdBackIn, type DeferredFields, type FilledValues } from "./deferred.js";
+import { HeldBackText, WAIT as HELD_WAIT } from "./held-back.js";
 
 
 /**
@@ -96,6 +98,13 @@ export interface StoreOptions<S extends AnySchema> {
   readonly mutations?: readonly AnyMutationDefinition<S>[];
   readonly invariants?: readonly InvariantDefinition<S>[];
   readonly snapshot?: GraphSnapshot<NodeOfSchema<S>>;
+  /**
+   * THE FIELDS OF `snapshot` THAT ARE PREVIEWS (Graview HQ
+   * feature:f-page-keeps-its-copy): a host's `openDeferAbove` sent each
+   * long text as its first words, and named them here. A read gives the
+   * preview, `isDeferred` says so, and `fill` puts the whole value in.
+   */
+  readonly deferred?: DeferredFields;
   /**
    * A stored history. Alone, the graph is FOLDED from it. Together with
    * `snapshot`, the snapshot is the graph and the log is the history that
@@ -720,6 +729,8 @@ export interface Adopt<S extends AnySchema> {
   readonly pending?: readonly string[];
   /** This store's batches the server has answered or refused: not applied again. */
   readonly drop?: readonly string[];
+  /** The fields of `snapshot` that are previews (`StoreOptions.deferred`). */
+  readonly deferred?: DeferredFields;
 }
 
 /** What an adoption did. */
@@ -1049,6 +1060,9 @@ export class Store<S extends AnySchema> {
       );
       this.graph = Graph.from(options.schema, options.snapshot ?? { nodes: [], edges: [] }, validate);
     }
+
+    // Long text that arrived as previews (Graview HQ feature:f-page-keeps-its-copy): held back until it is filled.
+    if (options.deferred) this.holdBack(options.deferred);
 
     // An app's own `message` kind never opens over the framework's kept conversations as its own records (Graview HQ feature:f-host-turns-chat-off).
     refuseKeptTalkTaken(options.schema, this.graph as never, this.log.all());
@@ -1939,7 +1953,12 @@ export class Store<S extends AnySchema> {
 
   /** A whole value written over text typed together, as a splice, where `@graview/core/typing` is loaded; as written otherwise. */
   private asSplices(primitives: readonly Primitive[], base?: readonly FieldRevision[]): readonly Primitive[] {
-    return TYPING.asSplices ? TYPING.asSplices(this, primitives, base) : primitives;
+    if (!TYPING.asSplices) return primitives;
+    if (!this.heldBack.any) return TYPING.asSplices(this, primitives, base);
+    // A whole value over text whose whole has not arrived is written whole: a splice of it would be made against its preview (Graview HQ feature:f-page-keeps-its-copy).
+    const whole = (one: Primitive) => one.op === "patch-node" && Object.keys(one.after).some((field) => this.isDeferred(one.id, field));
+    if (!primitives.some(whole)) return TYPING.asSplices(this, primitives, base);
+    return primitives.flatMap((one) => (whole(one) ? [one] : TYPING.asSplices!(this, [one], base)));
   }
 
   /**
@@ -2315,7 +2334,9 @@ export class Store<S extends AnySchema> {
     if (keeps && kept?.[0] === state && kept[1] === said && kept[2].length === invariants.length && kept[2].every((rule, at) => rule === invariants[at])) return [...kept[3]];
     const all = evaluate(over, invariants, this.judging(context)).map((violation) => this.asking(violation));
     // A store whose seat is told none of a record's four (a page's, as its server said) reports no rule its judgment read them for: it was judged on blanks.
-    const judged = offersTouches(this) ? all : all.filter((violation) => !judgedOnTouches(violation));
+    const told = offersTouches(this) ? all : all.filter((violation) => !judgedOnTouches(violation));
+    // A rule over a record whose long text has not arrived is pending, not broken (Graview HQ feature:f-page-keeps-its-copy).
+    const judged = this.heldBack.any ? told.filter((violation) => !this.pendingOnText(violation, invariants)) : told;
     if (keeps) this.judgedKept.set(over, [state, said, invariants, judged]);
     return keeps ? [...judged] : judged;
   }
@@ -2856,8 +2877,13 @@ export class Store<S extends AnySchema> {
   ): Preview<S> {
     const before = this.violations(meta.context);
     const trial = Graph.from(this.schema, this.graph.snapshot());
+    // What it holds back holds on the copy too, so a rule that reads it is pending after as before (Graview HQ feature:f-page-keeps-its-copy).
+    const holds = this.heldBack.any ? (this.graph as unknown as Record<symbol, unknown>)[HELD_BACK] : undefined;
+    if (holds) Object.defineProperty(trial, HELD_BACK, { value: holds, configurable: true });
     const diff = trial.applyPrimitives(primitives, { restoring: meta.restoring === true });
-    const after = evaluate(trial, this.allInvariants(), this.judging(meta.context));
+    const judged = evaluate(trial, this.allInvariants(), this.judging(meta.context));
+    // Pending over text not here yet, as `violations` says before (Graview HQ feature:f-page-keeps-its-copy).
+    const after = this.heldBack.any ? judged.filter((violation) => !this.pendingOnText(violation, this.allInvariants())) : judged;
 
     return {
       diff,
@@ -2901,6 +2927,9 @@ export class Store<S extends AnySchema> {
     // Each act by the name the store gives it, however the call spelled it.
     const calls = asked.map((call) => this.spelledCall(call));
     this.writable(calls[0]?.name ?? "apply");
+    // Never a preview written back as the value, nor typing into text not here yet (Graview HQ feature:f-page-keeps-its-copy).
+    const waiting = this.heldBack.ever ? this.heldBack.refusal(this.readNode, calls, TYPE_TEXT) : undefined;
+    if (waiting !== undefined) throw new GraphError(waiting);
     const batch = this.ownBatch(options.batch, options[FAR_BATCH]) ?? this.mintBatch("batch");
     const author = withValidProfile(options.author ?? this.by);
     // A seat bounded by another's sight changes nothing, whatever the policy (Graview HQ feature:f-seat-bounded-by-another-seat).
@@ -3043,6 +3072,8 @@ export class Store<S extends AnySchema> {
          */
         // A record an act adds is made by this op, whatever it said of its making (`touched.ts`).
         const made = this.asSplices(compiled.primitives, options.base).map(normalize).map(madeBare);
+        // A write over text whose whole has not arrived waits for it: what it was made from may be the preview (Graview HQ feature:f-page-keeps-its-copy).
+        if (this.heldBack.any && made.some((one) => one.op === "patch-node" && Object.keys(one.after).some((field) => this.isDeferred(one.id, field)))) throw new GraphError(HELD_WAIT);
         this.graph.applyPrimitives(made);
         const following = keepsLinked(this.schema) ? keepLinked(this.schema, this.graph, made, { mayWriteBack: this.writesBack(as as Principal) }).map(normalize) : [];
         madeIds[at] =compiled.primitives.find((primitive): primitive is Extract<Primitive, { op: "add-node" }> => primitive.op === "add-node")?.node.id;
@@ -3185,10 +3216,13 @@ export class Store<S extends AnySchema> {
       for (const op of fresh) {
         try {
           // Somebody's undo puts back what was there, here as there (FR-28); a record its host served without a field its sight kept lands as it came.
+          this.landingSeq = op.seq;
           this.graph.applyPrimitives(op.primitives, { restoring: op.undoes !== undefined, ...this.servedLacking() });
         } catch (error) {
           this.graph.load(before);
           throw new ReceiveError(op, error);
+        } finally {
+          this.landingSeq = undefined;
         }
       }
     }
@@ -3941,9 +3975,12 @@ export class Store<S extends AnySchema> {
         if (known.has(handed.id)) continue;
         const op = keptMaking(handed);
         try {
+          this.landingSeq = op.seq;
           this.graph.applyPrimitives(op.primitives, { restoring: op.undoes !== undefined, ...this.servedLacking() });
         } catch (error) {
           throw new ReceiveError(op, error);
+        } finally {
+          this.landingSeq = undefined;
         }
         const here = bareOp({ ...op, seq: this.log.length });
         this.log.append(here);
@@ -4040,6 +4077,7 @@ export class Store<S extends AnySchema> {
     this.quiet++;
     try {
       this.graph.load(state.snapshot);
+      this.holdBack(state.deferred);
       this.projected = undefined;
       this.countPastTheLog();
       const typed = rolledBack.length > 0 ? TYPING.carried?.(rolledBack, state.log.filter((op) => !confirmed.has(op.id)), pending) : undefined;
@@ -4099,6 +4137,76 @@ export class Store<S extends AnySchema> {
 
   snapshot(): GraphSnapshot<NodeOfSchema<S>> {
     return this.graph.snapshot();
+  }
+
+  /*
+   * LONG TEXT THAT ARRIVES AFTER THE FIRST DRAW (Graview HQ
+   * feature:f-page-keeps-its-copy, `deferred.ts`).
+   */
+  private readonly heldBack = new HeldBackText();
+  /** The seq of the server's op whose primitives are going on now (`receive`, `rebase`). */
+  private landingSeq: number | undefined;
+  private readonly readNode = (id: string): object | undefined => this.graph.getNode(id);
+  private holdBack(deferred: DeferredFields | undefined): void {
+    this.heldBack.reset(deferred, this.readNode, this.log.length - 1);
+    if (!this.heldBack.any) {
+      holdBackIn(this.graph, undefined);
+      this.graph.holdBackSplices(undefined);
+      return;
+    }
+    holdBackIn(this.graph, (id) => this.heldBack.fieldsOf(this.readNode, id), this);
+    // A change to the whole text, typed elsewhere, cannot be carried over its preview: the preview stands, and what is fetched must be read after it.
+    this.graph.holdBackSplices({
+      holds: (id, field) => this.heldBack.holds(this.readNode, id, field),
+      // At the seq of the server's op that carried it. One made here (an undo's) is provisional: the server's own comes, and is counted then.
+      spliced: (id, field) => {
+        if (this.landingSeq !== undefined) this.heldBack.spliced(id, field, this.landingSeq);
+      },
+    });
+  }
+  /**
+   * A rule written in the rule language says itself when it read text not
+   * here yet, and is pending exactly then (`onHeld`, the evaluator). One
+   * written as a function says nothing of what it read: it is pending
+   * while any record it names has text not here yet.
+   */
+  private pendingOnText(violation: Violation, invariants: readonly InvariantDefinition<S>[]): boolean {
+    if (invariants.find((one) => one.name === violation.invariant)?.judgment !== undefined) return false;
+    for (const id of [...violation.nodeIds, ...(violation.subjectId !== undefined ? [violation.subjectId] : [])]) if (this.heldBack.fieldsOf(this.readNode, id).length > 0) return true;
+    return false;
+  }
+
+  /** Whether this field of this record is still the preview it arrived as: its whole text has not been fetched, nor written here. */
+  isDeferred(id: string, field: string): boolean {
+    return this.heldBack.any && this.heldBack.holds(this.readNode, id, field);
+  }
+
+  /** The records whose long text is still held back. */
+  deferredIds(): readonly string[] {
+    return this.heldBack.any ? this.heldBack.ids(this.readNode) : [];
+  }
+
+  /** The fields of one record still held back. */
+  deferredFieldsOf(id: string): readonly string[] {
+    return this.heldBack.any ? this.heldBack.fieldsOf(this.readNode, id) : [];
+  }
+
+  /**
+   * THE WHOLE VALUES, FETCHED, PUT IN AS NO OP: no undo entry, no revision,
+   * no conflict; subscribers hear the records it changed, with no ops, so
+   * what read the previews reads again. Only a field still held back is
+   * filled, and only by a value read at `seq` or after it last changed
+   * here; anything else is ignored. Says the records it filled.
+   */
+  fill(values: FilledValues, options: { readonly seq?: number } = {}): readonly string[] {
+    if (!this.heldBack.any) return [];
+    const taken = this.heldBack.fill(this.readNode, values, options.seq);
+    if (taken.length === 0) return [];
+    const primitives: Primitive[] = taken.map(({ id, field, preview, value }) => ({ op: "patch-node", id, before: { [field]: preview }, after: { [field]: value } }));
+    const diff = this.graph.applyPrimitives(primitives, { restoring: true });
+    this.projected = undefined;
+    this.notify(diff, []);
+    return [...new Set(taken.map((one) => one.id))];
   }
 
   /**

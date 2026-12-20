@@ -12,5 +12,5 @@
  */
 export { CSV_BOM, csvCell, csvSafe, toCsv } from "./csv-write.js";
 export type { ToCsvOptions } from "./csv-write.js";
-export { csvFileName, listCsv, listCsvRows, saveShownList, switchExport } from "./list-csv.js";
+export { csvFileName, listCsv, listCsvRows, saveShownList, saveShownListWhole, switchExport } from "./list-csv.js";
 export type { ExportNotices, ListCsvGroup, ListCsvOptions, ListWords, ShownListSaid, ShownListToExport } from "./list-csv.js";

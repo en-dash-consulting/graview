@@ -24,7 +24,7 @@ export function useShownListExport(key: string, said: ShownListSaid): void {
 }
 
 /** What a list shows, written and saved: fetched with the press. */
-export const exportShownList = (said: ShownListSaid): Promise<void> => import("@graview/core/csv").then((csv) => csv.saveShownList(said.read()));
+export const exportShownList = (said: ShownListSaid): Promise<void> => import("@graview/core/csv").then((csv) => csv.saveShownListWhole(said));
 
 /** What a list says it shows, with the place menu's rows for it: "Export CSV", and the owner's switch, each fetched with the press. */
 export function shownListSaid(off: boolean, about: ShownListSaid["about"], read: ShownListSaid["read"]): ShownListSaid {

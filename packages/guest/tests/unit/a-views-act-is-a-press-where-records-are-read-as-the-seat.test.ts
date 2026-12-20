@@ -3,7 +3,7 @@ import { Store, z, type AnySchema, type GraviewApp, type Principal } from "@grav
 import { compileDocument } from "@graview/core/check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { allShown, confirmActs, CONFIRM_AFTER_MS } from "../../src/host/confirm-act.js";
-import { confirmsWith } from "../../src/host/confirming.js";
+import { confirmsWith, forgetPageAnswers } from "../../src/host/confirming.js";
 import type { WorkerViewManifest } from "../../src/host/manifest.js";
 import { createOpenDrawing } from "../../src/host/open-draw.js";
 import { boundsOfArg, createPressReader, holdBounds, judgePress } from "../../src/host/press.js";
@@ -63,6 +63,7 @@ dialogs.close ??= function (this: HTMLDialogElement) {
 afterEach(() => {
   vi.useRealTimers();
   document.body.replaceChildren();
+  forgetPageAnswers(document);
 });
 const turn = () => new Promise((resolve) => setTimeout(resolve, 0));
 const open = () => document.querySelector<HTMLElement>("[data-graview-confirm-act]");
@@ -512,7 +513,12 @@ describe("after a no", () => {
     pressing(true);
     other.frame.focus();
     expect(await sheet.ask()).toMatch(/once you press in it/);
+    /* Nor is one while another frame stands on the page, which may be where it was: and the person is told what will let it ask. */
+    other.frame.getClientRects = () => (other.frame.style.display === "none" ? [] : [new DOMRect(0, 0, 10, 10)]) as unknown as DOMRectList;
     sheet.frame.focus();
+    const held = await sheet.ask();
+    expect(held).toBe("You said no to this view 3 times. It asks again once you reload the page.");
+    other.frame.style.display = "none";
     expect(await sheet.ask()).toBe("no");
     pressing(false);
     clock.now += 60_000;

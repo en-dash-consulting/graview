@@ -1,6 +1,6 @@
 {
   "name": "@graview/pages",
-  "version": "0.3.10",
+  "version": "0.3.11",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -16,6 +16,10 @@
     "./device": {
       "types": "./dist/device.d.ts",
       "default": "./dist/device.js"
+    },
+    "./found": {
+      "types": "./dist/found.d.ts",
+      "default": "./dist/found.js"
     },
     "./visitor-form": {
       "types": "./dist/visitor-form.d.ts",

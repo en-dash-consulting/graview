@@ -634,6 +634,19 @@ export function graphToDeclaration(snapshot: GraphSnapshot | Reading, options: D
       : {}),
     // The workflows are carried, not edited here yet (Roadmap f-jobs-declared): `graview check` says what a renamed or removed kind leaves them naming.
     ...(base?.workflows ? { workflows: base.workflows } : {}),
+    // How it is found by search and AI is carried, not edited here yet (Graview HQ feature:f-app-found-by-search-and-ai): a renamed kind's say follows it, and `graview check` names what a removed one leaves.
+    ...(base?.findable !== undefined
+      ? {
+          findable:
+            base.findable === false
+              ? false
+              : {
+                  ...base.findable,
+                  ...(base.findable.hide ? { hide: { ...base.findable.hide, ...(base.findable.hide.kinds ? { kinds: base.findable.hide.kinds.map(follow) } : {}) } } : {}),
+                  ...(base.findable.kinds ? { kinds: Object.fromEntries(Object.entries(base.findable.kinds).map(([kind, said]) => [follow(kind), said])) } : {}),
+                },
+        }
+      : {}),
     // The connections are carried, not edited here yet: a renamed kind's calendar follows it.
     ...(base?.connections
       ? {

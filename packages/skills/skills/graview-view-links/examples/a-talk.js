@@ -15,7 +15,9 @@
 //   its slide number.
 // - `data-build` marks a build step: each is unseen, its room kept, until
 //   the arrow keys step to it; the next key after the last goes on to the
-//   next slide, and going back shows the slide before whole.
+//   next slide, and going back shows the slide before whole. Where some
+//   people may not see some records, each slide is shown whole and a key
+//   steps a slide.
 // - `data-notes` holds the speaker notes: drawn nowhere in the view, shown
 //   in the presenter view a deck opens in a second window, beside the next
 //   slide, a timer (the lead's, for everybody), and the pace against

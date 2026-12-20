@@ -1,0 +1,6 @@
+{
+  "budget": "embed with the studio handed in",
+  "minified": 15310,
+  "gzipped": 5184,
+  "note": "Raised for 0.3.11: a public app is found by search engines and AI assistants (what each page says of itself in its head, and the declaration's findable read by the compile and the studio), long text arrives after the first draw where a host turns it on (the store's previews, filling them and waiting for them before anything acts on them), and security and reliability fixes for what a view asks of a person. Measured at 2_401_585 / 845_690 B against 2_386_275 / 840_506 B."
+}

@@ -408,6 +408,9 @@ export type {
 } from "./validate-graph.js";
 
 // Store — graph + log + mutations + invariants, one object.
+// Long text that arrives after the first draw (Graview HQ feature:f-page-keeps-its-copy): previews on open, the whole values filled after.
+export { DEFERRED_MORE, DEFERRED_PREVIEW_CHARS, deferLongText, defersField, holdsBack, setDeferredFiller, textPreview, whenFilled } from "./deferred.js";
+export type { DeferredFields, DeferredFiller, FilledValues } from "./deferred.js";
 export { MODULES_AUTHOR, PastError, PREVIEW_BATCH, problemsMoved, ReceiveError, shapedRules, Store, UnknownMutationError, violationKey } from "./store.js";
 export { actSpelledAs, nearestAct, spellingOf } from "./mutations/act-spelling.js";
 // One order every form asks in, whatever declared the act: what names the record, what it must be given, the rest (Roadmap f-forms-same-order-everywhere).
@@ -569,6 +572,7 @@ export type { AppPurpose, JobDeclaration, JobSort } from "./job-shape.js";
 export { jobPath, jobsOffered, listAnswersJob, placeAnsweringJob } from "./job-places.js";
 export type { OfferedJob } from "./job-places.js";
 export type { AppDevices, DeviceScreen } from "./device-shape.js";
+export type { AppFindable, FindableHide, FindableKind, FindableType } from "./findable-shape.js";
 // Graview HQ feature:f-chat-rooms: the shape of a room and a message; reading them is `@graview/core/rooms`.
 export type { AppRooms, Intent, MessageRecord, RequestAction, RequestActionResult, RequestAsked, RequestStatus, RoomDeclaration } from "./rooms/shape.js";
 // The one switch a host turns talk on with (Graview HQ feature:f-talk-to-the-app): its shape here, the rooms and the reading on `@graview/core/rooms`.

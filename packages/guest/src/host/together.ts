@@ -22,11 +22,13 @@ import { kindsRead, sightIsTotal } from "./total.js";
  * shown to them.
  *
  * WHERE THE APP'S SIGHT IS NOT TOTAL, where somebody stands is said as they
- * step: each step, press or key of theirs the host hears in the deck, and
- * each move made by following, says one place. A slide a frame steps to from
- * its own keys is said with the next of those. A slide's name is said where it is the id of a
- * record they see or one the view's manifest lists (`slides`); any other is
- * said by its number.
+ * step, and only where their own step put it: each step of the deck's own
+ * keys and controls, worked out by the host, and each move made by
+ * following, says one place. A slide the view moves the deck to itself, or a
+ * frame steps to from its own keys, is not said, nor is a step on or back
+ * from there, until a step that names its end (the first slide, the last).
+ * A slide's name is said where it is the id of a record they see or one the
+ * view's manifest lists (`slides`); any other is said by its number.
  */
 
 /** What is drawn in a deck, as far as what is said of it: the view's manifest, where it has one. */
@@ -82,6 +84,12 @@ function later(theirs: Presence, mine: string, me: string): boolean {
  * given: null where it has none (nobody else to present with), and for a
  * presenter view (`mirror`), which says what its opener tells it.
  */
+/** Whether every member of the app sees every record the view reads: where not, a deck shows each slide whole and a key steps a slide. */
+export function useSightTotal(drawn: DeckView | undefined): boolean {
+  const store = useGraviewIfAny<AnySchema>()?.store;
+  return useMemo(() => store === undefined || sightIsTotal(store, drawn ? kindsRead(drawn) : []), [store, drawn]);
+}
+
 export function useDeckTogether({
   view,
   presenting,
@@ -91,6 +99,7 @@ export function useDeckTogether({
   mirror,
   drawn,
   steps,
+  own,
 }: {
   readonly view: string | undefined;
   readonly presenting: boolean;
@@ -105,6 +114,8 @@ export function useDeckTogether({
   readonly drawn?: DeckView;
   /** How many times the deck was moved, pressed or typed in by a person, or moved as following: what is said moves with it where sight is not total. */
   readonly steps?: { readonly current: number };
+  /** Where the person's own steps put the deck, where that may differ from where it stands: what is said where sight is not total. */
+  readonly own?: DeckSpot;
 }): DeckTogether | null {
   const graview = useGraviewIfAny<AnySchema>();
   /* The presence the page carries: the outer provider's, under the one the routed face nests in it. */
@@ -138,17 +149,19 @@ export function useDeckTogether({
 
   const started = theLead?.deck?.started ?? ownStart;
   /* Where sight is not total, one place a step (above); elsewhere, where it stands. */
-  const total = useMemo(() => store === undefined || sightIsTotal(store, drawn ? kindsRead(drawn) : []), [store, drawn]);
-  const key = spot.key === undefined || total || drawn?.slides?.includes(spot.key) || (store !== undefined && principal !== undefined && store.seenBy(principal).graph.has(spot.key)) ? spot.key : undefined;
+  const total = useSightTotal(drawn);
+  /* Where sight is not total, the place the person's own step put it, never one the view moved it to. */
+  const mine = total ? spot : (own ?? spot);
+  const key = mine.key === undefined || total || drawn?.slides?.includes(mine.key) || (store !== undefined && principal !== undefined && store.seenBy(principal).graph.has(mine.key)) ? mine.key : undefined;
   /* The first slide, until a step says otherwise. */
   const [stepped, setStepped] = useState<DeckSpot & { readonly moved?: string | undefined }>({ slide: 0, build: 0 });
   const saidAt = useRef(0);
   useEffect(() => {
     if (total || saidAt.current === (steps?.current ?? 0)) return;
-    if (stepped.slide === spot.slide && stepped.build === spot.build && stepped.key === key) return;
+    if (stepped.slide === mine.slide && stepped.build === mine.build && stepped.key === key) return;
     saidAt.current = steps?.current ?? 0;
-    setStepped({ slide: spot.slide, build: spot.build, ...(key !== undefined ? { key } : {}), moved: movedAt });
-  }, [total, steps, stepped, spot.slide, spot.build, key, movedAt, leads]);
+    setStepped({ slide: mine.slide, build: mine.build, ...(key !== undefined ? { key } : {}), moved: movedAt });
+  }, [total, steps, stepped, mine.slide, mine.build, key, movedAt, leads]);
   const at: DeckSpot & { readonly moved?: string | undefined } = total ? { slide: spot.slide, build: spot.build, ...(key !== undefined ? { key } : {}), moved: movedAt } : stepped;
   const said = useMemo<PresenceDeck | null>(() => {
     if (!view || !presenting) return null;
