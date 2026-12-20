@@ -33,7 +33,11 @@ import {
   holdHostRecords,
   markServed,
   type TalkOptions,
+  setDeferredFiller,
+  type DeferredFields,
+  type FilledValues,
 } from "@graview/core";
+import { FIELDS_PATH, idsQuery } from "./fields-path.js";
 import type { ServedStops } from "@graview/core/tidying";
 import type { StorageLike } from "./browser-adapter.js";
 import { cursorAt } from "./cursor.js";
@@ -118,6 +122,8 @@ export interface RemoteState {
   readonly mark?: string;
   /** Something this seat alone would see was left out of what it is served, its sight bounded by another's (`Principal.boundBy`); absent where nothing was. Read on the page as `servedLeftOut`. */
   readonly leftOut?: true;
+  /** The fields of `snapshot` sent as previews, by record id (the host's `openDeferAbove`); absent where none were. Fetched whole by `fillDeferred`. */
+  readonly deferred?: DeferredFields;
 }
 
 export interface RemoteOptions<S extends AnySchema> {
@@ -434,6 +440,16 @@ export interface RemoteStore<S extends AnySchema> {
    * again, the same one.
    */
   typing(node: string, field: string): Promise<RemoteTyping>;
+  /**
+   * LONG TEXT SENT AS PREVIEWS, FETCHED WHOLE (Graview HQ
+   * feature:f-page-keeps-its-copy): the records named, at once, in pages
+   * side by side; with none named, every record still held back, a page at
+   * a time at idle. Resolves once each page has been put in the store
+   * (`Store.fill`) or could not be. A page's shell asks after its first
+   * draw; a runtime with no page begins at open. `whenFilled(store, ids)`
+   * asks the same.
+   */
+  fillDeferred(ids?: readonly string[]): Promise<void>;
   close(): void;
 }
 
@@ -724,6 +740,8 @@ async function opening<S extends AnySchema>(
      * server was seeded with, which was never an operation.
      */
     snapshot: state.snapshot,
+    // Long text the host sent as its first words: held back until it is fetched (`fillDeferred`).
+    ...(state.deferred ? { deferred: state.deferred } : {}),
     log: state.log,
     // A compacted server hands over its tail: this log begins where that one does (FR-23).
     ...(state.horizon !== undefined ? { horizon: state.horizon } : {}),
@@ -876,9 +894,13 @@ async function opening<S extends AnySchema>(
     if (ops.length > 0) {
       seen = Math.max(seen, ...ops.map((op) => op.seq));
       revisions.note(ops);
+      caughtUp();
     }
     for (const batch of dropping) provisional.delete(batch);
     for (const batch of echoed) tellAnswered(batch, ops);
+    // Typed elsewhere into text still held back here: the splice left the preview, and the whole text is fetched again now.
+    const stale = ops.flatMap((op) => op.primitives.flatMap((one) => (one.op === "splice-text" && store.isDeferred(one.id, one.field) ? [one.id] : [])));
+    if (stale.length > 0) void fillDeferred([...new Set(stale)]);
     /*
      * A STOP LIFTED, on this page or another, as ops: what the host said of the
      * stops this log does not hold no longer stands, so it is asked again. An
@@ -925,6 +947,7 @@ async function opening<S extends AnySchema>(
           for (const batch of answered) settle(batch);
           const adopted = store.adopt({
             snapshot: next.snapshot as never,
+            ...(next.deferred ? { deferred: next.deferred } : {}),
             log: next.log,
             ...(next.horizon !== undefined ? { horizon: next.horizon } : {}),
             pending: [...pending],
@@ -936,6 +959,9 @@ async function opening<S extends AnySchema>(
           seen = next.log.at(-1)?.seq ?? (next.horizon ?? 0) - 1;
           revisions = FieldRevisions.of(next.log, { horizon: next.horizon ?? 0 });
           tally.resyncs++;
+          caughtUp();
+          // What the state sent as previews again is fetched again, once fetching has begun.
+          if (fillBegun && store.deferredIds().length > 0) void fillDeferred();
           for (const batch of answered) tellAnswered(batch, next.log);
         })
         .then(
@@ -1918,8 +1944,79 @@ async function opening<S extends AnySchema>(
     gone: () => closed || retiring,
   });
 
+  /*
+   * LONG TEXT SENT AS PREVIEWS, FETCHED WHOLE (Graview HQ
+   * feature:f-page-keeps-its-copy). `/graview/fields` answers the values
+   * as they stood at a cursor. They go into the store only once this
+   * client has landed every op up to it — an op between that the store
+   * had not had would otherwise be laid over text that already holds it —
+   * and the store takes a value only for a field still held back and not
+   * changed since it was read (`Store.fill`).
+   */
+  const fillWaiters: { readonly seq: number; readonly go: () => void }[] = [];
+  function caughtUp(): void {
+    for (const waiter of [...fillWaiters]) {
+      if (waiter.seq > seen) continue;
+      fillWaiters.splice(fillWaiters.indexOf(waiter), 1);
+      waiter.go();
+    }
+  }
+  const fetching = new Map<string, Promise<void>>();
+  let fillBegun = false;
+  const fetchFields = async (ids: readonly string[]): Promise<void> => {
+    const response = await reach(`${options.url}${FIELDS_PATH}?${idsQuery(ids)}`, { headers });
+    if (!response.ok) return;
+    const answer = (await response.json()) as { values?: FilledValues; seq?: number; version?: number; build?: string };
+    if (moved(answer)) return;
+    const at = typeof answer.seq === "number" ? answer.seq : undefined;
+    if (at !== undefined && at > seen) {
+      const reached = await new Promise<boolean>((go) => {
+        const timer = setTimeout(() => go(false), FILL_WAIT_MS);
+        fillWaiters.push({ seq: at, go: () => (clearTimeout(timer), go(true)) });
+      });
+      // Never caught up to where they were read: left held back, and asked again.
+      if (!reached) return;
+    }
+    if (resyncing) await resyncing;
+    if (closed) return;
+    store.fill(answer.values ?? {}, at !== undefined ? { seq: at } : {});
+  };
+  const fillDeferred = async (ids?: readonly string[], again = true): Promise<void> => {
+    if (ids === undefined) fillBegun = true;
+    const held = new Set(store.deferredIds());
+    const wanted = [...new Set(ids ?? held)].filter((id) => held.has(id));
+    const jobs: Promise<void>[] = [];
+    const fresh: string[] = [];
+    for (const id of wanted) {
+      const on = fetching.get(id);
+      if (on) jobs.push(on);
+      else fresh.push(id);
+    }
+    for (let from = 0; from < fresh.length; from += FILL_PAGE) {
+      const page = fresh.slice(from, from + FILL_PAGE);
+      // Asked for by name: at once. Every record: at idle, a page at a time, so it never stands in front of what the person is doing.
+      const job: Promise<void> = (ids === undefined ? idle() : Promise.resolve())
+        .then(() => fetchFields(page))
+        .catch(() => {})
+        .finally(() => {
+          for (const id of page) if (fetching.get(id) === job) fetching.delete(id);
+        });
+      for (const id of page) fetching.set(id, job);
+      jobs.push(job);
+      if (ids === undefined) await job;
+    }
+    await Promise.all(jobs);
+    // Asked by name, and still held back: a fetch already on its way was read before a change, or never caught up. Asked once more, now.
+    const left = ids === undefined || !again ? [] : wanted.filter((id) => store.deferredFieldsOf(id).length > 0);
+    if (left.length > 0) await fillDeferred(left, false);
+  };
+  setDeferredFiller(store, fillDeferred);
+  // With no page to draw first (an agent's or a script's client), the whole text is fetched from the start.
+  if (typeof (globalThis as { document?: unknown }).document === "undefined" && store.deferredIds().length > 0) void fillDeferred();
+
   const remote: RemoteStore<S> = {
     store,
+    fillDeferred,
     typing(node, field) {
       const key = `${node}\u0000${field}`;
       let one = typings.get(key);
@@ -2026,6 +2123,16 @@ async function opening<S extends AnySchema>(
     if (key !== undefined) withSeat.searchParams.set(SERVE_KEY.param, key);
     return protocols.length > 0 ? new Socket(withSeat.toString(), protocols) : new Socket(withSeat.toString());
   }
+}
+
+/** How many records one `/graview/fields` asks for. */
+const FILL_PAGE = 50;
+/** How long a page of long text waits for the ops it was read after, before it is asked again later. */
+const FILL_WAIT_MS = 10_000;
+/** Once the page is idle, or at the next turn where nothing says so. */
+function idle(): Promise<void> {
+  const on = globalThis as { requestIdleCallback?: (run: () => void, options?: { timeout: number }) => unknown };
+  return new Promise((go) => (on.requestIdleCallback ? on.requestIdleCallback(() => go(), { timeout: 2000 }) : setTimeout(go, 0)));
 }
 
 /**

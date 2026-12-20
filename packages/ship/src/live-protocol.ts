@@ -52,7 +52,12 @@ import {
   isBounded,
   movedElsewhere,
   readsSightClock,
+  deferLongText,
+  defersField,
+  DEFERRED_PREVIEW_CHARS,
+  type DeferredFields,
 } from "@graview/core";
+import type { GraphSnapshot } from "./snapshot.js";
 import { pastOf } from "@graview/core/past";
 import { actOnHost, hostLinkJudge, HostBusy, HostUnreached, isHostAct, readHostWindow, type HostBinding } from "@graview/core/host";
 // Whether a seat bounded by another's sight was served less than the seat alone (Graview HQ feature:f-seat-bounded-by-another-seat), said beside what it is served.
@@ -343,7 +348,22 @@ export interface LiveProtocolOptions<S extends AnySchema> {
    * catching up are unchanged. Absent, an open carries the whole log.
    */
   readonly openTail?: number;
+  /**
+   * LONG TEXT ARRIVES AFTER THE FIRST DRAW (Graview HQ
+   * feature:f-page-keeps-its-copy): in `GET /graview/state` and a fresh
+   * welcome, a string field longer than this many characters is sent as
+   * its first words (`textPreview`, about 240 characters cut at a word,
+   * ending "…"), and the state names the fields sent so (`deferred`, by
+   * record id). The page fetches the whole values from `fields`
+   * (`GET /graview/fields?ids=`) under the same sight. Ops are sent whole
+   * as ever, so an op that writes such a field fills it. Absent, nothing
+   * is shortened.
+   */
+  readonly openDeferAbove?: number;
 }
+
+/** The most records one `GET /graview/fields` may ask for. */
+export const FIELDS_MOST = 200;
 
 /** A change the host's `admit` answered: thrown through the store, which puts the change back. */
 class NotAdmitted extends Error {
@@ -441,6 +461,16 @@ export interface LiveProtocol<S extends AnySchema> {
   post(body: string, asked: WireAsked): Promise<WireAnswer & { readonly landed?: readonly Operation[] }>;
   /** `GET /graview/state`: the store as the asking seat sees it — snapshot, log, migrations, modules, horizon. */
   state(asked: WireAsked): WireAnswer;
+  /**
+   * `GET /graview/fields?ids=a,b`: the whole long text of these records, as
+   * the asking seat is served them — every string field of each longer
+   * than `openDeferAbove` (every string field longer than a preview, when
+   * it is unset) — under exactly the sight `state` answers under: a record
+   * the seat may not see is left out as one that is not there, a field it
+   * may not see is never said. `seq` is the cursor the values were read
+   * at. At most `FIELDS_MOST` ids; 400 with a sentence past that.
+   */
+  fields(ids: readonly string[], asked: WireAsked): WireAnswer;
   /** `GET /graview/since?seq=`: the ops after `seq` (the cursor said, read as a seq) the asking seat is served, as it sees them — through the seq it is served, the head today — and the cursor after them. */
   since(seq: number, asked: WireAsked): WireAnswer;
   /**
@@ -1383,6 +1413,8 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
     const tail = log.slice(log.length - Math.floor(kept));
     return { log: tail, horizon: tail[0]?.seq ?? store.log.length };
   };
+  /** The graph an open carries for this seat: its long text as previews, and which (`openDeferAbove`). */
+  const openedGraph = (seen: Store<S>): { snapshot: GraphSnapshot; deferred?: DeferredFields } => deferLongText(seen.snapshot() as GraphSnapshot, options.openDeferAbove) as { snapshot: GraphSnapshot; deferred?: DeferredFields };
   /** A call that names no batch lands in one minted here, outside the shape a client may name. */
   const mintServed = serverBatchIds();
 
@@ -1679,7 +1711,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
       seq: cursorAt(peer.cursor),
       ops: [],
       ...wire.servedOf(seat),
-      state: { version: options.version ?? 1, snapshot: seen.snapshot(), ...openedLog(seat), migrated: [...(options.migrated ?? [])], enabledModules: wire.enabledModules(), ...(store.chat ? {} : { chat: false as const }), ...(store.talk ? { talk: store.talk } : {}) },
+      state: { version: options.version ?? 1, ...openedGraph(seen), ...openedLog(seat), migrated: [...(options.migrated ?? [])], enabledModules: wire.enabledModules(), ...(store.chat ? {} : { chat: false as const }), ...(store.talk ? { talk: store.talk } : {}) },
     } as LiveServerMessage);
   };
 
@@ -2098,7 +2130,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
               ...wire.servedOf(seat),
               state: {
                 version: options.version ?? 1,
-                snapshot: seen.snapshot(),
+                ...openedGraph(seen),
                 ...openedLog(seat),
                 migrated: [...(options.migrated ?? [])],
                 enabledModules: wire.enabledModules(),
@@ -2324,7 +2356,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
       const opened = openedLog(asked.seat);
       return reply(200, {
         ...answering(asked),
-        snapshot: seen.snapshot(),
+        ...openedGraph(seen),
         ...opened,
         log: opsFor(asked.opFormat, opened.log, served),
         cursor: cursorAt(opened.log.at(-1)?.seq ?? (opened.horizon ?? 0) - 1),
@@ -2338,6 +2370,21 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
         // The host's rooms (Graview HQ feature:f-talk-to-the-app): the page folds the same ones in.
         ...(store.talk ? { talk: store.talk } : {}),
       });
+    },
+    fields(ids, asked) {
+      if (!Array.isArray(ids) || ids.length > FIELDS_MOST) return reply(400, { error: `Ask for at most ${FIELDS_MOST} records at once.`, refused: true, reason: "invalid", ...answering(asked) });
+      // The seat's own view, exactly as `state` serves it: a record it may not see is not in it, a field it may not see is not on the record.
+      const seen = wire.seenFor(asked.seat);
+      const above = options.openDeferAbove !== undefined && options.openDeferAbove > 0 ? options.openDeferAbove : DEFERRED_PREVIEW_CHARS;
+      const values: Record<string, Record<string, string>> = {};
+      for (const id of new Set(ids)) {
+        if (typeof id !== "string") continue;
+        const node = seen.graph.getNode(id) as Record<string, unknown> | undefined;
+        if (!node) continue;
+        for (const [field, value] of Object.entries(node)) if (defersField(field, value, above)) (values[id] ??= {})[field] = value;
+      }
+      const at = wire.servedSeq(asked.seat) - 1;
+      return reply(200, { values, cursor: cursorAt(at), seq: at, ...answering(asked) });
     },
     since(seq, asked) {
       const ops = wire.since(asked.seat, seq);

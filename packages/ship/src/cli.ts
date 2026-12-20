@@ -50,6 +50,7 @@ loadPersonas();
 export const SERVE_USAGE = `  graview serve <entry> [--data <dir>] [--port <n>] [--seed <file>] [--sqlite <file>]
                        [--host <address>] [--trust-seat-headers] [--allow-origin <origin>]
                        [--no-sync] [--no-friction] [--no-told] [--dry-run [--json]] [--hub]
+                       [--defer-long-text <chars>]
       Serves the app's store over HTTP, and live over a WebSocket at
       /graview/live. The op log is the wire: a client sends calls, the
       store judges them under the caller's own seat, and the ops come back,
@@ -84,6 +85,9 @@ export const SERVE_USAGE = `  graview serve <entry> [--data <dir>] [--port <n>] 
       it, a running hub is told where the app answers once it is registered.
       A frame view pushed to it (graview view push) is checked whole and
       kept in frame-views/ beside the data, for graview preview to draw.
+      --defer-long-text <chars> opens a page on the first words of every
+      text longer than that, and the page fetches the rest from
+      /graview/fields after it first draws, under the same sight.
 
   graview sync-seed <entry> --seed <file> [--data <dir> | --sqlite <file>]
                             [--apply] [--prune] [--json]
@@ -371,9 +375,19 @@ const linkRefusalOf = (argv: readonly string[], given: LinkRefusalFor | undefine
   return refuses ? { refusesLinkTo: refuses } : {};
 };
 
+/** `--defer-long-text <chars>`: the store handler's `openDeferAbove`, where it names a number of characters. */
+export function deferLongTextOf(argv: readonly string[]): { readonly openDeferAbove?: number } {
+  const said = Number(flag(argv, "--defer-long-text"));
+  return Number.isInteger(said) && said > 0 ? { openDeferAbove: said } : {};
+}
+
 export async function serve(argv: readonly string[], given: ServeWith = {}): Promise<number> {
   const app = await entryOf(argv, "serve", SERVE_USAGE);
   if (typeof app === "number") return app;
+  if (argv.includes("--defer-long-text") && deferLongTextOf(argv).openDeferAbove === undefined) {
+    process.stderr.write("--defer-long-text takes a number of characters: --defer-long-text 280.\n");
+    return 1;
+  }
   const port = Number(flag(argv, "--port") ?? 5196);
   const host = flag(argv, "--host") ?? "127.0.0.1";
   const trust = seatTrust(host, argv.includes("--trust-seat-headers"));
@@ -397,6 +411,7 @@ export async function serve(argv: readonly string[], given: ServeWith = {}): Pro
     ...(given.universe ? { universe: given.universe } : {}),
     ...linkRefusalOf(argv, given.linkRefusalFor),
     ...(backend.seed ? { seed: backend.seed } : {}),
+    ...deferLongTextOf(argv),
     port,
     host,
     trustSeatHeaders: trust.trust,

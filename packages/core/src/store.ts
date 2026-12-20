@@ -3209,10 +3209,13 @@ export class Store<S extends AnySchema> {
       for (const op of fresh) {
         try {
           // Somebody's undo puts back what was there, here as there (FR-28); a record its host served without a field its sight kept lands as it came.
+          this.landingSeq = op.seq;
           this.graph.applyPrimitives(op.primitives, { restoring: op.undoes !== undefined, ...this.servedLacking() });
         } catch (error) {
           this.graph.load(before);
           throw new ReceiveError(op, error);
+        } finally {
+          this.landingSeq = undefined;
         }
       }
     }
@@ -3965,9 +3968,12 @@ export class Store<S extends AnySchema> {
         if (known.has(handed.id)) continue;
         const op = keptMaking(handed);
         try {
+          this.landingSeq = op.seq;
           this.graph.applyPrimitives(op.primitives, { restoring: op.undoes !== undefined, ...this.servedLacking() });
         } catch (error) {
           throw new ReceiveError(op, error);
+        } finally {
+          this.landingSeq = undefined;
         }
         const here = bareOp({ ...op, seq: this.log.length });
         this.log.append(here);
@@ -4131,6 +4137,8 @@ export class Store<S extends AnySchema> {
    * feature:f-page-keeps-its-copy, `deferred.ts`).
    */
   private readonly heldBack = new HeldBackText();
+  /** The seq of the server's op whose primitives are going on now (`receive`, `rebase`). */
+  private landingSeq: number | undefined;
   private readonly readNode = (id: string): object | undefined => this.graph.getNode(id);
   private holdBack(deferred: DeferredFields | undefined): void {
     this.heldBack.reset(deferred, this.readNode, this.log.length - 1);
@@ -4143,7 +4151,10 @@ export class Store<S extends AnySchema> {
     // A change to the whole text, typed elsewhere, cannot be carried over its preview: the preview stands, and what is fetched must be read after it.
     this.graph.holdBackSplices({
       holds: (id, field) => this.heldBack.holds(this.readNode, id, field),
-      spliced: (id, field) => this.heldBack.spliced(id, field, this.log.length),
+      // At the seq of the server's op that carried it. One made here (an undo's) is provisional: the server's own comes, and is counted then.
+      spliced: (id, field) => {
+        if (this.landingSeq !== undefined) this.heldBack.spliced(id, field, this.landingSeq);
+      },
     });
   }
   private pendingOnText(violation: Violation): boolean {

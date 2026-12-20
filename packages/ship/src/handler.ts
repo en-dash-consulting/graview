@@ -74,6 +74,7 @@ import { FORMS_PATH } from "./remote-forms.js";
 import { viewClaimed } from "./view-claimed.js";
 import { answerViews, keepsTheApp } from "./views.js";
 import type { GraphSnapshot } from "./snapshot.js";
+import { FIELDS_PATH, idsOf } from "./fields-path.js";
 import { cursorAt, seqAt } from "./cursor.js";
 // Acting as a persona, loaded before any app is (Graview HQ feature:f-mention-any-marked-kind-and-act-as): a persona kind is given its acts here with no import of the app's own.
 import { loadPersonas } from "@graview/core/rooms";
@@ -139,6 +140,7 @@ export const UNIVERSE_PATH = "/graview/universe";
 export const WIRE = [
   { method: "GET", path: "/graview/state", says: "the graph, the log, the stored version and the modules on" },
   { method: "POST", path: "/graview/ops", says: "calls in, the ops they produced out — or `undo`, batches to take back; a `batch` the asking seat already landed is answered with the ops it made, and one that is somebody else's or not `batch:<tag>:<n>` is refused `invalid`; 409 with the policy's sentence and a `reason` when refused, 429 with `Retry-After` when the host is busy, 503 with the reason `unavailable` when it takes no changes for a while" },
+  { method: "GET", path: "/graview/fields", says: "the whole long text of ?ids=<id>,<id> (and ?id=<id> for one holding a comma; at most 200) as the asking seat is served them: `values` by record and field, and the `cursor` they were read at; a record it may not see is left out as one that is not there, a field it may not see is never said" },
   { method: "GET", path: "/graview/since", says: "the ops after ?seq=<cursor> that the asking seat is served — everyone else's, through the seq it is served (the head, or for a reader of an app that publishes what was published, said as servedThrough), and the cursor after them; `reset: true` when they cannot catch it up and it takes the state" },
   { method: "GET", path: "/graview/health", says: "ship's own report, plus where the data is" },
   { method: "GET", path: "/graview/export", says: "the whole store as one bundle, the way out" },
@@ -298,6 +300,13 @@ interface HandlerOptions<S extends AnySchema> {
    * welcome, with the horizon they begin at, while the store keeps them all.
    */
   readonly openTail?: number;
+  /**
+   * LONG TEXT AFTER THE FIRST DRAW: `liveProtocol`'s `openDeferAbove`. A
+   * string field longer than this many characters goes in
+   * `/graview/state` and a fresh welcome as its first words, named in
+   * `deferred`, and the page fetches it whole from `/graview/fields`.
+   */
+  readonly openDeferAbove?: number;
   /**
    * WHERE "NOTIFY ME" IS KEPT (Roadmap f-notify-subscriptions): the host's
    * `SubscriptionStore`, served to each seat at `/graview/subscriptions`
@@ -830,6 +839,7 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       ...(options.limit ? { limit: (asked) => options.limit!(sentBy(asked)) } : {}),
       ...(options.admit ? { admit: (asked, planned) => options.admit!(sentBy(asked), planned) } : {}),
       ...(options.openTail !== undefined ? { openTail: options.openTail } : {}),
+      ...(options.openDeferAbove !== undefined ? { openDeferAbove: options.openDeferAbove } : {}),
       ...(kindHost ? { kindHost } : {}),
       held: () => holding,
     }),
@@ -975,6 +985,9 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
     const answered = (answer: WireAnswer) => send(answer.status, answer.body, answer.headers);
 
     if (url.pathname === "/graview/state") return answered(serving.protocol.state(await asked("api")));
+
+    // The whole long text of some records, as the asking seat is served them (`openDeferAbove`).
+    if (url.pathname === FIELDS_PATH) return answered(serving.protocol.fields(idsOf(url), await asked("api")));
 
     if (url.pathname === "/graview/since") {
       // A cursor this server gave (or, for one minor more, an old page's number): opaque on the wire, a seq here.
