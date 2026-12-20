@@ -160,6 +160,19 @@ describe("pending typing is carried over what lands under it", () => {
     expect((page.graph.getNode("n2") as { body?: string }).body).toBe("Hi there");
   });
 
+  it("raises a conflict for typing into a record the page made, once the server made it too and others typed in it past the horizon", () => {
+    const { server, page } = away();
+    const made = { intent: "Add a note", author: { kind: "system", id: "page" }, mutation: null, batch: "batch:page:0", primitives: [{ op: "add-node", node: { id: "n2", kind: "note", body: "Hello world" } as never }] };
+    page.append([made] as never);
+    const mine = page.applyAll([{ name: TYPE_TEXT, args: { node: "n2", field: "body", at: 11, remove: 0, insert: "!" } }], { batch: "batch:page:1" });
+    server.append([made] as never);
+    server.applyAll([{ name: TYPE_TEXT, args: { node: "n2", field: "body", at: 5, remove: 0, insert: " there" } }]);
+    type(server, 0, "y");
+    const adopted = page.adopt({ ...compacted(server, 2), pending: [mine.batch], drop: ["batch:page:0"] });
+    expect(adopted.refused.map((one) => one.batch)).toEqual([mine.batch]);
+    expect((page.graph.getNode("n2") as { body?: string }).body).toBe("Hello there world");
+  });
+
   it("raises a conflict rather than misplace a run when an undo waits among the runs on the field", () => {
     const { server, page } = away();
     const typed = type(page, 0, "abc", 0, "batch:page:1");

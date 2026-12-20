@@ -1,6 +1,7 @@
 // A door: tied to what the page drew first (TIED DOORS, packages/primitives/src/frame.ts) — `@graview/core`, which it reads text with.
-import { applySplice, isUnset, TYPE_TEXT, type AnySchema, type MutationCall, type Operation, type Principal, type Store, type TextSplice } from "@graview/core";
+import { applySplice, isUnset, TYPE_TEXT, type AnySchema, type FieldConflict, type MutationCall, type Operation, type Principal, type Store, type TextSplice } from "@graview/core";
 import { composeSplices, diffSplice } from "@graview/core/typing";
+import type { RemoteConflict } from "./remote.js";
 
 /**
  * TYPING INTO A FIELD TYPED TOGETHER, OVER THE WIRE (Roadmap f-collab-text,
@@ -310,4 +311,94 @@ export function yoursOf(store: Store<AnySchema>, calls: readonly MutationCall[],
       return { name: TYPE_TEXT, args: { node, field, at: 0, remove: typeof theirs === "string" ? theirs.length : 0, insert: typeof yours === "string" ? yours : "", rev: seen } };
     },
   };
+}
+
+/** A run on its way that the whole state left unplaced: what the page showed, for the conflict the server's answer may raise, and what to say if it raises none. */
+export interface Unplaced {
+  readonly node: string;
+  readonly field: string;
+  readonly yours: unknown;
+  readonly later?: () => void;
+}
+
+/** What a remote store hands `tellUnplaced` of its insides. */
+export interface UnplacedInsides {
+  readonly store: Store<AnySchema>;
+  /** Typing batches sent and not yet answered. */
+  readonly transmitted: ReadonlySet<string>;
+  readonly unplaced: Map<string, Unplaced>;
+  /** A typed field's conflict told and not yet answered: the text it offers as yours. */
+  readonly offered: Map<string, unknown>;
+  /** Runs said unplaced and never sent: not carried on a reload. */
+  readonly left: Set<string>;
+  seen(): number;
+  /** Counts a conflict and tells it: to whoever listens for conflicts, else its sentence as a refusal. */
+  tell(sentence: string, conflict: RemoteConflict): void;
+  /** Applies calls as the person's own choice, sent without the revisions they were refused for. */
+  over(calls: readonly MutationCall[]): void;
+}
+
+const fieldKey = (node: string, field: string) => `${node}\u0000${field}`;
+
+/*
+ * TYPING THE WHOLE STATE LEFT UNPLACED (Graview HQ
+ * feature:f-typing-carried-over-a-compacted-log): what others changed
+ * while this page was away reached it only as the state's text, and a
+ * run waiting here could not be placed in it for sure, so `adopt` left
+ * it out. A run not yet sent is told as a conflict — theirs stands, and
+ * `useMine` puts the text this page showed back over it. A run on its
+ * way is the server's to answer: what this page showed is kept for the
+ * conflict that answer may raise. Its batches are let go of by their
+ * field's typing, which finds nothing of them in the log (`wireOf`'s
+ * `drop`), even while one is still being typed.
+ */
+export function tellUnplaced(inside: UnplacedInsides, left: readonly { readonly batch: string; readonly error: unknown }[]): void {
+  const byError = new Map<Error, string[]>();
+  for (const { batch, error } of left) {
+    if (!(error instanceof Error) || error.name !== "TypingConflict" || !Array.isArray((error as { conflicts?: unknown }).conflicts)) continue;
+    byError.set(error, [...(byError.get(error) ?? []), batch]);
+  }
+  for (const [error, batches] of byError) {
+    const fields = (error as unknown as { conflicts: readonly FieldConflict[] }).conflicts;
+    const flying = batches.filter((batch) => inside.transmitted.has(batch));
+    for (const batch of batches) if (!inside.transmitted.has(batch)) inside.left.add(batch);
+    if (flying.length === 0) {
+      sayUnplaced(inside, error.message, fields);
+      continue;
+    }
+    // One conflict a field: the server's, should it raise one for the run on its way; this one only if it lands that run instead.
+    const waiting = batches.length > flying.length;
+    flying.forEach((batch, at) => {
+      const first = fields[0]!;
+      inside.unplaced.set(batch, { node: first.node, field: first.field, yours: first.yours, ...(at === 0 && waiting ? { later: () => sayUnplaced(inside, error.message, fields) } : {}) });
+    });
+  }
+}
+
+function sayUnplaced(inside: UnplacedInsides, sentence: string, all: readonly FieldConflict[]): void {
+  const { offered } = inside;
+  // Offered already, in a conflict the person has not answered yet (the server's, for the run that went first): not again.
+  const fields = all.filter((one) => !offered.has(fieldKey(one.node, one.field)) || offered.get(fieldKey(one.node, one.field)) !== one.yours);
+  if (fields.length === 0) return;
+  for (const one of fields) offered.set(fieldKey(one.node, one.field), one.yours);
+  let chosen = false;
+  const answered = () => {
+    chosen = true;
+    for (const one of fields) if (offered.get(fieldKey(one.node, one.field)) === one.yours) offered.delete(fieldKey(one.node, one.field));
+  };
+  inside.tell(sentence, {
+    sentence,
+    conflicts: fields,
+    keepTheirs: answered,
+    useMine() {
+      if (chosen) return;
+      answered();
+      inside.over(
+        fields.map(({ node, field, yours }) => {
+          const theirs = (inside.store.graph.getNode(node) as Record<string, unknown> | undefined)?.[field];
+          return { name: TYPE_TEXT, args: { node, field, at: 0, remove: typeof theirs === "string" ? theirs.length : 0, insert: typeof yours === "string" ? yours : "", rev: inside.seen() } };
+        }),
+      );
+    },
+  });
 }

@@ -47,7 +47,7 @@ import { FRICTION_PATH } from "./remote-friction.js";
 import { copyKeyOf, type KeptCopies } from "./kept-copy.js";
 import { heldDigestOf } from "./held-digest.js";
 import { LIVE_PATH, LIVE_SUBPROTOCOL, LIVE_WIRE, type LiveClientMessage, type LiveServerMessage } from "./live.js";
-import type { RemoteTyping, TypingInsides } from "./remote-typing.js";
+import type { RemoteTyping, TypingInsides, Unplaced, UnplacedInsides } from "./remote-typing.js";
 import { boundSaid, SEAT_HEADERS, SERVE_KEY, servedAddress } from "./seat-headers.js";
 import type { GraphSnapshot } from "./snapshot.js";
 
@@ -1048,7 +1048,7 @@ async function opening<S extends AnySchema>(
             drop: [...provisional].filter((batch) => !pending.includes(batch)),
           });
           // Typing that could not be placed for sure in what the state holds: said, not lost (Graview HQ feature:f-typing-carried-over-a-compacted-log).
-          tellUnplaced(adopted.refused);
+          if (typingLoaded && adopted.refused.length > 0) typingLoaded.tellUnplaced(unplacedInsides(), adopted.refused);
           // The only provisional ops in the log now are the ones applied again.
           provisional.clear();
           for (const op of adopted.pending) provisional.add(op.batch);
@@ -1140,7 +1140,7 @@ async function opening<S extends AnySchema>(
   /** Typing batches sent and not yet answered: what the server says of one decides it, not this page. */
   const transmitted = new Set<string>();
   /** A run on its way that the whole state left unplaced here: what this page showed, for the conflict the server's answer may raise. */
-  const unplaced = new Map<string, { readonly node: string; readonly field: string; readonly yours: unknown; readonly later?: () => void }>();
+  const unplaced = new Map<string, Unplaced>();
   /** A typed field's conflict told and not yet chosen: the text it offers as yours, so the same text is not offered twice. */
   const offeredYours = new Map<string, unknown>();
   /** Runs the whole state left unplaced and said: nothing of them is in the log, so a reload or a new declaration carries none of them. */
@@ -1801,80 +1801,29 @@ async function opening<S extends AnySchema>(
     }
     for (const told of refusals) told(reason, refusal);
   };
-  /*
-   * TYPING THE WHOLE STATE LEFT UNPLACED (Graview HQ
-   * feature:f-typing-carried-over-a-compacted-log): what others changed
-   * while this page was away reached it only as the state's text, and a
-   * run waiting here could not be placed in it for sure, so `adopt` left
-   * it out. A run not yet sent is told as a conflict — theirs
-   * stands, and `useMine` puts the text this page showed back over it. A
-   * run on its way is the server's to answer: what this page showed is
-   * kept for the conflict that answer may raise.
-   */
-  const tellUnplaced = (left: readonly { readonly batch: string; readonly error: unknown }[]): void => {
-    const byError = new Map<Error, string[]>();
-    for (const { batch, error } of left) {
-      if (!(error instanceof Error) || error.name !== "TypingConflict" || !Array.isArray((error as { conflicts?: unknown }).conflicts)) continue;
-      byError.set(error, [...(byError.get(error) ?? []), batch]);
-    }
-    for (const [error, batches] of byError) {
-      // Its batches are let go of by their field's typing, which finds nothing of them in the log (`wireOf`'s `drop`), even while one is still being typed.
-      const fields = (error as unknown as { conflicts: readonly FieldConflict[] }).conflicts;
-      const flying = batches.filter((batch) => transmitted.has(batch));
-      for (const batch of batches) if (!transmitted.has(batch)) leftUnplaced.add(batch);
-      if (flying.length === 0) {
-        sayUnplaced(error.message, fields);
-        continue;
-      }
-      // One conflict a field: the server's, should it raise one for the run on its way; this one only if it lands that run instead.
-      const waiting = batches.length > flying.length;
-      flying.forEach((batch, at) => {
-        const first = fields[0]!;
-        unplaced.set(batch, { node: first.node, field: first.field, yours: first.yours, ...(at === 0 && waiting ? { later: () => sayUnplaced(error.message, fields) } : {}) });
-      });
-    }
-  };
-  const sayUnplaced = (sentence: string, all: readonly FieldConflict[]): void => {
-    // Offered already, in a conflict the person has not answered yet (the server's, for the run that went first): not again.
-    const fields = all.filter((one) => !offeredYours.has(fieldKey(one.node, one.field)) || offeredYours.get(fieldKey(one.node, one.field)) !== one.yours);
-    if (fields.length === 0) return;
-    for (const one of fields) offeredYours.set(fieldKey(one.node, one.field), one.yours);
-    const answered = () => {
-      for (const one of fields) if (offeredYours.get(fieldKey(one.node, one.field)) === one.yours) offeredYours.delete(fieldKey(one.node, one.field));
-    };
-    tally.conflicts++;
-    if (conflictListeners.size === 0) {
-      answered();
+  /** What `./remote-typing.js` tells typing the whole state left unplaced with (`tellUnplaced`). */
+  const unplacedInsides = (): UnplacedInsides => ({
+    store: store as unknown as Store<AnySchema>,
+    transmitted,
+    unplaced,
+    offered: offeredYours,
+    left: leftUnplaced,
+    seen: () => seen,
+    tell(sentence, conflict) {
+      tally.conflicts++;
+      if (conflictListeners.size > 0) return void conflictListeners.forEach((listener) => listener(conflict));
+      conflict.keepTheirs();
       for (const listener of refusals) listener(sentence, refused(sentence));
-      return;
-    }
-    let chosen = false;
-    const conflict: RemoteConflict = {
-      sentence,
-      conflicts: fields,
-      keepTheirs() {
-        chosen = true;
-        answered();
-      },
-      useMine() {
-        if (chosen) return;
-        chosen = true;
-        answered();
-        overriding = true;
-        try {
-          store.applyAll(
-            fields.map(({ node, field, yours }) => {
-              const theirs = (store.graph.getNode(node) as Record<string, unknown> | undefined)?.[field];
-              return { name: TYPE_TEXT, args: { node, field, at: 0, remove: typeof theirs === "string" ? theirs.length : 0, insert: typeof yours === "string" ? yours : "", rev: seen } };
-            }),
-          );
-        } finally {
-          overriding = false;
-        }
-      },
-    };
-    for (const listener of conflictListeners) listener(conflict);
-  };
+    },
+    over(calls) {
+      overriding = true;
+      try {
+        store.applyAll(calls as never);
+      } finally {
+        overriding = false;
+      }
+    },
+  });
   /*
    * EVERY WAY THE GRAPH CHANGES GOES DOWN THE WIRE. `apply` is one call;
    * `applyAll` is a whole gesture — a seat's plan lands as one batch — and

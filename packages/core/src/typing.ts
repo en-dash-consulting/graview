@@ -182,8 +182,8 @@ function overTheGap(
   const fields = new Map(typed.map((one) => [`${one.node}\u0000${one.field}`, one] as const));
   const text = (value: unknown) => (typeof value === "string" ? value : "");
   for (const [at, { node, field }] of fields) {
-    // A record this client made while away: nobody else could have typed in it, so there is no gap to carry over.
-    if (rolledBack.some((op) => op.primitives.some((one) => one.op === "add-node" && one.node.id === node))) continue;
+    // A record this client made while away, which the server does not hold: nobody else could have typed in it, so there is no gap to carry over.
+    if (gap.theirs(node, field) === undefined && !gap.readable(node, field) && rolledBack.some((op) => !settled.has(op.batch) && op.primitives.some((one) => one.op === "add-node" && one.node.id === node))) continue;
     const runs = typed.filter((one) => one.node === node && one.field === field);
     // Anything else of this client's on the field among the runs (an undo of one, an act's write) moves the text under them, where the runs read here do not.
     const touches = (one: Primitive) => (one.op === "splice-text" && one.id === node && one.field === field) || writesWhole(one, node, field);
