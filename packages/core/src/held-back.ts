@@ -19,10 +19,17 @@ interface Held {
 
 export class HeldBackText {
   private readonly held = new Map<string, Map<string, Held>>();
+  /** Every preview this store was ever sent, kept for its life: a preview read before the text arrived may be saved after it. */
+  private readonly previews = new Set<string>();
 
   /** Whether anything was ever held back since the last `reset`. */
   get any(): boolean {
     return this.held.size > 0;
+  }
+
+  /** Whether this store was ever sent a preview: what it refuses holds for its life. */
+  get ever(): boolean {
+    return this.previews.size > 0;
   }
 
   /** Begins again on a snapshot: what it held back, current from `at`. */
@@ -38,6 +45,7 @@ export class HeldBackText {
         let byField = this.held.get(id);
         if (!byField) this.held.set(id, (byField = new Map()));
         byField.set(field, { preview, at });
+        this.previews.add(preview.slice(0, -1));
       }
     }
   }
@@ -98,9 +106,8 @@ export class HeldBackText {
    * its text arrived), or it types into a field still held back.
    */
   refusal(read: Read, calls: readonly MutationCall[], typing: string): string | undefined {
-    if (this.held.size === 0) return undefined;
-    const previews: string[] = [];
-    for (const byField of this.held.values()) for (const held of byField.values()) previews.push(held.preview.slice(0, -1));
+    if (this.previews.size === 0) return undefined;
+    const previews = [...this.previews];
     for (const call of calls) {
       const args = (call?.args ?? {}) as Record<string, unknown>;
       if (call?.name === typing && typeof args.node === "string" && typeof args.field === "string" && this.holds(read, args.node, args.field)) return WAIT;
@@ -110,11 +117,18 @@ export class HeldBackText {
   }
 }
 
+/** How much of a preview's end, before its "…", says a value was made from it. */
+const TAIL = 40;
+
 export const WAIT = "That text has not finished loading here yet. Try again in a moment.";
 
-/** Whether a value carries one of the previews as text: the preview whole, "…" and all. */
+/**
+ * Whether a value carries one of the previews as text: the preview whole,
+ * "…" and all, or its last words and the "…" it ends in, so a preview whose
+ * start was edited is still known. The whole text never has its "…" there.
+ */
 function carries(value: unknown, previews: readonly string[], depth = 0): boolean {
-  if (typeof value === "string") return value.includes("…") && previews.some((preview) => value.includes(`${preview}…`));
+  if (typeof value === "string") return value.includes("…") && previews.some((preview) => value.includes(`${preview.slice(-TAIL)}…`));
   if (depth > 6 || value === null || typeof value !== "object") return false;
   for (const one of Array.isArray(value) ? value : Object.values(value)) if (carries(one, previews, depth + 1)) return true;
   return false;

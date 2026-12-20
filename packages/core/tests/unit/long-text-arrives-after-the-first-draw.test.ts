@@ -156,6 +156,22 @@ describe("long text arrives after the first draw", () => {
     expect(body(s)).toBe(`${LONG} and more`);
   });
 
+  it("a preview read before the text arrived and saved after it is refused, never written as the whole text", () => {
+    const s = opened();
+    const preview = body(s) as string;
+    s.fill({ n1: { body: LONG } }, { seq: 0 });
+    expect(s.isDeferred("n1", "body")).toBe(false);
+    // Saved as captured, with words added after it, and with a word of its start changed.
+    expect(() => s.apply({ name: "set-body", args: { id: "n1", body: preview } })).toThrow(/not finished loading/);
+    expect(() => s.apply({ name: "set-body", args: { id: "n1", body: `${preview} edited` } })).toThrow(/not finished loading/);
+    expect(() => s.apply({ name: "set-body", args: { id: "n1", body: `Changed ${preview.slice(10)}` } })).toThrow(/not finished loading/);
+    expect(s.log.length).toBe(0);
+    expect(body(s)).toBe(LONG);
+    // The whole text, edited, lands, wherever the edit is.
+    s.apply({ name: "set-body", args: { id: "n1", body: `Changed ${LONG.slice(10)} and more` } });
+    expect(body(s)).toBe(`Changed ${LONG.slice(10)} and more`);
+  });
+
   it("a merge of the server's ops over a pending write never leaves a preview standing as the value", () => {
     const s = opened();
     // Pending here: a rename. The server's op writes the body whole, with the whole text before it.

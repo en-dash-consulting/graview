@@ -2925,7 +2925,7 @@ export class Store<S extends AnySchema> {
     const calls = asked.map((call) => this.spelledCall(call));
     this.writable(calls[0]?.name ?? "apply");
     // Never a preview written back as the value, nor typing into text not here yet (Graview HQ feature:f-page-keeps-its-copy).
-    const waiting = this.heldBack.any ? this.heldBack.refusal(this.readNode, calls, TYPE_TEXT) : undefined;
+    const waiting = this.heldBack.ever ? this.heldBack.refusal(this.readNode, calls, TYPE_TEXT) : undefined;
     if (waiting !== undefined) throw new GraphError(waiting);
     const batch = this.ownBatch(options.batch, options[FAR_BATCH]) ?? this.mintBatch("batch");
     const author = withValidProfile(options.author ?? this.by);

@@ -33,7 +33,7 @@
  * when the inline AI is first opened: a page whose reader never right-
  * clicks carries none of it.
  */
-import { argumentsTaken, labelOf, pluralOf, recordFriction, type AnySchema, type AppPurpose, type Author, type MutationCall, type Principal, type Store } from "@graview/core";
+import { argumentsTaken, labelOf, pluralOf, recordFriction, whenFilled, type AnySchema, type AppPurpose, type Author, type MutationCall, type Principal, type Store } from "@graview/core";
 import {
   aiContextOf,
   catalogOf,
@@ -226,7 +226,16 @@ interface Asked {
   readonly meter: (usage: AiUsage) => void;
 }
 
-function begin<S extends AnySchema>(ai: HostAi, ask: InlineAsk<S>): Asked {
+/** The records an ask is about, whose long text it reads whole (Graview HQ feature:f-page-keeps-its-copy). */
+function recordsAskedOf(target: AiTarget, selection?: readonly string[]): string[] {
+  const ids = target.on === "record" || target.on === "field" ? [target.id] : target.on === "selection" ? [...target.ids] : target.on === "act" && target.id !== undefined ? [target.id] : [];
+  return [...new Set([...ids, ...(selection ?? [])])];
+}
+
+async function begin<S extends AnySchema>(ai: HostAi, ask: InlineAsk<S>): Promise<Asked> {
+  // What it is about is read whole: a model handed a preview as the text would answer, or write, from its first words.
+  const about = recordsAskedOf(ask.target, ask.selection);
+  if (about.length > 0) await whenFilled(ask.store, about);
   const id = ask.interaction ?? interactionId();
   const catalog = catalogOf(ask.store, ask.target, { principal: ask.principal, ...(ask.acts ? { acts: ask.acts } : {}), ...(ask.places ? { places: ask.places } : {}) });
   const state = aiContextOf(ask.store, ask.target, { principal: ask.principal, ...(ask.place ? { place: ask.place } : {}), ...(ask.selection ? { selection: ask.selection } : {}), ...(ask.purpose ? { purpose: ask.purpose } : {}) });
@@ -300,7 +309,7 @@ const NO_MODEL = "AI isn't on here.";
  * naming candidate ids, when there is no Fast one. Nothing is changed.
  */
 export async function suggestHere<S extends AnySchema>(ai: HostAi, ask: InlineAsk<S>, most = 3): Promise<InlineResult> {
-  const asked = begin(ai, ask);
+  const asked = await begin(ai, ask);
   const said = ask.said ?? "Suggest";
   const choices = asked.catalog.candidates.filter(ready).slice(0, 24);
   if (choices.length === 0) return { interaction: { ...asked.entry, ask: { kind: "suggest", said }, offered: [], outcome: "offered", usage: [] }, offers: [] };
@@ -361,7 +370,7 @@ export const sharedActCandidate = (id: string): string => `several:${id}`;
  * nothing is asked, and the bar offers its acts alone. Nothing is changed.
  */
 export async function suggestForSeveral<S extends AnySchema>(ai: HostAi, ask: SeveralAsk<S>, most = 2): Promise<InlineResult> {
-  const asked = begin(ai, { ...ask, acts: [] });
+  const asked = await begin(ai, { ...ask, acts: [] });
   const said = ask.said ?? "Suggest for the chosen";
   const count = ask.target.on === "selection" ? ask.target.ids.length : 1;
   const acts: AiCandidate[] = ask.shared.map((act) => ({ type: "act", id: sharedActCandidate(act.id), label: act.label, description: `${act.label}, for all ${count} chosen`, mutation: act.mutation, args: act.args, asks: [] }));
@@ -396,7 +405,7 @@ const SEVERAL_SECOND = 0.25;
  * the chosen fills, each with its confidence. Nothing is changed.
  */
 export async function fillHere<S extends AnySchema>(ai: HostAi, ask: InlineAsk<S>): Promise<InlineResult> {
-  const asked = begin(ai, ask);
+  const asked = await begin(ai, ask);
   const said = ask.said ?? "Fill in";
   const fills = asked.catalog.candidates.filter((candidate) => candidate.type === "fill");
   const byField = new Map<string, AiCandidate[]>();
@@ -476,7 +485,7 @@ function cardinalityOf<S extends AnySchema>(store: Store<S>, target: AiTarget, e
  * subject and everything the target settled stay the catalog's.
  */
 export async function recordHere<S extends AnySchema>(ai: HostAi, ask: InlineAsk<S>): Promise<InlineResult> {
-  const asked = begin(ai, ask);
+  const asked = await begin(ai, ask);
   const said = ask.said ?? "Add one";
   const makes = new Set(ask.store.allMutations().filter((mutation) => (mutation.creates ?? []).length > 0).map((mutation) => mutation.name));
   const acts = asked.catalog.candidates.filter((candidate): candidate is Extract<AiCandidate, { type: "act" }> => candidate.type === "act" && candidate.asks.length > 0 && makes.has(candidate.mutation));
@@ -519,7 +528,7 @@ export async function recordHere<S extends AnySchema>(ai: HostAi, ask: InlineAsk
  * as a view the seat drew, and "Keep as a lens" keeps.
  */
 export async function panelHere<S extends AnySchema>(ai: HostAi, ask: InlineAsk<S>): Promise<InlineResult> {
-  const asked = begin(ai, ask);
+  const asked = await begin(ai, ask);
   const said = ask.said ?? "Make a panel";
   const panels = asked.catalog.candidates.filter((candidate): candidate is PanelCandidate => candidate.type === "panel");
   if (panels.length === 0) return failedResult(asked, said, "panel", "Nothing here can be drawn as a panel.");
@@ -603,7 +612,7 @@ const NOT_FOUND =
  * follow-up carries the ask before it and its answer, and nothing older.
  */
 export async function answerHere<S extends AnySchema>(ai: HostAi, ask: QuickAsk<S>): Promise<InlineResult> {
-  const begun0 = begin(ai, ask);
+  const begun0 = await begin(ai, ask);
   const said = ask.said.trim();
   const host = answerOf(ai);
   const fast = fastOf(ai);
