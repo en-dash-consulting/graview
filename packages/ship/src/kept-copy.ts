@@ -40,20 +40,22 @@ export const KEPT_COPIES_DB = "graview-copies";
  */
 export function keptCopies(factory: IDBFactoryLike | undefined = (globalThis as { indexedDB?: IDBFactoryLike }).indexedDB, name: string = KEPT_COPIES_DB): KeptCopies | undefined {
   if (!factory) return undefined;
-  return copiesIn(indexedEntries(factory, name));
+  return copiesIn(indexedEntries(factory, name), name);
 }
 
+/** How many times every copy in each database was forgotten: one count a database, however many handles a page made of it. */
+const FORGOTTEN = new Map<string, number>();
+
 /** Copies over any entries read and written a transaction at a time. */
-export function copiesIn(entries: IndexedEntries): KeptCopies {
-  let forgotten = 0;
+export function copiesIn(entries: IndexedEntries, name: string = KEPT_COPIES_DB): KeptCopies {
   return {
     read: async (key) => (await entries.read([key]))[0] ?? null,
     write: (key, value) => entries.write(new Map([[key, value]])),
     forget: () => {
-      forgotten++;
+      FORGOTTEN.set(name, (FORGOTTEN.get(name) ?? 0) + 1);
       return entries.clear();
     },
-    forgotten: () => forgotten,
+    forgotten: () => FORGOTTEN.get(name) ?? 0,
   };
 }
 

@@ -254,6 +254,9 @@ describe("a page that opens on its copy", () => {
 
   it("is read from the address a page asks, and answered over HTTP", async () => {
     expect(keptOf("/graview/state?since=s5&doc=3&sight=abcdef0123456789&held=0123456789abcdef&last=op9")).toEqual({ since: 4, doc: 3, sight: "abcdef0123456789", held: "0123456789abcdef", last: "op9" });
+    expect(keptOf(`/graview/state?since=s5&doc=3&sight=k&held=h&back=${encodeURIComponent(JSON.stringify({ "note:n": ["title"] }))}`)?.back).toEqual({ "note:n": ["title"] });
+    // A held-back list named badly holds nothing that could be checked.
+    expect(keptOf("/graview/state?since=s5&doc=3&sight=k&held=h&back=%5B1%5D")?.held).toBeUndefined();
     expect(keptOf("/graview/state")).toBeUndefined();
     expect(keptOf("/graview/state?since=nonsense")).toBeUndefined();
     const store = made();
@@ -270,6 +273,53 @@ describe("a page that opens on its copy", () => {
     const reader = (await (await served.handle(new Request(`http://store/graview/state?opFormat=3&since=${first.cursor}&doc=${first.version}&sight=${first.sight}&held=${held}`, { headers: { ...headers, [SEAT_HEADERS.roles]: "reader" } }))).json()) as { dropped?: string; snapshot?: unknown };
     expect(reader.dropped).toBe("sight");
     await served.close();
+  });
+
+  it("is sent the whole state when its log was restored and grew again, though its cursor and ids line up", () => {
+    const seed = made().snapshot();
+    const before = new Store<AnySchema>({ schema, policy, snapshot: seed as never });
+    write(before, [{ op: "patch-node", id: "task:a", before: { title: "Paint" }, after: { title: "Pasted by mistake" } }]);
+    const copy = keep(liveProtocol({ store: before, version: 1 }), ada);
+    // Restored to before that op, and grown again to past where the copy ends: the same seqs, the same op ids.
+    const restored = new Store<AnySchema>({ schema, policy, snapshot: seed as never });
+    rename(restored, "note:n", "One");
+    rename(restored, "note:n", "Two");
+    expect(restored.log.all()[0]!.id).toBe(before.log.all()[0]!.id);
+    const answer = opened(liveProtocol({ store: restored, version: 1 }), ada, { ...copy.kept, last: before.log.all()[0]!.id });
+    expect(answer.dropped).toBe("sight");
+    expect(JSON.stringify(answer)).not.toContain("Pasted by mistake");
+  });
+
+  it("is sent only the ops since while it still holds long text back, as the host sent it", () => {
+    const long = `A long note, ${"with many words in it ".repeat(30)}and an end.`;
+    const store = made();
+    write(store, [{ op: "patch-node", id: "note:n", before: { title: "Note" }, after: { title: long } }]);
+    const live = liveProtocol({ store, version: 1, openDeferAbove: 300 });
+    const body = live.state({ seat: ada, via: "web", opFormat: 3 }).body as { snapshot: GraphSnapshot; cursor: string; sight: string; deferred?: Record<string, readonly string[]> };
+    expect(body.deferred?.["note:n"]).toEqual(["title"]);
+    const held = heldDigestOf(body.snapshot, undefined, (id, field) => body.deferred?.[id]?.includes(field) === true, (text) => text);
+    rename(store, "thread:t", "Thread, renamed");
+    const since = Number.parseInt(body.cursor.slice(1), 36) - 1;
+    const answer = opened(live, ada, { since, doc: 1, sight: body.sight, held, back: body.deferred! });
+    expect(answer.dropped).toBeUndefined();
+    expect(answer.since).toHaveLength(1);
+    // Said as held whole, it holds only its first words: the whole state.
+    expect(opened(live, ada, { since, doc: 1, sight: body.sight, held: heldDigestOf(body.snapshot) }).dropped).toBe("sight");
+  });
+
+  it("is sent the whole state when a long text it holds whole differs only past its first words", () => {
+    const long = `The plan for painting the hall, ${"with every step the crew will take ".repeat(10)}to the end.`;
+    const seed = made().snapshot() as GraphSnapshot;
+    const longer = { ...seed, nodes: seed.nodes.map((node) => (node.id === "task:a" ? { ...node, title: long } : node)) };
+    const before = new Store<AnySchema>({ schema, policy, snapshot: longer as never });
+    write(before, [{ op: "patch-node", id: "task:a", before: { title: long }, after: { title: `${long} Pasted by mistake` } }]);
+    const copy = keep(liveProtocol({ store: before, version: 1 }), ada);
+    const restored = new Store<AnySchema>({ schema, policy, snapshot: longer as never });
+    write(restored, [{ op: "patch-node", id: "task:a", before: { title: long }, after: { title: `${long} (restored)` } }]);
+    rename(restored, "note:n", "Two");
+    const answer = opened(liveProtocol({ store: restored, version: 1 }), ada, { ...copy.kept, last: before.log.all()[0]!.id });
+    expect(answer.dropped).toBe("sight");
+    expect(JSON.stringify(answer)).not.toContain("Pasted by mistake");
   });
 
   /*

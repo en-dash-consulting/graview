@@ -71,7 +71,7 @@ import "@graview/core/publishing";
 import { servedStops, type ServedStops } from "@graview/core/tidying";
 import { argumentWords } from "@graview/core/words";
 import { cursorAt, seqAt, type Cursor } from "./cursor.js";
-import { heldDigestOf } from "./held-digest.js";
+import { heldBackOf, heldDigestOf, namesField, type HeldBack } from "./held-digest.js";
 import { bytesOf, conflictSentence, LIVE_WIRE, type Limit, type LimitAnswer, type LimitAsked, type LiveClientMessage, type LiveServerMessage } from "./live.js";
 
 /**
@@ -552,6 +552,8 @@ export interface KeptCopy {
   readonly last?: string;
   /** What the copy holds (`heldDigestOf`): it must be exactly what the seat was served at `since`. */
   readonly held?: string;
+  /** The long texts the copy holds only the first words of, by record id. */
+  readonly back?: HeldBack;
 }
 
 /**
@@ -564,7 +566,7 @@ export interface KeptCopy {
  */
 export type CopyDropped = "horizon" | "doc" | "sight" | "published";
 
-/** The kept copy a request names (`?since=<cursor>&doc=<version>&sight=<key>&held=<digest>&last=<op id>`), or undefined when it names none or names it badly. */
+/** The kept copy a request names (`?since=<cursor>&doc=<version>&sight=<key>&held=<digest>&back=<held back>&last=<op id>`), or undefined when it names none or names it badly. */
 export function keptOf(url: URL | string): KeptCopy | undefined {
   const params = (typeof url === "string" ? new URL(url, "http://graview.invalid") : url).searchParams;
   const since = seqAt(params.get("since"));
@@ -573,7 +575,18 @@ export function keptOf(url: URL | string): KeptCopy | undefined {
   const sight = params.get("sight");
   const last = params.get("last");
   const held = params.get("held");
-  return { since, ...(Number.isInteger(doc) && doc > 0 ? { doc } : {}), ...(sight ? { sight: sight.slice(0, 64) } : {}), ...(last ? { last: last.slice(0, 128) } : {}), ...(held ? { held: held.slice(0, 64) } : {}) };
+  const backSaid = params.get("back");
+  let back: HeldBack | undefined;
+  if (backSaid) {
+    try {
+      back = heldBackOf(JSON.parse(backSaid));
+    } catch {
+      back = undefined;
+    }
+    // Named badly: it holds nothing the server could check.
+    if (!back) return { since, ...(Number.isInteger(doc) && doc > 0 ? { doc } : {}), ...(sight ? { sight: sight.slice(0, 64) } : {}) };
+  }
+  return { since, ...(Number.isInteger(doc) && doc > 0 ? { doc } : {}), ...(sight ? { sight: sight.slice(0, 64) } : {}), ...(last ? { last: last.slice(0, 128) } : {}), ...(held ? { held: held.slice(0, 64) } : {}), ...(back ? { back } : {}) };
 }
 
 /**
@@ -1821,7 +1834,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
     // The op the copy ends with is the one this log holds there, or the copy is of another log (one restored, or begun again).
     if (kept.last !== undefined && since >= store.log.horizon && store.log.opsFrom(since)[0]?.id !== kept.last) return "horizon";
     if (kept.sight !== sightKeyOf(store, seat)) return "sight";
-    return copyHolds(seat, since, kept.held) ? undefined : "sight";
+    return copyHolds(seat, since, kept.held, kept.back) ? undefined : "sight";
   };
   /*
    * WHETHER THE OPS SINCE BRING A COPY TO WHAT THE SEAT IS SERVED NOW. A
@@ -1840,14 +1853,17 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
    * and cannot say what was served then: the whole state. Asked only once
    * the key of what the seat is judged under matched.
    */
-  const copyHolds = (seat: Principal, since: number, held: string | undefined): boolean => {
+  /** The kinds the app keeps in its host: their records are sent again whole on every hello, and are no part of what a page holds. */
+  const hostKept = (kind: string): boolean => (store.schema.definitions as readonly { readonly kind: string; readonly host?: string }[]).some((definition) => definition.kind === kind && definition.host !== undefined);
+  const copyHolds = (seat: Principal, since: number, held: string | undefined, back: HeldBack | undefined): boolean => {
     if (held === undefined) return false;
     if (wire.sighted(seat) && readsSightClock(store.policy)) return false;
     try {
       const now = wire.seenFor(seat).snapshot() as GraphSnapshot;
-      if (since === store.log.length - 1) return heldDigestOf(now) === held;
+      const cut = namesField(back);
+      if (since === store.log.length - 1) return heldDigestOf(now, hostKept, cut) === held;
       const before = pastOf(store as never, since + 1).seenBy(seat).snapshot() as GraphSnapshot;
-      if (heldDigestOf(before) !== held) return false;
+      if (heldDigestOf(before, hostKept, cut) !== held) return false;
       const ops = wire.since(seat, since);
       const Graphs = store.graph.constructor as typeof Graph;
       const graph = Graphs.from(store.schema, before as never, { validate: false });
@@ -2265,11 +2281,12 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
            */
           const sightSaid = typeof message.sight === "string" ? message.sight : undefined;
           const heldSaid = typeof message.held === "string" ? message.held : undefined;
+          const backSaid = message.back === undefined ? undefined : heldBackOf(message.back);
           const reader = store.publishing?.mode === "on-publish" && readsPublished(store.publishing, seat);
           const caughtUpBy = (from: number): boolean => {
             if (wire.behind(seat, from)) return false;
             if (sightSaid === undefined || heldSaid === undefined || reader) return !movesUnseen;
-            return sightSaid === sightKeyOf(store, seat) && copyHolds(seat, from, heldSaid);
+            return sightSaid === sightKeyOf(store, seat) && copyHolds(seat, from, heldSaid, backSaid) && (message.back === undefined || backSaid !== undefined);
           };
           const seq = asked !== undefined && caughtUpBy(asked) ? asked : undefined;
           peer.cursor = wire.servedSeq(seat) - 1;

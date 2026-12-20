@@ -132,6 +132,12 @@ export interface RemoteState {
   readonly dropped?: string;
 }
 
+/** The longest list of held-back long texts a page names when it opens on its copy: past it, it asks for the whole state. */
+const COPY_BACK_MOST = 6000;
+
+/** A long text a page holds back is held as its first words already: said as it stands. */
+const asHeld = (text: string): string => text;
+
 /** How long the store stays still before its copy is written again: a burst of changes is one write. */
 const COPY_QUIET_MS = 1500;
 
@@ -771,7 +777,10 @@ async function opening<S extends AnySchema>(
     // One that cannot be read is dropped now, not left on the disk until it is written over.
     if (keeping && read !== null && !kept) void keeping.copies.write(keeping.key, null).catch(() => {});
     if (!kept) return fetchState(true);
-    const asked = new URLSearchParams({ opFormat: String(FORMATS.op), since: cursorAt(kept.through), doc: String(kept.doc), sight: kept.sight, held: kept.held, ...(kept.last ? { last: kept.last } : {}) });
+    const back = kept.state.deferred && Object.keys(kept.state.deferred).length > 0 ? JSON.stringify(kept.state.deferred) : undefined;
+    // So many long texts held back that naming them would not fit an address: the whole state.
+    if (back !== undefined && back.length > COPY_BACK_MOST) return fetchState(true);
+    const asked = new URLSearchParams({ opFormat: String(FORMATS.op), since: cursorAt(kept.through), doc: String(kept.doc), sight: kept.sight, held: kept.held, ...(back !== undefined ? { back } : {}), ...(kept.last ? { last: kept.last } : {}) });
     const reached = await call(`${options.url}/graview/state?${asked}`, { headers });
     if (!reached.ok) throw new Error(((await reached.json().catch(() => ({}))) as { error?: string }).error ?? `The server refused (${reached.status})`);
     const answer = (await reached.json()) as RemoteState | DeltaAnswer;
@@ -1589,7 +1598,7 @@ async function opening<S extends AnySchema>(
       if (socket !== made) return;
       // From the last op this client has: the welcome brings exactly the ones after it.
       // Which codec, which protocol and which build this page speaks (FR-44).
-      made.send(JSON.stringify({ t: "hello", seq: cursorAt(seen), ...(sight !== undefined ? { sight } : {}), ...(sight !== undefined && confirmedOnly() ? { held: heldNow() } : {}), protocol: WIRE_PROTOCOL, wire: LIVE_WIRE, opFormat: FORMATS.op, ...(options.build ? { build: options.build.slice(0, 64) } : {}), ...(options.hostProtocol !== undefined ? { hostProtocol: options.hostProtocol } : {}) } satisfies LiveClientMessage));
+      made.send(JSON.stringify({ t: "hello", seq: cursorAt(seen), ...(sight !== undefined ? { sight } : {}), ...(sight !== undefined && confirmedOnly() ? heldNow() : {}), protocol: WIRE_PROTOCOL, wire: LIVE_WIRE, opFormat: FORMATS.op, ...(options.build ? { build: options.build.slice(0, 64) } : {}), ...(options.hostProtocol !== undefined ? { hostProtocol: options.hostProtocol } : {}) } satisfies LiveClientMessage));
     };
     made.onmessage = (event) => {
       if (socket !== made) return;
@@ -2015,7 +2024,7 @@ async function opening<S extends AnySchema>(
       sight,
       through: seen,
       ...(log.at(-1)?.seq === seen ? { last: log.at(-1)!.id } : {}),
-      held: heldDigestOf(snapshot),
+      held: heldDigestOf(snapshot, undefined, (id, field) => store.isDeferred(id, field), asHeld),
       state: {
         snapshot,
         log,
@@ -2030,8 +2039,11 @@ async function opening<S extends AnySchema>(
     return pending.length === 0 && provisional.size === 0 && !resyncing;
   }
   /** What this page holds now, as the server reads it (`heldDigestOf`), its host's records left out: said in a hello. */
-  function heldNow(): string {
-    return heldDigestOf(store.snapshot() as GraphSnapshot, (kind) => hostKinds.includes(kind));
+  function heldNow(): { readonly held: string; readonly back?: Record<string, readonly string[]> } {
+    const back: Record<string, readonly string[]> = {};
+    for (const id of store.deferredIds()) back[id] = store.deferredFieldsOf(id);
+    const held = heldDigestOf(store.snapshot() as GraphSnapshot, (kind) => hostKinds.includes(kind), (id, field) => store.isDeferred(id, field), asHeld);
+    return { held, ...(Object.keys(back).length > 0 ? { back } : {}) };
   }
   /** The server said what the seat is judged under now: a copy kept under anything else is dropped at once, and kept again from what is served. */
   function heardSight(said: unknown): void {

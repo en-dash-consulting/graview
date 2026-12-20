@@ -102,6 +102,8 @@ export type LiveClientMessage =
       readonly sight?: string;
       /** What the page holds (`heldDigestOf`: its records' ids, field names and links), said beside `sight`: the ops are sent only when it is exactly what the seat was served at `seq`. */
       readonly held?: string;
+      /** The long texts the page holds only the first words of, by record id: read as their first words in `held`, every other value whole. */
+      readonly back?: Readonly<Record<string, readonly string[]>>;
     }
   /**
    * Calls, as `POST /graview/ops` takes them. `cid` names the answer.
