@@ -177,6 +177,62 @@ describe("a deck drawn in the page", () => {
   });
 });
 
+describe("a deck whose slides the page draws", () => {
+  /* The view's slides, drawn where the host draws a worker view: its region's shadow root. */
+  const drawnHere = async (store: ReturnType<typeof showroom>, slides: string) => {
+    const said: (PresenceDeck | null)[] = [];
+    const here = { who: new Map(), sharing: { participant: "me", name: "Rhian" }, sayDeck: (one: PresenceDeck | null) => void said.push(one) };
+    let shadow: ShadowRoot | undefined;
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () =>
+      root!.render(
+        <GraviewProvider store={store as never} views={registerDefaultViews(schema, createViews(schema)) as never} initialView={EMPTY_VIEW} principal={staff}>
+          <PresenceContext.Provider value={here as never}>
+            <Presenting title="Talk" name="talk" drawn={{ attach: "home" }}>
+              <div
+                data-worker-view="talk"
+                ref={(element) => {
+                  if (!element || element.shadowRoot) return;
+                  shadow = element.attachShadow({ mode: "open" });
+                  shadow.innerHTML = slides;
+                }}
+              />
+            </Presenting>
+          </PresenceContext.Provider>
+        </GraviewProvider>,
+      ),
+    );
+    await act(async () => void (await new Promise((done) => setTimeout(done, 0))));
+    const key = (name: string) => act(async () => void host.querySelector("dialog")!.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true })));
+    return { shadow: () => shadow!, key, last: () => said.filter((one) => one !== null).at(-1)! };
+  };
+
+  it("says each slide as the person steps to it, whatever the view draws on it", async () => {
+    const one = await drawnHere(showroom(), `<section data-slide>A</section><section data-slide>B</section><section data-slide>C</section>`);
+    await one.key("ArrowRight");
+    await one.key("ArrowRight");
+    expect(one.last()).toMatchObject({ slide: 2, build: 0 });
+    one.shadow().querySelector("section")!.nextElementSibling!.innerHTML = "<i data-build></i>".repeat(1234);
+    await one.key("ArrowLeft");
+    expect(one.last()).toMatchObject({ slide: 1, build: 0 });
+    await one.key("End");
+    expect(one.last()).toMatchObject({ slide: 2, build: 0 });
+  });
+
+  it("shows each slide whole and moves on a slide with each step forward", async () => {
+    const one = await drawnHere(showroom(), `<section data-slide><i data-build>1</i><i data-build>2</i></section><section data-slide>B</section><section data-slide>C</section>`);
+    const first = one.shadow().querySelector("section")!;
+    expect([...first.querySelectorAll("[data-build]")].every((step) => step.hasAttribute("data-graview-built"))).toBe(true);
+    await one.key("ArrowRight");
+    expect(one.last()).toMatchObject({ slide: 1, build: 0 });
+    expect(first.nextElementSibling!.hasAttribute("data-graview-slide-on")).toBe(true);
+    await one.key("ArrowRight");
+    expect(one.last()).toMatchObject({ slide: 2, build: 0 });
+  });
+});
+
 describe("the names a manifest lists", () => {
   const view = { name: "talk", title: "The talk", attach: "car", cardinality: "many", present: true } as const;
   it("are short: lower-case letters, digits and hyphens", () => {

@@ -80,6 +80,12 @@ function pressedSince(holder: HTMLElement, since: number, now: () => number): bo
   return active?.localName === "iframe" && holder.contains(active) && document.defaultView?.navigator.userActivation?.isActive === true && !anotherFrame(document, active);
 }
 
+/** Whether no press in what the holder draws can count here: a frame in it, while another frame stands on the page. */
+function pressUnheard(holder: HTMLElement): boolean {
+  const frame = holder.localName === "iframe" ? holder : holder.querySelector("iframe");
+  return frame !== null && anotherFrame(holder.ownerDocument, frame);
+}
+
 /**
  * HOW ONE VIEW PUTS ITS ACTS TO THE PERSON (confirm-act.ts), for as long as
  * the page holds its store, however often it is mounted: one dialog a page at
@@ -87,7 +93,8 @@ function pressedSince(holder: HTMLElement, since: number, now: () => number): bo
  * every other on the page, of whichever app: a second first, twice as long
  * after each, and a minute at most, until a person says yes. After three
  * noes a view asks nothing more until the person presses in it, once for
- * each press, and waits until the press that said no counts for nothing. A dialog
+ * each press (where a press in it cannot count, until the page is loaded
+ * again, and the person is told so), and waits until the press that said no counts for nothing. A dialog
  * that goes unanswered, for whatever reason, is a no. A change the person has
  * just pressed for (`pressed`) waits for nothing.
  */
@@ -114,7 +121,7 @@ export function confirmsWith<S extends AnySchema>(holder: () => HTMLElement, opt
       if (now() < all.page.until) return { refused: `You said no to a view on this page a moment ago, so this one may ask in ${seconds(all.page.until)} seconds.` };
       if (its.declined >= MOST_NOES) {
         if (!pressedSince(here, its.last, now)) await new Promise((heard) => setTimeout(heard, PRESS_HEARD_MS));
-        if (!pressedSince(here, its.last, now)) return { refused: `You said no to this view ${MOST_NOES} times, so it asks again once you press in it.` };
+        if (!pressedSince(here, its.last, now)) return { refused: pressUnheard(here) ? `You said no to this view ${MOST_NOES} times. It asks again once you reload the page.` : `You said no to this view ${MOST_NOES} times, so it asks again once you press in it.` };
       }
     }
     if (signal.aborted) return false;

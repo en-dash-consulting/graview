@@ -33,11 +33,11 @@ const DOC = {
   },
   acts: { "set-note": { title: "Set the note", on: "workshop", sets: { note: "$note" } } },
 };
-function store(): Store<AnySchema> {
+function store(more: readonly Record<string, unknown>[] = []): Store<AnySchema> {
   const result = compileDocument(DOC);
   if (!result.ok) throw new Error(JSON.stringify(result.findings.filter((one) => one.severity === "error")));
   const app = result.app as GraviewApp<AnySchema>;
-  return new Store({ schema: app.schema, mutations: app.mutations ?? [], policy: app.policy!, snapshot: { nodes: [{ id: "workshop:1", kind: "workshop", title: "Glazing" }], edges: [] } as never }) as unknown as Store<AnySchema>;
+  return new Store({ schema: app.schema, mutations: app.mutations ?? [], policy: app.policy!, snapshot: { nodes: [{ id: "workshop:1", kind: "workshop", title: "Glazing" }, ...more], edges: [] } as never }) as unknown as Store<AnySchema>;
 }
 const ANA: Principal = { kind: "human", id: "person:ana", roles: ["hr"] };
 const calls = [{ name: "set-note", args: { id: "workshop:1", note: "Kiln booked" } }];
@@ -109,6 +109,25 @@ describe("the words the dialog says", () => {
   });
 });
 
+describe("a record named by an id that is shown otherwise than it is written", () => {
+  it("is refused, and nothing is put to the person", async () => {
+    const one = store([{ id: "workshop:cafe\u0301", kind: "workshop", title: "Raku" }]);
+    const holder = document.body.appendChild(document.createElement("div"));
+    const answers: GuestAnswer[] = [];
+    const session = createGuestHost({
+      store: one,
+      principal: ANA,
+      view: "sheet",
+      nonce: "n",
+      send: (message: HostMessage) => void (message.type === "answer" && answers.push(message)),
+      confirm: confirmsWith(() => holder, { store: one, principal: ANA, view: "sheet", title: "Sheet" }),
+    });
+    session.receive({ type: "act", nonce: "n", id: 1, name: "set-note", args: { id: "workshop:cafe\u0301", note: "Kiln booked" } });
+    await vi.waitFor(() => expect(answers).toMatchObject([{ ok: false, reason: "malformed" }]));
+    expect(asked()).toBeNull();
+  });
+});
+
 describe("the dialog in a shadow root the host mounts the app in", () => {
   it("wears its own look there, and stands over what is shown in that root after it", async () => {
     const host = document.body.appendChild(document.createElement("div"));
@@ -156,6 +175,20 @@ describe("while the dialog stands", () => {
     expect(document.documentElement.getAttribute(ASKING)).toBe(asked()!.getAttribute("aria-labelledby")!.replace(/-title$/, ""));
     cancel();
     await answer;
+    expect(document.documentElement.hasAttribute(ASKING)).toBe(false);
+  });
+
+  it("stays marked as asking while any dialog on it is unanswered", async () => {
+    const [one, two] = [document.body.appendChild(document.createElement("div")), document.body.appendChild(document.createElement("div"))];
+    const first = confirmActs(one, { store: store(), principal: ANA, title: "Sheet", signal: new AbortController().signal, calls });
+    const second = confirmActs(two, { store: store(), principal: ANA, title: "Other", signal: new AbortController().signal, calls });
+    const [them] = [[...document.querySelectorAll<HTMLDialogElement>("[data-graview-confirm-act]")]];
+    expect(them).toHaveLength(2);
+    them[1]!.querySelector<HTMLElement>("[data-cancel]")!.click();
+    await second;
+    expect(document.documentElement.hasAttribute(ASKING)).toBe(true);
+    them[0]!.querySelector<HTMLElement>("[data-cancel]")!.click();
+    await first;
     expect(document.documentElement.hasAttribute(ASKING)).toBe(false);
   });
 });

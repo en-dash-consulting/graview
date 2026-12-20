@@ -513,10 +513,11 @@ describe("after a no", () => {
     pressing(true);
     other.frame.focus();
     expect(await sheet.ask()).toMatch(/once you press in it/);
-    /* Nor is one while another frame stands on the page, which may be where it was. */
+    /* Nor is one while another frame stands on the page, which may be where it was: and the person is told what will let it ask. */
     other.frame.getClientRects = () => (other.frame.style.display === "none" ? [] : [new DOMRect(0, 0, 10, 10)]) as unknown as DOMRectList;
     sheet.frame.focus();
-    expect(await sheet.ask()).toMatch(/once you press in it/);
+    const held = await sheet.ask();
+    expect(held).toBe("You said no to this view 3 times. It asks again once you reload the page.");
     other.frame.style.display = "none";
     expect(await sheet.ask()).toBe("no");
     pressing(false);

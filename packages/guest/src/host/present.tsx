@@ -1,6 +1,6 @@
 import { createContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { GuestDeck, GuestStep } from "../protocol.js";
-import { openPresenterView, presenterPair, useDeckTogether, useOpenerPair, usePresenterPair, type DeckTogether, type DeckView } from "./together.js";
+import { openPresenterView, presenterPair, useDeckTogether, useOpenerPair, useSightTotal, usePresenterPair, type DeckTogether, type DeckView } from "./together.js";
 
 /*
  * A VIEW THAT PRESENTS (Graview HQ feature:f-places-and-views-by-role): a
@@ -226,6 +226,8 @@ export function Presenting({
   const controls = useRef<HTMLDivElement>(null);
   const [on, setOn] = useState(true);
   const [at, setAt] = useState(0);
+  /* Where some may not see some records, each slide is shown whole and a key steps a slide. */
+  const total = useSightTotal(drawn);
   const [count, setCount] = useState(0);
   /* The build steps shown on the slide the deck is on (Graview HQ feature:f-present-lead-and-follow). */
   const [build, setBuild] = useState(0);
@@ -265,12 +267,14 @@ export function Presenting({
    * (its `graview.present`, a frame's own keys) leaves it `unsure`, and a
    * step on or back from there is no place of the person's own until one
    * that names its end (first, last, a slide followed or opened at) is.
+   * A slide a press: its build steps are the view's to count, so they are
+   * shown here and never said.
    */
-  const own = useRef<{ slide: number; build: number; unsure: boolean }>({ slide: 0, build: 0, unsure: false });
+  const own = useRef<{ slide: number; unsure: boolean }>({ slide: 0, unsure: false });
   /* Drawn again with each, whatever else moves: a frame's deck moves only once the frame has said so. */
   const [, setOwnSteps] = useState(0);
-  const ownStep = useCallback((slide: number, build: number) => {
-    own.current = { slide, build, unsure: false };
+  const ownStep = useCallback((slide: number) => {
+    own.current = { slide, unsure: false };
     stepsMade.current += 1;
     setOwnSteps((was) => was + 1);
   }, []);
@@ -300,14 +304,11 @@ export function Presenting({
         else slide.removeAttribute("data-graview-slide-on");
       }
     });
-    /* The build steps stepped to on the slide shown; the rest keep their room, unseen. */
+    /* The build steps stepped to on the slide shown; the rest keep their room, unseen. Where sight is not total, the slide whole. */
     const steps = slides[shown] ? [...slides[shown].querySelectorAll("[data-build]")] : [];
-    if (slides.length > 0 && build > steps.length) {
-      own.current = { ...own.current, unsure: true };
-      setBuild(steps.length);
-    }
+    if (total && slides.length > 0 && build > steps.length) setBuild(steps.length);
     steps.forEach((step, index) => {
-      const want = index < build;
+      const want = !total || index < build;
       if (want !== step.hasAttribute("data-graview-built")) {
         if (want) step.setAttribute("data-graview-built", "");
         else step.removeAttribute("data-graview-built");
@@ -346,7 +347,7 @@ export function Presenting({
     /* The keyboard on something in a slide stepped away from would fall to the page's body: it goes to the deck. */
     const focused = shadow.activeElement?.closest("[data-slide]");
     if (on && focused && !focused.hasAttribute("data-graview-slide-on")) element.focus({ preventScroll: true });
-  }, [on, at, count, remote, build, presenter]);
+  }, [on, at, count, remote, build, presenter, total]);
 
   /* A frame's deck is told whether it is open, as it is handed over and as that changes, then sent to the slide it was opened at; and, out of the deck, that it is no deck, so a frame kept for a return opens as one again in the next. */
   useEffect(() => {
@@ -503,7 +504,7 @@ export function Presenting({
   const moveTo = useCallback(
     (slide: number, built: number) => {
       const to = count > 0 ? Math.min(slide, count - 1) : slide;
-      ownStep(to, remote ? 0 : built);
+      ownStep(to);
       setAt(to);
       setBuild(remote ? 0 : built);
       if (remote) {
@@ -525,7 +526,7 @@ export function Presenting({
       if (slide !== undefined && Number.isInteger(slide) && slide >= 0) {
         const to = count > 0 ? Math.min(slide, count - 1) : slide;
         if (byView) own.current = { ...own.current, unsure: true };
-        else ownStep(to, 0);
+        else ownStep(to);
         setAt(to);
         setBuild(0);
         togetherNow.current?.moved();
@@ -588,31 +589,36 @@ export function Presenting({
         /* From its own last place, whatever the frame has said since. */
         const was = counts ? own.current.slide : where.current.at;
         const to = count === 0 ? 0 : by === "first" ? 0 : by === "last" ? count - 1 : Math.max(0, Math.min(count - 1, was + (by > 0 ? 1 : -1)));
-        if (counts) ownStep(to, 0);
+        if (counts) ownStep(to);
         sentFrame.current = { slide: to, at: performance.now() };
         remote.step(named ? by : by > 0 ? "next" : "previous");
         return;
       }
       const element = dialog.current;
       const slides = element ? slidesIn(element).slides : [];
-      const total = element ? slides.length : count;
-      if (total === 0) return;
-      /* From its own last place, while it is one. */
-      const { at: was, build: built } = counts ? { at: own.current.slide, build: own.current.build } : where.current;
+      const many = element ? slides.length : count;
+      if (many === 0) return;
+      /* Said a slide a press from its own last place, while it is one. */
+      if (counts) {
+        const from = Math.min(own.current.slide, many - 1);
+        ownStep(by === "first" ? 0 : by === "last" ? many - 1 : Math.max(0, Math.min(many - 1, from + (by > 0 ? 1 : -1))));
+      }
+      const { at: was, build: built } = where.current;
       let to = was;
       let steps = built;
       if (by === "first") [to, steps] = [0, 0];
-      else if (by === "last") [to, steps] = [total - 1, buildsOf(slides[total - 1])];
+      else if (by === "last") [to, steps] = [many - 1, total ? buildsOf(slides[many - 1]) : 0];
+      /* Where sight is not total, a slide a press, shown whole: how many build steps a slide has is the view's to say. */
+      else if (!total) to = Math.max(0, Math.min(many - 1, was + (by > 0 ? 1 : -1)));
       else if (by > 0) {
         if (built < buildsOf(slides[was])) steps = built + 1;
-        else if (was < total - 1) [to, steps] = [was + 1, 0];
+        else if (was < many - 1) [to, steps] = [was + 1, 0];
       } else if (built > 0) steps = built - 1;
       else if (was > 0) [to, steps] = [was - 1, buildsOf(slides[was - 1])];
-      if (counts) ownStep(to, steps);
       setAt(to);
       setBuild(steps);
     },
-    [count, remote, ownStep],
+    [count, remote, ownStep, total],
   );
   /* A presenter view its opener answers asks the opener to step, and shows where it stands; one on its own steps itself. */
   const step = useCallback(
@@ -635,7 +641,7 @@ export function Presenting({
     view: name,
     presenting: on,
     spot: { slide: shown, build, ...(names?.[shown] ? { key: names[shown] } : {}) },
-    own: { slide: own.current.slide, build: own.current.build, ...(names?.[own.current.slide] ? { key: names[own.current.slide] } : {}) },
+    own: { slide: own.current.slide, build: 0, ...(names?.[own.current.slide] ? { key: names[own.current.slide] } : {}) },
     slideNamed,
     moveTo,
     steps: stepsMade,

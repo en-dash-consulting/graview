@@ -118,6 +118,16 @@ const ATTRIBUTE = "data-graview-confirm-act";
  * rather than standing over part of the dialog.
  */
 export const ASKING = "data-graview-asking";
+/* The dialogs standing on each page: the page is asking until the last of them is answered. */
+const standing = new WeakMap<Document, Set<string>>();
+function asking(document: Document, id: string, stands: boolean): void {
+  const open = standing.get(document) ?? new Set<string>();
+  standing.set(document, open);
+  if (stands) open.add(id);
+  else open.delete(id);
+  if (open.size > 0) document.documentElement.setAttribute(ASKING, [...open].join(" "));
+  else document.documentElement.removeAttribute(ASKING);
+}
 const STYLE_ID = "graview-confirm-act";
 const CSS = `dialog[${ATTRIBUTE}]{box-sizing:border-box;width:min(34rem,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:auto;padding:0;border:1px solid var(--graview-edge,GrayText);border-radius:var(--graview-radius,10px);background:var(--graview-panel,Canvas);color:var(--graview-ink,CanvasText);font:400 1rem/1.5 var(--graview-font,system-ui,sans-serif);text-align:start;letter-spacing:normal;text-transform:none;visibility:visible;opacity:1;pointer-events:auto;user-select:text;overflow:hidden}
 dialog[${ATTRIBUTE}][open]{display:flex;flex-direction:column}
@@ -239,7 +249,7 @@ export function confirmActs<S extends AnySchema>(holder: HTMLElement, options: C
       clearTimeout(arming);
       signal.removeEventListener("abort", gone);
       watching?.disconnect();
-      if (document.documentElement.getAttribute(ASKING) === id) document.documentElement.removeAttribute(ASKING);
+      asking(document, id, false);
       document.removeEventListener("fullscreenchange", stand);
       if (dialog.open) dialog.close();
       dialog.remove();
@@ -311,7 +321,7 @@ export function confirmActs<S extends AnySchema>(holder: HTMLElement, options: C
     dialog.showModal();
     for (const one of roots) watching?.observe(one === document ? document.documentElement : one, { subtree: true, childList: true, attributes: true, attributeFilter: ["open", "popover"] });
     /* The page's own notices wait while the person is asked (ASKING). */
-    document.documentElement.setAttribute(ASKING, id);
+    asking(document, id, true);
     cancel.focus({ preventScroll: true });
     ready();
     settle();

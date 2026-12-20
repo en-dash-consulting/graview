@@ -60,4 +60,29 @@ describe("while a person is asked", () => {
     await act(async () => void vi.advanceTimersByTime(1_000));
     expect(one.board.list()).toEqual([]);
   });
+
+  it("gives a toast shown before the ask its whole time again once they answer", async () => {
+    vi.useFakeTimers();
+    const one = await page();
+    await act(async () => void one.board.notify({ kind: "toast", sentence: "Saved" }));
+    await act(async () => void vi.advanceTimersByTime(TOAST_MS - 200));
+    await asking(true);
+    await act(async () => void vi.advanceTimersByTime(100));
+    await asking(false);
+    await act(async () => void vi.advanceTimersByTime(TOAST_MS - 500));
+    expect(one.board.list().map((notice) => notice.sentence)).toEqual(["Saved"]);
+  });
+
+  it("says every notice that came while they were asked, once they answer", async () => {
+    vi.useFakeTimers();
+    const one = await page();
+    await asking(true);
+    await act(async () => void one.board.notify({ kind: "toast", sentence: "Saved" }));
+    await act(async () => void one.board.notify({ kind: "toast", sentence: "Copied" }));
+    await asking(false);
+    await act(async () => void vi.advanceTimersByTime(100));
+    const said = document.querySelector('[data-testid="notices-said"]')?.textContent ?? "";
+    expect(said).toContain("Saved");
+    expect(said).toContain("Copied");
+  });
 });

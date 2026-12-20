@@ -84,6 +84,12 @@ function later(theirs: Presence, mine: string, me: string): boolean {
  * given: null where it has none (nobody else to present with), and for a
  * presenter view (`mirror`), which says what its opener tells it.
  */
+/** Whether every member of the app sees every record the view reads: where not, a deck shows each slide whole and a key steps a slide. */
+export function useSightTotal(drawn: DeckView | undefined): boolean {
+  const store = useGraviewIfAny<AnySchema>()?.store;
+  return useMemo(() => store === undefined || sightIsTotal(store, drawn ? kindsRead(drawn) : []), [store, drawn]);
+}
+
 export function useDeckTogether({
   view,
   presenting,
@@ -143,7 +149,7 @@ export function useDeckTogether({
 
   const started = theLead?.deck?.started ?? ownStart;
   /* Where sight is not total, one place a step (above); elsewhere, where it stands. */
-  const total = useMemo(() => store === undefined || sightIsTotal(store, drawn ? kindsRead(drawn) : []), [store, drawn]);
+  const total = useSightTotal(drawn);
   /* Where sight is not total, the place the person's own step put it, never one the view moved it to. */
   const mine = total ? spot : (own ?? spot);
   const key = mine.key === undefined || total || drawn?.slides?.includes(mine.key) || (store !== undefined && principal !== undefined && store.seenBy(principal).graph.has(mine.key)) ? mine.key : undefined;

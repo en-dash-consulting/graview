@@ -4,7 +4,7 @@ import type { GuestPictureLimits } from "./pictures.js";
 import type { Arrival, Destination } from "./links.js";
 import type { Mine } from "./mine.js";
 import type { ComputedOn } from "./manifest.js";
-import { composed, isPlain, MOST_ACT, plainCopy } from "./plain.js";
+import { anyText, composed, isPlain, MOST_ACT, plainCopy } from "./plain.js";
 import { beingAsked } from "./asked.js";
 import { sightIsTotal } from "./total.js";
 import { unseenOf } from "./unseen.js";
@@ -872,7 +872,10 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
     const tell = (outcome: Outcome) => options.send(outcome.ok ? ({ type: "answer", id, ok: true, intent: outcome.intent } satisfies GuestAnswer) : ({ type: "answer", id, ok: false, reason: outcome.reason, message: outcome.message } satisfies GuestAnswer));
     if (options.judgeAct || sightIsTotal(options.store, [...kindsHanded])) return tell(runAll(asked, options.judgeAct));
     /* What the store would refuse is refused unasked; its text composed, so what is shown is what is written. */
-    const calls = judgeAll(asked.map((one) => ({ name: one.name, args: composed(one.args, (text) => options.store.graph.has(text)) })));
+    const ids = seen().graph;
+    /* A record's id is written as it is; one that would be shown otherwise than it is written is not put to the person. */
+    if (asked.some((one) => anyText(one.args, (text) => text !== text.normalize("NFC") && ids.has(text)))) return tell(refused("malformed", "This change names a record in a way that would not be shown as it is written, so it was not put to you."));
+    const calls = judgeAll(asked.map((one) => ({ name: one.name, args: composed(one.args) })));
     if ("ok" in calls) return tell(calls);
     if (asking) return tell(refused("rate-limited", "Another change this view asked for is waiting for an answer; this one was not applied."));
     const would = applyCalls(calls, undefined, true);
