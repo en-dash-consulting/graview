@@ -1,0 +1,7 @@
+schema: "rex/v2"
+items:
+  "caf3221a-33b1-480c-8303-aaf01771fdee":
+    status: "completed"
+    startedAt: "2026-12-20T05:00:00Z"
+    completedAt: "2026-12-20T05:00:00Z"
+    lastModified: "2026-12-20T05:00:00Z"
