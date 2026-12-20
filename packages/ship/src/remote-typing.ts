@@ -294,12 +294,13 @@ export function typingOf(node: string, field: string, wire: TypingWire): RemoteT
  * one keystroke that puts it over theirs whole, against the text the page
  * holds once theirs stands. None for calls that are not typing.
  */
-export function yoursOf(store: Store<AnySchema>, calls: readonly MutationCall[]): { readonly node: string; readonly field: string; readonly yours: unknown; over(seen: number): MutationCall } | undefined {
+export function yoursOf(store: Store<AnySchema>, calls: readonly MutationCall[], shown?: unknown): { readonly node: string; readonly field: string; readonly yours: unknown; over(seen: number): MutationCall } | undefined {
   const typed = calls.find((one) => one.name === TYPE_TEXT)?.args as { node?: unknown; field?: unknown } | undefined;
   if (typeof typed?.node !== "string" || typeof typed.field !== "string") return undefined;
   const { node, field } = typed as { node: string; field: string };
   const textOf = () => (store.graph.getNode(node) as Record<string, unknown> | undefined)?.[field];
-  const yours = textOf();
+  // Left unplaced by the whole state (`Store.adopt`): what this page showed before it, not the text it holds now.
+  const yours = shown !== undefined ? shown : textOf();
   return {
     node,
     field,
