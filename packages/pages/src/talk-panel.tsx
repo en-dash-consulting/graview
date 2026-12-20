@@ -1260,7 +1260,10 @@ function TalkComposer({
     ...(target?.way === "ai"
       ? { note: "You are asking the AI, so nobody you name is told." }
       : target?.room
-        ? { room: target.room }
+        ? {
+            room: target.room,
+            ...(target.about !== undefined ? { about: target.about } : {}),
+          }
         : {}),
   });
   const send = () => {
@@ -1358,6 +1361,10 @@ function TalkComposer({
         field.current?.focus({ preventScroll: true });
       }}
     >
+      {/* Above where the words go, which stays in sight and in reach while somebody is named. */}
+      <div style={{ position: "absolute", insetInline: 16, top: 6 }}>
+        {picking.picker}
+      </div>
       {usable.length > 0 ? (
         <div
           className="gv-talk-ways"
@@ -1384,8 +1391,7 @@ function TalkComposer({
         </div>
       ) : null}
       <AttachedPictures attaching={attaching} field={field} />
-      <div className="gv-box" style={{ position: "relative" }}>
-        {picking.picker}
+      <div className="gv-box">
         <AttachButton attaching={attaching} />
         <MentionButton picking={picking} />
         <textarea
@@ -1414,6 +1420,7 @@ function TalkComposer({
             picking.follow();
           }}
           onSelect={picking.follow}
+          onFocus={picking.enter}
           onBlur={picking.leave}
           onKeyDown={(event) => {
             if (picking.onKeyDown(event)) return;

@@ -332,10 +332,12 @@ interface HandlerOptions<S extends AnySchema> {
    * names is told through `onSubscriptionMatch` without subscribing (`when.on:
    * "mentioned"`), each as `subscriberNow` says they are: in an app that
    * declares no people kind these members, in one that does its people. A
-   * function is asked at each commit. Unsaid, a mention is told only to
+   * function is asked of each change that says or edits a message, with who
+   * made it, for a host that shows each member only some of the others.
+   * Unsaid, a mention is told only to
    * whoever subscribed to theirs.
    */
-  readonly people?: readonly Person[] | (() => readonly Person[] | Promise<readonly Person[]>);
+  readonly people?: readonly Person[] | ((by: Operation["author"]) => readonly Person[] | Promise<readonly Person[]>);
   /**
    * WHERE THE FRICTION LOG IS KEPT (Roadmap f-friction-log): the host's
    * `FrictionStore`, posted to and read at `/graview/friction`. Unsaid,
@@ -1175,14 +1177,26 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       void Promise.all(answers).then((whos) => match(judged(whos), members), report);
     };
     const tell = (all: readonly Subscription[]) => {
-      const asked = typeof options.people === "function" ? options.people() : options.people;
-      if (asked instanceof Promise) void asked.then((members) => tellAs(all, members)).catch(report);
+      // Asked only where a message was said; a directory that fails keeps nobody from what they subscribed to.
+      const talk = ops.some((op) => op.primitives.some((one) => (one.op === "add-node" ? one.node.kind === "message" : one.op === "patch-node" && "body" in one.after)));
+      if (!talk || options.people === undefined) return tellAs(all, undefined);
+      const without = (error: unknown) => {
+        report(error);
+        return undefined;
+      };
+      let asked: readonly Person[] | undefined | Promise<readonly Person[]>;
+      try {
+        asked = typeof options.people === "function" ? options.people(ops[0]!.author) : options.people;
+      } catch (error) {
+        asked = without(error);
+      }
+      if (asked instanceof Promise) void asked.catch(without).then((members) => tellAs(all, members)).catch(report);
       else tellAs(all, asked);
     };
     try {
       const listed = subscriptions.list();
       if (Array.isArray(listed)) tell(listed as readonly Subscription[]);
-      else void (listed as Promise<readonly Subscription[]>).then(tell, report);
+      else void (listed as Promise<readonly Subscription[]>).then(tell).catch(report);
     } catch (error) {
       report(error);
     }

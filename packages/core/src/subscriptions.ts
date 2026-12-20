@@ -308,13 +308,14 @@ export interface MatchOptions {
    * feature:f-at-offers-an-apps-members): the directory its pages are
    * handed as `people`. In an app that declares no people kind a message
    * names them, and each one named is told; unsaid, a mention there reaches
-   * nobody by subscription. A function is asked at each commit.
+   * nobody by subscription. A function is asked of each change, with who made
+   * it, for a host that shows each member only some of the others.
    */
-  readonly people?: readonly Person[] | (() => readonly Person[]);
+  readonly people?: readonly Person[] | ((by: Operation["author"]) => readonly Person[]);
 }
 
-/** The host's members as they are now. */
-const membersOf = (options: Pick<MatchOptions, "people">): readonly Person[] | undefined => (typeof options.people === "function" ? options.people() : options.people);
+/** The host's members as they are now, for whoever made a change. */
+const membersOf = (options: Pick<MatchOptions, "people">, by: Operation["author"]): readonly Person[] | undefined => (typeof options.people === "function" ? options.people(by) : options.people);
 
 /** Each subscription with its person as the host says they are now, leaving out one it no longer knows. */
 export function subscribersNow(subscriptions: readonly Subscription[], now: ((who: Principal) => Principal | undefined) | undefined): Subscription[] {
@@ -357,13 +358,13 @@ export function matchSubscriptions<S extends AnySchema>(store: Store<S>, ops: re
 function matchBatches(any: Store<AnySchema>, batches: readonly (readonly Operation[])[], judged: readonly Subscription[], options: MatchOptions): SubscriptionMatch[] {
   const matches: SubscriptionMatch[] = [];
   if (judged.length === 0) return matches;
-  const members = membersOf(options);
   for (const batch of batches) {
     const first = batch[0]!;
     // A suggestion that waits changes nothing; a batch of no change is nobody's news.
     if (batch.every((op) => op.primitives.length === 0)) continue;
     const by = first.author;
     const maker = actingAs(by as Principal).id;
+    const members = membersOf(options, by);
     for (const subscription of judged) {
       const who = subscription.who;
       // A mention is somebody's own where its seat made it: one profile of an account naming another is news to the other.
@@ -686,7 +687,7 @@ export function watchSubscriptions<S extends AnySchema>(store: Store<S>, options
     for (const match of matches) held.tell(match);
   };
   // Everybody a commit's messages name is subscribed to their mentions unasked (Graview HQ feature:f-chat-rooms), once.
-  const withMentions = (listed: readonly Subscription[], ops: readonly Operation[]) => [...listed, ...mentionSubscriptions(store as unknown as Store<AnySchema>, ops, listed, options.app, membersOf(options))];
+  const withMentions = (listed: readonly Subscription[], ops: readonly Operation[]) => [...listed, ...mentionSubscriptions(store as unknown as Store<AnySchema>, ops, listed, options.app, membersOf(options, ops[0]!.author))];
   const stop = store.subscribe((_diff, ops) => {
     if (ops.length === 0) return;
     try {

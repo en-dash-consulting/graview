@@ -77,6 +77,8 @@ export interface MentionPicking {
   readonly onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => boolean;
   /** Hand the field's selection changes here (its `onSelect`): where the caret is says whether an @ is being typed. */
   readonly follow: () => void;
+  /** Hand the field's `onFocus` here: the keyboard is back, the caret where it was unless `follow` hears otherwise. */
+  readonly enter: () => void;
   /** Hand the field's `onBlur` here: the list goes when the keyboard leaves. */
   readonly leave: (event: FocusEvent<HTMLTextAreaElement>) => void;
   /** The button's press: opens the list at the caret, or puts it away. */
@@ -94,25 +96,29 @@ export interface MentionPickerOptions {
   readonly on: boolean;
   /** The room the words go to: one only some may read says who hears of a mention there. */
   readonly room?: ResolvedRoom;
+  /** The record whose thread they go to: one only some may see says so too. */
+  readonly about?: string;
   /** Said under the list. */
   readonly note?: string;
 }
 
 /** The picker for one composer's field. */
-export function useMentionPicker({ context, field, text, setText, on, room, note }: MentionPickerOptions): MentionPicking {
+export function useMentionPicker({ context, field, text, setText, on, room, about, note }: MentionPickerOptions): MentionPicking {
   const { store, people, principal } = context;
   const listId = useId();
   const [caret, setCaret] = useState<number | null>(null);
   const [active, setActive] = useState(0);
-  const [closedAt, setClosedAt] = useState<number | null>(null);
-  /** Where the button wrote an @, and how much it wrote: taken back where nothing came of it. */
-  const pressed = useRef<{ readonly start: number; readonly wrote: number } | null>(null);
+  const [closedAt, setClosedAt] = useState<{ readonly start: number; readonly named: boolean } | null>(null);
+  /** The keyboard is elsewhere: the list waits, and what was closed or named stays so. */
+  const [away, setAway] = useState(false);
+  /** What the button wrote, with all before it: taken back where nothing came of it. */
+  const pressed = useRef<{ readonly upTo: string; readonly wrote: number } | null>(null);
   const at = on && caret !== null ? mentionAt(text, caret) : undefined;
-  const asking = at !== undefined && closedAt !== at.start;
+  const asking = !away && at !== undefined && closedAt?.start !== at.start;
   // Shut on one @ only while the caret is still on it: once it is left (sent, named, moved past), the next @ there opens it again.
   useEffect(() => {
-    if (closedAt !== null && at?.start !== closedAt) setClosedAt(null);
-  }, [closedAt, at?.start]);
+    if (closedAt !== null && at?.start !== closedAt.start) setClosedAt(null);
+  }, [closedAt?.start, at?.start]);
   // Read when an @ is typed, as the store stands: who acts as a persona now, and who was added since.
   const all = useMemo(() => (asking ? mentionablesOf(store.graph as never, store.schema, { people }) : []), [asking, store, people]);
   const matched = asking ? mentionMatches(all, at!.query) : [];
@@ -130,25 +136,28 @@ export function useMentionPicker({ context, field, text, setText, on, room, note
     setText(next);
     setActive(0);
     setCaret(place);
+    setAway(false);
     // At once too: a phone brings its keyboard only for a focus inside the press.
     field.current?.focus({ preventScroll: true });
     requestAnimationFrame(() => {
       field.current?.focus({ preventScroll: true });
       field.current?.setSelectionRange(place, place);
+      setCaret(place);
     });
   };
   const choose = (one: Mentionable) => {
     if (!at) return;
     pressed.current = null;
     // That @ is named: the picker stays shut on it until another is typed.
-    setClosedAt(at.start);
+    setClosedAt({ start: at.start, named: true });
     write(`${text.slice(0, at.start)}@${one.name} ${text.slice(caret ?? text.length).replace(/^ /, "")}`, at.start + one.name.length + 2);
   };
   const close = () => {
     const by = pressed.current;
     pressed.current = null;
-    if (by && by.start === at!.start && at!.query === "") write(text.slice(0, by.start + 1 - by.wrote) + text.slice(by.start + 1), by.start + 1 - by.wrote);
-    else setClosedAt(at!.start);
+    const end = at!.start + 1;
+    if (by && at!.query === "" && text.slice(0, end) === by.upTo) write(text.slice(0, end - by.wrote) + text.slice(end), end - by.wrote);
+    else setClosedAt({ start: at!.start, named: false });
   };
   const press = () => {
     if (shown) {
@@ -159,20 +168,25 @@ export function useMentionPicker({ context, field, text, setText, on, room, note
     // Where the caret is, or was when the keyboard left; a field never entered is written at its end.
     const to = field.current && (document.activeElement === field.current || field.current.selectionStart > 0) ? field.current.selectionEnd : text.length;
     const here = mentionAt(text, to);
-    if (here && here.query === "") {
+    // An @ there already, bare or put away half typed: its list again. One that named somebody is done.
+    if (here && (here.query === "" || (closedAt?.start === here.start && !closedAt.named))) {
       setClosedAt(null);
       write(text, to);
       return;
     }
     const wrote = /[^\s(]$/u.test(text.slice(0, to)) ? " @" : "@";
-    pressed.current = { start: to + wrote.length - 1, wrote: wrote.length };
+    pressed.current = { upTo: text.slice(0, to) + wrote, wrote: wrote.length };
     write(text.slice(0, to) + wrote + text.slice(to), to + wrote.length);
   };
   // The caret, read after each key and press: where the field says it is.
-  const follow = () => setCaret(field.current?.selectionStart ?? null);
+  const follow = () => {
+    setCaret(field.current?.selectionStart ?? null);
+    setAway(false);
+  };
+  const enter = () => setAway(false);
   const leave = (event: FocusEvent<HTMLTextAreaElement>) => {
     // The window itself left (another tab, a phone's share sheet): the list waits.
-    if (document.activeElement !== event.currentTarget) setCaret(null);
+    if (document.activeElement !== event.currentTarget) setAway(true);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): boolean => {
     // An input method's Enter finishes a word, never names one.
@@ -198,9 +212,12 @@ export function useMentionPicker({ context, field, text, setText, on, room, note
   };
   const groups = [...new Set(matched.map((one) => one.group ?? "people"))];
   // A host's member carries no word of which rooms they read: said once, in a room only some do.
-  const foot = note ?? (room && (room.read || room.to) && matched.some((one) => one.kind === undefined) ? "Only those who may read this room are told." : undefined);
+  const member = matched.some((one) => one.kind === undefined);
+  const recordKind = about === undefined ? undefined : (store.graph.getNode(about)?.kind as string | undefined);
+  const foot = note ?? (member && room && (room.read || room.to) ? "Only those who may read this room are told." : member && recordKind !== undefined && store.policy?.sees?.some((sight) => sight.kinds.includes(recordKind)) ? "Only those who may see this record are told." : undefined);
+  const says = !shown ? "" : nobody ? nobodyWords(context, open) : (foot ?? "");
   const line = { margin: 0, padding: "6px 8px", fontSize: "var(--graview-text-small)", color: "var(--graview-ink-muted, var(--graview-ink))" };
-  const picker = shown ? (
+  const list = shown ? (
     <div
       data-testid="mention-picker"
       // A press anywhere in it, on its scroll bar too, leaves the keyboard in the field.
@@ -252,19 +269,24 @@ export function useMentionPicker({ context, field, text, setText, on, room, note
           ))}
         </div>
       ) : null}
-      {nobody ? (
-        <p role="status" data-testid="mention-nobody" style={line}>
-          {nobodyWords(context, open)}
-        </p>
-      ) : foot ? (
-        <p data-testid="mention-note" style={line}>
-          {foot}
+      {says ? (
+        <p aria-hidden="true" data-testid={nobody ? "mention-nobody" : "mention-note"} style={line}>
+          {says}
         </p>
       ) : null}
     </div>
   ) : null;
+  // The line is heard as well as seen: its region stands before it has words, or a screen reader says nothing of them.
+  const picker = on ? (
+    <>
+      <span role="status" data-testid="mention-says" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)", whiteSpace: "nowrap" }}>
+        {says}
+      </span>
+      {list}
+    </>
+  ) : null;
   const fieldProps = open ? { "aria-autocomplete": "list" as const, "aria-controls": listId, "aria-activedescendant": optionId(chosen) } : {};
-  return { on, shown, listId, fieldProps, onKeyDown, follow, leave, press, picker };
+  return { on, shown, listId, fieldProps, onKeyDown, follow, enter, leave, press, picker };
 }
 
 /** The @ button at a composer's field: opens whom it may name, by mouse, touch or keyboard. Nothing where it names nobody. */

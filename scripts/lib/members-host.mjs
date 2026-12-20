@@ -4,7 +4,7 @@
  * jobs with talk turned on, mounted through the embed as a host mounts it.
  * The address says who sits down (`seat`), whom the host names
  * (`people=members`, two people; `team`, an agent the host tells beside
- * them; `none`) and the scheme (`theme`).
+ * them; `none`), the scheme (`theme`) and whether a model is lent (`ai=on`).
  */
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -41,6 +41,7 @@ export async function serveMembersHost(repoRoot) {
           seed: { nodes: [{ id: "j1", kind: "job", label: "Fix the gate" }], edges: [] },
           principal: seats[asked.get("seat") ?? "sam"],
           ...(people ? { people } : {}),
+          ...(asked.get("ai") === "on" ? { ai: { name: "stub", thinking: { model: "stub", think: async () => ({ text: JSON.stringify({ answer: "One job is open.", pick: [] }) }) } } } : {}),
           scheme: asked.get("theme") === "dark" ? "dark" : "light",
           sceneUnderPages: false,
           face: "pages",

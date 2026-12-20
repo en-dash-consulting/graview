@@ -494,7 +494,7 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
   }, [focus]);
   useGrows(area, text);
   // The @ picker (Graview HQ feature:f-mention-any-marked-kind-and-act-as): where the room reads mentions.
-  const picking = useMentionPicker({ context, field: area, text, setText, on: room.mentions, room });
+  const picking = useMentionPicker({ context, field: area, text, setText, on: room.mentions, room, ...(about !== undefined ? { about } : {}) });
   // A read-only store takes no message, and says nothing of it (Graview HQ feature:f-embed-read-only-mount).
   if (context.store.readOnly) return null;
   if (!mayPostIn(room, principal.roles, visitorTalk(context))) {
@@ -559,6 +559,7 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
             picking.follow();
           }}
           onSelect={picking.follow}
+          onFocus={picking.enter}
           onBlur={picking.leave}
           onKeyDown={(event) => {
             if (picking.onKeyDown(event)) return;

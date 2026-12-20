@@ -76,12 +76,14 @@ describe("a message that names a member", () => {
     expect(who()).toEqual([]);
   });
 
-  it("reads the directory at each commit, where the host hands a way to ask", () => {
+  it("reads the directory at each commit for whoever made it, where the host hands a way to ask", () => {
     let now: readonly Person[] = [];
-    const { store, who } = watched(() => now);
+    const asked: (string | undefined)[] = [];
+    const { store, who } = watched((by) => (asked.push(by.id), now));
     store.apply({ name: "post-message", args: { room: "household", body: "@Nora one" } }, { author: sam });
     now = people;
     store.apply({ name: "post-message", args: { room: "household", body: "@Nora two" } }, { author: sam });
     expect(who()).toEqual(["human acct-nora"]);
+    expect(new Set(asked)).toEqual(new Set(["acct-sam"]));
   });
 });

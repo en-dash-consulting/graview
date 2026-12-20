@@ -187,6 +187,24 @@ describe("an app with no people kind", () => {
   });
 });
 
+describe("a name whose mention tells nobody", () => {
+  it("says so beside a marked record linked to nobody, and nothing beside one that reaches somebody", async () => {
+    const page = await draw(open(), sam);
+    await type(page.querySelector<HTMLTextAreaElement>(FIELD)!, "@");
+    expect([...page.querySelectorAll('[data-testid="mention-tells"]')].map((one) => `${one.parentElement!.firstElementChild!.textContent}: ${one.textContent}`)).toEqual(["Sam: You", "Bloom & Co: Tells nobody you can see"]);
+  });
+
+  it("is said on the thread of a record only some may see", async () => {
+    const guarded = defineApp({ name: "guarded", schema: createSchema([job]), mutations: [], rooms: { talk: { title: "Comments", about: "job" } }, policy: { grants: [{ roles: "*", mutations: "*" }], sees: [{ roles: ["keeper"], kinds: ["job"] }] } });
+    const store = new Store<AnySchema>({ schema: guarded.schema, mutations: guarded.mutations as never, policy: guarded.policy, snapshot: { nodes: [{ id: "j1", kind: "job", label: "Fix the gate" }] as never, edges: [] } });
+    const { page, field } = await drawPlain({ who: keeper, people: members, store, path: "/jobs/j1" });
+    await type(field, "@");
+    expect(page.querySelector('[data-testid="mention-note"]')?.textContent).toBe("Only those who may see this record are told.");
+    // Heard as well as seen: the region stood there before it had words.
+    expect(page.querySelector('[data-testid="mention-says"]')?.textContent).toBe("Only those who may see this record are told.");
+  });
+});
+
 describe("nobody to name", () => {
   it("is said at the @ alone, and how to have somebody only to whoever may change the app", async () => {
     const { page, field } = await drawPlain();
@@ -243,6 +261,51 @@ describe("the @ button", () => {
     await key(field, "Enter");
     await frame();
     expect(field.value).toBe("Ask @Nora Park ");
+  });
+
+  it("opens a half-typed name again, takes back nothing the person typed, and leaves a name picked alone", async () => {
+    const { page, field } = await drawPlain({ people: members });
+    await type(field, "@no");
+    await pressIt(page);
+    expect(offered(page)).toHaveLength(0);
+    await pressIt(page);
+    expect(field.value).toBe("@no");
+    expect(offered(page)).toEqual(["People: Nora Park (Person)"]);
+    await key(field, "Enter");
+    await frame();
+    await pressIt(page);
+    expect(field.value).toBe("@Nora Park @");
+    await type(field, "Ask");
+    await pressIt(page);
+    await type(field, "Oh, @");
+    await key(field, "Escape");
+    await frame();
+    expect(field.value).toBe("Oh, @");
+  });
+
+  it("keeps a picked name picked when the keyboard leaves and comes back, and Enter then sends", async () => {
+    const { page, field, store } = await drawPlain({ people: members });
+    await act(async () => field.focus());
+    await type(field, "@no");
+    await key(field, "Enter");
+    await frame();
+    await act(async () => field.blur());
+    await act(async () => field.focus());
+    await act(async () => void field.dispatchEvent(new KeyboardEvent("keyup", { key: "ArrowRight", bubbles: true })));
+    expect(offered(page)).toHaveLength(0);
+    await key(field, "Enter");
+    expect(store.graph.nodesOfKind("message")).toHaveLength(1);
+  });
+
+  it("puts the list away when the keyboard leaves the field, and back when it returns", async () => {
+    const { page, field } = await drawPlain({ people: members });
+    await act(async () => field.focus());
+    await type(field, "@");
+    expect(offered(page)).toHaveLength(3);
+    await act(async () => field.blur());
+    expect(offered(page)).toHaveLength(0);
+    await act(async () => field.focus());
+    expect(offered(page)).toHaveLength(3);
   });
 
   it("says there is nobody where there is nobody", async () => {

@@ -64,9 +64,9 @@ An app with a kind marked `people` offers its own records and ignores
 these. A person is offered unless `mentionable: false`; an agent only with
 `mentionable: true`, since it has no bell. Hand only whom this reader may
 know of, the reader among them. Hand the server the same list, so whoever
-is named is told: `people` (a list, or a function asked at each commit) on
-`createStoreHandler`, `serveStore`, `watchSubscriptions` or
-`matchSubscriptions` (with `mentionSubscriptions(store, ops, listed, app,
+is named is told: `people` (a list, or where members see only some of each
+other, a function handed who wrote) on `createStoreHandler`, `serveStore`,
+`watchSubscriptions` or `matchSubscriptions` (with `mentionSubscriptions(store, ops, listed, app,
 people)`). Each one named reaches `onSubscriptionMatch` with `when: { on:
 "mentioned" }`, judged as `subscriberNow` says they are now: without it
 they hold no role, and hear only of what anybody may read. `graview

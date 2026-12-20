@@ -1543,7 +1543,7 @@ try {
     await page.keyboard.press("Enter");
     await said(page, "the gate is fixed");
     // Away from the room, which would read it; then the member named sits down: what their bell says.
-    await page.locator('[data-testid="app-bar"] a, nav a').filter({ hasText: /^Jobs$/, visible: true }).last().click();
+    await page.locator('[data-testid="app-bar"] a, nav a').filter({ hasText: /^Jobs$/ }).locator("visible=true").last().click();
     await page.waitForSelector('[data-testid="room-page"]', { state: "detached", timeout: 10_000 });
     await page.evaluate(() => window.__handle.setSeat(window.__seats.nora));
     let heard = [];
@@ -1574,6 +1574,31 @@ try {
     const member = await nobody("nora");
     const owner = await nobody("sam");
     report.checks.anAtWithNobodyToNameSaysSo = { member, owner, ok: member.says === "Nobody to name here yet." && /^Nobody to name here yet\. Give this app a list of its people or its agents/.test(owner.says) && [member, owner].every((one) => one.after === 0 && one.sent) };
+  }
+
+  reach("askingTheAiSaysNobodyNamedIsTold");
+  {
+    const page = await jobs({ people: "members", ai: "on" }, { path: "/jobs" });
+    await openTalk(page);
+    const field = page.locator('[data-testid="talk-field"]');
+    const note = async () => ({ seen: await page.locator('[data-testid="mention-note"]').allTextContents(), heard: await page.locator('[data-testid="talk-composer"] [data-testid="mention-says"]').textContent() });
+    await field.click();
+    await page.keyboard.type("@");
+    await offeredAtTheAt(page);
+    const toPeople = await note();
+    await page.locator('[data-testid="talk-way-ai"]').click();
+    await offeredAtTheAt(page);
+    const toAi = await note();
+    // Back to people, named and sent from Talk: told there as from a room.
+    await page.locator('[data-testid="talk-way-people"]').click();
+    await page.keyboard.type("no");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("is the gate done?");
+    await page.keyboard.press("Enter");
+    const marked = await page.waitForSelector('[data-testid="talk-panel"] [data-testid="mention"]', { timeout: 10_000 }).then((one) => one.textContent(), () => null);
+    await page.context().close();
+    const words = "You are asking the AI, so nobody you name is told.";
+    report.checks.askingTheAiSaysNobodyNamedIsTold = { toPeople, toAi, marked, ok: toPeople.seen.length === 0 && toPeople.heard === "" && toAi.seen.join() === words && toAi.heard === words && marked === "@Nora Park" };
   }
 
   reach("theAtButtonOpensTheListByMouseTouchAndKeyboard");
