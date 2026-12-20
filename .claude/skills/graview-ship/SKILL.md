@@ -127,6 +127,15 @@ to it, is `graview-sync`; serving it over HTTP is `examples/serve.md`.
    the clock) its whole state on every write. After
    hibernation, rebuild it once from the socket's attachment and keep it.
 
+6. **A public app is found by search and AI.** Served signed out, each page
+   gets its title, description, canonical address, share card and
+   schema.org data, with a sitemap, robots rules, `llms.txt` and each page
+   as Markdown — all read as the signed-out seat, so nothing kept from a
+   visitor is in any of it. Say how in one key, `findable` (`false` turns
+   it off: every page `noindex`); `graview check` holds it
+   (`findable-*`). The declaration, the outputs and the call a host makes
+   (`answerFound`) are `examples/found.md`.
+
 ## Then find out whether it worked
 
 Write, close, reopen, and read: the graph must survive the round trip and

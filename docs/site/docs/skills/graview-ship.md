@@ -48,6 +48,8 @@ A migration answers in the op log's own five words, so running one appends ordin
 
 1. **Serve it, and let an agent in** — over HTTP, off Node, or as a document app a host compiles once — is `examples/serve.md`. Edits that reach readers only when published are `examples/publishing.md`. A host that runs its own sockets (`liveProtocol`) keeps one `LivePeer` per socket for the socket's whole life, the same object to `receive` and `publish`: one built afresh per publish is a page the protocol knows nothing of, sent (where a sight follows another record or reads the clock) its whole state on every write. After hibernation, rebuild it once from the socket's attachment and keep it.
 
+1. **A public app is found by search and AI.** Served signed out, each page gets its title, description, canonical address, share card and schema.org data, with a sitemap, robots rules, `llms.txt` and each page as Markdown — all read as the signed-out seat, so nothing kept from a visitor is in any of it. Say how in one key, `findable` (`false` turns it off: every page `noindex`); `graview check` holds it (`findable-*`). The declaration, the outputs and the call a host makes (`answerFound`) are `examples/found.md`.
+
 ### Then find out whether it worked
 
 Write, close, reopen, and read: the graph must survive the round trip and the persisted log must carry your ops with their authors. The framework's own rehearsal (`pnpm smoke`) does exactly this from packed tarballs — `theDeploymentShipped` is the verdict to mimic.
@@ -61,6 +63,28 @@ Write, close, reopen, and read: the graph must survive the round trip and the pe
 ### The boundary
 
 Anything ONE deployment needs belongs in ship: the op log, the snapshot, migrating on open, the wire, a principal on every apply, the seed at first install, content steps, the agent's door on the dev server (`localIntelligence`, taught in `graview-desk`), connections (`graview-sync`). Tenancy, provisioning, billing, quotas and fleet upgrades belong to the operator of many — a service consuming ship like any customer, with its own `seatOf` mapping people and keys to principals. The concern table is in `@graview/ship`'s README; a third party can stand up their own host from it without forking anything.
+
+### A public app is found by search and AI
+
+An app its host serves to people signed out can be found by search engines, answer engines and AI assistants. Everything they are told is read as the seat a signed-out visitor is served — its sights, its hidden fields, and in an app that publishes only the last publish — so a record or a field a visitor may not see is in none of it. Serving the app is `graview-ship` and `examples/serve.md`; who sees what is `graview-sight`.
+
+#### Do this
+
+1. **Say how, in one key.** Absent, a public app is found with defaults.
+
+```ts findable: { title: "Lions under-tens", // a search result's name; else the brand's, else the app's description: "Saturday games and what parents ask.", // else purpose.for ai: false, // AI crawlers kept out, no llms.txt or Markdown hide: { kinds: ["note"], places: ["the-week"], records: ["game:cancelled"] }, kinds: { game: { is: "event", fields: { startDate: "kickoff", location: "pitch" } }, question: { is: "faq", fields: { answer: "answer" } }, }, } ```
+
+`findable: false` turns it off: every page says `noindex`, no sitemap, no structured data, no `llms.txt`. A hidden kind, place or record is still opened by a visitor who may; it is left out of the sitemap and `llms.txt`, and its page says `noindex`.
+
+1. **What each kind is.** `is` is one of `event`, `place`, `product`, `article`, `person` and `faq`; `fields` names the field that fills each property (`startDate`, `endDate`, `location`, `organizer` for an event; `address`, `geo`, `telephone`, `openingHours` for a place; `price`, `sku`, `brand` for a product; `datePublished`, `author`, `articleBody` for an article; `jobTitle`, `email`, `telephone`, `worksFor` for a person; `answer` for a question), and `name`, `description` and `image` for any. A property left out is guessed — the kind's date, a place field, its first picture, a field named for it — never a phone or an email, which only a declaration fills. A relation fills `location`, `organizer`, `author`, `worksFor` and `brand` with the name of the record it reaches. A kind that says no type is a web page with its name, its describe line and its picture.
+
+1. **What a host serves.** `@graview/pages/found` (no React, Node or a Worker): `answerFound(store, app, path, { site, public?, seat?, files?, pages? })` answers `/robots.txt`, `/sitemap.xml`, `/llms.txt`, a page's Markdown (`/games/game-1.md`, the home's `/index.md`) and, with `pages: true`, a page's plain HTML at its address, as `{ status, type, body, headers }`; undefined for anything else. `foundHead(store, app, address, options)` is a page's head alone — `html` to write after a host's own `<title>`, with `title`, `index` and `jsonLd`. `site` is the absolute address the app is at (`https://example.com/a/lions`); `public` defaults to whether the app's own policy shows the signed-out seat (`SIGNED_OUT`, or the `seat` a host serves visitors as) any record — an app with no policy is not public. `graview serve` answers them all (`--site` names the address), whatever seat a request's headers name.
+
+#### Then find out whether it worked
+
+`graview check` names a kind, place, property or field `findable` names that the app has not got (`findable-kind`, `findable-place`, `findable-property`, `findable-field`), and warns of a question with no answer (`findable-answer`) and a title or description longer than a result shows (`findable-long`). Then fetch the sitemap and open every address in it as a visitor, and grep every output for a value you keep from visitors: it must be in none.
+
+*From `examples/found.md`.*
 
 ### Edits reach readers when somebody publishes them
 
