@@ -6,6 +6,8 @@ import { evaluateExpr, ExprEvalError, GRAPH_FACTS, NodeSet, unreadSaid, type Kin
 import { linkedReaderOf, type LinkedReader } from "../schema/linked.js";
 import { appLocaleFor, dayZoneFor, isoToday, localeFor, zoneFor } from "../days.js";
 import { shapesOfSchema } from "./rules.js";
+import { heldBackIn } from "../deferred.js";
+import { namesRead } from "../expr-names.js";
 
 /*
  * A RECORD'S COMPUTED VALUES, READ (FR-83).
@@ -56,6 +58,24 @@ export function computedValues(
   node: AnyGraphNode | null,
   options: ComputedOptions = {},
 ): ComputedValues {
+  const answer = computedOver(schema, graph, node, options);
+  // A value read from long text that has not arrived is pending, never worked out from its preview (Graview HQ feature:f-page-keeps-its-copy).
+  const held = node ? heldBackIn(graph, node.id) : [];
+  if (held.length === 0) return answer;
+  const values = { ...answer.values };
+  const refused = { ...answer.refused };
+  for (const [name, expr] of shapesFor(schema).get(node!.kind)?.computed ?? []) {
+    if (![...namesRead(expr)].some((read) => held.includes(read))) continue;
+    delete values[name];
+    refused[name] = STILL_LOADING;
+  }
+  return { values, refused };
+}
+
+/** What a computed value read from long text that has not arrived says. */
+export const STILL_LOADING = "Still loading.";
+
+function computedOver(schema: AnySchema, graph: GraphReader, node: AnyGraphNode | null, options: ComputedOptions): ComputedValues {
   const kinds = shapesFor(schema);
   const own = kinds.get(node ? node.kind : GRAPH_FACTS)?.computed;
   if (!own || own.size === 0) return { values: {}, refused: {} };

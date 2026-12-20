@@ -207,6 +207,12 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
     return this.hosted ? this.hosted.nodesOfKind(kind).filter((node) => !this.nodes.has((node as { readonly id: string }).id)) : [];
   }
   private hostedAt: number | undefined;
+  /** What its store holds back of its long text (`Store.isDeferred`): a splice of one of those fields leaves the preview as it is. */
+  private heldBack: { holds(id: string, field: string): boolean; spliced(id: string, field: string): void } | undefined;
+  /** Said by a store that opened on previews of its long text (Graview HQ feature:f-page-keeps-its-copy); nothing to forget it. */
+  holdBackSplices(held: { holds(id: string, field: string): boolean; spliced(id: string, field: string): void } | undefined): void {
+    this.heldBack = held;
+  }
 
   constructor(
     readonly schema: S,
@@ -735,6 +741,11 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
         const current = at.node(primitive.id);
         if (!current) {
           throw new MissingRecordError(primitive.id, NO_SUCH_RECORD.change);
+        }
+        // Text whose whole has not arrived here: the splice is the whole text's, and the fetch read after it brings it (`Store.fill`).
+        if (at === this.reading && this.heldBack?.holds(primitive.id, primitive.field)) {
+          this.heldBack.spliced(primitive.id, primitive.field);
+          return { op: "keep-edge" };
         }
         const text = (current as Record<string, unknown>)[primitive.field];
         let spliced: string | undefined;

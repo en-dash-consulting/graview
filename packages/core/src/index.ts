@@ -408,6 +408,9 @@ export type {
 } from "./validate-graph.js";
 
 // Store — graph + log + mutations + invariants, one object.
+// Long text that arrives after the first draw (Graview HQ feature:f-page-keeps-its-copy): previews on open, the whole values filled after.
+export { DEFERRED_MORE, DEFERRED_PREVIEW_CHARS, deferLongText, defersField, holdsBack, setDeferredFiller, textPreview, whenFilled } from "./deferred.js";
+export type { DeferredFields, DeferredFiller, FilledValues } from "./deferred.js";
 export { MODULES_AUTHOR, PastError, PREVIEW_BATCH, problemsMoved, ReceiveError, shapedRules, Store, UnknownMutationError, violationKey } from "./store.js";
 export { actSpelledAs, nearestAct, spellingOf } from "./mutations/act-spelling.js";
 // One order every form asks in, whatever declared the act: what names the record, what it must be given, the rest (Roadmap f-forms-same-order-everywhere).
