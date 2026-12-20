@@ -120,6 +120,14 @@ export interface RenderPlaceOptions {
    * record keeps.
    */
   readonly files?: StaticFiles;
+  /**
+   * WHAT THE PAGE'S HEAD SAYS BESIDE ITS LOOK (Graview HQ
+   * feature:f-app-found-by-search-and-ai): its `<title>` in place of the
+   * place's and the app's name, and markup written after it — the tags
+   * `@graview/pages/found` writes for search and AI. The derived document
+   * only; a design's `document` writes its own head.
+   */
+  readonly head?: { readonly title?: string; readonly html?: string };
 }
 
 /** What the static page asks of the host's files: only where it serves each one. */
@@ -211,13 +219,13 @@ export function renderPlace<S extends AnySchema>(
     const { head, lang, scheme, css, masthead, main, found, record, site } = page;
     const html = options.design?.document
       ? options.design.document({ title: head, lang, scheme, css, masthead, main, found, ...(record ? { record } : {}), site })
-      : documentOf({ title: head, lang, scheme, css, body: `${masthead}\n<main>\n${main}\n</main>` });
-    return { html, css, title: head, found };
+      : documentOf({ title: options.head?.title ?? head, lang, scheme, css, body: `${masthead}\n<main>\n${main}\n</main>`, ...(options.head?.html ? { head: options.head.html } : {}) });
+    return { html, css, title: options.head?.title ?? head, found };
   });
 }
 
 /** What `renderSite` is asked: a page's options, with a design's record pages but not its document — the file is one document, the framework's. */
-export interface RenderSiteOptions extends Omit<RenderPlaceOptions, "design"> {
+export interface RenderSiteOptions extends Omit<RenderPlaceOptions, "design" | "head"> {
   readonly design?: Pick<StaticDesign, "records">;
 }
 
@@ -336,10 +344,10 @@ function siteRendered<S extends AnySchema>(store: Store<S>, declaration: Graview
 const baseOf = (base: string | undefined): string => (base ?? "").replace(/\/$/, "");
 
 /** The document around what a page — or a site — says: the look inlined, nothing fetched to draw it, no script. */
-function documentOf({ title, lang, scheme, css, body, site = false }: { title: string; lang: string; scheme: Scheme; css: string; body: string; site?: boolean }): string {
+function documentOf({ title, lang, scheme, css, body, site = false, head = "" }: { title: string; lang: string; scheme: Scheme; css: string; body: string; site?: boolean; head?: string }): string {
   return (
     `<!doctype html>\n<html lang="${esc(lang)}" data-graview-static=""${site ? ' data-graview-site=""' : ""} data-scheme="${scheme}">\n<head>\n<meta charset="utf-8">\n` +
-    `<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${esc(title)}</title>\n<style>\n${css}\n</style>\n</head>\n` +
+    `<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${esc(title)}</title>\n${head ? `${head}\n` : ""}<style>\n${css}\n</style>\n</head>\n` +
     `<body>\n<div class="gv-page">\n${body}\n</div>\n</body>\n</html>\n`
   );
 }

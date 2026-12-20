@@ -3,6 +3,7 @@ import * as z from "../schema/zod.js";
 import { LINKED_TARGET } from "../schema/linked.js";
 import type { AppPurpose } from "../job-shape.js";
 import type { AppDevices } from "../device-shape.js";
+import type { AppFindable } from "../findable-shape.js";
 import type { AppWorkflows } from "../workflow-shape.js";
 
 /*
@@ -805,6 +806,13 @@ function build() {
      * strip; its shape (`DevicesSpec`, `./devices-spec.ts`) is the checker's to judge and an edit's to hold.
      */
     devices: z.optional(loose as unknown as z.ZodMiniType<AppDevices>),
+    /**
+     * How the app is found by search and AI (Graview HQ feature:f-app-found-by-search-and-ai): `false`, or
+     * its title, description, whether AI may read it, what is hidden and what each kind is. Read loosely
+     * here, as a page that draws the app writes nothing for search; its shape (`FindableSpec`,
+     * `./findable-spec.ts`) is the checker's to judge, and the JSON schema says it.
+     */
+    findable: z.optional(z.union([z.literal(false), loose]) as unknown as z.ZodMiniType<AppFindable | false>),
     /**
      * What the app does on its own, and when (Roadmap f-jobs-declared, `workflow-shape.ts`): workflows by
      * name, each a title, what starts it and its steps. Read loosely here, as a page that draws the app runs

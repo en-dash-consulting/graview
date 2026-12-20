@@ -88,5 +88,25 @@ await esbuild.build({
   logLevel: "warning",
 });
 
+/*
+ * WHAT SEARCH AND AI ARE ANSWERED, FOR `graview serve` (Graview HQ
+ * feature:f-app-found-by-search-and-ai): `@graview/pages/found` and the
+ * static page it writes with, which import no React, bundled to one module
+ * the dispatcher hands `serve`, `@graview/core` left to the copy the tool
+ * already installs, so the store it is handed and the module that reads it
+ * share one core.
+ */
+await esbuild.build({
+  entryPoints: { found: join(repo, "packages/pages/src/found.ts") },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  target: "es2022",
+  external: ["@graview/core", "@graview/core/*"],
+  outdir: join(repo, "packages/graview/dist/found"),
+  entryNames: "[name]",
+  logLevel: "warning",
+});
+
 const bytes = readdirSync(out).reduce((sum, file) => sum + statSync(join(out, file)).size, 0);
 process.stdout.write(`the preview page: ${readdirSync(out).length} files, ${Math.round(bytes / 1024)} KB, in packages/graview/dist/preview\n`);

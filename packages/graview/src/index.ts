@@ -86,7 +86,9 @@ export async function main(given: readonly string[]): Promise<number> {
     const { serve } = await import("@graview/ship/cli");
     const universe = await universeAnswerer();
     const refusal = await linkRefusalFor();
-    return serve(rest, { ...(await frameViews()), ...(universe ? { universe } : {}), ...(refusal ? { linkRefusalFor: refusal } : {}) });
+    // What search and AI are answered rides beside the page too (`@graview/pages/found`, bundled with core left out), so the tool depends on no face to write it.
+    const { answerFound } = (await import(new URL("./found/found.js", import.meta.url).href)) as { answerFound: NonNullable<Parameters<typeof serve>[1]>["found"] };
+    return serve(rest, { ...(await frameViews()), ...(universe ? { universe } : {}), ...(refusal ? { linkRefusalFor: refusal } : {}), ...(answerFound ? { found: answerFound } : {}) });
   }
   if (command === "preview" || command === "shots") {
     // The page they serve is built into this package (`dist/preview/`, by scripts/build-preview-page.mjs): it is the tool's to carry, not a product's dependency's.

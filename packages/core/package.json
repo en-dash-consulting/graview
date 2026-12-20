@@ -113,6 +113,10 @@
       "types": "./dist/devices.d.ts",
       "default": "./dist/devices.js"
     },
+    "./findable": {
+      "types": "./dist/findable.d.ts",
+      "default": "./dist/findable.js"
+    },
     "./rooms": {
       "types": "./dist/rooms.d.ts",
       "default": "./dist/rooms.js"

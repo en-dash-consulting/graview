@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { entryArg, loadApp } from "@graview/core/cli";
 import { readSnapshot } from "@graview/core/snapshot";
-import { unseatedSnapshot, type AnySchema, type GraviewApp, type PersistenceAdapter, type StoreOptions } from "@graview/core";
+import { unseatedSnapshot, type AnySchema, type GraviewApp, type PersistenceAdapter, type Store, type StoreOptions } from "@graview/core";
 import { createFileAdapter, scopeDirectory } from "./file-adapter.js";
 import { fileSubscriptions } from "./file-subscriptions.js";
 import { fileFriction } from "./file-friction.js";
@@ -50,6 +50,7 @@ loadPersonas();
 export const SERVE_USAGE = `  graview serve <entry> [--data <dir>] [--port <n>] [--seed <file>] [--sqlite <file>]
                        [--host <address>] [--trust-seat-headers] [--allow-origin <origin>]
                        [--no-sync] [--no-friction] [--no-told] [--dry-run [--json]] [--hub]
+                       [--site <url>]
       Serves the app's store over HTTP, and live over a WebSocket at
       /graview/live. The op log is the wire: a client sends calls, the
       store judges them under the caller's own seat, and the ops come back,
@@ -84,6 +85,12 @@ export const SERVE_USAGE = `  graview serve <entry> [--data <dir>] [--port <n>] 
       it, a running hub is told where the app answers once it is registered.
       A frame view pushed to it (graview view push) is checked whole and
       kept in frame-views/ beside the data, for graview preview to draw.
+      An app whose policy shows a signed-out visitor its records is found
+      by search and AI, as its findable says: each public page as plain
+      HTML at its address and as Markdown with .md, /sitemap.xml,
+      /robots.txt and /llms.txt, every one read as a signed-out visitor,
+      whatever seat a request names. --site names the address they are
+      said at (https://example.com); the request's own, unsaid.
 
   graview sync-seed <entry> --seed <file> [--data <dir> | --sqlite <file>]
                             [--apply] [--prune] [--json]
@@ -360,6 +367,40 @@ export interface ServeWith {
   readonly universe?: UniverseAnswerer;
   /** Which records of other apps the app at an entry may link, as the local hub's registry says (Graview HQ feature:f-any-record-reference); undefined for every one. */
   readonly linkRefusalFor?: LinkRefusalFor;
+  /** What answers search and AI (`answerFound`, `@graview/pages/found`), which `graview` hands in: ship writes no page. Unsaid, nothing is answered for them. */
+  readonly found?: FoundAnswerer;
+}
+
+/** A request for search and AI answered (`@graview/pages/found`'s `answerFound`), as plain data, read as the signed-out seat. */
+export type FoundAnswerer = (
+  store: Store<AnySchema>,
+  app: GraviewApp,
+  path: string,
+  options: { readonly site: string; readonly pages: true },
+) => { readonly status: number; readonly type: string; readonly body: string; readonly headers: Readonly<Record<string, string>> } | undefined;
+
+/**
+ * SEARCH AND AI ANSWERED (Graview HQ feature:f-app-found-by-search-and-ai):
+ * a GET for `/robots.txt`, `/sitemap.xml`, `/llms.txt`, a page's Markdown
+ * or a page's address, outside `/graview/` and `/api/`, handed to `found`
+ * with the address the outputs are said at. The seat the request names is
+ * never handed on: every answer is read as the signed-out visitor.
+ */
+export function foundAnswer(found: FoundAnswerer, app: GraviewApp, storeOf: () => Store<AnySchema>, site: string | undefined): (request: Request) => Response | undefined {
+  return (request) => {
+    if (request.method !== "GET" && request.method !== "HEAD") return undefined;
+    const url = new URL(request.url);
+    if (url.pathname.startsWith("/graview/") || url.pathname.startsWith("/api/")) return undefined;
+    let path: string;
+    try {
+      path = decodeURIComponent(url.pathname);
+    } catch {
+      return undefined;
+    }
+    const said = found(storeOf(), app, path, { site: (site ?? url.origin).replace(/\/+$/, ""), pages: true });
+    if (!said) return undefined;
+    return new Response(request.method === "HEAD" ? null : said.body, { status: said.status, headers: { "content-type": said.type, ...said.headers } });
+  };
 }
 
 /** Which records of other apps the app at `entry` may link (`HandlerOptions.refusesLinkTo`), or undefined where every one may. */
@@ -391,6 +432,10 @@ export async function serve(argv: readonly string[], given: ServeWith = {}): Pro
   // The frame views pushed to it, kept beside them: a deleted one's page goes when its thirty days do.
   const frames = fileFrameViews(frameViewsFolderOf(backend, app.name));
   followRemovals(frames, views)();
+  // Search and AI, read from the store as it stands when asked (Graview HQ feature:f-app-found-by-search-and-ai).
+  let storeNow: (() => Store<AnySchema>) | undefined;
+  const homeScreen = homeScreenAnswer(app.brand, { name: app.name }).answer;
+  const findable = given.found ? foundAnswer(given.found, app, () => storeNow!(), flag(argv, "--site")) : undefined;
   const served = await serveStore({
     app: app as never,
     adapter: backend.adapter,
@@ -406,7 +451,7 @@ export async function serve(argv: readonly string[], given: ServeWith = {}): Pro
     allowOrigins: flags(argv, "--allow-origin"),
     where: backend.where,
     // The app on a home screen: its manifest and its SVG mark, for a page that links them (Roadmap f-app-icons-home-screen).
-    answer: homeScreenAnswer(app.brand, { name: app.name }).answer,
+    answer: (request) => homeScreen(request) ?? (storeNow ? findable?.(request) : undefined),
     // Notify me: kept beside the store, and each match said here, where a host would deliver it.
     subscriptions: fileSubscriptions(subscriptionsFileOf(backend, app.name)),
     views,
@@ -428,6 +473,7 @@ export async function serve(argv: readonly string[], given: ServeWith = {}): Pro
       process.stdout.write(`graview serve: notify ${match.subscription.who.name ?? match.subscription.who.id}: ${match.said}\n`);
     },
   });
+  storeNow = () => served.store as unknown as Store<AnySchema>;
   hold.serving(served.url);
   /*
    * The local hub (FR-242): told where this app answers, so it reads the store through this server and never takes its hold.
