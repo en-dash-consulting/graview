@@ -1,6 +1,7 @@
 import { derivedVia } from "../../mutations/derive-edits.js";
 import type { AnyMutationDefinition } from "../../mutations/types.js";
 import { permits, rolesOf } from "../../permissions/policy.js";
+import { testsOf } from "../../permissions/conditions/types.js";
 import type { Sight } from "../../permissions/types.js";
 import type { AnySchema } from "../../schema/schema.js";
 import type { CheckContext } from "./context.js";
@@ -17,7 +18,11 @@ import { THEMSELVES } from "./people.js";
  * (`sight-credential-not-a-credential`). And, a warning, a role such a
  * sight is for that may make or change a record of the credential's kind
  * (`credential-self-granted`): it could keep its own credential live, or
- * make itself one.
+ * make itself one. And, a warning, a `whileCredential` held by a sight
+ * of the credential that tests none of its fields (`credential-sight-never-ends`,
+ * Graview HQ feature:f-credential-follow-ups): unsaid, `seenBy` counts any
+ * sight of the kind, so one with no `where` or `unless` keeps the
+ * credential seen however it is revoked or however long ago it ran out.
  */
 
 /** The credential kinds a sight asks of, each with the key that asks. */
@@ -39,6 +44,20 @@ function changesKind(mutation: AnyMutationDefinition<AnySchema>, kind: string): 
   return (mutation.writesOther?.[kind] ?? []).length > 0;
 }
 
+/** How a sight is named in a finding: by its name, or by where it stands. */
+const sightCalled = (sight: Sight, at: number): string => (sight.name !== undefined ? `"${sight.name}"` : `policy.sees.${at}`);
+
+/** The sights a `whileCredential` is held by — the ones `seenBy` names, or any of the kind — that test none of the credential's fields. */
+function neverEnding(sights: readonly Sight[], holding: { readonly kind: string; readonly seenBy?: readonly string[] }): readonly string[] {
+  const out: string[] = [];
+  sights.forEach((one, at) => {
+    if (!one.kinds.includes(holding.kind)) return;
+    if (holding.seenBy !== undefined && (one.name === undefined || !holding.seenBy.includes(one.name))) return;
+    if (testsOf(one.where).length === 0 && testsOf(one.unless).length === 0) out.push(sightCalled(one, at));
+  });
+  return out;
+}
+
 export function checkCredentials<S extends AnySchema>(ctx: CheckContext<S>): void {
   const { app, declaredMutations, mutations, add } = ctx;
   const policy = app.policy;
@@ -53,6 +72,18 @@ export function checkCredentials<S extends AnySchema>(ctx: CheckContext<S>): voi
     for (const { kind, key } of asked)
       if (!credentials.has(kind))
         add({ severity: "error", code: "sight-credential-not-a-credential", where: `policy.sees.${at}.${key}`, message: `The sight asks of the "${kind}" a seat came in on, and "${kind}" is not a kind a request is let in by (policy.credentials), so it shows nothing.`, fix: `Add "${kind}" to policy.credentials, or ask of a kind that is in it.` });
+    const holding = sight.whileCredential;
+    if (holding !== undefined && typeof holding.kind === "string" && credentials.has(holding.kind) && (holding.seenBy === undefined || Array.isArray(holding.seenBy))) {
+      const endless = neverEnding(policy.sees ?? [], holding);
+      if (endless.length > 0)
+        add({
+          severity: "warning",
+          code: "credential-sight-never-ends",
+          where: `policy.sees.${at}.whileCredential`,
+          message: `The sight holds while the seat's "${holding.kind}" is seen, and ${endless.join(", ")} ${endless.length === 1 ? "shows one" : "show one"} with no test of its fields${holding.seenBy === undefined ? " (with no seenBy, any sight of the kind holds it)" : ""}, so ${/^[aeiou]/i.test(holding.kind) ? "an" : "a"} "${holding.kind}" revoked or run out is still seen and the sight still held: only setting it aside ends it.`,
+          fix: `${holding.seenBy === undefined ? `Name in seenBy the sights of "${holding.kind}" that end it, or give ${endless.join(", ")} a test that does` : `Give ${endless.join(", ")} a test that ends it`}: where: [{ "field": "revokedAt", "empty": true }, { "field": "endsAt", "after": "now", "ifEmpty": true }], naming the kind's own fields.`,
+        });
+    }
     const roles = sight.roles === "*" ? [...rolesOf(policy)] : [...sight.roles];
     for (const kind of new Set(asked.map((one) => one.kind))) {
       if (!credentials.has(kind)) continue;
