@@ -1,3 +1,4 @@
+import "@graview/core"; // A door: tied to what the page drew first (TIED DOORS, packages/primitives/src/frame.ts).
 import type { HostForms, AnySchema, VisitorFormAnswer } from "@graview/core";
 import type { GuestAskRefusal, GuestFileHanded, GuestFormSent, GuestNotDone, GuestOpened } from "../protocol.js";
 import type { SaidFirst } from "./confirm-act.js";
