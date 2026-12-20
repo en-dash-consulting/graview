@@ -1,4 +1,4 @@
-import { defOf, fieldWords, humanizeField as humanize, TYPE_TEXT, type AnySchema } from "@graview/core";
+import { defOf, fieldWords, holdsBack, humanizeField as humanize, TYPE_TEXT, whenFilled, type AnySchema } from "@graview/core";
 import { failureWords, valueWords } from "@graview/core/words";
 import { amountBox, amountInBox, endAfterStartMoved, pageSections, parseDuration, readableFields, readAmount, startAndEndOf, whoIn } from "@graview/core/words";
 import { fileFieldsOf } from "@graview/core/blocks";
@@ -294,7 +294,9 @@ export function EditableValue<S extends AnySchema>({
         title={`${editable.title} — changes the ${words}, and can be undone`}
         onClick={() => {
           setRefused(undefined);
-          setEditing(true);
+          // Opened on the whole text, never its first words (Graview HQ feature:f-page-keeps-its-copy): at once where it is here.
+          if (holdsBack(store, [nodeId])) void whenFilled(store, [nodeId]).then(() => setEditing(true));
+          else setEditing(true);
         }}
         style={{
           all: "unset",
@@ -848,7 +850,7 @@ function EditableProse<S extends AnySchema>({ nodeId, field, label, value, label
             data-graview-editable={editable.mutation}
             aria-label={`Edit the ${words}`}
             title={`${editable.title} — changes the ${words}, and can be undone`}
-            onClick={() => setEditing(true)}
+            onClick={() => (holdsBack(store, [nodeId]) ? void whenFilled(store, [nodeId]).then(() => setEditing(true)) : setEditing(true))}
             style={EDIT_BUTTON}
           >
             Edit

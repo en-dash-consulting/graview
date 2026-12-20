@@ -4147,7 +4147,7 @@ export class Store<S extends AnySchema> {
       this.graph.holdBackSplices(undefined);
       return;
     }
-    holdBackIn(this.graph, (id) => this.heldBack.fieldsOf(this.readNode, id));
+    holdBackIn(this.graph, (id) => this.heldBack.fieldsOf(this.readNode, id), this);
     // A change to the whole text, typed elsewhere, cannot be carried over its preview: the preview stands, and what is fetched must be read after it.
     this.graph.holdBackSplices({
       holds: (id, field) => this.heldBack.holds(this.readNode, id, field),

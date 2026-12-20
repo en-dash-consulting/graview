@@ -23,7 +23,7 @@ import type {
   ViewRegistry,
 } from "@graview/core";
 import type { DisplayOptionsHost } from "@graview/core";
-import { memorySubscriptions, openingOf, sayIn, tellTheWatchWhatIsUnseen, roleSeatKey, viewsSeenBy, type DismissalStore, type Place, type KeptViews, type PagesArrangement, type SubscriptionStore } from "@graview/core";
+import { holdsBack, memorySubscriptions, openingOf, whenFilled, sayIn, tellTheWatchWhatIsUnseen, roleSeatKey, viewsSeenBy, type DismissalStore, type Place, type KeptViews, type PagesArrangement, type SubscriptionStore } from "@graview/core";
 import { NO_AI, type AffordanceProvider, type HostAi } from "@graview/tools/frame";
 import { honorSetting, loadSetting, rememberSetting, type ReaderMemory } from "./settings.js";
 import { createSeatTalk, type ComposeChangeHost, type DraftChangeHost, type KeepLensHost, type ProposeChangeHost, type SeatTalk } from "./seat-talk.js";
@@ -44,6 +44,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { afterFirstDraw } from "./lazy-part.js";
 import { createPointerStore, type PointerStore, type ScenePoint } from "./pointer.js";
 import { HostAssetsContext, HostFilesContext, HostFormsContext, HostReelContext, HostViewerStateContext } from "./files.js";
 import { KeptDrawingsContext, useOwnKeptDrawings } from "./kept-drawings.js";
@@ -986,6 +987,8 @@ export function GraviewProvider<S extends AnySchema>({
   const waiting = !useReadersServed(given);
   const store = useMemo(() => (waiting ? given : shown.seenBy(seatNow, as ? { as } : undefined)), [waiting, given, shown, seatNow, as]);
   useTheWatchKnowsWhatIsUnseen(given, seatNow);
+  // Long text the host sent as its first words (Graview HQ feature:f-page-keeps-its-copy): the rest is asked for once the first draw is behind us, at idle.
+  useEffect(() => (holdsBack(given) ? afterFirstDraw(() => void whenFilled(given)) : undefined), [given]);
   /* This tab, for the life of the tab: see `tabSession`. */
   const [session] = useState(() => tabSession(memory));
   const [movedByHand, setMovedByHand] = useState(false);

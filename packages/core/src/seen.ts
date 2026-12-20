@@ -1,4 +1,5 @@
 import { isPlaceless, isRoomsOwn } from "./rooms/kind.js";
+import { heldBackAlias } from "./deferred.js";
 import { MESSAGE_KIND } from "./rooms/shape.js";
 import type { AnyGraphNode, GraphEdge, GraphNodeBase, GraphReader, GraphSnapshot } from "./graph/types.js";
 import type { Violation } from "./invariants/types.js";
@@ -1147,6 +1148,8 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
     const all = ops();
     return batchesOf(all, undoneIn(all));
   };
+  // What its store holds back of its long text reads the same through this view (Graview HQ feature:f-page-keeps-its-copy).
+  heldBackAlias(graph, full);
   const log = new Proxy(store.log, {
     get(target, prop) {
       if (open()) return bound(target, prop);
@@ -1261,6 +1264,7 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
     },
   });
   keepSeat(views, key, view);
+  heldBackAlias(view, store);
   return view;
 }
 

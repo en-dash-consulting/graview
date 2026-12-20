@@ -12,7 +12,7 @@ import {
 import { amountBox, amountInBox, argumentWords, endAfterStartMoved, failureWords, readAmount, startAndEndOf, tellApart } from "@graview/core/words";
 import type { AmountMark } from "@graview/core";
 import { askedFormFields, changedArgs, editStart, formArgs, type FormField } from "@graview/core/forms";
-import { keptArguments, PROPOSE_CHANGES, type AnyMutationDefinition } from "@graview/core";
+import { holdsBack, keptArguments, PROPOSE_CHANGES, whenFilled, type AnyMutationDefinition } from "@graview/core";
 import type { OpenParameter } from "@graview/tools";
 import { Files, LinkedPicker, RepeatPicker, WhenInput } from "@graview/primitives/form";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -686,6 +686,29 @@ export function DerivedForm<S extends AnySchema>({
   const proposing = seat !== undefined && store.mayPropose({ name: mutation.name, args: { ...prefilled } }, seat);
   const [proposed, setProposed] = useState(false);
   /*
+   * A RECORD WHOSE LONG TEXT HAS NOT ARRIVED (Graview HQ
+   * feature:f-page-keeps-its-copy): its change waits for the whole text,
+   * asked for now, and starts from it — never from its first words.
+   */
+  const subjectId = typeof subject === "string" ? subject : undefined;
+  const [loading, setLoading] = useState(() => subjectId !== undefined && holdsBack(store, [subjectId]));
+  useEffect(() => {
+    if (!loading || subjectId === undefined) return;
+    let gone = false;
+    void whenFilled(store, [subjectId]).then(() => {
+      if (gone) return;
+      const whole = startOf();
+      // What the person already typed stands; every field they left as it began starts from the whole text.
+      setValues((current) => ({ ...current, ...Object.fromEntries(Object.entries(whole).filter(([name]) => current[name] === start[name])) }));
+      setStart(whole);
+      setLoading(false);
+    });
+    return () => {
+      gone = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, subjectId, store]);
+  /*
    * AN END MOVES WITH ITS START (Roadmap f-date-inputs): a start typed or
    * picked carries its end as far as it moved, and a first start puts an
    * empty end an hour after it. The start it moved from is the last one
@@ -743,6 +766,7 @@ export function DerivedForm<S extends AnySchema>({
       data-testid={`form-${mutation.name}`}
       onSubmit={(event) => {
         event.preventDefault();
+        if (loading) return;
         const call = { name: mutation.name, args: { ...changedArgs(formArgs(fields, values), start), ...prefilled } };
         if (proposing) {
           // Kept as the seat's proposal: the store's own "Propose changes", which travels as any call does.
@@ -798,7 +822,12 @@ export function DerivedForm<S extends AnySchema>({
           Proposed: it waits in Suggested for somebody who may make it.
         </p>
       ) : null}
-      <button type="submit" data-graview-part="submit" {...(proposing ? { "data-graview-proposes": "", title: `${label ?? mutation.title ?? mutation.name}: you may propose it, and somebody who may make it decides` } : {})}>
+      {loading ? (
+        <p data-testid="loading-text" data-graview-part="loading" role="status">
+          Loading the rest of the text…
+        </p>
+      ) : null}
+      <button type="submit" data-graview-part="submit" disabled={loading} {...(proposing ? { "data-graview-proposes": "", title: `${label ?? mutation.title ?? mutation.name}: you may propose it, and somebody who may make it decides` } : {})}>
         {proposing ? "Propose" : (label ?? mutation.title ?? mutation.name)}
       </button>
     </form>

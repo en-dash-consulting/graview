@@ -27,7 +27,7 @@ import {
 import { describeSearched, matchNode, parseQuery } from "@graview/core/search";
 import { readableFields, whoIn } from "@graview/core/words";
 import { fieldSpecOf, firstPicture, withComputed } from "@graview/core/blocks";
-import { PageOfItsOwn, bleeds, bleedsFull, isDefaultView, listPageViewOf, useGraviewIfAny, type ViewProps } from "@graview/react/provider";
+import { PageOfItsOwn, bleeds, bleedsFull, isDefaultView, listPageViewOf, useGraviewIfAny, useWholeTextFor, type ViewProps } from "@graview/react/provider";
 import { ViewBoundary } from "@graview/react/drawing";
 import { cloneElement, isValidElement, memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
@@ -264,6 +264,8 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
     chosen.sort && declaredSort?.then && chosen.sort.by === declaredSort.by && chosen.sort.direction === declaredSort.direction ? { ...chosen, sort: declaredSort } : chosen;
   // The words may say `is:any` too, as they do in the Find box.
   const typed = parseQuery(arrangement.query ?? "");
+  // Words to find ask for the rest of the long text first (Graview HQ feature:f-page-keeps-its-copy): the list is found again once it arrives.
+  useWholeTextFor(store, arrangement.query ?? "");
   const openedGroups = new Set((search.get("open") ?? "").split(",").filter(Boolean));
   /*
    * THE LIST AS SHOWN, worked out by the one function "Export CSV" writes

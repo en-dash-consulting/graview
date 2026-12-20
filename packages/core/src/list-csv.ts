@@ -1,4 +1,5 @@
 import type { AnySchema } from "./schema/schema.js";
+import { whenGraphFilled } from "./deferred.js";
 import type { AnyGraphNode, GraphReader } from "./graph/types.js";
 import type { labelOf } from "./schema/define-node.js";
 import type { readableFields } from "./schema/reading.js";
@@ -176,6 +177,12 @@ interface Downloading {
  * host's `onExport` where it saves files itself, else downloaded by the
  * browser through a link made for the click and never put in the page.
  */
+/** A shown list saved whole: where its long text arrived as first words, read again once the rest is here (Graview HQ feature:f-page-keeps-its-copy). */
+export async function saveShownListWhole(said: Pick<ShownListSaid, "read">): Promise<void> {
+  await whenGraphFilled(said.read().graph);
+  return saveShownList(said.read());
+}
+
 export async function saveShownList(list: ShownListToExport): Promise<void> {
   const csv = listCsv(list);
   const name = csvFileName(list.title);

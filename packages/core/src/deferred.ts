@@ -102,7 +102,7 @@ interface HoldsBack {
 export async function whenFilled(store: object, ids?: Iterable<string>): Promise<void> {
   const held = (store as HoldsBack).deferredIds?.() ?? [];
   if (held.length === 0) return;
-  const filler = FILLERS.get(store);
+  const filler = FILLERS.get(store) ?? FILLERS.get(ALIASES.get(store) ?? store);
   if (!filler) return;
   const asked = ids === undefined ? undefined : [...new Set(ids)];
   if (asked !== undefined) {
@@ -130,13 +130,30 @@ export type HeldBackOf = (id: string) => readonly string[];
 
 const HELD_BACK = new WeakMap<object, HeldBackOf>();
 
-/** Says what a store's graph holds back, for what reads the graph alone (a computed value). */
-export function holdBackIn(graph: object, of: HeldBackOf | undefined): void {
+const STORES = new WeakMap<object, object>();
+
+/** Says what a store's graph holds back, for what reads the graph alone (a computed value, a list written as CSV). */
+export function holdBackIn(graph: object, of: HeldBackOf | undefined, store?: object): void {
   if (of) HELD_BACK.set(graph, of);
   else HELD_BACK.delete(graph);
+  if (store) STORES.set(graph, store);
+}
+
+/** Once the long text of whatever a graph's store holds back has arrived: at once where it holds nothing back. */
+export function whenGraphFilled(graph: object): Promise<void> {
+  const store = STORES.get(graph) ?? STORES.get(ALIASES.get(graph) ?? graph);
+  return store ? whenFilled(store) : Promise.resolve();
+}
+
+const ALIASES = new WeakMap<object, object>();
+
+/** Says a seat's view of a store, or of its graph, reads what that store holds back (`seatView`). */
+export function heldBackAlias(view: object, of: object): void {
+  ALIASES.set(view, of);
 }
 
 /** The fields of a record a graph's store still holds back: none where it holds nothing back. */
 export function heldBackIn(graph: object, id: string): readonly string[] {
-  return HELD_BACK.get(graph)?.(id) ?? [];
+  const of = HELD_BACK.get(graph) ?? HELD_BACK.get(ALIASES.get(graph) ?? graph);
+  return of?.(id) ?? [];
 }

@@ -60,6 +60,8 @@ import {
   type SubscriptionStore,
   type Violation,
   type HostView,
+  holdsBack,
+  whenFilled,
 } from "@graview/core";
 // A reader of an app that publishes is served the last publish (Roadmap f-publishing-lifecycle).
 import { publishMutation, publishRefusal } from "@graview/core/publishing";
@@ -1150,6 +1152,12 @@ export function createToolRuntime<S extends AnySchema>(
       }
 
       // Reads go through the app as this seat is served it, and other people's words come back as data; a write goes to the store, judged at the head.
+      /*
+       * AN AGENT NEVER READS A PREVIEW AS THE VALUE (Graview HQ
+       * feature:f-page-keeps-its-copy): where the host sent long text as its
+       * first words, every tool waits for the rest before it reads or writes.
+       */
+      if (holdsBack(store)) await whenFilled(store);
       const seen = store.seenBy(principal);
       switch (definition.name) {
         case "search_graph": {
