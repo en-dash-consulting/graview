@@ -13,17 +13,19 @@
  * host that serves seats loads it (`@graview/ship`'s server entry does), and
  * a face loads it once a field typed together is focused.
  */
+import { GraphError } from "./graph/graph.js";
 import type { Primitive } from "./graph/primitives.js";
 import { inverseOf } from "./ops/inverse.js";
-import type { FieldRevision } from "./ops/revisions.js";
+import type { FieldConflict, FieldRevision } from "./ops/revisions.js";
 import { typeTextMutation, typeTextVia } from "./mutations/type-text.js";
 import type { Operation } from "./ops/types.js";
 import { collaborativeFieldOf } from "./schema/collaborative-of.js";
 import type { MutationCall } from "./mutations/types.js";
 import { carried, firstText, splicesOn, textAt, wholeAsSplice, writesWhole } from "./text/since.js";
 import type { TextSplice } from "./text/splice.js";
+import { diffSplice } from "./text/diff.js";
 import { transform } from "./text/transform.js";
-import { TYPE_TEXT, TYPING, type TypingStore } from "./text/typing-hook.js";
+import { TYPE_TEXT, TYPING, type TypingGap, type TypingStore } from "./text/typing-hook.js";
 
 /**
  * A WHOLE VALUE WRITTEN OVER TEXT TYPED TOGETHER IS A SPLICE: a patch an
@@ -121,6 +123,91 @@ function aside(targets: readonly Primitive[], later: Operation): true | readonly
 }
 
 /**
+ * A RUN OF TYPING THAT COULD NOT BE PLACED FOR SURE: what others changed
+ * in the text while this client was away reached it only as the text it
+ * left, and that change meets the run, or could have been made on either
+ * side of it. Theirs stands, nothing of the run is put where it may not
+ * belong, and the person is told, with the text they showed as theirs to
+ * put back.
+ */
+export class TypingConflict extends GraphError {
+  constructor(readonly conflicts: readonly FieldConflict[]) {
+    super("While you were away, others changed the text where you were typing, so what you typed was not placed in it: keep theirs, or put yours back over it.");
+    this.name = "TypingConflict";
+  }
+}
+
+/**
+ * WHERE IN `before` THE CHANGE THAT MADE `after` COULD HAVE BEEN MADE, read
+ * every way the two texts allow, as the first and last offsets it may
+ * touch. Text added beside the same text ("Hello world" to "Hello world
+ * world") reads as made at any of several places, and all of them count.
+ */
+function unsureSpan(before: string, after: string): readonly [number, number] {
+  const most = Math.min(before.length, after.length);
+  let prefix = 0;
+  while (prefix < most && before.charCodeAt(prefix) === after.charCodeAt(prefix)) prefix++;
+  let suffix = 0;
+  while (suffix < most && before.charCodeAt(before.length - 1 - suffix) === after.charCodeAt(after.length - 1 - suffix)) suffix++;
+  // Overlapping, the shorter text is all of the other but a stretch: that stretch, added or taken out, may sit anywhere the two agree.
+  const [from, to] = prefix + suffix >= most ? [most - suffix, prefix + Math.max(0, before.length - after.length)] : [prefix, before.length - suffix];
+  const said = diffSplice(before, after);
+  return [Math.max(0, Math.min(from, said.at)), Math.max(to, said.at + said.removed.length)];
+}
+
+type Run = { readonly batch: string; readonly node: string; readonly field: string; splice: TextSplice };
+
+/**
+ * WHAT OTHERS CHANGED WHERE THE SERVER'S LOG NO LONGER SAYS (`Store.adopt`
+ * past a horizon): for each field this client typed into, the text it
+ * confirmed last — what it showed, its own runs taken back — against the
+ * server's text where its log begins — the snapshot, the log's own ops
+ * taken back. Their difference is one splice of somebody else's, carried
+ * over the runs as a landed op's is, when every run lies clear of wherever
+ * that change could have been made. Otherwise, or when either text cannot
+ * be read, or a run answered here may be in that change already, every run
+ * on the field is a conflict.
+ */
+function overTheGap(
+  typed: readonly Run[],
+  rolledBack: readonly Operation[],
+  landed: readonly Operation[],
+  settled: ReadonlySet<string>,
+  gap: TypingGap,
+): { readonly over: readonly Pick<Operation, "batch" | "primitives">[]; readonly conflicts: ReadonlyMap<string, Error> } {
+  const splices: Primitive[] = [];
+  const conflicts = new Map<string, Error>();
+  const fields = new Map(typed.map((one) => [`${one.node}\u0000${one.field}`, one] as const));
+  const text = (value: unknown) => (typeof value === "string" ? value : "");
+  for (const [at, { node, field }] of fields) {
+    const runs = typed.filter((one) => one.node === node && one.field === field);
+    const yours = gap.mine(node, field);
+    const base = textAt(rolledBack, 0, node, field, rolledBack[0]!.seq - 1, text(yours))?.then;
+    const there = gap.readable(node, field) ? textAt(gap.log, gap.horizon, node, field, gap.horizon - 1, text(gap.theirs(node, field)))?.then : undefined;
+    const unheard = runs.some((one) => settled.has(one.batch) && !landed.some((op) => op.batch === one.batch));
+    let placed = base !== undefined && there !== undefined && !unheard;
+    if (placed && base !== there) {
+      let [from, to] = unsureSpan(base!, there!);
+      for (const { splice } of runs) {
+        if (splice.at + splice.removed.length < from) {
+          from += splice.inserted.length - splice.removed.length;
+          to += splice.inserted.length - splice.removed.length;
+        } else if (splice.at <= to) {
+          placed = false;
+          break;
+        }
+      }
+      if (placed) splices.push({ op: "splice-text", id: node, field, ...diffSplice(base!, there!) });
+    }
+    if (!placed) {
+      const rev = gap.log.at(-1)?.seq ?? gap.horizon - 1;
+      conflicts.set(at, new TypingConflict([{ node, field, theirs: gap.theirs(node, field), yours, by: "Someone", rev, saw: gap.saw }]));
+    }
+  }
+  return { over: splices.length > 0 ? [{ batch: "", primitives: splices }] : [], conflicts };
+}
+
+/**
  * A CLIENT'S OWN TYPING, CARRIED OVER WHAT THE SERVER SAYS (Roadmap
  * f-collab-text, phase 3). A client keeps its keystrokes shown and pending
  * while the server is asked, and when the server's ops land under them
@@ -141,10 +228,9 @@ function aside(targets: readonly Primitive[], later: Operation): true | readonly
  * A batch that does anything but splice, or one on a field written whole
  * meanwhile, is left to be applied again by its calls, as before.
  */
-function carriedTyping(rolledBack: readonly Operation[], landed: readonly Operation[], pending: readonly string[]): ReadonlyMap<string, readonly MutationCall[]> {
-  const out = new Map<string, readonly MutationCall[]>();
-  type Typed = { readonly batch: string; readonly node: string; readonly field: string; splice: TextSplice };
-  const typed: Typed[] = [];
+function carriedTyping(rolledBack: readonly Operation[], landed: readonly Operation[], pending: readonly string[], gap?: TypingGap): ReadonlyMap<string, readonly MutationCall[] | Error> {
+  const out = new Map<string, readonly MutationCall[] | Error>();
+  const typed: Run[] = [];
   const untyped = new Set<string>();
   for (const op of rolledBack) {
     const only = op.primitives[0];
@@ -159,7 +245,8 @@ function carriedTyping(rolledBack: readonly Operation[], landed: readonly Operat
   const whole = new Set<string>();
   const settled = new Set(rolledBack.map((op) => op.batch).filter((batch) => !pending.includes(batch)));
   let mine = typed;
-  for (const op of landed) {
+  const { over, conflicts } = gap ? overTheGap(typed, rolledBack, landed, settled, gap) : { over: [], conflicts: new Map<string, Error>() };
+  for (const op of [...over, ...landed]) {
     if (settled.has(op.batch)) {
       // The server's own op for a batch of this client's: it is what that batch typed.
       mine = mine.filter((one) => one.batch !== op.batch);
@@ -186,6 +273,12 @@ function carriedTyping(rolledBack: readonly Operation[], landed: readonly Operat
     for (const later of mine.slice(at + 1)) if (key(later) === key(one)) [back, later.splice] = transform(back, later.splice);
   });
   for (const batch of pending) {
+    // A run that could not be placed for sure is not applied again where it stood: the conflict says so.
+    const conflicted = typed.find((one) => one.batch === batch && conflicts.has(key(one)));
+    if (conflicted) {
+      out.set(batch, conflicts.get(key(conflicted))!);
+      continue;
+    }
     const ones = mine.filter((one) => one.batch === batch);
     if (ones.length === 0 || untyped.has(batch) || ones.some((one) => whole.has(key(one)))) continue;
     out.set(

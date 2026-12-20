@@ -82,6 +82,74 @@ describe("pending typing is carried over what lands under it", () => {
     expect(sent.at).toBe(16);
   });
 
+  /*
+   * Found while fixing 0.3.2's offline typing (Graview HQ
+   * feature:f-typing-carried-over-a-compacted-log): when the server's log
+   * begins past the page's last confirmed op, what others typed in between
+   * is only in the snapshot, and the run was carried over the rest alone.
+   */
+  const away = () => {
+    const server = seeded();
+    let minted = 0;
+    const page = new Store({ schema, snapshot: { nodes: [{ id: "n1", kind: "note", body: "Hello world" }], edges: [] } as never, ids: () => `page-op${++minted}` });
+    return { server, page };
+  };
+  const compacted = (server: Store<typeof schema>, seq: number) => {
+    server.compact(server.checkpoint({ seq })!);
+    expect(server.log.horizon).toBe(seq);
+    return { snapshot: server.graph.snapshot() as never, log: server.log.all(), horizon: server.log.horizon };
+  };
+
+  it("lands a waiting run whole and in place over a log compacted past the page's last op", () => {
+    const { server, page } = away();
+    const mine = type(page, 11, "!", 0, "batch:page:1");
+    type(server, 5, ", dear");
+    type(server, 0, "Oh. ");
+    // Typed after the horizon: the log still holds it.
+    type(server, 0, "Yes. ");
+    const adopted = page.adopt({ ...compacted(server, 2), pending: [mine.batch] });
+    expect(adopted.refused).toEqual([]);
+    expect(body(page)).toBe("Yes. Oh. Hello, dear world!");
+    const sent = page.log.all().find((op: Operation) => op.batch === mine.batch)!.mutation!.args as { at: number; insert: string };
+    expect(sent).toMatchObject({ at: 26, insert: "!" });
+    server.applyAll([{ name: TYPE_TEXT, args: { node: "n1", field: "body", at: sent.at, remove: 0, insert: sent.insert, rev: server.log.length - 1 } }], { batch: mine.batch });
+    expect(body(server)).toBe(body(page));
+  });
+
+  it("lands every waiting run on a field in place when what was compacted away lies clear of them", () => {
+    const { server, page } = away();
+    const first = type(page, 0, "So, ", 0, "batch:page:1");
+    const second = type(page, 15, "!", 0, "batch:page:2");
+    type(server, 9, "-wide");
+    const adopted = page.adopt({ ...compacted(server, 1), pending: [first.batch, second.batch] });
+    expect(adopted.refused).toEqual([]);
+    expect(body(page)).toBe("So, Hello wor-wideld!");
+  });
+
+  it("raises and says a conflict, placing nothing, when what was compacted away meets the run", () => {
+    const { server, page } = away();
+    const mine = type(page, 5, "!", 0, "batch:page:1");
+    type(server, 5, " there");
+    type(server, 0, "Oh. ");
+    const adopted = page.adopt({ ...compacted(server, 2), pending: [mine.batch] });
+    expect(adopted.refused.map((one) => one.batch)).toEqual([mine.batch]);
+    const error = adopted.refused[0]!.error as Error & { conflicts: readonly { node: string; field: string; yours: unknown; theirs: unknown }[] };
+    expect(error.message).toMatch(/while you were away/i);
+    expect(error.conflicts).toEqual([expect.objectContaining({ node: "n1", field: "body", yours: "Hello! world", theirs: "Oh. Hello there world" })]);
+    // Theirs stands, and nothing of the run is put where it may not belong.
+    expect(body(page)).toBe("Oh. Hello there world");
+  });
+
+  it("raises a conflict where what was compacted away could have gone on either side of the run", () => {
+    const { server, page } = away();
+    const mine = type(page, 5, " big", 0, "batch:page:1");
+    // " world" appended after "Hello world" reads the same as one put in after "Hello".
+    type(server, 11, " world");
+    const adopted = page.adopt({ ...compacted(server, 1), pending: [mine.batch] });
+    expect(adopted.refused.map((one) => one.batch)).toEqual([mine.batch]);
+    expect(body(page)).toBe("Hello world world");
+  });
+
   it("takes a refused run out from under the typing after it", () => {
     const page = seeded();
     const refused = type(page, 0, "Dear ", 0, "batch:page:1");
