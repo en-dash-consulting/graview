@@ -1,6 +1,7 @@
 import { retryingImport } from "@graview/core/retry";
 import { lazyModule } from "@graview/react/provider";
 import { createContext, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { askedNow, useAsked } from "./asking.js";
 import { VISUALLY_HIDDEN } from "./primitives/measure.js";
 
 /**
@@ -114,6 +115,8 @@ export interface NoticeBoard {
 
 /** The time a toast with nothing to answer stays. */
 export const TOAST_MS = 6000;
+/** How often a toast whose time came while the person was asked looks again. */
+const ASKED_LOOK_MS = 250;
 
 /**
  * THE BOARD AS THE APP'S OWN SURFACES SPEAK ON IT: what they say is the
@@ -148,7 +151,11 @@ export function createNoticeBoard(): NoticeBoard {
     const acts = (notice.actions?.length ?? 0) + (notice.action ? 1 : 0);
     const after = notice.timeout ?? (acts > 0 ? false : TOAST_MS);
     if (after === false) return;
-    timers.set(notice.id, setTimeout(() => (holding?.() ? time(notice) : dismiss(notice.id)), after));
+    timers.set(notice.id, setTimeout(() => (askedNow() ? waitAsked(notice) : holding?.() ? time(notice) : dismiss(notice.id)), after));
+  };
+  /* Its whole time again from when the person has answered, so it is seen once they have. */
+  const waitAsked = (notice: HeldNotice) => {
+    timers.set(notice.id, setTimeout(() => (askedNow() ? waitAsked(notice) : time(notice)), ASKED_LOOK_MS));
   };
   const dismiss = (id: string) => {
     clearTimeout(timers.get(id));
@@ -231,17 +238,19 @@ export const NoticeBoardContext = createContext<NoticeBoard | null>(null);
  */
 export function Notices({ board, anchor, report }: { readonly board: NoticeBoard; readonly anchor: () => HTMLElement | null; readonly report?: NoticeReporting | undefined }) {
   const notices = useSyncExternalStore(board.subscribe, board.list, board.list);
+  /* While the person is asked, none stands over what they are asked, and none goes unseen meanwhile (asking.ts). */
+  const asked = useAsked();
   // Fetched once the page is idle, so the first notice is drawn as it is said.
   useEffect(() => whenIdle(stacks.prefetch), []);
   return (
     <>
       {/* Its own boundary: a notice still arriving holds back nothing else on the page. */}
-      {notices.length > 0 ? (
+      {notices.length > 0 && !asked ? (
         <Suspense fallback={null}>
           <Stacks notices={notices} anchor={anchor} board={board} {...(report ? { report } : {})} />
         </Suspense>
       ) : null}
-      <Spoken notices={notices} />
+      <Spoken notices={asked ? [] : notices} />
     </>
   );
 }

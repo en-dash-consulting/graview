@@ -7,7 +7,7 @@ import { createViews, GraviewProvider } from "@graview/react";
 import { PresenceContext } from "@graview/react/provider";
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { checkManifest } from "../../src/host/manifest.js";
 import { Presenting, type DeckHears, type DeckLink, type RemoteDeck } from "../../src/host/present.js";
 import { useDeckTogether, type DeckSpot, type DeckView } from "../../src/host/together.js";
@@ -117,14 +117,57 @@ describe("a deck drawn in the page", () => {
     return { host, heard, go: (...args: Parameters<DeckLink["go"]>) => act(async () => link!.go(...args)), last: () => said.filter((one) => one !== null).at(-1)! };
   };
 
-  it("says where a person's own step took it, the view's own moves with the next of those", async () => {
+  const key = (one: Awaited<ReturnType<typeof drawn>>, name: string) => act(async () => void one.host.querySelector("dialog")!.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true })));
+
+  it("says where a person's own step took it", async () => {
     const one = await drawn(showroom());
+    await act(async () => one.heard.current!.slide(0, 9));
+    await key(one, "ArrowRight");
     await act(async () => one.heard.current!.slide(1, 9));
+    expect(one.last()).toMatchObject({ slide: 1 });
+    /* The view moves the deck itself: what is said stays the person's own place. */
     await one.go(true, 5, true);
-    expect(one.last()).toMatchObject({ slide: 0 });
-    await act(async () => void one.host.querySelector("dialog")!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
+    await act(async () => one.heard.current!.slide(5, 9));
+    expect(one.last()).toMatchObject({ slide: 1 });
+    await act(async () => void one.host.querySelector("dialog")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })));
+    await key(one, "ArrowRight");
     await act(async () => one.heard.current!.slide(6, 9));
-    expect(one.last().slide).toBeGreaterThan(0);
+    expect(one.last()).toMatchObject({ slide: 1 });
+    /* The frame moves itself: the same. */
+    await act(async () => one.heard.current!.slide(3, 9));
+    await key(one, "ArrowLeft");
+    expect(one.last()).toMatchObject({ slide: 1 });
+    /* A step that names its end is the person's own again. */
+    await key(one, "End");
+    await act(async () => one.heard.current!.slide(8, 9));
+    expect(one.last()).toMatchObject({ slide: 8 });
+    await key(one, "ArrowLeft");
+    expect(one.last()).toMatchObject({ slide: 7 });
+  });
+
+  it("steps on from its own last place", async () => {
+    const one = await drawn(showroom());
+    await act(async () => one.heard.current!.slide(0, 9));
+    await key(one, "ArrowRight");
+    /* Said at once after the step, where an echo of it would be. */
+    await act(async () => one.heard.current!.slide(6, 9));
+    await key(one, "ArrowRight");
+    expect(one.last()).toMatchObject({ slide: 2 });
+  });
+
+  it("says a step once its count has moved only where the step names its end", async () => {
+    /* Steps in one moment, as a quick hand makes them. */
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => void vi.useRealTimers());
+    const one = await drawn(showroom());
+    await act(async () => one.heard.current!.slide(0, 9));
+    await key(one, "ArrowRight");
+    expect(one.last()).toMatchObject({ slide: 1 });
+    await act(async () => one.heard.current!.slide(1, 4));
+    await key(one, "ArrowRight");
+    expect(one.last()).toMatchObject({ slide: 1 });
+    await key(one, "Home");
+    expect(one.last()).toMatchObject({ slide: 0 });
   });
 
   it("says each move as it is made where everybody sees every record", async () => {

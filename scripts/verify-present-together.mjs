@@ -29,6 +29,11 @@
  *   aFollowerStopsFollowingAndComesBack
  *   theLeadIsHandedOverToAnotherEditor
  *   aPresenterViewInASecondWindowStaysInStep
+ *   theOthersAreToldThePlacesThePersonsOwnStepsReach
+ *
+ * Where the app's sight is not total, the others are told the places the
+ * lead's own steps reach: a slide the view moves the deck to itself is not
+ * one, nor a step on from it, and a step that names where it ends (End) is.
  */
 import { createServer } from "node:http";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -66,10 +71,14 @@ const TALK_SOURCE = `graview.style(\`
   .ot-slide { box-sizing: border-box; min-height: 100vh; padding: 48px; }
   .ot-slide h2 { font-size: 3rem; margin: 0 0 16px; }
 \`);
+/* A button in the view that moves its deck itself: to the close. */
+let lastSlide = 0;
+graview.on("click", "[data-jump]", () => graview.present(lastSlide));
 graview.onProps((props) => {
   const tasks = props.nodes.filter((node) => node.kind === "task");
+  lastSlide = tasks.length + 1;
   graview.render(graview.html\`<div>
-    <section class="ot-slide" data-slide="open" data-minutes="2" data-key="open"><h2>Opening</h2><p data-build data-key="b1">First point</p><p data-build data-key="b2">Second point</p><aside data-notes data-key="n0">Welcome everyone, then the two points.</aside></section>
+    <section class="ot-slide" data-slide="open" data-minutes="2" data-key="open"><h2>Opening</h2><p data-build data-key="b1">First point</p><p data-build data-key="b2">Second point</p><aside data-notes data-key="n0">Welcome everyone, then the two points.</aside><button type="button" data-jump data-key="jump">To the end</button></section>
     \${tasks.map((task) => graview.html\`<section class="ot-slide" data-slide="\${task.id}" data-minutes="1" data-key="\${task.id}"><h2>\${task.label}</h2><p>Status: \${task.status}</p><aside data-notes>Say who has \${task.label}.</aside></section>\`)}
     <section class="ot-slide" data-slide="close" data-minutes="1" data-key="close"><h2>Close</h2><aside data-notes data-key="n9">Thank them and take questions.</aside></section>
   </div>\`);
@@ -465,6 +474,48 @@ try {
         later.timer !== stepped.timer,
     };
     await second.close();
+  }
+
+  reach("theOthersAreToldThePlacesThePersonsOwnStepsReach");
+  {
+    await press(lin, "Home");
+    await until(lin, { heading: "Opening", built: 0 });
+    const start = { ada: await until(ada, { heading: "Opening", built: 0 }), grace: await until(grace, { heading: "Opening", built: 0 }) };
+    // The view's own button moves Lin's deck to the close: those following stay on her own place.
+    await lin.click('dialog[data-graview-present] [data-jump]');
+    const jumped = await until(lin, { heading: "Close" });
+    await grace.waitForTimeout(800);
+    const afterJump = { ada: await deck(ada), grace: await deck(grace) };
+    // A step back from there is not said either.
+    await press(lin, "ArrowLeft");
+    const back = await until(lin, { heading: HIDDEN });
+    await grace.waitForTimeout(800);
+    const afterBack = { ada: await deck(ada), grace: await deck(grace) };
+    // End names where it goes: followed again.
+    await press(lin, "End");
+    await until(lin, { heading: "Close" });
+    const ended = { ada: await until(ada, { heading: "Close" }), grace: await until(grace, { heading: "Close" }) };
+    report.checks.theOthersAreToldThePlacesThePersonsOwnStepsReach = {
+      start: { ada: start.ada.heading, grace: start.grace.heading },
+      jumped: jumped.heading,
+      afterJump: { ada: afterJump.ada.heading, adaTogether: afterJump.ada.together, grace: afterJump.grace.heading, graceTogether: afterJump.grace.together },
+      back: back.heading,
+      afterBack: { ada: afterBack.ada.heading, grace: afterBack.grace.heading },
+      ended: { ada: ended.ada.heading, grace: ended.grace.heading, graceTogether: ended.grace.together },
+      ok:
+        start.ada.heading === "Opening" &&
+        start.grace.heading === "Opening" &&
+        jumped.heading === "Close" &&
+        afterJump.ada.heading === "Opening" &&
+        afterJump.grace.heading === "Opening" &&
+        afterJump.grace.together === "Following Lin" &&
+        back.heading === HIDDEN &&
+        afterBack.ada.heading === "Opening" &&
+        afterBack.grace.heading === "Opening" &&
+        ended.ada.heading === "Close" &&
+        ended.grace.heading === "Close" &&
+        ended.grace.together === "Following Lin",
+    };
   }
 
   reach.done();

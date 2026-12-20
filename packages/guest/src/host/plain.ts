@@ -49,3 +49,15 @@ export function plainCopy(value: unknown, most: PlainMost): { readonly value: un
     throw error;
   }
 }
+
+/**
+ * Plain data with its text composed (NFC): what is put to a person is what is
+ * written, letter for letter, where one letter may be stored two ways and
+ * drawn the same. A string `kept` names (a record's id) stays as it is.
+ */
+export function composed<T>(value: T, kept: (text: string) => boolean = () => false): T {
+  if (typeof value === "string") return (kept(value) ? value : value.normalize("NFC")) as T;
+  if (Array.isArray(value)) return value.map((one) => composed(one, kept)) as T;
+  if (typeof value === "object" && value !== null) return Object.fromEntries(Object.entries(value).map(([key, one]) => [key, composed(one, kept)])) as T;
+  return value;
+}
