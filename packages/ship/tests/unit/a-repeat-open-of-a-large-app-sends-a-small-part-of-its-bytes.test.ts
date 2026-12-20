@@ -52,7 +52,7 @@ describe("a repeat open of an app shaped like HQ", () => {
         continue;
       }
       const id = `feature:f-${(at * 7) % 260}`;
-      const was = store.graph.getNode(id) as { stage: string };
+      const was = store.graph.getNode(id) as unknown as { stage: string };
       store.applyPrimitives([{ op: "patch-node", id, before: { stage: was.stage }, after: { stage: was.stage === "planned" ? "building" : "planned" } }] as never, { author: host });
     }
     const whole = await (await handler.handle(new Request("http://hq/graview/state?opFormat=3", { headers }))).text();

@@ -69,7 +69,7 @@ function made(sights: Policy = policy): Store<AnySchema> {
 }
 
 const write = (store: Store<AnySchema>, primitives: readonly unknown[]) => store.applyPrimitives(primitives as never, { author: host });
-const rename = (store: Store<AnySchema>, id: string, title: string) => write(store, [{ op: "patch-node", id, before: { title: (store.graph.getNode(id) as { title: string }).title }, after: { title } }]);
+const rename = (store: Store<AnySchema>, id: string, title: string) => write(store, [{ op: "patch-node", id, before: { title: (store.graph.getNode(id) as unknown as { title: string }).title }, after: { title } }]);
 
 /** What a page keeps after it was served the whole state: the snapshot, where it ends, and the keys it was served under. */
 function keep(live: ReturnType<typeof liveProtocol>, seat: Principal): { snapshot: GraphSnapshot; kept: KeptCopy } {

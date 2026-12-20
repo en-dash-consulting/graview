@@ -76,14 +76,14 @@ describe("a page that keeps its copy", () => {
     await written();
     expect(entries.size).toBe(1);
     first.close();
-    store.applyPrimitives([{ op: "patch-node", id: "note:3", before: { title: (store.graph.getNode("note:3") as { title: string }).title }, after: { title: "Renamed" } }] as never, { author: host });
+    store.applyPrimitives([{ op: "patch-node", id: "note:3", before: { title: (store.graph.getNode("note:3") as unknown as { title: string }).title }, after: { title: "Renamed" } }] as never, { author: host });
     const again = await open(ada, copies);
     expect(asked.at(-1)).toMatch(/since=s[0-9a-z]+&doc=1&sight=[0-9a-f]{16}/);
     expect(again.store.graph.getNode("note:3")).toMatchObject({ title: "Renamed" });
     expect(again.store.graph.allNodes().map((node) => node.id).sort()).toEqual(store.seenBy(ada).graph.allNodes().map((node) => node.id).sort());
     expect(bytes.at(-1)!).toBeLessThan(bytes[0]! / 5);
     // And it goes on as any store does: what lands next reaches it.
-    store.applyPrimitives([{ op: "patch-node", id: "note:4", before: { title: (store.graph.getNode("note:4") as { title: string }).title }, after: { title: "Four" } }] as never, { author: host });
+    store.applyPrimitives([{ op: "patch-node", id: "note:4", before: { title: (store.graph.getNode("note:4") as unknown as { title: string }).title }, after: { title: "Four" } }] as never, { author: host });
     await again.pull();
     expect(again.store.graph.getNode("note:4")).toMatchObject({ title: "Four" });
     again.close();
