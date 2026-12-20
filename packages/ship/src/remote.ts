@@ -1048,7 +1048,6 @@ async function opening<S extends AnySchema>(
             drop: [...provisional].filter((batch) => !pending.includes(batch)),
           });
           // Typing that could not be placed for sure in what the state holds: said, not lost (Graview HQ feature:f-typing-carried-over-a-compacted-log).
-          if (typingLoaded && adopted.refused.length > 0) typingLoaded.tellUnplaced(unplacedInsides(), adopted.refused);
           // The only provisional ops in the log now are the ones applied again.
           provisional.clear();
           for (const op of adopted.pending) provisional.add(op.batch);
@@ -1060,6 +1059,15 @@ async function opening<S extends AnySchema>(
           if (fillBegun && store.deferredIds().length > 0) void fillDeferred();
           keepCopy();
           for (const batch of answered) tellAnswered(batch, next.log);
+          /*
+           * Typing that could not be placed for sure in what the state holds: said, not lost (Graview HQ
+           * feature:f-typing-carried-over-a-compacted-log), through the typing door, fetched now if no field opened it.
+           * Within the resync, so the server's own conflict for a run on its way is told after it, and not twice.
+           */
+          if (adopted.refused.some(({ error }) => error instanceof Error && error.name === "TypingConflict")) {
+            return (typingLoaded ? Promise.resolve(typingLoaded) : import("./remote-typing.js")).then((loaded) => loaded.tellUnplaced(unplacedInsides(), adopted.refused));
+          }
+          return undefined;
         })
         .then(
           () => {
