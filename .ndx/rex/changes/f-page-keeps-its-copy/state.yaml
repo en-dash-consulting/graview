@@ -1,6 +1,8 @@
 schema: "rex/v2"
 items:
   "8a423ac8-4913-4b26-aad9-f099d7fa1eda":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-12-20T05:10:00Z"
-    lastModified: "2026-12-20T05:10:00Z"
+    completedAt: "2026-12-20T20:30:00Z"
+    resolutionDetail: "#1028 (long text after the first draw) in 0.3.11 (#1029); #1031 (opens on its copy and the changes since) in 0.3.12 (#1032)"
+    lastModified: "2026-12-20T20:30:00Z"
