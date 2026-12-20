@@ -1,0 +1,14 @@
+---
+"@graview/core": patch
+"@graview/ship": patch
+"@graview/react": patch
+"@graview/pages": patch
+"@graview/primitives": patch
+"@graview/tools": patch
+---
+
+Long text arrives after the first draw. A large app's page was sent every record's every long text on open: on a copy of Graview HQ, most of the bytes and most of a cold open on a phone. A host now says `openDeferAbove: <chars>` (on `liveProtocol`, `createStoreHandler` and `serveStore`, and `graview serve --defer-long-text <chars>`), and `GET /graview/state` and a fresh welcome send each string field longer than that as its first words (about 240 characters, cut at a word, ending "…"), with `deferred` naming the fields sent so, record by record. The page fetches the rest from the new `GET /graview/fields?ids=…`, which answers the whole values under exactly the sight `/graview/state` answers under, and the cursor they were read at. Ops after the open carry whole values as ever, so a write fills what it writes. On 300 briefs of long prose, the open went from 765 KB to 62 KB gzipped.
+
+The page's store opens on the previews: a read gives the preview, `isDeferred(id, field)` says so, and `fill(values, { seq })` puts the whole values in as no op — no undo entry, no revision, no conflict — taking a value only for a field still held back and read after it last changed. Nothing acts on a preview as if it were the value: a call that carries one is refused ("That text has not finished loading here yet"), typing into a field still held back is refused, a whole value written over it is written whole, a splice somebody else typed leaves the preview and has the whole text fetched again, and a rule or a computed value that reads it is pending ("Still loading.") rather than broken. The shell asks for the rest after its first draw, a page at a time at idle; a record's page asks for its own record first, an edit form waits for its record's whole text and starts from it, the Find box, the search page and a list's words wait for every record's, an export reads the whole text, and an agent's tools wait before they answer. A client with no page (`graview mcp --remote-url`) fetches it all from the start.
+
+Compatibility: unset, nothing changes for a host or a page. Set, a host that serves its own routes adds `/graview/fields` (`protocol.fields(ids, asked)`, `FIELDS_PATH`, `idsOf`) beside `/graview/state`, or a page's previews are never filled; a host that reads records out of a page's store reads previews until `whenFilled(store, ids)` resolves. New on `@graview/core`: `deferLongText`, `textPreview`, `defersField`, `whenFilled`, `holdsBack`, `setDeferredFiller`, `DEFERRED_PREVIEW_CHARS`, `DEFERRED_MORE` and the store's `deferred` option, `isDeferred`, `deferredIds`, `deferredFieldsOf` and `fill`; on `@graview/core/csv`, `saveShownListWhole`; on `@graview/ship`, `FIELDS_PATH`, `FIELDS_MOST`, `idsOf`, `idsQuery` and `RemoteStore.fillDeferred`; on `@graview/react`, `useWholeTextFor`.

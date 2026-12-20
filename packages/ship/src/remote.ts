@@ -40,7 +40,7 @@ import {
 import { FIELDS_PATH, idsQuery } from "./fields-path.js";
 import type { ServedStops } from "@graview/core/tidying";
 import type { StorageLike } from "./browser-adapter.js";
-import { cursorAt } from "./cursor.js";
+import { cursorAt, seqAt } from "./cursor.js";
 import { FRICTION_PATH } from "./remote-friction.js";
 import { LIVE_PATH, LIVE_SUBPROTOCOL, LIVE_WIRE, type LiveClientMessage, type LiveServerMessage } from "./live.js";
 import type { RemoteTyping, TypingInsides } from "./remote-typing.js";
@@ -1966,9 +1966,9 @@ async function opening<S extends AnySchema>(
   const fetchFields = async (ids: readonly string[]): Promise<void> => {
     const response = await reach(`${options.url}${FIELDS_PATH}?${idsQuery(ids)}`, { headers });
     if (!response.ok) return;
-    const answer = (await response.json()) as { values?: FilledValues; seq?: number; version?: number; build?: string };
+    const answer = (await response.json()) as { values?: FilledValues; cursor?: unknown; version?: number; build?: string };
     if (moved(answer)) return;
-    const at = typeof answer.seq === "number" ? answer.seq : undefined;
+    const at = seqAt(answer.cursor as never);
     if (at !== undefined && at > seen) {
       const reached = await new Promise<boolean>((go) => {
         const timer = setTimeout(() => go(false), FILL_WAIT_MS);

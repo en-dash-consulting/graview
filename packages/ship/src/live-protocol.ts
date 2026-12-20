@@ -463,12 +463,11 @@ export interface LiveProtocol<S extends AnySchema> {
   state(asked: WireAsked): WireAnswer;
   /**
    * `GET /graview/fields?ids=a,b`: the whole long text of these records, as
-   * the asking seat is served them — every string field of each longer
+   * the asking seat is served them, and the `cursor` they were read at — every string field of each longer
    * than `openDeferAbove` (every string field longer than a preview, when
    * it is unset) — under exactly the sight `state` answers under: a record
    * the seat may not see is left out as one that is not there, a field it
-   * may not see is never said. `seq` is the cursor the values were read
-   * at. At most `FIELDS_MOST` ids; 400 with a sentence past that.
+   * may not see is never said. At most `FIELDS_MOST` ids; 400 with a sentence past that.
    */
   fields(ids: readonly string[], asked: WireAsked): WireAnswer;
   /** `GET /graview/since?seq=`: the ops after `seq` (the cursor said, read as a seq) the asking seat is served, as it sees them — through the seq it is served, the head today — and the cursor after them. */
@@ -2384,7 +2383,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
         for (const [field, value] of Object.entries(node)) if (defersField(field, value, above)) (values[id] ??= {})[field] = value;
       }
       const at = wire.servedSeq(asked.seat) - 1;
-      return reply(200, { values, cursor: cursorAt(at), seq: at, ...answering(asked) });
+      return reply(200, { values, cursor: cursorAt(at), ...answering(asked) });
     },
     since(seq, asked) {
       const ops = wire.since(asked.seat, seq);

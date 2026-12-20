@@ -143,9 +143,9 @@ describe("an open sends long text as its first words (openDeferAbove)", () => {
 describe("/graview/fields answers the whole text under the seat's own sight", () => {
   it("two seats: each is answered what its state would have held whole, and nothing it may not see", async () => {
     const handler = await createStoreHandler({ app, store: storeOf(), seatOf, openDeferAbove: 280 });
-    const mine = (await read(handler, `${FIELDS_PATH}?ids=b0,b1,b2,nope`, staff)) as { values: Record<string, Record<string, string>>; cursor: unknown; seq: number };
+    const mine = (await read(handler, `${FIELDS_PATH}?ids=b0,b1,b2,nope`, staff)) as { values: Record<string, Record<string, string>>; cursor: unknown };
     expect(mine.values).toEqual({ b0: { body: BODY(0), notes: NOTES(0) }, b1: { body: BODY(1), notes: NOTES(1) }, b2: { body: BODY(2), notes: NOTES(2) } });
-    expect(mine.seq).toBe(-1);
+    expect(mine.cursor).toBeDefined();
     const theirs = (await read(handler, `${FIELDS_PATH}?ids=b0,b1,b2,nope`, guest)) as { values: Record<string, Record<string, string>> };
     // A record it may not see answers as one that is not there; a field it may not see is never said.
     expect(theirs.values).toEqual({ b0: { body: BODY(0) }, b2: { body: BODY(2) } });
