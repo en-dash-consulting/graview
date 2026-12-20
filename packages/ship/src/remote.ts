@@ -1024,6 +1024,8 @@ async function opening<S extends AnySchema>(
   if (state.stops || state.stoppedKinds) store.stopsServed = { stops: state.stops ?? [], kinds: state.stoppedKinds ?? [] };
   const resync = (): void => {
     if (resyncing) return;
+    // What an earlier state offered and was never answered stands in the way of no conflict from here on.
+    offeredYours.clear();
     resyncing = track(
       fetchState()
         .then((next) => {
@@ -1141,6 +1143,8 @@ async function opening<S extends AnySchema>(
   const unplaced = new Map<string, { readonly node: string; readonly field: string; readonly yours: unknown; readonly later?: () => void }>();
   /** A typed field's conflict told and not yet chosen: the text it offers as yours, so the same text is not offered twice. */
   const offeredYours = new Map<string, unknown>();
+  /** Runs the whole state left unplaced and said: nothing of them is in the log, so a reload or a new declaration carries none of them. */
+  const leftUnplaced = new Set<string>();
   const fieldKey = (node: string, field: string) => `${node}\u0000${field}`;
   /** What each provisional batch asked for, so a conflict's `useMine` can ask again. */
   const asked = new Map<string, { calls: readonly MutationCall[]; intent?: string; via?: Via; lineage?: Lineage }>();
@@ -1496,6 +1500,8 @@ async function opening<S extends AnySchema>(
     const carried: Carried[] = [];
     let undos = 0;
     for (const batch of pending) {
+      // Said already as a conflict, and nothing of it is in the log: not carried, nor counted as an undo.
+      if (leftUnplaced.has(batch) && !store.log.all().some((op) => op.batch === batch)) continue;
       const made = asked.get(batch);
       if (made) carried.push({ calls: made.calls, ...(made.intent ? { intent: made.intent } : {}), ...(made.via ? { via: made.via } : {}), ...lined(made), batch });
       else undos++;
@@ -1815,6 +1821,7 @@ async function opening<S extends AnySchema>(
       // Its batches are let go of by their field's typing, which finds nothing of them in the log (`wireOf`'s `drop`), even while one is still being typed.
       const fields = (error as unknown as { conflicts: readonly FieldConflict[] }).conflicts;
       const flying = batches.filter((batch) => transmitted.has(batch));
+      for (const batch of batches) if (!transmitted.has(batch)) leftUnplaced.add(batch);
       if (flying.length === 0) {
         sayUnplaced(error.message, fields);
         continue;

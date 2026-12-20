@@ -165,8 +165,10 @@ type Run = { readonly batch: string; readonly node: string; readonly field: stri
  * taken back. Their difference is one splice of somebody else's, carried
  * over the runs as a landed op's is, when every run lies clear of wherever
  * that change could have been made. Otherwise, or when either text cannot
- * be read, or a run answered here may be in that change already, every run
- * on the field is a conflict.
+ * be read, or a run answered here may be in that change already, or
+ * something else of this client's waits on the field among the runs (an
+ * undo of one), every run on the field is a conflict. A record this client
+ * made while away has no gap.
  */
 function overTheGap(
   typed: readonly Run[],
@@ -180,12 +182,17 @@ function overTheGap(
   const fields = new Map(typed.map((one) => [`${one.node}\u0000${one.field}`, one] as const));
   const text = (value: unknown) => (typeof value === "string" ? value : "");
   for (const [at, { node, field }] of fields) {
+    // A record this client made while away: nobody else could have typed in it, so there is no gap to carry over.
+    if (rolledBack.some((op) => op.primitives.some((one) => one.op === "add-node" && one.node.id === node))) continue;
     const runs = typed.filter((one) => one.node === node && one.field === field);
+    // Anything else of this client's on the field among the runs (an undo of one, an act's write) moves the text under them, where the runs read here do not.
+    const touches = (one: Primitive) => (one.op === "splice-text" && one.id === node && one.field === field) || writesWhole(one, node, field);
+    const besides = rolledBack.some((op) => (op.mutation?.name !== TYPE_TEXT || op.undoes !== undefined) && op.primitives.some(touches));
     const yours = gap.mine(node, field);
     const base = textAt(rolledBack, 0, node, field, rolledBack[0]!.seq - 1, text(yours))?.then;
     const there = gap.readable(node, field) ? textAt(gap.log, gap.horizon, node, field, gap.horizon - 1, text(gap.theirs(node, field)))?.then : undefined;
     const unheard = runs.some((one) => settled.has(one.batch) && !landed.some((op) => op.batch === one.batch));
-    let placed = base !== undefined && there !== undefined && !unheard;
+    let placed = base !== undefined && there !== undefined && !unheard && !besides;
     if (placed && base !== there) {
       let [from, to] = unsureSpan(base!, there!);
       for (const { splice } of runs) {
