@@ -57,6 +57,7 @@ import {
   DEFERRED_PREVIEW_CHARS,
   type DeferredFields,
   type Graph,
+  isTouchedField,
 } from "@graview/core";
 import type { GraphSnapshot } from "./snapshot.js";
 import { pastOf } from "@graview/core/past";
@@ -571,10 +572,16 @@ export function keptOf(url: URL | string): KeptCopy | undefined {
   return { since, ...(Number.isInteger(doc) && doc > 0 ? { doc } : {}), ...(sight ? { sight: sight.slice(0, 64) } : {}), ...(last ? { last: last.slice(0, 128) } : {}) };
 }
 
-/** Whether two snapshots hold the same records, each with the same fields and values, and the same links: what a page holds compared with what it is served. */
+/**
+ * Whether two snapshots hold the same records, each with the same fields and
+ * values, and the same links: what a page holds compared with what it is
+ * served. When each record was made and touched is left out: a page's store
+ * stamps those from the ops it folds, as the server's did, and a seat not
+ * told them is told none on either side (`toldTouches`).
+ */
 function sameSnapshot(a: GraphSnapshot, b: GraphSnapshot): boolean {
   if (a.nodes.length !== b.nodes.length || a.edges.length !== b.edges.length) return false;
-  const nodes = (snapshot: GraphSnapshot): string[] => snapshot.nodes.map((node) => canonical(node)).sort();
+  const nodes = (snapshot: GraphSnapshot): string[] => snapshot.nodes.map((node) => canonical(Object.fromEntries(Object.entries(node).filter(([field]) => !isTouchedField(field))))).sort();
   const edges = (snapshot: GraphSnapshot): string[] => snapshot.edges.map((edge) => canonical(edge)).sort();
   const same = (x: readonly string[], y: readonly string[]) => x.every((one, at) => one === y[at]);
   return same(nodes(a), nodes(b)) && same(edges(a), edges(b));
