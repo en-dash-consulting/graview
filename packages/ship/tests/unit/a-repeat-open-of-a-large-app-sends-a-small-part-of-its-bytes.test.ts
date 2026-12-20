@@ -2,7 +2,7 @@ import { createSchema, defineApp, defineNode, Store, type AnySchema, type Princi
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { createStoreHandler, SEAT_HEADERS } from "../../src/index.js";
+import { createStoreHandler, heldDigestOf, SEAT_HEADERS } from "../../src/index.js";
 
 /**
  * A REPEAT OPEN OF A LARGE APP SENDS A SMALL PART OF ITS BYTES (Graview HQ
@@ -44,7 +44,7 @@ describe("a repeat open of an app shaped like HQ", () => {
     const handler = await createStoreHandler({ app, store, trustSeatHeaders: true } as never);
     const headers = { [SEAT_HEADERS.seat]: "nick", [SEAT_HEADERS.roles]: "member" };
     const first = await (await handler.handle(new Request("http://hq/graview/state?opFormat=3", { headers }))).text();
-    const kept = JSON.parse(first) as { cursor: string; sight: string; version: number };
+    const kept = JSON.parse(first) as { cursor: string; sight: string; version: number; snapshot: never };
     // A day: 150 ops, a stage moved or a line added to a summary, now and then a brief.
     for (let at = 0; at < 150; at++) {
       if (at % 10 === 9) {
@@ -56,7 +56,7 @@ describe("a repeat open of an app shaped like HQ", () => {
       store.applyPrimitives([{ op: "patch-node", id, before: { stage: was.stage }, after: { stage: was.stage === "planned" ? "building" : "planned" } }] as never, { author: host });
     }
     const whole = await (await handler.handle(new Request("http://hq/graview/state?opFormat=3", { headers }))).text();
-    const delta = await (await handler.handle(new Request(`http://hq/graview/state?opFormat=3&since=${kept.cursor}&doc=${kept.version}&sight=${kept.sight}`, { headers }))).text();
+    const delta = await (await handler.handle(new Request(`http://hq/graview/state?opFormat=3&since=${kept.cursor}&doc=${kept.version}&sight=${kept.sight}&held=${heldDigestOf(kept.snapshot)}`, { headers }))).text();
     const answer = JSON.parse(delta) as { since?: unknown[]; dropped?: string };
     expect(answer.dropped).toBeUndefined();
     expect(answer.since).toHaveLength(150);

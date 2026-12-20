@@ -44,6 +44,8 @@ export type { RemoteViewsOptions } from "./remote-views.js";
 export { FORMS_PATH, remoteForms } from "./remote-forms.js";
 export type { RemoteFormsOptions } from "./remote-forms.js";
 export { FIELDS_PATH, idsOf, idsQuery } from "./fields-path.js";
+// What a page holds, as the digest it says when it asks only for the ops since (Graview HQ feature:f-page-keeps-its-copy).
+export { heldDigestOf } from "./held-digest.js";
 export { announcePresence, authoredBy, FIELDS_MOST, isClientBatch, keptOf, liveProtocol, opFormatOf, opsFor, presenceFrom, seatOfTab, serverBatchIds, visitorPresence, whoFor, wireRefusalOf } from "./live-protocol.js";
 export type { BatchClaim, CopyDropped, KeptCopy, LivePeer, LiveProtocol, LiveProtocolOptions, LiveReceived, LiveSocketState, ServedSocket, WireAnswer, WireAsked } from "./live-protocol.js";
 export { GOOGLE_TOKEN_URL, runConnections, sayReport } from "./connections.js";

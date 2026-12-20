@@ -43,6 +43,7 @@ import type { StorageLike } from "./browser-adapter.js";
 import { cursorAt, seqAt } from "./cursor.js";
 import { FRICTION_PATH } from "./remote-friction.js";
 import { copyKeyOf, type KeptCopies } from "./kept-copy.js";
+import { heldDigestOf } from "./held-digest.js";
 import { LIVE_PATH, LIVE_SUBPROTOCOL, LIVE_WIRE, type LiveClientMessage, type LiveServerMessage } from "./live.js";
 import type { RemoteTyping, TypingInsides } from "./remote-typing.js";
 import { boundSaid, SEAT_HEADERS, SERVE_KEY, servedAddress } from "./seat-headers.js";
@@ -140,7 +141,7 @@ function keptStateOf(text: string | null): KeptState | undefined {
   try {
     const kept = JSON.parse(text) as Partial<KeptState>;
     const state = kept.state;
-    if (kept.v !== 1 || typeof kept.doc !== "number" || typeof kept.sight !== "string" || typeof kept.through !== "number") return undefined;
+    if (kept.v !== 1 || typeof kept.doc !== "number" || typeof kept.sight !== "string" || typeof kept.through !== "number" || typeof kept.held !== "string") return undefined;
     if (!state || !state.snapshot || !Array.isArray(state.snapshot.nodes) || !Array.isArray(state.snapshot.edges) || !Array.isArray(state.log)) return undefined;
     return kept as KeptState;
   } catch {
@@ -158,6 +159,8 @@ interface KeptState {
   readonly sight: string;
   readonly through: number;
   readonly last?: string;
+  /** What the copy holds (`heldDigestOf`), said when it opens on it. */
+  readonly held: string;
   readonly state: Pick<RemoteState, "snapshot" | "log" | "horizon" | "deferred">;
 }
 
@@ -760,16 +763,23 @@ async function opening<S extends AnySchema>(
    * state, which is what opens then. Nothing of the copy is read into a
    * store before that answer: a copy from a wider sight is never drawn.
    */
-  const keeping = options.copy && options.principal?.id !== undefined && options.principal.kind !== "visitor" ? { copies: options.copy.copies, key: copyKeyOf(options.copy.key, options.principal) } : undefined;
+  const keeping = options.copy && options.principal?.id !== undefined && options.principal.kind !== "visitor" ? { copies: options.copy.copies, key: copyKeyOf(options.copy.key, options.principal), forgotten: options.copy.copies.forgotten?.() ?? 0 } : undefined;
   let delta: DeltaAnswer | undefined;
   const openState = async (): Promise<RemoteState> => {
-    const kept = keeping ? await keeping.copies.read(keeping.key).then(keptStateOf, () => undefined) : undefined;
+    const read = keeping ? await keeping.copies.read(keeping.key).catch(() => null) : null;
+    const kept = keptStateOf(read);
+    // One that cannot be read is dropped now, not left on the disk until it is written over.
+    if (keeping && read !== null && !kept) void keeping.copies.write(keeping.key, null).catch(() => {});
     if (!kept) return fetchState(true);
-    const asked = new URLSearchParams({ opFormat: String(FORMATS.op), since: cursorAt(kept.through), doc: String(kept.doc), sight: kept.sight, ...(kept.last ? { last: kept.last } : {}) });
+    const asked = new URLSearchParams({ opFormat: String(FORMATS.op), since: cursorAt(kept.through), doc: String(kept.doc), sight: kept.sight, held: kept.held, ...(kept.last ? { last: kept.last } : {}) });
     const reached = await call(`${options.url}/graview/state?${asked}`, { headers });
     if (!reached.ok) throw new Error(((await reached.json().catch(() => ({}))) as { error?: string }).error ?? `The server refused (${reached.status})`);
     const answer = (await reached.json()) as RemoteState | DeltaAnswer;
-    if (!("since" in answer) || !Array.isArray(answer.since)) return answer as RemoteState;
+    if (!("since" in answer) || !Array.isArray(answer.since)) {
+      // Dropped: gone from the disk at once, and kept again from the whole state this answer brings.
+      void keeping!.copies.write(keeping!.key, null).catch(() => {});
+      return answer as RemoteState;
+    }
     delta = answer;
     return { ...answer, ...kept.state, version: answer.version } as RemoteState;
   };
@@ -1579,7 +1589,7 @@ async function opening<S extends AnySchema>(
       if (socket !== made) return;
       // From the last op this client has: the welcome brings exactly the ones after it.
       // Which codec, which protocol and which build this page speaks (FR-44).
-      made.send(JSON.stringify({ t: "hello", seq: cursorAt(seen), ...(sight !== undefined ? { sight } : {}), protocol: WIRE_PROTOCOL, wire: LIVE_WIRE, opFormat: FORMATS.op, ...(options.build ? { build: options.build.slice(0, 64) } : {}), ...(options.hostProtocol !== undefined ? { hostProtocol: options.hostProtocol } : {}) } satisfies LiveClientMessage));
+      made.send(JSON.stringify({ t: "hello", seq: cursorAt(seen), ...(sight !== undefined ? { sight } : {}), ...(sight !== undefined && confirmedOnly() ? { held: heldNow() } : {}), protocol: WIRE_PROTOCOL, wire: LIVE_WIRE, opFormat: FORMATS.op, ...(options.build ? { build: options.build.slice(0, 64) } : {}), ...(options.hostProtocol !== undefined ? { hostProtocol: options.hostProtocol } : {}) } satisfies LiveClientMessage));
     };
     made.onmessage = (event) => {
       if (socket !== made) return;
@@ -1989,8 +1999,13 @@ async function opening<S extends AnySchema>(
   function writeCopy(): void {
     copyTimer = undefined;
     if (!keeping || sight === undefined || retiring || closed) return;
-    if (pending.length > 0 || provisional.size > 0 || resyncing) return keepCopy();
-    const snapshot = store.snapshot() as GraphSnapshot;
+    // Signed out since this store opened: nothing is kept again.
+    if ((keeping.copies.forgotten?.() ?? 0) !== keeping.forgotten) return;
+    if (!confirmedOnly()) return keepCopy();
+    const whole = store.snapshot() as GraphSnapshot;
+    const nodes = hostKinds.length > 0 ? whole.nodes.filter((node) => !hostKinds.includes(node.kind)) : whole.nodes;
+    const ids = new Set(nodes.map((node) => node.id));
+    const snapshot: GraphSnapshot = { nodes, edges: whole.edges.filter((edge) => ids.has(edge.from) && ids.has(edge.to)) };
     const deferred: Record<string, readonly string[]> = {};
     for (const id of store.deferredIds()) deferred[id] = store.deferredFieldsOf(id);
     const log = store.log.all();
@@ -2000,14 +2015,23 @@ async function opening<S extends AnySchema>(
       sight,
       through: seen,
       ...(log.at(-1)?.seq === seen ? { last: log.at(-1)!.id } : {}),
+      held: heldDigestOf(snapshot),
       state: {
-        snapshot: hostKinds.length > 0 ? { nodes: snapshot.nodes.filter((node) => !hostKinds.includes(node.kind)), edges: snapshot.edges } : snapshot,
+        snapshot,
         log,
         horizon: store.log.horizon,
         ...(Object.keys(deferred).length > 0 ? { deferred } : {}),
       },
     };
     void keeping.copies.write(keeping.key, JSON.stringify(kept)).catch(() => {});
+  }
+  /** Whether the store holds only what the server confirmed: no change of this page's unanswered, no state on its way. */
+  function confirmedOnly(): boolean {
+    return pending.length === 0 && provisional.size === 0 && !resyncing;
+  }
+  /** What this page holds now, as the server reads it (`heldDigestOf`), its host's records left out: said in a hello. */
+  function heldNow(): string {
+    return heldDigestOf(store.snapshot() as GraphSnapshot, (kind) => hostKinds.includes(kind));
   }
   /** The server said what the seat is judged under now: a copy kept under anything else is dropped at once, and kept again from what is served. */
   function heardSight(said: unknown): void {

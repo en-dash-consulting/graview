@@ -24,8 +24,10 @@ import { indexedEntries, type IDBFactoryLike, type IndexedEntries } from "./inde
 export interface KeptCopies {
   read(key: string): Promise<string | null>;
   write(key: string, value: string | null): Promise<void>;
-  /** Drops every copy this browser keeps here: on sign-out. */
+  /** Drops every copy this browser keeps here: on sign-out. A store opened before it keeps nothing again. */
   forget(): Promise<void>;
+  /** How many times `forget` was asked: a store that opened under another count keeps nothing. */
+  forgotten?(): number;
 }
 
 /** The database a page's copies are kept in, apart from the browser adapter's own. */
@@ -43,10 +45,15 @@ export function keptCopies(factory: IDBFactoryLike | undefined = (globalThis as 
 
 /** Copies over any entries read and written a transaction at a time. */
 export function copiesIn(entries: IndexedEntries): KeptCopies {
+  let forgotten = 0;
   return {
     read: async (key) => (await entries.read([key]))[0] ?? null,
     write: (key, value) => entries.write(new Map([[key, value]])),
-    forget: () => entries.clear(),
+    forget: () => {
+      forgotten++;
+      return entries.clear();
+    },
+    forgotten: () => forgotten,
   };
 }
 

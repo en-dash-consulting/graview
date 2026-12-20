@@ -71,6 +71,7 @@ import "@graview/core/publishing";
 import { servedStops, type ServedStops } from "@graview/core/tidying";
 import { argumentWords } from "@graview/core/words";
 import { cursorAt, seqAt, type Cursor } from "./cursor.js";
+import { heldDigestOf } from "./held-digest.js";
 import { bytesOf, conflictSentence, LIVE_WIRE, type Limit, type LimitAnswer, type LimitAsked, type LiveClientMessage, type LiveServerMessage } from "./live.js";
 
 /**
@@ -549,6 +550,8 @@ export interface KeptCopy {
   readonly doc?: number;
   readonly sight?: string;
   readonly last?: string;
+  /** What the copy holds (`heldDigestOf`): it must be exactly what the seat was served at `since`. */
+  readonly held?: string;
 }
 
 /**
@@ -561,7 +564,7 @@ export interface KeptCopy {
  */
 export type CopyDropped = "horizon" | "doc" | "sight" | "published";
 
-/** The kept copy a request names (`?since=<cursor>&doc=<version>&sight=<key>&last=<op id>`), or undefined when it names none or names it badly. */
+/** The kept copy a request names (`?since=<cursor>&doc=<version>&sight=<key>&held=<digest>&last=<op id>`), or undefined when it names none or names it badly. */
 export function keptOf(url: URL | string): KeptCopy | undefined {
   const params = (typeof url === "string" ? new URL(url, "http://graview.invalid") : url).searchParams;
   const since = seqAt(params.get("since"));
@@ -569,7 +572,8 @@ export function keptOf(url: URL | string): KeptCopy | undefined {
   const doc = Number(params.get("doc"));
   const sight = params.get("sight");
   const last = params.get("last");
-  return { since, ...(Number.isInteger(doc) && doc > 0 ? { doc } : {}), ...(sight ? { sight: sight.slice(0, 64) } : {}), ...(last ? { last: last.slice(0, 128) } : {}) };
+  const held = params.get("held");
+  return { since, ...(Number.isInteger(doc) && doc > 0 ? { doc } : {}), ...(sight ? { sight: sight.slice(0, 64) } : {}), ...(last ? { last: last.slice(0, 128) } : {}), ...(held ? { held: held.slice(0, 64) } : {}) };
 }
 
 /**
@@ -1817,32 +1821,38 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
     // The op the copy ends with is the one this log holds there, or the copy is of another log (one restored, or begun again).
     if (kept.last !== undefined && since >= store.log.horizon && store.log.opsFrom(since)[0]?.id !== kept.last) return "horizon";
     if (kept.sight !== sightKeyOf(store, seat)) return "sight";
-    return copyHolds(seat, since) ? undefined : "sight";
+    return copyHolds(seat, since, kept.held) ? undefined : "sight";
   };
   /*
    * WHETHER THE OPS SINCE BRING A COPY TO WHAT THE SEAT IS SERVED NOW. A
-   * record leaves a seat's sight by an op on a record it follows, by an op
-   * on itself it is no longer served, or by the clock, and no op served
-   * takes it off the page. So what the seat was served through `since` is
-   * read from the app as it stood then (`pastOf`), the ops it would be sent
-   * are folded on as a page folds them, and the result is held against what
-   * it is served now, record by record, field by field and link by link.
-   * Equal, the ops are enough; anything else, or anything that cannot be
-   * read, is the whole state. Where the clock moves sight, the past is
-   * judged by today's clock and cannot say what was served then: the whole
-   * state. Asked only once the key of what the seat is judged under matched.
+   * page's cursor says which ops it was sent, not what it holds: a record
+   * leaves a seat's sight by an op on a record it follows, by an op on itself
+   * it is no longer served, or by the clock, and no op served takes it off
+   * the page — a page that polled past that moment, or lost the whole state
+   * its socket was about to send, still holds it. So the page says what it
+   * holds (`held`, `heldDigestOf`: ids, field names and links), and that
+   * must be exactly what the seat was served at its cursor, read from the app
+   * as it stood then (`pastOf`). Then the ops it would be sent are folded on
+   * as a page folds them, and the result is held against what it is served
+   * now, record by record, field by field and link by link. Equal, the ops
+   * are enough; anything else, or anything that cannot be read, is the whole
+   * state. Where the clock moves sight, the past is judged by today's clock
+   * and cannot say what was served then: the whole state. Asked only once
+   * the key of what the seat is judged under matched.
    */
-  const copyHolds = (seat: Principal, since: number): boolean => {
-    if (!wire.sighted(seat)) return true;
-    if (readsSightClock(store.policy)) return false;
-    const ops = wire.since(seat, since);
-    if (ops.length === 0) return true;
+  const copyHolds = (seat: Principal, since: number, held: string | undefined): boolean => {
+    if (held === undefined) return false;
+    if (wire.sighted(seat) && readsSightClock(store.policy)) return false;
     try {
+      const now = wire.seenFor(seat).snapshot() as GraphSnapshot;
+      if (since === store.log.length - 1) return heldDigestOf(now) === held;
       const before = pastOf(store as never, since + 1).seenBy(seat).snapshot() as GraphSnapshot;
+      if (heldDigestOf(before) !== held) return false;
+      const ops = wire.since(seat, since);
       const Graphs = store.graph.constructor as typeof Graph;
       const graph = Graphs.from(store.schema, before as never, { validate: false });
       for (const op of ops) graph.applyPrimitives(op.primitives);
-      return sameSnapshot(graph.snapshot() as GraphSnapshot, wire.seenFor(seat).snapshot() as GraphSnapshot);
+      return sameSnapshot(graph.snapshot() as GraphSnapshot, now);
     } catch {
       return false;
     }
@@ -2254,11 +2264,12 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
            * unseen, the whole state.
            */
           const sightSaid = typeof message.sight === "string" ? message.sight : undefined;
+          const heldSaid = typeof message.held === "string" ? message.held : undefined;
           const reader = store.publishing?.mode === "on-publish" && readsPublished(store.publishing, seat);
           const caughtUpBy = (from: number): boolean => {
             if (wire.behind(seat, from)) return false;
-            if (sightSaid === undefined || reader) return !movesUnseen;
-            return sightSaid === sightKeyOf(store, seat) && copyHolds(seat, from);
+            if (sightSaid === undefined || heldSaid === undefined || reader) return !movesUnseen;
+            return sightSaid === sightKeyOf(store, seat) && copyHolds(seat, from, heldSaid);
           };
           const seq = asked !== undefined && caughtUpBy(asked) ? asked : undefined;
           peer.cursor = wire.servedSeq(seat) - 1;

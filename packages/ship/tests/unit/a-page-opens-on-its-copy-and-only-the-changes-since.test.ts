@@ -3,7 +3,7 @@ import { bindPerson, hostSeat, rebindPerson, unbindPerson } from "@graview/core/
 import { sightKeyOf } from "@graview/core/seat";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { createStoreHandler, cursorAt, keptOf, liveProtocol, SEAT_HEADERS, type CopyDropped, type KeptCopy } from "../../src/index.js";
+import { createStoreHandler, cursorAt, heldDigestOf, keptOf, liveProtocol, SEAT_HEADERS, type CopyDropped, type KeptCopy } from "../../src/index.js";
 
 /**
  * A PAGE OPENS ON ITS COPY AND ONLY THE CHANGES SINCE (Graview HQ
@@ -75,7 +75,7 @@ const rename = (store: Store<AnySchema>, id: string, title: string) => write(sto
 function keep(live: ReturnType<typeof liveProtocol>, seat: Principal): { snapshot: GraphSnapshot; kept: KeptCopy } {
   const body = live.state({ seat, via: "web", opFormat: 3 }).body as { snapshot: GraphSnapshot; cursor: string; sight: string; version: number };
   const since = Number.parseInt(body.cursor.slice(1), 36) - 1;
-  return { snapshot: body.snapshot, kept: { since, doc: body.version, sight: body.sight } };
+  return { snapshot: body.snapshot, kept: { since, doc: body.version, sight: body.sight, held: heldDigestOf(body.snapshot) } };
 }
 
 const opened = (live: ReturnType<typeof liveProtocol>, seat: Principal, kept: KeptCopy) => live.state({ seat, via: "web", opFormat: 3, kept }).body as { since?: Operation[]; through?: string; dropped?: CopyDropped; snapshot?: GraphSnapshot; sight: string };
@@ -204,6 +204,8 @@ describe("a page that opens on its copy", () => {
     const copy = keep(liveProtocol({ store, version: 1 }), ada);
     expect(opened(liveProtocol({ store, version: 2 }), ada, copy.kept).dropped).toBe("doc");
     expect(opened(liveProtocol({ store, version: 2 }), ada, { since: copy.kept.since, ...(copy.kept.sight ? { sight: copy.kept.sight } : {}) }).dropped).toBe("doc");
+    // And one that does not say what it holds is never sent ops.
+    expect(opened(liveProtocol({ store, version: 1 }), ada, { since: copy.kept.since, doc: 1, ...(copy.kept.sight ? { sight: copy.kept.sight } : {}) }).dropped).toBe("sight");
   });
 
   it("is sent the whole state when another person opens it on the same browser", () => {
@@ -251,7 +253,7 @@ describe("a page that opens on its copy", () => {
   });
 
   it("is read from the address a page asks, and answered over HTTP", async () => {
-    expect(keptOf("/graview/state?since=s5&doc=3&sight=abcdef0123456789&last=op9")).toEqual({ since: 4, doc: 3, sight: "abcdef0123456789", last: "op9" });
+    expect(keptOf("/graview/state?since=s5&doc=3&sight=abcdef0123456789&held=0123456789abcdef&last=op9")).toEqual({ since: 4, doc: 3, sight: "abcdef0123456789", held: "0123456789abcdef", last: "op9" });
     expect(keptOf("/graview/state")).toBeUndefined();
     expect(keptOf("/graview/state?since=nonsense")).toBeUndefined();
     const store = made();
@@ -260,12 +262,40 @@ describe("a page that opens on its copy", () => {
     const headers = { [SEAT_HEADERS.seat]: "ada", [SEAT_HEADERS.roles]: "reader,editor" };
     const first = (await (await served.handle(new Request("http://store/graview/state?opFormat=3", { headers }))).json()) as { cursor: string; sight: string; version: number };
     rename(store, "note:n", "Over the wire");
-    const again = (await (await served.handle(new Request(`http://store/graview/state?opFormat=3&since=${first.cursor}&doc=${first.version}&sight=${first.sight}`, { headers }))).json()) as { since?: Operation[]; snapshot?: unknown };
+    const held = heldDigestOf((first as unknown as { snapshot: GraphSnapshot }).snapshot);
+    const again = (await (await served.handle(new Request(`http://store/graview/state?opFormat=3&since=${first.cursor}&doc=${first.version}&sight=${first.sight}&held=${held}`, { headers }))).json()) as { since?: Operation[]; snapshot?: unknown };
     expect((again as { dropped?: string }).dropped).toBeUndefined();
     expect(again.snapshot).toBeUndefined();
     expect(again.since?.length).toBe(1);
-    const reader = (await (await served.handle(new Request(`http://store/graview/state?opFormat=3&since=${first.cursor}&doc=${first.version}&sight=${first.sight}`, { headers: { ...headers, [SEAT_HEADERS.roles]: "reader" } }))).json()) as { dropped?: string; snapshot?: unknown };
+    const reader = (await (await served.handle(new Request(`http://store/graview/state?opFormat=3&since=${first.cursor}&doc=${first.version}&sight=${first.sight}&held=${held}`, { headers: { ...headers, [SEAT_HEADERS.roles]: "reader" } }))).json()) as { dropped?: string; snapshot?: unknown };
     expect(reader.dropped).toBe("sight");
     await served.close();
   });
+
+  /*
+   * A PAGE'S CURSOR SAYS WHICH OPS IT WAS SENT, NOT WHAT IT HOLDS. A page that
+   * polled `/graview/since` past a record leaving its sight still holds the
+   * record (a poll sends that op withheld, and never the whole state): its
+   * copy is not what the seat was served at its cursor, and it is sent the
+   * whole state, whether ops came after or none did.
+   */
+  for (const [what, leaves] of [
+    ["by its own change", (store: Store<AnySchema>) => write(store, [{ op: "patch-node", id: "task:a", before: { status: "open" }, after: { status: "done" } }])],
+    ["with the room it follows", (store: Store<AnySchema>) => write(store, [{ op: "patch-node", id: "room:r", before: { open: true }, after: { open: false } }])],
+  ] as const) {
+    it(`is sent the whole state when it polled past a record that left its sight ${what}`, () => {
+      const store = made();
+      const live = liveProtocol({ store, version: 1 });
+      const copy = keep(live, ada);
+      leaves(store);
+      const polled = live.since(copy.kept.since, { seat: ada, via: "web", opFormat: 3 }).body as { ops: Operation[]; cursor: string; reset?: boolean };
+      expect(polled.reset).toBeUndefined();
+      const page = folded(copy.snapshot, polled.ops);
+      const at = Number.parseInt(polled.cursor.slice(1), 36) - 1;
+      const kept = { ...copy.kept, since: at, held: heldDigestOf(page) };
+      expect(opened(live, ada, kept).dropped).toBe("sight");
+      rename(store, "note:n", "Later");
+      expect(opened(live, ada, kept).dropped).toBe("sight");
+    });
+  }
 });

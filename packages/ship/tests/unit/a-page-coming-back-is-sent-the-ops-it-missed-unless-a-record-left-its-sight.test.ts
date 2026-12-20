@@ -1,7 +1,7 @@
 import { createSchema, defineApp, defineNode, Graph, movedElsewhere, Store, type AnySchema, type GraphSnapshot, type Operation, type Policy, type Principal } from "@graview/core";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { createStoreHandler, liveProtocol, openRemote, type LiveClientMessage, type LivePeer, type LiveServerMessage, type LiveSocketLike } from "../../src/runtime.js";
+import { createStoreHandler, heldDigestOf, liveProtocol, openRemote, type LiveClientMessage, type LivePeer, type LiveServerMessage, type LiveSocketLike } from "../../src/runtime.js";
 
 /**
  * A PAGE COMING BACK IS SENT THE OPS IT MISSED, UNLESS A RECORD LEFT ITS
@@ -83,7 +83,7 @@ async function page(store: Store<AnySchema>, seat: Principal, from?: { held: Gra
       held = folded(held, message.ops);
     },
   };
-  await live.receive(peer, JSON.stringify(from ? { t: "hello", seq: from.seq, ...(from.sight ? { sight: from.sight } : {}) } : { t: "hello" }));
+  await live.receive(peer, JSON.stringify(from ? { t: "hello", seq: from.seq, ...(from.sight ? { sight: from.sight, held: heldDigestOf(from.held) } : {}) } : { t: "hello" }));
   return { held: () => held, whole: () => whole, missed: () => missed, sight: () => sight, away: () => ({ held, seq: store.log.length - 1, ...(sight ? { sight } : {}) }) };
 }
 
@@ -127,6 +127,41 @@ describe("a page coming back after a gap", () => {
     const back = await page(store, adaReader, away);
     expect(back.whole()).toBe(1);
     expect(ids(back.held())).not.toContain("memo:m");
+  });
+
+  it("is sent the whole state when it took a push and lost the whole state that followed it", async () => {
+    const store = made();
+    const live = liveProtocol({ store, version: 1 });
+    let held: GraphSnapshot = { nodes: [], edges: [] };
+    let seq = -1;
+    let sight: string | undefined;
+    let gone = false;
+    const peer: LivePeer = {
+      ...live.open(ada, "web"),
+      send: (text) => {
+        if (gone) return;
+        const message = JSON.parse(text) as LiveServerMessage;
+        if (message.t === "welcome") {
+          sight = message.sight;
+          if (message.state) held = message.state.snapshot;
+          held = folded(held, message.ops);
+          seq = Number.parseInt(message.seq.slice(1), 36) - 1;
+        }
+        if (message.t === "ops") {
+          // The push arrives; the socket drops before the whole state that follows it.
+          held = folded(held, message.ops);
+          seq = Number.parseInt(message.seq.slice(1), 36) - 1;
+          gone = true;
+        }
+      },
+    };
+    await live.receive(peer, JSON.stringify({ t: "hello" }));
+    write(store, [{ op: "patch-node", id: "room:r", before: { open: true }, after: { open: false } }]);
+    live.publish(store.log.opsFrom(store.log.length - 1), [peer]);
+    expect(ids(held)).toContain("thread:t");
+    const back = await page(store, ada, { held, seq, ...(sight ? { sight } : {}) });
+    expect(back.whole()).toBe(1);
+    expect(ids(back.held())).toEqual(ids(store.seenBy(ada).snapshot() as GraphSnapshot));
   });
 
   it("is sent the whole state, as before, when it says nothing of its sight", async () => {

@@ -101,6 +101,8 @@ describe("a page that keeps its copy", () => {
     expect(kept).toContain("Editors only");
     const narrowed: Principal = { ...ada, roles: ["reader"] };
     const again = await open(narrowed, copies);
+    // Dropped from the disk as the answer came, not when it is next written.
+    expect([...entries.values()].some((one) => one.includes("Editors only"))).toBe(false);
     expect(again.store.graph.getNode("memo:m")).toBeUndefined();
     expect(again.store.log.all().some((op) => JSON.stringify(op).includes("Editors only"))).toBe(false);
     await written();
@@ -127,6 +129,20 @@ describe("a page that keeps its copy", () => {
     await handler.close();
   });
 
+  it("keeps nothing again once its person signed out while it was open", async () => {
+    const store = made();
+    const { handler, open } = await servedTo(store);
+    const { copies, entries } = inMemory();
+    const opened = await open(ada, copies);
+    await copies.forget();
+    store.applyPrimitives([{ op: "patch-node", id: "note:5", before: { title: (store.graph.getNode("note:5") as unknown as { title: string }).title }, after: { title: "Five" } }] as never, { author: host });
+    await opened.pull();
+    await written();
+    expect(entries.size).toBe(0);
+    opened.close();
+    await handler.close();
+  });
+
   it("opens as before on a copy it cannot read", async () => {
     const store = made();
     const { handler, asked, open } = await servedTo(store);
@@ -135,6 +151,7 @@ describe("a page that keeps its copy", () => {
     const opened = await open(ada, copies);
     expect(asked.at(-1)).not.toContain("since=");
     expect(opened.store.graph.getNode("memo:m")).toBeDefined();
+    expect(entries.get("app:copies\u0000human\u0000ada")).not.toBe("{not json");
     opened.close();
     await handler.close();
   });

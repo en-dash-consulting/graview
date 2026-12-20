@@ -38,6 +38,7 @@ export type { HealthReport } from "./health.js";
 export { openRemote, RemoteRefusedError, seatHeaders } from "./remote.js";
 // Where a page keeps its copy of the app, to open on it and ask only for what changed (Graview HQ feature:f-page-keeps-its-copy).
 export { copiesIn, copyKeyOf, KEPT_COPIES_DB, keptCopies, type KeptCopies } from "./kept-copy.js";
+export { heldDigestOf } from "./held-digest.js";
 export { filesAt } from "./files-at.js";
 export { homeScreenAnswer } from "./home-screen.js";
 export { createBroadcastPresence, presenceChannelName } from "./presence.js";
