@@ -6,7 +6,7 @@
 - Start a product: `npm create graview@latest my-app` (Node 22.22 or later; Node 24 from March 2027)
 - License: Elastic License 2.0 — source-available, free to build with and to ship products on
 - Source: https://github.com/en-dash-consulting/graview
-- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.3.9)
+- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.3.10)
 - Hosted: Graview Cloud, https://graview.cloud (private alpha, invite-only)
 
 ## Questions, answered plainly
@@ -1115,6 +1115,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.3.10`](https://graview.dev/docs/releases.html#v0-3-10)
 - [`0.3.9`](https://graview.dev/docs/releases.html#v0-3-9)
 - [`0.3.8`](https://graview.dev/docs/releases.html#v0-3-8)
 - [`0.3.6`](https://graview.dev/docs/releases.html#v0-3-6)
@@ -1243,9 +1244,29 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.3.10
+
+Published December 20, 2026 · the current version
+
+Type @ in chat and see everyone you can name, and a web page drawn inside an app can open a link, send a form and follow the window.
+
+- **An @ always shows who you can name.** The list opens as you type it, with people and agents apart. An app with no people of its own offers the members its host names, and whoever you name is told.
+- **An @ button stands in the message box**, in a room and in Talk, for a mouse, a finger or the keyboard.
+- **With nobody to name, it says so**, and tells an owner how to have somebody. A name whose mention would tell nobody says that beside it.
+- **A page of somebody's own HTML drawn in an app can follow the window**: it is told which part of it is on screen as a person scrolls.
+- **It can open a link, an email, a phone number or a file a record holds**, from a press.
+- **It can send the app's public form**, and is told what the form's own page would say.
+- **It can read a file a record holds**, such as a map's terrain, where its manifest names the field.
+- **You are shown what such a page asks for**, in the app's own dialog, unless the app can tell you have just pressed for it and another person of the app's wrote the address.
+- **Security and reliability fixes.**
+
+**Before you upgrade:** Breaks for a host: an act from a view takes plain values alone (objects, lists, text, numbers, yes or no, and nothing), at most 200,000 of them and 12 million characters, so one that sends a date or a list of bytes is refused as `malformed`: send the date as text. `createStoreHandler` and `serveStore` record the view a change came through (`via: "view:<name>"`) where `viaClaimed` is unsaid, where they recorded their own channel; a host that gives its own `viaClaimed` or `viaOf` should keep `view:` names. A host that already hands its page `people`, for an app with no people kind, sees them offered at an @; hand its server the same `people` so each is told. What a host gains, each only where it says so: `people` on `createStoreHandler`, `serveStore`, `matchSubscriptions` and `watchSubscriptions`, and `mentionable` on a person; `forms` on `mount`, `<Embed>`, `GraviewProvider` and the pages, `hostForms` on `mountGuestView` and `mountWorkerView`, `remoteForms` from `@graview/ship/browser`, and `forms` on `createStoreHandler`, which opens `/graview/forms`; `height`, `files` and `forms` in a frame view's manifest. With no `limit` of the host's, 30 answers a minute are taken from one seat and 120 from everybody signed out together. The guest protocol stays 1: an older view on this host, and a newer view on an older host, both draw. The declaration, ops and stored formats are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.10) · [The full changelog for 0.3.10](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0310)
+
 ## 0.3.9
 
-Published December 19, 2026 · the current version
+Published December 19, 2026
 
 Your indicator is the logo's own plane, with unread at its bottom right, and a long app name stays on one line on a phone.
 
@@ -4031,7 +4052,7 @@ A frame opens no tab, sends no form and loads no file. It names what it wants an
 - `guest.openForm(form)` opens a visitor form's own page, and `guest.submitForm(form, values)` sends one, as its page does: by the form's own fields, as a visitor made for that answer, under the host's limits. It is answered `{ ok: true, said, next? }`, what the form's page says, and nothing of the record. A form is named in the manifest's `forms`.
 - `guest.file(record, field, index?)` hands a file's bytes, an array buffer of the frame's own. A field is named in the manifest's `files`, as `"stall.prices"`. At most 10 MB a file and 40 MB a minute (`limits.fileBytes`, `limits.filesBytes`), read with the page's session and from its own origin alone; one that could not be read counts toward the minute's. Only a file the app keeps is opened or handed: one at `/graview/files/<name>`, `/graview/assets/<name>` or the dev door's `/__graview/files/<name>`, as the record holds it.
 
-Opening and sending are done from a person's press in the frame, and one press does one thing. With none they answer `no-press`. Where the page cannot tell that the press was this frame's, just now — another frame is drawn on it or has just left it, the view itself was come to in the last five seconds, or the page was pressed a moment ago — the person is shown what would be opened or sent in the host's own dialog first; and so is a member sending a form where not everybody sees every record, since what the view fills in is the view's. An address (a link, an email, a phone) is shown before it is opened unless the app's log says that another person wrote it, and through no view: one the viewer wrote, one a view wrote, and one the log does not say, such as a seed's, is shown. A record the viewer may not see and one that is not there are refused alike.
+Opening and sending are done from a person's press in the frame, and one press does one thing. With none they answer `no-press`. Where the page cannot tell that the press was this frame's, just now — another frame is drawn on it or has just left it, the view itself was come to in the last five seconds, or the page was pressed a moment ago — the person is shown what would be opened or sent in the host's own dialog first; and so is a member sending a form where not everybody sees every record, since what the view fills in is the view's. An address (a link, an email, a phone) is shown before it is opened unless the app's log says that another person wrote it, and through no view: one the viewer wrote, one a view wrote, one a visitor sent, and one the log does not say, such as a seed's, is shown. What is too long to be read there (200,000 characters) is refused. A record the viewer may not see and one that is not there are refused alike.
 
 The host says what it does in its hello (`asks`), so against an older host each call answers `unsupported` at once. A host that mounts the app hands the forms in: `forms: { href?, submit?, declared? }` (`HostForms`) to `mount`, `<Embed>`, `GraviewProvider` or the pages, which hand them to every view; `mountGuestView` and `mountWorkerView` take `hostForms: () => forms`. `remoteForms({ url })` from `@graview/ship/browser` sends them to a store `serveStore` serves. With none handed in, a form answers `unsupported`.
 
@@ -5073,7 +5094,7 @@ if (landed) live.publish(landed, otherPeers); // each as its own seat sees them,
 
 **The attachment budget.** Cloudflare refuses an attachment over 2,048 bytes, and a seat held whole is most of that: a person with fifty roles is about 1.9 kB of state on its own. So `seat` may be a host's key (a string) — `live.open("user:6b3f…", "web")` — which `liveProtocol({ seatOf: (key) => principal })` resolves on every message. Keep what it reads where a wake does not empty it — the sketch above keeps it in the Durable Object's storage; a map in memory is empty after the first wake — and make the key from `seatOfTab(principal)`, the seat without its session: a key with the session in it is one view per tab where it would be one per seat. A key the host no longer resolves is told to open again (`{ t: "error", reopen: true }` — "The host no longer knows who this socket is…"), closed with code 4000 when the peer has a `close`, and served nothing more; `openRemote` opens a new socket, the host reads the seat from its upgrade again, and what the tab had not had answered is sent again and lands once. A call's `cid` is at most 64 characters (a longer one is refused `invalid`, in words), so `held` stays small, and the client's and the host's builds are kept to 64. The budget, held by a test: a socket's state with a seat key, a busy call held and the host's own presence beside it stays within 1 KB (measured: 350 bytes of state, 692 with a presence), half the attachment, the rest the host's.
 
-`connect()` is this protocol with the state in memory, so there is one implementation. Every `liveProtocol` option is an option of `createStoreHandler` and `serveStore` too, so a host gets it either way: `limit`, `admit`, `build` (a string, or a function of the socket), `minProtocol`, `minHostProtocol`, `refusal` and `withheldKey` by the same names; and, where the handler already has a name that reads the request, the protocol's `viaOf` as `viaClaimed` and its `seatOf` as `seatOfKey` — with `seatKey(seat)`, handed the seat without its session (`seatOfTab`), the key a socket the handler opens keeps in its state instead of the principal.
+`connect()` is this protocol with the state in memory, so there is one implementation. Every `liveProtocol` option is an option of `createStoreHandler` and `serveStore` too, so a host gets it either way: `limit`, `admit`, `build` (a string, or a function of the socket), `minProtocol`, `minHostProtocol`, `refusal` and `withheldKey` by the same names; and, where the handler already has a name that reads the request, the protocol's `viaOf` as `viaClaimed` (unsaid, the handler keeps a view's `view:<name>` and no other claim) and its `seatOf` as `seatOfKey` — with `seatKey(seat)`, handed the seat without its session (`seatOfTab`), the key a socket the handler opens keeps in its state instead of the principal.
 
 **An ack waits for `flush`, and a failed flush is never acked.** `flush(landed)` is handed every op the protocol landed that is not durable yet, in seq order — what just landed, after any a failed flush left — so a host that writes ops to a ledger writes exactly those (and skips one it is handed again). Flushes run one at a time. When one rejects, the client is refused `unavailable` ("Your change could not be saved just now. It is kept, and sent again until it is."), keeps the change, and sends it again; the socket's cursor does not move, `receive` answers no `landed`, and the ops stay in the store but are held back from every socket until a flush holds them — the change sent again, or the next change, which hands them over first. A change sent again after a failed flush is never made twice and never acked before it is durable. `createStoreHandler({ store, flush })` takes the same `flush`.
 
@@ -11726,7 +11747,7 @@ Source: https://graview.dev/docs/site.html
 
 # This site is a Graview app
 
-graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 622 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
+graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 623 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
 
 ## The site, running
 
@@ -11751,7 +11772,7 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | `chapter` | A step of the garden, grown: a declaration that passes its own check, opened in a browser on every push. | 16 |
 | `example` | An example app in the repository, described by its own package.json. | 5 |
 | `question` | A question the front page answers plainly, read off its FAQ. | 8 |
-| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 133 |
+| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 134 |
 | `scaffold` | What graview create writes, read from the generator itself. | 1 |
 | `starter` | A starter the CLI carries by name for graview create --template, and the add-ons graview add-on takes into a project made from it, read from packages/core/starters/. | 1 |
 
