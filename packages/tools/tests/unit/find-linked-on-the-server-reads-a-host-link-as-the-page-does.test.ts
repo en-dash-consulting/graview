@@ -4,7 +4,7 @@ import { askLinks } from "@graview/core/linked";
 import { bindKindHost, declarationHash, hostLinkJudge, hostLinksAsSeat, readHostWindow, systemDeclaration, type HostManifest, type HostRecord, type KindHost } from "@graview/core/host";
 import { describe, expect, it } from "vitest";
 import { createToolRuntime } from "../../src/index.js";
-import { runWorkflow } from "../../src/workflows.js";
+import { memoryWorkflowLog, runWorkflow } from "../../src/workflows.js";
 
 /*
  * FIND_LINKED ON THE SERVER READS A LINK TO THE HOST'S RECORDS AS THE PAGE
@@ -110,11 +110,11 @@ describe("find_linked on the server reads a link to the host's records as the pa
     const runtime = createToolRuntime(store, { author: ada, hostLinks: (seat) => hostLinksAsSeat(binding, store, seat) });
     const found = await runtime.call("find_linked", { relation: "pin.app", query: "App 1", limit: 5 });
     expect(found.ok).toBe(true);
-    const records = (found.data as { records: { label: string }[] }).records;
+    const records = ((found as { data?: unknown }).data as { records: { label: string }[] }).records;
     expect(records.length).toBeGreaterThan(0);
     expect(records.every((record) => record.label.startsWith("App 1"))).toBe(true);
     const hidden = await runtime.call("find_linked", { relation: "pin.app", query: "Hidden" });
-    expect((hidden.data as { records: unknown[] }).records).toEqual([]);
+    expect(((hidden as { data?: unknown }).data as { records: unknown[] }).records).toEqual([]);
   });
 
   it("reads every link no access where the server hands it no way to read the host", async () => {
@@ -126,6 +126,6 @@ describe("find_linked on the server reads a link to the host's records as the pa
   it("refuses a page's store handed the host for a workflow run", async () => {
     const { app, binding } = await setUp();
     const page = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations ?? [], ...(app.policy ? { policy: app.policy } : {}), hostLinksJudgedByServer: true });
-    await expect(runWorkflow({ app, store: page, workflow: "tidy", host: binding })).rejects.toThrow(/hostLinksJudgedByServer/);
+    await expect(runWorkflow({ app, store: page, workflow: "tidy", host: binding, log: memoryWorkflowLog() })).rejects.toThrow(/hostLinksJudgedByServer/);
   });
 });
