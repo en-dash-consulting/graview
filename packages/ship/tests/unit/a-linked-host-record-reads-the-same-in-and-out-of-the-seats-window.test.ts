@@ -196,6 +196,43 @@ describe("a linked host record reads the same in and out of the seat's window", 
     expect(heard).not.toContain("Bo's own");
   });
 
+  it("is sent nothing of a record past the cut the host says changed, where the seat is not served it", async () => {
+    const host = new ManyHost();
+    host.apps.set("ada", many());
+    host.apps.set("bo", [...many(), { id: "b1", fields: { name: "Bo's own", stage: "live" }, version: "1" }]);
+    const { app, handler } = await handlerWith(host);
+    const forAda = await page(app, handler, "ada");
+    const sent = forAda.heard.length;
+    await handler.hostChanged({ kind: "app", ids: ["b1"] });
+    await settle();
+    expect(JSON.stringify(forAda.heard.slice(sent))).not.toContain("b1");
+    expect(forAda.reads("b1")).toBeNull();
+  });
+
+  it("is not read past the cut for a reader from a link an editor has not published", async () => {
+    const host = new ManyHost();
+    host.apps.set("ada", many());
+    host.apps.set("bo", many());
+    const publishing = { ...doc, publishing: { mode: "on-publish", working: ["member"] } };
+    const made = compileDocument(publishing as never, { system: systemDeclaration({ manifest, hashes: [declarationHash(publishing as never)], app: "app_yours" }), app: "app_yours" });
+    if (!made.ok) throw new Error(JSON.stringify(made.findings));
+    const app = made.app as GraviewApp<AnySchema>;
+    const store = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations ?? [], ...(app.policy ? { policy: app.policy } : {}), ...(app.publishing ? { publishing: app.publishing } : {}) });
+    const handler = await createStoreHandler({ app, store, seatOf: (request) => SEATS[request.headers.get("authorization") ?? ""] ?? ada, kindHost: host, kindHostName: "Graview Cloud" });
+    const forBo = await page(app, handler, "bo");
+    const forAda = await page(app, handler, "ada");
+    await forAda.call([{ name: "add-pin", args: { note: "A draft" } }]);
+    const pin = (store.graph.nodesOfKind("pin" as never)[0] as unknown as { id: string }).id;
+    expect((await forAda.call([{ name: "edit-pin", args: { id: pin, app: "app:a550" } }])).t).toBe("ack");
+    await settle();
+    expect(labelOf(forAda.reads("a550"))).toBe("App 550");
+    // Bo reads what was published: the draft's link is no question to ask of the host as him, on the change or on a fresh page.
+    expect(host.asked.some((one) => one.call === "read" && one.seat === "bo")).toBe(false);
+    await page(app, handler, "bo");
+    expect(host.asked.some((one) => one.call === "read" && one.seat === "bo")).toBe(false);
+    expect(forBo.reads("a550")).toBeNull();
+  });
+
   it("is not read past the cut for a pin the seat is not served", async () => {
     const host = new ManyHost();
     host.apps.set("ada", many());

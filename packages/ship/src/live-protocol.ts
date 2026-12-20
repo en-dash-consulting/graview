@@ -2023,7 +2023,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
    * one and puts back what a press had just changed.
    */
   const hostReading = new WeakMap<object, Promise<void>>();
-  const sendHost = (peer: LivePeer, seat: Principal, asked: { readonly kind?: string; readonly ids?: readonly string[] } = {}, afresh = false): Promise<void> => {
+  const sendHost = (peer: LivePeer, seat: Principal, asked: { readonly kind?: string; readonly ids?: readonly string[]; readonly linked?: boolean } = {}, afresh = false): Promise<void> => {
     const next = (hostReading.get(peer) ?? Promise.resolve())
       .then(() => {
         if (afresh) hostSent.delete(peer);
@@ -2033,11 +2033,17 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
     hostReading.set(peer, next);
     return next;
   };
-  const sendHostNow = async (peer: LivePeer, seat: Principal, asked: { readonly kind?: string; readonly ids?: readonly string[] }): Promise<void> => {
+  const sendHostNow = async (peer: LivePeer, seat: Principal, asked: { readonly kind?: string; readonly ids?: readonly string[]; readonly linked?: boolean }): Promise<void> => {
     const binding = options.kindHost;
     if (!binding) return;
-    // Past a cut, the records the seat's own records link are read too, by id as the seat (Graview HQ feature:f-host-links-after-0-3-5).
-    const parts = await readHostWindow(binding, served, seat, { ...asked, linked: true }).catch(() => [] as HostWindowPart[]);
+    /*
+     * Read whole, past a cut the records the seat's own records link are
+     * read too, by id as the seat (Graview HQ
+     * feature:f-host-links-after-0-3-5); read by ids, only those a change
+     * linked on a record the seat is served (`readLinkedPastTheCut`).
+     */
+    const linked = asked.ids === undefined || asked.linked === true;
+    const parts = await readHostWindow(binding, served, seat, { ...(asked.kind !== undefined ? { kind: asked.kind } : {}), ...(asked.ids !== undefined ? { ids: asked.ids } : {}), ...(linked ? { linked: true } : {}) }).catch(() => [] as HostWindowPart[]);
     // What was sent is the seat's: a socket whose seat changed is sent its window whole again.
     const seatKey = JSON.stringify(seat);
     let sent = hostSent.get(peer);
@@ -2098,7 +2104,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
     const written = hostIdsWrittenFor(served, seat, ops);
     for (const [kind, had] of cutKinds) {
       const ids = [...(written.get(kind) ?? [])].filter((id) => !had.versions.has(id) && !had.outside.has(id));
-      if (ids.length > 0) void sendHost(peer, seat, { kind, ids });
+      if (ids.length > 0) void sendHost(peer, seat, { kind, ids, linked: true });
     }
   };
   /** Whether a socket's seat is the one a host's change names: the same kind of author with the same id. */

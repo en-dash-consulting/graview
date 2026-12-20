@@ -114,6 +114,17 @@ export function servedHostRecord(binding: HostBinding, store: Judging, seat: Pri
 }
 
 /**
+ * WHAT THE SEAT IS SERVED OF THE STORE: its own view (`seenBy`), which
+ * stops at the last publish for a reader of an app that publishes, judged
+ * again record by record where the seat's sight keeps anything.
+ */
+function servedTo(store: Judging, seat: Principal): { readonly graph: unknown; readonly judged: ReturnType<typeof seatLens> | undefined } {
+  const seenBy = (store as { seenBy?: (principal: Principal) => { readonly graph: unknown } }).seenBy;
+  const graph = typeof seenBy === "function" ? seenBy.call(store, seat).graph : store.graph;
+  return { graph, judged: hidesFrom(store, seat) ? seatLens(store, seat) : undefined };
+}
+
+/**
  * THE HOST'S RECORDS THIS SEAT'S OWN RECORDS LINK, by kind: every id a
  * record kept here links in a kind the host keeps, read only from the
  * records the seat is served and the fields it is served of them. An id
@@ -121,8 +132,9 @@ export function servedHostRecord(binding: HostBinding, store: Judging, seat: Pri
  */
 export function hostIdsLinkedFor(store: Judging, seat: Principal): Map<string, Set<string>> {
   const linked = new Map<string, Set<string>>();
-  const graph = store.graph as unknown as { nodesOfKind(kind: string): readonly ({ readonly id: string; readonly kind: string } & Record<string, unknown>)[] };
-  const judged = hidesFrom(store, seat) ? seatLens(store, seat) : undefined;
+  const seen = servedTo(store, seat);
+  const graph = seen.graph as unknown as { nodesOfKind(kind: string): readonly ({ readonly id: string; readonly kind: string } & Record<string, unknown>)[] };
+  const judged = seen.judged;
   const schema = store.schema as unknown as AnySchema;
   for (const definition of schema.definitions) {
     const relations = [...linkedRelations(definition as never)].filter(([, relation]) => isHostRelation(relation));
@@ -154,8 +166,9 @@ export function hostIdsWrittenFor(store: Judging, seat: Principal, ops: readonly
   for (const op of ops) for (const one of op.primitives) if (one.op === "add-node" && one.node) written.add(one.node.id);
   else if (one.op === "patch-node" && typeof one.id === "string") written.add(one.id);
   if (written.size === 0) return linked;
-  const graph = store.graph as unknown as { getNode(id: string): ({ readonly id: string; readonly kind: string } & Record<string, unknown>) | undefined };
-  const judged = hidesFrom(store, seat) ? seatLens(store, seat) : undefined;
+  const seen = servedTo(store, seat);
+  const graph = seen.graph as unknown as { getNode(id: string): ({ readonly id: string; readonly kind: string } & Record<string, unknown>) | undefined };
+  const judged = seen.judged;
   for (const id of written) {
     const node = graph.getNode(id);
     if (!node) continue;

@@ -302,9 +302,9 @@ export interface StoreOptions<S extends AnySchema> {
    * `@graview/core/host`): every other store refuses one it was not handed
    * the answer for. A page's own store, which judges what it offers before
    * the server judges again, lets it through: true there and nowhere else.
-   * A store that judges links for others (`refusesLinkTo`) refuses it when
-   * made, and one that serves others or is handed the host (a live
-   * protocol, `askLinks`'s host judge, a workflow run's host) refuses it there.
+   * It is refused on a store made with `refusesLinkTo`, and where a store
+   * is served to others or handed the host (a live protocol, `askLinks`'s
+   * host judge, a workflow run's host).
    */
   readonly hostLinksJudgedByServer?: boolean;
   /**
@@ -420,9 +420,8 @@ export const HOST_LINKS_JUDGED_ELSEWHERE = "hostLinksJudgedByServer is for a pag
 /**
  * REFUSE A PAGE'S STORE WHERE IT WOULD BE THE JUDGE (Graview HQ
  * feature:f-host-links-after-0-3-5): a store made with
- * `hostLinksJudgedByServer` lets a link to the host's records through for
- * its server to judge, so a server serving others from it, or handing it
- * the host, would judge none. Throws there; `where` says which door.
+ * `hostLinksJudgedByServer` is a page's own: it is refused where a store
+ * is served to others or handed the host. Throws there; `where` says which door.
  */
 export function refuseHostLinksJudgedElsewhere(store: { readonly hostLinksJudgedByServer?: boolean }, where: string): void {
   if (store.hostLinksJudgedByServer === true) throw new TypeError(`${where}: ${HOST_LINKS_JUDGED_ELSEWHERE}`);
