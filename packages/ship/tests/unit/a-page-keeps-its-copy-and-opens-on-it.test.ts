@@ -34,9 +34,24 @@ function inMemory(entries = new Map<string, string>(), made: typeof copiesIn = c
     write: async (written) => {
       for (const [key, value] of written) value === null ? entries.delete(key) : entries.set(key, value);
     },
-    clear: async () => entries.clear(),
+    clear: async (then?: ReadonlyMap<string, string>) => {
+      entries.clear();
+      for (const [key, value] of then ?? []) entries.set(key, value);
+    },
+    claim: async (key: string, value: string) => {
+      const had = entries.get(key);
+      if (had !== undefined) return had;
+      entries.set(key, value);
+      return value;
+    },
   });
   return { copies, entries };
+}
+
+/** A store's next write after a sign-out elsewhere, as it keeps its copy. */
+async function keepingElsewhereAfter(copies: KeptCopies, opened: string): Promise<void> {
+  if ((await copies.generation!()) !== opened) return;
+  await copies.write("app\u0000human\u0000ada", "a copy, later");
 }
 
 const tick = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -78,7 +93,7 @@ describe("a page that keeps its copy", () => {
     await written();
     expect(keptIn(entries).length).toBe(1);
     // What was served is kept, and none of the history that led to it.
-    expect((JSON.parse([...entries.values()][0]!) as { state: { log: unknown[] } }).state.log).toEqual([]);
+    expect((JSON.parse(entries.get(keptIn(entries)[0]!)!) as { state: { log: unknown[] } }).state.log).toEqual([]);
     first.close();
     store.applyPrimitives([{ op: "patch-node", id: "note:3", before: { title: (store.graph.getNode("note:3") as unknown as { title: string }).title }, after: { title: "Renamed" } }] as never, { author: host });
     const again = await open(ada, copies);
@@ -101,7 +116,7 @@ describe("a page that keeps its copy", () => {
     const first = await open(ada, copies);
     await written();
     first.close();
-    const kept = [...entries.values()][0]!;
+    const kept = entries.get(keptIn(entries)[0]!)!;
     expect(kept).toContain("Editors only");
     const narrowed: Principal = { ...ada, roles: ["reader"] };
     const again = await open(narrowed, copies);
@@ -110,7 +125,7 @@ describe("a page that keeps its copy", () => {
     expect(again.store.graph.getNode("memo:m")).toBeUndefined();
     expect(again.store.log.all().some((op) => JSON.stringify(op).includes("Editors only"))).toBe(false);
     await written();
-    expect([...entries.values()][0]).not.toContain("Editors only");
+    expect(entries.get(keptIn(entries)[0]!)).not.toContain("Editors only");
     again.close();
     await handler.close();
   });
@@ -164,6 +179,44 @@ describe("a page that keeps its copy", () => {
     expect([...entries.keys()].filter((key) => key.includes("ada"))).toEqual([]);
     opened.close();
     await handler.close();
+  });
+
+  it("keeps nothing of a store's that writes while another tab signs out, even on a browser that never signed out before", async () => {
+    const entries = new Map<string, string>();
+    /** What one tab's store does as it keeps its copy: write only under the sign-out it opened under, and drop what slipped in. */
+    let keepingElsewhere: (() => Promise<void>) | undefined;
+    const fake = (onCleared?: () => Promise<void>) =>
+      copiesIn({
+        ready: async () => {},
+        read: async (keys: readonly string[]) => keys.map((key) => entries.get(key) ?? null),
+        write: async (written: ReadonlyMap<string, string | null>) => {
+          for (const [key, value] of written) value === null ? entries.delete(key) : entries.set(key, value);
+        },
+        claim: async (key: string, value: string) => {
+          const had = entries.get(key);
+          if (had !== undefined) return had;
+          entries.set(key, value);
+          return value;
+        },
+        clear: async (then?: ReadonlyMap<string, string>) => {
+          entries.clear();
+          for (const [key, value] of then ?? []) entries.set(key, value);
+          // Another tab's store writes in whatever moment comes next.
+          await onCleared?.();
+        },
+      });
+    const first = fake();
+    const opened = await first.generation!();
+    keepingElsewhere = async () => {
+      if ((await first.generation!()) !== opened) return;
+      await first.write("app\u0000human\u0000ada", "a copy");
+      if ((await first.generation!()) !== opened) await first.write("app\u0000human\u0000ada", null);
+    };
+    const second = fake(() => keepingElsewhere!());
+    await second.forget();
+    keepingElsewhere = undefined;
+    await keepingElsewhereAfter(first, opened);
+    expect(keptIn(entries)).toEqual([]);
   });
 
   it("opens as before on a copy it cannot read", async () => {

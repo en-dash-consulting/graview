@@ -48,14 +48,15 @@ export function copiesIn(entries: IndexedEntries): KeptCopies {
   return {
     read: async (key) => (key === GENERATION ? null : ((await entries.read([key]))[0] ?? null)),
     write: (key, value) => (key === GENERATION ? Promise.resolve() : entries.write(new Map([[key, value]]))),
-    forget: async () => {
-      await entries.clear();
-      // Kept in the database itself, so every tab's store reads it before it writes.
-      await entries.write(new Map([[GENERATION, `${Date.now().toString(36)}.${Math.random().toString(36).slice(2)}`]]));
-    },
-    generation: async () => (await entries.read([GENERATION]))[0] ?? "",
+    // The copies dropped and the new sign-out written in one transaction: no store reads the database between them. Kept in the database itself, so every tab's store reads it before it writes.
+    forget: () => entries.clear(new Map([[GENERATION, fresh()]])),
+    // Never "": a browser that never signed out has one written the first time a store opens.
+    generation: async () => (entries.claim ? entries.claim(GENERATION, fresh()) : ((await entries.read([GENERATION]))[0] ?? "")),
   };
 }
+
+/** A sign-out nobody else has. */
+const fresh = (): string => `${Date.now().toString(36)}.${Math.random().toString(36).slice(2)}`;
 
 /** The entry that says which sign-out the copies are kept since. */
 const GENERATION = "\u0000generation";

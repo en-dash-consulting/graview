@@ -1861,13 +1861,15 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
   /** The kinds the app keeps in its host: their records are sent again whole on every hello, and are no part of what a page holds. */
   const hostKept = (kind: string): boolean => (store.schema.definitions as readonly { readonly kind: string; readonly host?: string }[]).some((definition) => definition.kind === kind && definition.host !== undefined);
   /** What a copy at each cursor must be, per seat key, while the log stands still: the copy the ops since bring to now, its digest by what the page holds back, and — once one matched — whether those ops do bring it there. */
-  const copiesWeighed = { at: -1, weighed: new Map<string, { readonly before: GraphSnapshot; readonly ops: readonly Operation[]; brings?: boolean; readonly digests: Map<string, string> }>() };
+  const copiesWeighed = { at: "", weighed: new Map<string, { readonly before: GraphSnapshot; readonly ops: readonly Operation[]; brings?: boolean; readonly digests: Map<string, string> }>() };
   const copyHolds = (seat: Principal, since: number, held: string | undefined, back: HeldBack | undefined): boolean => {
     if (held === undefined) return false;
     if (wire.sighted(seat) && readsSightClock(store.policy)) return false;
     if (store.log.length - 1 - since > COPY_REACH) return false;
-    if (copiesWeighed.at !== store.log.length) {
-      copiesWeighed.at = store.log.length;
+    // The log as it stands: its length and the op it ends with, so a log restored to the same length is weighed again.
+    const standing = `${store.log.length}\u0000${store.log.length > store.log.horizon ? (store.log.opsFrom(store.log.length - 1)[0]?.id ?? "") : ""}`;
+    if (copiesWeighed.at !== standing) {
+      copiesWeighed.at = standing;
       copiesWeighed.weighed.clear();
     }
     try {

@@ -49,8 +49,10 @@ export interface IndexedEntries {
   ready(): Promise<void>;
   read(keys: readonly string[]): Promise<(string | null)[]>;
   write(entries: ReadonlyMap<string, string | null>): Promise<void>;
-  /** Drops every entry. */
-  clear(): Promise<void>;
+  /** Drops every entry, and writes `then` in the same transaction: nobody reads the store between the two. */
+  clear(then?: ReadonlyMap<string, string>): Promise<void>;
+  /** The entry under `key`, or `value` written there in the same transaction when there is none. */
+  claim?(key: string, value: string): Promise<string>;
 }
 
 const STORE = "entries";
@@ -112,10 +114,21 @@ export function indexedEntries(factory: IDBFactoryLike, name: string): IndexedEn
         }
         return () => undefined;
       }),
-    clear: () =>
+    clear: (then) =>
       transact("readwrite", (store) => {
         store.clear?.();
+        for (const [key, value] of then ?? []) store.put(value, key);
         return () => undefined;
+      }),
+    claim: (key, value) =>
+      transact("readwrite", (store) => {
+        let found: string | undefined;
+        const request = store.get(key);
+        request.onsuccess = () => {
+          if (typeof request.result === "string") found = request.result;
+          else store.put(value, key);
+        };
+        return () => found ?? value;
       }),
   };
 }
