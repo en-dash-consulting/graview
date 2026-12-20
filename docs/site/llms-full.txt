@@ -609,7 +609,7 @@ graview serve <entry> [--data <dir>] [--port <n>] [--seed <file>] [--sqlite <fil
     HTML at its address and as Markdown with .md, /sitemap.xml,
     /robots.txt and /llms.txt, every one read as a signed-out visitor,
     whatever seat a request names. --site names the address they are
-    said at (https://example.com); the request's own, unsaid.
+    said at (https://example.com); unsaid, the one this server listens on.
 
 ```
 
@@ -666,11 +666,11 @@ Source: https://graview.dev/docs/checks.html
 
 # What `graview check` says
 
-`graview check` reads a Graview app's declaration without a browser and reports what is wrong with it, in words. It can say 158 things, read here out of the checker's own source. An **error** should fail your build. A **warning** is a judgment call. A **note** is a question worth answering once.
+`graview check` reads a Graview app's declaration without a browser and reports what is wrong with it, in words. It can say 159 things, read here out of the checker's own source. An **error** should fail your build. A **warning** is a judgment call. A **note** is a question worth answering once.
 
-## 100 errors
+## 101 errors
 
-`binding-act-taken`, `brand-accent-not-a-hue`, `brand-accent-unknown-kind`, `brand-currency`, `brand-emoji`, `brand-locale`, `brand-logo`, `brand-mark`, `brand-time-zone`, `creates-unknown-kind`, `credential-kind-unknown`, `edge-claim-unknown-kind`, `edge-target-undeclared`, `field-cites`, `field-role-ill-typed`, `field-role-missing-field`, `figure-undrawable`, `figure-unknown-kind`, `fixed-unknown-field`, `form-act-not-granted`, `form-act-on-a-record`, `form-field-unfillable`, `form-field-unknown`, `form-omits-required`, `form-unknown-act`, `form-without-sight`, `glance-unknown-field`, `grant-gives-binding`, `grant-held-in-no-membership`, `grant-own-end-without-link`, `grant-unknown-kind`, `grant-unknown-mutation`, `host-kind-not-system`, `inherited-name`, `intelligence-decision-cannot-call`, `intelligence-reach-unknown`, `intelligence-unknown-mutation`, `invariant-scope-undeclared`, `kit-contrast-below-aa`, `lens-binding-empty`, `lens-binding-empty-path`, `lens-binding-fieldless-owner`, `lens-binding-missing-field`, `lens-binding-not-a-field`, `lens-binding-path-misses`, `lens-binding-undeclared-edge`, `lens-binding-undeclared-kind`, `lens-role-unbound`, `lifecycle-missing-field`, `lifecycle-never-retires`, `linked-personal`, `membership-of-not-one`, `membership-person-misses-people`, `migration-gap`, `migration-not-single-step`, `migration-without-version`, `module-unknown-invariant`, `module-unknown-kind`, `module-unknown-mutation`, `module-unknown-requirement`, `mutation-subject-arg-missing`, `mutation-subject-undeclared`, `mutation-unreachable-by-any-role`, `mutation-untitled`, `node-ref-undeclared`, `page-field-twice`, `page-too-large`, `page-unknown-field`, `pages-list-arrangement`, `people-ambiguous`, `people-unsaid`, `plot-overlap`, `plural-slug-collision`, `proto-name`, `publishing-act-taken`, `publishing-nobody-working`, `publishing-unknown-role`, `repair-unknown-mutation`, `repair-wrong-kind`, `setting-name-taken`, `setting-name-unusable`, `setting-not-a-length`, `setting-not-honorable`, `setting-starts-nowhere`, `setting-without-a-choice`, `sight-credential-not-a-credential`, `sight-held-in-no-membership`, `sight-hides-a-required-field-an-act-needs`, `sight-name-taken`, `sight-names-an-unknown-field`, `sight-seen-by-unknown`, `sight-test-unreadable`, `sight-time-bad-offset`, `sight-unknown-kind`, `sight-via-misses-people`, `sight-via-unknown-edge`, `theme-contrast-below-aa`, `touched-field-taken`, `view-for-undeclared-kind`, `writes-unknown-field`
+`binding-act-taken`, `brand-accent-not-a-hue`, `brand-accent-unknown-kind`, `brand-currency`, `brand-emoji`, `brand-locale`, `brand-logo`, `brand-mark`, `brand-time-zone`, `creates-unknown-kind`, `credential-kind-unknown`, `edge-claim-unknown-kind`, `edge-target-undeclared`, `field-cites`, `field-role-ill-typed`, `field-role-missing-field`, `figure-undrawable`, `figure-unknown-kind`, `findable-shape`, `fixed-unknown-field`, `form-act-not-granted`, `form-act-on-a-record`, `form-field-unfillable`, `form-field-unknown`, `form-omits-required`, `form-unknown-act`, `form-without-sight`, `glance-unknown-field`, `grant-gives-binding`, `grant-held-in-no-membership`, `grant-own-end-without-link`, `grant-unknown-kind`, `grant-unknown-mutation`, `host-kind-not-system`, `inherited-name`, `intelligence-decision-cannot-call`, `intelligence-reach-unknown`, `intelligence-unknown-mutation`, `invariant-scope-undeclared`, `kit-contrast-below-aa`, `lens-binding-empty`, `lens-binding-empty-path`, `lens-binding-fieldless-owner`, `lens-binding-missing-field`, `lens-binding-not-a-field`, `lens-binding-path-misses`, `lens-binding-undeclared-edge`, `lens-binding-undeclared-kind`, `lens-role-unbound`, `lifecycle-missing-field`, `lifecycle-never-retires`, `linked-personal`, `membership-of-not-one`, `membership-person-misses-people`, `migration-gap`, `migration-not-single-step`, `migration-without-version`, `module-unknown-invariant`, `module-unknown-kind`, `module-unknown-mutation`, `module-unknown-requirement`, `mutation-subject-arg-missing`, `mutation-subject-undeclared`, `mutation-unreachable-by-any-role`, `mutation-untitled`, `node-ref-undeclared`, `page-field-twice`, `page-too-large`, `page-unknown-field`, `pages-list-arrangement`, `people-ambiguous`, `people-unsaid`, `plot-overlap`, `plural-slug-collision`, `proto-name`, `publishing-act-taken`, `publishing-nobody-working`, `publishing-unknown-role`, `repair-unknown-mutation`, `repair-wrong-kind`, `setting-name-taken`, `setting-name-unusable`, `setting-not-a-length`, `setting-not-honorable`, `setting-starts-nowhere`, `setting-without-a-choice`, `sight-credential-not-a-credential`, `sight-held-in-no-membership`, `sight-hides-a-required-field-an-act-needs`, `sight-name-taken`, `sight-names-an-unknown-field`, `sight-seen-by-unknown`, `sight-test-unreadable`, `sight-time-bad-offset`, `sight-unknown-kind`, `sight-via-misses-people`, `sight-via-unknown-edge`, `theme-contrast-below-aa`, `touched-field-taken`, `view-for-undeclared-kind`, `writes-unknown-field`
 
 ## 45 warnings
 
@@ -682,7 +682,7 @@ Source: https://graview.dev/docs/checks.html
 
 ---
 
-Every one of the 158 things graview check can tell you, and how loudly.
+Every one of the 159 things graview check can tell you, and how loudly.
 
 The page: https://graview.dev/docs/checks.html · Every Graview docs page, for a model: https://graview.dev/llms.txt
 
@@ -3286,7 +3286,7 @@ New here? [Getting started](https://graview.dev/docs/getting-started.html) is th
 - [Packages (16)](https://graview.dev/docs/packages.html): What each ships and what each exports.
 - [Skills (34)](https://graview.dev/docs/skills.html): What your assistant reads before it writes.
 - [The CLI](https://graview.dev/docs/cli.html): create, check, types, docs, describe, lens, figure, serve, skills.
-- [What check says (158)](https://graview.dev/docs/checks.html): Every finding, and how loudly.
+- [What check says (159)](https://graview.dev/docs/checks.html): Every finding, and how loudly.
 - [Stability](https://graview.dev/docs/stability.html): What a version may change, and what a host can hold it to.
 - [Releases](https://graview.dev/docs/releases.html): What came in each version, and what to know before upgrading.
 - [The garden, grown](https://graview.dev/progression.html): Sixteen live chapters, from one kind to a product.
@@ -8023,11 +8023,11 @@ An app its host serves to people signed out can be found by search engines, answ
 
 1. **What each kind is.** `is` is one of `event`, `place`, `product`, `article`, `person` and `faq`; `fields` names the field that fills each property (`startDate`, `endDate`, `location`, `organizer` for an event; `address`, `geo`, `telephone`, `openingHours` for a place; `price`, `sku`, `brand` for a product; `datePublished`, `author`, `articleBody` for an article; `jobTitle`, `email`, `telephone`, `worksFor` for a person; `answer` for a question), and `name`, `description` and `image` for any. A property left out is guessed — the kind's date, a place field, its first picture, a field named for it — never a phone or an email, which only a declaration fills. A relation fills `location`, `organizer`, `author`, `worksFor` and `brand` with the name of the record it reaches. A kind that says no type is a web page with its name, its describe line and its picture.
 
-1. **What a host serves.** `@graview/pages/found` (no React, Node or a Worker): `answerFound(store, app, path, { site, public?, seat?, files?, pages? })` answers `/robots.txt`, `/sitemap.xml`, `/llms.txt`, a page's Markdown (`/games/game-1.md`, the home's `/index.md`) and, with `pages: true`, a page's plain HTML at its address, as `{ status, type, body, headers }`; undefined for anything else. `foundHead(store, app, address, options)` is a page's head alone — `html` to write after a host's own `<title>`, with `title`, `index` and `jsonLd`. `site` is the absolute address the app is at (`https://example.com/a/lions`); `public` defaults to whether the app's own policy shows the signed-out seat (`SIGNED_OUT`, or the `seat` a host serves visitors as) any record — an app with no policy is not public. `graview serve` answers them all (`--site` names the address), whatever seat a request's headers name.
+1. **What a host serves.** `@graview/pages/found` (no React, Node or a Worker): `answerFound(store, app, path, { site, public?, seat?, files?, pages? })` answers `/robots.txt`, `/sitemap.xml`, `/llms.txt`, a page's Markdown (`/games/game-1.md`, the home's `/index.md`) and, with `pages: true`, a page's plain HTML at its address, as `{ status, type, body, headers }`; undefined for anything else. `foundHead(store, app, address, options)` is a page's head alone — `html` to write after a host's own `<title>`, with `title`, `index` and `jsonLd`. `site` is the absolute address the app is at (`https://example.com/a/lions`); `public` defaults to whether the app's own policy shows the signed-out seat (`SIGNED_OUT`, or the `seat` a host serves visitors as) any record — an app with no policy is not public. `graview serve` answers them all (`--site` names the address; unsaid, the one it listens on), whatever seat a request's headers name. A page a visitor may not open is left to the host.
 
 #### Then find out whether it worked
 
-`graview check` names a kind, place, property or field `findable` names that the app has not got (`findable-kind`, `findable-place`, `findable-property`, `findable-field`), and warns of a question with no answer (`findable-answer`) and a title or description longer than a result shows (`findable-long`). Then fetch the sitemap and open every address in it as a visitor, and grep every output for a value you keep from visitors: it must be in none.
+`graview check` says a malformed `findable` (`findable-shape`; one that reaches a host is read as off), and names a kind, place, property or field it names that the app has not got (`findable-kind`, `findable-place`, `findable-property`, `findable-field`), and warns of a question with no answer (`findable-answer`) and a title or description longer than a result shows (`findable-long`). Then fetch the sitemap and open every address in it as a visitor, and grep every output for a value you keep from visitors: it must be in none.
 
 *From `examples/found.md`.*
 
@@ -11777,7 +11777,7 @@ Source: https://graview.dev/docs/site.html
 
 # This site is a Graview app
 
-graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 625 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
+graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 626 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
 
 ## The site, running
 
@@ -11795,7 +11795,7 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | `package` | An npm package Graview ships, read off its package.json, its README.md and its barrel. | 16 |
 | `entry` | One subpath a package exports, as a product imports it. | 146 |
 | `skill` | An authoring skill an assistant reads before it changes a Graview app, read off its SKILL.md. | 34 |
-| `check` | A thing graview check can say, read out of the checker's source. | 158 |
+| `check` | A thing graview check can say, read out of the checker's source. | 159 |
 | `command` | A graview subcommand, read off the help the CLI prints. | 16 |
 | `concept` | One of the ideas a Graview declaration is made of: not in the repository, the reason it is shaped the way it is. | 9 |
 | `recipe` | The prompt on the front page with a different task, and the declaration and seed an agent made of it, under docs/site/recipes/. | 4 |

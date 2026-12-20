@@ -14,7 +14,7 @@ import type { GraviewApp } from "./app.js";
 import { placesOf } from "./app-places.js";
 import type { AppFindable, FindableKind, FindableType } from "./findable-shape.js";
 import { error, warning, type Finding } from "./document/findings.js";
-import { FindableSpec } from "./document/findable-spec.js";
+import { FindableObjectSpec, FindableSpec } from "./document/findable-spec.js";
 import type { GraviewDocument } from "./document/schema.js";
 import { BOOKKEEPING_DATE, kindDateField } from "./kind-date.js";
 import type { AnySchema } from "./schema/schema.js";
@@ -55,10 +55,22 @@ type Definition = { readonly fields?: unknown; readonly edges?: unknown; readonl
 
 const shapeOf = (definition: Definition): Readonly<Record<string, unknown>> => (definition?.fields as { shape?: Record<string, unknown> } | undefined)?.shape ?? {};
 
-/** The names a property may be filled from: a field, a computed field, a relation. */
+/**
+ * WHAT AN APP SAYS, READ SAFELY: its `findable` where it has the shape the
+ * checker holds it to, `{}` (the defaults) where it says none, and `false`
+ * — off — where it says something malformed, so an app compiled loosely
+ * is told of nothing rather than failing every answer.
+ */
+export function findableOfApp(app: { readonly findable?: unknown }): AppFindable | false {
+  if (app.findable === undefined) return {};
+  return FindableSpec.safeParse(app.findable).success ? (app.findable as AppFindable | false) : false;
+}
+
+/** The names a property may be filled from: a field, a computed field, a place field's point, a relation. */
 export function fillableNames(definition: Definition): { readonly fields: readonly string[]; readonly relations: readonly string[] } {
+  const shape = shapeOf(definition);
   return {
-    fields: [...Object.keys(shapeOf(definition)), ...Object.keys((definition?.computed as Record<string, unknown> | undefined) ?? {})],
+    fields: [...Object.keys(shape), ...Object.keys(shape).filter((name) => typedFieldOf(shape[name]) === "place").map((name) => `${name}Geo`), ...Object.keys((definition?.computed as Record<string, unknown> | undefined) ?? {})],
     relations: Object.keys((definition?.edges as Record<string, unknown> | undefined) ?? {}),
   };
 }
@@ -132,7 +144,7 @@ const quoted = (names: Iterable<string>): string => [...names].map((name) => `"$
 
 /** Every finding about an app's `findable`, in the order it is written. */
 export function findableFindings<S extends AnySchema>(findable: AppFindable | false | undefined, app: GraviewApp<S>): FindableFinding[] {
-  if (!findable) return [];
+  if (!findable || !FindableSpec.safeParse(findable).success) return [];
   const out: FindableFinding[] = [];
   const kinds = app.schema.kinds as readonly string[];
   (findable.hide?.kinds ?? []).forEach((kind, index) => {
@@ -173,7 +185,8 @@ export function findableFindings<S extends AnySchema>(findable: AppFindable | fa
 /** The shape of a document's `findable`, said as the compiler says a document's: nothing, when it is one. */
 export function findableShapeFindings(findable: unknown, at = "findable"): Finding[] {
   if (findable === undefined || findable === false) return [];
-  const parsed = FindableSpec.safeParse(findable);
+  // An object is judged as the object it means to be, so a wrong key is said where it stands rather than as "not false".
+  const parsed = (typeof findable === "object" && findable !== null && !Array.isArray(findable) ? FindableObjectSpec : FindableSpec).safeParse(findable);
   if (parsed.success) return [];
   return parsed.error.issues.map((issue) => {
     const path = [at, ...issue.path.map(String)].join(".");

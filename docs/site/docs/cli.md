@@ -194,7 +194,7 @@ graview serve <entry> [--data <dir>] [--port <n>] [--seed <file>] [--sqlite <fil
     HTML at its address and as Markdown with .md, /sitemap.xml,
     /robots.txt and /llms.txt, every one read as a signed-out visitor,
     whatever seat a request names. --site names the address they are
-    said at (https://example.com); the request's own, unsaid.
+    said at (https://example.com); unsaid, the one this server listens on.
 
 ```
 

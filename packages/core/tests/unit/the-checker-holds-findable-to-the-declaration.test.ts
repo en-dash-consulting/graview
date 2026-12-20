@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createSchema, defineApp, defineNode, z } from "../../src/index.js";
 import { checkApp, compileDocument } from "../../src/check.js";
 import { documentJsonSchema } from "../../src/cli/document-schema.js";
-import { findableFieldsOf } from "../../src/findable.js";
+import { findableFieldsOf, findableOfApp } from "../../src/findable.js";
 
 /**
  * THE CHECKER HOLDS `findable` TO THE DECLARATION (Graview HQ
@@ -44,6 +44,13 @@ describe("the checker on findable", () => {
 
   it("warns of a question with no answer, and a title longer than a result shows", () => {
     expect(codes({ title: "x".repeat(61), kinds: { game: { is: "faq" } } })).toEqual(["findable-answer defineApp(…).findable.kinds.game", "findable-long defineApp(…).findable.title"]);
+  });
+
+  it("says a TypeScript app's malformed findable as its shape, and reads it as off", () => {
+    expect(codes({ kinds: { game: { is: "Event" } } })).toEqual(["findable-shape defineApp(…).findable.kinds.game.is"]);
+    expect(codes({ hide: "game" })).toEqual(["findable-shape defineApp(…).findable.hide"]);
+    expect(findableOfApp({ findable: { kinds: { game: { is: "Event" } } } })).toBe(false);
+    expect(findableOfApp({})).toEqual({});
   });
 
   it("judges a document's at its own paths, its shape first", () => {

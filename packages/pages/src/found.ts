@@ -43,7 +43,7 @@ import {
   type Principal,
   type Store,
 } from "@graview/core";
-import { FINDABLE_TYPES, findableFieldsOf, RELATION_PROPERTIES } from "@graview/core/findable";
+import { FINDABLE_TYPES, findableFieldsOf, findableOfApp, RELATION_PROPERTIES } from "@graview/core/findable";
 import { unfoldedApp } from "@graview/core/rooms";
 import { headHtml, type HeadTag } from "@graview/core/head";
 import { describeNode, readableFields, whoIn } from "@graview/core/words";
@@ -53,8 +53,12 @@ import type { DescribedItem, DescribedPart } from "@graview/core/describe";
 import { readPlace, relationsOf, sightOf } from "./static-read.js";
 import { renderPlace, type StaticFiles, type StaticLook } from "./static.js";
 
-/** The seat a host serves every signed-out visitor as, where it names none of its own: nobody, holding no role. */
-export const SIGNED_OUT: Principal = { kind: "human", id: "anonymous", shared: true };
+/**
+ * The seat a host serves every signed-out visitor as, where it names none of
+ * its own: nobody — no id, so no record is ever its own — holding no role.
+ * The seat `graview serve` reads a request that names none as.
+ */
+export const SIGNED_OUT: Principal = { kind: "human", shared: true };
 
 /** The crawlers that read for AI assistants and model training, by the name each says in robots rules; `findable.ai: false` keeps each out. */
 export const AI_CRAWLERS: readonly string[] = [
@@ -166,7 +170,8 @@ export interface FoundAnswer {
 
 type Node = { readonly id: string; readonly kind: string } & Record<string, unknown>;
 
-const findableOf = (app: GraviewApp<AnySchema>): AppFindable | false => app.findable ?? {};
+/** What the app says, where it has the shape the checker holds it to; a malformed one is off. */
+const findableOf = (app: GraviewApp<AnySchema>): AppFindable | false => findableOfApp(app);
 
 /**
  * WHETHER THE APP'S POLICY SHOWS THE SIGNED-OUT SEAT ANY RECORD: how
@@ -303,14 +308,17 @@ const pathOfSite = (site: string): string => {
 
 /**
  * THE ROBOTS RULES: on, every crawler may read the app and is told where
- * its sitemap is — except, with `ai: false`, each of `AI_CRAWLERS`. Off,
- * or not public, every crawler is kept out. Said for the app's own path,
+ * its sitemap is — except, with `ai: false`, each of `AI_CRAWLERS`. Turned
+ * off, every crawler may still read it, so each page's noindex is seen; not
+ * public, every crawler is kept out. Said for the app's own path,
  * so a host of many apps under one origin puts each app's lines in its one
  * file.
  */
 export function robotsTxt(found: FoundSite): string {
   const under = pathOfSite(found.site);
-  if (!found.on) return `User-agent: *\nDisallow: ${under}\n`;
+  // Not served signed out: nothing to read. Served but turned off: read, so each page's noindex is seen and an address listed before is let go.
+  if (!found.public) return `User-agent: *\nDisallow: ${under}\n`;
+  if (!found.on) return `User-agent: *\nAllow: ${under}\n`;
   const lines = ["User-agent: *", `Allow: ${under}`, ""];
   if (!found.ai) for (const crawler of AI_CRAWLERS) lines.push(`User-agent: ${crawler}`, `Disallow: ${under}`, "");
   lines.push(`Sitemap: ${found.site}/sitemap.xml`);
@@ -372,11 +380,11 @@ function pageAt<S extends AnySchema>(store: Store<S>, app: GraviewApp<S>, found:
 }
 
 /** A record's value for one property, read from what the seat is served: a field's value, or the names of the records a relation reaches. */
-function valueOf(seen: Store<AnySchema>, kept: ReadonlySet<string>, node: Node, field: string, property: string): unknown {
+function valueOf(seen: Store<AnySchema>, shows: (other: { readonly id: string; readonly kind: string }) => boolean, node: Node, field: string, property: string): unknown {
   if (RELATION_PROPERTIES.has(property) && !(field in node)) {
     const names = seen.graph
       .out(node.id, field)
-      .filter((other) => !kept.has(other.kind))
+      .filter(shows)
       .map((other) => labelOf(seen.schema.tryDefinition(other.kind), other as never));
     return names.length === 0 ? undefined : names.length === 1 ? names[0] : names;
   }
@@ -400,6 +408,9 @@ const said = (value: unknown): string | undefined => (typeof value === "string" 
 /** One record's schema.org object, its type's properties filled from the fields the declaration says or the framework guesses. */
 function entityOf(seen: Store<AnySchema>, kept: ReadonlySet<string>, app: GraviewApp<AnySchema>, stored: Node, url: string, options: FoundOptions, locale: string): Record<string, unknown> {
   const definition = seen.schema.tryDefinition(stored.kind);
+  // A relation names only what the seat sees and the app does not hide.
+  const hidden = hiddenOf(app);
+  const shows = (other: { readonly id: string; readonly kind: string }) => !kept.has(other.kind) && !hidden.kinds.has(other.kind) && !hidden.records.has(other.id);
   // Its computed fields too, worked out over what the seat is served.
   const node = ((definition as { computed?: object } | undefined)?.computed ? withComputed(seen.schema, seen.graph as never, stored as never) : stored) as Node;
   const findable = findableOf(app);
@@ -407,14 +418,14 @@ function entityOf(seen: Store<AnySchema>, kept: ReadonlySet<string>, app: Gravie
   const type = kindSays?.is;
   const fields = findableFieldsOf(definition as never, kindSays);
   const title = labelOf(definition, node as never);
-  const name = said(fields["name"] !== undefined ? valueOf(seen, kept, node, fields["name"], "name") : undefined) ?? title;
+  const name = said(fields["name"] !== undefined ? valueOf(seen, shows, node, fields["name"], "name") : undefined) ?? title;
   const out: Record<string, unknown> = { "@type": type ? FINDABLE_TYPES[type] : "WebPage", name, url };
-  const description = said(fields["description"] !== undefined ? valueOf(seen, kept, node, fields["description"], "description") : undefined) ?? recordLine(seen, node, title, locale);
+  const description = said(fields["description"] !== undefined ? valueOf(seen, shows, node, fields["description"], "description") : undefined) ?? recordLine(seen, node, title, locale);
   if (description) out["description"] = oneLine(description, 500);
   if (type === "article") out["headline"] = oneLine(name, 110);
   for (const [property, field] of Object.entries(fields)) {
     if (property === "name" || property === "description") continue;
-    const value = valueOf(seen, kept, node, field, property);
+    const value = valueOf(seen, shows, node, field, property);
     if (value === undefined || value === null || value === "") continue;
     const one = Array.isArray(value) && property !== "image" ? said(value[0]) : said(value);
     switch (property) {
@@ -442,7 +453,8 @@ function entityOf(seen: Store<AnySchema>, kept: ReadonlySet<string>, app: Gravie
         break;
       }
       case "price": {
-        const amount = typeof value === "number" ? value : typeof value === "string" ? Number(value.replace(/[^0-9.-]/g, "")) : (value as { amount?: unknown }).amount;
+        // A number, or text that is one and nothing else ("12.50"); "Call us" and "12,50" fill nothing.
+        const amount = typeof value === "number" ? value : typeof value === "string" && /^\s*-?\d+(\.\d+)?\s*$/.test(value) ? Number(value) : (value as { amount?: unknown }).amount;
         const currency = (value as { currency?: unknown }).currency ?? app.brand?.currency;
         if (typeof amount === "number" && Number.isFinite(amount)) out["offers"] = { "@type": "Offer", price: amount, ...(typeof currency === "string" ? { priceCurrency: currency } : {}), url };
         break;
@@ -474,7 +486,8 @@ function jsonLdOf<S extends AnySchema>(page: ReturnType<typeof pageAt<S>>, app: 
   }
   if (page.canonicalPath === "/") return [{ ...context, "@type": "WebSite", name: found.title, ...(found.description ? { description: found.description } : {}), url: `${found.site}/` }];
   const kind = description.place.kind;
-  const listed = kind === null ? [] : found.entries.filter((entry) => !entry.place && entry.kind === kind).slice(0, MOST_LISTED);
+  const all = kind === null ? [] : found.entries.filter((entry) => !entry.place && entry.kind === kind);
+  const listed = all.slice(0, MOST_LISTED);
   const findable = findableOf(declared);
   if (kind !== null && findable && findable.kinds?.[kind]?.is === "faq") {
     const questions = listed.map((entry) => entityOf(seen, read.kept, declared, seen.graph.getNode(entry.id!) as Node, urlOf(found.site, entry.address), options, read.locale));
@@ -487,7 +500,7 @@ function jsonLdOf<S extends AnySchema>(page: ReturnType<typeof pageAt<S>>, app: 
       name: description.place.title,
       ...(page.entry?.description ? { description: page.entry.description } : {}),
       url,
-      ...(listed.length > 0 ? { mainEntity: { "@type": "ItemList", numberOfItems: listed.length, itemListElement: listed.map((entry, index) => ({ "@type": "ListItem", position: index + 1, url: urlOf(found.site, entry.address), name: entry.title })) } } : {}),
+      ...(listed.length > 0 ? { mainEntity: { "@type": "ItemList", numberOfItems: all.length, itemListElement: listed.map((entry, index) => ({ "@type": "ListItem", position: index + 1, url: urlOf(found.site, entry.address), name: entry.title })) } } : {}),
     },
   ];
 }
@@ -552,7 +565,7 @@ export function foundHtml<S extends AnySchema>(store: Store<S>, app: GraviewApp<
 }
 
 /** Parts as Markdown: headings, lines, facts as a list, lists of records linked to their pages. */
-function partsMarkdown(parts: readonly DescribedPart[], depth: number, link: (item: DescribedItem) => string, out: string[]): void {
+function partsMarkdown(parts: readonly DescribedPart[], depth: number, link: (item: DescribedItem) => string | undefined, out: string[]): void {
   for (const part of parts) {
     switch (part.t) {
       case "heading":
@@ -573,6 +586,8 @@ function partsMarkdown(parts: readonly DescribedPart[], depth: number, link: (it
         for (const group of part.groups) {
           if (group.heading) out.push("", `${"#".repeat(Math.min(6, depth + 2))} ${md(group.heading)}`, "");
           for (const item of group.items) {
+            // A record the app hides is not told of.
+            if (link(item) === undefined) continue;
             const glance = item.parts.flatMap((one) => (one.t === "field" || one.t === "progress" ? [`${one.label}: ${one.text}`] : one.t === "text" || one.t === "badge" ? [one.text] : []));
             out.push(`- [${md(item.title)}](${link(item)})${glance.length > 0 ? ` — ${md(glance.join(" · "))}` : ""}`);
           }
@@ -598,10 +613,13 @@ function partsMarkdown(parts: readonly DescribedPart[], depth: number, link: (it
 export function foundMarkdown<S extends AnySchema>(store: Store<S>, app: GraviewApp<S>, address: string, options: FoundOptions, found: FoundSite = foundSite(store, app, options)): { readonly markdown: string; readonly found: boolean } {
   return sayingIn({ readerTimeZone: options.timeZone, appTimeZone: options.look?.brand?.timeZone ?? app.brand?.timeZone }, () => {
     const page = pageAt(store, app, found, address, options);
-    if (!page.there || !page.description) return { markdown: "# Nothing lives at this address.\n", found: false };
+    // A page the app hides, or one it does not list (a record set aside), is told of no more than one that is not there.
+    if (!page.there || !page.description || !page.entry) return { markdown: "# Nothing lives at this address.\n", found: false };
     const { read, description } = page;
     const seen = read.seen;
-    const link = (item: DescribedItem) => urlOf(found.site, recordPath(seen.schema, item.kind, item.id));
+    const hidden = hiddenOf(app as unknown as GraviewApp<AnySchema>);
+    const told = (kind: string, id: string) => !hidden.kinds.has(kind) && !hidden.records.has(id);
+    const link = (item: DescribedItem) => (told(item.kind, item.id) ? urlOf(found.site, recordPath(seen.schema, item.kind, item.id)) : undefined);
     const out: string[] = [];
     const title = page.canonicalPath === "/" ? found.title : description.place.title;
     out.push(`# ${md(title)}`, "");
@@ -611,8 +629,10 @@ export function foundMarkdown<S extends AnySchema>(store: Store<S>, app: Graview
     partsMarkdown(parts, 1, link, out);
     if (description.drawnBy === "record") {
       for (const group of relationsOf(seen, description.place.slug, read.kept)) {
+        const targets = group.targets.filter((one) => told(one.kind, one.id));
+        if (targets.length === 0) continue;
         out.push("", `## ${md(group.heading)}`, "");
-        for (const target of group.targets) out.push(`- [${md(target.label)}](${urlOf(found.site, recordPath(seen.schema, target.kind, target.id))})`);
+        for (const target of targets) out.push(`- [${md(target.label)}](${urlOf(found.site, recordPath(seen.schema, target.kind, target.id))})`);
       }
     }
     if (description.facts && description.facts.length > 0) {
@@ -633,14 +653,19 @@ const answer = (status: number, type: string, body: string, headers: Record<stri
  * ANSWER ONE REQUEST, at a path under the app's base: `/robots.txt`,
  * `/sitemap.xml`, `/llms.txt`, a page's Markdown (`/tasks/task-1.md`, the
  * home's `/index.md`), and — with `pages` — a page's plain HTML at its own
- * address. Undefined for a path that is none of these, and for every one
- * of them but the robots rules when the app is not public: a host answers
- * those as it always did.
+ * address. Undefined for a path that is none of these, for a page a
+ * signed-out visitor may not open, and for every one but the robots rules
+ * when the app is not public: a host answers those as it always did.
+ * `path` is the path as it arrived, still percent-encoded.
  *
  * Every answer is read as the signed-out seat, whoever asked: a host never
  * hands this the asking seat.
  */
 export function answerFound<S extends AnySchema>(store: Store<S>, app: GraviewApp<S>, path: string, options: FoundOptions & { readonly pages?: boolean }): FoundAnswer | undefined {
+  // The route first: a path that is none of these is not read at all.
+  const markdown = path.endsWith(".md");
+  const route = path === "/robots.txt" || path === "/sitemap.xml" || path === "/llms.txt" || markdown;
+  if (!route && (!options.pages || path.startsWith("/graview/") || path.startsWith("/api/"))) return undefined;
   const found = siteOf(store, app, options, path === "/llms.txt");
   const noindex = { "x-robots-tag": "noindex" };
   if (path === "/robots.txt") return answer(200, TEXT, robotsTxt(found));
@@ -653,13 +678,13 @@ export function answerFound<S extends AnySchema>(store: Store<S>, app: GraviewAp
     const body = llmsTxt(found, app);
     return body === undefined ? answer(404, TEXT, "Nothing here for AI assistants: this app is not offered to them.\n", noindex) : answer(200, "text/markdown; charset=utf-8", body, { "x-robots-tag": "noindex" });
   }
-  if (path.endsWith(".md")) {
+  if (markdown) {
     if (!found.ai) return answer(404, TEXT, "Nothing here for AI assistants: this app is not offered to them.\n", noindex);
     const address = path === "/index.md" ? "/" : path.slice(0, -3);
     const page = foundMarkdown(store, app, address, options, found);
     return answer(page.found ? 200 : 404, "text/markdown; charset=utf-8", page.markdown, { "x-robots-tag": "noindex" });
   }
-  if (!options.pages || path.startsWith("/graview/") || /\.[a-z0-9]{1,8}$/i.test(path)) return undefined;
+  // A page a signed-out visitor may not open is the host's to answer, as it answers any address it does not know.
   const page = foundHtml(store, app, path, options, found);
-  return answer(page.found ? 200 : 404, "text/html; charset=utf-8", page.html, page.index ? {} : noindex);
+  return page.found ? answer(200, "text/html; charset=utf-8", page.html, page.index ? {} : noindex) : undefined;
 }

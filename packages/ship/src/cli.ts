@@ -90,7 +90,7 @@ export const SERVE_USAGE = `  graview serve <entry> [--data <dir>] [--port <n>] 
       HTML at its address and as Markdown with .md, /sitemap.xml,
       /robots.txt and /llms.txt, every one read as a signed-out visitor,
       whatever seat a request names. --site names the address they are
-      said at (https://example.com); the request's own, unsaid.
+      said at (https://example.com); unsaid, the one this server listens on.
 
   graview sync-seed <entry> --seed <file> [--data <dir> | --sqlite <file>]
                             [--apply] [--prune] [--json]
@@ -386,18 +386,19 @@ export type FoundAnswerer = (
  * with the address the outputs are said at. The seat the request names is
  * never handed on: every answer is read as the signed-out visitor.
  */
-export function foundAnswer(found: FoundAnswerer, app: GraviewApp, storeOf: () => Store<AnySchema>, site: string | undefined): (request: Request) => Response | undefined {
+export function foundAnswer(found: FoundAnswerer, app: GraviewApp, storeOf: () => Store<AnySchema>, siteOf: () => string): (request: Request) => Response | undefined {
   return (request) => {
     if (request.method !== "GET" && request.method !== "HEAD") return undefined;
-    const url = new URL(request.url);
-    if (url.pathname.startsWith("/graview/") || url.pathname.startsWith("/api/")) return undefined;
-    let path: string;
+    const path = new URL(request.url).pathname;
+    // Judged decoded, so no spelling of `/graview/` passes for another; handed on as it arrived, for the page to decode once.
+    let decoded: string;
     try {
-      path = decodeURIComponent(url.pathname);
+      decoded = decodeURIComponent(path);
     } catch {
       return undefined;
     }
-    const said = found(storeOf(), app, path, { site: (site ?? url.origin).replace(/\/+$/, ""), pages: true });
+    if (decoded.startsWith("/graview/") || decoded.startsWith("/api/")) return undefined;
+    const said = found(storeOf(), app, path, { site: siteOf().replace(/\/+$/, ""), pages: true });
     if (!said) return undefined;
     return new Response(request.method === "HEAD" ? null : said.body, { status: said.status, headers: { "content-type": said.type, ...said.headers } });
   };
@@ -424,6 +425,12 @@ export async function serve(argv: readonly string[], given: ServeWith = {}): Pro
   }
   const backend = await backendFrom(argv);
   if (argv.includes("--dry-run")) return dryRun(app, backend, argv.includes("--json"));
+  // The address search and AI are told the app is at: --site, else where this server listens.
+  const site = flag(argv, "--site");
+  if (site !== undefined && !/^https?:\/\/[^/?#\s]+(\/[^?#\s]*)?$/.test(site)) {
+    process.stderr.write(`graview serve: --site ${site} is not an address search can link to: say it as https://example.com, or with the path the app is under.\n`);
+    return 2;
+  }
   const hold = holdBackend(backend, "serve", "Serving it a second time");
   if (!hold) return 1;
   const key = trust.keyed ? serveKey() : undefined;
@@ -435,7 +442,8 @@ export async function serve(argv: readonly string[], given: ServeWith = {}): Pro
   // Search and AI, read from the store as it stands when asked (Graview HQ feature:f-app-found-by-search-and-ai).
   let storeNow: (() => Store<AnySchema>) | undefined;
   const homeScreen = homeScreenAnswer(app.brand, { name: app.name }).answer;
-  const findable = given.found ? foundAnswer(given.found, app, () => storeNow!(), flag(argv, "--site")) : undefined;
+  let listening = "";
+  const findable = given.found ? foundAnswer(given.found, app, () => storeNow!(), () => site ?? listening) : undefined;
   const served = await serveStore({
     app: app as never,
     adapter: backend.adapter,
@@ -474,6 +482,7 @@ export async function serve(argv: readonly string[], given: ServeWith = {}): Pro
     },
   });
   storeNow = () => served.store as unknown as Store<AnySchema>;
+  listening = served.url;
   hold.serving(served.url);
   /*
    * The local hub (FR-242): told where this app answers, so it reads the store through this server and never takes its hold.

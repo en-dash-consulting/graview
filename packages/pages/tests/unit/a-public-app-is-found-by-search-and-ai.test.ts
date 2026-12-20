@@ -121,7 +121,8 @@ describe("a public app, found by search and AI", () => {
     expect(page.headers["x-robots-tag"]).toBe("noindex");
     expect(answerFound(store, app, "/sitemap.xml", options)!.status).toBe(404);
     expect(answerFound(store, app, "/llms.txt", options)!.status).toBe(404);
-    expect(answerFound(store, app, "/robots.txt", options)!.body).toBe("User-agent: *\nDisallow: /a/lions/\n");
+    // Read, so each page's noindex is seen and an address listed before is let go; no sitemap named.
+    expect(answerFound(store, app, "/robots.txt", options)!.body).toBe("User-agent: *\nAllow: /a/lions/\n");
   });
 
   it("tells nothing of an app it is not served signed out, and answers none of its pages", () => {
@@ -155,6 +156,9 @@ describe("a public app, found by search and AI", () => {
     expect(locs(sitemapXml(found)!).map(path)).toEqual(["/games", "/games/game:opener"]);
     for (const address of ["/", "/questions", "/questions/question%3Aboots", "/games/game%3Aderby"]) expect(foundHead(store, app, address, options, found)).toMatchObject({ found: true, index: false, jsonLd: [] });
     expect(llmsTxt(found, app)).not.toMatch(/boots|derby/i);
+    // Nor told an assistant: its Markdown is not there, and the list's Markdown names it nowhere.
+    expect(answerFound(store, app, "/games/game:derby.md", options)!.status).toBe(404);
+    expect(answerFound(store, app, "/games.md", options)!.body).not.toMatch(/derby/i);
   });
 
   it("gives an assistant llms.txt and each page as Markdown, linked absolutely", () => {
@@ -190,10 +194,30 @@ describe("a public app, found by search and AI", () => {
   });
 
   it("reads as the seat the host serves signed-out visitors as, never the asker's", () => {
-    expect(SIGNED_OUT).toEqual({ kind: "human", id: "anonymous", shared: true });
+    expect(SIGNED_OUT).toEqual({ kind: "human", shared: true });
     // A host whose signed-out seat holds a role reads with it: that role's sights, no more.
     const reader: Principal = { ...SIGNED_OUT, roles: ["coach"] };
     expect(foundSite(clubStore(), clubApp(), { ...options, seat: reader }).entries.some((entry) => entry.kind === "player")).toBe(true);
     expect(foundSite(clubStore(), clubApp(), options).entries.some((entry) => entry.kind === "player")).toBe(false);
+  });
+
+  it("never reads a record as the signed-out seat's own because of its id", () => {
+    const player = defineNode("player", { fields: z.object({ name: z.string() }), label: (node) => node.name, plural: "Players" });
+    const note = defineNode("note", { fields: z.object({ text: z.string() }), label: (node) => node.text, plural: "Notes" });
+    const schema = createSchema([player, note]);
+    const app = defineApp({ name: "club", schema, policy: { roles: ["coach"], grants: [{ roles: ["coach"], mutations: "*" }], sees: [{ roles: "*", kinds: ["note"] }, { roles: "*", kinds: ["player"], own: true }, { roles: ["coach"], kinds: ["player"] }] } });
+    const store = new Store<AnySchema>({ schema: schema as unknown as AnySchema, policy: app.policy!, snapshot: { nodes: [{ id: "anonymous", kind: "player", name: SECRETS[1]! }, { id: "note:1", kind: "note", text: "Kickoff at ten" }], edges: [] } });
+    for (const output of everyOutput(store, app as unknown as ReturnType<typeof clubApp>)) expect(output).not.toContain(SECRETS[1]);
+  });
+
+  it("offers a price only where the field holds a number", () => {
+    const item = defineNode("item", { fields: z.object({ name: z.string(), price: z.string() }), label: (node) => node.name, plural: "Items" });
+    const schema = createSchema([item]);
+    const app = defineApp({ name: "shop", schema, policy: { roles: ["owner"], grants: [{ roles: ["owner"], mutations: "*" }], sees: [{ roles: "*", kinds: ["item"] }] }, findable: { kinds: { item: { is: "product" } } } });
+    const store = new Store<AnySchema>({ schema: schema as unknown as AnySchema, policy: app.policy!, snapshot: { nodes: [{ id: "a", kind: "item", name: "Boots", price: "12.50" }, { id: "b", kind: "item", name: "Kit", price: "Call us" }, { id: "c", kind: "item", name: "Socks", price: "12,50" }], edges: [] } });
+    const offer = (id: string) => foundHead(store, app, `/items/${id}`, options).jsonLd[0]!["offers"];
+    expect(offer("a")).toMatchObject({ "@type": "Offer", price: 12.5 });
+    expect(offer("b")).toBeUndefined();
+    expect(offer("c")).toBeUndefined();
   });
 });

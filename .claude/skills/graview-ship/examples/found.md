@@ -55,12 +55,14 @@ visitor may not see is in none of it. Serving the app is `graview-ship` and
    the app's own policy shows the signed-out seat (`SIGNED_OUT`, or the
    `seat` a host serves visitors as) any record — an app with no policy is
    not public. `graview serve` answers them all (`--site` names the
-   address), whatever seat a request's headers name.
+   address; unsaid, the one it listens on), whatever seat a request's
+   headers name. A page a visitor may not open is left to the host.
 
 ## Then find out whether it worked
 
-`graview check` names a kind, place, property or field `findable` names
-that the app has not got (`findable-kind`, `findable-place`,
+`graview check` says a malformed `findable` (`findable-shape`; one that
+reaches a host is read as off), and names a kind, place, property or field
+it names that the app has not got (`findable-kind`, `findable-place`,
 `findable-property`, `findable-field`), and warns of a question with no
 answer (`findable-answer`) and a title or description longer than a
 result shows (`findable-long`). Then fetch the sitemap and open every
