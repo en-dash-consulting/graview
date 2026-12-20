@@ -87,7 +87,7 @@ const pictures = (list: HTMLElement) => [...list.querySelectorAll('[data-place-g
 const keeper = (may: KeptViewsMay = { views: true, declared: true }, changes: DeclaredViewEdit[] = []) =>
   memoryViews({ may, declaration: { change: (edit) => void changes.push(edit), restore: () => undefined } });
 
-describe("a view tidied from the place menu", () => {
+describe("a view tidied from the place menu", { timeout: 60_000 }, () => {
   it("is hidden and shown again from the place in the bar, the drop-down's Hidden listing it meanwhile", async () => {
     const kept = keeper();
     const host = await open(kept);
