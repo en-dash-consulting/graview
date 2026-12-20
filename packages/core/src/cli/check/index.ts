@@ -26,6 +26,7 @@ export * from "./publishing.js";
 export * from "./tidying.js";
 export * from "./jobs.js";
 export * from "./devices.js";
+export * from "./findable.js";
 export * from "./workflows.js";
 export * from "./rooms.js";
 export * from "./aliases.js";

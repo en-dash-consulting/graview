@@ -6,7 +6,7 @@
 pnpm add @graview/pages
 ```
 
-Entry points: `@graview/pages`, `@graview/pages/static`, `@graview/pages/device`, `@graview/pages/visitor-form`, `@graview/pages/splash`
+Entry points: `@graview/pages`, `@graview/pages/static`, `@graview/pages/device`, `@graview/pages/found`, `@graview/pages/visitor-form`, `@graview/pages/splash`
 
 ## What it is
 

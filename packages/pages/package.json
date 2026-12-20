@@ -17,6 +17,10 @@
       "types": "./dist/device.d.ts",
       "default": "./dist/device.js"
     },
+    "./found": {
+      "types": "./dist/found.d.ts",
+      "default": "./dist/found.js"
+    },
     "./visitor-form": {
       "types": "./dist/visitor-form.d.ts",
       "default": "./dist/visitor-form.js"

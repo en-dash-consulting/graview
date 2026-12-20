@@ -569,6 +569,7 @@ export type { AppPurpose, JobDeclaration, JobSort } from "./job-shape.js";
 export { jobPath, jobsOffered, listAnswersJob, placeAnsweringJob } from "./job-places.js";
 export type { OfferedJob } from "./job-places.js";
 export type { AppDevices, DeviceScreen } from "./device-shape.js";
+export type { AppFindable, FindableHide, FindableKind, FindableType } from "./findable-shape.js";
 // Graview HQ feature:f-chat-rooms: the shape of a room and a message; reading them is `@graview/core/rooms`.
 export type { AppRooms, Intent, MessageRecord, RequestAction, RequestActionResult, RequestAsked, RequestStatus, RoomDeclaration } from "./rooms/shape.js";
 // The one switch a host turns talk on with (Graview HQ feature:f-talk-to-the-app): its shape here, the rooms and the reading on `@graview/core/rooms`.

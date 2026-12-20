@@ -222,6 +222,8 @@ export function toDocument<S extends AnySchema>(folded: GraviewApp<S>): ToDocume
     ...(app.purpose ? { purpose: { ...structuredClone(app.purpose), ...(app.purpose.jobs ? { jobs: app.purpose.jobs.map((job) => (job.act !== undefined && unwritten.has(job.act) ? (({ act: _act, ...rest }) => structuredClone(rest))(job) : structuredClone(job))) } : {}) } as GraviewDocument["purpose"] } : {}),
     // The screens a device offers are data (Roadmap f-device-nav-bar).
     ...(app.devices ? { devices: structuredClone(app.devices) as GraviewDocument["devices"] } : {}),
+    // How it is found by search and AI is data (Graview HQ feature:f-app-found-by-search-and-ai).
+    ...(app.findable !== undefined ? { findable: structuredClone(app.findable) as GraviewDocument["findable"] } : {}),
     ...(app.rooms ? { rooms: structuredClone(app.rooms) as GraviewDocument["rooms"] } : {}),
     // View specs are already data: they are the document's views (FR-03).
     // …and the app's views are the list they are said in (format 2): a view offers "Export CSV" unless it says not to, so `export: true` is not written.

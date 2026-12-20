@@ -1067,6 +1067,8 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
     ...(document.purpose ? { purpose: document.purpose } : {}),
     // The screens a device offers (Roadmap f-device-nav-bar): data the e-ink render draws as its strip.
     ...(document.devices ? { devices: document.devices } : {}),
+    // How it is found by search and AI (Graview HQ feature:f-app-found-by-search-and-ai): data a host's outputs read.
+    ...(document.findable !== undefined ? { findable: document.findable } : {}),
     // Where its people talk (Graview HQ feature:f-chat-rooms): folded in below, with the message kind and its acts.
     ...(document.rooms ? { rooms: document.rooms } : {}),
     // The document's views are the declaration's view specs (FR-03): data the framework draws.

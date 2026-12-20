@@ -86,7 +86,13 @@ export async function main(given: readonly string[]): Promise<number> {
     const { serve } = await import("@graview/ship/cli");
     const universe = await universeAnswerer();
     const refusal = await linkRefusalFor();
-    return serve(rest, { ...(await frameViews()), ...(universe ? { universe } : {}), ...(refusal ? { linkRefusalFor: refusal } : {}) });
+    // What search and AI are answered rides beside the page too (`@graview/pages/found`, bundled with core left out), so the tool depends on no face to write it.
+    // Built by `pnpm build`'s last step: without it, serve answers what it always did, and nothing for search.
+    const answerFound = await import(new URL("./found/found.js", import.meta.url).href).then(
+      (module: { answerFound?: NonNullable<Parameters<typeof serve>[1]>["found"] }) => module.answerFound,
+      () => undefined,
+    );
+    return serve(rest, { ...(await frameViews()), ...(universe ? { universe } : {}), ...(refusal ? { linkRefusalFor: refusal } : {}), ...(answerFound ? { found: answerFound } : {}) });
   }
   if (command === "preview" || command === "shots") {
     // The page they serve is built into this package (`dist/preview/`, by scripts/build-preview-page.mjs): it is the tool's to carry, not a product's dependency's.
