@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-20T00:06:26.449Z",
+  "at": "2026-12-20T00:40:36.728Z",
   "engine": "chromium",
   "checks": {
     "twoSeatsSeeEachOtherLive": {
@@ -50,7 +50,7 @@
     "unreadCounts": {
       "bell": "Inbox — 1 needs you: 1 rule broken",
       "listed": [
-        "1 new in Household, unreadSam: Bins go out tonight.Dec 19, 7:06 PM"
+        "2 new in Household, unreadSam: And the recycling.Dec 20, 12:40 AM"
       ],
       "afterReading": [],
       "ok": true
@@ -58,7 +58,7 @@
     "aMentionReachesTheirNotices": {
       "bell": "Inbox — 2 need you: 1 rule broken",
       "listed": [
-        "Sam mentioned you in Household, unreadSam: @Nora can you take the van back on Monday?Dec 19, 7:06 PM"
+        "Sam mentioned you in Household, unreadSam: @Nora can you take the van back on Monday?Dec 20, 12:40 AM"
       ],
       "shownAsMention": [
         "@Nora:user-nora"
@@ -86,7 +86,7 @@
           "badgeIs": "agent"
         }
       ],
-      "pointsAt": "_r_1a_-0",
+      "pointsAt": "_r_13_-0",
       "written": "Ask @Planner ",
       "closed": true,
       "kept": {
@@ -124,14 +124,14 @@
         {
           "key": "household",
           "unread": "1",
-          "at": "2026-12-20T00:06:44.846Z",
-          "text": "SHouseholdSam: @Nora can you take the van back on Monday?7:06 PM1 new · you"
+          "at": "2026-12-20T00:40:58.896Z",
+          "text": "SHouseholdSam: @Nora can you take the van back on Monday?12:40 AM1 new · you"
         },
         {
           "key": "task-talk@t-book",
           "unread": null,
-          "at": "2026-12-20T00:06:38.287Z",
-          "text": "NBook the vanComments · You: Then Saturday it is.7:06 PM"
+          "at": "2026-12-20T00:40:50.810Z",
+          "text": "NBook the vanComments · You: Then Saturday it is.12:40 AM"
         }
       ],
       "newestFirst": true,
@@ -143,14 +143,14 @@
         "count": "3",
         "label": "3 messages about Book the van: read them",
         "box": {
-          "x": 221.125,
-          "y": 425.6875,
-          "width": 34.484375,
+          "x": 220.875,
+          "y": 425.09375,
+          "width": 34,
           "height": 24,
-          "top": 425.6875,
-          "right": 255.609375,
-          "bottom": 449.6875,
-          "left": 221.125
+          "top": 425.09375,
+          "right": 254.875,
+          "bottom": 449.09375,
+          "left": 220.875
         }
       },
       "onItsBuilding": true,
@@ -360,9 +360,9 @@
     },
     "theMessageMenuIsQuietUntilAsked": {
       "quietly": {
-        "id": "message:household-88ec62f03c",
+        "id": "message:household-70576805ee",
         "tools": "0",
-        "says": "7:07 PM\n\nI'll take them.",
+        "says": "12:41 AM\n\nI'll take them.",
         "menus": 0,
         "wordsOnButtons": 0
       },
@@ -565,7 +565,7 @@
         ],
         "version": "0.3.9",
         "friction": [],
-        "at": "2026-12-20T00:07:26.045Z"
+        "at": "2026-12-20T00:41:46.355Z"
       },
       "reply": true,
       "panel": {
@@ -603,7 +603,7 @@
         ],
         "version": "0.3.9",
         "friction": [],
-        "at": "2026-12-20T00:07:29.831Z"
+        "at": "2026-12-20T00:41:50.118Z"
       },
       "reply": true,
       "panel": {
@@ -850,7 +850,7 @@
         "count": 43,
         "between": 9,
         "sameElement": true,
-        "first": 0.993575,
+        "first": 1,
         "last": 0.12
       },
       "after": {
@@ -972,10 +972,10 @@
         "scrollers": [],
         "pageScroll": 1641,
         "inside": 0,
-        "thread": 1922,
+        "thread": 2143,
         "log": {
-          "height": 1770,
-          "scrollHeight": 1770
+          "height": 1991,
+          "scrollHeight": 1991
         },
         "window": 900
       },
@@ -1001,7 +1001,7 @@
       "opened": true,
       "inTheFold": {
         "expanded": "true",
-        "resolvedSays": "Resolved by you · 7:08 PM"
+        "resolvedSays": "Resolved by you · 12:42 AM"
       },
       "reopened": true,
       "afterReopen": {
@@ -1048,7 +1048,7 @@
       ],
       "written": "@Nora Park ",
       "heard": [
-        "Sam mentioned you in Everyone, unreadSam: @Nora Park the gate is fixedDec 19, 7:08 PM"
+        "Sam mentioned you in Everyone, unreadSam: @Nora Park the gate is fixedDec 20, 12:43 AM"
       ],
       "ok": true
     },
@@ -1063,6 +1063,20 @@
         "after": 0,
         "sent": true
       },
+      "ok": true
+    },
+    "askingTheAiSaysNobodyNamedIsTold": {
+      "toPeople": {
+        "seen": [],
+        "heard": ""
+      },
+      "toAi": {
+        "seen": [
+          "You are asking the AI, so nobody you name is told."
+        ],
+        "heard": "You are asking the AI, so nobody you name is told."
+      },
+      "marked": "@Nora Park",
       "ok": true
     },
     "theAtButtonOpensTheListByMouseTouchAndKeyboard": {
@@ -1250,28 +1264,28 @@
   "pageErrors": [],
   "passed": true,
   "timing": {
-    "wall": 173,
-    "cpu": 118.5,
+    "wall": 164,
+    "cpu": 43.9,
     "serverStartup": 0,
     "servers": [
       {
         "name": "todo",
-        "port": 5703,
-        "ms": 143,
+        "port": 5193,
+        "ms": 51,
         "borrowed": true
       },
       {
         "name": "gauntlet",
-        "port": 5701,
-        "ms": 142,
+        "port": 5191,
+        "ms": 34,
         "borrowed": true
       }
     ],
-    "beforeFirstBrowser": 596,
+    "beforeFirstBrowser": 1075,
     "browsers": 1,
-    "browserLaunch": 110,
-    "fixedWaits": 84550,
-    "fixedWaitCount": 142,
+    "browserLaunch": 155,
+    "fixedWaits": 74950,
+    "fixedWaitCount": 118,
     "fixedWaitSites": [
       {
         "at": "verify-rooms.mjs:227",
@@ -1284,11 +1298,6 @@
         "count": 12
       },
       {
-        "at": "verify-rooms.mjs:1635",
-        "ms": 9600,
-        "count": 24
-      },
-      {
         "at": "verify-rooms.mjs:1236",
         "ms": 4200,
         "count": 6
@@ -1299,7 +1308,7 @@
         "count": 2
       },
       {
-        "at": "verify-rooms.mjs:1599",
+        "at": "verify-rooms.mjs:1624",
         "ms": 1600,
         "count": 8
       },
@@ -1330,6 +1339,11 @@
       },
       {
         "at": "verify-rooms.mjs:1002",
+        "ms": 1200,
+        "count": 1
+      },
+      {
+        "at": "verify-rooms.mjs:1154",
         "ms": 1200,
         "count": 1
       }
