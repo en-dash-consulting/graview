@@ -79,6 +79,8 @@ export interface PressReader {
   press(event: Event, element: Element, root: Element): Press | undefined;
   /** What a press on `bound` (an element with `data-act`) would carry now: its record and the fields in its scope (FR-191: a field saved as it is typed). */
   collect(bound: Element, root: Element): Press | undefined;
+  /** The fields in the scope of a press on `bound`, each with whose its value is. */
+  fields(bound: Element, root: Element): readonly PressedField[];
   /** The host drew a slider over another range, which may have moved it: it stands again where the viewer last left it, or at its middle. What the view wrote there stays the view's. */
   settle(field: HTMLInputElement): void;
   /** The host filled a field from a record the view was shown (FR-150): the viewer's to edit, and to send only back where it came from. */
@@ -129,6 +131,9 @@ export function createPressReader(trusted: (event: Event) => boolean = (event) =
     collect(bound, root) {
       if (!bound.hasAttribute("data-act") || !root.contains(bound)) return undefined;
       const record = bound.closest("[data-record]");
+      return { as: bound.getAttribute("data-act") ?? "", ...(record && root.contains(record) ? { record: record.getAttribute("data-record")! } : {}), fields: reader.fields(bound, root) };
+    },
+    fields(bound, root) {
       const scope = bound.closest("fieldset, [role='group']") ?? root;
       const fields: PressedField[] = [];
       for (const one of scope.querySelectorAll("input[name], select[name], textarea[name]")) {
@@ -165,7 +170,7 @@ export function createPressReader(trusted: (event: Event) => boolean = (event) =
         const from = mine ? origins.get(field) : undefined;
         fields.push({ name: field.name, value, typed: mine, empty: field.value === "" && !mine, ...(from ? { from } : {}), ...(mine && within.has(field) ? { bounds: within.get(field)! } : {}) });
       }
-      return { as: bound.getAttribute("data-act") ?? "", ...(record && root.contains(record) ? { record: record.getAttribute("data-record")! } : {}), fields };
+      return fields;
     },
     settle(field) {
       if (written.has(field)) return;

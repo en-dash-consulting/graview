@@ -14,7 +14,7 @@ const schema = createSchema([villa]);
 const app = { schema, policy: { roles: ["agent"], grants: [{ roles: "*", mutations: "*" }] } } as never;
 const front: FrameViewManifest = { name: "front", title: "The front", attach: "home", cardinality: "many" };
 /* Each option said wrongly, on a view that is otherwise whole. */
-const wrong: Record<string, unknown> = { name: "The Front", title: " ", attach: "castle", cardinality: "some", bleed: "wide", heading: "none", flows: "yes", create: true, roles: ["pilot"], present: "yes", reads: { kinds: ["castle"] }, pictures: ["castle"] };
+const wrong: Record<string, unknown> = { name: "The Front", title: " ", attach: "castle", cardinality: "some", bleed: "wide", heading: "none", flows: "yes", create: true, roles: ["pilot"], present: "yes", reads: { kinds: ["castle"] }, pictures: ["castle"], height: "tall", files: ["villa.label"], forms: "rsvp" };
 
 describe("the options of a frame view's manifest", () => {
   it("are each judged by the checker, and by nothing but the list", () => {

@@ -3,6 +3,12 @@ import {
   isHostHello,
   navigateRequest,
   type GuestAnswer,
+  type GuestAsk,
+  type GuestAsked,
+  type GuestFileHanded,
+  type GuestFormSent,
+  type GuestOpened,
+  type GuestViewport,
   type GuestEvent,
   type GuestLinked,
   type GuestNode,
@@ -58,6 +64,35 @@ export interface Guest {
    * `{ unread: true }` until it is read. A worker view's `graview.linked`.
    */
   linked(node: GuestNode | undefined, relation: string): readonly GuestLinked[];
+  /**
+   * HEAR THE WINDOW THE FRAME IS SEEN THROUGH (HQ
+   * feature:f-frame-view-window-open-form-file): the part of it a person
+   * sees, in this frame's own pixels, as the page scrolls and the window is
+   * resized, at most once an animation frame and only while the frame is in
+   * sight. What is drawn at `top` stays in sight, so a frame as tall as its
+   * content pins by it. Called at once with the last one heard. Returns the
+   * stop. Never called by a host older than it.
+   */
+  onViewport(listener: (viewport: GuestViewport) => void): () => void;
+  /**
+   * OPEN WHAT A RECORD'S FIELD HOLDS: its url, its email, its phone or its
+   * file, in the host's hands. Ask it as a person presses: with no press it
+   * opens nothing. The frame names a record it was handed and a field,
+   * never an address. `index` is which of a list of files, from 0.
+   */
+  open(what: { readonly record: string; readonly field: string; readonly index?: number }): Promise<GuestOpened>;
+  /** Open one of the app's visitor forms the view's manifest names (`forms`), on its own page, as a person presses. */
+  openForm(form: string): Promise<GuestOpened>;
+  /**
+   * SEND ONE OF THE APP'S VISITOR FORMS from here, as a person presses: the
+   * record the form's own page would make, under the same limits and checks.
+   * Answered with what that page says once it is received, or why not, in a
+   * sentence. `values` are the form's fields by name; a `FormData`'s entries
+   * do (`Object.fromEntries(new FormData(form))`).
+   */
+  submitForm(form: string, values: Readonly<Record<string, unknown>>): Promise<GuestFormSent>;
+  /** The bytes of a file a record holds, where the view's manifest names the field (`files: ["dataset.source"]`): an `ArrayBuffer` of the frame's own. */
+  file(record: string, field: string, index?: number): Promise<GuestFileHanded>;
   /** Ask for a height, in CSS pixels. */
   size(height: number): void;
   /** Ask for the height of an element whenever it changes. Returns the stop. In a worker, where nothing is laid out, it does nothing. */
@@ -103,11 +138,38 @@ export function openGuest(
   const awayListeners = new Set<(away: boolean) => void>();
   let away = false;
   const waiting = new Map<string | number, (answer: GuestAnswer) => void>();
+  /* What the host does for a frame that asks, as its hello says; undefined until it is heard. */
+  let asks: readonly GuestAsk[] | undefined;
+  const asking = new Map<string | number, (answer: GuestAsked["answer"]) => void>();
+  let viewport: GuestViewport | undefined;
+  const viewportListeners = new Set<(viewport: GuestViewport) => void>();
   const queued: Unsent[] = [];
 
   const send = (request: Unsent) => {
     if (!port) queued.push(request);
     else port.postMessage({ ...request, nonce });
+  };
+
+  /* An ask a host older than it would drop unread is answered here, so it is never waited on for good. */
+  type Ask = Extract<Unsent, { type: "open" | "open-form" | "submit-form" | "file" }>;
+  const isAsk = (request: Unsent): request is Ask => request.type === "open" || request.type === "open-form" || request.type === "submit-form" || request.type === "file";
+  const notTaken = (request: Ask) => {
+    asking.get(request.id)?.({ ok: false, reason: "unsupported", message: "The page this view is drawn on does not do this for a view." });
+    asking.delete(request.id);
+  };
+  const ask = <A extends GuestOpened | GuestFormSent | GuestFileHanded>(request: (id: number) => Ask): Promise<A> => {
+    const id = (next += 1);
+    return new Promise<A>((resolve) => {
+      asking.set(id, (answer) => resolve(answer as A));
+      const asked = request(id);
+      if (asks && !asks.includes(asked.type)) return notTaken(asked);
+      try {
+        send(asked);
+      } catch {
+        asking.delete(id);
+        resolve({ ok: false, reason: "malformed", message: "What was sent holds something that is no plain value." } as unknown as A);
+      }
+    });
   };
 
   const fromHost = (event: MessageEvent) => {
@@ -119,6 +181,18 @@ export function openGuest(
     } else if (message.type === "answer") {
       waiting.get(message.id)?.(message);
       waiting.delete(message.id);
+    } else if (message.type === "asked") {
+      asking.get(message.id)?.(message.answer);
+      asking.delete(message.id);
+    } else if (message.type === "viewport" && typeof message.top === "number") {
+      viewport = { top: message.top, height: message.height, width: message.width };
+      for (const listener of [...viewportListeners]) {
+        try {
+          listener(viewport);
+        } catch (error) {
+          console.error(error);
+        }
+      }
     } else if (message.type === "event" && typeof message.listener === "number") {
       hooks.onEvent?.(message);
     } else if (message.type === "away" && typeof message.away === "boolean") {
@@ -149,10 +223,14 @@ export function openGuest(
     if (!given) return;
     port = given;
     nonce = event.data.nonce;
+    asks = Array.isArray(event.data.asks) ? event.data.asks : [];
     port.onmessage = fromHost;
     port.start?.();
     stop();
-    for (const request of queued.splice(0)) send(request);
+    for (const request of queued.splice(0)) {
+      if (isAsk(request) && !asks.includes(request.type)) notTaken(request);
+      else send(request);
+    }
   };
   stop = link.listen(hello);
   link.ready({ graview: "guest-ready", protocol: GUEST_PROTOCOL });
@@ -193,6 +271,21 @@ export function openGuest(
       if (!node || !far) return [];
       return (props?.edges ?? []).flatMap((edge) => (edge.from === node.id && edge.kind === relation && Object.hasOwn(far, edge.to) ? [far[edge.to]!] : []));
     },
+    onViewport(listener) {
+      if (viewportListeners.size === 0) send({ type: "hears", events: ["viewport"] });
+      viewportListeners.add(listener);
+      if (viewport) listener(viewport);
+      return () => {
+        if (viewportListeners.delete(listener) && viewportListeners.size === 0) {
+          viewport = undefined;
+          send({ type: "hears", events: [] });
+        }
+      };
+    },
+    open: ({ record, field, index }) => ask((id) => ({ type: "open", id, record, field, ...(index !== undefined ? { index } : {}) })),
+    openForm: (form) => ask((id) => ({ type: "open-form", id, form })),
+    submitForm: (form, values) => ask((id) => ({ type: "submit-form", id, form, values })),
+    file: (record, field, index) => ask((id) => ({ type: "file", id, record, field, ...(index !== undefined ? { index } : {}) })),
     size(height) {
       send({ type: "size", height });
     },
@@ -212,6 +305,7 @@ export function openGuest(
       port?.close();
       listeners.clear();
       awayListeners.clear();
+      viewportListeners.clear();
     },
   };
   return { guest, send };

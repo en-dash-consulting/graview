@@ -8,7 +8,7 @@ export type { HostMenuAt, HostMenuItem, MenuColumn, MenuItem, MenuMode, MenuPage
 export { alsoWhenSectionsArrive, outOfViews, partsWanted, recordBoxesOnPage, recordInView, sectionsArrive, sectionsWanted, sectionUnderNow, setViewPlace, viewPlaceOf } from "./view-places.js";
 export type { BoxOnPage, MenuViewSection, RecordInView, ViewPlaceDraft, ViewPlaceDrawing, ViewPlaceHandle, ViewPresses } from "./view-places.js";
 export { BesideTheMap } from "./beside-the-map.js";
-export { HostAssetsContext, HostFilesContext, HostReelContext, HostViewerStateContext, useHostAssets, useHostFiles, useHostReel, useHostViewerState } from "./files.js";
+export { HostAssetsContext, HostFilesContext, HostFormsContext, HostReelContext, HostViewerStateContext, useHostAssets, useHostFiles, useHostForms, useHostReel, useHostViewerState } from "./files.js";
 export type { GoTo, GoToAlso, GoToTarget, ViewHere } from "./go.js";
 export { Figure, Occupants, PersonFigure } from "./occupants.js";
 export { TypingContext } from "./typing.js";

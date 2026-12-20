@@ -40,6 +40,9 @@ export { browserFriction } from "./browser-friction.js";
 // The views a person tidies from the place menu (Roadmap f-place-menu-views): `keptViews` over a served store.
 export { remoteViews, VIEWS_PATH } from "./remote-views.js";
 export type { RemoteViewsOptions, ViewsPost } from "./remote-views.js";
+// A visitor form sent from inside a view, over a served store: a page's `forms` (HQ feature:f-frame-view-window-open-form-file).
+export { FORMS_PATH, remoteForms } from "./remote-forms.js";
+export type { RemoteFormsOptions } from "./remote-forms.js";
 // The host's files at an address, for a page's `files` (FR-163): what the dev door answers.
 export { filesAt } from "./files-at.js";
 // "Register with local hub" (FR-242): a row of the one menu's This app, asking the page's own server's door.

@@ -4,6 +4,7 @@ import type {
   Brand,
   GraviewApp,
   HostFiles,
+  HostForms,
   ViewerState,
   ResolveApp,
   LinkedRecords,
@@ -44,7 +45,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPointerStore, type PointerStore, type ScenePoint } from "./pointer.js";
-import { HostAssetsContext, HostFilesContext, HostReelContext, HostViewerStateContext } from "./files.js";
+import { HostAssetsContext, HostFilesContext, HostFormsContext, HostReelContext, HostViewerStateContext } from "./files.js";
 import { KeptDrawingsContext, useOwnKeptDrawings } from "./kept-drawings.js";
 import { useLinkedReads, useLinkedRecords } from "./linked-reads.js";
 import type { HostMenuItem, MenuColumn, MenuPage, MenuSectionSource } from "./menu-types.js";
@@ -685,6 +686,14 @@ export interface GraviewProviderProps<S extends AnySchema> {
    */
   readonly reel?: AppVideo | undefined;
   /**
+   * HOW A VIEW OPENS AND SENDS THE APP'S VISITOR FORMS (HQ
+   * feature:f-frame-view-window-open-form-file): where a form's own page is
+   * (`href`), and one answer to it taken as that page takes one (`submit`)
+   * — over a served store, `remoteForms` of `@graview/ship/browser`. Unsaid,
+   * a view that asks is refused in a sentence.
+   */
+  readonly forms?: HostForms | undefined;
+  /**
    * WHERE THE HOST SERVES AN APP'S OWN IMAGES (Roadmap
    * f-brand-marks-under-app-base): `assetsAt(path)` for a path under
    * `/graview/assets/` — a host serving each app under a base
@@ -899,6 +908,7 @@ export function GraviewProvider<S extends AnySchema>({
   files,
   viewerState,
   reel,
+  forms,
   assetsAt,
   resolveApp,
   history,
@@ -923,6 +933,7 @@ export function GraviewProvider<S extends AnySchema>({
   const around = useContext(GraviewContext);
   /* The app's reel a provider around this one was handed (HQ f-reel-mount-tests-and-frames): kept where this one was handed none. */
   const reelAround = useContext(HostReelContext);
+  const formsAround = useContext(HostFormsContext);
   const hostSections = menuSections ?? around?.menuSections;
   const hostItems = menuItems ?? around?.menuItems;
   const hostLink = menuLink ?? around?.menuLink;
@@ -1525,7 +1536,7 @@ export function GraviewProvider<S extends AnySchema>({
   const filesHeld = files ? <HostFilesContext.Provider value={files}>{assetsHeld}</HostFilesContext.Provider> : assetsHeld;
   const stateHeld = viewerState ? <HostViewerStateContext.Provider value={viewerState}>{filesHeld}</HostViewerStateContext.Provider> : filesHeld;
   /* Always held, so a reel handed, changed or taken away moves only the value: the views under it are pushed again, never mounted afresh. */
-  const filed = <HostReelContext.Provider value={reel ?? reelAround}>{stateHeld}</HostReelContext.Provider>;
+  const filed = <HostReelContext.Provider value={reel ?? reelAround}><HostFormsContext.Provider value={forms ?? formsAround}>{stateHeld}</HostFormsContext.Provider></HostReelContext.Provider>;
   const kept = <KeptDrawingsContext.Provider value={keptDrawings}>{filed}</KeptDrawingsContext.Provider>;
   const drawn = here ? <PresenceContext.Provider value={here}>{kept}</PresenceContext.Provider> : kept;
   return (

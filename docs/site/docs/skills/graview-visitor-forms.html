@@ -1154,6 +1154,10 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
 <ol>
 <li><strong>Try it locally.</strong> <code>graview preview &lt;document&gt;</code> serves each form at <code>/forms/&lt;name&gt;</code>, a visitor minted per page: open the form's address as it prints it, which carries the run's key.</li>
 </ol>
+<ol>
+<li><strong>Or send it from inside a view.</strong> A home somebody drew can hold the form itself. Name it in the view's manifest, <code>forms: ["rsvp"]</code>. In a worker view a <code>&lt;button data-form="rsvp"&gt;</code> sends the fields in its <code>&lt;fieldset&gt;</code> (or the view's whole root), each named for the form's; in a frame the page calls <code>guest.submitForm("rsvp", { name, email, coming })</code> from a press, or <code>guest.openForm("rsvp")</code>. It is the same act, run as a visitor minted for that answer, and the view is told what the form's page says (<code>{ ok: true, said, next }</code>) or a sentence, never the record. Only fields the form asks for are taken; a file goes on its own page.</li>
+</ol>
+<p>The host answers it: <code>graview preview</code> and <code>graview serve</code> do. A host of    your own hands <code>forms: { href, submit }</code> to <code>mount</code> or the provider —    <code>remoteForms({ url })</code> from <code>@graview/ship/browser</code> for a store served    with <code>createStoreHandler({ forms: true })</code>, or a function of which forms    are open.</p>
 <h3>Worked examples</h3>
 <ul>
 <li><code>packages/core/tests/document/fixtures/rsvp.gdd.json</code> — the RSVP: a form, its grant, a sight that never names the visitor</li>

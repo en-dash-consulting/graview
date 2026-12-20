@@ -411,6 +411,8 @@ export async function serve(argv: readonly string[], given: ServeWith = {}): Pro
     subscriptions: fileSubscriptions(subscriptionsFileOf(backend, app.name)),
     views,
     // What people could not do, kept beside the store for ninety days, or not at all.
+    // A visitor's answer sent from inside a view is taken as its form's page's is.
+    forms: true,
     friction: argv.includes("--no-friction") ? false : fileFriction(frictionFileOf(backend, app.name)),
     // What people told Graview, kept beside the store for a year, or not at all.
     told: argv.includes("--no-told") ? false : fileTold(toldFileOf(backend, app.name)),

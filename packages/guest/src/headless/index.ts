@@ -448,7 +448,8 @@ export async function runWorkerViewHeadless<S extends AnySchema>(options: RunWor
     runMs: options.limits?.runMs ?? 5_000,
   };
   /* A check before a view is kept refuses a relation it reads whose far kind it is never handed; a run of a view kept already says it among its problems, with its key (HQ f-view-check-refuses-unread-relation-kind). */
-  const findings = options.standing ? checkManifest(manifest, store) : checkProposedManifest(manifest, store);
+  const declared = options.app ? (options.app.forms ?? {}) : undefined;
+  const findings = options.standing ? checkManifest(manifest, store, declared) : checkProposedManifest(manifest, store, declared);
   if (findings.length > 0) return failed("manifest", findings.join(" "));
   if (typeof source !== "string") return failed("source", "A view's source is text.");
   if (new TextEncoder().encode(source).length > limits.maxSourceBytes) return failed("source", `Its code is longer than the ${limits.maxSourceBytes.toLocaleString("en-US")} bytes a view may be.`);
@@ -591,6 +592,7 @@ export async function runWorkerViewHeadless<S extends AnySchema>(options: RunWor
       places,
       lists,
       ...(placesUnsure ? { placesUnsure: true } : {}),
+      ...(options.app ? { app: options.app } : {}),
       drawn,
       clicks: transcript.clicks ?? [],
       ...(typeof options.presses === "object" && options.presses.maxRuns !== undefined ? { maxRuns: options.presses.maxRuns } : {}),

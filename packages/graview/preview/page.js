@@ -13,7 +13,7 @@
  */
 import { appFromOrCompile, sayFindings } from "@graview/core/compiled";
 import { mount, preload } from "@graview/embed";
-import { linkedRecordsAt, localHubAction, openRemote, remoteViews, seatHeaders } from "@graview/ship/browser";
+import { linkedRecordsAt, localHubAction, openRemote, remoteForms, remoteViews, seatHeaders } from "@graview/ship/browser";
 
 const root = document.getElementById("graview-app");
 /*
@@ -128,6 +128,8 @@ async function whole() {
     label: app.name,
     heading: 1,
     keptViews,
+    // A visitor form a view opens or sends (HQ feature:f-frame-view-window-open-form-file): its page is this server's, and an answer is run there as a visitor.
+    forms: remoteForms({ url: location.origin, headers: seatHeaders(principal), href: (form) => `/forms/${encodeURIComponent(form)}` }),
     // Records of another app a relation links, asked of this server as the page's seat, which reads them through the local hub (HQ feature:f-linked-records-in-views).
     linkedRecords: linkedRecordsAt(location.origin, { headers: seatHeaders(principal) }),
     // Pages and the Scene as one face (FR-239), as Graview Cloud draws an app that has moved: `?graview-one-face=1` on the address it opens at. Without it the routed face, as an app Cloud has not moved: the embed's own default is the one face.

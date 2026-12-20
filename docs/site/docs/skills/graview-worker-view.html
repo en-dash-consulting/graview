@@ -1145,6 +1145,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
 <li><code>acts</code> lists the acts it may ask for, by name. An entry with <code>as</code> and <code>constants</code> is another name for the same act with arguments the view cannot change.</li>
 <li>A view of one record (<code>cardinality: "one"</code>) is drawn above the kind's page blocks and the record's own fields, which stay editable. <code>replaces: "page"</code> draws it alone, and the page blocks never (<code>graview-view-specs</code>). On a view of many, it is its kind's list page (<code>/&lt;plural&gt;</code>).</li>
 <li><code>gestures: true</code> hears wheels, drags and pinches (<code>examples/gestures.md</code>). How tall and wide it draws — <code>flows</code>, <code>scene</code>, <code>bleed</code>, <code>heading</code>, <code>create</code> — is <code>graview-view-drawing</code>'s.</li>
+<li><code>forms: ["rsvp"]</code> names the app's visitor forms it sends, each from a <code>&lt;button data-form="rsvp"&gt;</code> (<code>graview-visitor-forms</code>).</li>
 <li><code>pictures: true</code> hands each picture on a record at an address the host made from its bytes, never its path, and lets the view place a record's video (<code>graview-view-drawing</code>'s <code>examples/</code>).</li>
 </ul>
 <p>A manifest that names a kind, an edge or an act the app does not declare is refused before the view starts.</p>
