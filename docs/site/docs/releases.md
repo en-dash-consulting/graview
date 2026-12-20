@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.3.11`](https://graview.dev/docs/releases.html#v0-3-11)
 - [`0.3.10`](https://graview.dev/docs/releases.html#v0-3-10)
 - [`0.3.9`](https://graview.dev/docs/releases.html#v0-3-9)
 - [`0.3.8`](https://graview.dev/docs/releases.html#v0-3-8)
@@ -133,9 +134,26 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.3.10
+## 0.3.11
 
 Published December 20, 2026 · the current version
+
+A public app can be found by search engines and AI assistants, and a large app's pages can open before every long text has arrived.
+
+- **A public app is found by search engines and AI assistants.** Each page says what it is (its title, description, address and share card), a sitemap and robots rules list only what a signed-out visitor may open, and `llms.txt` lists the app's public places for an assistant.
+- **Each public page reads as plain HTML or as Markdown**, without running the page, and nothing a visitor may not see, or an edit not yet published, is in any of it.
+- **One key, `findable`, says how**: the app's own title and description, whether AI crawlers may read it, what to leave out, and what each kind is (an event, a place, a product, an article, a person or a question and its answer). `findable: false` turns it off, and `graview check` names what it points at that the app has not got.
+- **Long text arrives after the first draw**, where a host turns it on (off by default): a page opens on the first words of each long text and fetches the rest once it has drawn. On 300 briefs of long prose, the open went from 765 KB to 62 KB gzipped.
+- **Nothing acts on the first words as if they were the whole text**: an edit, a rule, a search or an export waits for the rest.
+- **Security and reliability fixes** for custom pages.
+
+**Before you upgrade:** Breaks for a host: `graview serve` now answers `/robots.txt` for every app, and, for an app whose own policy shows a signed-out visitor its records, `/sitemap.xml`, `/llms.txt`, each public page's Markdown and each public page's plain HTML at its address, where it answered 404 before; `--site` names the address they are said at. A host that routes its own requests and turns on `openDeferAbove` must add `GET /graview/fields` beside `/graview/state` and pass `?whole=1` on to `state` first, or a page's previews are never filled; a host that reads records out of a page's store reads previews until `whenFilled(store, ids)` resolves. A deck a view draws where not every member sees every record shows each slide whole, and a key steps a slide. An act from a view that names a record by an id not written in composed form (NFC) is refused as `malformed`, and while the app asks a person about a view's change, the page's root carries `data-graview-asking`. What a host gains, each only where it says so: `findable` in the declaration and the document, carried by the studio; `@graview/core/findable`; `@graview/pages/found` (`answerFound`, `foundHead`) and `head` on `renderPlace`; `openDeferAbove` on `liveProtocol`, `createStoreHandler` and `serveStore`, and `graview serve --defer-long-text <chars>`. Unset, long text is sent whole as before. Ops and stored formats are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.11) · [The full changelog for 0.3.11](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0311)
+
+## 0.3.10
+
+Published December 20, 2026
 
 Type @ in chat and see everyone you can name, and a web page drawn inside an app can open a link, send a form and follow the window.
 
