@@ -2268,18 +2268,22 @@ async function opening<S extends AnySchema>(
     sent: (batch, calls) => {
       transmitted.add(batch);
       return track(
-        transmit({ calls, batch }, batch)
-          .finally(() => transmitted.delete(batch))
-          .then(
-            (answer) => {
-              // Landed by the server after all: the runs the whole state left unplaced behind it are said now.
-              const kept = unplaced.get(batch);
-              unplaced.delete(batch);
-              kept?.later?.();
-              return answer;
-            },
-            (error: unknown) => takeBack(batch, error),
-          ),
+        transmit({ calls, batch }, batch).then(
+          (answer) => {
+            transmitted.delete(batch);
+            // Landed by the server after all: the runs the whole state left unplaced behind it are said now.
+            const kept = unplaced.get(batch);
+            unplaced.delete(batch);
+            kept?.later?.();
+            return answer;
+          },
+          (error: unknown) => {
+            // On its way until its answer is taken back, so a whole state taken in between keeps what this page showed of it.
+            const back = takeBack(batch, error);
+            transmitted.delete(batch);
+            return back;
+          },
+        ),
       );
     },
     settle,
