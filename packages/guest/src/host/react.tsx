@@ -1,6 +1,6 @@
 import type { ViewProblemSaid } from "./problems.js";
 import type { AnySchema, KindOfSchema, LinkedReader, LinkedViewer, Principal } from "@graview/core";
-import { markAhead, markViewPlace, PageOfItsOwn, useGoTo, useGraview, useHostAssets, useHostFiles, useHostReel, useKeptDrawings, type KeptDrawing, type ReactViewRegistry, type ViewComponent, type ViewProps } from "@graview/react/provider";
+import { markAhead, markViewPlace, PageOfItsOwn, useGoTo, useGraview, useHostAssets, useHostFiles, useHostForms, useHostReel, useKeptDrawings, type KeptDrawing, type ReactViewRegistry, type ViewComponent, type ViewProps } from "@graview/react/provider";
 import type { FrameViewManifest } from "./manifest.js";
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { retryingImport } from "@graview/core/retry";
@@ -56,8 +56,18 @@ export interface GuestViewOptions {
    * (`Element.moveBefore`); elsewhere it is drawn anew. `false` by default.
    */
   readonly keeps?: boolean;
-  /** Where the frame first stands before the guest asks for a height. 160px by default. */
-  readonly height?: number;
+  /**
+   * Where the frame first stands before the guest asks for a height. 160px
+   * by default. `"window"`: a frame that is a page of its own is as tall as
+   * what is seen of the window, and scrolls inside itself (HQ
+   * feature:f-frame-view-window-open-form-file); drawn anywhere else, as any
+   * frame is.
+   */
+  readonly height?: number | "window";
+  /** The file fields whose bytes a frame guest may ask for (`MountGuestViewOptions.files`), as its manifest names them. */
+  readonly files?: readonly string[];
+  /** The app's visitor forms a frame guest may open and send (`MountGuestViewOptions.forms`), as its manifest names them: by the page's `forms` (`HostForms`). */
+  readonly forms?: readonly string[];
   /**
    * Each height a frame guest is given, once the frame has taken it
    * (Roadmap f-guest-growth-guard): what a host that sizes what holds the
@@ -135,7 +145,7 @@ let deckHere: typeof PresentingDeck | null = null;
 /** A frame off its page, kept to be gone back to (Graview HQ f-custom-pages-do-not-flash). */
 interface KeptFrame extends KeptDrawing {
   readonly frame: GuestFrame;
-  readonly box: { latest: { current: ViewProps<AnySchema> }; going: { current: ReturnType<typeof useGoTo> }; branded: { current: ReturnType<typeof useGraview<AnySchema>>["brand"] }; reeled: { current: ReturnType<typeof useHostReel> }; linked: { current: LinkedReader | undefined }; gone: () => void };
+  readonly box: { latest: { current: ViewProps<AnySchema> }; going: { current: ReturnType<typeof useGoTo> }; branded: { current: ReturnType<typeof useGraview<AnySchema>>["brand"] }; reeled: { current: ReturnType<typeof useHostReel> }; linked: { current: LinkedReader | undefined }; formed: { current: ReturnType<typeof useHostForms> }; gone: () => void };
 }
 
 /**
@@ -153,7 +163,7 @@ interface KeptFrame extends KeptDrawing {
 export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
   if ((options.url === undefined) === (options.worker === undefined)) throw new Error(`guestView "${options.name}" takes a url or a worker, one of the two`);
   function GuestView(props: ViewProps<AnySchema>) {
-    const { store, principal, setSelection, views, brand, linkedReads } = useGraview<AnySchema>();
+    const { store, principal, setSelection, views, brand, linkedReads, app } = useGraview<AnySchema>();
     /*
      * THE PAGE'S READER OF OTHER APPS' RECORDS, AS THIS SEAT (HQ
      * feature:f-frame-views-get-linked-reader), as a worker view is handed
@@ -176,6 +186,11 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
     const reelNow = useHostReel();
     const reeled = useRef(reelNow);
     reeled.current = reelNow;
+    /* How the page opens and sends the app's visitor forms, beside the forms the app declares (HQ feature:f-frame-view-window-open-form-file). */
+    const formsHere = useHostForms();
+    const formsNow = formsHere && { ...(app?.forms ? { declared: app.forms } : {}), ...formsHere };
+    const formed = useRef(formsNow);
+    formed.current = formsNow;
     /* The seat's choice moves as a page arrives: read when asked, never a reason to draw the guest anew. */
     const choose = useRef(setSelection);
     choose.current = setSelection;
@@ -214,7 +229,7 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
       const { keep, as, of } = now.current!;
       const back = held.current ? undefined : keep?.take<KeptFrame>(as, of);
       if (element && back) {
-        Object.assign(back.box, { latest, going, branded, reeled, linked });
+        Object.assign(back.box, { latest, going, branded, reeled, linked, formed });
         if (back.frame.wake(element)) {
           held.current = back;
           frame.current = back.frame;
@@ -276,8 +291,10 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
        * when it arrives.
        */
       const { of } = now.current!;
-      const box: KeptFrame["box"] = { latest, going, branded, reeled, linked, gone: () => undefined };
-      element.style.minHeight = `${options.height ?? 160}px`;
+      const box: KeptFrame["box"] = { latest, going, branded, reeled, linked, formed, gone: () => undefined };
+      const fits = options.height === "window" && latest.current.mode === "fullscreen";
+      const first = typeof options.height === "number" ? options.height : 160;
+      element.style.minHeight = fits ? "100vh" : `${first}px`;
       /* Where a record's file is fetched: the view's word, else where the page's host serves its files (0.1.36). */
       const file = options.file ?? (hostFiles.current?.src ? (href: string) => hostFiles.current?.src?.(href) ?? href : undefined);
       /* Where a picture it draws is served smaller: the view's word, else the page's host's copies (HQ f-view-pictures-budget-counts-served-copy) where the view says no `file` of its own. */
@@ -330,8 +347,11 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
               }
             : {}),
           ...(options.limits ? { limits: options.limits } : {}),
+          ...(fits ? { height: "window" as const } : {}),
+          ...(options.files ? { files: options.files } : {}),
+          ...(options.forms ? { forms: options.forms, hostForms: () => box.formed.current } : {}),
         });
-        mounted.iframe.style.height = `${options.height ?? 160}px`;
+        if (!mounted.iframe.style.height) mounted.iframe.style.height = fits ? "100vh" : `${first}px`;
         const drawn = mounted;
         held.current = { of, frame: drawn, box, dispose: () => drawn.dispose() };
         frame.current = drawn;
@@ -379,7 +399,7 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
 }
 
 /** A frame view as a host keeps it: its manifest, and the rest of what `guestView` takes. */
-export interface FrameViewDefinition extends Omit<GuestViewOptions, "name" | "title" | "reads" | "attach" | "flows" | "bleed" | "heading" | "create" | "present" | "worker"> {
+export interface FrameViewDefinition extends Omit<GuestViewOptions, "name" | "title" | "reads" | "attach" | "flows" | "bleed" | "heading" | "create" | "present" | "worker" | "files" | "forms"> {
   readonly url: string;
   readonly manifest: FrameViewManifest;
 }
@@ -412,6 +432,9 @@ export function registerFrameView<S extends AnySchema>(views: ReactViewRegistry<
     ...(manifest.create !== undefined ? { create: manifest.create } : {}),
     ...(manifest.present === true ? { present: true as const } : {}),
     ...(manifest.pictures !== undefined ? { pictures: manifest.pictures } : {}),
+    ...(manifest.height !== undefined ? { height: manifest.height } : {}),
+    ...(manifest.files !== undefined ? { files: manifest.files } : {}),
+    ...(manifest.forms !== undefined ? { forms: manifest.forms } : {}),
   }) as unknown as ViewComponent<S>;
   if (manifest.attach === "home") {
     if (!views.home) throw new Error(`The frame view "${manifest.name}" is the home's body: this registry draws no home.`);

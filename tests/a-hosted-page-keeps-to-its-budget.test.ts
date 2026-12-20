@@ -268,7 +268,8 @@ describe("a hosted page", () => {
     // 1324 KB with the 0.3.7 batch (2026-12-18): a workflow the host starts as its declared seat, and a long board that scrolls on a phone: the pages face measured 1_355_407 B, over the 1323 KB ceiling before it.
     // 1328 KB with the 0.3.8 batch (2026-12-19): the bar's search beside the person's indicator, and a home view drawn on an app with no records: the pages face measured 1_359_317 B, over the 1324 KB ceiling before it.
     // 1334 KB with the 0.3.8 batch (2026-12-19): security and reliability fixes, with the host's own dialog that confirms what a view writes (#1010), and the bar a host's own pages wear, its menu taking a person and notifications (#1014): the pages face measured 1_364_679 B, over the 1328 KB ceiling before it.
-    for (const [face, one] of Object.entries(measured.beforeDrawn)) expect(holdBytes({ name: `a hosted page before its ${face} face draws`, minified: one.minified, budget: { minified: 1334 * 1024 - 1 } })).toEqual([]);
+    // 1337 KB with 0.3.10 (2026-12-19): an @ offers the app's members, and a frame view's asks reach the pages' host: the pages face measured 1_368_211 B, 2_196 over 1334 KB, 479 of it up front.
+    for (const [face, one] of Object.entries(measured.beforeDrawn)) expect(holdBytes({ name: `a hosted page before its ${face} face draws`, minified: one.minified, budget: { minified: 1337 * 1024 - 1 } })).toEqual([]);
   });
 
   it("fetches the inspector's pane, and the seat's tools behind it, when an act is first wanted or the page is idle, not with the scene", () => {

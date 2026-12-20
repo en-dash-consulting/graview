@@ -90,6 +90,7 @@ so a host in front of it knows what it must keep answering for `openRemote`, `gr
 | POST | `/graview/leave` | say you have gone — only ever yourself |
 | GET | `/graview/subscriptions` | the asking seat's own subscriptions (Notify me); POST `{ add: { when, alsoMine? } }` keeps one for the seat's person, `{ remove: id }` takes one of theirs away; 400 with a sentence when it could never be told anything, 403 for a seat with no id |
 | GET | `/graview/friction` | the asking seat's own friction and the counts across people, never who; POST `{ event }` keeps one, its author the session's: 201, 202 for a visitor (never kept), 400, 413 over 2 KB, 429 past the rate, 410 where the host keeps none |
+| GET | `/graview/forms` | the names and titles of the visitor forms whose answers the host takes from inside a view (`createStoreHandler({ forms })`; none unsaid); POST `/graview/forms/<name>` `{ values }` takes one answer sent from inside a view, by the form's own fields and run as a visitor made for it, never as the asking seat, counted as whoever sent it, through the limits a change on `/graview/ops` meets (30 a minute a seat where the host has none): 200 `{ said, next? }`, what the form's page says and nothing of the record; 400 with a sentence for a field the form does not ask for, 404 for a form there is none of or that is not open, 415 for a body not said to be `application/json`, and 409, 429 and 503 as `/graview/ops` answers them |
 | GET | `/graview/live` | the live wire: a WebSocket of hello/welcome, call/undo/ack/refused/conflict/busy, ops and presence, declaration and reload; 426 to a plain request |
 
 Who is asking is the host's to say: `serveStore({ seatOf })` reads its own credential from
@@ -182,6 +183,10 @@ people's roles change says who each subscriber is now with `subscriberNow(who)` 
 principal, or undefined for one it no longer knows, who is told nothing — and every commit is
 judged as that person is now. Unsaid, a subscription is judged with the person as they
 subscribed: such a host removes a person's subscriptions when it takes a role away.
+
+Hand `people` (`[{ id, name, kind?, mentionable? }]`, or a function that answers it for whoever wrote) and everybody
+a chat message names is told without subscribing (`when.on: "mentioned"`): in an app that declares
+no people kind, these members, whom chat's `@` offers a page handed the same list.
 
 ```ts
 createStoreHandler({
@@ -344,7 +349,7 @@ Every `liveProtocol` option is an option of `createStoreHandler` and `serveStore
 host gets it either way: `limit`, `admit`, `build` (a string, or a function of the socket),
 `minProtocol`, `minHostProtocol`, `refusal` and `withheldKey` by the same names; and, where
 the handler already has a name that reads the request, the protocol's `viaOf` as
-`viaClaimed` and its `seatOf` as `seatOfKey` — with `seatKey(seat)`, handed the seat without
+`viaClaimed` (unsaid, the handler keeps a view's `view:<name>` and no other claim) and its `seatOf` as `seatOfKey` — with `seatKey(seat)`, handed the seat without
 its session (`seatOfTab`), the key a socket the
 handler opens keeps in its state instead of the principal.
 

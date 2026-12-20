@@ -18,6 +18,15 @@ export interface Person {
   readonly name: string;
   /** Said when one id could be a person and an agent; absent, any kind. */
   readonly kind?: Principal["kind"];
+  /**
+   * WHETHER `@` OFFERS THEM IN CHAT (Graview HQ
+   * feature:f-at-offers-an-apps-members), in an app that declares no people
+   * kind. Unsaid, a person is offered and an agent is not: a person hears of
+   * it on their own bell, an agent only where the host delivers it. `true`
+   * for an agent the host tells; `false` for somebody named in the history
+   * who is told nothing any more.
+   */
+  readonly mentionable?: boolean;
 }
 
 /**

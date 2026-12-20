@@ -137,6 +137,16 @@ export interface WorkerViewManifest {
    */
   readonly accepts?: readonly ManifestAccept[];
   /**
+   * THE VISITOR FORMS IT SENDS (HQ
+   * feature:f-frame-view-window-open-form-file), by the names `app.forms`
+   * gives them. `<button data-form="rsvp">` sends the fields in its scope —
+   * the nearest `fieldset` or `role="group"`, else the whole view — when a
+   * person presses it, as the form's own page sends them: for a visitor
+   * made for that answer, under the same limits and checks. The view hears
+   * what became of it as `acted`.
+   */
+  readonly forms?: readonly string[];
+  /**
    * WHETHER IT TAKES GESTURES (0.1.42): `true`, and the host forwards a
    * wheel (`deltaX`, `deltaY`, `deltaMode`, `ctrlKey`, `metaKey`), a drag
    * (`pointerdown`, `pointermove`, `pointerup`) and a pinch (Safari's
@@ -412,6 +422,52 @@ export interface FrameViewManifest {
   readonly present?: true;
   /** The pictures on the records it is handed, as `data:` images the host made (`WorkerViewManifest.pictures`). */
   readonly pictures?: GuestPictures;
+  /**
+   * "window": the frame is as tall as what is seen of the window and
+   * scrolls inside itself, so `position: sticky` pins in it as on any page
+   * (HQ feature:f-frame-view-window-open-form-file). Only on a view that is
+   * a place, or the home.
+   */
+  readonly height?: "window";
+  /** The file fields whose bytes it may ask for (`guest.file`), each a kind it is handed and its field: `["dataset.source"]`. */
+  readonly files?: readonly string[];
+  /** The app's visitor forms it may open and send (`guest.openForm`, `guest.submitForm`), by the names `app.forms` gives them. */
+  readonly forms?: readonly string[];
+}
+
+/** What is wrong with a view's `height`. */
+function heightProblems(view: { readonly attach: string; readonly cardinality: string; readonly title?: string; readonly flows?: unknown; readonly present?: unknown; readonly height?: unknown }): readonly string[] {
+  if (view.height === undefined) return [];
+  if (view.height !== "window") return [`The view's height is ${JSON.stringify(view.height) ?? "nothing"}: it is "window" for a frame as tall as the window that scrolls inside itself, or left out for one as tall as it draws.`];
+  if (view.attach !== "home" && !(view.cardinality === "many" && view.title !== undefined)) return ["Only a view that is a place, or the home's, stands as tall as the window: height \"window\" needs a title and cardinality many on a kind."];
+  if (view.flows === false) return ['The view says height "window" and flows false: a frame is as tall as the window or stands in its place\'s own frame, one of the two.'];
+  if (view.present === true) return ['The view says height "window" and present true: a deck is as tall as the screen already.'];
+  return [];
+}
+
+/** What a list of names in a manifest says wrongly of its shape, or nothing. */
+const namesShape = (said: unknown, key: string, example: string): readonly string[] =>
+  said === undefined || (Array.isArray(said) && said.length <= 50 && said.every((one) => typeof one === "string")) ? [] : [`The view's ${key} is a list of at most 50 names: ${example}.`];
+
+/** What is wrong with the file fields a view says it reads the bytes of. */
+function filesProblems(manifest: FrameViewManifest, app?: FrameViewApp): readonly string[] {
+  const shape = namesShape(manifest.files, "files", '["dataset.source"], a kind and its file field');
+  if (shape.length > 0 || !app || !readsWhole(manifest.reads)) return shape;
+  const read = new Set<string>([...(manifest.attach === "home" ? [] : [manifest.attach]), ...(manifest.reads?.kinds ?? [])]);
+  return (manifest.files ?? []).flatMap((one) => {
+    const [kind = "", field = "", ...more] = one.split(".");
+    if (field === "" || more.length > 0) return [`The view's files names "${one}": a kind and its field, with a dot between, "dataset.source".`];
+    if (!(app.schema.kinds as readonly string[]).includes(kind)) return [`The view's files names "${one}", and ${kind} is no kind of this app.`];
+    if (!fileFieldOf(app, kind, field)) return [`The view's files names "${one}", which holds no picture, video or file.`];
+    return read.has(kind) ? [] : [`The view's files names "${one}", and the view is handed no ${kind}: add "${kind}" to its reads.kinds.`];
+  });
+}
+
+/** What is wrong with the visitor forms a view says it opens and sends: a frame view's, or a script view's. */
+export function formsProblems(said: unknown, forms: Readonly<Record<string, unknown>> | undefined): readonly string[] {
+  const shape = namesShape(said, "forms", '["rsvp"], each a form the app declares');
+  if (shape.length > 0 || !forms) return shape;
+  return ((said as readonly string[] | undefined) ?? []).filter((name) => !Object.hasOwn(forms, name)).map((name) => `The view's forms names "${name}", which is no visitor form of this app.`);
 }
 
 /** What is wrong with the names a view says its slides go by. */
@@ -433,8 +489,8 @@ function presentProblems(view: { readonly attach: string; readonly cardinality: 
   return [];
 }
 
-/** What a frame view's manifest is judged against: the app's kinds and edges, and its roles. */
-export type FrameViewApp = Pick<Store<AnySchema>, "schema"> & { readonly policy?: Store<AnySchema>["policy"] };
+/** What a frame view's manifest is judged against: the app's kinds and edges, its roles, and the visitor forms it declares (`app.forms`, `{}` for none), where they are given. */
+export type FrameViewApp = Pick<Store<AnySchema>, "schema"> & { readonly policy?: Store<AnySchema>["policy"]; readonly forms?: Readonly<Record<string, unknown>> | undefined };
 
 /** What an option takes, for a form to draw its control from. */
 export type FrameOptionTakes =
@@ -448,7 +504,11 @@ export type FrameOptionTakes =
   /** `{ kinds, edges }`, each a list of the app's. */
   | { readonly type: "reads" }
   /** `true`, the kinds, or the fields by kind (`GuestPictures`). */
-  | { readonly type: "pictures" };
+  | { readonly type: "pictures" }
+  /** A list of the app's file fields, "kind.field". */
+  | { readonly type: "files" }
+  /** A list of the app's visitor forms, by name. */
+  | { readonly type: "forms" };
 
 /** One option of a frame view's manifest (`FRAME_VIEW_OPTIONS`). */
 export interface FrameViewOption {
@@ -591,6 +651,27 @@ export const FRAME_VIEW_OPTIONS: readonly FrameViewOption[] = [
       return readsWhole(manifest.reads) ? picturesProblems(pictures, app, manifest) : [];
     },
   },
+  {
+    name: "height",
+    title: "Window height",
+    says: "Whether it is as tall as the window and scrolls inside itself, so what it pins stays put.",
+    takes: { type: "choice", choices: [{ value: "window", title: "As tall as the window, scrolling inside" }], unsaid: "As tall as it draws" },
+    wrong: heightProblems,
+  },
+  {
+    name: "files",
+    title: "Reads files",
+    says: "The file fields whose contents it may read: a spreadsheet, a model, a track.",
+    takes: { type: "files" },
+    wrong: filesProblems,
+  },
+  {
+    name: "forms",
+    title: "Sends forms",
+    says: "The app's visitor forms it may open, and send when somebody presses.",
+    takes: { type: "forms" },
+    wrong: ({ forms }, app) => formsProblems(forms, app?.forms),
+  },
 ];
 
 /**
@@ -599,7 +680,7 @@ export const FRAME_VIEW_OPTIONS: readonly FrameViewOption[] = [
  * wrongly. Empty when it is sound. A host keeps none that says anything here.
  * Each option of `FRAME_VIEW_OPTIONS` judged in turn.
  */
-export function checkFrameView<S extends AnySchema>(manifest: FrameViewManifest, store: Pick<Store<S>, "schema"> & { readonly policy?: Store<S>["policy"] }): readonly string[] {
+export function checkFrameView<S extends AnySchema>(manifest: FrameViewManifest, store: Pick<Store<S>, "schema"> & { readonly policy?: Store<S>["policy"]; readonly forms?: Readonly<Record<string, unknown>> | undefined }): readonly string[] {
   return frameWrong(manifest, store as unknown as FrameViewApp);
 }
 
@@ -637,8 +718,10 @@ export function manifestActs(manifest: WorkerViewManifest): readonly ManifestAct
  * WHAT IS WRONG WITH A MANIFEST, in sentences: a kind, an edge or an act the
  * app does not declare, a name that is not a name. Empty when it is sound.
  * A host refuses to mount a view whose manifest says anything here.
+ * `forms` are the visitor forms the app declares (`app.forms`, `{}` for
+ * none), to judge the manifest's by where they are known.
  */
-export function checkManifest<S extends AnySchema>(manifest: WorkerViewManifest, store: Store<S>): readonly string[] {
+export function checkManifest<S extends AnySchema>(manifest: WorkerViewManifest, store: Store<S>, forms?: Readonly<Record<string, unknown>>): readonly string[] {
   const findings: string[] = [];
   const kinds = new Set<string>(store.schema.kinds as readonly string[]);
   const edges = new Set<string>(store.schema.edgeKinds);
@@ -659,6 +742,7 @@ export function checkManifest<S extends AnySchema>(manifest: WorkerViewManifest,
   if (manifest.scene !== undefined && (manifest.attach === "home" || manifest.cardinality !== "many")) findings.push("Only a view of a kind's members is drawn on the Scene as a card: scene needs cardinality many on a kind.");
   findings.push(...picturesProblems(manifest.pictures, store, manifest));
   findings.push(...acceptsProblems(manifest.accepts, store));
+  findings.push(...formsProblems(manifest.forms, forms));
   for (const kind of manifest.reads?.kinds ?? []) if (!kinds.has(kind)) findings.push(`The view reads "${kind}", which is no kind of this app.`);
   const linkedNames = linkedNamesOf(store.schema);
   for (const edge of manifest.reads?.edges ?? []) if (!edges.has(edge) && !linkedNames.has(edge)) findings.push(`The view reads the edge "${edge}", which no kind of this app declares.`);
@@ -759,8 +843,8 @@ export function edgesReadWithoutTheirKindsProblems<S extends AnySchema>(store: P
  * problem said beside the drawing. A view already kept is still drawn,
  * the fault said to the host with its key (`farKindKey`).
  */
-export function checkProposedManifest<S extends AnySchema>(manifest: WorkerViewManifest, store: Store<S>): readonly string[] {
-  const findings = checkManifest(manifest, store);
+export function checkProposedManifest<S extends AnySchema>(manifest: WorkerViewManifest, store: Store<S>, forms?: Readonly<Record<string, unknown>>): readonly string[] {
+  const findings = checkManifest(manifest, store, forms);
   if (findings.length > 0) return findings;
   return farKindsRefused(store.schema, manifest);
 }

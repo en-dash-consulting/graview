@@ -94,6 +94,9 @@ export function notPressable(element: PressedElement): string | undefined {
 /** Whether the host makes a press of the element: bound to an act, pressable, and not a field that saves as it is typed. */
 export const isPress = (element: PressedElement): boolean => element.hasAttribute("data-act") && notPressable(element) === undefined && !(isField(element) && element.hasAttribute("data-save"));
 
+/** Whether a press on the element sends a visitor form (`data-form`, HQ feature:f-frame-view-window-open-form-file): a button, which the keyboard presses as it is. */
+export const sendsForm = (element: PressedElement): boolean => element.hasAttribute("data-form") && !element.hasAttribute("data-act") && (isHtml(element, "button") || (isHtml(element, "input") && (typeOf(element) === "button" || typeOf(element) === "submit")));
+
 /** The roles of a control the view drew that the host gives Enter and Space (0.1.47). */
 const KEY_ROLES = new Set(["button", "checkbox", "switch", "tab"]);
 

@@ -72,6 +72,22 @@ told afterwards.
    `/forms/<name>`, a visitor minted per page: open the form's address as
    it prints it, which carries the run's key.
 
+6. **Or send it from inside a view.** A home somebody drew can hold the
+   form itself. Name it in the view's manifest, `forms: ["rsvp"]`. In a
+   worker view a `<button data-form="rsvp">` sends the fields in its
+   `<fieldset>` (or the view's whole root), each named for the form's; in a
+   frame the page calls `guest.submitForm("rsvp", { name, email, coming })`
+   from a press, or `guest.openForm("rsvp")`. It is the same act, run as a
+   visitor minted for that answer, and the view is told what the form's
+   page says (`{ ok: true, said, next }`) or a sentence, never the record.
+   Only fields the form asks for are taken; a file goes on its own page.
+
+   The host answers it: `graview preview` and `graview serve` do. A host of
+   your own hands `forms: { href, submit }` to `mount` or the provider —
+   `remoteForms({ url })` from `@graview/ship/browser` for a store served
+   with `createStoreHandler({ forms: true })`, or a function of which forms
+   are open. Each answer counts toward the host's `limit` as whoever sent it.
+
 ## Worked examples
 
 - `packages/core/tests/document/fixtures/rsvp.gdd.json` — the RSVP: a form,

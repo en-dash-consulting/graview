@@ -1,4 +1,4 @@
-import type { AppVideo, HostFiles, ViewerState } from "@graview/core";
+import type { AppVideo, HostFiles, HostForms, ViewerState } from "@graview/core";
 import { createContext, useContext } from "react";
 
 /**
@@ -37,3 +37,13 @@ export const useHostViewerState = (): ViewerState | undefined => useContext(Host
  */
 export const HostReelContext = createContext<AppVideo | undefined>(undefined);
 export const useHostReel = (): AppVideo | undefined => useContext(HostReelContext);
+
+/**
+ * HOW A VIEW OPENS AND SENDS THE APP'S VISITOR FORMS (HQ
+ * feature:f-frame-view-window-open-form-file), set by `GraviewProvider` and
+ * the routed face from the `forms` a host handed `mount` or `<Embed>`.
+ * Unset, a view's `guest.submitForm` and `data-form` are refused in a
+ * sentence.
+ */
+export const HostFormsContext = createContext<HostForms | undefined>(undefined);
+export const useHostForms = (): HostForms | undefined => useContext(HostFormsContext);

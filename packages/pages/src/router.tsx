@@ -9,7 +9,7 @@ import { pluralSlug } from "./registry.js";
 import { Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 import { HrefOfContext } from "./href-of.js";
 import { aggregateId } from "@graview/layout/view";
-import { aheadOf, afterFirstDraw, GoToContext, GraviewProvider, lazyPart, hasLanded, HostAssetsContext, HostFilesContext, HostReelContext, HostViewerStateContext, markLanded, useHostViewerState, useKeptDrawings, useHostReel, PlaybackContext, useGraviewIfAny, useOwnPlayback, useTheKeyboardLandsSomewhere, useTheWatchKnowsWhatIsUnseen, type FieldTyping, type GoTo, type GoToAlso, type GoToTarget, type GraviewContextValue, type Playback } from "@graview/react/provider";
+import { aheadOf, afterFirstDraw, GoToContext, GraviewProvider, lazyPart, hasLanded, HostAssetsContext, HostFilesContext, HostFormsContext, HostReelContext, HostViewerStateContext, markLanded, useHostViewerState, useKeptDrawings, useHostForms, useHostReel, PlaybackContext, useGraviewIfAny, useOwnPlayback, useTheKeyboardLandsSomewhere, useTheWatchKnowsWhatIsUnseen, type FieldTyping, type GoTo, type GoToAlso, type GoToTarget, type GraviewContextValue, type Playback } from "@graview/react/provider";
 import { PageQuickAsk } from "./quick-ask.js";
 /* A view the seat drew, as a page: fetched when one is first shown here. */
 const DraftPage = lazyPart(() => import("./page-draft.js").then((module) => ({ default: module.DraftPage })));
@@ -892,6 +892,7 @@ export function PagesAppWithoutAi<S extends AnySchema>({
   const outer = useGraviewIfAny();
   /* The app's reel the provider around these pages was handed, where their context says none. */
   const reelAround = useHostReel();
+  const formsAround = useHostForms();
   const typing = typingProp ?? given.typing;
   // Days, times and numbers in the reader's locale, else the app's (FR-178), and instants on the person's clock, else the app's — whether or not a provider is drawn under the pages.
   sayIn({
@@ -1040,7 +1041,7 @@ export function PagesAppWithoutAi<S extends AnySchema>({
   const filesHeld = context.files ? <HostFilesContext.Provider value={context.files}>{assetsHeld}</HostFilesContext.Provider> : assetsHeld;
   const stateHeld = context.viewerState ? <HostViewerStateContext.Provider value={context.viewerState}>{filesHeld}</HostViewerStateContext.Provider> : filesHeld;
   /* Always held, so a reel handed, changed or taken away moves only the value: the views under it are pushed again, never mounted afresh (HQ f-reel-mount-tests-and-frames). */
-  const hosted = <HostReelContext.Provider value={context.reel ?? reelAround}>{stateHeld}</HostReelContext.Provider>;
+  const hosted = <HostReelContext.Provider value={context.reel ?? reelAround}><HostFormsContext.Provider value={context.forms ?? formsAround}>{stateHeld}</HostFormsContext.Provider></HostReelContext.Provider>;
   const linked = hrefOf === undefined ? hosted : <HrefOfContext.Provider value={hrefOf}>{hosted}</HrefOfContext.Provider>;
   const supported = supportHere ? <SupportHereContext.Provider value={supportHere}>{linked}</SupportHereContext.Provider> : linked;
   /* A view's place in the address is kept around all of it, so a step a host steers (its bar, a path it hands) and the one face's own write what waits first, as the face's links do. */
@@ -1098,11 +1099,11 @@ function RoomNotices({ context, onNotices }: { readonly context: PageContext<Any
   const support = useContext(SupportHereContext);
   const [replies, setReplies] = useState(0);
   useEffect(() => {
-    const said = work ? work.roomNotices(context.store as never, principal, reads) : [];
+    const said = work ? work.roomNotices(context.store as never, principal, reads, context.people) : [];
     const notices: HostNotificationLike[] = said.map((one) => ({ id: one.id, title: one.title, ...(one.body ? { body: one.body } : {}), ...(one.at ? { at: one.at } : {}), read: false, ...(one.needs ? { needs: true } : {}), onSelect: () => navigate(one.path) }));
     if (support && replies > 0) notices.unshift({ id: "support:replies", title: `${supportRowLabel(support.support.title).replace(/^Chat with /, "")} replied`, body: replies === 1 ? "A reply is waiting in your chat." : `${replies} replies are waiting in your chat.`, read: false, needs: true, onSelect: support.open });
     onNotices(notices);
-  }, [work, tick, reads, principal, context.store, replies, support]);
+  }, [work, tick, reads, principal, context.store, context.people, replies, support]);
   return support ? <SupportCount here={support} onCount={setReplies} /> : null;
 }
 

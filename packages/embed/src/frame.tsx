@@ -1,7 +1,7 @@
 import type { IntentGuesser, RequestAction, SupportDeclaration, TalkSwitch } from "@graview/core";
 import type { HistoryHost } from "@graview/core/history";
 import type { DisplayOptionsHost } from "@graview/core";
-import { assetSrc, faviconHref, type Store, type AnySchema, type Brand, type GraviewApp, type HostFiles, type KeptViews, type ResolveApp, type LinkedRecords, type Person, type PresenceChannel, type Principal, type SignIn, type ViewerState, type AppVideo, type SubscriptionStore, type DismissalStore } from "@graview/core";
+import { assetSrc, faviconHref, type Store, type AnySchema, type Brand, type GraviewApp, type HostFiles, type HostForms, type KeptViews, type ResolveApp, type LinkedRecords, type Person, type PresenceChannel, type Principal, type SignIn, type ViewerState, type AppVideo, type SubscriptionStore, type DismissalStore } from "@graview/core";
 import type { NavigationHow, PageComponent, PageRegistry } from "@graview/pages";
 import { AppBar, appKeyOf, barPlaceAt, barPlaces, FirstLookDoor, Notices, registerDeclaredLenses, registerReaderLenses, Standing, themeBaseCss, useFavicon, useScenePlaces, useThemeColor, useViewportHeight, type BarAction, type BarFaces, type BarFind, type BarGo, type BarMenu, type BarScheme, type BarMenuItem, type BarShare, type BarStatus, type FirstLook, type NoticeBoard, type NoticeReport, type NoticeReporting } from "@graview/primitives/frame";
 import { layerViews, useGraph, useTidiedViews, useGraview, useTheKeyboardLandsSomewhere, type AwaySummary, type ErrorReport, type FieldTyping, type KeepLensHost, type ProposeChangeHost, type ComposeChangeHost, type DraftChangeHost, type HostMenuItem, type MenuSectionSource, type OnExport, type HostNotification, type ReactViewRegistry, type ReaderMemory, type Scheme, type WorkflowRuns } from "@graview/react/provider";
@@ -172,6 +172,11 @@ export interface FrameOptions<S extends AnySchema = AnySchema> {
    * offered every reader the chance to sit as each of them. A directory
    * names authors in the rail, the pages and presence, and offers no seat.
    * `setPeople` changes it after mount, for an agent who first acts later.
+   * In an app that declares no people kind, chat's `@` offers them too: a
+   * person unless `mentionable: false`, an agent only with `mentionable:
+   * true`. Hand only whom this reader may know of, the reader among them,
+   * and the same directory to the server (`people` on the store handler, or
+   * `matchSubscriptions`), so whoever is named is told.
    */
   readonly people?: readonly Person[];
   /** "auto" follows the host: the host context's theme, else the page's `data-theme` stamp, else the system's preference, as each changes. */
@@ -474,6 +479,15 @@ export interface FrameOptions<S extends AnySchema = AnySchema> {
    * say why.
    */
   readonly reel?: AppVideo;
+  /**
+   * HOW A VIEW OPENS AND SENDS THE APP'S VISITOR FORMS (HQ
+   * feature:f-frame-view-window-open-form-file): where a form's own page is
+   * (`href`), and one answer taken as that page takes one (`submit`) — over
+   * a served store, `remoteForms` of `@graview/ship/browser`. Only a form a
+   * view's manifest names (`forms`) is asked for. Unsaid, a view that asks
+   * is refused in a sentence.
+   */
+  readonly forms?: HostForms;
   /**
    * WHERE THE HOST SERVES THE APP'S OWN IMAGES (Roadmap
    * f-brand-marks-under-app-base): `assetsAt(path)` for a path under
@@ -1009,6 +1023,7 @@ export function providerProps<S extends AnySchema>(props: FrameOptions<S>, prese
     files: props.files,
     viewerState: props.viewerState,
     reel: props.reel,
+    forms: props.forms,
     assetsAt: props.assetsAt,
     resolveApp: props.resolveApp,
     history: props.history,

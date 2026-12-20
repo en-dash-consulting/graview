@@ -1,4 +1,5 @@
 import type { AnySchema } from "@graview/core";
+import { isPlain } from "./plain.js";
 
 /*
  * A FILTER ASKED FOR IN CODE, WRITTEN IN THE ADDRESS'S WORDS.
@@ -32,7 +33,6 @@ interface FilterKey {
   readonly options?: readonly string[];
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 type Def = { readonly type?: string; readonly innerType?: unknown; readonly entries?: Record<string, unknown>; readonly values?: readonly unknown[] };
 const defOf = (schema: unknown): Def | undefined => (schema as { _zod?: { def?: Def } } | undefined)?._zod?.def;
 
@@ -102,7 +102,7 @@ const listed = (said: readonly string[]) => (said.length <= 1 ? (said[0] ?? "") 
  */
 export function filterOfWhere(schema: AnySchema, kinds: readonly string[], where: unknown, options: { readonly through?: boolean; readonly touched?: boolean } = {}): WhereJudged {
   if (where === undefined || where === null) return { ok: true };
-  if (!isRecord(where)) return { ok: false, says: `A filter is an object of a field and the value it keeps, like { where: { stage: "building" } }.` };
+  if (!isPlain(where)) return { ok: false, says: `A filter is an object of a field and the value it keeps, like { where: { stage: "building" } }.` };
   const entries = Object.entries(where);
   if (entries.length === 0) return { ok: true };
   const offers: FilterKey[] = [];

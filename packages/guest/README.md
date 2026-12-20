@@ -27,7 +27,8 @@ frame.dispose();
 of the host's is reachable from it. A `guest-ready` is answered only from
 that frame's own window and from the opaque origin, with a fresh nonce and a
 MessageChannel; every request over the port carries the nonce. Acts are
-rate-limited per frame (30 a minute by default, `limits`), and a flood of
+rate-limited per frame (30 a minute by default, `limits`), their arguments
+plain values alone (at most 200,000, and 12 million characters), and a flood of
 messages past 120 a second is dropped unread. `createGuestHost` is the same
 host without the DOM. Where the frame is served from, and its CSP, are the
 host's business: a separate registrable domain with `connect-src 'none'` is
@@ -61,6 +62,11 @@ const answer = await guest.act("mark-cooked", { recipeId: props.node.id });
 if (!answer.ok) show(answer.message);   // the policy's own sentence, or that the person said no
 guest.navigate(id);
 guest.autoSize();
+
+pin.onclick = () => guest.open({ record: stall.id, field: "site" });   // from a press
+send.onclick = async () => say(await guest.submitForm("coming", { label, people }));
+const prices = await guest.file(stall.id, "prices");                   // { ok, name, type, data }
+guest.onViewport(({ top, height, width }) => place(bar, top));
 ```
 
 Where the app's sight is total (`sightIsTotal`), an act applies as it is
@@ -88,6 +94,72 @@ and a guest that then asks again by the same step is held, the frame wears
 picture lands just there keeps its whole height. Size the
 page by its content. `guestView({ onSize })` is told each height the frame
 takes.
+
+### The window it is seen through
+
+A frame as tall as its content is scrolled by the page, so its own `position:
+sticky` pins to nothing. `guest.onViewport(fn)` says which part of it a
+person sees, in the frame's own pixels: `top` (below zero while the frame
+starts lower than the window), `height` and `width`. It is said as the page
+scrolls and is resized, once an animation frame at most, and only while some
+of the frame is in sight. What the page holds stuck over the top, the one
+bar, is not counted as seen; a bar fixed to the bottom is.
+
+Or the frame is the window's height: a manifest's `height: "window"` (a
+place or the home, `guestView({ height: "window" })`) stands it at exactly
+what is seen, follows a resize, and lets it scroll inside itself, where
+`sticky` pins as on any page. What it asks for by `size` is then left alone.
+
+### What it asks its host to do
+
+A frame opens no tab, sends no form and loads no file. It names what it
+wants and the host does it, or answers in a sentence: `{ ok: false, reason,
+message }`.
+
+- `guest.open({ record, field, index? })` opens what a record it was handed
+  holds there: a `url` (http or https) and a file in a tab of its own, with
+  no opener and no referrer; an email and a phone in the person's own app.
+  The frame never says an address, and the sandbox gains no `allow-popups`.
+- `guest.openForm(form)` opens a visitor form's own page, and
+  `guest.submitForm(form, values)` sends one, as its page does: by the
+  form's own fields, as a visitor made for that answer, under the host's
+  limits. It is answered `{ ok: true, said, next? }`, what the form's page
+  says, and nothing of the record. A form is named in the manifest's
+  `forms`.
+- `guest.file(record, field, index?)` hands a file's bytes, an
+  array buffer of the frame's own. A field is named in the manifest's
+  `files`, as `"stall.prices"`. At most 10 MB a file and 40 MB a minute
+  (`limits.fileBytes`, `limits.filesBytes`), read with the page's session
+  and from its own origin alone; one that could not be read counts toward
+  the minute's. Only a file the app keeps is opened or
+  handed: one at `/graview/files/<name>`, `/graview/assets/<name>` or the
+  dev door's `/__graview/files/<name>`, as the record holds it.
+
+Opening and sending are done from a person's press in the frame, and one
+press does one thing. With none they answer `no-press`. Where the page
+cannot tell that the press was this frame's, just now — another frame is
+drawn on it or has just left it, the view itself was come to in the last five
+seconds, or the page was pressed a moment ago — the person is shown what
+would be opened or sent in the host's own dialog first; and so is a member
+sending a form where not everybody sees every record, since what the view
+fills in is the view's. An address (a link, an email, a phone) is shown
+before it is opened unless the app's log says that another person wrote it,
+and through no view: one the viewer wrote, one a view wrote, one a visitor
+sent, and one the log does not say, such as a seed's, is shown. What is too
+long to be read there (200,000 characters) is refused. A record the viewer may not see and
+one that is not there are refused alike.
+
+The host says what it does in its hello (`asks`), so against an older host
+each call answers `unsupported` at once. A host that mounts the app hands
+the forms in: `forms: { href?, submit?, declared? }` (`HostForms`) to
+`mount`, `<Embed>`, `GraviewProvider` or the pages, which hand them to every
+view; `mountGuestView` and `mountWorkerView` take `hostForms: () => forms`.
+`remoteForms({ url })` from `@graview/ship/browser` sends them to a store
+`serveStore` serves. With none handed in, a form answers `unsupported`.
+
+A worker view sends the same form with `<button data-form="coming">`: the
+fields beside it, by their names, with `forms: ["coming"]` in its manifest.
+What came of it is said beside the button, and to the view as `acted`.
 
 In React, `useGuest()` from `@graview/guest/react` is the same connection:
 `{ props, act, navigate, size }`, re-rendering on every push. The guest
@@ -184,7 +256,7 @@ Map (`#view=the-price-sheet` on the Scene's own face). `props.places` lists the 
 ### One client, served or inlined
 
 `@graview/guest/client.js` is the frame guest's client as one prebuilt
-classic script (2.4 kB). It leaves one global, `GraviewGuest`, and
+classic script (4.0 kB). It leaves one global, `GraviewGuest`, and
 `GraviewGuest.connect()` is `connectGuest()`. A host serves it at a path of
 its own, or inlines its text where a frame's policy allows inline script
 alone, as Graview Cloud serves an uploaded view (`script-src

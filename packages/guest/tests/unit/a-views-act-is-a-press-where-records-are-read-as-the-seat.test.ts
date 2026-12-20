@@ -437,6 +437,14 @@ describe("the dialog on a page that shows other things", () => {
     await expect(two).resolves.toBe(false);
   });
 
+  it("is never put to the person longer than could be read: it is refused, and said so", async () => {
+    const holder = document.body.appendChild(document.createElement("div"));
+    const confirm = confirmsWith(() => holder, { store: storeOf(true), principal: ANA, view: "sheet", title: "Sheet" });
+    const long = [{ name: "set-note", args: { ...NOTE, note: "a".repeat(200_001) } }];
+    await expect(confirm(long, new AbortController().signal, true)).resolves.toMatchObject({ refused: expect.stringMatching(/too long/) });
+    expect(open()).toBeNull();
+  });
+
   it("left unanswered is a no, and the view waits as after any other", async () => {
     const store = storeOf(true);
     const holder = document.body.appendChild(document.createElement("div"));

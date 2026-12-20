@@ -1,6 +1,7 @@
 import type { AnySchema, Principal, Store } from "@graview/core";
 import { retryingImport } from "@graview/core/retry";
 import { beingAsked, standsAsked } from "./asked.js";
+import type { SaidFirst } from "./confirm-act.js";
 import type { ConfirmAnswer, GuestHostOptions } from "./session.js";
 
 /* The dialog, fetched with the first act a view asks for that a person confirms: a page of frames that ask for none carries none of it. */
@@ -21,6 +22,8 @@ const MOST_WAIT_MS = 60_000;
 const MOST_NOES = 3;
 /** From this long after a no, a press in a frame counts as one in its view. */
 const PRESS_AFTER_MS = 8_000;
+/** The most put to a person at once, in characters: more could not be read, nor drawn in good time. */
+const MOST_SAID = 200_000;
 /** How long a press in a frame may take to be known to the page. */
 const PRESS_HEARD_MS = 150;
 
@@ -55,13 +58,13 @@ function pressedSince(holder: HTMLElement, since: number, now: () => number): bo
  * that goes unanswered, for whatever reason, is a no. A change the person has
  * just pressed for (`pressed`) waits for nothing.
  */
-export function confirmsWith<S extends AnySchema>(holder: () => HTMLElement, options: { readonly store: Store<S>; readonly principal: Principal; readonly view: string; readonly title: string }, now: () => number = Date.now): NonNullable<GuestHostOptions<S>["confirm"]> {
+export function confirmsWith<S extends AnySchema>(holder: () => HTMLElement, options: { readonly store: Store<S>; readonly principal: Principal; readonly view: string; readonly title: string }, now: () => number = Date.now): (...asked: [...Parameters<NonNullable<GuestHostOptions<S>["confirm"]>>, said?: SaidFirst]) => Promise<ConfirmAnswer> {
   const all = answers.get(options.store) ?? { page: unasked(), views: new Map<string, Answered>() };
   answers.set(options.store, all);
   const its = all.views.get(options.view) ?? unasked();
   all.views.set(options.view, its);
   const seconds = (until: number) => Math.ceil((until - now()) / 1_000);
-  return async (calls, signal, pressed): Promise<ConfirmAnswer> => {
+  return async (calls, signal, pressed, said): Promise<ConfirmAnswer> => {
     const here = holder();
     heed(here, now);
     if (!pressed) {
@@ -73,12 +76,13 @@ export function confirmsWith<S extends AnySchema>(holder: () => HTMLElement, opt
       }
     }
     if (signal.aborted) return false;
+    if (JSON.stringify(said ?? calls).length > MOST_SAID) return { refused: "This is too long to be shown to you whole, so it was not done." };
     if (beingAsked()) return { refused: "Another view is waiting for your answer, so this change was not put to you." };
     const over = standsAsked();
     try {
       const { confirmActs } = await confirmChunk();
       if (signal.aborted) return false;
-      const yes = await confirmActs(holder(), { ...options, calls, signal });
+      const yes = await confirmActs(holder(), { ...options, calls, signal, ...(said ? { said } : {}) });
       for (const one of pressed && !yes ? [] : [its, all.page]) {
         one.last = now();
         one.until = yes ? 0 : now() + Math.min(MOST_WAIT_MS, 1_000 * 2 ** one.declined);

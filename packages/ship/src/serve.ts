@@ -75,6 +75,8 @@ export interface ServeOptions<S extends AnySchema> extends AdapterStoreHandlerOp
   readonly maxBodyBytes?: number;
 }
 
+export { viewClaimed } from "./view-claimed.js";
+
 /** The largest body a request may carry unless the host says otherwise: what a live message may (`websocket.ts`). */
 export const MAX_BODY_BYTES = 16 * 1024 * 1024;
 

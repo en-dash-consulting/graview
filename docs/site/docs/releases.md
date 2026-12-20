@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.3.10`](https://graview.dev/docs/releases.html#v0-3-10)
 - [`0.3.9`](https://graview.dev/docs/releases.html#v0-3-9)
 - [`0.3.8`](https://graview.dev/docs/releases.html#v0-3-8)
 - [`0.3.6`](https://graview.dev/docs/releases.html#v0-3-6)
@@ -132,9 +133,29 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.3.10
+
+Published December 20, 2026 · the current version
+
+Type @ in chat and see everyone you can name, and a web page drawn inside an app can open a link, send a form and follow the window.
+
+- **An @ always shows who you can name.** The list opens as you type it, with people and agents apart. An app with no people of its own offers the members its host names, and whoever you name is told.
+- **An @ button stands in the message box**, in a room and in Talk, for a mouse, a finger or the keyboard.
+- **With nobody to name, it says so**, and tells an owner how to have somebody. A name whose mention would tell nobody says that beside it.
+- **A page of somebody's own HTML drawn in an app can follow the window**: it is told which part of it is on screen as a person scrolls.
+- **It can open a link, an email, a phone number or a file a record holds**, from a press.
+- **It can send the app's public form**, and is told what the form's own page would say.
+- **It can read a file a record holds**, such as a map's terrain, where its manifest names the field.
+- **You are shown what such a page asks for**, in the app's own dialog, unless the app can tell you have just pressed for it and another person of the app's wrote the address.
+- **Security and reliability fixes.**
+
+**Before you upgrade:** Breaks for a host: an act from a view takes plain values alone (objects, lists, text, numbers, yes or no, and nothing), at most 200,000 of them and 12 million characters, so one that sends a date or a list of bytes is refused as `malformed`: send the date as text. `createStoreHandler` and `serveStore` record the view a change came through (`via: "view:<name>"`) where `viaClaimed` is unsaid, where they recorded their own channel; a host that gives its own `viaClaimed` or `viaOf` should keep `view:` names. A host that already hands its page `people`, for an app with no people kind, sees them offered at an @; hand its server the same `people` so each is told. What a host gains, each only where it says so: `people` on `createStoreHandler`, `serveStore`, `matchSubscriptions` and `watchSubscriptions`, and `mentionable` on a person; `forms` on `mount`, `<Embed>`, `GraviewProvider` and the pages, `hostForms` on `mountGuestView` and `mountWorkerView`, `remoteForms` from `@graview/ship/browser`, and `forms` on `createStoreHandler`, which opens `/graview/forms`; `height`, `files` and `forms` in a frame view's manifest. With no `limit` of the host's, 30 answers a minute are taken from one seat and 120 from everybody signed out together. The guest protocol stays 1: an older view on this host, and a newer view on an older host, both draw. The declaration, ops and stored formats are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.10) · [The full changelog for 0.3.10](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0310)
+
 ## 0.3.9
 
-Published December 19, 2026 · the current version
+Published December 19, 2026
 
 Your indicator is the logo's own plane, with unread at its bottom right, and a long app name stays on one line on a phone.
 

@@ -51,6 +51,12 @@
  * "@" offers the people and the app's agents (its personas), grouped, each
  * with a badge of its own, and the keyboard names one.
  *
+ * And (Graview HQ feature:f-at-offers-an-apps-members): in an app that
+ * declares no people, "@" lists the members its host names, and the one
+ * named finds it on their bell; with nobody to name it says so, and how to
+ * have somebody only to an owner; and an @ button opens the same list by
+ * mouse, touch and keyboard, in a room and in Talk, down to 320 pixels.
+ *
  * And (Graview HQ feature:f-room-keyboard-jump-on-phone): on a phone whose
  * keyboard shrinks only what is seen, and whose browser scrolls the page to
  * bring the field into sight (WebKit's way, stood in for here in every
@@ -72,6 +78,7 @@ import { at, portFor } from "./lib/ports.mjs";
 import { deadline } from "./lib/deadline.mjs";
 import { barOrder, openTalk, pressInTheMenu } from "./lib/bar.mjs";
 import { takeKeyboardOff } from "./lib/leave.mjs";
+import { serveMembersHost } from "./lib/members-host.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE = engineName();
@@ -86,6 +93,7 @@ const DATA = mkdtempSync(join(tmpdir(), "graview-rooms-"));
 const report = { at: new Date().toISOString(), engine: ENGINE, checks: {} };
 let todo;
 let gauntlet;
+let membersHost;
 let server;
 let browser;
 const stopServer = () => {
@@ -103,6 +111,7 @@ const reach = deadline({
     await browser?.close();
     todo?.stop();
     gauntlet?.stop();
+    membersHost?.stop();
     stopServer();
   },
 });
@@ -1488,6 +1497,175 @@ try {
   };
   await shared.close();
 
+  /* --------------- an app with no people: its host's members, nobody, and the @ button (Graview HQ feature:f-at-offers-an-apps-members) */
+  reach("anAtListsTheMembersAHostNames");
+  membersHost = await serveMembersHost(repoRoot);
+  const JOBS_FIELD = '[data-testid="room-page"] [data-testid="composer-field"]';
+  const jobs = async (asked, { width = 1280, height = 800, touch = false, path = "/~rooms/everyone" } = {}) => {
+    const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch });
+    const page = await context.newPage();
+    page.on("pageerror", (error) => errors.push(`members ${path}: ${error.message}`));
+    await page.goto(membersHost.url(path, asked), { waitUntil: "load", timeout: 90_000 });
+    await page.waitForFunction(() => window.__ready === true, undefined, { timeout: 60_000 });
+    return page;
+  };
+  const offeredAtTheAt = async (page) => {
+    await page.waitForSelector('[data-testid="mention-picker"]', { timeout: 10_000 }).catch(() => undefined);
+    return page.$$eval('[data-testid="mention-option"]', (all) => all.map((one) => `${one.closest('[data-testid="mention-group"]')?.getAttribute("aria-label")}: ${one.firstElementChild?.textContent}`));
+  };
+  /* The list whole on the screen, the row's parts apart, and room left to write in. */
+  const laidOut = (page, field) =>
+    page.evaluate((selector) => {
+      const box = (one) => one?.getBoundingClientRect();
+      const area = document.querySelector(selector);
+      const row = area.closest(".gv-box");
+      const parts = [...row.querySelectorAll(":scope > button, :scope > textarea, :scope > span > button")].map(box).filter((one) => one.width > 0).sort((a, b) => a.left - b.left);
+      const list = box(document.querySelector('[data-testid="mention-picker"]'));
+      return {
+        field: Math.round(box(area).width),
+        button: { width: Math.round(box(row.querySelector('[data-testid="composer-mention"]')).width), height: Math.round(box(row.querySelector('[data-testid="composer-mention"]')).height) },
+        apart: parts.every((one, at) => at === 0 || parts[at - 1].right <= one.left + 0.5),
+        inside: parts[0].left >= 0 && parts.at(-1).right <= innerWidth,
+        list: list ? list.left >= 0 && list.right <= innerWidth && list.top >= 0 && list.bottom <= innerHeight : null,
+        sideways: document.documentElement.scrollWidth > innerWidth + 1,
+      };
+    }, field);
+  {
+    const page = await jobs({ people: "members" });
+    await page.locator(JOBS_FIELD).click();
+    await page.keyboard.type("@");
+    const both = await offeredAtTheAt(page);
+    await page.keyboard.type("no");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(200);
+    const written = await page.locator(JOBS_FIELD).inputValue();
+    await page.keyboard.type("the gate is fixed");
+    await page.keyboard.press("Enter");
+    await said(page, "the gate is fixed");
+    // Away from the room, which would read it; then the member named sits down: what their bell says.
+    await page.locator('[data-testid="app-bar"] a, nav a').filter({ hasText: /^Jobs$/ }).locator("visible=true").last().click();
+    await page.waitForSelector('[data-testid="room-page"]', { state: "detached", timeout: 10_000 });
+    await page.evaluate(() => window.__handle.setSeat(window.__seats.nora));
+    let heard = [];
+    for (let tries = 0; tries < 10 && !heard.some((one) => /mentioned you/.test(one)); tries++) {
+      await page.waitForTimeout(500);
+      heard = await notices(page);
+    }
+    await page.context().close();
+    report.checks.anAtListsTheMembersAHostNames = { both, written, heard, ok: both.join() === "People: Sam,People: Nora Park" && written === "@Nora Park " && heard.some((one) => /Sam mentioned you in Everyone/.test(one)) };
+  }
+
+  reach("anAtWithNobodyToNameSaysSo");
+  {
+    const nobody = async (seat) => {
+      const page = await jobs({ seat });
+      await page.locator(JOBS_FIELD).click();
+      await page.keyboard.type("@");
+      const says = await page.locator('[data-testid="mention-nobody"]').textContent({ timeout: 10_000 });
+      await shot(page, `mention-nobody-${seat}`);
+      // Ordinary text goes on: nothing more is said, and Enter sends.
+      await page.keyboard.type("5pm");
+      const after = await page.locator('[data-testid="mention-picker"]').count();
+      await page.keyboard.press("Enter");
+      const sent = await said(page, "@5pm");
+      await page.context().close();
+      return { says, after, sent };
+    };
+    const member = await nobody("nora");
+    const owner = await nobody("sam");
+    report.checks.anAtWithNobodyToNameSaysSo = { member, owner, ok: member.says === "Nobody to name here yet." && /^Nobody to name here yet\. Give this app a list of its people or its agents/.test(owner.says) && [member, owner].every((one) => one.after === 0 && one.sent) };
+  }
+
+  reach("askingTheAiSaysNobodyNamedIsTold");
+  {
+    const page = await jobs({ people: "members", ai: "on" }, { path: "/jobs" });
+    await openTalk(page);
+    const field = page.locator('[data-testid="talk-field"]');
+    const note = async () => ({ seen: await page.locator('[data-testid="mention-note"]').allTextContents(), heard: await page.locator('[data-testid="talk-composer"] [data-testid="mention-says"]').textContent() });
+    await field.click();
+    await page.keyboard.type("@");
+    await offeredAtTheAt(page);
+    const toPeople = await note();
+    await page.locator('[data-testid="talk-way-ai"]').click();
+    await offeredAtTheAt(page);
+    const toAi = await note();
+    // Back to people, named and sent from Talk: told there as from a room.
+    await page.locator('[data-testid="talk-way-people"]').click();
+    await page.keyboard.type("no");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("is the gate done?");
+    await page.keyboard.press("Enter");
+    const marked = await page.waitForSelector('[data-testid="talk-panel"] [data-testid="mention"]', { timeout: 10_000 }).then((one) => one.textContent(), () => null);
+    await page.context().close();
+    const words = "You are asking the AI, so nobody you name is told.";
+    report.checks.askingTheAiSaysNobodyNamedIsTold = { toPeople, toAi, marked, ok: toPeople.seen.length === 0 && toPeople.heard === "" && toAi.seen.join() === words && toAi.heard === words && marked === "@Nora Park" };
+  }
+
+  reach("theAtButtonOpensTheListByMouseTouchAndKeyboard");
+  {
+    const WHO = "People: Sam,People: Nora Park,Agents: Desk";
+    const ways = {};
+    const pressed = async (way, where, field, press) => {
+      const page = await jobs({ people: "team", ...(where.pictures ? { files: "on" } : {}) }, { ...where, touch: way === "touch" });
+      if (where.talk) await openTalk(page);
+      await page.waitForSelector(field, { timeout: 30_000 });
+      const button = page.locator('[data-testid="composer-mention"]').first();
+      // A host that takes pictures puts one more button in the row: there before the row is measured.
+      if (where.pictures) await page.waitForSelector(".gv-attach", { timeout: 10_000 });
+      const name = await button.getAttribute("aria-label");
+      await press(page, button, field);
+      const who = await offeredAtTheAt(page);
+      const on = await page.evaluate((selector) => document.activeElement === document.querySelector(selector), field);
+      const laid = await laidOut(page, field);
+      if (way === "touch") await page.locator('[data-testid="mention-option"]').nth(1).tap();
+      else if (way === "mouse") await page.locator('[data-testid="mention-option"]').nth(1).click();
+      else {
+        await page.keyboard.press("ArrowDown");
+        await page.keyboard.press("Enter");
+      }
+      await page.waitForTimeout(200);
+      const written = await page.locator(field).inputValue();
+      await page.context().close();
+      const ok = name === "Mention somebody" && who.join() === WHO && on && written === "@Nora Park " && laid.apart && laid.inside && laid.list === true && !laid.sideways && laid.field >= 110;
+      ways[`${way}${where.talk ? ", in Talk" : ""}${where.pictures ? ", beside a picture button" : ""} at ${where.width}`] = { name, who, on, laid, written, ok };
+    };
+    const TALK = '[data-testid="talk-field"]';
+    const byKeyboard = async (page, button) => {
+      await button.focus();
+      await page.keyboard.press("Enter");
+    };
+    for (const width of [1280, 390, 320]) {
+      const height = width === 1280 ? 800 : 700;
+      const room = { width, height };
+      const talk = { width, height, path: "/jobs", talk: true };
+      if (width === 1280) {
+        await pressed("mouse", room, JOBS_FIELD, (_page, button) => button.click());
+        await pressed("keyboard", room, JOBS_FIELD, byKeyboard);
+        await pressed("mouse", talk, TALK, (_page, button) => button.click());
+        await pressed("keyboard", talk, TALK, byKeyboard);
+      } else {
+        await pressed("touch", room, JOBS_FIELD, (_page, button) => button.tap());
+        await pressed("touch", talk, TALK, (_page, button) => button.tap());
+        await pressed("touch", { ...room, pictures: true }, JOBS_FIELD, (_page, button) => button.tap());
+        await pressed("touch", { ...talk, pictures: true }, TALK, (_page, button) => button.tap());
+      }
+    }
+    report.checks.theAtButtonOpensTheListByMouseTouchAndKeyboard = { ways, ok: Object.values(ways).every((one) => one.ok) };
+  }
+  // Photographs, where asked for: the list and the line, a desk and a phone, light and dark, in a room and in Talk.
+  if (SHOTS)
+    for (const theme of ["light", "dark"])
+      for (const width of [1280, 390, 320])
+        for (const people of ["team", "none"])
+          for (const talk of [false, true]) {
+            const page = await jobs({ people, theme }, { width, height: 800, ...(talk ? { path: "/jobs" } : {}) });
+            if (talk) await openTalk(page);
+            await page.locator('[data-testid="composer-mention"]').first().click();
+            await page.waitForTimeout(400);
+            await shot(page, `at-${people}-${talk ? "talk" : "room"}-${width}-${theme}`);
+            await page.context().close();
+          }
+
   reach.done();
   report.pageErrors = errors;
   report.passed = Object.values(report.checks).every((check) => check.ok) && errors.length === 0;
@@ -1502,6 +1680,7 @@ try {
   await browser?.close();
   todo?.stop();
   gauntlet?.stop();
+  membersHost?.stop();
   stopServer();
   rmSync(DATA, { recursive: true, force: true });
 }

@@ -31,7 +31,8 @@
  * resolvers a developer or a host registers (`registerMentionResolver`)
  * and the framework's own (`DEFAULT_MENTION_RESOLVERS`); an agent's persona
  * and who acts as it (`holderOf`, `ACT_AS`, `STOP_ACTING_AS`), and what the
- * checker says of them (`mentionFindings`).
+ * checker says of them (`mentionFindings`); and where no kind is the
+ * people (`declaresPeople`), the members the host names.
  */
 export { ANY_RECORD, FRAMEWORK_ACT_PREFIX, HIDE_MESSAGE, INTENT_LABELS, INTENTS, isFrameworkActName, isIntent, REQUEST_STATUS_LABELS, REQUEST_STATUSES, SET_MESSAGE_INTENT, SET_REQUEST_STATUS, type RequestAction, type RequestActionResult, type RequestAsked, type RequestStatus } from "./rooms/shape.js";
 export type { Intent } from "./rooms/shape.js";
@@ -55,8 +56,8 @@ export type { RoomActsOptions } from "./rooms/kind.js";
 export type { RoomFinding, RoomFindingCode, RoomWorld } from "./rooms/findings.js";
 export { supportContextOf, memorySupport, SUPPORT_CONTEXT_FRICTION } from "./rooms/support.js";
 export type { MemorySupport, SupportContext, SupportDraft, SupportMessage, SupportReply, SupportTransport, SupportDeclaration } from "./rooms/support.js";
-export { DEFAULT_MENTION_RESOLVERS, LINKED_PEOPLE_RESOLVER, mentionablesOf, mentionResolversOf, PEOPLE_RESOLVER, PERSONA_RESOLVER, reachedBy, reaches, registerMentionResolver, whomMentionReaches } from "./rooms/mentions.js";
-export type { MentionContext, MentionedRecord, MentionGraph, Mentionable, MentionReach, MentionResolver, ReachOptions } from "./rooms/mentions.js";
+export { declaresPeople, DEFAULT_MENTION_RESOLVERS, LINKED_PEOPLE_RESOLVER, mentionablesOf, mentionResolversOf, PEOPLE_RESOLVER, PERSONA_RESOLVER, reachedBy, reaches, registerMentionResolver, whomMentionReaches } from "./rooms/mentions.js";
+export type { MentionContext, MentionedRecord, MentionGraph, Mentionable, MentionablesOptions, MentionReach, MentionResolver, ReachOptions } from "./rooms/mentions.js";
 export { ACT_AS, CLAIM_MINUTES, holderOf, isPersonaKind, LONGEST_CLAIM_MINUTES, ownersOf, PERSONA_ACTS, PERSONA_HELD_FIELDS, PERSONA_OWNER, PERSONA_RULES, loadPersonas, personaActsOf as personaActs, personaKindsOf, STOP_ACTING_AS } from "./rooms/persona.js";
 export type { PersonaHolder, PersonaRecord } from "./rooms/persona.js";
 export { appMentionFindings, documentMentionFindings, mentionFindings } from "./rooms/mention-findings.js";

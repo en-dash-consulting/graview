@@ -1,8 +1,8 @@
-import { InvalidArguments, PermissionDeniedError, type AnySchema, type Principal, type Store } from "@graview/core";
+import { InvalidArguments, PermissionDeniedError, type AnySchema, type GraviewApp, type Principal, type Store } from "@graview/core";
 import { judgeDestination, type GuestList } from "../host/links.js";
 import { placeNamed, unsureOfViews, whereOfWords, type Destination, type NamedPlace } from "../host/links-words.js";
 import type { WorkerViewManifest } from "../host/manifest.js";
-import { isEntry, isKeyControl, isPress, linkPressed, notPressable, opensOnPress } from "../host/pressable.js";
+import { isEntry, isKeyControl, isPress, linkPressed, notPressable, opensOnPress, sendsForm } from "../host/pressable.js";
 import { accepts, judgePress } from "../host/press.js";
 import { argumentsSaid } from "../host/session.js";
 import { judgeCodeAct, type Press } from "../host/writes.js";
@@ -11,6 +11,7 @@ import { drawTranscript, type DrawnTranscript } from "./draw.js";
 import { fieldsOf, selectFillOf } from "./press.js";
 import type { HeadlessTranscript } from "./protocol.js";
 import { TreeElement } from "./tree.js";
+import { rehearseForm, sampleAnswer } from "./form-sample.js";
 
 /*
  * EVERY CONTROL, PRESSED, BEFORE A VIEW IS KEPT (Roadmap
@@ -54,7 +55,7 @@ export interface PressFinding {
   /** The element, as the drawing names it. */
   readonly element: string;
   /** What pressing it is: a bound act, a field's save, a link, a jump, a file, the view's own code, or nothing. */
-  readonly does: "act" | "save" | "link" | "jump" | "file" | "code" | "nothing";
+  readonly does: "act" | "save" | "form" | "link" | "jump" | "file" | "code" | "nothing";
   readonly ok: boolean;
   /** What came of it, in a sentence. */
   readonly says: string;
@@ -93,6 +94,8 @@ export interface PressCheckContext<S extends AnySchema> {
   readonly clicks: readonly string[];
   /** Run the view again, pressing the element with this id: the view's code heard the click there. */
   readonly rerun: (target: string) => Promise<PressRun>;
+  /** The declaration, where it is known: what a visitor form the view sends (`data-form`) takes. */
+  readonly app?: GraviewApp<S>;
   /** The most controls pressed in runs of their own. 24 by default. */
   readonly maxRuns?: number;
 }
@@ -313,6 +316,22 @@ export async function checkPresses<S extends AnySchema>(context: PressCheckConte
         else judgeAct(element, "save");
       } else if (why) found(element, "act", false, `${nameOf(element)} is bound to “${element.getAttribute("data-act")}” and is never pressed: ${why}`);
       else if (isPress(element)) judgeAct(element, "act");
+      continue;
+    }
+    /* A visitor form's button (HQ feature:f-frame-view-window-open-form-file): the fields in its scope, each given a sample, judged as the form's page judges an answer. */
+    const form = element.getAttribute("data-form");
+    if (form !== null && (manifest.forms !== undefined || Object.hasOwn(context.app?.forms ?? {}, form))) {
+      if (!sendsForm(element)) found(element, "form", false, `${nameOf(element)} is marked data-form="${form}" and sends nothing: data-form is for a <button>.`);
+      else if (!(manifest.forms ?? []).includes(form)) found(element, "form", false, `${nameOf(element)} sends the form “${form}”, which the manifest does not name in its forms.`);
+      else if (!context.app) found(element, "form", true, `${nameOf(element)} sends the form “${form}”.`);
+      else {
+        const app = context.app as unknown as GraviewApp;
+        const whole = sampleAnswer(app, store as unknown as Store<AnySchema>, form);
+        const scope = up(element, root, (one) => one.localName === "fieldset" || one.getAttribute("role") === "group") ?? root;
+        const names = [...below(scope)].filter((one) => FIELD.has(one.localName) && one.getAttribute("name")).map((one) => one.getAttribute("name")!);
+        const answer = rehearseForm(app, store as unknown as Store<AnySchema>, form, Object.fromEntries(names.map((name) => [name, whole[name] ?? "Sample"])), manifest.name);
+        found(element, "form", answer.ok, answer.ok ? `${nameOf(element)} sends the form “${form}” once its fields are filled.` : `${nameOf(element)} sends the form “${form}”, and a sample answer from the fields beside it is refused: ${answer.sentence}`);
+      }
       continue;
     }
     /* A jump within the view. */

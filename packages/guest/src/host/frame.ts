@@ -1,7 +1,7 @@
 import type { ViewProblemSaid } from "./problems.js";
-import type { AnySchema, AppVideo, LinkedReader, Principal, Store, ViewItem } from "@graview/core";
+import type { AnySchema, AppVideo, HostForms, LinkedReader, Principal, Store, ViewItem } from "@graview/core";
 import { holdRecordBoxes, judgeRecordBoxes, judgeRecordIds, MOST_RECORD_BOXES, recordBoxesMoved } from "@graview/core/record-boxes";
-import { GUEST_PROTOCOL, GUEST_SANDBOX, OPAQUE_ORIGIN, isGuestReady, type GuestDeck, type GuestFont, type GuestPlace, type GuestStep, type GuestTheme, type HostHello, type HostMessage } from "../protocol.js";
+import { GUEST_ASKS, GUEST_PROTOCOL, GUEST_SANDBOX, OPAQUE_ORIGIN, isGuestReady, type GuestDeck, type GuestFont, type GuestPlace, type GuestStep, type GuestTheme, type HostHello, type HostMessage } from "../protocol.js";
 import { mintNonce } from "./nonce.js";
 import { linkedHanded } from "./linked-handed.js";
 import { createGuestHost, createGuestLimiter, type GuestHost, type GuestLimits, type GuestReads, type GuestStats, type GuestViewInput } from "./session.js";
@@ -12,6 +12,10 @@ import type { ComputedOn } from "./manifest.js";
 import type { Arrival } from "./links.js";
 import { arriveAt } from "./arrive-at.js";
 import { confirmsWith } from "./confirming.js";
+import { sightIsTotal, signedOut } from "./total.js";
+import { watchFramePress } from "./frame-press.js";
+import type { createGuestAsks, GuestAsksOptions } from "./asks.js";
+import type { WatchedViewport } from "./viewport.js";
 import type { GoTo } from "@graview/react/provider";
 import { createGuestLogo, readTheme, themeWithBrand, watchTheme, type GuestBrand } from "./theme.js";
 
@@ -19,6 +23,9 @@ import { createGuestLogo, readTheme, themeWithBrand, watchTheme, type GuestBrand
 const picturesChunk = retryingImport(() => import("./pictures.js"));
 /* A record's computed values, fetched only for a frame handed records of a kind that has them (HQ feature:f-frame-views-get-linked-reader). */
 const computedChunk = retryingImport(() => import("./computed.js"));
+/* What a frame asks its host to do for it, fetched with the first it asks; and the window it is seen through, once it hears it or is as tall (HQ feature:f-frame-view-window-open-form-file). */
+const asksChunk = retryingImport(() => import("./asks.js"));
+const viewportChunk = retryingImport(() => import("./viewport.js"));
 /* The faces' reader, fetched only for a frame whose brand lends faces (Roadmap f-faces-lent-to-frames). */
 const fontsChunk = retryingImport(() => import("./fonts.js"));
 /** The longest a frame waits for the faces it is lent before it says it has drawn: as long as a picture is given to load. */
@@ -143,6 +150,20 @@ export interface MountGuestViewOptions<S extends AnySchema> {
    */
   readonly onSize?: (height: number) => void;
   readonly limits?: GuestLimits;
+  /**
+   * `"window"`: the frame is as tall as what is seen of the window — less
+   * what the page holds stuck over its top — and scrolls inside itself, so
+   * `position: sticky` pins in it as on any page (HQ
+   * feature:f-frame-view-window-open-form-file). A height it asks for is
+   * its word that it has drawn, and no more; `onSize` is not told it.
+   */
+  readonly height?: "window";
+  /** The file fields whose bytes the guest may ask for (`guest.file`): `["dataset.source"]`. None by default. Read by `file`, within `limits.fileBytes` and `limits.filesBytes`. */
+  readonly files?: readonly string[];
+  /** The app's visitor forms the guest may open and send (`guest.openForm`, `guest.submitForm`), by name. None by default. */
+  readonly forms?: readonly string[];
+  /** How the page opens and sends them. Without it, each is refused `unsupported`. */
+  readonly hostForms?: () => HostForms | undefined;
   /** The frame's accessible name. The view's name by default. */
   readonly title?: string;
   /**
@@ -291,6 +312,48 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
   const limiter = createGuestLimiter(options.limits);
   /* Where the app's sight is not total, an act the frame asks for is put to the person first (confirming.ts). */
   const confirm = confirmsWith(() => holder, { store: options.store, principal: options.principal, view: options.view, title: options.title ?? options.view });
+  /* What a person pressed, as the page knows it: heard from the mount on, so a press in the page is told from one in the frame. */
+  const press = watchFramePress(window, iframe, undefined, element);
+  let asks: Promise<ReturnType<typeof createGuestAsks>> | undefined;
+  const asksOptions: GuestAsksOptions = {
+    window: window as Window & typeof globalThis,
+    schema: options.store.schema as AnySchema,
+    view: options.view,
+    title: options.title ?? options.view,
+    ...(options.files ? { files: options.files } : {}),
+    ...(options.forms ? { forms: options.forms } : {}),
+    ...(options.hostForms ? { hostForms: options.hostForms } : {}),
+    ...(options.file ? { file: options.file } : {}),
+    ...(options.limits ? { limits: options.limits } : {}),
+    press,
+    viewer: options.principal,
+    personOf: (seat) => options.store.graph.personBoundTo(seat) ?? options.store.graph.everBound?.().get(seat),
+    log: () => options.store.log.all(),
+    confirm: (said, signal, pressed) => confirm([], signal, pressed, said),
+    /* A visitor is handed what anybody is; a member's view is held to what its acts are (0.3.8). */
+    showsForm: () => !signedOut(options.principal) && !sightIsTotal(options.store, [...kindsHanded]),
+    act: limiter.act,
+  };
+  /*
+   * THE WINDOW IT IS SEEN THROUGH: told once its guest hears it, or watched
+   * from the mount for a frame as tall as the window.
+   */
+  let hearsViewport = false;
+  let viewport: WatchedViewport | undefined;
+  let viewportAsked = false;
+  let stopViewport = () => {};
+  const watchWindow = () => {
+    if (viewport) return viewport.again();
+    if (viewportAsked) return;
+    viewportAsked = true;
+    stopViewport = untilItArrives(viewportChunk, ({ watchViewport }) => {
+      viewport = watchViewport(window as Window & typeof globalThis, {
+        iframe,
+        fits: options.height === "window",
+        tell: () => (hearsViewport && port && !resting ? (now) => port?.postMessage({ type: "viewport", ...now } satisfies HostMessage) : undefined),
+      });
+    });
+  };
   /* The frame's, for as long as it is mounted. */
   const kindsHanded = new Set<string>();
   let session: GuestHost | undefined;
@@ -499,6 +562,7 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
     port?.close();
     session = undefined;
     port = undefined;
+    hearsViewport = false;
     counted = { applied: 0, refused: 0, dropped: 0 };
   };
 
@@ -537,7 +601,21 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
       principal: options.principal,
       view: options.view,
       nonce,
-      send: (message) => channel.port1.postMessage(message),
+      send: (message, transfer) => channel.port1.postMessage(message, [...(transfer ?? [])]),
+      onAsk: async (ask, by) => {
+        /* One judge, however many ask before it has arrived; a part that did not arrive is asked for again. */
+        asks ??= asksChunk().then(({ createGuestAsks }) => createGuestAsks(asksOptions));
+        const judged = await asks.catch((error: unknown) => {
+          asks = undefined;
+          throw error;
+        });
+        return judged(ask, by);
+      },
+      onHears: (events) => {
+        hearsViewport = events.includes("viewport");
+        if (hearsViewport) watchWindow();
+      },
+      ...(options.height === "window" ? { fits: true } : {}),
       ...(options.input ? { input: options.input } : {}),
       ...(options.reads ? { reads: options.reads } : {}),
       ...(options.linked ? { linked: options.linked } : {}),
@@ -570,7 +648,8 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
       ...(options.onDeck ? { onDeck: options.onDeck } : {}),
       ...(options.deck ? { deck: options.deck } : {}),
       onSize: (height) => {
-        if (options.onSize) options.onSize(height);
+        if (options.height === "window") void 0;
+        else if (options.onSize) options.onSize(height);
         else iframe.style.height = `${height}px`;
         drew();
       },
@@ -590,7 +669,7 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
       live.receive(message.data);
       tally();
     };
-    const hello: HostHello = { graview: "host-hello", protocol: GUEST_PROTOCOL, nonce, view: options.view };
+    const hello: HostHello = { graview: "host-hello", protocol: GUEST_PROTOCOL, nonce, view: options.view, asks: GUEST_ASKS };
     /*
      * "*" because an opaque origin cannot be named as a target. It goes to
      * this frame's window alone, and carries nothing but the port and the
@@ -608,6 +687,7 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
   lendFonts();
   element.appendChild(iframe);
   element.removeAttribute("aria-busy");
+  if (options.height === "window") watchWindow();
 
   /*
    * LOADED AGAIN, DRAWN AGAIN (Graview HQ feature:f-frame-guest-mark-after-move).
@@ -659,6 +739,7 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
         return false;
       }
       resting = { shelf, theme: look };
+      press.moved();
       /* Told it is off the page (HQ f-kept-frame-told-off-page): its client pauses what it plays, and its code hears it. */
       port?.postMessage({ type: "away", away: true } satisfies HostMessage);
       /* Nothing of it is in sight; what it said of its records stands for when it is. */
@@ -687,9 +768,11 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
       was.shelf.remove();
       onto.removeAttribute("aria-busy");
       session.rest(undefined);
+      press.moved();
       port?.postMessage({ type: "away", away: false } satisfies HostMessage);
       recordBoxesMoved(iframe);
       push();
+      viewport?.again();
       return true;
     },
     present(on) {
@@ -715,6 +798,9 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
       logo.dispose();
       stopPictures();
       stopComputed();
+      stopViewport();
+      viewport?.dispose();
+      press.dispose();
       pictures?.dispose();
       window.removeEventListener("message", onMessage);
       holdRecordBoxes(iframe, undefined);

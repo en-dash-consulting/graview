@@ -563,7 +563,7 @@ export type {
 export type { Beginning, KindBeginning } from "./beginning.js";
 export { defineApp } from "./app.js";
 export type { EntityBinding, GraviewApp, LensDeclaration } from "./app.js";
-export type { VisitorFormDeclaration } from "./visitor-form-shape.js";
+export type { HostForms, VisitorFormAnswer, VisitorFormDeclaration } from "./visitor-form-shape.js";
 export type { AppPurpose, JobDeclaration, JobSort } from "./job-shape.js";
 // Graview HQ feature:f-declared-job-drawn-somewhere: the jobs the bar offers as places, and the place that answers one, read by the words without the parser.
 export { jobPath, jobsOffered, listAnswersJob, placeAnsweringJob } from "./job-places.js";

@@ -4,6 +4,7 @@ import type { GuestPictureLimits } from "./pictures.js";
 import type { Arrival, Destination } from "./links.js";
 import type { Mine } from "./mine.js";
 import type { ComputedOn } from "./manifest.js";
+import { isPlain, MOST_ACT, plainCopy } from "./plain.js";
 import { beingAsked } from "./asked.js";
 import { sightIsTotal } from "./total.js";
 import { unseenOf } from "./unseen.js";
@@ -11,7 +12,9 @@ import { unseenOf } from "./unseen.js";
 /** What a view asks that moves where the page stands: nothing of it while the person is asked about a change. */
 const MOVES_THE_PAGE = new Set(["navigate", "full-screen", "deck", "leave"]);
 const linksChunk = () => import("./links.js");
-import type { GuestAct, GuestAnswer, GuestDeck, GuestEdge, GuestLinked, GuestNode, GuestPlace, GuestProps, GuestRefusal, GuestTheme, HostMessage } from "../protocol.js";
+/** What a frame asks its host to do for it (`onAsk`). */
+const ASKS = new Set(["open", "open-form", "submit-form", "file"]);
+import type { GuestAct, GuestAnswer, GuestDeck, GuestEdge, GuestFileHanded, GuestFormSent, GuestLinked, GuestOpened, GuestNode, GuestPlace, GuestProps, GuestRefusal, GuestTheme, HostMessage } from "../protocol.js";
 import { MOST_SLIDES } from "../protocol.js";
 import { hereRefusal } from "../here.js";
 
@@ -33,8 +36,16 @@ export interface GuestViewInput {
   readonly flagged?: readonly string[];
 }
 
+/** How much of the app's files a frame is handed (`guest.file`, HQ feature:f-frame-view-window-open-form-file). */
+export interface GuestAskLimits {
+  /** The most bytes one file may hold. 10 000 000 by default. */
+  readonly fileBytes?: number;
+  /** The most bytes of files a frame is handed in any one minute. 40 000 000 by default. */
+  readonly filesBytes?: number;
+}
+
 /** How much a frame may ask, per frame. Past either, the host stops listening until the window moves. */
-export interface GuestLimits extends GuestPictureLimits {
+export interface GuestLimits extends GuestPictureLimits, GuestAskLimits {
   /** Acts a frame may ask for in `actWindowMs`. 30 by default. */
   readonly acts?: number;
   /** 60 000 (a minute) by default. */
@@ -99,7 +110,7 @@ export interface GuestHostOptions<S extends AnySchema> {
   /** This frame's nonce. A request without it is dropped. */
   readonly nonce: string;
   /** Where messages to the guest go: the host's end of the frame's port. */
-  send(message: HostMessage): void;
+  send(message: HostMessage, transfer?: readonly ArrayBuffer[]): void;
   /** What is drawn where the guest is, read on every push. */
   readonly input?: () => GuestViewInput;
   /**
@@ -136,6 +147,17 @@ export interface GuestHostOptions<S extends AnySchema> {
    * while its evaluator is fetched: the records are handed without them.
    */
   readonly computed?: () => ComputedOn | undefined;
+  /**
+   * WHAT A FRAME ASKS ITS HOST TO DO FOR IT (HQ
+   * feature:f-frame-view-window-open-form-file, asks.ts): open what a
+   * record holds, open or send a visitor form, hand a file. `by.record` is
+   * a record the guest was last handed, as the viewer sees it now, and
+   * undefined for every other. `answer` goes to this session's guest alone.
+   * Without it each is dropped unread.
+   */
+  readonly onAsk?: (ask: { readonly type: string; readonly [key: string]: unknown }, by: { readonly record: (id: string) => Readonly<Record<string, unknown>> | undefined; readonly signal: AbortSignal }) => Promise<GuestOpened | GuestFormSent | GuestFileHanded>;
+  /** Whether the host holds the guest's height itself, so what it asks for is only its word that it has drawn: never judged by the growth guard. */
+  readonly fits?: boolean;
   /** The guest asked to go to a record the viewer may see. */
   readonly onNavigate?: (id: string) => void;
   /** The guest asked for a height, and was not held (`onHeld`). */
@@ -837,13 +859,15 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
     }
   };
 
-  const act = (id: string | number, name: unknown, args: unknown) => {
+  const act = (id: string | number, name: unknown, sent: unknown) => {
     /* Several of one act, as one change: a list of 1 to 100 argument objects (FR-193). */
-    const several = Array.isArray(args);
-    if (typeof name !== "string" || (several ? args.length === 0 || args.length > 100 || !args.every(isRecord) : !isRecord(args))) {
+    const several = Array.isArray(sent);
+    const copy = typeof name === "string" && (several ? sent.length > 0 && sent.length <= 100 && sent.every(isPlain) : isPlain(sent)) ? plainCopy(sent, MOST_ACT) : undefined;
+    if (typeof name !== "string" || !copy || (several && !(copy.value as unknown[]).every(isPlain))) {
       stats.refused += 1;
-      return options.send({ type: "answer", id, ok: false, reason: "malformed", message: "An act is asked for by name, with its arguments as an object, or a list of 1 to 100 of them for several as one change." } satisfies GuestAnswer);
+      return options.send({ type: "answer", id, ok: false, reason: "malformed", message: "An act is asked for by name, with its arguments as an object of plain values, or a list of 1 to 100 of them for several as one change, and no more of them than a record holds." } satisfies GuestAnswer);
     }
+    const args = copy.value;
     const asked = (several ? (args as Record<string, unknown>[]) : [args as Record<string, unknown>]).map((one) => ({ name, args: one }));
     const tell = (outcome: Outcome) => options.send(outcome.ok ? ({ type: "answer", id, ok: true, intent: outcome.intent } satisfies GuestAnswer) : ({ type: "answer", id, ok: false, reason: outcome.reason, message: outcome.message } satisfies GuestAnswer));
     if (options.judgeAct || sightIsTotal(options.store, [...kindsHanded])) return tell(runAll(asked, options.judgeAct));
@@ -905,6 +929,21 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
         options.onProblem?.(`The view "${options.view}" asked to be ${Math.round(data.height)}px tall, more than the ${maxHeight}px it may be here, so it is ${maxHeight}px tall and what it drew below that is cut off.`, { code: "taller-than-allowed" });
       }
       if (data.type === "act" && (typeof data.id === "string" || typeof data.id === "number")) return act(data.id, data.name, data.args);
+      if (ASKS.has(data.type as string) && options.onAsk && (typeof data.id === "string" || typeof data.id === "number")) {
+        const { id, type } = data as { id: string | number; type: string };
+        const tell = (answer: GuestOpened | GuestFormSent | GuestFileHanded) => {
+          if (disposed) return;
+          if (!answer.ok) stats.refused += 1;
+          options.send({ type: "asked", id, answer }, "data" in answer ? [answer.data] : []);
+        };
+        if (resting) tell({ ok: false, reason: "refused", message: "The page this view is on has been left." });
+        else if (type !== "file" && (asking || beingAsked())) tell({ ok: false, reason: "rate-limited", message: "Something is waiting for your answer, so this was not done." });
+        else {
+          const record = (id: string) => (handed.has(id) ? (seen().graph.getNode(id) as Readonly<Record<string, unknown>> | undefined) : undefined);
+          void options.onAsk(data as { type: string }, { record, signal: leaving.signal }).then(tell, () => tell({ ok: false, reason: "failed", message: "This could not be done." }));
+        }
+        return;
+      }
       /* While the person is asked about a change, no view moves where the page stands. */
       if (MOVES_THE_PAGE.has(data.type as string) && (asking || beingAsked())) {
         stats.dropped += 1;
@@ -1022,7 +1061,8 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
       if (data.type === "size" && typeof data.height === "number" && Number.isFinite(data.height)) {
         const height = Math.max(0, Math.min(maxHeight, Math.round(data.height)));
         /* Off the page: the height it last asked for is judged as it is back on it. */
-        if (resting) restedSize = height;
+        if (options.fits) options.onSize?.(height);
+        else if (resting) restedSize = height;
         else if (growth.takes(height)) options.onSize?.(height);
         return;
       }
