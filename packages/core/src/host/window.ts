@@ -120,7 +120,8 @@ export function servedHostRecord(binding: HostBinding, store: Judging, seat: Pri
  */
 function servedTo(store: Judging, seat: Principal): { readonly graph: unknown; readonly judged: ReturnType<typeof seatLens> | undefined } {
   const seenBy = (store as { seenBy?: (principal: Principal) => { readonly graph: unknown } }).seenBy;
-  const graph = typeof seenBy === "function" ? seenBy.call(store, seat).graph : store.graph;
+  // A store that cannot say what the seat is served names no link to read.
+  const graph = typeof seenBy === "function" ? seenBy.call(store, seat).graph : { nodesOfKind: () => [], getNode: () => undefined };
   return { graph, judged: hidesFrom(store, seat) ? seatLens(store, seat) : undefined };
 }
 

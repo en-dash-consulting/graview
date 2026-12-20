@@ -414,19 +414,6 @@ const LINK_UNCHECKED = "it was not checked before the change";
 /** Why a link to the host's records is refused where the host was not asked of it. */
 const HOST_LINK_UNCHECKED = "it is a record this app's host keeps, and only the server that holds the host links one";
 
-/** Why a page's store (`StoreOptions.hostLinksJudgedByServer`) may not stand where links to the host's records are judged. */
-export const HOST_LINKS_JUDGED_ELSEWHERE = "hostLinksJudgedByServer is for a page's own store, whose server judges each link to the host's records again: a store that holds the host, judges links or serves others must judge them itself.";
-
-/**
- * REFUSE A PAGE'S STORE WHERE IT WOULD BE THE JUDGE (Graview HQ
- * feature:f-host-links-after-0-3-5): a store made with
- * `hostLinksJudgedByServer` is a page's own: it is refused where a store
- * is served to others or handed the host. Throws there; `where` says which door.
- */
-export function refuseHostLinksJudgedElsewhere(store: { readonly hostLinksJudgedByServer?: boolean }, where: string): void {
-  if (store.hostLinksJudgedByServer === true) throw new TypeError(`${where}: ${HOST_LINKS_JUDGED_ELSEWHERE}`);
-}
-
 /**
  * WHERE A CHANGE FROM ANOTHER APP IS KEPT (`far:<key>`, Graview HQ
  * feature:f-far-act-made-once-everywhere): the batch a far act's door names
@@ -1015,7 +1002,7 @@ export class Store<S extends AnySchema> {
     this.seatMarks = options.seatMarks;
     this.refusesLinkTo = options.refusesLinkTo;
     this.hostLinksJudgedByServer = options.hostLinksJudgedByServer === true;
-    if (this.hostLinksJudgedByServer && options.refusesLinkTo) throw new TypeError(HOST_LINKS_JUDGED_ELSEWHERE);
+    if (this.hostLinksJudgedByServer && options.refusesLinkTo) throw new TypeError("hostLinksJudgedByServer is a page's own store's, never one that judges links (refusesLinkTo).");
     this.linksHost = (this.schema.definitions as readonly unknown[]).some((definition) => [...linkedRelations(definition as never).values()].some(isHostRelation));
     this.validate = options.validate ?? true;
     const tag = storeTag();

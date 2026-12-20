@@ -43,7 +43,8 @@ import type { AnyNodeDefinition } from "./schema/types.js";
 import type { Principal } from "./permissions/types.js";
 import type { Operation } from "./ops/types.js";
 import { isAnyRecordRelation, isHostRef, isHostRelation, linkedKeyOf, linksInto, parseLinkedKey } from "./schema/linked.js";
-import { FAR_KEPT, LINK_STATE, LINK_WRITERS, linkWriteKey, refuseHostLinksJudgedElsewhere, type ApplyOptions, type ApplyResult, type LinkAnswers, type LinkWrite, type Store } from "./store.js";
+import { refuseHostLinksJudgedElsewhere } from "./host-links-judged.js";
+import { FAR_KEPT, LINK_STATE, LINK_WRITERS, linkWriteKey, type ApplyOptions, type ApplyResult, type LinkAnswers, type LinkWrite, type Store } from "./store.js";
 import type { MutationCall } from "./mutations/types.js";
 import { writersOf } from "./ops/writers.js";
 
@@ -525,7 +526,8 @@ LINK_WRITERS.behind = (store, nodes) => {
   return behind;
 };
 
-export { FAR_BATCH, isFarBatch, HOST_LINKS_JUDGED_ELSEWHERE, refuseHostLinksJudgedElsewhere } from "./store.js";
+export { FAR_BATCH, isFarBatch } from "./store.js";
+export { HOST_LINKS_JUDGED_ELSEWHERE, refuseHostLinksJudgedElsewhere } from "./host-links-judged.js";
 export type { KeptFar } from "./ops/log.js";
 import type { KeptFar } from "./ops/log.js";
 
