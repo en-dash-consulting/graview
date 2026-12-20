@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.3.12`](https://graview.dev/docs/releases.html#v0-3-12)
 - [`0.3.11`](https://graview.dev/docs/releases.html#v0-3-11)
 - [`0.3.10`](https://graview.dev/docs/releases.html#v0-3-10)
 - [`0.3.9`](https://graview.dev/docs/releases.html#v0-3-9)
@@ -134,9 +135,26 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.3.11
+## 0.3.12
 
 Published December 20, 2026 · the current version
+
+A page opens on the copy it kept and fetches only what changed since, and a page coming back after a gap is sent only what it missed.
+
+- **A page opens on the copy it kept.** It keeps what it was last shown in the browser, one copy per app and person, and on its next open asks only for the changes since. An app of 400 records with a day's changes reopens with about 5 KB instead of 68 KB gzipped.
+- **It draws from the copy only once the server says the copy holds**, so nobody is shown anything their whole open would not show them.
+- **A page coming back after a gap is sent only what it missed**, where before a seat that sees only some records was sent everything again on every reconnect.
+- **Anything doubtful opens whole, as before**: a role or a sight that changed, a hidden field, a record leaving sight, another person on the same browser, an app that changed, or a copy more than 300 changes behind.
+- **Signing out drops the copy in every tab**, and a tab still open keeps nothing again.
+- **A hosted page carries 3.9 KB more up front.**
+
+**Before you upgrade:** Breaks for a host: a host that routes its own requests must pass `keptOf(url)` on to `protocol.state` as `WireAsked.kept`, or every open on a kept copy is answered whole (which the page takes, so nothing is lost but the saving). Welcomes and state answers carry `sight`, and a page's hello carries `sight`, `held`, `back` and `doc`; a sighted seat's hello that says no `held` is answered with the whole state. A host that implements its own `IndexedEntries` adds `clear(then?)`, and may add `claim(key, value)`. What a host gains, each only where it says so: `sightKeyOf` on `@graview/core/seat`; `keptOf`, `heldDigestOf`, `HeldBack`, `COPY_REACH`, `KeptCopy`, `CopyDropped`, `keptCopies`, `copiesIn`, `copyKeyOf`, `KEPT_COPIES_DB` and `KeptCopies` on `@graview/ship`, and `copy` on `openRemote`'s options, which keeps the page's copy in IndexedDB; `copies.forget()` drops every copy at a sign-out. The declaration, ops and stored formats are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.12) · [The full changelog for 0.3.12](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0312)
+
+## 0.3.11
+
+Published December 20, 2026
 
 A public app can be found by search engines and AI assistants, and a large app's pages can open before every long text has arrived.
 

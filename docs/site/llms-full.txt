@@ -6,7 +6,7 @@
 - Start a product: `npm create graview@latest my-app` (Node 22.22 or later; Node 24 from March 2027)
 - License: Elastic License 2.0 — source-available, free to build with and to ship products on
 - Source: https://github.com/en-dash-consulting/graview
-- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.3.11)
+- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.3.12)
 - Hosted: Graview Cloud, https://graview.cloud (private alpha, invite-only)
 
 ## Questions, answered plainly
@@ -1125,6 +1125,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.3.12`](https://graview.dev/docs/releases.html#v0-3-12)
 - [`0.3.11`](https://graview.dev/docs/releases.html#v0-3-11)
 - [`0.3.10`](https://graview.dev/docs/releases.html#v0-3-10)
 - [`0.3.9`](https://graview.dev/docs/releases.html#v0-3-9)
@@ -1255,9 +1256,26 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.3.11
+## 0.3.12
 
 Published December 20, 2026 · the current version
+
+A page opens on the copy it kept and fetches only what changed since, and a page coming back after a gap is sent only what it missed.
+
+- **A page opens on the copy it kept.** It keeps what it was last shown in the browser, one copy per app and person, and on its next open asks only for the changes since. An app of 400 records with a day's changes reopens with about 5 KB instead of 68 KB gzipped.
+- **It draws from the copy only once the server says the copy holds**, so nobody is shown anything their whole open would not show them.
+- **A page coming back after a gap is sent only what it missed**, where before a seat that sees only some records was sent everything again on every reconnect.
+- **Anything doubtful opens whole, as before**: a role or a sight that changed, a hidden field, a record leaving sight, another person on the same browser, an app that changed, or a copy more than 300 changes behind.
+- **Signing out drops the copy in every tab**, and a tab still open keeps nothing again.
+- **A hosted page carries 3.9 KB more up front.**
+
+**Before you upgrade:** Breaks for a host: a host that routes its own requests must pass `keptOf(url)` on to `protocol.state` as `WireAsked.kept`, or every open on a kept copy is answered whole (which the page takes, so nothing is lost but the saving). Welcomes and state answers carry `sight`, and a page's hello carries `sight`, `held`, `back` and `doc`; a sighted seat's hello that says no `held` is answered with the whole state. A host that implements its own `IndexedEntries` adds `clear(then?)`, and may add `claim(key, value)`. What a host gains, each only where it says so: `sightKeyOf` on `@graview/core/seat`; `keptOf`, `heldDigestOf`, `HeldBack`, `COPY_REACH`, `KeptCopy`, `CopyDropped`, `keptCopies`, `copiesIn`, `copyKeyOf`, `KEPT_COPIES_DB` and `KeptCopies` on `@graview/ship`, and `copy` on `openRemote`'s options, which keeps the page's copy in IndexedDB; `copies.forget()` drops every copy at a sign-out. The declaration, ops and stored formats are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.12) · [The full changelog for 0.3.12](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0312)
+
+## 0.3.11
+
+Published December 20, 2026
 
 A public app can be found by search engines and AI assistants, and a large app's pages can open before every long text has arrived.
 
@@ -5236,11 +5254,11 @@ A third party stands up their own host — a file store or SQLite, `graview serv
 
 Anything **one** deployment needs lives here. Anything only the **operator of many** deployments needs — tenancy, provisioning, deploy-to-URL, billing, fleet upgrades, the builder UX — lives in the `graview-cloud` repo, which consumes this package the way any customer would. If Cloud ever needs a private hook into the framework, that hook is a missing public seam to fix here first.
 
-## What it exports (173)
+## What it exports (182)
 
 Read off the package's own barrel, so this is what is there today.
 
-`actsFor`, `announcePresence`, `answerSubscriptions`, `answerViews`, `applySteps`, `applyToSnapshot`, `askLocalHub`, `assertBundle`, `assertPhotoFits`, `authoredBy`, `backendFrom`, `BROWSER_DATABASE`, `browserFriction`, `browserStartsFresh`, `bundleAppForPage`, `checkoutOf`, `conflictSentence`, `connectionsFileOf`, `contentOperation`, `countSteps`, `createBroadcastPresence`, `createBrowserAdapter`, `createFileAdapter`, `createStoreHandler`, `Cursor`, `cursorAt`, `DELIVERY_RETRIES_MS`, `DELIVERY_TIMEOUT_MS`, `drawnFrameViews`, `eventsOf`, `exportBundle`, `FIELDS_MOST`, `FIELDS_PATH`, `fileConnectionState`, `fileFrameViews`, `fileFriction`, `fileHooks`, `fileLearned`, `filesAt`, `fileSubscriptions`, `fileTold`, `fileViews`, `findBundler`, `findRecords`, `followRemovals`, `forgetFreshParam`, `FORMS_PATH`, `FRAME_VIEW_HEADERS`, `FRAME_VIEW_MAX_BYTES`, `FRAME_VIEWS_PAGE_POLICY`, `freshHref`, `FRICTION_MAX_BYTES`, `FRICTION_PATH`, `FRICTION_PER_MINUTE`, `frictionDoor`, `frictionFileOf`, `GOOGLE_TOKEN_URL`, `graviewHome`, `health`, `heldBy`, `holdBackend`, `holdFileOf`, `holdStore`, `homeScreenAnswer`, `HOOK_EVENTS`, `HOOKS_PER_APP`, `HOOKS_PER_SEAT`, `HOST_DOOR_PATH`, `hostApi`, `HUB_APPS_PATH`, `HUB_HEALTH_PATH`, `HUB_LINKED_PATH`, `HUB_LOCK`, `hubLockFile`, `idsOf`, `idsQuery`, `isClientBatch`, `keepsTheApp`, `keyedAddress`, `learnedFileOf`, `LINKED_DOOR_PATH`, `linkedQuestionOf`, `linkedRecordsAt`, `LIVE_PATH`, `LIVE_SUBPROTOCOL`, `LIVE_WIRE`, `liveProtocol`, `liveSubprotocol`, `localHub`, `localHubDoor`, `MAX_BODY_BYTES`, `memoryFrameViews`, `memoryHooks`, `migrateProfilePeople`, `migrateSnapshot`, `NO_BUNDLER`, `NO_LOCAL_HUB`, `OPENING_SCREEN_PATH`, `OPENING_SCREEN_SETTLED`, `openRemote`, `openStore`, `opFormatOf`, `opsFor`, `payloadOf`, `pendingMigrations`, `PHOTO_BUDGET_BYTES`, `PHOTO_MAX_BYTES`, `photosUsed`, `PhotoTooLarge`, `presenceChannelName`, `presenceFrom`, `presenceSeenBy`, `preview`, `PREVIEW_APP_PATH`, `previewPrincipal`, `primitivesFor`, `primitivesForSteps`, `PRINCIPAL_KEY`, `profilePeopleCount`, `profilePeopleRenames`, `provenHub`, `readEnvFile`, `REFUSAL_REASONS`, `rememberedPrincipal`, `remoteForms`, `remoteFriction`, `RemoteRefusedError`, `remoteSubscriptions`, `remoteViews`, `renameProfilePeople`, `runConnections`, `sayHeld`, `sayRefusals`, `sayReport`, `sayStep`, `saySteps`, `scopeDirectory`, `SEAT_HEADERS`, `seatFromHeaders`, `seatHeaders`, `seatOfTab`, `SEED_SYNC_AUTHOR`, `seedRefusals`, `seedSteps`, `seqAt`, `serve`, `SERVE_KEY`, `SERVE_USAGE`, `servedAddress`, `servePreview`, `serverBatchIds`, `serveStore`, `shootOpeningScreen`, `shots`, `signatureOf`, `stepsMigration`, `storageBytes`, `SUBSCRIPTIONS_PATH`, `subscriptionsFileOf`, `syncSeed`, `TOLD_MAX_BYTES`, `TOLD_PATH`, `TOLD_PER_MINUTE`, `toldDoor`, `toldFileOf`, `UNIVERSE_PATH`, `UniverseAnswerer`, `VIEWS_PATH`, `visitorKeyOf`, `visitorPresence`, `whoFor`, `WIRE`, `wireRefusalOf`
+`actsFor`, `announcePresence`, `answerSubscriptions`, `answerViews`, `applySteps`, `applyToSnapshot`, `askLocalHub`, `assertBundle`, `assertPhotoFits`, `authoredBy`, `backendFrom`, `BROWSER_DATABASE`, `browserFriction`, `browserStartsFresh`, `bundleAppForPage`, `checkoutOf`, `conflictSentence`, `connectionsFileOf`, `contentOperation`, `copiesIn`, `COPY_REACH`, `copyKeyOf`, `countSteps`, `createBroadcastPresence`, `createBrowserAdapter`, `createFileAdapter`, `createStoreHandler`, `Cursor`, `cursorAt`, `DELIVERY_RETRIES_MS`, `DELIVERY_TIMEOUT_MS`, `drawnFrameViews`, `eventsOf`, `exportBundle`, `FIELDS_MOST`, `FIELDS_PATH`, `fileConnectionState`, `fileFrameViews`, `fileFriction`, `fileHooks`, `fileLearned`, `filesAt`, `fileSubscriptions`, `fileTold`, `fileViews`, `findBundler`, `findRecords`, `followRemovals`, `forgetFreshParam`, `FORMS_PATH`, `FRAME_VIEW_HEADERS`, `FRAME_VIEW_MAX_BYTES`, `FRAME_VIEWS_PAGE_POLICY`, `freshHref`, `FRICTION_MAX_BYTES`, `FRICTION_PATH`, `FRICTION_PER_MINUTE`, `frictionDoor`, `frictionFileOf`, `GOOGLE_TOKEN_URL`, `graviewHome`, `health`, `HeldBack`, `heldBy`, `heldDigestOf`, `holdBackend`, `holdFileOf`, `holdStore`, `homeScreenAnswer`, `HOOK_EVENTS`, `HOOKS_PER_APP`, `HOOKS_PER_SEAT`, `HOST_DOOR_PATH`, `hostApi`, `HUB_APPS_PATH`, `HUB_HEALTH_PATH`, `HUB_LINKED_PATH`, `HUB_LOCK`, `hubLockFile`, `idsOf`, `idsQuery`, `isClientBatch`, `keepsTheApp`, `KEPT_COPIES_DB`, `keptCopies`, `KeptCopies`, `keptOf`, `keyedAddress`, `learnedFileOf`, `LINKED_DOOR_PATH`, `linkedQuestionOf`, `linkedRecordsAt`, `LIVE_PATH`, `LIVE_SUBPROTOCOL`, `LIVE_WIRE`, `liveProtocol`, `liveSubprotocol`, `localHub`, `localHubDoor`, `MAX_BODY_BYTES`, `memoryFrameViews`, `memoryHooks`, `migrateProfilePeople`, `migrateSnapshot`, `NO_BUNDLER`, `NO_LOCAL_HUB`, `OPENING_SCREEN_PATH`, `OPENING_SCREEN_SETTLED`, `openRemote`, `openStore`, `opFormatOf`, `opsFor`, `payloadOf`, `pendingMigrations`, `PHOTO_BUDGET_BYTES`, `PHOTO_MAX_BYTES`, `photosUsed`, `PhotoTooLarge`, `presenceChannelName`, `presenceFrom`, `presenceSeenBy`, `preview`, `PREVIEW_APP_PATH`, `previewPrincipal`, `primitivesFor`, `primitivesForSteps`, `PRINCIPAL_KEY`, `profilePeopleCount`, `profilePeopleRenames`, `provenHub`, `readEnvFile`, `REFUSAL_REASONS`, `rememberedPrincipal`, `remoteForms`, `remoteFriction`, `RemoteRefusedError`, `remoteSubscriptions`, `remoteViews`, `renameProfilePeople`, `runConnections`, `sayHeld`, `sayRefusals`, `sayReport`, `sayStep`, `saySteps`, `scopeDirectory`, `SEAT_HEADERS`, `seatFromHeaders`, `seatHeaders`, `seatOfTab`, `SEED_SYNC_AUTHOR`, `seedRefusals`, `seedSteps`, `seqAt`, `serve`, `SERVE_KEY`, `SERVE_USAGE`, `servedAddress`, `servePreview`, `serverBatchIds`, `serveStore`, `shootOpeningScreen`, `shots`, `signatureOf`, `stepsMigration`, `storageBytes`, `SUBSCRIPTIONS_PATH`, `subscriptionsFileOf`, `syncSeed`, `TOLD_MAX_BYTES`, `TOLD_PATH`, `TOLD_PER_MINUTE`, `toldDoor`, `toldFileOf`, `UNIVERSE_PATH`, `UniverseAnswerer`, `VIEWS_PATH`, `visitorKeyOf`, `visitorPresence`, `whoFor`, `WIRE`, `wireRefusalOf`
 
 ---
 
@@ -11800,7 +11818,7 @@ Source: https://graview.dev/docs/site.html
 
 # This site is a Graview app
 
-graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 627 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
+graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 628 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
 
 ## The site, running
 
@@ -11825,7 +11843,7 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | `chapter` | A step of the garden, grown: a declaration that passes its own check, opened in a browser on every push. | 16 |
 | `example` | An example app in the repository, described by its own package.json. | 5 |
 | `question` | A question the front page answers plainly, read off its FAQ. | 8 |
-| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 135 |
+| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 136 |
 | `scaffold` | What graview create writes, read from the generator itself. | 1 |
 | `starter` | A starter the CLI carries by name for graview create --template, and the add-ons graview add-on takes into a project made from it, read from packages/core/starters/. | 1 |
 
