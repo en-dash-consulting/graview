@@ -56,6 +56,18 @@ export function computedValues(
   node: AnyGraphNode | null,
   options: ComputedOptions = {},
 ): ComputedValues {
+  // A value that reads text whose whole has not arrived, on this record or any it reaches, is pending, never worked out from its first words (Graview HQ feature:f-page-keeps-its-copy).
+  // What the store holds back (`HELD_BACK`, `deferred.ts`), read without importing it.
+  const held = (graph as { [HELD]?: { holds(id: string, field: string): boolean } })[HELD];
+  return computedOver(schema, graph, node, held ? { ...options, heldText: held } : options);
+}
+
+/** What a computed value read from long text that has not arrived says. */
+export const STILL_LOADING = "Still loading.";
+
+const HELD = Symbol.for("@graview/core:held-back");
+
+function computedOver(schema: AnySchema, graph: GraphReader, node: AnyGraphNode | null, options: ComputedOptions): ComputedValues {
   const kinds = shapesFor(schema);
   const own = kinds.get(node ? node.kind : GRAPH_FACTS)?.computed;
   if (!own || own.size === 0) return { values: {}, refused: {} };
@@ -115,6 +127,8 @@ export interface ComputedOptions {
   readonly locale?: string | undefined;
   /** How far records are read, as the viewer (FR-171); else the reader registered for the graph. */
   readonly linked?: LinkedReader;
+  /** What says which text has not arrived (`computedValues` hands it on from the graph). */
+  readonly heldText?: { holds(id: string, field: string): boolean };
 }
 
 /** A walk or a sweep one evaluation made, and the records it answered. */
@@ -249,7 +263,12 @@ function workOut(schema: AnySchema, kinds: Map<string, KindShape>, graph: GraphR
   for (const [name, expr] of kinds.get(node ? node.kind : GRAPH_FACTS)?.computed ?? []) {
     try {
       const unread: UnreadLink[] = [];
-      const value = evaluateExpr(expr, { graph, subject: node, kinds, ...(options.today ? { today: options.today } : {}), ...(options.timeZone ? { timeZone: options.timeZone } : {}), ...(options.locale ? { locale: options.locale } : {}), ...(options.budget ? { budget: options.budget } : {}), ...(options.linked ? { linked: options.linked } : {}), onUnread: (u) => unread.push(u) });
+      let pending = false;
+      const value = evaluateExpr(expr, { graph, subject: node, kinds, ...(options.today ? { today: options.today } : {}), ...(options.timeZone ? { timeZone: options.timeZone } : {}), ...(options.locale ? { locale: options.locale } : {}), ...(options.budget ? { budget: options.budget } : {}), ...(options.linked ? { linked: options.linked } : {}), onUnread: (u) => unread.push(u), ...(options.heldText ? { heldText: options.heldText, onHeld: () => void (pending = true) } : {}) });
+      if (pending) {
+        refused[name] = STILL_LOADING;
+        continue;
+      }
       /*
        * A VALUE READ THROUGH A LINK THAT COULD NOT BE READ (FR-171) is said,
        * not guessed: nothing it could have been is shown, and why — the

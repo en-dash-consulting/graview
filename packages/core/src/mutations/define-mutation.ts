@@ -243,6 +243,8 @@ function unguessable(base: string, held: (id: string) => boolean): string {
  * primitives it would emit plus the causal read set. Applying is the op
  * log's job — keeping the two apart is what makes preview-as-diff free.
  */
+const HELD_BACK = Symbol.for("@graview/core:held-back");
+
 export function compileMutation<S extends AnySchema>(
   graph: Graph<S>,
   definition: AnyMutationDefinition<S>,
@@ -366,6 +368,9 @@ export function compileMutation<S extends AnySchema>(
   const args = parsed.data as Record<string, unknown>;
 
   const reader = new TrackedReader<NodeOfSchema<S>>(options.seen ?? graph);
+  // What the store holds back of the graph's text reads through to the act, so its condition and its values wait for it (`HELD_BACK`, `deferred.ts`; Graview HQ feature:f-page-keeps-its-copy).
+  const holdsBack = ((options.seen ?? graph) as unknown as Record<symbol, unknown>)[HELD_BACK];
+  if (holdsBack) Object.defineProperty(reader, HELD_BACK, { value: holdsBack, configurable: true });
   const primitives: Primitive[] = [];
   const minted = new Set<string>();
   /*

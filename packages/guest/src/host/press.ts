@@ -446,6 +446,8 @@ export function fillPrefills(
   done: WeakSet<Element>,
   valueOf: (asked: { readonly record: string; readonly field: string; readonly acts: readonly string[] }) => string | undefined,
   selectOf?: (asked: { readonly record: string; readonly field: string; readonly arg: string; readonly acts: readonly string[] }) => SelectFill | undefined,
+  /** Whether a record's field is text still on its way (Graview HQ feature:f-page-keeps-its-copy): its field waits, read-only and empty, and is filled whole once it is here. */
+  waiting?: (asked: { readonly record: string; readonly field: string }) => boolean,
 ): void {
   /* The record a field is bound to, and the acts beside it: `data-record` on it or around it, else the one record every act in its fieldset is bound to. */
   const boundOf = (field: Element) => {
@@ -496,12 +498,27 @@ export function fillPrefills(
     const asked = field.getAttribute("data-prefill") ?? "";
     if (asked === "" || field.getAttribute("name") !== asked) continue;
     if (field.localName === "input" && !FILLABLE.has(field.type)) continue;
+    const bound = boundOf(field);
+    // Asked first, whatever is in it: a field over text still on its way waits, read-only, so nothing typed over it saves as the whole text.
+    if (bound && waiting?.({ record: bound.record, field: asked })) {
+      // Never filled with its first words: a save of them would write them as the whole text.
+      if (!field.hasAttribute("data-graview-waiting")) {
+        field.setAttribute("data-graview-waiting", field.readOnly ? "read-only" : "");
+        field.readOnly = true;
+      }
+      continue;
+    }
+    if (field.hasAttribute("data-graview-waiting")) {
+      field.readOnly = field.getAttribute("data-graview-waiting") === "read-only";
+      field.removeAttribute("data-graview-waiting");
+      // Typed into before it was read-only, or by a script: what it holds is not the record's text, so it starts from it.
+      field.value = "";
+    }
     /* Something is in it already — the view's words, or the viewer's: the host writes over neither. */
     if (field.value !== "") {
       done.add(field);
       continue;
     }
-    const bound = boundOf(field);
     if (!bound) continue;
     const { record } = bound;
     const value = valueOf({ record, field: asked, acts: bound.acts });
@@ -722,6 +739,8 @@ export function prefillOf<S extends AnySchema>(
   asked: { readonly record: string; readonly field: string; readonly acts: readonly string[] },
 ): string | undefined {
   if (!shown.has(asked.record)) return undefined;
+  // Text still on its way is never a field's value: its first words saved back would stand as the whole text (Graview HQ feature:f-page-keeps-its-copy).
+  if (store.isDeferred?.(asked.record, asked.field)) return undefined;
   const node = store.seenBy(principal).graph.getNode(asked.record) as Record<string, unknown> | undefined;
   if (!node) return undefined;
   const writable = asked.acts.some((as) => {

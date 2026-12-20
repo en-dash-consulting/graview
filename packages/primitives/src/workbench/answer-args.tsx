@@ -1,4 +1,4 @@
-import { humanizeField, isRepeatField, labelOf, linkedRelationOf, nounOf, repeatedBy, type AnySchema, type Store } from "@graview/core";
+import { holdsBack, humanizeField, isRepeatField, whenFilled, labelOf, linkedRelationOf, nounOf, repeatedBy, type AnySchema, type Store } from "@graview/core";
 import { edgeWords } from "@graview/core/words";
 import { amountBox, amountInBox, argumentWords, endAfterStartMoved, parseDuration, readAmount, startAndEndOf, tellApart } from "@graview/core/words";
 import { edgeOfSelection, kindsOf } from "@graview/layout/view";
@@ -57,7 +57,35 @@ export function AnswerArgs({
    * the record's value — typed in its box, or its choice marked — and an
    * answer left as it was is not sent, so the change says only what changed.
    */
-  const start = useMemo(() => editStartOf(act, store, affordance.args ?? {}), [act, store, affordance.args]);
+  /*
+   * AND FROM THE WHOLE OF IT (Graview HQ feature:f-page-keeps-its-copy):
+   * where the record's long text has not arrived, the change waits for it,
+   * asked for now, and starts from it, so a save never writes a preview as
+   * the whole text.
+   */
+  const subjectArg = act?.derived?.act === "edit" ? act.subject?.arg : undefined;
+  const subjectId = subjectArg !== undefined ? affordance.args?.[subjectArg] : undefined;
+  const [waiting, setWaiting] = useState(() => typeof subjectId === "string" && holdsBack(store, [subjectId]));
+  const [unloaded, setUnloaded] = useState(false);
+  const [filled, setFilled] = useState(0);
+  useEffect(() => {
+    if (!waiting || typeof subjectId !== "string") return;
+    let gone = false;
+    void whenFilled(store, [subjectId]).then(() => {
+      if (gone) return;
+      if (holdsBack(store, [subjectId])) {
+        setUnloaded(true);
+        return;
+      }
+      setFilled((was) => was + 1);
+      setWaiting(false);
+    });
+    return () => {
+      gone = true;
+    };
+  }, [waiting, subjectId, store]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const start = useMemo(() => editStartOf(act, store, affordance.args ?? {}), [act, store, affordance.args, filled]);
   const now = parameter ? start[parameter.name] : undefined;
 
   /*
@@ -79,7 +107,7 @@ export function AnswerArgs({
     setPicked(Array.isArray(now) ? (now as string[]) : NOTHING_PICKED);
     setRepeat(now);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [parameter?.name]);
+  }, [parameter?.name, filled]);
 
   /*
    * AND IT IS ON THE SCREEN.
@@ -248,6 +276,13 @@ export function AnswerArgs({
       ? `${asking} · ${affordance.open.length - remaining.length + 1} of ${affordance.open.length}`
       : asking;
 
+  if (waiting) {
+    return (
+      <p data-testid="loading-text" data-graview-part="loading" role="status" style={{ margin: 0 }}>
+        {unloaded ? "The rest of the text could not be loaded. Reload the page to change it." : "Loading the rest of the text…"}
+      </p>
+    );
+  }
   return (
     <div
       ref={asked}

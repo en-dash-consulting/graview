@@ -2,7 +2,7 @@ import type { ViewProblem, ViewProblemSaid } from "./problems.js";
 import { imageRefusedWords } from "./open-judge.js";
 import { keepClicked } from "./clicked.js";
 import { guestPlacesOf } from "./links-words.js";
-import { listSeenBy, type AnySchema, type AppVideo, type FileValue, type HostFiles, type HostForms, type LinkedReader, type PagesArrangement, type Principal, type ViewItem, type SignIn, type Store, type ViewerState } from "@graview/core";
+import { listSeenBy, whenFilled, type AnySchema, type AppVideo, type FileValue, type HostFiles, type HostForms, type LinkedReader, type PagesArrangement, type Principal, type ViewItem, type SignIn, type Store, type ViewerState } from "@graview/core";
 import { readsOnlyUnseen, unseenOf, viewKinds } from "./unseen.js";
 import { beingAsked } from "./asked.js";
 import { confirmsWith } from "./confirming.js";
@@ -1384,6 +1384,8 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
       saver.flush();
     };
     const prefilled = new WeakSet<Element>();
+    /* The records whose text still on its way a prefilled field asked for (`fillPrefills`' waiting). */
+    const asking = new Set<string>();
     /* A part that threw or took too long (`graview.part`): the host's note in its place, and why said (parts.ts). */
     const parts = createPartFallbacks(shadow, { view: `"${manifest.title ?? manifest.name}"`, mark: partMark, ...(options.onProblem ? { onProblem: options.onProblem } : {}) });
     refill = () => {
@@ -1396,7 +1398,26 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
       quietPictures(shadow);
       /* A record's picture on an element the view took away is let go. */
       pictures?.refresh?.();
-      fillPrefills(shadow, reader, prefilled, (asked) => prefillOf(options.store, options.principal, manifest, shown, asked), (asked) => selectPrefillOf(options.store, options.principal, manifest, shown, asked));
+      fillPrefills(
+        shadow,
+        reader,
+        prefilled,
+        (asked) => prefillOf(options.store, options.principal, manifest, shown, asked),
+        (asked) => selectPrefillOf(options.store, options.principal, manifest, shown, asked),
+        (asked) => {
+          if (!shown.has(asked.record) || !options.store.isDeferred?.(asked.record, asked.field)) return false;
+          // Asked for once; filled whole, and made writable, once it is here (a fetch that failed leaves it waiting).
+          if (!asking.has(asked.record)) {
+            asking.add(asked.record);
+            void whenFilled(options.store, [asked.record]).then(() => {
+              if (options.store.isDeferred?.(asked.record, asked.field)) return;
+              asking.delete(asked.record);
+              refill();
+            });
+          }
+          return true;
+        },
+      );
       if (media) media.refresh(shadow);
       else if (mediaMissed) wantMedia(false);
       drops?.refresh();

@@ -3,7 +3,7 @@ import { actsOn, fold, search, touchWeights } from "@graview/core/search";
 import { kindCardId, withFocus, withJackIn, withOverview, withPicture, withSelection } from "@graview/layout/view";
 import { withoutSearch, withQuery } from "@graview/layout/view-moves";
 import { useKit } from "@graview/react/drawing";
-import { matchWith, POPOVER_STYLE, useFound, useGraview, usePopover, useViolations } from "@graview/react/provider";
+import { matchWith, POPOVER_STYLE, useFound, useGraview, usePopover, useViolations, useWholeTextFor } from "@graview/react/provider";
 import { hueFor } from "@graview/render";
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { VISUALLY_HIDDEN } from "./primitives/index.js";
@@ -123,6 +123,8 @@ export function FindBox<S extends AnySchema>({ compact = false }: { readonly com
   // The records whose acts were asked for under their rows (a narrow strip's "⋯", or →).
   const [opened, setOpened] = useState<readonly string[]>([]);
   const q = view.q ?? "";
+  // Words to find ask for the rest of the long text first (Graview HQ feature:f-page-keeps-its-copy).
+  useWholeTextFor(store, q);
 
   // `/` or ⌘K, from anywhere (`useFindKey`).
   useFindKey(input, () => setOpen(true));

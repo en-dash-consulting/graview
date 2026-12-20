@@ -11,7 +11,7 @@ import {
 import { describeSearched, search } from "@graview/core/search";
 import { formFields } from "@graview/core/forms";
 import type { Affordance } from "@graview/tools";
-import { useGraviewIfAny, type AiDesk } from "@graview/react/provider";
+import { useGraviewIfAny, useWholeTextFor, type AiDesk } from "@graview/react/provider";
 import { openQuickAsk, useQuickAskDrawn } from "@graview/primitives/pages";
 import { useEffect } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
@@ -40,6 +40,8 @@ export function DefaultSearchPage<S extends AnySchema>({ context }: { context: P
   useStoreTick(store);
   const [params] = useSearchParams();
   const q = params.get("q") ?? "";
+  // Long text not here yet is asked for, and said to be read, before nothing is said to be found (Graview HQ feature:f-page-keeps-its-copy).
+  const reading = useWholeTextFor(store, q);
   /* Reached by typing in the Find box: what is chosen here takes the search's place, and Back goes where Find was opened. */
   const fromFind = (useLocation().state as { found?: boolean } | null)?.found === true;
   const today = typeof invariantContext?.["today"] === "string" ? (invariantContext["today"] as string) : undefined;
@@ -55,7 +57,7 @@ export function DefaultSearchPage<S extends AnySchema>({ context }: { context: P
   const named = found.hits.filter((hit) => hit.about === "kind" || hit.about === "place" || hit.about === "rule");
   const kinds = [...new Set(records.map((hit) => hit.kind))];
   const asked = q.trim();
-  const nothing = asked.length >= 2 && found.hits.length === 0;
+  const nothing = asked.length >= 2 && found.hits.length === 0 && !reading;
   const onlyKind = found.searched.kinds.length === 1 ? found.searched.kinds[0] : undefined;
   /*
    * WORDS THAT FOUND NOTHING ARE WHAT SOMEBODY COULD NOT FIND (Roadmap

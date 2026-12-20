@@ -1,4 +1,4 @@
-import { numberAsRead, pluralLabel, type AnySchema, type Principal, type Store } from "@graview/core";
+import { holdsBack, numberAsRead, pluralLabel, whenFilled, type AnySchema, type Principal, type Store } from "@graview/core";
 import { askerOfReader, readsSharedTalk, talkSeenOf } from "./asker-of-reader.js";
 import { BrowserRouter, HashRouter, Link, MemoryRouter, Navigate, Route, Routes } from "react-router";
 import { HOME_SLUG, listSeenBy, openingOf, OVERVIEW_PATH, OVERVIEW_SLUG, roleSeatKey, sayIn, viewsSeenBy } from "@graview/core";
@@ -340,6 +340,11 @@ function KindSwitch<S extends AnySchema>({
   // With Talk offered, every record's page lists the threads that touched it (Graview HQ feature:f-talk-to-the-app).
   const threaded = id !== undefined && kind !== undefined && (threadRoomsFor(rooms, kind).length > 0 || talkOffered(context.store as never) || (talkSeenOf(context.store as never, context.principal) as readonly { readonly about?: string; readonly room?: string; readonly asker?: string; readonly shared?: string }[]).some((one) => one.about === id && (!one.room?.startsWith("~") || readsSharedTalk(one.shared, context.principal) || (one.asker !== undefined && one.asker === askerOfReader(context.principal)))));
   const node = threaded ? context.store.graph.getNode(id) : undefined;
+  // A record's page asks for its own long text first, ahead of the rest (Graview HQ feature:f-page-keeps-its-copy).
+  const shownId = page === "record" ? decodeURIComponent(params["id"] ?? "") : undefined;
+  useEffect(() => {
+    if (shownId !== undefined && holdsBack(context.store, [shownId])) void whenFilled(context.store, [shownId]);
+  }, [context.store, shownId]);
   return (
     <>
       <Component context={context} />

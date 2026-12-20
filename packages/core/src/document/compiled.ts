@@ -612,6 +612,15 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
     const untoldBy = (graph: GraphReader): boolean => (graph as { readonly toldTouches?: boolean }).toldTouches === false;
     const unjudged = (subject: AnyGraphNode | null) => `"${title}" asks when ${subject ? labelFor(subject) : "a record"} was made or last changed, which is not said to you here, so it cannot be judged for you`;
     /** What `run` worked out, and whether it read one of the four, for a seat told none of them; any other seat is never asked. */
+    /*
+     * AN ACT NEVER JUDGED, NOR WORKED OUT, FROM TEXT NOT HERE YET (Graview HQ
+     * feature:f-page-keeps-its-copy): a condition or a value that reads text
+     * whose whole has not arrived waits for it, refused in the words the
+     * store refuses a write over it in, never judged on its first words.
+     */
+    const stillLoading = (): never => {
+      throw new ActRefusal("That text has not finished loading here yet. Try again in a moment.");
+    };
     const tracked = <T>(graph: GraphReader, run: (onTouched?: () => void) => T): { readonly value: T; readonly touched: boolean } => {
       if (!untoldBy(graph)) return { value: run(), touched: false };
       let touched = false;
@@ -642,7 +651,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
     const refusedBy = (graph: GraphReader, subject: AnyGraphNode, bindings: Record<string, Value>): string | undefined => {
       let allowed: { readonly value: Value; readonly touched: boolean };
       try {
-        allowed = tracked(graph, (onTouched) => evaluateExpr(guard!, { graph, subject, kinds: shapes, bindings, args: bindings, today: today(), ...saying, ...(onTouched ? { onTouched } : {}) }));
+        allowed = tracked(graph, (onTouched) => evaluateExpr(guard!, { graph, subject, kinds: shapes, bindings, args: bindings, today: today(), ...saying, onHeld: stillLoading, ...(onTouched ? { onTouched } : {}) }));
       } catch (e) {
         if (e instanceof ExprEvalError) throw new ActRefusal(`"${title}" could not be judged: ${e.sentence}`);
         throw e;
@@ -659,7 +668,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
     /** What an effect's value is, as the act works it out: an expression, a literal (`$$` saying one `$`), the time or an argument. */
     const valueOf = (value: ValueSpec, bindings: Record<string, unknown>, graph: GraphReader, subject: AnyGraphNode | null = null): unknown => {
       if (isRecord(value) && "expr" in value) {
-        const worked = tracked(graph, (onTouched) => evaluateExpr(exprs.get(value.expr)!, { graph, subject, kinds: shapes, bindings: bindings as Record<string, Value>, args: bindings as Record<string, Value>, today: today(), ...saying, ...(onTouched ? { onTouched } : {}) }));
+        const worked = tracked(graph, (onTouched) => evaluateExpr(exprs.get(value.expr)!, { graph, subject, kinds: shapes, bindings: bindings as Record<string, Value>, args: bindings as Record<string, Value>, today: today(), ...saying, onHeld: stillLoading, ...(onTouched ? { onTouched } : {}) }));
         // A value worked out from one of the four, by an actor told none of them: refused, so it is never written where others read it.
         if (worked.touched) throw new ActRefusal(unjudged(subject));
         return worked.value;
@@ -722,7 +731,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
                 const subject = graph.getNode(id);
                 if (!subject || (subjectKinds.length > 0 && !subjectKinds.includes(subject.kind))) return false;
                 try {
-                  const allowed = tracked(graph, (onTouched) => evaluateExpr(guard, { graph, subject, kinds: shapes, bindings: {}, today: today(), ...saying, ...(onTouched ? { onTouched } : {}) }));
+                  const allowed = tracked(graph, (onTouched) => evaluateExpr(guard, { graph, subject, kinds: shapes, bindings: {}, today: today(), ...saying, onHeld: stillLoading, ...(onTouched ? { onTouched } : {}) }));
                   return !allowed.touched && allowed.value === true;
                 } catch {
                   return false;
@@ -937,7 +946,9 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
       // Whether judging it, or saying it, read when a record was made or touched, or who did (`READ_TOUCHED`): never shown to a seat told none of them.
       let touched = false;
       const onTouched = () => void (touched = true);
-      const ctx = { graph, subject, kinds: shapes, today: day, ...saying, ...(linked ? { linked } : {}), onUnread: (u: UnreadLink) => unread.push(u), onTouched };
+      // A rule that read text whose whole has not arrived is pending, never judged on its first words (Graview HQ feature:f-page-keeps-its-copy).
+      let pending = false;
+      const ctx = { graph, subject, kinds: shapes, today: day, ...saying, ...(linked ? { linked } : {}), onUnread: (u: UnreadLink) => unread.push(u), onTouched, onHeld: () => void (pending = true) };
       let holds: boolean;
       /*
        * A RULE THAT CANNOT ANSWER IS THE ENGINE'S TO SAY (FR-29). Out of
@@ -957,8 +968,10 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
         } else {
           holds = evaluateExpr(require!, ctx) === true;
         }
+        if (!holds && pending) return [];
         if (!holds && unread.length > 0) throw new ExprEvalError(`it reads ${unreadSaid(unread[0]!)}`, 0);
       } catch (e) {
+        if (pending) return [];
         if (e instanceof ExprBudgetError) throw new RuleBudgetError(e.sentence);
         if (e instanceof ExprEvalError) throw new Error(e.sentence);
         throw e;
