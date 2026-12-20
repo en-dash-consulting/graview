@@ -427,7 +427,7 @@ export async function serve(argv: readonly string[], given: ServeWith = {}): Pro
   if (argv.includes("--dry-run")) return dryRun(app, backend, argv.includes("--json"));
   // The address search and AI are told the app is at: --site, else where this server listens.
   const site = flag(argv, "--site");
-  if (site !== undefined && !/^https?:\/\/[^/?#\s]+(\/[^?#\s]*)?$/.test(site)) {
+  if (site !== undefined && !/^https?:\/\/[^/?#\s"<>]+(\/[^?#\s"<>]*)?$/.test(site)) {
     process.stderr.write(`graview serve: --site ${site} is not an address search can link to: say it as https://example.com, or with the path the app is under.\n`);
     return 2;
   }

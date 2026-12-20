@@ -46,7 +46,7 @@ export function clubApp(findable: AppFindable | false | undefined = FINDABLE, wi
   return defineApp({ name: "Lions", schema, mutations: [noop], ...(withPolicy ? { policy } : {}), ...(findable !== undefined ? { findable } : {}), purpose: { for: "Parents of the under-tens" } }) as unknown as GraviewApp<AnySchema>;
 }
 
-export function clubStore(app: GraviewApp<AnySchema> = clubApp()): Store<AnySchema> {
+export function clubStore(app: GraviewApp<AnySchema> = clubApp(), more: readonly Record<string, unknown>[] = []): Store<AnySchema> {
   return new Store<AnySchema>({
     schema: schema as unknown as AnySchema,
     mutations: (app.mutations ?? []) as never,
@@ -57,7 +57,8 @@ export function clubStore(app: GraviewApp<AnySchema> = clubApp()): Store<AnySche
         { id: "game:derby", kind: "game", title: "The derby", kickoff: "2027-03-13T10:00:00Z", pitch: "Hill Park", notes: "Bring oranges" },
         { id: "player:ann", kind: "player", name: SECRETS[1], phone: SECRETS[2] },
         { id: "question:boots", kind: "question", question: "Do we need boots?", answer: "Yes, studded boots." },
-      ],
+        ...more,
+      ] as never,
       edges: [{ id: "e1", kind: "squad", from: "game:opener", to: "player:ann" }],
     },
   });

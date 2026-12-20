@@ -34,12 +34,14 @@ import {
   OVERVIEW_SLUG,
   recordPath,
   sayingIn,
+  Store as GraphStore,
   type AnySchema,
   type AppFindable,
   type AppPlace,
   type FileValue,
   type FindableKind,
   type GraviewApp,
+  type Policy,
   type Principal,
   type Store,
 } from "@graview/core";
@@ -243,8 +245,84 @@ export function foundSite<S extends AnySchema>(store: Store<S>, app: GraviewApp<
   return siteOf(store, app, options, true);
 }
 
-/** The site, each record's line said only where asked (`lines`): what `llms.txt` reads, and the sitemap and one page do not. */
+/* ------------------------------------------------- what is read, kept */
+
+/**
+ * WHAT ONE READING OF THE APP HOLDS, kept until the store changes: the
+ * site (each record's line said once asked), `llms.txt`, and the graph
+ * the pages are drawn from. Keyed on the store's version and what it last
+ * published, and on everything the options say, so a change, a publish or
+ * another reader's options is read afresh.
+ */
+interface Reading {
+  readonly key: string;
+  readonly app: object;
+  readonly look: unknown;
+  readonly files: unknown;
+  site?: FoundSite;
+  lined?: FoundSite;
+  llms?: { readonly body: string | undefined };
+  shown?: Store<AnySchema>;
+}
+const READINGS = new WeakMap<object, Reading[]>();
+/** The readings kept of one store at once: one per reader's options, the newest first. */
+const MOST_READINGS = 4;
+
+function readingOf<S extends AnySchema>(store: Store<S>, app: GraviewApp<S>, options: FoundOptions): Reading {
+  const key = JSON.stringify([store.version, store.publishedSeq ?? null, trimSite(options.site), options.public ?? null, options.seat ?? SIGNED_OUT, options.locale ?? null, options.timeZone ?? null, options.today ?? null]);
+  const held = READINGS.get(store) ?? [];
+  const kept = held.find((one) => one.key === key && one.app === app && one.look === options.look && one.files === options.files);
+  if (kept) return kept;
+  const reading: Reading = { key, app, look: options.look, files: options.files };
+  READINGS.set(store, [reading, ...held.filter((one) => one.key.startsWith(`[${store.version},`))].slice(0, MOST_READINGS));
+  return reading;
+}
+
+/** The site as last read, lines said where asked: a reading with them serves one that needs none. */
 function siteOf<S extends AnySchema>(store: Store<S>, app: GraviewApp<S>, options: FoundOptions, lines: boolean): FoundSite {
+  const reading = readingOf(store, app, options);
+  if (reading.lined) return reading.lined;
+  if (!lines && reading.site) return reading.site;
+  const site = readSite(store, app, options, lines);
+  if (lines) reading.lined = site;
+  else reading.site = site;
+  return site;
+}
+
+/**
+ * THE GRAPH A PAGE IS DRAWN FROM: what the seat is served, less what the
+ * app hides, so a page's lists, its relations and the home's counts hold
+ * to `hide` as the sitemap does. Where nothing is hidden, the store itself.
+ */
+function shownOf<S extends AnySchema>(store: Store<S>, app: GraviewApp<S>, options: FoundOptions): Store<S> {
+  const reading = readingOf(store, app, options);
+  if (reading.shown) return reading.shown as unknown as Store<S>;
+  const declared = app as unknown as GraviewApp<AnySchema>;
+  const hidden = hiddenOf(declared);
+  if (hidden.kinds.size === 0 && hidden.records.size === 0) return store;
+  const seat = options.seat ?? SIGNED_OUT;
+  const { seen, kept } = sightOf(store, seat);
+  const snapshot = seen.graph.snapshot();
+  const gone = (node: { readonly id: string; readonly kind: string }) => kept.has(node.kind) || hidden.kinds.has(node.kind) || hidden.records.has(node.id);
+  const nodes = snapshot.nodes.filter((node) => !gone(node));
+  const there = new Set(nodes.map((node) => node.id));
+  const edges = snapshot.edges.filter((edge) => there.has(edge.from) && there.has(edge.to));
+  // Served already, so every kind left is seen whole, and a hidden or kept one by nobody: kept from the seat, it is drawn nowhere.
+  const shownKinds = (seen.schema.kinds as readonly string[]).filter((kind) => !kept.has(kind) && !hidden.kinds.has(kind));
+  const policy: Policy = { grants: store.policy?.grants ?? [], ...(store.policy?.roles ? { roles: store.policy.roles } : {}), sees: [{ roles: "*", kinds: shownKinds }] };
+  const shown = new GraphStore<AnySchema>({
+    schema: store.schema as unknown as AnySchema,
+    snapshot: { nodes, edges } as never,
+    policy,
+    validate: false,
+    ...(declared.modules ? { modules: declared.modules, enabledModules: [...store.modules.enabled] } : {}),
+  });
+  reading.shown = shown;
+  return shown as unknown as Store<S>;
+}
+
+/** The site as read now, each record's line said only where asked (`lines`): what `llms.txt` reads, and the sitemap and one page do not. */
+function readSite<S extends AnySchema>(store: Store<S>, app: GraviewApp<S>, options: FoundOptions, lines: boolean): FoundSite {
   const seat = options.seat ?? SIGNED_OUT;
   const declared = app as unknown as GraviewApp<AnySchema>;
   const isPublic = options.public ?? servesSignedOut(store, app, seat);
@@ -367,7 +445,7 @@ export function llmsTxt<S extends AnySchema>(found: FoundSite, app: GraviewApp<S
 /** The page an address names, as found: its entry where it has one, and whether a signed-out visitor may open it at all. */
 function pageAt<S extends AnySchema>(store: Store<S>, app: GraviewApp<S>, found: FoundSite, address: string, options: FoundOptions) {
   const seat = options.seat ?? SIGNED_OUT;
-  const read = readPlace(store, app, address, readOptions(options, seat));
+  const read = readPlace(shownOf(store, app, options), app, address, readOptions(options, seat));
   const there = read.there && read.described.ok;
   const description = there ? read.described.description : undefined;
   const canonicalPath = description ? (description.drawnBy === "record" ? recordPath(read.seen.schema, description.place.kind!, description.place.slug) : description.place.address) : address;
@@ -551,7 +629,7 @@ export function foundHead<S extends AnySchema>(store: Store<S>, app: GraviewApp<
 export function foundHtml<S extends AnySchema>(store: Store<S>, app: GraviewApp<S>, address: string, options: FoundOptions, found: FoundSite = foundSite(store, app, options)): { readonly html: string; readonly found: boolean; readonly index: boolean } {
   const head = foundHead(store, app, address, options, found);
   const site = new URL(`${found.site}/`);
-  const rendered = renderPlace(store, app, address, {
+  const rendered = renderPlace(shownOf(store, app, options), app, address, {
     viewer: options.seat ?? SIGNED_OUT,
     base: site.pathname.replace(/\/+$/, ""),
     head: { title: head.title, html: head.html },
@@ -662,10 +740,16 @@ const answer = (status: number, type: string, body: string, headers: Record<stri
  * hands this the asking seat.
  */
 export function answerFound<S extends AnySchema>(store: Store<S>, app: GraviewApp<S>, path: string, options: FoundOptions & { readonly pages?: boolean }): FoundAnswer | undefined {
-  // The route first: a path that is none of these is not read at all.
-  const markdown = path.endsWith(".md");
-  const route = path === "/robots.txt" || path === "/sitemap.xml" || path === "/llms.txt" || markdown;
-  if (!route && (!options.pages || path.startsWith("/graview/") || path.startsWith("/api/"))) return undefined;
+  // The route first: a path that is none of these, or names no page the app could have, is not read at all.
+  const decoded = safeDecode(path);
+  if (decoded.startsWith("/graview/") || decoded.startsWith("/api/")) return undefined;
+  const seat = options.seat ?? SIGNED_OUT;
+  const fixed = path === "/robots.txt" || path === "/sitemap.xml" || path === "/llms.txt";
+  // A record whose id ends in `.md` is its page before it is anything's Markdown.
+  const asPage = !fixed && options.pages === true && mayBePage(store, app, path, seat);
+  const markdownOf = !fixed && path.endsWith(".md") ? (path === "/index.md" ? "/" : path.slice(0, -3)) : undefined;
+  const markdown = markdownOf !== undefined && mayBePage(store, app, markdownOf, seat);
+  if (!fixed && !asPage && !markdown) return undefined;
   const found = siteOf(store, app, options, path === "/llms.txt");
   const noindex = { "x-robots-tag": "noindex" };
   if (path === "/robots.txt") return answer(200, TEXT, robotsTxt(found));
@@ -675,16 +759,40 @@ export function answerFound<S extends AnySchema>(store: Store<S>, app: GraviewAp
     return body === undefined ? answer(404, TEXT, "No sitemap: this app is not offered to search.\n", noindex) : answer(200, "application/xml; charset=utf-8", body);
   }
   if (path === "/llms.txt") {
-    const body = llmsTxt(found, app);
+    const reading = readingOf(store, app, options);
+    reading.llms ??= { body: llmsTxt(found, app) };
+    const body = reading.llms.body;
     return body === undefined ? answer(404, TEXT, "Nothing here for AI assistants: this app is not offered to them.\n", noindex) : answer(200, "text/markdown; charset=utf-8", body, { "x-robots-tag": "noindex" });
   }
-  if (markdown) {
-    if (!found.ai) return answer(404, TEXT, "Nothing here for AI assistants: this app is not offered to them.\n", noindex);
-    const address = path === "/index.md" ? "/" : path.slice(0, -3);
-    const page = foundMarkdown(store, app, address, options, found);
-    return answer(page.found ? 200 : 404, "text/markdown; charset=utf-8", page.markdown, { "x-robots-tag": "noindex" });
+  if (asPage) {
+    // A page a signed-out visitor may not open is the host's to answer, as it answers any address it does not know.
+    const page = foundHtml(store, app, path, options, found);
+    if (page.found) return answer(200, "text/html; charset=utf-8", page.html, page.index ? {} : noindex);
   }
-  // A page a signed-out visitor may not open is the host's to answer, as it answers any address it does not know.
-  const page = foundHtml(store, app, path, options, found);
-  return page.found ? answer(200, "text/html; charset=utf-8", page.html, page.index ? {} : noindex) : undefined;
+  if (!markdown) return undefined;
+  if (!found.ai) return answer(404, TEXT, "Nothing here for AI assistants: this app is not offered to them.\n", noindex);
+  const page = foundMarkdown(store, app, markdownOf!, options, found);
+  return answer(page.found ? 200 : 404, "text/markdown; charset=utf-8", page.markdown, { "x-robots-tag": "noindex" });
+}
+
+/** The addresses a page of the app could be at, for one seat: each place's, and each kind's word for its records. */
+const SHAPES = new WeakMap<object, Map<string, { readonly places: ReadonlySet<string>; readonly kinds: ReadonlySet<string> }>>();
+
+/** Whether a path, as it arrived, could name a page at all, read from the declaration alone: a place's address, or `/<kind's word>/<id>`. */
+function mayBePage<S extends AnySchema>(store: Store<S>, app: GraviewApp<S>, path: string, seat: Principal): boolean {
+  const byApp = SHAPES.get(app) ?? new Map();
+  SHAPES.set(app, byApp);
+  const seatKey = JSON.stringify(seat);
+  let shape = byApp.get(seatKey);
+  if (!shape) {
+    const places = new Set(placesOf(app, { principal: seat }).map((place) => place.address.replace(/\/+$/, "") || "/"));
+    const kinds = new Set((store.schema.kinds as readonly string[]).map((kind) => recordPath(store.schema, kind, "x").split("/")[1]!));
+    shape = { places, kinds };
+    byApp.set(seatKey, shape);
+  }
+  const bare = path.split(/[?#]/)[0]!;
+  if (shape.places.has(safeDecode(bare.replace(/\/+$/, "") || "/"))) return true;
+  const parts = bare.split("/").map(safeDecode);
+  // `/<word>/<id>`: an id may hold a slash only spelled as %2F, so the path as it arrived has two parts.
+  return parts.length === 3 && parts[0] === "" && shape.kinds.has(parts[1]!) && parts[2] !== "";
 }

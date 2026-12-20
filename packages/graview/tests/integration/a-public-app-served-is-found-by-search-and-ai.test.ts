@@ -138,4 +138,19 @@ describe("a public app served by graview serve", () => {
     const graph = await get("/graview/state", coach);
     expect(graph.body).toContain(SECRET);
   });
+
+  it("refuses a --site no page could link to, before it serves anything", () => {
+    for (const site of ['https://club.example"x', "https://club.example<x>", "https://club example", "https://club.example/a b", "club.example"]) {
+      let status: number | null = 0;
+      let said = "";
+      try {
+        execFileSync(process.execPath, [CLI, "serve", join(folder, "app.json"), "--data", join(folder, "refused"), "--port", String(PORT + 1), "--site", site, "--no-sync"], { stdio: ["ignore", "pipe", "pipe"], timeout: 30_000 });
+      } catch (error) {
+        status = (error as { status: number | null }).status;
+        said = String((error as { stderr?: unknown }).stderr ?? "");
+      }
+      expect(status, site).toBe(2);
+      expect(said).toContain("--site");
+    }
+  }, 60_000);
 });

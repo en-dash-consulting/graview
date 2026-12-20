@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { PUBLISH, Store, bindSchema, createSchema, defineApp, defineNode, z, type AnySchema, type Principal } from "@graview/core";
 import { AI_CRAWLERS, answerFound, foundHead, foundHtml, foundMarkdown, foundSite, llmsTxt, robotsTxt, servesSignedOut, sitemapXml, SIGNED_OUT } from "../../src/found.js";
 import { clubApp, clubStore, COACH, FINDABLE, SECRETS, SITE } from "../support/found-club.js";
@@ -154,7 +154,7 @@ describe("a public app, found by search and AI", () => {
     const store = clubStore(app);
     const found = foundSite(store, app, options);
     expect(locs(sitemapXml(found)!).map(path)).toEqual(["/games", "/games/game:opener"]);
-    for (const address of ["/", "/questions", "/questions/question%3Aboots", "/games/game%3Aderby"]) expect(foundHead(store, app, address, options, found)).toMatchObject({ found: true, index: false, jsonLd: [] });
+    for (const address of ["/", "/questions", "/questions/question%3Aboots", "/games/game%3Aderby"]) expect(foundHead(store, app, address, options, found)).toMatchObject({ index: false, jsonLd: [] });
     expect(llmsTxt(found, app)).not.toMatch(/boots|derby/i);
     // Nor told an assistant: its Markdown is not there, and the list's Markdown names it nowhere.
     expect(answerFound(store, app, "/games/game:derby.md", options)!.status).toBe(404);
@@ -219,5 +219,61 @@ describe("a public app, found by search and AI", () => {
     expect(offer("a")).toMatchObject({ "@type": "Offer", price: 12.5 });
     expect(offer("b")).toBeUndefined();
     expect(offer("c")).toBeUndefined();
+  });
+
+  it("holds what the app hides out of every page's HTML, its home's counts and a record's relations", () => {
+    const game = defineNode("game", { fields: z.object({ title: z.string() }), edges: { memos: { to: ["memo"], cardinality: "many", description: "memos about it" } }, label: (node) => node.title, plural: "Games" });
+    const memo = defineNode("memo", { fields: z.object({ text: z.string() }), label: (node) => node.text, plural: "Memos" });
+    const schema = createSchema([game, memo]);
+    const app = defineApp({ name: "club", schema, policy: { roles: ["coach"], grants: [{ roles: ["coach"], mutations: "*" }], sees: [{ roles: "*", kinds: ["game", "memo"] }] }, findable: { hide: { records: ["game:0"], kinds: ["memo"] } } });
+    const store = new Store<AnySchema>({ schema: schema as unknown as AnySchema, policy: app.policy!, snapshot: { nodes: [{ id: "game:0", kind: "game", title: "HIDDEN-GAME-QUOKKA" }, { id: "game:1", kind: "game", title: "The opener" }, { id: "memo:1", kind: "memo", text: "HIDDEN-MEMO-TAPIR" }], edges: [{ id: "e1", kind: "memos", from: "game:1", to: "memo:1" }] } });
+    const pages = { ...options, pages: true };
+    const list = answerFound(store, app, "/games", pages)!;
+    expect(list.status).toBe(200);
+    expect(list.body).toContain("The opener");
+    const record = answerFound(store, app, "/games/game%3A1", pages)!;
+    expect(record.status).toBe(200);
+    for (const body of [list.body, record.body, answerFound(store, app, "/", pages)!.body, answerFound(store, app, "/index.md", pages)!.body, answerFound(store, app, "/games/game%3A1.md", pages)!.body]) {
+      expect(body).not.toMatch(/HIDDEN-|game%3A0|game:0|memo/i);
+    }
+  });
+
+  it("answers from what it read last until the app changes or publishes, and reads nothing for a path that is no page", () => {
+    const post = defineNode("post", { fields: z.object({ label: z.string() }), plural: "Posts" });
+    const schema = createSchema([post]);
+    const { defineMutation } = bindSchema(schema);
+    const write = defineMutation("write-post", { title: "Write a post", creates: ["post"], input: z.object({ label: z.string() }), apply(ctx, args) { ctx.addNode({ id: ctx.freshId(args.label, "p"), kind: "post", label: args.label } as never); } });
+    const app = defineApp({ name: "blog", schema, mutations: [write], policy: { roles: ["editor"], grants: [{ roles: ["editor"], mutations: "*" }] }, publishing: { mode: "on-publish", working: ["editor"] } });
+    const editor: Principal = { kind: "human", id: "eve", roles: ["editor"] };
+    const store = new Store({ schema, mutations: [write], policy: app.policy!, publishing: app.publishing! });
+    const pages = { ...options, pages: true };
+    store.apply({ name: "write-post", args: { label: "First light" } }, { author: editor });
+    store.apply({ name: PUBLISH, args: {} }, { author: editor });
+    expect(answerFound(store, app, "/llms.txt", pages)!.body).toContain("First light");
+    // Read once: the same answer again reads the store no more.
+    const read = vi.spyOn(store, "seenBy");
+    answerFound(store, app, "/llms.txt", pages);
+    answerFound(store, app, "/sitemap.xml", pages);
+    expect(read).not.toHaveBeenCalled();
+    // A path that is no page and no found route is left before anything is read.
+    for (const asked of ["/favicon.ico", "/assets/app.js", "/nowhere/at/all", "/graview/state.md", "/api/x.md"]) expect(answerFound(store, app, asked, pages)).toBeUndefined();
+    expect(read).not.toHaveBeenCalled();
+    read.mockRestore();
+    // A change a reader is not served yet changes nothing; once published, the next answer has it.
+    store.apply({ name: "write-post", args: { label: "Second wind" } }, { author: editor });
+    expect(answerFound(store, app, "/llms.txt", pages)!.body).not.toContain("Second wind");
+    store.apply({ name: PUBLISH, args: {} }, { author: editor });
+    expect(answerFound(store, app, "/llms.txt", pages)!.body).toContain("Second wind");
+    expect(answerFound(store, app, "/sitemap.xml", pages)!.body).toMatch(/second-wind|Second/i);
+  });
+
+  it("reads a record whose id ends in .md as its page first, then as Markdown", () => {
+    const app = clubApp();
+    const store = clubStore(app, [{ id: "game.b.md", kind: "game", title: "The replay", kickoff: "2027-03-20T10:00:00Z" }]);
+    const pages = { ...options, pages: true };
+    const page = answerFound(store, app, "/games/game.b.md", pages)!;
+    expect(page).toMatchObject({ status: 200, type: "text/html; charset=utf-8" });
+    expect(page.body).toContain("The replay");
+    expect(answerFound(store, app, "/games/game.b.md.md", pages)).toMatchObject({ status: 200, type: "text/markdown; charset=utf-8" });
   });
 });
