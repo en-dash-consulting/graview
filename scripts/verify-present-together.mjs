@@ -13,7 +13,8 @@
  * task from her, so her deck has one slide fewer.
  *
  * Ada takes the lead and Grace follows: Grace's deck moves with Ada's arrow
- * keys, slide and build step. On the task Grace may not see, Grace's deck
+ * keys, a slide a key, each slide shown whole (where some may not see some
+ * records, how many build steps a slide has is not said to the others). On the task Grace may not see, Grace's deck
  * holds where it is and says the lead is on a slide not shown to her, and
  * nothing of that slide reaches her page; on the next slide they both have,
  * she is with Ada again. Grace steps herself and stops following, and
@@ -24,11 +25,16 @@
  * with Lin's deck both ways — and Grace following through it.
  *
  * Claims (docs/present-together.json):
- *   aFollowerStaysOnTheLeadsSlideAndBuildStep
+ *   aFollowerStaysOnTheLeadsSlideShownWhole
  *   aFollowerWhoseRoleHidesASlideHoldsAndIsNeverShownIt
  *   aFollowerStopsFollowingAndComesBack
  *   theLeadIsHandedOverToAnotherEditor
  *   aPresenterViewInASecondWindowStaysInStep
+ *   theOthersAreToldThePlacesThePersonsOwnStepsReach
+ *
+ * Where the app's sight is not total, the others are told the places the
+ * lead's own steps reach: a slide the view moves the deck to itself is not
+ * one, nor a step on from it, and a step that names where it ends (End) is.
  */
 import { createServer } from "node:http";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -66,10 +72,14 @@ const TALK_SOURCE = `graview.style(\`
   .ot-slide { box-sizing: border-box; min-height: 100vh; padding: 48px; }
   .ot-slide h2 { font-size: 3rem; margin: 0 0 16px; }
 \`);
+/* A button in the view that moves its deck itself: to the close. */
+let lastSlide = 0;
+graview.on("click", "[data-jump]", () => graview.present(lastSlide));
 graview.onProps((props) => {
   const tasks = props.nodes.filter((node) => node.kind === "task");
+  lastSlide = tasks.length + 1;
   graview.render(graview.html\`<div>
-    <section class="ot-slide" data-slide="open" data-minutes="2" data-key="open"><h2>Opening</h2><p data-build data-key="b1">First point</p><p data-build data-key="b2">Second point</p><aside data-notes data-key="n0">Welcome everyone, then the two points.</aside></section>
+    <section class="ot-slide" data-slide="open" data-minutes="2" data-key="open"><h2>Opening</h2><p data-build data-key="b1">First point</p><p data-build data-key="b2">Second point</p><aside data-notes data-key="n0">Welcome everyone, then the two points.</aside><button type="button" data-jump data-key="jump">To the end</button></section>
     \${tasks.map((task) => graview.html\`<section class="ot-slide" data-slide="\${task.id}" data-minutes="1" data-key="\${task.id}"><h2>\${task.label}</h2><p>Status: \${task.status}</p><aside data-notes>Say who has \${task.label}.</aside></section>\`)}
     <section class="ot-slide" data-slide="close" data-minutes="1" data-key="close"><h2>Close</h2><aside data-notes data-key="n9">Thank them and take questions.</aside></section>
   </div>\`);
@@ -254,7 +264,7 @@ try {
   const ada = await open(context, "ada", errors);
   const grace = await open(context, "grace", errors);
 
-  reach("aFollowerStaysOnTheLeadsSlideAndBuildStep");
+  reach("aFollowerStaysOnTheLeadsSlideShownWhole");
   {
     await ada.click('[data-testid="present-lead"]');
     const adaLeads = await until(ada, { together: "You lead" });
@@ -264,8 +274,6 @@ try {
     await shot(grace, "following");
     const steps = [];
     for (const [key, heading, built] of [
-      ["ArrowRight", "Opening", 1],
-      ["ArrowRight", "Opening", 2],
       ["ArrowRight", "Write the brief", 0],
       ["ArrowLeft", "Opening", 2],
       ["ArrowRight", "Write the brief", 0],
@@ -275,7 +283,7 @@ try {
       const follower = await until(grace, { heading, built });
       steps.push({ key, want: { heading, built }, lead: { heading: lead.heading, built: lead.built }, follower: { heading: follower.heading, built: follower.built, keyboard: follower.keyboard } });
     }
-    report.checks.aFollowerStaysOnTheLeadsSlideAndBuildStep = {
+    report.checks.aFollowerStaysOnTheLeadsSlideShownWhole = {
       adaLeads: { together: adaLeads.together, lead: adaLeads.lead },
       offered: { together: offered.together, follow: offered.follow, lead: offered.lead },
       following: { together: following.together, follow: following.follow, notesShown: following.notesShown },
@@ -327,8 +335,8 @@ try {
   reach("aFollowerStopsFollowingAndComesBack");
   {
     await press(ada, "Home");
-    await until(ada, { heading: "Opening", built: 0 });
-    await until(grace, { heading: "Opening", built: 0 });
+    await until(ada, { heading: "Opening", built: 2 });
+    await until(grace, { heading: "Opening", built: 2 });
     // Grace steps herself: she stops following, and stays where she stepped as Ada moves on.
     await press(grace, "ArrowRight");
     const stepped = await until(grace, { together: "Ada leads" });
@@ -346,8 +354,8 @@ try {
       ok:
         stepped.together === "Ada leads" &&
         stepped.follow === "Follow Ada" &&
-        stayed.heading === "Opening" &&
-        stayed.built === 1 &&
+        stayed.heading === "Write the brief" &&
+        stayed.built === 0 &&
         back.heading === "Close" &&
         back.together === "Following Ada" &&
         back.follow === "Stop following" &&
@@ -363,8 +371,6 @@ try {
     const linLeads = await until(lin, { together: "You lead" });
     const adaFollows = await until(ada, { together: "Following Lin" });
     const graceFollows = await until(grace, { together: "Following Lin" });
-    await press(lin, "ArrowRight");
-    await press(lin, "ArrowRight");
     await press(lin, "ArrowRight");
     const linAt = await until(lin, { heading: "Write the brief" });
     const adaAt = await until(ada, { heading: "Write the brief" });
@@ -392,7 +398,7 @@ try {
   reach("aPresenterViewInASecondWindowStaysInStep");
   {
     await press(lin, "Home");
-    await until(lin, { heading: "Opening", built: 0 });
+    await until(lin, { heading: "Opening", built: 2 });
     const [second] = await Promise.all([context.waitForEvent("page"), lin.click('[data-testid="present-presenter"]')]);
     second.on("pageerror", (error) => errors.push(`presenter: ${error.message}`));
     await second.waitForFunction(() => window.__ready === true, null, { timeout: 60_000 });
@@ -423,8 +429,6 @@ try {
     const graceStill = await deck(grace);
     const sessions = await Promise.all([lin, second].map((one) => one.evaluate(() => sessionStorage.getItem(window.name.startsWith("graview-presenter:") ? `graview:session:${window.name}` : "graview:session"))));
     // Lin steps in her deck: the presenter view moves with her.
-    await press(lin, "ArrowRight");
-    await press(lin, "ArrowRight");
     await press(lin, "ArrowRight");
     await until(lin, { heading: "Write the brief" });
     await second.waitForFunction(() => document.querySelector('[data-testid="presenter-notes"]')?.textContent === "Say who has Write the brief.", null, { timeout: 5_000 }).catch(() => {});
@@ -465,6 +469,48 @@ try {
         later.timer !== stepped.timer,
     };
     await second.close();
+  }
+
+  reach("theOthersAreToldThePlacesThePersonsOwnStepsReach");
+  {
+    await press(lin, "Home");
+    await until(lin, { heading: "Opening", built: 2 });
+    const start = { ada: await until(ada, { heading: "Opening", built: 2 }), grace: await until(grace, { heading: "Opening", built: 2 }) };
+    // The view's own button moves Lin's deck to the close: those following stay on her own place.
+    await lin.click('dialog[data-graview-present] [data-jump]');
+    const jumped = await until(lin, { heading: "Close" });
+    await grace.waitForTimeout(800);
+    const afterJump = { ada: await deck(ada), grace: await deck(grace) };
+    // A step back from there is not said either.
+    await press(lin, "ArrowLeft");
+    const back = await until(lin, { heading: HIDDEN });
+    await grace.waitForTimeout(800);
+    const afterBack = { ada: await deck(ada), grace: await deck(grace) };
+    // End names where it goes: followed again.
+    await press(lin, "End");
+    await until(lin, { heading: "Close" });
+    const ended = { ada: await until(ada, { heading: "Close" }), grace: await until(grace, { heading: "Close" }) };
+    report.checks.theOthersAreToldThePlacesThePersonsOwnStepsReach = {
+      start: { ada: start.ada.heading, grace: start.grace.heading },
+      jumped: jumped.heading,
+      afterJump: { ada: afterJump.ada.heading, adaTogether: afterJump.ada.together, grace: afterJump.grace.heading, graceTogether: afterJump.grace.together },
+      back: back.heading,
+      afterBack: { ada: afterBack.ada.heading, grace: afterBack.grace.heading },
+      ended: { ada: ended.ada.heading, grace: ended.grace.heading, graceTogether: ended.grace.together },
+      ok:
+        start.ada.heading === "Opening" &&
+        start.grace.heading === "Opening" &&
+        jumped.heading === "Close" &&
+        afterJump.ada.heading === "Opening" &&
+        afterJump.grace.heading === "Opening" &&
+        afterJump.grace.together === "Following Lin" &&
+        back.heading === HIDDEN &&
+        afterBack.ada.heading === "Opening" &&
+        afterBack.grace.heading === "Opening" &&
+        ended.ada.heading === "Close" &&
+        ended.grace.heading === "Close" &&
+        ended.grace.together === "Following Lin",
+    };
   }
 
   reach.done();

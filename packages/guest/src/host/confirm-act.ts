@@ -53,14 +53,18 @@ export const CONFIRM_AFTER_MS = 600;
  * TEXT AS IT IS, WHAT HAS NO SHAPE SAID: what a font draws nothing for — a
  * zero-width or a direction mark, a control, a space that is no plain one,
  * a run of spaces — is said as its code or marked, so what a person reads
- * is what would be written. A mark that joins an emoji is the emoji's.
+ * is what would be written. Composed first (NFC), as what is written is. A
+ * mark is the emoji's only within an emoji: the one that asks for its
+ * picture right after it, and a joiner between two of them.
  */
 export function allShown(text: string): string {
   return text
+    .normalize("NFC")
     .replace(/[\p{Cc}\p{Cf}\p{Co}\p{Cs}\p{Cn}\p{Zl}\p{Zp}\p{Zs}\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2800\u3164\ufe00-\ufe0f\uffa0\u{e0100}-\u{e01ef}]/gu, (mark, at: number, all: string) => {
       if (mark === " " || mark === "\n") return mark;
-      const before = all.slice(Math.max(0, at - 2), at);
-      if ((mark === "\u200d" || mark === "\ufe0f") && (/[\p{Extended_Pictographic}\p{Emoji_Modifier}]$/u.test(before) || (mark === "\u200d" && before.endsWith("\ufe0f")))) return mark;
+      const before = all.slice(Math.max(0, at - 3), at);
+      if (mark === "\ufe0f" && /\p{Extended_Pictographic}$/u.test(before)) return mark;
+      if (mark === "\u200d" && /(?:\p{Extended_Pictographic}|\p{Extended_Pictographic}\ufe0f|\p{Emoji_Modifier})$/u.test(before) && /^\p{Extended_Pictographic}/u.test(all.slice(at + 1, at + 3))) return mark;
       return `[U+${mark.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}]`;
     })
     .replace(/^ +| +$| {2,}/gm, (run) => "␣".repeat(run.length))
@@ -108,6 +112,22 @@ export function actSaid<S extends AnySchema>(store: Store<S>, principal: Princip
 }
 
 const ATTRIBUTE = "data-graview-confirm-act";
+/**
+ * Set on the page's root element while a person is asked, so what the host
+ * draws over everything else (its notices: `@graview/primitives`) waits
+ * rather than standing over part of the dialog.
+ */
+export const ASKING = "data-graview-asking";
+/* The dialogs standing on each page: the page is asking until the last of them is answered. */
+const standing = new WeakMap<Document, Set<string>>();
+function asking(document: Document, id: string, stands: boolean): void {
+  const open = standing.get(document) ?? new Set<string>();
+  standing.set(document, open);
+  if (stands) open.add(id);
+  else open.delete(id);
+  if (open.size > 0) document.documentElement.setAttribute(ASKING, [...open].join(" "));
+  else document.documentElement.removeAttribute(ASKING);
+}
 const STYLE_ID = "graview-confirm-act";
 const CSS = `dialog[${ATTRIBUTE}]{box-sizing:border-box;width:min(34rem,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:auto;padding:0;border:1px solid var(--graview-edge,GrayText);border-radius:var(--graview-radius,10px);background:var(--graview-panel,Canvas);color:var(--graview-ink,CanvasText);font:400 1rem/1.5 var(--graview-font,system-ui,sans-serif);text-align:start;letter-spacing:normal;text-transform:none;visibility:visible;opacity:1;pointer-events:auto;user-select:text;overflow:hidden}
 dialog[${ATTRIBUTE}][open]{display:flex;flex-direction:column}
@@ -169,11 +189,21 @@ export function confirmActs<S extends AnySchema>(holder: HTMLElement, options: C
   const dialog = document.createElement("dialog");
   /* It is asked in a modal dialog or not at all. */
   if (signal.aborted || !holder.isConnected || typeof dialog.showModal !== "function") return Promise.resolve(false);
-  if (!document.getElementById(STYLE_ID)) {
+  /* Its look where it is drawn: the page's head, or the shadow root a host mounts the app in, which the head's styles do not reach. */
+  const root = holder.getRootNode() as Document | ShadowRoot;
+  const inShadow = (one: Node): one is ShadowRoot => (one as Partial<ShadowRoot>).host !== undefined;
+  const styled = inShadow(root) ? root : document;
+  if (!styled.getElementById(STYLE_ID)) {
     const style = document.createElement("style");
     style.id = STYLE_ID;
     style.textContent = CSS;
-    document.head.appendChild(style);
+    (styled === document ? document.head : styled).appendChild(style);
+  }
+  /* The roots it stands in, out to the page: what is shown in any of them is watched. */
+  const roots: (Document | ShadowRoot)[] = [];
+  for (let at: Node = root; ; at = (at as ShadowRoot).host.getRootNode()) {
+    roots.push(at as Document | ShadowRoot);
+    if (!inShadow(at)) break;
   }
   const make = (name: string, text?: string, attributes: Readonly<Record<string, string>> = {}) => {
     const element = document.createElement(name);
@@ -219,6 +249,7 @@ export function confirmActs<S extends AnySchema>(holder: HTMLElement, options: C
       clearTimeout(arming);
       signal.removeEventListener("abort", gone);
       watching?.disconnect();
+      asking(document, id, false);
       document.removeEventListener("fullscreenchange", stand);
       if (dialog.open) dialog.close();
       dialog.remove();
@@ -288,7 +319,9 @@ export function confirmActs<S extends AnySchema>(holder: HTMLElement, options: C
     signal.addEventListener("abort", gone);
     holder.appendChild(dialog);
     dialog.showModal();
-    watching?.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["open", "popover"] });
+    for (const one of roots) watching?.observe(one === document ? document.documentElement : one, { subtree: true, childList: true, attributes: true, attributeFilter: ["open", "popover"] });
+    /* The page's own notices wait while the person is asked (ASKING). */
+    asking(document, id, true);
     cancel.focus({ preventScroll: true });
     ready();
     settle();
