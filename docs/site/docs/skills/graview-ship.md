@@ -72,7 +72,7 @@ An app its host serves to people signed out can be found by search engines, answ
 
 1. **Say how, in one key.** Absent, a public app is found with defaults.
 
-```ts findable: { title: "Lions under-tens", // a search result's name; else the brand's, else the app's description: "Saturday games and what parents ask.", // else purpose.for ai: false, // AI crawlers kept out, no llms.txt or Markdown hide: { kinds: ["note"], places: ["the-week"], records: ["game:cancelled"] }, kinds: { game: { is: "event", fields: { startDate: "kickoff", location: "pitch" } }, question: { is: "faq", fields: { answer: "answer" } }, }, } ```
+```ts findable: { title: "Lions under-tens", // a search result's name; else the brand's, else the app's description: "Saturday games and what parents ask.", // else purpose.for ai: false, // AI crawlers kept out, no llms.txt or Markdown hide: { kinds: ["note"], places: ["the-week"], records: ["game:called-off"] }, kinds: { game: { is: "event", fields: { startDate: "kickoff", location: "pitch" } }, question: { is: "faq", fields: { answer: "answer" } }, }, } ```
 
 `findable: false` turns it off: every page says `noindex`, no sitemap, no structured data, no `llms.txt`. A hidden kind, place or record is still opened by a visitor who may; it is left out of the sitemap and `llms.txt`, and its page says `noindex`.
 

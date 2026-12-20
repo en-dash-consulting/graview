@@ -16,7 +16,7 @@ visitor may not see is in none of it. Serving the app is `graview-ship` and
      title: "Lions under-tens",              // a search result's name; else the brand's, else the app's
      description: "Saturday games and what parents ask.", // else purpose.for
      ai: false,                              // AI crawlers kept out, no llms.txt or Markdown
-     hide: { kinds: ["note"], places: ["the-week"], records: ["game:cancelled"] },
+     hide: { kinds: ["note"], places: ["the-week"], records: ["game:called-off"] },
      kinds: {
        game: { is: "event", fields: { startDate: "kickoff", location: "pitch" } },
        question: { is: "faq", fields: { answer: "answer" } },
