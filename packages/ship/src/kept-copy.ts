@@ -24,10 +24,10 @@ import { indexedEntries, type IDBFactoryLike, type IndexedEntries } from "./inde
 export interface KeptCopies {
   read(key: string): Promise<string | null>;
   write(key: string, value: string | null): Promise<void>;
-  /** Drops every copy this browser keeps here: on sign-out. A store opened before it keeps nothing again. */
+  /** Drops every copy this browser keeps here: on sign-out, in any tab. A store opened before it, in any tab, keeps nothing again. */
   forget(): Promise<void>;
-  /** How many times `forget` was asked: a store that opened under another count keeps nothing. */
-  forgotten?(): number;
+  /** Which sign-out the copies are kept since, as the database says it: a store that opened under another keeps nothing. */
+  generation?(): Promise<string>;
 }
 
 /** The database a page's copies are kept in, apart from the browser adapter's own. */
@@ -40,24 +40,25 @@ export const KEPT_COPIES_DB = "graview-copies";
  */
 export function keptCopies(factory: IDBFactoryLike | undefined = (globalThis as { indexedDB?: IDBFactoryLike }).indexedDB, name: string = KEPT_COPIES_DB): KeptCopies | undefined {
   if (!factory) return undefined;
-  return copiesIn(indexedEntries(factory, name), name);
+  return copiesIn(indexedEntries(factory, name));
 }
-
-/** How many times every copy in each database was forgotten: one count a database, however many handles a page made of it. */
-const FORGOTTEN = new Map<string, number>();
 
 /** Copies over any entries read and written a transaction at a time. */
-export function copiesIn(entries: IndexedEntries, name: string = KEPT_COPIES_DB): KeptCopies {
+export function copiesIn(entries: IndexedEntries): KeptCopies {
   return {
-    read: async (key) => (await entries.read([key]))[0] ?? null,
-    write: (key, value) => entries.write(new Map([[key, value]])),
-    forget: () => {
-      FORGOTTEN.set(name, (FORGOTTEN.get(name) ?? 0) + 1);
-      return entries.clear();
+    read: async (key) => (key === GENERATION ? null : ((await entries.read([key]))[0] ?? null)),
+    write: (key, value) => (key === GENERATION ? Promise.resolve() : entries.write(new Map([[key, value]]))),
+    forget: async () => {
+      await entries.clear();
+      // Kept in the database itself, so every tab's store reads it before it writes.
+      await entries.write(new Map([[GENERATION, `${Date.now().toString(36)}.${Math.random().toString(36).slice(2)}`]]));
     },
-    forgotten: () => FORGOTTEN.get(name) ?? 0,
+    generation: async () => (await entries.read([GENERATION]))[0] ?? "",
   };
 }
+
+/** The entry that says which sign-out the copies are kept since. */
+const GENERATION = "\u0000generation";
 
 /** The entry one person's copy of one app is kept under: the host's key and the seat, never only the host's key. */
 export function copyKeyOf(key: string, principal: Principal): string {

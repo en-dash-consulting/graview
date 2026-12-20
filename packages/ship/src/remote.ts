@@ -36,6 +36,8 @@ import {
   setDeferredFiller,
   type DeferredFields,
   type FilledValues,
+  type Graph,
+  inverseOf,
 } from "@graview/core";
 import { FIELDS_PATH, idsQuery } from "./fields-path.js";
 import type { ServedStops } from "@graview/core/tidying";
@@ -769,7 +771,7 @@ async function opening<S extends AnySchema>(
    * state, which is what opens then. Nothing of the copy is read into a
    * store before that answer: a copy from a wider sight is never drawn.
    */
-  const keeping = options.copy && options.principal?.id !== undefined && options.principal.kind !== "visitor" ? { copies: options.copy.copies, key: copyKeyOf(options.copy.key, options.principal), forgotten: options.copy.copies.forgotten?.() ?? 0 } : undefined;
+  const keeping = options.copy && options.principal?.id !== undefined && options.principal.kind !== "visitor" ? { copies: options.copy.copies, key: copyKeyOf(options.copy.key, options.principal), generation: options.copy.copies.generation?.().catch(() => undefined) } : undefined;
   let delta: DeltaAnswer | undefined;
   const openState = async (): Promise<RemoteState> => {
     const read = keeping ? await keeping.copies.read(keeping.key).catch(() => null) : null;
@@ -1598,7 +1600,7 @@ async function opening<S extends AnySchema>(
       if (socket !== made) return;
       // From the last op this client has: the welcome brings exactly the ones after it.
       // Which codec, which protocol and which build this page speaks (FR-44).
-      made.send(JSON.stringify({ t: "hello", seq: cursorAt(seen), ...(sight !== undefined ? { sight } : {}), ...(sight !== undefined && confirmedOnly() ? heldNow() : {}), protocol: WIRE_PROTOCOL, wire: LIVE_WIRE, opFormat: FORMATS.op, ...(options.build ? { build: options.build.slice(0, 64) } : {}), ...(options.hostProtocol !== undefined ? { hostProtocol: options.hostProtocol } : {}) } satisfies LiveClientMessage));
+      made.send(JSON.stringify({ t: "hello", seq: cursorAt(seen), ...(sight !== undefined ? { sight } : {}), ...(sight !== undefined && !resyncing ? heldNow() : {}), doc: state.version, protocol: WIRE_PROTOCOL, wire: LIVE_WIRE, opFormat: FORMATS.op, ...(options.build ? { build: options.build.slice(0, 64) } : {}), ...(options.hostProtocol !== undefined ? { hostProtocol: options.hostProtocol } : {}) } satisfies LiveClientMessage));
     };
     made.onmessage = (event) => {
       if (socket !== made) return;
@@ -2008,8 +2010,6 @@ async function opening<S extends AnySchema>(
   function writeCopy(): void {
     copyTimer = undefined;
     if (!keeping || sight === undefined || retiring || closed) return;
-    // Signed out since this store opened: nothing is kept again.
-    if ((keeping.copies.forgotten?.() ?? 0) !== keeping.forgotten) return;
     if (!confirmedOnly()) return keepCopy();
     const whole = store.snapshot() as GraphSnapshot;
     const nodes = hostKinds.length > 0 ? whole.nodes.filter((node) => !hostKinds.includes(node.kind)) : whole.nodes;
@@ -2027,12 +2027,21 @@ async function opening<S extends AnySchema>(
       held: heldDigestOf(snapshot, undefined, (id, field) => store.isDeferred(id, field), asHeld),
       state: {
         snapshot,
-        log,
-        horizon: store.log.horizon,
+        // No history is kept: a page opening on its copy holds only the ops it is sent since.
+        log: [],
+        horizon: seen + 1,
         ...(Object.keys(deferred).length > 0 ? { deferred } : {}),
       },
     };
-    void keeping.copies.write(keeping.key, JSON.stringify(kept)).catch(() => {});
+    const text = JSON.stringify(kept);
+    const { copies, key, generation } = keeping;
+    void (async () => {
+      // Signed out since this store opened, in this tab or another: nothing is kept again, and what slipped in as it happened is dropped.
+      const opened = await generation;
+      if ((await copies.generation?.()) !== opened) return;
+      await copies.write(key, text);
+      if ((await copies.generation?.()) !== opened) await copies.write(key, null);
+    })().catch(() => {});
   }
   /** Whether the store holds only what the server confirmed: no change of this page's unanswered, no state on its way. */
   function confirmedOnly(): boolean {
@@ -2042,8 +2051,28 @@ async function opening<S extends AnySchema>(
   function heldNow(): { readonly held: string; readonly back?: Record<string, readonly string[]> } {
     const back: Record<string, readonly string[]> = {};
     for (const id of store.deferredIds()) back[id] = store.deferredFieldsOf(id);
-    const held = heldDigestOf(store.snapshot() as GraphSnapshot, (kind) => hostKinds.includes(kind), (id, field) => store.isDeferred(id, field), asHeld);
+    const held = heldDigestOf(confirmedSnapshot(), (kind) => hostKinds.includes(kind), (id, field) => store.isDeferred(id, field), asHeld);
     return { held, ...(Object.keys(back).length > 0 ? { back } : {}) };
+  }
+  /**
+   * What the server confirmed, which is what it can weigh: this page's own
+   * changes still unanswered are taken back off what it holds, last first.
+   * Should one not come off cleanly, what is left differs from anything the
+   * server served, and the page is sent the whole state — never ops alone.
+   */
+  function confirmedSnapshot(): GraphSnapshot {
+    const own = store.log.all().filter((op) => provisional.has(op.batch));
+    if (own.length === 0) return store.snapshot() as GraphSnapshot;
+    const Graphs = store.graph.constructor as typeof Graph;
+    const graph = Graphs.from(store.schema, store.snapshot() as never, { validate: false });
+    for (const op of [...own].reverse()) {
+      try {
+        graph.applyPrimitives(inverseOf(op), { restoring: true } as never);
+      } catch {
+        // Left as it is: the digest then matches nothing the server holds.
+      }
+    }
+    return graph.snapshot() as GraphSnapshot;
   }
   /** The server said what the seat is judged under now: a copy kept under anything else is dropped at once, and kept again from what is served. */
   function heardSight(said: unknown): void {

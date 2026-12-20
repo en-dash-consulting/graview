@@ -37,7 +37,7 @@ export function heldDigestOf(snapshot: GraphSnapshot, leaveOut: (kind: string) =
       .sort()
       .map((field) => {
         const value = (node as Record<string, unknown>)[field];
-        const said = cut(node.id, field) ? (typeof value === "string" ? `\u0004${firstWords(value)}` : "\u0005") : value;
+        const said = typeof value === "string" && cut(node.id, field) ? `\u0004${firstWords(value)}` : value;
         return `${field}\u0001${canonical(said)}`;
       });
     records.push(`${node.id}\u0001${fields.join("\u0002")}`);

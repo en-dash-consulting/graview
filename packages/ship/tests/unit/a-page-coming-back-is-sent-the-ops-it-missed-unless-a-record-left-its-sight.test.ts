@@ -63,7 +63,7 @@ const folded = (from: GraphSnapshot, ops: readonly Operation[]): GraphSnapshot =
 const ids = (snapshot: GraphSnapshot) => snapshot.nodes.map((node) => node.id).sort();
 
 /** A page on a socket: what it holds, and what it was told, from a welcome on. */
-async function page(store: Store<AnySchema>, seat: Principal, from?: { held: GraphSnapshot; seq: number; sight?: string }) {
+async function page(store: Store<AnySchema>, seat: Principal, from?: { held: GraphSnapshot; seq: number; sight?: string; unsaid?: true }) {
   const live = liveProtocol({ store, version: 1 });
   let held: GraphSnapshot = from?.held ?? { nodes: [], edges: [] };
   let whole = 0;
@@ -83,7 +83,7 @@ async function page(store: Store<AnySchema>, seat: Principal, from?: { held: Gra
       held = folded(held, message.ops);
     },
   };
-  await live.receive(peer, JSON.stringify(from ? { t: "hello", seq: from.seq, ...(from.sight ? { sight: from.sight, held: heldDigestOf(from.held) } : {}) } : { t: "hello" }));
+  await live.receive(peer, JSON.stringify(from ? { t: "hello", seq: from.seq, ...(from.sight ? { sight: from.sight, ...(from.unsaid ? {} : { held: heldDigestOf(from.held) }) } : {}) } : { t: "hello" }));
   return { held: () => held, whole: () => whole, missed: () => missed, sight: () => sight, away: () => ({ held, seq: store.log.length - 1, ...(sight ? { sight } : {}) }) };
 }
 
@@ -164,6 +164,27 @@ describe("a page coming back after a gap", () => {
     expect(ids(back.held())).toEqual(ids(store.seenBy(ada).snapshot() as GraphSnapshot));
   });
 
+  it("is sent the whole state when it says its sight but not what it holds, wherever its sight moves only with a record's own fields", async () => {
+    const sights: Policy = { grants: [{ roles: "*", mutations: "*" }], sees: [{ roles: ["reader", "editor"], kinds: ["task"], where: { field: "status", is: ["open"] } }] };
+    const store = new Store<AnySchema>({ schema, policy: sights, snapshot: made().snapshot() as never });
+    expect(movedElsewhere(sights)).toEqual([]);
+    const away = (await page(store, ada)).away();
+    write(store, [{ op: "patch-node", id: "task:a", before: { status: "open" }, after: { status: "done" } }]);
+    const back = await page(store, ada, { ...away, unsaid: true });
+    expect(back.whole()).toBe(1);
+    expect(ids(back.held())).not.toContain("task:a");
+  });
+
+  it("is sent the whole state when it was made for another version of the app", async () => {
+    const store = made();
+    const away = (await page(store, ada)).away();
+    const live = liveProtocol({ store, version: 2 });
+    let whole = false;
+    const peer: LivePeer = { ...live.open(ada, "web"), send: (text) => { const message = JSON.parse(text) as LiveServerMessage; if (message.t === "welcome" && message.state) whole = true; } };
+    await live.receive(peer, JSON.stringify({ t: "hello", seq: `s${(away.seq + 1).toString(36)}`, sight: away.sight, held: heldDigestOf(away.held), doc: 1 }));
+    expect(whole).toBe(true);
+  });
+
   it("is sent the whole state, as before, when it says nothing of its sight", async () => {
     const store = made();
     const { held, seq } = (await page(store, ada)).away();
@@ -194,7 +215,9 @@ const tick = (ms = 10) => new Promise((done) => setTimeout(done, ms));
 async function served() {
   const store = new Store<AnySchema>({ schema: choresApp.schema as AnySchema, mutations: choresApp.mutations as never, policy: choresApp.policy, snapshot: { nodes: [{ id: "chore:bins", kind: "chore", label: "Bins", status: "open" }, { id: "chore:dishes", kind: "chore", label: "Dishes", status: "open" }], edges: [] } as never });
   const handler = await createStoreHandler({ app: choresApp, store, seatOf: () => ana } as never);
-  const fetcher = ((url: string, init?: RequestInit) => handler.handle(new Request(url, init))) as typeof fetch;
+  /** While set, a change posted over HTTP is never answered: it stays this page's own, unanswered. */
+  const stalled = { on: false };
+  const fetcher = ((url: string, init?: RequestInit) => (stalled.on && init?.method === "POST" ? new Promise<Response>(() => {}) : handler.handle(new Request(url, init)))) as typeof fetch;
   const said: LiveClientMessage[] = [];
   const heard: LiveServerMessage[] = [];
   const sockets: LiveSocketLike[] = [];
@@ -241,19 +264,20 @@ async function served() {
   await remote.send([{ name: "post-message", args: { room: "household", body: "The bins are out" } }]);
   await tick(30);
   /** The socket drops; `gap` is written while it is down; it comes back. */
-  const away = async (gap: () => void) => {
+  const away = async (gap: () => void, atOnce?: () => void) => {
     const welcomes = heard.filter((message) => message.t === "welcome").length;
     const resyncs = remote.counters().resyncs;
     sockets.at(-1)!.close(1006, "gone");
+    atOnce?.();
     await tick(5);
     gap();
     await until(() => heard.filter((message) => message.t === "welcome").length > welcomes);
-    await remote.settled();
+    if (!atOnce) await remote.settled();
     await tick(30);
     const welcome = heard.filter((message) => message.t === "welcome").at(-1) as Extract<LiveServerMessage, { t: "welcome" }>;
     return { welcome, resynced: remote.counters().resyncs > resyncs };
   };
-  return { store, handler, remote, said, away };
+  return { store, handler, remote, said, away, stalled };
 }
 
 async function until(check: () => boolean, ms = 2000) {
@@ -287,6 +311,24 @@ describe("a served page of an app with the built-in conversations, coming back",
     expect(done.resynced).toBe(true);
     expect(remote.store.graph.getNode("chore:dishes")).toBeUndefined();
     expect(remote.store.graph.allNodes().filter((node) => node.kind === "chore").map((node) => node.id)).toEqual(["chore:bins"]);
+    remote.close();
+    await handler.close();
+  });
+
+  it("says what it holds even while a change of its own is unanswered, and is sent the whole state when a record left its sight", async () => {
+    const { store, handler, remote, said, away, stalled } = await served();
+    stalled.on = true;
+    const done = await away(
+      () => {
+        store.applyPrimitives([{ op: "patch-node", id: "chore:dishes", before: { status: "open" }, after: { status: "done" } }] as never, { author: host });
+      },
+      // Typed as the socket drops: unanswered when it comes back.
+      () => void remote.store.applyAll([{ name: "post-message", args: { room: "household", body: "Back soon" } }] as never),
+    );
+    const hello = said.filter((message) => message.t === "hello").at(-1) as Extract<LiveClientMessage, { t: "hello" }>;
+    expect(hello.held).toMatch(/^[0-9a-f]{16}$/);
+    expect(done.welcome.state).toBeDefined();
+    expect(remote.store.graph.getNode("chore:dishes")).toBeUndefined();
     remote.close();
     await handler.close();
   });

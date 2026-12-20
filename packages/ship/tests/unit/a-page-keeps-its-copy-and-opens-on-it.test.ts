@@ -1,5 +1,5 @@
 import { createSchema, defineApp, defineNode, Store, type AnySchema, type Policy, type Principal } from "@graview/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { copiesIn, createStoreHandler, openRemote, type KeptCopies } from "../../src/index.js";
 
@@ -24,9 +24,11 @@ const ada: Principal = { kind: "human", id: "ada", roles: ["reader", "editor"] }
 const bo: Principal = { kind: "human", id: "bo", roles: ["reader"] };
 
 /** Entries in memory, as IndexedDB keeps them. */
-function inMemory(): { copies: KeptCopies; entries: Map<string, string> } {
-  const entries = new Map<string, string>();
-  const copies = copiesIn({
+/** The copies kept, past the entry that says which sign-out they are kept since. */
+const keptIn = (entries: Map<string, string>) => [...entries.keys()].filter((key) => !key.startsWith("\u0000"));
+
+function inMemory(entries = new Map<string, string>(), made: typeof copiesIn = copiesIn): { copies: KeptCopies; entries: Map<string, string> } {
+  const copies = made({
     ready: async () => {},
     read: async (keys) => keys.map((key) => entries.get(key) ?? null),
     write: async (written) => {
@@ -74,7 +76,9 @@ describe("a page that keeps its copy", () => {
     const { copies, entries } = inMemory();
     const first = await open(ada, copies);
     await written();
-    expect(entries.size).toBe(1);
+    expect(keptIn(entries).length).toBe(1);
+    // What was served is kept, and none of the history that led to it.
+    expect((JSON.parse([...entries.values()][0]!) as { state: { log: unknown[] } }).state.log).toEqual([]);
     first.close();
     store.applyPrimitives([{ op: "patch-node", id: "note:3", before: { title: (store.graph.getNode("note:3") as unknown as { title: string }).title }, after: { title: "Renamed" } }] as never, { author: host });
     const again = await open(ada, copies);
@@ -123,9 +127,9 @@ describe("a page that keeps its copy", () => {
     expect(other.store.graph.getNode("memo:m")).toBeUndefined();
     await written();
     other.close();
-    expect(entries.size).toBe(2);
+    expect(keptIn(entries).length).toBe(2);
     await copies.forget();
-    expect(entries.size).toBe(0);
+    expect(keptIn(entries).length).toBe(0);
     await handler.close();
   });
 
@@ -138,7 +142,26 @@ describe("a page that keeps its copy", () => {
     store.applyPrimitives([{ op: "patch-node", id: "note:5", before: { title: (store.graph.getNode("note:5") as unknown as { title: string }).title }, after: { title: "Five" } }] as never, { author: host });
     await opened.pull();
     await written();
-    expect(entries.size).toBe(0);
+    expect(keptIn(entries).length).toBe(0);
+    opened.close();
+    await handler.close();
+  });
+
+  it("keeps nothing again once its person signed out in another tab", async () => {
+    const store = made();
+    const { handler, open } = await servedTo(store);
+    const { copies, entries } = inMemory();
+    const opened = await open(ada, copies);
+    await written();
+    expect(keptIn(entries).length).toBeGreaterThan(0);
+    // Another tab: its own copy of the module, over the same database.
+    vi.resetModules();
+    const elsewhere = inMemory(entries, (await import("../../src/kept-copy.js")).copiesIn);
+    await elsewhere.copies.forget();
+    store.applyPrimitives([{ op: "patch-node", id: "note:6", before: { title: (store.graph.getNode("note:6") as unknown as { title: string }).title }, after: { title: "Six" } }] as never, { author: host });
+    await opened.pull();
+    await written();
+    expect([...entries.keys()].filter((key) => key.includes("ada"))).toEqual([]);
     opened.close();
     await handler.close();
   });

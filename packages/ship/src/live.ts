@@ -104,6 +104,8 @@ export type LiveClientMessage =
       readonly held?: string;
       /** The long texts the page holds only the first words of, by record id: read as their first words in `held`, every other value whole. */
       readonly back?: Readonly<Record<string, readonly string[]>>;
+      /** The version of the app the page holds a copy of (`documentVersion`): another one is sent the whole state. */
+      readonly doc?: number;
     }
   /**
    * Calls, as `POST /graview/ops` takes them. `cid` names the answer.
