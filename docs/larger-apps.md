@@ -1,8 +1,8 @@
 # Larger apps: the 0.4 design
 
-**Status:** a draft for review, second cut, after the first review on #1040.
-No 0.4 code starts until it is agreed. 0.3.x ships only the priming in
-section 7, which breaks no host and adds no memory.
+**Status:** a draft for review, third cut, with the second review's rulings
+(R1 to R14 on #1040) written in. No 0.4 code starts until it is agreed. 0.3.x
+ships only the priming in section 7, which breaks no host and adds no memory.
 
 Today every Graview app is one store held whole in memory: the graph, and the
 log since the horizon. A host caps it (Graview Cloud at 20,000 records and a
@@ -23,6 +23,13 @@ It was read from `main` at 0.3.13.
 
 ## 0. Decisions that are hardest to reverse
 
+**One rule holds over all of them: nothing switches on an app's size.** Every
+read runs under the same budget at every size, and an answer that was cut
+says so (`partly`, `exact: false`, `asOf`). An app never starts to behave
+differently because it passed a number of records or because a version
+landed: it gets the same answer while the read fits its budget, and an
+honest cut once it doesn't.
+
 ### D1. Reads stay synchronous; storage is reached at a boundary
 
 `GraphReading.node(id)` returns a value at once, and so do the rule language,
@@ -37,10 +44,24 @@ computed values, sight and every one of the ~170 `nodesOfKind` callers.
 
 So: the server's store runs over a synchronous port and never misses. The
 page never holds a port. It holds windows the wire sends (0.4.2), in memory,
-and its kept copy in IndexedDB is loaded before a window is used. A read on
-the page outside its windows throws `NeedRecords`; the face's boundary asks
-the wire and draws again. Act legality the page can't judge is answered by
-the server (D7). Nothing in the rule language changes.
+and its kept copy in IndexedDB is loaded before a window is used. Nothing in
+the rule language changes.
+
+A miss on the page is the exception, not the way a face loads:
+- **A face declares its windows before it draws.** A list names its page, a
+  record its capped neighbors, the scene its lanes. The wire fills them, and
+  a first draw reads nothing outside them.
+- **A miss is collected, not thrown one at a time.** A read outside the
+  windows during a draw records what it needed and answers a placeholder; at
+  the end of the pass the boundary asks the wire once for everything the pass
+  missed, and draws again.
+- **Two passes at most.** A face still missing after its second pass says it
+  is loading and waits for the wire; it never loops.
+- **`NeedRecords` is legal only in a draw.** A plan, a preview or a derived
+  edit never half-runs on the page: when its reads leave the page's windows
+  it runs on the server (D7).
+- **A page with no server** (`@graview/ship/browser`, the offline embed) has
+  no wire to ask. It stays whole in memory under a cap, as today (D14).
 
 ### D2. Core owns the indexes; the port is small
 
@@ -51,7 +72,7 @@ encoding:
 interface StoragePort {
   get(keys: readonly Key[]): (Bytes | undefined)[];
   scan(range: { from: Key; to: Key; reverse?: boolean; limit: number }): Iterable<[Key, Bytes]>;
-  batch(writes: readonly Write[], expect?: { head: number }): void; // atomic, refused if the head moved
+  batch(writes: readonly Write[], expect?: { head: number }): void; // atomic, refused if the head moved; a Write puts a key, deletes a key or deletes a range
   formats(): Record<string, number>; // the version of each index core wrote
 }
 ```
@@ -59,9 +80,11 @@ interface StoragePort {
 Every index (section 2) is core's key layout over `scan`, so its order and
 its answers are identical on every host, and a host writes about five methods
 that one **conformance suite** proves. Records, every index entry they touch
-and the log entry commit in one `batch`. Core can later push a hot index into
-a host's native feature (SQLite's FTS, say) behind the same answers, proved
-by the same suite. This is the least reversible decision here.
+and the log entry commit in one `batch`. A range delete drops an index, takes
+back an import (D9) and deletes an app. No index is handed to a host's native
+feature (SQLite's FTS, say): a host's tokenizer and order are not core's, and
+the answers would stop being the same on every host. This is the least
+reversible decision here.
 
 ### D3. Every read leads with the seat's sight
 
@@ -70,17 +93,25 @@ a seat that sees 10 of 1,000,000 records gets empty pages marked `partly`
 while its own record matches. So every read (K, F, T, E, R), and every count,
 starts from the index sight itself names:
 
-| Sight | Leads with | Count |
-|---|---|---|
-| the role sees the kind | K or the asked index | exact, from N or F |
-| `own` | C (the seat's creations) | exact |
-| `via` a relation from the seat's record | E from that record | exact, from E's count |
-| `where` on a field | F on that field | exact, from F's count |
-| a union of these | each stream merged in rank order, deduped | exact after dedupe, bounded by the union's size |
-| `follows`, `reachedFrom` (a walk) | the walk under a budget | exact under the budget, else "at least n" |
-| field sight | the same index; hidden fields' words and values never read | |
+| Sight | Leads with | Count of the kind alone | Count with a filter (a lane, a find, a date range) |
+|---|---|---|---|
+| the role sees the kind | K or the asked index | exact, from N | exact, from F's count or a declared composite |
+| `own`, `mine` | C (the seat's creations) | exact, from C's count per kind | C ∩ the asked index, under the budget |
+| `via` a relation from the seat's record | E from that record | exact, from E's count | E ∩ the asked index, under the budget |
+| `where` on one indexed field | F on that field | exact, from F's count | exact where a declared composite covers both; else an intersection under the budget |
+| `where` or `unless` that is a wider condition | the indexed part of it, the rest judged per record | under the budget | under the budget |
+| a union of these | each stream merged in rank order, deduped | under the budget: a dedupe costs the union's size | under the budget |
+| `follows`, `reachedFrom` (a walk) | the walk under a budget | under the budget | under the budget |
+| field sight | the same index; hidden fields' words and values never read | | |
 
-"At least n" is left only for walks past their budget.
+**No counter holds an intersection.** A count is exact when one index, or a
+composite an app declared (D11), answers the whole ask. Everything else is an
+intersection led by the smaller stream, read under the budget: exact when it
+finishes inside the budget, and `exact: false` ("at least n") when it is cut.
+A seat that made 300,000 records makes C itself a long stream, so even `own`
+with a filter can be cut. "At least n" is therefore not only for walks: a
+restricted seat's lane counts, stack labels (section 4), find totals and
+aggregates (D8) may all say it, and each says so plainly.
 
 ### D4. Writes: one writer per app, committed in groups
 
@@ -93,60 +124,129 @@ write, not parallel writers:
   committed in one `batch`;
 - **an act may say `ifUnchangedSince: seq`** for the records it read, so an
   agent that read, thought and wrote is refused rather than overwrites;
-- **batched acts** (`act_batch` already exists) commit as one group.
+- **batched acts** (`act_batch` already exists) commit as one group;
+- **an act may carry a key**, so a retry after a timeout answers the first
+  result and changes nothing (a host that keeps keys already, as Cloud's
+  `act` does, hands it through);
+- **a group has a size and a time limit, and seats take turns**, so one
+  seat's batch of 10,000 acts can't starve the rest;
+- **an act is acknowledged after its group commits**, never before; one act
+  refused in a group refuses only itself.
 
-Target: 200 acts a second on one app at 1,000,000 records (section 0, D6).
+`ifUnchangedSince` covers the records an act names. It does not cover
+"nothing matched when I looked": a declared `unique` (D11) and a rule cover
+that.
+
+Target: 200 acts a second on one app at 1,000,000 records, under the read
+load D6 states.
 
 ### D5. Every answer says the seq it is as of
 
 Every page, count and cursor carries `asOf: seq`. A cursor is a rank key plus
 `asOf`, so it stays valid while the log moves. A later page says
-`changedSince: n` when records in its range changed after the cursor's seq,
-and the client may refresh or carry on. Exports and jobs read at a checkpoint
-instead, so they see one consistent state.
+`moved: true` when any op touched its kind after the cursor's seq (N keeps
+the last change per kind, so this costs one read, not a scan of the ranges
+already served), and the client may refresh or carry on.
+
+What a cursor promises: a record that did not change is never repeated and
+never skipped. A record that changed while the cursor was open may appear
+twice or not at all. A caller that needs one consistent state reads an export
+or a job at a checkpoint.
 
 ### D6. Numbers
+
+An app has one thread. A read and a write share it, so the table states
+service time (CPU a step takes) apart from latency (what a caller waits), and
+no step may hold the thread long.
 
 | Measure | 0.4.0 exit | 0.4.2 exit (an app is really large) |
 |---|---|---|
 | Records | 1,000,000 in the large-app suite | 1,000,000 on Cloud's harness |
 | Server working set | ≤ 64 MB heap at 1,000,000 records | ≤ 64 MB |
 | Eviction | records and index pages LRU by bytes; pinned: what the current batch touched | the same |
-| An act, p95 | ≤ 20 ms at 1,000,000 records | ≤ 20 ms |
-| Acts a second, one app | 200 | 200 |
-| A page of find or a list, p95 | ≤ 100 ms | ≤ 100 ms |
-| A checkpoint step | ≤ 50 ms of CPU | ≤ 50 ms |
+| The server's open | reads nothing whole: the head, the formats and the limits | the same |
+| An act, service time p95 | ≤ 5 ms of CPU at 1,000,000 records, dependents within the fan-out limit included (D13) | ≤ 5 ms |
+| A read's slice | no read step holds the thread longer than 10 ms; it yields with a cursor and carries on | the same |
+| An act, latency p95, under the stated load | ≤ 20 ms | ≤ 20 ms |
+| Acts a second, one app, under the stated load | 200 | 200 |
+| A page of find or a list, latency p95 | ≤ 100 ms | ≤ 100 ms |
+| A checkpoint step | ≤ 10 ms of CPU, as any slice | ≤ 10 ms |
+| Storage rows written per act, median and p95 | measured and budgeted (records, index entries, the log entry) | the same |
+| Storage rows read per page | ≤ the scan budget | the same |
+| Storage bytes per record, indexes included | measured and budgeted | the same |
+| The reverse-read map (D13), bytes per record | measured and budgeted | the same |
+| Matching an op against open windows (D7) | | ≤ 1 ms of CPU per act at 100 open windows |
 | A page's open | (still the whole seat until 0.4.2) | first useful page ≤ 300 ms server time, ≤ 200 KB on the wire |
+| A page's working set | | ≤ 32 MB of records held, the least recently drawn windows let go |
 | Reconnect | | missed ops for held windows only |
+
+**The stated load:** 200 acts a second from ten seats while twenty pages of
+find or a list are read each second. **The reference runner:** every CPU
+number is measured on the nightly's GitHub runner and written beside the
+number, as the other CPU budgets are. "Measured and budgeted" means the
+large-app suite's first run writes the number and a ceiling above it into the
+suite; the row is not met until that ceiling exists.
 
 100,000 records fits in memory once writes cost what they touch (0.3.x); the
 port is what makes 1,000,000 possible. Each version's exit criteria are its
-row in this table, held by the large-app suite.
+column in this table, held by the large-app suite.
 
 ### D7. A page judges only what it holds
 
 A page holding windows can't judge an act's `when` beyond them, and offering
-an act then refusing it is a fault the watch already forbids. So the wire
-sends, with each window, the acts each record in it may run for the seat
-(`mayRun`, judged on the server), and the page offers exactly those. An act
-whose effect reaches outside the page's windows is previewed on the server.
+an act then refusing it is a fault the watch already forbids. The same is
+true of everything else derived from records the page doesn't hold: a
+computed value that walks a relation, a flag, a count.
+
+- **A window carries what the server judged.** For each record in it: the
+  acts it may run for the seat (`mayRun`), its computed values, its flags,
+  and the counts its face shows. The page offers and draws exactly those. It
+  judges for itself only where every read is inside its windows.
+- **They are kept fresh.** A judged value goes stale when a record outside
+  the window changes. The server knows which records read which (the
+  reverse-read map, D13), so an op that changes what a windowed record's
+  values read sends that record's values again.
+- **A window is live.** An op that moves a record into or out of a window's
+  range (its state changed, it was made, it was removed) must reach the page.
+  Core owns every key layout (D2), so each open window registers the key
+  ranges it was read from, and an op's index writes are matched against the
+  registered ranges. That costs per act per open window, and D6 budgets it.
+  A window that is not a key range (the scene's brought-forward lanes,
+  section 4) is not matched per op: it takes updates to the records it draws
+  and to its counts, and is read again on navigation.
+- **An act whose reads or effect leave the page's windows** is planned and
+  previewed on the server.
+- **A refusal after an offer** can still happen when somebody else changed
+  the record in between. It says so in those words.
 
 ### D8. Aggregates are an ask
 
 An agent wants "count by state where region = X", not pages of records.
 `aggregate(seat, { kind, where, groupBy, measure: count | sum(field) })`
-answers from F's counts when `where` and `groupBy` are indexed and the seat's
-sight leads with an index (D3), exactly; otherwise from a sight-led scan
-under a budget, with `exact: false`. It is an MCP tool and a hub question.
+answers exactly from F's counts when one index or a declared composite
+answers the whole ask for this seat (D3); otherwise from a sight-led read
+under the budget, with `exact: false`. A count that was cut is "at least n".
+A `sum` that was cut is not a value: it answers `partial: true` with the
+number of records it covers, never a figure a caller could take for the
+total. It is an MCP tool and a hub question.
 
 ### D9. Bulk load is one op
 
 A million rows arrive by import or a connection. One op per row through every
 index is not a plan. An **import op** names a batch of rows kept in storage
 beside the log; folding it writes records and index entries in bulk, in
-pages, as a resumable job; undoing it removes the batch as one. History shows
-one import with its count. A connection's first sync is an import; later
-syncs are ordinary ops.
+pages, as a resumable job; undoing it removes the batch as one. A
+connection's first sync is an import; later syncs are ordinary ops.
+
+- **Seen when it ends.** The job writes under a key prefix no read reaches,
+  and the import's records are seen together when its last page commits.
+  Until then the app says an import is running and how far it is.
+- **Undo follows undo's own rule.** A record of the batch that somebody has
+  since changed or linked is treated as undo treats any op whose records
+  changed after it; the import's undo says how many it left.
+- **The log still verifies.** The op carries the batch's hash, so integrity
+  covers the rows kept beside the log.
+- **History** shows one import with the count each seat may see of it.
 
 ### D10. Indexes have a lifecycle
 
@@ -157,8 +257,18 @@ syncs are ordinary ops.
   a read of that index says `building` and falls back to a budgeted scan.
 - **A declaration change** (a new indexed field, a changed state field)
   backfills only the affected index.
-- **A sight change** needs no backfill: indexes are by kind, field, creator
-  and link, and sight is judged when a read leads with them (D3), never stored.
+- **A sight change** stores nothing about who sees what: indexes are by
+  kind, field, creator and link, and sight is judged when a read leads with
+  them (D3). But a `where` sight needs an index to lead with, so every field
+  a sight names is indexed implicitly (the checker says which), and a sight
+  change that names a new field backfills that one F. While it builds, that
+  seat's reads are the budgeted scan and say `building`.
+- **A `unique` declared over existing duplicates** is a finding: the checker
+  and the backfill report each pair, and the field is held unique from then
+  on, never silently passed.
+- **A scrub** is a resumable job that compares each index with the records
+  and reports drift in health. A wrong count is a sight fault nobody would
+  otherwise see, so the scrub runs on a schedule, not only when asked.
 
 ### D11. Which indexes exist is declared
 
@@ -167,7 +277,15 @@ by any field or a far end's label. So:
 - a kind declares `indexed: ["region", "due", ["state", "due"]]`; the
   checker suggests indexes for the fields its lists sort, group and filter by;
 - a list ordered or grouped by an indexed field is exact at any size;
-- otherwise it says honestly "sorted within the first n";
+- **an indexed text field sorts by one stated folded order**: case and marks
+  folded, runs of digits by value, then by code point. Lists sort text with
+  `localeCompare` today, and no portable key keeps a locale's order, so an
+  indexed text field uses the folded order at **every** size, small apps
+  included: the answer never changes as an app grows. The release notes say
+  it; a text field that is not indexed sorts as today;
+- sorting by a far end's label is not indexed in 0.4, and says "sorted
+  within the first n";
+- otherwise a list says honestly "sorted within the first n";
 - a declared `unique` field is held by F exactly, judged on every act, never
   demoted to a sweep.
 
@@ -179,9 +297,50 @@ words (`core/src/search.ts`). Over T:
   exact at any size;
 - **near words:** terms sharing the first letters, within an edit distance,
   from the dictionary — bounded;
-- **a part of a word** (an infix): only where a kind declares `search:
-  "parts"`, which keeps a trigram index; elsewhere this match stops past
-  100,000 records, and the release notes say so. **A behavior change.**
+- **a part of a word** (an infix): the term dictionary is scanned under the
+  budget, at every size. The dictionary is far smaller than the records, so
+  a small or middling app gets today's answer, and a very large one gets
+  `partly` when the scan was cut. A kind that declares `search: "parts"`
+  keeps a trigram index, which makes it exact at any size. No size switches
+  the match off.
+- **ranking** is among what the budget read, best first; an answer that was
+  cut says `partly`, since a better match may lie beyond it.
+
+### D13. Dependents are bounded
+
+Judging "the touched records and the records that read them" is eager, and a
+record that 100,000 others read (a project every task's computed value or
+`when` reads) would make one act rejudge 100,000 records.
+
+- **The reverse-read map** records, for each record, the records whose rules,
+  computed values and `when` conditions read it. V keeps it, in storage.
+- **Eager up to a limit.** An act rejudges its dependents up to the fan-out
+  limit (in `limits`). Past it, the rest are marked stale in V and judged
+  when they are next read, or by the sweep.
+- **A stale answer says so.** A count from V carries `asOf` and says when it
+  is still checking; a windowed record marked stale is judged before its
+  values are sent (D7).
+- **A rule over the whole app** (a graph-scoped invariant that declares no
+  reads) is judged on each act while its kinds fit the scan budget, exactly
+  as today, and in a sweep with `asOf` once they don't. It is never judged
+  "on open": an open reads nothing whole (D6). `unique` is exact on every act
+  at every size (D11).
+
+### D14. What a host does to move
+
+- **An app is large only when its host says so**, from the version whose
+  exit criteria it needs (D6). Until 0.4.3 that is the surfaces converted so
+  far; the inventory says which.
+- **A small app changes nothing.** Its working set is the whole app, every
+  read fits its budget, and every answer is exact.
+- **A whole read left over a kind past the limit answers cut**, never loads.
+  Between the port landing and the last surface converted, an unconverted
+  surface on a large app shows its first page and says so.
+- **`PersistenceAdapter` becomes the port.** The file adapter is the memory
+  port saved whole, for local work; SQLite and a host's own are ports proper.
+- **A stored snapshot comes in through an import** (D9), once, as a
+  resumable job.
+- **A page with no server** stays whole in memory under a cap (D1).
 
 ## How many builders work on it
 
@@ -286,10 +445,10 @@ There is no slot index. Section 4 says why.
 |---|---|---|---|---|
 | `Graph.applyPrimitives` and `preview` | a snapshot as rollback; preview copies the graph | every write, plan previews | (f) a journal of what was touched; preview over an overlay | |
 | store write path (acts, undo, adopt) | a rollback snapshot | every act and undo | (f) the same journal | |
-| `violations` and `invariants/engine.evaluate` | every record per rule, cached by revision, which every write changes | problem counts, flags, an act's `when` | (f) judge touched records and the records that read them (computed values already record their reads); rules over `all()` become a sweep; results kept in V | D: violation order |
+| `violations` and `invariants/engine.evaluate` | every record per rule, cached by revision, which every write changes | problem counts, flags, an act's `when` | (f) judge touched records and the records that read them, up to the fan-out limit, the rest marked stale (D13); a rule over the whole app is judged per act while it fits the scan budget, then in a sweep; results kept in V | D: violation order |
 | `validateGraph`, `integrity.verify` | hashes the whole snapshot and folds the whole log | open with verify, health | (e) a rolling hash kept per page; verify as a job | |
 | `countPast`, declines, binding (log walks) | `log.all()` at open and on some acts | open, binding, declines | (b) facts kept at the horizon checkpoint plus the tail page | |
-| seat view `count`, `size`, `allNodes`, `snapshot` (`seen.ts`) | the whole kind, filtered by sight | every count a restricted seat sees | (b) sight-led (D3): exact from N where the seat sees the whole kind, from C (own), E (via) or F (where), deduped for a union; "at least n" only for a walk past its budget | **S** central |
+| seat view `count`, `size`, `allNodes`, `snapshot` (`seen.ts`) | the whole kind, filtered by sight | every count a restricted seat sees | (b) sight-led (D3): exact where one index or a declared composite answers the ask; otherwise an intersection under the budget, `exact: false` when cut | **S** central |
 | `logSeenBy` | the whole log, redacted per seat | history, the wire's tail, the hub's `changedByKind` | (b) the log paged by seq, redacted per page | S |
 | computed values: `all('k')`, `count(in())` | kind sweeps; `in` and `out` built whole | computed fields, figures, headlines | `in`/`out` (a) via E; `count(in())` (d) from E only where the seat sees the far kind whole, else a walk; `all()` (c), and an app-wide fact (e) as of a seq | **S**: counters skip sight |
 | label index | every record, archived included | names in acts, `route`, plans | (b) T on the label field | D: duplicate names |
@@ -386,7 +545,8 @@ record is one element, morphing continuously between them.
 - **The city.** Each district is drawn from the seat's counts (D3).
   - Its lanes come from F on the kind's state field.
   - A lane draws the records **brought forward** for this seat, up to the
-    plot's cap, then a **stack** labeled with the rest ("+99,984").
+    plot's cap, then a **stack** labeled with the rest ("+99,984", or "at
+    least 2,000" where the seat's lane count was cut, D3).
   - A block never stands for an unstated number; the stack says what it holds.
   - Ribbons come from EP, gated by sight as counts are.
 - **Nearby.** The camera frames the record and its neighbors, read from E.
@@ -405,18 +565,33 @@ number leaks a lane's hidden size, a studio change to the state field would
 re-slot a whole kind, and history would need slots as they stood. So the
 fold keeps no view state. Instead:
 
-- **Brought forward** is a ranking the seat's read answers, from indexes the
-  seat may read: the focus and its neighbors; the seat's own records (C);
-  flagged records (V); recently changed (R by `updatedAt`); then rank. The
-  lane draws its first `cap` of that ranking, and the stack holds the rest.
-- **A position within the drawn lane** comes from the record's place in that
-  ranking, with a stable hash of its id breaking ties, so a record that stays
-  drawn keeps its place between draws.
+Which records are drawn and where each stands are two questions, answered
+apart. Tying a place to a ranking would move a whole lane whenever one record
+changed, and at 200 acts a second the lane would never rest.
+
+- **Membership** is the brought-forward set, a ranking the seat's read
+  answers from indexes the seat may read: the seat's own records (C);
+  flagged records (V, sight-led as any read); recently changed (R by
+  `updatedAt`); then rank. The lane draws its first `cap` of that ranking,
+  and the stack holds the rest. Each stream is read for the kind under the
+  budget and sorted into lanes; a lane left short is filled by rank from F.
+- **Membership changes when a person moves, not when the log does.** It is
+  read on open, on navigation and on asking. An op in between updates the
+  records already drawn and the stack's number, and nothing else.
+- **The focus never changes a lane's membership at the city level.**
+  Selecting a record does not reshuffle the city. A neighbor that is not
+  drawn rises from its stack in Nearby alone.
+- **Place** is by rank among the drawn set at first draw. After that a record
+  entering takes the place of the one leaving, so two elements move and no
+  others. A reload draws by rank again.
 - **Continuity:** a building's identity is the record's id at every level, so
   a record entering the drawn set rises from the stack, and one leaving sinks
   into it: one element, one morph.
-- **No count leaks:** positions are ranks among what the seat is drawn, never
+- **No count leaks:** a place is a rank among what the seat is drawn, never
   a global number. The stack's label is the seat's count.
+- **Two seats may see different blocks** in the same lane, since each is
+  brought its own. A picture with no seat (a thumbnail, a share preview, an
+  app's card) draws by rank only.
 - **History** draws the past the same way from the state as it stood; there is
   no slot state to version.
 - **Board columns** keep their arrangement's order (D11), not a fold order.
@@ -441,9 +616,10 @@ Every lens takes `{page, total, exact, asOf}` and draws "+n" honestly.
   lead with: district numbers, stacks, "+n via", tile clusters, ribbon widths
   and the relation legend all go through the sighted count (D3). A line's
   reason that names a hidden neighbor.
-- **D:** "brought forward" must be deterministic for a seat at a seq (ties by
-  id hash). "The first link to reach a record names the relationship" needs a
-  link rank, which E keeps.
+- **D:** a first draw must be the same for a seat at a seq: membership by
+  the ranking, ties by rank, place by rank. What a session swaps in afterwards
+  is that session's, and a reload returns to the first draw. "The first link
+  to reach a record names the relationship" needs a link rank, which E keeps.
 
 ## 5. Relations
 
@@ -525,7 +701,10 @@ that holds memory.
 2. **A fold and a checkpoint cost what they touch** (0.3.14).
 3. **A live write costs what it touches**
    (`feature:f-live-write-costs-what-it-touches`): a journal for undo and
-   adopt too, rules judged where a change reached, `saveTouched` on adapters.
+   adopt too, rules judged where a change reached up to the fan-out limit
+   (D13), `saveTouched` on adapters. A rule over the whole app keeps being
+   judged on each act while it fits the scan budget; no version moves it to a
+   sweep for an app it fits.
 4. **Named seams with a census.** `scanKind`, `countKind`, `edgesOf` and
    `logPage`, each call with a `reason`. A test counts the direct whole-app
    reads left per package, and the count may only go down.
@@ -540,7 +719,8 @@ that holds memory.
    an optional `more` ask.
 9. **Limits as data** (`feature:f-limits-as-data`).
 10. **Declared indexes and `unique`** in the declaration and the checker
-    (D11), read by nothing yet but the checker.
+    (D11), read by nothing yet but the checker, which also names the fields
+    each sight leads with (D10).
 11. **The inventory as data:** `docs/larger-apps-inventory.json`, one row per
     consumer, with its answer code and oracle test.
 
@@ -553,25 +733,28 @@ they are built once, in the port.
 
 | Version | What lands | Exit |
 |---|---|---|
-| **0.4.0** the port, and a tracer bullet | The port (D2) with SQLite and memory adapters, the conformance suite green on both. Records, links, the log and K, E, F, C, R, N over it. **One kind at 1,000,000 records through the port, a list page and a wire window, end to end**, proving D1, D2 and D3 together. Writes in groups (D4); `asOf` everywhere (D5). | D6's 0.4.0 row on the tracer kind |
+| **0.4.0** the port, and a tracer bullet | The port (D2) with SQLite and memory adapters, the conformance suite green on both. Records, links, the log and K, E, F, C, R, N over it. **One kind at 1,000,000 records through the port, a list page and a wire window, end to end**, proving D1, D2 and D3 together. Writes in groups (D4); `asOf` everywhere (D5). An app is large only where its host says so, and a whole read left over a large kind answers cut (D14). | D6's 0.4.0 column on the tracer kind |
 | **0.4.1** paged seat reads | Every read sight-led. Find and search on T (D12). Lists, arrange, history and the log with totals and cursors; `aggregate` (D8). Hub facts, find, route and cloud on indexes. Agent reads and the catalog paged. The oracle green on every section 3 row marked (b) or (c). | the oracle, and D6's read rows at 1,000,000 |
-| **0.4.2** the live wire on windows | The open declares windows: a list page, scene lanes, a record with capped neighbors, a host window. Catch-up from a seq, a digest per window, `mayRun` per record (D7). The browser holds a working set; guest views get `more`. | D6's 0.4.2 row: an app is really large |
+| **0.4.2** the live wire on windows | The open declares windows: a list page, scene lanes, a record with capped neighbors, a host window. Catch-up from a seq, a digest per window, what the server judged per record (`mayRun`, computed values, flags), kept fresh and matched against open windows (D7). The browser holds a working set; guest views get `more`. | D6's 0.4.2 column: an app is really large |
 | **0.4.3** the scene and lenses at size | Brought forward and stacks, lanes that page as you zoom, Nearby's "+n via" chips, geo tiles, calendar, board and coverage pages, every morph per element. | the scene's harnesses at 1,000,000, frame budgets held |
-| **0.4.4** imports, sweeps and jobs | Import as one op (D9); index rebuild and backfill (D10); app-wide computed facts as of a seq; sweeps for rules over the whole app; sitemap, static pages, export, migrations and health as resumable jobs. | a 1,000,000-row import inside its budget and undone as one |
+| **0.4.4** imports, sweeps and jobs | Import as one op (D9); index rebuild, backfill and scrub (D10); app-wide computed facts as of a seq; sweeps for rules over the whole app; sitemap, static pages, export, migrations and health as resumable jobs. | a 1,000,000-row import inside its budget and undone as one |
 
-## Questions for review
+## What is settled, and what is not asked
 
-1. **D1, sync and async:** a synchronous port on the server, and on the page a
-   read that misses asks the wire at one boundary and draws again. Agreed?
-2. **D2, the port's shape:** core owns every index over a small ordered-key
-   port proved by one conformance suite, rather than each host implementing
-   the indexes. Agreed?
-3. **D6, the numbers:** are 1,000,000 records, a 64 MB working set, 20 ms per
-   act and 200 acts a second on one app the right targets?
-4. **D12, search:** matching a part of a word stops past 100,000 records
-   unless a kind declares `search: "parts"`. Acceptable as a stated change?
-5. **Section 4, stacks and bringing forward:** a lane draws the records that
-   matter to this seat, then a labeled stack. Is that the right shape?
-6. **Section 7, rules over the whole app:** a graph-scoped invariant that
-   declares no reads is judged on open and in a sweep from 0.3.15; `unique`
-   stays exact on every act. Agreed?
+The first cut asked four questions and the second six. The two reviews on
+#1040 settled them between the design's author and its reviewer, so none is
+left as a question:
+
+| Was asked | Settled as |
+|---|---|
+| D1, sync and async | A synchronous port on the server. On the page, declared windows, misses collected per pass, two passes at most, `NeedRecords` only in a draw. |
+| D2, the port's shape | Core owns every index over a small ordered-key port; no index is handed to a host's native feature. |
+| D6, the numbers | Service time apart from latency, a 10 ms slice, a stated load and a named runner; what a host is metered for is measured and budgeted. |
+| D12, search | A part of a word is matched under the budget at every size and says `partly` when cut; `search: "parts"` makes it exact. |
+| Stacks and bringing forward | Membership apart from place; membership moves when a person does; a labeled stack. |
+| Rules over the whole app | Judged per act while they fit the scan budget, in a sweep with `asOf` once they don't; `unique` exact always. |
+| "At least" counts | Said wherever an intersection was cut under its budget, not only for walks. |
+
+The tracer bullet (0.4.0) is where D1, D2, D3 and D6 are proved or changed:
+if a number in D6 cannot be met on the tracer kind, the design comes back
+here before the breadth work starts.
