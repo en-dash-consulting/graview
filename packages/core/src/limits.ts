@@ -230,7 +230,7 @@ LIMITS.twin = (from, to) => {
   const held = HELD.get(from);
   if (!held) return;
   // Measured on the store itself, once, so a rehearsal of it never measures the whole graph again.
-  if (held.limits && held.bytes === undefined && typeof (from as Partial<MeasuredStore>).snapshot === "function") held.bytes = bytesOfGraph((from as MeasuredStore).snapshot());
+  if (held.limits && typeof (from as Partial<MeasuredStore>).snapshot === "function") measured(from as MeasuredStore, held);
   HELD.set(to, { ...held, pending: undefined });
 };
 
@@ -252,6 +252,11 @@ interface MeasuredStore extends LimitedStore {
   readonly log: { readonly horizon: number; opsFrom(seq: number): readonly Operation[] };
 }
 
+/** The bytes a store holds, measured whole the once (the census's one whole read here), then moved by each change that lands. */
+function measured(store: MeasuredStore, held: Held): number {
+  return (held.bytes ??= bytesOfGraph(store.snapshot()));
+}
+
 /**
  * WHAT THE APP HOLDS AGAINST ITS LIMITS: its records, the bytes its
  * records and links take as JSON, and the ops (and their bytes) its log
@@ -260,12 +265,11 @@ interface MeasuredStore extends LimitedStore {
  */
 export function limitsUsage(store: MeasuredStore): LimitsUsage {
   const held = heldOf(store);
-  // Measured whole once (a whole-app read: docs/larger-apps-census.json), then moved by each change that lands.
-  held.bytes ??= bytesOfGraph(store.snapshot());
+  const graphBytes = measured(store, held);
   let tailBytes = 0;
   const tail = store.log.opsFrom(store.log.horizon);
   for (const op of tail) tailBytes += jsonBytes(op);
-  return { records: store.graph.size.nodes, graphBytes: held.bytes, tailOps: tail.length, tailBytes, limits: held.limits ?? DEFAULT_LIMITS, held: held.limits !== undefined };
+  return { records: store.graph.size.nodes, graphBytes, tailOps: tail.length, tailBytes, limits: held.limits ?? DEFAULT_LIMITS, held: held.limits !== undefined };
 }
 
 /** What an app holds against its limits, a line each, as `describeApp` says it. */
