@@ -14,7 +14,7 @@ const MOVES_THE_PAGE = new Set(["navigate", "full-screen", "deck", "leave"]);
 const linksChunk = () => import("./links.js");
 /** What a frame asks its host to do for it (`onAsk`). */
 const ASKS = new Set(["open", "open-form", "submit-form", "file"]);
-import type { GuestAct, GuestAnswer, GuestDeck, GuestEdge, GuestFileHanded, GuestFormSent, GuestLinked, GuestOpened, GuestNode, GuestPlace, GuestProps, GuestRefusal, GuestTheme, HostMessage } from "../protocol.js";
+import type { GuestAct, GuestAnswer, GuestDeck, GuestEdge, GuestFileHanded, GuestFormSent, GuestLinked, GuestNotDrawn, GuestOpened, GuestNode, GuestPlace, GuestProps, GuestRefusal, GuestTheme, HostMessage } from "../protocol.js";
 import { MOST_SLIDES } from "../protocol.js";
 import { hereRefusal } from "../here.js";
 
@@ -175,6 +175,12 @@ export interface GuestHostOptions<S extends AnySchema> {
    * is dropped unread.
    */
   readonly onRecords?: (boxes: unknown, shows: unknown) => void;
+  /**
+   * The frame asked for what this browser could not draw it (Graview HQ
+   * feature:f-frame-view-poster-for-pictures): a WebGL context, `["webgl"]`.
+   * Told once a session; without it, `not-drawn` is dropped unread.
+   */
+  readonly onNotDrawn?: (asked: readonly GuestNotDrawn[]) => void;
   /**
    * A frame that presents said which slide it shows, from 0, and of how many
    * (`slide`, Graview HQ feature:f-frame-view-present): whole numbers, the
@@ -901,6 +907,8 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
    * again then, since what they may do may have moved while it stood.
    */
   let asking = false;
+  /* Whether what the browser could not draw it has been said: once a session. */
+  let notDrawnSaid = false;
   let leaving = new AbortController();
   const confirmed = async (calls: readonly { name: string; args: Record<string, unknown> }[], confirm: NonNullable<GuestHostOptions<S>["confirm"]>, pressed?: boolean): Promise<Outcome> => {
     asking = true;
@@ -1030,6 +1038,15 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
       }
       if (data.type === "pushed" && typeof data.push === "number" && typeof data.ms === "number" && options.onPushed) {
         options.onPushed(data.push, data.ms);
+        return;
+      }
+      if (data.type === "not-drawn" && options.onNotDrawn) {
+        const asked = Array.isArray(data.asked) && data.asked.includes("webgl") ? (["webgl"] as const) : [];
+        if (asked.length === 0 || notDrawnSaid) stats.dropped += 1;
+        else {
+          notDrawnSaid = true;
+          options.onNotDrawn(asked);
+        }
         return;
       }
       if (data.type === "slide" && options.onSlide) {
