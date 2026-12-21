@@ -24,7 +24,6 @@ const CURSORS_KEPT = 32;
 interface Minted {
   readonly seat: string;
   readonly asOf: number;
-  readonly from: Required<WorkerViewFrom>;
 }
 
 export interface MorePagesOptions {
@@ -32,12 +31,14 @@ export interface MorePagesOptions {
   readonly seat: () => string;
   /** The seq what the store serves the seat is as of now (`servedSeq`). */
   readonly seq: () => number;
-  /** A page read as the seat sees the app now: `most` records from `from`, or from the start. */
+  /** A page read as the seat sees the app now: the first `most` records, or the first `most` of those not handed yet (`from`). */
   readonly page: (most: number, from?: WorkerViewFrom) => WorkerViewPage;
   /** The most records the first page hands (`VIEW_RECORDS_MOST` by default). */
   readonly records: number;
   /** The most one `more` hands. `MORE_RECORDS_MOST` by default. */
   readonly moreRecords?: number;
+  /** What the face handed the view, said as a key: where it changes, the pages asked for under the last are handed no more. */
+  readonly inputKey?: () => string;
 }
 
 export type MoreAnswer = { readonly ok: true; readonly page: GuestMorePage } | { readonly ok: false; readonly sentence: string };
@@ -45,43 +46,54 @@ export type MoreAnswer = { readonly ok: true; readonly page: GuestMorePage } | {
 export interface MorePages {
   /** What the view is handed on a push: the first page, as long as every page it has asked for, with a cursor where it was cut. */
   props(): GuestProps;
-  /** The next page after a cursor this host minted for this seat. */
+  /** The next page after a cursor this host minted for this seat: the first records it was not handed yet, as the seat sees them now. */
   more(cursor: unknown): MoreAnswer;
 }
 
 export function createMorePages(options: MorePagesOptions): MorePages {
   const minted = new Map<string, Minted>();
-  /* How far into the order the view has been handed: each page it asked for is handed again on every push. */
+  /* How many the view has been handed, its pages counted: each page it asked for is handed again on every push, while what the face hands it stands. */
   let extent = 0;
-  const mint = (from: Required<WorkerViewFrom>, asOf: number): string => {
+  let inputWas: string | undefined;
+  /* What it was handed since the last push: a page is what it was not. */
+  let handed = new Set<string>();
+  const mint = (asOf: number): string => {
     const cursor = mintNonce();
-    minted.set(cursor, { seat: options.seat(), asOf, from });
+    minted.set(cursor, { seat: options.seat(), asOf });
     while (minted.size > CURSORS_KEPT) minted.delete(minted.keys().next().value!);
     return cursor;
   };
   const perAsk = Math.max(1, Math.floor(options.moreRecords ?? MORE_RECORDS_MOST));
   return {
     props() {
-      const { props, next } = options.page(Math.max(options.records, extent));
-      extent = Math.max(extent, (props.nodes ?? []).length);
+      const key = options.inputKey?.();
+      if (key !== inputWas) {
+        inputWas = key;
+        extent = 0;
+        minted.clear();
+      }
+      const { props, left } = options.page(Math.max(options.records, extent));
+      handed = new Set((props.nodes ?? []).map((node) => node.id));
+      extent = Math.max(extent, handed.size);
       const { more: _none, ...rest } = props;
-      return next ? { ...rest, more: mint(next, props.asOf ?? options.seq()) } : rest;
+      return left ? { ...rest, more: mint(props.asOf ?? options.seq()) } : rest;
     },
     more(cursor) {
       const asked = typeof cursor === "string" ? minted.get(cursor) : undefined;
       if (!asked) return { ok: false, sentence: "This cursor was not handed to this view, or is too old: ask for more with the one in its latest props." };
       if (asked.seat !== options.seat()) return { ok: false, sentence: "This cursor was handed to someone else, so nothing was read with it." };
-      const { props, next } = options.page(perAsk, asked.from);
+      const { props, left } = options.page(perAsk, { handed });
       const asOf = props.asOf ?? options.seq();
-      const end = next ? next.at : (props.total?.count ?? 0);
-      extent = Math.max(extent, end);
+      const nodes = props.nodes ?? [];
+      for (const node of nodes) handed.add(node.id);
+      extent = Math.max(extent, handed.size);
       const page: GuestMorePage = {
-        nodes: props.nodes ?? [],
+        nodes,
         edges: props.edges,
-        total: props.total ?? { count: (props.nodes ?? []).length, exact: true },
-        cut: next !== undefined || props.total?.exact === false,
+        total: props.total ?? { count: nodes.length, exact: true },
+        cut: left || props.total?.exact === false,
         asOf,
-        ...(next ? { more: mint(next, asOf) } : {}),
+        ...(left ? { more: mint(asOf) } : {}),
         ...(asOf !== asked.asOf ? { moved: true as const } : {}),
         ...(props.choices ? { choices: props.choices } : {}),
         ...(props.occurrences ? { occurrences: props.occurrences } : {}),

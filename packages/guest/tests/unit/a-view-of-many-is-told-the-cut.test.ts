@@ -175,3 +175,27 @@ describe("a view's host answers `more`", () => {
     host.dispose();
   });
 });
+
+describe("a page after a change", () => {
+  it("skips no record that did not change, though the last one handed is gone", () => {
+    const on = store();
+    const pages = pagesFor(on as never, erin, 2);
+    const first = pages.props();
+    expect(ids(first)).toEqual(["offer:coaching", "offer:strategy"]);
+    const gone = on.graph.getNode("offer:strategy")!;
+    const links = [...on.graph.outEdges("offer:strategy"), ...on.graph.inEdges("offer:strategy")];
+    on.applyPrimitives([...links.map((edge) => ({ op: "remove-edge", edge })), { op: "remove-node", node: gone }] as never, { author: erin });
+    expect(ids(page(pages.more(first.more)))).toEqual(["offer:build", "offer:margin"]);
+  });
+
+  it("hands no edge to a record the view was never handed", () => {
+    const on = store();
+    const manifest: WorkerViewManifest = { name: "packages", attach: "home", cardinality: "many", reads: { kinds: ["package", "offer"], edges: ["includes"] } };
+    const first = workerViewPage(on, erin, { manifest, records: 2 });
+    const held = new Set(ids(first.props));
+    for (const edge of first.props.edges) expect(held.has(edge.from) && held.has(edge.to)).toBe(true);
+    const next = workerViewPage(on, erin, { manifest, records: 2, from: { handed: held } });
+    const now = new Set([...held, ...ids(next.props)]);
+    for (const edge of next.props.edges) expect(now.has(edge.from) && now.has(edge.to)).toBe(true);
+  });
+});

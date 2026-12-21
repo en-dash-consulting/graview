@@ -939,16 +939,15 @@ export function workerViewProps<S extends AnySchema>(store: Store<S>, principal:
   return workerViewPage(store, principal, given).props;
 }
 
-/** Where a page of a view's records starts: after the record `after`, or at `at` in the order where that record is no longer there. */
+/** What a page after the first is read past: every record the view was handed already, by id. */
 export interface WorkerViewFrom {
-  readonly at: number;
-  readonly after?: string;
+  readonly handed: ReadonlySet<string>;
 }
 
-/** A page of what a worker view is handed, and where the next starts, where records are left after it. */
+/** A page of what a worker view is handed, and whether records are left after it. */
 export interface WorkerViewPage {
   readonly props: GuestProps;
-  readonly next?: Required<WorkerViewFrom>;
+  readonly left: boolean;
 }
 
 /**
@@ -963,10 +962,12 @@ export const VIEW_RECORDS_MOST = 20_000;
  * A PAGE OF WHAT A WORKER VIEW IS HANDED (Graview HQ
  * feature:f-guest-views-know-the-cut): `workerViewProps`, read through the
  * viewer's sight the same way, with `nodes` the `records` (by default
- * `VIEW_RECORDS_MOST`) from `from` in the order it is handed them, `total`
- * how many that order holds, `cut` whether fewer were handed, and `asOf`
- * the seq it is as of. A page after the first (`from`) is handed the edges
- * among it and every record before it in the order, which the view holds.
+ * `VIEW_RECORDS_MOST`) in the order it is handed them, `total` how many
+ * that order holds, `cut` whether fewer were handed, and `asOf` the seq it
+ * is as of. A page after the first (`from`) is the first `records` of that
+ * order it was not handed yet, so a record that did not change is never
+ * handed twice nor skipped, whatever moved before it; with the edges among
+ * it and what it was handed, as its seat sees them now.
  */
 export function workerViewPage<S extends AnySchema>(store: Store<S>, principal: Principal, given: WorkerViewPropsInput & { readonly records?: number; readonly from?: WorkerViewFrom }): WorkerViewPage {
   const { manifest } = given;
@@ -1002,24 +1003,24 @@ export function workerViewPage<S extends AnySchema>(store: Store<S>, principal: 
   for (const one of [...members, ...kin, ...(read.nodes as typeof members)]) if (!own.some((mine) => mine.id === one.id)) listed.set(one.id, one);
   /*
    * THE PAGE (f-guest-views-know-the-cut): the order is the one it was
-   * always handed in; a page starts after the record the cursor names, or
-   * at its place where that record is gone or hidden from the seat now.
+   * always handed in; a page after the first is what of it the view was not
+   * handed yet, read as the seat sees the app now.
    */
   const order = [...listed.keys()];
   const most = Math.max(1, Math.floor(given.records ?? VIEW_RECORDS_MOST));
-  const after = given.from?.after !== undefined ? order.indexOf(given.from.after) : -1;
-  const start = given.from ? Math.min(order.length, after >= 0 ? after + 1 : Math.max(0, Math.floor(given.from.at))) : 0;
-  const end = Math.min(order.length, start + most);
-  const page = new Set(order.slice(start, end));
+  const before = given.from?.handed;
+  const rest = before ? order.filter((id) => !before.has(id)) : order;
+  const page = new Set(rest.slice(0, most));
+  const left = rest.length > page.size;
   for (const id of order) if (!page.has(id)) listed.delete(id);
-  /* What it holds once this page is handed: its own record and every record of the order up to the page's end. */
-  const holds = new Set([...own.map((one) => one.id), ...order.slice(0, end)]);
+  /* What it holds once this page is handed: its own record, what it was handed that the seat still sees, and this page. */
+  const holds = new Set([...own.map((one) => one.id), ...(before ? order.filter((id) => before.has(id)) : []), ...page]);
   /* A count is exact where the seat's graph holds every record of the kinds it is handed from: a kind its host keeps whose window was cut holds only the first of them. */
   const handedKinds = [...(attached && manifest.cardinality === "many" && !input.nodes ? [attached] : []), ...(manifest.reads?.kinds ?? [])];
   const exact = !handedKinds.some((kind) => hostWindowStateOf(store.graph, kind)?.cut === true);
-  const cutPage = { total: { count: order.length, exact }, cut: end < order.length || !exact, asOf: store.servedSeq };
+  const cutPage = { total: { count: order.length, exact }, cut: left || !exact, asOf: store.servedSeq };
   const shown = new Set([...own.map((one) => one.id), ...listed.keys()]);
-  const edges: GuestEdge[] = read.edges.filter((edge) => holds.has(edge.from) && holds.has(edge.to) && (start === 0 || shown.has(edge.from) || shown.has(edge.to)));
+  const edges: GuestEdge[] = read.edges.filter((edge) => holds.has(edge.from) && holds.has(edge.to) && (!before || shown.has(edge.from) || shown.has(edge.to)));
   const declared = new Set(manifestActs(manifest).map((one) => one.act));
   // A room act only where a room admits the seat (`roomsOpenToPrincipal`), though the manifest names it.
   const roomed = roomsOpenToPrincipal(store.schema, principal).length > 0;
@@ -1094,7 +1095,7 @@ export function workerViewPage<S extends AnySchema>(store: Store<S>, principal: 
     ...(Object.keys(far.linked).length > 0 ? { linked: far.linked } : {}),
     ...cutPage,
   };
-  return { props, ...(end < order.length ? { next: { at: end, after: order[end - 1] ?? "" } } : {}) };
+  return { props, left };
 }
 
 const withUnseen = (unseen: GuestProps["unseen"]): Pick<GuestProps, "unseen"> => (unseen ? { unseen } : {});

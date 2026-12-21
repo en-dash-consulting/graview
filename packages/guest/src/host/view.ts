@@ -1608,8 +1608,14 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
    */
   const pageNow = (most: number, from?: WorkerViewFrom) =>
     workerViewPage(options.store, options.principal, { manifest, ...(options.input ? { input: options.input() } : {}), ...(options.linked?.() ? { linked: options.linked()! } : {}), theme: theme(), places: guestPlacesOf(vocabulary()), kept: kept(), ...(computed ? { computed } : {}), records: most, ...(from ? { from } : {}) });
+  /* The records the pages it asked for since its last push handed it. */
+  let paged: GuestProps["nodes"] & object = [];
   const pages = createMorePages({
     seat: () => viewerOf(options.principal),
+    inputKey: () => {
+      const given = options.input?.().nodes;
+      return given ? `${given.length} ${given[0]?.id ?? ""} ${given[given.length - 1]?.id ?? ""}` : "";
+    },
     seq: () => options.store.servedSeq,
     records: options.limits?.records ?? VIEW_RECORDS_MOST,
     ...(options.limits?.moreRecords !== undefined ? { moreRecords: options.limits.moreRecords } : {}),
@@ -1673,8 +1679,18 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
           given.postMessage(message.type === "props" ? { ...message, partMs: limits.pushMs / PART_SHARE, partMark } : message);
         },
         mine,
-        more: (cursor) => pages.more(cursor),
+        more: (cursor) => {
+          const answer = pages.more(cursor);
+          if (!answer.ok) return answer;
+          /* A page's records are handed as its props' are: shown, for its links, presses and files, and its files as its pictures say, beside every record it holds. */
+          paged = [...paged, ...answer.page.nodes];
+          shown = new Set([...shown, ...answer.page.nodes.map((node) => node.id)]);
+          if (!pictures || !lastProps) return answer;
+          const all = pictures.hand({ ...lastProps, nodes: [...(lastProps.nodes ?? []), ...paged] }).nodes ?? [];
+          return { ok: true, page: { ...answer.page, nodes: all.slice(all.length - answer.page.nodes.length) } };
+        },
         props: () => {
+          paged = [];
           const props = propsNow();
           const was = shown;
           shown = new Set([...(props.node ? [props.node.id] : []), ...(props.nodes ?? []).map((node) => node.id)]);

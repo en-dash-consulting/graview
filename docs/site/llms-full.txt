@@ -4377,6 +4377,19 @@ With `data-save="input"` the viewer's typing (a trusted `input`) saves it once t
 
 A worker view links to a record or a named place of this app, or out to an address it was handed, and nowhere else. `<a data-record="offer:coaching">` and `<a data-place="the-packages">` are made links by the host — focusable, a link to assistive technology — and followed by it on a press or Enter, to a record the viewer may see or a place the app has. `graview.navigate("offer:coaching")` and `graview.navigate({ place: "the-packages" })` are held to the same. A bare string is a record the viewer may see first, then a place by that slug, so `graview.navigate("the-packages")` goes to the place. The Scene and the home are places by name too (FR-235): `data-place="overview"` goes to the Map (the Scene's overview) and `data-place="home"` to the front page, on every face; a kind's list by its slug. What a view may name is one vocabulary, `placeNamesOf` on `@graview/core/navigate`, read alike by the headless check and the page. A destination that is neither goes nowhere and says why — in the view's console, and to the host's problems (the onProblem option on `mountWorkerView` and on a registered view's definition) — naming the places there are. The props list the app's places (`places`, each with its slug and title). On the Scene's own face a record is focused and chosen and a place is drawn; on the routed face each goes to its own address — through `useGoTo` in `@graview/react`, which the routed face provides — and an `<a data-record>` or `<a data-place>` carries that address as its `href` (`GoTo.href`, or the address option on `mountWorkerView`): a plain click, a tap and Enter are followed in the app, and a click with Cmd, Ctrl or Shift, or a middle click, opens it as the browser opens any link. Where there is no address (the scene), the host gives the link the keyboard and a link's role instead. The kit's `gv-link` keeps `links.origins`: it is the kit's one deliberate way out, to the origins a host lists, and an open-kit view has none.
 
+#### A view of many is told the cut, and may ask for more
+
+A worker view is handed at most `limits.records` records at once (its own kind's members and every record of the kinds it reads, in the order it is handed them; `VIEW_RECORDS_MOST`, 20,000, as many as an app holds by default), and every view's props say how that stands:
+
+```ts
+props.total; // { count: 2340, exact: true }: what the seat's sight holds; exact: false where count is "at least"
+props.cut;   // true: fewer were handed than that
+props.asOf;  // the seq of the app's log what it was handed is as of
+props.more;  // a cursor for the next page, where one is left
+```
+
+`exact` is false where the host holds only the first of a kind's records (a kind its host keeps, whose window was cut): there `cut` is true and no `more` is offered. Where `more` is there, `await graview.more()` (or `graview.more(cursor)`) answers the next page, at most `limits.moreRecords` (500 by default) records, read as the seat sees the app now, through the same sight as the first page: `{ nodes, edges, total, cut, asOf, more?, moved? }`, with the `choices`, `occurrences`, `cites` and `linked` of its records. `moved: true` says the app changed since the cursor was handed, and the page is as of the new `asOf`: a record that did not change is never repeated or skipped. A cursor is minted by the view's host for that view and its seat, and kept nowhere else; one it did not mint, one too old, or one minted for another seat is refused, the promise rejecting with the sentence. Each page asked for stays handed, so the next push hands them all. A view that never asks draws as it did. A frame guest is told `total`, `cut` and `asOf` of what its face handed it; a headless run hands no page after its props.
+
 #### A view's own place, kept in the address
 
 A view that has tabs, opens a record's detail in itself or searches keeps where it is in one short string of its own, and the host keeps that string in the page's address:
@@ -9129,6 +9142,8 @@ On Pages a view draws in the page's column, within its box (a negative margin is
 ### A long list
 
 A list of many rows — every release, every brief — marks the element that holds them `data-window`: `<ol data-window>`, one child a row, each with a `data-key`. The host keeps every row in the page, so its count and order are the list's, but fills only those within a screen of the window; every other row stands empty at the height it last drew, and fills again as it comes near. Draw every row, with no paging of your own: nothing is asked of the view, and it is told nothing. The row the keyboard is in and two either side stay filled, so Tab goes row by row; Cmd/Ctrl-F and printing fill every row. Under 60 rows it draws them as they are. A far row is empty: hide nothing by `:empty`.
+
+Past what one push holds (`limits.records`, as many as the app holds by default), the view is handed the first of them and told so: `props.total` is `{ count, exact }` (`exact: false`: at least `count`), `props.cut` whether fewer were handed, `props.asOf` the seq. Say "the first 500 of 2,340" from `nodes.length` and `total`, never as if that were all. Where `props.more` is there, `await graview.more()` hands the next page as the seat sees it (`nodes`, `edges`, `total`, `more`, and `moved` where the app changed since); the next push hands every page asked for, so draw from props.
 
 ### Then find out whether it worked
 
