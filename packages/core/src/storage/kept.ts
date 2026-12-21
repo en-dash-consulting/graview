@@ -63,11 +63,10 @@ export function decodeRecord(bytes: Bytes): KeptRecord {
   return { node: n, rank: r, seq: s };
 }
 
-const HEX = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, "0"));
-/** A key as text, for a map: two hex digits a byte, so the text order is the byte order. */
+/** A key as text, for a map: one character a byte, so the text order is the byte order. */
 export function hexOf(key: Key): string {
   let out = "";
-  for (let i = 0; i < key.length; i++) out += HEX[key[i]!];
+  for (let at = 0; at < key.length; at += 4096) out += String.fromCharCode.apply(null, key.subarray(at, at + 4096) as unknown as number[]);
   return out;
 }
 
@@ -174,7 +173,7 @@ export class Pending {
   private heldIn(range: KeyRange): Iterable<string> {
     const bucket = bucketOf(range.from);
     if (bucket !== undefined) {
-      const length = bucket.length / 2;
+      const length = bucket.length;
       const to = range.to;
       // A range whose two ends share the bucket's bytes holds no key outside it.
       if (to.length >= length && hexOf(to.subarray(0, length)) === bucket) return this.buckets.get(bucket) ?? [];
