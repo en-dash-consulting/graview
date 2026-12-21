@@ -12,6 +12,9 @@
 export { blocksName, compileBlocks, fieldSpecsOf, isTallBlock, resolveBlocks, safeHref, sayNumber, whatBlocksSay } from "./document/blocks.js";
 export type { BlockContext, BlocksSaid, ListGroupOf, MetaRun, ResolvedBlock, ResolvedList, SpecBlock } from "./document/blocks.js";
 export { computedNames, computedValues, withComputed } from "./document/computed-values.js";
+// What a kind's computed values can read, through every kind they reach: which changes can move them (HQ feature:f-hq-feels-laggy).
+export { computedReach } from "./document/computed-values.js";
+export type { ComputedReach } from "./document/computed-reach.js";
 export { factNames, factValues } from "./document/fact-values.js";
 export type { ComputedRecord, ComputedValues, PlainComputed } from "./document/computed-values.js";
 export { blockContextFor, CARD_BUDGET, PAGE_BUDGET } from "./document/block-context.js";

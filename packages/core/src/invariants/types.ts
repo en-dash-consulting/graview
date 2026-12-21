@@ -143,6 +143,14 @@ export interface InvariantDefinition<S extends AnySchema = AnySchema> {
    * reads the day from its `today`.
    */
   readonly readsTheClock?: boolean;
+  /**
+   * The kinds and relations its judgment may read, worked out from a rule
+   * written in the rule language (`ruleReach`): a change to none of them
+   * leaves what it says as it was, and a store need not judge it again
+   * (HQ feature:f-hq-feels-laggy). Absent, or answering `undefined`, any
+   * change may move it.
+   */
+  readonly reads?: (schema: AnySchema) => { readonly kinds: ReadonlySet<string>; readonly edges: ReadonlySet<string> } | undefined;
   evaluate(args: InvariantEvalArgs<S, never>): Violation[];
 }
 
