@@ -776,7 +776,7 @@ origins a host lists, and an open-kit view has none.
 
 A worker view is handed at most `limits.records` records at once (its own
 kind's members and every record of the kinds it reads, in the order it is
-handed them; `VIEW_RECORDS_MOST`, 20,000, as many as an app holds by
+handed them; 20,000 by default, as many as an app holds by
 default), and every view's props say how that stands:
 
 ```ts
@@ -794,13 +794,13 @@ props.more;  // a cursor for the next page, where one is left
 same sight as the first page: `{ nodes, edges, total, cut, asOf, more?,
 moved? }`, with the `choices`, `occurrences`, `cites` and `linked` of its
 records. `moved: true` says the app changed since the cursor was handed,
-and the page is as of the new `asOf`: a record that did not change is never
+and the page is as of the new `props.asOf` seq: a record that did not change is never
 repeated or skipped. A cursor is minted by the view's host for that view
 and its seat, and kept nowhere else; one it did not mint, one too old, or
 one minted for another seat is refused, the promise rejecting with the
 sentence. Each page asked for stays handed, so the next push hands them
 all. A view that never asks draws as it did. A frame guest is told
-`total`, `cut` and `asOf` of what its face handed it; a headless run hands
+`props.total`, `props.cut` and `props.asOf` of what its face handed it; a headless run hands
 no page after its props.
 
 ### A view's own place, kept in the address
