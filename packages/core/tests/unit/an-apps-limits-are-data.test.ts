@@ -174,7 +174,7 @@ describe("an app's limits are data", () => {
   it("holds a store through one copy of the entry and refuses through another", async () => {
     const store = aStore();
     vi.resetModules();
-    const another = (await import("../../src/limits.js?another")) as typeof import("../../src/limits.js");
+    const another = (await import("../../src/limits.js")) as typeof import("../../src/limits.js");
     expect(another.holdToLimits).not.toBe(holdToLimits);
     another.holdToLimits(store, { records: 2 });
     expect(isHeldToLimits(store)).toBe(true);
