@@ -19,7 +19,7 @@ import { bareOp, inverseOf } from "./ops/inverse.js";
 import { LabelIndex, refusalFor, type RefCandidate, type RefResolution } from "./labels.js";
 import { heldRefKinds, nodeRefArgs, type NodeRefArg } from "./mutations/node-ref.js";
 import type { GraphSnapshot } from "./graph/types.js";
-import { verifyFold, type VerifyResult } from "./integrity.js";
+import { sameSnapshot, verifyFold, type VerifyResult } from "./integrity.js";
 import { evaluate, judgedWithNow } from "./invariants/engine.js";
 import type {
   EvaluateOptions,
@@ -882,6 +882,8 @@ export class Store<S extends AnySchema> {
   /** The talk its host supplied (`StoreOptions.talk`), said in full; undefined where it supplied none. */
   readonly talk: TalkOptions | undefined;
   /** The projection, and the log it was read from: its length and its last op. */
+  /* Where the log was last found, folded to its head, to be the graph held (`folded`), and the checkpoints made from that fold. */
+  private foldedHead: { readonly length: number; readonly last: Operation | undefined; readonly revision: number; readonly epochs: readonly Epoch[]; readonly bases: Map<unknown, number> } | undefined;
   private projected: { readonly projection: ModuleProjection; readonly length: number; readonly last: string | undefined; readonly said: readonly string[] | undefined } | undefined;
   private readonly nextId: () => string;
   private readonly now: () => string;
@@ -4301,9 +4303,8 @@ export class Store<S extends AnySchema> {
     };
     seq = settled(seq);
     if (seq <= this.log.horizon) return undefined;
-    const verified = this.verify();
-    if (!verified.ok) throw new GraphError(`Cannot compact a store that does not verify: ${verified.reason}`);
-    let checkpoint = this.checkpointWithPublished(seq);
+    // Verified on the way: the fold that makes it runs on to the head, where it is compared with the graph held (`folded`).
+    let checkpoint = this.checkpointWithPublished(seq, true);
     /*
      * READABLE AS THE FORMAT ASKED FOR (FR-31): a checkpoint keeping the app as readers are served at a seq behind it
      * (`published`) is snapshot format 2, which a build before it would misread (`formatStamp`). Asked for format 1,
@@ -4323,17 +4324,62 @@ export class Store<S extends AnySchema> {
    * again: folded here where the log still holds it, carried from the checkpoint before where it does not, so a horizon
    * past old publishes loses none.
    */
-  private checkpointWithPublished(seq: number): Epoch {
+  private checkpointWithPublished(seq: number, verify = false): Epoch {
     const carried = this.log.horizonEpoch()?.published ?? [];
-    const published = (PUBLISHING.behind?.(this, seq) ?? []).flatMap((at) => (at >= this.log.horizon ? [this.epochAt(at)] : carried.filter((one) => one.seq === at)));
-    return { ...this.epochAt(seq), ...(published.length > 0 && { published }) };
+    const behind = PUBLISHING.behind?.(this, seq) ?? [];
+    const folded = this.folded([...behind.filter((at) => at >= this.log.horizon), seq], verify);
+    const published = behind.flatMap((at) => (at >= this.log.horizon ? [this.epochAt(at, folded.get(at)!)] : carried.filter((one) => one.seq === at)));
+    return { ...this.epochAt(seq, folded.get(seq)!), ...(published.length > 0 && { published }) };
   }
 
-  /** The checkpoint at `seq`, which the log holds, and what it keeps of the ops behind it — but for the published seqs behind it. */
-  private epochAt(seq: number): Epoch {
+  /**
+   * THE GRAPH AT EACH OF `stops`, FROM ONE FOLD (Graview HQ
+   * feature:f-large-apps-framework). Verifying, the fold runs on to the head
+   * and is compared with the graph held: that compare is `verify()`, and
+   * only where the two part is the log folded again, by `verify()` itself,
+   * for its words. A store verified this way and compacted at what the fold
+   * made, with nothing written since, still folds to the graph it holds, so
+   * the next checkpoint folds only as far as its stops.
+   */
+  private folded(stops: readonly number[], verify: boolean): ReadonlyMap<number, Epoch> {
+    const head = verify && !this.headStillFolds();
+    let made: { readonly checkpoints: readonly Epoch[]; readonly graph: Graph<S>; readonly held: boolean };
+    try {
+      made = this.log.foldThrough(this.schema, stops, { validate: this.validate, ...(head ? {} : { to: Math.max(...stops) }) });
+    } catch (error) {
+      if (head) this.mustVerify();
+      throw error;
+    }
+    if (head) {
+      // A write held as written (FR-28) is one `verify()` does not fold: the store is judged in its words, as it always was.
+      if (!made.held && sameSnapshot(made.graph.snapshot(), this.graph.snapshot())) this.foldedHead = { length: this.log.length, last: this.log.all().at(-1), revision: this.graph.revision, epochs: [...this.log.epochs()], bases: new Map() };
+      else {
+        this.foldedHead = undefined;
+        this.mustVerify();
+      }
+    }
+    if (verify) for (const checkpoint of made.checkpoints) this.foldedHead?.bases.set(checkpoint.base, checkpoint.seq);
+    return new Map(stops.map((seq, at) => [seq, made.checkpoints[at]!]));
+  }
+
+  /** Refuses to compact a store whose graph is not what its log folds to, in `verify()`'s words. */
+  private mustVerify(): void {
+    const verified = this.verify();
+    if (!verified.ok) throw new GraphError(`Cannot compact a store that does not verify: ${verified.reason}`);
+  }
+
+  /** Whether the log still folds to the graph held as it did when last found to (`folded`): nothing written, appended or cut since, and its epochs the same, but for a horizon put at a checkpoint made from that fold. */
+  private headStillFolds(): boolean {
+    const was = this.foldedHead;
+    if (!was || was.length !== this.log.length || was.last !== this.log.all().at(-1) || was.revision !== this.graph.revision) return false;
+    return this.log.epochs().every((epoch) => was.epochs.includes(epoch) || (epoch.horizon === true && was.bases.get(epoch.base) === epoch.seq));
+  }
+
+  /** The checkpoint at `seq`, which the log holds, from the graph `folded` there, and what it keeps of the ops behind it — but for the published seqs behind it. */
+  private epochAt(seq: number, folded: Epoch): Epoch {
     const ops = this.log.all();
     // What the store keeps of who made what and what was removed is written here, from the log, never carried over from an epoch.
-    const { creators: _creators, removed: _removed, writers: _writers, published: _published, declines: _declines, bound: _bound, far: _far, ...checkpoint } = this.log.checkpointAt(this.schema, seq, { validate: this.validate });
+    const { creators: _creators, removed: _removed, writers: _writers, published: _published, declines: _declines, bound: _bound, far: _far, ...checkpoint } = folded;
     /*
      * Who made each record behind it, so a store opened on it still knows (an `own` sight reads the log for it);
      * what each record removed behind it was, so a field naming one is still judged as naming it; and who wrote
@@ -4342,7 +4388,10 @@ export class Store<S extends AnySchema> {
     const base = new Set(checkpoint.base.nodes.map((node) => node.id));
     const { creators, removed } = behind(this.log, seq, (id) => base.has(id));
     const records = recordsOf(this.log);
-    const writers = writersBehind(this.log, seq, checkpoint.base.nodes, (value, node, field) => linkedRelations(this.schema.tryDefinition(node.kind as string) as never).has(field) || namesUnseen(value, (id) => !base.has(id) && records.kindOf(id) === undefined));
+    // A kind's relations to other apps read once for the kind, not once for each of its records.
+    const relations = new Map<string, ReadonlyMap<string, unknown>>();
+    const relationsOf = (kind: string) => relations.get(kind) ?? relations.set(kind, linkedRelations(this.schema.tryDefinition(kind) as never)).get(kind)!;
+    const writers = writersBehind(this.log, seq, checkpoint.base.nodes, (value, node, field) => relationsOf(node.kind as string).has(field) || namesUnseen(value, (id) => !base.has(id) && records.kindOf(id) === undefined));
     // Who wrote each link to another app, link by link, where the module that reads them is loaded (`@graview/core/linked`, wherever links are served).
     const linkWriters = LINK_WRITERS.behind?.(this as never, checkpoint.base.nodes);
     if (linkWriters) for (const [id, wrote] of Object.entries(linkWriters)) (writers as Record<string, Record<string, string>>)[id] = { ...(writers as Record<string, Record<string, string>>)[id], ...wrote };
