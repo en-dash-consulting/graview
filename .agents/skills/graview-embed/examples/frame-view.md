@@ -99,6 +99,17 @@ The page that draws it says where a frame on it may load from: serve it
 with `Content-Security-Policy: frame-src <the origin your views are on>`
 (and the video players' it allows), and keep it that narrow.
 
+**A view that draws WebGL names a still.** The browser that pictures a
+place (`describe_place`'s picture, a cover, a share card) has no WebGL,
+so a frame drawing a globe or a scene there is a blank. Name a still in its
+manifest, `"poster"`: an image field of its kind (`"cover"`) on a view of
+one, or a picture the app holds (`"/graview/assets/<sha256>.png"`). Where
+the frame asks for a WebGL context and is given none, the host draws the
+still in its place, and the place is described with "this view asked for
+WebGL, which pictures can't draw". `graview view check` warns of a page
+that asks for WebGL and names none; a poster that is no image field is
+refused.
+
 **How much it may weigh.** On Graview Cloud an app's views total 8 MB, all
 of them together; a push past it is refused, with the most as `max`. Keep
 pictures and files on records, not inlined in the page.
@@ -133,7 +144,7 @@ the frame. Judge its manifest with `checkFrameView(manifest, store)`
 refuse it with — a kind or an edge the app lacks, a role the policy does not
 know, a `bleed`, `heading`, `flows`, `create`, `present` or `height` said on
 a view that is not a place, a `files` entry that is no file field, a form
-the app does not declare — and nothing when it is whole. `graview view check
+the app does not declare, a `poster` that is no image field — and nothing when it is whole. `graview view check
 page.html --app <app> --manifest manifest.json` makes each call the page
 makes of its host once, on the seed, and fails what would be refused. Then
 open the place: the frame draws under the app's theme in both schemes,
