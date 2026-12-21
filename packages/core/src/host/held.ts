@@ -35,6 +35,12 @@ export interface HostWindowPart {
   readonly gone?: readonly string[];
   readonly cut?: true;
   readonly unreached?: string;
+  /**
+   * Records past the cut read by their id as the seat, because a record it
+   * is served links them: each served is in `records`, and one not served
+   * reads "no access" rather than not read.
+   */
+  readonly outside?: readonly string[];
 }
 
 /** What a page may say of one kind's window: cut at the most, read before the socket dropped, or not reached. */
@@ -50,6 +56,8 @@ export interface HostRecordsHeld extends HostHeld {
   /** The socket dropped: what is held was true before it, and is said so until each kind is read again. */
   staleAll(): void;
   stateOf(kind: string): HostWindowState | undefined;
+  /** Whether a record past the cut was read by its id as the seat (`HostWindowPart.outside`): one held then is served, one not is not. */
+  readOutside(kind: string, id: string): boolean;
 }
 
 /** A host's record as a node of its kind: its id, its kind, and its fields, none of which may say either. */
@@ -69,7 +77,16 @@ const STATES = new WeakMap<object, HostRecordsHeld>();
 export function holdHostRecords<S extends AnySchema>(graph: Graph<S>, kinds: Iterable<string>): HostRecordsHeld {
   const held = STATES.get(graph);
   if (held) return held;
+  const made = heldHostRecords(kinds);
+  STATES.set(graph, made);
+  graph.holdFromHost(made);
+  return made;
+}
+
+/** A seat's hold on the host's records, beside no graph: what a page's graph is handed, and what a server reads a seat's window into for one answer. */
+export function heldHostRecords(kinds: Iterable<string>): HostRecordsHeld {
   const hosted = new Set(kinds);
+  const outside = new Map<string, Set<string>>([...hosted].map((kind) => [kind, new Set<string>()]));
   const byKind = new Map<string, Map<string, GraphNodeBase>>([...hosted].map((kind) => [kind, new Map()]));
   const states = new Map<string, HostWindowState>();
   let revision = 0;
@@ -95,8 +112,17 @@ export function holdHostRecords<S extends AnySchema>(graph: Graph<S>, kinds: Ite
         revision += 1;
         return;
       }
-      if (part.whole) records.clear();
-      for (const id of part.gone ?? []) records.delete(id);
+      const read = outside.get(part.kind)!;
+      if (part.whole) {
+        records.clear();
+        read.clear();
+      }
+      for (const id of Array.isArray(part.outside) ? part.outside : []) if (typeof id === "string") read.add(id);
+      for (const id of part.gone ?? []) {
+        records.delete(id);
+        // Read by its id and not served: said "no access" past the cut, as within it.
+        if (typeof id === "string") read.add(id);
+      }
       for (const record of part.records) if (typeof record?.id === "string") records.set(record.id, hostNodeOf(part.kind, record));
       // Read whole, the window is as fresh as it says; a few records read again leave what is said of the rest as it was.
       if (part.whole) states.set(part.kind, part.cut ? { cut: true } : {});
@@ -110,9 +136,8 @@ export function holdHostRecords<S extends AnySchema>(graph: Graph<S>, kinds: Ite
       const state = states.get(kind);
       return state && Object.keys(state).length > 0 ? state : undefined;
     },
+    readOutside: (kind, id) => outside.get(kind)?.has(id) === true,
   };
-  STATES.set(graph, made);
-  graph.holdFromHost(made);
   return made;
 }
 
@@ -127,6 +152,12 @@ interface HostReading {
   readonly schema: AnySchema;
   readonly graph: object & { getNode(id: string): unknown };
 }
+
+/** The window a page's graph holds, as the reader of links reads it. */
+const heldBy = (store: HostReading) => (): HostRecordsHeld | undefined => {
+  const held = (store.graph as { readonly heldFromHost?: HostHeld }).heldFromHost;
+  return held && "stateOf" in held ? (held as HostRecordsHeld) : undefined;
+};
 
 /** A page's reader of linked records that answers a link to the host's records at once, from the window (`answerNow`), and asks `outer` of the rest. */
 export interface HostLinkedRecords extends LinkedRecords {
@@ -150,16 +181,21 @@ const PICKED_MOST = 50;
  * never asked of it. Read at once, never kept, so a record that leaves the
  * window is gone from every link to it on the next read.
  */
-export function hostLinkedRecords(store: HostReading, outer: LinkedRecords | undefined): HostLinkedRecords {
-  const held = () => (store.graph as { readonly heldFromHost?: HostHeld }).heldFromHost;
+export function hostLinkedRecords(store: Pick<HostReading, "schema"> & Partial<HostReading>, outer: LinkedRecords | undefined, window?: HostRecordsHeld): HostLinkedRecords {
+  const held = window ? () => window : store.graph ? heldBy(store as HostReading) : () => undefined;
   const answer = (ref: LinkedRecordRef): LinkedRecordAnswer => {
     const holding = held();
     if (!holding?.kinds.has(ref.kind)) return { denied: true };
     const node = holding.getNode(ref.id) as (GraphNodeBase & Record<string, unknown>) | undefined;
     if (!node || node.kind !== ref.kind) {
-      // Not reached, or cut at the most: the record may be one the seat is served past it, so it is not read rather than said to be no one's.
-      const state = hostWindowStateOf(store.graph, ref.kind);
-      return state?.unreached !== undefined || state?.cut ? null : { denied: true };
+      /*
+       * Not reached: not read. Cut at the most, a record past the cut that
+       * was read by its id as the seat and not served is no access, as
+       * within it; one never asked may be served, so is not read.
+       */
+      const state = holding.stateOf(ref.kind);
+      if (state?.unreached !== undefined) return null;
+      return state?.cut && !holding.readOutside(ref.kind, ref.id) ? null : { denied: true };
     }
     const { id: _id, kind: _kind, ...fields } = node;
     return { address: HOST_ADDRESS, kind: ref.kind, id: ref.id, label: labelOf(store.schema.tryDefinition(ref.kind) as never, node as never), fields };

@@ -1,6 +1,7 @@
 import type { HostLinkJudge } from "../linked.js";
 import type { Principal } from "../permissions/types.js";
-import { isHostRef } from "../schema/linked.js";
+import { HOST_ADDRESS, isHostRef, type LinkedRecords } from "../schema/linked.js";
+import { heldHostRecords, hostLinkedRecords } from "./held.js";
 import { linkWriteKey, type LinkWrite } from "../store.js";
 import { readHostWindow, type HostBinding } from "./window.js";
 
@@ -44,5 +45,39 @@ export function hostLinkJudge(binding: HostBinding, store: Parameters<typeof rea
       }),
     );
     return answers;
+  };
+}
+
+/**
+ * A LINK TO THE HOST'S RECORDS, READ ON A SERVER AS A PAGE READS IT (Graview
+ * HQ feature:f-host-links-after-0-3-5): where no page holds the seat's
+ * window — an agent's `find_linked` on the server — each record is read
+ * from the host by its id as `seat` and judged by the declaration's sight,
+ * the same judge that serves the seat its window, and answered by the
+ * page's own reader: its name where served, "no access" where not, not read
+ * where the host can't be reached. A find lists the seat's window, as the
+ * page's picker does. Nothing read is kept past the reader. A host's, on no page.
+ */
+export function hostLinksAsSeat(binding: HostBinding, store: Parameters<typeof readHostWindow>[1], seat: Principal, signal?: AbortSignal): LinkedRecords {
+  // Each answer reads into a window of its own, so one host read that is not reached says nothing of another.
+  const read = async (asked: { readonly kind?: string; readonly kinds?: readonly string[]; readonly ids?: readonly string[]; readonly linked?: boolean }) => {
+    const held = heldHostRecords(binding.kinds.keys());
+    const kinds = asked.kinds ?? (asked.kind !== undefined ? [asked.kind] : []);
+    await Promise.all(
+      kinds.map(async (kind) => {
+        for (const part of await readHostWindow(binding, store, seat, { kind, ...(asked.ids ? { ids: asked.ids } : {}), ...(asked.linked ? { linked: true } : {}), ...(signal ? { signal } : {}) })) held.fold(part);
+      }),
+    );
+    return hostLinkedRecords({ schema: binding.app.schema }, undefined, held);
+  };
+  return {
+    async resolve(ref) {
+      if (!isHostRef(ref)) return null;
+      return (await read(binding.kinds.has(ref.kind) ? { kind: ref.kind, ids: [ref.id], linked: true } : {})).answerNow(ref);
+    },
+    async find(search, viewer) {
+      if (search.address !== HOST_ADDRESS) return [];
+      return (await read({ kinds: search.kinds.filter((kind) => binding.kinds.has(kind)) })).find(search, viewer);
+    },
   };
 }

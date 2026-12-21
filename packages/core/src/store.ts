@@ -302,6 +302,9 @@ export interface StoreOptions<S extends AnySchema> {
    * `@graview/core/host`): every other store refuses one it was not handed
    * the answer for. A page's own store, which judges what it offers before
    * the server judges again, lets it through: true there and nowhere else.
+   * It is refused on a store made with `refusesLinkTo`, and where a store
+   * is served to others or handed the host (a live protocol, `askLinks`'s
+   * host judge, a workflow run's host).
    */
   readonly hostLinksJudgedByServer?: boolean;
   /**
@@ -890,8 +893,8 @@ export class Store<S extends AnySchema> {
   private toldOfOwnSecret = false;
   /** Which far records an act may link, as the host said (`StoreOptions.refusesLinkTo`). */
   private readonly refusesLinkTo: StoreOptions<S>["refusesLinkTo"];
-  /** Whether a link to the host's records is the server's to judge (`StoreOptions.hostLinksJudgedByServer`): a page's store. */
-  private readonly hostLinksJudgedByServer: boolean;
+  /** Whether a link to the host's records is the server's to judge (`StoreOptions.hostLinksJudgedByServer`): a page's store, which no server may serve others from or hand the host (`refuseHostLinksJudgedElsewhere`). */
+  readonly hostLinksJudgedByServer: boolean;
   /** Whether any kind links the host's records: one that has none never looks. */
   private readonly linksHost: boolean;
   /** While `askLinks` gathers the links a change writes, or a change applies with `ApplyOptions.links`: those links, or the host's answers (`@graview/core/linked`). */
@@ -999,6 +1002,7 @@ export class Store<S extends AnySchema> {
     this.seatMarks = options.seatMarks;
     this.refusesLinkTo = options.refusesLinkTo;
     this.hostLinksJudgedByServer = options.hostLinksJudgedByServer === true;
+    if (this.hostLinksJudgedByServer && options.refusesLinkTo) throw new TypeError("hostLinksJudgedByServer is a page's own store's, never one that judges links (refusesLinkTo).");
     this.linksHost = (this.schema.definitions as readonly unknown[]).some((definition) => [...linkedRelations(definition as never).values()].some(isHostRelation));
     this.validate = options.validate ?? true;
     const tag = storeTag();
