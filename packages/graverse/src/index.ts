@@ -584,15 +584,15 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
         if (!kept) return one;
         // Facts kept from before only of kinds the seat still sees there: a kind hidden since is said nothing of, nor lights the app.
         const seen = new Set((one.shape?.kinds ?? []).map((kind) => kind.kind));
-        const changedByKind = Object.fromEntries(Object.entries(kept.changedByKind).filter(([kind]) => seen.has(kind)));
+        const changedByKind = Object.fromEntries(Object.entries(kept.changedByKind ?? {}).filter(([kind]) => seen.has(kind)));
         const changed = Object.values(changedByKind).filter((at): at is string => typeof at === "string").sort().at(-1);
         const { changed: _was, ...rest } = kept;
         return {
           ...one,
           facts: {
             ...rest,
-            seen: kept.seen.filter((kind) => seen.has(kind)),
-            counts: Object.fromEntries(Object.entries(kept.counts).filter(([kind]) => seen.has(kind))),
+            seen: (kept.seen ?? []).filter((kind) => seen.has(kind)),
+            counts: Object.fromEntries(Object.entries(kept.counts ?? {}).filter(([kind]) => seen.has(kind))),
             changedByKind,
             ...(changed ? { changed } : {}),
           },
@@ -682,6 +682,8 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     description = null;
     layout = null;
     chosen = {};
+    finding?.abort();
+    finding = null;
     search = null;
     clouds.clear();
     lately = [];
