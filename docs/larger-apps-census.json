@@ -1,0 +1,157 @@
+{
+  "about": "Whole-app reads per package, outside tests: tests/the-whole-app-reads-only-go-down.test.ts. A count may only go down.",
+  "reads": [
+    "allNodes(",
+    "allEdges(",
+    "nodesOfKind(",
+    "edgesOfKind(",
+    ".snapshot()",
+    "log.all()"
+  ],
+  "packages": {
+    "core": {
+      "total": 281,
+      "allNodes(": 29,
+      "allEdges(": 10,
+      "nodesOfKind(": 93,
+      "edgesOfKind(": 8,
+      ".snapshot()": 46,
+      "log.all()": 95
+    },
+    "create-graview": {
+      "total": 0,
+      "allNodes(": 0,
+      "allEdges(": 0,
+      "nodesOfKind(": 0,
+      "edgesOfKind(": 0,
+      ".snapshot()": 0,
+      "log.all()": 0
+    },
+    "embed": {
+      "total": 0,
+      "allNodes(": 0,
+      "allEdges(": 0,
+      "nodesOfKind(": 0,
+      "edgesOfKind(": 0,
+      ".snapshot()": 0,
+      "log.all()": 0
+    },
+    "graverse": {
+      "total": 0,
+      "allNodes(": 0,
+      "allEdges(": 0,
+      "nodesOfKind(": 0,
+      "edgesOfKind(": 0,
+      ".snapshot()": 0,
+      "log.all()": 0
+    },
+    "graview": {
+      "total": 0,
+      "allNodes(": 0,
+      "allEdges(": 0,
+      "nodesOfKind(": 0,
+      "edgesOfKind(": 0,
+      ".snapshot()": 0,
+      "log.all()": 0
+    },
+    "guest": {
+      "total": 13,
+      "allNodes(": 1,
+      "allEdges(": 0,
+      "nodesOfKind(": 10,
+      "edgesOfKind(": 0,
+      ".snapshot()": 1,
+      "log.all()": 1
+    },
+    "hub": {
+      "total": 6,
+      "allNodes(": 1,
+      "allEdges(": 0,
+      "nodesOfKind(": 2,
+      "edgesOfKind(": 0,
+      ".snapshot()": 0,
+      "log.all()": 3
+    },
+    "layout": {
+      "total": 5,
+      "allNodes(": 3,
+      "allEdges(": 2,
+      "nodesOfKind(": 0,
+      "edgesOfKind(": 0,
+      ".snapshot()": 0,
+      "log.all()": 0
+    },
+    "pages": {
+      "total": 30,
+      "allNodes(": 1,
+      "allEdges(": 3,
+      "nodesOfKind(": 21,
+      "edgesOfKind(": 0,
+      ".snapshot()": 1,
+      "log.all()": 4
+    },
+    "primitives": {
+      "total": 49,
+      "allNodes(": 10,
+      "allEdges(": 12,
+      "nodesOfKind(": 18,
+      "edgesOfKind(": 0,
+      ".snapshot()": 2,
+      "log.all()": 7
+    },
+    "react": {
+      "total": 17,
+      "allNodes(": 2,
+      "allEdges(": 11,
+      "nodesOfKind(": 0,
+      "edgesOfKind(": 0,
+      ".snapshot()": 0,
+      "log.all()": 4
+    },
+    "render": {
+      "total": 0,
+      "allNodes(": 0,
+      "allEdges(": 0,
+      "nodesOfKind(": 0,
+      "edgesOfKind(": 0,
+      ".snapshot()": 0,
+      "log.all()": 0
+    },
+    "ship": {
+      "total": 52,
+      "allNodes(": 6,
+      "allEdges(": 2,
+      "nodesOfKind(": 0,
+      "edgesOfKind(": 0,
+      ".snapshot()": 24,
+      "log.all()": 20
+    },
+    "skills": {
+      "total": 0,
+      "allNodes(": 0,
+      "allEdges(": 0,
+      "nodesOfKind(": 0,
+      "edgesOfKind(": 0,
+      ".snapshot()": 0,
+      "log.all()": 0
+    },
+    "studio": {
+      "total": 16,
+      "allNodes(": 4,
+      "allEdges(": 2,
+      "nodesOfKind(": 7,
+      "edgesOfKind(": 0,
+      ".snapshot()": 3,
+      "log.all()": 0
+    },
+    "tools": {
+      "total": 89,
+      "allNodes(": 19,
+      "allEdges(": 6,
+      "nodesOfKind(": 38,
+      "edgesOfKind(": 0,
+      ".snapshot()": 3,
+      "log.all()": 23
+    }
+  }
+}

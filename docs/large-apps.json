@@ -1,0 +1,309 @@
+{
+  "at": "2026-12-21T07:39:18.536Z",
+  "about": "The large-app suite (scripts/large-apps.mjs): the made-up app of scripts/lib/large-app.mjs, kept as a host keeps it, timed at each size. A claim not ok and known is a D6 target main does not meet yet; one not ok and not known is a regression.",
+  "machine": {
+    "referenceMs": 75.1,
+    "referenceMsWhereMeasured": 75,
+    "factor": 1
+  },
+  "tail": 1000,
+  "step": 50,
+  "minutes": 13.2,
+  "numbers": {
+    "100k": {
+      "open": 636,
+      "heap": 205,
+      "countFirst": 216,
+      "countAgain": 4,
+      "list": 18,
+      "find": 280,
+      "act": 40,
+      "actSlowest": 50,
+      "countAfterAct": 162,
+      "heapMost": 335,
+      "fold": 15970,
+      "checkpoint": 25323,
+      "compaction": 18280,
+      "openLongLog": 4320,
+      "logSeenByLongLog": 8028,
+      "findLongLog": 2072
+    },
+    "1m": {
+      "open": 9900,
+      "heap": 1791,
+      "countFirst": 3738,
+      "countAgain": 45,
+      "list": 178,
+      "find": 5403,
+      "act": 430,
+      "actSlowest": 439,
+      "countAfterAct": 3400,
+      "heapMost": 3492,
+      "fold": 166125,
+      "checkpoint": 268255,
+      "compaction": 200462
+    }
+  },
+  "checks": {
+    "at100kTheAppNoSlowerThanMainWas.open": {
+      "ok": true,
+      "measured": 636,
+      "budget": 1266,
+      "unit": "ms",
+      "said": "opens from a snapshot in 636"
+    },
+    "at100kTheAppNoSlowerThanMainWas.fold": {
+      "ok": true,
+      "measured": 15970,
+      "budget": 32560,
+      "unit": "ms",
+      "said": "folds its tail in 15970"
+    },
+    "at100kTheAppNoSlowerThanMainWas.checkpoint": {
+      "ok": true,
+      "measured": 25323,
+      "budget": 51514,
+      "unit": "ms",
+      "said": "takes a checkpoint in 25323"
+    },
+    "at100kTheAppNoSlowerThanMainWas.compaction": {
+      "ok": true,
+      "measured": 18280,
+      "budget": 37538,
+      "unit": "ms",
+      "said": "moves its horizon on by 50 ops in 18280"
+    },
+    "at100kTheAppNoSlowerThanMainWas.act": {
+      "ok": true,
+      "measured": 40,
+      "budget": 82,
+      "unit": "ms",
+      "said": "takes a live act in 40"
+    },
+    "at100kTheAppNoSlowerThanMainWas.actSlowest": {
+      "ok": true,
+      "measured": 50,
+      "budget": 100,
+      "unit": "ms",
+      "said": "takes its slowest live act in 50"
+    },
+    "at100kTheAppNoSlowerThanMainWas.find": {
+      "ok": true,
+      "measured": 280,
+      "budget": 594,
+      "unit": "ms",
+      "said": "finds as a seat in 280"
+    },
+    "at100kTheAppNoSlowerThanMainWas.list": {
+      "ok": true,
+      "measured": 18,
+      "budget": 50,
+      "unit": "ms",
+      "said": "arranges a seat's list in 18"
+    },
+    "at100kTheAppNoSlowerThanMainWas.countFirst": {
+      "ok": true,
+      "measured": 216,
+      "budget": 408,
+      "unit": "ms",
+      "said": "counts a seat's tasks the first time in 216"
+    },
+    "at100kTheAppNoSlowerThanMainWas.countAgain": {
+      "ok": true,
+      "measured": 4,
+      "budget": 50,
+      "unit": "ms",
+      "said": "counts a seat's tasks again in 4"
+    },
+    "at100kTheAppNoSlowerThanMainWas.countAfterAct": {
+      "ok": true,
+      "measured": 162,
+      "budget": 328,
+      "unit": "ms",
+      "said": "counts a seat's tasks after an act in 162"
+    },
+    "at100kTheAppNoSlowerThanMainWas.heap": {
+      "ok": true,
+      "measured": 205,
+      "budget": 267,
+      "unit": "MB",
+      "said": "holds its heap once open in 205"
+    },
+    "at100kTheAppNoSlowerThanMainWas.heapMost": {
+      "ok": true,
+      "measured": 335,
+      "budget": 434,
+      "unit": "MB",
+      "said": "holds at most in 335"
+    },
+    "at100kTheAppNoSlowerThanMainWas.openLongLog": {
+      "ok": true,
+      "measured": 4320,
+      "budget": 8928,
+      "unit": "ms",
+      "said": "opens with a long log held in 4320"
+    },
+    "at100kTheAppNoSlowerThanMainWas.logSeenByLongLog": {
+      "ok": true,
+      "measured": 8028,
+      "budget": 15940,
+      "unit": "ms",
+      "said": "serves a seat its long log in 8028"
+    },
+    "at100kTheAppNoSlowerThanMainWas.findLongLog": {
+      "ok": true,
+      "measured": 2072,
+      "budget": 4040,
+      "unit": "ms",
+      "said": "finds as a seat with a long log held in 2072"
+    },
+    "at1mTheAppNoSlowerThanMainWas.open": {
+      "ok": true,
+      "measured": 9900,
+      "budget": 20490,
+      "unit": "ms",
+      "said": "opens from a snapshot in 9900"
+    },
+    "at1mTheAppNoSlowerThanMainWas.fold": {
+      "ok": true,
+      "measured": 166125,
+      "budget": 335538,
+      "unit": "ms",
+      "said": "folds its tail in 166125"
+    },
+    "at1mTheAppNoSlowerThanMainWas.checkpoint": {
+      "ok": true,
+      "measured": 268255,
+      "budget": 546168,
+      "unit": "ms",
+      "said": "takes a checkpoint in 268255"
+    },
+    "at1mD6Target.checkpoint": {
+      "ok": false,
+      "known": true,
+      "measured": 268255,
+      "target": 50,
+      "unit": "ms",
+      "said": "takes a checkpoint in 268255, D6's 0.4 target is 50"
+    },
+    "at1mTheAppNoSlowerThanMainWas.compaction": {
+      "ok": true,
+      "measured": 200462,
+      "budget": 418064,
+      "unit": "ms",
+      "said": "moves its horizon on by 50 ops in 200462"
+    },
+    "at1mD6Target.compaction": {
+      "ok": false,
+      "known": true,
+      "measured": 200462,
+      "target": 50,
+      "unit": "ms",
+      "said": "moves its horizon on by 50 ops in 200462, D6's 0.4 target is 50"
+    },
+    "at1mTheAppNoSlowerThanMainWas.act": {
+      "ok": true,
+      "measured": 430,
+      "budget": 878,
+      "unit": "ms",
+      "said": "takes a live act in 430"
+    },
+    "at1mD6Target.act": {
+      "ok": false,
+      "known": true,
+      "measured": 430,
+      "target": 20,
+      "unit": "ms",
+      "said": "takes a live act in 430, D6's 0.4 target is 20"
+    },
+    "at1mTheAppNoSlowerThanMainWas.actSlowest": {
+      "ok": true,
+      "measured": 439,
+      "budget": 882,
+      "unit": "ms",
+      "said": "takes its slowest live act in 439"
+    },
+    "at1mD6Target.actSlowest": {
+      "ok": false,
+      "known": true,
+      "measured": 439,
+      "target": 20,
+      "unit": "ms",
+      "said": "takes its slowest live act in 439, D6's 0.4 target is 20"
+    },
+    "at1mTheAppNoSlowerThanMainWas.find": {
+      "ok": true,
+      "measured": 5403,
+      "budget": 10934,
+      "unit": "ms",
+      "said": "finds as a seat in 5403"
+    },
+    "at1mD6Target.find": {
+      "ok": false,
+      "known": true,
+      "measured": 5403,
+      "target": 100,
+      "unit": "ms",
+      "said": "finds as a seat in 5403, D6's 0.4 target is 100"
+    },
+    "at1mTheAppNoSlowerThanMainWas.list": {
+      "ok": true,
+      "measured": 178,
+      "budget": 352,
+      "unit": "ms",
+      "said": "arranges a seat's list in 178"
+    },
+    "at1mD6Target.list": {
+      "ok": false,
+      "known": true,
+      "measured": 178,
+      "target": 100,
+      "unit": "ms",
+      "said": "arranges a seat's list in 178, D6's 0.4 target is 100"
+    },
+    "at1mTheAppNoSlowerThanMainWas.countFirst": {
+      "ok": true,
+      "measured": 3738,
+      "budget": 7656,
+      "unit": "ms",
+      "said": "counts a seat's tasks the first time in 3738"
+    },
+    "at1mTheAppNoSlowerThanMainWas.countAgain": {
+      "ok": true,
+      "measured": 45,
+      "budget": 98,
+      "unit": "ms",
+      "said": "counts a seat's tasks again in 45"
+    },
+    "at1mTheAppNoSlowerThanMainWas.countAfterAct": {
+      "ok": true,
+      "measured": 3400,
+      "budget": 6606,
+      "unit": "ms",
+      "said": "counts a seat's tasks after an act in 3400"
+    },
+    "at1mTheAppNoSlowerThanMainWas.heap": {
+      "ok": true,
+      "measured": 1791,
+      "budget": 2328,
+      "unit": "MB",
+      "said": "holds its heap once open in 1791"
+    },
+    "at1mTheAppNoSlowerThanMainWas.heapMost": {
+      "ok": true,
+      "measured": 3492,
+      "budget": 4531,
+      "unit": "MB",
+      "said": "holds at most in 3492"
+    },
+    "at1mD6Target.heapMost": {
+      "ok": false,
+      "known": true,
+      "measured": 3492,
+      "target": 64,
+      "unit": "MB",
+      "said": "holds at most in 3492, D6's 0.4 target is 64"
+    }
+  },
+  "ok": true
+}
