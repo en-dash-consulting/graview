@@ -588,10 +588,10 @@ part of the shape, as `limits` on `liveProtocol`, `createStoreHandler` and `serv
 names stands over the default and the rest keep theirs, and the store is held to them
 (`holdToLimits(store, tier)`, or `StoreOptions.limits` on a store of your own, with `@graview/core/limits` imported). A change over them —
 one op over `perOp.primitives` or `perOp.bytes`, or a write that would take the app past
-`records` or `graphBytes` — is refused whole as `limit` (413), in a sentence that names the
-limit, before `admit` is asked; a write that takes records out is never refused for `records` or `graphBytes`. The reads ship pages are
-paged by the same tier: `copyReach` (was `COPY_REACH`), `fieldsPage` (was `FIELDS_MOST`) and a
-host kind's `seatWindow` (was `HOST_WINDOW_MOST`) and `pastCut` (was `HOST_PAST_CUT_MOST`), each still exported at its default. With no
+`records` or `AppLimits.graphBytes` — is refused whole as `limit` (413), in a sentence that names the
+limit, before `admit` is asked; a write that takes records out is never refused for `records` or `AppLimits.graphBytes`. The reads ship pages are
+paged by the same tier: `AppLimits.copyReach` (was `COPY_REACH`), `AppLimits.fieldsPage` (was `FIELDS_MOST`) and a
+host kind's `AppLimits.seatWindow` (was `HOST_WINDOW_MOST`) and `AppLimits.pastCut` (was `HOST_PAST_CUT_MOST`), each still exported at its default. With no
 `limits`, nothing is refused for its size. `limitsUsage(store)` says what the app holds against
 them, and `describeApp(app, { usage })` (`@graview/core/check`) says it in words.
 
