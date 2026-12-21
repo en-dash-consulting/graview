@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.3.13`](https://graview.dev/docs/releases.html#v0-3-13)
 - [`0.3.12`](https://graview.dev/docs/releases.html#v0-3-12)
 - [`0.3.11`](https://graview.dev/docs/releases.html#v0-3-11)
 - [`0.3.10`](https://graview.dev/docs/releases.html#v0-3-10)
@@ -135,9 +136,26 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.3.13
+
+Published December 21, 2026 · the current version
+
+Typing that waited on a page lands whole and in place even when the server's history was trimmed while it was away, and a link to a record the host keeps reads the same wherever that record falls.
+
+- **Typing that waited on a page lands whole and in place.** When a page comes back after the server trimmed its history, what it typed meanwhile is carried over what others typed, never into the middle of somebody else's word.
+- **Where it cannot be placed, a conflict keeps your text.** The page says so once, with what it showed as yours, and you can put your text back over theirs.
+- **A link to a record the app's host keeps reads the same everywhere.** It reads by its name, or "no access" where you may not see it, whether or not that record is among the first 500 a page was sent, and a link made while the page is open reads the same way.
+- **An agent on the server reads such links as the page does**, where its host hands it the host's records.
+- **`graview check` warns when access held while a credential lives can never end**: when nothing a credential's sight tests would hide one revoked or run out, it names the test to add.
+- **A hosted page carries 1.7 KB more up front.**
+
+**Before you upgrade:** Breaks for a host: a store made with `hostLinksJudgedByServer` now throws where it would judge — when it is served, handed the host, handed `refusesLinkTo` or handed the host's judge — so only a page's own store may set it. A host's agent runtime and MCP handler (`ToolRuntimeOptions`, `McpHttpOptions`) must pass `hostLinks` (`hostLinksAsSeat` from `@graview/core/host`), or `find_linked` on the server reads every link to the host's records as "no access", as before. `AdoptResult.refused` can now hold a run of typing that could not be placed past the server's horizon, heard by `onConflict` (or, with no conflict listener, `onRefusal`), where before it was applied again at an offset that could be wrong. A declaration that passed `graview check` may now carry the new warning `credential-sight-never-ends`; it still passes. What a host gains, each only where it says so: `TypingConflict` on `@graview/core/typing`; `Store.hostLinksJudgedByServer` can be read; the host's window part may carry `outside`, which a page that doesn't know it reads as before. Nothing changes for an app with no kind its host keeps. The declaration, ops, stored formats and the wire are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.13) · [The full changelog for 0.3.13](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0313)
+
 ## 0.3.12
 
-Published December 20, 2026 · the current version
+Published December 20, 2026
 
 A page opens on the copy it kept and fetches only what changed since, and a page coming back after a gap is sent only what it missed.
 

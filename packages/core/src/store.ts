@@ -45,7 +45,7 @@ import { BINDING, boundAtHorizon, isBindingAct } from "./binding-served.js";
 import { isArchived, PERSON_SEAT, personSeatOf } from "./graph/archived.js";
 import { ActRefusal } from "./refused.js";
 import { advisoryVoterOf, signedOutSeat, SIGN_IN_TO_VOTE, VOTE_SUGGESTION, VOTING, voteSuggestionMutation, type AppTidying, type VotesOptions } from "./mutations/vote-suggestion.js";
-import { TYPE_TEXT, TYPING } from "./text/typing-hook.js";
+import { TYPE_TEXT, TYPING, type TypingGap } from "./text/typing-hook.js";
 import type { FieldRevision } from "./ops/revisions.js";
 import { DECLINES, isAutomated, isTidyingActor, tidyingRefusal, type ActMeanings, type ServedStops } from "./ops/tidying.js";
 import { nameOfAuthor } from "./who.js";
@@ -302,6 +302,9 @@ export interface StoreOptions<S extends AnySchema> {
    * `@graview/core/host`): every other store refuses one it was not handed
    * the answer for. A page's own store, which judges what it offers before
    * the server judges again, lets it through: true there and nowhere else.
+   * It is refused on a store made with `refusesLinkTo`, and where a store
+   * is served to others or handed the host (a live protocol, `askLinks`'s
+   * host judge, a workflow run's host).
    */
   readonly hostLinksJudgedByServer?: boolean;
   /**
@@ -890,8 +893,8 @@ export class Store<S extends AnySchema> {
   private toldOfOwnSecret = false;
   /** Which far records an act may link, as the host said (`StoreOptions.refusesLinkTo`). */
   private readonly refusesLinkTo: StoreOptions<S>["refusesLinkTo"];
-  /** Whether a link to the host's records is the server's to judge (`StoreOptions.hostLinksJudgedByServer`): a page's store. */
-  private readonly hostLinksJudgedByServer: boolean;
+  /** Whether a link to the host's records is the server's to judge (`StoreOptions.hostLinksJudgedByServer`): a page's store, which no server may serve others from or hand the host (`refuseHostLinksJudgedElsewhere`). */
+  readonly hostLinksJudgedByServer: boolean;
   /** Whether any kind links the host's records: one that has none never looks. */
   private readonly linksHost: boolean;
   /** While `askLinks` gathers the links a change writes, or a change applies with `ApplyOptions.links`: those links, or the host's answers (`@graview/core/linked`). */
@@ -999,6 +1002,7 @@ export class Store<S extends AnySchema> {
     this.seatMarks = options.seatMarks;
     this.refusesLinkTo = options.refusesLinkTo;
     this.hostLinksJudgedByServer = options.hostLinksJudgedByServer === true;
+    if (this.hostLinksJudgedByServer && options.refusesLinkTo) throw new TypeError("hostLinksJudgedByServer is a page's own store's, never one that judges links (refusesLinkTo).");
     this.linksHost = (this.schema.definitions as readonly unknown[]).some((definition) => [...linkedRelations(definition as never).values()].some(isHostRelation));
     this.validate = options.validate ?? true;
     const tag = storeTag();
@@ -4064,6 +4068,9 @@ export class Store<S extends AnySchema> {
     const first = held.findIndex((op) => settling.has(op.batch));
     const confirmed = new Set(held.slice(0, first < 0 ? held.length : first).map((op) => op.id));
     const rolledBack = first < 0 ? [] : held.slice(first);
+    // The seq after this store's last confirmed op, and the one the server's log begins at.
+    const cut = was.horizon + (first < 0 ? held.length : first);
+    const from = state.horizon ?? state.log[0]?.seq ?? 0;
 
     // A log that is not intact is refused here, before the graph moves.
     if (state.log.length > 0) this.log.replace(state.log, state.epochs, given("horizon", state.horizon));
@@ -4080,7 +4087,25 @@ export class Store<S extends AnySchema> {
       this.holdBack(state.deferred);
       this.projected = undefined;
       this.countPastTheLog();
-      const typed = rolledBack.length > 0 ? TYPING.carried?.(rolledBack, state.log.filter((op) => !confirmed.has(op.id)), pending) : undefined;
+      /*
+       * PAST A HORIZON (Graview HQ feature:f-typing-carried-over-a-compacted-log):
+       * the server's log begins after this store's last confirmed op, so what
+       * others changed in between is in the snapshot alone. The typing is
+       * carried over that too, read as text, or said as a conflict where it
+       * cannot be placed for sure.
+       */
+      const gap: TypingGap | undefined =
+        rolledBack.length > 0 && from > cut
+          ? {
+              mine: (node, field) => (before.nodes.find((one) => one.id === node) as Record<string, unknown> | undefined)?.[field],
+              theirs: (node, field) => (this.graph.getNode(node) as Record<string, unknown> | undefined)?.[field],
+              readable: (node, field) => this.graph.getNode(node) !== undefined && !this.isDeferred(node, field),
+              log: state.log,
+              horizon: from,
+              saw: cut - 1,
+            }
+          : undefined;
+      const typed = rolledBack.length > 0 ? TYPING.carried?.(rolledBack, state.log.filter((op) => !confirmed.has(op.id)), pending, gap) : undefined;
       for (const batch of pending) {
         const ops = tails.get(batch) ?? [];
         if (ops.length === 0) continue;
@@ -4107,7 +4132,9 @@ export class Store<S extends AnySchema> {
   }
 
   /** One pending batch, applied again as it was made: its calls (or the ones its typing is carried to), its undo, or its primitives. */
-  private replay(batch: string, ops: readonly Operation[], calls?: readonly MutationCall[], wasIn: ReadonlyMap<string, string> = new Map()): readonly Operation[] {
+  private replay(batch: string, ops: readonly Operation[], calls?: readonly MutationCall[] | Error, wasIn: ReadonlyMap<string, string> = new Map()): readonly Operation[] {
+    // Typing that could not be carried for sure (`TypingConflict`): refused, and said, rather than put back where it stood.
+    if (calls instanceof Error) throw calls;
     const head = ops[0]!;
     const options: ApplyOptions = {
       author: head.author,

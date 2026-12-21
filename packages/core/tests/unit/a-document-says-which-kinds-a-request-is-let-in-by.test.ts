@@ -67,6 +67,48 @@ describe("a document says which kinds a request is let in by", () => {
       expect(codes(changed((doc) => ((doc.policy.sees[2] as { whileCredential: { seenBy: string[] } }).whileCredential.seenBy = ["named-apps"])))).toContain("sight-seen-by-wrong-kind");
     });
 
+    it("warns where a whileCredential is held by a sight that no revocation or time test can end", () => {
+      const findingsOf = (doc: unknown) => compileDocument(doc).findings.filter((finding) => finding.code.endsWith("credential-sight-never-ends"));
+      const ANY = { name: "chat-sees-any-grant", roles: ["chat"], kinds: ["agent-grant"], credential: true };
+      const unsaid = (doc: Doc) => delete (doc.policy.sees[2] as { whileCredential: { seenBy?: string[] } }).whileCredential.seenBy;
+      // Held only by the sight that tests the grant's revocation and its end: nothing to warn of, said or unsaid.
+      expect(findingsOf(DOC)).toEqual([]);
+      expect(findingsOf(changed(unsaid))).toEqual([]);
+      // Unsaid, any sight of the kind holds it, and one with no test never ends.
+      const loose = findingsOf(
+        changed((doc) => {
+          unsaid(doc);
+          (doc.policy.sees as unknown[]).push(ANY);
+        }),
+      );
+      expect(loose).toHaveLength(1);
+      expect(loose[0]).toMatchObject({ severity: "warning", path: "policy.sees.2.whileCredential" });
+      expect(loose[0]!.message).toContain('"chat-sees-any-grant"');
+      expect(loose[0]!.message).toContain("revoked");
+      expect(loose[0]!.fix).toContain("seenBy");
+      // Named in seenBy, the untested sight is warned of too; the tested one beside it is not named.
+      const named = findingsOf(
+        changed((doc) => {
+          (doc.policy.sees as unknown[]).push(ANY);
+          (doc.policy.sees[2] as { whileCredential: { seenBy: string[] } }).whileCredential.seenBy = ["chat-sees-its-live-grant", "chat-sees-any-grant"];
+        }),
+      );
+      expect(named).toHaveLength(1);
+      expect(named[0]!.message).toContain('"chat-sees-any-grant"');
+      expect(named[0]!.message).not.toContain('"chat-sees-its-live-grant"');
+      // The sight that carries it is never what holds it, even of the credential's own kind.
+      expect(findingsOf(changed((doc) => {
+        unsaid(doc);
+        (doc.policy.sees[2] as { kinds: string[] }).kinds = ["app", "agent-grant"];
+      }))).toEqual([]);
+      // A policy in code is held alike.
+      const compiled = compileDocument(DOC);
+      if (!compiled.ok) throw new Error("did not compile");
+      const sees = compiled.app.policy!.sees!.map((sight) => (sight.whileCredential ? { ...sight, whileCredential: { kind: sight.whileCredential.kind } } : sight));
+      const code = { ...compiled.app, policy: { ...compiled.app.policy!, sees: [...sees, { roles: ["chat"], kinds: ["agent-grant"], credential: true as const }] } };
+      expect(checkApp(code as never).findings).toContainEqual(expect.objectContaining({ code: "credential-sight-never-ends", severity: "warning", where: "policy.sees.2.whileCredential" }));
+    });
+
     it("refuses a credential said as anything but true", () => {
       expect(compileDocument(changed((doc) => ((doc.policy.sees[0] as { credential: unknown }).credential = false))).ok).toBe(false);
       expect(compileDocument(changed((doc) => ((doc.policy.sees[1] as { reachedFrom: { credential: unknown } }).reachedFrom.credential = "yes"))).ok).toBe(false);

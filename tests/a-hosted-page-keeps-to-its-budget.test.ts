@@ -271,7 +271,8 @@ describe("a hosted page", () => {
     // 1337 KB with 0.3.10 (2026-12-19): an @ offers the app's members, and a frame view's asks reach the pages' host: the pages face measured 1_368_211 B, 2_196 over 1334 KB, 479 of it up front.
     // 1347 KB with the 0.3.11 batch (2026-12-20): a public app found by search and AI, long text arriving after the first draw where a host turns it on, and security and reliability fixes for what a view asks of a person: the pages face measured 1_378_313 B, 10_101 more than main and 9_226 over 1337 KB, 8_910 of it up front.
     // 1350 KB with the 0.3.12 batch (2026-12-20): a page opening on the copy it kept and fetching only the changes since, and a page coming back sent only the ops it missed: the pages face measured 1_382_294 B, 3_981 more than main and 2_967 over 1347 KB, 3_975 of it up front.
-    for (const [face, one] of Object.entries(measured.beforeDrawn)) expect(holdBytes({ name: `a hosted page before its ${face} face draws`, minified: one.minified, budget: { minified: 1350 * 1024 - 1 } })).toEqual([]);
+    // 1352 KB with the 0.3.13 batch (2026-12-20): typing carried over a compacted log, and a link to a host's record read the same in and out of the seat's window: the pages face measured 1_384_070 B, 1_776 more than main and 1_671 over 1350 KB, 1_776 of it up front.
+    for (const [face, one] of Object.entries(measured.beforeDrawn)) expect(holdBytes({ name: `a hosted page before its ${face} face draws`, minified: one.minified, budget: { minified: 1352 * 1024 - 1 } })).toEqual([]);
   });
 
   it("fetches the inspector's pane, and the seat's tools behind it, when an act is first wanted or the page is idle, not with the scene", () => {

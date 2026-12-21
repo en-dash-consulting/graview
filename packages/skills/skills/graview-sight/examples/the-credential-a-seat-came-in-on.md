@@ -45,7 +45,10 @@ The kind says it is one a request is let in by, and the sights ask of it:
   `sight-credential-not-a-credential` (fix: `set-credential`); a policy in
   code naming a kind the app lacks in `credentials` is
   `credential-kind-unknown`; a role such a sight is for that may make or
-  change a grant is warned, `credential-self-granted`.
+  change a grant is warned, `credential-self-granted`; so is a
+  `whileCredential` held by a sight of the grant that tests none of its
+  fields, `credential-sight-never-ends` — with no `seenBy` any sight of
+  the kind holds it, so name the live one.
 - **Two seats.** Two chats of one person on different grants are cached
   and served apart (`seatKeyOf` says the credential); an op a chat
   writes keeps no credential.

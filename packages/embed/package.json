@@ -1,6 +1,6 @@
 {
   "name": "@graview/embed",
-  "version": "0.3.12",
+  "version": "0.3.13",
   "type": "module",
   "description": "Mount a declared Graview app into any element — the scene, the Graview, or the routed pages — without the Shell, sized and themed within the element.",
   "keywords": [

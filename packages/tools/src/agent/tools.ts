@@ -241,6 +241,16 @@ export interface ToolRuntimeOptions<S extends AnySchema> {
    */
   readonly linked?: LinkedRecords;
   /**
+   * A LINK TO THE HOST'S RECORDS, READ AS THIS SEAT ON A SERVER (Graview HQ
+   * feature:f-host-links-after-0-3-5): where the store holds no page's
+   * window of the host's records, what `find_linked` reads a link to one
+   * through — `hostLinksAsSeat(binding, store, seat)` from
+   * `@graview/core/host`, the host read as the seat and judged by the
+   * declaration's sight, answered as the page answers it. Unsaid there,
+   * every such link reads "no access". A page's own window is read first.
+   */
+  readonly hostLinks?: (seat: Principal) => LinkedRecords;
+  /**
    * WHERE "NOTIFY ME" IS KEPT (Roadmap f-notify-subscriptions): given, the
    * seat lists `subscribe`, `unsubscribe` and `list_subscriptions`, which
    * keep its person's subscriptions here — the same store the menu's sheet
@@ -305,7 +315,7 @@ const linkedAnswer = (record: LinkedRecord, relation: LinkedRelation) => ({
 });
 
 /** `find_linked`: another app's records, found or read through the host, as this seat (FR-171). */
-async function findLinked(seen: Store<AnySchema>, principal: Principal, args: Record<string, unknown>, outer: LinkedRecords | undefined): Promise<ToolResult<AnySchema>> {
+async function findLinked(seen: Store<AnySchema>, principal: Principal, args: Record<string, unknown>, outer: LinkedRecords | undefined, hostLinks?: (seat: Principal) => LinkedRecords): Promise<ToolResult<AnySchema>> {
   const asked = String(args["relation"] ?? "");
   const [kindAsked, nameAsked] = asked.includes(".") ? (asked.split(".", 2) as [string, string]) : [undefined, asked];
   const every = seen.schema.definitions.flatMap((definition) => [...linkedRelations(definition)].map(([name, relation]) => ({ kind: definition.kind, name, relation })));
@@ -317,7 +327,9 @@ async function findLinked(seen: Store<AnySchema>, principal: Principal, args: Re
   const { kind, name, relation } = found[0]!;
   const any = isAnyRecordRelation(relation);
   // A link to a record the app's host keeps is read from what this seat was served of it, and never asked of the reader of other apps (Graview HQ feature:f-host-backed-kinds).
-  const host = isHostRelation(relation) ? hostLinkedRecords(seen as never, undefined) : outer;
+  // On a server, where no page holds the seat's window, the host is read as the seat by the host's own reader (Graview HQ feature:f-host-links-after-0-3-5).
+  const windowHeld = (seen.graph as { readonly heldFromHost?: unknown }).heldFromHost !== undefined;
+  const host = isHostRelation(relation) ? (!windowHeld && hostLinks ? hostLinks(principal) : hostLinkedRecords(seen as never, undefined)) : outer;
   if (!host) return { ok: false, error: `This seat cannot read ${any ? "other apps" : relation.address}: its host reads no other app's records. Nothing was changed.` };
   // Who the seat acts for goes with it: the far app judges an agent as the person it sits with, as this one does.
   const viewer = { kind: principal.kind, ...(principal.id === undefined ? {} : { id: principal.id }), ...(principal.roles ? { roles: principal.roles } : {}), ...(principal.onBehalfOf ? { onBehalfOf: principal.onBehalfOf } : {}), ...(principal.boundBy ? { boundBy: principal.boundBy } : {}), ...(principal.credential !== undefined ? { credential: principal.credential } : {}) };
@@ -1233,7 +1245,7 @@ export function createToolRuntime<S extends AnySchema>(
         }
 
         case "find_linked":
-          return findLinked(seen as unknown as Store<AnySchema>, principal, args, options.linked) as Promise<ToolResult<S>>;
+          return findLinked(seen as unknown as Store<AnySchema>, principal, args, options.linked, options.hostLinks) as Promise<ToolResult<S>>;
 
         case "draft_view":
         case "keep_lens": {
