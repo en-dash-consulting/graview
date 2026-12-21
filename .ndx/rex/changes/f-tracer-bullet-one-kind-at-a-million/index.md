@@ -124,12 +124,12 @@ Built as planned, with these differences found on the way:
 | D6 row | target | measured | |
 |---|---|---|---|
 | open reads nothing whole | head and formats | 7 rows, 0.5 ms | met |
-| act service p95 (main thread) | ≤ 5 ms | 2.4 ms (process CPU p95, collector threads included, 7.6 ms) | met |
+| act service p95 (main thread) | ≤ 5 ms | 2.4 ms (process CPU p95, collector threads included, 7.2 ms) | met |
 | act latency p95, alone | ≤ 20 ms | 2.4 ms (not under D6's stated load) | met |
-| list page p95, first or next, every seat | ≤ 100 ms | 60.5 ms (staff, "C and E"); 2.4 ms (admin, K) | met |
+| list page p95, first or next, every seat | ≤ 100 ms | 60.5 ms (staff, "C and E"); 3.7 ms (admin, K) | met |
 | a read holds the thread ≤ 10 ms | ≤ 10 ms | 60.5 ms | **miss** |
-| heap after a collection | ≤ 64 MB | 31.5 MB | met |
-| match an act at 100 windows (0.4.2's row) | ≤ 1 ms | 0.58 ms | met |
+| heap after a collection | ≤ 64 MB | 31.7 MB | met |
+| match an act at 100 windows (0.4.2's row) | ≤ 1 ms | 1.31 ms (0.11 to 1.61 across seven runs: a difference of two p95s over fifty acts) | **miss, borderline** |
 
 The miss: a staff page reads the whole E stream of the seat's record (about
 10,800 rows at a million tasks) to put it in rank order and to count what
@@ -145,6 +145,11 @@ each red before its fix, and a second review of counts alone found one
 more, fixed the same way. One difference remains, on the safe side: a field
 a seat wrote itself is judged like any other, since the port does not keep
 who wrote each field.
+
+What a count leaves out costs writes: an act writes 6 rows, not 4, and
+building the million-task file took 1,958 s, not 593 s (29.8 million rows
+written, not 27.2 million), since every string a required field holds is a
+key. The next slice keeps only what can name a record.
 
 ## Next slice
 

@@ -249,7 +249,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   private readonly cache = new Map<string, { readonly record: KeptRecord | null; readonly bytes: number }>();
   private cachedBytes = 0;
   private optional?: (kind: string, field: string) => boolean;
-  /** The kind each id asked of was when taken out, or null for an id never taken out: read once until a commit. */
+  /** The kind each id asked of was when taken out, or null for an id never taken out: read once, and again only after a commit takes it out or adds it back. */
   private readonly gone = new Map<string, string | null>();
   private readonly windows = new Map<string, PortWindow>();
   private readonly listeners = new Set<(update: WindowUpdate) => void>();
@@ -920,10 +920,11 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
 
   private afterCommit(pending: Pending): void {
     const keys = pending.keys();
-    this.gone.clear();
     for (const key of keys) {
       const tuple = decodeKey(key);
       if (tuple[0] === "records") this.forget(tuple[1] as string);
+      // An id taken out, or added again: what it was is read afresh.
+      else if (tuple[0] === "meta" && tuple[1] === "gone") this.gone.delete(tuple[2] as string);
     }
     this.match(keys);
   }
