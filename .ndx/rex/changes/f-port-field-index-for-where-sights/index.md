@@ -43,3 +43,44 @@ source: "Graview HQ feature:f-port-field-index-for-where-sights"
    intersection no count holds (D3), and it is read under the budget.
 4. **Then**, if green and measured: drop the ids recorded as colliding
    once no record holds them.
+
+# The plan as built
+
+As planned for 1 to 3, with what the cold review found:
+
+- A count that falls back to judging each record hears every kind's change,
+  as the kind's own lead does, so a window is never left holding a record a
+  fresh read would not serve.
+- A text whose compatibility form is long is not kept, so an F key stays a
+  few kilobytes.
+- A window whose count alone a commit moves (a value's count, a kind's) is
+  counted again without reading its page, once for every window of the same
+  seat and kind; each value's range ends where the page did.
+
+D6 at 1,000,000 tasks (1,515,152 records, node:sqlite, darwin arm64;
+`docs/tracer-bullet.json`):
+
+| Row | Target | Name keys and link order | This slice |
+|---|---|---|---|
+| open | head and formats | 8 rows, 1.0 ms | 9 rows, 1.0 ms |
+| act service p95 | 5 ms | 2.3 ms | 2.7 ms |
+| act latency p95, alone | 20 ms | 2.3 ms | 2.7 ms |
+| list page p95, worst seat | 100 ms | 3.6 ms (admin) | 3.5 ms (admin) |
+| the `where` seat (reader), first and next p95 | 100 ms | (no sight of tasks) | 2.6 and 2.8 ms, 104 rows, F |
+| the `where` seat's count | exact | | 681,161, exact |
+| 10 ms read slice | 10 ms | 3.6 ms, met | 3.5 ms, met |
+| heap after a collection | 64 MB | 27.4 MB | 28.5 MB |
+| matching an act at 100 windows (0.4.2's row) | 1 ms | 1.01 ms | 1.85 ms, missed |
+| rows written per act, median and p95 | measured | 4 and 4 | 8 and 8 (a task's state is now a `where` field) |
+| building the file | measured | 660 s, 33.5 M rows | 728 s, 36.7 M rows |
+
+Left: dropping the ids recorded as colliding once no record holds them. A
+record taken out still withholds what names it, judged as the kind it was,
+and knowing that no record holds a string the names index does not keep
+needs an index of those strings, which this slice does not keep. Also left:
+rebuilding F alone when the fields a `where` leads with change (the port is
+built again from the log today, D10); `unique` held by F (P2: compare the
+fold, `unique: { exact: true }` to opt out); a `where` with an `empty` or a
+time test, a seat whose sights name two relations or whose two records both
+reach the kind, still counted by reading under the budget; matching an act
+against 100 windows is over 0.4.2's 1 ms.

@@ -554,6 +554,30 @@ describe("the port store leads a `where` sight with F, the field index", () => {
     expect(cut.count).toBeLessThanOrEqual((stores.memory.seenBy(reader).graph.nodesOfKind("task" as never) as unknown[]).length);
   });
 
+  it("keeps a `where` seat's window as a fresh read serves it after another kind's record changes, where some id is one no kept string can name", () => {
+    let published = "";
+    const stores = bent({
+      ops: (log) => {
+        const projects = new Map<string, Record<string, unknown>>();
+        for (const op of log)
+          for (const one of op.primitives as readonly Record<string, any>[]) {
+            if (one["op"] === "add-node" && one["node"].kind === "project") projects.set(one["node"].id, { ...one["node"] });
+            if (one["op"] === "patch-node" && projects.has(one["id"])) Object.assign(projects.get(one["id"])!, one["after"]);
+          }
+        published = [...projects.values()].find((project) => project["published"] === true)!["id"] as string;
+        return [patch(tasksIn(log)[0]!, { title: published, status: "todo" }), adding({ id: "a project", kind: "project", title: "With a space", status: "planned", published: false })];
+      },
+    });
+    const window = stores.port.openWindow(reader, { kind: "task", limit: 500 });
+    const unpublish = patch(published, { published: false });
+    const seq = stores.port.head;
+    const op = { id: `u${seq}`, seq, batch: `batch:u${seq}`, mutation: null, reads: [], at: "2026-06-02T00:00:00.000Z", intent: "unpublish", ...unpublish } as unknown as Operation;
+    stores.port.commitOps([op]);
+    const fresh = stores.port.listPage(reader, { kind: "task", limit: 500 });
+    expect(window.page.count).toEqual(fresh.count);
+    expect(window.page.items.map((node) => node.id)).toEqual(fresh.items.map((node) => node.id));
+  });
+
   it("leads with no index a `where` F does not keep, and says so", () => {
     const stores = bent({ document: (doc) => sightsSay(doc, "reader", "task", { where: { field: "notes", empty: false } }) });
     expect(stores.port.listPage(reader, { kind: "task", limit: 5 }).led).toBe("K, judged");

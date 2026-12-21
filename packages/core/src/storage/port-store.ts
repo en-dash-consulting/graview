@@ -225,7 +225,7 @@ function shapeOf(schema: AnySchema, policy: { readonly sees?: readonly Sight[] }
     said.push([kind, definitionOf(kind)?.people === true, fields.filter((field) => required(kind, field)).map((field) => [field, [...(choices(kind, field) ?? [])].sort()])]);
     for (const field of fields) if (required(kind, field)) for (const choice of choices(kind, field) ?? []) byChoice.set(choice, (byChoice.get(choice) ?? new Set()).add(kind));
   }
-  // The fields F keeps: what a port keeps turns on them, so they are said with the rest (and only where there are any, so a port of an app with none reads as before).
+  // The fields F keeps: what a port keeps turns on them, so they are said with the rest, where there are any.
   const indexed = indexedFields(policy);
   if (indexed.size > 0) said.push(["F", [...indexed]]);
   return {
@@ -344,7 +344,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   holdShape(): void {
     const kept = this.port.get([SHAPE_KEY])[0];
     if (kept === undefined && this.head > 0) throw new RangeError("This port was written by an earlier version of Graview, which kept no record of its declaration. Build the port again from the app's log.");
-    if (kept !== undefined && text(kept) !== this.shape.said) throw new RangeError("This port was written under a declaration whose required fields, choices or people kinds differ from this one's: what it keeps as naming a record turns on them. Build the port again from the app's log.");
+    if (kept !== undefined && text(kept) !== this.shape.said) throw new RangeError("This port was written under a declaration whose required fields, choices, people kinds or fields its `where` sights lead with differ from this one's: what it keeps turns on them. Build the port again from the app's log.");
   }
 
   /** The seq the next op takes: what every answer is as of (D5). */
@@ -1103,6 +1103,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         count = { count: Math.max(0, n - out.unread), exact: out.exact, asOf: this.head };
       }
     }
+    const kept = count !== undefined;
     if (!count) {
       this.seam("count, F");
       let read = 0;
@@ -1112,8 +1113,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       count = { count: n, exact: !all.starved, asOf: this.head };
       for (const stream of this.fieldStreams(lead, kind, undefined)) if (stream.range) ranges.push(stream.range);
     }
-    // A sight with a condition beyond its one `where` may read another kind's records, and so may what a page withholds: every kind's last change reaches it.
-    if (!lead.counted) ranges.push(...this.everyKindChanged());
+    // A sight with a condition beyond its one `where` may read another kind's records, and so may a count that judged what a page withholds: every kind's last change reaches it.
+    if (!lead.counted || !kept) ranges.push(...this.everyKindChanged());
     return { ...done(found, more || (cut && (lastRead ?? afterKey) !== undefined), count, ranges, cut, cut ? (lastRead ?? afterKey) : undefined), counted };
   }
 

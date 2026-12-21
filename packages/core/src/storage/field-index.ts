@@ -15,7 +15,7 @@ import type { IndexedValue } from "./layouts.js";
  * choice can change in one place.
  */
 
-/** The longest text F keeps as a value. A longer one is not indexed, and a `where` that tests for one is not led by F. */
+/** The longest text F keeps as a value, as written and in its compatibility form, so a key stays a few kilobytes. A longer one is not indexed, and a `where` that tests for one is not led by F. */
 export const MOST_INDEXED_TEXT = 512;
 
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
@@ -30,7 +30,8 @@ const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[
  * - **A number** by value; **a boolean** as one byte (false, then true);
  *   **null** as itself.
  * - **Nothing else**: a list, an object, a text longer than
- *   `MOST_INDEXED_TEXT` or one no UTF-8 can hold. None of them equals a value
+ *   `MOST_INDEXED_TEXT` (or whose compatibility form is twice that) or one no
+ *   UTF-8 can hold. None of them equals a value
  *   a `where` can be led by, so a record that holds one is in no entry a
  *   led read needs.
  */
@@ -38,7 +39,7 @@ export function indexedPart(value: unknown): IndexedValue | undefined {
   if (value === null) return null;
   if (typeof value === "boolean") return value;
   if (typeof value === "number") return Number.isFinite(value) ? value : undefined;
-  if (typeof value === "string") return value.length <= MOST_INDEXED_TEXT && !LONE_SURROGATE.test(value) ? { folded: value } : undefined;
+  if (typeof value === "string") return value.length <= MOST_INDEXED_TEXT && !LONE_SURROGATE.test(value) && value.normalize("NFKD").length <= 2 * MOST_INDEXED_TEXT ? { folded: value } : undefined;
   return undefined;
 }
 
