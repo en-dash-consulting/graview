@@ -1,7 +1,7 @@
 {
   "budget": "a hosted page",
-  "minified": 9158,
-  "gzipped": 2754,
+  "minified": 9200,
+  "gzipped": 2785,
   "changeset": "a-change-elsewhere-redraws-a-large-apps-page-only-where-it-reaches.md",
-  "note": "Raised for 0.3.14: a fold and a checkpoint cost what they touch, a change elsewhere redraws a large app's page only where it reaches, the Graverse says what its lines join and draws at once, and the bar's search keeps what was typed. Measured at 882_528 / 307_070 B against 873_370 / 304_317 B."
+  "note": "Raised for 0.3.14: a fold and a checkpoint cost what they touch, a change elsewhere redraws a large app's page only where it reaches, the Graverse says what its lines join and draws at once, and the bar's search keeps what was typed. Measured at 882_570 / 307_081 B against 873_370 / 304_317 B, 9200 / 2765 B over, raised 9200 / 2785 for the few bytes a build and gzip move between runs."
 }

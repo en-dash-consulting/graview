@@ -1,5 +1,5 @@
 {
   "budget": "Cloud's worker",
-  "bytes": 28489,
-  "note": "Raised for 0.3.14: a fold and a checkpoint cost what they touch, a change elsewhere redraws a large app's page only where it reaches, the Graverse says what its lines join and draws at once, and the bar's search keeps what was typed. Measured at 3_551_787 B against 3_523_298 B."
+  "bytes": 28549,
+  "note": "Raised for 0.3.14: a fold and a checkpoint cost what they touch, a change elsewhere redraws a large app's page only where it reaches, the Graverse says what its lines join and draws at once, and the bar's search keeps what was typed. Measured at 3_551_815 B against 3_523_298 B, 28517 over, raised 28549 for the few bytes a build moves between runs."
 }

@@ -1,6 +1,6 @@
 {
   "budget": "the pages face alone",
-  "minified": 9324,
-  "gzipped": 3007,
-  "note": "Raised for 0.3.14: a fold and a checkpoint cost what they touch, a change elsewhere redraws a large app's page only where it reaches, the Graverse says what its lines join and draws at once, and the bar's search keeps what was typed. Measured at 1_008_808 / 367_868 B against 999_484 / 364_911 B. 2957 B gzipped over, raised 3007 for the few bytes gzip moves between runs."
+  "minified": 9366,
+  "gzipped": 3031,
+  "note": "Raised for 0.3.14: a fold and a checkpoint cost what they touch, a change elsewhere redraws a large app's page only where it reaches, the Graverse says what its lines join and draws at once, and the bar's search keeps what was typed. Measured at 1_008_850 / 367_892 B against 999_484 / 364_911 B, 9366 / 2981 B over, raised 9366 / 3031 for the few bytes a build and gzip move between runs."
 }

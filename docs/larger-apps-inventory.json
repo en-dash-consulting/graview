@@ -15,7 +15,7 @@
   "oracleTest": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts",
   "counts": {
     "design": 87,
-    "census": 409,
+    "census": 408,
     "heldByTheOracle": 8
   },
   "rows": [
@@ -3059,21 +3059,7 @@
       "function": "Store.folded",
       "package": "core",
       "reads": {
-        ".snapshot()": 2,
-        "log.all()": 1
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/core/src/store.ts#Store.headStillFolds",
-      "file": "packages/core/src/store.ts",
-      "function": "Store.headStillFolds",
-      "package": "core",
-      "reads": {
-        "log.all()": 1
+        ".snapshot()": 2
       },
       "design": null,
       "oracle": null,

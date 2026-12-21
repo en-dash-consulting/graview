@@ -1,6 +1,6 @@
 {
   "budget": "embed without the studio",
   "minified": 0,
-  "gzipped": 2100,
-  "note": "Raised for 0.3.14: a fold and a checkpoint cost what they touch, a change elsewhere redraws a large app's page only where it reaches, the Graverse says what its lines join and draws at once, and the bar's search keeps what was typed. Measured at 609_203 / 214_167 B against 734_178 / 212_117 B. 2050 B gzipped over, raised 2100 for the few bytes gzip moves between runs."
+  "gzipped": 2098,
+  "note": "Raised for 0.3.14: a fold and a checkpoint cost what they touch, a change elsewhere redraws a large app's page only where it reaches, the Graverse says what its lines join and draws at once, and the bar's search keeps what was typed. Measured at 609_245 / 214_165 B against 734_178 / 212_117 B, 0 / 2048 B over, raised 0 / 2098 for the few bytes a build and gzip move between runs."
 }
