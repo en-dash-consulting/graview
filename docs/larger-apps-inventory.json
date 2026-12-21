@@ -14,9 +14,9 @@
   },
   "oracleTest": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts",
   "counts": {
-    "design": 87,
+    "design": 88,
     "census": 405,
-    "heldByTheOracle": 8
+    "heldByTheOracle": 9
   },
   "rows": [
     {
@@ -400,6 +400,18 @@
       "answer": "c",
       "risk": "S",
       "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › describePlace",
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.sighted-count",
+      "file": "packages/core/src/count-seen.ts",
+      "function": "readSeen",
+      "reads": "N for a kind seen whole, E from the seat's record for a via sight, else K judged per record under a budget",
+      "surface": "hub facts, page counts, the districts' counts",
+      "answer": "b, c",
+      "risk": "S",
+      "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › countSeen",
       "source": "design",
       "status": "open"
     },
@@ -1392,6 +1404,19 @@
       "status": "open"
     },
     {
+      "id": "census:packages/core/src/count-seen.ts#ofKind",
+      "file": "packages/core/src/count-seen.ts",
+      "function": "ofKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
       "id": "census:packages/core/src/document/compile.ts#nodesOfKind",
       "file": "packages/core/src/document/compile.ts",
       "function": "nodesOfKind",
@@ -1514,7 +1539,7 @@
       "function": "describePlace",
       "package": "core",
       "reads": {
-        "nodesOfKind(": 5
+        "nodesOfKind(": 4
       },
       "design": "core.describe-place",
       "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › describePlace",
@@ -3866,7 +3891,6 @@
       "function": "factsOf",
       "package": "hub",
       "reads": {
-        "nodesOfKind(": 1,
         "log.all()": 1
       },
       "design": "hub.facts",
@@ -4037,7 +4061,6 @@
       "function": "kindMap",
       "package": "pages",
       "reads": {
-        "nodesOfKind(": 1,
         "allEdges(": 1
       },
       "design": null,
@@ -4197,19 +4220,6 @@
       "package": "pages",
       "reads": {
         "log.all()": 2
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/pages/src/router.tsx#SeeAll",
-      "file": "packages/pages/src/router.tsx",
-      "function": "SeeAll",
-      "package": "pages",
-      "reads": {
-        "nodesOfKind(": 1
       },
       "design": null,
       "oracle": null,
