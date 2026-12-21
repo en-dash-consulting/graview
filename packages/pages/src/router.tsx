@@ -1,4 +1,4 @@
-import { holdsBack, numberAsRead, pluralLabel, whenFilled, type AnySchema, type Principal, type Store } from "@graview/core";
+import { holdsBack, numberAsRead, pluralLabel, whenFilled, type AnySchema, type Principal, type SiteDeclaration, type Store } from "@graview/core";
 import { askerOfReader, readsSharedTalk, talkSeenOf } from "./asker-of-reader.js";
 import { BrowserRouter, HashRouter, Link, MemoryRouter, Navigate, Route, Routes } from "react-router";
 import { HOME_SLUG, listSeenBy, openingOf, OVERVIEW_PATH, OVERVIEW_SLUG, roleSeatKey, sayIn, viewsSeenBy } from "@graview/core";
@@ -19,6 +19,7 @@ import { DefaultHomePage, DefaultListPage, DefaultMapPage, DefaultPlacePage, Def
 import { pathOfPlace, placesOf } from "./page-places.js";
 import { JobPage } from "./page-jobs.js";
 import { createPageRegistry, kindOfSlug, type PageRegistry } from "./registry.js";
+import { siteFaceOf, visitorContext, visitorRegistry } from "./site-face.js";
 import { useHref, useLocation, useNavigate, useNavigationType, useParams } from "react-router";
 // The page over the Scene's own city is fetched only on the one face (`onTheOneFace`), after the page's first draw: a face that is the routed face alone draws none of it.
 import { OneFaceComing, OneFaceContext, useOneFace, useOneFaceComing, type OneFace } from "./one-place-control.js";
@@ -187,6 +188,16 @@ export interface PagesAppProps<S extends AnySchema> {
    * a provider's above the pages, else every field is written whole.
    */
   readonly typing?: (node: string, field: string) => Promise<FieldTyping>;
+  /**
+   * A SITE (Graview HQ feature:f-site-starter-and-site-mode): visitors are
+   * drawn the design alone — no bar, Find, way back or trail, the city,
+   * quick ask, seat and studio left out — and members the app as it always
+   * was. Read from the declaration's `pages.site` unless handed here;
+   * `false` draws everybody the app's face whatever it declares. The theme's
+   * stylesheet is the host's to leave off a visitor's page:
+   * `siteFaceFor(app.pages, principal).themed` says whether.
+   */
+  readonly site?: SiteDeclaration | false;
 }
 
 /** What a bar drawn outside the router holds of it: where the face is, and the way to move it. */
@@ -870,6 +881,7 @@ export function PagesAppWithoutAi<S extends AnySchema>({
   firstLook,
   hrefOf,
   typing: typingProp,
+  site,
 }: PagesAppProps<S>) {
   /*
    * THE SEAT THE READER TOOK, where the app offers seats and no provider
@@ -880,7 +892,18 @@ export function PagesAppWithoutAi<S extends AnySchema>({
    * another principal.
    */
   const [taken, setTaken] = useState<{ readonly from: PageContext<S>["principal"]; readonly seat: NonNullable<PageContext<S>["principal"]> } | undefined>(undefined);
-  const given = taken !== undefined && taken.from === handed.principal ? { ...handed, principal: taken.seat } : handed;
+  const sat = taken !== undefined && taken.from === handed.principal ? { ...handed, principal: taken.seat } : handed;
+  /* A site's visitor is drawn the design alone (`site-face.tsx`): the registry goes without the face's own controls, and the context without what is a member's. */
+  const siteFace = siteFaceOf(sat, site);
+  const given = useMemo(() => (siteFace.visitor ? visitorContext(sat) : sat), [sat, siteFace.visitor]);
+  const markHref = siteFace.mark?.href;
+  const visitorRoutes = useMemo(
+    () => (siteFace.visitor ? visitorRegistry(registry, sat.store.schema, siteFace) : undefined),
+    // By what the face draws, not the object: a host handing the same site anew keeps the same shell.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [siteFace.visitor, markHref, registry, sat.store.schema],
+  );
+  registry = visitorRoutes ?? registry;
   /*
    * WHAT THE SEAT MAY SEE. Every page reads `context.store`; under a policy
    * that says who sees what (`sees`), that store holds only what this seat

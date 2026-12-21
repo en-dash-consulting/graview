@@ -1,0 +1,83 @@
+import { siteFaceFor, type AnySchema, type SiteDeclaration, type SiteFace } from "@graview/core";
+import type { ReactNode } from "react";
+import type { PageContext } from "./page-context.js";
+import { createPageRegistry, type PageRegistry, type ShellComponent } from "./registry.js";
+import type { FaceControl } from "./face-placed.js";
+
+/**
+ * A SITE'S VISITOR, DRAWN THE DESIGN ALONE (Graview HQ
+ * feature:f-site-starter-and-site-mode).
+ *
+ * An app whose pages declare `site` (or whose host hands `PagesApp` one)
+ * draws a visitor no bar, no Find, no way back and no trail: the registry
+ * the routes read goes without all four, the app's own shell (or a plain
+ * `main` where it has none) owning the window. The city under the pages,
+ * the quick ask, the agent's seat and the studio are a member's, and are
+ * not handed to a visitor's face. The theme's stylesheet is the host's to
+ * leave off (`siteFaceFor(…).themed`); the face draws none of its own.
+ * A member is drawn the app as it always was.
+ */
+export function siteFaceOf<S extends AnySchema>(context: PageContext<S>, site: SiteDeclaration | false | undefined): SiteFace {
+  if (site === false) return siteFaceFor(undefined, context.principal);
+  return siteFaceFor(context.app?.pages ?? context.views?.arrangement?.(), context.principal, site);
+}
+
+/** A visitor's context: what is a member's taken out. */
+export function visitorContext<S extends AnySchema>(context: PageContext<S>): PageContext<S> {
+  const { seat: _seat, studio: _studio, ...rest } = context;
+  return { ...rest, sceneUnderPages: false, quickAsk: false };
+}
+
+/** The window a visitor's page owns where the app has no shell of its own: the one landmark, and the mark where the site asks for one. */
+function bareShell<S extends AnySchema>(Own: ShellComponent<S> | undefined, mark: SiteFace["mark"]): ShellComponent<S> {
+  return function SiteShell({ context, children }: { readonly context: PageContext<S>; readonly children: ReactNode }) {
+    return (
+      <>
+        {Own ? (
+          <Own context={context}>{children}</Own>
+        ) : (
+          <main data-graview-site="visitor" style={{ display: "block", minHeight: "100vh" }}>
+            {children}
+          </main>
+        )}
+        {mark ? <SiteMark href={mark.href} name={context.brand?.name} /> : null}
+      </>
+    );
+  };
+}
+
+/**
+ * THE ONE SMALL MARK at a visitor's corner, where the site asks for it: a
+ * link to the members' desk, small and quiet, standing over the design
+ * rather than in its flow.
+ */
+function SiteMark({ href, name }: { readonly href: string; readonly name: string | undefined }) {
+  return (
+    <a
+      href={href}
+      data-graview-site-mark=""
+      aria-label={name ? `Sign in to ${name}` : "Sign in"}
+      style={{ position: "fixed", right: 12, bottom: 12, zIndex: 20, padding: "6px 10px", borderRadius: 999, font: "600 12px/1.2 system-ui, sans-serif", color: "#1b1b1b", background: "rgba(255,255,255,.86)", boxShadow: "0 1px 4px rgba(0,0,0,.18)", textDecoration: "none" }}
+    >
+      Sign in
+    </a>
+  );
+}
+
+/**
+ * The registry a visitor's routes read: the app's own, going without the
+ * bar, Find, the way back and the trail, its shell (or a bare one) owning
+ * the window.
+ */
+export function visitorRegistry<S extends AnySchema, P>(registry: PageRegistry<S, P> | undefined, schema: S, face: SiteFace): PageRegistry<S, P> {
+  const base = registry ?? createPageRegistry<S, P>(schema);
+  const Own = base.lookupSurface("shell") as unknown as ShellComponent<S> | undefined;
+  const Shell = bareShell(Own, face.mark);
+  const without: ReadonlySet<FaceControl> = new Set<FaceControl>([...base.without(), ...face.without]);
+  return {
+    ...base,
+    lookupSurface: (surface) => (surface === "shell" ? (Shell as unknown as P) : base.lookupSurface(surface)),
+    without: () => without,
+  };
+}
+
