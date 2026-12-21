@@ -424,6 +424,14 @@ export default defineConfig({
          * under "@graview/<name>" installed, or "packages/<name>" linked.
          */
         manualChunks(id: string) {
+          /*
+           * Vite's helper for a lazy import, in the chunk every other one
+           * already imports and which imports none of them: left to rollup,
+           * it lands in the UI half, the headless half imports it from
+           * there, the two halves import each other, and the built page
+           * stops at its first line ("Cannot access … before initialization").
+           */
+          if (id.includes("vite/preload-helper")) return "vendor";
           const parts = id.split("/");
           const owner = Math.max(parts.lastIndexOf("@graview"), parts.lastIndexOf("packages"));
           const name = owner === -1 ? undefined : parts[owner + 1];
@@ -509,6 +517,14 @@ export default defineConfig({
          * under "@graview/<name>" installed, or "packages/<name>" linked.
          */
         manualChunks(id: string) {
+          /*
+           * Vite's helper for a lazy import, in the chunk every other one
+           * already imports and which imports none of them: left to rollup,
+           * it lands in the UI half, the headless half imports it from
+           * there, the two halves import each other, and the built page
+           * stops at its first line ("Cannot access … before initialization").
+           */
+          if (id.includes("vite/preload-helper")) return "vendor";
           const parts = id.split("/");
           const owner = Math.max(parts.lastIndexOf("@graview"), parts.lastIndexOf("packages"));
           const name = owner === -1 ? undefined : parts[owner + 1];

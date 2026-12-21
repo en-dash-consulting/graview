@@ -39,7 +39,7 @@ export function isEmptyDiff(diff: GraphDiff<never>): boolean {
   );
 }
 
-function changedFields(before: GraphNodeBase, after: GraphNodeBase): string[] {
+export function changedFields(before: GraphNodeBase, after: GraphNodeBase): string[] {
   const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
   const fields: string[] = [];
   for (const key of keys) {

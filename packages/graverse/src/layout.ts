@@ -326,3 +326,42 @@ export function recordPlaces(app: AppAddress, cloud: AppCloud, kinds: readonly P
     return add(kind.at, vec(normal() * kind.spread, normal() * kind.spread * 0.35, normal() * kind.spread));
   });
 }
+
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+const lerpAt = (a: Vec3, b: Vec3, t: number): Vec3 => vec(lerp(a.x, b.x, t), lerp(a.y, b.y, t), lerp(a.z, b.z, t));
+
+/**
+ * ONE LAYOUT BECOMING ANOTHER (Graview HQ feature:f-graverse-legible): what
+ * stands in both slides from where it stood to where it goes, `t` of the
+ * way, so a universe drawn from a first answer (or from what this browser
+ * kept) moves into the place the whole answer gives it, the same lights
+ * throughout. What is only in `to` stands at its place from the first.
+ */
+export function between(from: UniverseLayout, to: UniverseLayout, t: number): UniverseLayout {
+  if (t >= 1) return to;
+  const apps = new Map(from.apps.map((one) => [one.address, one]));
+  const spaces = new Map(from.spaces.map((one) => [one.space, one]));
+  return {
+    spaces: to.spaces.map((one) => {
+      const was = spaces.get(one.space);
+      return was ? { ...one, at: lerpAt(was.at, one.at, t), radius: lerp(was.radius, one.radius, t), brightness: lerp(was.brightness, one.brightness, t) } : one;
+    }),
+    apps: to.apps.map((one) => {
+      const was = apps.get(one.address);
+      return was ? { ...one, at: lerpAt(was.at, one.at, t), radius: lerp(was.radius, one.radius, t), brightness: lerp(was.brightness, one.brightness, t) } : one;
+    }),
+    center: lerpAt(from.center, to.center, t),
+    extent: lerp(from.extent, to.extent, t),
+  };
+}
+
+/** Whether two layouts put everything in the same place: one answer that moved nothing is not drawn again. */
+export function samePlaces(a: UniverseLayout, b: UniverseLayout): boolean {
+  if (a.apps.length !== b.apps.length || a.spaces.length !== b.spaces.length) return false;
+  const near = (p: Vec3, q: Vec3) => Math.abs(p.x - q.x) + Math.abs(p.z - q.z) < 0.01;
+  const apps = new Map(a.apps.map((one) => [one.address, one]));
+  return b.apps.every((one) => {
+    const was = apps.get(one.address);
+    return !!was && near(was.at, one.at) && Math.abs(was.radius - one.radius) < 0.01 && Math.abs(was.brightness - one.brightness) < 0.01;
+  });
+}

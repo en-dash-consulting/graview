@@ -1,0 +1,6 @@
+{
+  "budget": "the guest host, before a worker is drawn",
+  "minified": 68,
+  "gzipped": 14,
+  "note": "Raised for 0.3.14: a fold and a checkpoint cost what they touch, a change elsewhere redraws a large app's page only where it reaches, the Graverse says what its lines join and draws at once, and the bar's search keeps what was typed. Measured at 91_747 / 39_104 B against 91_679 / 39_090 B."
+}

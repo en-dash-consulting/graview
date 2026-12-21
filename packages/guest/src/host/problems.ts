@@ -70,6 +70,8 @@ export const VIEW_PROBLEM_CODES = [
   "host-part-not-loaded",
   /** The view drew more than `maxNodes` at once: what fits stays drawn, the rest is left out, and a notice says so until it fits again. */
   "view-too-large",
+  /** A frame asked for a WebGL context and this browser gave none (as a browser that pictures a page has none): where its manifest names a `poster`, that still is drawn in its place. */
+  "webgl-not-drawn",
 ] as const;
 
 /** One of `VIEW_PROBLEM_CODES`. */

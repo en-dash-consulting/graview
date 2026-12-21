@@ -2,13 +2,19 @@ schema: "rex/v2"
 items:
   "912c0301-a39e-43e7-bac2-d8d84b5623ea":
     status: "completed"
-    completedAt: "2026-12-12T17:50:00Z"
-    resolutionDetail: "Shipped in 0.2.41 by #903 and #906 (the framework half; the Cloud half stays with Cloud), through batch #898."
     startedAt: "2026-12-11T08:07:00.000Z"
-    lastModified: "2026-12-12T17:50:00Z"
+    completedAt: "2026-12-21T10:22:00Z"
+    resolutionDetail: "The first round shipped in 0.2.41 by #903 and #906 (the framework half; the Cloud half stays with Cloud), through batch #898; the second round shipped in 0.3.14 by #1043, through batch #1048."
+    lastModified: "2026-12-21T10:22:00Z"
   "476ecd04-f4e4-4dc6-915e-97912227105d":
     status: "completed"
     completedAt: "2026-12-12T17:50:00Z"
     resolutionDetail: "Shipped in 0.2.41 by #903 and #906 (the framework half; the Cloud half stays with Cloud), through batch #898."
     startedAt: "2026-12-11T14:00:00.000Z"
     lastModified: "2026-12-12T17:50:00Z"
+  "9ccc4c48-7616-49c7-9d57-591060c0052c":
+    status: "completed"
+    startedAt: "2026-12-21T05:00:00.000Z"
+    completedAt: "2026-12-21T10:22:00Z"
+    resolutionDetail: "#1043, released in 0.3.14 (#1048)"
+    lastModified: "2026-12-21T10:22:00Z"

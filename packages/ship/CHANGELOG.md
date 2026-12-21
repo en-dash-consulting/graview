@@ -1,5 +1,38 @@
 # @graview/ship
 
+## 0.3.15
+
+### Patch Changes
+
+- 3c74ab0: An app's limits are data the framework declares and a host tiers by plan. How much an app may hold, how much one change may carry and how far a read pages were constants scattered through core and ship, and a host's caps lived in its own code. They are one shape now, `AppLimits` on the new entry `@graview/core/limits` — `records`, `graphBytes`, `tailOps`, `tailBytes`, `perOp: { primitives, bytes }`, `seatWindow`, `historyPage`, `copyReach`, `fieldsPage`, `pastCut` — with the framework's `DEFAULT_LIMITS` (20,000 records, 64 MB of records and links, a log of 50,000 ops and 32 MB past its checkpoint, 10,000 primitives and 4 MB an op, a host window of 500, 50 changes a page of history, 300 ops a kept copy is weighed across, 200 records an ask for long text, 200 records past a seat's cut read again at once). A host hands its tier, any part of the shape, as `StoreOptions.limits`, `holdToLimits(store, tier)`, or `limits` on `liveProtocol`, `createStoreHandler` and `serveStore`; what it names stands over the default and the rest keep theirs (`limitsOf`). A store held to limits refuses whole a change over them with a `LimitError { code, limit, at }` — one op over `perOp`, or a write that would take the app past `records` or `graphBytes` — said in a sentence that names the limit ("This app may hold 20,000 records, and this change would make it 20,001. Nothing was changed."), the graph and the log as they stood and nobody told; a write that takes records out is never refused for `records` or `graphBytes`. Acts, undo, a preview, a host's own ops (`append`, an import) and `applyPrimitives` are held alike, before a host's `admit` is asked; ops received from another store (`receive`) were judged where they were made and are not held again. Over the wire it is refused `limit`, 413 over HTTP. A host kind's window, what is read again past a seat's cut, the copy a page keeps and an ask for long text are paged by the tier (`limitsHeldBy`): `HOST_WINDOW_MOST`, `HOST_PAST_CUT_MOST`, `COPY_REACH` and `FIELDS_MOST` keep their names and their values as the defaults. A list of a kind its host keeps says how many its window holds ("Showing the first 40.") where it said the default whatever the tier (`HostWindowState.shown`). `historyPage` is declared for a host's history read; nothing in the framework pages by it yet. `limitsUsage(store)` measures what the app holds against its limits (records, the bytes its records and links take as written, the log past its checkpoint), measured whole once and then moved by each change that lands, and `describeApp(app, { usage })` says it under "Its limits"; `graview describe <entry> --seed <snapshot.json>` says it for a seed. A page carries none of it: the store keeps only hooks the entry fills when it is loaded, and a store handed `limits` without it loaded says to load it.
+  
+  Compatibility: nothing is refused that was kept before unless a host gives limits; a store given none refuses nothing for its size. New: the `@graview/core/limits` entry (`AppLimits`, `AppLimitsTier`, `DEFAULT_LIMITS`, `limitsOf`, `holdToLimits`, `limitsHeldBy`, `isHeldToLimits`, `limitsUsage`, `LimitError`, `LimitCode`, `LimitsUsage`, `jsonBytes`, `bytesWords`, `usageWords`), which a host that hands a store `limits` imports; `StoreOptions.limits`; `limits` on `liveProtocol`, `createStoreHandler` and `serveStore`; `DescribeOptions.usage`; `HostWindowState.shown`; `refusalOf` reads a `LimitError` as `limit`. Ops, stored formats, wire messages, the document format, the compiled format, check finding codes and tool names and schemas are unchanged. What Graview Cloud changes: nothing until it gives `limits`; then its record cap can move from its own `admit` into one tier per plan, and `limitsUsage` says its log past the checkpoint against `tailOps` and `tailBytes`, which are said and never refused.
+- Updated dependencies [97d7658]
+- Updated dependencies [e3d4848]
+- Updated dependencies [9fda420]
+- Updated dependencies [72f3842]
+- Updated dependencies [3c74ab0]
+  - @graview/core@0.3.15
+
+## 0.3.14
+
+### Patch Changes
+
+- 8a2952e: Folds and checkpoints cost what they touch, not the whole graph. A list of primitives used to take a snapshot of the whole graph before and after it, for the way back and for the diff, so folding an op over 20,000 records took about 500 µs where over 200 it took about 10, and every fold, `store.verify()`, a reader's past and every live act paid it. Now the graph keeps what the list wrote: a refused list puts back exactly those records and links, with their order, each kind's count, the archived and the seats, and the diff is worked out from the same, saying what it said before — but for a link taken out by its own id where the primitive named other ends, which is now said with the ends it had. A link put back in place by a rollback is listed at each of its records where it stood, too.
+  
+  `store.checkpoint()` folds the tail once. It verified the store by folding from the last epoch, then folded again to the checkpoint's seq, and once more for each published seq behind it; now one fold from the horizon stops at each of those seqs and runs on to the head, where it is compared with the graph held, undos put back as the store put them back, and the log is folded again by `verify()` where the two part or a write an older declaration accepted, held as written, was folded, so such a store is still refused in its words. A store compacted at a checkpoint it made, with nothing written since, does not fold past the seqs it is asked for the next time, so a host compacting in steps folds each op once. On 20,000 records and 11,000 ops a checkpoint went from about 11 s to under half a second. `OperationLog.foldThrough(schema, stops, { to })` is the one fold, and `checkpointAt` is it with one stop. What a checkpoint holds is unchanged.
+  
+  `opened.compact()` says which records it changed: `Compaction.changed` names those the new checkpoint holds otherwise than the one before it (`upserted`, made, written, linked or unlinked between the two horizons) and those it no longer holds (`removed`), so a host that keeps a checkpoint as a row a record rewrites only those rows.
+  
+  Compatibility: additive. `Compaction` gains `changed`, and `OperationLog` gains `foldThrough`; a checkpoint and a verify say what they said before, and a diff does but for the link above. Nothing a host holds breaks.
+- a491d35: A seat's window of a kind its host keeps, cut at the most, is read again within a bound. Each read of the window asks the host for at most `HOST_PAST_CUT_MOST` (200) of the records the seat's served records link past the cut, those never read first, then those a change linked again, then those older than `HOST_PAST_CUT_FRESH_MS` (five minutes); the rest are judged again, as the seat and by the declaration's sight, from what that socket last read for that seat, and never for another. A reader of an app that publishes has the links a publish brings read at the publish, so one past the cut reads by its name at once rather than after the next reread. `@graview/core/host` adds `pastTheCut`, `touchPastTheCut`, `HOST_PAST_CUT_MOST`, `HOST_PAST_CUT_FRESH_MS`, `readHostWindow`'s `kept` option and the `PastTheCut` type.
+  
+  Compatibility: `@graview/core/host` gains exports and an option; nothing a host calls changes shape. A window with more than 200 links past its cut reads the rest over the next rereads, a page saying those not yet read as not read.
+- Updated dependencies [d5f1e29]
+- Updated dependencies [8a2952e]
+- Updated dependencies [a491d35]
+  - @graview/core@0.3.14
+
 ## 0.3.13
 
 ### Patch Changes

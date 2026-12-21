@@ -1,5 +1,8 @@
 schema: "rex/v2"
 items:
   "81b66553-3d78-42d3-a219-48ff459215ca":
-    status: "pending"
-    lastModified: "2026-12-18T23:00:00Z"
+    status: "completed"
+    startedAt: "2026-12-21T07:55:00Z"
+    completedAt: "2026-12-21T14:00:00Z"
+    resolutionDetail: "#1047, released in 0.3.15 (#1051)"
+    lastModified: "2026-12-21T14:00:00Z"

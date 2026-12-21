@@ -9,6 +9,7 @@ import type { GraviewTemplate } from "../document/graview-template.js";
 import { instantiateTemplate } from "../document/instantiate-template.js";
 import { ADDRESS_PART, addressPart, formatAppAddress } from "../app-address.js";
 import { namedStarter, STARTERS_DIR } from "./add-on.js";
+import { siteOfTemplate } from "../scaffold/site.js";
 
 /**
  * `graview create <dir>`: a product on Graview, started.
@@ -189,6 +190,8 @@ export async function create(argv: readonly string[], io: CreateIo = defaultIo):
   }
   /* The views a template comes with: their code is found beside it, `views/<template id>/<name>.js`, or left out and said so. */
   const templateViews = template && templateFlag ? await readTemplateViews(templateFlag, template) : {};
+  // A site (Graview HQ feature:f-site-starter-and-site-mode): its design at /, the desk at its own address.
+  const site = template ? siteOfTemplate(template).site : undefined;
   const viewsLeft = template ? templateViewSources(template).filter((source) => templateViews[source.name] === undefined) : [];
   /* Its views run a shared script that is not beside it: each would fail on what it calls, so nothing is written. */
   if (template?.sharedViewScript && templateViews[SHARED_VIEW_SCRIPT] === undefined) {
@@ -398,7 +401,9 @@ export async function create(argv: readonly string[], io: CreateIo = defaultIo):
     `\n${scaffold.name} is a product on Graview. Its first kind is "${scaffold.kind}".\n\n` +
       `  cd ${dir}\n` +
       (install ? "" : `  ${pm} install\n`) +
-      `  ${run} dev        # the routed face, at http://localhost:${scaffold.port}/\n` +
+      (site
+        ? `  ${run} dev        # the site at http://localhost:${scaffold.port}/, the desk at http://localhost:${scaffold.port}${site.desk}\n`
+        : `  ${run} dev        # the routed face, at http://localhost:${scaffold.port}/\n`) +
       `  ${run} verify     # typecheck, tests, build, graview check\n` +
       (initialized && !committed ? `  git commit -m "${scaffold.name}, on Graview"\n` : "") +
       "\n" +

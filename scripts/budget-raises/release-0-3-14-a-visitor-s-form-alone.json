@@ -1,0 +1,6 @@
+{
+  "budget": "a visitor's form alone",
+  "minified": 7346,
+  "gzipped": 2169,
+  "note": "Raised for 0.3.14: a fold and a checkpoint cost what they touch, a change elsewhere redraws a large app's page only where it reaches, the Graverse says what its lines join and draws at once, and the bar's search keeps what was typed. Measured at 351_802 / 124_388 B against 344_456 / 122_219 B."
+}

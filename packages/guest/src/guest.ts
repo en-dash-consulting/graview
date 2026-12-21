@@ -2,6 +2,7 @@ import { openGuest, type Guest } from "./channel.js";
 import { MOST_SLIDES, type GuestFont, type GuestStep, type HostMessage } from "./protocol.js";
 import type { Unsent } from "./channel.js";
 import { reportRecords } from "./record-report.js";
+import { watchWebgl } from "./webgl-asked.js";
 
 /** The window a guest runs in, as far as the SDK reads it. */
 interface GuestWindow {
@@ -240,8 +241,10 @@ export function connectGuest(options: ConnectGuestOptions = {}): Guest {
       },
     },
   );
+  /* A WebGL context its page asked for and was not given (webgl-asked.ts): said once, so its host can say so and draw its still. */
+  const unwatchWebgl = watchWebgl(at, () => opened.send({ type: "not-drawn", asked: ["webgl"] }));
   const { guest } = opened;
   const close = guest.close;
-  guest.close = () => (reporting?.(), deck.stop(), close());
+  guest.close = () => (reporting?.(), deck.stop(), unwatchWebgl(), close());
   return guest;
 }
