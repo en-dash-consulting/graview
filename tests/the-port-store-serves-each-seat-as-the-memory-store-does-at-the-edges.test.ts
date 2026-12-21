@@ -442,4 +442,31 @@ describe("the port store keeps only what can name a record, and reads a seat's l
     if (!compiled.ok) throw new Error("does not compile");
     expect(() => openPortStore({ port, app: compiled.app as GraviewApp<AnySchema> })).toThrow(/another declaration|differ/);
   });
+  it("tells a window led by a seat's own record of that record's coming, whatever its kind", () => {
+    const stores = bent({
+      document: (doc) => {
+        const sees = (doc as { policy: { sees: Record<string, unknown>[] } }).policy.sees;
+        const kept = sees.filter((sight) => !((sight["kinds"] as string[]).includes("tag") && (sight["roles"] as string[]).includes("staff")));
+        sees.splice(0, sees.length, ...kept, { roles: ["staff"], kinds: ["tag"], own: true });
+      },
+    });
+    const seat = { kind: "human", id: "g_self", roles: ["staff"] } as Principal;
+    const window = stores.port.openWindow(seat, { kind: "tag", limit: 10 });
+    expect(window.page.items).toEqual([]);
+    stores.port.commitOps([{ id: "self", seq: stores.port.head, batch: "batch:self", author: SYSTEM, intent: "add", mutation: null, primitives: [{ op: "add-node", node: { id: "g_self", kind: "tag", name: "self" } }], reads: [], writes: ["g_self"], at: "2026-06-02T00:00:00.000Z" } as unknown as Operation]);
+    const fresh = stores.port.listPage(seat, { kind: "tag", limit: 10 });
+    expect(fresh.items.map((node) => node.id)).toEqual(["g_self"]);
+    expect(window.page.items.map((node) => node.id)).toEqual(["g_self"]);
+    expect(window.page.count).toEqual(fresh.count);
+  });
+
+  it("opens a port under a declaration that changed only where nothing kept turns on it", () => {
+    const port = memoryPort();
+    bent({ port });
+    const doc = largeAppDocument();
+    (doc.kinds.task.fields as Record<string, unknown>)["extra"] = { type: "string" };
+    const compiled = compileDocument(doc);
+    if (!compiled.ok) throw new Error("does not compile");
+    expect(() => openPortStore({ port, app: compiled.app as GraviewApp<AnySchema> })).not.toThrow();
+  });
 });

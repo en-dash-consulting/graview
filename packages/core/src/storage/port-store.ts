@@ -113,6 +113,8 @@ export interface PortWindow {
   /** The key ranges it was read from, and the keys of the records it draws (D7). */
   ranges: readonly KeyRange[];
   drawn: ReadonlySet<string>;
+  /** The seat's own records, where its sight is led by them: a commit that writes one reads the page again, whatever it was or becomes. */
+  selves: readonly string[];
 }
 
 export interface PortStoreOptions<S extends AnySchema = AnySchema> {
@@ -208,7 +210,7 @@ function shapeOf(schema: AnySchema, required: (kind: string, field: string) => b
   const said: unknown[] = [];
   for (const kind of [...(schema.kinds as readonly string[])].sort()) {
     const fields = Object.keys(definitionOf(kind)?.fields?.shape ?? {}).sort();
-    said.push([kind, definitionOf(kind)?.people === true, fields.map((field) => [field, required(kind, field), [...(choices(kind, field) ?? [])].sort()])]);
+    said.push([kind, definitionOf(kind)?.people === true, fields.filter((field) => required(kind, field)).map((field) => [field, [...(choices(kind, field) ?? [])].sort()])]);
     for (const field of fields) if (required(kind, field)) for (const choice of choices(kind, field) ?? []) byChoice.set(choice, (byChoice.get(choice) ?? new Set()).add(kind));
   }
   return {
@@ -325,7 +327,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   /** Refuses a port written under another declaration than this one, as the kept indexes read it (`SHAPE_KEY`). */
   holdShape(): void {
     const kept = this.port.get([SHAPE_KEY])[0];
-    if (kept !== undefined && text(kept) !== this.shape.said) throw new RangeError("This port was written under a declaration whose required fields, choices or people kinds differ from this one's: what it keeps as naming a record turns on them. Build the port again from the app's log.");
+    if (kept === undefined ? this.head > 0 : text(kept) !== this.shape.said) throw new RangeError("This port was written under a declaration whose required fields, choices or people kinds differ from this one's: what it keeps as naming a record turns on them. Build the port again from the app's log.");
   }
 
   /** The seq the next op takes: what every answer is as of (D5). */
@@ -633,21 +635,6 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     return { ids, unread, exact: unread === 0, trusted: true, ranges };
   }
 
-  /**
-   * What a window led by the seat's own records hears of them: a record's
-   * own key is matched as a drawn record, never as a range, so the last
-   * change of each kind they are (and of the people kinds, for one not
-   * there yet), which setting one aside, bringing it back or adding it writes.
-   */
-  private selfChanged(me: readonly string[]): KeyRange[] {
-    const kinds = new Set((this.options.app.schema.kinds as readonly string[]).filter((kind) => this.shape.people(kind)));
-    for (const id of me) {
-      const record = this.recordOf(id);
-      if (record) kinds.add(record.node.kind);
-    }
-    return [...kinds].map((kind) => exactly(layout.N.changed(kind)));
-  }
-
   /** Every kind's last change: what a count that judged records hears, since a sight or a named record may turn on any kind. */
   private everyKindChanged(): KeyRange[] {
     return (this.options.app.schema.kinds as readonly string[]).map((one) => exactly(layout.N.changed(one)));
@@ -861,7 +848,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const limit = Math.max(0, Math.floor(ask.limit));
     const ranges: KeyRange[] = [];
     // Who the seat is: its account's and its person's records, and its binding, which a window reads again when they change.
-    ranges.push(seatRange(actingAs(seatedIn(this.judging as never, seat)).id ?? ""), ...this.selfChanged(lead.me));
+    ranges.push(seatRange(actingAs(seatedIn(this.judging as never, seat)).id ?? ""));
     const after = afterKey ? (decodeKey(afterKey) as [string, string, string, string]) : undefined;
     const streams = this.ownStreams(lead, kind, mine, after);
     let spent = 0;
@@ -1018,7 +1005,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     let cut = false;
     const streams: KeyRange[] = [];
     // Who the seat is: its account's and its person's records, and its binding, which a window reads again when they change.
-    ranges.push(seatRange(actingAs(seatedIn(this.judging as never, seat)).id ?? ""), ...this.selfChanged(lead.me));
+    ranges.push(seatRange(actingAs(seatedIn(this.judging as never, seat)).id ?? ""));
     // A link reaches the seat only through its record as it stands: one set aside, or not there, joins it to nothing (the memory store's `out` and `in` pass it over).
     const live = lead.me.filter((me) => {
       const record = this.recordOf(me);
@@ -1315,9 +1302,15 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   openWindow(seat: Principal, ask: SeatPageAsk): PortWindow {
     const { page, ranges } = this.read(seat, ask);
     const id = `w${++this.windowsOpened}`;
-    const window: PortWindow = { id, seat, ask, page, ranges, drawn: new Set(page.items.map((node) => node.id)) };
+    const window: PortWindow = { id, seat, ask, page, ranges, drawn: new Set(page.items.map((node) => node.id)), selves: this.selvesOf(seat, ask.kind) };
     this.windows.set(id, window);
     return window;
+  }
+
+  /** The records a seat's read of a kind is led by, where it is led by its own (`C and E`). */
+  private selvesOf(seat: Principal, kind: string): readonly string[] {
+    const lead = this.leadFor(seat, kind);
+    return lead.by === "C and E" ? lead.me : [];
   }
 
   closeWindow(id: string): void {
@@ -1341,12 +1334,13 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     }
     for (const window of this.windows.values()) {
       const before = window.page;
-      if (rest.some((key) => window.ranges.some((range) => within(key, range)))) {
+      if (window.selves.some((id) => records.has(id)) || rest.some((key) => window.ranges.some((range) => within(key, range)))) {
         // What it holds may have moved: read the page again.
         const { page, ranges } = this.read(window.seat, window.ask);
         window.page = page;
         window.ranges = ranges;
         window.drawn = new Set(page.items.map((node) => node.id));
+        window.selves = this.selvesOf(window.seat, window.ask.kind);
         const update = delta(window.id, before.items, page, (id) => records.has(id));
         for (const listener of this.listeners) listener(update);
         continue;
@@ -1360,6 +1354,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         window.page = page;
         window.ranges = ranges;
         window.drawn = new Set(page.items.map((node) => node.id));
+        window.selves = this.selvesOf(window.seat, window.ask.kind);
         const update = delta(window.id, before.items, page, (id) => records.has(id));
         for (const listener of this.listeners) listener(update);
         continue;
