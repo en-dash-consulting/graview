@@ -1,0 +1,377 @@
+import { argumentWords, lowerFirst } from "@graview/core/words";
+import { type AnySchema, type Author, type FieldConflict, type FieldRevision, FieldRevisions, InvalidArguments, type MutationCall, type Operation, type Presence, type Principal, type SeatLens, type Store, TYPE_TEXT, UnknownMutationError, type WireRefusal, hidesFrom, isUnset, namedAuthors, namesUnseen, redact, refusalOf, seatLens, seenBy, sha256Hex, toldTouches } from "@graview/core";
+import { type ServedHeld, heldServedTo } from "@graview/core/seat";
+import { ownServedTo } from "@graview/core/field-sight";
+import { type ServedStops, servedStops } from "@graview/core/tidying";
+import { type Cursor, cursorAt } from "../cursor.js";
+import { type BatchClaim, authoredBy, isClientBatch, mintTag } from "./batches.js";
+import { leftOutOf } from "./sockets.js";
+import { whoFor } from "./presence.js";
+
+/*
+ * WINDOWS AND SIGHT: the wire over a store — what each seat is served of
+ * its graph and log, the fields its sight keeps, and a refusal in the words
+ * a page shows. Moved whole from `../live-protocol.ts`, which exports again
+ * what it exported.
+ */
+
+/**
+ * THE STORE AS EACH SEAT SEES IT, on the wire — shared by the HTTP routes
+ * and the socket, so the two can never disagree. Internal: everything in
+ * it is derived from the store, and kept only to save reading the log
+ * again; a field's revisions are caught up from the log as it grew, so a
+ * wake that made this again reads the same revisions the sleeper had.
+ */
+export interface Wire<S extends AnySchema> {
+  readonly store: Store<S>;
+  lastSeq(): number;
+  /** Kept from a seat: what its sight does not reach (FR-02), and the kinds of a module that is off (FR-12). */
+  sighted(principal: Principal): boolean;
+  /** Ops as the seat may see them, withheld in place (FR-16). */
+  shown(principal: Principal, ops: readonly Operation[]): Operation[];
+  /**
+   * Where the seat is served through (`servedSeq`): the head, or — a reader
+   * of an app that publishes (Roadmap f-publishing-lifecycle) — what was
+   * published. The last seq it is served is one before.
+   */
+  servedSeq(principal: Principal): number;
+  /** The ops after `seq` the seat is served, as it sees them: through its served seq. */
+  since(principal: Principal, seq: number): Operation[];
+  /**
+   * Whether a client that has every op through `seq` must take the whole
+   * state instead of the ops after it: when the ops between it and the
+   * horizon were compacted away (FR-23), or when it holds ops past where
+   * the seat is now served (a publish taken back).
+   */
+  behind(principal: Principal, seq: number): boolean;
+  /** `{ servedThrough }` for a seat of an app that publishes, as a cursor (the position after the last op it is served); nothing otherwise. */
+  servedOf(principal: Principal, stops?: boolean): { servedThrough?: Cursor; stops?: ServedStops["stops"]; stoppedKinds?: ServedStops["kinds"]; toldTouches: boolean; own?: readonly string[]; heldRoles?: readonly ServedHeld[] };
+  /** The records served that are the seat's own, where its page cannot read its links to them (`ownServedTo`), and the roles it holds in them, where its page cannot read the memberships (`heldServedTo`); nothing where nothing is said. */
+  ownOf(principal: Principal): { own?: readonly string[]; heldRoles?: readonly ServedHeld[] };
+  /** The store as the seat sees it. */
+  seenFor(principal: Principal): Store<S>;
+  /** The store's log as the seat sees it: every op in place, withheld ones under an opaque batch. */
+  seenLog(principal: Principal): Operation[];
+  whoFor(principal: Principal, who: readonly Presence[]): Presence[];
+  /** The fields a call would write that moved since the caller's base: a stale write (FR-05). Judged as the call would be, by its seat and channel (FR-56). */
+  conflictsOf(author: Principal, calls: readonly MutationCall[], base: unknown, via?: string): FieldConflict[];
+  /**
+   * SENT TWICE, ANSWERED ONCE: what the batch a call or an undo names is,
+   * for the seat that names it. A client that never heard the answer sends
+   * again under the same batch — down the socket or over HTTP — and is
+   * answered with what it made the first time (FR-49): only ever its own
+   * ops. A batch that holds somebody else's, or one a client may not name
+   * (`isClientBatch`), is refused `invalid`.
+   */
+  claim(batch: unknown, seat: Principal): BatchClaim;
+  /** `{ horizon }` when the log was compacted (FR-23); nothing otherwise. */
+  horizonOf(): { horizon?: number };
+  enabledModules(): string[];
+}
+
+/**
+ * THE KEY A STORE'S WITHHELD BATCHES ARE MINTED UNDER, when the host gives
+ * none: drawn once per store held, so every route and socket over one
+ * store says the same opaque batch for one batch.
+ */
+export const WITHHELD_KEYS = new WeakMap<object, string>();
+
+/**
+ * EACH STORE'S OPAQUE BATCHES, BY KEY: a keyed hash per batch, made once
+ * for every route and socket over the store rather than once per protocol
+ * made over it — a protocol is made again on every wake.
+ */
+export const OPAQUE_BATCHES = new WeakMap<object, Map<string, Map<string, string>>>();
+
+export function wireOf<S extends AnySchema>(store: Store<S>, withheldKey?: string): Wire<S> {
+  const sighted = (principal: Principal): boolean => hidesFrom(store, principal);
+  /*
+   * A WITHHELD OP SAYS NOBODY'S SESSION. Its batch is the one its author's
+   * client minted — `batch:<that browser's tag>:<n>` — which would tell a
+   * seat that may not see the change which session made it, and link it to
+   * the changes it may see. So it is served under `withheld:<16 hex>`, a
+   * keyed SHA-256 of the batch: the same for every op of one batch, and not
+   * one a seat can work back from, the key never leaving the server. The
+   * seat that made it is served its own.
+   */
+  let key = withheldKey;
+  if (key === undefined) {
+    key = WITHHELD_KEYS.get(store) ?? mintTag() + mintTag();
+    WITHHELD_KEYS.set(store, key);
+  }
+  let byKey = OPAQUE_BATCHES.get(store);
+  if (!byKey) OPAQUE_BATCHES.set(store, (byKey = new Map()));
+  let opaque = byKey.get(key);
+  if (!opaque) byKey.set(key, (opaque = new Map()));
+  const opaqueBatch = (batch: string): string => {
+    let said = opaque.get(batch);
+    if (said === undefined) {
+      said = `withheld:${sha256Hex(`${key}\u0000${batch}`).slice(0, 16)}`;
+      opaque.set(batch, said);
+    }
+    return said;
+  };
+  const unattributed = (principal: Principal, served: readonly Operation[], authorOf: (op: Operation, at: number) => Author | undefined): Operation[] =>
+    served.map((op, at) => {
+      if (!op.withheld) return op;
+      const author = authorOf(op, at);
+      return author && authoredBy(author, principal) ? op : { ...op, batch: opaqueBatch(op.batch) };
+    });
+  /*
+   * Withheld in place (FR-16), no id the seat may not see in any of them (FR-55), and no session it may not see —
+   * and an author bound to a person said as that record, never as the account (Roadmap f-invite-binds-existing-person).
+   */
+  const shown = (principal: Principal, ops: readonly Operation[]): Operation[] => {
+    if (!sighted(principal)) return [...ops];
+    const lens = seatLens(store, principal);
+    return [...namedAuthors(store, lens, unattributed(principal, redact(ops, lens), (_op, at) => ops[at]?.author))];
+  };
+  /** Who wrote one op, as this seat is told it: by name, else by id as it is served, else "Someone". */
+  const writerOf = (lens: SeatLens | undefined, wrote: Operation | undefined): string => {
+    const seen = wrote && lens ? namedAuthors(store, lens, redact([wrote], lens))[0] : wrote;
+    return seen?.author.name ?? seen?.author.id ?? "Someone";
+  };
+  /*
+   * EVERY FIELD'S REVISION (FR-05): the seq of the op that last wrote it,
+   * read off the log once and caught up from wherever the log has grown
+   * to since — no subscription, so nothing here goes stale while a host
+   * sleeps, and a host that made this again reads the same revisions.
+   */
+  /*
+   * WHO EACH CLIENT TAG IS: the author of the first op landed under it,
+   * read off the log once and caught up as it grows — derived, so a host
+   * that wakes reads the same owners the sleeper had.
+   */
+  /*
+   * Both read on first asking, not when the protocol is made: a host makes
+   * it again on every wake, and most wakes are a message that names no
+   * batch and carries no base.
+   */
+  const owners = new Map<string, Author>();
+  const own = (ops: readonly Operation[]): void => {
+    for (const op of ops) {
+      if (!isClientBatch(op.batch)) continue;
+      const tag = op.batch.split(":")[1]!;
+      if (!owners.has(tag)) owners.set(tag, op.author);
+    }
+  };
+  let owned = store.log.horizon;
+  const tagOwner = (tag: string): Author | undefined => {
+    if (store.log.length > owned) {
+      own(store.log.opsFrom(owned));
+      owned = store.log.length;
+    }
+    return owners.get(tag);
+  };
+  let revisions: FieldRevisions | undefined;
+  let noted = 0;
+  const current = (): FieldRevisions => {
+    if (!revisions) {
+      revisions = FieldRevisions.of(store.log.all());
+      noted = store.log.length;
+    } else if (store.log.length > noted) {
+      revisions.note(store.log.opsFrom(noted));
+      noted = store.log.length;
+    }
+    return revisions;
+  };
+  /*
+   * A KEYSTROKE TYPED AGAINST TEXT BEHIND THE HORIZON (Roadmap f-collab-text,
+   * phase 3): the log no longer holds what was typed between the text its
+   * sender read and now, so it cannot be carried over it. A conflict, not a
+   * refusal: the person keeps theirs, or puts the text they had over it
+   * whole. A compaction keeps the horizon behind every open socket
+   * (`floor`), so only a client that was away meets this.
+   */
+  const typedBehind = (author: Principal, calls: readonly MutationCall[]): FieldConflict[] => {
+    const floor = store.log.horizon - 1;
+    const out: FieldConflict[] = [];
+    for (const call of calls) {
+      if (call?.name !== TYPE_TEXT || !call.args) continue;
+      const { node, field, rev } = call.args as { node?: unknown; field?: unknown; rev?: unknown };
+      if (typeof node !== "string" || typeof field !== "string" || typeof rev !== "number" || rev >= floor) continue;
+      const lens = sighted(author) ? seatLens(store, author) : undefined;
+      if (lens && (!lens.shows(node) || keptField(lens, node, field))) continue;
+      const at = current().of(node, field);
+      const wrote = at >= store.log.horizon ? store.log.opsFrom(at)[0] : undefined;
+      out.push({
+        node,
+        field,
+        theirs: ((lens ? seenBy(store, author) : store).graph.getNode(node) as Record<string, unknown> | undefined)?.[field],
+        yours: undefined,
+        by: writerOf(lens, wrote),
+        rev: at,
+        saw: rev,
+      });
+    }
+    return out;
+  };
+  /** The records served that are this seat's own, where its page cannot read its links to them (`ownServedTo`): only when asked, and never where nothing is said. */
+  const ownOf = (principal: Principal, asked = true): { own?: readonly string[]; heldRoles?: readonly ServedHeld[] } => {
+    const own = asked ? ownServedTo(store as never, principal) : undefined;
+    // And the roles the seat holds in the records it is served, where its page cannot read the memberships (Graview HQ feature:f-held-in-everywhere-it-is-judged).
+    const heldRoles = asked ? heldServedTo(store as never, principal) : undefined;
+    return { ...(own !== undefined ? { own } : {}), ...(heldRoles !== undefined ? { heldRoles } : {}) };
+  };
+  // Where a seat is served through: the head in a live app, without judging its sight; what was published, for a reader of one that publishes.
+  const servedTo = (principal: Principal): number => (store.publishing?.mode === "on-publish" ? seenBy(store, principal).servedSeq : store.log.length);
+  return {
+    store,
+    lastSeq: () => store.log.length - 1,
+    sighted,
+    shown,
+    servedSeq: servedTo,
+    since: (principal, seq) => {
+      const served = servedTo(principal);
+      return shown(principal, store.log.opsFrom(Math.max(0, Math.floor(seq) + 1)).filter((op) => op.seq < served));
+    },
+    behind: (principal, seq) => Number.isFinite(seq) && (Math.floor(seq) + 1 < store.log.horizon || (Math.floor(seq) >= servedTo(principal) && servedTo(principal) < store.log.length)),
+    ownOf: (principal) => ownOf(principal),
+    servedOf: (principal, stops = true) => {
+      // What this seat may be told of the stops standing, which the log it is sent may not hold (`servedStops`).
+      const stopped = stops ? servedStops(store, principal) : undefined;
+      return {
+        ...(store.publishing?.mode === "on-publish" ? { servedThrough: cursorAt(servedTo(principal) - 1) } : {}),
+        ...(stopped?.stops.length ? { stops: stopped.stops } : {}),
+        ...(stopped?.kinds.length ? { stoppedKinds: stopped.kinds } : {}),
+        // Whether this seat is told when each record was made and touched (`toldTouches`): its page answers by this, not by its own reading of the policy.
+        toldTouches: toldTouches(store as never, principal),
+        // Whether something the seat alone would see was left out (`Principal.boundBy`): yes, or nothing said.
+        ...leftOutOf(store, principal),
+        // Which records served are the seat's own, where its page cannot read its links to them (`ownServedTo`): worked out with what is new, as the stops are.
+        ...ownOf(principal, stops),
+      };
+    },
+    seenFor: (principal) => seenBy(store, principal),
+    seenLog(principal) {
+      const log = seenBy(store, principal).log.all();
+      if (!sighted(principal)) return [...log];
+      // The seat's log holds every op in its place: who made one is the store's op at the same place.
+      const all = store.log.all();
+      return unattributed(principal, log, (op, at) => (all[at]?.id === op.id ? all[at]!.author : all.find((one) => one.id === op.id)?.author));
+    },
+    whoFor: (principal, who) => whoFor(store, principal, who),
+    claim(batch, seat) {
+      if (batch === undefined || batch === null || batch === "") return {};
+      if (!isClientBatch(batch)) {
+        const said = typeof batch === "string" ? `“${batch.length > 40 ? `${batch.slice(0, 37)}…` : batch}”` : "a batch that is not a string";
+        return {
+          refusal: {
+            reason: "invalid",
+            sentence: `A client names its batch batch:<tag>:<n> or undo:<tag>:<n>, as a Store mints it; ${said} is not one. Send the change without a batch, or under one this client minted.`,
+          },
+        };
+      }
+      /*
+       * A TAG IS THE FIRST SEAT'S. A client's tag is in every op it lands,
+       * so a batch it has not sent yet — `batch:<tag>:<n+1>` — could be
+       * named first by anybody who saw one. The store's own minting tag is
+       * nobody's to name: what the host lands later would join it.
+       */
+      const tag = batch.split(":")[1]!;
+      if (tag === store.batchTag) {
+        return { refusal: { reason: "invalid", sentence: "That batch is under the server's own tag: send the change under a batch this client minted." } };
+      }
+      const owner = tagOwner(tag);
+      if (owner && !authoredBy(owner, seat)) {
+        return { refusal: { reason: "invalid", sentence: "That batch is under somebody else's tag: send the change under a batch this client minted." } };
+      }
+      const ops = store.log.all().filter((op) => op.batch === batch);
+      if (ops.some((op) => !authoredBy(op.author, seat))) {
+        return { refusal: { reason: "invalid", sentence: "That batch is somebody else's: send the change under a batch this client minted." } };
+      }
+      return ops.length > 0 ? { answered: ops } : {};
+    },
+    horizonOf: () => (store.log.horizon > 0 ? { horizon: store.log.horizon } : {}),
+    enabledModules: () => [...store.modules.enabled].sort(),
+    conflictsOf(author, calls, base, via) {
+      const behind = typedBehind(author, calls);
+      if (behind.length > 0) return behind;
+      if (!Array.isArray(base) || base.length === 0) return [];
+      const lens = sighted(author) ? seatLens(store, author) : undefined;
+      /*
+       * A record the seat is not served is not there to have moved: the call itself is refused for naming it.
+       * A field typed together is never stale: a whole write over it is merged with what was typed since (`ApplyOptions.base`).
+       */
+      const claimed = (base as FieldRevision[]).filter(
+        (entry) =>
+          entry &&
+          typeof entry.node === "string" &&
+          typeof entry.field === "string" &&
+          typeof entry.rev === "number" &&
+          !store.collaborative(entry.node, entry.field) &&
+          (!lens || (lens.shows(entry.node) && !keptField(lens, entry.node, entry.field))),
+      );
+      const revs = current();
+      const stale = revs.stale(claimed);
+      if (stale.length === 0) return [];
+      /*
+       * A conflict is a choice — keep theirs, or put yours over it — and only
+       * a call that could still land offers one. A call the policy refuses,
+       * one naming a record that is not there for this seat (a hidden record
+       * and an absent one alike, FR-55), or one that no longer runs on the
+       * graph as it is (somebody finished it first), is refused for that, in
+       * its own sentence. The preview is judged as the apply would be, by the
+       * seat and the channel (FR-56), so it refuses exactly those.
+       */
+      const yours = new Map<string, unknown>();
+      try {
+        for (const primitive of store.previewAll(calls, { author, ...(via !== undefined ? { via } : {}) }).primitives) {
+          if (primitive.op === "patch-node") for (const [field, value] of Object.entries(primitive.after)) yours.set(`${primitive.id}\u0000${field}`, isUnset(value) ? undefined : value);
+        }
+      } catch {
+        return [];
+      }
+      return stale.map((entry) => {
+        const rev = revs.of(entry.node, entry.field);
+        const wrote = rev >= store.log.horizon ? store.log.opsFrom(rev)[0] : undefined;
+        // Theirs as the seat's view serves the record: a field naming what it may not see is cleared there too (FR-55).
+        const theirs = ((lens ? seenBy(store, author) : store).graph.getNode(entry.node) as Record<string, unknown> | undefined)?.[entry.field];
+        const mine = yours.get(`${entry.node}\u0000${entry.field}`);
+        return {
+          node: entry.node,
+          field: entry.field,
+          theirs,
+          yours: lens && namesUnseen(mine, lens.sees) ? undefined : mine,
+          by: writerOf(lens, wrote),
+          rev,
+          saw: entry.rev,
+        };
+      });
+    },
+  };
+}
+
+/**
+ * A STORE'S REFUSAL, SAID TO A PERSON (FR-46). The store's own sentences
+ * were written for a developer: `Invalid arguments for mutation "add"
+ * label: Too small…`, and an unknown act listed every act the app has.
+ * Arguments are said field by field in the words the form asked in, and
+ * an unknown act by the name the call gave; anything else is the
+ * refusal's own sentence, the policy's among them.
+ */
+export function wireRefusalOf(store: Store<AnySchema>, error: unknown): WireRefusal {
+  const refusal = refusalOf(error);
+  if (error instanceof UnknownMutationError) return { ...refusal, sentence: `This app has no act called “${error.mutation}”.` };
+  if (error instanceof InvalidArguments) {
+    const mutation = store.allMutations().find((one) => one.name === error.mutation);
+    const said = error.issues.map((issue) => {
+      const message = lowerFirst(issue.message);
+      return issue.path.length > 0 ? `${argumentWords(store.schema, mutation, String(issue.path[0])).label} — ${message}` : message;
+    });
+    return { ...refusal, sentence: `“${mutation?.title ?? error.mutation}” was not made: ${said.join("; ")}.` };
+  }
+  return refusal;
+}
+
+/** Whether a field of a record is one the seat's sight keeps from it (Roadmap f-field-sight): when it was last written is not the seat's to learn either. */
+export function keptField(lens: SeatLens, id: string, field: string): boolean {
+  const kind = lens.kindOf(id);
+  return kind !== undefined && lens.kept?.({ id, kind })?.(field) === true;
+}
+
+/** `{ mark }`, the seat's own mark on the ids it mints (`Store.seatMarkOf`); nothing for a seat that is nobody. */
+export function markOf(store: { seatMarkOf(seat: Principal): string | undefined }, seat: Principal): { mark?: string } {
+  const mark = store.seatMarkOf(seat);
+  return mark === undefined ? {} : { mark };
+}

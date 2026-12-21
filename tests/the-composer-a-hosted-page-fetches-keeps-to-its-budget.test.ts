@@ -29,6 +29,8 @@ describe("the composer a hosted page fetches", () => {
   it("carries no zod and no second copy of core: the page's own store, schema and compile are what it uses", () => {
     expect(composer.door.modules.filter((module) => module.startsWith("zod/"))).toEqual([]);
     for (const shared of ["core/src/store.ts", "core/src/schema/schema.ts", "core/src/graph/graph.ts"]) expect(composer.door.modules).not.toContain(shared);
+    // Nor any of the store's own modules (`core/src/store/`), which come with the store.
+    expect(composer.door.modules.filter((module) => module.startsWith("core/src/store/"))).toEqual([]);
   });
 
   it("costs at most 330 KB minified and 113 KB gzipped behind its door", () => {

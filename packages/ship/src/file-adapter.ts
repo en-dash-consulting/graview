@@ -1,6 +1,6 @@
-import { closeSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, writeFileSync, appendFileSync, existsSync } from "node:fs";
+import { closeSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync, appendFileSync, existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { assertHead, bareOp, type Epoch, type LogArchive, type Operation, type PersistenceAdapter } from "@graview/core";
+import { assertHead, bareOp, TouchedRows, type Epoch, type LogArchive, type Operation, type PersistenceAdapter, type TouchedChange } from "@graview/core";
 import type { GraphSnapshot } from "./snapshot.js";
 import type { StoredMeta } from "./meta.js";
 
@@ -12,6 +12,9 @@ import type { StoredMeta } from "./meta.js";
  * `epochs.json` (the base graphs the log folds from, FR-27), and, once the
  * log has been compacted behind an undo horizon (FR-23), `archive/` with
  * the ops and epochs from before it, as `log.jsonl` and `epochs.json` again.
+ * A change since the snapshot was last written whole is a line of
+ * `touched.jsonl` (the records and links it wrote and took out), folded
+ * onto `snapshot.json` as it is read, and into it once the lines outgrow it.
  *
  * Deliberately boring. The core's sqlite adapter exists for scale; this one
  * exists so "where is my data" has an answer anyone can open.
@@ -98,6 +101,42 @@ export function createFileAdapter(root: string): FileAdapter {
   // Rewritten in op format 2: a line format 1 wrote goes without the inverse its primitives say (`bareOp`).
   const jsonl = (ops: readonly Operation[]) => ops.map((op) => `${JSON.stringify(bareOp(op))}\n`).join("");
   const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
+  /** The changes since the snapshot was written whole, one a line (`saveTouched`). */
+  const TOUCHED = "touched.jsonl";
+  /** The lines being folded into a snapshot, while it is written. */
+  const FOLDING = "touched.folding.jsonl";
+  const touchedLines = (scope: string): TouchedChange[] => {
+    const path = place(scope, TOUCHED);
+    return existsSync(path)
+      ? readFileSync(path, "utf8")
+          .split("\n")
+          .filter((line) => line.trim().length > 0)
+          .map((line) => JSON.parse(line) as TouchedChange)
+      : [];
+  };
+  /*
+   * THE WHOLE GRAPH WRITTEN, AND THE LINES IT HOLDS LET GO, so that a crash
+   * at any step leaves the graph that was saved before or the one being
+   * saved, never the lines folded twice: the snapshot is written beside
+   * the old one, the lines moved aside, the snapshot moved into place,
+   * the lines removed. `settle` finishes or forgets what a crash left.
+   */
+  const writeWhole = (scope: string, snapshot: GraphSnapshot): void => {
+    const path = place(scope, "snapshot.json");
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(`${path}.tmp`, `${JSON.stringify(snapshot, null, 2)}\n`);
+    if (existsSync(place(scope, TOUCHED))) renameSync(place(scope, TOUCHED), place(scope, FOLDING));
+    renameSync(`${path}.tmp`, path);
+    rmSync(place(scope, FOLDING), { force: true });
+  };
+  const settle = (scope: string): void => {
+    const path = place(scope, "snapshot.json");
+    if (existsSync(place(scope, FOLDING))) {
+      // The lines were moved aside: the snapshot beside the old one holds them, and goes into place if it has not yet.
+      if (existsSync(`${path}.tmp`)) renameSync(`${path}.tmp`, path);
+      rmSync(place(scope, FOLDING), { force: true });
+    } else rmSync(`${path}.tmp`, { force: true });
+  };
   /** The seq the log begins at: its checkpoint's, once compacted (FR-23). */
   const horizonOf = (scope: string): number =>
     [...(read<Epoch[]>(place(scope, "epochs.json")) ?? [])].reverse().find((epoch) => epoch.horizon)?.seq ?? 0;
@@ -110,10 +149,36 @@ export function createFileAdapter(root: string): FileAdapter {
     name: "file",
     root,
     async load(scope) {
-      return read<GraphSnapshot>(place(scope, "snapshot.json"));
+      settle(scope);
+      const stored = read<GraphSnapshot>(place(scope, "snapshot.json"));
+      const changes = touchedLines(scope);
+      if (changes.length === 0) return stored;
+      const rows = new TouchedRows(stored);
+      for (const change of changes) rows.fold(change);
+      return rows.saved() as GraphSnapshot;
     },
     async save(scope, snapshot) {
-      write(place(scope, "snapshot.json"), snapshot);
+      settle(scope);
+      writeWhole(scope, snapshot);
+    },
+    /*
+     * WHAT ONE CHANGE TOUCHED, A LINE (Graview HQ
+     * feature:f-live-write-costs-what-it-touches): appended to
+     * `touched.jsonl` rather than the whole graph written again, and folded
+     * into `snapshot.json` once the lines take more than it does, so a
+     * write costs what it touched and the file stays one a person can open.
+     */
+    async saveTouched(scope, change) {
+      settle(scope);
+      const path = place(scope, TOUCHED);
+      mkdirSync(dirname(path), { recursive: true });
+      appendFileSync(path, `${JSON.stringify(change)}\n`);
+      const snapshot = place(scope, "snapshot.json");
+      if (statSync(path).size > (existsSync(snapshot) ? statSync(snapshot).size : 0)) {
+        const rows = new TouchedRows(read<GraphSnapshot>(snapshot));
+        for (const one of touchedLines(scope)) rows.fold(one);
+        writeWhole(scope, rows.saved() as GraphSnapshot);
+      }
     },
     async delete(scope) {
       rmSync(scopeDirectory(root, scope), { recursive: true, force: true });

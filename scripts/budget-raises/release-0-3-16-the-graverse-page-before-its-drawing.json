@@ -1,0 +1,6 @@
+{
+  "budget": "the Graverse page, before its drawing",
+  "minified": 178,
+  "gzipped": 116,
+  "note": "Raised for 0.3.16: a live write that costs what it touches (kept judgment and graph trials on the write path), a count that says what a seat sees, a view of many told where it was cut, the storage port as code, and the store and the live wire split by concern. Measured at 63_537 / 23_311 B against 63_359 / 23_215 B, 178 / 96 B over, raised 178 / 116 for the few bytes a build and gzip move between runs."
+}

@@ -14,9 +14,11 @@ import { heldShapesOf } from "../../src/document/rules.js";
  * record again. A rule written in the rule language says what it can read:
  * the kind it judges, the relations and kinds its words name, and what the
  * computed values of those kinds read in turn. A write that touches none of
- * them carries the store's judgment past it; one that does, a write the
- * store was not told of, or a rule that cannot say what it reads, has the
- * rules judged again.
+ * them carries the store's judgment past it; one that does has the rules
+ * judged again where it reached (HQ
+ * feature:f-live-write-costs-what-it-touches: each record whose verdict
+ * read what it wrote), and a rule over the whole graph, or one that cannot
+ * say what it reads, is judged again at every change.
  */
 const doc = {
   format: "graview-document",
@@ -124,22 +126,48 @@ describe("a store judges its rules again only for a change they can read", () =>
     store.apply({ name: "rename", args: { id: "a1", to: "Long lists" } });
     store.violations();
     expect(judged.mock.calls.length).toBeGreaterThan(at);
+    // A vote on a request no shipped feature came from reaches no verdict that read it: nothing is judged again.
     at = judged.mock.calls.length;
     store.apply({ name: "vote", args: { id: "r1", to: "p1" } } as never);
     store.violations();
-    expect(judged.mock.calls.length).toBeGreaterThan(at);
+    expect(judged.mock.calls.length).toBe(at);
+    // Once the feature it became is shipped, its demand is read, and a vote on it has that feature judged again.
+    const shipped = opened();
+    shipped.store.apply({ name: "ship", args: { id: "f1" } });
+    expect(shipped.store.violations().map((violation) => `${violation.invariant}:${violation.subjectId}`).sort()).toEqual(["placed:f2", "wanted:f1"]);
+    at = shipped.judged.mock.calls.length;
+    shipped.store.apply({ name: "vote", args: { id: "r1", to: "p1" } } as never);
+    expect(shipped.store.violations().map((violation) => `${violation.invariant}:${violation.subjectId}`).sort()).toEqual(["placed:f2"]);
+    expect(shipped.judged.mock.calls.length).toBeGreaterThan(at);
   });
 
-  it("judges again after a write it was not told of, and after a renewal once a rule that cannot say what it reads is in force", () => {
+  it("judges again a rule that read a computed value another rule had worked out first, when what that value read changes", () => {
+    const twice = opened({ ...doc, rules: { ...doc.rules, counted: { title: "A feature's demand is counted", over: "feature", require: "demand >= 0" }, quiet: { title: "A feature nobody voted for yet", over: "feature", require: "demand < 1" } } });
+    expect(twice.store.violations().map((violation) => `${violation.invariant}:${violation.subjectId}`).sort()).toEqual(["placed:f2"]);
+    twice.store.apply({ name: "vote", args: { id: "r1", to: "p1" } } as never);
+    expect(twice.store.violations().map((violation) => `${violation.invariant}:${violation.subjectId}`).sort()).toEqual(["placed:f2", "quiet:f1"]);
+  });
+
+  it("judges again only the records whose verdict read what a change wrote", () => {
     const { store, judged } = opened();
     store.violations();
     const at = judged.mock.calls.length;
-    // A failed act is put back silently: the graph was written, and nothing was heard.
+    store.apply({ name: "ship", args: { id: "f2" } });
+    store.violations();
+    // Two rules over f2, and nothing of f1's: two judgments, not four.
+    expect(judged.mock.calls.length - at).toBe(2);
+  });
+
+  it("judges nothing again for an act refused and put back, and judges a rule over the whole graph again at every change", () => {
+    const { store, judged } = opened();
+    const before = store.violations();
+    const at = judged.mock.calls.length;
+    // What a refused act wrote is put back, and the store knows each record it was.
     expect(() => store.apply({ name: "renew", args: { id: "no-such-lease", until: "x" } })).toThrow();
-    store.violations();
+    expect(store.violations()).toEqual(before);
     store.apply({ name: "renew", args: { id: "l1", until: "2026-12-11T11:00:00Z" } });
-    store.violations();
-    expect(judged.mock.calls.length).toBeGreaterThan(at);
+    expect(store.violations()).toEqual(before);
+    expect(judged.mock.calls.length).toBe(at);
 
     const facts = opened({ ...doc, rules: { ...doc.rules, some: { title: "There is a feature", over: "graph", require: "count(all('feature')) > 0" } } });
     facts.store.violations();

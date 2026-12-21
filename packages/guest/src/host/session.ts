@@ -14,7 +14,7 @@ const MOVES_THE_PAGE = new Set(["navigate", "full-screen", "deck", "leave"]);
 const linksChunk = () => import("./links.js");
 /** What a frame asks its host to do for it (`onAsk`). */
 const ASKS = new Set(["open", "open-form", "submit-form", "file"]);
-import type { GuestAct, GuestAnswer, GuestDeck, GuestEdge, GuestFileHanded, GuestFormSent, GuestLinked, GuestNotDrawn, GuestOpened, GuestNode, GuestPlace, GuestProps, GuestRefusal, GuestTheme, HostMessage } from "../protocol.js";
+import type { GuestAct, GuestAnswer, GuestDeck, GuestEdge, GuestMorePage, GuestFileHanded, GuestFormSent, GuestLinked, GuestNotDrawn, GuestOpened, GuestNode, GuestPlace, GuestProps, GuestRefusal, GuestTheme, HostMessage } from "../protocol.js";
 import { MOST_SLIDES } from "../protocol.js";
 import { hereRefusal } from "../here.js";
 
@@ -300,6 +300,8 @@ export interface GuestHostOptions<S extends AnySchema> {
   readonly kindsHanded?: Set<string>;
   /** What a worker view keeps for its viewer (`graview.mine`, mine.ts). Without it, a `mine` is dropped unread. */
   readonly mine?: Pick<Mine, "get" | "set">;
+  /** The next page of a view of many that was cut (`graview.more`, more.ts), by the cursor its props handed. Without it, a `more` is answered that this view is handed no more. */
+  readonly more?: (cursor: unknown) => { readonly ok: true; readonly page: GuestMorePage } | { readonly ok: false; readonly sentence: string };
 }
 
 /** What the person said of an act a frame asked for: yes, no, or it could not be asked now and why. */
@@ -765,6 +767,10 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
       ...(options.placesShown ?{ places: options.placesShown().map(({ as, title, kind }) => ({ as, title, kind })) } : {}),
       ...unseenFor(options.reads?.kinds ?? []),
       ...(Object.keys(far.linked).length > 0 ? { linked: far.linked } : {}),
+      /* What its face handed it is what it is told of, uncut, as of the seq it was read at (Graview HQ feature:f-guest-views-know-the-cut). */
+      total: { count: listed?.length ?? 0, exact: true },
+      cut: false,
+      asOf: options.store.servedSeq,
     };
   };
 
@@ -1013,6 +1019,15 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
         else if (data.op === "set") void options.mine.set(data.key, data.value).then(told);
         else if (typeof data.key === "string") void options.mine.get(data.key).then(told);
         else told({ ok: true, value: null });
+        return;
+      }
+      if (data.type === "more" && (typeof data.id === "string" || typeof data.id === "number")) {
+        const id = data.id;
+        const answer = resting ? { ok: false as const, sentence: "The page this view is on has been left, so no more was read." } : (options.more?.(data.cursor) ?? { ok: false as const, sentence: "This view is handed no more than its props." });
+        /* What a page hands is handed: a file or a link on one of its records is the view's to ask for, as on its props'. */
+        if (answer.ok) handed = new Set([...handed, ...answer.page.nodes.map((node) => node.id)]);
+        if (!answer.ok) stats.refused += 1;
+        options.send({ type: "more-answer", id, ...answer });
         return;
       }
       if (data.type === "render" && Array.isArray(data.records) && options.onRender) {

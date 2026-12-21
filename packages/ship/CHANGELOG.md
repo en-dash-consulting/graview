@@ -1,5 +1,21 @@
 # @graview/ship
 
+## 0.3.16
+
+### Patch Changes
+
+- c000c8d: A live write costs what it touches, not the whole app. A preview is the change made on the live graph and put back from its journal, never a copy of the graph (`Graph.begin`, a trial); an act, an undo, a received op or a rebase that is refused is put back the same way. The store keeps each rule's verdict over each record with what it read, and a change has judged again only the verdicts that read what it wrote: its own records, and the records that depend on them up to the fan-out limit (`StoreOptions.fanOut`, 1,000 by default). Past the limit the rest keep what they said until a sweep judges them or a read judges a limit's worth more, and the store says so in words (`Checking`: `store.checking()`, `ApplyResult.checking`, `Preview.checking`; `store.sweep()`). A rule that does not say what it reads, and a rule over the whole graph, is judged whole at every change, as before. What a change did is said row by row (`GraphTrial.touched`, a subscriber's third argument), and an adapter that can save part of the graph (`PersistenceAdapter.saveTouched`: the memory, SQL, sqlite and file adapters) saves only those rows; the file adapter appends them to `touched.jsonl` and folds them into `snapshot.json` once they outgrow it. At 100,000 records an act drops from about 33 ms to about 2 ms, and a preview from about 900 ms to under 1 ms. With the rest of the 0.3.16 batch, the judgment kept on the write path costs a hosted page more up front: one handed a compiled app carries 13.3 KB more up front (822,052 to 835,682 bytes minified, 4.6 KB more gzipped), and one that compiles its document 13.3 KB more too (870,246 to 883,875 bytes minified), which spends the room 0.3.15 left under its budget and 1.3 KB more up front.
+  
+  Compatibility: a store's subscribers are handed a third argument, `touched`, what the change did row by row, absent where the store cannot say. `PersistenceAdapter` has an optional `saveTouched(scope, change)`; `openStore` calls it for every change after the first and saves the whole graph where it cannot say what changed, and after a save that failed. A held store's `flush` (`liveProtocol`, `createStoreHandler`) is handed a second argument, the rows its ops reached (`TouchedChange`, `rowsTouchedBy`). `StoreOptions.fanOut` sets how many dependents a change has judged again before the rest are still being checked; `ApplyResult.checking`, `Preview.checking`, `store.checking()` and `store.sweep(limit?, ids?)` say and finish that, and `openStore` sweeps after each save until nothing is left. An undo refused part way now keeps none of it, as an act refused part way keeps none. An agent's answer does not say what the store is still checking. A limits hook's `judge` is handed the graph as it stood as a function (`before()`), not a snapshot. The file adapter may hold `touched.jsonl` beside `snapshot.json`; read the graph with `load`, not from `snapshot.json` alone. New exports: `DEFAULT_FAN_OUT`, `Checking`, `GraphTrial`, `GraphReads`, `GraphWrites`, `GraphTouched`, `TouchedChange`, `TouchedRows`, `rowsTouchedBy`.
+- d57ccd4: The store and the live wire are written in modules by concern, so the work on larger apps can change one concern without touching the rest: `Store`'s methods in `store/` (acts, preview, writes, limits, undo, sync, rules, sight, the log and the rest), still one class, and the live protocol's shapes, copies, presence, batches, wire and sockets in `live/`. Nothing behaves differently, and every export keeps its name and entry; the store's declarations no longer list its private members' names.
+  
+  Compatibility: none: modules moved, nothing a host reads changed. `Store`'s declarations no longer name its private members, so a type check compares a `Store` by its public members alone.
+- Updated dependencies [14e3676]
+- Updated dependencies [c000c8d]
+- Updated dependencies [2a2c6df]
+- Updated dependencies [d57ccd4]
+  - @graview/core@0.3.16
+
 ## 0.3.15
 
 ### Patch Changes

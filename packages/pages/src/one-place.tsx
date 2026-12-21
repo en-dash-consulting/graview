@@ -1,4 +1,4 @@
-import { LOCAL_LAYERS, OVERVIEW_PATH, ONE_FACE_LAYERS, counted, hueFor, labelOf, layer, listSeenBy, pluralLabel, type AnySchema } from "@graview/core";
+import { LOCAL_LAYERS, OVERVIEW_PATH, ONE_FACE_LAYERS, countedSeen, countSeen, hueFor, labelOf, layer, listSeenBy, pluralLabel, type AnySchema } from "@graview/core";
 import { RECORD_BOXES_ATTRIBUTE, RECORD_BOXES_MOVED, recordBoxesOf } from "@graview/core/record-boxes";
 import { retryingImport } from "@graview/core/retry";
 import { barPlaces, HOME_KEY, PastBar } from "@graview/primitives/pages";
@@ -496,16 +496,17 @@ export function OnePlace<S extends AnySchema>({
       const where = whereOf(schema, has, place.path.split("?")[0]!, placeKinds);
       const list = where.type === "list";
       const kind = place.kind as string | undefined;
-      const count = kind ? store.graph.count(kind as never) : 0;
+      const seen = kind ? countSeen(store, undefined, { kind }) : { count: 0, exact: true };
+      const count = seen.count;
       const says =
         place.group === "home"
           ? "Front page"
           : place.key === "connections"
             ? "The kinds, linked"
             : list && kind
-              ? count === 0
+              ? count === 0 && seen.exact
                 ? `No ${pluralOf(store, kind).toLowerCase()} yet`
-                : counted(store.schema, kind, count)
+                : countedSeen(store.schema, kind, seen)
               : kind
                 ? `View · ${pluralOf(store, kind).toLowerCase()}`
                 : "A view";

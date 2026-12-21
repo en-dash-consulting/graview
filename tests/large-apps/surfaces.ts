@@ -4,7 +4,7 @@
  * `docs/larger-apps-inventory.json` will move onto a paged graph. Each
  * answers as plain data, ids and words, so two stores' answers compare.
  */
-import { logSeenBy, type AnySchema, type GraviewApp, type GraphReader, type Principal, type Store } from "@graview/core";
+import { countSeen, logSeenBy, type AnySchema, type GraviewApp, type GraphReader, type Principal, type Store } from "@graview/core";
 import { arrangeable } from "@graview/core/arrange";
 import { describePlace } from "@graview/core/describe";
 import { search } from "@graview/core/search";
@@ -34,6 +34,23 @@ export const countSurface: Surface = {
   answer: (store, seat) => {
     const seen = store.seenBy(seat).graph;
     return Object.fromEntries(kindsOf(store).map((kind) => [kind, seen.count(kind)]));
+  },
+};
+
+/**
+ * `countSeen`: the sighted count every surface that says a number asks (Graview HQ feature:f-sighted-count) —
+ * each kind, a filter on a field, and what a relation joins to the first project the seat sees.
+ */
+export const countSeenSurface: Surface = {
+  name: "countSeen",
+  answer: (store, seat) => {
+    const project = store.seenBy(seat).graph.nodesOfKind("project" as never).map((node) => node.id).sort()[0];
+    return {
+      kinds: Object.fromEntries(kindsOf(store).map((kind) => [kind, countSeen(store, seat, { kind })])),
+      todo: countSeen(store, seat, { kind: "task", where: { status: "todo" } }),
+      published: countSeen(store, seat, { kind: "project", where: { published: true } }),
+      ...(project ? { around: countSeen(store, seat, { kind: "task", linkedTo: { id: project, relation: "partOf" } }) } : {}),
+    };
   },
 };
 
@@ -104,6 +121,6 @@ export const nearbySurface: Surface = {
 };
 
 /** Every surface the oracle holds today. */
-export const surfacesFor = (horizon: number): readonly Surface[] => [searchSurface, countSurface, logSurface(horizon), listSurface, describeSurface, factsSurface, findSurface, nearbySurface];
+export const surfacesFor = (horizon: number): readonly Surface[] => [searchSurface, countSurface, countSeenSurface, logSurface(horizon), listSurface, describeSurface, factsSurface, findSurface, nearbySurface];
 
 export type { GraviewApp, Principal };

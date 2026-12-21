@@ -1,0 +1,77 @@
+{
+  "at": "2026-12-21T14:23:59.354Z",
+  "transport": "more",
+  "engine": "chromium",
+  "claims": {
+    "a worker view handed two of five is told it was cut, the total its seat's sight holds, and the seq": {
+      "ok": true,
+      "detail": {
+        "first": [
+          "rock:1",
+          "rock:2"
+        ],
+        "told": {
+          "total": "5",
+          "cut": "true",
+          "asOf": "0",
+          "left": "more"
+        },
+        "seq": 0
+      }
+    },
+    "a worker view asking more draws the next page, as its seat sees the records": {
+      "ok": true,
+      "detail": {
+        "second": [
+          "rock:1",
+          "rock:2",
+          "rock:4",
+          "rock:5"
+        ],
+        "third": [
+          "rock:1",
+          "rock:2",
+          "rock:4",
+          "rock:5",
+          "rock:7"
+        ],
+        "end": {
+          "left": "none",
+          "said": "page"
+        }
+      }
+    },
+    "no page it was handed names a record its seat may not see": {
+      "ok": true,
+      "detail": []
+    },
+    "a cursor the host never handed the view is refused, in a sentence": {
+      "ok": true,
+      "detail": "refused: This cursor was not handed to this view, or is too old: ask for more with the one in its latest props."
+    },
+    "the push after a change hands every page the view asked for, as of the new seq": {
+      "ok": true,
+      "detail": {
+        "rocks": [
+          "rock:1",
+          "rock:2",
+          "rock:4",
+          "rock:5",
+          "rock:7"
+        ],
+        "cut": "false",
+        "asOf": "1",
+        "first": "Rose quartz"
+      }
+    },
+    "the host page throws nothing, and the view says no problem": {
+      "ok": true,
+      "detail": {
+        "errors": [],
+        "problems": []
+      }
+    }
+  },
+  "pageErrors": [],
+  "passed": true
+}

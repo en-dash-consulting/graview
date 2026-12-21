@@ -37,7 +37,7 @@ const oracle = (surface) => `${ORACLE_TEST} › ${surface}`;
 const DESIGN = [
   // 3.1 Core: graph, store, rules, computed values, sight
   ["core.apply-primitives", "packages/core/src/graph/graph.ts", "Graph.applyPrimitives", "a snapshot as rollback; preview copies the graph", "every write, plan previews", "f", ""],
-  ["core.write-path", "packages/core/src/store.ts", "Store.applying", "a rollback snapshot", "every act and undo", "f", ""],
+  ["core.write-path", "packages/core/src/store/writes.ts", "applying", "a rollback snapshot", "every act and undo", "f", ""],
   ["core.violations", "packages/core/src/invariants/engine.ts", "evaluate", "every record per rule, cached by revision, which every write changes", "problem counts, flags, an act's when", "f", "D"],
   ["core.validate-graph", "packages/core/src/validate-graph.ts", "validateGraph", "hashes the whole snapshot and folds the whole log", "open with verify, health", "e", ""],
   ["core.integrity-verify", "packages/core/src/integrity.ts", "verifyFold", "folds the whole log from the last epoch", "open with verify, a checkpoint", "e", ""],
@@ -68,6 +68,8 @@ const DESIGN = [
   ["core.sync", "packages/core/src/sync/engine.ts", "SyncEngine", "every record, to match external ids", "Todoist, calendar, Notion", "b", ""],
   ["core.arrangement", "packages/core/src/shown-list.ts", "shownList", "every link, whole kinds", "lists, filters through links", "b", "S", oracle("a list's arrange")],
   ["core.describe-place", "packages/core/src/document/describe-place.ts", "describePlace", "whole kinds per lens", "agents", "c", "S", oracle("describePlace")],
+  // Section 7, item 7: the sighted count every count above asks (Graview HQ feature:f-sighted-count).
+  ["core.sighted-count", "packages/core/src/count-seen.ts", "readSeen", "N for a kind seen whole, E from the seat's record for a via sight, else K judged per record under a budget", "hub facts, page counts, the districts' counts", "b, c", "S", oracle("countSeen")],
   ["core.scene-districts", "packages/core/src/scene-districts.ts", "sceneDistricts", "counts already", "app pictures", "d", "S"],
   ["core.scene-thumbnail", "packages/core/src/document/thumbnail.ts", "sceneThumbnail", "counts already", "cards", "d", "S"],
   ["core.city-map", "packages/core/src/city.ts", "cityMap", "the declaration", "the map", "a", ""],
@@ -114,9 +116,9 @@ const DESIGN = [
   ["ship.save", "packages/ship/src/open-store.ts", "openStore", "the whole snapshot on every write", "persistence", "f", ""],
   ["core.persistence-adapter", "packages/core/src/persistence/types.ts", "PersistenceAdapter", "the whole snapshot", "every adapter", "f", ""],
   ["ship.live-open", "packages/ship/src/live-protocol.ts", "liveProtocol", "the whole seat graph and tail", "a page opening", "f", "S"],
-  ["ship.kept-digest", "packages/ship/src/live-protocol.ts", "keptOf", "the rebuilt seat snapshot", "reconnect", "f", "S"],
+  ["ship.kept-digest", "packages/ship/src/live/copies.ts", "keptOf", "the rebuilt seat snapshot", "reconnect", "f", "S"],
   ["core.field-revisions", "packages/core/src/ops/revisions.ts", "FieldRevisions", "the whole log", "typing", "b", ""],
-  ["ship.presence", "packages/ship/src/live-protocol.ts", "presenceSeenBy", "every record", "presence", "b", ""],
+  ["ship.presence", "packages/ship/src/live/presence.ts", "presenceSeenBy", "every record", "presence", "b", ""],
   ["ship.export", "packages/ship/src/export.ts", "exportBundle", "the whole graph and log", "export", "e", ""],
   ["ship.migrations", "packages/ship/src/migrations.ts", "migrateSnapshot", "the whole graph", "migrations", "e", ""],
   ["hub.facts", "packages/hub/src/runtime/facts.ts", "factsOf", "counts, a 2,000-label sketch, neighbors per record, the last 512 ops", "describeUniverse, the Graverse", "d, b", "S, D", oracle("the hub's facts")],

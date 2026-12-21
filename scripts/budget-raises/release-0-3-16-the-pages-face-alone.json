@@ -1,0 +1,6 @@
+{
+  "budget": "the pages face alone",
+  "minified": 13921,
+  "gzipped": 4560,
+  "note": "Raised for 0.3.16: a live write that costs what it touches (kept judgment and graph trials on the write path), a count that says what a seat sees, a view of many told where it was cut, the storage port as code, and the store and the live wire split by concern. Measured at 1_027_101 / 374_012 B against 1_013_180 / 369_531 B, 13921 / 4481 B over, raised 13921 / 4560 for the few bytes a build and gzip move between runs (a later measure gzipped 374_041 B)."
+}

@@ -1,5 +1,5 @@
 import { RelationMark } from "@graview/primitives/pages";
-import { humanizeField, labelOf, type AnySchema, type Store } from "@graview/core";
+import { humanizeField, labelOf, seenCountSaid, type AnySchema, type Store } from "@graview/core";
 import { Link } from "react-router";
 import { kindMap, type KindRelation } from "./facts.js";
 import { useGraviewIfAny } from "@graview/react/provider";
@@ -130,7 +130,7 @@ export function DefaultMapPage<S extends AnySchema>({ context }: { context: Page
               ) : (
                 <span>{entry.plural}</span>
               )}
-              <span style={quiet}>{entry.count}</span>
+              <span style={quiet}>{seenCountSaid(entry)}</span>
             </li>
           ))}
       </ul>

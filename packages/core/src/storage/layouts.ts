@@ -1,0 +1,215 @@
+import { encodeKey, foldedBound, prefixRange, stringPrefixRange, type FoldedText, type Key, type KeyPart, type KeyRange } from "./key.js";
+import { formatKey, HEAD_KEY } from "./port.js";
+
+/**
+ * THE KEY LAYOUTS core keeps over the port (docs/larger-apps.md, section 2),
+ * one builder per index. Each index's keys begin with its own name, so a
+ * range delete of `layout.X.all()` drops one index whole (D10) and nothing
+ * else. Not maintained by the store yet: these say where each entry goes.
+ *
+ * An entry's key carries what a scan orders by; its value carries nothing a
+ * scan needs (an empty value) unless it says otherwise. A count is a key of
+ * its own whose value is `encodeNumber(n)`, written in the same batch as the
+ * entries it counts (D10).
+ */
+
+/** Each index's format version, written at `formatKey(name)`; a change rebuilds that index (D10). */
+export const INDEX_FORMATS = {
+  records: 1,
+  log: 1,
+  K: 1,
+  E: 1,
+  EP: 1,
+  F: 1,
+  C: 1,
+  T: 1,
+  R: 1,
+  X: 1,
+  V: 1,
+  N: 1,
+} as const satisfies Record<string, number>;
+
+export type IndexName = keyof typeof INDEX_FORMATS;
+
+/** Which way a link is read from a record: the links it makes, or the links made to it. */
+export type LinkDirection = "out" | "in";
+
+/** The field an F index is over, or a declared composite's fields in order (D11). */
+export type IndexedFields = string | readonly string[];
+
+/** A value of each field an F index is over, in the same order; one value for one field. */
+export type IndexedValues = IndexedValue | readonly IndexedValue[];
+
+/** A composite's name in its keys: its fields joined by a comma, which no field name holds. */
+function fieldsName(fields: IndexedFields): string {
+  return typeof fields === "string" ? fields : fields.join(",");
+}
+
+function valuesOf(values: IndexedValues): KeyPart[] {
+  return Array.isArray(values) ? [...(values as readonly IndexedValue[])] : [values as IndexedValue];
+}
+
+function isFolded(value: IndexedValue): value is FoldedText {
+  return value !== null && typeof value === "object";
+}
+
+/** A value an F index orders by: a number (a date by its time, an amount), text in the folded order, a plain string (a choice, an external id read by prefix, a place's tile), or none. */
+export type IndexedValue = number | string | FoldedText | null;
+
+/** The key of a record, holding the record. */
+const record = (id: string): Key => encodeKey(["records", id]);
+
+/** The key of one op of the log, holding the op, by its seq. */
+const log = (seq: number): Key => encodeKey(["log", seq]);
+
+/**
+ * Every layout, by index. `…Range` and `all()` answer a `[from, to)` for
+ * `scan` or `deleteRange`; a builder named for an entry answers its key.
+ */
+export const layout = {
+  head: (): Key => HEAD_KEY,
+  format: (index: IndexName): Key => formatKey(index),
+  records: {
+    entry: record,
+    all: (): KeyRange => prefixRange(["records"]),
+  },
+  log: {
+    entry: log,
+    /** Ops from seq `from` (included) to `to` (not). */
+    between: (from: number, to: number): KeyRange => ({ from: log(from), to: log(to) }),
+    all: (): KeyRange => prefixRange(["log"]),
+  },
+
+  /** K: a kind's ids in its kept rank, so a cursor is a rank and an id. */
+  K: {
+    entry: (kind: string, rank: string, id: string): Key => encodeKey(["K", kind, rank, id]),
+    ofKind: (kind: string): KeyRange => prefixRange(["K", kind]),
+    /** Past a cursor's rank and id, to the end of the kind. */
+    after: (kind: string, rank: string, id: string): KeyRange => ({ from: prefixRange(["K", kind, rank, id]).to, to: prefixRange(["K", kind]).to }),
+    all: (): KeyRange => prefixRange(["K"]),
+  },
+
+  /** E: a record's links, by relation and direction, in link rank, with a count per (record, relation, direction). */
+  E: {
+    entry: (id: string, relation: string, direction: LinkDirection, linkRank: string, other: string): Key => encodeKey(["E", id, relation, direction, linkRank, other]),
+    of: (id: string, relation: string, direction: LinkDirection): KeyRange => prefixRange(["E", id, relation, direction]),
+    /** Every link of a record, every relation both ways: what a record's removal deletes. */
+    ofRecord: (id: string): KeyRange => prefixRange(["E", id]),
+    count: (id: string, relation: string, direction: LinkDirection): Key => encodeKey(["E#", id, relation, direction]),
+    all: (): KeyRange => prefixRange(["E"]),
+    counts: (): KeyRange => prefixRange(["E#"]),
+  },
+
+  /** EP: how many links of a relation join one kind to another; the value is the count. */
+  EP: {
+    entry: (fromKind: string, relation: string, toKind: string): Key => encodeKey(["EP", fromKind, relation, toKind]),
+    from: (fromKind: string): KeyRange => prefixRange(["EP", fromKind]),
+    all: (): KeyRange => prefixRange(["EP"]),
+  },
+
+  /**
+   * F: a declared indexed field's (D11), a state or lifecycle field's and a
+   * `unique` field's records by value, then rank; with a count per value. A
+   * date is its time, so a range of dates is a range of keys; an external id
+   * is a string, read by prefix; a place is its tile. A declared composite
+   * (`["state", "due"]`) is one index over both values in turn, so a count
+   * of one state's records and a page of them by due date are each one read.
+   *
+   * A value is the text as written: `"File"` and `"file"` are two values,
+   * two groups and two counts, as a list groups them today, and `unique`
+   * holds them apart. A range over a folded text field is cut by the fold
+   * (`between`), so case and marks land on the same side of a bound.
+   */
+  F: {
+    entry: (kind: string, fields: IndexedFields, values: IndexedValues, rank: string, id: string): Key => encodeKey(["F", kind, fieldsName(fields), ...valuesOf(values), rank, id]),
+    /** Every record with these values, in rank order; a composite's leading values alone answer every record that begins with them, by the rest. */
+    ofValue: (kind: string, fields: IndexedFields, values: IndexedValues): KeyRange => prefixRange(["F", kind, fieldsName(fields), ...valuesOf(values)]),
+    /**
+     * The values from `from` (included) to `to` (not) in the field's next
+     * position, after the composite's leading `values`: a range of dates or
+     * amounts, or of folded text cut by the fold.
+     */
+    between: (kind: string, fields: IndexedFields, from: IndexedValue, to: IndexedValue, values: readonly IndexedValue[] = []): KeyRange => {
+      const lead: KeyPart[] = ["F", kind, fieldsName(fields), ...values];
+      const bound = (value: IndexedValue): Key => (isFolded(value) ? foldedBound(lead, value.folded) : encodeKey([...lead, value]));
+      return { from: bound(from), to: bound(to) };
+    },
+    /** String values that begin with `prefix`, after the composite's leading `values`: external ids, tiles. */
+    prefixed: (kind: string, fields: IndexedFields, prefix: string, values: readonly IndexedValue[] = []): KeyRange => stringPrefixRange(["F", kind, fieldsName(fields), ...values], prefix),
+    ofField: (kind: string, fields: IndexedFields): KeyRange => prefixRange(["F", kind, fieldsName(fields)]),
+    count: (kind: string, fields: IndexedFields, values: IndexedValues): Key => encodeKey(["F#", kind, fieldsName(fields), ...valuesOf(values)]),
+    all: (): KeyRange => prefixRange(["F"]),
+    counts: (): KeyRange => prefixRange(["F#"]),
+  },
+
+  /** C: the records a seat made, by kind and rank, for `own` sight and `mine`; with a count per seat and kind (D3). */
+  C: {
+    entry: (seat: string, kind: string, rank: string, id: string): Key => encodeKey(["C", seat, kind, rank, id]),
+    of: (seat: string, kind: string): KeyRange => prefixRange(["C", seat, kind]),
+    count: (seat: string, kind: string): Key => encodeKey(["C#", seat, kind]),
+    all: (): KeyRange => prefixRange(["C"]),
+    counts: (): KeyRange => prefixRange(["C#"]),
+  },
+
+  /**
+   * T: a term dictionary and posting lists per (kind, field), so a seat that
+   * may not see a field never reads its words (D12). The dictionary entry's
+   * value is the term's count of records; a posting is a record holding it.
+   */
+  T: {
+    term: (kind: string, field: string, term: string): Key => encodeKey(["Td", kind, field, term]),
+    /** Terms from `prefix` on, for whole words, prefixes and near words. */
+    terms: (kind: string, field: string, prefix = ""): KeyRange => stringPrefixRange(["Td", kind, field], prefix),
+    posting: (kind: string, field: string, term: string, rank: string, id: string): Key => encodeKey(["Tp", kind, field, term, rank, id]),
+    postings: (kind: string, field: string, term: string): KeyRange => prefixRange(["Tp", kind, field, term]),
+    /** A kind that declares `search: "parts"` keeps trigrams (D12). */
+    trigram: (kind: string, field: string, trigram: string, rank: string, id: string): Key => encodeKey(["Tg", kind, field, trigram, rank, id]),
+    trigrams: (kind: string, field: string, trigram: string): KeyRange => prefixRange(["Tg", kind, field, trigram]),
+    all: (): readonly KeyRange[] => [prefixRange(["Td"]), prefixRange(["Tp"]), prefixRange(["Tg"])],
+  },
+
+  /** R: a record's rank (the value is the rank as UTF-8), and a kind's records in the order they last changed. */
+  R: {
+    rank: (id: string): Key => encodeKey(["Rr", id]),
+    updated: (kind: string, updatedAt: number, id: string): Key => encodeKey(["Ru", kind, updatedAt, id]),
+    updatedOfKind: (kind: string): KeyRange => prefixRange(["Ru", kind]),
+    all: (): readonly KeyRange[] => [prefixRange(["Rr"]), prefixRange(["Ru"])],
+  },
+
+  /** X: a linked field's far key (another app's record), to the ids here that link it. */
+  X: {
+    entry: (farKey: string, kind: string, field: string, id: string): Key => encodeKey(["X", farKey, kind, field, id]),
+    of: (farKey: string): KeyRange => prefixRange(["X", farKey]),
+    all: (): KeyRange => prefixRange(["X"]),
+  },
+
+  /**
+   * V: what the store judged. A rule's subjects that break it (the value,
+   * what the subject read); the reverse-read map, a record to the records
+   * whose rules, computed values and `when` read it (D13); and the records
+   * marked stale past the fan-out limit.
+   */
+  V: {
+    violation: (rule: string, subject: string): Key => encodeKey(["V", rule, subject]),
+    ofRule: (rule: string): KeyRange => prefixRange(["V", rule]),
+    readBy: (read: string, dependent: string): Key => encodeKey(["Vr", read, dependent]),
+    dependentsOf: (read: string): KeyRange => prefixRange(["Vr", read]),
+    stale: (id: string): Key => encodeKey(["Vs", id]),
+    allStale: (): KeyRange => prefixRange(["Vs"]),
+    all: (): readonly KeyRange[] => [prefixRange(["V"]), prefixRange(["Vr"]), prefixRange(["Vs"])],
+  },
+
+  /** N: counters, each value `encodeNumber(n)`. */
+  N: {
+    kind: (kind: string): Key => encodeKey(["N", "kind", kind]),
+    lifecycle: (kind: string, lifecycle: string): Key => encodeKey(["N", "lifecycle", kind, lifecycle]),
+    unlinked: (kind: string): Key => encodeKey(["N", "unlinked", kind]),
+    /** The seq of the last op that touched the kind: what `moved` reads (D5). */
+    changed: (kind: string): Key => encodeKey(["N", "changed", kind]),
+    touch: (id: string): Key => encodeKey(["N", "touch", id]),
+    all: (): KeyRange => prefixRange(["N"]),
+  },
+} as const;
+
+/** Every key prefix the layouts write, so a test can hold that no two indexes share one. */
+export const LAYOUT_PREFIXES: readonly KeyPart[] = ["meta", "records", "log", "K", "E", "E#", "EP", "F", "F#", "C", "C#", "Td", "Tp", "Tg", "Rr", "Ru", "X", "V", "Vr", "Vs", "N"];

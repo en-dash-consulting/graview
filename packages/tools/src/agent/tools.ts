@@ -796,10 +796,16 @@ function withoutLine<V extends { readonly line?: unknown }>(violation: V): Omit<
   return rest;
 }
 
-/** An answer's problems — what it introduces, resolves and leaves — each as a tool answers it (`withoutLine`). */
+/**
+ * An answer's problems — what it introduces, resolves and leaves — each as a
+ * tool answers it (`withoutLine`). What the store is still checking
+ * (`checking`) counts judgments over the whole app, records a seat may not
+ * see among them: a seat is not told it.
+ */
 function spokenProblems<A extends { readonly introduces?: readonly Violation[]; readonly resolves?: readonly Violation[]; readonly violationsAfter?: readonly Violation[] }>(answer: A): A {
+  const { checking: _checking, ...rest } = answer as A & { readonly checking?: unknown };
   return {
-    ...answer,
+    ...(rest as A),
     ...(answer.introduces ? { introduces: answer.introduces.map(withoutLine) } : {}),
     ...(answer.resolves ? { resolves: answer.resolves.map(withoutLine) } : {}),
     ...(answer.violationsAfter ? { violationsAfter: answer.violationsAfter.map(withoutLine) } : {}),

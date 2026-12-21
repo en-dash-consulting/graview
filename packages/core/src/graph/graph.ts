@@ -15,7 +15,7 @@ import { CREATED_AT, CREATED_BY, isMigration, isTouchedField, lastOf, madeOf, ma
 /** An op as a graph stamps it (`touched.ts`). */
 type TouchingOp = { readonly id?: string; readonly primitives: readonly Primitive[]; readonly writes?: readonly string[]; readonly at: string; readonly author: Author; readonly undoes?: string; readonly withheld?: true; readonly stamps?: false };
 import type { Author } from "../ops/types.js";
-import { edgeId, type GraphEdge, type GraphReader, type GraphSnapshot } from "./types.js";
+import { edgeId, type AnyGraphNode, type GraphEdge, type GraphNodeBase, type GraphReader, type GraphSnapshot } from "./types.js";
 import { knownAcrossCopies } from "../across-copies.js";
 
 export interface GraphOptions {
@@ -184,6 +184,101 @@ interface Journal<N> {
   readonly reordered: boolean;
   /** A record or link held before was taken out of its map, so the map's order is put back by rank. */
   moved: boolean;
+  /** The whole graph was put back from a snapshot while it was open (`restore`): a trial that can say nothing of what it wrote. */
+  broken?: boolean;
+}
+
+/** A change said the other way round: what taking it back changes. */
+function reversed<N extends GraphNodeBase>(diff: GraphDiff<N>): GraphDiff<N> {
+  return {
+    addedNodes: diff.removedNodes,
+    removedNodes: diff.addedNodes,
+    changedNodes: diff.changedNodes.map((change) => ({ before: change.after, after: change.before, fields: change.fields })),
+    addedEdges: diff.removedEdges,
+    removedEdges: diff.addedEdges,
+    touched: diff.touched,
+  };
+}
+
+/** A journal that has written nothing yet, the graph's rank and order as they stand. */
+function freshJournal<N>(rank: number, reordered: boolean): Journal<N> {
+  return { nodes: new Map(), edges: new Map(), linkIds: new Map(), ranks: new Map(), lapsed: new Map(), counts: new Map(), archived: new Map(), seats: new Map(), indexed: [], rank, reordered, moved: false };
+}
+
+/** What an inner list wrote, taken into a journal open around it: what each thing held before the outer one first wrote it stays. */
+function mergeJournal<N>(into: Journal<N>, list: Journal<N>): void {
+  const first = <K, V>(target: Map<K, V>, from: Map<K, V>) => {
+    for (const [key, value] of from) if (!target.has(key)) target.set(key, value);
+  };
+  first(into.nodes, list.nodes);
+  first(into.edges, list.edges);
+  first(into.linkIds, list.linkIds);
+  first(into.ranks, list.ranks);
+  first(into.lapsed, list.lapsed);
+  first(into.counts, list.counts);
+  first(into.archived, list.archived);
+  first(into.seats, list.seats);
+  into.indexed.push(...list.indexed);
+  if (list.moved) into.moved = true;
+}
+
+/**
+ * A RUN OF WRITES THE GRAPH CAN TAKE BACK (`Graph.begin`, Graview HQ
+ * feature:f-live-write-costs-what-it-touches): every list applied and every
+ * record stamped from `begin` on, journaled as one list is, so a store
+ * rehearses a change on its own graph and puts it back, or refuses a whole
+ * gesture, at the cost of what was written rather than a copy of the graph.
+ */
+export interface GraphTrial<N extends GraphNodeBase = AnyGraphNode> {
+  /** What the run changed, as `applyPrimitives` says one list's change: the records and links it wrote, as they stood and as they stand. */
+  diff(): GraphDiff<N>;
+  /** Every record the run wrote, stamped or took out, and both ends of every link it made or took out, each with its kind as it was and as it is. */
+  written(): GraphWrites;
+  /** The graph as it stood at `begin`, order and all, its listeners told what it took back (a quiet run's, nothing). Ends the run. */
+  rollBack(): void;
+  /** The records and links as they stood at `begin` (their order aside): what a host measures a graph's bytes from once. */
+  before(): GraphSnapshot<N>;
+  /**
+   * What the run changed, row by row, as an adapter saves it
+   * (`PersistenceAdapter.saveTouched`): each record it wrote as it stands, in
+   * the graph's order; each it took out; each link made and taken out. A
+   * record or link taken out and put back stands at the end of the graph
+   * now, and is said as both, so a store kept in order stays in it.
+   */
+  touched(): GraphTouched<N>;
+  /** What the run wrote stays. Ends the run. */
+  end(): void;
+}
+
+/**
+ * WHAT A JUDGMENT READ (`Graph.readsOf`): the records it asked for by id
+ * (and every record a walk handed it), the kinds it listed, and whether it
+ * read the whole graph. A change to none of them leaves what it said as it was.
+ */
+export interface GraphReads {
+  readonly ids: ReadonlySet<string>;
+  readonly kinds: ReadonlySet<string>;
+  readonly whole: boolean;
+}
+
+/** What a run of writes changed, row by row (`GraphTrial.touched`). */
+export interface GraphTouched<N extends GraphNodeBase = AnyGraphNode> {
+  readonly upserted: readonly N[];
+  readonly removed: readonly string[];
+  readonly linked: readonly GraphEdge[];
+  readonly unlinked: readonly GraphEdge[];
+}
+
+/** What a graph tells whoever watches its writes (`Graph.watchWrites`): the records written since it last asked, each with its kind before and after; or that it was replaced whole. */
+export interface GraphWrites {
+  readonly ids: ReadonlyMap<string, ReadonlySet<string>>;
+  readonly whole: boolean;
+}
+
+/** One watcher's writes, gathered until it takes them. */
+interface Watched {
+  ids: Map<string, Set<string>>;
+  whole: boolean;
 }
 
 /**
@@ -220,6 +315,20 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
   private readonly listeners = new Set<GraphListener<S>>();
   /* What the list being applied wrote (`Journal`); none outside `applyPrimitives`. */
   private journal: Journal<NodeOfSchema<S>> | undefined;
+  /* The runs of writes open (`begin`), innermost last: each list's journal is taken into every one of them. */
+  private readonly trials: Journal<NodeOfSchema<S>>[] = [];
+  /* How each open run ends when the run it was begun inside ends first (`begin`). */
+  private readonly closers = new Map<Journal<NodeOfSchema<S>>, () => void>();
+  /* Open runs that tell nobody (`begin({ quiet: true })`): no listener hears a list, no watcher a write. */
+  private hushed = 0;
+  /* How many times something was put back where it stood among the rest (`orderMoves`). */
+  private orderMoved = 0;
+  /* Where a rehearsal's revisions are counted from (`begin`): past any a real write reaches. */
+  private rehearsed = 2 ** 40;
+  /* Who is told which records each write reached (`watchWrites`). */
+  private readonly watchers = new Set<Watched>();
+  /* What the judgment being made has read (`readsOf`); none outside one. */
+  private tracking: { ids: Set<string>; kinds: Set<string>; whole: boolean } | undefined;
   /* Records whose links in or out a put-back in place reached, their order to settle by rank (`settleOrder`). */
   private readonly unsettled: { readonly map: Map<string, Set<string>>; readonly key: string }[] = [];
   private readonly validate: boolean;
@@ -277,15 +386,18 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
   // ---------------------------------------------------------------- reads
 
   getNode(id: string): NodeOfSchema<S> | undefined {
+    this.tracking?.ids.add(id);
     return this.nodes.get(id) ?? (this.hosted?.getNode(id) as NodeOfSchema<S> | undefined);
   }
 
   has(id: string): boolean {
+    this.tracking?.ids.add(id);
     return this.nodes.has(id) || this.hosted?.getNode(id) !== undefined;
   }
 
   /** The live records, unless `archived` asks for others (FR-173). */
   allNodes(options?: ArchivedOption): NodeOfSchema<S>[] {
+    if (this.tracking) this.tracking.whole = true;
     const own = this.reach([...this.nodes.values()], options, this.held);
     // The host's records are live: a read of the live, or of all, reaches them.
     return this.hosted && options?.archived !== true ? [...own, ...[...this.hosted.kinds].flatMap((kind) => this.hostedOfKind(kind) as NodeOfSchema<S>[])] : own;
@@ -293,6 +405,7 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
 
   /** How many records of `kind` it holds, without walking them while none is archived: the live ones, unless `archived` asks for others. */
   count(kind: string, options?: ArchivedOption): number {
+    this.tracking?.kinds.add(kind);
     if (this.hosted?.kinds.has(kind)) return this.nodesOfKind(kind as never, options).length;
     return options || this.archived.size ? this.nodesOfKind(kind, options).length : (this.counts.get(kind) ?? 0);
   }
@@ -305,6 +418,7 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
    * one of them. Its revision moves this graph's.
    */
   holdFromHost(held: HostHeld | undefined): void {
+    this.wroteWhole();
     this.hosted = held;
     this.hostedAt = held?.revision;
     this.written += 1;
@@ -317,6 +431,7 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
 
   /** The links between records the read reaches: both ends live, unless `archived` asks for others. */
   allEdges(options?: ArchivedOption): GraphEdge[] {
+    if (this.tracking) this.tracking.whole = true;
     return this.reach([...this.edges.values()], options, (edge) => this.archived.has(edge.from) || this.archived.has(edge.to));
   }
 
@@ -324,6 +439,7 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
     kind: K,
     options?: ArchivedOption,
   ): Extract<NodeOfSchema<S>, { kind: K }>[] {
+    this.tracking?.kinds.add(kind);
     if (this.hosted?.kinds.has(kind)) return options?.archived === true ? [] : (this.hostedOfKind(kind) as Extract<NodeOfSchema<S>, { kind: K }>[]);
     return this.reach([...this.nodes.values()], options, this.held).filter(
       (node): node is Extract<NodeOfSchema<S>, { kind: K }> => node.kind === kind,
@@ -335,11 +451,26 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
   }
 
   out(id: string, kind?: string, options?: ArchivedOption): NodeOfSchema<S>[] {
-    return this.reach(this.resolve(this.outIndex.get(id), kind, "to"), options, this.held);
+    return this.walked(id, this.reach(this.resolve(this.outIndex.get(id), kind, "to"), options, this.held), this.outIndex.get(id), kind, "to");
   }
 
   in(id: string, kind?: string, options?: ArchivedOption): NodeOfSchema<S>[] {
-    return this.reach(this.resolve(this.inIndex.get(id), kind, "from"), options, this.held);
+    return this.walked(id, this.reach(this.resolve(this.inIndex.get(id), kind, "from"), options, this.held), this.inIndex.get(id), kind, "from");
+  }
+
+  /**
+   * A walk from `id`, told to the judgment being made (`readsOf`): the
+   * record walked from, and the far end of every link it walked, were read —
+   * the ones it left out too (set aside, held, or not there), whose coming
+   * back changes what it reaches.
+   */
+  private walked(id: string, reached: NodeOfSchema<S>[], links: Set<string> | undefined, kind: string | undefined, end: "from" | "to"): NodeOfSchema<S>[] {
+    const tracking = this.tracking;
+    if (tracking) {
+      tracking.ids.add(id);
+      for (const edge of this.edgesFrom(links, kind)) tracking.ids.add(edge[end]);
+    }
+    return reached;
   }
 
   neighbors(id: string, options?: ArchivedOption): NodeOfSchema<S>[] {
@@ -350,6 +481,7 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
 
   /** Whether a record is archived (FR-173). */
   isArchived(id: string): boolean {
+    this.tracking?.ids.add(id);
     return this.archived.has(id);
   }
 
@@ -391,12 +523,14 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
   }
 
   personBoundTo(seat: string): string | undefined {
+    if (this.tracking) this.tracking.whole = true;
     const ids = this.seats.get(seat);
     return ids?.size === 1 ? ids.values().next().value : undefined;
   }
 
   /** Whether any record of the people kind is bound to a seat. */
   hasPersonSeats(): boolean {
+    if (this.tracking) this.tracking.whole = true;
     return this.seats.size > 0;
   }
 
@@ -415,26 +549,31 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
 
   /** Edges leaving `id`, optionally of one kind — every one, whatever is at its far end. */
   outEdges(id: string, kind?: string): GraphEdge[] {
+    this.tracking?.ids.add(id);
     return this.edgesFrom(this.outIndex.get(id), kind);
   }
 
   /** Edges arriving at `id`, optionally of one kind — every one, whatever is at its far end. */
   inEdges(id: string, kind?: string): GraphEdge[] {
+    this.tracking?.ids.add(id);
     return this.edgesFrom(this.inIndex.get(id), kind);
   }
 
   /** The link that carries this id of its own (reserved, `EDGE_FIELDS`), if one does. */
   linkById(id: string): GraphEdge | undefined {
+    if (this.tracking) this.tracking.whole = true;
     return this.edges.get(this.linkIds.get(id)!);
   }
 
   /** Everything it holds, archived records and their links with the rest: what is stored. */
   snapshot(): GraphSnapshot<NodeOfSchema<S>> {
+    if (this.tracking) this.tracking.whole = true;
     return { nodes: [...this.nodes.values()], edges: [...this.edges.values()] };
   }
 
   /** Everything it holds, archived or not. */
   get size(): { nodes: number; edges: number } {
+    if (this.tracking) this.tracking.whole = true;
     return { nodes: this.nodes.size, edges: this.edges.size };
   }
 
@@ -455,7 +594,7 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
     // Counted whatever the diff says: a link put back with other data, or a field under a touch's name cleared, is a write a diff does not name.
     if (primitives.length > 0) this.written++;
     this.lacking = options.mayLack;
-    const journal: Journal<NodeOfSchema<S>> = { nodes: new Map(), edges: new Map(), linkIds: new Map(), ranks: new Map(), lapsed: new Map(), counts: new Map(), archived: new Map(), seats: new Map(), indexed: [], rank: this.rank, reordered: this.reordered, moved: false };
+    const journal = freshJournal<NodeOfSchema<S>>(this.rank, this.reordered);
     this.journal = journal;
     try {
       for (const primitive of primitives) this.applyOne(primitive, options.restoring === true, options.inPlace === true);
@@ -468,6 +607,7 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
       this.lacking = undefined;
     }
     this.settleOrder();
+    for (const run of this.trials) mergeJournal(run, journal);
     /*
      * WHAT CHANGED IS WHAT WAS WRITTEN (the ninth walk, W-197; Graview HQ
      * feature:f-large-apps-framework). The diff compared every record and
@@ -478,8 +618,224 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
      * they stand, in the graph's own order: the order of their ranks.
      */
     const diff = this.diffOf(journal);
-    this.emit(diff);
+    if (this.hushed === 0) this.emit(diff);
     return diff;
+  }
+
+  /**
+   * A RUN OF WRITES TO TAKE BACK OR KEEP (`GraphTrial`): from here until it
+   * ends, every list applied and every record stamped is journaled as one,
+   * so it costs what it writes. `quiet`: a rehearsal — no listener hears a
+   * list and no watcher a write while it is open, and it is put back.
+   */
+  begin(options: { readonly quiet?: boolean } = {}): GraphTrial<NodeOfSchema<S>> {
+    const journal = freshJournal<NodeOfSchema<S>>(this.rank, this.reordered);
+    const quiet = options.quiet === true;
+    this.trials.push(journal);
+    /*
+     * A REHEARSAL KEEPS THE GRAPH'S REVISION (`revision`): put back, it is
+     * the graph it was, so what is kept by revision still holds. While it
+     * is open its writes are counted in a range no real write reaches, so
+     * nothing kept over the rehearsed graph is ever taken for the real one.
+     */
+    const wasWritten = this.written;
+    if (quiet && this.hushed++ === 0) this.written = this.rehearsed;
+    let open = true;
+    const close = () => {
+      if (!open) throw new GraphError("This run of writes has ended already.");
+      if (!this.trials.includes(journal)) throw new GraphError("This run of writes was ended by the run it was begun inside.");
+      /*
+       * A RUN BEGUN INSIDE THIS ONE AND LEFT OPEN (a refusal thrown past
+       * whoever began it) ends with it: kept, its writes being this run's
+       * too, or put back if it was a rehearsal. A run left open would take
+       * in every write after it, for good.
+       */
+      while (this.trials.at(-1) !== journal) this.closers.get(this.trials.at(-1)!)!();
+      open = false;
+      this.trials.pop();
+      this.closers.delete(journal);
+    };
+    const trial: GraphTrial<NodeOfSchema<S>> = {
+      diff: () => (journal.broken ? (() => { throw new GraphError("This run of writes put the whole graph back, and cannot say what it wrote."); })() : this.diffOf(journal)),
+      written: () => {
+        const ids = new Map<string, Set<string>>();
+        const add = (id: string, kind: string | undefined) => {
+          let kinds = ids.get(id);
+          if (!kinds) ids.set(id, (kinds = new Set()));
+          if (kind !== undefined) kinds.add(kind);
+        };
+        for (const [id, was] of journal.nodes) add(id, was?.kind), add(id, this.nodes.get(id)?.kind);
+        for (const [key, was] of journal.edges) {
+          for (const edge of [was, this.edges.get(key)]) if (edge) for (const end of [edge.from, edge.to]) add(end, (this.nodes.get(end) ?? journal.nodes.get(end))?.kind);
+        }
+        return { ids, whole: journal.broken === true };
+      },
+      rollBack: () => {
+        close();
+        try {
+          if (journal.broken) throw new GraphError("This run of writes put the whole graph back, and cannot be taken back itself.");
+          const ahead = quiet ? undefined : this.diffOf(journal);
+          // What it takes back, the runs it was inside are told of as writes of theirs: each list it took in is theirs already.
+          this.rollBack(journal, this.trials);
+          // Its listeners heard each list as it landed, and hear it taken back, as a graph put back whole was heard (`load`).
+          if (ahead) this.emit(reversed(ahead));
+        } finally {
+          if (quiet) this.hear(wasWritten, !journal.broken);
+        }
+      },
+      touched: () => {
+        const rank = (key: string) => (journal.ranks.has(key) ? journal.ranks.get(key) : this.ranks.get(key));
+        const upserted: NodeOfSchema<S>[] = [];
+        const removed: string[] = [];
+        for (const [id, was] of journal.nodes) {
+          const now = this.nodes.get(id);
+          if (now === undefined) {
+            if (was !== undefined) removed.push(id);
+            continue;
+          }
+          const moved = was !== undefined && rank(NODE + id) !== this.ranks.get(NODE + id);
+          if (moved) removed.push(id);
+          if (moved || now !== was) upserted.push(now);
+        }
+        const linked: GraphEdge[] = [];
+        const unlinked: GraphEdge[] = [];
+        for (const [key, was] of journal.edges) {
+          const now = this.edges.get(key);
+          const moved = was !== undefined && now !== undefined && rank(EDGE + key) !== this.ranks.get(EDGE + key);
+          // A link that stands where it stood, its data changed, is said as made: an adapter changes it where it stands.
+          if (was !== undefined && (now === undefined || moved)) unlinked.push(was);
+          if (now !== undefined && (was === undefined || moved || now !== was)) linked.push(now);
+        }
+        upserted.sort((a, b) => this.ranks.get(NODE + a.id)! - this.ranks.get(NODE + b.id)!);
+        linked.sort((a, b) => this.ranks.get(EDGE + edgeId(a))! - this.ranks.get(EDGE + edgeId(b))!);
+        return { upserted, removed, linked, unlinked };
+      },
+      before: () => {
+        const nodes = new Map(this.nodes);
+        for (const [id, was] of journal.nodes) was === undefined ? nodes.delete(id) : nodes.set(id, was);
+        const edges = new Map(this.edges);
+        for (const [key, was] of journal.edges) was === undefined ? edges.delete(key) : edges.set(key, was);
+        return { nodes: [...nodes.values()], edges: [...edges.values()] };
+      },
+      end: () => {
+        close();
+        // A rehearsal kept is a graph written: its revision moves on, past every one it counted.
+        if (quiet) {
+          this.hear(wasWritten, false);
+          // Nobody heard what it kept: whoever watches is told the graph moved whole.
+          if (this.hushed === 0) for (const watched of this.watchers) (watched.whole = true), watched.ids.clear();
+        }
+      },
+    };
+    this.closers.set(journal, () => (quiet ? trial.rollBack() : trial.end()));
+    return trial;
+  }
+
+  /**
+   * WHAT `judge` READ OF THIS GRAPH (`GraphReads`), with what it answered:
+   * every record it asked for or a walk handed it, every kind it listed,
+   * and whether it read the whole graph. How a store knows which of its
+   * rules' judgments a change reached (Graview HQ
+   * feature:f-live-write-costs-what-it-touches).
+   */
+  readsOf<T>(judge: () => T): { readonly result: T; readonly reads: GraphReads } {
+    const outer = this.tracking;
+    const tracking = { ids: new Set<string>(), kinds: new Set<string>(), whole: false };
+    this.tracking = tracking;
+    try {
+      return { result: judge(), reads: tracking };
+    } finally {
+      this.tracking = outer;
+      if (outer) {
+        for (const id of tracking.ids) outer.ids.add(id);
+        for (const kind of tracking.kinds) outer.kinds.add(kind);
+        if (tracking.whole) outer.whole = true;
+      }
+    }
+  }
+
+  /**
+   * READS ANSWERED FROM A CACHE, SAID AS READ: while `readsOf` watches, a
+   * reader that answers from what it kept (a computed value worked out
+   * before, a sweep made once a revision) says here what that answer was
+   * read from — each record it asked for or a walk handed it, each kind it
+   * listed — so a judgment that read through it is judged again when one
+   * of them changes. Nothing, while nothing watches.
+   */
+  noteReads(ids: Iterable<string>, kinds: Iterable<string> = []): void {
+    const tracking = this.tracking;
+    if (!tracking) return;
+    for (const id of ids) tracking.ids.add(id);
+    for (const kind of kinds) tracking.kinds.add(kind);
+  }
+
+  /** Whether `readsOf` is watching what is read (`noteReads`). */
+  get readsWatched(): boolean {
+    return this.tracking !== undefined;
+  }
+
+  /**
+   * TOLD OF EVERY WRITE FROM NOW ON (`GraphWrites`): `take` answers the
+   * records written since it was last asked — each with its kind as it was
+   * and as it is — or that the graph was put back whole; `stop` ends it.
+   * A quiet run's writes, put back, are told to nobody.
+   */
+  watchWrites(): { take(): GraphWrites; stop(): void } {
+    let watched: Watched = { ids: new Map(), whole: false };
+    this.watchers.add(watched);
+    return {
+      take: () => {
+        const taken = watched;
+        this.watchers.delete(taken);
+        watched = { ids: new Map(), whole: false };
+        this.watchers.add(watched);
+        return taken;
+      },
+      stop: () => void this.watchers.delete(watched),
+    };
+  }
+
+  /**
+   * HOW MANY TIMES A RECORD OR LINK WAS PUT BACK WHERE IT STOOD among the
+   * rest, rather than at the end (`ApplyPrimitivesOptions.inPlace`), or the
+   * graph replaced whole: a host that saves only what changed
+   * (`GraphTrial.touched`) saves the whole graph once this moves.
+   */
+  get orderMoves(): number {
+    return this.orderMoved;
+  }
+
+  /** Where a record stands in the graph's order: a number that sorts as the graph lists them, or undefined for one it does not hold. */
+  orderOf(id: string): number | undefined {
+    return this.nodes.has(id) ? this.ranks.get(NODE + id) : undefined;
+  }
+
+  /** A quiet run ended: heard again once no quiet run is open, its revision as it was where the graph is as it was, else one past it. */
+  private hear(wasWritten: number, putBack: boolean): void {
+    if (--this.hushed > 0) return;
+    this.rehearsed = this.written + 1;
+    this.written = putBack ? wasWritten : wasWritten + 1;
+  }
+
+  /** A record written, told to every watcher, with its kind. */
+  private wrote(id: string, kind: string | undefined): void {
+    if (this.hushed > 0 || this.watchers.size === 0) return;
+    for (const watched of this.watchers) {
+      if (watched.whole) continue;
+      let kinds = watched.ids.get(id);
+      if (!kinds) watched.ids.set(id, (kinds = new Set()));
+      if (kind !== undefined) kinds.add(kind);
+    }
+  }
+
+  /** The graph replaced whole, told to every watcher; a run open around it can no longer say what it wrote. */
+  private wroteWhole(): void {
+    for (const run of this.trials) run.broken = true;
+    if (this.hushed > 0) return;
+    for (const watched of this.watchers) {
+      watched.whole = true;
+      watched.ids.clear();
+    }
   }
 
   /** The diff of what a list wrote, as comparing the graph before and after it would say it (`diffSnapshots`). */
@@ -530,8 +886,17 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
    * Only the order of what was taken out a while ago (`lapsed`) is not kept:
    * a rank put back goes to its end, so the cap may forget another first.
    */
-  private rollBack(journal: Journal<NodeOfSchema<S>>): void {
+  private rollBack(journal: Journal<NodeOfSchema<S>>, outer: readonly Journal<NodeOfSchema<S>>[] = []): void {
     this.written++;
+    // A link put back or taken out again is a change to the links at a record, which a run open around this one takes back in turn.
+    const told = (entry: Journal<NodeOfSchema<S>>["indexed"][number]) => {
+      for (const run of outer) run.indexed.push(entry);
+    };
+    // What it puts back was written too, as it stands and as it will.
+    for (const [id, was] of journal.nodes) this.wrote(id, was?.kind), this.wrote(id, this.nodes.get(id)?.kind);
+    for (const [key, was] of journal.edges) {
+      for (const edge of [was, this.edges.get(key)]) if (edge) for (const end of [edge.from, edge.to]) this.wrote(end, (this.nodes.get(end) ?? journal.nodes.get(end))?.kind);
+    }
     const put = <K, V>(into: Map<K, V>, kept: Map<K, V | undefined>) => {
       for (const [key, value] of kept) value === undefined ? into.delete(key) : into.set(key, value);
     };
@@ -547,11 +912,19 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
     for (let at = journal.indexed.length - 1; at >= 0; at--) {
       const { map, key, link, added, set } = journal.indexed[at]!;
       if (link === undefined) {
-        if (set === null) map.delete(key);
-        else map.set(key, set!);
-      } else if (added) map.get(key)!.delete(link);
-      else {
+        if (set === null) {
+          const held = map.get(key);
+          map.delete(key);
+          if (held) told({ map, key, set: held });
+        } else {
+          map.set(key, set!);
+          told({ map, key, set: null });
+        }
+      } else if (added) {
+        if (map.get(key)!.delete(link)) told({ map, key, link, added: false });
+      } else {
         const into = map.get(key)!;
+        if (!into.has(link)) told({ map, key, link, added: true });
         into.add(link);
         reordered.add(into);
       }
@@ -687,6 +1060,9 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
     const record = node as Record<string, unknown>;
     if (TOUCHED_FIELDS.every((key) => record[key] === (said as Record<string, unknown>)[key])) return;
     this.written++;
+    this.wrote(id, node.kind);
+    // A run of writes open takes a stamp back with the rest (`begin`).
+    for (const run of this.trials) if (!run.nodes.has(id)) run.nodes.set(id, node);
     this.nodes.set(id, withTouches(node, said) as NodeOfSchema<S>);
   }
 
@@ -723,6 +1099,8 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
   /** Puts the graph back to a snapshot it held, as stored and silently: nothing a listener saw ever changed. */
   private restore(snapshot: GraphSnapshot<NodeOfSchema<S>>): void {
     this.written++;
+    this.orderMoved++;
+    this.wroteWhole();
     const stood = new Map([...this.lapsed, ...this.ranks]);
     for (const held of [this.nodes, this.edges, this.linkIds, this.outIndex, this.inIndex, this.ranks, this.lapsed, this.counts, this.archived, this.seats]) held.clear();
     this.reordered = false;
@@ -792,6 +1170,7 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
     if (!this.reordered) return;
     this.reordered = false;
     this.written++;
+    this.orderMoved++;
     this.inRankOrder();
     for (const { map, key } of this.unsettled.splice(0)) {
       const into = map.get(key);
@@ -933,6 +1312,8 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
         return;
       case "patch-node": {
         const { current, next: patched } = w;
+        this.wrote(current.id, current.kind);
+        if (patched.kind !== current.kind) this.wrote(current.id, patched.kind);
         this.keep(this.journal?.nodes, this.nodes, current.id);
         this.nodes.set(current.id, patched);
         if (w.text) return;
@@ -945,6 +1326,7 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
       case "remove-node": {
         const node = w.node;
         const id = node.id;
+        this.wrote(id, node.kind);
         for (const edge of [...this.outEdges(id), ...this.inEdges(id)]) {
           this.deleteEdge(edge);
         }
@@ -1061,6 +1443,7 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
   }
 
   private writeNode(node: NodeOfSchema<S>, inPlace: boolean): void {
+    this.wrote(node.id, node.kind);
     this.keep(this.journal?.nodes, this.nodes, node.id);
     this.nodes.set(node.id, node);
     if (isArchived(node)) this.mark(node.id, true);
@@ -1108,6 +1491,8 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
 
   private writeEdge(edge: GraphEdge, inPlace: boolean): void {
     const id = edgeId(edge);
+    this.wrote(edge.from, this.nodes.get(edge.from)?.kind);
+    this.wrote(edge.to, this.nodes.get(edge.to)?.kind);
     this.keep(this.journal?.edges, this.edges, id);
     this.edges.set(id, edge);
     if (edge.id !== undefined) {
@@ -1123,6 +1508,8 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
 
   private deleteEdge(edge: GraphEdge): void {
     const id = edgeId(edge);
+    this.wrote(edge.from, this.nodes.get(edge.from)?.kind);
+    this.wrote(edge.to, this.nodes.get(edge.to)?.kind);
     const held = this.edges.get(id)?.id;
     if (held !== undefined) {
       this.keep(this.journal?.linkIds, this.linkIds, held);
