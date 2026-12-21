@@ -3,18 +3,22 @@ import type { GraviewApp } from "../app.js";
 import { COUNT_BUDGET } from "../count-seen.js";
 import { fieldsKept } from "../field-sight.js";
 import { isArchived, type ArchivedOption } from "../graph/archived.js";
-import { untouched } from "../graph/touched.js";
+import { CREATED_BY, isTouchedField, untouched, UPDATED_BY } from "../graph/touched.js";
+import { PERSON_SEAT } from "../graph/archived.js";
+import { namesUnseen } from "../ops/withheld.js";
+import { seatsKept, unseated } from "../binding-served.js";
 import type { AnyGraphNode, GraphEdge, GraphSnapshot } from "../graph/types.js";
 import type { Operation } from "../ops/types.js";
-import { actingAs, boundPersonOf, grantsTo, isBounded, isSystem, seatedIn } from "../permissions/policy.js";
+import { actingAs, boundPersonOf, grantsTo, isBounded, isSystem, seatedIn, seatsOf } from "../permissions/policy.js";
 import { SIGHT_CONDITIONS } from "../permissions/conditions/index.js";
 import { admitsSeat, heldAsOwner, sees, type SeesOptions } from "../permissions/sight.js";
 import type { Principal, Sight } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
 import { seesEveryRecord, toldTouches } from "../seen.js";
-import { anyBound } from "../touches-said.js";
+import { own } from "../own.js";
+import { anyBound, SOMEONE } from "../touches-said.js";
 import { Store, type StoreOptions } from "../store.js";
-import { compareKeys, decodeKey, decodeNumber, encodeKey, type Bytes, type Key, type KeyRange } from "./key.js";
+import { compareKeys, decodeKey, decodeNumber, encodeKey, stringPrefixRange, type Bytes, type Key, type KeyRange } from "./key.js";
 import { decodeRecord, EVERY_SEAT, formatWrites, makerKey, parsed, Pending, seatRange, text, writeOp, type KeptRecord } from "./kept.js";
 import { INDEX_FORMATS as layoutFormats, layout, type LinkDirection } from "./layouts.js";
 import { formatsOf, keptHead, type ScanRange, type StoragePort, type Write } from "./port.js";
@@ -159,6 +163,28 @@ export class ChangedSince extends Error {
 }
 
 /** A port that counts the rows it read and wrote: what D6 measures a host by. */
+/** Whether a kind's field may be left off a record, as the memory store's seat lens asks it (`seen.ts`): declared optional, or not declared at all. */
+function optionalIn(schema: { tryDefinition(kind: string): { readonly fields?: unknown } | undefined } | undefined): (kind: string, field: string) => boolean {
+  const known = new Map<string, boolean>();
+  return (kind, field) => {
+    const key = `${kind}\u0000${field}`;
+    let optional = known.get(key);
+    if (optional === undefined) {
+      const shape = (schema?.tryDefinition(kind)?.fields as { shape?: Record<string, { safeParse?(value: unknown): { success: boolean } }> } | undefined)?.shape;
+      const declared = own(shape, field);
+      optional = shape !== undefined && (declared === undefined || declared.safeParse?.(undefined).success === true);
+      known.set(key, optional);
+    }
+    return optional;
+  };
+}
+
+/** A record a seat is shown, with the node it is served. */
+interface Shown {
+  readonly record: KeptRecord;
+  readonly node: AnyGraphNode;
+}
+
 export interface CountedRows {
   read: number;
   written: number;
@@ -222,6 +248,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   readonly census = new Map<string, number>();
   private readonly cache = new Map<string, { readonly record: KeptRecord | null; readonly bytes: number }>();
   private cachedBytes = 0;
+  private optional?: (kind: string, field: string) => boolean;
   private readonly windows = new Map<string, PortWindow>();
   private readonly listeners = new Set<(update: WindowUpdate) => void>();
   private windowsOpened = 0;
@@ -267,31 +294,35 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     return this.load([id])[0];
   }
 
-  /** Records by id, read in one `get` for those the working set does not hold. */
+  /** Records by id, read in one `get` for those the working set does not hold: answered from what was read, so a record let go of to make room is still answered. */
   load(ids: readonly string[]): (KeptRecord | undefined)[] {
-    const missing = [...new Set(ids.filter((id) => !this.cache.has(id)))];
-    if (missing.length > 0) {
-      const values = this.port.get(missing.map((id) => layout.records.entry(id)));
-      missing.forEach((id, at) => this.hold(id, values[at]));
-    }
-    return ids.map((id) => {
+    const read = new Map<string, KeptRecord | null>();
+    for (const id of ids) {
       const held = this.cache.get(id);
-      if (!held) return undefined;
+      if (!held || read.has(id)) continue;
       this.cache.delete(id);
       this.cache.set(id, held);
-      return held.record ?? undefined;
-    });
+      read.set(id, held.record);
+    }
+    const missing = [...new Set(ids.filter((id) => !read.has(id)))];
+    if (missing.length > 0) {
+      const values = this.port.get(missing.map((id) => layout.records.entry(id)));
+      missing.forEach((id, at) => read.set(id, this.hold(id, values[at])));
+    }
+    return ids.map((id) => read.get(id) ?? undefined);
   }
 
-  private hold(id: string, value: Bytes | undefined): void {
+  private hold(id: string, value: Bytes | undefined): KeptRecord | null {
     const bytes = (value?.length ?? 0) * 2 + id.length * 2 + 64;
-    this.cache.set(id, { record: value === undefined ? null : decodeRecord(value), bytes });
+    const record = value === undefined ? null : decodeRecord(value);
+    this.cache.set(id, { record, bytes });
     this.cachedBytes += bytes;
     while (this.cachedBytes > this.most && this.cache.size > 1) {
       const [oldest, held] = this.cache.entries().next().value!;
       this.cache.delete(oldest);
       this.cachedBytes -= held.bytes;
     }
+    return record;
   }
 
   private forget(id: string): void {
@@ -432,13 +463,67 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     return sees(this.policy, seated, node, this.judging as never, this.seesOptions());
   }
 
-  /** A record as a seat is served it: the four stamps only where nothing is kept from it, and no field its sight keeps. */
-  served(seat: Principal, node: AnyGraphNode): AnyGraphNode {
+  /** Whether a seat may be told of an id, as the memory store's `seesId` judges it: a record judged by its sight; a string that names no record is no record's name. */
+  private seesId(seat: Principal, id: string): boolean {
+    const record = this.recordOf(id);
+    if (!record) return true;
     const seated = seatedIn(this.judging as never, seat);
-    let out = toldTouches(this.judged, seated) ? node : untouched(node);
-    const kept = fieldsKept(this.policy, seated, out, this.judging as never, { creatorOf: (id) => this.makerOf(id) }, false, false, this.seesOptions());
-    if (kept) out = Object.fromEntries(Object.entries(out).filter(([field]) => field === "id" || field === "kind" || !kept(field))) as AnyGraphNode;
+    return sees(this.policy, seated, record.node, this.judging as never, this.seesOptions());
+  }
+
+  /** The person a seat was bound to, as a reader told who touched a record is told it (`touchesRebound`): the person, `Someone` for an account whose profile is bound, or undefined. */
+  private reboundSeat(seat: string, keepsSeat: (seat: string) => boolean): string | undefined {
+    if (keepsSeat(seat) || !this.judging.hasPersonSeats()) return undefined;
+    const person = this.judging.personBoundTo(seat);
+    if (person !== undefined) return person;
+    const [account, profile] = seat.split("~");
+    const nobody = profile !== undefined ? this.judging.personBoundTo(account!) !== undefined : [...this.port.scan({ ...stringPrefixRange(["meta", "seat"], `${seat}~`), limit: 1 })].length > 0;
+    return nobody ? SOMEONE.id : undefined;
+  }
+
+  /**
+   * A RECORD AS A SEAT IS SERVED IT, as the memory store's seat lens serves
+   * it (`seatLens`): a field that names a record the seat may not see
+   * cleared, or the record withheld (undefined) where it cannot do without
+   * the field; the seat a person is bound to only where it is the reader's
+   * own; who made and touched it only where nothing is kept from the seat,
+   * said as the person a seat is bound to; and no field its sight, or the
+   * sight of a seat it is bounded by, keeps. Not the memory store's one
+   * exception: a field the seat wrote itself is judged like any other here,
+   * so it may be cleared where the memory store says it back.
+   */
+  served(seat: Principal, node: AnyGraphNode): AnyGraphNode | undefined {
+    const seated = seatedIn(this.judging as never, seat);
+    const optional = (this.optional ??= optionalIn(this.options.app.schema as never));
+    let without: string[] | undefined;
+    for (const field in node) {
+      if (!Object.hasOwn(node, field) || field === "id" || field === "kind" || isTouchedField(field)) continue;
+      if (!namesUnseen((node as Record<string, unknown>)[field], (id) => this.seesId(seat, id))) continue;
+      if (!optional(node.kind, field)) return undefined;
+      (without ??= []).push(field);
+    }
+    const keepsSeat = seatsKept(seated);
+    if (Object.hasOwn(node, PERSON_SEAT) && unseated(node, keepsSeat) !== node) (without ??= []).push(PERSON_SEAT);
+    let out: AnyGraphNode = node;
+    if (!toldTouches(this.judged, seated)) out = untouched(out);
+    else {
+      const record = out as Record<string, unknown>;
+      const rebound = [CREATED_BY, UPDATED_BY].flatMap((field) => {
+        const person = typeof record[field] === "string" ? this.reboundSeat(record[field] as string, keepsSeat) : undefined;
+        return person === undefined || person === record[field] ? [] : [[field, person] as const];
+      });
+      if (rebound.length > 0) out = { ...out, ...Object.fromEntries(rebound) } as AnyGraphNode;
+    }
+    // What a sight keeps of a record's fields; bounded by another seat's sight, what either keeps (`keptFrom`).
+    const maker = { creatorOf: (id: string) => this.makerOf(id) };
+    const each = (isBounded(seated) ? seatsOf(seated) : [seated]).flatMap((one) => fieldsKept(this.policy, one, out, this.judging as never, maker, false, false, this.seesOptions()) ?? []);
+    if (without || each.length > 0) out = Object.fromEntries(Object.entries(out).filter(([field]) => field === "id" || field === "kind" || (!without?.includes(field) && !each.some((keeps) => keeps(field))))) as AnyGraphNode;
     return out;
+  }
+
+  /** A record a seat sees and is served, as it is served it; undefined where its sight does not reach it or it is withheld. */
+  private shown(seat: Principal, record: KeptRecord | undefined): AnyGraphNode | undefined {
+    return record && this.seesRecord(seat, record.node) ? this.served(seat, record.node) : undefined;
   }
 
   /**
@@ -462,11 +547,13 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const plain = (sight: Sight) => !SIGHT_CONDITIONS.some((condition) => condition.name !== "via-own" && condition.carried(sight));
     if (!bound && seesEveryRecord(this.judged, seated)(kind) && granting.some((sight) => !sight.own && !sight.via && plain(sight))) return { by: "K" };
     if (!bound && granting.every((sight) => (sight.own === true || sight.via !== undefined) && plain(sight))) {
+      // A sight that names a relation is read as `via` alone, whatever its `own` says, as the memory store reads it (via-own.ts).
+      const ownAlone = (sight: Sight) => sight.own === true && sight.via === undefined;
       const account = acting.id;
       if (account === undefined || account.includes("~")) return { by: "nothing" };
       const me = [...new Set([account, boundPersonOf(acting)].filter((id): id is string => id !== undefined))];
-      const own = granting.some((sight) => sight.own === true);
-      return { by: "C and E", me, own, vias: [...new Set(granting.flatMap((sight) => (sight.via && !sight.own ? [sight.via] : [])))], maker: own ? account : undefined };
+      const own = granting.some(ownAlone);
+      return { by: "C and E", me, own, vias: [...new Set(granting.flatMap((sight) => (sight.via !== undefined ? [sight.via] : [])))], maker: own ? account : undefined };
     }
     return { by: "K, judged", why: "a sight with a condition no index leads yet" };
   }
@@ -498,13 +585,13 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const afterKey = ask.after ? cursorKey(ask.after, kindRange) : undefined;
     const moved = ask.after && this.movedSince(kind, ask.after.asOf) ? { moved: true } : {};
     const lead = this.leadFor(seat, kind);
-    const done = (items: readonly KeptRecord[], more: boolean, count: Count, ranges: KeyRange[], partly = false): { page: SeatPage; ranges: readonly KeyRange[] } => {
-      const last = items.at(-1);
+    const done = (items: readonly Shown[], more: boolean, count: Count, ranges: KeyRange[], partly = false, cursorAt?: Key): { page: SeatPage; ranges: readonly KeyRange[] } => {
+      const last = cursorAt ?? (items.at(-1) ? this.kindKey(kind, items.at(-1)!.record) : undefined);
       return {
         page: {
           kind,
-          items: items.map((record) => this.served(seat, record.node)),
-          ...(more && last ? { cursor: cursorAfter(this.kindKey(kind, last), asOf) } : {}),
+          items: items.map((one) => one.node),
+          ...(more && last ? { cursor: cursorAfter(last, asOf) } : {}),
           count,
           asOf,
           ...moved,
@@ -519,11 +606,29 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     if (lead.by === "K") {
       this.seam("list-page");
       const from = afterKey ? past(afterKey) : kindRange.from;
-      const keys = [...this.port.scan({ from, to: kindRange.to, limit: limit + 1 })];
-      const records = this.load(keys.slice(0, limit).map(([key]) => decodeKey(key)[3] as string)).filter((one): one is KeptRecord => one !== undefined);
-      const more = keys.length > limit;
-      const to = more && records.length > 0 ? past(this.kindKey(kind, records.at(-1)!)) : kindRange.to;
-      return done(records, more, { count: this.number(layout.N.kind(kind)), exact: true, asOf }, [{ from, to }, exactly(layout.N.kind(kind))]);
+      // A record withheld from the seat (a field it cannot do without names what it may not see) is passed over: the page reads on until it holds `limit`.
+      const found: Shown[] = [];
+      let more = false;
+      let at = from;
+      reading: while (true) {
+        const keys = [...this.port.scan({ from: at, to: kindRange.to, limit: limit + 1 })];
+        if (keys.length === 0) break;
+        const records = this.load(keys.map(([key]) => decodeKey(key)[3] as string));
+        for (let i = 0; i < keys.length; i++) {
+          const record = records[i];
+          const node = record && this.served(seat, record.node);
+          if (!record || !node) continue;
+          if (found.length === limit) {
+            more = true;
+            break reading;
+          }
+          found.push({ record, node });
+        }
+        if (keys.length <= limit) break;
+        at = past(keys.at(-1)![0]);
+      }
+      const to = more && found.length > 0 ? past(this.kindKey(kind, found.at(-1)!.record)) : kindRange.to;
+      return done(found, more, { count: this.number(layout.N.kind(kind)), exact: true, asOf }, [{ from, to }, exactly(layout.N.kind(kind))]);
     }
 
     if (lead.by === "C and E") return this.readOwn(seat, ask, lead, afterKey, done);
@@ -531,7 +636,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     // The kind, each record judged by the seat's sight, under the budget.
     this.seam("list-page, judged");
     const from = afterKey ? past(afterKey) : kindRange.from;
-    const found: KeptRecord[] = [];
+    const found: Shown[] = [];
     let spent = 0;
     let more = false;
     let cut = false;
@@ -549,20 +654,24 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         spent++;
         lastRead = keys[i]![0];
         const record = records[i];
-        if (!record || !this.seesRecord(seat, record.node)) continue;
+        const node = this.shown(seat, record);
+        if (!record || !node) continue;
         if (found.length === limit) {
           more = true;
           break scanning;
         }
-        found.push(record);
+        found.push({ record, node });
       }
       at = past(keys.at(-1)![0]);
     }
     const count = this.countJudged(seat, kind);
-    const to = more && found.length > 0 ? past(this.kindKey(kind, found.at(-1)!)) : cut && lastRead ? past(lastRead) : kindRange.to;
+    // Cut by the budget, the page goes on from the last record read, not the last one found, so a run of records the seat does not see longer than the budget is passed.
+    const lastFound = found.at(-1);
+    const cursorAt = cut ? (lastRead ?? (afterKey ? afterKey : undefined)) : lastFound ? this.kindKey(kind, lastFound.record) : undefined;
+    const to = more && lastFound ? past(this.kindKey(kind, lastFound.record)) : cut && lastRead ? past(lastRead) : kindRange.to;
     // The count read every record of the kind, and a sight with a condition may read another kind's records: every kind's last change reaches it.
     const changes = (this.options.app.schema.kinds as readonly string[]).map((one) => exactly(layout.N.changed(one)));
-    return done(found, more || cut, count, [{ from, to }, ...changes], cut);
+    return done(found, more || (cut && cursorAt !== undefined), count, [{ from, to }, ...changes], cut, cursorAt);
   }
 
   /** A kind counted record by record as the seat is served it, under the budget: exact when it finished inside it. */
@@ -579,7 +688,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       for (const record of records) {
         if (spent >= this.budget) return { count, exact: false, asOf: this.head };
         spent++;
-        if (record && this.seesRecord(seat, record.node)) count++;
+        if (this.shown(seat, record)) count++;
       }
       at = past(keys.at(-1)![0]);
     }
@@ -597,7 +706,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     ask: SeatPageAsk,
     lead: Extract<Lead, { by: "C and E" }>,
     afterKey: Key | undefined,
-    done: (items: readonly KeptRecord[], more: boolean, count: Count, ranges: KeyRange[], partly?: boolean) => { page: SeatPage; ranges: readonly KeyRange[] },
+    done: (items: readonly Shown[], more: boolean, count: Count, ranges: KeyRange[], partly?: boolean) => { page: SeatPage; ranges: readonly KeyRange[] },
   ): { page: SeatPage; ranges: readonly KeyRange[] } {
     this.seam("list-page, own");
     const { kind } = ask;
@@ -605,11 +714,18 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const asOf = this.head;
     const ranges: KeyRange[] = [];
     // E: every link of the seat's record (own) or of its `via` relations, each end of the kind judged.
-    const reached = new Map<string, KeptRecord>();
+    const reached = new Map<string, Shown>();
     let spent = 0;
     let cut = false;
     const streams: KeyRange[] = [];
-    for (const me of lead.me) {
+    // Who the seat is: its account's and its person's records, and its binding, which a window reads again when they change.
+    ranges.push(seatRange(actingAs(seatedIn(this.judging as never, seat)).id ?? ""), ...lead.me.map((me) => exactly(layout.records.entry(me))));
+    // A link reaches the seat only through its record as it stands: one set aside, or not there, joins it to nothing (the memory store's `out` and `in` pass it over).
+    const live = lead.me.filter((me) => {
+      const record = this.recordOf(me);
+      return record !== undefined && !isArchived(record.node);
+    });
+    for (const me of live) {
       if (lead.own) streams.push(layout.E.ofRecord(me));
       else for (const relation of lead.vias) streams.push(layout.E.of(me, relation, "in"), layout.E.of(me, relation, "out"));
     }
@@ -626,27 +742,29 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       }
       const records = this.load(others);
       // A record a plain `own` or `via` sight reaches through the seat's own links is one it shows: the stream is the judgment, and only a record set aside is left out.
-      for (const record of records) if (record && record.node.kind === kind && !reached.has(record.node.id) && !isArchived(record.node)) reached.set(record.node.id, record);
+      // Served only once on the page: what the stream reaches is counted by who it is, as the kind's own count is.
+      for (const record of records) if (record && record.node.kind === kind && !reached.has(record.node.id) && !isArchived(record.node)) reached.set(record.node.id, { record, node: record.node });
       if (cut) break reading;
     }
     // The seat's own record, where it is of the kind.
     if (lead.own) for (const me of lead.me) {
       const record = this.recordOf(me);
-      if (record && record.node.kind === kind && this.seesRecord(seat, record.node)) reached.set(me, record);
+      const node = record && record.node.kind === kind ? this.shown(seat, record) : undefined;
+      if (record && node) reached.set(me, { record, node });
     }
     const made = (id: string) => lead.maker !== undefined && this.makerOf(id) === lead.maker;
-    const fromE = [...reached.values()].sort((a, b) => compareKeys(this.kindKey(kind, a), this.kindKey(kind, b)));
-    const count: Count = { count: (lead.maker !== undefined ? this.number(layout.C.count(lead.maker, kind)) : 0) + fromE.filter((record) => !made(record.node.id)).length, exact: !cut, asOf };
+    const fromE = [...reached.values()].sort((a, b) => compareKeys(this.kindKey(kind, a.record), this.kindKey(kind, b.record)));
+    const count: Count = { count: (lead.maker !== undefined ? this.number(layout.C.count(lead.maker, kind)) : 0) + fromE.filter((one) => !made(one.record.node.id)).length, exact: !cut, asOf };
     // C from the cursor, merged with E past it, in rank order.
-    const found: KeptRecord[] = [];
+    const found: Shown[] = [];
     let more = false;
-    const eAfter = fromE.filter((record) => !afterKey || compareKeys(this.kindKey(kind, record), afterKey) > 0);
+    const eAfter = fromE.filter((one) => !afterKey || compareKeys(this.kindKey(kind, one.record), afterKey) > 0);
     let e = 0;
     const cRange = lead.maker !== undefined ? layout.C.of(lead.maker, kind) : undefined;
     let cAt = cRange ? (afterKey ? past(layout.C.entry(lead.maker!, kind, decodeKey(afterKey)[2] as string, decodeKey(afterKey)[3] as string)) : cRange.from) : undefined;
-    let cBuffer: KeptRecord[] = [];
+    let cBuffer: Shown[] = [];
     const cFrom = cAt;
-    const nextC = (): KeptRecord | undefined => {
+    const nextC = (): Shown | undefined => {
       if (!cRange || !cAt) return undefined;
       if (cBuffer.length === 0) {
         const keys = [...this.port.scan({ from: cAt, to: cRange.to, limit: Math.max(16, limit + 1) })];
@@ -655,28 +773,32 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
           return undefined;
         }
         cAt = past(keys.at(-1)![0]);
-        cBuffer = this.load(keys.map(([key]) => decodeKey(key)[4] as string)).filter((one): one is KeptRecord => one !== undefined);
+        cBuffer = this.load(keys.map(([key]) => decodeKey(key)[4] as string)).flatMap((record) => (record ? [{ record, node: record.node }] : []));
+        if (cBuffer.length === 0) return nextC();
       }
       return cBuffer.shift();
     };
     let c = nextC();
     while (c || e < eAfter.length) {
-      const fromC = c && (e >= eAfter.length || compareKeys(this.kindKey(kind, c), this.kindKey(kind, eAfter[e]!)) <= 0);
+      const fromC = c && (e >= eAfter.length || compareKeys(this.kindKey(kind, c.record), this.kindKey(kind, eAfter[e]!.record)) <= 0);
       const next = fromC ? c! : eAfter[e]!;
       if (fromC) {
-        if (e < eAfter.length && eAfter[e]!.node.id === c!.node.id) e++;
+        if (e < eAfter.length && eAfter[e]!.record.node.id === c!.record.node.id) e++;
         c = nextC();
       } else e++;
+      // Served as the page takes it: one withheld from the seat is passed over.
+      const node = this.served(seat, next.record.node);
+      if (!node) continue;
       if (found.length === limit) {
         more = true;
         break;
       }
-      found.push(next);
+      found.push({ record: next.record, node });
     }
     if (lead.maker !== undefined) ranges.push(exactly(layout.C.count(lead.maker, kind)));
     if (cRange && cFrom) {
-      const lastC = found.filter((record) => made(record.node.id)).at(-1);
-      ranges.push({ from: cFrom, to: more && lastC ? past(layout.C.entry(lead.maker!, kind, lastC.rank, lastC.node.id)) : cRange.to });
+      const lastC = found.filter((one) => made(one.record.node.id)).at(-1);
+      ranges.push({ from: cFrom, to: more && lastC ? past(layout.C.entry(lead.maker!, kind, lastC.record.rank, lastC.record.node.id)) : cRange.to });
     }
     return done(found, more, count, ranges, cut);
   }
@@ -804,13 +926,16 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       let at = 0;
       const ids = base ? () => (at < drawn.length ? drawn[at++]! : (drawn.push(base()), drawn[at++]!)) : undefined;
       const set = this.actWorkingSet(pending, asked, extra);
-      const store = this.storeOver(set, head, ids);
+      const store = this.storeOver(set, head, ids, this.bindings(pending));
       // The working set judged once whole, as any store opens: not the act's own reads.
       store.violations();
       const graph = store.graph as unknown as { personBoundTo(seat: string): string | undefined; hasPersonSeats(): boolean; readsOf<T>(judge: () => T): { result: T; reads: { ids: ReadonlySet<string>; kinds: ReadonlySet<string>; whole: boolean } } };
-      // Who a seat is bound to is the port's to say: the working set may not hold every person.
-      graph.personBoundTo = (seat) => this.judging.personBoundTo(seat);
-      graph.hasPersonSeats = () => this.judging.hasPersonSeats();
+      // Who a seat is bound to is the port's to say, as the group has written it so far: the working set may not hold every person.
+      graph.personBoundTo = (seat) => {
+        const found = pending.scan(seatRange(seat)).slice(0, 2);
+        return found.length === 1 ? (decodeKey(found[0]![0])[3] as string) : undefined;
+      };
+      graph.hasPersonSeats = () => pending.scan(EVERY_SEAT).length > 0;
       // Who each seat was bound to, read once as a store reads it when it opens (the bindings the port keeps, in the epoch): not the act's own reads.
       anyBound(store as never);
       // Every record whose links the act walked: a walk from one whose links were not loaded reads past the working set.
@@ -833,7 +958,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     throw new ReadsPastItsWorkingSet(act.name, []);
   }
 
-  private storeOver(set: { readonly snapshot: GraphSnapshot; readonly creators: Record<string, string> }, head: number, ids: (() => string) | undefined): Store<S> {
+  private storeOver(set: { readonly snapshot: GraphSnapshot; readonly creators: Record<string, string> }, head: number, ids: (() => string) | undefined, bound: Record<string, string>): Store<S> {
     const { app } = this.options;
     const graph = set.snapshot as GraphSnapshot<never>;
     return new Store<S>({
@@ -848,16 +973,16 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       ...(this.options.sightClock ? { sightClock: this.options.sightClock } : {}),
       ...(this.options.invariantOptions ? { invariantOptions: this.options.invariantOptions } : {}),
       snapshot: graph,
-      epochs: [{ seq: head, horizon: true, graph, creators: set.creators, bound: this.bindings() } as never],
+      epochs: [{ seq: head, horizon: true, graph, creators: set.creators, bound } as never],
       log: [],
       horizon: head,
     });
   }
 
-  /** Each seat bound to a person, as the port keeps them (`$seat`): one entry a bound person, read for an act's working set. */
-  private bindings(): Record<string, string> {
+  /** Each seat bound to a person, as the group's writes so far and the port keep them (`$seat`): one entry a bound person, read for an act's working set. */
+  private bindings(pending: Pending): Record<string, string> {
     const bound: Record<string, string> = {};
-    for (const [key] of this.port.scan({ ...EVERY_SEAT, limit: Number.MAX_SAFE_INTEGER })) {
+    for (const [key] of pending.scan(EVERY_SEAT)) {
       const [, , seat, id] = decodeKey(key) as [string, string, string, string];
       bound[seat] = id;
     }
@@ -912,11 +1037,11 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         for (const listener of this.listeners) listener(update);
         continue;
       }
-      // Only records it draws were written: each served again in its place, unless one was set aside or taken out, which moves the page.
+      // Only records it draws were written: each judged and served again in its place, unless one is no longer shown to the seat (set aside, taken out, out of its sight, withheld), which moves the page.
       const written = before.items.filter((node) => records.has(node.id));
       if (written.length === 0) continue;
-      const now = this.load(written.map((node) => node.id));
-      if (now.some((record) => !record || isArchived(record.node))) {
+      const now = this.load(written.map((node) => node.id)).map((record) => this.shown(window.seat, record));
+      if (now.some((node) => node === undefined)) {
         const { page, ranges } = this.read(window.seat, window.ask);
         window.page = page;
         window.ranges = ranges;
@@ -925,7 +1050,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         for (const listener of this.listeners) listener(update);
         continue;
       }
-      const served = new Map(now.map((record) => [record!.node.id, this.served(window.seat, record!.node)]));
+      const served = new Map(now.map((node) => [node!.id, node!]));
       const page: SeatPage = { ...before, items: before.items.map((node) => served.get(node.id) ?? node), asOf: this.head };
       window.page = page;
       const update = delta(window.id, before.items, page, (id) => records.has(id));

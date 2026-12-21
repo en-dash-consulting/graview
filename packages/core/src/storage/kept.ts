@@ -274,13 +274,21 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       pending.put(layout.records.entry(record.node.id), encodeRecord(next));
       const was = live(record.node);
       const is = live(next.node);
-      if (was !== is) listed(pending, next, makerKept(pending, record.node.id), is);
+      const maker = makerKept(pending, record.node.id);
+      if (next.node.kind !== record.node.kind) {
+        // A record whose kind changed is listed under its new kind, and no longer under its old one.
+        if (was) listed(pending, record, maker, false);
+        if (is) listed(pending, next, maker, true);
+        touchedKinds.add(next.node.kind);
+      } else if (was !== is) listed(pending, next, maker, is);
       bind(pending, record.node, next.node);
       touchedKinds.add(record.node.kind);
       return;
     }
     case "add-edge": {
       const edge = primitive.edge;
+      // One link of a kind between two records: the same link again is nothing new (the memory store's `keep-edge`).
+      for (const [, value] of pending.scan(layout.E.of(edge.from, edge.kind, "out"))) if (parsed<GraphEdge>(value).to === edge.to) return;
       const linkAt = pending.number(LINK_KEY);
       pending.put(LINK_KEY, encodeNumber(linkAt + 1));
       const linkRank = rankOf(linkAt);

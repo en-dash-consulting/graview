@@ -1,0 +1,187 @@
+{
+  "about": "0.4.0's tracer bullet measured: the large app at a million tasks committed through node:sqlite and served through its port (scripts/tracer-bullet.mjs). Each check is a D6 target and whether this run met it; a miss is said, not hidden.",
+  "tasks": 1000000,
+  "machine": "darwin arm64, node v22.23.2",
+  "built": {
+    "records": 1515152,
+    "ops": 1516152,
+    "seconds": 593.3,
+    "rowsWritten": 27221391
+  },
+  "measured": {
+    "records": 1515152,
+    "open": {
+      "ms": 0.53,
+      "rowsRead": 7,
+      "head": 1517092,
+      "heapMb": 21,
+      "frameworkHeapMb": 17
+    },
+    "list": {
+      "admin": {
+        "led": "K",
+        "items": 50,
+        "count": {
+          "count": 1021172,
+          "exact": true,
+          "asOf": 1517092
+        },
+        "firstP95Ms": 2.37,
+        "firstColdMs": 5.56,
+        "nextP95Ms": 2.07,
+        "rowsReadP95": 52
+      },
+      "staffA": {
+        "led": "C and E",
+        "items": 50,
+        "count": {
+          "count": 131661,
+          "exact": true,
+          "asOf": 1517092
+        },
+        "firstP95Ms": 60.48,
+        "firstColdMs": 95.35,
+        "nextP95Ms": 59.84,
+        "rowsReadP95": 10779
+      },
+      "staffB": {
+        "led": "C and E",
+        "items": 50,
+        "count": {
+          "count": 131645,
+          "exact": true,
+          "asOf": 1517092
+        },
+        "firstP95Ms": 52.99,
+        "firstColdMs": 96.64,
+        "nextP95Ms": 57.63,
+        "rowsReadP95": 10755
+      },
+      "agentA": {
+        "led": "C and E",
+        "items": 50,
+        "count": {
+          "count": 131661,
+          "exact": true,
+          "asOf": 1517092
+        },
+        "firstP95Ms": 50.52,
+        "firstColdMs": 49.31,
+        "nextP95Ms": 56.36,
+        "rowsReadP95": 10779
+      },
+      "guest": {
+        "led": "nothing",
+        "items": 0,
+        "count": {
+          "count": 0,
+          "exact": true,
+          "asOf": 1517092
+        },
+        "firstP95Ms": 0.01,
+        "firstColdMs": 0.02,
+        "nextP95Ms": 0,
+        "rowsReadP95": 0
+      },
+      "reader": {
+        "led": "nothing",
+        "items": 0,
+        "count": {
+          "count": 0,
+          "exact": true,
+          "asOf": 1517092
+        },
+        "firstP95Ms": 0.01,
+        "firstColdMs": 0.01,
+        "nextP95Ms": 0,
+        "rowsReadP95": 0
+      }
+    },
+    "act": {
+      "serviceP95Ms": 2.4,
+      "serviceMedianMs": 0.99,
+      "processCpuP95Ms": 7.6,
+      "latencyP95Ms": 2.4,
+      "refused": 0,
+      "refusals": [],
+      "rowsWrittenMedian": 4,
+      "rowsWrittenP95": 4,
+      "groupOfTenP95Ms": 24.86,
+      "actsPerSecondInGroups": 790
+    },
+    "window": {
+      "open": 100,
+      "openP95Ms": 53.6,
+      "actWith100WindowsP95Ms": 2.98,
+      "actAloneP95Ms": 2.4,
+      "told": 391,
+      "catchUpMs": 52,
+      "catchUp": {
+        "entered": 0,
+        "changed": 0,
+        "left": 0
+      }
+    },
+    "end": {
+      "heapMb": 31.5,
+      "workingSet": {
+        "records": 12054,
+        "mb": 8
+      }
+    },
+    "storage": {
+      "fileMb": 2980.1,
+      "bytesPerRecord": 2062,
+      "census": {
+        "list-page": 57,
+        "list-page, own": 173,
+        "catch-up": 1
+      }
+    }
+  },
+  "checks": {
+    "the open reads the head and the formats alone, nothing whole": {
+      "ok": true,
+      "value": 7,
+      "target": "≤ 13 rows"
+    },
+    "an act's service time p95 is within 5 ms of CPU at a million tasks": {
+      "ok": true,
+      "value": 2.4,
+      "target": 5
+    },
+    "an act's latency p95, alone, is within 20 ms": {
+      "ok": true,
+      "value": 2.4,
+      "target": 20,
+      "note": "measured alone, not under D6's stated load"
+    },
+    "a list page p95, first or next, every seat, is within 100 ms": {
+      "ok": true,
+      "value": 60.48,
+      "target": 100
+    },
+    "no list page holds the thread past a 10 ms slice": {
+      "ok": false,
+      "value": 60.48,
+      "target": 10,
+      "note": "a read does not yield with a cursor yet"
+    },
+    "the heap after a collection is within 64 MB at the end": {
+      "ok": true,
+      "value": 31.5,
+      "target": 64
+    },
+    "matching an act against 100 open windows costs within 1 ms (0.4.2's row)": {
+      "ok": true,
+      "value": 0.58,
+      "target": 1,
+      "note": "0.4.2's target, measured early: the act's latency with 100 windows open less its latency alone"
+    },
+    "every act was committed": {
+      "ok": true,
+      "value": 0,
+      "target": 0
+    }
+  }
+}

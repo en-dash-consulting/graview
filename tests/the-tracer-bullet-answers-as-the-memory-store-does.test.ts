@@ -236,6 +236,13 @@ describe("0.4.0's tracer bullet: one kind through the storage port", () => {
           const live = told ? { entered: updates.flatMap((one) => one.entered).filter((node) => afterPage.some((now) => now.id === node.id)), left: [...new Set(updates.flatMap((one) => one.left))].filter((id) => !afterPage.some((now) => now.id === id)), count: told.count.count } : { entered: [], left: [], count: wholeBefore };
           const differsLive = compare(live.entered.map((node) => node.id).sort(), expected.entered.map((node) => node.id).sort()) ?? compare(live.left.sort(), expected.left.sort()) ?? compare(live.count, expected.count) ?? compare(window.page.items, afterPage);
           if (differsLive) found.push(`${name}, ${kind}, live: ${differsLive}`);
+          // And nothing it was told, entered or changed, is a record the memory store does not serve it, nor served otherwise than the memory store serves it now.
+          const seenNow = new Map(after.map((node) => [node.id, node]));
+          const toldLast = new Map(updates.flatMap((one) => [...one.entered, ...one.changed]).map((node) => [node.id, node]));
+          for (const [id, node] of toldLast) {
+            const differsTold = seenNow.has(id) ? compare(node, seenNow.get(id)) : "a record the memory store does not serve it";
+            if (differsTold) found.push(`${name}, ${kind}, told ${id}: ${differsTold}`);
+          }
           // A catch-up from the seq the page was held at answers the same, and the records held that the acts touched, as they are served now.
           const caught = stores.port.catchUp(watcher, ask, { from: heldAt, held });
           const differsCaught =

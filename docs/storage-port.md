@@ -132,10 +132,9 @@ layouts, and this version does not write them.
   under the budget, and answers "at least" (`exact: false`) and `partly` when
   it was cut. Every record is served as the seat is served it: no field its
   sight keeps, and when and by whom it was touched only where nothing is
-  kept from the seat. Two things a `Store` does for a seat are not done here
-  yet: a field that names a record the seat may not see is not cleared, and
-  a record whose required field names one is not withheld. An app with
-  fields that name records waits for the next slice.
+  kept from the seat, through the same steps as the memory store's seat
+  lens. One difference is on the safe side: a field a seat wrote itself is
+  judged like any other, since the port does not keep who wrote each field.
 - **Every answer says its seq** (D5). A cursor is the record's K key and
   that seq; a later page says `moved` when an op touched the kind after it.
 - **Acts commit in groups** (D4). `commit(acts)` applies acts in order, seats

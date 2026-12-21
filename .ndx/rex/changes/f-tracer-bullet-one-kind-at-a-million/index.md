@@ -101,3 +101,54 @@ the open, a list page (first and next, each seat), the count, an act's
 service time p95 (CPU), a window's open, arrival and catch-up, rows written
 per act, bytes per record and the heap after collection, and writes each
 against its target into `docs/tracer-bullet.json`, saying each miss.
+
+# As built
+
+Built as planned, with these differences found on the way:
+
+- An act's working set carries who made each record and the port's person
+  bindings, because `own` sight and the touch-stamp rule read them; and the
+  store's kept judgment is warmed before its reads are tracked, so a rule's
+  first sweep is not taken as a read past the working set.
+- A partial-field sight (staff's members, without email) leads with K, its
+  fields kept as the memory store keeps them.
+- Members of an `own`/`via` stream are not judged again: the stream is the
+  judgment, and only a record set aside is left out.
+- A window whose drawn records alone were written serves them again without
+  reading its page again; a write to an index entry or a count it read reads
+  the page again. That took matching at 100 windows from 39 ms an act to
+  0.1 ms.
+
+## D6 at a million tasks (1,516,152 records, node:sqlite, darwin arm64)
+
+| D6 row | target | measured | |
+|---|---|---|---|
+| open reads nothing whole | head and formats | 7 rows, 0.5 ms | met |
+| act service p95 (main thread) | ≤ 5 ms | 2.4 ms (process CPU p95, collector threads included, 7.6 ms) | met |
+| act latency p95, alone | ≤ 20 ms | 2.4 ms (not under D6's stated load) | met |
+| list page p95, first or next, every seat | ≤ 100 ms | 60.5 ms (staff, "C and E"); 2.4 ms (admin, K) | met |
+| a read holds the thread ≤ 10 ms | ≤ 10 ms | 60.5 ms | **miss** |
+| heap after a collection | ≤ 64 MB | 31.5 MB | met |
+| match an act at 100 windows (0.4.2's row) | ≤ 1 ms | 0.58 ms | met |
+
+The miss: a staff page reads the whole E stream of the seat's record (about
+10,800 rows at a million tasks) to put it in rank order and to count what
+the seat is linked to and did not make. The next slice keys E by the far
+record's kind and rank, so a stream is read from the cursor, and keeps the
+count of records a seat both made and is linked to, so the count needs no
+read. A window's open and a catch-up pay the same (about 53 ms).
+
+A cold review found cases where sight turns on more than a kind; each is
+now held against the memory store by a row of
+`tests/the-port-store-serves-each-seat-as-the-memory-store-does-at-the-edges.test.ts`,
+each red before its fix. Two smaller differences remain for the next slice,
+one in what a seat is said back of its own words and one in a count.
+
+## Next slice
+
+The two differences above, F (a
+`where` sight read through its field index, counted exactly), E in the
+far record's rank order with the overlap count (the miss above), EP, T, R, X
+and V, ref fields cleared for unseen ids in what is served, a time zone and
+turned-off modules handed to sight, ended bindings kept, and the window
+transport onto ship's live protocol (0.4.2).
