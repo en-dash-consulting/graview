@@ -1,6 +1,8 @@
 schema: "rex/v2"
 items:
   "69a67443-8283-4689-8c98-c3996c02bca1":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-12-21T05:38:00Z"
-    lastModified: "2026-12-21T06:00:13Z"
+    completedAt: "2026-12-21T10:22:00Z"
+    resolutionDetail: "#1042, released in 0.3.14 (#1048). Phase 1 only: HQ feature:f-large-apps-framework continues in 0.4 (previews, invariants and ship's save)."
+    lastModified: "2026-12-21T10:22:00Z"
