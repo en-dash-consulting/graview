@@ -19,7 +19,7 @@ import { own } from "../own.js";
 import { anyBound, SOMEONE } from "../touches-said.js";
 import { Store, type StoreOptions } from "../store.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, stringPrefixRange, type Bytes, type Key, type KeyRange } from "./key.js";
-import { decodeRecord, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming } from "./kept.js";
+import { decodeRecord, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming } from "./kept.js";
 import { INDEX_FORMATS as layoutFormats, layout, type LinkDirection } from "./layouts.js";
 import { formatsOf, keptHead, type ScanRange, type StoragePort, type Write } from "./port.js";
 import { cursorAfter, cursorKey, type Count, type Cursor, type EdgeRef, type Page, type PagedAsk, type SeamAsk, type StorageSeams } from "./windows.js";
@@ -205,10 +205,14 @@ function shapeOf(schema: AnySchema, required: (kind: string, field: string) => b
   };
   // Each choice a required field is held to, to the kinds that hold it: a record whose id is one is named by strings the names index does not keep.
   const byChoice = new Map<string, Set<string>>();
-  for (const kind of schema.kinds as readonly string[])
-    for (const field of Object.keys(definitionOf(kind)?.fields?.shape ?? {}))
-      if (required(kind, field)) for (const choice of choices(kind, field) ?? []) byChoice.set(choice, (byChoice.get(choice) ?? new Set()).add(kind));
+  const said: unknown[] = [];
+  for (const kind of [...(schema.kinds as readonly string[])].sort()) {
+    const fields = Object.keys(definitionOf(kind)?.fields?.shape ?? {}).sort();
+    said.push([kind, definitionOf(kind)?.people === true, fields.map((field) => [field, required(kind, field), [...(choices(kind, field) ?? [])].sort()])]);
+    for (const field of fields) if (required(kind, field)) for (const choice of choices(kind, field) ?? []) byChoice.set(choice, (byChoice.get(choice) ?? new Set()).add(kind));
+  }
   return {
+    said: JSON.stringify(said),
     required,
     choices,
     people: (kind) => definitionOf(kind)?.people === true,
@@ -316,6 +320,12 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     this.most = options.workingSetBytes ?? MOST_WORKING_SET;
     this.mostInAGroup = Math.max(1, options.mostInAGroup ?? 64);
     this.policy = options.app.policy as StoreOptions<S>["policy"];
+  }
+
+  /** Refuses a port written under another declaration than this one, as the kept indexes read it (`SHAPE_KEY`). */
+  holdShape(): void {
+    const kept = this.port.get([SHAPE_KEY])[0];
+    if (kept !== undefined && text(kept) !== this.shape.said) throw new RangeError("This port was written under a declaration whose required fields, choices or people kinds differ from this one's: what it keeps as naming a record turns on them. Build the port again from the app's log.");
   }
 
   /** The seq the next op takes: what every answer is as of (D5). */
@@ -623,6 +633,21 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     return { ids, unread, exact: unread === 0, trusted: true, ranges };
   }
 
+  /**
+   * What a window led by the seat's own records hears of them: a record's
+   * own key is matched as a drawn record, never as a range, so the last
+   * change of each kind they are (and of the people kinds, for one not
+   * there yet), which setting one aside, bringing it back or adding it writes.
+   */
+  private selfChanged(me: readonly string[]): KeyRange[] {
+    const kinds = new Set((this.options.app.schema.kinds as readonly string[]).filter((kind) => this.shape.people(kind)));
+    for (const id of me) {
+      const record = this.recordOf(id);
+      if (record) kinds.add(record.node.kind);
+    }
+    return [...kinds].map((kind) => exactly(layout.N.changed(kind)));
+  }
+
   /** Every kind's last change: what a count that judged records hears, since a sight or a named record may turn on any kind. */
   private everyKindChanged(): KeyRange[] {
     return (this.options.app.schema.kinds as readonly string[]).map((one) => exactly(layout.N.changed(one)));
@@ -836,7 +861,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const limit = Math.max(0, Math.floor(ask.limit));
     const ranges: KeyRange[] = [];
     // Who the seat is: its account's and its person's records, and its binding, which a window reads again when they change.
-    ranges.push(seatRange(actingAs(seatedIn(this.judging as never, seat)).id ?? ""), ...lead.me.map((me) => exactly(layout.records.entry(me))));
+    ranges.push(seatRange(actingAs(seatedIn(this.judging as never, seat)).id ?? ""), ...this.selfChanged(lead.me));
     const after = afterKey ? (decodeKey(afterKey) as [string, string, string, string]) : undefined;
     const streams = this.ownStreams(lead, kind, mine, after);
     let spent = 0;
@@ -993,7 +1018,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     let cut = false;
     const streams: KeyRange[] = [];
     // Who the seat is: its account's and its person's records, and its binding, which a window reads again when they change.
-    ranges.push(seatRange(actingAs(seatedIn(this.judging as never, seat)).id ?? ""), ...lead.me.map((me) => exactly(layout.records.entry(me))));
+    ranges.push(seatRange(actingAs(seatedIn(this.judging as never, seat)).id ?? ""), ...this.selfChanged(lead.me));
     // A link reaches the seat only through its record as it stands: one set aside, or not there, joins it to nothing (the memory store's `out` and `in` pass it over).
     const live = lead.me.filter((me) => {
       const record = this.recordOf(me);
@@ -1109,7 +1134,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       const group = asked.slice(start, start + this.mostInAGroup);
       const pending = new Pending(this.port, this.shape);
       const head = this.head;
-      if (head === 0) formatWrites(pending);
+      if (head === 0) formatWrites(pending, this.shape.said);
       const made: { readonly at: number; readonly ops: readonly Operation[] }[] = [];
       for (const at of inTurns(group)) {
         try {
@@ -1138,7 +1163,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     if (ops.length === 0) return;
     const pending = new Pending(this.port, this.shape);
     const head = this.head;
-    if (head === 0) formatWrites(pending);
+    if (head === 0) formatWrites(pending, this.shape.said);
     for (const op of ops) {
       if (op.seq !== pending.number(encodeKey(["meta", "head"]))) throw new RangeError(`Op ${op.id} is at seq ${op.seq}, not at the head ${pending.number(encodeKey(["meta", "head"]))}.`);
       writeOp(pending, op);
@@ -1466,6 +1491,7 @@ function delta(window: string, before: readonly AnyGraphNode[], page: SeatPage, 
  */
 export function openPortStore<S extends AnySchema>(options: PortStoreOptions<S>): PortStore<S> {
   const store = new PortStore<S>(options);
+  store.holdShape();
   const formats = store.formats();
   for (const [index, version] of Object.entries(formats)) {
     const known = (layoutFormats as Record<string, number>)[index];

@@ -85,6 +85,8 @@ export interface KeptShape {
   readonly people: (kind: string) => boolean;
   /** The kinds whose required fields may hold this id among the strings the names index does not keep (`"*"`: any kind); undefined for an id a kept string alone can name. */
   readonly unkeptBy: (id: string) => readonly string[] | undefined;
+  /** All of the above as one text, kept with the port (`SHAPE_KEY`): a port is read only under the declaration it was written under. */
+  readonly said: string;
 }
 
 /**
@@ -358,7 +360,15 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       const record = pending.record(primitive.node.id);
       if (!record) return;
       // Its links go with it, at both ends.
-      for (const [key, value] of pending.scan(layout.E.ofRecord(record.node.id))) unlinkAt(pending, key, value, touch);
+      // Each link once: a link to itself is kept at it twice, out and in.
+      const unlinked = new Set<string>();
+      for (const [key, value] of pending.scan(layout.E.ofRecord(record.node.id))) {
+        const edge = parsed<GraphEdge>(value);
+        const one = JSON.stringify([edge.kind, edge.from, edge.to, decodeKey(key)[4]]);
+        if (unlinked.has(one)) continue;
+        unlinked.add(one);
+        unlinkAt(pending, key, value, touch);
+      }
       if (live(record.node)) listed(pending, record, makerKept(pending, record.node.id), false);
       bind(pending, record.node, undefined);
       pending.delete(layout.records.entry(record.node.id));
@@ -632,9 +642,19 @@ function namingWrites(pending: Pending, before: AnyGraphNode | undefined, after:
     }
 }
 
-/** The formats this slice writes, once, with the first group. */
-export function formatWrites(pending: Pending): void {
+/**
+ * WHAT THE DECLARATION SAID WHEN THE PORT WAS WRITTEN, as the kept indexes
+ * read it: which fields a record cannot do without, the choices each is held
+ * to, and which kinds are the people. What is kept as naming a record turns
+ * on these, so a port written under one declaration is not read under
+ * another: it is built again from the log (D10).
+ */
+export const SHAPE_KEY = encodeKey(["meta", "shape"]);
+
+/** The formats this slice writes, and the declaration's shape, once, with the first group. */
+export function formatWrites(pending: Pending, shape?: string): void {
   for (const index of KEPT_INDEXES) if (pending.get(formatKey(index)) === undefined) pending.put(formatKey(index), encodeNumber(INDEX_FORMATS[index]));
+  if (shape !== undefined && pending.get(SHAPE_KEY) === undefined) pending.put(SHAPE_KEY, bytesOf(shape));
 }
 
 export { keptHead };

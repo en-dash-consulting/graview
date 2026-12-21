@@ -396,4 +396,50 @@ describe("the port store keeps only what can name a record, and reads a seat's l
     port.batch([{ put: formatKey("E"), value: encodeNumber(1) }]);
     expect(() => openPortStore({ port, app: stores.app })).toThrow(/earlier version/);
   });
+  it("counts a person taken out with a link to itself, and added again, as the memory store does", () => {
+    const stores = bent({
+      document: (doc) => {
+        const sees = (doc as { policy: { sees: Record<string, unknown>[] } }).policy.sees;
+        const kept = sees.filter((sight) => !((sight["kinds"] as string[]).includes("member") && (sight["roles"] as string[]).includes("staff")));
+        sees.splice(0, sees.length, ...kept, { roles: ["staff"], kinds: ["member"], own: true });
+      },
+      ops: () => [
+        linking("buddy", "m_0", "m_0"),
+        linking("buddy", "m_0", "m_3"),
+        { author: ADMIN as never, primitives: [{ op: "remove-node", node: { id: "m_0", kind: "member" } } as never], writes: ["m_0"] },
+        adding({ id: "m_0", kind: "member", name: "Back again" }),
+        linking("buddy", "m_0", "m_4"),
+        linking("buddy", "m_5", "m_0"),
+      ],
+    });
+    expect(differs(stores, SEATS["staffA"]!, "member")).toBeUndefined();
+  });
+
+  it("tells a window led by the seat's own record when that record is set aside or brought back", () => {
+    const stores = bent();
+    const seat = SEATS["staffA"]!;
+    const told: WindowUpdate[] = [];
+    stores.port.onWindow((update) => told.push(update));
+    const window = stores.port.openWindow(seat, { kind: "task", limit: 50 });
+    const step = (archived: unknown) => {
+      const op = { id: `a${stores.port.head}`, seq: stores.port.head, batch: `batch:a${stores.port.head}`, author: SYSTEM, intent: "set aside", mutation: null, primitives: [{ op: "patch-node", id: "m_0", before: {}, after: { $archived: archived } }], reads: [], writes: ["m_0"], at: "2026-06-02T00:00:00.000Z" } as unknown as Operation;
+      stores.port.commitOps([op]);
+      const fresh = stores.port.listPage(seat, { kind: "task", limit: 50 });
+      expect(window.page.count).toEqual(fresh.count);
+      expect(window.page.items.map((node) => node.id)).toEqual(fresh.items.map((node) => node.id));
+    };
+    step(true);
+    expect(told.length).toBeGreaterThan(0);
+    step("\u0000graview:unset");
+  });
+
+  it("refuses a port written under a declaration whose choices differ", () => {
+    const port = memoryPort();
+    bent({ port });
+    const doc = largeAppDocument();
+    (doc.kinds.task.fields as Record<string, unknown>)["status"] = { type: "string", required: true };
+    const compiled = compileDocument(doc);
+    if (!compiled.ok) throw new Error("does not compile");
+    expect(() => openPortStore({ port, app: compiled.app as GraviewApp<AnySchema> })).toThrow(/another declaration|differ/);
+  });
 });

@@ -143,6 +143,10 @@ such records each kind holds, and the kind of a record taken out.
   is kept as such. A count of a kind that may hold that string judges each
   record as the page does, under the budget, and says "at least" where it
   is cut.
+- **A port is read only under the declaration it was written under.** What
+  is kept as naming a record turns on which fields are required, their
+  choices and the people kinds, so the port keeps them, and `openPortStore`
+  refuses a port written under others: build it again from the log (D10).
 - **What a count leaves out is read no further than its budget.** The
   records past it are left out unjudged, as many as the kept count says, and
   the count is not exact.
