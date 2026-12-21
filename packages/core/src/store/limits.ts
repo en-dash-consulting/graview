@@ -1,0 +1,57 @@
+import type { GraphDiff } from "../graph/diff.js";
+import type { Primitive } from "../graph/primitives.js";
+import type { GraphSnapshot } from "../graph/types.js";
+import type { Operation } from "../ops/types.js";
+import type { AnySchema, NodeOfSchema } from "../schema/schema.js";
+import { LIMITS } from "../limits-hook.js";
+import type { ApplyOptions, Store } from "../store.js";
+
+/*
+ * WHAT A CHANGE IS HELD TO BEFORE IT IS KEPT: the app's limits, when
+ * `@graview/core/limits` is loaded, then the host's `admit`; one either
+ * refuses is put back whole. Each is a `Store` method, moved here
+ * whole, its `this` the store.
+ */
+
+export const LIMITS_METHODS = {
+  /** A change held to the app's limits (`@graview/core/limits`), when they are loaded: one over them is put back whole, and its `LimitError` goes on up. */
+  limited<S extends AnySchema>(this: Store<S>, ops: readonly Operation[], diff: GraphDiff<NodeOfSchema<S>>, rollback: GraphSnapshot<NodeOfSchema<S>>, kept: number): void {
+    if (!LIMITS.judge || ops.length === 0) return;
+    try {
+      LIMITS.judge(this, ops, diff as GraphDiff, rollback);
+    } catch (error) {
+      this.putBack(rollback, kept);
+      throw error;
+    }
+  },
+
+  /** A change not kept: the graph as it was, and the log cut back to where it stood. */
+  putBack<S extends AnySchema>(this: Store<S>, rollback: GraphSnapshot<NodeOfSchema<S>>, kept: number): void {
+    this.graph.load(rollback);
+    if (this.log.length > kept) this.log.truncate(kept);
+    // What a seat is kept from, if a host's `admit` asked it of the change put back: never an answer for whatever is logged at that length next.
+    this.keptKinds = undefined;
+  },
+
+  /** Asks the host's `admit`, when there is one, with the change as planned; one it refuses is put back, and its word goes on up. */
+  admitted<S extends AnySchema>(this: Store<S>, options: ApplyOptions, ops: readonly Operation[], primitives: readonly Primitive[], diff: GraphDiff<NodeOfSchema<S>>, rollback: GraphSnapshot<NodeOfSchema<S>>, kept: number): void {
+    // The app's own limits first: a host's `admit` is asked only of a change within them.
+    this.limited(ops, diff, rollback, kept);
+    if (!options.admit || ops.length === 0) return;
+    const size = this.graph.size;
+    try {
+      options.admit({
+        ops,
+        primitives,
+        added: { nodes: diff.addedNodes.length, edges: diff.addedEdges.length },
+        removed: { nodes: diff.removedNodes.length, edges: diff.removedEdges.length },
+        changed: { nodes: diff.changedNodes.length },
+        nodesAfter: size.nodes,
+        edgesAfter: size.edges,
+      });
+    } catch (error) {
+      this.putBack(rollback, kept);
+      throw error;
+    }
+  },
+} satisfies Pick<Store<AnySchema>, "limited" | "putBack" | "admitted">;
