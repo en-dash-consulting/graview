@@ -65,5 +65,27 @@
     "no page error": {
       "ok": true
     }
+  },
+  "timing": {
+    "wall": 12,
+    "cpu": 15.3,
+    "serverStartup": 0,
+    "servers": [],
+    "beforeFirstBrowser": null,
+    "browsers": 0,
+    "browserLaunch": 0,
+    "fixedWaits": 500,
+    "fixedWaitCount": 1,
+    "fixedWaitSites": [
+      {
+        "at": "verify-tracer.mjs:206",
+        "ms": 500,
+        "count": 1
+      }
+    ],
+    "settledWaits": 0,
+    "settledWaitCount": 0,
+    "settledWaitSites": [],
+    "worker": 0
   }
 }

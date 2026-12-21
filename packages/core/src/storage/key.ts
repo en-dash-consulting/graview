@@ -147,7 +147,14 @@ export function foldBytes(text: string): Uint8Array {
 
 /** A string's UTF-8, refusing a lone surrogate, which UTF-8 cannot hold: two such strings would otherwise be one key. */
 function utf8(text: string): Uint8Array {
-  return encoder.encode(utf8Checked(text));
+  // Most parts are ASCII (ids, ranks, kinds, relations): their bytes are their code units, without the encoder's cost per call.
+  const out = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i++) {
+    const unit = text.charCodeAt(i);
+    if (unit > 0x7f) return encoder.encode(utf8Checked(text));
+    out[i] = unit;
+  }
+  return out;
 }
 
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;

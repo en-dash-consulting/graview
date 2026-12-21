@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { Store, type AnySchema, type GraviewApp, type Operation, type Principal } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
-import { memoryPort, openPortStore, sqlitePort, type Cursor, type PortStore, type StoragePort, type WindowUpdate } from "@graview/core/storage";
+import { encodeNumber, formatKey, memoryPort, openPortStore, sqlitePort, type Cursor, type PortStore, type StoragePort, type WindowUpdate } from "@graview/core/storage";
 import { largeAppDocument, largeAppLog } from "../scripts/lib/large-app.mjs";
 import { compare, NOW, seats, TODAY } from "./large-apps/oracle.js";
 
@@ -36,7 +36,9 @@ function bent({
   ops = () => [],
   port = memoryPort(),
   workingSetBytes,
+  records = RECORDS,
 }: {
+  readonly records?: number;
   readonly document?: (doc: ReturnType<typeof largeAppDocument>) => void;
   readonly ops?: (log: readonly Operation[]) => readonly Partial<Operation>[];
   readonly port?: StoragePort;
@@ -47,7 +49,7 @@ function bent({
   const compiled = compileDocument(doc);
   if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings));
   const app = compiled.app as GraviewApp<AnySchema>;
-  const log = largeAppLog({ records: RECORDS, ops: RECORDS + 100 }) as Operation[];
+  const log = largeAppLog({ records, ops: records + 100 }) as Operation[];
   for (const extra of ops(log)) {
     const seq = log.length;
     log.push({ id: `bent${seq}`, seq, batch: `batch:bent:${seq}`, mutation: null, reads: [], writes: [], primitives: [], at: "2026-06-01T00:00:00.000Z", intent: "bent", author: SYSTEM, ...extra } as Operation);
@@ -244,5 +246,227 @@ describe("the port store at the edges of sight", () => {
     for (const update of told) for (const node of [...update.entered, ...update.changed]) expect(shown.has(node.id), node.id).toBe(true);
     expect(told.flatMap((update) => update.left)).toEqual(expect.arrayContaining(drawn.filter((id) => !shown.has(id))));
     expect(window.page.items.map((node) => node.id)).toEqual(fresh.items.map((node) => node.id));
+  });
+});
+
+/** An op adding a record, by the admin. */
+const adding = (node: Record<string, unknown>, ...links: readonly { kind: string; from: string; to: string }[]): Partial<Operation> => ({
+  author: ADMIN as never,
+  primitives: [{ op: "add-node", node } as never, ...links.map((edge) => ({ op: "add-edge", edge }) as never)],
+  writes: [node["id"] as string],
+});
+const linking = (kind: string, from: string, to: string): Partial<Operation> => ({ author: SYSTEM as never, primitives: [{ op: "add-edge", edge: { kind, from, to } } as never], writes: [from, to] });
+const unlinking = (kind: string, from: string, to: string): Partial<Operation> => ({ author: SYSTEM as never, primitives: [{ op: "remove-edge", edge: { kind, from, to } } as never], writes: [from, to] });
+/** The tasks of the large app's log, in the order it made them. */
+const tasksIn = (log: readonly Operation[]): string[] => log.flatMap((op) => (op.primitives as readonly Record<string, any>[]).filter((one) => one["op"] === "add-node" && one["node"].kind === "task").map((one) => one["node"].id as string));
+
+describe("the port store keeps only what can name a record, and reads a seat's links from its cursor", () => {
+  it("writes four rows for an act that sets a task's state or renames it in words", () => {
+    const stores = bent({ port: sqlitePort({ database: new DatabaseSync(":memory:") }) });
+    const task = (stores.memory.graph.nodesOfKind("task" as never)[3] as unknown as { id: string }).id;
+    const rows = (act: { name: string; args: Record<string, unknown> }) => {
+      const before = stores.port.rows.written;
+      expect(stores.port.apply(act, { author: SEATS["admin"]! }).ok).toBe(true);
+      return stores.port.rows.written - before;
+    };
+    // The record, the log entry, the head and the kind's last change: a state and a title in words name no record, so neither is kept as one that may.
+    expect(rows({ name: "set-status", args: { id: task, status: "done" } })).toBe(4);
+    expect(rows({ name: "set-status", args: { id: task, status: "todo" } })).toBe(4);
+    expect(rows({ name: "rename-task", args: { id: task, title: "Mend the quiet lantern" } })).toBe(4);
+  });
+
+  it("reads no more of what a count leaves out than the count's budget, and never counts a record withheld", () => {
+    const stores = bent({ ops: () => Array.from({ length: 9 }, (_, n) => patch(`m_${(n + 3).toString(36)}`, { name: "p_0" })) });
+    const seat = SEATS["staffA"]!;
+    const served = stores.memory.seenBy(seat).graph.nodesOfKind("member" as never).length;
+    const read = (budget: number) => {
+      (stores.port as unknown as { budget: number }).budget = budget;
+      const before = stores.port.rows.read;
+      const count = stores.port.countSeen(seat, "member");
+      return { count, rows: stores.port.rows.read - before };
+    };
+    const whole = read(100_000);
+    expect(whole.count).toEqual({ count: served, exact: true, asOf: stores.port.head });
+    const cut = read(5);
+    expect(cut.count.exact).toBe(false);
+    expect(cut.count.count).toBeLessThanOrEqual(served);
+    expect(whole.rows - cut.rows).toBeGreaterThanOrEqual(4);
+  });
+
+  it("reads a staff seat's page in proportion to the page, not to every link its record holds", () => {
+    let tasks: string[] = [];
+    const stores = bent({
+      records: 1_000,
+      ops: (log) => {
+        tasks = tasksIn(log);
+        return tasks.map((task) => linking("assignees", task, "m_0"));
+      },
+    });
+    const seat = SEATS["staffA"]!;
+    const before = stores.port.rows.read;
+    const page = stores.port.listPage(seat, { kind: "task", limit: 5 });
+    const rows = stores.port.rows.read - before;
+    expect(page.items.length).toBe(5);
+    expect(tasks.length).toBeGreaterThan(600);
+    expect(rows).toBeLessThan(300);
+    expect(differs(stores, seat, "task")).toBeUndefined();
+  });
+
+  it("pages a seat's links past a budget, and reaches every record it is shown", () => {
+    const stores = bent({ ops: (log) => tasksIn(log).filter((_, i) => i % 3 === 0).map((task) => linking("assignees", task, "m_0")) });
+    (stores.port as unknown as { budget: number }).budget = 10;
+    for (const name of ["staffA", "agentA"]) {
+      const read = throughThePort(stores.port, SEATS[name]!, "task", 4);
+      const whole = stores.memory.seenBy(SEATS[name]!).graph.nodesOfKind("task" as never);
+      expect(compare(read.items, whole), name).toBeUndefined();
+      expect(read.count.count).toBeLessThanOrEqual(whole.length);
+    }
+  });
+
+  it("serves and counts a seat as the memory store does where a record's id is one no kept string can name", () => {
+    let unseenTask = "";
+    const stores = bent({
+      ops: (log) => {
+        unseenTask = tasksIn(log)[1]!;
+        return [
+          // An id that is one of a required choice's options (a team's region), and one with a space: neither is kept as a string that names a record.
+          adding({ id: "north", kind: "project", title: "North", status: "planned", published: false }),
+          adding({ id: "a project", kind: "project", title: "With a space", status: "planned", published: false }),
+          patch("m_5", { name: "a project" }),
+          adding({ id: "t_spaced", kind: "task", title: "a project", status: "doing" }, { kind: "assignees", from: "t_spaced", to: "m_0" }),
+          // A task's id held by a member's name: the staff seat sees some tasks and not others.
+          patch("m_6", { name: unseenTask }),
+        ];
+      },
+    });
+    for (const name of ["admin", "staffA", "staffB", "agentA", "guest", "reader"]) for (const kind of ["team", "member", "task", "project"]) expect(differs(stores, SEATS[name]!, kind), `${name}, ${kind}`).toBeUndefined();
+  });
+
+  it("keeps a person's links in the order of their far ends as those records are set aside, change kind, are linked twice or to themselves, and are taken out", () => {
+    let tasks: string[] = [];
+    const stores = bent({
+      ops: (log) => {
+        tasks = tasksIn(log);
+        const [a, b, c, d, e, f] = tasks.slice(10, 16) as [string, string, string, string, string, string];
+        return [
+          ...[a, b, c, d, e, f].map((task) => linking("assignees", task, "m_0")),
+          // Set aside, and one brought back.
+          patch(a, { $archived: true }),
+          patch(b, { $archived: true }),
+          patch(b, { $archived: "\u0000graview:unset" }),
+          // Changes kind, and changes back.
+          { author: SYSTEM as never, primitives: [{ op: "patch-node", id: c, before: { kind: "task" }, after: { kind: "comment", body: "Was a task" } } as never], writes: [c] },
+          { author: SYSTEM as never, primitives: [{ op: "patch-node", id: d, before: { kind: "task" }, after: { kind: "comment", body: "Was a task" } } as never], writes: [d] },
+          { author: SYSTEM as never, primitives: [{ op: "patch-node", id: d, before: { kind: "comment" }, after: { kind: "task" } } as never], writes: [d] },
+          // Linked by two relations and both ways, then one of them taken back.
+          linking("watches", "m_0", e),
+          linking("assignees", e, "m_0"),
+          unlinking("assignees", f, "m_0"),
+          linking("watches", "m_0", f),
+          // Linked to itself; a person that stops being one and becomes one again.
+          linking("buddy", "m_0", "m_0"),
+          { author: SYSTEM as never, primitives: [{ op: "patch-node", id: "m_1", before: { kind: "member" }, after: { kind: "tag" } } as never], writes: ["m_1"] },
+          { author: SYSTEM as never, primitives: [{ op: "patch-node", id: "m_1", before: { kind: "tag" }, after: { kind: "member" } } as never], writes: ["m_1"] },
+          // Taken out.
+          { author: ADMIN as never, primitives: [{ op: "remove-node", node: { id: tasks[20], kind: "task" } } as never], writes: [tasks[20]!] },
+        ];
+      },
+    });
+    for (const name of ["staffA", "staffB", "agentA", "guest"]) for (const kind of ["task", "comment", "member", "tag", "pass"]) expect(differs(stores, SEATS[name]!, kind), `${name}, ${kind}`).toBeUndefined();
+    // And after an act that links one more.
+    const unseen = (stores.memory.seenBy(SEATS["admin"]!).graph.nodesOfKind("task" as never) as unknown as { id: string }[]).map((node) => node.id).find((id) => !(stores.memory.seenBy(SEATS["staffA"]!).graph.nodesOfKind("task" as never) as unknown as { id: string }[]).some((node) => node.id === id))!;
+    for (const store of [stores.memory, stores.port] as const) {
+      const done = store === stores.memory ? (stores.memory.apply({ name: "assign", args: { id: unseen, to: "m_0" } } as never, { author: SEATS["admin"]! }), true) : stores.port.apply({ name: "assign", args: { id: unseen, to: "m_0" } }, { author: SEATS["admin"]! }).ok;
+      expect(done).toBe(true);
+    }
+    for (const name of ["staffA", "agentA"]) expect(differs(stores, SEATS[name]!, "task"), name).toBeUndefined();
+  });
+
+  it("reads a seat whose own record is not a person's from every link, as the memory store does", () => {
+    const seat = { kind: "human", id: "g_0", roles: ["staff"] } as Principal;
+    const stores = bent();
+    expect(stores.port.listPage(seat, { kind: "task", limit: 5 }).led).toBe("C and E");
+    expect(differs(stores, seat, "task")).toBeUndefined();
+  });
+
+  it("refuses a port whose links were kept by an earlier version", () => {
+    const port = memoryPort();
+    const stores = bent({ port });
+    expect(stores.port.head).toBeGreaterThan(0);
+    port.batch([{ put: formatKey("E"), value: encodeNumber(1) }]);
+    expect(() => openPortStore({ port, app: stores.app })).toThrow(/earlier version/);
+  });
+  it("counts a person taken out with a link to itself, and added again, as the memory store does", () => {
+    const stores = bent({
+      document: (doc) => {
+        const sees = (doc as { policy: { sees: Record<string, unknown>[] } }).policy.sees;
+        const kept = sees.filter((sight) => !((sight["kinds"] as string[]).includes("member") && (sight["roles"] as string[]).includes("staff")));
+        sees.splice(0, sees.length, ...kept, { roles: ["staff"], kinds: ["member"], own: true });
+      },
+      ops: () => [
+        linking("buddy", "m_0", "m_0"),
+        linking("buddy", "m_0", "m_3"),
+        { author: ADMIN as never, primitives: [{ op: "remove-node", node: { id: "m_0", kind: "member" } } as never], writes: ["m_0"] },
+        adding({ id: "m_0", kind: "member", name: "Back again" }),
+        linking("buddy", "m_0", "m_4"),
+        linking("buddy", "m_5", "m_0"),
+      ],
+    });
+    expect(differs(stores, SEATS["staffA"]!, "member")).toBeUndefined();
+  });
+
+  it("tells a window led by the seat's own record when that record is set aside or brought back", () => {
+    const stores = bent();
+    const seat = SEATS["staffA"]!;
+    const told: WindowUpdate[] = [];
+    stores.port.onWindow((update) => told.push(update));
+    const window = stores.port.openWindow(seat, { kind: "task", limit: 50 });
+    const step = (archived: unknown) => {
+      const op = { id: `a${stores.port.head}`, seq: stores.port.head, batch: `batch:a${stores.port.head}`, author: SYSTEM, intent: "set aside", mutation: null, primitives: [{ op: "patch-node", id: "m_0", before: {}, after: { $archived: archived } }], reads: [], writes: ["m_0"], at: "2026-06-02T00:00:00.000Z" } as unknown as Operation;
+      stores.port.commitOps([op]);
+      const fresh = stores.port.listPage(seat, { kind: "task", limit: 50 });
+      expect(window.page.count).toEqual(fresh.count);
+      expect(window.page.items.map((node) => node.id)).toEqual(fresh.items.map((node) => node.id));
+    };
+    step(true);
+    expect(told.length).toBeGreaterThan(0);
+    step("\u0000graview:unset");
+  });
+
+  it("refuses a port written under a declaration whose choices differ", () => {
+    const port = memoryPort();
+    bent({ port });
+    const doc = largeAppDocument();
+    (doc.kinds.task.fields as Record<string, unknown>)["status"] = { type: "string", required: true };
+    const compiled = compileDocument(doc);
+    if (!compiled.ok) throw new Error("does not compile");
+    expect(() => openPortStore({ port, app: compiled.app as GraviewApp<AnySchema> })).toThrow(/another declaration|differ/);
+  });
+  it("tells a window led by a seat's own record of that record's coming, whatever its kind", () => {
+    const stores = bent({
+      document: (doc) => {
+        const sees = (doc as { policy: { sees: Record<string, unknown>[] } }).policy.sees;
+        const kept = sees.filter((sight) => !((sight["kinds"] as string[]).includes("tag") && (sight["roles"] as string[]).includes("staff")));
+        sees.splice(0, sees.length, ...kept, { roles: ["staff"], kinds: ["tag"], own: true });
+      },
+    });
+    const seat = { kind: "human", id: "g_self", roles: ["staff"] } as Principal;
+    const window = stores.port.openWindow(seat, { kind: "tag", limit: 10 });
+    expect(window.page.items).toEqual([]);
+    stores.port.commitOps([{ id: "self", seq: stores.port.head, batch: "batch:self", author: SYSTEM, intent: "add", mutation: null, primitives: [{ op: "add-node", node: { id: "g_self", kind: "tag", name: "self" } }], reads: [], writes: ["g_self"], at: "2026-06-02T00:00:00.000Z" } as unknown as Operation]);
+    const fresh = stores.port.listPage(seat, { kind: "tag", limit: 10 });
+    expect(fresh.items.map((node) => node.id)).toEqual(["g_self"]);
+    expect(window.page.items.map((node) => node.id)).toEqual(["g_self"]);
+    expect(window.page.count).toEqual(fresh.count);
+  });
+
+  it("opens a port under a declaration that changed only where nothing kept turns on it", () => {
+    const port = memoryPort();
+    bent({ port });
+    const doc = largeAppDocument();
+    (doc.kinds.task.fields as Record<string, unknown>)["extra"] = { type: "string" };
+    const compiled = compileDocument(doc);
+    if (!compiled.ok) throw new Error("does not compile");
+    expect(() => openPortStore({ port, app: compiled.app as GraviewApp<AnySchema> })).not.toThrow();
   });
 });

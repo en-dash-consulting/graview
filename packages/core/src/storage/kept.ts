@@ -18,8 +18,9 @@ import { formatKey, HEAD_KEY, keptHead, type StoragePort, type Write } from "./p
  *
  * An op becomes writes: the records it wrote, the log entry, the head, and
  * every index entry the op touches, in the key layouts core owns. This slice
- * keeps the records, the log, K, C, E (each with its count) and N (a kind's
- * live count and the seq of the last op that touched it); EP, F, T, R, X and V
+ * keeps the records, the log, K, C, E (each with its count, and at a people
+ * kind's records in the order of their far ends) and N (a kind's live count
+ * and the seq of the last op that touched it); EP, F, T, R, X and V
  * keep their layouts and are not written yet. A group of ops is written in
  * one `batch` held to the head (D4), so a record, every index entry it
  * touches and the log entry commit together or not at all.
@@ -62,27 +63,82 @@ export function decodeRecord(bytes: Bytes): KeptRecord {
   return { node: n, rank: r, seq: s };
 }
 
-const HEX = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, "0"));
-/** A key as text, for a map: two hex digits a byte, so the text order is the byte order. */
+/** A key as text, for a map: one character a byte, so the text order is the byte order. */
 export function hexOf(key: Key): string {
   let out = "";
-  for (let i = 0; i < key.length; i++) out += HEX[key[i]!];
+  for (let at = 0; at < key.length; at += 4096) out += String.fromCharCode.apply(null, key.subarray(at, at + 4096) as unknown as number[]);
   return out;
 }
+
+/**
+ * WHAT THE DECLARATION SAYS OF EACH KIND, as the kept indexes read it:
+ * which fields a record cannot do without, the choices a field is held to,
+ * which kinds are the people, and which ids a kept string cannot name.
+ */
+export interface KeptShape {
+  /** Whether a kind's field is one a record cannot do without (the seat lens withholds a record whose such field names what the seat may not see). */
+  readonly required: (kind: string, field: string) => boolean;
+  /** The choices a kind's field is held to, where it is a choice (or a list of them). */
+  readonly choices: (kind: string, field: string) => ReadonlySet<string> | undefined;
+  /** Whether a kind stands for the people: its records keep their links in the order of their far ends. */
+  readonly people: (kind: string) => boolean;
+  /** The kinds whose required fields may hold this id among the strings the names index does not keep (`"*"`: any kind); undefined for an id a kept string alone can name. */
+  readonly unkeptBy: (id: string) => readonly string[] | undefined;
+  /** All of the above as one text, kept with the port (`SHAPE_KEY`): a port is read only under the declaration it was written under. */
+  readonly said: string;
+}
+
+/**
+ * WHETHER A STRING CAN BE A RECORD'S ID: 1–200 characters, none a space or a
+ * control character, as an act asks for one (`define-mutation.ts`) and as
+ * every id core mints is. A record whose id is not (an import's, say) is
+ * kept as one no kept string names (`unkeptKey`), and a count of a kind that
+ * may hold it judges each record instead.
+ */
+export const idShaped = (value: string): boolean => value.length >= 1 && value.length <= 200 && /^[^\s\p{Cc}]+$/u.test(value);
 
 /**
  * WRITES NOT YET COMMITTED, read through: a group's later ops read what its
  * earlier ops wrote (a count, a record, a link) before the batch commits.
  */
+/** How many bytes a key's first two parts take, where both are strings (`encodeKey`'s tag, then the escaped run and its end); undefined otherwise. */
+function twoStrings(key: Key): number | undefined {
+  let i = 0;
+  for (let part = 0; part < 2; part++) {
+    if (key[i] !== 0x20) return undefined;
+    i++;
+    for (;;) {
+      if (i >= key.length) return undefined;
+      if (key[i] === 0x00) {
+        if (key[i + 1] === 0xff) {
+          i += 2;
+          continue;
+        }
+        i++;
+        break;
+      }
+      i++;
+    }
+  }
+  return i;
+}
+
+/** The held keys a key's first two parts gather, where both are strings: what a scan of one record's links or one value's entries reads, not every write of the group. */
+function bucketOf(key: Key): string | undefined {
+  const length = twoStrings(key);
+  return length === undefined ? undefined : hexOf(key.subarray(0, length));
+}
+
 export class Pending {
   private readonly held = new Map<string, { readonly key: Key; readonly value: Bytes | null }>();
+  private readonly buckets = new Map<string, Set<string>>();
   /** How many keys were read from the port while this group was written. */
   read = 0;
 
-  /** Whether a kind's field is one a record cannot do without: what the names index reads (`namingWrites`). Without it, no names are kept. */
+  /** What the declaration says of each kind: what the names index and the far-end order read. Without it, neither is kept. */
   constructor(
     readonly port: StoragePort,
-    readonly required?: (kind: string, field: string) => boolean,
+    readonly shape?: KeptShape,
   ) {}
 
   get(key: Key): Bytes | undefined {
@@ -93,21 +149,56 @@ export class Pending {
   }
 
   put(key: Key, value: Bytes): void {
-    this.held.set(hexOf(key), { key, value });
+    this.hold(key, value);
   }
 
   delete(key: Key): void {
-    this.held.set(hexOf(key), { key, value: null });
+    this.hold(key, null);
   }
 
-  /** Every entry in a range, as committed and as written since, in key order: for the few links of one record. */
-  scan(range: KeyRange): [Key, Bytes][] {
-    const found = new Map<string, [Key, Bytes]>();
-    for (const [key, value] of this.port.scan({ ...range, limit: Number.MAX_SAFE_INTEGER })) {
-      this.read++;
-      found.set(hexOf(key), [key, value]);
+  private hold(key: Key, value: Bytes | null): void {
+    const hex = hexOf(key);
+    if (!this.held.has(hex)) {
+      const bucket = bucketOf(key);
+      if (bucket !== undefined) {
+        let keys = this.buckets.get(bucket);
+        if (!keys) this.buckets.set(bucket, (keys = new Set()));
+        keys.add(hex);
+      }
     }
-    for (const [hex, { key, value }] of this.held) {
+    this.held.set(hex, { key, value });
+  }
+
+  /** The held entries a range may hold: its bucket's, where the range lies inside one, else every one. */
+  private heldIn(range: KeyRange): Iterable<string> {
+    const bucket = bucketOf(range.from);
+    if (bucket !== undefined) {
+      const length = bucket.length;
+      const to = range.to;
+      // A range whose two ends share the bucket's bytes holds no key outside it.
+      if (to.length >= length && hexOf(to.subarray(0, length)) === bucket) return this.buckets.get(bucket) ?? [];
+    }
+    return this.held.keys();
+  }
+
+  /**
+   * Records added in this group where none stood: nothing committed is
+   * keyed by one (its links, or a link to it by its rank) that this group did
+   * not take back already, so a scan of what is keyed by one reads only
+   * what the group holds.
+   */
+  readonly fresh = new Set<string>();
+
+  /** Every entry in a range, as committed and as written since, in key order: for the few links of one record. `held` alone where nothing committed can lie in it. */
+  scan(range: KeyRange, held = false): [Key, Bytes][] {
+    const found = new Map<string, [Key, Bytes]>();
+    if (!held)
+      for (const [key, value] of this.port.scan({ ...range, limit: Number.MAX_SAFE_INTEGER })) {
+        this.read++;
+        found.set(hexOf(key), [key, value]);
+      }
+    for (const hex of this.heldIn(range)) {
+      const { key, value } = this.held.get(hex)!;
       if (compareKeys(key, range.from) < 0 || compareKeys(key, range.to) >= 0) continue;
       if (value === null) found.delete(hex);
       else found.set(hex, [key, value]);
@@ -126,9 +217,15 @@ export class Pending {
     else this.put(key, encodeNumber(next));
   }
 
+  /** Records as read, by the bytes they were read from: a record a group touches is read many times and decoded once (none is changed in place). */
+  private readonly decoded = new WeakMap<Bytes, KeptRecord>();
+
   record(id: string): KeptRecord | undefined {
     const value = this.get(layout.records.entry(id));
-    return value === undefined ? undefined : decodeRecord(value);
+    if (value === undefined) return undefined;
+    let record = this.decoded.get(value);
+    if (!record) this.decoded.set(value, (record = decodeRecord(value)));
+    return record;
   }
 
   /** The writes, in key order: what one batch commits. */
@@ -237,6 +334,9 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
   switch (primitive.op) {
     case "add-node": {
       const node = primitive.node;
+      const was = pending.record(node.id);
+      const makerWas = was ? makerKept(pending, node.id) : undefined;
+      if (!was) pending.fresh.add(node.id);
       const rankAt = pending.number(RANK_KEY);
       pending.put(RANK_KEY, encodeNumber(rankAt + 1));
       const record: KeptRecord = { node, rank: rankOf(rankAt), seq };
@@ -248,7 +348,10 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       if (live(node)) listed(pending, record, makerKept(pending, node.id), true);
       bind(pending, undefined, node);
       if (pending.get(goneKey(node.id)) !== undefined) pending.delete(goneKey(node.id));
-      namingWrites(pending, undefined, node);
+      const unkept = pending.shape?.unkeptBy(node.id);
+      if (unkept && pending.get(unkeptKey(node.id)) === undefined) pending.put(unkeptKey(node.id), json(unkept));
+      namingWrites(pending, was?.node, node);
+      if (was) refar(pending, was, record, makerWas, makerKept(pending, node.id));
       touchedKinds.add(node.kind);
       return;
     }
@@ -256,7 +359,15 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       const record = pending.record(primitive.node.id);
       if (!record) return;
       // Its links go with it, at both ends.
-      for (const [key, value] of pending.scan(layout.E.ofRecord(record.node.id))) unlinkAt(pending, key, value, touch);
+      // Each link once: a link to itself is kept at it twice, out and in.
+      const unlinked = new Set<string>();
+      for (const [key, value] of pending.scan(layout.E.ofRecord(record.node.id))) {
+        const edge = parsed<GraphEdge>(value);
+        const one = JSON.stringify([edge.kind, edge.from, edge.to, decodeKey(key)[4]]);
+        if (unlinked.has(one)) continue;
+        unlinked.add(one);
+        unlinkAt(pending, key, value, touch);
+      }
       if (live(record.node)) listed(pending, record, makerKept(pending, record.node.id), false);
       bind(pending, record.node, undefined);
       pending.delete(layout.records.entry(record.node.id));
@@ -291,13 +402,14 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       } else if (was !== is) listed(pending, next, maker, is);
       bind(pending, record.node, next.node);
       namingWrites(pending, record.node, next.node);
+      refar(pending, record, next, maker, maker);
       touchedKinds.add(record.node.kind);
       return;
     }
     case "add-edge": {
       const edge = primitive.edge;
       // One link of a kind between two records: the same link again is nothing new (the memory store's `keep-edge`).
-      for (const [, value] of pending.scan(layout.E.of(edge.from, edge.kind, "out"))) if (parsed<GraphEdge>(value).to === edge.to) return;
+      for (const [, value] of pending.scan(layout.E.of(edge.from, edge.kind, "out"), pending.fresh.has(edge.from))) if (parsed<GraphEdge>(value).to === edge.to) return;
       const linkAt = pending.number(LINK_KEY);
       pending.put(LINK_KEY, encodeNumber(linkAt + 1));
       const linkRank = rankOf(linkAt);
@@ -308,6 +420,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       pending.add(layout.E.count(edge.to, edge.kind, "in"), 1);
       touch(edge.from);
       touch(edge.to);
+      farLink(pending, edge, true);
       return;
     }
     case "remove-edge": {
@@ -324,12 +437,105 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
 function unlinkAt(pending: Pending, key: Key, value: Bytes, touch: (id: string) => void): void {
   const edge = parsed<GraphEdge>(value);
   const linkRank = decodeKey(key)[4] as string;
+  farLink(pending, edge, false);
   pending.delete(layout.E.entry(edge.from, edge.kind, "out", linkRank, edge.to));
   pending.delete(layout.E.entry(edge.to, edge.kind, "in", linkRank, edge.from));
   pending.add(layout.E.count(edge.from, edge.kind, "out"), -1);
   pending.add(layout.E.count(edge.to, edge.kind, "in"), -1);
   touch(edge.from);
   touch(edge.to);
+}
+
+/*
+ * A PEOPLE KIND'S LINKS IN THE ORDER OF THEIR FAR ENDS (E, format 2). A
+ * seat's `own` and `via` sight reach what its record's links reach, so its
+ * list of a kind is that record's links to the kind, in the kind's rank:
+ * kept as `layout.E.far`, one entry a link, with a count of the live records
+ * of each kind the links reach (each once, however many links join them)
+ * and of those each seat made, so a count is three reads, not every link.
+ */
+const across = (direction: LinkDirection): LinkDirection => (direction === "out" ? "in" : "out");
+
+/** One link added or taken out, at each end that is a people kind's record: its entry there, and the counts where it is the first or last link to its far end. */
+function farLink(pending: Pending, edge: GraphEdge, adding: boolean): void {
+  const shape = pending.shape;
+  if (!shape) return;
+  for (const [me, far, direction] of [
+    [edge.from, edge.to, "out"],
+    [edge.to, edge.from, "in"],
+  ] as const) {
+    const mine = pending.record(me);
+    if (!mine || !shape.people(mine.node.kind)) continue;
+    const other = pending.record(far);
+    if (!other) continue;
+    const key = layout.E.far(me, other.node.kind, other.rank, far, edge.kind, direction);
+    const alone = (): boolean => pending.scan(layout.E.farRecord(me, other.node.kind, other.rank, far), pending.fresh.has(far)).length === 0;
+    if (adding) {
+      const first = alone();
+      pending.put(key, new Uint8Array(0));
+      if (first && live(other.node)) farCounted(pending, me, other.node.kind, makerKept(pending, far), 1);
+    } else {
+      pending.delete(key);
+      if (alone() && live(other.node)) farCounted(pending, me, other.node.kind, makerKept(pending, far), -1);
+    }
+  }
+}
+
+function farCounted(pending: Pending, me: string, kind: string, maker: string | undefined, by: number): void {
+  pending.add(layout.E.farCount(me, kind), by);
+  if (maker !== undefined) pending.add(layout.E.farMadeCount(me, kind, maker), by);
+}
+
+/**
+ * A RECORD WHOSE KIND, RANK, LIFE OR MAKER CHANGED, as the far end of its
+ * links: its entries at each people kind's record it is linked to are kept
+ * under what it is now, and their counts moved. Where it became a people
+ * kind's record, or stopped being one, its own entries are written whole or
+ * taken out. Each costs a read of the record's links, as taking it out does.
+ */
+function refar(pending: Pending, before: KeptRecord, after: KeptRecord, makerBefore: string | undefined, makerAfter: string | undefined): void {
+  const shape = pending.shape;
+  if (!shape) return;
+  const id = after.node.id;
+  const wasPeople = shape.people(before.node.kind);
+  const isPeople = shape.people(after.node.kind);
+  const moved = before.node.kind !== after.node.kind || before.rank !== after.rank || live(before.node) !== live(after.node) || makerBefore !== makerAfter;
+  if (!moved && wasPeople === isPeople) return;
+  const links = pending.scan(layout.E.ofRecord(id)).map(([key]) => {
+    const [, , relation, direction, , other] = decodeKey(key) as [string, string, string, LinkDirection, string, string];
+    return { relation, direction, other };
+  });
+  const self = links.some((link) => link.other === id);
+  if (moved) {
+    const byOther = new Map<string, { relation: string; direction: LinkDirection }[]>();
+    for (const link of links) if (link.other !== id) byOther.set(link.other, [...(byOther.get(link.other) ?? []), link]);
+    for (const [other, joined] of byOther) {
+      const end = pending.record(other);
+      if (!end || !shape.people(end.node.kind)) continue;
+      for (const link of joined) {
+        pending.delete(layout.E.far(other, before.node.kind, before.rank, id, link.relation, across(link.direction)));
+        pending.put(layout.E.far(other, after.node.kind, after.rank, id, link.relation, across(link.direction)), new Uint8Array(0));
+      }
+      if (live(before.node)) farCounted(pending, other, before.node.kind, makerBefore, -1);
+      if (live(after.node)) farCounted(pending, other, after.node.kind, makerAfter, 1);
+    }
+  }
+  // Its own entries: taken out where it is no longer a people kind's record, written again where it became one, or where it is linked to itself and moved.
+  if (wasPeople && (!isPeople || (self && moved))) {
+    for (const [key] of pending.scan(layout.E.farOfRecord(id))) pending.delete(key);
+    for (const [key] of pending.scan(layout.E.farCountsOfRecord(id))) pending.delete(key);
+  }
+  if (isPeople && (!wasPeople || (self && moved))) {
+    const counted = new Set<string>();
+    for (const link of links) {
+      const far = link.other === id ? after : pending.record(link.other);
+      if (!far) continue;
+      pending.put(layout.E.far(id, far.node.kind, far.rank, link.other, link.relation, link.direction), new Uint8Array(0));
+      if (counted.has(link.other) || !live(far.node)) continue;
+      counted.add(link.other);
+      farCounted(pending, id, far.node.kind, link.other === id ? makerAfter : makerKept(pending, link.other), 1);
+    }
+  }
 }
 
 /** A record of the people kind bound to a seat, kept by seat so `personBoundTo` is one read. */
@@ -348,11 +554,20 @@ function bind(pending: Pending, before: AnyGraphNode | undefined, after: AnyGrap
  * either: a count that held it would tell the seat it is there. Two keys
  * keep what a count must leave out, without reading the kind:
  *
- *   ["meta", "val", string, id]    each string a record's required fields hold (values, items, keys)
+ *   ["meta", "val", string, id]    each string a record's required fields hold that can name a record
  *   ["meta", "names", kind, id]    a live record whose required fields name records there now: { n: ids, m: maker }
+ *   ["meta", "names#", kind]       how many entries the second holds for a kind, so a count reads no more of them than its budget
+ *   ["meta", "unkept", id]         a record whose id a string the first does not keep may hold: the kinds that may hold it
  *
  * The first finds, when a record is added or taken out, the records whose
  * fields name its id, so their entry in the second is written again.
+ *
+ * A string can name a record only where it is shaped as an id (`idShaped`)
+ * and is not one of the choices its field is held to: a title with a space
+ * in it, a long text, a state, are none of them kept. A record whose id is
+ * one of those (not shaped as one, or a choice a required field holds) is
+ * kept in the fourth, and a count of a kind that may hold it judges each
+ * record as the page does, under the budget.
  */
 /** The kind a record was, kept once it is taken out: an id a field still names is judged as a record of that kind, as the memory store judges it from its log. */
 export const goneKey = (id: string): Key => encodeKey(["meta", "gone", id]);
@@ -360,6 +575,9 @@ export const valKey = (value: string, id: string): Key => encodeKey(["meta", "va
 export const valRange = (value: string): KeyRange => prefixRange(["meta", "val", value]);
 export const namesKey = (kind: string, id: string): Key => encodeKey(["meta", "names", kind, id]);
 export const namesRange = (kind: string): KeyRange => prefixRange(["meta", "names", kind]);
+export const namesCountKey = (kind: string): Key => encodeKey(["meta", "names#", kind]);
+export const unkeptKey = (id: string): Key => encodeKey(["meta", "unkept", id]);
+export const EVERY_UNKEPT: KeyRange = prefixRange(["meta", "unkept"]);
 
 /** A record's entry among the records that name others: who it names, and who made it. */
 export interface Naming {
@@ -367,23 +585,25 @@ export interface Naming {
   readonly m?: string;
 }
 
-/** Every string a record's required fields hold, as the seat lens reads them (`namesUnseen`): values, items and keys, never the id, the kind or the four stamps. */
+/** Every string a record's required fields hold that can name a record, as the seat lens reads them (`namesUnseen`): values, items and keys shaped as an id and not a choice the field is held to; never the id, the kind or the four stamps. */
 function requiredStrings(pending: Pending, node: AnyGraphNode | undefined): Set<string> {
   const out = new Set<string>();
-  if (!node || !pending.required) return out;
-  const walk = (value: unknown): void => {
-    if (typeof value === "string") out.add(value);
-    else if (Array.isArray(value)) value.forEach(walk);
+  const shape = pending.shape;
+  if (!node || !shape) return out;
+  const walk = (value: unknown, choices: ReadonlySet<string> | undefined): void => {
+    if (typeof value === "string") {
+      if (idShaped(value) && !choices?.has(value)) out.add(value);
+    } else if (Array.isArray(value)) for (const one of value) walk(one, choices);
     else if (value !== null && typeof value === "object")
       for (const key in value) {
         if (!Object.hasOwn(value, key)) continue;
-        out.add(key);
-        walk((value as Record<string, unknown>)[key]);
+        if (idShaped(key)) out.add(key);
+        walk((value as Record<string, unknown>)[key], undefined);
       }
   };
   for (const field in node) {
     if (!Object.hasOwn(node, field) || field === "id" || field === "kind" || TOUCHED_FIELDS.includes(field)) continue;
-    if (pending.required(node.kind, field)) walk((node as Record<string, unknown>)[field]);
+    if (shape.required(node.kind, field)) walk((node as Record<string, unknown>)[field], shape.choices(node.kind, field));
   }
   return out;
 }
@@ -391,20 +611,23 @@ function requiredStrings(pending: Pending, node: AnyGraphNode | undefined): Set<
 /** A record's entry among those that name others, written again: under its kind now, and no longer under the kind it was. */
 function renamed(pending: Pending, id: string, wasKind: string | undefined): void {
   const record = pending.record(id);
-  if (wasKind !== undefined && wasKind !== record?.node.kind) pending.delete(namesKey(wasKind, id));
+  const drop = (kind: string): void => {
+    if (pending.get(namesKey(kind, id)) === undefined) return;
+    pending.delete(namesKey(kind, id));
+    pending.add(namesCountKey(kind), -1);
+  };
+  if (wasKind !== undefined && wasKind !== record?.node.kind) drop(wasKind);
   if (!record) return;
   const names = record && !isArchived(record.node) ? [...requiredStrings(pending, record.node)].filter((one) => pending.get(layout.records.entry(one)) !== undefined || pending.get(goneKey(one)) !== undefined) : [];
-  if (names.length === 0) {
-    if (pending.get(namesKey(record.node.kind, id)) !== undefined) pending.delete(namesKey(record.node.kind, id));
-    return;
-  }
+  if (names.length === 0) return drop(record.node.kind);
   const maker = makerKept(pending, id);
+  if (pending.get(namesKey(record.node.kind, id)) === undefined) pending.add(namesCountKey(record.node.kind), 1);
   pending.put(namesKey(record.node.kind, id), json({ n: names.sort(), ...(maker !== undefined ? { m: maker } : {}) }));
 }
 
 /** What a record's write changes of the names: its strings, its own entry, and, where it was added or taken out, the entries of the records that name it. */
 function namingWrites(pending: Pending, before: AnyGraphNode | undefined, after: AnyGraphNode | undefined): void {
-  if (!pending.required) return;
+  if (!pending.shape) return;
   const id = (after ?? before)!.id;
   const was = requiredStrings(pending, before);
   const is = requiredStrings(pending, after);
@@ -418,9 +641,19 @@ function namingWrites(pending: Pending, before: AnyGraphNode | undefined, after:
     }
 }
 
-/** The formats this slice writes, once, with the first group. */
-export function formatWrites(pending: Pending): void {
+/**
+ * WHAT THE DECLARATION SAID WHEN THE PORT WAS WRITTEN, as the kept indexes
+ * read it: which fields a record cannot do without, the choices each is held
+ * to, and which kinds are the people. What is kept as naming a record turns
+ * on these, so a port written under one declaration is not read under
+ * another: it is built again from the log (D10).
+ */
+export const SHAPE_KEY = encodeKey(["meta", "shape"]);
+
+/** The formats this slice writes, and the declaration's shape, once, with the first group. */
+export function formatWrites(pending: Pending, shape?: string): void {
   for (const index of KEPT_INDEXES) if (pending.get(formatKey(index)) === undefined) pending.put(formatKey(index), encodeNumber(INDEX_FORMATS[index]));
+  if (shape !== undefined && pending.get(SHAPE_KEY) === undefined) pending.put(SHAPE_KEY, bytesOf(shape));
 }
 
 export { keptHead };

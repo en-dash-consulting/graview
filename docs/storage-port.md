@@ -120,18 +120,49 @@ store.apply({ name: "set-status", args: { id, status: "done" } }, { author: seat
 What it keeps in the port, as core's key layouts: each record (with its
 rank, and the seq that last changed it), who made it, the log, the head and
 the formats, and the indexes K, C and E with their counts, and N's count of a
-kind and the seq that last changed it. Beside them it keeps the strings each
-record's required fields hold, which records those name, and the kind of a
-record taken out, so a count leaves out every record a seat is not served
-without reading the kind. EP, F, T, R, X and V keep their layouts, and this
-version does not write them.
+kind and the seq that last changed it. E is kept a second way at a people
+kind's records (format 2): each link in the order of the record at its far
+end, by that record's kind and rank, with a count of the live records of each
+kind the links reach (each once, however many links join them) and of those
+each seat made. EP, F, T, R, X and V keep their layouts, and this version does
+not write them.
+
+Beside them it keeps what a count needs to leave out what a seat is not
+served, so a count does not read the kind: the strings in each record's
+required fields that can name a record, which records those name, how many
+such records each kind holds, and the kind of a record taken out.
+
+- **A string can name a record only where it could be one's id**: 1 to 200
+  characters with no space or control character (as an act asks for an id,
+  and as every id core mints is), and not one of the choices its field is
+  held to. A title or a note in words, a state, a region: none is kept, so
+  an act that sets a state or renames a record in words writes four rows (the
+  record, the log entry, the head, and the kind's last change).
+- **A record whose id a string that is not kept may hold** (an id with a
+  space, from an import; an id that is one of a required choice's options)
+  is kept as such. A count of a kind that may hold that string judges each
+  record as the page does, under the budget, and says "at least" where it
+  is cut.
+- **A port is read only under the declaration it was written under.** What
+  is kept as naming a record turns on which fields are required, their
+  choices and the people kinds, so the port keeps them, and `openPortStore`
+  refuses a port written under others: build it again from the log (D10).
+- **What a count leaves out is read no further than its budget.** The
+  records past it are left out unjudged, as many as the kept count says, and
+  the count is not exact.
 
 - **A seat's list page leads with its sight** (D3). A seat that sees a kind
   whole reads K and is counted by N, exactly. A seat whose sights of the kind
   are only `own` and `via` reads what it made (C) and what its own record's
-  links reach (E), merged in rank order: the count is C's own count plus the
-  records E reaches that the seat did not make, exact when E was read inside
-  the budget. Any other sight reads the kind, each record judged by `sees`,
+  links reach (E), merged in rank order, each read from the cursor: C by
+  rank, and E at the seat's record by its far ends' rank. The rows a page
+  reads are held to the budget, and a page cut there says `partly` and goes
+  on from the last record read. The count of an `own` sight is three kept
+  counts (what the seat made, the records its links reach, and the part of
+  those it made) less what is withheld; a `via` sight alone, or a seat with
+  two records of its own, counts by reading what its streams reach, under the
+  budget. A seat whose own record is not a people kind's reads every link of
+  it, as before. Any other sight reads the kind, each record judged by `sees`,
   under the budget, and answers "at least" (`exact: false`) and `partly` when
   it was cut. A count never holds a record the seat is not served; where
   judging that would read past the budget, it leaves the rest out and says

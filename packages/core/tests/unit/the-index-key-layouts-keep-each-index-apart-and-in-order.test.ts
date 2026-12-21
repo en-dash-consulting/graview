@@ -20,6 +20,8 @@ describe("the index key layouts", () => {
     K: layout.K.entry("task", "a0", "t1"),
     E: layout.E.entry("t1", "owner", "out", "a0", "p1"),
     "E#": layout.E.count("t1", "owner", "out"),
+    Ek: layout.E.far("p1", "task", "a0", "t1", "owner", "in"),
+    "Ek#": layout.E.farCount("p1", "task"),
     EP: layout.EP.entry("task", "owner", "person"),
     F: layout.F.entry("task", "due", 1_700_000_000_000, "a0", "t1"),
     "F#": layout.F.count("task", "state", "open"),
@@ -52,7 +54,7 @@ describe("the index key layouts", () => {
       records: [layout.records.all()],
       log: [layout.log.all()],
       K: [layout.K.all()],
-      E: [layout.E.all(), layout.E.counts()],
+      E: [layout.E.all(), layout.E.counts(), layout.E.allFar(), layout.E.farCounts()],
       EP: [layout.EP.all()],
       F: [layout.F.all(), layout.F.counts()],
       C: [layout.C.all(), layout.C.counts()],
@@ -62,7 +64,7 @@ describe("the index key layouts", () => {
       V: layout.V.all(),
       N: [layout.N.all()],
     };
-    const OWNS: Record<string, readonly string[]> = { records: ["records"], log: ["log"], K: ["K"], E: ["E", "E#"], EP: ["EP"], F: ["F", "F#"], C: ["C", "C#"], T: ["Td", "Tp", "Tg"], R: ["Rr", "Ru"], X: ["X"], V: ["V", "Vr", "Vs"], N: ["N"] };
+    const OWNS: Record<string, readonly string[]> = { records: ["records"], log: ["log"], K: ["K"], E: ["E", "E#", "Ek", "Ek#"], EP: ["EP"], F: ["F", "F#"], C: ["C", "C#"], T: ["Td", "Tp", "Tg"], R: ["Rr", "Ru"], X: ["X"], V: ["V", "Vr", "Vs"], N: ["N"] };
     expect(Object.keys(ranges).sort()).toEqual(Object.keys(INDEX_FORMATS).sort());
     for (const [index, own] of Object.entries(ranges)) {
       const port = memoryPort();

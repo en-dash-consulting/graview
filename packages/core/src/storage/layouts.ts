@@ -18,7 +18,7 @@ export const INDEX_FORMATS = {
   records: 1,
   log: 1,
   K: 1,
-  E: 1,
+  E: 2,
   EP: 1,
   F: 1,
   C: 1,
@@ -98,6 +98,27 @@ export const layout = {
     count: (id: string, relation: string, direction: LinkDirection): Key => encodeKey(["E#", id, relation, direction]),
     all: (): KeyRange => prefixRange(["E"]),
     counts: (): KeyRange => prefixRange(["E#"]),
+    /**
+     * A record's links in the order of the record at their far end: its
+     * kind, its rank, its id, then the link (format 2). Kept at a people
+     * kind's records, which `own` and `via` sight read from, so a seat's
+     * list of one kind is read from its cursor, not whole (D3).
+     */
+    far: (id: string, farKind: string, farRank: string, farId: string, relation: string, direction: LinkDirection): Key => encodeKey(["Ek", id, farKind, farRank, farId, relation, direction]),
+    /** A record's links to one kind's records, in their rank. */
+    farOfKind: (id: string, farKind: string): KeyRange => prefixRange(["Ek", id, farKind]),
+    /** A record's links to one record at their far end: more than one where several relations or both ways join them. */
+    farRecord: (id: string, farKind: string, farRank: string, farId: string): KeyRange => prefixRange(["Ek", id, farKind, farRank, farId]),
+    /** Every entry a record keeps by its far ends. */
+    farOfRecord: (id: string): KeyRange => prefixRange(["Ek", id]),
+    /** How many live records of a kind a record's links reach, each once however many links join them. */
+    farCount: (id: string, farKind: string): Key => encodeKey(["Ek#", id, farKind]),
+    /** How many of those one seat made: what `own` and a link both reach, counted once (D3). */
+    farMadeCount: (id: string, farKind: string, maker: string): Key => encodeKey(["Ek#", id, farKind, maker]),
+    /** Every count a record keeps by its far ends. */
+    farCountsOfRecord: (id: string): KeyRange => prefixRange(["Ek#", id]),
+    allFar: (): KeyRange => prefixRange(["Ek"]),
+    farCounts: (): KeyRange => prefixRange(["Ek#"]),
   },
 
   /** EP: how many links of a relation join one kind to another; the value is the count. */
@@ -212,4 +233,4 @@ export const layout = {
 } as const;
 
 /** Every key prefix the layouts write, so a test can hold that no two indexes share one. */
-export const LAYOUT_PREFIXES: readonly KeyPart[] = ["meta", "records", "log", "K", "E", "E#", "EP", "F", "F#", "C", "C#", "Td", "Tp", "Tg", "Rr", "Ru", "X", "V", "Vr", "Vs", "N"];
+export const LAYOUT_PREFIXES: readonly KeyPart[] = ["meta", "records", "log", "K", "E", "E#", "Ek", "Ek#", "EP", "F", "F#", "C", "C#", "Td", "Tp", "Tg", "Rr", "Ru", "X", "V", "Vr", "Vs", "N"];
