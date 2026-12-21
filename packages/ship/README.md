@@ -591,7 +591,7 @@ one op over `perOp.primitives` or `perOp.bytes`, or a write that would take the 
 `records` or `graphBytes` — is refused whole as `limit` (413), in a sentence that names the
 limit, before `admit` is asked; a write that takes records out is never refused for `records` or `graphBytes`. The reads ship pages are
 paged by the same tier: `copyReach` (was `COPY_REACH`), `fieldsPage` (was `FIELDS_MOST`) and a
-host kind's `seatWindow` (was `HOST_WINDOW_MOST`), each still exported at its default. With no
+host kind's `seatWindow` (was `HOST_WINDOW_MOST`) and `pastCut` (was `HOST_PAST_CUT_MOST`), each still exported at its default. With no
 `limits`, nothing is refused for its size. `limitsUsage(store)` says what the app holds against
 them, and `describeApp(app, { usage })` (`@graview/core/check`) says it in words.
 
