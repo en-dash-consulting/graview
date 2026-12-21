@@ -16,7 +16,7 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | --- | --- | --- |
 | `page` | An address graview.dev serves: a web page, the Markdown twin beside it, or a file for crawlers and models. | 77 |
 | `package` | An npm package Graview ships, read off its package.json, its README.md and its barrel. | 16 |
-| `entry` | One subpath a package exports, as a product imports it. | 146 |
+| `entry` | One subpath a package exports, as a product imports it. | 147 |
 | `skill` | An authoring skill an assistant reads before it changes a Graview app, read off its SKILL.md. | 34 |
 | `check` | A thing graview check can say, read out of the checker's source. | 160 |
 | `command` | A graview subcommand, read off the help the CLI prints. | 16 |

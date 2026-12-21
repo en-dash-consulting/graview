@@ -46,14 +46,15 @@ describe("the host's records on a page", () => {
     const store = storeOf(compiledYours());
     const held = holdHostRecords(store.graph, ["app"]);
     expect(hostWindowStateOf(store.graph, "app")).toBeUndefined();
+    // Cut, it says how many its window holds: as wide as the host's tier makes it (Graview HQ feature:f-limits-as-data).
     held.fold({ kind: "app", whole: true, cut: true, records: [record("a1", { name: "Ledger" })] });
-    expect(hostWindowStateOf(store.graph, "app")).toEqual({ cut: true });
+    expect(hostWindowStateOf(store.graph, "app")).toEqual({ cut: true, shown: 1 });
     held.staleAll();
-    expect(hostWindowStateOf(store.graph, "app")).toEqual({ cut: true, stale: true });
+    expect(hostWindowStateOf(store.graph, "app")).toEqual({ cut: true, shown: 1, stale: true });
     held.fold({ kind: "app", records: [], unreached: "Couldn't reach Graview Cloud for your apps." });
     // What was held stays, said to be from before.
     expect(store.graph.count("app")).toBe(1);
-    expect(hostWindowStateOf(store.graph, "app")).toEqual({ cut: true, stale: true, unreached: "Couldn't reach Graview Cloud for your apps." });
+    expect(hostWindowStateOf(store.graph, "app")).toEqual({ cut: true, shown: 1, stale: true, unreached: "Couldn't reach Graview Cloud for your apps." });
     held.fold({ kind: "app", whole: true, records: [record("a1", { name: "Ledger" })] });
     expect(hostWindowStateOf(store.graph, "app")).toBeUndefined();
   });

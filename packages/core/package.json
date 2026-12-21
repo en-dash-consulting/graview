@@ -65,6 +65,10 @@
       "types": "./dist/app-address.d.ts",
       "default": "./dist/app-address.js"
     },
+    "./limits": {
+      "types": "./dist/limits.d.ts",
+      "default": "./dist/limits.js"
+    },
     "./head": {
       "types": "./dist/head.d.ts",
       "default": "./dist/head.js"
@@ -279,6 +283,8 @@
   "sideEffects": [
     "./dist/field-sight.js",
     "./src/field-sight.ts",
+    "./dist/limits.js",
+    "./src/limits.ts",
     "./dist/publishing.js",
     "./dist/rooms/persona.js",
     "./src/rooms/persona.ts",

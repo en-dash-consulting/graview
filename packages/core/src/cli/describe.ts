@@ -36,6 +36,7 @@ import { sayAmount } from "../document/amount.js";
 import { linkedRelations } from "../schema/linked.js";
 import { linkedRelationWords } from "../linked.js";
 import { collaborativeFieldOf } from "../schema/collaborative-of.js";
+import { usageWords, type LimitsUsage } from "../limits.js";
 
 /**
  * WHAT THIS APP IS, READ OUT — the rung between `check` and a browser.
@@ -64,6 +65,8 @@ import { collaborativeFieldOf } from "../schema/collaborative-of.js";
 export interface DescribeOptions {
   /** A seat to answer "what can this person do" as. */
   readonly as?: { readonly kind: "human" | "agent"; readonly id?: string; readonly roles?: readonly string[] };
+  /** What the app's store holds against its limits (`limitsUsage`, `@graview/core/limits`): said under "Its limits". */
+  readonly usage?: LimitsUsage;
 }
 
 /** Whether a seat may run one named act, by the declaration's own grants. */
@@ -676,6 +679,17 @@ export function describeApp<S extends AnySchema>(
         invariant.repairs?.length ? `repairs with ${list([...invariant.repairs])}` : "NO REPAIR: a person is told and cannot act"
       }.`,
     );
+  }
+
+  /*
+   * WHAT IT HOLDS AGAINST ITS LIMITS (Graview HQ feature:f-limits-as-data):
+   * said where its host hands what the store measured (`limitsUsage`),
+   * so a reader — a person, a model — knows how near a cap the app is
+   * before a change is refused at it.
+   */
+  if (options.usage) {
+    lines.push("", "## Its limits");
+    for (const line of usageWords(options.usage)) lines.push(`  ${line}`);
   }
 
   return lines.join("\n");

@@ -36,6 +36,7 @@ import {
 } from "@graview/core";
 import { bindKindHost, HOST_REREAD_MS, type HostBinding, type KindHost } from "@graview/core/host";
 import { judgeWithLines } from "@graview/core/lines";
+import type { AppLimitsTier } from "@graview/core/limits";
 import { holdTypingRuns, matchSubscriptions, mentionSubscriptions } from "@graview/core/subscriptions";
 import { memoryFriction, type FrictionStore } from "@graview/core/friction";
 import { exportBundle } from "./export.js";
@@ -301,6 +302,14 @@ interface HandlerOptions<S extends AnySchema> {
    * welcome, with the horizon they begin at, while the store keeps them all.
    */
   readonly openTail?: number;
+  /**
+   * THE HOST'S TIER (Graview HQ feature:f-limits-as-data): `liveProtocol`'s
+   * `limits`, any part of `AppLimits` (`@graview/core/limits`) over
+   * `DEFAULT_LIMITS` — a plan's numbers. The store is held to it: a change
+   * over it is refused whole, `limit` (413 over HTTP), before `admit` is
+   * asked.
+   */
+  readonly limits?: AppLimitsTier;
   /**
    * LONG TEXT AFTER THE FIRST DRAW: `liveProtocol`'s `openDeferAbove`. A
    * string field longer than this many characters goes in
@@ -840,6 +849,7 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       ...(options.limit ? { limit: (asked) => options.limit!(sentBy(asked)) } : {}),
       ...(options.admit ? { admit: (asked, planned) => options.admit!(sentBy(asked), planned) } : {}),
       ...(options.openTail !== undefined ? { openTail: options.openTail } : {}),
+      ...(options.limits ? { limits: options.limits } : {}),
       ...(options.openDeferAbove !== undefined ? { openDeferAbove: options.openDeferAbove } : {}),
       ...(kindHost ? { kindHost } : {}),
       held: () => holding,

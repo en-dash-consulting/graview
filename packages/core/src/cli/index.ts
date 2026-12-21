@@ -25,6 +25,7 @@ export type { DoctorFinding, DoctorLevel } from "./doctor.js";
 export { applyPlan, isDue, lineDiff, MIGRATE_USAGE, migrateCommand, planProject, sayPlan } from "./migrate.js";
 export type { ByHand, ProjectPlan, Rewrite } from "./migrate.js";
 import { describeApp } from "./describe.js";
+import { limitsUsage } from "../limits.js";
 import { describePlace } from "../document/describe-place.js";
 import { Store } from "../store.js";
 import { readSnapshot } from "../snapshot.js";
@@ -74,6 +75,8 @@ ${ADD_ON_USAGE}
       what is drawn and what falls back, the hues, what a seat may do, how a
       model is reached, what is judged. The rung between check and a browser
       — "run it and look" for something that cannot see.
+      --seed <snapshot.json> also says what that seed holds against the
+      app's limits: records, bytes, the log, one change.
       --place <slug|id> [--seed <snapshot.json>] [--width <px>] [--id <who>] says what one
       place shows that seat instead: headings, figures, lists and problems.
 
@@ -463,8 +466,11 @@ export async function main(argv: string[], given: CoreWith = {}): Promise<number
         process.stdout.write(`${said.description.text}\n`);
         return 0;
       }
+      // Over a seed, what it would hold against the framework's limits (Graview HQ feature:f-limits-as-data).
+      const seeded = flag(argv, "--seed");
+      const usage = seeded ? limitsUsage(new Store({ schema: app.schema, snapshot: readSnapshot(readFileSync(resolve(seeded), "utf8")).snapshot })) : undefined;
       process.stdout.write(
-        `${describeApp(app, role ? { as: { kind: "human", id: role, roles: [role] } } : {})}\n`,
+        `${describeApp(app, { ...(role ? { as: { kind: "human" as const, id: role, roles: [role] } } : {}), ...(usage ? { usage } : {}) })}\n`,
       );
       return 0;
     }

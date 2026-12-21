@@ -346,6 +346,8 @@ The package: [`@graview/tools`](https://graview.dev/docs/packages/tools.html).
 ```text
 graview describe <entry> [--as <role>] [--views <module>] [--place <slug|id>]
 
+    --seed <snapshot.json> also says what that seed holds against the
+    app's limits: records, bytes, the log, one change.
     --place <slug|id> [--seed <snapshot.json>] [--width <px>] [--id <who>] says what one
     place shows that seat instead: headings, figures, lists and problems.
 
@@ -509,6 +511,8 @@ Starts a product on Graview in <dir>: the declaration split into domain and UI, 
 ```text
 graview describe <entry> [--as <role>] [--views <module>] [--place <slug|id>]
 
+    --seed <snapshot.json> also says what that seed holds against the
+    app's limits: records, bytes, the log, one change.
     --place <slug|id> [--seed <snapshot.json>] [--width <px>] [--id <who>] says what one
     place shows that seat instead: headings, figures, lists and problems.
 
@@ -3420,7 +3424,7 @@ Source: https://graview.dev/docs/packages/core.html
 pnpm add @graview/core
 ```
 
-Entry points: `@graview/core`, `@graview/core/document`, `@graview/core/compiled`, `@graview/core/retry`, `@graview/core/describe`, `@graview/core/figures`, `@graview/core/scene`, `@graview/core/city`, `@graview/core/check`, `@graview/core/migrate`, `@graview/core/blocks`, `@graview/core/arrange`, `@graview/core/shown`, `@graview/core/record-boxes`, `@graview/core/app-address`, `@graview/core/head`, `@graview/core/revisions`, `@graview/core/csv`, `@graview/core/navigate`, `@graview/core/provenance`, `@graview/core/history`, `@graview/core/past`, `@graview/core/linked`, `@graview/core/tidying`, `@graview/core/catalog`, `@graview/core/jobs`, `@graview/core/devices`, `@graview/core/findable`, `@graview/core/rooms`, `@graview/core/workflows`, `@graview/core/friction`, `@graview/core/css`, `@graview/core/learn`, `@graview/core/told`, `@graview/core/compose`, `@graview/core/composer`, `@graview/core/traits`, `@graview/core/subscriptions`, `@graview/core/markdown`, `@graview/core/words`, `@graview/core/seat`, `@graview/core/binding`, `@graview/core/host`, `@graview/core/publishing`, `@graview/core/field-sight`, `@graview/core/typing`, `@graview/core/search`, `@graview/core/forms`, `@graview/core/lines`, `@graview/core/json-schema`, `@graview/core/sync`, `@graview/core/import`, `@graview/core/snapshot`, `@graview/core/conformance`, `@graview/core/sqlite`, `@graview/core/scaffold`, `@graview/core/cli`, `@graview/core/testing`, `@graview/core/typed`, `@graview/core/document.schema.json`, `@graview/core/starters/*`
+Entry points: `@graview/core`, `@graview/core/document`, `@graview/core/compiled`, `@graview/core/retry`, `@graview/core/describe`, `@graview/core/figures`, `@graview/core/scene`, `@graview/core/city`, `@graview/core/check`, `@graview/core/migrate`, `@graview/core/blocks`, `@graview/core/arrange`, `@graview/core/shown`, `@graview/core/record-boxes`, `@graview/core/app-address`, `@graview/core/limits`, `@graview/core/head`, `@graview/core/revisions`, `@graview/core/csv`, `@graview/core/navigate`, `@graview/core/provenance`, `@graview/core/history`, `@graview/core/past`, `@graview/core/linked`, `@graview/core/tidying`, `@graview/core/catalog`, `@graview/core/jobs`, `@graview/core/devices`, `@graview/core/findable`, `@graview/core/rooms`, `@graview/core/workflows`, `@graview/core/friction`, `@graview/core/css`, `@graview/core/learn`, `@graview/core/told`, `@graview/core/compose`, `@graview/core/composer`, `@graview/core/traits`, `@graview/core/subscriptions`, `@graview/core/markdown`, `@graview/core/words`, `@graview/core/seat`, `@graview/core/binding`, `@graview/core/host`, `@graview/core/publishing`, `@graview/core/field-sight`, `@graview/core/typing`, `@graview/core/search`, `@graview/core/forms`, `@graview/core/lines`, `@graview/core/json-schema`, `@graview/core/sync`, `@graview/core/import`, `@graview/core/snapshot`, `@graview/core/conformance`, `@graview/core/sqlite`, `@graview/core/scaffold`, `@graview/core/cli`, `@graview/core/testing`, `@graview/core/typed`, `@graview/core/document.schema.json`, `@graview/core/starters/*`
 
 ## What it is
 
@@ -5247,6 +5251,12 @@ admit: (asked, planned) =>
     : planned.nodesAfter > MAX_NODES
       ? { refuse: `This app holds ${MAX_NODES} records, the most an app may hold for now.` }
       : undefined,
+```
+
+**A plan's caps are `limits`, as data.** The caps every app has — how many records it may hold, how many bytes its records and links take, how much one op may carry — are `AppLimits` on `@graview/core/limits`, with the framework's `DEFAULT_LIMITS`. Hand a plan's numbers, any part of the shape, as `limits` on `liveProtocol`, `createStoreHandler` and `serveStore`: what it names stands over the default and the rest keep theirs, and the store is held to them (`holdToLimits(store, tier)`, or `StoreOptions.limits` on a store of your own, with `@graview/core/limits` imported). A change over them — one op over `perOp.primitives` or `perOp.bytes`, or a write that would take the app past `records` or `graphBytes` — is refused whole as `limit` (413), in a sentence that names the limit, before `admit` is asked; a write that takes records out is never refused for `records` or `graphBytes`. The reads ship pages are paged by the same tier: `copyReach` (was `COPY_REACH`), `fieldsPage` (was `FIELDS_MOST`) and a host kind's `seatWindow` (was `HOST_WINDOW_MOST`), each still exported at its default. With no `limits`, nothing is refused for its size. `limitsUsage(store)` says what the app holds against them, and `describeApp(app, { usage })` (`@graview/core/check`) says it in words.
+
+```ts
+createStoreHandler({ app, adapter, seatOf, limits: { records: 100_000, perOp: { bytes: 8 * 1024 * 1024 } } });
 ```
 
 **A preview is judged as its batch would be.** `store.previewAll(calls, { author, via, admit })` takes what `applyAll` takes and runs `applyAll`'s own path on a rehearsal of the store — its graph and log copied, nobody listening — so it refuses exactly when the apply would: the policy, the seat's sight, an act's own guard, whatever `admit` throws. Otherwise it answers the ops as the log would hold them, marked not kept (ids `preview:<n>`, `kept: false`), with the rules broken after. It writes, logs and tells nothing, and spends no id the store mints next.
@@ -8068,6 +8078,8 @@ A migration answers in the op log's own five words, so running one appends ordin
 1. **Export is the exit.** `exportBundle(app, store)` — graph, attributed history and version in one JSON shape; `assertBundle` refuses someone else's app or a newer version, plainly. A tenant who cannot leave was never a customer.
 
 1. **Health is coherence, not liveness.** `health(store)` reports sizes, standing and dangling edges — poll it per deployment, curl it self-hosted.
+
+**Limits are data.** How much an app may hold and one change may carry, and how far a read pages, is `AppLimits` on `@graview/core/limits`, with `DEFAULT_LIMITS` (20,000 records, 10,000 primitives and 4 MB an op, a seat's host window of 500). Hand your plan's numbers, any part of the shape, as `limits` to `serveStore` or `createStoreHandler` (or `StoreOptions.limits`): a change over them is refused whole, `limit` (413), in a sentence naming the limit. With none, nothing is refused for its size. `limitsUsage(store)` measures what the app holds; `describeApp(app, { usage })` says it.
 
 **Files are yours to store.** An `image`/`file` field keeps a `FileValue`; its `href` is your path; a document's `preview: { src }`, a picture of it. Hand `mount` `files: { upload, maxBytes, kinds }` (dev: `devFiles()`; under a base, `filesAt(base + "/graview/files")`). Serve each as its bytes' type, `nosniff`, a `sandbox` CSP on all but a PDF (an SVG runs script otherwise), only to a seat that `seesId` a record holding it. A page with a CSP allows the files route in `object-src`, or a PDF is its one line, Open / Download, and no box.
 
@@ -11873,7 +11885,7 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | --- | --- | --- |
 | `page` | An address graview.dev serves: a web page, the Markdown twin beside it, or a file for crawlers and models. | 77 |
 | `package` | An npm package Graview ships, read off its package.json, its README.md and its barrel. | 16 |
-| `entry` | One subpath a package exports, as a product imports it. | 146 |
+| `entry` | One subpath a package exports, as a product imports it. | 147 |
 | `skill` | An authoring skill an assistant reads before it changes a Graview app, read off its SKILL.md. | 34 |
 | `check` | A thing graview check can say, read out of the checker's source. | 160 |
 | `command` | A graview subcommand, read off the help the CLI prints. | 16 |
