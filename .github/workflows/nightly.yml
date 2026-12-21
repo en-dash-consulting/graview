@@ -99,7 +99,7 @@ jobs:
           # drawn and guest joined after 0.2.28 broke three of their claims on main (a view too large is clipped, no longer stopped) and only a hand-dispatched run said so. Each walks its three engines itself, in about four minutes on a runner: a shard of their own, beside the slowest rather than after it.
           - { renderer: dom, shard: "drawn, guest", run: "node scripts/verify-all.mjs --serial drawn guest" }
           # A busy factory's headquarters timed at a desk and on a phone, about four minutes: a shard of its own, so nothing beside it loads the runner while it times (HQ feature:f-hq-feels-laggy).
-          - { renderer: dom, shard: "large-app", run: "node scripts/verify-all.mjs --serial large-app" }
+          - { renderer: dom, shard: "large-app, tracer", run: "node scripts/verify-all.mjs --serial large-app tracer" }
           - { renderer: dom, shard: "journeys (gauntlet)", run: "node scripts/verify-journeys.mjs gauntlet" }
           - { renderer: dom, shard: "journeys (todo, seedbed)", run: "node scripts/verify-journeys.mjs todo seedbed" }
           - { renderer: dom, shard: "journeys (rota, discography)", run: "node scripts/verify-journeys.mjs rota discography" }

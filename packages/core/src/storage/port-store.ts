@@ -511,7 +511,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
           ...(partly ? { partly: true } : {}),
           led: lead.by,
         },
-        ranges: [...ranges, ...items.map((record) => exactly(layout.records.entry(record.node.id)))],
+        ranges,
       };
     };
     if (lead.by === "nothing") return done([], false, { count: 0, exact: true, asOf }, []);
@@ -625,7 +625,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         others.push(decodeKey(key)[5] as string);
       }
       const records = this.load(others);
-      for (const record of records) if (record && record.node.kind === kind && !reached.has(record.node.id) && this.seesRecord(seat, record.node)) reached.set(record.node.id, record);
+      // A record a plain `own` or `via` sight reaches through the seat's own links is one it shows: the stream is the judgment, and only a record set aside is left out.
+      for (const record of records) if (record && record.node.kind === kind && !reached.has(record.node.id) && !isArchived(record.node)) reached.set(record.node.id, record);
       if (cut) break reading;
     }
     // The seat's own record, where it is of the kind.
@@ -748,15 +749,22 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   }
 
   /** The records an act's working set holds: those it names, their links' far ends, and the seat's own. */
-  private actWorkingSet(pending: Pending, asked: PortActAsked, more: ReadonlySet<string>): { readonly snapshot: GraphSnapshot; readonly creators: Record<string, string>; readonly ids: ReadonlySet<string> } {
+  private actWorkingSet(pending: Pending, asked: PortActAsked, more: ReadonlySet<string>): { readonly snapshot: GraphSnapshot; readonly creators: Record<string, string>; readonly ids: ReadonlySet<string>; readonly linked: ReadonlySet<string> } {
     const acting = actingAs(asked.author);
-    const seeds = new Set<string>([...stringsIn(asked.act.args, new Set()), ...more, ...[acting.id, boundPersonOf(acting)].filter((id): id is string => id !== undefined)]);
+    // The records the act names, and any it walked last time, with their links; the seat's own record without its links, which may be many.
+    const seeds = new Set<string>([...stringsIn(asked.act.args, new Set()), ...more]);
     const records = new Map<string, KeptRecord>();
     const edges = new Map<string, { readonly edge: GraphEdge; readonly key: Key }>();
+    const linked = new Set<string>();
+    for (const id of [acting.id, boundPersonOf(acting)]) {
+      const record = id === undefined ? undefined : pending.record(id);
+      if (record) records.set(id!, record);
+    }
     for (const id of seeds) {
       const record = pending.record(id);
       if (!record) continue;
       records.set(id, record);
+      linked.add(id);
       for (const [key, value] of pending.scan(layout.E.ofRecord(id))) {
         const edge = parsed<GraphEdge>(value);
         const linkRank = decodeKey(key)[4] as string;
@@ -775,7 +783,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       const value = pending.get(makerKey(id));
       if (value !== undefined) creators[id] = text(value);
     }
-    return { snapshot: { nodes, edges: links }, creators, ids: new Set(records.keys()) };
+    return { snapshot: { nodes, edges: links }, creators, ids: new Set(records.keys()), linked };
   }
 
   /** One act on its working set: the ops it makes, or the refusal the store's own code gives. */
@@ -805,8 +813,15 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       graph.hasPersonSeats = () => this.judging.hasPersonSeats();
       // Who each seat was bound to, read once as a store reads it when it opens (the bindings the port keeps, in the epoch): not the act's own reads.
       anyBound(store as never);
+      // Every record whose links the act walked: a walk from one whose links were not loaded reads past the working set.
+      const walked = new Set<string>();
+      const walking = graph as unknown as Record<string, (id: string, ...rest: unknown[]) => unknown>;
+      for (const name of ["out", "in", "outEdges", "inEdges", "neighbors"]) {
+        const own = walking[name]!.bind(graph);
+        walking[name] = (id: string, ...rest: unknown[]) => (walked.add(id), own(id, ...rest));
+      }
       const { result, reads } = graph.readsOf(() => store.apply({ name: act.name, args: act.args as never }, { author: asked.author }));
-      const missed = [...reads.ids].filter((id) => !set.ids.has(id) && pending.record(id) !== undefined);
+      const missed = [...new Set([...[...reads.ids].filter((id) => !set.ids.has(id)), ...[...walked].filter((id) => !set.linked.has(id))])].filter((id) => pending.record(id) !== undefined);
       const listed = [...reads.kinds].filter((kind) => pending.number(layout.N.kind(kind)) !== set.snapshot.nodes.filter((node) => node.kind === kind && !isArchived(node)).length);
       if (missed.length > 0 && attempt < 2) {
         extra = new Set([...extra, ...missed]);
@@ -877,15 +892,44 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   /** Each open window a commit's keys fall in is read again and told what entered, changed and left. */
   private match(keys: readonly Key[]): void {
     if (this.windows.size === 0) return;
+    // The records the commit wrote, and the rest of its keys: an index entry or a count, which is what moves a window's membership.
+    const records = new Set<string>();
+    const rest: Key[] = [];
+    for (const key of keys) {
+      const tuple = decodeKey(key);
+      if (tuple[0] === "records") records.add(tuple[1] as string);
+      else rest.push(key);
+    }
     for (const window of this.windows.values()) {
-      if (!keys.some((key) => window.ranges.some((range) => within(key, range)))) continue;
       const before = window.page;
-      const { page, ranges } = this.read(window.seat, window.ask);
+      if (rest.some((key) => window.ranges.some((range) => within(key, range)))) {
+        // What it holds may have moved: read the page again.
+        const { page, ranges } = this.read(window.seat, window.ask);
+        window.page = page;
+        window.ranges = ranges;
+        window.drawn = new Set(page.items.map((node) => node.id));
+        const update = delta(window.id, before.items, page, (id) => records.has(id));
+        for (const listener of this.listeners) listener(update);
+        continue;
+      }
+      // Only records it draws were written: each served again in its place, unless one was set aside or taken out, which moves the page.
+      const written = before.items.filter((node) => records.has(node.id));
+      if (written.length === 0) continue;
+      const now = this.load(written.map((node) => node.id));
+      if (now.some((record) => !record || isArchived(record.node))) {
+        const { page, ranges } = this.read(window.seat, window.ask);
+        window.page = page;
+        window.ranges = ranges;
+        window.drawn = new Set(page.items.map((node) => node.id));
+        const update = delta(window.id, before.items, page, (id) => records.has(id));
+        for (const listener of this.listeners) listener(update);
+        continue;
+      }
+      const served = new Map(now.map((record) => [record!.node.id, this.served(window.seat, record!.node)]));
+      const page: SeatPage = { ...before, items: before.items.map((node) => served.get(node.id) ?? node), asOf: this.head };
       window.page = page;
-      window.ranges = ranges;
-      window.drawn = new Set(page.items.map((node) => node.id));
-      const update = delta(window.id, before.items, page, (id) => keys.some((key) => sameRecord(key, id)));
-      for (const listener of this.listeners) listener(update);
+      const update = delta(window.id, before.items, page, (id) => records.has(id));
+      if (update.changed.length > 0) for (const listener of this.listeners) listener(update);
     }
   }
 
@@ -926,11 +970,6 @@ function touchedBy(op: Operation): string[] {
   }
   return [...out];
 }
-
-const sameRecord = (key: Key, id: string): boolean => {
-  const tuple = decodeKey(key);
-  return tuple[0] === "records" && tuple[1] === id;
-};
 
 function delta(window: string, before: readonly AnyGraphNode[], page: SeatPage, wrote: (id: string) => boolean): WindowUpdate {
   const was = new Map(before.map((node) => [node.id, node]));
