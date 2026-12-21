@@ -7,7 +7,7 @@ import { SchemaError } from "../schema/schema.js";
 import { assertKnownValues, unknownPrimitive } from "../format-error.js";
 import { applySplice } from "../text/splice.js";
 import { isArchived, MARKS, PERSON_SEAT, personSeatOf, type ArchivedOption } from "./archived.js";
-import { diffSnapshots, diffTouched, type GraphDiff } from "./diff.js";
+import { changedFields, diffSnapshots, EMPTY_DIFF, type GraphDiff, type NodeChange } from "./diff.js";
 import { edgeFieldsProblem } from "./edge-fields.js";
 import { isUnset, writesOf, type Primitive } from "./primitives.js";
 import { CREATED_AT, CREATED_BY, isMigration, isTouchedField, lastOf, madeOf, makingIn, TOUCHED_FIELDS, touchedOf, touchOf, UPDATED_AT, UPDATED_BY, withTouches, type Touch, type Touched } from "./touched.js";
@@ -164,6 +164,29 @@ const NODE = "n\u0000";
 const EDGE = "e\u0000";
 
 /**
+ * WHAT ONE LIST OF PRIMITIVES WROTE (`applyPrimitives`), each thing as it
+ * stood before the list first wrote it: the way back when a primitive is
+ * refused, and the diff when none is. It holds what the list touched and
+ * nothing else, so a list costs what it writes, not what the graph holds.
+ */
+interface Journal<N> {
+  readonly nodes: Map<string, N | undefined>;
+  readonly edges: Map<string, GraphEdge | undefined>;
+  readonly linkIds: Map<string, string | undefined>;
+  readonly ranks: Map<string, number | undefined>;
+  readonly lapsed: Map<string, number | undefined>;
+  readonly counts: Map<string, number | undefined>;
+  readonly archived: Map<string, boolean>;
+  readonly seats: Map<string, readonly string[] | undefined>;
+  /** Each change to a record's links in or out, in the order made: undone backwards. A `link` added or taken out, or the record's whole set made or taken out (`set`). */
+  readonly indexed: { readonly map: Map<string, Set<string>>; readonly key: string; readonly link?: string; readonly added?: boolean; readonly set?: Set<string> | null }[];
+  readonly rank: number;
+  readonly reordered: boolean;
+  /** A record or link held before was taken out of its map, so the map's order is put back by rank. */
+  moved: boolean;
+}
+
+/**
  * The framework owns the reactive in-memory graph. Owning it — rather than
  * reading someone else's store — is what makes invariants enforceable and
  * agent attribution free; persistence is a pluggable adapter underneath.
@@ -195,6 +218,10 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
   /* Which records of the people kind each seat is bound to (`PERSON_SEAT`), kept as they come and go, so a store judging a seat asks no walk. */
   private readonly seats = new Map<string, Set<string>>();
   private readonly listeners = new Set<GraphListener<S>>();
+  /* What the list being applied wrote (`Journal`); none outside `applyPrimitives`. */
+  private journal: Journal<NodeOfSchema<S>> | undefined;
+  /* Records whose links in or out a put-back in place reached, their order to settle by rank (`settleOrder`). */
+  private readonly unsettled: { readonly map: Map<string, Set<string>>; readonly key: string }[] = [];
   private readonly validate: boolean;
   /* The fields a record being applied may come without, for the one call that said so (`mayLack`). */
   private lacking: ((kind: string, field: string) => boolean) | undefined;
@@ -417,40 +444,124 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
    * the op log should call this directly — attribution lives in the log.
    */
   applyPrimitives(primitives: readonly Primitive[], options: ApplyPrimitivesOptions = {}): GraphDiff<NodeOfSchema<S>> {
-    const before = this.snapshot();
     /*
      * ALL OR NOTHING. A primitive that fails used to leave the ones before
      * it applied, so a host rehearsed every repair and migration on a copy
-     * before trusting it (FR-26). The snapshot taken for the diff is the
-     * way back: on any failure the graph is put back as it was, nobody is
-     * told anything changed, and the error goes on up.
+     * before trusting it (FR-26). What the list wrote is the way back: on
+     * any failure the graph is put back as it was, order, counts and seats
+     * with it, nobody is told anything changed, and the error goes on up.
      */
     // Counted whatever the diff says: a link put back with other data, or a field under a touch's name cleared, is a write a diff does not name.
     if (primitives.length > 0) this.written++;
     this.lacking = options.mayLack;
+    const journal: Journal<NodeOfSchema<S>> = { nodes: new Map(), edges: new Map(), linkIds: new Map(), ranks: new Map(), lapsed: new Map(), counts: new Map(), archived: new Map(), seats: new Map(), indexed: [], rank: this.rank, reordered: this.reordered, moved: false };
+    this.journal = journal;
     try {
       for (const primitive of primitives) this.applyOne(primitive, options.restoring === true, options.inPlace === true);
-      this.settleOrder();
     } catch (error) {
-      this.restore(before);
+      this.journal = undefined;
+      this.rollBack(journal);
       throw error;
     } finally {
+      this.journal = undefined;
       this.lacking = undefined;
     }
+    this.settleOrder();
     /*
-     * WHAT CHANGED IS WHAT WAS TOUCHED (the ninth walk, W-197). The diff
-     * compared every record and link before and after, each record field by
-     * field through JSON — some 30 milliseconds an act on a co-op of 8,500
-     * records and 16,000 links, so a sheet of 200 rows took ten seconds to
-     * keep and the seed four minutes to make. Only what a primitive names
-     * can differ — the record it adds, removes or patches, the link it adds
-     * or removes, and the links a removed record takes with it — so the diff
-     * is of the records it names and the links at them, in the graph's own
-     * order; one held unchanged is not compared.
+     * WHAT CHANGED IS WHAT WAS WRITTEN (the ninth walk, W-197; Graview HQ
+     * feature:f-large-apps-framework). The diff compared every record and
+     * link before and after; then only those the primitives named, but
+     * found in snapshots of the whole graph taken before and after — 438 µs
+     * a folded op over 20,000 records, where over 50 it took 9. Now it is
+     * the records and links the list wrote, as they stood before and as
+     * they stand, in the graph's own order: the order of their ranks.
      */
-    const diff = diffTouched(before, this.snapshot(), primitives);
+    const diff = this.diffOf(journal);
     this.emit(diff);
     return diff;
+  }
+
+  /** The diff of what a list wrote, as comparing the graph before and after it would say it (`diffSnapshots`). */
+  private diffOf(journal: Journal<NodeOfSchema<S>>): GraphDiff<NodeOfSchema<S>> {
+    if (journal.nodes.size === 0 && journal.edges.size === 0) return EMPTY_DIFF as GraphDiff<NodeOfSchema<S>>;
+    const wasRank = (key: string) => (journal.ranks.has(key) ? journal.ranks.get(key)! : this.ranks.get(key)!);
+    const byRank = <T>(rank: (one: T) => number) => (a: T, b: T) => rank(a) - rank(b);
+    const addedNodes: NodeOfSchema<S>[] = [];
+    const removedNodes: NodeOfSchema<S>[] = [];
+    const changed: NodeChange<NodeOfSchema<S>>[] = [];
+    for (const [id, was] of journal.nodes) {
+      const now = this.nodes.get(id);
+      if (was === undefined) {
+        if (now !== undefined) addedNodes.push(now);
+      } else if (now === undefined) removedNodes.push(was);
+      else if (now !== was) {
+        const fields = changedFields(was, now);
+        if (fields.length > 0) changed.push({ before: was, after: now, fields });
+      }
+    }
+    const addedEdges: GraphEdge[] = [];
+    const removedEdges: GraphEdge[] = [];
+    for (const [key, was] of journal.edges) {
+      const now = this.edges.get(key);
+      if (was === undefined && now !== undefined) addedEdges.push(now);
+      else if (was !== undefined && now === undefined) removedEdges.push(was);
+    }
+    addedNodes.sort(byRank((node) => this.ranks.get(NODE + node.id)!));
+    removedNodes.sort(byRank((node) => wasRank(NODE + node.id)));
+    changed.sort(byRank((change) => wasRank(NODE + change.before.id)));
+    addedEdges.sort(byRank((edge) => this.ranks.get(EDGE + edgeId(edge))!));
+    removedEdges.sort(byRank((edge) => wasRank(EDGE + edgeId(edge))));
+    const touched = new Set<string>();
+    for (const node of addedNodes) touched.add(node.id);
+    for (const node of removedNodes) touched.add(node.id);
+    for (const change of changed) touched.add(change.after.id);
+    for (const edge of [...addedEdges, ...removedEdges]) touched.add(edge.from), touched.add(edge.to);
+    return { addedNodes, removedNodes, changedNodes: changed, addedEdges, removedEdges, touched: [...touched].sort() };
+  }
+
+  /**
+   * THE GRAPH PUT BACK AS IT STOOD BEFORE A REFUSED LIST, from what the list
+   * wrote: each record, link, rank, count, archived mark and seat as it was,
+   * the links at each record undone in reverse, and — where something held
+   * before was taken out and so went back at the end of its map — the maps
+   * and those records' links in rank order again, which is the order they
+   * stood in. Silent; counted as a write, as putting the whole graph back was.
+   */
+  private rollBack(journal: Journal<NodeOfSchema<S>>): void {
+    this.written++;
+    const put = <K, V>(into: Map<K, V>, kept: Map<K, V | undefined>) => {
+      for (const [key, value] of kept) value === undefined ? into.delete(key) : into.set(key, value);
+    };
+    put(this.nodes, journal.nodes);
+    put(this.edges, journal.edges);
+    put(this.linkIds, journal.linkIds);
+    put(this.ranks, journal.ranks);
+    put(this.lapsed, journal.lapsed);
+    put(this.counts, journal.counts);
+    for (const [id, was] of journal.archived) this.archived[was ? "add" : "delete"](id);
+    for (const [seat, ids] of journal.seats) ids === undefined ? this.seats.delete(seat) : this.seats.set(seat, new Set(ids));
+    const reordered = new Set<Set<string>>();
+    for (let at = journal.indexed.length - 1; at >= 0; at--) {
+      const { map, key, link, added, set } = journal.indexed[at]!;
+      if (link === undefined) {
+        if (set === null) map.delete(key);
+        else map.set(key, set!);
+      } else if (added) map.get(key)!.delete(link);
+      else {
+        const into = map.get(key)!;
+        into.add(link);
+        reordered.add(into);
+      }
+    }
+    for (const into of reordered) {
+      const links = [...into].sort((a, b) => this.ranks.get(EDGE + a)! - this.ranks.get(EDGE + b)!);
+      into.clear();
+      for (const link of links) into.add(link);
+    }
+    this.rank = journal.rank;
+    this.reordered = journal.reordered;
+    this.unsettled.length = 0;
+    if (journal.moved) this.inRankOrder();
   }
 
   /** Applies primitives to a throwaway copy — used for previewing a diff. */
@@ -635,35 +746,61 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
 
   /** One more, or one fewer, record of `kind`. */
   private tally(kind: string, by: number): void {
+    this.keep(this.journal?.counts, this.counts, kind);
     this.counts.set(kind, (this.counts.get(kind) ?? 0) + by);
   }
 
   /** A rank for what just went in: the one it had, when it is being put back in place; the next one otherwise. */
-  private place(key: string, inPlace: boolean): void {
+  private place(key: string, inPlace: boolean): boolean {
     const was = inPlace ? this.lapsed.get(key) : undefined;
+    this.keep(this.journal?.ranks, this.ranks, key);
     if (was === undefined) {
       this.ranks.set(key, ++this.rank);
-      return;
+      return false;
     }
     this.ranks.set(key, was);
+    this.keep(this.journal?.lapsed, this.lapsed, key);
     this.lapsed.delete(key);
     this.reordered = true;
+    return true;
   }
 
   /** What was taken out keeps its rank, for a while: a rollback only ever reaches the recent past. */
   private lapse(key: string): void {
     const rank = this.ranks.get(key);
     if (rank === undefined) return;
+    this.keep(this.journal?.ranks, this.ranks, key);
     this.ranks.delete(key);
+    this.keep(this.journal?.lapsed, this.lapsed, key);
     this.lapsed.set(key, rank);
-    if (this.lapsed.size > 4096) this.lapsed.delete(this.lapsed.keys().next().value!);
+    while (this.lapsed.size > 4096) {
+      const oldest = this.lapsed.keys().next().value!;
+      this.keep(this.journal?.lapsed, this.lapsed, oldest);
+      this.lapsed.delete(oldest);
+    }
   }
 
-  /** After an in-place put-back, the maps in rank order again. */
+  /**
+   * After an in-place put-back, the maps in rank order again — and the
+   * links in and out of each record the put-back reached, so a link put
+   * back is listed at its record where it stood too, as it is in the graph.
+   */
   private settleOrder(): void {
     if (!this.reordered) return;
     this.reordered = false;
     this.written++;
+    this.inRankOrder();
+    for (const { map, key } of this.unsettled.splice(0)) {
+      const into = map.get(key);
+      if (!into) continue;
+      const links = [...into].sort((a, b) => this.ranks.get(EDGE + a)! - this.ranks.get(EDGE + b)!);
+      into.clear();
+      for (const link of links) into.add(link);
+    }
+  }
+
+  /** The records and links in the order of their ranks. */
+  private inRankOrder(): void {
     const byRank = (prefix: string) => (a: [string, unknown], b: [string, unknown]) => this.ranks.get(prefix + a[0])! - this.ranks.get(prefix + b[0])!;
     const nodes = [...this.nodes.entries()].sort(byRank(NODE));
     this.nodes.clear();
@@ -793,9 +930,10 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
         return;
       case "patch-node": {
         const { current, next: patched } = w;
+        this.keep(this.journal?.nodes, this.nodes, current.id);
         this.nodes.set(current.id, patched);
         if (w.text) return;
-        this.archived[isArchived(patched) ? "add" : "delete"](current.id);
+        this.mark(current.id, isArchived(patched));
         this.seat(current, patched);
         // A patch that names the kind moves the record between counts.
         if (patched.kind !== current.kind) this.tally(current.kind, -1), this.tally(patched.kind, 1);
@@ -808,12 +946,14 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
           this.deleteEdge(edge);
         }
         this.tally(node.kind, -1);
-        this.archived.delete(id);
+        this.mark(id, false);
         this.seat(node, undefined);
+        this.keep(this.journal?.nodes, this.nodes, id);
+        if (this.journal?.nodes.get(id) !== undefined) this.journal!.moved = true;
         this.nodes.delete(id);
         this.lapse(NODE + id);
-        this.outIndex.delete(id);
-        this.inIndex.delete(id);
+        this.unindex(this.outIndex, id);
+        this.unindex(this.inIndex, id);
         return;
       }
     }
@@ -918,8 +1058,9 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
   }
 
   private writeNode(node: NodeOfSchema<S>, inPlace: boolean): void {
+    this.keep(this.journal?.nodes, this.nodes, node.id);
     this.nodes.set(node.id, node);
-    if (isArchived(node)) this.archived.add(node.id);
+    if (isArchived(node)) this.mark(node.id, true);
     this.seat(undefined, node);
     this.tally(node.kind, 1);
     this.place(NODE + node.id, inPlace);
@@ -964,25 +1105,69 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
 
   private writeEdge(edge: GraphEdge, inPlace: boolean): void {
     const id = edgeId(edge);
+    this.keep(this.journal?.edges, this.edges, id);
     this.edges.set(id, edge);
-    if (edge.id !== undefined) this.linkIds.set(edge.id, id);
-    this.place(EDGE + id, inPlace);
+    if (edge.id !== undefined) {
+      this.keep(this.journal?.linkIds, this.linkIds, edge.id);
+      this.linkIds.set(edge.id, id);
+    }
+    const back = this.place(EDGE + id, inPlace);
     this.index(this.outIndex, edge.from, id);
     this.index(this.inIndex, edge.to, id);
+    // Put back where it stood: listed at each of its records where it stood too, once the list is applied (`settleOrder`).
+    if (back) this.unsettled.push({ map: this.outIndex, key: edge.from }, { map: this.inIndex, key: edge.to });
   }
 
   private deleteEdge(edge: GraphEdge): void {
     const id = edgeId(edge);
     const held = this.edges.get(id)?.id;
-    if (held !== undefined) this.linkIds.delete(held);
+    if (held !== undefined) {
+      this.keep(this.journal?.linkIds, this.linkIds, held);
+      this.linkIds.delete(held);
+    }
+    this.keep(this.journal?.edges, this.edges, id);
+    if (this.journal?.edges.get(id) !== undefined) this.journal!.moved = true;
     this.edges.delete(id);
     this.lapse(EDGE + id);
-    this.outIndex.get(edge.from)?.delete(id);
-    this.inIndex.get(edge.to)?.delete(id);
+    this.unlink(this.outIndex, edge.from, id);
+    this.unlink(this.inIndex, edge.to, id);
   }
 
   private index(map: Map<string, Set<string>>, key: string, id: string): void {
-    (map.get(key) ?? map.set(key, new Set()).get(key)!).add(id);
+    let links = map.get(key);
+    if (!links) {
+      map.set(key, (links = new Set()));
+      this.journal?.indexed.push({ map, key, set: null });
+    }
+    if (links.has(id)) return;
+    links.add(id);
+    this.journal?.indexed.push({ map, key, link: id, added: true });
+  }
+
+  /** A link out of the links in or out of a record (`index`). */
+  private unlink(map: Map<string, Set<string>>, key: string, id: string): void {
+    if (map.get(key)?.delete(id)) this.journal?.indexed.push({ map, key, link: id, added: false });
+  }
+
+  /** A record's links in or out, all of them taken out with it. */
+  private unindex(map: Map<string, Set<string>>, key: string): void {
+    const links = map.get(key);
+    if (!links) return;
+    map.delete(key);
+    this.journal?.indexed.push({ map, key, set: links });
+  }
+
+  /** Before the list being applied first writes `key` of `held`, what it held there (`Journal`). */
+  private keep<K, V>(kept: Map<K, V | undefined> | undefined, held: Map<K, V>, key: K): void {
+    if (kept !== undefined && !kept.has(key)) kept.set(key, held.get(key));
+  }
+
+  /** A record marked archived, or not (FR-173). */
+  private mark(id: string, archived: boolean): void {
+    if (this.archived.has(id) === archived) return;
+    const journal = this.journal;
+    if (journal && !journal.archived.has(id)) journal.archived.set(id, !archived);
+    this.archived[archived ? "add" : "delete"](id);
   }
 
   private edgesFrom(ids: Set<string> | undefined, kind?: string): GraphEdge[] {
@@ -1014,6 +1199,12 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
     const was = of(before);
     const now = of(after);
     if (was === now) return;
+    for (const seat of [was, now]) {
+      if (seat !== undefined && this.journal && !this.journal.seats.has(seat)) {
+        const ids = this.seats.get(seat);
+        this.journal.seats.set(seat, ids && [...ids]);
+      }
+    }
     if (was !== undefined) {
       const ids = this.seats.get(was);
       ids?.delete(before!.id);
