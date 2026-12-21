@@ -44,8 +44,8 @@ export interface MorePagesOptions {
 export type MoreAnswer = { readonly ok: true; readonly page: GuestMorePage } | { readonly ok: false; readonly sentence: string };
 
 export interface MorePages {
-  /** What the view is handed on a push: the first page, as long as every page it has asked for, with a cursor where it was cut. */
-  props(): GuestProps;
+  /** What the view is handed on a push: the first page, as long as every page it has asked for, with a cursor where it was cut. `read`: what it would be handed now, nothing minted or kept, its cursor the last pushed. */
+  props(read?: boolean): GuestProps;
   /** The next page after a cursor this host minted for this seat: the first records it was not handed yet, as the seat sees them now. */
   more(cursor: unknown): MoreAnswer;
 }
@@ -57,6 +57,7 @@ export function createMorePages(options: MorePagesOptions): MorePages {
   let inputWas: string | undefined;
   /* What it was handed since the last push: a page is what it was not. */
   let handed = new Set<string>();
+  let lastCursor: string | undefined;
   const mint = (asOf: number): string => {
     const cursor = mintNonce();
     minted.set(cursor, { seat: options.seat(), asOf });
@@ -65,8 +66,13 @@ export function createMorePages(options: MorePagesOptions): MorePages {
   };
   const perAsk = Math.max(1, Math.floor(options.moreRecords ?? MORE_RECORDS_MOST));
   return {
-    props() {
+    props(read) {
       const key = options.inputKey?.();
+      if (read) {
+        const { props, left } = options.page(Math.max(options.records, key === inputWas ? extent : 0));
+        const { more: _none, ...rest } = props;
+        return left && lastCursor !== undefined ? { ...rest, more: lastCursor } : rest;
+      }
       if (key !== inputWas) {
         inputWas = key;
         extent = 0;
@@ -76,7 +82,8 @@ export function createMorePages(options: MorePagesOptions): MorePages {
       handed = new Set((props.nodes ?? []).map((node) => node.id));
       extent = Math.max(extent, handed.size);
       const { more: _none, ...rest } = props;
-      return left ? { ...rest, more: mint(props.asOf ?? options.seq()) } : rest;
+      lastCursor = left ? mint(props.asOf ?? options.seq()) : undefined;
+      return lastCursor !== undefined ? { ...rest, more: lastCursor } : rest;
     },
     more(cursor) {
       const asked = typeof cursor === "string" ? minted.get(cursor) : undefined;

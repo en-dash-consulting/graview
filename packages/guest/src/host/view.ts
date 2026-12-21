@@ -1614,7 +1614,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
     seat: () => viewerOf(options.principal),
     inputKey: () => {
       const given = options.input?.().nodes;
-      return given ? `${given.length} ${given[0]?.id ?? ""} ${given[given.length - 1]?.id ?? ""}` : "";
+      return given ? given.map((one) => one.id).join(" ") : "";
     },
     seq: () => options.store.servedSeq,
     records: options.limits?.records ?? VIEW_RECORDS_MOST,
@@ -1626,10 +1626,11 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
     },
   });
   /* What it is shown now, as its seat sees it: one answer to what the seat is kept from, for its places and what it is told it cannot see (`batch.kept`). */
-  const propsNow = (): GuestProps => {
+  /* `read`: what it would be handed now, for a host that compares, with nothing of its pages moved. */
+  const propsNow = (read = false): GuestProps => {
     let made: GuestProps | undefined;
     inOneBatch(() => {
-      made = pages.props();
+      made = pages.props(read);
     });
     const here = hereNow();
     const its = mine.values();
@@ -1873,7 +1874,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
          * it was handed one. One not read is judged as it is gone back to
          * (`lost`): a far change has it asked again, and read in a moment.
          */
-        if (keptSaid() === was.kept && [...shown].every(seesNow) && !(lastProps && readsLinked(lastProps) && linkedLost(lastProps, propsNow(), true))) return true;
+        if (keptSaid() === was.kept && [...shown].every(seesNow) && !(lastProps && readsLinked(lastProps) && linkedLost(lastProps, propsNow(true), true))) return true;
         gone();
         return false;
       },
@@ -1890,7 +1891,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
     const was = resting;
     if (failed || !was || !session || !lastProps) return undefined;
     onto.append(region, ...(author ? [author] : []));
-    const now = propsNow();
+    const now = propsNow(true);
     const changed = JSON.stringify(now) !== was.said;
     /* Anything it stands with that its seat is no longer shown, or text of a record's it was given to edit that may have moved: drawn anew. */
     if (changed && (keptSaid() !== was.kept || lost(lastProps, now) || (shadow.querySelector("[data-prefill]") && recordsSaid(lastProps) !== recordsSaid(now)))) {

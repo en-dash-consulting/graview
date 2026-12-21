@@ -199,3 +199,16 @@ describe("a page after a change", () => {
     for (const edge of next.props.edges) expect(now.has(edge.from) && now.has(edge.to)).toBe(true);
   });
 });
+
+describe("a read that pushes nothing", () => {
+  it("mints nothing and moves nothing of the pages asked for", () => {
+    const on = store();
+    const pages = pagesFor(on as never, erin, 1);
+    const first = pages.props();
+    const second = page(pages.more(first.more));
+    const read = pages.props(true);
+    expect(read.more).toBe(first.more);
+    expect(ids(read)).toEqual(["offer:coaching", "offer:strategy"]);
+    expect(ids(page(pages.more(second.more)))).toEqual(["offer:build"]);
+  });
+});
