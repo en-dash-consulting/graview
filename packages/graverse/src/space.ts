@@ -26,9 +26,10 @@ import {
   WebGLRenderer,
 } from "three";
 import type { AppAddress, AppCloud } from "@graview/hub/runtime";
-import { add, distance, dragTo, framing, glide, pointUnder, positionOf, project, rayAt, turnAbout, vec, viewOffset, zoomAbout, type CameraState, type Glide, type Vec3, type Viewport } from "./camera.js";
+import { add, distance, dragTo, framing, glide, pointUnder, positionOf, project, rayAt, scale, turnAbout, vec, viewOffset, zoomAbout, type CameraState, type Glide, type Vec3, type Viewport } from "./camera.js";
 import { labelsFor, type Label } from "./labels.js";
-import { brightnessOf, kindPlaces, mostRecentSpace, recordPlaces, type PlacedApp, type PlacedKind, type UniverseLayout } from "./layout.js";
+import { between, brightnessOf, kindPlaces, mostRecentSpace, recordPlaces, type PlacedApp, type PlacedKind, type PlacedSpace, type UniverseLayout } from "./layout.js";
+import { connectionsLitBy, type Connection } from "./lines.js";
 import type { Chosen, Space, SpaceHost } from "./space-host.js";
 
 /*
@@ -47,13 +48,31 @@ import type { Chosen, Space, SpaceHost } from "./space-host.js";
  * the pointer, a turn keeps the pressed point, a choice glides, and any
  * input stops a glide.
  *
- * It opens once, whole: it comes in from everything to the space changed
+ * It opens on what it is first handed (what this browser kept, or the
+ * host's first answer) and comes in from everything to the space changed
  * most lately, one glide of the same camera (none with reduced motion),
  * where that space's apps are named and the records of those changed most
- * lately already stand, the newest brightest.
+ * lately already stand, the newest brightest. As more of the universe is
+ * described, what it drew slides to its new place (`relayout`): the same
+ * lights throughout, never drawn again from nothing.
+ *
+ * A line between two apps is drawn only for a reason the page was handed
+ * (`./lines`), lit with its two ends marked while one of its apps is
+ * pointed at or chosen, while the line itself is, or while the index lights
+ * it; pointed at, it says why, and chosen, the page says it whole and
+ * offers each app and a comparison (Graview HQ feature:f-graverse-legible).
  */
 
 const WARM = new Color(1, 0.84, 0.52);
+/** How long a layout takes to become the next. */
+const MORPH_MS = 700;
+/** How far a point may be from a segment, on the screen: the distance from (x, y) to the segment from a to b. */
+function toSegment(x: number, y: number, a: { readonly x: number; readonly y: number }, b: { readonly x: number; readonly y: number }): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const t = dx === 0 && dy === 0 ? 0 : clamp(((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy), 0, 1);
+  return Math.hypot(x - (a.x + dx * t), y - (a.y + dy * t));
+}
 /** How many of the apps of the space the page opens on are asked for their records as it opens: those changed most lately. */
 const LANDING_ASKS = 8;
 const clamp = (x: number, low: number, high: number): number => Math.max(low, Math.min(high, x));
@@ -92,16 +111,22 @@ function circle(radius: number, segments = 128): BufferGeometry {
 }
 
 interface AppDrawn {
-  readonly placed: PlacedApp;
+  placed: PlacedApp;
   readonly hue: number;
   readonly core: Sprite;
   readonly coreColor: Color;
   readonly haze: Sprite;
-  readonly ring?: LineLoop;
+  /** An app that cannot be read now: a dashed ring, drawn at the radius it was made for and scaled from there. */
+  readonly ring?: { readonly loop: LineLoop; readonly radius: number };
+  /** When it was added to a drawing already up: it comes in, rather than appearing. */
+  readonly born: number;
   cloud?: {
     readonly source: AppCloud;
     readonly kinds: readonly PlacedKind[];
+    /** Each record's place from the app's middle, for the radius the app had when its records came. */
     readonly at: readonly Vec3[];
+    readonly radius: number;
+    readonly group: Group;
     readonly points: Points;
     readonly base: Float32Array;
     readonly links?: LineSegments;
@@ -110,12 +135,22 @@ interface AppDrawn {
   };
 }
 
+/** A line between two apps, drawn for its reasons. */
+interface Lane {
+  readonly line: Connection;
+  readonly object: Line;
+  /** Where it runs, in the world, as last placed. */
+  points: Vector3[];
+}
+
 interface Picked {
   readonly at: Vec3;
   readonly space: string;
   readonly app?: AppAddress;
   /** A record of the app's cloud, by its index there. */
   readonly point?: number;
+  /** A line between two apps, by its key. */
+  readonly line?: string;
 }
 
 export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
@@ -126,7 +161,8 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
     return null;
   }
   const first = host.view();
-  const layout: UniverseLayout = first.layout;
+  /** Where everything stands now: the layout handed, or one becoming the next (`relayout`). */
+  let layout: UniverseLayout = first.layout;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setClearColor(0, 0);
   const canvas = renderer.domElement;
@@ -174,83 +210,176 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
   const homeOf = (): CameraState => framing(base, layout.center, layout.extent, settled());
   let home = homeOf();
   /** Where the page opens: the space changed most lately, framed as choosing it frames it. */
-  const landed = mostRecentSpace(layout);
+  let landed = mostRecentSpace(layout);
   const landing: CameraState = landed ? framing(base, landed.at, landed.radius * 1.05, settled()) : home;
+  /** Whether a person has moved the camera themselves: until they have, a new layout is followed to where the page opens. */
+  let touched = false;
   let cam: CameraState = host.reducedMotion() ? { ...landing } : { ...home };
   let gliding: { readonly glide: Glide; readonly started: number } | null = host.reducedMotion() || !landed ? null : { glide: glide(home, landing), started: performance.now() };
   const farthest = () => home.distance * 2.5;
 
   /* ── spaces ───────────────────────────────────────────────────────── */
 
+  /** Each space's hue, by its place among the spaces first drawn (by name); one that comes later takes the next, so none changes color. */
   const hues = new Map(layout.spaces.map((space, i) => [space.space, (i * 0.618034 + 0.58) % 1]));
-  const grounds = layout.spaces.map((space) => {
+  const hueOf = (space: string): number => hues.get(space) ?? hues.set(space, (hues.size * 0.618034 + 0.58) % 1).get(space)!;
+  // One ring and one floor of radius one, scaled to each space: a space that grows is the same ground, larger.
+  const UNIT_RING = circle(1);
+  const UNIT_FLOOR = new CircleGeometry(1, 96);
+  /**
+   * What a thing taken away held on the GPU is given back: its materials,
+   * and each geometry of its own (a sprite's quad, the unit ring and floor
+   * and the textures are shared, and stay).
+   */
+  const SHARED = new Set<unknown>([UNIT_RING, UNIT_FLOOR]);
+  const disposeObject = (object: { traverse(each: (one: unknown) => void): void }): void =>
+    object.traverse((one) => {
+      const held = one as { isSprite?: boolean; geometry?: { dispose(): void }; material?: { dispose(): void } | { dispose(): void }[] };
+      if (held.geometry && !held.isSprite && !SHARED.has(held.geometry)) held.geometry.dispose();
+      for (const material of Array.isArray(held.material) ? held.material : held.material ? [held.material] : []) material.dispose();
+    });
+  const grounds = new Map<string, { space: PlacedSpace; readonly group: Group; readonly ring: LineLoop; readonly floor: Mesh }>();
+  function addGround(space: PlacedSpace): void {
     const group = new Group();
-    group.position.copy(v3(space.at));
-    const ring = new LineLoop(circle(space.radius), new LineBasicMaterial({ color: 0xaab8dc, transparent: true, opacity: 0.1, depthWrite: false }));
-    const floor = new Mesh(new CircleGeometry(space.radius, 96), new MeshBasicMaterial({ color: 0x8fa3d8, transparent: true, opacity: 0.012, depthWrite: false, side: DoubleSide }));
+    const ring = new LineLoop(UNIT_RING, new LineBasicMaterial({ color: 0xaab8dc, transparent: true, opacity: 0.1, depthWrite: false }));
+    const floor = new Mesh(UNIT_FLOOR, new MeshBasicMaterial({ color: 0x8fa3d8, transparent: true, opacity: 0.012, depthWrite: false, side: DoubleSide }));
     floor.rotation.x = -Math.PI / 2;
     group.add(ring, floor);
     scene.add(group);
-    return { space, ring, floor };
-  });
+    grounds.set(space.space, { space, group, ring, floor });
+  }
+  for (const space of layout.spaces) addGround(space);
 
   /* ── apps ─────────────────────────────────────────────────────────── */
 
   const apps = new Map<AppAddress, AppDrawn>();
-  for (const placed of layout.apps) {
-    const hue = hues.get(placed.space) ?? 0.6;
+  function addApp(placed: PlacedApp, born: number): void {
+    const hue = hueOf(placed.space);
     const coreColor = new Color().setHSL(hue, 0.5, 0.82);
     const core = new Sprite(new SpriteMaterial({ map: POINT, color: coreColor.clone(), transparent: true, depthWrite: false, sizeAttenuation: false, blending: AdditiveBlending }));
-    core.position.copy(v3(placed.at));
     const haze = new Sprite(new SpriteMaterial({ map: HAZE, color: new Color().setHSL(hue, 0.55, 0.6), transparent: true, opacity: 0.12, depthWrite: false, blending: AdditiveBlending }));
-    haze.position.copy(v3(placed.at));
-    haze.scale.setScalar(placed.radius * 2.6);
     scene.add(haze, core);
-    let ring: LineLoop | undefined;
+    let ring: AppDrawn["ring"];
     if (!placed.readable) {
-      ring = new LineLoop(circle(placed.radius * 0.55, 48), new LineDashedMaterial({ color: 0x9aa8cc, dashSize: 4, gapSize: 5, transparent: true, opacity: 0.5 }));
-      ring.computeLineDistances();
-      ring.position.copy(v3(placed.at));
-      scene.add(ring);
+      const loop = new LineLoop(circle(placed.radius * 0.55, 48), new LineDashedMaterial({ color: 0x9aa8cc, dashSize: 4, gapSize: 5, transparent: true, opacity: 0.5 }));
+      loop.computeLineDistances();
+      scene.add(loop);
+      ring = { loop, radius: placed.radius };
     }
-    apps.set(placed.address, { placed, hue, core, coreColor, haze, ...(ring ? { ring } : {}) });
+    apps.set(placed.address, { placed, hue, core, coreColor, haze, born, ...(ring ? { ring } : {}) });
   }
+  function removeApp(address: AppAddress): void {
+    const drawn = apps.get(address);
+    if (!drawn) return;
+    scene.remove(drawn.core, drawn.haze);
+    disposeObject(drawn.core);
+    disposeObject(drawn.haze);
+    if (drawn.ring) {
+      scene.remove(drawn.ring.loop);
+      disposeObject(drawn.ring.loop);
+    }
+    if (drawn.cloud) {
+      scene.remove(drawn.cloud.group);
+      disposeObject(drawn.cloud.group);
+    }
+    const ring = endRings.get(address);
+    if (ring) {
+      scene.remove(ring);
+      disposeObject(ring);
+      endRings.delete(address);
+    }
+    apps.delete(address);
+  }
+  for (const placed of layout.apps) addApp(placed, -Infinity);
 
-  /* ── lanes: only for what two apps share ──────────────────────────── */
-
-  const lanes: { readonly a: AppAddress; readonly b: AppAddress; readonly line: Line }[] = [];
-  {
-    const pairs = new Set<string>();
-    const addLane = (a: AppAddress, b: AppAddress) => {
-      const key = a < b ? `${a} ${b}` : `${b} ${a}`;
-      const A = apps.get(a);
-      const B = apps.get(b);
-      if (!A || !B || a === b || pairs.has(key)) return;
-      pairs.add(key);
-      const from = v3(A.placed.at);
-      const to = v3(B.placed.at);
-      const lift = from.distanceTo(to) * 0.18;
-      const curve = new QuadraticBezierCurve3(from, from.clone().lerp(to, 0.5).setY(lift * 2), to);
-      const line = new Line(new BufferGeometry().setFromPoints(curve.getPoints(60)), new LineDashedMaterial({ color: 0xe2bd78, dashSize: 9, gapSize: 9, transparent: true, opacity: 0.45 }));
-      line.computeLineDistances();
-      line.visible = false;
-      scene.add(line);
-      lanes.push({ a, b, line });
-    };
-    for (const one of first.description.apps) {
-      for (const out of one.shape?.reachesOut ?? []) {
-        const target = first.description.apps.find((other) => out.address.toLowerCase().startsWith(other.app.address.toLowerCase()));
-        if (target) addLane(one.app.address, target.app.address);
+  /** Every drawn thing stood where the layout says now: grounds, apps, their records, the lines between them. */
+  function place(): void {
+    for (const space of layout.spaces) {
+      const ground = grounds.get(space.space);
+      if (!ground) continue;
+      ground.space = space;
+      ground.group.position.copy(v3(space.at));
+      ground.group.scale.setScalar(space.radius);
+    }
+    for (const placed of layout.apps) {
+      const drawn = apps.get(placed.address);
+      if (!drawn) continue;
+      drawn.placed = placed;
+      drawn.core.position.copy(v3(placed.at));
+      drawn.haze.position.copy(v3(placed.at));
+      drawn.haze.scale.setScalar(placed.radius * 2.6);
+      if (drawn.ring) {
+        drawn.ring.loop.position.copy(v3(placed.at));
+        drawn.ring.loop.scale.setScalar(placed.radius / drawn.ring.radius);
+      }
+      if (drawn.cloud) {
+        drawn.cloud.group.position.copy(v3(placed.at));
+        drawn.cloud.group.scale.setScalar(placed.radius / drawn.cloud.radius);
       }
     }
-    for (const overlap of first.description.overlap) if (overlap.records || overlap.kinds.length >= 2) addLane(overlap.apps[0], overlap.apps[1]);
+    placeLanes();
+    markedFor = "";
   }
+
+  /* ── lines: only for a reason the page was handed ─────────────────── */
+
+  const lanes = new Map<string, Lane>();
+  let lanesFor: readonly Connection[] | null = null;
+  /** The curve a line runs along between its two apps: lifted in the middle, so it reads as a bridge over the ground. */
+  const curveOf = (a: PlacedApp, b: PlacedApp): Vector3[] => {
+    const from = v3(a.at);
+    const to = v3(b.at);
+    const lift = from.distanceTo(to) * 0.18;
+    return new QuadraticBezierCurve3(from, from.clone().lerp(to, 0.5).setY(lift * 2), to).getPoints(60);
+  };
+  /** The lines made again for the lines the page has now: one for each, none for a pair it gives no reason. */
+  function makeLanes(lines: readonly Connection[]): void {
+    for (const lane of lanes.values()) {
+      scene.remove(lane.object);
+      disposeObject(lane.object);
+    }
+    lanes.clear();
+    lanesFor = lines;
+    for (const line of lines) {
+      if (line.reasons.length === 0 || !apps.has(line.a) || !apps.has(line.b) || line.a === line.b) continue;
+      const object = new Line(new BufferGeometry(), new LineDashedMaterial({ color: 0xe2bd78, dashSize: 9, gapSize: 9, transparent: true, opacity: 0.55 }));
+      object.visible = false;
+      scene.add(object);
+      lanes.set(line.key, { line, object, points: [] });
+    }
+    placeLanes();
+  }
+  function placeLanes(): void {
+    for (const lane of lanes.values()) {
+      const A = apps.get(lane.line.a);
+      const B = apps.get(lane.line.b);
+      if (!A || !B) continue;
+      lane.points = curveOf(A.placed, B.placed);
+      lane.object.geometry.dispose();
+      lane.object.geometry = new BufferGeometry().setFromPoints(lane.points);
+      lane.object.computeLineDistances();
+    }
+  }
+  // Rings that mark a shown line's two ends, one kept per app.
+  const endRings = new Map<AppAddress, Sprite>();
+  const endRing = (address: AppAddress): Sprite => {
+    let ring = endRings.get(address);
+    if (!ring) {
+      ring = new Sprite(new SpriteMaterial({ map: RING, color: 0xe2bd78, transparent: true, depthTest: false, sizeAttenuation: false }));
+      ring.scale.setScalar(0.036);
+      scene.add(ring);
+      endRings.set(address, ring);
+    }
+    return ring;
+  };
 
   /* ── a record chosen: its ring and its links ──────────────────────── */
 
   const marked = new Group();
   scene.add(marked);
   let markedFor = "";
+  makeLanes(first.lines);
+  place();
 
   function drawCloud(drawn: AppDrawn, source: AppCloud): void {
     const kinds = kindPlaces(host.view().description.apps.find((one) => one.app.address === drawn.placed.address) ?? { app: { address: drawn.placed.address, name: "", url: "", space: drawn.placed.space } }, source, drawn.placed.radius);
@@ -262,8 +391,9 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
     // A record is as bright as it is recent, as an app is: what changed lately stands out among what did not.
     const today = host.view().today ?? new Date().toISOString();
     const dated = source.points.some((point) => point.at);
+    // From the app's middle, in a group that stands there: an app that moves or grows carries its records with it.
     at.forEach((p, i) => {
-      positions.set([drawn.placed.at.x + p.x, drawn.placed.at.y + p.y, drawn.placed.at.z + p.z], i * 3);
+      positions.set([p.x, p.y, p.z], i * 3);
       const c = kindColors[source.points[i]!.k] ?? new Color(0.7, 0.75, 0.9);
       const lit = dated ? 0.35 + 0.65 * brightnessOf(source.points[i]!.at, today) : 1;
       colors.set([c.r * lit, c.g * lit, c.b * lit], i * 3);
@@ -273,7 +403,10 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
     geometry.setAttribute("color", new BufferAttribute(colors.slice(), 3));
     const size = clamp(drawn.placed.radius * 0.13, 4, 11);
     const points = new Points(geometry, new PointsMaterial({ size, map: POINT, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending }));
-    scene.add(points);
+    const group = new Group();
+    group.position.copy(v3(drawn.placed.at));
+    group.add(points);
+    scene.add(group);
     let links: LineSegments | undefined;
     const pairs: number[] = [];
     source.points.forEach((point, i) => {
@@ -285,13 +418,13 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
       const lg = new BufferGeometry();
       lg.setAttribute("position", new BufferAttribute(lp, 3));
       links = new LineSegments(lg, new LineBasicMaterial({ color: new Color().setHSL(drawn.hue, 0.5, 0.75), transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending }));
-      scene.add(links);
+      group.add(links);
     }
-    drawn.cloud = { source, kinds, at, points, base: colors, ...(links ? { links } : {}), born: performance.now(), size };
+    drawn.cloud = { source, kinds, at, radius: drawn.placed.radius, group, points, base: colors, ...(links ? { links } : {}), born: performance.now(), size };
   }
 
   /** Where a record of an app's cloud stands in the world. */
-  const recordAt = (drawn: AppDrawn, index: number): Vec3 => add(drawn.placed.at, drawn.cloud!.at[index]!);
+  const recordAt = (drawn: AppDrawn, index: number): Vec3 => add(drawn.placed.at, scale(drawn.cloud!.at[index]!, drawn.placed.radius / drawn.cloud!.radius));
 
   /* ── picking, in the camera's own arithmetic ──────────────────────── */
 
@@ -320,6 +453,27 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
       if (by < reach && (!best || by < best.by)) best = { picked: { at: drawn.placed.at, space: drawn.placed.space, app: drawn.placed.address }, by };
     }
     if (best) return (best as { picked: Picked }).picked;
+    // A line that is showing, within a few pixels of where it runs.
+    for (const lane of lanes.values()) {
+      if (!lane.object.visible) continue;
+      let previous: { x: number; y: number } | null = null;
+      for (const point of lane.points) {
+        const seen = project(cam, v, { x: point.x, y: point.y, z: point.z });
+        if (seen.depth <= 0) {
+          previous = null;
+          continue;
+        }
+        if (previous) {
+          const by = toSegment(x, y, previous, seen);
+          if (by < 7 && (!best || by < best.by)) {
+            const middle = lane.points[Math.floor(lane.points.length / 2)]!;
+            best = { picked: { at: { x: middle.x, y: middle.y, z: middle.z }, space: "", line: lane.line.key }, by };
+          }
+        }
+        previous = seen;
+      }
+    }
+    if (best) return (best as { picked: Picked }).picked;
     // A label under the pointer: what it names.
     const box = canvas.getBoundingClientRect();
     for (const [key, node] of [...shown].reverse()) {
@@ -327,6 +481,7 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
       if (x + box.left < r.left || x + box.left > r.right || y + box.top < r.top || y + box.top > r.bottom) continue;
       const label = lastLabels.find((one) => one.key === key);
       if (!label) continue;
+      if (label.line) return { at: cam.target, space: "", line: label.line };
       const drawn = label.app ? apps.get(label.app) : undefined;
       if (drawn && key.startsWith("record:") && drawn.cloud) {
         const index = drawn.cloud.source.points.findIndex((point) => `record:${drawn.placed.address}#${point.id}` === key);
@@ -352,6 +507,13 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
   /* ── where a choice is framed ─────────────────────────────────────── */
 
   function goalFor(chosen: Chosen): CameraState {
+    // A line: both its apps in view.
+    const lane = chosen.line ? lanes.get(chosen.line) : undefined;
+    const [A, B] = lane ? [apps.get(lane.line.a), apps.get(lane.line.b)] : [];
+    if (A && B) {
+      const middle = scale(add(A.placed.at, B.placed.at), 0.5);
+      return framing(cam, middle, distance(A.placed.at, B.placed.at) / 2 + Math.max(A.placed.radius, B.placed.radius) * 1.3, settled());
+    }
     const drawn = chosen.app ? apps.get(chosen.app) : undefined;
     if (drawn && chosen.record && drawn.cloud) {
       const index = drawn.cloud.source.points.findIndex((point) => point.id === chosen.record!.id);
@@ -389,6 +551,7 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
   canvas.addEventListener("contextmenu", (event) => event.preventDefault());
   canvas.addEventListener("pointerdown", (event) => {
     halt();
+    touched = true;
     const at = local(event);
     pointers.set(event.pointerId, at);
     canvas.setPointerCapture(event.pointerId);
@@ -445,6 +608,12 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
     const picked = pick(at.x, at.y);
     if (!picked) return;
     const now = host.view().chosen;
+    // A line: chosen, and said whole beside the drawing.
+    if (picked.line) {
+      host.choose({ line: picked.line });
+      frame(host.view().chosen);
+      return;
+    }
     if (picked.app && picked.point !== undefined) {
       const drawn = apps.get(picked.app)!;
       const record = host.recordOf(picked.app, drawn.cloud!.source.points[picked.point]!);
@@ -477,6 +646,7 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
     (event) => {
       event.preventDefault();
       halt();
+      touched = true;
       const at = local(event);
       const dy = clamp(event.deltaY * (event.ctrlKey ? 4 : 1) * (event.deltaMode === 1 ? 32 : 1), -240, 240);
       // The app under the pointer is held where it is; over nothing, the point under the pointer is.
@@ -493,6 +663,7 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
     const right = vec(Math.cos(cam.yaw), 0, -Math.sin(cam.yaw));
     const move = (by: Vec3) => {
       halt();
+      touched = true;
       cam = { ...cam, target: add(cam.target, by) };
       wake();
     };
@@ -527,18 +698,81 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
 
   const shown = new Map<string, HTMLDivElement>();
   let lastLabels: Label[] = [];
+  /*
+   * HOW WIDE A LABEL IS DRAWN, measured once for each wording in a twin
+   * nobody sees, so no name is placed over another by a guess.
+   */
+  const ruler = document.createElement("div");
+  ruler.className = "gv-lb";
+  ruler.style.visibility = "hidden";
+  labelsLayer.append(ruler);
+  const widths = new Map<string, number>();
+  const measure = (label: Label): number | undefined => {
+    const html = `${escapeText(label.text)}${label.sub ? `<small>${escapeText(label.sub)}</small>` : ""}`;
+    const key = `${label.kind}${label.side ?? ""}\n${html}`;
+    let width = widths.get(key);
+    if (width === undefined) {
+      ruler.className = `gv-lb ${label.kind}${label.side === "left" ? " left" : ""}`;
+      ruler.innerHTML = html;
+      width = ruler.offsetWidth;
+      if (widths.size > 2000) widths.clear();
+      widths.set(key, width);
+    }
+    // Where layout is not measured (a page drawn before its style), the letters' estimate stands.
+    return width > 0 ? width : undefined;
+  };
+  /** The lines showing now, and which of them are asked to say why (pointed at, chosen or lit). */
+  let showing: { readonly lane: Lane; readonly asked: boolean }[] = [];
   function placeLabels(): void {
     const state = host.view();
     const v = view();
     const kinds = new Map<AppAddress, readonly PlacedKind[]>();
     for (const [address, drawn] of apps) if (drawn.cloud) kinds.set(address, drawn.cloud.kinds);
+    // A line's ends are named while it is asked about, or while so few show that naming them crowds nothing.
+    const named = showing.filter((one) => one.asked || showing.length <= 3);
     const labels: (Label | (Omit<Label, "kind"> & { kind: "record"; hit?: boolean; url?: string }))[] = labelsFor(layout, cam, v, {
       selected: { ...(state.chosen.space ? { space: state.chosen.space } : {}), ...(state.chosen.app ? { app: state.chosen.app } : {}) },
       matches: state.matches,
       ...(state.names ? { names: state.names } : {}),
       ...(state.today ? { today: state.today } : {}),
-      ...(pointed ? { pointed: { space: pointed.space, ...(pointed.app ? { app: pointed.app } : {}) } } : {}),
+      ...(pointed?.app || pointed?.space ? { pointed: { ...(pointed.space ? { space: pointed.space } : {}), ...(pointed.app ? { app: pointed.app } : {}) } } : {}),
       kinds,
+      ends: [...new Set(named.flatMap((one) => [one.lane.line.a, one.lane.line.b]))],
+      lines: named.flatMap(({ lane, asked }) => {
+        /*
+         * Said where the line can be seen: its reason at the middle of what
+         * shows of it, and an end that is off the screen named where the
+         * line leaves it, so what it joins is never a guess.
+         */
+        const inset = v.inset ?? { top: 0, right: 0, bottom: 0, left: 0 };
+        const inView = (p: { x: number; y: number; depth: number }) => p.depth > 0 && p.x >= inset.left + 12 && p.x <= v.width - inset.right - 12 && p.y >= inset.top + 12 && p.y <= v.height - inset.bottom - 12;
+        const seen = lane.points.map((point) => project(cam, v, { x: point.x, y: point.y, z: point.z }));
+        const shown = seen.flatMap((point, i) => (inView(point) ? [i] : []));
+        if (shown.length === 0) return [];
+        const mid = Math.floor(shown.length / 2);
+        const middle = seen[shown[mid]!]!;
+        // Other places on the line, nearest its middle first: where its reason goes when the middle is not clear.
+        const along = shown
+          .map((index, i) => ({ index, by: Math.abs(i - mid) }))
+          .filter(({ by }) => by > 0)
+          .sort((p, q) => p.by - q.by)
+          .map(({ index }) => ({ x: seen[index]!.x, y: seen[index]!.y }));
+        const space = apps.get(lane.line.a)?.placed.space ?? "";
+        const out: { key: string; line: string; text: string; space: string; x: number; y: number; asked: boolean; along: { x: number; y: number }[] }[] = [{ key: lane.line.key, line: lane.line.key, text: lane.line.reasons[0]!.short, space, x: middle.x, y: middle.y - 12, asked: true, along }];
+        for (const [end, at] of [
+          [lane.line.a, shown[0]!],
+          [lane.line.b, shown.at(-1)!],
+        ] as const) {
+          const drawn = apps.get(end);
+          if (!drawn || inView(project(cam, v, drawn.placed.at))) continue;
+          const edge = seen[at]!;
+          // Inward from where the line leaves the screen, when the edge itself is not clear.
+          const inward = (end === lane.line.a ? shown.slice(1, 8) : shown.slice(-8, -1).reverse()).map((index) => ({ x: seen[index]!.x, y: seen[index]!.y + 12 }));
+          out.push({ key: `${lane.line.key}#${end}`, line: lane.line.key, text: `to ${state.names?.get(end) ?? drawn.placed.name}`, space, x: edge.x, y: edge.y + 12, asked: true, along: inward });
+        }
+        return out.map((one) => ({ ...one, asked: asked || one.asked }));
+      }),
+      measure,
     });
     // Inside the chosen app: its matches named where they stand, and the chosen record with what it links.
     const drawn = state.chosen.app ? apps.get(state.chosen.app) : undefined;
@@ -579,12 +813,13 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
         node.dataset["html"] = html;
       }
       const record = label.kind === ("record" as Label["kind"]);
+      if (label.kind === "line") node.dataset["line"] = (label as Label).line ?? "";
       node.className = `gv-lb ${label.kind}${label.found ? " found" : ""}${record && (label as { hit?: boolean }).hit ? " hit" : ""}${label.side === "left" ? " left" : ""}${(label.app && pointed?.app === label.app) || (label.kind === "space" && pointed?.space === label.space && !pointed.app) ? " on" : ""}`;
       node.dataset["label"] = label.kind;
       node.dataset["space"] = label.space;
       if (label.app) node.dataset["app"] = label.app;
       node.style.transform =
-        label.kind === "space" || label.kind === "kind"
+        label.kind === "space" || label.kind === "kind" || label.kind === "line"
           ? `translate(${label.x}px, ${label.y}px) translate(-50%, -50%)`
           : label.side === "left"
             ? `translate(${label.x - 8}px, ${label.y}px) translate(-100%, -50%)`
@@ -648,7 +883,16 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
       if (now - gliding.started >= gliding.glide.ms) gliding = null;
       else again = true;
     }
+    // A layout becoming the next: everything slides, eased, from where it stood to where it goes.
+    if (morph) {
+      const t = clamp((now - morph.started) / MORPH_MS, 0, 1);
+      layout = between(morph.from, morph.to, 1 - (1 - t) ** 3);
+      place();
+      if (t >= 1) morph = null;
+      else again = true;
+    }
     const state = host.view();
+    if (state.lines !== lanesFor) makeLanes(state.lines);
     const eye = positionOf(cam);
     fog.density = 0.42 / Math.max(cam.distance * 2.2, 1);
     camera3.fov = cam.fov;
@@ -667,12 +911,14 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
       pointed = pick(mouse.x, mouse.y);
       canvas.style.cursor = pointed ? "pointer" : "grab";
       const record = pointed?.app && pointed.point !== undefined ? apps.get(pointed.app)?.cloud?.source.points[pointed.point] : undefined;
-      tip.hidden = !record;
-      if (record) {
-        tip.textContent = record.label;
+      // A line pointed at says every reason it is drawn, and what a press does.
+      const line = pointed?.line ? lanes.get(pointed.line)?.line : undefined;
+      tip.hidden = !record && !line;
+      if (record || line) {
+        tip.textContent = record ? record.label : `${line!.said} Click to see both.`;
         tip.style.transform = `translate(${mouse.x + 14}px, ${mouse.y + 14}px)`;
       }
-      if (was?.app !== pointed?.app || was?.space !== pointed?.space) again = true;
+      if (was?.app !== pointed?.app || was?.space !== pointed?.space || was?.line !== pointed?.line) again = true;
     } else if (!mouse && pointed) {
       pointed = null;
       tip.hidden = true;
@@ -705,7 +951,10 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
       const recordsShow = drawn.cloud ? arrived * clamp((onScreen - 24) / 48, 0, 1) : 0;
       const coreMaterial = drawn.core.material;
       coreMaterial.color.copy(searching && found > 0 ? WARM : drawn.coreColor);
-      coreMaterial.opacity = (drawn.placed.readable ? 0.4 + 0.6 * drawn.placed.brightness : 0.25) * (dim ? 0.15 : 1) * (1 - recordsShow * 0.85);
+      // An app added to a drawing already up comes in over a moment, where it stands.
+      const coming = clamp((now - drawn.born) / 600, 0, 1);
+      if (coming < 1) again = true;
+      coreMaterial.opacity = (drawn.placed.readable ? 0.4 + 0.6 * drawn.placed.brightness : 0.25) * (dim ? 0.15 : 1) * (1 - recordsShow * 0.85) * coming;
       const coreSize = (0.02 + 0.008 * Math.log10(1 + drawn.placed.records)) * (searching && found > 0 ? 1.3 + Math.log10(1 + found) * 0.3 : 1) * (chosen ? 1.25 : 1);
       drawn.core.scale.setScalar(coreSize);
       drawn.haze.material.opacity = 0.12 * drawn.placed.brightness * (dim ? 0.25 : 1) * (1 - recordsShow * 0.6);
@@ -733,21 +982,40 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
         }
       }
     }
-    for (const { space, ring, floor } of grounds) {
+    for (const { space, ring, floor } of grounds.values()) {
       const active = (state.chosen.space === space.space && !state.chosen.app) || (pointed?.space === space.space && !pointed.app);
       (ring.material as LineBasicMaterial).opacity = (active ? 0.42 : 0.1) * (searching ? 0.5 : 1);
       (floor.material as MeshBasicMaterial).opacity = active ? 0.04 : 0.012;
     }
-    for (const lane of lanes) {
-      const involved = (address: AppAddress | undefined) => address === lane.a || address === lane.b;
-      lane.line.visible = !searching && (involved(state.chosen.app) || involved(pointed?.app));
+    // A line shows while one of its apps is pointed at or chosen, while it is, or while the index lights it; its two ends are marked.
+    const litLines = new Set(connectionsLitBy([...lanes.values()].map((lane) => lane.line), state.lit ?? []).map((line) => line.key));
+    const marks = new Set<AppAddress>();
+    showing = [];
+    for (const lane of lanes.values()) {
+      const involved = (address: AppAddress | undefined) => address === lane.line.a || address === lane.line.b;
+      const asked = state.chosen.line === lane.line.key || pointed?.line === lane.line.key || litLines.has(lane.line.key);
+      const shows = !searching && (asked || involved(state.chosen.app) || involved(pointed?.app));
+      lane.object.visible = shows;
+      (lane.object.material as LineDashedMaterial).opacity = asked ? 0.9 : 0.55;
+      if (!shows) continue;
+      showing.push({ lane, asked });
+      marks.add(lane.line.a);
+      marks.add(lane.line.b);
+    }
+    for (const [address, ring] of endRings) ring.visible = marks.has(address);
+    for (const address of marks) {
+      const drawn = apps.get(address);
+      if (drawn) endRing(address).position.copy(v3(drawn.placed.at));
     }
     // The chosen record: a ring, and lines to what it links.
     const drawn = state.chosen.app ? apps.get(state.chosen.app) : undefined;
     const recordKey = drawn?.cloud && state.chosen.record ? `${drawn.placed.address}#${state.chosen.record.id}` : "";
     if (recordKey !== markedFor) {
       markedFor = recordKey;
-      for (const child of [...marked.children]) marked.remove(child);
+      for (const child of [...marked.children]) {
+        marked.remove(child);
+        disposeObject(child);
+      }
       if (drawn?.cloud && state.chosen.record) {
         const index = drawn.cloud.source.points.findIndex((point) => point.id === state.chosen.record!.id);
         if (index !== -1) {
@@ -771,6 +1039,53 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
     if (again || gliding || now - fading < 700) wake();
   }
 
+  /** A layout becoming the next, while it does. */
+  let morph: { readonly from: UniverseLayout; readonly to: UniverseLayout; readonly started: number } | null = null;
+  let relayouts = 0;
+
+  /**
+   * THE UNIVERSE LAID OUT AGAIN: an app or a space no longer in it is taken
+   * away, a new one comes in where it stands, and everything else slides
+   * from where it stood to its new place, the same lights throughout (at
+   * once with reduced motion). Until a person moves the camera themselves,
+   * it follows to where the page opens, or to what is chosen.
+   */
+  function relayout(next: UniverseLayout): void {
+    relayouts++;
+    const from = layout;
+    const now = performance.now();
+    for (const address of [...apps.keys()]) if (!next.apps.some((one) => one.address === address)) removeApp(address);
+    for (const [name, ground] of [...grounds]) {
+      if (next.spaces.some((one) => one.space === name)) continue;
+      scene.remove(ground.group);
+      disposeObject(ground.group);
+      grounds.delete(name);
+    }
+    for (const space of next.spaces) if (!grounds.has(space.space)) addGround(space);
+    for (const placed of next.apps) if (!apps.has(placed.address)) addApp(placed, now);
+    morph = host.reducedMotion() ? null : { from, to: next, started: now };
+    layout = morph ? between(from, next, 0) : next;
+    place();
+    makeLanes(host.view().lines);
+    landed = mostRecentSpace(next);
+    if (!touched) {
+      // Aimed at where things will stand once they have moved, and glided to over the same moment.
+      const chosen = host.view().chosen;
+      const app = chosen.app ? next.apps.find((one) => one.address === chosen.app) : undefined;
+      const space = chosen.space ? next.spaces.find((one) => one.space === chosen.space) : undefined;
+      home = framing(base, next.center, next.extent, settled());
+      const goal = app
+        ? framing(cam, app.at, app.radius * 1.3, settled())
+        : space
+          ? framing(cam, space.at, space.radius * 1.05, settled())
+          : landed
+            ? framing(base, landed.at, landed.radius * 1.05, settled())
+            : home;
+      gliding = { glide: glide(cam, goal, { reducedMotion: host.reducedMotion() }), started: now };
+    }
+    wake();
+  }
+
   let published: CameraState = cam;
   const debug = {
     camera: () => published,
@@ -790,6 +1105,23 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
     middle: () => project(cam, view(), cam.target),
     /** The space the page opened on, and where its middle stands on the screen. */
     landed: () => (landed ? { space: landed.space, at: project(cam, view(), landed.at) } : null),
+    /** How many times the drawing was handed a new layout and slid to it. */
+    relayouts: () => relayouts,
+    /** Every line drawn, with its reasons: none is drawn without one. */
+    lines: () => [...lanes.values()].map((lane) => ({ key: lane.line.key, a: lane.line.a, b: lane.line.b, reasons: lane.line.reasons.map((reason) => reason.said), shown: lane.object.visible })),
+    /** The lines showing now: each with whether both its ends are marked, and where its middle stands on the screen. */
+    showing: () =>
+      showing.map(({ lane, asked }) => {
+        const middle = lane.points[Math.floor(lane.points.length / 2)]!;
+        return {
+          key: lane.line.key,
+          asked,
+          marked: [lane.line.a, lane.line.b].every((address) => endRings.get(address)?.visible === true),
+          a: project(cam, view(), apps.get(lane.line.a)!.placed.at),
+          b: project(cam, view(), apps.get(lane.line.b)!.placed.at),
+          middle: project(cam, view(), { x: middle.x, y: middle.y, z: middle.z }),
+        };
+      }),
     /** The apps whose records are showing now, and how many of each. */
     stirring: () =>
       [...apps.values()].flatMap((drawn) => (drawn.cloud && drawn.cloud.points.visible && (drawn.cloud.points.material as PointsMaterial).opacity > 0.2 ? [{ app: drawn.placed.address, records: drawn.cloud.source.points.length }] : [])),
@@ -798,8 +1130,9 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
 
   resize();
   // Come into the space changed most lately: its apps changed last are asked for their records at once, so they stand there as it arrives.
-  if (landed) {
-    const recent = layout.apps.filter((one) => one.space === landed.space && one.readable).sort((a, b) => (b.changed ?? "").localeCompare(a.changed ?? "") || a.address.localeCompare(b.address));
+  const opened = landed;
+  if (opened) {
+    const recent = layout.apps.filter((one) => one.space === opened.space && one.readable).sort((a, b) => (b.changed ?? "").localeCompare(a.changed ?? "") || a.address.localeCompare(b.address));
     for (const one of recent.slice(0, LANDING_ASKS)) host.ask(one.address);
   }
   wake();
@@ -807,6 +1140,7 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
   return {
     changed: () => wake(),
     frame,
+    relayout,
     camera: () => cam,
     destroy() {
       destroyed = true;
