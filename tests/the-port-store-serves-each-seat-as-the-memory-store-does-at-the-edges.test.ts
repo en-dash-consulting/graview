@@ -608,6 +608,43 @@ describe("the port store leads a `where` sight with F, the field index", () => {
     }
   });
 
+  it("serves a window's record again when a field it gained in place names a record that then leaves sight, or one the seat reaches through records of another kind that change", () => {
+    let team = "";
+    const passes: { id: string; opens: string; holder: string }[] = [];
+    const stores = bent({
+      document: (doc) => void ((doc as { kinds: Record<string, { fields: Record<string, unknown> }> }).kinds["team"]!.fields["ref"] = { type: "string" }),
+      ops: (log) => {
+        for (const op of log)
+          for (const one of op.primitives as readonly Record<string, any>[]) {
+            if (one["op"] === "add-node" && one["node"].kind === "team" && !team) team = one["node"].id;
+            if (one["op"] === "add-edge" && one["edge"].kind === "opens") passes.push({ id: one["edge"].from, opens: one["edge"].to, holder: "" });
+            if (one["op"] === "add-edge" && one["edge"].kind === "holder") passes.find((pass) => pass.id === one["edge"].from)!.holder = one["edge"].to;
+          }
+        return [];
+      },
+    });
+    const commit = (primitives: readonly unknown[], writes: readonly string[]) => {
+      const seq = stores.port.head;
+      stores.port.commitOps([{ id: `x${seq}`, seq, batch: `batch:x${seq}`, mutation: null, reads: [], at: "2026-06-02T00:00:00.000Z", intent: "x", author: ADMIN, primitives, writes } as unknown as Operation]);
+    };
+    const same = (window: { page: { items: readonly { id: string }[] } }, seat: Principal) => expect(window.page.items.find((node) => node.id === team)).toEqual(stores.port.listPage(seat, { kind: "team", limit: 500 }).items.find((node) => node.id === team));
+    // The reader: the field is written after the window opened, then the project it names is no longer published.
+    const published = publishedIn(stores.log);
+    const read = stores.port.openWindow(reader, { kind: "team", limit: 500 });
+    commit([{ op: "patch-node", id: team, before: {}, after: { ref: published } }], [team]);
+    expect(read.page.items.find((node) => node.id === team)?.["ref" as never]).toBe(published);
+    commit([{ op: "patch-node", id: published, before: {}, after: { published: false } }], [published]);
+    same(read, reader);
+    // The guest, who reaches a project through the passes it holds: the passes are set aside, and the project is not written.
+    const guest = SEATS["guest"]!;
+    const held = passes.filter((pass) => pass.holder === guest.id);
+    commit([{ op: "patch-node", id: team, before: {}, after: { ref: held[0]!.opens } }], [team]);
+    const guests = stores.port.openWindow(guest, { kind: "team", limit: 500 });
+    expect(guests.page.items.find((node) => node.id === team)?.["ref" as never]).toBe(held[0]!.opens);
+    commit(held.map((pass) => ({ op: "patch-node", id: pass.id, before: {}, after: { $archived: true } })), held.map((pass) => pass.id));
+    same(guests, guest);
+  });
+
   it("keeps a window's count from saying more than the seat is served when its page spent the budget and a recount did not", () => {
     let published = "";
     const stores = bent({

@@ -120,6 +120,8 @@ export interface PortWindow {
   counted: readonly KeyRange[];
   /** Every id the records it draws name, in any field: a commit that writes one serves its page again, since a field naming a record the seat may not see is cleared. */
   named: ReadonlySet<string>;
+  /** Whether what the seat sees of a record may turn on other records (a sight that is its own, `via` or carries more than a `where`): then a window whose records name any hears every kind's change. */
+  wide: boolean;
 }
 
 /** What a read answers, with the key ranges its page was read from and those only its count was. */
@@ -1451,12 +1453,23 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   openWindow(seat: Principal, ask: SeatPageAsk): PortWindow {
     const { page, ranges, counted = [] } = this.read(seat, ask);
     const id = `w${++this.windowsOpened}`;
-    const window: PortWindow = { id, seat, ask, page, ranges, counted, drawn: new Set(page.items.map((node) => node.id)), selves: this.selvesOf(seat, ask.kind), named: this.namedBy(page.items) };
+    const window: PortWindow = { id, seat, ask, page, ranges, counted, drawn: new Set(page.items.map((node) => node.id)), selves: this.selvesOf(seat, ask.kind), named: this.namedBy(page.items), wide: this.seesThroughOthers(seat) };
     this.windows.set(id, window);
     return window;
   }
 
-  /** Every id the drawn records name in any field, as the port keeps them (not as served, which may have cleared one). */
+  /** Whether whether a seat sees some record may turn on another record: a seat bounded by another's, or a sight granted it that is its own, `via`, or carries more than a `where`. */
+  private seesThroughOthers(seat: Principal): boolean {
+    const sights = (this.policy?.sees ?? []) as readonly Sight[];
+    if (sights.length === 0) return false;
+    const seated = seatedIn(this.judging as never, seat);
+    if (isSystem(seated)) return false;
+    if (isBounded(seated)) return true;
+    const acting = actingAs(seated);
+    return sights.some((sight) => grantsTo(sight, acting) && admitsSeat(sight, seat) && (sight.own === true || sight.via !== undefined || SIGHT_CONDITIONS.some((condition) => condition.name !== "field" && condition.carried(sight))));
+  }
+
+  /** Every id the drawn records name in any field but the touched ones, as the port keeps them (not as served, which may have cleared one). */
   private namedBy(items: readonly AnyGraphNode[]): ReadonlySet<string> {
     const named = new Set<string>();
     const walk = (value: unknown): void => {
@@ -1472,7 +1485,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     };
     for (const record of this.load(items.map((node) => node.id))) {
       if (!record) continue;
-      for (const field in record.node) if (Object.hasOwn(record.node, field) && field !== "id" && field !== "kind") walk((record.node as Record<string, unknown>)[field]);
+      for (const field in record.node) if (Object.hasOwn(record.node, field) && field !== "id" && field !== "kind" && !isTouchedField(field)) walk((record.node as Record<string, unknown>)[field]);
     }
     return named;
   }
@@ -1507,6 +1520,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       else rest.push(key);
     }
     const recounted = new Map<string, Read>();
+    // Any kind's change, which a window whose records name others hears where its seat's sight may turn on other records.
+    const everyKind = this.everyKindChanged();
+    const anyKindChanged = rest.some((key) => everyKind.some((range) => within(key, range)));
     const reread = (window: PortWindow, before: SeatPage): void => {
       const { page, ranges, counted = [] } = this.read(window.seat, window.ask);
       window.page = page;
@@ -1515,12 +1531,13 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       window.drawn = new Set(page.items.map((node) => node.id));
       window.selves = this.selvesOf(window.seat, window.ask.kind);
       window.named = this.namedBy(page.items);
-      const update = delta(window.id, before.items, page, (id) => records.has(id));
-      for (const listener of this.listeners) listener(update);
+      // Every record served otherwise than it was is changed, written or not (a field naming one the seat no longer sees is cleared); a read that moved nothing tells the seat nothing.
+      const update = delta(window.id, before.items, page, () => true);
+      if (update.entered.length > 0 || update.changed.length > 0 || update.left.length > 0 || update.count.count !== before.count.count || update.count.exact !== before.count.exact) for (const listener of this.listeners) listener(update);
     };
     for (const window of this.windows.values()) {
       const before = window.page;
-      if (window.selves.some((id) => records.has(id)) || [...records].some((id) => window.named.has(id)) || rest.some((key) => window.ranges.some((range) => within(key, range)))) {
+      if (window.selves.some((id) => records.has(id)) || [...records].some((id) => window.named.has(id)) || (window.wide && anyKindChanged && window.named.size > 0) || rest.some((key) => window.ranges.some((range) => within(key, range)))) {
         // What it holds may have moved: read the page again.
         reread(window, before);
         continue;
@@ -1534,6 +1551,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       }
       const served = new Map(now.map((node) => [node!.id, node!]));
       let page: SeatPage = written.length > 0 ? { ...before, items: before.items.map((node) => served.get(node.id) ?? node), asOf: this.head } : before;
+      // A record written in place may name others it did not.
+      if (written.length > 0) window.named = this.namedBy(page.items);
       // Its count alone moved: counted again, not read.
       let recount = false;
       if (rest.some((key) => window.counted.some((range) => within(key, range)))) {
