@@ -7,7 +7,7 @@ import { hostedKindsOf, linkedEdges, localEdges } from "../schema/linked.js";
 import type { TemplatePart } from "./template.js";
 import { parseTemplate, TemplateError } from "./template-parse.js";
 import type { GraviewDocument } from "./schema.js";
-import { depthFinding, sizeFinding } from "./view-limits.js";
+import { depthFinding, MAX_TEMPLATE_LENGTH, sizeFinding, templateFinding } from "./view-limits.js";
 import { BLOCK_KEYS, FIGURE_EMPHASES, FIGURE_FORMATS, groupRelationOf, holdsFiles, itemsOfDocument, LIST_AS, MAX_LIST_LIMIT, MAX_TEXT_LINES, MAX_VIEW_DEPTH, VIEW_FIELD_FORMATS, VIEW_SLOTS, VIEW_TONES, type ViewSlot } from "./views.js";
 
 /*
@@ -114,8 +114,8 @@ function expression(source: unknown, path: string, scope: Scope): void {
 
 function template(source: unknown, path: string, scope: Scope, block?: "text" | "headline", measured = false): void {
   const text = block === "text";
-  if (typeof source !== "string" || source.length === 0 || source.length > 300) {
-    scope.findings.push(error("view-template", path, 'a template is words with {field} in braces, like "{name}" or "{quote|money}", at most 300 characters'));
+  if (typeof source !== "string" || source.length === 0 || source.length > MAX_TEMPLATE_LENGTH) {
+    scope.findings.push(templateFinding(path));
     return;
   }
   let parts: readonly TemplatePart[];

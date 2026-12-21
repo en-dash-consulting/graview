@@ -20,18 +20,28 @@ import { MAX_VIEW_BLOCKS, MAX_VIEW_BLOCKS_IN_ALL, MAX_VIEW_DEPTH, VIEW_SLOTS } f
  * clamped and an expression is judged under a step budget where it is
  * drawn (`blocks.ts`), so a page leaves those words to its host.
  *
+ * And a block's words are held to `MAX_TEMPLATE_LENGTH`: each brace in a
+ * template is an expression worked out on every draw, so the length is
+ * what bounds how many a view works out, with the count of its blocks.
+ *
  * The walk counts every block a drawing could reach — under a `group` (but
  * a list's, which is how it is grouped) and under a `show` — so a block
  * the checker calls malformed is never a way past the count.
  */
 
-/** The codes the limits are said under: the checker's view check says the same, and a checked compile says each once. */
-export const VIEW_LIMIT_CODES: readonly string[] = ["view-depth", "view-size"];
+/** The longest a block's template may be. */
+export const MAX_TEMPLATE_LENGTH = 300;
+
+/** What a block says in words worked out where it is drawn: its own words, and a worked-out figure's or a meter's label. */
+const TEMPLATES = ["title", "headline", "text", "badge"] as const;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** A list of blocks nested past the limit, at its path. */
 export const depthFinding = (path: string): Finding => error("view-depth", path, `blocks nest at most ${MAX_VIEW_DEPTH} deep`, "flatten a group or a condition");
+
+/** A template that is no words, or longer than a block's words may be, at its path. */
+export const templateFinding = (path: string): Finding => error("view-template", path, `a template is words with {field} in braces, like "{name}" or "{quote|money}", at most ${MAX_TEMPLATE_LENGTH} characters`);
 
 /** A view past its size, at `at`: `count` blocks at its top, `all` in all. */
 export function sizeFinding(at: string, what: string, fix: string, count: number, all: number): Finding | undefined {
@@ -54,6 +64,12 @@ function oneView(list: unknown, at: string, what: string, fix: string, findings:
       if (depth === 1) count++;
       all++;
       if (!isObject(raw)) return;
+      const long = (key: string): void => {
+        const words = raw[key];
+        if (typeof words === "string" && words.length > MAX_TEMPLATE_LENGTH) findings.push(templateFinding(`${path}.${i}.${key}`));
+      };
+      for (const key of TEMPLATES) long(key);
+      if ("progress" in raw || typeof raw["figure"] === "string") long("label");
       if (!("list" in raw)) walk(raw["group"], `${path}.${i}.group`, depth + 1);
       walk(raw["show"], `${path}.${i}.show`, depth + 1);
     });
@@ -61,6 +77,12 @@ function oneView(list: unknown, at: string, what: string, fix: string, findings:
   walk(list, at, 1);
   const size = sizeFinding(at, what, fix, count, all);
   if (size) findings.push(size);
+}
+
+/** The limits a checked compile leaves its view check to say once, as the page's compile says them (`judge.ts`): the same code at the same path. */
+export function saidByTheLimits(limits: readonly Finding[]): (finding: Finding) => boolean {
+  const said = new Set(limits.map((one) => `${one.code} ${one.path}`));
+  return (finding) => said.has(`${finding.code} ${finding.path}`);
 }
 
 /**

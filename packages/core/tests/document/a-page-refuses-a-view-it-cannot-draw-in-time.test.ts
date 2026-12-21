@@ -28,6 +28,9 @@ const pastTheLimits: readonly [string, GraviewDocument, string, string][] = [
   ["a home past its size", withViews({ home: many(MAX_VIEW_BLOCKS + 1).map(() => ({ headline: "Interviews" })) }), "view-size", "views.home"],
   // A block the checker calls malformed (a text and a group at once) is never a way past the count.
   ["blocks inside a malformed block", withViews({ interview: { page: [{ text: "{title}", group: many(MAX_VIEW_BLOCKS_IN_ALL) }] } }), "view-size", "views.interview.page"],
+  ["a template longer than a block's words may be", withViews({ interview: { card: [{ text: `{title} ${"and {title} ".repeat(30)}` }] } }), "view-template", "views.interview.card.0.text"],
+  ["a worked-out figure's label longer than a block's words may be", withViews({ home: [{ figure: "count(all('interview'))", label: "{count(all('answer'))} ".repeat(20) }] }), "view-template", "views.home.0.label"],
+  ["a template inside a malformed block", withViews({ interview: { card: [{ title: "{title}", badge: "{title} ".repeat(40) }] } }), "view-template", "views.interview.card.0.badge"],
   ["blocks nested inside conditions past the depth", withViews({ interview: { card: [{ when: "submitted", show: [{ when: "submitted", show: [{ when: "submitted", show: [{ when: "submitted", show: [title] }] }] }] }] } }), "view-depth", "views.interview.card.0.show.0.show.0.show.0.show"],
 ];
 
