@@ -1191,6 +1191,8 @@ export const pages = createPageRegistry&lt;S, PageComponent&lt;S&gt;&gt;(schema)
 </ol>
 <h3>Rung two: a product design</h3>
 <p>Replacing every surface — the shell under the bar, the home, the problems, each kind's list and record — is a product: <code>graview-pages-design</code>, with its own tabs lit from the section a kind's pages are in, and Find and the way back in its own bar.</p>
+<h3>A site: the design for visitors, the app for members</h3>
+<p><code>pages: { site: { desk: "/desk", mark: true, members: ["owner"] } }</code> says the home is a public website. <code>PagesApp</code> then draws a visitor (nobody signed in, a shared seat, a <code>visitor</code>) no bar, Find, way back or trail, and no city, quick ask, seat or studio; a member keeps them all. The theme is the host's to leave off: adopt <code>themeCss</code> only where <code>siteFaceFor(app.pages, principal).themed</code>, or the theme's stylesheet and the design's share one document. <code>graview create --template site</code> writes this: the design at <code>/</code>, the desk (<code>basename: "/desk"</code>) over one store. Page copy is a kind with <code>content: { editableBy: "owner" }</code>: its derived edit is granted to that role, and needs no act.</p>
 <h3>On somebody else's page</h3>
 <p><code>graview-embed</code> mounts the app into one element of any page: the one face held to that box. <code>routing: "address"</code> stands it against the window.</p>
 <h3>Then find out whether it worked</h3>

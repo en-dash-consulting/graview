@@ -59,6 +59,8 @@ export const OWN = {
   /** The app `smoke-create` scaffolds, and the linked one after it. */
   created: 5280,
   linked: 5281,
+  /** The site `smoke-create` scaffolds with --template site, built and served: its design at /, the desk at /desk. */
+  "created-site": 5265,
   /** `guest-sandbox`'s host page, and the chat's stand-in that frames a widget; it also logs what reaches it. */
   "guest-host": 5282,
   /** `guest-sandbox`'s other origin: the frame guests, and the widget's sandbox proxy. */

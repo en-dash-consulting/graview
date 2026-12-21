@@ -160,6 +160,19 @@ each kind's list and record — is a product: `graview-pages-design`, with
 its own tabs lit from the section a kind's pages are in, and Find and the way
 back in its own bar.
 
+## A site: the design for visitors, the app for members
+
+`pages: { site: { desk: "/desk", mark: true, members: ["owner"] } }` says
+the home is a public website. `PagesApp` then draws a visitor (nobody
+signed in, a shared seat, a `visitor`) no bar, Find, way back or trail,
+and no city, quick ask, seat or studio; a member keeps them all. The theme
+is the host's to leave off: adopt `themeCss` only where
+`siteFaceFor(app.pages, principal).themed`, or the theme's stylesheet and
+the design's share one document. `graview create --template site` writes
+this: the design at `/`, the desk (`basename: "/desk"`) over one store.
+Page copy is a kind with `content: { editableBy: "owner" }`: its derived
+edit is granted to that role, and needs no act.
+
 ## On somebody else's page
 
 `graview-embed` mounts the app into one element of any page: the one

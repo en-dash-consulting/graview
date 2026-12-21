@@ -22,6 +22,7 @@ graview add-on <name> [--dir <project>] [--document <file>] [--list]
       --dir <project>    the project (default: here)
       --document <file>  merge into this document or template instead, and
                          write no skill
+${DOCUMENT_USAGE}
 ```
 
 Takes one add-on of the starter a project was made from (graview create
