@@ -88,6 +88,9 @@
  *           name alone, refused in a sentence, for the visit with no host, and
  *           a seat's profile: `props.me`, `$me` made once, "Mia (Nick)"
  *           (scripts/lib/guest-mine-suite.mjs).
+ *   more    a view of many told its total, its cut and its seq, asking
+ *           graview.more() for the next page as its seat sees it (Graview
+ *           HQ feature:f-guest-views-know-the-cut; scripts/lib/guest-more-suite.mjs).
  *   asks    what a frame is told of the window and asks its host to do (HQ
  *           feature:f-frame-view-window-open-form-file): a 7,000 px home
  *           hears the part of it that is seen, once a frame and none out of
@@ -136,6 +139,7 @@ import { gesturesSuite } from "./lib/guest-gestures-suite.mjs";
 import { tapsSuite } from "./lib/guest-taps-suite.mjs";
 import { pressesSuite } from "./lib/guest-presses-suite.mjs";
 import { mineSuite } from "./lib/guest-mine-suite.mjs";
+import { moreSuite } from "./lib/guest-more-suite.mjs";
 import { asksSuite } from "./lib/guest-asks-suite.mjs";
 import { pageFactor } from "./lib/page-pace.mjs";
 
@@ -150,7 +154,7 @@ const arg = (name) => process.argv.find((one) => one.startsWith(`--${name}=`))?.
 if (!arg("transport") && !arg("engine") && !arg("policy")) {
   /* `--quick` (GRAVIEW_QUICK): one engine per transport and policy, crossed so both engines still run. */
   const runs = process.env.GRAVIEW_QUICK
-    ? [["--transport=mine", "--engine=chromium"], ["--transport=frame", "--engine=chromium"], ["--transport=worker", "--policy=claude", "--engine=chromium"], ["--transport=worker", "--policy=chatgpt", "--engine=webkit"], ["--transport=open", "--policy=page", "--engine=firefox"], ["--transport=place", "--engine=chromium"], ["--transport=record", "--engine=firefox"], ["--transport=writes", "--engine=webkit"], ["--transport=limits", "--engine=firefox"], ["--transport=plain", "--engine=chromium"], ["--transport=client", "--engine=webkit"], ["--transport=brand", "--policy=chatgpt", "--engine=firefox"], ["--transport=pictures", "--engine=webkit"], ["--transport=drop", "--engine=chromium"], ["--transport=gestures", "--engine=webkit"], ["--transport=taps", "--engine=webkit"], ["--transport=presses", "--engine=chromium"], ["--transport=asks", "--engine=chromium"]]
+    ? [["--transport=mine", "--engine=chromium"], ["--transport=frame", "--engine=chromium"], ["--transport=worker", "--policy=claude", "--engine=chromium"], ["--transport=worker", "--policy=chatgpt", "--engine=webkit"], ["--transport=open", "--policy=page", "--engine=firefox"], ["--transport=place", "--engine=chromium"], ["--transport=record", "--engine=firefox"], ["--transport=writes", "--engine=webkit"], ["--transport=limits", "--engine=firefox"], ["--transport=plain", "--engine=chromium"], ["--transport=client", "--engine=webkit"], ["--transport=brand", "--policy=chatgpt", "--engine=firefox"], ["--transport=pictures", "--engine=webkit"], ["--transport=drop", "--engine=chromium"], ["--transport=gestures", "--engine=webkit"], ["--transport=taps", "--engine=webkit"], ["--transport=presses", "--engine=chromium"], ["--transport=asks", "--engine=chromium"], ["--transport=more", "--engine=firefox"]]
     : [
         ...["chromium", "webkit", "firefox"].map((engine) => ["--transport=frame", `--engine=${engine}`]),
         ...["claude", "chatgpt"].flatMap((policy) => ["chromium", "webkit"].map((engine) => ["--transport=worker", `--policy=${policy}`, `--engine=${engine}`])),
@@ -170,6 +174,7 @@ if (!arg("transport") && !arg("engine") && !arg("policy")) {
         ...["chromium", "webkit"].map((engine) => ["--transport=presses", `--engine=${engine}`]),
         ...["chromium", "webkit", "firefox"].map((engine) => ["--transport=mine", `--engine=${engine}`]),
         ...["chromium", "webkit", "firefox"].map((engine) => ["--transport=asks", `--engine=${engine}`]),
+        ...["chromium", "webkit", "firefox"].map((engine) => ["--transport=more", `--engine=${engine}`]),
       ];
   // Each run listens on the same three ports: somebody else's server on one of them is said once, before any run.
   await vacant(portFor("guest-host"), portFor("guest-sandbox"), portFor("guest-attacker"));
@@ -186,7 +191,7 @@ if (!arg("transport") && !arg("engine") && !arg("policy")) {
 const TRANSPORT = arg("transport") ?? "frame";
 const ENGINE = arg("engine") ?? "chromium";
 const POLICY = arg("policy") ?? (TRANSPORT === "open" || TRANSPORT === "brand" ? "page" : "claude");
-if (!["frame", "worker", "open", "place", "record", "writes", "limits", "plain", "client", "brand", "pictures", "drop", "gestures", "taps", "presses", "mine", "asks"].includes(TRANSPORT)) throw new Error(`--transport is frame, worker, open, place, record, writes, limits, plain, client, brand, pictures, drop, gestures, taps, presses, mine or asks, not ${TRANSPORT}`);
+if (!["frame", "worker", "open", "place", "record", "writes", "limits", "plain", "client", "brand", "pictures", "drop", "gestures", "taps", "presses", "mine", "asks", "more"].includes(TRANSPORT)) throw new Error(`--transport is frame, worker, open, place, record, writes, limits, plain, client, brand, pictures, drop, gestures, taps, presses, mine, asks or more, not ${TRANSPORT}`);
 if (TRANSPORT === "worker" && !POLICIES[POLICY]) throw new Error(`--policy is one of ${Object.keys(POLICIES).join(", ")}, not ${POLICY}`);
 if ((TRANSPORT === "open" || TRANSPORT === "brand") && POLICY !== "page" && !POLICIES[POLICY]) throw new Error(`--policy is page or one of ${Object.keys(POLICIES).join(", ")}, not ${POLICY}`);
 const HOST_PORT = portFor("guest-host");
@@ -195,7 +200,7 @@ const SILENT_MS = 1_500;
 const GUEST_PORT = portFor("guest-sandbox");
 const HOST = `http://127.0.0.1:${HOST_PORT}`;
 const GUEST = `http://localhost:${GUEST_PORT}`;
-const VERDICT = `docs/guest-sandbox${TRANSPORT === "frame" ? "" : ["place", "record", "writes", "limits", "plain", "client", "pictures", "drop", "gestures", "taps", "presses", "mine", "asks"].includes(TRANSPORT) ? `-${TRANSPORT}` : `-${TRANSPORT}-${POLICY}`}${ENGINE === "chromium" ? "" : `-${ENGINE}`}.json`;
+const VERDICT = `docs/guest-sandbox${TRANSPORT === "frame" ? "" : ["place", "record", "writes", "limits", "plain", "client", "pictures", "drop", "gestures", "taps", "presses", "mine", "asks", "more"].includes(TRANSPORT) ? `-${TRANSPORT}` : `-${TRANSPORT}-${POLICY}`}${ENGINE === "chromium" ? "" : `-${ENGINE}`}.json`;
 
 const bundle = async (contents, format = "esm") =>
   (
@@ -1068,6 +1073,7 @@ try {
   else if (TRANSPORT === "gestures") await gesturesSuite({ repoRoot, build, browser, claim, report, HOST, HOST_PORT });
   else if (TRANSPORT === "taps") await tapsSuite({ repoRoot, build, browser, claim, report, HOST, HOST_PORT, engine: ENGINE });
   else if (TRANSPORT === "mine") await mineSuite({ repoRoot, build, browser, claim, report, HOST, HOST_PORT });
+  else if (TRANSPORT === "more") await moreSuite({ repoRoot, build, browser, claim, report, HOST, HOST_PORT });
   else if (TRANSPORT === "asks") await asksSuite({ repoRoot, build, browser, claim, report, HOST, HOST_PORT, GUEST, GUEST_PORT, engine: ENGINE });
   else if (TRANSPORT === "presses") await pressesSuite({ repoRoot, build, browser, claim, report, HOST, HOST_PORT, viewScript: viewScriptOf(repoRoot, build) });
   else if (TRANSPORT === "brand") await brandSuite({ repoRoot, build, browser, claim, report, POLICY, HOST, GUEST, HOST_PORT, GUEST_PORT });

@@ -1,4 +1,4 @@
-import { declaredRolesOf, madeByFor, touchesSaid, valuesSaid, farKindsRefused, isRoomAct, isSystem, linkedRelations, rolesListFindings, isoToday, localeFor, profileOf, roomsOpenToPrincipal, timeZoneFor, unhandedEdgeProblems, unhandedEdges, type AnySchema, type FileKind, type LinkedReader, type Principal, type Store } from "@graview/core";
+import { declaredRolesOf, hostWindowStateOf, madeByFor, touchesSaid, valuesSaid, farKindsRefused, isRoomAct, isSystem, linkedRelations, rolesListFindings, isoToday, localeFor, profileOf, roomsOpenToPrincipal, timeZoneFor, unhandedEdgeProblems, unhandedEdges, type AnySchema, type FileKind, type LinkedReader, type Principal, type Store } from "@graview/core";
 // What names one standing fault of a view, core's, which a template's views are judged by too.
 export { farKindKey } from "@graview/core";
 import { fileFieldKind } from "./marks.js";
@@ -936,6 +936,40 @@ export function readsComputed<S extends AnySchema>(store: Store<S>, manifest: Wo
  * reads among all of those — every one read through `seenBy(principal)`.
  */
 export function workerViewProps<S extends AnySchema>(store: Store<S>, principal: Principal, given: WorkerViewPropsInput): GuestProps {
+  return workerViewPage(store, principal, given).props;
+}
+
+/** What a page after the first is read past: every record the view was handed already, by id. */
+export interface WorkerViewFrom {
+  readonly handed: ReadonlySet<string>;
+}
+
+/** A page of what a worker view is handed, and whether records are left after it. */
+export interface WorkerViewPage {
+  readonly props: GuestProps;
+  readonly left: boolean;
+}
+
+/**
+ * THE MOST RECORDS A VIEW IS HANDED AT ONCE, by default (Graview HQ
+ * feature:f-guest-views-know-the-cut): as many as an app may hold
+ * (`DEFAULT_LIMITS.records`), so no view of an app within the default is
+ * cut. A host says fewer (`WorkerViewLimits.records`).
+ */
+export const VIEW_RECORDS_MOST = 20_000;
+
+/**
+ * A PAGE OF WHAT A WORKER VIEW IS HANDED (Graview HQ
+ * feature:f-guest-views-know-the-cut): `workerViewProps`, read through the
+ * viewer's sight the same way, with `nodes` the `records` (by default
+ * `VIEW_RECORDS_MOST`) in the order it is handed them, `total` how many
+ * that order holds, `cut` whether fewer were handed, and `asOf` the seq it
+ * is as of. A page after the first (`from`) is the first `records` of that
+ * order it was not handed yet, so a record that did not change is never
+ * handed twice nor skipped, whatever moved before it; with the edges among
+ * it and what it was handed, as its seat sees them now.
+ */
+export function workerViewPage<S extends AnySchema>(store: Store<S>, principal: Principal, given: WorkerViewPropsInput & { readonly records?: number; readonly from?: WorkerViewFrom }): WorkerViewPage {
   const { manifest } = given;
   const input = given.input ?? {};
   const seen = store.seenBy(principal);
@@ -967,8 +1001,26 @@ export function workerViewProps<S extends AnySchema>(store: Store<S>, principal:
   const read = readAcross(graph, ownIds, { kinds: (manifest.reads?.kinds ?? []).filter((kind) => kind !== attached || manifest.cardinality === "one"), edges: manifest.reads?.edges ?? [] });
   const listed = new Map<string, unknown>();
   for (const one of [...members, ...kin, ...(read.nodes as typeof members)]) if (!own.some((mine) => mine.id === one.id)) listed.set(one.id, one);
+  /*
+   * THE PAGE (f-guest-views-know-the-cut): the order is the one it was
+   * always handed in; a page after the first is what of it the view was not
+   * handed yet, read as the seat sees the app now.
+   */
+  const order = [...listed.keys()];
+  const most = Math.max(1, Math.floor(given.records ?? VIEW_RECORDS_MOST));
+  const before = given.from?.handed;
+  const rest = before ? order.filter((id) => !before.has(id)) : order;
+  const page = new Set(rest.slice(0, most));
+  const left = rest.length > page.size;
+  for (const id of order) if (!page.has(id)) listed.delete(id);
+  /* What it holds once this page is handed: its own record, what it was handed that the seat still sees, and this page. */
+  const holds = new Set([...own.map((one) => one.id), ...(before ? order.filter((id) => before.has(id)) : []), ...page]);
+  /* A count is exact where the seat's graph holds every record of the kinds it is handed from: a kind its host keeps whose window was cut holds only the first of them. */
+  const handedKinds = [...(attached && manifest.cardinality === "many" && !input.nodes ? [attached] : []), ...(manifest.reads?.kinds ?? [])];
+  const exact = !handedKinds.some((kind) => hostWindowStateOf(store.graph, kind)?.cut === true);
+  const cutPage = { total: { count: order.length, exact }, cut: left || !exact, asOf: store.servedSeq };
   const shown = new Set([...own.map((one) => one.id), ...listed.keys()]);
-  const edges: GuestEdge[] = [...read.edges];
+  const edges: GuestEdge[] = read.edges.filter((edge) => holds.has(edge.from) && holds.has(edge.to) && (!before || shown.has(edge.from) || shown.has(edge.to)));
   const declared = new Set(manifestActs(manifest).map((one) => one.act));
   // A room act only where a room admits the seat (`roomsOpenToPrincipal`), though the manifest names it.
   const roomed = roomsOpenToPrincipal(store.schema, principal).length > 0;
@@ -1010,7 +1062,7 @@ export function workerViewProps<S extends AnySchema>(store: Store<S>, principal:
   const myKind = myRecord && (store.schema.tryDefinition(myRecord.kind) as { people?: boolean } | undefined)?.people ? myRecord : undefined;
   const hasPeople = () => store.schema.definitions.some((definition) => (definition as { people?: boolean }).people);
   const me = profile ? { ...(hasPeople() && myId !== undefined ? { id: myId } : {}), name: profile.name } : myKind ? { id: myKind.id, name: plainNode(store, myKind).label ?? myKind.id } : undefined;
-  return {
+  const props: GuestProps = {
     view: manifest.name,
     ...(own[0] ? { node: plain(own[0]) } : {}),
     nodes: [...listed.values()].map(plain),
@@ -1041,7 +1093,9 @@ export function workerViewProps<S extends AnySchema>(store: Store<S>, principal:
     // What its seat is kept from, of what it reads, and only what the seat may know of it (Roadmap f-view-knows-what-its-seat-cannot-see).
     ...withUnseen(unseenOf(store, principal, viewKinds(manifest), given.kept)),
     ...(Object.keys(far.linked).length > 0 ? { linked: far.linked } : {}),
+    ...cutPage,
   };
+  return { props, left };
 }
 
 const withUnseen = (unseen: GuestProps["unseen"]): Pick<GuestProps, "unseen"> => (unseen ? { unseen } : {});

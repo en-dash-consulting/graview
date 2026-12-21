@@ -3809,9 +3809,9 @@
       "status": "open"
     },
     {
-      "id": "census:packages/guest/src/host/manifest.ts#workerViewProps",
+      "id": "census:packages/guest/src/host/manifest.ts#workerViewPage",
       "file": "packages/guest/src/host/manifest.ts",
-      "function": "workerViewProps",
+      "function": "workerViewPage",
       "package": "guest",
       "reads": {
         "nodesOfKind(": 1

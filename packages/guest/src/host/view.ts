@@ -15,7 +15,8 @@ import { keepsApart, keptUnder, sightIsTotal, signedOut, kindsRead } from "./tot
 import { changeReaches } from "./reaches.js";
 import { PART_SHARE } from "../part.js";
 import { createViewRecords } from "./view-records.js";
-import { checkManifest, checkProposedManifest, edgesReadWithoutTheirKindsProblems, readsComputed, workerViewProps, type ComputedOn, type WorkerViewManifest } from "./manifest.js";
+import { checkManifest, checkProposedManifest, edgesReadWithoutTheirKindsProblems, readsComputed, VIEW_RECORDS_MOST, workerViewPage, workerViewProps, type ComputedOn, type WorkerViewFrom, type WorkerViewManifest, type WorkerViewPage } from "./manifest.js";
+import { createMorePages } from "./more.js";
 import type { OpenDrawing, ViewRefusal } from "./open-draw.js";
 import { createGuestHost, createGuestLimiter, type GuestHost, type GuestLimits, type GuestStats, type GuestViewInput } from "./session.js";
 import { startWorker, type GuestWorkerSource, type StartedWorker } from "./worker-start.js";
@@ -122,6 +123,17 @@ export interface WorkerViewLimits extends GuestLimits {
    * The sentence a stopped view is given names the budget it was held to.
    */
   readonly pushMs?: number;
+  /**
+   * THE MOST RECORDS A VIEW IS HANDED AT ONCE (Graview HQ
+   * feature:f-guest-views-know-the-cut): of its own kind's members and the
+   * kinds it reads, in the order it is handed them. Past it, the view is
+   * told `cut`, the total, and a cursor it asks `graview.more` with.
+   * `VIEW_RECORDS_MOST` (20 000, as many as an app holds by default) by
+   * default.
+   */
+  readonly records?: number;
+  /** The most records one `graview.more` hands. 500 by default. */
+  readonly moreRecords?: number;
   /**
    * The most of any one second the host's page may spend drawing what the
    * view sent, in milliseconds, on a fast device: past it the batch is left
@@ -1588,11 +1600,37 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
     onLate: () => session?.push(),
   });
   letGoOfMine = () => mine.dispose();
+  /*
+   * WHAT IT IS HANDED, A PAGE AT A TIME (Graview HQ
+   * feature:f-guest-views-know-the-cut, more.ts): the first `records`, told
+   * the total and the cut, and the next page by a cursor minted for this
+   * view and its seat, read through the seat's sight as the first was.
+   */
+  const pageNow = (most: number, from?: WorkerViewFrom) =>
+    workerViewPage(options.store, options.principal, { manifest, ...(options.input ? { input: options.input() } : {}), ...(options.linked?.() ? { linked: options.linked()! } : {}), theme: theme(), places: guestPlacesOf(vocabulary()), kept: kept(), ...(computed ? { computed } : {}), records: most, ...(from ? { from } : {}) });
+  /* The records the pages it asked for since its last push handed it. */
+  let paged: GuestProps["nodes"] & object = [];
+  const pages = createMorePages({
+    seat: () => viewerOf(options.principal),
+    inputKey: () => {
+      const given = options.input?.().nodes;
+      return given ? given.map((one) => one.id).join(" ") : "";
+    },
+    seq: () => options.store.servedSeq,
+    records: options.limits?.records ?? VIEW_RECORDS_MOST,
+    ...(options.limits?.moreRecords !== undefined ? { moreRecords: options.limits.moreRecords } : {}),
+    page: (most, from) => {
+      let made: WorkerViewPage | undefined;
+      inOneBatch(() => (made = pageNow(most, from)));
+      return made!;
+    },
+  });
   /* What it is shown now, as its seat sees it: one answer to what the seat is kept from, for its places and what it is told it cannot see (`batch.kept`). */
-  const propsNow = (): GuestProps => {
+  /* `read`: what it would be handed now, for a host that compares, with nothing of its pages moved. */
+  const propsNow = (read = false): GuestProps => {
     let made: GuestProps | undefined;
     inOneBatch(() => {
-      made = workerViewProps(options.store, options.principal, { manifest, ...(options.input ? { input: options.input() } : {}), ...(options.linked?.() ? { linked: options.linked()! } : {}), theme: theme(), places: guestPlacesOf(vocabulary()), kept: kept(), ...(computed ? { computed } : {}) });
+      made = pages.props(read);
     });
     const here = hereNow();
     const its = mine.values();
@@ -1642,7 +1680,18 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
           given.postMessage(message.type === "props" ? { ...message, partMs: limits.pushMs / PART_SHARE, partMark } : message);
         },
         mine,
+        more: (cursor) => {
+          const answer = pages.more(cursor);
+          if (!answer.ok) return answer;
+          /* A page's records are handed as its props' are: shown, for its links, presses and files, and its files as its pictures say, beside every record it holds. */
+          paged = [...paged, ...answer.page.nodes];
+          shown = new Set([...shown, ...answer.page.nodes.map((node) => node.id)]);
+          if (!pictures || !lastProps) return answer;
+          const all = pictures.hand({ ...lastProps, nodes: [...(lastProps.nodes ?? []), ...paged] }).nodes ?? [];
+          return { ok: true, page: { ...answer.page, nodes: all.slice(all.length - answer.page.nodes.length) } };
+        },
         props: () => {
+          paged = [];
           const props = propsNow();
           const was = shown;
           shown = new Set([...(props.node ? [props.node.id] : []), ...(props.nodes ?? []).map((node) => node.id)]);
@@ -1825,7 +1874,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
          * it was handed one. One not read is judged as it is gone back to
          * (`lost`): a far change has it asked again, and read in a moment.
          */
-        if (keptSaid() === was.kept && [...shown].every(seesNow) && !(lastProps && readsLinked(lastProps) && linkedLost(lastProps, propsNow(), true))) return true;
+        if (keptSaid() === was.kept && [...shown].every(seesNow) && !(lastProps && readsLinked(lastProps) && linkedLost(lastProps, propsNow(true), true))) return true;
         gone();
         return false;
       },
@@ -1842,7 +1891,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
     const was = resting;
     if (failed || !was || !session || !lastProps) return undefined;
     onto.append(region, ...(author ? [author] : []));
-    const now = propsNow();
+    const now = propsNow(true);
     const changed = JSON.stringify(now) !== was.said;
     /* Anything it stands with that its seat is no longer shown, or text of a record's it was given to edit that may have moved: drawn anew. */
     if (changed && (keptSaid() !== was.kept || lost(lastProps, now) || (shadow.querySelector("[data-prefill]") && recordsSaid(lastProps) !== recordsSaid(now)))) {
