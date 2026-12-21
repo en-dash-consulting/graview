@@ -78,6 +78,7 @@ export function toDocument<S extends AnySchema>(folded: GraviewApp<S>): ToDocume
       archives?: false;
       tidying?: "never" | "no-links";
       host?: string;
+      content?: { readonly editableBy: readonly string[] };
     };
     const at = `kinds.${kind}`;
     const fields: Record<string, FieldSpec> = {};
@@ -145,6 +146,8 @@ export function toDocument<S extends AnySchema>(folded: GraviewApp<S>): ToDocume
       ...(definition?.tidying ? { tidying: definition.tidying } : {}),
       // Kept by the host (Graview HQ feature:f-host-backed-kinds): said back as it was, and judged again at compile, where only its host's mark lets it stand.
       ...(definition?.host !== undefined ? { host: definition.host } : {}),
+      // Page copy (Graview HQ feature:f-site-starter-and-site-mode): one role said as a word, several as a list.
+      ...(definition?.content ? { content: { editableBy: definition.content.editableBy.length === 1 ? definition.content.editableBy[0]! : [...definition.content.editableBy] } } : {}),
     } as KindSpec;
   }
 
@@ -169,7 +172,9 @@ export function toDocument<S extends AnySchema>(folded: GraviewApp<S>): ToDocume
   const rules: Record<string, RuleSpec> = {};
   for (const rule of (app.invariants ?? []) as readonly InvariantDefinition[]) {
     if (!rule.judgment) {
-      findings.push(error("rule-is-code", `rules.${rule.name}`, `the rule "${rule.name}" is judged by a function, which a document cannot carry`, "say what must hold in the rule language (expressionRule)"));
+      // And the repairs it works out as it judges (their arguments are the function's too): said by name, so a host knows what it loses.
+      const repairs = rule.repairs && rule.repairs.length > 0 ? `, nor the repairs it works out (${rule.repairs.join(", ")})` : "";
+      findings.push(error("rule-is-code", `rules.${rule.name}`, `the rule "${rule.name}" is judged by a function, which a document cannot carry${repairs}`, "say what must hold in the rule language (expressionRule)"));
       continue;
     }
     rules[rule.name] = {

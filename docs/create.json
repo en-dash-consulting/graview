@@ -1,9 +1,9 @@
 {
-  "at": "2026-10-15T01:42:41.829Z",
-  "scratch": "/var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-create-xDF5rQ",
+  "at": "2026-12-21T09:08:28.775Z",
+  "scratch": "/tmp/graview-create-1XjbNA",
   "engine": "chromium",
   "npm": {
-    "created": "graview create: 22 files → /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-create-xDF5rQ/field-notes",
+    "created": "graview create: 22 files → /tmp/graview-create-1XjbNA/field-notes",
     "tree": [
       ".github/workflows/ci.yml",
       ".gitignore",
@@ -20,8 +20,8 @@
       "src/domain/schema.ts",
       "src/embed.tsx",
       "src/main.tsx",
-      "src/ui/app.tsx",
       "src/ui/pages.tsx",
+      "src/ui/seat.tsx",
       "src/ui/views.tsx",
       "tests/domain.test.ts",
       "tsconfig.build.json",
@@ -32,6 +32,12 @@
     "lockfile": true,
     "verified": true,
     "checkSaid": "graview check: Field Notes — no problems found.",
+    "address": "@smoke/field-notes",
+    "entry": {
+      "entry": "./dist/domain/app.js",
+      "data": "./data"
+    },
+    "describedWithAddress": "Field Notes (@smoke/field-notes) — 1 kinds, 11 acts (4 declared, 7 derived).",
     "brokenSchemaTypechecked": false,
     "tscSaid": "src/domain/schema.ts(35,46): error TS2345: Argument of type '[NodeDefinition<\"note\", ZodObject<{ label: ZodString; status: ZodEnum<{ open: \"open\"; closed: \"closed\"; }>; }, $strip>, { readonly \"depends-on\": { readonly to: readonly [\"nobody\"]; readonly description: \"what has to be closed first\"; readonly inverse: \"what is waiting on this\"; }; }>]' is not assignable to parameter of type 'readonly [NodeDefinition<\"note\", ZodObject<{ label: ZodString; status: ZodEnum<{ open: \"open\"; closed: \"closed\"; }>; }, $strip>, { readonly \"depends-on\": { readonly to: readonly [\"nobody\"]; readonly description: \"what has to be closed first\"; readonly inverse: \"what is waiting on this\"; }; }>] & { ...; }'.",
     "untitled": [
@@ -66,8 +72,8 @@
       "src/domain/schema.ts",
       "src/embed.tsx",
       "src/main.tsx",
-      "src/ui/app.tsx",
       "src/ui/pages.tsx",
+      "src/ui/seat.tsx",
       "src/ui/views.tsx",
       "tests/domain.test.ts",
       "tsconfig.build.json",
@@ -78,10 +84,27 @@
   },
   "linked": {
     "said": [
-      "graview create: 22 files → /var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-create-xDF5rQ/linked-orders",
-      "graview create: pnpm install"
+      "graview create: 22 files → /tmp/graview-create-1XjbNA/linked-orders",
+      "graview create: the app claims @graview-create-1xjbna/109-linked-orders (--space chooses another space)",
+      "graview create: pnpm install",
+      "graview create: git has no user.name or user.email here, so everything is staged and nothing is committed."
     ],
     "consumesByPath": true,
+    "reactTypes": {
+      "spec": "link:../../../home/runner/work/graview/graview/node_modules/@types/react",
+      "resolved": {
+        "@types/react": {
+          "own": "/home/runner/work/graview/graview/node_modules/.pnpm/@types+react@19.2.18/node_modules/@types/react",
+          "checkouts": "/home/runner/work/graview/graview/node_modules/.pnpm/@types+react@19.2.18/node_modules/@types/react",
+          "same": true
+        },
+        "@types/react-dom": {
+          "own": "/home/runner/work/graview/graview/node_modules/.pnpm/@types+react-dom@19.2.5_@types+react@19.2.18/node_modules/@types/react-dom",
+          "checkouts": "/home/runner/work/graview/graview/node_modules/.pnpm/@types+react-dom@19.2.5_@types+react@19.2.18/node_modules/@types/react-dom",
+          "same": true
+        }
+      }
+    },
     "skills": true,
     "agents": {
       "loop": true,
@@ -90,66 +113,89 @@
       "claude": true
     },
     "git": {
-      "identity": true,
-      "commit": "Linked Orders, on Graview",
-      "statusAfterCreate": "",
-      "staged": "",
+      "identity": false,
+      "commit": null,
+      "statusAfterCreate": "A  .agents/skills/graview-agent-seat/SKILL.md\nA  .agents/skills/graview-agent-seat/examples/app-ai.md\nA  .agents/skills/graview-brand/SKILL.md\nA  .agents/skills/graview-brand/examples/kit.md\nA  .agents/skills/graview-chat/SKILL.md\nA  .agents/skills/graview-chat/examples/host-talk.md\nA  .agents/skills/graview-chat/examples/pictures.md\nA  .agents/skills/graview-chat/examples/resolved-threads.md\nA  .agents/skills/graview-desk/SKILL.md\nA  .agents/skills/graview-embed/SKILL.md\nA  .agents/skills/graview-embed/examples/frame-view.md\nA  .agents/skills/graview-embed/examples/price-sheet.html\nA  .agents/skills/graview-host-page/SKILL.md\nA  .agents/skills/graview-host-page/examples/picture-places.md\nA  .agents/skills/graview-invariant/SKILL.md\nA  .agents/skills/graview-invariant/examples/rule-language.md\nA  .agents/skills/graview-lens/SKILL.md\nA  .agents/skills/graview-linked-records/SKILL.md\nA  .agents/skills/graview-lists/SKILL.md\nA  .agents/skills/graview-lists/examples/repeats.md\nA  .agents/skills/graview-lists/examples/static-pages.md\nA  .agents/skills/graview-locale/SKILL.md\nA  .agents/skills/graview-logo/SKILL.md\nA  .agents/skills/graview-new-app/SKILL.md\nA  .agents/skills/graview-new-app/examples/make-it-yours.md\nA  .agents/skills/graview-new-app/examples/product-ci.md\nA  .agents/skills/graview-node-kind/SKILL.md\nA  .agents/skills/graview-node-kind/examples/acts.md\nA  .agents/skills/graview-pages-design/SKILL.md\nA  .agents/skills/graview-pages/SKILL.md\nA  .agents/skills/graview-pages/examples/arrange-places.md\nA  .agents/skills/graview-pages/examples/nav-styles.md\nA  .agents/skills/graview-pages/examples/typed-together.md\nA  .agents/skills/graview-permissions/SKILL.md\nA  .agents/skills/graview-permissions/examples/people.md\nA  .agents/skills/graview-permissions/examples/team-membership.md\nA  .agents/skills/graview-port-app/SKILL.md\nA  .agents/skills/graview-seed/SKILL.md\nA  .agents/skills/graview-ship/SKILL.md\nA  .agents/skills/graview-ship/examples/found.md\nA  .agents/skills/graview-ship/examples/publishing.md\nA  .agents/skills/graview-ship/examples/serve.md\nA  .agents/skills/graview-shipped-lens/SKILL.md\nA  .agents/skills/graview-shipped-lens/examples/switch-lens.md\nA  .agents/skills/graview-sight/SKILL.md\nA  .agents/skills/graview-sight/examples/exit-interview.md\nA  .agents/skills/graview-sight/examples/field-sight.md\nA  .agents/skills/graview-sight/examples/the-credential-a-seat-came-in-on.md\nA  .agents/skills/graview-sight/examples/through-another-record.md\nA  .agents/skills/graview-sight/examples/time-and-names.md\nA  .agents/skills/graview-software-factory/SKILL.md\nA  .agents/skills/graview-studio/SKILL.md\nA  .agents/skills/graview-sync/SKILL.md\nA  .agents/skills/graview-sync/examples/google-calendar.md\nA  .agents/skills/graview-sync/examples/notion.md\nA  .agents/skills/graview-tidying/SKILL.md\nA  .agents/skills/graview-tidying/examples/learn.md\nA  .agents/skills/graview-tidying/examples/proposals.md\nA  .agents/skills/graview-todoist/SKILL.md\nA  .agents/skills/graview-view-drawing/SKILL.md\nA  .agents/skills/graview-view-drawing/examples/drop.md\nA  .agents/skills/graview-view-drawing/examples/images.md\nA  .agents/skills/graview-view-drawing/examples/pictures-budget.md\nA  .agents/skills/graview-view-drawing/examples/video.md\nA  .agents/skills/graview-view-forms/SKILL.md\nA  .agents/skills/graview-view-forms/examples/a-call-sheet.js\nA  .agents/skills/graview-view-forms/examples/press-check.md\nA  .agents/skills/graview-view-forms/examples/remember.md\nA  .agents/skills/graview-view-links/SKILL.md\nA  .agents/skills/graview-view-links/examples/a-deck.js\nA  .agents/skills/graview-view-links/examples/a-talk.js\nA  .agents/skills/graview-view-links/examples/cards.md\nA  .agents/skills/graview-view-links/examples/columns.js\nA  .agents/skills/graview-view-links/examples/tabs.js\nA  .agents/skills/graview-view-specs/SKILL.md\nA  .agents/skills/graview-view-specs/examples/computed-values.md\nA  .agents/skills/graview-visitor-forms/SKILL.md\nA  .agents/skills/graview-worker-view/SKILL.md\nA  .agents/skills/graview-worker-view/examples/a-map-that-pans-and-zooms.js\nA  .agents/skills/graview-worker-view/examples/a-record.js\nA  .agents/skills/graview-worker-view/examples/accessibility.md\nA  .agents/skills/graview-worker-view/examples/front-page.js\nA  .agents/skills/graview-worker-view/examples/gestures.md\nA  .agents/skills/graview-worker-view/examples/host.md\nA  .agents/skills/graview-worker-view/examples/limits.md\nA  .agents/skills/graview-worker-view/examples/offers-list.js\nA  .agents/skills/graview-worker-view/examples/shared-script.md\nA  .agents/skills/graview-worker-view/examples/shared.js\nA  .agents/skills/graview-workflows/SKILL.md\nA  .agents/skills/graview-workflows/examples/run-workflows.md\nA  .claude/skills/graview-agent-seat/SKILL.md\nA  .claude/skills/graview-agent-seat/examples/app-ai.md\nA  .claude/skills/graview-brand/SKILL.md\nA  .claude/skills/graview-brand/examples/kit.md\nA  .claude/skills/graview-chat/SKILL.md\nA  .claude/skills/graview-chat/examples/host-talk.md\nA  .claude/skills/graview-chat/examples/pictures.md\nA  .claude/skills/graview-chat/examples/resolved-threads.md\nA  .claude/skills/graview-desk/SKILL.md\nA  .claude/skills/graview-embed/SKILL.md\nA  .claude/skills/graview-embed/examples/frame-view.md\nA  .claude/skills/graview-embed/examples/price-sheet.html\nA  .claude/skills/graview-host-page/SKILL.md\nA  .claude/skills/graview-host-page/examples/picture-places.md\nA  .claude/skills/graview-invariant/SKILL.md\nA  .claude/skills/graview-invariant/examples/rule-language.md\nA  .claude/skills/graview-lens/SKILL.md\nA  .claude/skills/graview-linked-records/SKILL.md\nA  .claude/skills/graview-lists/SKILL.md\nA  .claude/skills/graview-lists/examples/repeats.md\nA  .claude/skills/graview-lists/examples/static-pages.md\nA  .claude/skills/graview-locale/SKILL.md\nA  .claude/skills/graview-logo/SKILL.md\nA  .claude/skills/graview-new-app/SKILL.md\nA  .claude/skills/graview-new-app/examples/make-it-yours.md\nA  .claude/skills/graview-new-app/examples/product-ci.md\nA  .claude/skills/graview-node-kind/SKILL.md\nA  .claude/skills/graview-node-kind/examples/acts.md\nA  .claude/skills/graview-pages-design/SKILL.md\nA  .claude/skills/graview-pages/SKILL.md\nA  .claude/skills/graview-pages/examples/arrange-places.md\nA  .claude/skills/graview-pages/examples/nav-styles.md\nA  .claude/skills/graview-pages/examples/typed-together.md\nA  .claude/skills/graview-permissions/SKILL.md\nA  .claude/skills/graview-permissions/examples/people.md\nA  .claude/skills/graview-permissions/examples/team-membership.md\nA  .claude/skills/graview-port-app/SKILL.md\nA  .claude/skills/graview-seed/SKILL.md\nA  .claude/skills/graview-ship/SKILL.md\nA  .claude/skills/graview-ship/examples/found.md\nA  .claude/skills/graview-ship/examples/publishing.md\nA  .claude/skills/graview-ship/examples/serve.md\nA  .claude/skills/graview-shipped-lens/SKILL.md\nA  .claude/skills/graview-shipped-lens/examples/switch-lens.md\nA  .claude/skills/graview-sight/SKILL.md\nA  .claude/skills/graview-sight/examples/exit-interview.md\nA  .claude/skills/graview-sight/examples/field-sight.md\nA  .claude/skills/graview-sight/examples/the-credential-a-seat-came-in-on.md\nA  .claude/skills/graview-sight/examples/through-another-record.md\nA  .claude/skills/graview-sight/examples/time-and-names.md\nA  .claude/skills/graview-software-factory/SKILL.md\nA  .claude/skills/graview-studio/SKILL.md\nA  .claude/skills/graview-sync/SKILL.md\nA  .claude/skills/graview-sync/examples/google-calendar.md\nA  .claude/skills/graview-sync/examples/notion.md\nA  .claude/skills/graview-tidying/SKILL.md\nA  .claude/skills/graview-tidying/examples/learn.md\nA  .claude/skills/graview-tidying/examples/proposals.md\nA  .claude/skills/graview-todoist/SKILL.md\nA  .claude/skills/graview-view-drawing/SKILL.md\nA  .claude/skills/graview-view-drawing/examples/drop.md\nA  .claude/skills/graview-view-drawing/examples/images.md\nA  .claude/skills/graview-view-drawing/examples/pictures-budget.md\nA  .claude/skills/graview-view-drawing/examples/video.md\nA  .claude/skills/graview-view-forms/SKILL.md\nA  .claude/skills/graview-view-forms/examples/a-call-sheet.js\nA  .claude/skills/graview-view-forms/examples/press-check.md\nA  .claude/skills/graview-view-forms/examples/remember.md\nA  .claude/skills/graview-view-links/SKILL.md\nA  .claude/skills/graview-view-links/examples/a-deck.js\nA  .claude/skills/graview-view-links/examples/a-talk.js\nA  .claude/skills/graview-view-links/examples/cards.md\nA  .claude/skills/graview-view-links/examples/columns.js\nA  .claude/skills/graview-view-links/examples/tabs.js\nA  .claude/skills/graview-view-specs/SKILL.md\nA  .claude/skills/graview-view-specs/examples/computed-values.md\nA  .claude/skills/graview-visitor-forms/SKILL.md\nA  .claude/skills/graview-worker-view/SKILL.md\nA  .claude/skills/graview-worker-view/examples/a-map-that-pans-and-zooms.js\nA  .claude/skills/graview-worker-view/examples/a-record.js\nA  .claude/skills/graview-worker-view/examples/accessibility.md\nA  .claude/skills/graview-worker-view/examples/front-page.js\nA  .claude/skills/graview-worker-view/examples/gestures.md\nA  .claude/skills/graview-worker-view/examples/host.md\nA  .claude/skills/graview-worker-view/examples/limits.md\nA  .claude/skills/graview-worker-view/examples/offers-list.js\nA  .claude/skills/graview-worker-view/examples/shared-script.md\nA  .claude/skills/graview-worker-view/examples/shared.js\nA  .claude/skills/graview-workflows/SKILL.md\nA  .claude/skills/graview-workflows/examples/run-workflows.md\nA  .github/workflows/ci.yml\nA  .gitignore\nA  AGENTS.md\nA  CLAUDE.md\nA  README.md\nA  docs/agents.md\nA  docs/llms.txt\nA  embed.html\nA  index.html\nA  package.json\nA  pnpm-lock.yaml\nA  src/domain/app.ts\nA  src/domain/brand.ts\nA  src/domain/invariants.ts\nA  src/domain/mutations.ts\nA  src/domain/schema.ts\nA  src/embed.tsx\nA  src/main.tsx\nA  src/ui/pages.tsx\nA  src/ui/seat.tsx\nA  src/ui/views.tsx\nA  tests/domain.test.ts\nA  tsconfig.build.json\nA  tsconfig.json\nA  vite.config.ts",
+      "staged": ".agents/skills/graview-agent-seat/SKILL.md\n.agents/skills/graview-agent-seat/examples/app-ai.md\n.agents/skills/graview-brand/SKILL.md\n.agents/skills/graview-brand/examples/kit.md\n.agents/skills/graview-chat/SKILL.md\n.agents/skills/graview-chat/examples/host-talk.md\n.agents/skills/graview-chat/examples/pictures.md\n.agents/skills/graview-chat/examples/resolved-threads.md\n.agents/skills/graview-desk/SKILL.md\n.agents/skills/graview-embed/SKILL.md\n.agents/skills/graview-embed/examples/frame-view.md\n.agents/skills/graview-embed/examples/price-sheet.html\n.agents/skills/graview-host-page/SKILL.md\n.agents/skills/graview-host-page/examples/picture-places.md\n.agents/skills/graview-invariant/SKILL.md\n.agents/skills/graview-invariant/examples/rule-language.md\n.agents/skills/graview-lens/SKILL.md\n.agents/skills/graview-linked-records/SKILL.md\n.agents/skills/graview-lists/SKILL.md\n.agents/skills/graview-lists/examples/repeats.md\n.agents/skills/graview-lists/examples/static-pages.md\n.agents/skills/graview-locale/SKILL.md\n.agents/skills/graview-logo/SKILL.md\n.agents/skills/graview-new-app/SKILL.md\n.agents/skills/graview-new-app/examples/make-it-yours.md\n.agents/skills/graview-new-app/examples/product-ci.md\n.agents/skills/graview-node-kind/SKILL.md\n.agents/skills/graview-node-kind/examples/acts.md\n.agents/skills/graview-pages-design/SKILL.md\n.agents/skills/graview-pages/SKILL.md\n.agents/skills/graview-pages/examples/arrange-places.md\n.agents/skills/graview-pages/examples/nav-styles.md\n.agents/skills/graview-pages/examples/typed-together.md\n.agents/skills/graview-permissions/SKILL.md\n.agents/skills/graview-permissions/examples/people.md\n.agents/skills/graview-permissions/examples/team-membership.md\n.agents/skills/graview-port-app/SKILL.md\n.agents/skills/graview-seed/SKILL.md\n.agents/skills/graview-ship/SKILL.md\n.agents/skills/graview-ship/examples/found.md\n.agents/skills/graview-ship/examples/publishing.md\n.agents/skills/graview-ship/examples/serve.md\n.agents/skills/graview-shipped-lens/SKILL.md\n.agents/skills/graview-shipped-lens/examples/switch-lens.md\n.agents/skills/graview-sight/SKILL.md\n.agents/skills/graview-sight/examples/exit-interview.md\n.agents/skills/graview-sight/examples/field-sight.md\n.agents/skills/graview-sight/examples/the-credential-a-seat-came-in-on.md\n.agents/skills/graview-sight/examples/through-another-record.md\n.agents/skills/graview-sight/examples/time-and-names.md\n.agents/skills/graview-software-factory/SKILL.md\n.agents/skills/graview-studio/SKILL.md\n.agents/skills/graview-sync/SKILL.md\n.agents/skills/graview-sync/examples/google-calendar.md\n.agents/skills/graview-sync/examples/notion.md\n.agents/skills/graview-tidying/SKILL.md\n.agents/skills/graview-tidying/examples/learn.md\n.agents/skills/graview-tidying/examples/proposals.md\n.agents/skills/graview-todoist/SKILL.md\n.agents/skills/graview-view-drawing/SKILL.md\n.agents/skills/graview-view-drawing/examples/drop.md\n.agents/skills/graview-view-drawing/examples/images.md\n.agents/skills/graview-view-drawing/examples/pictures-budget.md\n.agents/skills/graview-view-drawing/examples/video.md\n.agents/skills/graview-view-forms/SKILL.md\n.agents/skills/graview-view-forms/examples/a-call-sheet.js\n.agents/skills/graview-view-forms/examples/press-check.md\n.agents/skills/graview-view-forms/examples/remember.md\n.agents/skills/graview-view-links/SKILL.md\n.agents/skills/graview-view-links/examples/a-deck.js\n.agents/skills/graview-view-links/examples/a-talk.js\n.agents/skills/graview-view-links/examples/cards.md\n.agents/skills/graview-view-links/examples/columns.js\n.agents/skills/graview-view-links/examples/tabs.js\n.agents/skills/graview-view-specs/SKILL.md\n.agents/skills/graview-view-specs/examples/computed-values.md\n.agents/skills/graview-visitor-forms/SKILL.md\n.agents/skills/graview-worker-view/SKILL.md\n.agents/skills/graview-worker-view/examples/a-map-that-pans-and-zooms.js\n.agents/skills/graview-worker-view/examples/a-record.js\n.agents/skills/graview-worker-view/examples/accessibility.md\n.agents/skills/graview-worker-view/examples/front-page.js\n.agents/skills/graview-worker-view/examples/gestures.md\n.agents/skills/graview-worker-view/examples/host.md\n.agents/skills/graview-worker-view/examples/limits.md\n.agents/skills/graview-worker-view/examples/offers-list.js\n.agents/skills/graview-worker-view/examples/shared-script.md\n.agents/skills/graview-worker-view/examples/shared.js\n.agents/skills/graview-workflows/SKILL.md\n.agents/skills/graview-workflows/examples/run-workflows.md\n.claude/skills/graview-agent-seat/SKILL.md\n.claude/skills/graview-agent-seat/examples/app-ai.md\n.claude/skills/graview-brand/SKILL.md\n.claude/skills/graview-brand/examples/kit.md\n.claude/skills/graview-chat/SKILL.md\n.claude/skills/graview-chat/examples/host-talk.md\n.claude/skills/graview-chat/examples/pictures.md\n.claude/skills/graview-chat/examples/resolved-threads.md\n.claude/skills/graview-desk/SKILL.md\n.claude/skills/graview-embed/SKILL.md\n.claude/skills/graview-embed/examples/frame-view.md\n.claude/skills/graview-embed/examples/price-sheet.html\n.claude/skills/graview-host-page/SKILL.md\n.claude/skills/graview-host-page/examples/picture-places.md\n.claude/skills/graview-invariant/SKILL.md\n.claude/skills/graview-invariant/examples/rule-language.md\n.claude/skills/graview-lens/SKILL.md\n.claude/skills/graview-linked-records/SKILL.md\n.claude/skills/graview-lists/SKILL.md\n.claude/skills/graview-lists/examples/repeats.md\n.claude/skills/graview-lists/examples/static-pages.md\n.claude/skills/graview-locale/SKILL.md\n.claude/skills/graview-logo/SKILL.md\n.claude/skills/graview-new-app/SKILL.md\n.claude/skills/graview-new-app/examples/make-it-yours.md\n.claude/skills/graview-new-app/examples/product-ci.md\n.claude/skills/graview-node-kind/SKILL.md\n.claude/skills/graview-node-kind/examples/acts.md\n.claude/skills/graview-pages-design/SKILL.md\n.claude/skills/graview-pages/SKILL.md\n.claude/skills/graview-pages/examples/arrange-places.md\n.claude/skills/graview-pages/examples/nav-styles.md\n.claude/skills/graview-pages/examples/typed-together.md\n.claude/skills/graview-permissions/SKILL.md\n.claude/skills/graview-permissions/examples/people.md\n.claude/skills/graview-permissions/examples/team-membership.md\n.claude/skills/graview-port-app/SKILL.md\n.claude/skills/graview-seed/SKILL.md\n.claude/skills/graview-ship/SKILL.md\n.claude/skills/graview-ship/examples/found.md\n.claude/skills/graview-ship/examples/publishing.md\n.claude/skills/graview-ship/examples/serve.md\n.claude/skills/graview-shipped-lens/SKILL.md\n.claude/skills/graview-shipped-lens/examples/switch-lens.md\n.claude/skills/graview-sight/SKILL.md\n.claude/skills/graview-sight/examples/exit-interview.md\n.claude/skills/graview-sight/examples/field-sight.md\n.claude/skills/graview-sight/examples/the-credential-a-seat-came-in-on.md\n.claude/skills/graview-sight/examples/through-another-record.md\n.claude/skills/graview-sight/examples/time-and-names.md\n.claude/skills/graview-software-factory/SKILL.md\n.claude/skills/graview-studio/SKILL.md\n.claude/skills/graview-sync/SKILL.md\n.claude/skills/graview-sync/examples/google-calendar.md\n.claude/skills/graview-sync/examples/notion.md\n.claude/skills/graview-tidying/SKILL.md\n.claude/skills/graview-tidying/examples/learn.md\n.claude/skills/graview-tidying/examples/proposals.md\n.claude/skills/graview-todoist/SKILL.md\n.claude/skills/graview-view-drawing/SKILL.md\n.claude/skills/graview-view-drawing/examples/drop.md\n.claude/skills/graview-view-drawing/examples/images.md\n.claude/skills/graview-view-drawing/examples/pictures-budget.md\n.claude/skills/graview-view-drawing/examples/video.md\n.claude/skills/graview-view-forms/SKILL.md\n.claude/skills/graview-view-forms/examples/a-call-sheet.js\n.claude/skills/graview-view-forms/examples/press-check.md\n.claude/skills/graview-view-forms/examples/remember.md\n.claude/skills/graview-view-links/SKILL.md\n.claude/skills/graview-view-links/examples/a-deck.js\n.claude/skills/graview-view-links/examples/a-talk.js\n.claude/skills/graview-view-links/examples/cards.md\n.claude/skills/graview-view-links/examples/columns.js\n.claude/skills/graview-view-links/examples/tabs.js\n.claude/skills/graview-view-specs/SKILL.md\n.claude/skills/graview-view-specs/examples/computed-values.md\n.claude/skills/graview-visitor-forms/SKILL.md\n.claude/skills/graview-worker-view/SKILL.md\n.claude/skills/graview-worker-view/examples/a-map-that-pans-and-zooms.js\n.claude/skills/graview-worker-view/examples/a-record.js\n.claude/skills/graview-worker-view/examples/accessibility.md\n.claude/skills/graview-worker-view/examples/front-page.js\n.claude/skills/graview-worker-view/examples/gestures.md\n.claude/skills/graview-worker-view/examples/host.md\n.claude/skills/graview-worker-view/examples/limits.md\n.claude/skills/graview-worker-view/examples/offers-list.js\n.claude/skills/graview-worker-view/examples/shared-script.md\n.claude/skills/graview-worker-view/examples/shared.js\n.claude/skills/graview-workflows/SKILL.md\n.claude/skills/graview-workflows/examples/run-workflows.md\n.github/workflows/ci.yml\n.gitignore\nAGENTS.md\nCLAUDE.md\nREADME.md\ndocs/agents.md\ndocs/llms.txt\nembed.html\nindex.html\npackage.json\npnpm-lock.yaml\nsrc/domain/app.ts\nsrc/domain/brand.ts\nsrc/domain/invariants.ts\nsrc/domain/mutations.ts\nsrc/domain/schema.ts\nsrc/embed.tsx\nsrc/main.tsx\nsrc/ui/pages.tsx\nsrc/ui/seat.tsx\nsrc/ui/views.tsx\ntests/domain.test.ts\ntsconfig.build.json\ntsconfig.json\nvite.config.ts",
       "tracksTheAgentDocs": true,
-      "statusAfterVerify": ""
+      "statusAfterVerify": "A  .agents/skills/graview-agent-seat/SKILL.md\nA  .agents/skills/graview-agent-seat/examples/app-ai.md\nA  .agents/skills/graview-brand/SKILL.md\nA  .agents/skills/graview-brand/examples/kit.md\nA  .agents/skills/graview-chat/SKILL.md\nA  .agents/skills/graview-chat/examples/host-talk.md\nA  .agents/skills/graview-chat/examples/pictures.md\nA  .agents/skills/graview-chat/examples/resolved-threads.md\nA  .agents/skills/graview-desk/SKILL.md\nA  .agents/skills/graview-embed/SKILL.md\nA  .agents/skills/graview-embed/examples/frame-view.md\nA  .agents/skills/graview-embed/examples/price-sheet.html\nA  .agents/skills/graview-host-page/SKILL.md\nA  .agents/skills/graview-host-page/examples/picture-places.md\nA  .agents/skills/graview-invariant/SKILL.md\nA  .agents/skills/graview-invariant/examples/rule-language.md\nA  .agents/skills/graview-lens/SKILL.md\nA  .agents/skills/graview-linked-records/SKILL.md\nA  .agents/skills/graview-lists/SKILL.md\nA  .agents/skills/graview-lists/examples/repeats.md\nA  .agents/skills/graview-lists/examples/static-pages.md\nA  .agents/skills/graview-locale/SKILL.md\nA  .agents/skills/graview-logo/SKILL.md\nA  .agents/skills/graview-new-app/SKILL.md\nA  .agents/skills/graview-new-app/examples/make-it-yours.md\nA  .agents/skills/graview-new-app/examples/product-ci.md\nA  .agents/skills/graview-node-kind/SKILL.md\nA  .agents/skills/graview-node-kind/examples/acts.md\nA  .agents/skills/graview-pages-design/SKILL.md\nA  .agents/skills/graview-pages/SKILL.md\nA  .agents/skills/graview-pages/examples/arrange-places.md\nA  .agents/skills/graview-pages/examples/nav-styles.md\nA  .agents/skills/graview-pages/examples/typed-together.md\nA  .agents/skills/graview-permissions/SKILL.md\nA  .agents/skills/graview-permissions/examples/people.md\nA  .agents/skills/graview-permissions/examples/team-membership.md\nA  .agents/skills/graview-port-app/SKILL.md\nA  .agents/skills/graview-seed/SKILL.md\nA  .agents/skills/graview-ship/SKILL.md\nA  .agents/skills/graview-ship/examples/found.md\nA  .agents/skills/graview-ship/examples/publishing.md\nA  .agents/skills/graview-ship/examples/serve.md\nA  .agents/skills/graview-shipped-lens/SKILL.md\nA  .agents/skills/graview-shipped-lens/examples/switch-lens.md\nA  .agents/skills/graview-sight/SKILL.md\nA  .agents/skills/graview-sight/examples/exit-interview.md\nA  .agents/skills/graview-sight/examples/field-sight.md\nA  .agents/skills/graview-sight/examples/the-credential-a-seat-came-in-on.md\nA  .agents/skills/graview-sight/examples/through-another-record.md\nA  .agents/skills/graview-sight/examples/time-and-names.md\nA  .agents/skills/graview-software-factory/SKILL.md\nA  .agents/skills/graview-studio/SKILL.md\nA  .agents/skills/graview-sync/SKILL.md\nA  .agents/skills/graview-sync/examples/google-calendar.md\nA  .agents/skills/graview-sync/examples/notion.md\nA  .agents/skills/graview-tidying/SKILL.md\nA  .agents/skills/graview-tidying/examples/learn.md\nA  .agents/skills/graview-tidying/examples/proposals.md\nA  .agents/skills/graview-todoist/SKILL.md\nA  .agents/skills/graview-view-drawing/SKILL.md\nA  .agents/skills/graview-view-drawing/examples/drop.md\nA  .agents/skills/graview-view-drawing/examples/images.md\nA  .agents/skills/graview-view-drawing/examples/pictures-budget.md\nA  .agents/skills/graview-view-drawing/examples/video.md\nA  .agents/skills/graview-view-forms/SKILL.md\nA  .agents/skills/graview-view-forms/examples/a-call-sheet.js\nA  .agents/skills/graview-view-forms/examples/press-check.md\nA  .agents/skills/graview-view-forms/examples/remember.md\nA  .agents/skills/graview-view-links/SKILL.md\nA  .agents/skills/graview-view-links/examples/a-deck.js\nA  .agents/skills/graview-view-links/examples/a-talk.js\nA  .agents/skills/graview-view-links/examples/cards.md\nA  .agents/skills/graview-view-links/examples/columns.js\nA  .agents/skills/graview-view-links/examples/tabs.js\nA  .agents/skills/graview-view-specs/SKILL.md\nA  .agents/skills/graview-view-specs/examples/computed-values.md\nA  .agents/skills/graview-visitor-forms/SKILL.md\nA  .agents/skills/graview-worker-view/SKILL.md\nA  .agents/skills/graview-worker-view/examples/a-map-that-pans-and-zooms.js\nA  .agents/skills/graview-worker-view/examples/a-record.js\nA  .agents/skills/graview-worker-view/examples/accessibility.md\nA  .agents/skills/graview-worker-view/examples/front-page.js\nA  .agents/skills/graview-worker-view/examples/gestures.md\nA  .agents/skills/graview-worker-view/examples/host.md\nA  .agents/skills/graview-worker-view/examples/limits.md\nA  .agents/skills/graview-worker-view/examples/offers-list.js\nA  .agents/skills/graview-worker-view/examples/shared-script.md\nA  .agents/skills/graview-worker-view/examples/shared.js\nA  .agents/skills/graview-workflows/SKILL.md\nA  .agents/skills/graview-workflows/examples/run-workflows.md\nA  .claude/skills/graview-agent-seat/SKILL.md\nA  .claude/skills/graview-agent-seat/examples/app-ai.md\nA  .claude/skills/graview-brand/SKILL.md\nA  .claude/skills/graview-brand/examples/kit.md\nA  .claude/skills/graview-chat/SKILL.md\nA  .claude/skills/graview-chat/examples/host-talk.md\nA  .claude/skills/graview-chat/examples/pictures.md\nA  .claude/skills/graview-chat/examples/resolved-threads.md\nA  .claude/skills/graview-desk/SKILL.md\nA  .claude/skills/graview-embed/SKILL.md\nA  .claude/skills/graview-embed/examples/frame-view.md\nA  .claude/skills/graview-embed/examples/price-sheet.html\nA  .claude/skills/graview-host-page/SKILL.md\nA  .claude/skills/graview-host-page/examples/picture-places.md\nA  .claude/skills/graview-invariant/SKILL.md\nA  .claude/skills/graview-invariant/examples/rule-language.md\nA  .claude/skills/graview-lens/SKILL.md\nA  .claude/skills/graview-linked-records/SKILL.md\nA  .claude/skills/graview-lists/SKILL.md\nA  .claude/skills/graview-lists/examples/repeats.md\nA  .claude/skills/graview-lists/examples/static-pages.md\nA  .claude/skills/graview-locale/SKILL.md\nA  .claude/skills/graview-logo/SKILL.md\nA  .claude/skills/graview-new-app/SKILL.md\nA  .claude/skills/graview-new-app/examples/make-it-yours.md\nA  .claude/skills/graview-new-app/examples/product-ci.md\nA  .claude/skills/graview-node-kind/SKILL.md\nA  .claude/skills/graview-node-kind/examples/acts.md\nA  .claude/skills/graview-pages-design/SKILL.md\nA  .claude/skills/graview-pages/SKILL.md\nA  .claude/skills/graview-pages/examples/arrange-places.md\nA  .claude/skills/graview-pages/examples/nav-styles.md\nA  .claude/skills/graview-pages/examples/typed-together.md\nA  .claude/skills/graview-permissions/SKILL.md\nA  .claude/skills/graview-permissions/examples/people.md\nA  .claude/skills/graview-permissions/examples/team-membership.md\nA  .claude/skills/graview-port-app/SKILL.md\nA  .claude/skills/graview-seed/SKILL.md\nA  .claude/skills/graview-ship/SKILL.md\nA  .claude/skills/graview-ship/examples/found.md\nA  .claude/skills/graview-ship/examples/publishing.md\nA  .claude/skills/graview-ship/examples/serve.md\nA  .claude/skills/graview-shipped-lens/SKILL.md\nA  .claude/skills/graview-shipped-lens/examples/switch-lens.md\nA  .claude/skills/graview-sight/SKILL.md\nA  .claude/skills/graview-sight/examples/exit-interview.md\nA  .claude/skills/graview-sight/examples/field-sight.md\nA  .claude/skills/graview-sight/examples/the-credential-a-seat-came-in-on.md\nA  .claude/skills/graview-sight/examples/through-another-record.md\nA  .claude/skills/graview-sight/examples/time-and-names.md\nA  .claude/skills/graview-software-factory/SKILL.md\nA  .claude/skills/graview-studio/SKILL.md\nA  .claude/skills/graview-sync/SKILL.md\nA  .claude/skills/graview-sync/examples/google-calendar.md\nA  .claude/skills/graview-sync/examples/notion.md\nA  .claude/skills/graview-tidying/SKILL.md\nA  .claude/skills/graview-tidying/examples/learn.md\nA  .claude/skills/graview-tidying/examples/proposals.md\nA  .claude/skills/graview-todoist/SKILL.md\nA  .claude/skills/graview-view-drawing/SKILL.md\nA  .claude/skills/graview-view-drawing/examples/drop.md\nA  .claude/skills/graview-view-drawing/examples/images.md\nA  .claude/skills/graview-view-drawing/examples/pictures-budget.md\nA  .claude/skills/graview-view-drawing/examples/video.md\nA  .claude/skills/graview-view-forms/SKILL.md\nA  .claude/skills/graview-view-forms/examples/a-call-sheet.js\nA  .claude/skills/graview-view-forms/examples/press-check.md\nA  .claude/skills/graview-view-forms/examples/remember.md\nA  .claude/skills/graview-view-links/SKILL.md\nA  .claude/skills/graview-view-links/examples/a-deck.js\nA  .claude/skills/graview-view-links/examples/a-talk.js\nA  .claude/skills/graview-view-links/examples/cards.md\nA  .claude/skills/graview-view-links/examples/columns.js\nA  .claude/skills/graview-view-links/examples/tabs.js\nA  .claude/skills/graview-view-specs/SKILL.md\nA  .claude/skills/graview-view-specs/examples/computed-values.md\nA  .claude/skills/graview-visitor-forms/SKILL.md\nA  .claude/skills/graview-worker-view/SKILL.md\nA  .claude/skills/graview-worker-view/examples/a-map-that-pans-and-zooms.js\nA  .claude/skills/graview-worker-view/examples/a-record.js\nA  .claude/skills/graview-worker-view/examples/accessibility.md\nA  .claude/skills/graview-worker-view/examples/front-page.js\nA  .claude/skills/graview-worker-view/examples/gestures.md\nA  .claude/skills/graview-worker-view/examples/host.md\nA  .claude/skills/graview-worker-view/examples/limits.md\nA  .claude/skills/graview-worker-view/examples/offers-list.js\nA  .claude/skills/graview-worker-view/examples/shared-script.md\nA  .claude/skills/graview-worker-view/examples/shared.js\nA  .claude/skills/graview-workflows/SKILL.md\nA  .claude/skills/graview-workflows/examples/run-workflows.md\nA  .github/workflows/ci.yml\nA  .gitignore\nA  AGENTS.md\nA  CLAUDE.md\nA  README.md\nA  docs/agents.md\nA  docs/llms.txt\nA  embed.html\nA  index.html\nA  package.json\nA  pnpm-lock.yaml\nA  src/domain/app.ts\nA  src/domain/brand.ts\nA  src/domain/invariants.ts\nA  src/domain/mutations.ts\nA  src/domain/schema.ts\nA  src/embed.tsx\nA  src/main.tsx\nA  src/ui/pages.tsx\nA  src/ui/seat.tsx\nA  src/ui/views.tsx\nA  tests/domain.test.ts\nA  tsconfig.build.json\nA  tsconfig.json\nA  vite.config.ts"
     },
     "verified": true,
-    "checkSaid": "graview check: Linked Orders — no problems found.",
+    "checkSaid": "graview check: 109 Linked Orders — no problems found.",
     "hyphenatedKind": true,
     "gitInitialized": true,
     "ciChecksOutTheFramework": true,
+    "exports": {
+      "count": 131,
+      "unresolved": [],
+      "notFromSource": []
+    },
     "browser": {
-      "districtAfterAdd": "Work Orders1close ▴1 open",
+      "listedAfterAdd": [
+        "Replace the pump"
+      ],
       "errors": []
+    },
+    "drift": {
+      "csstype": "3.1.3",
+      "resolved": {
+        "@types/react": {
+          "own": "/home/runner/work/graview/graview/node_modules/.pnpm/@types+react@19.2.18/node_modules/@types/react",
+          "checkouts": "/home/runner/work/graview/graview/node_modules/.pnpm/@types+react@19.2.18/node_modules/@types/react",
+          "same": true
+        },
+        "@types/react-dom": {
+          "own": "/home/runner/work/graview/graview/node_modules/.pnpm/@types+react-dom@19.2.5_@types+react@19.2.18/node_modules/@types/react-dom",
+          "checkouts": "/home/runner/work/graview/graview/node_modules/.pnpm/@types+react-dom@19.2.5_@types+react@19.2.18/node_modules/@types/react-dom",
+          "same": true
+        }
+      },
+      "typechecked": true
     }
   },
   "browser": {
-    "districts": 1,
-    "saysNoneYet": true,
+    "onTheOneFace": {
+      "face": true,
+      "levels": [
+        "Page",
+        "Nearby",
+        "Map"
+      ],
+      "switchToAScene": false,
+      "path": "/"
+    },
+    "wayInOffers": "Add a note",
     "wordmarkSaysTheName": true,
-    "standingIsClean": "",
     "axeEmptyLight": [],
+    "theSeatIsOnTheBar": true,
     "seatOffered": "Add some starter data",
     "seatLog": [
-      "starter Add First noteundoFirst note"
+      "changed · Add a noteFirst note",
+      "starter Add First noteAs it wasUndoFirst note"
     ],
-    "afterSeat": "Notes1open ▾1 open",
     "seatPlantedSomething": true,
-    "freshIsEmptyAgain": true,
-    "offers": [
-      "Add a note …"
-    ],
+    "studioInTheMenu": true,
+    "studioOpened": true,
+    "studioWroteTheField": true,
     "asksInWords": {
       "name": "Name",
       "placeholder": "Name"
     },
-    "afterForm": "Notes1close ▴1 open",
     "theFormAddedIt": true,
-    "escape": {
-      "selected": {
-        "hash": "#overview=1&sel=kind%3Anote",
-        "atAltitude": true
-      },
-      "pressed": {
-        "hash": "#overview=1",
-        "atAltitude": true
-      }
+    "theMap": {
+      "city": true,
+      "districts": 1,
+      "path": "/"
     },
-    "axeAfterDark": [],
-    "afterReload": "Notes1open ▾1 open",
+    "backOnThePage": "true",
     "survivedAReload": true,
-    "saysRemembered": "Remembered in this browserStart fresh",
+    "saysRemembered": "Remembered in this browser · Start fresh",
     "offersStartFresh": true,
+    "freshIsEmptyAgain": true,
+    "axeAfterDark": [],
     "narrow": {
-      "strip": true,
-      "focus": true,
-      "share": 0,
-      "buried": [],
-      "inside": true
+      "askBox": false,
+      "inItsBox": true
     },
     "profileInEmbed": {
       "pane": true,
@@ -165,10 +211,8 @@
       "rootTheme": ""
     },
     "axeEmbed": [],
-    "keyboardReachedTheDistrict": true,
-    "keyboardSelectedIt": true,
     "keyboardReachedTheOffer": true,
-    "afterKeyboard": "Notes1close ▴1 open",
+    "keyboardIsInTheAsk": true,
     "theKeyboardAloneAddedIt": true,
     "axePagesEmpty": [],
     "pagesHome": true,
@@ -183,12 +227,46 @@
     "axePagesDark": [],
     "errors": []
   },
+  "site": {
+    "carriesNoThree": true,
+    "verified": true,
+    "checkSaid": "0 error(s), 0 warning(s), 1 note(s)",
+    "built": true,
+    "visitor": {
+      "path": "/",
+      "bar": false,
+      "find": 0,
+      "undo": false,
+      "trail": false,
+      "themeSheets": 0,
+      "themed": false,
+      "mark": "/desk",
+      "design": true
+    },
+    "desk": {
+      "path": "/desk",
+      "bar": true,
+      "find": 1,
+      "undo": false,
+      "trail": false,
+      "themeSheets": 1,
+      "themed": true,
+      "mark": null,
+      "design": true
+    },
+    "deskRecordTrail": true,
+    "deskUndo": true,
+    "oneStore": true,
+    "errors": []
+  },
   "packed": [
     "@graview/core",
     "create-graview",
     "@graview/embed",
+    "@graview/graverse",
     "graview",
     "@graview/guest",
+    "@graview/hub",
     "@graview/layout",
     "@graview/pages",
     "@graview/primitives",
@@ -211,23 +289,25 @@
     "itInstalledFromTheTarballsWithNpm": true,
     "itsOwnVerifyPassed": true,
     "theCheckerActuallySpoke": true,
+    "theAddressIsWrittenAndChecks": true,
     "anEdgeToAnUndeclaredKindFailsTsc": true,
     "theDeclarationLoadsOutsideABundler": true,
     "theSkillsLandedForBothAssistants": true,
     "itBuiltASite": true,
-    "theFirstScreenIsOneDistrictSayingNoneYet": true,
+    "theFirstScreenIsTheHomeOnTheOneFace": true,
     "theBrandIsTheProductsName": true,
     "theSeatPlantsStarterDataFromTheDeclaration": true,
-    "freshIsTheWayBackToEmpty": true,
-    "theEmptyDistrictOffersTheFirstNote": true,
+    "theStudioIsInThePersonsMenuAndWritesIntoTheCheckout": true,
+    "theHomesWayInOffersTheFirstNote": true,
     "theAskNamesItsFieldInWords": true,
     "theDerivedFormAddsIt": true,
-    "escapeDoesSomethingFromTheFirstScreen": true,
-    "theStripDoesNotCoverWhatYouAreActingOn": true,
+    "theControlAtTheFootRisesToTheMapAndBack": true,
+    "freshIsTheWayBackToEmpty": true,
+    "noAskBoxCoversWhatYouAreActingOn": true,
     "theProjectMountsItselfOnSomebodyElsesPage": true,
     "theKeyboardAloneMakesTheFirstRecord": true,
     "anEditSurvivesAReload": true,
-    "thePagesFaceFitsAPhoneAndItsFormApplies": true,
+    "thePagesFitAPhoneAndTheirFormApplies": true,
     "theProjectsOwnPageReplacesTheDerivedOne": true,
     "axeFindsNothingInEitherScheme": true,
     "nothingErroredInTheBrowser": true,
@@ -239,7 +319,92 @@
     "anAgentOpeningItColdFindsAgentsMdWithTheLoopAndTheSkills": true,
     "createMakesTheFirstCommit": true,
     "aLinkedProjectIsARepositoryWhoseCiCanBuildTheFramework": true,
+    "aLinkedProjectSharesTheCheckoutsReactTypes": true,
+    "aLinkedProjectsDevServerResolvesEveryExportFromSource": true,
+    "aSiteFromTheStarterBuildsAndChecks": true,
+    "aSiteServesItsDesignAtTheRootAndTheDeskAtDesk": true,
+    "aSiteVisitorSeesNoBarFindUndoOrTrailAndNoTheme": true,
+    "aSiteMemberKeepsTheirBarFindThemeTrailAndUndo": true,
+    "aSiteIsOneStoreUnderBothFaces": true,
+    "nothingErroredOnTheSite": true,
     "theLinkedDevServerRunsInABrowser": true
   },
-  "passed": true
+  "passed": true,
+  "timing": {
+    "wall": 197,
+    "cpu": 244.5,
+    "serverStartup": 0,
+    "servers": [],
+    "beforeFirstBrowser": 47084,
+    "browsers": 3,
+    "browserLaunch": 278,
+    "fixedWaits": 27840,
+    "fixedWaitCount": 62,
+    "fixedWaitSites": [
+      {
+        "at": "smoke-create.mjs:256",
+        "ms": 3500,
+        "count": 7
+      },
+      {
+        "at": "smoke-create.mjs:262",
+        "ms": 3300,
+        "count": 11
+      },
+      {
+        "at": "smoke-create.mjs:333",
+        "ms": 3000,
+        "count": 12
+      },
+      {
+        "at": "smoke-create.mjs:345",
+        "ms": 1500,
+        "count": 1
+      },
+      {
+        "at": "smoke-create.mjs:369",
+        "ms": 1500,
+        "count": 1
+      },
+      {
+        "at": "smoke-create.mjs:457",
+        "ms": 1500,
+        "count": 1
+      },
+      {
+        "at": "smoke-create.mjs:314",
+        "ms": 1200,
+        "count": 1
+      },
+      {
+        "at": "smoke-create.mjs:379",
+        "ms": 1200,
+        "count": 1
+      },
+      {
+        "at": "smoke-create.mjs:293",
+        "ms": 1000,
+        "count": 1
+      },
+      {
+        "at": "smoke-create.mjs:415",
+        "ms": 800,
+        "count": 1
+      },
+      {
+        "at": "smoke-create.mjs:496",
+        "ms": 800,
+        "count": 1
+      },
+      {
+        "at": "smoke-create.mjs:824",
+        "ms": 800,
+        "count": 1
+      }
+    ],
+    "settledWaits": 0,
+    "settledWaitCount": 0,
+    "settledWaitSites": [],
+    "worker": 0
+  }
 }

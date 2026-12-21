@@ -40,6 +40,16 @@ and `docs/llms.txt`, which are committed. Run its `verify`, then replace the
 first kind with the product's own.
 The rest of this skill is what each part is for.
 
+A public website kept as an app starts from `--template site`: the
+design at `/` for visitors, the owner's desk at `/desk`, one store, every
+word a record (`graview-pages`, "A site"). Built in TypeScript and moving
+to a host that takes documents, `graview document src/domain/app.ts --out
+app.json` writes the declaration and lists what it cannot say (code acts,
+rules judged in code and their repairs). A JSON file the face rightly
+reads as an asset (survey geometry, map data) is marked in package.json
+with its reason, `"graview": { "assets": { "src/site/lot.json": "why" } }`,
+and `graview check` stops calling it content beside the graph.
+
 ## The shape
 
 ```

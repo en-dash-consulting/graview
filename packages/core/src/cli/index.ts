@@ -32,6 +32,7 @@ import { readSnapshot } from "../snapshot.js";
 import { seedLinks, uncitedValues, type UncitedValue } from "../cited.js";
 import { uncitedFinding } from "../document/uncited-findings.js";
 import { generateAgentsMd, generateLlmsTxt } from "./docs.js";
+import { DOCUMENT_USAGE, documentCommand } from "./document.js";
 import { figureBrief, figureFaults, FIGURE_NAMES, FIGURES } from "../schema/figures.js";
 import { scaffoldLens, validateLensOptions, type LensScaffoldOptions } from "../scaffold/lens.js";
 import { documentTypes } from "./types.js";
@@ -67,6 +68,7 @@ ${CREATE_USAGE}
 ${DOCTOR_USAGE}
 ${MIGRATE_USAGE}
 ${ADD_ON_USAGE}
+${DOCUMENT_USAGE}
   graview docs <entry> [--out <dir>] [--views <module>]
       Writes llms.txt and agents.md next to the entry, or into <dir>.
 
@@ -429,6 +431,10 @@ export async function main(argv: string[], given: CoreWith = {}): Promise<number
         process.stdout.write(`${formatFindings(result)}\n`);
       }
       return result.ok ? 0 : 1;
+    }
+    case "document": {
+      // A code app as the document a host takes, and what it leaves out (Graview HQ feature:f-site-starter-and-site-mode).
+      return documentCommand(await loadApp(entry), entry, argv);
     }
     case "docs": {
       const app = await loadViews(await loadApp(entry), flag(argv, "--views"));

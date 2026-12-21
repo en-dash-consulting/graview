@@ -114,10 +114,42 @@ function howOf(opening: string): How {
  * read a JSON file of the project's for content, each a warning: where, in
  * `file:line`; what reads what; and the fix.
  */
+/**
+ * A FILE THE PROJECT MARKS AS AN ASSET, WITH ITS REASON (Graview HQ
+ * feature:f-site-starter-and-site-mode): survey geometry, map data, a
+ * drawing's coordinates — rightly a file the face reads, not records. The
+ * project's `package.json` says each, by its path from the project's root
+ * (a folder ends in `/`), and why:
+ *
+ *   "graview": { "assets": { "src/site/survey.json": "the lot's survey, drawn as the plan" } }
+ *
+ * A mark with a reason silences `face-reads-content-beside-the-graph` for
+ * that file; one without a reason does not, and says so.
+ */
+export function assetMarksOf(root: string): ReadonlyMap<string, string> {
+  const manifest = join(root, "package.json");
+  if (!existsSync(manifest)) return new Map();
+  let assets: unknown;
+  try {
+    assets = (JSON.parse(readFileSync(manifest, "utf8")) as { graview?: { assets?: unknown } }).graview?.assets;
+  } catch {
+    return new Map();
+  }
+  if (typeof assets !== "object" || assets === null || Array.isArray(assets)) return new Map();
+  return new Map(Object.entries(assets as Record<string, unknown>).map(([path, why]) => [path.replace(/^\.\//, ""), typeof why === "string" ? why.trim() : ""]));
+}
+
+/** The mark a file read stands under: its own path, or a folder it is in. */
+function markOf(marks: ReadonlyMap<string, string>, path: string): { readonly at: string; readonly why: string } | undefined {
+  for (const [at, why] of marks) if (at === path || (at.endsWith("/") && path.startsWith(at))) return { at, why };
+  return undefined;
+}
+
 export function auditFace(root: string, face: string = join(root, "src")): Finding[] {
   if (!existsSync(face) || !statSync(face).isDirectory()) return [];
   const findings: Finding[] = [];
   const say = (path: string) => relative(root, path).split("\\").join("/");
+  const marks = assetMarksOf(root);
   for (const module of modulesUnder(face)) {
     const text = readFileSync(module, "utf8");
     for (const match of text.matchAll(READS)) {
@@ -130,12 +162,24 @@ export function auditFace(root: string, face: string = join(root, "src")): Findi
       const line = text.slice(0, match.index).split("\n").length;
       const file = say(module);
       const read = say(target);
+      const mark = markOf(marks, read);
+      if (mark && mark.why !== "") continue;
+      if (mark) {
+        findings.push({
+          severity: "warning",
+          code: "face-reads-content-beside-the-graph",
+          where: `${file}:${line}`,
+          message: `${file} ${how} ${read}, which package.json marks as an asset (graview.assets["${mark.at}"]) without saying why, so the mark silences nothing.`,
+          fix: `Say why it is an asset rather than records — "graview": { "assets": { "${mark.at}": "the lot's survey, drawn as the plan" } } — or declare a kind for what it holds and seed it as records.`,
+        });
+        continue;
+      }
       findings.push({
         severity: "warning",
         code: "face-reads-content-beside-the-graph",
         where: `${file}:${line}`,
         message: `${file} ${how} ${read}, a file beside the graph: what it shows from there is on no record, so the scene, Find, the record pages and Ask cannot see it.`,
-        fix: `Declare a kind (or a field on one) for what ${read} holds, seed it as records — a snapshot under src/data/, or graview sync-seed on a served store — and read them from the store; the declaration, a seed and a template are read where they are.`,
+        fix: `Declare a kind (or a field on one) for what ${read} holds, seed it as records — a snapshot under src/data/, or graview sync-seed on a served store — and read them from the store; the declaration, a seed and a template are read where they are. Where the file is rightly an asset (survey geometry, map data), mark it in package.json with the reason: "graview": { "assets": { "${read}": "why it is no records" } }.`,
       });
     }
   }

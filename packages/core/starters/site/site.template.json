@@ -1,0 +1,264 @@
+{
+  "format": "graview-template",
+  "formatVersion": 1,
+  "id": "site",
+  "version": 1,
+  "title": "Site",
+  "pitch": "A public website kept as an app: the design at /, the owner's desk at /desk, every word and every home a record.",
+  "useCases": [
+    "website",
+    "site",
+    "real estate",
+    "studio",
+    "portfolio",
+    "small business"
+  ],
+  "document": {
+    "format": "graview-document",
+    "formatVersion": 2,
+    "name": "Harbor & Pine Homes",
+    "description": "Homes for sale on the harbor, from a small agency that knows each one.",
+    "kinds": {
+      "copy": {
+        "noun": "block of copy",
+        "plural": "copy",
+        "label": "{name}",
+        "description": "A block of the site's words: its headline, its about, its contact line. The design draws each by its name.",
+        "fields": {
+          "name": {
+            "type": "string",
+            "required": true,
+            "description": "Which block this is, as the design reads it: masthead, hero, homes, about or contact."
+          },
+          "heading": {
+            "type": "string"
+          },
+          "body": {
+            "type": "text"
+          }
+        },
+        "content": {
+          "editableBy": "owner"
+        }
+      },
+      "listing": {
+        "noun": "listing",
+        "plural": "listings",
+        "label": "{name}",
+        "description": "A home on the site: where it is, its price, its rooms and whether it is still for sale.",
+        "fields": {
+          "name": {
+            "type": "string",
+            "required": true,
+            "description": "The home's address, as the site shows it."
+          },
+          "neighborhood": {
+            "type": "string"
+          },
+          "price": {
+            "type": "number",
+            "format": "money",
+            "unit": "USD"
+          },
+          "beds": {
+            "type": "number"
+          },
+          "baths": {
+            "type": "number"
+          },
+          "status": {
+            "type": "enum",
+            "options": [
+              "available",
+              "under-offer",
+              "sold"
+            ],
+            "default": "available",
+            "required": true,
+            "description": "For sale, under offer, or sold."
+          },
+          "summary": {
+            "type": "text"
+          }
+        },
+        "describe": "{status} · {price|money}",
+        "glance": [
+          "status",
+          "price"
+        ]
+      }
+    },
+    "acts": {
+      "add-listing": {
+        "title": "Add a listing",
+        "creates": "listing",
+        "description": "Put a home on the site. It starts for sale."
+      },
+      "mark-under-offer": {
+        "title": "Mark under offer",
+        "on": "listing",
+        "sets": {
+          "status": "under-offer"
+        },
+        "allowedWhen": "status == 'available'",
+        "refusal": "{name} is not for sale",
+        "description": "Say an offer was accepted on a home. It stays on the site, marked under offer."
+      },
+      "mark-sold": {
+        "title": "Mark sold",
+        "on": "listing",
+        "sets": {
+          "status": "sold"
+        },
+        "allowedWhen": "status != 'sold'",
+        "refusal": "{name} has already sold",
+        "description": "Say a home has sold. It stays on the site, marked sold."
+      },
+      "back-on-the-market": {
+        "title": "Put back on the market",
+        "on": "listing",
+        "sets": {
+          "status": "available"
+        },
+        "allowedWhen": "status != 'available'",
+        "refusal": "{name} is already for sale",
+        "description": "Put a home that fell through back up for sale."
+      }
+    },
+    "rules": {
+      "priced-while-for-sale": {
+        "title": "A home for sale has a price",
+        "over": "listing",
+        "when": "status == 'available'",
+        "require": "price > 0",
+        "says": "{name} is for sale with no price on the site"
+      }
+    },
+    "roles": [
+      "owner",
+      "visitor"
+    ],
+    "policy": {
+      "grants": [
+        {
+          "roles": [
+            "owner"
+          ],
+          "mutations": "*",
+          "describe": "The owner keeps the site: its homes and its words."
+        }
+      ]
+    },
+    "brand": {
+      "accent": "#2f5d50"
+    },
+    "pages": {
+      "site": {
+        "members": [
+          "owner"
+        ],
+        "desk": "/desk",
+        "mark": true
+      },
+      "order": [
+        "listing",
+        "copy"
+      ]
+    }
+  },
+  "seed": {
+    "nodes": [
+      {
+        "id": "copy-masthead",
+        "kind": "copy",
+        "name": "Masthead",
+        "heading": "Harbor & Pine Homes"
+      },
+      {
+        "id": "copy-hero",
+        "kind": "copy",
+        "name": "Hero",
+        "heading": "Homes by the water, sold by neighbors",
+        "body": "We are a small agency on the harbor. We sell a few homes at a time, and we know each one: the light in the kitchen, the walk to the ferry, the street in winter."
+      },
+      {
+        "id": "copy-homes",
+        "kind": "copy",
+        "name": "Homes",
+        "heading": "On the market now"
+      },
+      {
+        "id": "copy-about",
+        "kind": "copy",
+        "name": "About",
+        "heading": "Who we are",
+        "body": "Two people and a dog, in the old chandlery on Water Street since 2009. We answer the phone ourselves."
+      },
+      {
+        "id": "copy-contact",
+        "kind": "copy",
+        "name": "Contact",
+        "heading": "(555) 010-2481",
+        "body": "14 Water Street, Harbor Point · hello@harborandpine.example · Open Tuesday to Saturday, 9 to 5."
+      },
+      {
+        "id": "listing-lighthouse",
+        "kind": "listing",
+        "name": "3 Lighthouse Lane",
+        "neighborhood": "The Point",
+        "price": 685000,
+        "beds": 3,
+        "baths": 2,
+        "status": "available",
+        "summary": "A shingled cottage at the end of the lane, with the harbor from every east window."
+      },
+      {
+        "id": "listing-chandlery",
+        "kind": "listing",
+        "name": "12 Water Street, Apt 2",
+        "neighborhood": "Downtown",
+        "price": 429000,
+        "beds": 2,
+        "baths": 1,
+        "status": "under-offer",
+        "summary": "Above the bakery, two streets from the ferry. Wide pine floors and a roof deck."
+      },
+      {
+        "id": "listing-orchard",
+        "kind": "listing",
+        "name": "41 Orchard Road",
+        "neighborhood": "Upper Town",
+        "price": 912000,
+        "beds": 4,
+        "baths": 3,
+        "status": "sold",
+        "summary": "A farmhouse with an acre of old apple trees and a barn somebody has already started to fix."
+      }
+    ],
+    "edges": []
+  },
+  "views": [
+    {
+      "name": "site",
+      "attach": "home",
+      "cardinality": "many",
+      "bleed": "full",
+      "reads": {
+        "kinds": [
+          "copy",
+          "listing"
+        ]
+      }
+    }
+  ],
+  "questions": [],
+  "setup": [],
+  "readme": "# Site\n\nA small agency's website, kept as an app: the public page is the design at `/`, and the owner's desk, the pages Graview derives over the same store, is at `/desk`.\n\n## What it is\n\n- **Listings** are the homes on the site: an address, a neighborhood, a price, beds and baths, and whether each is for sale, under offer or sold.\n- **Copy** is the site's words, a block each: the masthead, the hero, the heading over the homes, the about and the contact line. The design draws each by its name, and the owner changes them from the desk; nobody makes one from a form.\n- **One rule**: a home for sale has a price.\n\n## Two faces, one store\n\nA visitor at `/` is drawn the design alone, `views/site.js`: no app bar, no Find, no way back, no trail and no theme stylesheet, with one small mark at the corner to sign in. The owner at `/desk` is drawn the app as Graview draws any app, bar and all, and every change made there is on the public page at once. `pages.site` in the declaration says which roles keep the app's face (`members`), where the desk is, and whether the mark is drawn.\n",
+  "screenshots": [],
+  "author": {
+    "workspace": "graview",
+    "name": "Graview"
+  },
+  "remixedFrom": null,
+  "license": "cc0"
+}

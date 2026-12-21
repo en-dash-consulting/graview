@@ -579,6 +579,8 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
       ...(spec.tidying ? { tidying: spec.tidying } : {}),
       // Kept by the host, not here (Graview HQ feature:f-host-backed-kinds): no derived edit, create or remove.
       ...(spec.host !== undefined ? { host: spec.host } : {}),
+      // Page copy, changed by the roles it names through its derived edit (Graview HQ feature:f-site-starter-and-site-mode).
+      ...(spec.content ? { content: { editableBy: [spec.content.editableBy].flat() } } : {}),
       // As the document says them, each the compile read as a length of time saying `as: "duration"` (`durations.ts`).
       ...(computed.length > 0 ? { computed: Object.fromEntries(computed.map(([n, c]) => [n, workedOutAs(c, durations?.includes(n) ?? false, money) ?? spec.computed![n]])) } : {}),
       ...(named || formatted || spec.glance || spec.page

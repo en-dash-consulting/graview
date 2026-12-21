@@ -766,6 +766,15 @@ describe("what a first build says", () => {
       expect(config).toContain('return "vendor"');
     }
   });
+
+  it("keeps vite's lazy-import helper out of both halves, so they never import each other and the built page loads", () => {
+    for (const options of [{ name: "Field Notes" }, { name: "Field Notes", workspace: true }]) {
+      const config = scaffoldProject(options).files.find((f) => f.path.endsWith("vite.config.ts"))!.contents;
+      const helper = config.indexOf('if (id.includes("vite/preload-helper")) return "vendor";');
+      expect(helper).toBeGreaterThan(-1);
+      expect(helper).toBeLessThan(config.indexOf('return "graview";'));
+    }
+  });
 });
 
 /*

@@ -5,6 +5,11 @@ import type { DerivesDeclaration } from "../keep-linked.js";
 /** What an automated author may do to a kind's records on its own: nothing (`never`), or everything but link and unlink them (`no-links`). */
 export type KindTidying = "never" | "no-links";
 
+/** What makes a kind page copy: the roles that may change its records through its derived edit. */
+export interface ContentMark {
+  readonly editableBy: readonly string[];
+}
+
 /** How many edges of a kind may leave one node. */
 export type EdgeCardinality = "one" | "many";
 
@@ -279,6 +284,17 @@ export interface NodeDefinitionSpec<
    */
   readonly host?: string;
   /**
+   * PAGE COPY, CHANGED BY A ROLE (Graview HQ
+   * feature:f-site-starter-and-site-mode): a site's headline, an about, a
+   * contact line — records the app's own design draws and nobody makes
+   * from a form. The kind's derived edit (`edit-<kind>`) is granted to the
+   * roles named here, so it needs no act of its own and `graview check`
+   * warns of no field nothing writes.
+   *
+   *   defineNode("copy", { fields, content: { editableBy: ["owner"] } })
+   */
+  readonly content?: { readonly editableBy: string | readonly string[] };
+  /**
    * VALUES WORKED OUT, NOT WRITTEN (FR-83): a name and an expression of the
    * rule language (`@graview/core/document`), read like a stored field by
    * every template, view spec, rule, sum and sort — `net: "sum(out('includes'),
@@ -347,6 +363,8 @@ export interface NodeDefinition<
 > extends NodeDefinitionSpec<F, E> {
   readonly kind: K;
   readonly edges: E;
+  /** Its page copy's roles, always a list once defined (`defineNode` keeps one role said alone as one). */
+  readonly content?: ContentMark;
 }
 
 export type AnyNodeDefinition = NodeDefinition<
