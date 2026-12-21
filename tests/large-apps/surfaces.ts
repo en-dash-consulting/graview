@@ -6,7 +6,6 @@
  */
 import { logSeenBy, type AnySchema, type GraviewApp, type GraphReader, type Principal, type Store } from "@graview/core";
 import { arrangeable } from "@graview/core/arrange";
-import { describeApp } from "@graview/core/check";
 import { describePlace } from "@graview/core/describe";
 import { search } from "@graview/core/search";
 import { shownList } from "@graview/core/shown";
@@ -62,12 +61,12 @@ export const listSurface: Surface = {
   },
 };
 
-/** `describePlace` and `describeApp`: what an agent is told of the tasks place, and of the app as this seat. */
+/** `describePlace`: what an agent is told of the tasks place, as this seat, counts and records. (`describeApp` reads only the declaration, so it has nothing to compare.) */
 export const describeSurface: Surface = {
-  name: "describePlace and describeApp",
+  name: "describePlace",
   answer: (store, seat, app) => {
     const place = describePlace(store, seat, "tasks", { app, today: TODAY });
-    return { place: place.ok ? place.description.text : place, app: describeApp(app, { as: seat as never }) };
+    return place.ok ? place.description.text : place;
   },
 };
 

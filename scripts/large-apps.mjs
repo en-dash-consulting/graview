@@ -16,6 +16,8 @@
  *   list        a staff seat's tasks as the list page arranges them (`shownList`)
  *   count       a staff seat's count of tasks: the first, again, and after an act
  *   heap        the heap once open, and the most the process held
+ *   long log    at 100,000 records, a store holding 900,000 ops after its
+ *               horizon: open, a seat's log (`logSeenBy`) and a find
  *
  * Each group of steps runs in a process of its own under a deadline, so a
  * step that outlives it (a fold that costs the whole app per op) is
@@ -86,24 +88,36 @@ function reference() {
  * the heap, which no machine's speed changes.
  */
 const MEASURED = {
-  "100k": { open: 633, fold: 16_280, checkpoint: 25_757, compaction: 18_769, act: 41, actSlowest: 50, find: 297, list: 18, countFirst: 204, countAgain: 4, countAfterAct: 164, heap: 205 },
-  "1m": { open: 10_245, fold: 167_769, checkpoint: 273_084, compaction: 209_032, act: 439, actSlowest: 441, find: 5_467, list: 176, countFirst: 3_828, countAgain: 49, countAfterAct: 3_303, heap: 1_791 },
+  "100k": { open: 633, fold: 16_280, checkpoint: 25_757, compaction: 18_769, act: 41, actSlowest: 50, find: 297, list: 18, countFirst: 204, countAgain: 4, countAfterAct: 164, heap: 205, heapMost: 334, openLongLog: 4_464, logSeenByLongLog: 7_970, findLongLog: 2_020 },
+  "1m": { open: 10_245, fold: 167_769, checkpoint: 273_084, compaction: 209_032, act: 439, actSlowest: 441, find: 5_467, list: 176, countFirst: 3_828, countAgain: 49, countAfterAct: 3_303, heap: 1_791, heapMost: 3_485 },
 };
 const MARGIN = 2;
 /** No time's budget is under this: a number of a few milliseconds is mostly the machine's noise. */
 const FLOOR_MS = 50;
 const HEAP_MARGIN = 1.3;
 
-/** D6's targets for 0.4.0, where the design names one. Milliseconds; the heap in megabytes, at 1,000,000 records. */
-const TARGETS = { act: 20, actSlowest: 20, find: 100, list: 100, checkpoint: 50, compaction: 50, heap: 64 };
+/** D6's targets for 0.4.0, where the design names one. Milliseconds; the working set (the most heap held) in megabytes, at 1,000,000 records. */
+const TARGETS = { act: 20, actSlowest: 20, find: 100, list: 100, checkpoint: 50, compaction: 50, heapMost: 64 };
 
-/** Each group of steps, and how long its process may take at each size before what it has not said is recorded as over. */
+/**
+ * Each group of steps, and how many minutes its process may take at each
+ * size on the reference machine before what it has not said is recorded
+ * as over: stretched by the machine's factor (up to twice), as the
+ * budgets are, so a slower runner is not taken for a regression. Every
+ * deadline is about three times what its group took on the reference
+ * machine, or more. A group with no minutes at
+ * a size is not run there: the long log, 1,000,000 ops of which 900,000
+ * are held after the horizon, runs at 100,000 records only.
+ */
 const GROUPS = {
-  reads: { "100k": 3, "1m": 10 },
-  fold: { "100k": 5, "1m": 15 },
-  checkpoint: { "100k": 5, "1m": 15 },
-  compaction: { "100k": 5, "1m": 15 },
+  reads: { "1k": 2, "20k": 2, "100k": 3, "1m": 10 },
+  fold: { "1k": 2, "20k": 2, "100k": 5, "1m": 15 },
+  checkpoint: { "1k": 2, "20k": 2, "100k": 5, "1m": 15 },
+  compaction: { "1k": 2, "20k": 2, "100k": 5, "1m": 15 },
+  longLog: { "100k": 8 },
 };
+/** The long log: this many ops in all, of which all but the records' own are held after the horizon. */
+const LONG_LOG_OPS = 1_000_000;
 
 /** The steps each group says, so one its process never reached is said as over its deadline. */
 const STEPS = {
@@ -111,6 +125,7 @@ const STEPS = {
   fold: ["fold"],
   checkpoint: ["checkpoint"],
   compaction: ["compaction"],
+  longLog: ["openLongLog", "logSeenByLongLog", "findLongLog"],
 };
 
 const SIZES = { "1k": 1_000, "20k": 20_000, "100k": 100_000, "1m": 1_000_000 };
@@ -133,8 +148,9 @@ async function parent() {
   for (const size of sizes) {
     if (!(size in SIZES)) throw new Error(`No size ${size}: ${Object.keys(SIZES).join(", ")}.`);
     numbers[size] = {};
-    for (const [group, deadlines] of Object.entries(GROUPS).filter(([name]) => groups.includes(name))) {
-      const minutes = (deadlines[size] ?? 5) * scale;
+    for (const [group, deadlines] of Object.entries(GROUPS).filter(([name, at]) => groups.includes(name) && at[size] !== undefined)) {
+      // Stretched by the factor up to twice: past that a deadline would outlast the job's own limit (nightly.yml).
+      const minutes = deadlines[size] * scale * Math.min(2, factor);
       const said = await run(size, group, minutes * 60_000);
       Object.assign(numbers[size], said);
       console.log(`${size} ${group}: ${JSON.stringify(said)}`);
@@ -155,7 +171,8 @@ async function parent() {
   };
   writeFileSync(out, `${JSON.stringify(verdict, null, 2)}\n`);
   for (const [name, claim] of Object.entries(checks)) console.log(`${claim.ok ? "✓" : claim.known ? "known" : "✗"} ${name}${claim.ok ? "" : `: ${claim.said}`}`);
-  console.log(`${out}: ${failed.length === 0 ? "every regression budget held" : `${failed.length} over budget: ${failed.map(([name]) => name).join(", ")}`} (${verdict.minutes} min)`);
+  const budgeted = Object.values(checks).some((claim) => claim.budget !== undefined);
+  console.log(`${out}: ${!budgeted ? "no budgets at these sizes" : failed.length === 0 ? "every regression budget held" : `${failed.length} over budget: ${failed.map(([name]) => name).join(", ")}`} (${verdict.minutes} min)`);
   if (failed.length > 0) process.exitCode = 1;
 }
 
@@ -163,7 +180,7 @@ async function parent() {
 function run(size, group, deadline) {
   return new Promise((done) => {
     const said = {};
-    const kid = spawn(process.execPath, ["--max-old-space-size=14336", "--expose-gc", here, "--child", size, group], { stdio: ["ignore", "pipe", "inherit"] });
+    const kid = spawn(process.execPath, ["--max-old-space-size=12288", "--expose-gc", here, "--child", size, group], { stdio: ["ignore", "pipe", "inherit"] });
     let buffer = "";
     kid.stdout.on("data", (chunk) => {
       buffer += chunk;
@@ -181,8 +198,9 @@ function run(size, group, deadline) {
     kid.on("exit", (code, signal) => {
       clearTimeout(timer);
       if (code !== 0 && !said.overDeadline) said.exited = { group, code, signal };
+      // A step never reached: past the deadline, or the process stopped before it (out of memory, an error).
       const missing = STEPS[group].filter((step) => !(step in said));
-      for (const step of missing) said[step] = { over: deadline };
+      for (const step of missing) said[step] = said.overDeadline ? { over: deadline } : { stopped: `${code ?? signal}` };
       delete said.overDeadline;
       done(said);
     });
@@ -192,7 +210,7 @@ function run(size, group, deadline) {
 /** The claims: a budget for every number measured at that size, and D6's targets, known where main misses them. */
 function claimsOf(numbers, factor) {
   const checks = {};
-  const spoken = { open: "opens from a snapshot", fold: "folds its tail", checkpoint: "takes a checkpoint", compaction: "moves its horizon on by 50 ops", act: "takes a live act", actSlowest: "takes its slowest live act", find: "finds as a seat", list: "arranges a seat's list", countFirst: "counts a seat's tasks the first time", countAgain: "counts a seat's tasks again", countAfterAct: "counts a seat's tasks after an act", heap: "holds its heap once open" };
+  const spoken = { open: "opens from a snapshot", fold: "folds its tail", checkpoint: "takes a checkpoint", compaction: "moves its horizon on by 50 ops", act: "takes a live act", actSlowest: "takes its slowest live act", find: "finds as a seat", list: "arranges a seat's list", countFirst: "counts a seat's tasks the first time", countAgain: "counts a seat's tasks again", countAfterAct: "counts a seat's tasks after an act", heap: "holds its heap once open", heapMost: "holds at most", openLongLog: "opens with a long log held", logSeenByLongLog: "serves a seat its long log", findLongLog: "finds as a seat with a long log held" };
   for (const [size, said] of Object.entries(numbers)) {
     const measured = MEASURED[size];
     for (const [step, words] of Object.entries(spoken)) {
@@ -201,14 +219,16 @@ function claimsOf(numbers, factor) {
       if (value === undefined) continue;
       const number = typeof value === "number" ? value : undefined;
       const over = typeof value === "object" && value?.over;
+      const stopped = typeof value === "object" && value?.stopped;
       if (measured?.[step] !== undefined) {
-        const budget = step === "heap" ? Math.round(measured[step] * HEAP_MARGIN) : Math.max(FLOOR_MS, Math.round(measured[step] * MARGIN * factor));
+        const megabytes = step === "heap" || step === "heapMost";
+        const budget = megabytes ? Math.round(measured[step] * HEAP_MARGIN) : Math.max(FLOOR_MS, Math.round(measured[step] * MARGIN * factor));
         const ok = number !== undefined && number <= budget;
-        checks[`at${size}TheAppNoSlowerThanMainWas.${step}`] = { ok, measured: number ?? null, budget, unit: step === "heap" ? "MB" : "ms", said: ok ? `${words} in ${number}` : over ? `${words}: not done in ${over} ms` : `${words} in ${number}, over ${budget}` };
+        checks[`at${size}TheAppNoSlowerThanMainWas.${step}`] = { ok, measured: number ?? null, budget, unit: megabytes ? "MB" : "ms", said: ok ? `${words} in ${number}` : over ? `${words}: not done in ${over} ms` : stopped ? `${words}: its process stopped (${stopped}) before it` : `${words} in ${number}, over ${budget}` };
       }
       if (size === "1m" && TARGETS[step] !== undefined) {
-        const ok = number !== undefined && number <= TARGETS[step] * (step === "heap" ? 1 : factor);
-        checks[`at1mD6Target.${step}`] = { ok, ...(ok ? {} : { known: true }), measured: number ?? null, target: TARGETS[step], unit: step === "heap" ? "MB" : "ms", said: ok ? `${words} within D6's ${TARGETS[step]}` : `${words} in ${number ?? `more than ${over}`}, D6's 0.4 target is ${TARGETS[step]}` };
+        const ok = number !== undefined && number <= TARGETS[step] * (step === "heapMost" ? 1 : factor);
+        checks[`at1mD6Target.${step}`] = { ok, ...(ok ? {} : { known: true }), measured: number ?? null, target: TARGETS[step], unit: step === "heapMost" ? "MB" : "ms", said: ok ? `${words} within D6's ${TARGETS[step]}` : `${words} in ${number ?? (over ? `more than ${over}` : "nothing: its process stopped")}, D6's 0.4 target is ${TARGETS[step]}` };
       }
     }
   }
@@ -220,7 +240,7 @@ function claimsOf(numbers, factor) {
 async function child(size, group) {
   const records = SIZES[size];
   const dist = (path) => import(pathToFileURL(resolve(root, "packages/core/dist", path)).href);
-  const { Store } = await dist("index.js");
+  const { Store, logSeenBy } = await dist("index.js");
   await dist("field-sight.js");
   const { compileDocument } = await dist("check.js");
   const { search } = await dist("search.js");
@@ -252,8 +272,19 @@ async function child(size, group) {
     seatMarks: (me) => `m${me.length}`,
     invariantOptions: { today: "2026-12-01" },
   };
-  const kept = largeAppKept({ records, ops: records + TAIL, tail: TAIL });
   const seats = largeAppSeats();
+  if (group === "longLog") {
+    // Every op after the records' own is held: the log a host keeps when it never compacts, read whole by logSeenBy and search's weights.
+    const long = largeAppKept({ records, ops: LONG_LOG_OPS, tail: LONG_LOG_OPS - records });
+    const [openLongLog, held] = timed(() => new Store({ ...options, snapshot: long.head, epochs: [long.checkpoint], log: long.tail }));
+    say({ openLongLog });
+    const [logSeenByLongLog] = timed(() => logSeenBy(held, seats.staffA).length);
+    say({ logSeenByLongLog });
+    const [findLongLog] = timed(() => search(held, "amber", { principal: seats.staffA, today: "2026-12-01" }));
+    say({ findLongLog });
+    return;
+  }
+  const kept = largeAppKept({ records, ops: records + TAIL, tail: TAIL });
   const staff = seats.staffA;
 
   if (group === "fold") {

@@ -35,6 +35,29 @@ describe("the differential oracle", () => {
     }
   }, 120_000);
 
+  it("shares no record object between the live store and a rebuilt one, so a write made in place would show", () => {
+    const stores = storesAt(400, app);
+    const shared = stores.live.graph.allNodes().filter((node) => node === stores.fromCheckpoint.graph.getNode(node.id) || node === stores.fromFirstOp.graph.getNode(node.id));
+    expect(shared).toEqual([]);
+  }, 120_000);
+
+  /*
+   * KNOWN, NOT HIDDEN: search's ranking (touch weights) and the hub's facts
+   * (changes by kind) read the whole log a store holds, so the same app
+   * answers otherwise once a checkpoint moves its horizon. The oracle above
+   * compares stores holding the same log; this pins what differs when they
+   * do not, so a 0.4 row for search or facts (docs/larger-apps-inventory.json,
+   * core.search and hub.facts, risk D) decides it on purpose. When it no
+   * longer differs, this fails: take the surface out of the list.
+   */
+  it("answers search and the hub's facts otherwise over a store that holds its whole log, which 0.4 must decide (known)", () => {
+    const stores = storesAt(1_000, app);
+    const whole = foldedFrom(app, structuredClone(stores.wholeLog));
+    const found = differences(surfacesFor(stores.horizon), { ...stores, fromCheckpoint: whole, fromFirstOp: whole }, app);
+    const surfaces = [...new Set(found.map((one) => one.slice(0, one.indexOf(","))))].sort();
+    expect(surfaces).toEqual(["search", "the hub's facts", "the hub's find"]);
+  }, 120_000);
+
   it("says where two answers part", () => {
     expect(compare({ a: [1, { b: "x" }] }, { a: [1, { b: "y" }] })).toBe('$.a[1].b: "x" against "y"');
     expect(compare({ a: 1, b: 2 }, { b: 2, a: 1 })).toBeUndefined();

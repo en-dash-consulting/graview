@@ -1,4 +1,4 @@
-import { labelOf, logSeenBy, type AnySchema, type Principal, type Store } from "@graview/core";
+import { labelOf, logSeenBy, Store, type AnySchema, type Principal, type Store } from "@graview/core";
 import { search } from "@graview/core/search";
 import { describe, expect, it } from "vitest";
 import { largeApp, seats, storesAt, TODAY } from "./large-apps/oracle.js";
@@ -40,14 +40,22 @@ function hiddenFrom(seat: Principal) {
   return { ids, labels };
 }
 
-/** Every id, label and email an answer names that the seat may not see. */
-function leaks(answer: unknown, seat: Principal, keepsEmail: boolean): string[] {
+/** Every id, label and email an answer names that the seat may not see. Each hidden id is looked for in the text itself, so an id of any shape the store mints is found. */
+function leaks(answer: unknown, seat: Principal): string[] {
   const text = JSON.stringify(answer);
   const hidden = hiddenFrom(seat);
   const found = new Set<string>();
-  for (const id of text.match(ID) ?? []) if (hidden.ids.has(id)) found.add(`id ${id}`);
+  for (const id of hidden.ids) {
+    for (let at = text.indexOf(id); at >= 0; at = text.indexOf(id, at + 1)) {
+      if (!/[\w:.-]/.test(text[at - 1] ?? "") && !/[\w:.-]/.test(text[at + id.length] ?? "")) {
+        found.add(`id ${id}`);
+        break;
+      }
+    }
+  }
   for (const label of hidden.labels) if (text.includes(JSON.stringify(label)) || text.includes(`"${label}`)) found.add(`label ${label}`);
-  if (keepsEmail && text.includes(EMAIL)) found.add("an email");
+  // No restricted seat is shown a member's email: staff by field sight, the guest and the reader by not seeing members at all.
+  if (text.includes(EMAIL)) found.add("an email");
   return [...found];
 }
 
@@ -59,12 +67,16 @@ describe("no seat is told of a record or a field it cannot see", () => {
     // The probes find what they look for: the admin is shown emails, and the ids of records others may not see.
     const admin = seats()["admin"]!;
     expect(JSON.stringify(searchSurface.answer(store, admin, app)) + JSON.stringify(search(store, "example", { principal: admin, today: TODAY }).hits)).toContain(EMAIL);
-    expect(leaks(searchSurface.answer(store, admin, app), seats()["reader"]!, false).length).toBeGreaterThan(0);
+    expect(leaks(searchSurface.answer(store, admin, app), seats()["reader"]!).length).toBeGreaterThan(0);
+    // An id the store minted live (the task staff B made, `task:…`) is found too, though it is shaped like no id the generator wrote.
+    const minted = every.find((node) => node.id.startsWith("task:"))!;
+    expect(minted).toBeDefined();
+    expect(leaks({ id: minted.id }, seats()["guest"]!)).toContain(`id ${minted.id}`);
   });
 
   for (const [name, seat] of restricted) {
     it(`tells ${name} of nothing it may not see, on every surface the oracle holds`, () => {
-      const found = surfacesFor(stores.horizon).flatMap((surface) => leaks(surface.answer(store, seat, app), seat, keepsEmail(seat)).map((leak) => `${surface.name}: ${leak}`));
+      const found = surfacesFor(stores.horizon).flatMap((surface) => leaks(surface.answer(store, seat, app), seat).map((leak) => `${surface.name}: ${leak}`));
       expect(found).toEqual([]);
     });
 
@@ -79,6 +91,15 @@ describe("no seat is told of a record or a field it cannot see", () => {
         expect(found.hits.every((hit) => store.sees(seat, hit.id))).toBe(true);
         for (const [kind, n] of Object.entries(found.byKind)) expect(n, `find.byKind.${kind}`).toBeLessThanOrEqual(seen[kind] ?? 0);
       }
+    });
+
+    it(`says to ${name} the facts a store holding only what it sees would say: counts, the label sketch, the unlinked share`, () => {
+      const own = new Store<AnySchema>({ schema: store.schema, snapshot: store.seenBy(seat).snapshot() as never, now: () => "2026-12-01T12:00:00.000Z" });
+      const theirs = factsSurface.answer(store, seat, app) as { counts: Record<string, number>; sketch: number[]; unlinked: number };
+      const alone = factsSurface.answer(own, { kind: "system", id: "host" }, app) as typeof theirs;
+      // A kind the seat may not see is not named to it at all; the store of what it sees names it with none.
+      const some = (counts: Record<string, number>) => Object.fromEntries(Object.entries(counts).filter(([, n]) => n > 0));
+      expect({ counts: some(theirs.counts), sketch: theirs.sketch, unlinked: theirs.unlinked }).toEqual({ counts: some(alone.counts), sketch: alone.sketch, unlinked: alone.unlinked });
     });
 
     it(`says to ${name} only the times of changes it was served`, () => {
@@ -104,9 +125,8 @@ describe("no seat is told of a record or a field it cannot see", () => {
     for (const [name, seat] of restricted) {
       const related = nearbySurface.answer(store, seat, app) as { related?: { id: string }[] }[];
       expect(related.flatMap((one) => one.related ?? []).filter((one) => !store.sees(seat, one.id)).map((one) => one.id), name).toEqual([]);
-      expect(leaks(describeSurface.answer(store, seat, app), seat, keepsEmail(seat)), name).toEqual([]);
+      expect(leaks(describeSurface.answer(store, seat, app), seat), name).toEqual([]);
     }
   });
 });
 
-export type { AnySchema, Store };

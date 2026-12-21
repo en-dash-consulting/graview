@@ -68,6 +68,8 @@ export interface Stores {
   readonly fromFirstOp: Store<AnySchema>;
   /** The seq the live store's log begins at. */
   readonly horizon: number;
+  /** Every op from the first: what behind the horizon the live store no longer holds, then its log. */
+  readonly wholeLog: readonly Operation[];
 }
 
 /**
@@ -91,14 +93,15 @@ export function storesAt(records: number, app: GraviewApp<AnySchema> = largeApp(
   live.apply({ name: "assign", args: { id: unseen, to: seat["staffA"]!.id } as never }, { author: seat["admin"]! });
   live.apply({ name: "rename-task", args: { id: seen(seat["admin"]!)[3]!, title: "Seal the marigold lantern" } }, { author: seat["admin"]! });
   const log = live.log.all();
-  const fromCheckpoint = foldedFrom(app, log, [kept.checkpoint]);
+  // A copy of the checkpoint, so no record object the live store holds is one the rebuilt store holds: a write made in place would show.
+  const fromCheckpoint = foldedFrom(app, log, [structuredClone(kept.checkpoint)]);
   const behind = largeAppLog({ records, ops: kept.horizon }) as Operation[];
-  const fromFirstOp = foldedFrom(app, [...behind, ...log]);
+  const fromFirstOp = foldedFrom(app, structuredClone([...behind, ...log]));
   // Compacted where the live store's log begins, by the store's own checkpoint: both hold the same log, and what a seat is answered from the log held (touch weights, changes by kind) is the same log's.
   const checkpoint = fromFirstOp.checkpoint({ seq: kept.horizon });
   if (!checkpoint || checkpoint.seq !== kept.horizon) throw new Error(`The rebuilt store's checkpoint is at ${checkpoint?.seq}, not ${kept.horizon}.`);
   fromFirstOp.compact(checkpoint);
-  return { live, fromCheckpoint, fromFirstOp, horizon: kept.horizon };
+  return { live, fromCheckpoint, fromFirstOp, horizon: kept.horizon, wholeLog: [...behind, ...log] };
 }
 
 /** A store folded from `log`, onto the last of `epochs` where given, else from empty. */

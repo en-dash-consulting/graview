@@ -10,8 +10,10 @@
  * a unit of work one builder holds under a lease in 0.4.
  *
  * Beside them, the census's rows, made from the code (`whole-reads.mjs`):
- * one per function that reads the whole app, with what it reads and on
- * which lines, so a read no design row names is still on the list.
+ * one per function that reads the whole app, with how many of each read it
+ * makes, so a read no design row names is still on the list. No line
+ * numbers: an edit above a read would make the file stale, and two
+ * branches of one batch would conflict on it.
  *
  * `node scripts/larger-apps-inventory.mjs` writes `docs/larger-apps-inventory.json`;
  * `tests/the-larger-apps-inventory-is-current.test.ts` fails while it is behind.
@@ -65,7 +67,7 @@ const DESIGN = [
   ["core.csv-import", "packages/core/src/import/rows.ts", "importRows", "the whole kind, to match rows", "import", "b", ""],
   ["core.sync", "packages/core/src/sync/engine.ts", "SyncEngine", "every record, to match external ids", "Todoist, calendar, Notion", "b", ""],
   ["core.arrangement", "packages/core/src/shown-list.ts", "shownList", "every link, whole kinds", "lists, filters through links", "b", "S", oracle("a list's arrange")],
-  ["core.describe-place", "packages/core/src/document/describe-place.ts", "describePlace", "whole kinds per lens", "agents", "c", "S", oracle("describePlace and describeApp")],
+  ["core.describe-place", "packages/core/src/document/describe-place.ts", "describePlace", "whole kinds per lens", "agents", "c", "S", oracle("describePlace")],
   ["core.scene-districts", "packages/core/src/scene-districts.ts", "sceneDistricts", "counts already", "app pictures", "d", "S"],
   ["core.scene-thumbnail", "packages/core/src/document/thumbnail.ts", "sceneThumbnail", "counts already", "cards", "d", "S"],
   ["core.city-map", "packages/core/src/city.ts", "cityMap", "the declaration", "the map", "a", ""],
@@ -95,7 +97,7 @@ const DESIGN = [
   ["primitives.page-better", "packages/primitives/src/page-better.tsx", "(module)", "whole kinds", "Make this better, arrange, menus, seeding", "b", ""],
   ["primitives.quick-ask", "packages/primitives/src/quick-ask.tsx", "QuickAskCard", "every record, the snapshot", "the bar's find and ask", "b", ""],
   ["pages.one-face", "packages/pages/src/router.tsx", "OneFacePage", "a count per district, a focus's neighbors, the first record's name", "home, list, record, Nearby", "d, a", "S, D"],
-  ["pages.list", "packages/pages/src/page-list.tsx", "(module)", "the whole kind, then sort, group and filter", "lists", "b", "S", oracle("a list's arrange")],
+  ["pages.list", "packages/pages/src/page-list.tsx", "(module)", "the whole kind, then sort, group and filter", "lists", "b", "S"],
   ["pages.home", "packages/pages/src/page-home.tsx", "(module)", "the log and whole kinds", "home's Recently, the gallery", "b", "S"],
   ["tools.record-facts", "packages/tools/src/facts.ts", "factsOf", "every link, kind sizes", "relation counts on a page", "d", "S"],
   ["pages.found", "packages/pages/src/found.ts", "(module)", "every public record", "sitemap, llms.txt", "e", "S"],
@@ -117,8 +119,8 @@ const DESIGN = [
   ["ship.presence", "packages/ship/src/live-protocol.ts", "presenceSeenBy", "every record", "presence", "b", ""],
   ["ship.export", "packages/ship/src/export.ts", "exportBundle", "the whole graph and log", "export", "e", ""],
   ["ship.migrations", "packages/ship/src/migrations.ts", "migrateSnapshot", "the whole graph", "migrations", "e", ""],
-  ["hub.facts", "packages/hub/src/runtime/facts.ts", "factsOf", "counts, a 2,000-label sketch, neighbors per record, the last 512 ops", "describeUniverse, the Graverse", "d, b", "S", oracle("the hub's facts")],
-  ["hub.find", "packages/hub/src/runtime/in-app.ts", "find", "search, then up to 500 hits' neighbors", "find everywhere", "b, a", "S", oracle("the hub's find")],
+  ["hub.facts", "packages/hub/src/runtime/facts.ts", "factsOf", "counts, a 2,000-label sketch, neighbors per record, the last 512 ops", "describeUniverse, the Graverse", "d, b", "S, D", oracle("the hub's facts")],
+  ["hub.find", "packages/hub/src/runtime/in-app.ts", "find", "search, then up to 500 hits' neighbors", "find everywhere", "b, a", "S, D", oracle("the hub's find")],
   ["hub.route", "packages/hub/src/runtime/in-app.ts", "routeIn", "every record, scored by label and date", "route", "b", "S"],
   ["hub.cloud", "packages/hub/src/runtime/in-app.ts", "cloud", "every record of the seen kinds, sorted by updatedAt", "Graverse points", "b", "S"],
   ["hub.linked", "packages/hub/src/runtime/in-app.ts", "linked", "capped at 100", "far links", "a", ""],
@@ -142,9 +144,8 @@ export function censusRows(sites = wholeReads()) {
   for (const site of sites) {
     const key = `${site.file}#${site.function}`;
     let row = byPlace.get(key);
-    if (!row) byPlace.set(key, (row = { id: `census:${key}`, file: site.file, function: site.function, package: site.package, reads: {}, lines: [] }));
+    if (!row) byPlace.set(key, (row = { id: `census:${key}`, file: site.file, function: site.function, package: site.package, reads: {} }));
     row.reads[site.read] = (row.reads[site.read] ?? 0) + 1;
-    row.lines.push(site.line);
   }
   const design = designRows();
   return [...byPlace.values()]

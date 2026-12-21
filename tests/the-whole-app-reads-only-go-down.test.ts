@@ -29,16 +29,28 @@ describe("the census of whole-app reads", () => {
       const { nodesOfKind } = graph;
       const b = graph["allNodes"]();
       const { "allEdges": edges } = graph;
+      const e = graph.edgesOfKind("holds");
       const l = store.log;
       const ops = l.all();
       const c = l["all"]();
+      const d = l.all(undefined);
+      const f = l.all(...[]);
+      const h = store.log.all.call(store.log);
+      const i = graph.snapshot.bind(graph)();
       const g = store.graph.snapshot();
-      const { snapshot } = graph; snapshot();
+      const { snapshot } = graph;
+      const { all: every } = store.log;
+      switch (prop) { case "allNodes": return 1; }
+      if (prop === "allEdges") return 2;
       await Promise.all([one, two]);
       const kept = options.snapshot;
       const text = "allNodes";
     `;
-    expect(wholeReadsIn(source).map((site) => site.read)).toEqual(["allNodes(", "allEdges(", "nodesOfKind(", "allNodes(", "allEdges(", "log.all()", "log.all()", ".snapshot()", ".snapshot()"]);
+    expect(wholeReadsIn(source).map((site) => site.read)).toEqual([
+      "allNodes(", "allEdges(", "nodesOfKind(", "allNodes(", "allEdges(", "edgesOfKind(",
+      "log.all()", "log.all()", "log.all()", "log.all()", "log.all()", ".snapshot()", ".snapshot()", ".snapshot()", "log.all()",
+      "allNodes(", "allEdges(",
+    ]);
   });
 
   it("names the function each read is in", () => {

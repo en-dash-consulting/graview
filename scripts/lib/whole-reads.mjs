@@ -3,26 +3,40 @@
  * feature:f-large-app-suite; docs/larger-apps.md section 1, "What the
  * census found").
  *
- * A whole-app read is one of five: every record (`allNodes`), every link
- * (`allEdges`), every record of a kind (`nodesOfKind`), the graph copied
- * whole (`snapshot()`), and the whole log (`all()` on an operation log).
+ * A whole-app read is one of six: every record (`allNodes`), every link
+ * (`allEdges`), every record of a kind (`nodesOfKind`), every link of a kind
+ * (`edgesOfKind`), the graph copied whole (`snapshot()`), and the whole log
+ * (`all()` on an operation log).
  * 0.4 replaces each with a read that leads with an index; until then the
  * count of them in each package may only go down
  * (`tests/the-whole-app-reads-only-go-down.test.ts`).
  *
  * READ FROM THE SYNTAX, NOT THE TEXT, so a rename does not hide one:
- *   - `allNodes`, `allEdges` and `nodesOfKind` are counted wherever the
- *     name is used — a call, a reference passed on (`const read =
- *     graph.allNodes`), a name taken apart (`const { allNodes } = graph`),
- *     a key in brackets (`graph["allNodes"]`) — and a declaration of one
- *     counts too, since a type that offers it is a door to it;
- *   - `snapshot()` and `all()` are counted as calls with no argument,
- *     through any receiver (`g.snapshot()`, `this.log.all()`, a name the
- *     receiver was renamed to), by bracket (`log["all"]()`), and
- *     `snapshot()` as a bare call (a method taken apart). A call with
- *     arguments (`Promise.all([...])`) is not one; nor is a field named
- *     `snapshot` (`options.snapshot`), which reads no graph.
+ *   - `allNodes`, `allEdges`, `nodesOfKind` and `edgesOfKind` are counted
+ *     wherever the name is used — a call, a reference passed on (`const
+ *     read = graph.allNodes`), a name taken apart (`const { allNodes } =
+ *     graph`), a key in brackets (`graph["allNodes"]`), a key a proxy
+ *     answers (`case "allNodes":`, `prop === "allNodes"`) — and a
+ *     declaration of one counts too, since a type that offers it is a door;
+ *   - `snapshot()` and `all()` are counted as calls with nothing to say —
+ *     no argument, or only `undefined` or an empty spread — through any
+ *     receiver (`g.snapshot()`, `this.log.all()`, a name the receiver was
+ *     renamed to), by bracket (`log["all"]()`), through `.call`, `.apply`
+ *     or `.bind`, and when taken apart by name (`const { all } = log`,
+ *     `const { snapshot: copy } = graph`). A call with something to say
+ *     (`Promise.all([...])`) is not one; nor is a field named `snapshot`
+ *     (`options.snapshot`), which reads no graph.
  * Comments are not code, and are never counted.
+ *
+ * NOT COUNTED, because the syntax cannot tell them from what is not a read
+ * without the types: a method read into a variable as a plain property
+ * (`const copy = graph.snapshot`, which `options.snapshot` looks like), a
+ * key built at run time (`graph[name]()`, `Reflect.get(graph, name)`), a
+ * function that wraps one of these (its own read is counted once, where
+ * it is written, not at each call), and the log's other ways to every op
+ * (`batches()`, `opsFrom(0)`, `opsInBatch`, `get(id)`). The 0.4 seams
+ * (`scanKind`, `countKind`, `edgesOf`, `logPage`, each with a reason) are
+ * what makes the rest countable.
  *
  * Only a package's own `src`, without its tests: what ships.
  */
@@ -34,10 +48,10 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const ts = createRequire(join(ROOT, "package.json"))("typescript");
 
-/** The five whole-app reads, by the name they are counted under. */
-export const WHOLE_READS = Object.freeze(["allNodes(", "allEdges(", "nodesOfKind(", ".snapshot()", "log.all()"]);
+/** The whole-app reads, by the name they are counted under. */
+export const WHOLE_READS = Object.freeze(["allNodes(", "allEdges(", "nodesOfKind(", "edgesOfKind(", ".snapshot()", "log.all()"]);
 
-const NAMED = { allNodes: "allNodes(", allEdges: "allEdges(", nodesOfKind: "nodesOfKind(" };
+const NAMED = { allNodes: "allNodes(", allEdges: "allEdges(", nodesOfKind: "nodesOfKind(", edgesOfKind: "edgesOfKind(" };
 const CALLED = { snapshot: ".snapshot()", all: "log.all()" };
 
 /** Every `.ts` and `.tsx` file under a package's `src`, tests left out. */
@@ -79,18 +93,41 @@ export function wholeReadsIn(text, path = "source.ts") {
   const found = [];
   const at = (node, read) => found.push({ read, line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1, function: enclosingName(node) });
   const nameOf = (node) => (ts.isIdentifier(node) || ts.isPrivateIdentifier(node) ? node.text : ts.isStringLiteralLike(node) ? node.text : undefined);
+  // A call says nothing when it has no argument, or only `undefined` and empty spreads.
+  const saysNothing = (args) => args.every((arg) => (ts.isIdentifier(arg) && arg.text === "undefined") || (ts.isSpreadElement(arg) && ts.isArrayLiteralExpression(arg.expression) && arg.expression.elements.length === 0));
+  const calledName = (callee) => {
+    if (ts.isPropertyAccessExpression(callee)) return nameOf(callee.name);
+    if (ts.isElementAccessExpression(callee)) return nameOf(callee.argumentExpression);
+    return undefined;
+  };
+  // Where a string is a key read by name: in brackets, a name taken apart, a case of a switch, one side of a comparison.
+  const keyed = (node) => {
+    const parent = node.parent;
+    if (!parent) return false;
+    if (ts.isElementAccessExpression(parent) && parent.argumentExpression === node) return true;
+    if (ts.isBindingElement(parent) && parent.propertyName === node) return true;
+    if (ts.isCaseClause(parent) && parent.expression === node) return true;
+    return ts.isBinaryExpression(parent) && [ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.EqualsEqualsToken].includes(parent.operatorToken.kind);
+  };
   const visit = (node) => {
-    // Any use of the three names: an identifier (a member, a reference, a name taken apart, a declaration) or a key in brackets.
+    // Any use of the four names: an identifier (a member, a reference, a name taken apart, a declaration) or a key read by name.
     if (ts.isIdentifier(node) && Object.hasOwn(NAMED, node.text)) at(node, NAMED[node.text]);
-    else if (ts.isStringLiteralLike(node) && Object.hasOwn(NAMED, node.text) && node.parent && ((ts.isElementAccessExpression(node.parent) && node.parent.argumentExpression === node) || (ts.isBindingElement(node.parent) && node.parent.propertyName === node))) at(node, NAMED[node.text]);
-    // A call with no argument of `snapshot` or `all`, through any receiver or none.
-    if (ts.isCallExpression(node) && node.arguments.length === 0) {
+    else if (ts.isStringLiteralLike(node) && Object.hasOwn(NAMED, node.text) && keyed(node)) at(node, NAMED[node.text]);
+    if (ts.isCallExpression(node)) {
       const callee = node.expression;
-      let name;
-      if (ts.isPropertyAccessExpression(callee)) name = nameOf(callee.name);
-      else if (ts.isElementAccessExpression(callee)) name = nameOf(callee.argumentExpression);
-      else if (ts.isIdentifier(callee) && callee.text === "snapshot") name = "snapshot";
-      if (name && Object.hasOwn(CALLED, name)) at(node, CALLED[name]);
+      const name = calledName(callee);
+      // `x.snapshot()`, `log.all()`, `log["all"]()`, `snapshot()`, with nothing to say.
+      if (name && Object.hasOwn(CALLED, name) && saysNothing(node.arguments)) at(node, CALLED[name]);
+      // `log.all.call(log)`, `.apply(log)`, `.bind(log)`: the method named, called through another door.
+      else if (ts.isPropertyAccessExpression(callee) && ["call", "apply", "bind"].includes(callee.name.text)) {
+        const through = calledName(callee.expression);
+        if (through && Object.hasOwn(CALLED, through)) at(node, CALLED[through]);
+      }
+    }
+    // `const { all } = log`, `const { snapshot: copy } = graph`: the method taken apart by name, to be called later.
+    if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent)) {
+      const taken = node.propertyName ? nameOf(node.propertyName) : ts.isIdentifier(node.name) ? node.name.text : undefined;
+      if (taken && Object.hasOwn(CALLED, taken)) at(node, CALLED[taken]);
     }
     ts.forEachChild(node, visit);
   };

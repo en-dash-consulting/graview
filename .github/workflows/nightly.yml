@@ -217,7 +217,7 @@ jobs:
   # a host does with it (open, fold, checkpoint, a stepped compaction, an
   # act, a find, a list, a count, the heap), into docs/large-apps.json.
   # Nightly only, never per pull request: 1,000,000 records hold about 10 GB
-  # at their peak, and the run took fourteen minutes on an M2 Max. Each group of
+  # at their peak, and the run took about fifteen minutes on an M2 Max. Each group of
   # steps runs in a process of its own under a deadline. A number over its
   # budget (main's own, measured when the suite was written, plus a margin
   # and the machine's pace) fails the job; D6's 0.4 targets that main does
@@ -225,8 +225,14 @@ jobs:
   large-apps:
     name: The large-app suite (100,000 and 1,000,000 records)
     runs-on: ubuntu-24.04
-    # 90: the deadlines of every group at both sizes come to 73 minutes (scripts/large-apps.mjs, GROUPS), and the install before them.
-    timeout-minutes: 90
+    # 180: the deadlines of every group at both sizes come to 81 minutes on the reference machine, stretched up to twice on a slower one (scripts/large-apps.mjs, GROUPS), and the install before them.
+    timeout-minutes: 180
+    # NOT YET A GATE. A release publishes only after a green Nightly on its tree
+    # (scripts/lib/release.mjs), and this job has run only on a laptop so far:
+    # its numbers on a runner, and whether a million records fit a 16 GB
+    # runner, are not known yet. It reports (its verdict and a red job) without
+    # turning the run red until it has run green on Nightly; then this line goes.
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

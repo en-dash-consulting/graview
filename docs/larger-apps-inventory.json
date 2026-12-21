@@ -15,8 +15,8 @@
   "oracleTest": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts",
   "counts": {
     "design": 87,
-    "census": 401,
-    "heldByTheOracle": 9
+    "census": 408,
+    "heldByTheOracle": 8
   },
   "rows": [
     {
@@ -399,7 +399,7 @@
       "surface": "agents",
       "answer": "c",
       "risk": "S",
-      "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › describePlace and describeApp",
+      "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › describePlace",
       "source": "design",
       "status": "open"
     },
@@ -735,7 +735,7 @@
       "surface": "lists",
       "answer": "b",
       "risk": "S",
-      "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › a list's arrange",
+      "oracle": null,
       "source": "design",
       "status": "open"
     },
@@ -986,7 +986,7 @@
       "reads": "counts, a 2,000-label sketch, neighbors per record, the last 512 ops",
       "surface": "describeUniverse, the Graverse",
       "answer": "d, b",
-      "risk": "S",
+      "risk": "S, D",
       "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › the hub's facts",
       "source": "design",
       "status": "open"
@@ -998,7 +998,7 @@
       "reads": "search, then up to 500 hits' neighbors",
       "surface": "find everywhere",
       "answer": "b, a",
-      "risk": "S",
+      "risk": "S, D",
       "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › the hub's find",
       "source": "design",
       "status": "open"
@@ -1071,9 +1071,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        65
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1087,9 +1084,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        225
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1104,10 +1098,6 @@
         "log.all()": 1,
         ".snapshot()": 1
       },
-      "lines": [
-        122,
-        153
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1121,9 +1111,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        387
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1137,9 +1124,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        78
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1154,10 +1138,6 @@
         "allNodes(": 1,
         "log.all()": 1
       },
-      "lines": [
-        78,
-        82
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1171,9 +1151,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        387
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1187,9 +1164,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        389
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1203,9 +1177,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        671
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1219,9 +1190,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        94
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1235,9 +1203,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        976
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1251,9 +1216,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        436
-      ],
       "design": "core.catalog",
       "oracle": null,
       "source": "census",
@@ -1267,9 +1229,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        367
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1283,9 +1242,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        1095
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1299,13 +1255,6 @@
       "reads": {
         "nodesOfKind(": 5
       },
-      "lines": [
-        974,
-        1070,
-        1094,
-        1109,
-        1115
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1319,9 +1268,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        71
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1335,9 +1281,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        75
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1351,9 +1294,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        109
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1367,9 +1307,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        248
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1383,9 +1320,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        56
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1399,9 +1333,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        66
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1415,9 +1346,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        96
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1431,9 +1359,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        180
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1447,9 +1372,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        55
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1464,10 +1386,6 @@
         "allNodes(": 1,
         "log.all()": 1
       },
-      "lines": [
-        66,
-        81
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1481,9 +1399,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        112
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1497,9 +1412,19 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        203
-      ],
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/document/computed-values.ts#stillReads",
+      "file": "packages/core/src/document/computed-values.ts",
+      "function": "stillReads",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1513,10 +1438,6 @@
       "reads": {
         "nodesOfKind(": 2
       },
-      "lines": [
-        177,
-        182
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1530,9 +1451,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        136
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1546,9 +1464,6 @@
       "reads": {
         "allEdges(": 1
       },
-      "lines": [
-        49
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1562,9 +1477,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        44
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1578,9 +1490,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        302
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1594,15 +1503,8 @@
       "reads": {
         "nodesOfKind(": 5
       },
-      "lines": [
-        309,
-        357,
-        377,
-        390,
-        400
-      ],
       "design": "core.describe-place",
-      "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › describePlace and describeApp",
+      "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › describePlace",
       "source": "census",
       "status": "open"
     },
@@ -1614,9 +1516,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        559
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1630,9 +1529,6 @@
       "reads": {
         "allEdges(": 1
       },
-      "lines": [
-        457
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1646,9 +1542,19 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        456
-      ],
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/document/graview-template.ts#edgesOfKind",
+      "file": "packages/core/src/document/graview-template.ts",
+      "function": "edgesOfKind",
+      "package": "core",
+      "reads": {
+        "edgesOfKind(": 1
+      },
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1662,9 +1568,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        458
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1678,9 +1581,6 @@
       "reads": {
         "allEdges(": 1
       },
-      "lines": [
-        77
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1694,9 +1594,19 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        76
-      ],
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/document/template.ts#edgesOfKind",
+      "file": "packages/core/src/document/template.ts",
+      "function": "edgesOfKind",
+      "package": "core",
+      "reads": {
+        "edgesOfKind(": 1
+      },
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1710,9 +1620,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        78
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1726,9 +1633,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        176
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1742,10 +1646,6 @@
       "reads": {
         "nodesOfKind(": 2
       },
-      "lines": [
-        184,
-        196
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1759,9 +1659,6 @@
       "reads": {
         "allEdges(": 1
       },
-      "lines": [
-        291
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1775,9 +1672,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        260
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1791,10 +1685,6 @@
       "reads": {
         ".snapshot()": 2
       },
-      "lines": [
-        420,
-        451
-      ],
       "design": "core.apply-primitives",
       "oracle": null,
       "source": "census",
@@ -1808,10 +1698,6 @@
       "reads": {
         "nodesOfKind(": 2
       },
-      "lines": [
-        268,
-        269
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1823,11 +1709,9 @@
       "function": "Graph.edgesOfKind",
       "package": "core",
       "reads": {
+        "edgesOfKind(": 1,
         "allEdges(": 1
       },
-      "lines": [
-        306
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1841,9 +1725,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        207
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1857,10 +1738,6 @@
       "reads": {
         ".snapshot()": 2
       },
-      "lines": [
-        236,
-        244
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1874,9 +1751,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        295
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1890,9 +1764,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        458
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1906,9 +1777,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        19
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1922,10 +1790,6 @@
       "reads": {
         "allEdges(": 2
       },
-      "lines": [
-        54,
-        55
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1939,10 +1803,19 @@
       "reads": {
         "allNodes(": 2
       },
-      "lines": [
-        50,
-        51
-      ],
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/graph/tracked.ts#TrackedReader.edgesOfKind",
+      "file": "packages/core/src/graph/tracked.ts",
+      "function": "TrackedReader.edgesOfKind",
+      "package": "core",
+      "reads": {
+        "edgesOfKind(": 2
+      },
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1956,10 +1829,6 @@
       "reads": {
         "nodesOfKind(": 2
       },
-      "lines": [
-        58,
-        59
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1973,9 +1842,6 @@
       "reads": {
         "allEdges(": 1
       },
-      "lines": [
-        46
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -1989,9 +1855,19 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        45
-      ],
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/graph/types.ts#GraphReader.edgesOfKind",
+      "file": "packages/core/src/graph/types.ts",
+      "function": "GraphReader.edgesOfKind",
+      "package": "core",
+      "reads": {
+        "edgesOfKind(": 1
+      },
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2005,9 +1881,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        47
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2021,9 +1894,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        205
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2037,9 +1907,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        397
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2053,9 +1920,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        246
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2069,9 +1933,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        302
-      ],
       "design": "core.history",
       "oracle": null,
       "source": "census",
@@ -2085,9 +1946,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        344
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2101,9 +1959,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        212
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2117,9 +1972,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        98
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2133,9 +1985,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        143
-      ],
       "design": "core.host-ids-linked",
       "oracle": null,
       "source": "census",
@@ -2149,10 +1998,6 @@
       "reads": {
         "nodesOfKind(": 2
       },
-      "lines": [
-        124,
-        137
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2166,9 +2011,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        187
-      ],
       "design": "core.csv-import",
       "oracle": null,
       "source": "census",
@@ -2182,9 +2024,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        810
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2198,9 +2037,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        131
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2214,9 +2050,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        125
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2230,10 +2063,6 @@
       "reads": {
         ".snapshot()": 2
       },
-      "lines": [
-        112,
-        119
-      ],
       "design": "core.integrity-verify",
       "oracle": null,
       "source": "census",
@@ -2247,9 +2076,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        143
-      ],
       "design": "core.violations",
       "oracle": null,
       "source": "census",
@@ -2263,9 +2089,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        127
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2279,9 +2102,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        116
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2295,9 +2115,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        71
-      ],
       "design": "core.label-index",
       "oracle": null,
       "source": "census",
@@ -2312,11 +2129,6 @@
         "log.all()": 1,
         ".snapshot()": 2
       },
-      "lines": [
-        41,
-        58,
-        58
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2330,9 +2142,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        19
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2346,9 +2155,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        131
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2362,9 +2168,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        250
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2378,9 +2181,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        172
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2394,9 +2194,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        395
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2410,9 +2207,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        322
-      ],
       "design": "core.records-linking",
       "oracle": null,
       "source": "census",
@@ -2426,9 +2220,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        126
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2442,9 +2233,19 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        60
-      ],
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/mutations/keep-link.ts#apply",
+      "file": "packages/core/src/mutations/keep-link.ts",
+      "function": "apply",
+      "package": "core",
+      "reads": {
+        "edgesOfKind(": 1
+      },
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2458,9 +2259,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        90
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2474,9 +2272,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        329
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2490,9 +2285,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        97
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2506,9 +2298,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        305
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2522,9 +2311,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        419
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2538,13 +2324,6 @@
       "reads": {
         "log.all()": 5
       },
-      "lines": [
-        75,
-        87,
-        214,
-        220,
-        252
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2558,9 +2337,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        268
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2574,9 +2350,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        128
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2590,10 +2363,6 @@
       "reads": {
         ".snapshot()": 2
       },
-      "lines": [
-        450,
-        452
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2607,9 +2376,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        179
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2623,9 +2389,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        305
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2639,9 +2402,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        224
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2655,9 +2415,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        162
-      ],
       "design": "core.past",
       "oracle": null,
       "source": "census",
@@ -2672,11 +2429,6 @@
         "log.all()": 1,
         ".snapshot()": 2
       },
-      "lines": [
-        467,
-        473,
-        482
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2690,9 +2442,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        117
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2706,10 +2455,6 @@
       "reads": {
         "nodesOfKind(": 2
       },
-      "lines": [
-        148,
-        162
-      ],
       "design": "core.next-flip",
       "oracle": null,
       "source": "census",
@@ -2723,9 +2468,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        558
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2739,9 +2481,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        381
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2755,9 +2494,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        271
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2771,9 +2507,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        287
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2787,9 +2520,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        210
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2803,9 +2533,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        96
-      ],
       "design": "core.publishing",
       "oracle": null,
       "source": "census",
@@ -2819,9 +2546,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        72
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2836,11 +2560,6 @@
         ".snapshot()": 2,
         "log.all()": 1
       },
-      "lines": [
-        217,
-        222,
-        223
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2854,10 +2573,6 @@
       "reads": {
         "nodesOfKind(": 2
       },
-      "lines": [
-        55,
-        67
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2871,9 +2586,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        53
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2887,9 +2599,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        22
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2903,10 +2612,6 @@
       "reads": {
         "nodesOfKind(": 2
       },
-      "lines": [
-        21,
-        34
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2920,9 +2625,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        523
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2936,9 +2638,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        549
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2952,9 +2651,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        230
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2968,9 +2664,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        65
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2984,9 +2677,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        271
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -2998,12 +2688,8 @@
       "function": "get",
       "package": "core",
       "reads": {
-        "nodesOfKind(": 2
+        "nodesOfKind(": 3
       },
-      "lines": [
-        157,
-        157
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3017,14 +2703,6 @@
       "reads": {
         "nodesOfKind(": 6
       },
-      "lines": [
-        151,
-        270,
-        275,
-        389,
-        477,
-        523
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3038,9 +2716,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        525
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3054,9 +2729,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        15
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3070,9 +2742,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        54
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3086,9 +2755,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        61
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3102,9 +2768,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        33
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3118,9 +2781,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        47
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3135,10 +2795,6 @@
         "log.all()": 1,
         "nodesOfKind(": 1
       },
-      "lines": [
-        780,
-        859
-      ],
       "design": "core.search",
       "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › search",
       "source": "census",
@@ -3150,18 +2806,12 @@
       "function": "get",
       "package": "core",
       "reads": {
-        "nodesOfKind(": 2,
-        ".snapshot()": 1,
-        "allNodes(": 1,
-        "allEdges(": 1
+        "allNodes(": 2,
+        "nodesOfKind(": 3,
+        "allEdges(": 2,
+        "edgesOfKind(": 1,
+        ".snapshot()": 1
       },
-      "lines": [
-        1116,
-        1116,
-        1131,
-        1137,
-        1137
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3175,9 +2825,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        321
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3191,10 +2838,6 @@
       "reads": {
         "log.all()": 2
       },
-      "lines": [
-        559,
-        560
-      ],
       "design": "core.log-seen-by",
       "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › logSeenBy",
       "source": "census",
@@ -3208,9 +2851,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        878
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3224,10 +2864,6 @@
       "reads": {
         "nodesOfKind(": 2
       },
-      "lines": [
-        79,
-        743
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3241,9 +2877,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        80
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3257,9 +2890,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        314
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3273,9 +2903,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        44
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3289,9 +2916,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        3843
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3305,9 +2929,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        2696
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3321,10 +2942,6 @@
       "reads": {
         "log.all()": 2
       },
-      "lines": [
-        1058,
-        1072
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3339,12 +2956,6 @@
         "log.all()": 2,
         ".snapshot()": 2
       },
-      "lines": [
-        4054,
-        4055,
-        4128,
-        4129
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3359,11 +2970,6 @@
         "log.all()": 1,
         ".snapshot()": 2
       },
-      "lines": [
-        3268,
-        3296,
-        3312
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3377,10 +2983,6 @@
       "reads": {
         ".snapshot()": 2
       },
-      "lines": [
-        2949,
-        3137
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3394,10 +2996,6 @@
       "reads": {
         ".snapshot()": 2
       },
-      "lines": [
-        3331,
-        3366
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3411,9 +3009,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        3577
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3427,9 +3022,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        4275
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3443,9 +3035,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        1113
-      ],
       "design": "core.count-past",
       "oracle": null,
       "source": "census",
@@ -3459,9 +3048,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        4334
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3475,9 +3061,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        3387
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3491,9 +3074,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        2092
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3507,9 +3087,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        1180
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3523,9 +3100,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        2697
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3539,9 +3113,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        3746
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3555,9 +3126,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        2781
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3571,9 +3139,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        2883
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3587,9 +3152,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        3413
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3604,13 +3166,6 @@
         "log.all()": 3,
         ".snapshot()": 2
       },
-      "lines": [
-        3944,
-        3959,
-        3974,
-        3977,
-        4020
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3625,11 +3180,6 @@
         "log.all()": 1,
         ".snapshot()": 2
       },
-      "lines": [
-        3200,
-        3204,
-        3242
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3643,9 +3193,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        3849
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3660,10 +3207,6 @@
         ".snapshot()": 1,
         "log.all()": 1
       },
-      "lines": [
-        2832,
-        2833
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3677,9 +3220,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        4154
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3693,9 +3233,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        4166
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3709,9 +3246,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        3569
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3726,12 +3260,6 @@
         "log.all()": 2,
         ".snapshot()": 2
       },
-      "lines": [
-        3464,
-        3499,
-        3504,
-        3530
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3745,9 +3273,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        4249
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3761,9 +3286,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        2627
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3777,9 +3299,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        200
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3793,9 +3312,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        270
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3809,9 +3325,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        13
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3825,9 +3338,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        930
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3841,9 +3351,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        896
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3857,9 +3364,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        903
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3873,9 +3377,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        1400
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3889,9 +3390,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        640
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3905,9 +3403,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        618
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3921,9 +3416,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        700
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3937,9 +3429,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        61
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3953,9 +3442,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        90
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3969,9 +3455,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        1412
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -3985,9 +3468,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        480
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4001,9 +3481,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        1321
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4017,10 +3494,6 @@
       "reads": {
         "log.all()": 2
       },
-      "lines": [
-        540,
-        550
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4034,9 +3507,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        800
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4050,9 +3520,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        904
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4066,9 +3533,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        786
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4082,9 +3546,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        810
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4098,9 +3559,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        850
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4114,9 +3572,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        754
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4130,10 +3585,6 @@
       "reads": {
         "allNodes(": 2
       },
-      "lines": [
-        67,
-        155
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4148,11 +3599,6 @@
         "log.all()": 2,
         "allNodes(": 1
       },
-      "lines": [
-        56,
-        67,
-        72
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4166,9 +3612,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        49
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4182,9 +3625,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        155
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4198,9 +3638,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        73
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4214,9 +3651,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        106
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4230,9 +3664,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        60
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4246,9 +3677,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        122
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4262,9 +3690,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        124
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4278,9 +3703,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        150
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4294,9 +3716,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        59
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4310,9 +3729,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        63
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4326,9 +3742,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        188
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4342,9 +3755,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        28
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4358,9 +3768,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        49
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4374,9 +3781,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        634
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4390,9 +3794,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        66
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4406,9 +3807,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        89
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4422,9 +3820,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        147
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4438,9 +3833,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        100
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4454,9 +3846,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        331
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4470,9 +3859,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        910
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4486,9 +3872,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        872
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4502,9 +3885,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        76
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4518,9 +3898,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        78
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4535,10 +3912,6 @@
         "nodesOfKind(": 1,
         "log.all()": 1
       },
-      "lines": [
-        135,
-        156
-      ],
       "design": "hub.facts",
       "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › the hub's facts",
       "source": "census",
@@ -4552,9 +3925,19 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        229
-      ],
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/hub/src/runtime/in-app.ts#actFor",
+      "file": "packages/hub/src/runtime/in-app.ts",
+      "function": "actFor",
+      "package": "hub",
+      "reads": {
+        "log.all()": 1
+      },
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4568,9 +3951,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        326
-      ],
       "design": "hub.cloud",
       "oracle": null,
       "source": "census",
@@ -4584,9 +3964,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        225
-      ],
       "design": "hub.route",
       "oracle": null,
       "source": "census",
@@ -4600,10 +3977,6 @@
       "reads": {
         "allNodes(": 2
       },
-      "lines": [
-        161,
-        717
-      ],
       "design": "layout.layout",
       "oracle": null,
       "source": "census",
@@ -4617,9 +3990,6 @@
       "reads": {
         "allEdges(": 1
       },
-      "lines": [
-        166
-      ],
       "design": "layout.connectors",
       "oracle": null,
       "source": "census",
@@ -4634,10 +4004,6 @@
         "allEdges(": 1,
         "allNodes(": 1
       },
-      "lines": [
-        46,
-        106
-      ],
       "design": "layout.related-nodes",
       "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › relatedNodes",
       "source": "census",
@@ -4651,10 +4017,6 @@
       "reads": {
         "nodesOfKind(": 2
       },
-      "lines": [
-        32,
-        32
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4668,9 +4030,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        34
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4684,9 +4043,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        305
-      ],
       "design": "pages.device",
       "oracle": null,
       "source": "census",
@@ -4700,9 +4056,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        288
-      ],
       "design": "pages.device",
       "oracle": null,
       "source": "census",
@@ -4716,9 +4069,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        237
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4733,10 +4083,6 @@
         "nodesOfKind(": 1,
         "allEdges(": 1
       },
-      "lines": [
-        313,
-        316
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4750,9 +4096,6 @@
       "reads": {
         "allEdges(": 1
       },
-      "lines": [
-        128
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4767,10 +4110,6 @@
         "allNodes(": 1,
         "nodesOfKind(": 1
       },
-      "lines": [
-        442,
-        443
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4784,9 +4123,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        353
-      ],
       "design": "pages.found",
       "oracle": null,
       "source": "census",
@@ -4800,9 +4136,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        190
-      ],
       "design": "pages.found",
       "oracle": null,
       "source": "census",
@@ -4816,9 +4149,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        305
-      ],
       "design": "pages.found",
       "oracle": null,
       "source": "census",
@@ -4832,9 +4162,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        152
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4849,11 +4176,6 @@
         "log.all()": 1,
         "nodesOfKind(": 2
       },
-      "lines": [
-        123,
-        129,
-        185
-      ],
       "design": "pages.home",
       "oracle": null,
       "source": "census",
@@ -4867,11 +4189,8 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        171
-      ],
       "design": "pages.list",
-      "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › a list's arrange",
+      "oracle": null,
       "source": "census",
       "status": "open"
     },
@@ -4883,11 +4202,8 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        226
-      ],
       "design": "pages.list",
-      "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › a list's arrange",
+      "oracle": null,
       "source": "census",
       "status": "open"
     },
@@ -4899,9 +4215,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        92
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4915,9 +4228,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        536
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4931,10 +4241,6 @@
       "reads": {
         "log.all()": 2
       },
-      "lines": [
-        97,
-        103
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4948,9 +4254,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        67
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4964,9 +4267,6 @@
       "reads": {
         "allEdges(": 1
       },
-      "lines": [
-        116
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -4980,9 +4280,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        425
-      ],
       "design": "pages.static",
       "oracle": null,
       "source": "census",
@@ -4996,9 +4293,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        300
-      ],
       "design": "pages.static",
       "oracle": null,
       "source": "census",
@@ -5012,9 +4306,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        494
-      ],
       "design": "pages.static",
       "oracle": null,
       "source": "census",
@@ -5028,9 +4319,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        175
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5044,9 +4332,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        105
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5060,9 +4345,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        58
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5076,9 +4358,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        38
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5092,9 +4371,6 @@
       "reads": {
         "allEdges(": 1
       },
-      "lines": [
-        198
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5108,9 +4384,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        114
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5124,9 +4397,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        94
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5140,9 +4410,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        80
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5156,9 +4423,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        520
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5172,9 +4436,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        96
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5188,9 +4449,6 @@
       "reads": {
         "allEdges(": 1
       },
-      "lines": [
-        251
-      ],
       "design": "primitives.board",
       "oracle": null,
       "source": "census",
@@ -5204,9 +4462,6 @@
       "reads": {
         "allEdges(": 1
       },
-      "lines": [
-        1066
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5220,9 +4475,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        105
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5236,9 +4488,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        136
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5252,9 +4501,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        185
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5268,10 +4514,6 @@
       "reads": {
         "allEdges(": 2
       },
-      "lines": [
-        556,
-        571
-      ],
       "design": "primitives.coverage",
       "oracle": null,
       "source": "census",
@@ -5285,9 +4527,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        21
-      ],
       "design": "primitives.horizon",
       "oracle": null,
       "source": "census",
@@ -5301,10 +4540,6 @@
       "reads": {
         "nodesOfKind(": 2
       },
-      "lines": [
-        88,
-        99
-      ],
       "design": "primitives.geo-map",
       "oracle": null,
       "source": "census",
@@ -5319,10 +4554,6 @@
         "allEdges(": 1,
         "allNodes(": 1
       },
-      "lines": [
-        152,
-        164
-      ],
       "design": "primitives.plan",
       "oracle": null,
       "source": "census",
@@ -5336,9 +4567,6 @@
       "reads": {
         "allEdges(": 1
       },
-      "lines": [
-        25
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5352,9 +4580,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        280
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5369,10 +4594,6 @@
         "nodesOfKind(": 1,
         "allEdges(": 1
       },
-      "lines": [
-        627,
-        643
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5386,9 +4607,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        403
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5402,9 +4620,6 @@
       "reads": {
         "allEdges(": 1
       },
-      "lines": [
-        527
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5418,9 +4633,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        68
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5434,9 +4646,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        55
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5450,9 +4659,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        108
-      ],
       "design": "primitives.page-better",
       "oracle": null,
       "source": "census",
@@ -5466,9 +4672,6 @@
       "reads": {
         "allEdges(": 1
       },
-      "lines": [
-        815
-      ],
       "design": "primitives.page-better",
       "oracle": null,
       "source": "census",
@@ -5482,10 +4685,6 @@
       "reads": {
         "nodesOfKind(": 2
       },
-      "lines": [
-        206,
-        206
-      ],
       "design": "primitives.page-better",
       "oracle": null,
       "source": "census",
@@ -5499,9 +4698,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        167
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5516,11 +4712,6 @@
         "allNodes(": 2,
         ".snapshot()": 1
       },
-      "lines": [
-        107,
-        113,
-        145
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5534,9 +4725,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        106
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5550,9 +4738,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        120
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5566,9 +4751,6 @@
       "reads": {
         "allEdges(": 1
       },
-      "lines": [
-        89
-      ],
       "design": "primitives.quick-relations",
       "oracle": null,
       "source": "census",
@@ -5582,9 +4764,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        41
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5598,9 +4777,6 @@
       "reads": {
         "allEdges(": 1
       },
-      "lines": [
-        58
-      ],
       "design": "primitives.relation-key",
       "oracle": null,
       "source": "census",
@@ -5614,9 +4790,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        209
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5630,9 +4803,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        188
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5646,9 +4816,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        86
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5662,9 +4829,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        53
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5678,9 +4842,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        100
-      ],
       "design": "primitives.timeline",
       "oracle": null,
       "source": "census",
@@ -5694,9 +4855,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        339
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5710,9 +4868,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        1782
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5726,9 +4881,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        1625
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5742,9 +4894,6 @@
       "reads": {
         "allEdges(": 1
       },
-      "lines": [
-        1207
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5758,9 +4907,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        1723
-      ],
       "design": "react.use-graph",
       "oracle": null,
       "source": "census",
@@ -5774,9 +4920,6 @@
       "reads": {
         "allEdges(": 1
       },
-      "lines": [
-        73
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5790,9 +4933,6 @@
       "reads": {
         "allEdges(": 1
       },
-      "lines": [
-        77
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5806,9 +4946,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        93
-      ],
       "design": "react.plots",
       "oracle": null,
       "source": "census",
@@ -5822,9 +4959,6 @@
       "reads": {
         "allEdges(": 1
       },
-      "lines": [
-        48
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5838,9 +4972,6 @@
       "reads": {
         "allEdges(": 1
       },
-      "lines": [
-        127
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5854,9 +4985,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        59
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5870,9 +4998,6 @@
       "reads": {
         "allEdges(": 1
       },
-      "lines": [
-        39
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5886,9 +5011,6 @@
       "reads": {
         "allEdges(": 1
       },
-      "lines": [
-        55
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5902,11 +5024,6 @@
       "reads": {
         "allEdges(": 3
       },
-      "lines": [
-        521,
-        761,
-        807
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5920,9 +5037,6 @@
       "reads": {
         "allEdges(": 1
       },
-      "lines": [
-        452
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5936,9 +5050,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        66
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5952,9 +5063,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        81
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5968,9 +5076,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        862
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -5985,10 +5090,6 @@
         "allNodes(": 1,
         "log.all()": 1
       },
-      "lines": [
-        535,
-        535
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6002,9 +5103,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        635
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6018,9 +5116,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        118
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6034,9 +5129,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        112
-      ],
       "design": "ship.export",
       "oracle": null,
       "source": "census",
@@ -6051,11 +5143,6 @@
         "allNodes(": 1,
         "allEdges(": 2
       },
-      "lines": [
-        41,
-        43,
-        50
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6069,9 +5156,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        474
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6085,9 +5169,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        340
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6101,9 +5182,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        178
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6117,9 +5195,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        420
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6133,9 +5208,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        1706
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6149,9 +5221,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        1711
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6165,9 +5234,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        1372
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6181,12 +5247,6 @@
       "reads": {
         ".snapshot()": 4
       },
-      "lines": [
-        1883,
-        1885,
-        1900,
-        1900
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6200,9 +5260,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        1263
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6216,9 +5273,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        1520
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6232,10 +5286,6 @@
       "reads": {
         ".snapshot()": 2
       },
-      "lines": [
-        2368,
-        2391
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6249,9 +5299,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        1116
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6265,10 +5312,6 @@
       "reads": {
         ".snapshot()": 2
       },
-      "lines": [
-        1806,
-        1820
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6282,10 +5325,6 @@
       "reads": {
         "log.all()": 2
       },
-      "lines": [
-        1340,
-        1343
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6299,11 +5338,6 @@
       "reads": {
         "log.all()": 3
       },
-      "lines": [
-        1756,
-        1769,
-        1778
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6317,9 +5351,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        2629
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6333,9 +5364,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        654
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6349,9 +5377,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        614
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6365,11 +5390,6 @@
       "reads": {
         ".snapshot()": 3
       },
-      "lines": [
-        410,
-        442,
-        474
-      ],
       "design": "ship.save",
       "oracle": null,
       "source": "census",
@@ -6383,9 +5403,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        577
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6399,9 +5416,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        87
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6415,9 +5429,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        134
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6431,9 +5442,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        175
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6448,12 +5456,6 @@
         "log.all()": 1,
         ".snapshot()": 3
       },
-      "lines": [
-        2120,
-        2121,
-        2123,
-        2131
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6467,10 +5469,6 @@
       "reads": {
         "log.all()": 2
       },
-      "lines": [
-        1880,
-        2238
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6484,9 +5482,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        1512
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6501,10 +5496,6 @@
         ".snapshot()": 1,
         "log.all()": 1
       },
-      "lines": [
-        2070,
-        2076
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6518,9 +5509,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        224
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6534,9 +5522,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        457
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6550,9 +5535,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        125
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6566,9 +5548,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        19
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6583,11 +5562,6 @@
         "nodesOfKind(": 2,
         "allEdges(": 1
       },
-      "lines": [
-        513,
-        534,
-        625
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6601,9 +5575,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        588
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6617,9 +5588,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        586
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6633,9 +5601,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        647
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6649,9 +5614,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        1181
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6666,11 +5628,6 @@
         "allEdges(": 1,
         "allNodes(": 2
       },
-      "lines": [
-        815,
-        817,
-        822
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6684,9 +5641,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        146
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6700,9 +5654,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        137
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6716,9 +5667,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        228
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6732,9 +5680,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        277
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6749,10 +5694,6 @@
         "allNodes(": 1,
         "allEdges(": 1
       },
-      "lines": [
-        169,
-        169
-      ],
       "design": "tools.agent-reads",
       "oracle": null,
       "source": "census",
@@ -6766,9 +5707,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        273
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6783,13 +5721,6 @@
         "log.all()": 4,
         ".snapshot()": 1
       },
-      "lines": [
-        463,
-        483,
-        495,
-        502,
-        508
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6804,11 +5735,6 @@
         ".snapshot()": 1,
         "log.all()": 2
       },
-      "lines": [
-        386,
-        393,
-        417
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6822,9 +5748,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        532
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6840,11 +5763,6 @@
         "allEdges(": 1,
         "nodesOfKind(": 1
       },
-      "lines": [
-        275,
-        636,
-        733
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6858,9 +5776,6 @@
       "reads": {
         "allEdges(": 1
       },
-      "lines": [
-        486
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6874,9 +5789,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        178
-      ],
       "design": "tools.derive-edit-plan",
       "oracle": null,
       "source": "census",
@@ -6891,10 +5803,6 @@
         "allNodes(": 1,
         "nodesOfKind(": 1
       },
-      "lines": [
-        143,
-        145
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6908,9 +5816,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        293
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6924,11 +5829,6 @@
       "reads": {
         "nodesOfKind(": 3
       },
-      "lines": [
-        416,
-        422,
-        425
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6942,9 +5842,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        618
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6958,9 +5855,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        293
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6974,9 +5868,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        726
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -6990,9 +5881,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        397
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7006,9 +5894,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        198
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7022,9 +5907,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        381
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7038,9 +5920,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        410
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7054,9 +5933,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        749
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7070,9 +5946,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        237
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7086,9 +5959,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        397
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7102,10 +5972,6 @@
       "reads": {
         "nodesOfKind(": 2
       },
-      "lines": [
-        245,
-        342
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7119,9 +5985,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        121
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7136,10 +5999,6 @@
         "allNodes(": 1,
         "nodesOfKind(": 1
       },
-      "lines": [
-        532,
-        534
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7154,10 +6013,6 @@
         "log.all()": 1,
         "allNodes(": 1
       },
-      "lines": [
-        74,
-        75
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7171,9 +6026,6 @@
       "reads": {
         ".snapshot()": 1
       },
-      "lines": [
-        84
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7188,10 +6040,6 @@
         "allEdges(": 1,
         "nodesOfKind(": 1
       },
-      "lines": [
-        50,
-        64
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7206,10 +6054,6 @@
         "allNodes(": 1,
         "nodesOfKind(": 1
       },
-      "lines": [
-        66,
-        68
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7223,9 +6067,6 @@
       "reads": {
         "allEdges(": 1
       },
-      "lines": [
-        266
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7240,16 +6081,6 @@
         "allNodes(": 4,
         "nodesOfKind(": 4
       },
-      "lines": [
-        161,
-        163,
-        316,
-        318,
-        472,
-        474,
-        497,
-        499
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7263,9 +6094,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        159
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7279,9 +6107,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        212
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7295,9 +6120,6 @@
       "reads": {
         "allNodes(": 1
       },
-      "lines": [
-        165
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7312,10 +6134,6 @@
         "nodesOfKind(": 1,
         "allEdges(": 1
       },
-      "lines": [
-        131,
-        148
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7329,11 +6147,6 @@
       "reads": {
         "nodesOfKind(": 3
       },
-      "lines": [
-        208,
-        208,
-        211
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7347,9 +6160,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        184
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7363,10 +6173,6 @@
       "reads": {
         "nodesOfKind(": 2
       },
-      "lines": [
-        99,
-        106
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7380,9 +6186,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        44
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7396,9 +6199,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        159
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7412,11 +6212,6 @@
       "reads": {
         "nodesOfKind(": 3
       },
-      "lines": [
-        336,
-        339,
-        360
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7430,9 +6225,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        140
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7446,9 +6238,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        153
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7462,12 +6251,6 @@
       "reads": {
         "nodesOfKind(": 4
       },
-      "lines": [
-        187,
-        269,
-        275,
-        387
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7481,9 +6264,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        41
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7497,9 +6277,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        160
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7513,9 +6290,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        32
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7529,9 +6303,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        90
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7545,9 +6316,6 @@
       "reads": {
         "nodesOfKind(": 1
       },
-      "lines": [
-        118
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7561,9 +6329,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        36
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7577,9 +6342,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        24
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7593,9 +6355,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        69
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7609,9 +6368,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        71
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7625,9 +6381,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        32
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7641,9 +6394,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        59
-      ],
       "design": null,
       "oracle": null,
       "source": "census",
@@ -7657,9 +6407,6 @@
       "reads": {
         "log.all()": 1
       },
-      "lines": [
-        176
-      ],
       "design": "tools.workflow-runs",
       "oracle": null,
       "source": "census",

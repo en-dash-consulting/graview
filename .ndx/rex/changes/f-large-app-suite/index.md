@@ -40,10 +40,15 @@ the seat's reads.
 | Heap once open | 205 MB | 1,791 MB |
 | Most heap held / resident | 334 MB | 3,485 MB / 9.5 GB |
 
+With a long log held (100,000 records, 1,000,000 ops, 900,000 of them
+after the horizon, as a host that never compacts keeps it): open 4,464 ms,
+a seat's `logSeenBy` 7,970 ms, a find 2,020 ms (against 297 with a short
+tail: search weighs every op it holds), 3 GB resident.
+
 Against D6's 0.4.0 targets at 1,000,000 records, every one is missed today
 and recorded `known` in docs/large-apps.json: an act 439 ms against 20, a
 find 5,467 against 100, a list 176 against 100, a checkpoint step 209,032
-against 50, the heap 1,791 MB against 64.
+against 50, the working set (the most heap held) 3,485 MB against 64.
 
 What the numbers say: a fold and a checkpoint cost about 0.17 ms per op per
 thousand records (each op copies the graph as its rollback), which #1042 is
@@ -62,3 +67,23 @@ write, walks the kind (3.3 s at 1M); open is linear and fine at 100k.
   ran past the store's clock and `store.checkpoint({ keepOps })` returned no
   checkpoint: the 90-day `keepDays` held it back. Not a fault, but a host whose
   ops carry future times would never compact.
+- The census, read from the syntax, counts 558 whole-app reads (core 281,
+  ship 52, tools 89, primitives 49, pages 30, react 17, studio 16, guest 13,
+  hub 6, layout 5). It cannot count a method read into a variable as a plain
+  property, a key built at run time, a wrapper's callers, or the log's other
+  doors to every op (`batches()`, `opsFrom(0)`, `opsInBatch`, `get(id)`):
+  44 of the design's 87 rows match no census row, some for that reason and some because they read through a wrapper. The 0.4
+  seams (`scanKind`, `countKind`, `edgesOf`, `logPage`, each with a reason)
+  are what makes those countable.
+
+## Follow-ups
+
+- Measure again once #1042 lands: fold, checkpoint and compaction should
+  fall far below their budgets (twice main's numbers before it), and the
+  budgets come down to twice the new numbers, or a regression back to
+  today's cost would pass.
+- Take `continue-on-error` off the nightly job once it has run green on
+  a runner (its first numbers there, and whether 1,000,000 records fit a
+  16 GB runner, are not known yet).
+- Decide, in the 0.4 rows for search and facts, whether an answer may move
+  when a checkpoint moves the horizon (pinned by the oracle's known test).
