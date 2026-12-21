@@ -89,6 +89,13 @@ describe("a line between two apps", () => {
     expect(connectionsOf(universe([WEDDING, dark]))).toEqual([]);
   });
 
+  it("says records look the same only of a kind the seat sees in both apps, whatever its letters' case", () => {
+    const hidden = app("@labs/fair-deal", "Fair Deal", [{ kind: "note" }]);
+    expect(connectionsOf(universe([OURS, hidden], [same]))).toEqual([]);
+    const shouted = app("@labs/fair-deal", "Fair Deal", [{ kind: "Deal" }]);
+    expect(connectionsOf(universe([OURS, shouted], [same]))[0]?.reasons.map((one) => one.about)).toEqual(["same-records"]);
+  });
+
   it("names apps as the page shows them, by folder when a person chose that", () => {
     const names = new Map([[OURS.app.address, "ofd-checkout"]]);
     const [line] = connectionsOf(universe([OURS, THEIRS], [same]), names);

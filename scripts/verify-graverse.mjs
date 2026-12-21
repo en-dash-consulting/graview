@@ -655,7 +655,9 @@ try {
               }
             }
             await page.mouse.move(2, viewport.height - 2);
-            claim("aHoverNamesTheAppWithItsCountAndAtMostTwoOthersByName", where, { hovers, ok: hovers.length > 0 && hovers.every((one) => one.ok) });
+            // Every app pointed at from everything, where each stands clear: a hover the claim could not make does not pass it.
+            const fromEverything = new Set(hovers.filter((one) => one.view === "everything").map((one) => one.address));
+            claim("aHoverNamesTheAppWithItsCountAndAtMostTwoOthersByName", where, { hovers, ok: fromEverything.size === ADDRESSES.length && hovers.every((one) => one.ok) });
 
             // Every line drawn has a reason, and only the one with a reason is drawn.
             const lines = await page.evaluate(() => window.__graverse.lines());
@@ -733,11 +735,13 @@ try {
           await page.goto(entry, { waitUntil: "load" });
           await page.waitForFunction(() => document.querySelector(".gv")?.dataset.described === "whole", null, { timeout: 30_000 });
           const keptBefore = await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("graverse:universe")));
-          // The hub, slow: every describe answer held two seconds.
+          // The hub, slow (every describe answer held two seconds), and the kitchen gone from it since the last visit.
           let answeredAt = null;
           await page.route("**/universe/describe", async (route) => {
             await new Promise((done) => setTimeout(done, 2000));
-            await route.continue();
+            const answered = await route.fetch();
+            const whole = await answered.json();
+            await route.fulfill({ response: answered, json: { ...whole, apps: whole.apps.filter((one) => one.app.address !== "@home/kitchen") } });
             answeredAt ??= Date.now();
           });
           const began = Date.now();
@@ -751,7 +755,14 @@ try {
           );
           const beforeTheHub = answeredAt === null;
           await page.waitForFunction(() => document.querySelector(".gv")?.dataset.described === "whole", null, { timeout: 30_000 });
-          const after = await page.evaluate(() => ({ rows: document.querySelectorAll(".gv-listed .gv-row.app").length, relayouts: window.__graverse?.relayouts?.() ?? null }));
+          // Reconciled: the kitchen, drawn from what was kept, is taken away, from the index and from the drawing, which slid to the new layout rather than being mounted again.
+          await settle(page).catch(() => {});
+          const after = await page.evaluate(() => ({
+            rows: document.querySelectorAll(".gv-listed .gv-row.app").length,
+            kitchen: !!document.querySelector("[data-key='app:@home/kitchen']"),
+            relayouts: window.__graverse?.relayouts?.() ?? null,
+            canvases: document.querySelectorAll(".gv-stage canvas").length,
+          }));
           claim("aKeptUniverseIsDrawnFirstThenReconciled", where, {
             keptBefore,
             rowsMs,
@@ -759,8 +770,21 @@ try {
             drewSpace,
             beforeTheHub,
             after,
-            ok: keptBefore.length === 1 && first.from === "kept" && first.rows === ADDRESSES.length && rowsMs < 1500 && beforeTheHub && (drewSpace || engine !== "chromium") && after.rows === ADDRESSES.length,
+            ok:
+              keptBefore.length === 1 &&
+              first.from === "kept" &&
+              first.rows === ADDRESSES.length &&
+              rowsMs < 1500 &&
+              beforeTheHub &&
+              (drewSpace || engine !== "chromium") &&
+              after.rows === ADDRESSES.length - 1 &&
+              !after.kitchen &&
+              (!drewSpace || (after.relayouts >= 1 && after.canvases === 1)),
           });
+          // The hub as it is again, so what this browser keeps for the pages after is the whole universe.
+          await page.unroute("**/universe/describe");
+          await page.reload({ waitUntil: "load" });
+          await page.waitForFunction(() => document.querySelector(".gv")?.dataset.described === "whole", null, { timeout: 30_000 });
           await page.close();
         }
 

@@ -226,6 +226,18 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
   // One ring and one floor of radius one, scaled to each space: a space that grows is the same ground, larger.
   const UNIT_RING = circle(1);
   const UNIT_FLOOR = new CircleGeometry(1, 96);
+  /**
+   * What a thing taken away held on the GPU is given back: its materials,
+   * and each geometry of its own (a sprite's quad, the unit ring and floor
+   * and the textures are shared, and stay).
+   */
+  const SHARED = new Set<unknown>([UNIT_RING, UNIT_FLOOR]);
+  const disposeObject = (object: { traverse(each: (one: unknown) => void): void }): void =>
+    object.traverse((one) => {
+      const held = one as { isSprite?: boolean; geometry?: { dispose(): void }; material?: { dispose(): void } | { dispose(): void }[] };
+      if (held.geometry && !held.isSprite && !SHARED.has(held.geometry)) held.geometry.dispose();
+      for (const material of Array.isArray(held.material) ? held.material : held.material ? [held.material] : []) material.dispose();
+    });
   const grounds = new Map<string, { space: PlacedSpace; readonly group: Group; readonly ring: LineLoop; readonly floor: Mesh }>();
   function addGround(space: PlacedSpace): void {
     const group = new Group();
@@ -260,8 +272,22 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
     const drawn = apps.get(address);
     if (!drawn) return;
     scene.remove(drawn.core, drawn.haze);
-    if (drawn.ring) scene.remove(drawn.ring.loop);
-    if (drawn.cloud) scene.remove(drawn.cloud.group);
+    disposeObject(drawn.core);
+    disposeObject(drawn.haze);
+    if (drawn.ring) {
+      scene.remove(drawn.ring.loop);
+      disposeObject(drawn.ring.loop);
+    }
+    if (drawn.cloud) {
+      scene.remove(drawn.cloud.group);
+      disposeObject(drawn.cloud.group);
+    }
+    const ring = endRings.get(address);
+    if (ring) {
+      scene.remove(ring);
+      disposeObject(ring);
+      endRings.delete(address);
+    }
     apps.delete(address);
   }
   for (const placed of layout.apps) addApp(placed, -Infinity);
@@ -308,7 +334,10 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
   };
   /** The lines made again for the lines the page has now: one for each, none for a pair it gives no reason. */
   function makeLanes(lines: readonly Connection[]): void {
-    for (const lane of lanes.values()) scene.remove(lane.object);
+    for (const lane of lanes.values()) {
+      scene.remove(lane.object);
+      disposeObject(lane.object);
+    }
     lanes.clear();
     lanesFor = lines;
     for (const line of lines) {
@@ -1017,6 +1046,7 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
     for (const [name, ground] of [...grounds]) {
       if (next.spaces.some((one) => one.space === name)) continue;
       scene.remove(ground.group);
+      disposeObject(ground.group);
       grounds.delete(name);
     }
     for (const space of next.spaces) if (!grounds.has(space.space)) addGround(space);

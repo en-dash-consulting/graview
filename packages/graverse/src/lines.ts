@@ -41,7 +41,8 @@ const listed = (words: readonly string[]): string => (words.length <= 1 ? (words
 
 /** A kind of an app as its seen shape shows it: its plural, or nothing when the seat does not see it there. */
 function seenKind(shape: SeenShape | undefined, kind: string): { readonly kind: string; readonly plural: string } | undefined {
-  const found = shape?.kinds.find((one) => !one.supplied && one.kind === kind);
+  const wanted = kind.toLowerCase();
+  const found = shape?.kinds.find((one) => !one.supplied && one.kind.toLowerCase() === wanted);
   return found ? { kind: found.kind, plural: found.plural } : undefined;
 }
 
@@ -73,7 +74,8 @@ export function connectionsOf(description: Pick<UniverseDescription, "apps" | "o
       return ours && seenKind(b.shape, one.kind) ? [ours] : [];
     });
     const compare = shared[0] ? { query: `app:${a.app.address} app:${b.app.address} kind:${shared[0].kind}`, said: `Compare their ${shared[0].plural}` } : undefined;
-    if (overlap.records) {
+    // Records that look alike are said only of a kind the seat sees in both.
+    if (overlap.records && shared.length > 0) {
       const nearly = overlap.records === "nearly-the-same";
       add(a, b, { about: "same-records", said: `${nameOf(a)} and ${nameOf(b)} ${nearly ? "hold nearly the same records" : "may hold some of the same records"}`, short: nearly ? "nearly the same records" : "some of the same records" }, compare);
     }

@@ -24,7 +24,7 @@ const facts = (i: number) => ({ seen: ["note"], counts: { note: 10 * i }, change
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 /** A host that answers describe in pages of `PAGE` apps' facts, each `apart` ms after it was asked; `gate` holds every answer after the first until it is opened. */
-function host(apps: readonly DescribedApp[], { apart = 30 }: { apart?: number } = {}) {
+function host(apps: readonly DescribedApp[], { apart = 30, refuseLater = false }: { apart?: number; refuseLater?: boolean } = {}) {
   let open!: () => void;
   const gate = new Promise<void>((done) => (open = done));
   const asked: string[] = [];
@@ -38,7 +38,7 @@ function host(apps: readonly DescribedApp[], { apart = 30 }: { apart?: number } 
   const client: GraverseClient = {
     async describe(options = {}) {
       asked.push(`describe${options.after ? ` ${options.after}` : ""}`);
-      if (refuse) return { refused: "You are signed out." };
+      if (refuse || (refuseLater && options.after)) return { refused: "You are signed out." };
       await wait(apart);
       if (options.after) await gate;
       return describeOf(options.after ? Number(options.after.slice(5)) : 0);
@@ -115,7 +115,7 @@ describe("the universe kept in this browser", () => {
   it("is drawn first on the next visit, then reconciled: an app gone is taken away, a new one added", async () => {
     const first = host(Array.from({ length: 6 }, (_, i) => app(i + 1)));
     first.open();
-    const one = mount(first.client);
+    const one = mount(first.client, { remember: "hub" });
     await until(() => one.shell().dataset["described"] === "whole");
     expect(window.localStorage.getItem(`${REMEMBERED_KEY}:hub`)).toContain("App 06");
     mounted!.destroy();
@@ -124,7 +124,7 @@ describe("the universe kept in this browser", () => {
     // The next visit: app 6 is gone and app 7 is new, and the hub is slow to say so.
     const next = host([...Array.from({ length: 5 }, (_, i) => app(i + 1)), app(7)], { apart: 200 });
     next.open();
-    const two = mount(next.client);
+    const two = mount(next.client, { remember: "hub" });
     await until(() => two.rows().length > 0, 150);
     // Drawn from what was kept, every count with it, before the hub answered.
     expect(two.shell().dataset["drawnFrom"]).toBe("kept");
@@ -138,13 +138,13 @@ describe("the universe kept in this browser", () => {
   it("is forgotten when the host refuses the seat, and nothing it held is shown", async () => {
     const first = host([app(1), app(2)]);
     first.open();
-    const one = mount(first.client);
+    const one = mount(first.client, { remember: "hub" });
     await until(() => one.shell().dataset["described"] === "whole");
     mounted!.destroy();
     document.body.innerHTML = "";
     const next = host([app(1), app(2)]);
     next.refuseNext();
-    const two = mount(next.client);
+    const two = mount(next.client, { remember: "hub" });
     await until(() => two.shell().dataset["graverse"] === "refused");
     expect(two.rows()).toEqual([]);
     expect(window.localStorage.getItem(`${REMEMBERED_KEY}:hub`)).toBeNull();
@@ -171,10 +171,55 @@ describe("the universe kept in this browser", () => {
     expect(three.rows()).toEqual([]);
   });
 
+  it("is kept by a host's page that hands its own client and names no seat, even one that manages apps: nothing", async () => {
+    const a = host([app(1), app(2)]);
+    a.open();
+    const one = mount(a.client);
+    await until(() => one.shell().dataset["described"] === "whole");
+    await wait(30);
+    expect(Object.keys(window.localStorage).filter((key) => key.startsWith(REMEMBERED_KEY))).toEqual([]);
+  });
+
+  it("keeps only what this visit's answers said: counts kept from before and not said again are not kept again", async () => {
+    const apps = Array.from({ length: 8 }, (_, i) => app(i + 1));
+    const first = host(apps);
+    first.open();
+    const one = mount(first.client, { remember: "hub" });
+    await until(() => one.shell().dataset["described"] === "whole");
+    mounted!.destroy();
+    document.body.innerHTML = "";
+    // The next visit follows no further than the first answer: its rows still show what was kept...
+    const next = host(apps);
+    const two = mount(next.client, { remember: "hub", describeCalls: 0 });
+    await until(() => two.shell().dataset["drawnFrom"] === "kept" && next.asked.length > 0);
+    await mounted!.ready;
+    await wait(60);
+    expect(two.counts().every((count) => /^\d+$/.test(count ?? ""))).toBe(true);
+    // ...but what is kept again holds the facts this visit was told, and no others.
+    const kept = JSON.parse(window.localStorage.getItem(`${REMEMBERED_KEY}:hub`) ?? "{}") as { description: UniverseDescription };
+    expect(kept.description.apps.filter((one) => one.facts).map((one) => one.app.name)).toEqual(apps.slice(0, PAGE).map((one) => one.app.name));
+  });
+
+  it("is forgotten when the host refuses a later page of the answer, and nothing is shown or kept", async () => {
+    const apps = Array.from({ length: 8 }, (_, i) => app(i + 1));
+    const first = host(apps);
+    first.open();
+    const one = mount(first.client, { remember: "hub" });
+    await until(() => one.shell().dataset["described"] === "whole");
+    mounted!.destroy();
+    document.body.innerHTML = "";
+    const next = host(apps, { refuseLater: true });
+    const two = mount(next.client, { remember: "hub" });
+    await until(() => two.shell().dataset["graverse"] === "refused");
+    await wait(30);
+    expect(two.rows()).toEqual([]);
+    expect(window.localStorage.getItem(`${REMEMBERED_KEY}:hub`)).toBeNull();
+  });
+
   it("keeps no record of any app, only the apps, their counts and what they share", async () => {
     const first = host([app(1), app(2)]);
     first.open();
-    const one = mount(first.client);
+    const one = mount(first.client, { remember: "hub" });
     await until(() => one.shell().dataset["described"] === "whole");
     await wait(50);
     expect(window.localStorage.getItem(`${REMEMBERED_KEY}:hub`)).not.toContain("A note");

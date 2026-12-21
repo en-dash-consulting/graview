@@ -98,10 +98,10 @@ export interface GraverseOptions {
    * the page keeps the universe it last drew (each app, its counts and what
    * apps share; never a record) under this name, draws it first on the next
    * visit, then reconciles it with the host's answer, and forgets it when
-   * the host refuses the seat. The local hub's page keeps it as `"hub"`; a
-   * host that leaves out the apps on this machine (`manage: false`) keeps
-   * nothing unless it names the seat here, so two people signed in to one
-   * browser never see each other's. `false` keeps nothing.
+   * the host refuses the seat. The local hub's own page (no `client`
+   * handed in, `manage` left on) keeps it as `"hub"`; a host that hands its
+   * own `client` keeps nothing unless it names the seat here, so two people
+   * signed in to one browser never see each other's. `false` keeps nothing.
    */
   readonly remember?: string | false;
 }
@@ -228,8 +228,11 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
   const withManage = options.manage !== false;
   const withKept = options.kept !== false;
   const describeCalls = Math.max(0, options.describeCalls ?? DESCRIBE_CALLS);
-  /** Whose universe this browser keeps: the local hub's own page keeps it; a host's, only under the seat it names. */
-  const remember = options.remember === false ? null : (options.remember ?? (withManage ? "hub" : null));
+  /**
+   * Whose universe this browser keeps: the local hub's own page (its own
+   * client, managing the hub) keeps it; a host's, only under the seat it names.
+   */
+  const remember = options.remember === false ? null : (options.remember ?? (withManage && !options.client ? "hub" : null));
   const go = options.go ?? ((url: string) => window.location.assign(url));
   const today = () => options.today ?? new Date().toISOString();
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)");
@@ -435,9 +438,17 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     lit = apps;
     space?.changed();
   };
+  /** What lit the lines, so a row drawn again under the pointer does not leave them lit. */
+  let litFrom: HTMLElement | null = null;
   const lights = (node: HTMLElement, apps: readonly AppAddress[]) => {
-    const on = () => light(apps);
-    const off = () => light(null);
+    const on = () => {
+      litFrom = node;
+      light(apps);
+    };
+    const off = () => {
+      if (litFrom === node) litFrom = null;
+      light(null);
+    };
     node.addEventListener("pointerenter", on);
     node.addEventListener("focus", on);
     node.addEventListener("pointerleave", off);
@@ -568,8 +579,12 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     return {
       ...answer,
       apps: answer.apps.map((one) => {
-        const facts = one.facts ?? (one.refused ? undefined : had.get(one.app.address)?.facts);
-        return facts && !one.facts ? { ...one, facts } : one;
+        if (one.facts || one.refused) return one;
+        const kept = had.get(one.app.address)?.facts;
+        if (!kept) return one;
+        // Counts kept from before only for kinds the seat still sees there: a kind hidden since is said nothing of.
+        const seen = new Set((one.shape?.kinds ?? []).map((kind) => kind.kind));
+        return { ...one, facts: { ...kept, counts: Object.fromEntries(Object.entries(kept.counts).filter(([kind]) => seen.has(kind))) } };
       }),
       overlap: unionBy(answer.overlap, (before?.overlap ?? []).filter(still), overlapKey),
       starts: unionBy(answer.starts, (before?.starts ?? []).filter(still), startKey),
@@ -607,7 +622,10 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     for (let more = 0; next && more < calls; more++) {
       const page: UniverseDescription | Refused = await client.describe({ after: next });
       if (destroyed || mine !== describing || !description) return;
-      if ("refused" in page) break;
+      if ("refused" in page) {
+        refuse(page.refused);
+        return;
+      }
       const facts = new Map(page.apps.filter((one) => one.facts).map((one) => [one.app.address, one.facts!]));
       const added = [...facts.keys()].some((address) => !countedNow.has(address));
       for (const address of facts.keys()) countedNow.add(address);
@@ -632,24 +650,38 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     arrange();
     render();
     space?.changed();
-    if (remember && description) rememberUniverse(remember, description, today());
+    /*
+     * Kept for next time: only what this visit's answers said, so a fact,
+     * a kind or a relation the host no longer says is never kept again.
+     */
+    if (remember && description) {
+      const counted = description.apps.map((one) => (one.facts && !countedNow.has(one.app.address) ? { ...one, facts: undefined } : one));
+      rememberUniverse(remember, { ...description, apps: counted, overlap: freshOverlap, starts: freshStarts }, today());
+    }
+  }
+
+  /** A seat the host refuses is shown nothing of what was kept for it, and nothing is kept. */
+  function refuse(why: string): void {
+    refused = why;
+    following = false;
+    if (remember) forgetUniverse(remember);
+    description = null;
+    layout = null;
+    space?.destroy();
+    space = null;
+    render();
   }
 
   /** The first describe: drawn at once over what was drawn before, and the rest followed without holding anything. */
   async function describe(): Promise<void> {
     const mine = ++describing;
     whole = false;
+    // Held from the first ask: Count the rest waits for this describe's own follow.
+    following = true;
     const answer = await client.describe();
     if (destroyed || mine !== describing) return;
     if ("refused" in answer) {
-      refused = answer.refused;
-      following = false;
-      // A seat the host refuses is shown nothing of what was kept for it, and nothing is kept.
-      if (remember) forgetUniverse(remember);
-      description = null;
-      layout = null;
-      space?.destroy();
-      space = null;
+      refuse(answer.refused);
       return;
     }
     refused = null;
@@ -797,6 +829,11 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
       if (target) target.focus();
       else if (active && !active.isConnected) input.focus();
     } else if (active && !active.isConnected) (find(key) ?? input).focus();
+    // A row that lit lines and is gone (drawn again, so never left) leaves them dark; one given the keyboard again above has lit them itself.
+    if (litFrom && !litFrom.isConnected) {
+      litFrom = null;
+      light(null);
+    }
   }
 
   function renderCrumbs(): void {
