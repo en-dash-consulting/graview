@@ -1,4 +1,4 @@
-import { encodeKey, prefixRange, stringPrefixRange, type FoldedText, type Key, type KeyPart, type KeyRange } from "./key.js";
+import { encodeKey, foldedBound, prefixRange, stringPrefixRange, type FoldedText, type Key, type KeyPart, type KeyRange } from "./key.js";
 import { formatKey, HEAD_KEY } from "./port.js";
 
 /**
@@ -33,6 +33,25 @@ export type IndexName = keyof typeof INDEX_FORMATS;
 
 /** Which way a link is read from a record: the links it makes, or the links made to it. */
 export type LinkDirection = "out" | "in";
+
+/** The field an F index is over, or a declared composite's fields in order (D11). */
+export type IndexedFields = string | readonly string[];
+
+/** A value of each field an F index is over, in the same order; one value for one field. */
+export type IndexedValues = IndexedValue | readonly IndexedValue[];
+
+/** A composite's name in its keys: its fields joined by a comma, which no field name holds. */
+function fieldsName(fields: IndexedFields): string {
+  return typeof fields === "string" ? fields : fields.join(",");
+}
+
+function valuesOf(values: IndexedValues): KeyPart[] {
+  return Array.isArray(values) ? [...(values as readonly IndexedValue[])] : [values as IndexedValue];
+}
+
+function isFolded(value: IndexedValue): value is FoldedText {
+  return value !== null && typeof value === "object";
+}
 
 /** A value an F index orders by: a number (a date by its time, an amount), text in the folded order, a plain string (a choice, an external id read by prefix, a place's tile), or none. */
 export type IndexedValue = number | string | FoldedText | null;
@@ -92,17 +111,33 @@ export const layout = {
    * F: a declared indexed field's (D11), a state or lifecycle field's and a
    * `unique` field's records by value, then rank; with a count per value. A
    * date is its time, so a range of dates is a range of keys; an external id
-   * is a string, read by prefix; a place is its tile.
+   * is a string, read by prefix; a place is its tile. A declared composite
+   * (`["state", "due"]`) is one index over both values in turn, so a count
+   * of one state's records and a page of them by due date are each one read.
+   *
+   * A value is the text as written: `"File"` and `"file"` are two values,
+   * two groups and two counts, as a list groups them today, and `unique`
+   * holds them apart. A range over a folded text field is cut by the fold
+   * (`between`), so case and marks land on the same side of a bound.
    */
   F: {
-    entry: (kind: string, field: string, value: IndexedValue, rank: string, id: string): Key => encodeKey(["F", kind, field, value, rank, id]),
-    ofValue: (kind: string, field: string, value: IndexedValue): KeyRange => prefixRange(["F", kind, field, value]),
-    /** Values from `from` (included) to `to` (not): a range of dates or amounts. */
-    between: (kind: string, field: string, from: IndexedValue, to: IndexedValue): KeyRange => ({ from: encodeKey(["F", kind, field, from]), to: encodeKey(["F", kind, field, to]) }),
-    /** String values that begin with `prefix`: external ids, tiles. */
-    prefixed: (kind: string, field: string, prefix: string): KeyRange => stringPrefixRange(["F", kind, field], prefix),
-    ofField: (kind: string, field: string): KeyRange => prefixRange(["F", kind, field]),
-    count: (kind: string, field: string, value: IndexedValue): Key => encodeKey(["F#", kind, field, value]),
+    entry: (kind: string, fields: IndexedFields, values: IndexedValues, rank: string, id: string): Key => encodeKey(["F", kind, fieldsName(fields), ...valuesOf(values), rank, id]),
+    /** Every record with these values, in rank order; a composite's leading values alone answer every record that begins with them, by the rest. */
+    ofValue: (kind: string, fields: IndexedFields, values: IndexedValues): KeyRange => prefixRange(["F", kind, fieldsName(fields), ...valuesOf(values)]),
+    /**
+     * The values from `from` (included) to `to` (not) in the field's next
+     * position, after the composite's leading `values`: a range of dates or
+     * amounts, or of folded text cut by the fold.
+     */
+    between: (kind: string, fields: IndexedFields, from: IndexedValue, to: IndexedValue, values: readonly IndexedValue[] = []): KeyRange => {
+      const lead: KeyPart[] = ["F", kind, fieldsName(fields), ...values];
+      const bound = (value: IndexedValue): Key => (isFolded(value) ? foldedBound(lead, value.folded) : encodeKey([...lead, value]));
+      return { from: bound(from), to: bound(to) };
+    },
+    /** String values that begin with `prefix`, after the composite's leading `values`: external ids, tiles. */
+    prefixed: (kind: string, fields: IndexedFields, prefix: string, values: readonly IndexedValue[] = []): KeyRange => stringPrefixRange(["F", kind, fieldsName(fields), ...values], prefix),
+    ofField: (kind: string, fields: IndexedFields): KeyRange => prefixRange(["F", kind, fieldsName(fields)]),
+    count: (kind: string, fields: IndexedFields, values: IndexedValues): Key => encodeKey(["F#", kind, fieldsName(fields), ...valuesOf(values)]),
     all: (): KeyRange => prefixRange(["F"]),
     counts: (): KeyRange => prefixRange(["F#"]),
   },

@@ -99,6 +99,28 @@ describe("the index key layouts", () => {
     expect(scanned(port, layout.F.ofField("task", "title")).map((k) => (k[3] as { folded: string }).folded)).toEqual(["Apple", "éclair", "Item 2", "item 10"]);
   });
 
+  it("cuts a range of folded text by the fold, so case and marks land together", () => {
+    const port = memoryPort();
+    port.batch(["apple", "B", "b", "Bé", "C", "c"].map((title, i) => ({ put: layout.F.entry("task", "title", { folded: title }, "a0", `t${i}`), value: new Uint8Array(0) })));
+    expect(scanned(port, layout.F.between("task", "title", { folded: "b" }, { folded: "c" })).map((k) => (k[3] as { folded: string }).folded)).toEqual(["B", "b", "Bé"]);
+  });
+
+  it("keeps a text value as written: two cases are two values with two counts", () => {
+    expect(compareKeys(layout.F.count("task", "title", { folded: "File" }), layout.F.count("task", "title", { folded: "file" }))).not.toBe(0);
+    const port = memoryPort();
+    port.batch(["File", "file"].map((title, i) => ({ put: layout.F.entry("task", "title", { folded: title }, "a0", `t${i}`), value: new Uint8Array(0) })));
+    expect(scanned(port, layout.F.ofValue("task", "title", { folded: "file" })).map((k) => k[5])).toEqual(["t1"]);
+  });
+
+  it("reads a declared composite by its leading value, in the order of the next", () => {
+    const port = memoryPort();
+    const rows = [["open", 3, "t1"], ["done", 1, "t2"], ["open", 1, "t3"], ["open", 2, "t4"]] as const;
+    port.batch(rows.map(([state, due, id]) => ({ put: layout.F.entry("task", ["state", "due"], [state, due], "a0", id), value: new Uint8Array(0) })));
+    expect(scanned(port, layout.F.ofValue("task", ["state", "due"], ["open"])).map((k) => k[6])).toEqual(["t3", "t4", "t1"]);
+    expect(scanned(port, layout.F.between("task", ["state", "due"], 2, 4, ["open"])).map((k) => k[6])).toEqual(["t4", "t1"]);
+    expect(compareKeys(layout.F.count("task", ["state", "due"], ["open"]), layout.F.count("task", "state", "open"))).not.toBe(0);
+  });
+
   it("reads the log a page at a time between two seqs", () => {
     const port = memoryPort();
     port.batch([0, 1, 2, 10, 11].map((seq) => ({ put: layout.log.entry(seq), value: encodeNumber(seq) })));
@@ -112,7 +134,13 @@ describe("what a windowed read answers", () => {
     const cursor = cursorAfter(key, 42);
     expect(JSON.parse(JSON.stringify(cursor))).toEqual(cursor);
     expect(cursor.after).toMatch(/^[A-Za-z0-9_-]*$/);
-    expect(cursorKey(cursor)).toEqual(key);
+    expect(cursorKey(cursor, layout.K.ofKind("task"))).toEqual(key);
+  });
+
+  it("refuses a cursor handed back for a range its key is not in", () => {
+    const cursor = cursorAfter(layout.K.entry("person", "a0", "p1"), 42);
+    expect(() => cursorKey(cursor, layout.K.ofKind("task"))).toThrow(/outside/);
+    expect(() => cursorKey({ after: "not base64url!", asOf: 1 }, layout.K.ofKind("task"))).toThrow(/base64url/);
   });
 
   it("names what a draw missed in NeedRecords", () => {

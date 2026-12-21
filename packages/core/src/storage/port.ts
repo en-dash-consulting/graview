@@ -19,7 +19,9 @@ export interface StoragePort {
   /**
    * The entries whose keys lie in `[from, to)`, ascending, or descending
    * when `reverse`; at most `limit` of them (a whole number, 0 answers none).
-   * An empty range (`from` at or past `to`) answers none.
+   * An empty range (`from` at or past `to`) answers none. Core reads a
+   * scan's answer whole before its next `batch`, so a port may answer a
+   * lazy cursor over its store.
    */
   scan(range: ScanRange): Iterable<readonly [Key, Bytes]>;
   /**
@@ -28,7 +30,10 @@ export interface StoragePort {
    * `HEAD_KEY` is `expect.head` when the batch begins; a batch that commits
    * the log writes the next head there itself, as an ordinary put.
    * A write that is not one (a key or a value not bytes, an empty key)
-   * refuses the whole batch: it throws, and nothing of it is kept.
+   * refuses the whole batch: it throws, and nothing of it is kept. The head
+   * is read inside the same transaction as the writes, so no other writer
+   * commits between the check and the batch; a failure part way through
+   * applying (the store's own) keeps nothing of the batch either.
    */
   batch(writes: readonly Write[], expect?: BatchExpect): void;
   /** The version of each index core wrote, by index name (`INDEX_FORMATS`), as kept at `formatKey`. */

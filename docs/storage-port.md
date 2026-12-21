@@ -43,6 +43,11 @@ interface StoragePort {
   head kept at `HEAD_KEY` is `expect.head`; read it with `keptHead(port)`
   inside the batch's transaction, or call `holdExpect(port, expect)` there.
   Core writes the next head in the same batch, as an ordinary put.
+- **A scan may answer a lazy cursor.** Core reads a scan's answer whole
+  before its next `batch`.
+- **The head is checked inside the batch's transaction**, before any write,
+  so no other writer commits between the check and the writes; a failure of
+  the store's own part way through keeps nothing of the batch.
 - **`formats()`** answers the version of each index core wrote, kept at
   `formatKey(index)`; `formatsOf(port)` reads them through your `scan`.
 
@@ -59,6 +64,17 @@ the answers would stop being the same on every host.
   `(k BLOB PRIMARY KEY, v BLOB)` over any synchronous client with `exec` and
   `prepare` (`node:sqlite`'s `DatabaseSync`, better-sqlite3). A batch is a
   savepoint, so it holds inside a host's own transaction too.
+
+## A Durable Object's port
+
+`sqlitePort` needs `prepare` and a savepoint, and a Durable Object's
+`ctx.storage.sql` has neither, so a Durable Object host writes its own port
+over `ctx.storage.sql.exec`, with the same one table of BLOB keys and
+values. Its `batch` runs inside `ctx.storage.transactionSync(() => …)`:
+`checkedWrites(writes)` first, then `holdExpect(port, expect)`, then the
+writes; a throw inside rolls the whole batch back. Run `checkStoragePort`
+inside the object (for example within `runInDurableObject` in a Workers
+test) and fail the test on any claim it reports broken.
 
 ## Proving a port
 

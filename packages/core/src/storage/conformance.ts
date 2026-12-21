@@ -287,7 +287,7 @@ export const PORT_CLAIMS: readonly PortClaim[] = [
       const port = make();
       const none = port.formats();
       hold(Object.keys(none).length === 0, `an empty port's formats are ${JSON.stringify(none)}`);
-      port.batch([put(formatKey("K"), encodeNumber(1)), put(formatKey("F"), encodeNumber(2)), put(b(1))]);
+      port.batch([put(formatKey("K"), encodeNumber(1)), put(formatKey("F"), encodeNumber(2)), put(b(1)), put(HEAD_KEY, encodeNumber(9)), put(encodeKey(["meta", "other"]), encodeNumber(1))]);
       port.batch([put(formatKey("F"), encodeNumber(3))]);
       const formats = port.formats();
       hold(JSON.stringify(Object.entries(formats).sort()) === JSON.stringify([["F", 3], ["K", 1]]), `the formats are ${JSON.stringify(formats)}, not {"F":3,"K":1}`);

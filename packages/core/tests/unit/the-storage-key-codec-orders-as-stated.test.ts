@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareKeys, decodeKey, encodeKey, prefixRange, stringPrefixRange, type KeyPart } from "../../src/storage/key.js";
+import { compareKeys, decodeKey, encodeKey, foldBytes, prefixRange, stringPrefixRange, type KeyPart } from "../../src/storage/key.js";
 
 /*
  * THE KEY CODEC ORDERS AS IT STATES (docs/larger-apps.md, D2 and D11): each
@@ -48,6 +48,21 @@ describe("the key codec", () => {
       [{ folded: "file 10" }],
       [{ folded: "Zebra" }],
     ]);
+  });
+
+  it("folds compatibility forms, case one code point at a time, and ß as ss", () => {
+    const same = (a: string, b: string) => expect(compareKeys(foldBytes(a), foldBytes(b)), `${a} and ${b}`).toBe(0);
+    same("ΑΣ", "ασ");
+    same("Straße", "STRASSE");
+    same("Ａ１", "a1");
+    same("Ångström", "angstrom");
+    expect(compareKeys(foldBytes("ø"), foldBytes("o"))).not.toBe(0);
+  });
+
+  it("refuses a string with a lone surrogate, which UTF-8 cannot hold", () => {
+    expect(() => encodeKey(["\uD800"])).toThrow(/lone surrogate/);
+    expect(() => encodeKey([{ folded: "a\uDC00" }])).toThrow(/lone surrogate/);
+    expect(decodeKey(encodeKey(["😀"]))).toEqual(["😀"]);
   });
 
   it("orders parts of different types null, number, string, folded text, bytes", () => {

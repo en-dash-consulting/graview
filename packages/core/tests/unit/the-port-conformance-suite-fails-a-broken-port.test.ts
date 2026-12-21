@@ -14,30 +14,27 @@ import { checkedWrites, formatsOf, holdExpect, type StoragePort } from "../../sr
 /** A port that gets one thing wrong, the rest from a memory port. */
 function brokenPort(wrong: "keeps insertion order" | "applies a batch write by write" | "ignores expect"): StoragePort {
   const inner = memoryPort();
-  const entries: [Key, Bytes][] = [];
   if (wrong === "keeps insertion order") {
-    const at = (key: Key) => entries.findIndex(([k]) => compareKeys(k, key) === 0);
+    // A Map keeps its keys in the order they were first set: found at once, scanned in insertion order.
+    const entries = new Map<string, readonly [Key, Bytes]>();
+    const id = (key: Key) => key.join(",");
     const port: StoragePort = {
-      get: (keys) => keys.map((key) => (at(key) >= 0 ? Uint8Array.from(entries[at(key)]![1]) : undefined)),
+      get: (keys) => keys.map((key) => {
+        const kept = entries.get(id(key));
+        return kept === undefined ? undefined : Uint8Array.from(kept[1]);
+      }),
       scan(range) {
-        const inside = entries.filter(([k]) => compareKeys(k, range.from) >= 0 && compareKeys(k, range.to) < 0);
         if (!Number.isInteger(range.limit) || range.limit < 0) throw new RangeError("limit");
-        return (range.reverse ? [...inside].reverse() : inside).slice(0, range.limit).map(([k, v]) => [Uint8Array.from(k), Uint8Array.from(v)] as const);
+        const inside = [...entries.values()].filter(([k]) => compareKeys(k, range.from) >= 0 && compareKeys(k, range.to) < 0);
+        return (range.reverse ? inside.reverse() : inside).slice(0, range.limit).map(([k, v]) => [Uint8Array.from(k), Uint8Array.from(v)] as const);
       },
       batch(writes, expect) {
         const checked = checkedWrites(writes);
         holdExpect(port, expect);
         for (const write of checked) {
-          if ("put" in write) {
-            const i = at(write.put);
-            if (i >= 0) entries[i] = [write.put, write.value];
-            else entries.push([write.put, write.value]);
-          } else if ("delete" in write) {
-            const i = at(write.delete);
-            if (i >= 0) entries.splice(i, 1);
-          } else {
-            for (let i = entries.length - 1; i >= 0; i--) if (compareKeys(entries[i]![0], write.deleteRange.from) >= 0 && compareKeys(entries[i]![0], write.deleteRange.to) < 0) entries.splice(i, 1);
-          }
+          if ("put" in write) entries.set(id(write.put), [write.put, write.value]);
+          else if ("delete" in write) entries.delete(id(write.delete));
+          else for (const [name, [k]] of [...entries]) if (compareKeys(k, write.deleteRange.from) >= 0 && compareKeys(k, write.deleteRange.to) < 0) entries.delete(name);
         }
       },
       formats: () => formatsOf(port),

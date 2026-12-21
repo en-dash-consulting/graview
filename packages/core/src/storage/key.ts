@@ -13,13 +13,18 @@
  *   design; the order is stated so that a mistake sorts the same everywhere.
  * - **Numbers** by value, as float64: -Infinity < -1 < 0 < 0.5 < Infinity.
  *   `-0` is written as `0`. NaN is refused.
- * - **Strings** (ids, ranks, names) by code point, which is the byte order
+ * - **Strings** (ids, ranks, names) by code point (a string holding a lone
+ *   surrogate is refused: it has no UTF-8), which is the byte order
  *   of their UTF-8: `"B"` < `"a"`, `"n10"` < `"n2"`, `"\uE000"` < `"😀"`
  *   (JavaScript's own `<` compares UTF-16 units and puts those two the other
  *   way round).
  * - **Folded text** (`{ folded: "…" }`, the order of an indexed text field,
- *   D11) by its fold first: case folded, marks folded (`"É"` as `"e"`), runs
- *   of ASCII digits by value (`"a2"` < `"a10"`), the rest by code point;
+ *   D11) by its fold first: compatibility forms folded (`"Ａ"` as `"A"`),
+ *   marks folded (`"É"` as `"E"`), case folded one code point at a time
+ *   (`"ß"` as `"ss"`, `"Σ"` as `"σ"` wherever it stands), runs of ASCII
+ *   digits by value (`"a2"` < `"a10"`), the rest by code point. Letters
+ *   Unicode does not decompose (`"ø"`, `"ł"`, `"æ"`) and digits other than
+ *   ASCII's stay as they are, ordered by code point;
  *   text whose folds are equal then by code point of the text as written
  *   (`"File"` < `"file"`, `"a02"` < `"a2"`). The fold uses no locale.
  * - **Bytes** (`Uint8Array`) byte by byte, shorter first.
@@ -112,7 +117,9 @@ function numberOf(bytes: Uint8Array): number {
  * significant digits, then the digits), the rest as UTF-8.
  */
 export function foldBytes(text: string): Uint8Array {
-  const folded = text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  // Each code point on its own, so no letter folds by what stands beside it (Greek's final sigma); upper then lower, so "ß" folds as "ss".
+  let folded = "";
+  for (const c of text.normalize("NFKD").replace(/\p{M}/gu, "")) folded += c.toUpperCase().toLowerCase();
   const out: number[] = [];
   let i = 0;
   while (i < folded.length) {
@@ -138,6 +145,18 @@ export function foldBytes(text: string): Uint8Array {
   return Uint8Array.from(out);
 }
 
+/** A string's UTF-8, refusing a lone surrogate, which UTF-8 cannot hold: two such strings would otherwise be one key. */
+function utf8(text: string): Uint8Array {
+  return encoder.encode(utf8Checked(text));
+}
+
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
+function utf8Checked(text: string): string {
+  if (LONE_SURROGATE.test(text)) throw new RangeError("A key cannot hold a string with a lone surrogate: UTF-8 has no bytes for it.");
+  return text;
+}
+
 /** A tuple as order-preserving bytes. */
 export function encodeKey(tuple: readonly KeyPart[]): Key {
   const w = new Writer();
@@ -148,14 +167,14 @@ export function encodeKey(tuple: readonly KeyPart[]): Key {
       w.raw(numberBytes(part));
     } else if (typeof part === "string") {
       w.byte(TAG_STRING);
-      w.escaped(encoder.encode(part));
+      w.escaped(utf8(part));
     } else if (part instanceof Uint8Array) {
       w.byte(TAG_BYTES);
       w.escaped(part);
     } else if (typeof part === "object" && typeof part.folded === "string") {
       w.byte(TAG_FOLDED);
-      w.escaped(foldBytes(part.folded));
-      w.escaped(encoder.encode(part.folded));
+      w.escaped(foldBytes(utf8Checked(part.folded)));
+      w.escaped(utf8(part.folded));
     } else throw new TypeError(`A key part is null, a number, a string, { folded } or bytes, not ${typeof part}.`);
   }
   return w.done();
@@ -254,4 +273,18 @@ export function stringPrefixRange(tuple: readonly KeyPart[], prefix: string): Ke
   to.set(open);
   to[open.length] = PAST_EVERY_PART;
   return { from: open, to };
+}
+
+/**
+ * Where the texts that fold as `text` begin, after `tuple`: every key whose
+ * next part is folded text with that fold is at or past it, and every key
+ * whose fold sorts before is before it. A range over an indexed text field
+ * is cut here, by the fold alone, so its case and its marks land together.
+ */
+export function foldedBound(tuple: readonly KeyPart[], text: string): Key {
+  const w = new Writer();
+  w.raw(encodeKey(tuple));
+  w.byte(TAG_FOLDED);
+  w.escaped(foldBytes(utf8Checked(text)));
+  return w.done();
 }

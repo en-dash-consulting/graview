@@ -1,5 +1,5 @@
 import type { Operation } from "../ops/types.js";
-import type { Key } from "./key.js";
+import { compareKeys, type Key, type KeyRange } from "./key.js";
 import type { LinkDirection } from "./layouts.js";
 
 /**
@@ -137,8 +137,19 @@ export function cursorAfter(key: Key, asOf: number): Cursor {
   return { after: base64url(key), asOf };
 }
 
-/** The key a cursor ends after. */
-export function cursorKey(cursor: Cursor): Key {
+/**
+ * The key a cursor ends after, held to the range the read was asked over:
+ * a cursor is text a caller hands back, so one that names a key outside
+ * the kind or index asked is refused rather than scanned from.
+ */
+export function cursorKey(cursor: Cursor, within: KeyRange): Key {
+  const key = keyOfCursor(cursor);
+  if (compareKeys(key, within.from) < 0 || compareKeys(key, within.to) >= 0) throw new RangeError("This cursor ends outside the range it was handed back for.");
+  return key;
+}
+
+function keyOfCursor(cursor: Cursor): Key {
+  if (typeof cursor?.after !== "string" || !/^[A-Za-z0-9_-]*$/.test(cursor.after)) throw new RangeError("A cursor's after is base64url text.");
   const padded = cursor.after.replace(/-/g, "+").replace(/_/g, "/");
   const binary = atob(padded + "=".repeat((4 - (padded.length % 4)) % 4));
   return Uint8Array.from(binary, (c) => c.charCodeAt(0));

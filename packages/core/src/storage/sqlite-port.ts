@@ -70,8 +70,13 @@ export function sqlitePort(options: SqlitePortOptions): StoragePort {
           else removeRange.run(write.deleteRange.from, write.deleteRange.to);
         }
       } catch (error) {
-        db.exec("ROLLBACK TO graview_batch");
-        db.exec("RELEASE graview_batch");
+        // Some failures (a full disk, an I/O error) have rolled the whole transaction back already, and the savepoint with it: the error that stopped the batch is the one to say.
+        try {
+          db.exec("ROLLBACK TO graview_batch");
+          db.exec("RELEASE graview_batch");
+        } catch {
+          // Nothing of the batch is left to take back.
+        }
         throw error;
       }
       db.exec("RELEASE graview_batch");
