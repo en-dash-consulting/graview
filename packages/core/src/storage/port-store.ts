@@ -1,0 +1,960 @@
+import "../field-sight.js";
+import type { GraviewApp } from "../app.js";
+import { COUNT_BUDGET } from "../count-seen.js";
+import { fieldsKept } from "../field-sight.js";
+import { isArchived, type ArchivedOption } from "../graph/archived.js";
+import { untouched } from "../graph/touched.js";
+import type { AnyGraphNode, GraphEdge, GraphSnapshot } from "../graph/types.js";
+import type { Operation } from "../ops/types.js";
+import { actingAs, boundPersonOf, grantsTo, isBounded, isSystem, seatedIn } from "../permissions/policy.js";
+import { SIGHT_CONDITIONS } from "../permissions/conditions/index.js";
+import { admitsSeat, heldAsOwner, sees, type SeesOptions } from "../permissions/sight.js";
+import type { Principal, Sight } from "../permissions/types.js";
+import type { AnySchema } from "../schema/schema.js";
+import { seesEveryRecord, toldTouches } from "../seen.js";
+import { anyBound } from "../touches-said.js";
+import { Store, type StoreOptions } from "../store.js";
+import { compareKeys, decodeKey, decodeNumber, encodeKey, type Bytes, type Key, type KeyRange } from "./key.js";
+import { decodeRecord, EVERY_SEAT, formatWrites, makerKey, parsed, Pending, seatRange, text, writeOp, type KeptRecord } from "./kept.js";
+import { INDEX_FORMATS as layoutFormats, layout, type LinkDirection } from "./layouts.js";
+import { formatsOf, keptHead, type ScanRange, type StoragePort, type Write } from "./port.js";
+import { cursorAfter, cursorKey, type Count, type Cursor, type EdgeRef, type Page, type PagedAsk, type SeamAsk, type StorageSeams } from "./windows.js";
+
+/*
+ * AN APP SERVED THROUGH ITS STORAGE PORT (docs/larger-apps.md, D1 to D7;
+ * Graview HQ feature:f-tracer-bullet-one-kind-at-a-million, 0.4.0's tracer
+ * bullet). Opt-in: today's `Store` holds the app in memory and is every
+ * app's default; `openPortStore` is a host's choice for an app it says is
+ * large (D14), and answers the surfaces this slice converts:
+ *
+ *   - the seams (`scanKind`, `countKind`, `edgesOf`, `logPage`), each call
+ *     counted by its reason;
+ *   - a seat's list page and count, led by the seat's sight (D3);
+ *   - acts, in groups committed as one batch held to the head (D4);
+ *   - list windows a commit's index writes are matched against, and a
+ *     catch-up from a seq (D7).
+ *
+ * The open reads the head and the formats, and nothing whole. What is read
+ * is held in a working set the store lets go least recently used by bytes.
+ * An act runs on a working set of its own: the records it names, their
+ * links and the records at their ends, and the seat's own, opened as a
+ * `Store` of that size, so the op it writes is the op the store's own code
+ * writes. An act that reads further is run again with what it read loaded,
+ * at most twice, and one that lists a kind it does not hold whole is
+ * refused and says so: it is never judged on part of the app.
+ */
+
+/** What an act is asked with on the port. */
+export interface PortAct {
+  readonly name: string;
+  readonly args: Readonly<Record<string, unknown>>;
+  /** Refused unless no record the act names changed after this seq (D4). */
+  readonly ifUnchangedSince?: number;
+}
+
+/** An act asked by a seat, as a group takes it. */
+export interface PortActAsked {
+  readonly act: PortAct;
+  readonly author: Principal;
+}
+
+/** What one act of a group came to: the ops it committed, or why it was refused. */
+export type PortActResult = { readonly ok: true; readonly ops: readonly Operation[]; readonly seq: number } | { readonly ok: false; readonly error: Error };
+
+/** A list page as a seat is served it (D3, D5). */
+export interface SeatPage {
+  readonly kind: string;
+  /** The records, as the seat is served them, in rank order. */
+  readonly items: readonly AnyGraphNode[];
+  /** Where the page ended, when more may follow. */
+  readonly cursor?: Cursor;
+  /** How many records of the kind the seat sees: exact, or "at least" (D3). */
+  readonly count: Count;
+  readonly asOf: number;
+  /** An op touched the kind after the cursor this page was asked from (D5). */
+  readonly moved?: boolean;
+  /** The page was cut under its budget: more the seat sees may lie past it. */
+  readonly partly?: boolean;
+  /** Which index the seat's sight led with. */
+  readonly led: Lead["by"];
+}
+
+/** A list page asked for. */
+export interface SeatPageAsk {
+  readonly kind: string;
+  readonly limit: number;
+  readonly after?: Cursor;
+}
+
+/** What a window is told when a commit reaches it, and what a catch-up answers (D7). */
+export interface WindowUpdate {
+  readonly window: string;
+  readonly asOf: number;
+  /** Records now in the window that were not. */
+  readonly entered: readonly AnyGraphNode[];
+  /** Records in the window before and now, as they are served now, where they changed. */
+  readonly changed: readonly AnyGraphNode[];
+  /** Ids no longer in the window. */
+  readonly left: readonly string[];
+  readonly count: Count;
+}
+
+/** A window open on the port. */
+export interface PortWindow {
+  readonly id: string;
+  readonly seat: Principal;
+  readonly ask: SeatPageAsk;
+  /** The page as last read. */
+  page: SeatPage;
+  /** The key ranges it was read from, and the keys of the records it draws (D7). */
+  ranges: readonly KeyRange[];
+  drawn: ReadonlySet<string>;
+}
+
+export interface PortStoreOptions<S extends AnySchema = AnySchema> {
+  readonly port: StoragePort;
+  readonly app: Pick<GraviewApp<S>, "schema" | "mutations" | "invariants" | "policy">;
+  readonly now?: () => string;
+  readonly ids?: () => string;
+  readonly batchIds?: StoreOptions<S>["batchIds"];
+  readonly seatMarks?: StoreOptions<S>["seatMarks"];
+  readonly sightClock?: () => number;
+  readonly invariantOptions?: StoreOptions<S>["invariantOptions"];
+  /** How many records a read may judge before it answers "at least" or `partly`: `COUNT_BUDGET` unless the host says. Never a seat's to set. */
+  readonly budget?: number;
+  /** The most bytes of records the working set holds before it lets the least recently used go: 16 MB unless said. */
+  readonly workingSetBytes?: number;
+  /** The most acts one group commits; the rest wait for the next (D4). */
+  readonly mostInAGroup?: number;
+}
+
+/** How a seat's read of a kind starts (D3). */
+export type Lead =
+  | { readonly by: "K" }
+  | { readonly by: "K, judged"; readonly why: string }
+  | { readonly by: "C and E"; readonly me: readonly string[]; readonly own: boolean; readonly vias: readonly string[]; readonly maker: string | undefined }
+  | { readonly by: "nothing" };
+
+/** An act read past its working set and could not be judged on it: refused rather than judged on part of the app. */
+export class ReadsPastItsWorkingSet extends Error {
+  constructor(
+    readonly act: string,
+    readonly kinds: readonly string[],
+  ) {
+    super(`“${act}” reads ${kinds.length > 0 ? `every ${kinds.join(", ")}` : "the whole app"}, which an app served through its port does not hold in memory yet; it was refused and nothing changed.`);
+    this.name = "ReadsPastItsWorkingSet";
+  }
+}
+
+/** An act that said `ifUnchangedSince` named a record changed after that seq (D4). */
+export class ChangedSince extends Error {
+  constructor(
+    readonly id: string,
+    readonly since: number,
+    readonly changedAt: number,
+  ) {
+    super(`A record this act names changed at seq ${changedAt}, after ${since}, the seq it was read at; nothing changed.`);
+    this.name = "ChangedSince";
+  }
+}
+
+/** A port that counts the rows it read and wrote: what D6 measures a host by. */
+export interface CountedRows {
+  read: number;
+  written: number;
+}
+
+function counting(port: StoragePort, rows: CountedRows): StoragePort {
+  return {
+    get(keys) {
+      const found = port.get(keys);
+      for (const one of found) if (one !== undefined) rows.read++;
+      return found;
+    },
+    *scan(range: ScanRange) {
+      for (const entry of port.scan(range)) {
+        rows.read++;
+        yield entry;
+      }
+    },
+    batch(writes: readonly Write[], expect) {
+      port.batch(writes, expect);
+      rows.written += writes.length;
+    },
+    formats: () => port.formats(),
+  };
+}
+
+const MOST_WORKING_SET = 16 * 1024 * 1024;
+const exactly = (key: Key): KeyRange => ({ from: key, to: Uint8Array.from([...key, 0]) });
+const within = (key: Key, range: KeyRange): boolean => compareKeys(key, range.from) >= 0 && compareKeys(key, range.to) < 0;
+/** The first key past every key that begins with `key`. */
+const past = (key: Key): Key => Uint8Array.from([...key, 0xff]);
+
+/** Every string an act's arguments hold, at any depth: the ids it may name. */
+function stringsIn(value: unknown, into: Set<string>): Set<string> {
+  if (typeof value === "string") into.add(value);
+  else if (Array.isArray(value)) for (const one of value) stringsIn(one, into);
+  else if (value && typeof value === "object") for (const one of Object.values(value)) stringsIn(one, into);
+  return into;
+}
+
+/** Acts taken in turns by seat, each seat's in the order it asked (D4). */
+function inTurns(asked: readonly PortActAsked[]): number[] {
+  const bySeat = new Map<string, number[]>();
+  asked.forEach((one, at) => {
+    const seat = JSON.stringify([one.author.kind, one.author.id ?? ""]);
+    bySeat.set(seat, [...(bySeat.get(seat) ?? []), at]);
+  });
+  const order: number[] = [];
+  for (let round = 0; order.length < asked.length; round++) for (const queue of bySeat.values()) if (round < queue.length) order.push(queue[round]!);
+  return order;
+}
+
+/**
+ * THE STORE OVER A PORT. `openPortStore` reads the head and the formats;
+ * every other read is a page, a record or a count.
+ */
+export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams {
+  readonly rows: CountedRows = { read: 0, written: 0 };
+  readonly port: StoragePort;
+  /** Each seam's calls, by the reason each named: the reads left over a whole kind, counted (section 7, item 4). */
+  readonly census = new Map<string, number>();
+  private readonly cache = new Map<string, { readonly record: KeptRecord | null; readonly bytes: number }>();
+  private cachedBytes = 0;
+  private readonly windows = new Map<string, PortWindow>();
+  private readonly listeners = new Set<(update: WindowUpdate) => void>();
+  private windowsOpened = 0;
+  private kept: number;
+  private readonly budget: number;
+  private readonly most: number;
+  private readonly mostInAGroup: number;
+  private readonly policy: StoreOptions<S>["policy"];
+
+  constructor(private readonly options: PortStoreOptions<S>) {
+    this.port = counting(options.port, this.rows);
+    this.kept = keptHead(this.port);
+    this.budget = Math.max(0, Math.floor(options.budget ?? COUNT_BUDGET));
+    this.most = options.workingSetBytes ?? MOST_WORKING_SET;
+    this.mostInAGroup = Math.max(1, options.mostInAGroup ?? 64);
+    this.policy = options.app.policy as StoreOptions<S>["policy"];
+  }
+
+  /** The seq the next op takes: what every answer is as of (D5). */
+  get head(): number {
+    return this.kept;
+  }
+
+  /** The bytes of records the working set holds now. */
+  get workingSet(): { readonly records: number; readonly bytes: number } {
+    return { records: this.cache.size, bytes: this.cachedBytes };
+  }
+
+  formats(): Record<string, number> {
+    return formatsOf(this.port);
+  }
+
+  // ------------------------------------------------------------ records
+
+  /** A record as the port keeps it, through the working set. */
+  recordOf(id: string): KeptRecord | undefined {
+    const held = this.cache.get(id);
+    if (held) {
+      this.cache.delete(id);
+      this.cache.set(id, held);
+      return held.record ?? undefined;
+    }
+    return this.load([id])[0];
+  }
+
+  /** Records by id, read in one `get` for those the working set does not hold. */
+  load(ids: readonly string[]): (KeptRecord | undefined)[] {
+    const missing = [...new Set(ids.filter((id) => !this.cache.has(id)))];
+    if (missing.length > 0) {
+      const values = this.port.get(missing.map((id) => layout.records.entry(id)));
+      missing.forEach((id, at) => this.hold(id, values[at]));
+    }
+    return ids.map((id) => {
+      const held = this.cache.get(id);
+      if (!held) return undefined;
+      this.cache.delete(id);
+      this.cache.set(id, held);
+      return held.record ?? undefined;
+    });
+  }
+
+  private hold(id: string, value: Bytes | undefined): void {
+    const bytes = (value?.length ?? 0) * 2 + id.length * 2 + 64;
+    this.cache.set(id, { record: value === undefined ? null : decodeRecord(value), bytes });
+    this.cachedBytes += bytes;
+    while (this.cachedBytes > this.most && this.cache.size > 1) {
+      const [oldest, held] = this.cache.entries().next().value!;
+      this.cache.delete(oldest);
+      this.cachedBytes -= held.bytes;
+    }
+  }
+
+  private forget(id: string): void {
+    const held = this.cache.get(id);
+    if (!held) return;
+    this.cache.delete(id);
+    this.cachedBytes -= held.bytes;
+  }
+
+  node(id: string): AnyGraphNode | undefined {
+    return this.recordOf(id)?.node;
+  }
+
+  makerOf(id: string): string | undefined {
+    const value = this.port.get([makerKey(id)])[0];
+    return value === undefined ? undefined : text(value);
+  }
+
+  private number(key: Key): number {
+    const value = this.port.get([key])[0];
+    return value === undefined ? 0 : decodeNumber(value);
+  }
+
+  // -------------------------------------------------------------- seams
+
+  private seam(reason: string): void {
+    this.census.set(reason, (this.census.get(reason) ?? 0) + 1);
+  }
+
+  scanKind(kind: string, ask: PagedAsk): Page<string> {
+    this.seam(ask.reason);
+    const range = layout.K.ofKind(kind);
+    const from = ask.after ? past(cursorKey(ask.after, range)) : range.from;
+    const asOf = this.head;
+    const found = [...this.port.scan({ from, to: range.to, limit: ask.limit + 1 })];
+    const items = found.slice(0, ask.limit).map(([key]) => decodeKey(key)[3] as string);
+    const last = found[Math.min(ask.limit, found.length) - 1];
+    return {
+      items,
+      asOf,
+      ...(found.length > ask.limit && last ? { cursor: cursorAfter(last[0], asOf) } : {}),
+      ...(ask.after && this.movedSince(kind, ask.after.asOf) ? { moved: true } : {}),
+    };
+  }
+
+  countKind(kind: string, ask: SeamAsk): Count {
+    this.seam(ask.reason);
+    return { count: this.number(layout.N.kind(kind)), exact: true, asOf: this.head };
+  }
+
+  edgesOf(id: string, ask: PagedAsk & { readonly direction: LinkDirection; readonly relation?: string }): Page<EdgeRef> {
+    this.seam(ask.reason);
+    const asOf = this.head;
+    const range = ask.relation ? layout.E.of(id, ask.relation, ask.direction) : layout.E.ofRecord(id);
+    // Past the cursor's link rank: a record's links of every relation are read whole and put in link rank, as one relation's already are.
+    const afterRank = ask.after ? (decodeKey(cursorKey(ask.after, range))[4] as string) : undefined;
+    const links = this.linksOf(range, ask.direction).filter((link) => afterRank === undefined || link.rank > afterRank);
+    const items = links.slice(0, ask.limit);
+    const last = items.at(-1);
+    return {
+      items: items.map(({ relation, direction, other }) => ({ relation, direction, other })),
+      asOf,
+      ...(links.length > ask.limit && last ? { cursor: cursorAfter(layout.E.entry(id, last.relation, last.direction, last.rank, last.other), asOf) } : {}),
+    };
+  }
+
+  /** The links in a range of E one way, in link rank, each with its edge. */
+  private linksOf(range: KeyRange, direction: LinkDirection): { readonly relation: string; readonly direction: LinkDirection; readonly rank: string; readonly other: string; readonly edge: GraphEdge }[] {
+    const out: { relation: string; direction: LinkDirection; rank: string; other: string; edge: GraphEdge }[] = [];
+    for (const [key, value] of this.port.scan({ ...range, limit: Number.MAX_SAFE_INTEGER })) {
+      const [, , relation, way, rank, other] = decodeKey(key) as [string, string, string, LinkDirection, string, string];
+      if (way === direction) out.push({ relation, direction: way, rank, other, edge: parsed<GraphEdge>(value) });
+    }
+    return out.sort((a, b) => (a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0));
+  }
+
+  logPage(ask: SeamAsk & { readonly from: number; readonly limit: number }): Page<Operation> {
+    this.seam(ask.reason);
+    const asOf = this.head;
+    const to = Math.min(asOf, ask.from + ask.limit);
+    const items = [...this.port.scan({ ...layout.log.between(ask.from, to), limit: ask.limit })].map(([, value]) => parsed<Operation>(value));
+    return { items, asOf, ...(to < asOf ? { cursor: { after: String(to), asOf } } : {}) };
+  }
+
+  /** Whether an op touched the kind after `seq` (N keeps the last change per kind, D5). */
+  movedSince(kind: string, seq: number): boolean {
+    const value = this.port.get([layout.N.changed(kind)])[0];
+    return value !== undefined && decodeNumber(value) >= seq;
+  }
+
+  // ----------------------------------------------- sight, as `sees` reads
+
+  /** A record's links one way, through E, every relation or one. */
+  edges(id: string, direction: LinkDirection, relation?: string): GraphEdge[] {
+    return this.linksOf(relation ? layout.E.of(id, relation, direction) : layout.E.ofRecord(id), direction).map((link) => link.edge);
+  }
+
+  /** The records at the far ends of a record's links one way, live unless asked otherwise. */
+  private ends(id: string, direction: LinkDirection, relation: string | undefined, options?: ArchivedOption): AnyGraphNode[] {
+    const edges = this.edges(id, direction, relation);
+    const nodes = this.load(edges.map((edge) => (direction === "out" ? edge.to : edge.from)));
+    const archived = options?.archived ?? false;
+    return nodes.flatMap((record) => (record && (archived === "all" || isArchived(record.node) === archived) ? [record.node] : []));
+  }
+
+  /** The graph a judgment of sight reads (`Joined`, `Judged["graph"]`), answered from the port. */
+  readonly judging = {
+    getNode: (id: string): AnyGraphNode | undefined => this.node(id),
+    out: (id: string, relation?: string, options?: ArchivedOption) => this.ends(id, "out", relation, options),
+    in: (id: string, relation?: string, options?: ArchivedOption) => this.ends(id, "in", relation, options),
+    outEdges: (id: string, relation?: string) => this.edges(id, "out", relation),
+    inEdges: (id: string, relation?: string) => this.edges(id, "in", relation),
+    personBoundTo: (seat: string): string | undefined => {
+      const found = [...this.port.scan({ ...seatRange(seat), limit: 2 })];
+      return found.length === 1 ? (decodeKey(found[0]![0])[3] as string) : undefined;
+    },
+    hasPersonSeats: (): boolean => [...this.port.scan({ ...EVERY_SEAT, limit: 1 })].length > 0,
+    count: (kind: string): number => this.number(layout.N.kind(kind)),
+    get schema() {
+      return undefined;
+    },
+  };
+
+  /** The store as a judgment of sight reads it: its policy, the graph above, no log held in memory. */
+  private get judged() {
+    const head = this.head;
+    return { policy: this.policy, schema: this.options.app.schema, graph: this.judging, log: { all: () => [] as Operation[], length: head }, sightClock: this.options.sightClock ? () => ({ now: this.options.sightClock!(), epoch: 0 }) : undefined } as never;
+  }
+
+  private seesOptions(): SeesOptions {
+    return { records: { creatorOf: (id) => this.makerOf(id) }, judged: true, linksJudged: false, ...(this.options.sightClock ? { now: this.options.sightClock() } : {}) };
+  }
+
+  /** Whether a seat sees a record, judged as the store judges it (`sees`), the kinds turned off aside. */
+  seesRecord(seat: Principal, node: AnyGraphNode): boolean {
+    if (isArchived(node)) return false;
+    const seated = seatedIn(this.judging as never, seat);
+    return sees(this.policy, seated, node, this.judging as never, this.seesOptions());
+  }
+
+  /** A record as a seat is served it: the four stamps only where nothing is kept from it, and no field its sight keeps. */
+  served(seat: Principal, node: AnyGraphNode): AnyGraphNode {
+    const seated = seatedIn(this.judging as never, seat);
+    let out = toldTouches(this.judged, seated) ? node : untouched(node);
+    const kept = fieldsKept(this.policy, seated, out, this.judging as never, { creatorOf: (id) => this.makerOf(id) }, false, false, this.seesOptions());
+    if (kept) out = Object.fromEntries(Object.entries(out).filter(([field]) => field === "id" || field === "kind" || !kept(field))) as AnyGraphNode;
+    return out;
+  }
+
+  /**
+   * WHERE A SEAT'S READ OF A KIND STARTS (D3): the kind whole (K, counted
+   * by N) where a sight shows the seat every record of it; what the seat
+   * made (C) and what its links reach (E) where every sight that shows it
+   * the kind is its own or `via` and carries nothing else; otherwise the
+   * kind, each record judged, under the budget. F leads `where` in the next
+   * slice.
+   */
+  leadFor(seat: Principal, kind: string): Lead {
+    const sights = (this.policy?.sees ?? []) as readonly Sight[];
+    if (sights.length === 0) return { by: "K" };
+    const seated = seatedIn(this.judging as never, seat);
+    if (isSystem(seated)) return { by: "K" };
+    if (isBounded(seated)) return { by: "K, judged", why: "a seat bounded by another's sight" };
+    const acting = actingAs(seated);
+    const granting = sights.filter((sight) => sight.kinds.includes(kind) && grantsTo(sight, acting) && admitsSeat(sight, seat));
+    if (granting.length === 0) return { by: "nothing" };
+    const bound = heldAsOwner(this.policy, seat, kind);
+    const plain = (sight: Sight) => !SIGHT_CONDITIONS.some((condition) => condition.name !== "via-own" && condition.carried(sight));
+    if (!bound && seesEveryRecord(this.judged, seated)(kind) && granting.some((sight) => !sight.own && !sight.via && plain(sight))) return { by: "K" };
+    if (!bound && granting.every((sight) => (sight.own === true || sight.via !== undefined) && plain(sight))) {
+      const account = acting.id;
+      if (account === undefined || account.includes("~")) return { by: "nothing" };
+      const me = [...new Set([account, boundPersonOf(acting)].filter((id): id is string => id !== undefined))];
+      const own = granting.some((sight) => sight.own === true);
+      return { by: "C and E", me, own, vias: [...new Set(granting.flatMap((sight) => (sight.via && !sight.own ? [sight.via] : [])))], maker: own ? account : undefined };
+    }
+    return { by: "K, judged", why: "a sight with a condition no index leads yet" };
+  }
+
+  /** The K key of a record of a kind: what every cursor of a list is, whichever index led. */
+  private kindKey(kind: string, record: KeptRecord): Key {
+    return layout.K.entry(kind, record.rank, record.node.id);
+  }
+
+  /**
+   * A SEAT'S LIST PAGE OF A KIND (D3, D5): the first `limit` records it
+   * sees past `after`, in rank order, as it is served them, with the count
+   * of all it sees and the seq it is as of.
+   */
+  listPage(seat: Principal, ask: SeatPageAsk): SeatPage {
+    return this.read(seat, ask).page;
+  }
+
+  /** How many records of a kind a seat sees (D3): exact, or at least n where the read was cut. */
+  countSeen(seat: Principal, kind: string): Count {
+    return this.read(seat, { kind, limit: 0 }).page.count;
+  }
+
+  private read(seat: Principal, ask: SeatPageAsk): { readonly page: SeatPage; readonly ranges: readonly KeyRange[] } {
+    const { kind } = ask;
+    const limit = Math.max(0, Math.floor(ask.limit));
+    const asOf = this.head;
+    const kindRange = layout.K.ofKind(kind);
+    const afterKey = ask.after ? cursorKey(ask.after, kindRange) : undefined;
+    const moved = ask.after && this.movedSince(kind, ask.after.asOf) ? { moved: true } : {};
+    const lead = this.leadFor(seat, kind);
+    const done = (items: readonly KeptRecord[], more: boolean, count: Count, ranges: KeyRange[], partly = false): { page: SeatPage; ranges: readonly KeyRange[] } => {
+      const last = items.at(-1);
+      return {
+        page: {
+          kind,
+          items: items.map((record) => this.served(seat, record.node)),
+          ...(more && last ? { cursor: cursorAfter(this.kindKey(kind, last), asOf) } : {}),
+          count,
+          asOf,
+          ...moved,
+          ...(partly ? { partly: true } : {}),
+          led: lead.by,
+        },
+        ranges: [...ranges, ...items.map((record) => exactly(layout.records.entry(record.node.id)))],
+      };
+    };
+    if (lead.by === "nothing") return done([], false, { count: 0, exact: true, asOf }, []);
+
+    if (lead.by === "K") {
+      this.seam("list-page");
+      const from = afterKey ? past(afterKey) : kindRange.from;
+      const keys = [...this.port.scan({ from, to: kindRange.to, limit: limit + 1 })];
+      const records = this.load(keys.slice(0, limit).map(([key]) => decodeKey(key)[3] as string)).filter((one): one is KeptRecord => one !== undefined);
+      const more = keys.length > limit;
+      const to = more && records.length > 0 ? past(this.kindKey(kind, records.at(-1)!)) : kindRange.to;
+      return done(records, more, { count: this.number(layout.N.kind(kind)), exact: true, asOf }, [{ from, to }, exactly(layout.N.kind(kind))]);
+    }
+
+    if (lead.by === "C and E") return this.readOwn(seat, ask, lead, afterKey, done);
+
+    // The kind, each record judged by the seat's sight, under the budget.
+    this.seam("list-page, judged");
+    const from = afterKey ? past(afterKey) : kindRange.from;
+    const found: KeptRecord[] = [];
+    let spent = 0;
+    let more = false;
+    let cut = false;
+    let at = from;
+    let lastRead: Key | undefined;
+    scanning: while (true) {
+      const keys = [...this.port.scan({ from: at, to: kindRange.to, limit: 256 })];
+      if (keys.length === 0) break;
+      const records = this.load(keys.map(([key]) => decodeKey(key)[3] as string));
+      for (let i = 0; i < keys.length; i++) {
+        if (spent >= this.budget) {
+          cut = true;
+          break scanning;
+        }
+        spent++;
+        lastRead = keys[i]![0];
+        const record = records[i];
+        if (!record || !this.seesRecord(seat, record.node)) continue;
+        if (found.length === limit) {
+          more = true;
+          break scanning;
+        }
+        found.push(record);
+      }
+      at = past(keys.at(-1)![0]);
+    }
+    const count = this.countJudged(seat, kind);
+    const to = more && found.length > 0 ? past(this.kindKey(kind, found.at(-1)!)) : cut && lastRead ? past(lastRead) : kindRange.to;
+    // The count read every record of the kind, and a sight with a condition may read another kind's records: every kind's last change reaches it.
+    const changes = (this.options.app.schema.kinds as readonly string[]).map((one) => exactly(layout.N.changed(one)));
+    return done(found, more || cut, count, [{ from, to }, ...changes], cut);
+  }
+
+  /** A kind counted record by record as the seat is served it, under the budget: exact when it finished inside it. */
+  private countJudged(seat: Principal, kind: string): Count {
+    this.seam("count, judged");
+    const range = layout.K.ofKind(kind);
+    let count = 0;
+    let spent = 0;
+    let at = range.from;
+    while (true) {
+      const keys = [...this.port.scan({ from: at, to: range.to, limit: 256 })];
+      if (keys.length === 0) return { count, exact: true, asOf: this.head };
+      const records = this.load(keys.map(([key]) => decodeKey(key)[3] as string));
+      for (const record of records) {
+        if (spent >= this.budget) return { count, exact: false, asOf: this.head };
+        spent++;
+        if (record && this.seesRecord(seat, record.node)) count++;
+      }
+      at = past(keys.at(-1)![0]);
+    }
+  }
+
+  /**
+   * WHAT THE SEAT MADE (C) AND WHAT ITS LINKS REACH (E), merged in rank
+   * order and deduped (D3). Every record C names is the seat's own, which an
+   * `own` sight that carries nothing else shows; every record E reaches is
+   * judged. The count is C's own count and the records E reaches that the
+   * seat did not make: exact when E was read inside the budget.
+   */
+  private readOwn(
+    seat: Principal,
+    ask: SeatPageAsk,
+    lead: Extract<Lead, { by: "C and E" }>,
+    afterKey: Key | undefined,
+    done: (items: readonly KeptRecord[], more: boolean, count: Count, ranges: KeyRange[], partly?: boolean) => { page: SeatPage; ranges: readonly KeyRange[] },
+  ): { page: SeatPage; ranges: readonly KeyRange[] } {
+    this.seam("list-page, own");
+    const { kind } = ask;
+    const limit = Math.max(0, Math.floor(ask.limit));
+    const asOf = this.head;
+    const ranges: KeyRange[] = [];
+    // E: every link of the seat's record (own) or of its `via` relations, each end of the kind judged.
+    const reached = new Map<string, KeptRecord>();
+    let spent = 0;
+    let cut = false;
+    const streams: KeyRange[] = [];
+    for (const me of lead.me) {
+      if (lead.own) streams.push(layout.E.ofRecord(me));
+      else for (const relation of lead.vias) streams.push(layout.E.of(me, relation, "in"), layout.E.of(me, relation, "out"));
+    }
+    reading: for (const range of streams) {
+      ranges.push(range);
+      const others: string[] = [];
+      for (const [key] of this.port.scan({ ...range, limit: Number.MAX_SAFE_INTEGER })) {
+        if (spent >= this.budget) {
+          cut = true;
+          break;
+        }
+        spent++;
+        others.push(decodeKey(key)[5] as string);
+      }
+      const records = this.load(others);
+      for (const record of records) if (record && record.node.kind === kind && !reached.has(record.node.id) && this.seesRecord(seat, record.node)) reached.set(record.node.id, record);
+      if (cut) break reading;
+    }
+    // The seat's own record, where it is of the kind.
+    if (lead.own) for (const me of lead.me) {
+      const record = this.recordOf(me);
+      if (record && record.node.kind === kind && this.seesRecord(seat, record.node)) reached.set(me, record);
+    }
+    const made = (id: string) => lead.maker !== undefined && this.makerOf(id) === lead.maker;
+    const fromE = [...reached.values()].sort((a, b) => compareKeys(this.kindKey(kind, a), this.kindKey(kind, b)));
+    const count: Count = { count: (lead.maker !== undefined ? this.number(layout.C.count(lead.maker, kind)) : 0) + fromE.filter((record) => !made(record.node.id)).length, exact: !cut, asOf };
+    // C from the cursor, merged with E past it, in rank order.
+    const found: KeptRecord[] = [];
+    let more = false;
+    const eAfter = fromE.filter((record) => !afterKey || compareKeys(this.kindKey(kind, record), afterKey) > 0);
+    let e = 0;
+    const cRange = lead.maker !== undefined ? layout.C.of(lead.maker, kind) : undefined;
+    let cAt = cRange ? (afterKey ? past(layout.C.entry(lead.maker!, kind, decodeKey(afterKey)[2] as string, decodeKey(afterKey)[3] as string)) : cRange.from) : undefined;
+    let cBuffer: KeptRecord[] = [];
+    const cFrom = cAt;
+    const nextC = (): KeptRecord | undefined => {
+      if (!cRange || !cAt) return undefined;
+      if (cBuffer.length === 0) {
+        const keys = [...this.port.scan({ from: cAt, to: cRange.to, limit: Math.max(16, limit + 1) })];
+        if (keys.length === 0) {
+          cAt = undefined;
+          return undefined;
+        }
+        cAt = past(keys.at(-1)![0]);
+        cBuffer = this.load(keys.map(([key]) => decodeKey(key)[4] as string)).filter((one): one is KeptRecord => one !== undefined);
+      }
+      return cBuffer.shift();
+    };
+    let c = nextC();
+    while (c || e < eAfter.length) {
+      const fromC = c && (e >= eAfter.length || compareKeys(this.kindKey(kind, c), this.kindKey(kind, eAfter[e]!)) <= 0);
+      const next = fromC ? c! : eAfter[e]!;
+      if (fromC) {
+        if (e < eAfter.length && eAfter[e]!.node.id === c!.node.id) e++;
+        c = nextC();
+      } else e++;
+      if (found.length === limit) {
+        more = true;
+        break;
+      }
+      found.push(next);
+    }
+    if (lead.maker !== undefined) ranges.push(exactly(layout.C.count(lead.maker, kind)));
+    if (cRange && cFrom) {
+      const lastC = found.filter((record) => made(record.node.id)).at(-1);
+      ranges.push({ from: cFrom, to: more && lastC ? past(layout.C.entry(lead.maker!, kind, lastC.rank, lastC.node.id)) : cRange.to });
+    }
+    return done(found, more, count, ranges, cut);
+  }
+
+  // --------------------------------------------------------------- acts
+
+  /** One act, committed as a group of one. */
+  apply(act: PortAct, by: { readonly author: Principal }): PortActResult {
+    return this.commit([{ act, author: by.author }])[0]!;
+  }
+
+  /**
+   * ACTS THAT ARRIVE TOGETHER (D4): applied in order, seats in turns, each on
+   * its working set, and committed in one batch held to the head; one act
+   * refused refuses only itself, and each is answered after its group commits.
+   * A group holds at most `mostInAGroup` acts; the rest commit in the next.
+   */
+  commit(asked: readonly PortActAsked[]): PortActResult[] {
+    const results: PortActResult[] = new Array(asked.length);
+    for (let start = 0; start < asked.length; start += this.mostInAGroup) {
+      const group = asked.slice(start, start + this.mostInAGroup);
+      const pending = new Pending(this.port);
+      const head = this.head;
+      if (head === 0) formatWrites(pending);
+      const made: { readonly at: number; readonly ops: readonly Operation[] }[] = [];
+      for (const at of inTurns(group)) {
+        try {
+          const ops = this.run(pending, group[at]!);
+          for (const op of ops) writeOp(pending, op);
+          made.push({ at, ops });
+        } catch (error) {
+          results[start + at] = { ok: false, error: error as Error };
+        }
+      }
+      if (pending.size > 0) {
+        this.port.batch(pending.writes(), { head });
+        this.kept = keptHead(this.port);
+        this.afterCommit(pending);
+      }
+      for (const { at, ops } of made) results[start + at] = { ok: true, ops, seq: ops.at(-1)?.seq ?? head };
+    }
+    return results;
+  }
+
+  /**
+   * OPS ALREADY MADE, COMMITTED AS ONE GROUP: what an import or a replay
+   * writes (the log as it was), held to the head as any group is.
+   */
+  commitOps(ops: readonly Operation[]): void {
+    if (ops.length === 0) return;
+    const pending = new Pending(this.port);
+    const head = this.head;
+    if (head === 0) formatWrites(pending);
+    for (const op of ops) {
+      if (op.seq !== pending.number(encodeKey(["meta", "head"]))) throw new RangeError(`Op ${op.id} is at seq ${op.seq}, not at the head ${pending.number(encodeKey(["meta", "head"]))}.`);
+      writeOp(pending, op);
+    }
+    this.port.batch(pending.writes(), { head });
+    this.kept = keptHead(this.port);
+    this.afterCommit(pending);
+  }
+
+  private afterCommit(pending: Pending): void {
+    const keys = pending.keys();
+    for (const key of keys) {
+      const tuple = decodeKey(key);
+      if (tuple[0] === "records") this.forget(tuple[1] as string);
+    }
+    this.match(keys);
+  }
+
+  /** The records an act's working set holds: those it names, their links' far ends, and the seat's own. */
+  private actWorkingSet(pending: Pending, asked: PortActAsked, more: ReadonlySet<string>): { readonly snapshot: GraphSnapshot; readonly creators: Record<string, string>; readonly ids: ReadonlySet<string> } {
+    const acting = actingAs(asked.author);
+    const seeds = new Set<string>([...stringsIn(asked.act.args, new Set()), ...more, ...[acting.id, boundPersonOf(acting)].filter((id): id is string => id !== undefined)]);
+    const records = new Map<string, KeptRecord>();
+    const edges = new Map<string, { readonly edge: GraphEdge; readonly key: Key }>();
+    for (const id of seeds) {
+      const record = pending.record(id);
+      if (!record) continue;
+      records.set(id, record);
+      for (const [key, value] of pending.scan(layout.E.ofRecord(id))) {
+        const edge = parsed<GraphEdge>(value);
+        const linkRank = decodeKey(key)[4] as string;
+        edges.set(`${edge.kind} ${edge.from} ${edge.to}`, { edge, key: encodeKey([linkRank]) });
+      }
+    }
+    for (const { edge } of edges.values()) for (const end of [edge.from, edge.to]) if (!records.has(end)) {
+      const record = pending.record(end);
+      if (record) records.set(end, record);
+    }
+    // The person bound to the seat, where one is: who `$me` and `own` read it as.
+    const nodes = [...records.values()].sort((a, b) => (a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0)).map((record) => record.node);
+    const links = [...edges.values()].filter(({ edge }) => records.has(edge.from) && records.has(edge.to)).sort((a, b) => compareKeys(a.key, b.key)).map(({ edge }) => edge);
+    const creators: Record<string, string> = {};
+    for (const id of records.keys()) {
+      const value = pending.get(makerKey(id));
+      if (value !== undefined) creators[id] = text(value);
+    }
+    return { snapshot: { nodes, edges: links }, creators, ids: new Set(records.keys()) };
+  }
+
+  /** One act on its working set: the ops it makes, or the refusal the store's own code gives. */
+  private run(pending: Pending, asked: PortActAsked): readonly Operation[] {
+    const head = pending.number(encodeKey(["meta", "head"]));
+    const { act } = asked;
+    if (act.ifUnchangedSince !== undefined) {
+      for (const id of stringsIn(act.args, new Set())) {
+        const record = pending.record(id);
+        if (record && record.seq >= act.ifUnchangedSince) throw new ChangedSince(id, act.ifUnchangedSince, record.seq);
+      }
+    }
+    // The ids each run draws, handed again to the next, so a run again draws what the first drew.
+    const drawn: string[] = [];
+    const base = this.options.ids;
+    let extra = new Set<string>();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      let at = 0;
+      const ids = base ? () => (at < drawn.length ? drawn[at++]! : (drawn.push(base()), drawn[at++]!)) : undefined;
+      const set = this.actWorkingSet(pending, asked, extra);
+      const store = this.storeOver(set, head, ids);
+      // The working set judged once whole, as any store opens: not the act's own reads.
+      store.violations();
+      const graph = store.graph as unknown as { personBoundTo(seat: string): string | undefined; hasPersonSeats(): boolean; readsOf<T>(judge: () => T): { result: T; reads: { ids: ReadonlySet<string>; kinds: ReadonlySet<string>; whole: boolean } } };
+      // Who a seat is bound to is the port's to say: the working set may not hold every person.
+      graph.personBoundTo = (seat) => this.judging.personBoundTo(seat);
+      graph.hasPersonSeats = () => this.judging.hasPersonSeats();
+      // Who each seat was bound to, read once as a store reads it when it opens (the bindings the port keeps, in the epoch): not the act's own reads.
+      anyBound(store as never);
+      const { result, reads } = graph.readsOf(() => store.apply({ name: act.name, args: act.args as never }, { author: asked.author }));
+      const missed = [...reads.ids].filter((id) => !set.ids.has(id) && pending.record(id) !== undefined);
+      const listed = [...reads.kinds].filter((kind) => pending.number(layout.N.kind(kind)) !== set.snapshot.nodes.filter((node) => node.kind === kind && !isArchived(node)).length);
+      if (missed.length > 0 && attempt < 2) {
+        extra = new Set([...extra, ...missed]);
+        continue;
+      }
+      if (missed.length > 0 || listed.length > 0 || reads.whole) throw new ReadsPastItsWorkingSet(act.name, listed);
+      return result.ops;
+    }
+    throw new ReadsPastItsWorkingSet(act.name, []);
+  }
+
+  private storeOver(set: { readonly snapshot: GraphSnapshot; readonly creators: Record<string, string> }, head: number, ids: (() => string) | undefined): Store<S> {
+    const { app } = this.options;
+    const graph = set.snapshot as GraphSnapshot<never>;
+    return new Store<S>({
+      schema: app.schema,
+      ...(app.mutations ? { mutations: app.mutations } : {}),
+      ...(app.invariants ? { invariants: app.invariants } : {}),
+      ...(app.policy ? { policy: app.policy as never } : {}),
+      ...(this.options.now ? { now: this.options.now } : {}),
+      ...(ids ? { ids } : {}),
+      ...(this.options.batchIds ? { batchIds: this.options.batchIds } : {}),
+      ...(this.options.seatMarks ? { seatMarks: this.options.seatMarks } : {}),
+      ...(this.options.sightClock ? { sightClock: this.options.sightClock } : {}),
+      ...(this.options.invariantOptions ? { invariantOptions: this.options.invariantOptions } : {}),
+      snapshot: graph,
+      epochs: [{ seq: head, horizon: true, graph, creators: set.creators, bound: this.bindings() } as never],
+      log: [],
+      horizon: head,
+    });
+  }
+
+  /** Each seat bound to a person, as the port keeps them (`$seat`): one entry a bound person, read for an act's working set. */
+  private bindings(): Record<string, string> {
+    const bound: Record<string, string> = {};
+    for (const [key] of this.port.scan({ ...EVERY_SEAT, limit: Number.MAX_SAFE_INTEGER })) {
+      const [, , seat, id] = decodeKey(key) as [string, string, string, string];
+      bound[seat] = id;
+    }
+    return bound;
+  }
+
+  // ------------------------------------------------------------ windows
+
+  /** Told each window a commit reaches (D7). */
+  onWindow(listener: (update: WindowUpdate) => void): () => void {
+    this.listeners.add(listener);
+    return () => void this.listeners.delete(listener);
+  }
+
+  /** A list window for a seat: its page, and the ranges it was read from, registered so a commit that writes into them reaches it (D1, D7). */
+  openWindow(seat: Principal, ask: SeatPageAsk): PortWindow {
+    const { page, ranges } = this.read(seat, ask);
+    const id = `w${++this.windowsOpened}`;
+    const window: PortWindow = { id, seat, ask, page, ranges, drawn: new Set(page.items.map((node) => node.id)) };
+    this.windows.set(id, window);
+    return window;
+  }
+
+  closeWindow(id: string): void {
+    this.windows.delete(id);
+  }
+
+  get openWindows(): number {
+    return this.windows.size;
+  }
+
+  /** Each open window a commit's keys fall in is read again and told what entered, changed and left. */
+  private match(keys: readonly Key[]): void {
+    if (this.windows.size === 0) return;
+    for (const window of this.windows.values()) {
+      if (!keys.some((key) => window.ranges.some((range) => within(key, range)))) continue;
+      const before = window.page;
+      const { page, ranges } = this.read(window.seat, window.ask);
+      window.page = page;
+      window.ranges = ranges;
+      window.drawn = new Set(page.items.map((node) => node.id));
+      const update = delta(window.id, before.items, page, (id) => keys.some((key) => sameRecord(key, id)));
+      for (const listener of this.listeners) listener(update);
+    }
+  }
+
+  /**
+   * A WINDOW CAUGHT UP FROM A SEQ (D7, a reconnect): the page now against
+   * the records the caller held, and those it held that an op since `from`
+   * touched, as they are served now.
+   */
+  catchUp(seat: Principal, ask: SeatPageAsk, since: { readonly from: number; readonly held: readonly string[] }): WindowUpdate {
+    const page = this.read(seat, ask).page;
+    const touched = new Set<string>();
+    for (let from = since.from; from < this.head; ) {
+      const ops = this.logPage({ reason: "catch-up", from, limit: 256 });
+      for (const op of ops.items) for (const id of touchedBy(op)) touched.add(id);
+      from += Math.max(1, ops.items.length);
+      if (ops.items.length === 0) break;
+    }
+    const held = new Set(since.held);
+    const now = new Map(page.items.map((node) => [node.id, node]));
+    return {
+      window: "catch-up",
+      asOf: page.asOf,
+      entered: page.items.filter((node) => !held.has(node.id)),
+      changed: page.items.filter((node) => held.has(node.id) && touched.has(node.id)),
+      left: since.held.filter((id) => !now.has(id)),
+      count: page.count,
+    };
+  }
+}
+
+/** Every record an op wrote, as its primitives and it say. */
+function touchedBy(op: Operation): string[] {
+  const out = new Set<string>(op.writes ?? []);
+  for (const primitive of op.primitives) {
+    if (primitive.op === "add-node" || primitive.op === "remove-node") out.add(primitive.node.id);
+    else if (primitive.op === "add-edge" || primitive.op === "remove-edge") (out.add(primitive.edge.from), out.add(primitive.edge.to));
+    else out.add(primitive.id);
+  }
+  return [...out];
+}
+
+const sameRecord = (key: Key, id: string): boolean => {
+  const tuple = decodeKey(key);
+  return tuple[0] === "records" && tuple[1] === id;
+};
+
+function delta(window: string, before: readonly AnyGraphNode[], page: SeatPage, wrote: (id: string) => boolean): WindowUpdate {
+  const was = new Map(before.map((node) => [node.id, node]));
+  const now = new Set(page.items.map((node) => node.id));
+  return {
+    window,
+    asOf: page.asOf,
+    entered: page.items.filter((node) => !was.has(node.id)),
+    changed: page.items.filter((node) => was.has(node.id) && wrote(node.id) && JSON.stringify(node) !== JSON.stringify(was.get(node.id))),
+    left: before.filter((node) => !now.has(node.id)).map((node) => node.id),
+    count: page.count,
+  };
+}
+
+/**
+ * OPEN AN APP THROUGH ITS PORT: reads the head and the formats, and
+ * nothing whole (D6). Refuses a port whose formats it does not know (D10).
+ */
+export function openPortStore<S extends AnySchema>(options: PortStoreOptions<S>): PortStore<S> {
+  const store = new PortStore<S>(options);
+  const formats = store.formats();
+  for (const [index, version] of Object.entries(formats)) {
+    const known = (layoutFormats as Record<string, number>)[index];
+    if (known !== undefined && version > known) throw new RangeError(`This port keeps ${index} in format ${version}, which this version of Graview does not read (it reads ${known}).`);
+  }
+  return store;
+}
