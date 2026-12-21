@@ -65,7 +65,7 @@ function SeeAll<S extends AnySchema>({ list, store }: { readonly list: { readonl
     <p className="graview-spec-text graview-spec-more">
       {/* Its count a figure in the page's locale (the ninth walk, W-198). */}
       <Link to={`/${pluralSlug(store.schema, kind)}`} className="graview-spec-link graview-spec-see-all" data-testid="see-all">
-        {list.total === countSeen(store, undefined, { kind }).count ? `See all ${numberAsRead(list.total)} ${plural}` : `${numberAsRead(more)} more · all ${plural}`}
+        {((seen) => seen.exact && list.total === seen.count)(countSeen(store, undefined, { kind })) ? `See all ${numberAsRead(list.total)} ${plural}` : `${numberAsRead(more)} more · all ${plural}`}
       </Link>
     </p>
   );

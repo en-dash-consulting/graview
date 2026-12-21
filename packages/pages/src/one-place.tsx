@@ -504,7 +504,7 @@ export function OnePlace<S extends AnySchema>({
           : place.key === "connections"
             ? "The kinds, linked"
             : list && kind
-              ? count === 0
+              ? count === 0 && seen.exact
                 ? `No ${pluralOf(store, kind).toLowerCase()} yet`
                 : countedSeen(store.schema, kind, seen)
               : kind

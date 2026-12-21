@@ -3,10 +3,11 @@ import { counted } from "./schema/define-node.js";
 import { isArchived } from "./graph/archived.js";
 import type { GraphNodeBase } from "./graph/types.js";
 import { actingAs, boundPersonOf, grantsTo, isBounded, isSystem, seatedIn } from "./permissions/policy.js";
-import { admitsSeat, linksJudgedEach, scopedSight } from "./permissions/sight.js";
+import { admitsSeat, fieldsJudged, linksJudgedEach, partialSight, scopedSight, sightReaches } from "./permissions/sight.js";
 import type { Principal, Sight } from "./permissions/types.js";
 import type { AnySchema } from "./schema/schema.js";
 import { seatOf } from "./seat-of.js";
+import { readsPublished } from "./publish.js";
 import { seesEveryRecord } from "./seen.js";
 import type { Store } from "./store.js";
 
@@ -66,7 +67,11 @@ export interface SeenRead<N = GraphNodeBase> extends SeenCount {
 }
 
 export interface CountOptions {
-  /** How many records may be read before the answer is "at least"; `COUNT_BUDGET` when unsaid. */
+  /**
+   * How many records may be read before the answer is "at least"; `COUNT_BUDGET` when unsaid.
+   * The host's to set, never a seat's: records the seat may not see are read against it too,
+   * so a budget a seat could choose would let it learn how many there are.
+   */
   readonly budget?: number;
 }
 
@@ -79,9 +84,6 @@ type Node = GraphNodeBase & Readonly<Record<string, unknown>>;
 type Counted = Store<AnySchema>;
 /** The graph a count reads: a store's, or a seat's view of one. */
 type Reader = Counted["graph"];
-
-/** Whether two principals are the same seat, for a view handed in already as the seat it is asked for. */
-const sameSeat = (one: Principal, other: Principal): boolean => one === other || (one.kind === other.kind && one.id === other.id && JSON.stringify([...(one.roles ?? [])].sort()) === JSON.stringify([...(other.roles ?? [])].sort()) && one.onBehalfOf?.id === other.onBehalfOf?.id && one.boundBy === other.boundBy);
 
 /** Whether a filter's field holds on a record as the seat is served it. */
 function holds(node: Node, where: Readonly<Record<string, unknown>> | undefined): boolean {
@@ -120,14 +122,19 @@ function viaStreams(store: Counted, seat: Principal, kind: string): { readonly i
   return { ids, relations: [...new Set(granting.map((sight) => sight.via!))] };
 }
 
-/** Whether the seat sees every record of the kind, by the kind's own count: its sight is the kind's, whole. */
+/**
+ * Whether the seat sees every record of the kind, by the kind's own count:
+ * `seesEveryRecord` (modules, required links, a seat bounded by another),
+ * and one sight that alone shows it the kind whole — reaching it, admitting
+ * it, scoped by nothing and showing fields the store can judge.
+ */
 function seesWhole(store: Counted, seat: Principal, kind: string): boolean {
   if (!seesEveryRecord(store as never, seat)(kind)) return false;
   const sights = (store.policy?.sees ?? []) as readonly Sight[];
   if (sights.length === 0 || isSystem(seat)) return true;
-  // And by a sight that admits this seat: one kept to members does not show a visitor every record.
   const acting = actingAs(seatedIn(store.graph as never, seat));
-  return sights.some((sight) => sight.kinds.includes(kind) && grantsTo(sight, acting) && admitsSeat(sight, seat) && !sight.own && !sight.via && !scopedSight(sight));
+  const judged = fieldsJudged(store);
+  return sights.some((sight) => sight.kinds.includes(kind) && sightReaches(store.policy, sight, acting, kind) && admitsSeat(sight, seat) && !sight.own && !sight.via && !scopedSight(sight) && (judged || !partialSight(sight)));
 }
 
 /**
@@ -136,14 +143,16 @@ function seesWhole(store: Counted, seat: Principal, kind: string): boolean {
  * the order they were read (none unless asked). Every record handed back
  * or counted is one the seat is served, as it is served it.
  */
-export function readSeen<N = GraphNodeBase>(store: Counted, asked: Principal | undefined, ask: CountAsk, options: ReadOptions = {}): SeenRead<N> {
+export function readSeen<N = GraphNodeBase, S extends AnySchema = AnySchema>(given: Store<S>, asked: Principal | undefined, ask: CountAsk, options: ReadOptions = {}): SeenRead<N> {
+  const store = given as unknown as Counted;
   const owner = seatOf(store);
   // No seat named: the seat a view is of, else the store as it stands — every record it holds, as a page holds what its host served it.
   const seat = asked ?? owner?.principal;
   const base = (seat && owner ? owner.store : store) as Counted;
-  const view = (seat === undefined || (owner && sameSeat(owner.principal, seat)) ? store : base.seenBy(seat)) as Counted;
+  // A seat named is served as it is served anywhere (a reader what was published); none named, the view handed in.
+  const view = (asked === undefined ? store : base.seenBy(asked)) as Counted;
   // The head as this seat is served it: the store's own graph is read and each record judged. Any other view (as readers are served, a past) is read as it serves.
-  const head = seat !== undefined && (view === base || view === base.seenBy(seat));
+  const head = seat !== undefined && (view === base || (!readsPublished(base.publishing, seat) && view === base.seenBy(seat)));
   const full = (head ? base.graph : view.graph) as unknown as Reader;
   const seen = view.graph as unknown as Reader;
   const asOf = (view as { readonly servedSeq?: number }).servedSeq ?? base.log.length;
@@ -179,7 +188,10 @@ export function readSeen<N = GraphNodeBase>(store: Counted, asked: Principal | u
   if (linkedTo) {
     if (!seen.getNode(linkedTo.id)) return answer(true);
     const ways = linkedTo.direction ? [linkedTo.direction] : (["out", "in"] as const);
-    for (const way of ways) if (!through(full[way](linkedTo.id, linkedTo.relation) as unknown as readonly Node[])) return answer(false);
+    // The links the seat is served (`outEdges`, `inEdges` of its view), and the record at each far end as it is served it.
+    const ends = (way: "out" | "in"): readonly Node[] =>
+      (way === "out" ? seen.outEdges(linkedTo.id, linkedTo.relation) : seen.inEdges(linkedTo.id, linkedTo.relation)).flatMap((edge) => (seen.getNode(way === "out" ? edge.to : edge.from) as Node | undefined) ?? []);
+    for (const way of ways) if (!through(ends(way))) return answer(false);
     return answer(true);
   }
   // The kind whole, by its own count (N): exact, and only the records handed back are read.
@@ -209,7 +221,7 @@ export function readSeen<N = GraphNodeBase>(store: Counted, asked: Principal | u
  * with none, every record the store holds — a page's store holds what its
  * host served its seat.
  */
-export function countSeen(store: Counted, seat: Principal | undefined, ask: CountAsk, options: CountOptions = {}): SeenCount {
+export function countSeen<S extends AnySchema>(store: Store<S>, seat: Principal | undefined, ask: CountAsk, options: CountOptions = {}): SeenCount {
   const { count, exact, asOf } = readSeen(store, seat, ask, { ...options, limit: 0 });
   return { count, exact, asOf };
 }
