@@ -79,7 +79,11 @@ export class Pending {
   /** How many keys were read from the port while this group was written. */
   read = 0;
 
-  constructor(readonly port: StoragePort) {}
+  /** Whether a kind's field is one a record cannot do without: what the names index reads (`namingWrites`). Without it, no names are kept. */
+  constructor(
+    readonly port: StoragePort,
+    readonly required?: (kind: string, field: string) => boolean,
+  ) {}
 
   get(key: Key): Bytes | undefined {
     const held = this.held.get(hexOf(key));
@@ -243,6 +247,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       }
       if (live(node)) listed(pending, record, makerKept(pending, node.id), true);
       bind(pending, undefined, node);
+      namingWrites(pending, undefined, node);
       touchedKinds.add(node.kind);
       return;
     }
@@ -254,6 +259,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       if (live(record.node)) listed(pending, record, makerKept(pending, record.node.id), false);
       bind(pending, record.node, undefined);
       pending.delete(layout.records.entry(record.node.id));
+      namingWrites(pending, record.node, undefined);
       touchedKinds.add(record.node.kind);
       return;
     }
@@ -282,6 +288,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
         touchedKinds.add(next.node.kind);
       } else if (was !== is) listed(pending, next, maker, is);
       bind(pending, record.node, next.node);
+      namingWrites(pending, record.node, next.node);
       touchedKinds.add(record.node.kind);
       return;
     }
@@ -330,6 +337,81 @@ function bind(pending: Pending, before: AnyGraphNode | undefined, after: AnyGrap
   if (was === is) return;
   if (was !== undefined) pending.delete(seatKey(was, before!.id));
   if (is !== undefined) pending.put(seatKey(is, after!.id), new Uint8Array(0));
+}
+
+/*
+ * THE RECORDS A FIELD THEY CANNOT DO WITHOUT NAMES. A seat is not served a
+ * record whose required field names a record the seat may not see (the
+ * memory store's seat lens withholds it whole), so it is not counted
+ * either: a count that held it would tell the seat it is there. Two keys
+ * keep what a count must leave out, without reading the kind:
+ *
+ *   ["meta", "val", string, id]    each string a record's required fields hold (values, items, keys)
+ *   ["meta", "names", kind, id]    a live record whose required fields name records there now: { n: ids, m: maker }
+ *
+ * The first finds, when a record is added or taken out, the records whose
+ * fields name its id, so their entry in the second is written again.
+ */
+export const valKey = (value: string, id: string): Key => encodeKey(["meta", "val", value, id]);
+export const valRange = (value: string): KeyRange => prefixRange(["meta", "val", value]);
+export const namesKey = (kind: string, id: string): Key => encodeKey(["meta", "names", kind, id]);
+export const namesRange = (kind: string): KeyRange => prefixRange(["meta", "names", kind]);
+
+/** A record's entry among the records that name others: who it names, and who made it. */
+export interface Naming {
+  readonly n: readonly string[];
+  readonly m?: string;
+}
+
+/** Every string a record's required fields hold, as the seat lens reads them (`namesUnseen`): values, items and keys, never the id, the kind or the four stamps. */
+function requiredStrings(pending: Pending, node: AnyGraphNode | undefined): Set<string> {
+  const out = new Set<string>();
+  if (!node || !pending.required) return out;
+  const walk = (value: unknown): void => {
+    if (typeof value === "string") out.add(value);
+    else if (Array.isArray(value)) value.forEach(walk);
+    else if (value !== null && typeof value === "object")
+      for (const key in value) {
+        if (!Object.hasOwn(value, key)) continue;
+        out.add(key);
+        walk((value as Record<string, unknown>)[key]);
+      }
+  };
+  for (const field in node) {
+    if (!Object.hasOwn(node, field) || field === "id" || field === "kind" || TOUCHED_FIELDS.includes(field)) continue;
+    if (pending.required(node.kind, field)) walk((node as Record<string, unknown>)[field]);
+  }
+  return out;
+}
+
+/** A record's entry among those that name others, written again: under its kind now, and no longer under the kind it was. */
+function renamed(pending: Pending, id: string, wasKind: string | undefined): void {
+  const record = pending.record(id);
+  if (wasKind !== undefined && wasKind !== record?.node.kind) pending.delete(namesKey(wasKind, id));
+  if (!record) return;
+  const names = record && !isArchived(record.node) ? [...requiredStrings(pending, record.node)].filter((one) => pending.get(layout.records.entry(one)) !== undefined) : [];
+  if (names.length === 0) {
+    if (pending.get(namesKey(record.node.kind, id)) !== undefined) pending.delete(namesKey(record.node.kind, id));
+    return;
+  }
+  const maker = makerKept(pending, id);
+  pending.put(namesKey(record.node.kind, id), json({ n: names.sort(), ...(maker !== undefined ? { m: maker } : {}) }));
+}
+
+/** What a record's write changes of the names: its strings, its own entry, and, where it was added or taken out, the entries of the records that name it. */
+function namingWrites(pending: Pending, before: AnyGraphNode | undefined, after: AnyGraphNode | undefined): void {
+  if (!pending.required) return;
+  const id = (after ?? before)!.id;
+  const was = requiredStrings(pending, before);
+  const is = requiredStrings(pending, after);
+  for (const one of was) if (!is.has(one)) pending.delete(valKey(one, id));
+  for (const one of is) if (!was.has(one)) pending.put(valKey(one, id), new Uint8Array(0));
+  renamed(pending, id, before?.kind);
+  if ((before === undefined) !== (after === undefined))
+    for (const [key] of pending.scan(valRange(id))) {
+      const other = decodeKey(key)[3] as string;
+      if (other !== id) renamed(pending, other, undefined);
+    }
 }
 
 /** The formats this slice writes, once, with the first group. */

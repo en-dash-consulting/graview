@@ -19,7 +19,7 @@ import { own } from "../own.js";
 import { anyBound, SOMEONE } from "../touches-said.js";
 import { Store, type StoreOptions } from "../store.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, stringPrefixRange, type Bytes, type Key, type KeyRange } from "./key.js";
-import { decodeRecord, EVERY_SEAT, formatWrites, makerKey, parsed, Pending, seatRange, text, writeOp, type KeptRecord } from "./kept.js";
+import { decodeRecord, EVERY_SEAT, formatWrites, makerKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type Naming } from "./kept.js";
 import { INDEX_FORMATS as layoutFormats, layout, type LinkDirection } from "./layouts.js";
 import { formatsOf, keptHead, type ScanRange, type StoragePort, type Write } from "./port.js";
 import { cursorAfter, cursorKey, type Count, type Cursor, type EdgeRef, type Page, type PagedAsk, type SeamAsk, type StorageSeams } from "./windows.js";
@@ -494,7 +494,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    */
   served(seat: Principal, node: AnyGraphNode): AnyGraphNode | undefined {
     const seated = seatedIn(this.judging as never, seat);
-    const optional = (this.optional ??= optionalIn(this.options.app.schema as never));
+    const optional = this.optionalField;
     let without: string[] | undefined;
     for (const field in node) {
       if (!Object.hasOwn(node, field) || field === "id" || field === "kind" || isTouchedField(field)) continue;
@@ -519,6 +519,41 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const each = (isBounded(seated) ? seatsOf(seated) : [seated]).flatMap((one) => fieldsKept(this.policy, one, out, this.judging as never, maker, false, false, this.seesOptions()) ?? []);
     if (without || each.length > 0) out = Object.fromEntries(Object.entries(out).filter(([field]) => field === "id" || field === "kind" || (!without?.includes(field) && !each.some((keeps) => keeps(field))))) as AnyGraphNode;
     return out;
+  }
+
+  private get optionalField(): (kind: string, field: string) => boolean {
+    return (this.optional ??= optionalIn(this.options.app.schema as never));
+  }
+
+  /** Whether a kind's field is one a record cannot do without: what the names index keeps (`kept.ts`). */
+  private readonly required = (kind: string, field: string): boolean => !this.optionalField(kind, field);
+
+  /**
+   * THE RECORDS OF A KIND A COUNT LEAVES OUT FOR A SEAT: those withheld from
+   * it, whose required fields name a record it may not see, read from the
+   * names index under the budget. An entry past the budget is left out
+   * unjudged, so the count never holds a record withheld, and is not exact.
+   */
+  private leftOut(seat: Principal, kind: string, budget: number): { readonly ids: ReadonlyMap<string, string | undefined>; readonly exact: boolean; readonly ranges: readonly KeyRange[] } {
+    const ids = new Map<string, string | undefined>();
+    let spent = 0;
+    let exact = true;
+    const ranges: KeyRange[] = [namesRange(kind)];
+    for (const [key, value] of this.port.scan({ ...namesRange(kind), limit: Number.MAX_SAFE_INTEGER })) {
+      const id = decodeKey(key)[3] as string;
+      const naming = parsed<Naming>(value);
+      if (spent >= budget) {
+        exact = false;
+        ids.set(id, naming.m);
+        continue;
+      }
+      spent++;
+      for (const named of naming.n) ranges.push(exactly(layout.records.entry(named)));
+      if (naming.n.some((named) => !this.seesId(seat, named))) ids.set(id, naming.m);
+    }
+    // Whether a named record is seen may turn on any kind's records: a window counted this way hears every kind's change.
+    if (spent > 0) for (const one of this.options.app.schema.kinds as readonly string[]) ranges.push(exactly(layout.N.changed(one)));
+    return { ids, exact, ranges };
   }
 
   /** A record a seat sees and is served, as it is served it; undefined where its sight does not reach it or it is withheld. */
@@ -628,7 +663,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         at = past(keys.at(-1)![0]);
       }
       const to = more && found.length > 0 ? past(this.kindKey(kind, found.at(-1)!.record)) : kindRange.to;
-      return done(found, more, { count: this.number(layout.N.kind(kind)), exact: true, asOf }, [{ from, to }, exactly(layout.N.kind(kind))]);
+      const out = this.leftOut(seat, kind, this.budget);
+      return done(found, more, { count: this.number(layout.N.kind(kind)) - out.ids.size, exact: out.exact, asOf }, [{ from, to }, exactly(layout.N.kind(kind)), ...out.ranges]);
     }
 
     if (lead.by === "C and E") return this.readOwn(seat, ask, lead, afterKey, done);
@@ -754,7 +790,15 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     }
     const made = (id: string) => lead.maker !== undefined && this.makerOf(id) === lead.maker;
     const fromE = [...reached.values()].sort((a, b) => compareKeys(this.kindKey(kind, a.record), this.kindKey(kind, b.record)));
-    const count: Count = { count: (lead.maker !== undefined ? this.number(layout.C.count(lead.maker, kind)) : 0) + fromE.filter((one) => !made(one.record.node.id)).length, exact: !cut, asOf };
+    // Left out of the count: what is withheld from the seat, among what it made and what its links reach.
+    const out = this.leftOut(seat, kind, Math.max(0, this.budget - spent));
+    ranges.push(...out.ranges);
+    const madeLeftOut = lead.maker === undefined ? 0 : [...out.ids.values()].filter((maker) => maker === lead.maker).length;
+    const count: Count = {
+      count: (lead.maker !== undefined ? this.number(layout.C.count(lead.maker, kind)) - madeLeftOut : 0) + fromE.filter((one) => !made(one.record.node.id) && !out.ids.has(one.record.node.id)).length,
+      exact: !cut && out.exact,
+      asOf,
+    };
     // C from the cursor, merged with E past it, in rank order.
     const found: Shown[] = [];
     let more = false;
@@ -820,7 +864,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const results: PortActResult[] = new Array(asked.length);
     for (let start = 0; start < asked.length; start += this.mostInAGroup) {
       const group = asked.slice(start, start + this.mostInAGroup);
-      const pending = new Pending(this.port);
+      const pending = new Pending(this.port, this.required);
       const head = this.head;
       if (head === 0) formatWrites(pending);
       const made: { readonly at: number; readonly ops: readonly Operation[] }[] = [];
@@ -849,7 +893,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    */
   commitOps(ops: readonly Operation[]): void {
     if (ops.length === 0) return;
-    const pending = new Pending(this.port);
+    const pending = new Pending(this.port, this.required);
     const head = this.head;
     if (head === 0) formatWrites(pending);
     for (const op of ops) {

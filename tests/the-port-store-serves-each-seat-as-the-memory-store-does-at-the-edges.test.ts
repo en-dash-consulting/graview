@@ -142,11 +142,36 @@ describe("the port store at the edges of sight", () => {
     expect(mine.find((node) => node["id"] === "t_bound")).not.toHaveProperty("notes");
   });
 
-  it("withholds a record whose required field names one the seat may not see", () => {
-    const stores = bent({ ops: () => [patch("m_5", { name: "p_0" })] });
+  it("withholds a record whose required field names one the seat may not see, and leaves it out of every count", () => {
+    const made = { kind: "human", id: "m_0", roles: ["staff"] } as const;
+    const stores = bent({
+      ops: () => [
+        // The whole kind's count: a member staff sees whole.
+        patch("m_5", { name: "p_0" }),
+        // What staff seat A made, and what its links reach.
+        { author: made as never, primitives: [{ op: "add-node", node: { id: "t_named_made", kind: "task", title: "Mine", status: "todo" } } as never], writes: ["t_named_made"] },
+        // Named by another seat's hand: the memory store says back only what the seat wrote itself.
+        patch("t_named_made", { title: "p_0" }),
+        { author: ADMIN as never, primitives: [{ op: "add-node", node: { id: "t_named_linked", kind: "task", title: "p_0", status: "todo" } } as never, { op: "add-edge", edge: { kind: "assignees", from: "t_named_linked", to: "m_0" } } as never], writes: ["t_named_linked"] },
+        // A record named before it was there: the name is judged once it is.
+        patch("m_6", { name: "p_later" }),
+        { author: ADMIN as never, primitives: [{ op: "add-node", node: { id: "p_later", kind: "project", name: "Later", published: false } } as never], writes: ["p_later"] },
+      ],
+    });
     expect(stores.memory.graph.getNode("p_0" as never)?.["published" as never]).not.toBe(true);
-    // The records agree; the count is the next slice's.
-    expect(differs(stores, SEATS["staffA"]!, "member", { count: false })).toBeUndefined();
+    for (const name of ["admin", "staffA", "staffB", "agentA", "reader"]) for (const kind of ["member", "task"]) expect(differs(stores, SEATS[name]!, kind), `${name}, ${kind}`).toBeUndefined();
+    // Taken out again, the named record leaves nothing to withhold.
+    stores.port.commitOps([{ id: "unnamed", seq: stores.port.head, batch: "batch:unnamed", author: SYSTEM, intent: "unnamed", mutation: null, primitives: [{ op: "remove-node", node: stores.port.node("p_later")! }], reads: [], writes: ["p_later"], at: "2026-06-03T00:00:00.000Z" } as unknown as Operation]);
+    expect(stores.port.countSeen(SEATS["staffA"]!, "member").count).toBe(throughThePort(stores.port, SEATS["staffA"]!, "member").items.length);
+  });
+
+  it("never counts a record withheld from the seat, though the budget cuts the count short", () => {
+    const stores = bent({ ops: () => [patch("m_5", { name: "p_0" }), patch("m_6", { name: "p_0" }), patch("m_7", { name: "p_0" })] });
+    stores.port.budget = 1;
+    const served = stores.memory.seenBy(SEATS["staffA"]!).graph.nodesOfKind("member" as never).length;
+    const count = stores.port.countSeen(SEATS["staffA"]!, "member");
+    expect(count.exact).toBe(false);
+    expect(count.count).toBeLessThanOrEqual(served);
   });
 
   it("keeps from a seat bounded by another's sight every field either keeps", () => {
