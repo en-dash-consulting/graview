@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkApp, compileDocument } from "../../src/check.js";
 import { toDocument } from "../../src/document/to-document.js";
-import { Store, type AnySchema, type GraviewApp, type Principal } from "../../src/index.js";
+import { defineNode, Store, z, type AnySchema, type GraviewApp, type Principal } from "../../src/index.js";
 
 /**
  * Graview HQ feature:f-site-starter-and-site-mode. A site's words — its
@@ -70,6 +70,22 @@ describe("a content kind", () => {
     const { document } = toDocument(compiled(site({ editableBy: "owner" })));
     expect(document.kinds["copy"]?.content).toEqual({ editableBy: "owner" });
     expect(JSON.stringify(document.policy)).not.toContain("edit-copy");
+  });
+
+  it("never widens an edit the app wrote itself by that name", () => {
+    const document = site({ editableBy: "owner" }) as ReturnType<typeof site> & { acts: Record<string, unknown> };
+    document.acts["edit-copy"] = { title: "Retitle a block", description: "Change a block's heading.", on: "copy", args: { name: { type: "string" }, heading: { type: "string" }, body: { type: "text" } }, effects: [{ set: { name: "$name", heading: "$heading", body: "$body" } }] };
+    document.acts["add-copy"] = { title: "Add a block", description: "Write a new block of copy.", creates: "copy" };
+    // Its own act is the owner's to grant, and here it grants it to the editor alone.
+    (document as { roles: string[] }).roles = ["owner", "editor", "visitor"];
+    (document as { policy: { grants: unknown[] } }).policy.grants.push({ roles: ["editor"], mutations: ["edit-copy", "add-copy"] });
+    const app = compiled(document);
+    expect(app.policy?.grants.filter((grant) => (grant.mutations as readonly string[] | undefined)?.includes("edit-copy")).map((grant) => grant.roles)).toEqual([["editor"]]);
+  });
+
+  it("said as one role on defineNode, is kept as a list of one", () => {
+    const copy = defineNode("copy", { fields: z.object({ name: z.string() }), content: { editableBy: "owner" } });
+    expect(copy.content).toEqual({ editableBy: ["owner"] });
   });
 
   it("naming a role the policy names nowhere, is said by graview check", () => {

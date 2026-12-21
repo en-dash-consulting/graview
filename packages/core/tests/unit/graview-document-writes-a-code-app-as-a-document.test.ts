@@ -15,7 +15,7 @@ import { bindSchema, createSchema, defineApp, defineNode, nodeRef, z } from "../
  */
 const listing = defineNode("listing", {
   fields: z.object({ name: z.string(), price: z.number().optional(), status: z.enum(["available", "sold"]).default("available") }),
-  label: "{name}",
+  label: (node) => node.name,
   description: "A home for sale.",
   plural: "listings",
 });
@@ -80,5 +80,9 @@ describe("graview document <entry>", () => {
     const json = JSON.parse(run(["document", "x", "--json"]).out) as { document: { name: string }; leftOut: { code: string }[] };
     expect(json.document.name).toBe("Harbor Homes");
     expect(json.leftOut.map((one) => one.code)).toContain("rule-is-code");
+    // --json beside --out still writes the file.
+    const file = join(scratch, "both.json");
+    run(["document", "x", "--json", "--out", file]);
+    expect((JSON.parse(readFileSync(file, "utf8")) as { name: string }).name).toBe("Harbor Homes");
   });
 });

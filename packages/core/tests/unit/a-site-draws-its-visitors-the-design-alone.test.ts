@@ -25,10 +25,17 @@ describe("siteFaceFor", () => {
     }
   });
 
-  it("keeps a member's face whole, an agent acting for one too", () => {
+  it("keeps a member's face whole, and an agent's where it acts with a member's role", () => {
     expect(siteFaceFor(site, owner)).toEqual({ site: true, visitor: false, without: [], themed: true, desk: "/desk" });
-    expect(siteFaceFor(site, { kind: "agent", id: "a", roles: [], onBehalfOf: owner }).visitor).toBe(false);
+    expect(siteFaceFor(site, { kind: "agent", id: "a", onBehalfOf: owner }).visitor).toBe(false);
+    expect(siteFaceFor(site, { kind: "agent", id: "a", roles: ["owner"], onBehalfOf: owner }).visitor).toBe(false);
     expect(siteFaceFor(site, { kind: "system", id: "s" }).visitor).toBe(false);
+  });
+
+  it("draws the design alone to an agent holding no role for its member, to a visitor seat acting for a member, and to a member's role on a shared link", () => {
+    expect(siteFaceFor(site, { kind: "agent", id: "a", roles: [], onBehalfOf: owner }).visitor).toBe(true);
+    expect(siteFaceFor(site, { ...visitor, onBehalfOf: owner }).visitor).toBe(true);
+    expect(siteFaceFor(site, { ...owner, linkVisitor: true }).visitor).toBe(true);
   });
 
   it("names its members by role where it says them, and keeps the theme on a visitor's page where it asks", () => {

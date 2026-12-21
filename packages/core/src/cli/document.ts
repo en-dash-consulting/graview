@@ -26,7 +26,8 @@ export const DOCUMENT_USAGE = `  graview document <entry> [--out <app.json>] [--
       written as a function, a rule judged in code and the repairs it works
       out, a migration), each at the path it would have had. It is compiled
       as graview check --document compiles it first, and not written where
-      it would not compile. --json prints { document, leftOut } instead.
+      it would not compile. --json prints { document, leftOut } (and still
+      writes --out where it is given).
 `;
 
 export interface DocumentIo {
@@ -55,16 +56,17 @@ export function documentCommand(app: GraviewApp, entry: string, argv: readonly s
     io.stderr("graview document: --out names the file to write, like --out app.json\n");
     return 2;
   }
+  // The file where --out names one, with --json too: --json says what was written on stdout, it never stands in for the file.
+  if (out !== undefined) {
+    const path = resolve(process.cwd(), out);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, text, "utf8");
+  }
   if (argv.includes("--json")) {
     io.stdout(`${JSON.stringify({ document, leftOut: findings }, null, 2)}\n`);
     return 0;
   }
   if (out === undefined) io.stdout(text);
-  else {
-    const path = resolve(process.cwd(), out);
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, text, "utf8");
-  }
   const kinds = Object.keys(document.kinds).length;
   const acts = Object.keys(document.acts ?? {}).length;
   const wrote = `${out === undefined ? "wrote the document" : `wrote ${out}`} — ${kinds} ${kinds === 1 ? "kind" : "kinds"}, ${acts} ${acts === 1 ? "act" : "acts"}`;

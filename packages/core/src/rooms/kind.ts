@@ -857,10 +857,12 @@ export function ownerRolesOfFolded(policy: Policy | undefined): readonly string[
  */
 const capitalized = (said: string): string => said.charAt(0).toUpperCase() + said.slice(1);
 
-export function withContentGrants(policy: Policy | undefined, schema: AnySchema): Policy | undefined {
+export function withContentGrants(policy: Policy | undefined, schema: AnySchema, taken: ReadonlySet<string> = new Set()): Policy | undefined {
   if (!policy) return policy;
   const marked = schema.definitions.flatMap((definition) => {
     const roles = (definition as { readonly content?: { readonly editableBy?: readonly string[] } }).content?.editableBy ?? [];
+    // Only the edit the framework derives: an app's own act by that name (or a kind the host keeps) is not widened by the mark.
+    if (taken.has(`edit-${definition.kind}`) || definition.host !== undefined) return [];
     return roles.length > 0 ? [{ kind: definition.kind, roles, noun: (definition as { readonly noun?: string }).noun ?? definition.kind }] : [];
   });
   if (marked.length === 0) return policy;
@@ -936,7 +938,7 @@ export function foldRooms<A extends GraviewApp<AnySchema>>(app: A, rooms: AppRoo
   for (const act of personas) FRAMEWORK.add(act);
   const acts = [...(Object.keys(rooms).length > 0 ? roomActs(rooms, schema as AnySchema, { acts: () => own, editors, ...(talk ? { talk } : {}) }) : []), ...aiRoomActs(schema as AnySchema, rooms, () => own, editors, ownerRolesOf(app.policy)), ...personas].filter((act) => !taken.has(act.name));
   // An act of the app's own by one of these names (`room-act-taken`) is not widened by the rooms' grant.
-  const policy = withContentGrants(roomsPolicy(app.policy, rooms, schema.kinds as readonly string[], taken, personas.length > 0), schema as AnySchema);
+  const policy = withContentGrants(roomsPolicy(app.policy, rooms, schema.kinds as readonly string[], taken, personas.length > 0), schema as AnySchema, taken);
   const folded = { ...app, schema, mutations: [...(app.mutations ?? []), ...acts], ...(policy ? { policy } : {}) } as A;
   UNFOLDED.set(folded, app);
   FOLDED_OF_SCHEMA.set(schema, folded);

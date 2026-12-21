@@ -19,7 +19,7 @@ import { DefaultHomePage, DefaultListPage, DefaultMapPage, DefaultPlacePage, Def
 import { pathOfPlace, placesOf } from "./page-places.js";
 import { JobPage } from "./page-jobs.js";
 import { createPageRegistry, kindOfSlug, type PageRegistry } from "./registry.js";
-import { siteFaceOf, visitorContext, visitorRegistry } from "./site-face.js";
+import { isVisitorRegistry, siteFaceOf, visitorContext, visitorRegistry } from "./site-face.js";
 import { useHref, useLocation, useNavigate, useNavigationType, useParams } from "react-router";
 // The page over the Scene's own city is fetched only on the one face (`onTheOneFace`), after the page's first draw: a face that is the routed face alone draws none of it.
 import { OneFaceComing, OneFaceContext, useOneFace, useOneFaceComing, type OneFace } from "./one-place-control.js";
@@ -723,6 +723,9 @@ export function PagesRoutes<S extends AnySchema>({
           return <Route key={path} path={path} element={<Page context={inside} />} />;
         })}
         <Route path="/" element={<Opening context={inside} Home={Home} />} />
+        {/* A site's visitor is routed the design alone (`site-face.tsx`): the home and the app's own routes, and every other address lands home. */}
+        {isVisitorRegistry(registry) ? <Route path="*" element={<Navigate to="/" replace />} /> : null}
+        {isVisitorRegistry(registry) ? null : <>
         <Route path="/problems" element={<Problems context={inside} />} />
         {/* A view the seat drew, before it is kept as a lens or put away. */}
         <Route
@@ -762,6 +765,7 @@ export function PagesRoutes<S extends AnySchema>({
           path="/:slug/:id"
           element={<KindSwitch context={inside} registry={registry} page="record" />}
         />
+        </>}
       </Routes>
     </RecordLinks>
     </>)}

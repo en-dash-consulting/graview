@@ -165,11 +165,15 @@ back in its own bar.
 `pages: { site: { desk: "/desk", mark: true, members: ["owner"] } }` says
 the home is a public website. `PagesApp` then draws a visitor (nobody
 signed in, a shared seat, a `visitor`) no bar, Find, way back or trail,
-and no city, quick ask, seat or studio; a member keeps them all. The theme
+and no city, quick ask, seat or studio, and routes them only the home and
+the app's own routes; a member keeps them all. It is how a page is drawn:
+who may change what is still the policy's. The theme
 is the host's to leave off: adopt `themeCss` only where
 `siteFaceFor(app.pages, principal).themed`, or the theme's stylesheet and
 the design's share one document. `graview create --template site` writes
-this: the design at `/`, the desk (`basename: "/desk"`) over one store.
+this: the design at `/`, the desk (`basename: "/desk"`) over one store,
+a preview in one browser until a host serves the store and signs the
+keeper in.
 Page copy is a kind with `content: { editableBy: "owner" }`: its derived
 edit is granted to that role, and needs no act.
 

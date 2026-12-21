@@ -9,9 +9,12 @@ import type { Ids } from "./names.js";
  * as an app: `graview create --template site`. Its project opens one store
  * and draws it twice by address — the design at `/` to a visitor, with no
  * bar and no theme stylesheet, and the derived pages at the desk to the
- * role that keeps the site, with the theme, the seat and the studio — so a
- * word changed at the desk is on the public page at once. Nothing else of
- * the project differs from any template's.
+ * role that keeps the site, with the theme, the seat and the studio. As
+ * scaffolded it is a preview in one browser: the store is the browser's,
+ * and who is looking is said by the address, not by a sign-in. A site
+ * people visit is served (`graview serve`, or a host), its store one for
+ * everybody and the seat the host's. Nothing else of the project differs
+ * from any template's.
  */
 
 /** The desk and the role that keeps the site, where a template's document declares one. */
@@ -49,9 +52,13 @@ const DESK = "${site.desk}";
 const atDesk = window.location.pathname === DESK || window.location.pathname.startsWith(\`\${DESK}/\`);
 
 /*
- * WHO IS LOOKING. Served here there is no sign-in: the desk is the keeper's
- * and the site a visitor's. A host that signs people in hands its own
- * principal, and a member who opens / is drawn the app's face over it.
+ * WHO IS LOOKING — A PREVIEW'S ANSWER. Nobody signs in here: the address
+ * says it, the desk drawn as the keeper and the site as a visitor, so you
+ * can see both faces in one browser. That is how the page is drawn, not who
+ * may change it: a site other people visit is served by a host that signs
+ * its keeper in and hands this page that person, and a member who opens /
+ * is then drawn the app's face over it. The store below is this browser's
+ * own, so what is changed at the desk is seen here, not by anybody else.
  */
 const keeper: Principal = { kind: "human", id: "${site.keeper}", name: "The ${site.keeper}", roles: ["${site.keeper}"] };
 const visitor: Principal = { kind: "visitor", id: "visitor", roles: ["visitor"] };

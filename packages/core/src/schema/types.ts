@@ -293,7 +293,7 @@ export interface NodeDefinitionSpec<
    *
    *   defineNode("copy", { fields, content: { editableBy: ["owner"] } })
    */
-  readonly content?: ContentMark;
+  readonly content?: { readonly editableBy: string | readonly string[] };
   /**
    * VALUES WORKED OUT, NOT WRITTEN (FR-83): a name and an expression of the
    * rule language (`@graview/core/document`), read like a stored field by
@@ -363,6 +363,8 @@ export interface NodeDefinition<
 > extends NodeDefinitionSpec<F, E> {
   readonly kind: K;
   readonly edges: E;
+  /** Its page copy's roles, always a list once defined (`defineNode` keeps one role said alone as one). */
+  readonly content?: ContentMark;
 }
 
 export type AnyNodeDefinition = NodeDefinition<

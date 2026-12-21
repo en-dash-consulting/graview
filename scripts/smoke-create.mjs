@@ -941,7 +941,7 @@ report.verdict = {
         // The owner at the desk keeps the bar, Find, the theme, a record's trail and the way back after a change.
         aSiteMemberKeepsTheirBarFindThemeTrailAndUndo:
           report.site.desk?.bar === true && report.site.desk?.find > 0 && report.site.desk?.themed === true && report.site.desk?.mark === null && report.site.deskRecordTrail === true && report.site.deskUndo === true,
-        // One store under both faces: a word changed at the desk is on the public page.
+        // One store under both faces, in the one browser the scaffold previews in: a word changed at the desk is on the public page.
         aSiteIsOneStoreUnderBothFaces: report.site.oneStore === true,
         nothingErroredOnTheSite: Array.isArray(report.site.errors) && report.site.errors.length === 0,
         theLinkedDevServerRunsInABrowser:

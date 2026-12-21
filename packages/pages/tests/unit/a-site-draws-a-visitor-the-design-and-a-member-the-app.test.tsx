@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { createPageRegistry, PagesApp, type PageComponent, type PageContext } from "../../src/index.js";
+import { visitorContext } from "../../src/site-face.js";
 
 /**
  * Graview HQ feature:f-site-starter-and-site-mode. A site's visitor is drawn
@@ -58,8 +59,8 @@ const trail = (host: Element) => host.querySelector('[data-testid="page-trail"]'
 const undo = (host: Element) => host.querySelector('[data-testid="page-undo"]');
 
 describe("a site's visitor", () => {
-  it("is drawn no bar, no Find, no way back and no trail, on the home and on a record's page", async () => {
-    for (const path of ["/", "/items/i1"]) {
+  it("is drawn no bar, no Find, no way back and no trail", async () => {
+    for (const path of ["/"]) {
       const store = fresh();
       const host = await face(store, visitor, { path });
       // A change somebody could take back, which a member is offered and a visitor is not.
@@ -73,6 +74,29 @@ describe("a site's visitor", () => {
       expect(host.querySelector('main[data-graview-site="visitor"]')).not.toBeNull();
       expect(host.textContent).toContain("The harbor house, renovated");
     }
+  });
+
+  it("is routed the home and the app's own routes alone: a record's page, the problems, Find's page and the rooms land home", async () => {
+    const Own = () => <p data-testid="own-route">Our open house</p>;
+    const registry = createPageRegistry<S, PageComponent<S>>(schema).route("/open-house", Own);
+    for (const path of ["/items/i1", "/items", "/problems", "/search", "/places", "/~rooms", "/~jobs/today"]) {
+      const host = await face(fresh(), visitor, { path, registry });
+      // The home is drawn, and nothing of the page the address names.
+      expect(host.querySelector('[data-testid="gallery"]')).not.toBeNull();
+      expect(host.querySelector('[data-testid="record-actions"], [data-testid="records"], [data-testid="problems-count"], [data-testid="search-heading"], [data-testid="places"], [data-testid="job-page"]')).toBeNull();
+      expect(trail(host)).toBeNull();
+      expect(host.querySelector('main[data-graview-site="visitor"]')).not.toBeNull();
+      expect(host.querySelector('[data-testid="own-route"]')).toBeNull();
+    }
+    const own = await face(fresh(), visitor, { path: "/open-house", registry });
+    expect(own.querySelector('[data-testid="own-route"]')).not.toBeNull();
+  });
+
+  it("is handed none of what a host puts on one context for everybody: the AI, the people, who is here, exports", () => {
+    const store = fresh();
+    const everybody = { store, principal: visitor, app: site, ai: {}, people: [], presence: {}, onExport: () => {}, files: {}, seat: () => null, studio: null, subscriptions: {} } as unknown as PageContext<S>;
+    const handed = visitorContext(everybody);
+    expect(Object.keys(handed).sort()).toEqual(["app", "principal", "quickAsk", "sceneUnderPages", "store"]);
   });
 
   it("is drawn the one small mark linking to the desk, and none of a member's seat or studio", async () => {

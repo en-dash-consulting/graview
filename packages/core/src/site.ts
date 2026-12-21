@@ -1,3 +1,4 @@
+import { actingAs, isLinkVisitor, isVisitorSeat } from "./permissions/policy.js";
 import type { Principal } from "./permissions/types.js";
 
 /**
@@ -80,9 +81,10 @@ export function siteOf(pages: { readonly site?: unknown } | undefined): SiteDecl
 export function isSiteMember(site: SiteDeclaration, principal: Principal | undefined): boolean {
   if (!principal) return false;
   if (principal.kind === "system") return true;
-  const acting = principal.onBehalfOf ?? principal;
-  if (acting.shared === true || acting.kind === "visitor") return false;
-  const roles = acting.roles ?? [];
+  // Somebody who never joined (shared, a `visitor`, or an agent for one), or a person on a shared link who is no member: the design alone.
+  if (isVisitorSeat(principal) || isLinkVisitor(principal) || principal.shared === true || principal.kind === "visitor") return false;
+  // An agent is judged by the roles it holds for the person it acts for (`actingAs`), never by theirs alone.
+  const roles = actingAs(principal).roles ?? [];
   return site.members !== undefined ? roles.some((role) => site.members!.includes(role)) : roles.some((role) => role !== "visitor");
 }
 
