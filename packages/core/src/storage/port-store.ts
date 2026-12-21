@@ -19,7 +19,7 @@ import { own } from "../own.js";
 import { anyBound, SOMEONE } from "../touches-said.js";
 import { Store, type StoreOptions } from "../store.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, stringPrefixRange, type Bytes, type Key, type KeyRange } from "./key.js";
-import { decodeRecord, EVERY_SEAT, formatWrites, makerKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type Naming } from "./kept.js";
+import { decodeRecord, EVERY_SEAT, formatWrites, goneKey, makerKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type Naming } from "./kept.js";
 import { INDEX_FORMATS as layoutFormats, layout, type LinkDirection } from "./layouts.js";
 import { formatsOf, keptHead, type ScanRange, type StoragePort, type Write } from "./port.js";
 import { cursorAfter, cursorKey, type Count, type Cursor, type EdgeRef, type Page, type PagedAsk, type SeamAsk, type StorageSeams } from "./windows.js";
@@ -249,6 +249,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   private readonly cache = new Map<string, { readonly record: KeptRecord | null; readonly bytes: number }>();
   private cachedBytes = 0;
   private optional?: (kind: string, field: string) => boolean;
+  /** The kind each id asked of was when taken out, or null for an id never taken out: read once until a commit. */
+  private readonly gone = new Map<string, string | null>();
   private readonly windows = new Map<string, PortWindow>();
   private readonly listeners = new Set<(update: WindowUpdate) => void>();
   private windowsOpened = 0;
@@ -463,12 +465,24 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     return sees(this.policy, seated, node, this.judging as never, this.seesOptions());
   }
 
-  /** Whether a seat may be told of an id, as the memory store's `seesId` judges it: a record judged by its sight; a string that names no record is no record's name. */
+  /**
+   * Whether a seat may be told of an id, as the memory store's `seesId`
+   * judges it: a record judged by its sight; one taken out judged as a
+   * record of the kind it was, with no fields and no links; a string that
+   * names neither is no record's name.
+   */
   private seesId(seat: Principal, id: string): boolean {
     const record = this.recordOf(id);
-    if (!record) return true;
     const seated = seatedIn(this.judging as never, seat);
-    return sees(this.policy, seated, record.node, this.judging as never, this.seesOptions());
+    if (record) return sees(this.policy, seated, record.node, this.judging as never, this.seesOptions());
+    let gone = this.gone.get(id);
+    if (gone === undefined) {
+      if (this.gone.size > 100_000) this.gone.clear();
+      const value = this.port.get([goneKey(id)])[0];
+      this.gone.set(id, (gone = value === undefined ? null : text(value)));
+    }
+    if (gone === null) return true;
+    return sees(this.policy, seated, { id, kind: gone } as AnyGraphNode, { out: () => [], in: () => [] } as never, this.seesOptions());
   }
 
   /** The person a seat was bound to, as a reader told who touched a record is told it (`touchesRebound`): the person, `Someone` for an account whose profile is bound, or undefined. */
@@ -548,10 +562,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         continue;
       }
       spent++;
-      for (const named of naming.n) ranges.push(exactly(layout.records.entry(named)));
       if (naming.n.some((named) => !this.seesId(seat, named))) ids.set(id, naming.m);
     }
-    // Whether a named record is seen may turn on any kind's records: a window counted this way hears every kind's change.
+    // Whether a named record is seen may turn on any kind's records: a window counted this way hears every kind's change (a record's own key is matched as a drawn record, never as a range).
     if (spent > 0) for (const one of this.options.app.schema.kinds as readonly string[]) ranges.push(exactly(layout.N.changed(one)));
     return { ids, exact, ranges };
   }
@@ -907,6 +920,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
 
   private afterCommit(pending: Pending): void {
     const keys = pending.keys();
+    this.gone.clear();
     for (const key of keys) {
       const tuple = decodeKey(key);
       if (tuple[0] === "records") this.forget(tuple[1] as string);

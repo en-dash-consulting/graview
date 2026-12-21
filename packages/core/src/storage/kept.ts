@@ -247,6 +247,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       }
       if (live(node)) listed(pending, record, makerKept(pending, node.id), true);
       bind(pending, undefined, node);
+      if (pending.get(goneKey(node.id)) !== undefined) pending.delete(goneKey(node.id));
       namingWrites(pending, undefined, node);
       touchedKinds.add(node.kind);
       return;
@@ -259,6 +260,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       if (live(record.node)) listed(pending, record, makerKept(pending, record.node.id), false);
       bind(pending, record.node, undefined);
       pending.delete(layout.records.entry(record.node.id));
+      pending.put(goneKey(record.node.id), bytesOf(record.node.kind));
       namingWrites(pending, record.node, undefined);
       touchedKinds.add(record.node.kind);
       return;
@@ -352,6 +354,8 @@ function bind(pending: Pending, before: AnyGraphNode | undefined, after: AnyGrap
  * The first finds, when a record is added or taken out, the records whose
  * fields name its id, so their entry in the second is written again.
  */
+/** The kind a record was, kept once it is taken out: an id a field still names is judged as a record of that kind, as the memory store judges it from its log. */
+export const goneKey = (id: string): Key => encodeKey(["meta", "gone", id]);
 export const valKey = (value: string, id: string): Key => encodeKey(["meta", "val", value, id]);
 export const valRange = (value: string): KeyRange => prefixRange(["meta", "val", value]);
 export const namesKey = (kind: string, id: string): Key => encodeKey(["meta", "names", kind, id]);
@@ -389,7 +393,7 @@ function renamed(pending: Pending, id: string, wasKind: string | undefined): voi
   const record = pending.record(id);
   if (wasKind !== undefined && wasKind !== record?.node.kind) pending.delete(namesKey(wasKind, id));
   if (!record) return;
-  const names = record && !isArchived(record.node) ? [...requiredStrings(pending, record.node)].filter((one) => pending.get(layout.records.entry(one)) !== undefined) : [];
+  const names = record && !isArchived(record.node) ? [...requiredStrings(pending, record.node)].filter((one) => pending.get(layout.records.entry(one)) !== undefined || pending.get(goneKey(one)) !== undefined) : [];
   if (names.length === 0) {
     if (pending.get(namesKey(record.node.kind, id)) !== undefined) pending.delete(namesKey(record.node.kind, id));
     return;

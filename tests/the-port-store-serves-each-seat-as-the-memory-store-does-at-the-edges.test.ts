@@ -156,13 +156,21 @@ describe("the port store at the edges of sight", () => {
         // A record named before it was there: the name is judged once it is.
         patch("m_6", { name: "p_later" }),
         { author: ADMIN as never, primitives: [{ op: "add-node", node: { id: "p_later", kind: "project", name: "Later", published: false } } as never], writes: ["p_later"] },
+        // A record named, then taken out; and one taken out, then named: judged as a record of the kind it was.
+        { author: ADMIN as never, primitives: [{ op: "add-node", node: { id: "p_gone", kind: "project", name: "Gone", published: false } } as never], writes: ["p_gone"] },
+        patch("m_7", { name: "p_gone" }),
+        { author: ADMIN as never, primitives: [{ op: "remove-node", node: { id: "p_gone", kind: "project", name: "Gone", published: false } } as never], writes: ["p_gone"] },
+        { author: ADMIN as never, primitives: [{ op: "add-node", node: { id: "p_gone_first", kind: "project", name: "Gone first", published: false } } as never], writes: ["p_gone_first"] },
+        { author: ADMIN as never, primitives: [{ op: "remove-node", node: { id: "p_gone_first", kind: "project", name: "Gone first", published: false } } as never], writes: ["p_gone_first"] },
+        patch("m_8", { name: "p_gone_first" }),
+        // A task staff seat A saw through a link, named, then taken out.
+        { author: ADMIN as never, primitives: [{ op: "add-node", node: { id: "t_seen_linked", kind: "task", title: "Seen through a link", status: "todo" } } as never, { op: "add-edge", edge: { kind: "assignees", from: "t_seen_linked", to: "m_0" } } as never], writes: ["t_seen_linked"] },
+        patch("m_9", { name: "t_seen_linked" }),
+        { author: ADMIN as never, primitives: [{ op: "remove-node", node: { id: "t_seen_linked", kind: "task", title: "Seen through a link", status: "todo" } } as never], writes: ["t_seen_linked"] },
       ],
     });
     expect(stores.memory.graph.getNode("p_0" as never)?.["published" as never]).not.toBe(true);
     for (const name of ["admin", "staffA", "staffB", "agentA", "reader"]) for (const kind of ["member", "task"]) expect(differs(stores, SEATS[name]!, kind), `${name}, ${kind}`).toBeUndefined();
-    // Taken out again, the named record leaves nothing to withhold.
-    stores.port.commitOps([{ id: "unnamed", seq: stores.port.head, batch: "batch:unnamed", author: SYSTEM, intent: "unnamed", mutation: null, primitives: [{ op: "remove-node", node: stores.port.node("p_later")! }], reads: [], writes: ["p_later"], at: "2026-06-03T00:00:00.000Z" } as unknown as Operation]);
-    expect(stores.port.countSeen(SEATS["staffA"]!, "member").count).toBe(throughThePort(stores.port, SEATS["staffA"]!, "member").items.length);
   });
 
   it("never counts a record withheld from the seat, though the budget cuts the count short", () => {
