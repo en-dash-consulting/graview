@@ -327,7 +327,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   /** Refuses a port written under another declaration than this one, as the kept indexes read it (`SHAPE_KEY`). */
   holdShape(): void {
     const kept = this.port.get([SHAPE_KEY])[0];
-    if (kept === undefined ? this.head > 0 : text(kept) !== this.shape.said) throw new RangeError("This port was written under a declaration whose required fields, choices or people kinds differ from this one's: what it keeps as naming a record turns on them. Build the port again from the app's log.");
+    if (kept === undefined && this.head > 0) throw new RangeError("This port was written by an earlier version of Graview, which kept no record of its declaration. Build the port again from the app's log.");
+    if (kept !== undefined && text(kept) !== this.shape.said) throw new RangeError("This port was written under a declaration whose required fields, choices or people kinds differ from this one's: what it keeps as naming a record turns on them. Build the port again from the app's log.");
   }
 
   /** The seq the next op takes: what every answer is as of (D5). */
