@@ -478,6 +478,8 @@ export { appViews, arrangedPagesOf, DRAWS_LIST, DRAWS_VIEW, hiddenListKinds, isH
 export type { AppView, ViewBindings, ViewDraws, ViewItem } from "./view-items.js";
 export { DEFAULT_NAV, NAV_PART_WORDS, NAV_PARTS, NAV_STYLES, navDrawnAs, navOf } from "./nav.js";
 export type { Nav, NavDeclaration, NavPart, NavStyle } from "./nav.js";
+export { isSiteMember, SITE_VISITOR_WITHOUT, siteFaceFor, siteOf } from "./site.js";
+export type { SiteDeclaration, SiteFace, SiteVisitorWithout } from "./site.js";
 // A place's address under a host's base path, and back (FR-106).
 export { addressOf, basePathOf, pathWithin } from "./address.js";
 // Every place an app has (`placesOf`, `placesFrom`) is `@graview/core/seat`'s, and judging the arrangement (`arrangementFindings`) `@graview/core/check`'s (FR-179).

@@ -1,3 +1,4 @@
+import type { SiteDeclaration } from "../site.js";
 import type { AnySchema, KindOfSchema } from "../schema/schema.js";
 import { arrangedPagesOf, type ViewItem } from "../view-items.js";
 import type { NavDeclaration } from "../nav.js";
@@ -547,6 +548,15 @@ export interface PagesArrangement {
    *   pages: { nav: { style: "side", omit: ["people"] } }
    */
   readonly nav?: NavDeclaration;
+  /**
+   * A SITE (Graview HQ feature:f-site-starter-and-site-mode): the app's home
+   * is a public website, and its visitors get the design alone — no bar,
+   * Find, way back or trail, and no theme stylesheet — while its members
+   * keep theirs (`siteFaceFor`, `site.ts`).
+   *
+   *   pages: { site: { desk: "/desk", mark: true } }
+   */
+  readonly site?: SiteDeclaration;
 }
 
 /**

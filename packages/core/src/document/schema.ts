@@ -325,6 +325,11 @@ function build() {
      * declaration its host marked as its own may say it (`@graview/core/host`).
      */
     host: z.optional(str(1, 80)),
+    /**
+     * PAGE COPY (Graview HQ feature:f-site-starter-and-site-mode): the roles that may change its records, through the
+     * kind's derived edit, granted to them here so the kind needs no act of its own. `"owner"` or `["owner", "editor"]`.
+     */
+    content: z.optional(z.strictObject({ editableBy: z.union([name("role"), some(name("role"), 1, 20)]) })),
   });
 
 
@@ -732,6 +737,12 @@ function build() {
      * `graview check` says which word is not one (`nav-style-unknown`, `nav-omit-unknown`).
      */
     nav: z.optional(z.strictObject({ style: z.optional(str(1, 40)), omit: z.optional(some(str(1, 40), undefined, 20)) })),
+    /*
+     * A site (Graview HQ feature:f-site-starter-and-site-mode): visitors get the design alone, members keep the app's
+     * face. `members` are the roles that keep it, `desk` where the members' pages are, `mark` a small corner link there,
+     * `theme` true to keep the theme's stylesheet on a visitor's page too.
+     */
+    site: z.optional(z.strictObject({ members: z.optional(some(name("role"), undefined, 20)), desk: z.optional(z.string().check(z.regex(/^\/[^\s?#]{0,199}$/, "the desk is an address on the app's own site, starting with a slash, like \"/desk\""))), mark: z.optional(z.boolean()), theme: z.optional(z.boolean()) })),
   });
 
   /*
