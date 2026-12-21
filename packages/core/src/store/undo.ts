@@ -1,5 +1,4 @@
 import { everBound, readingOf, seatLens } from "../seen.js";
-import { diffTouched } from "../graph/diff.js";
 import type { InvariantContext } from "../invariants/types.js";
 import type { Author, Operation } from "../ops/types.js";
 import { lineageOf } from "../ops/lineage.js";
@@ -99,41 +98,49 @@ export const UNDO_METHODS = {
       if (why) this.refuse({ mutation: "undo", wouldNeed: [], message: why }, author.id, true);
     }
 
-    const rollback = this.graph.snapshot();
     const before = this.violations();
+    // What taking it back writes, journaled: the way back if it is refused, and what it changed.
+    const trial = this.graph.begin();
     const ops: Operation[] = [];
     const kept = this.log.length;
-
-    for (const { op: target, primitives } of undoneInverses(this.log.all(), check.ops)) {
-      const op: Operation = {
-        id: this.nextId(),
-        seq: this.log.length,
-        batch,
-        author: keptAuthor(author),
-        intent: `Undo: ${target.intent}`,
-        ...given("batchIntent", options.intent),
-        mutation: null,
-        primitives,
-        reads: target.reads,
-        writes: target.writes,
-        at: this.now(),
-        undoes: target.id,
-        ...given("via", options.via),
-        ...given("lineage", lineage),
-        // What was declined, kept on the declining (FR-172): "do not make this again".
-        ...given("undoneLineage", target.lineage),
-      };
-      this.graph.applyPrimitives(op.primitives, { restoring: putsBack(target) });
-      this.log.append(op);
-      // An undo touches what it puts back: now, by whoever took it back.
-      this.stamped(op);
-      ops.push(op);
+    try {
+      for (const { op: target, primitives } of undoneInverses(this.log.all(), check.ops)) {
+        const op: Operation = {
+          id: this.nextId(),
+          seq: this.log.length,
+          batch,
+          author: keptAuthor(author),
+          intent: `Undo: ${target.intent}`,
+          ...given("batchIntent", options.intent),
+          mutation: null,
+          primitives,
+          reads: target.reads,
+          writes: target.writes,
+          at: this.now(),
+          undoes: target.id,
+          ...given("via", options.via),
+          ...given("lineage", lineage),
+          // What was declined, kept on the declining (FR-172): "do not make this again".
+          ...given("undoneLineage", target.lineage),
+        };
+        this.graph.applyPrimitives(op.primitives, { restoring: putsBack(target) });
+        this.log.append(op);
+        // An undo touches what it puts back: now, by whoever took it back.
+        this.stamped(op);
+        ops.push(op);
+      }
+    } catch (error) {
+      // An undo refused part way keeps none of it, as an act refused part way keeps none: the graph and the log as they were, and nothing a subscriber was not told of.
+      this.putBack(trial, kept);
+      throw error;
     }
 
-    const diff = diffTouched(rollback, this.graph.snapshot(), ops.flatMap((op) => [...op.primitives]));
-    this.admitted(options, ops, ops.flatMap((op) => [...op.primitives]), diff, rollback, kept);
+    const diff = trial.diff();
+    this.admitted(options, ops, ops.flatMap((op) => [...op.primitives]), diff, trial, kept);
+    const touched = trial.touched();
+    trial.end();
     const after = this.violations();
-    this.notify(diff, ops);
+    this.notify(diff, ops, touched);
 
     return {
       batch,
@@ -145,6 +152,7 @@ export const UNDO_METHODS = {
       intent: options.intent ?? ops.map((op) => op.intent).join("; "),
       ...this.moved(before, after),
       violationsAfter: after,
+      ...this.stillChecking(),
     };
   },
 

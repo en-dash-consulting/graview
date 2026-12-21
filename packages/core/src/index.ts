@@ -88,6 +88,7 @@ export type {
 
 // Graph — the reactive in-memory model the framework owns.
 export { Graph, GraphError, MissingRecordError } from "./graph/graph.js";
+export type { GraphReads, GraphTouched, GraphTrial, GraphWrites } from "./graph/graph.js";
 export { ARCHIVED, archivedFrom, isArchived, PERSON_SEAT } from "./graph/archived.js";
 export { CREATED_AT, CREATED_BY, isTouchedField, TOUCHED_FIELD_TAKEN, TOUCHED_FIELDS, touchedOf, toucherOf, untouched, UPDATED_AT, UPDATED_BY } from "./graph/touched.js";
 export type { Touched } from "./graph/touched.js";
@@ -411,7 +412,7 @@ export type {
 // Long text that arrives after the first draw (Graview HQ feature:f-page-keeps-its-copy): previews on open, the whole values filled after.
 export { DEFERRED_MORE, DEFERRED_PREVIEW_CHARS, deferLongText, defersField, holdsBack, setDeferredFiller, textPreview, whenFilled } from "./deferred.js";
 export type { DeferredFields, DeferredFiller, FilledValues } from "./deferred.js";
-export { MODULES_AUTHOR, PastError, PREVIEW_BATCH, problemsMoved, ReceiveError, shapedRules, Store, UnknownMutationError, violationKey } from "./store.js";
+export { DEFAULT_FAN_OUT, MODULES_AUTHOR, PastError, PREVIEW_BATCH, problemsMoved, ReceiveError, shapedRules, Store, UnknownMutationError, violationKey } from "./store.js";
 export { actSpelledAs, nearestAct, spellingOf } from "./mutations/act-spelling.js";
 // One order every form asks in, whatever declared the act: what names the record, what it must be given, the rest (Roadmap f-forms-same-order-everywhere).
 export { askedArguments, askedFieldsOf, inAskedOrder } from "./mutations/asked-order.js";
@@ -422,6 +423,7 @@ export type {
   ApplyOptions,
   ApplyResult,
   BatchPreview,
+  Checking,
   CompactOptions,
   LinkAnswers,
   LinkWrite,
@@ -515,7 +517,8 @@ export { createMemoryAdapter } from "./persistence/memory.js";
 export { createSqlAdapter, createSqliteAdapter, sqlFromDatabase, SQLITE_TABLE_SHAPE } from "./persistence/sqlite.js";
 export type { SqlAdapterOptions, SqlExec } from "./persistence/sql.js";
 export type { SqliteAdapterOptions, SqliteDatabase, SqliteStatement } from "./persistence/sqlite.js";
-export type { AppendOptions, PersistenceAdapter } from "./persistence/types.js";
+export type { AppendOptions, PersistenceAdapter, TouchedChange } from "./persistence/types.js";
+export { rowsTouchedBy, TouchedRows } from "./persistence/touched.js";
 export { assertHead, headOf, LogHeadMovedError } from "./persistence/types.js";
 
 // Extending a schema without rewriting what was written against the base.

@@ -179,7 +179,7 @@ export function evaluate<S extends AnySchema>(
   const seen = new Set<string>();
   const said = violations
     .filter((violation) => {
-      const key = `${violation.message}|${[...violation.nodeIds].sort().join(",")}`;
+      const key = twinKey(violation);
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
@@ -196,6 +196,51 @@ export function evaluate<S extends AnySchema>(
       return said === violation.message ? violation : { ...violation, message: said };
     });
   return lined ? lined(graph as never, invariants as never, said, options.today) : said;
+}
+
+/**
+ * ONE RULE OVER ONE RECORD (or over the graph, `subject` undefined), as
+ * `evaluate` judges it there: `raw`, what the rule said, which `evaluate`
+ * tells twins apart by; `said`, the same with its days said as read and its
+ * line, as `evaluate` answers it. `undefined` when `evaluate` would not ask
+ * the rule of the record at all (filtered out, retired, not matched). What
+ * a store judges again where a change reached (`KeptJudgment`).
+ * @internal
+ */
+export function judgeOne<S extends AnySchema>(
+  graph: Graph<S>,
+  invariant: InvariantDefinition<S>,
+  subject: NodeOfSchema<S> | undefined,
+  options: EvaluateOptions<S>,
+  /** Every rule in force, as `evaluate` is handed them: the names a record may require, and the rule its line is said by. */
+  all: { readonly invariants: readonly InvariantDefinition<S>[]; readonly registered: ReadonlySet<string> },
+): { readonly raw: Violation[]; readonly said: Violation[] } | undefined {
+  const context: InvariantContext = options.context ?? {};
+  const day = { ...(options.today === undefined ? {} : { today: options.today }), ...(options.timeZone === undefined ? {} : { timeZone: options.timeZone }) };
+  if (subject !== undefined) {
+    if (options.subjectFilter && !options.subjectFilter(subject, context)) return undefined;
+    const definition = graph.schema.tryDefinition(subject.kind);
+    const required = definition?.requiresInvariant?.(subject) ?? null;
+    if (required !== null && !all.registered.has(required)) {
+      if ((options.onUnregistered ?? "skip") === "throw") throw new UnregisteredInvariantError(required, subject.id);
+      return undefined;
+    }
+    if (!isCurrent(definition, subject, options.today, options.timeZone) && invariant.judgesPast !== true) return undefined;
+    const match = (invariant.scope as { match?: (n: NodeOfSchema<S>) => boolean }).match;
+    if (match && !match(subject)) return undefined;
+  }
+  const raw = judged(invariant, () => invariant.evaluate({ graph, subject: subject as never, context, ...day }), subject?.id);
+  if (raw.length === 0) return { raw, said: raw };
+  const read = raw.map((violation) => {
+    const said = daysAsRead(violation.message);
+    return said === violation.message ? violation : { ...violation, message: said };
+  });
+  return { raw, said: lined ? lined(graph as never, all.invariants as never, read, options.today) : read };
+}
+
+/** What `evaluate` tells two identical claims apart by: the second is the first again. @internal */
+export function twinKey(violation: Violation): string {
+  return `${violation.message}|${[...violation.nodeIds].sort().join(",")}`;
 }
 
 /*

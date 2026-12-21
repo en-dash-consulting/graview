@@ -1,5 +1,5 @@
 import { askLinks, checksLinks, linksTheHost, refuseHostLinksJudgedElsewhere } from "@graview/core/linked";
-import { participantKey, readsPublished, mayLeadDeck, WIRE_PROTOCOL, type AnySchema, type FieldRevision, type MutationCall, type Operation, type PlannedChange, type Presence, type Principal, type Store, type Lineage, type LinkAnswers, toldTouches, isBounded, movedElsewhere, readsSightClock, deferLongText, defersField, DEFERRED_PREVIEW_CHARS, type DeferredFields } from "@graview/core";
+import { participantKey, readsPublished, mayLeadDeck, WIRE_PROTOCOL, type AnySchema, type FieldRevision, type MutationCall, type Operation, type PlannedChange, type Presence, type Principal, type Store, type Lineage, type LinkAnswers, toldTouches, rowsTouchedBy, isBounded, movedElsewhere, readsSightClock, deferLongText, defersField, DEFERRED_PREVIEW_CHARS, type DeferredFields } from "@graview/core";
 import type { GraphSnapshot } from "./snapshot.js";
 import { holdToLimits, LimitError, limitsHeldBy } from "@graview/core/limits";
 import { actOnHost, hostLinkJudge, HostBusy, HostUnreached, isHostAct, readHostWindow, type HostBinding } from "@graview/core/host";
@@ -116,7 +116,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
       const handing = [...unsaved, ...ops.filter((op) => !ids.has(op.id))].sort((a, b) => a.seq - b.seq);
       const handed = new Set(handing.map((op) => op.id));
       try {
-        await options.flush?.(handing);
+        if (options.flush) await options.flush(handing, rowsTouchedBy(options.store.graph, handing));
       } catch {
         unsaved = handing;
         flying = flying.filter((op) => !handed.has(op.id));

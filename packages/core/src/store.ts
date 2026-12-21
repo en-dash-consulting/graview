@@ -8,7 +8,8 @@ import { everBound, seenBy, seesId, toldTouches, type SeenOptions } from "./seen
 import { servedHeld, servedTold, TOLD_TO, UNSEATED } from "./served-touches.js";
 import { isoToday } from "./days.js";
 import type { IntelligenceProviderDeclaration } from "./app.js";
-import { Graph, GraphError, MissingRecordError } from "./graph/graph.js";
+import { Graph, GraphError, MissingRecordError, type GraphTouched, type GraphTrial, type GraphWrites } from "./graph/graph.js";
+import type { KeptJudgment } from "./invariants/kept.js";
 import { resolveModules, type ModuleMap, type ModuleProjection } from "./modules.js";
 import { EMPTY_DIFF, isEmptyDiff, type GraphDiff } from "./graph/diff.js";
 import { type Primitive } from "./graph/primitives.js";
@@ -65,6 +66,9 @@ import { HELD_BACK_METHODS } from "./store/held-back.js";
 import { LOG_METHODS } from "./store/log.js";
 import { MODULES_METHODS } from "./store/modules.js";
 export { PastError, LINK_WRITERS, LINK_STATE, linkWriteKey, FAR_BATCH, FAR_KEPT, isFarBatch, PREVIEW_BATCH, MODULES_AUTHOR, violationKey, shapedRules, problemsMoved, ReceiveError, UnknownMutationError } from "./store/common.js";
+
+/** How many judgments one change judges again past the rules over what it wrote, unless a store is told otherwise (`StoreOptions.fanOut`). */
+export const DEFAULT_FAN_OUT = 1_000;
 
 export interface StoreOptions<S extends AnySchema> {
   readonly schema: S;
@@ -139,6 +143,14 @@ export interface StoreOptions<S extends AnySchema> {
   readonly sightClock?: () => number;
   readonly validate?: boolean;
   readonly invariantOptions?: EvaluateOptions<S>;
+  /**
+   * THE FAN-OUT LIMIT (docs/larger-apps.md, D13): how many judgments one
+   * change judges again beyond the rules over the records it wrote — those
+   * whose rule read one of them. Past it, the rest are marked stale and
+   * judged by `sweep` (`checking` says how many). 1,000 when unsaid; a
+   * host's tier may set it (`AppLimitsTier.fanOut`).
+   */
+  readonly fanOut?: number;
   /**
    * THE APP'S TIME ZONE, `brand.timeZone` (Roadmap f-app-time-zone): the
    * day its rules, computed fields and templates read as today() is the
@@ -449,6 +461,29 @@ export interface Preview<S extends AnySchema> {
   /** Violations it would resolve. */
   readonly resolves: readonly Violation[];
   readonly violationsAfter: readonly Violation[];
+  /**
+   * Judgments the change reached past the fan-out limit and not judged
+   * yet (D13): `violationsAfter` says what they said before it, and this
+   * says so. Absent when every judgment it reached was made.
+   */
+  readonly checking?: Checking;
+}
+
+/** What is still being checked after a change (`Store.checking`): how many judgments, and a sentence for a person. */
+export interface Checking {
+  readonly judgments: number;
+  readonly said: string;
+}
+
+/** The judgment a store keeps over its own graph (`KeptJudgment`), with what it was made under. @internal */
+export interface KeptRules<S extends AnySchema> {
+  readonly state: string;
+  readonly said: unknown;
+  readonly invariants: readonly InvariantDefinition<S>[];
+  readonly judgment: KeptJudgment<S>;
+  readonly watch: { take(): GraphWrites; stop(): void };
+  /** What the rules say, as `violations` answers it, kept while no judgment moves. */
+  answer(): readonly Violation[];
 }
 
 export interface ApplyResult<S extends AnySchema> extends Preview<S> {
@@ -705,7 +740,7 @@ export class Store<S extends AnySchema> {
   /** @internal */ clocked: { readonly policy: Policy | undefined; readonly reads: boolean } | undefined;
   /** Whether a move of the sight clock found on a read is still to be told to the subscribers. */
   /** @internal */ sightToTell = false;
-  /** @internal */ readonly listeners = new Set<(diff: GraphDiff<NodeOfSchema<S>>, ops: readonly Operation[]) => void>();
+  /** @internal */ readonly listeners = new Set<(diff: GraphDiff<NodeOfSchema<S>>, ops: readonly Operation[], touched?: GraphTouched<NodeOfSchema<S>>) => void>();
 
   constructor(handed: StoreOptions<S>) {
     // The host's rooms folded in where it supplied talk (Graview HQ feature:f-talk-to-the-app): the schema, acts and policy of `withTalk`.
@@ -750,6 +785,7 @@ export class Store<S extends AnySchema> {
     if (this.hostLinksJudgedByServer && options.refusesLinkTo) throw new TypeError("hostLinksJudgedByServer is a page's own store's, never one that judges links (refusesLinkTo).");
     this.linksHost = (this.schema.definitions as readonly unknown[]).some((definition) => [...linkedRelations(definition as never).values()].some(isHostRelation));
     this.validate = options.validate ?? true;
+    this.fanOut = options.fanOut ?? DEFAULT_FAN_OUT;
     const tag = storeTag();
     this.batchTag = options.batchIds ? undefined : tag;
     this.mintBatch = options.batchIds ?? ((kind) => `${kind}:${tag}:${++this.counter}`);
@@ -821,8 +857,6 @@ export class Store<S extends AnySchema> {
     this.graph.servedTold = () => servedTold(this);
     // What its server said its own seat holds where the page holds no membership to read, for that seat alone (Graview HQ feature:f-held-in-everywhere-it-is-judged).
     this.graph.heldServed = (principal) => (servedToSeat(this, principal) ? servedHeld(this) : undefined);
-    // Which of its graph's writes no rule can read, so its rules' judgment is carried past them (`violations`).
-    this.graph.subscribe((diff) => this.heardWrite(diff as GraphDiff<never>));
 
     /*
      * A HYDRATED STORE COUNTS ON FROM WHERE THE LOG LEFT OFF.
@@ -1114,14 +1148,10 @@ export class Store<S extends AnySchema> {
    * cannot say what it reads (one in code, one over the whole graph) or one
    * enabled since, and the run is broken, and the rules are judged again.
    */
-  /** @internal */ passedOver: { from: number; to: number } | undefined;
-  /** @internal */ rulesRead: readonly [readonly InvariantDefinition<S>[], { readonly kinds: ReadonlySet<string>; readonly edges: ReadonlySet<string> } | undefined] | undefined;
-  /** Writes from revision `from` to `to`: carried over where none reaches a rule and they follow the run on, or begin it. */
-  /** @internal */ passOver(from: number, to: number, reaches: boolean): void {
-    if (reaches) this.passedOver = undefined;
-    else if (this.passedOver && this.passedOver.to === from) this.passedOver.to = to;
-    else this.passedOver = { from, to };
-  }
+  /** The judgment kept over its own graph, record by record (`keptRules`). */
+  /** @internal */ kept: KeptRules<S> | undefined;
+  /** How many judgments one change judges again beyond the rules over what it wrote, before the rest are marked stale (`checking`). */
+  /** @internal */ fanOut: number;
 
   /** What `violations` keeps over each graph it keeps an answer over (its own, and each a seat is served), never handed out: the state it was judged at, how a judgment was said, the rules in force, the answer, and the graph's revision it holds at. */
   /** @internal */ readonly judgedKept = new WeakMap<Graph<S>, readonly [string, unknown, readonly InvariantDefinition<S>[], readonly Violation[], number]>();
@@ -1366,9 +1396,15 @@ export class Store<S extends AnySchema> {
    * subscriber that reads the log to find out who made a change must not see
    * a log that has not caught up yet. Subscribing to the graph directly
    * gives the diff without that guarantee.
+   *
+   * `touched` (Graview HQ feature:f-live-write-costs-what-it-touches): what
+   * the change did to the graph row by row, as an adapter saves it
+   * (`PersistenceAdapter.saveTouched`) — every record it wrote or stamped,
+   * every record and link made or taken out. Absent where the store cannot
+   * say (the whole graph adopted, a host's own `notify`, the day turning).
    */
   subscribe(
-    listener: (diff: GraphDiff<NodeOfSchema<S>>, ops: readonly Operation[]) => void,
+    listener: (diff: GraphDiff<NodeOfSchema<S>>, ops: readonly Operation[], touched?: GraphTouched<NodeOfSchema<S>>) => void,
   ): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -1381,14 +1417,14 @@ export class Store<S extends AnySchema> {
    * news (the rebase item of FR-05). A change with no ops and an empty diff
    * is nothing to tell.
    */
-  notify(diff: GraphDiff<NodeOfSchema<S>>, ops: readonly Operation[]): void {
+  notify(diff: GraphDiff<NodeOfSchema<S>>, ops: readonly Operation[], touched?: GraphTouched<NodeOfSchema<S>>): void {
     this.told += 1;
     // A copy kept for a profile's person not made yet is the store as it was: let it go.
     this.personMade = undefined;
     if (this.quiet > 0) return;
     if (ops.length === 0 && isEmptyDiff(diff as GraphDiff<never>)) return;
     LIMITS.told?.(this, diff as GraphDiff);
-    for (const listener of this.listeners) listener(diff, ops);
+    for (const listener of this.listeners) listener(diff, ops, touched);
   }
 
   snapshot(): GraphSnapshot<NodeOfSchema<S>> {
@@ -1626,13 +1662,41 @@ export interface Store<S extends AnySchema> {
    */
   tick(now?: Date | string | number): Tick;
 
-  /** @internal */ readByRules(invariants: readonly InvariantDefinition<S>[]): { readonly kinds: ReadonlySet<string>; readonly edges: ReadonlySet<string> } | undefined;
-
-  /** @internal */ heardWrite(diff: GraphDiff<never>): void;
-
   /** @internal */ stamped(op: Parameters<Graph<S>["touch"]>[0]): void;
 
   violations(context?: InvariantContext, over?: Graph<S>): Violation[];
+
+  /** @internal */ asAnswered(all: readonly Violation[], invariants: readonly InvariantDefinition<S>[]): Violation[];
+
+  /** @internal */ judgesWhereReached(): boolean;
+
+  /** @internal */ keptRules(state: string, said: unknown, invariants: readonly InvariantDefinition<S>[]): KeptRules<S>;
+
+  /** @internal */ keptFor(context?: InvariantContext): KeptRules<S> | undefined;
+
+  /**
+   * WHAT IS STILL BEING CHECKED (Graview HQ
+   * feature:f-live-write-costs-what-it-touches; docs/larger-apps.md, D13):
+   * a change judges the rules over the records it wrote, and the judgments
+   * that read one of them up to the fan-out limit (`StoreOptions.fanOut`).
+   * Past it, the rest are marked stale and judged by `sweep`, or when a
+   * record is asked about (`sweep(n, ids)`); until then `violations`
+   * answers what they said before the change. How many, in words; undefined
+   * when nothing is left to check.
+   */
+  checking(): Checking | undefined;
+
+  /** @internal */ checkingWith(more: number): Checking | undefined;
+
+  /** @internal */ stillChecking(): { readonly checking?: Checking };
+
+  /**
+   * Up to `limit` (the fan-out limit) of the judgments still being checked
+   * made now, only those about `ids` when given. Answers how many are left;
+   * whoever listens hears it when what the rules say moved. A host runs it
+   * after a change is saved (`openStore` does), or before it reads a record.
+   */
+  sweep(limit?: number, ids?: readonly string[]): number;
 
   /** @internal */ asking(violation: Violation): Violation;
 
@@ -1838,11 +1902,11 @@ export interface Store<S extends AnySchema> {
 
   /** @internal */ personToMake(author: Author | Principal, batch: string, options: ApplyOptions): Operation | undefined;
 
-  /** @internal */ limited(ops: readonly Operation[], diff: GraphDiff<NodeOfSchema<S>>, rollback: GraphSnapshot<NodeOfSchema<S>>, kept: number): void;
+  /** @internal */ limited(ops: readonly Operation[], diff: GraphDiff<NodeOfSchema<S>>, trial: GraphTrial<NodeOfSchema<S>>, kept: number): void;
 
-  /** @internal */ putBack(rollback: GraphSnapshot<NodeOfSchema<S>>, kept: number): void;
+  /** @internal */ putBack(trial: GraphTrial<NodeOfSchema<S>>, kept: number): void;
 
-  /** @internal */ admitted(options: ApplyOptions, ops: readonly Operation[], primitives: readonly Primitive[], diff: GraphDiff<NodeOfSchema<S>>, rollback: GraphSnapshot<NodeOfSchema<S>>, kept: number): void;
+  /** @internal */ admitted(options: ApplyOptions, ops: readonly Operation[], primitives: readonly Primitive[], diff: GraphDiff<NodeOfSchema<S>>, trial: GraphTrial<NodeOfSchema<S>>, kept: number): void;
 
   /**
    * AN OPTIMISTIC CLIENT'S ROLLBACK (the rebase item of FR-05).

@@ -1,4 +1,4 @@
-import type { AnySchema, FieldConflict, HostWindowPart, MutationCall, Operation, PlannedChange, Presence, Principal, Store, WireRefusal } from "@graview/core";
+import type { AnySchema, FieldConflict, HostWindowPart, MutationCall, Operation, PlannedChange, Presence, Principal, Store, TouchedChange, WireRefusal } from "@graview/core";
 import { type AppLimitsTier, DEFAULT_LIMITS } from "@graview/core/limits";
 import type { HostBinding } from "@graview/core/host";
 import type { Limit, LimitAnswer, LimitAsked } from "../live.js";
@@ -153,8 +153,14 @@ export interface LiveProtocolOptions<S extends AnySchema> {
    * failed flush is never made twice, and never acked before it is durable.
    * A flush may be handed an op again after it rejected: one it already
    * holds, it skips.
+   *
+   * `touched` (Graview HQ feature:f-live-write-costs-what-it-touches): the
+   * rows those ops reached, read from the store as it stands when the flush
+   * runs (`rowsTouchedBy`) — each record they wrote, as it stands now, or
+   * taken out; each link they made or took out — so a host that keeps the
+   * graph as rows writes these, not the whole graph.
    */
-  readonly flush?: (landed: readonly Operation[]) => Promise<void>;
+  readonly flush?: (landed: readonly Operation[], touched: TouchedChange) => Promise<void>;
   /**
    * The host's build, an opaque string said in every welcome (FR-44): a
    * client on another one is told once and keeps working. One string for

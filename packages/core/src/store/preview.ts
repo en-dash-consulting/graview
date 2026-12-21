@@ -3,7 +3,7 @@ import { Graph, GraphError } from "../graph/graph.js";
 import { type Primitive, normalize } from "../graph/primitives.js";
 import { keepLinked, keepsLinked } from "../keep-linked.js";
 import { evaluate } from "../invariants/engine.js";
-import type { InvariantContext } from "../invariants/types.js";
+import type { InvariantContext, Violation } from "../invariants/types.js";
 import { compileMutation } from "../mutations/define-mutation.js";
 import { InvalidArguments } from "../mutations/invalid-arguments.js";
 import type { AnyMutationDefinition, MutationCall } from "../mutations/types.js";
@@ -21,7 +21,6 @@ import type { Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
 import { tellTheWatchOfAnInputRefusal } from "../watched.js";
 import { PUBLISH, PUBLISHING } from "../publish.js";
-import { HELD_BACK } from "../deferred.js";
 import { LIMITS } from "../limits-hook.js";
 import { type Preview, Store } from "../store.js";
 import { PREVIEW_BATCH } from "./common.js";
@@ -160,9 +159,14 @@ export const PREVIEW_METHODS = {
       const splices = store.asSplices(primitives, undefined).map(normalize);
       // Where a kind follows another, what follows a change is worked out over the graph the change leaves, as `apply` works it out: on a copy of the graph, the one place this asks one.
       if (keepsLinked(store.schema)) {
-        const copy = Graph.from(store.schema, store.graph.snapshot(), { validate: store.validate });
-        copy.applyPrimitives(splices);
-        keepLinked(store.schema, copy, splices, { mayWriteBack: store.writesBack(as) });
+        // On its own graph, rehearsed and put back: what the change writes, not a copy of the graph (Graview HQ feature:f-live-write-costs-what-it-touches).
+        const trial = store.graph.begin({ quiet: true });
+        try {
+          store.graph.applyPrimitives(splices);
+          keepLinked(store.schema, store.graph, splices, { mayWriteBack: store.writesBack(as) });
+        } finally {
+          trial.rollBack();
+        }
         return undefined;
       }
       return land(store.graph, splices);
@@ -178,12 +182,16 @@ export const PREVIEW_METHODS = {
     const definition = this.mutation(call.name);
     const compiled = compileMutation(this.graph, definition, call.args, this.sighted(options.author));
     const made = this.asSplices(compiled.primitives);
-    // And what would follow it (Roadmap f-keep-linked), worked out on a copy.
+    // And what would follow it (Roadmap f-keep-linked), worked out on its own graph, rehearsed and put back.
     let following: Primitive[] = [];
     if (keepsLinked(this.schema)) {
-      const trial = Graph.from(this.schema, this.graph.snapshot());
-      trial.applyPrimitives(made);
-      following = keepLinked(this.schema, trial, made, { mayWriteBack: this.writesBack(options.author ?? (this.by as Principal)) });
+      const trial = this.graph.begin({ quiet: true });
+      try {
+        this.graph.applyPrimitives(made);
+        following = keepLinked(this.schema, this.graph, made, { mayWriteBack: this.writesBack(options.author ?? (this.by as Principal)) });
+      } finally {
+        trial.rollBack();
+      }
     }
     return this.previewPrimitives([...made, ...following], {
       reads: compiled.reads,
@@ -213,6 +221,8 @@ export const PREVIEW_METHODS = {
       rehearsing: true,
       personMade: undefined,
       keptKinds: undefined,
+      // Its rules judged over its own graph, never through this one's kept judgment.
+      kept: undefined,
       // Its own graph: the next instant a sight flips is worked out over it, never read off this one's.
       flipAt: undefined,
       sightToTell: false,
@@ -257,14 +267,35 @@ export const PREVIEW_METHODS = {
     }): Preview<S> {
     const unjudged = meta.judged === false;
     const before = unjudged ? [] : this.violations(meta.context);
-    const trial = Graph.from(this.schema, this.graph.snapshot());
-    // What it holds back holds on the copy too, so a rule that reads it is pending after as before (Graview HQ feature:f-page-keeps-its-copy).
-    const holds = this.heldBack.any ? (this.graph as unknown as Record<symbol, unknown>)[HELD_BACK] : undefined;
-    if (holds) Object.defineProperty(trial, HELD_BACK, { value: holds, configurable: true });
-    const diff = trial.applyPrimitives(primitives, { restoring: meta.restoring === true });
-    const judged = unjudged ? [] : evaluate(trial, this.allInvariants(), this.judging(meta.context));
+    /*
+     * REHEARSED ON ITS OWN GRAPH AND PUT BACK (Graview HQ
+     * feature:f-live-write-costs-what-it-touches): the change is applied in
+     * a quiet run — nobody listening hears it, its revision is the graph's
+     * again once put back — and judged where it reached, as the act would
+     * be, rather than on a copy of the whole graph judged whole. What the
+     * rehearsal judged is judged again once the graph is put back.
+     */
+    const kept = unjudged ? undefined : this.keptFor(meta.context);
+    const trial = this.graph.begin({ quiet: true });
+    let diff: Preview<S>["diff"];
+    let judged: Violation[] = [];
+    let again: readonly string[] | undefined;
+    let beyond = 0;
+    try {
+      diff = this.graph.applyPrimitives(primitives, { restoring: meta.restoring === true });
+      if (kept) {
+        const reached = kept.judgment.rejudge(trial.written(), this.fanOut, false);
+        again = reached.keys;
+        beyond = reached.beyond;
+        judged = [...kept.judgment.violations()];
+      } else if (!unjudged) judged = evaluate(this.graph, this.allInvariants(), this.judging(meta.context));
+    } finally {
+      trial.rollBack();
+      if (again) kept!.judgment.again(again);
+    }
     // Pending over text not here yet, as `violations` says before (Graview HQ feature:f-page-keeps-its-copy).
     const after = this.heldBack.any ? judged.filter((violation) => !this.pendingOnText(violation, this.allInvariants())) : judged;
+    const checking = this.checkingWith(beyond);
 
     return {
       diff,
@@ -274,6 +305,7 @@ export const PREVIEW_METHODS = {
       intent: meta.intent,
       ...this.moved(before, after),
       violationsAfter: after,
+      ...(checking ? { checking } : {}),
     };
   },
 } satisfies Pick<Store<AnySchema>, "wouldChange" | "wouldDo" | "withPersonMade" | "compiledEach" | "permittedTo" | "judgedCall" | "wouldApply" | "preview" | "rehearsal" | "wouldKeep" | "previewPrimitives">;

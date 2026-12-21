@@ -118,6 +118,37 @@ export function adapterCases(make: () => PersistenceAdapter<string>): AdapterCas
       },
     },
     {
+      name: "saves a change as what it touched, and reads back what a whole save of the same graph reads, order and all, when it can",
+      async run() {
+        const adapter = make();
+        if (!adapter.saveTouched) return;
+        await adapter.save("h", snapshot);
+        const graph = Graph.from(schema, snapshot as never);
+        const changes: Parameters<Graph<typeof schema>["applyPrimitives"]>[0][] = [
+          [{ op: "patch-node", id: "d1", before: { at: 480 }, after: { at: 540 } }],
+          [{ op: "add-node", node: { id: "d2", kind: "duty", label: "Evening", at: 1080 } as never }, { op: "add-edge", edge: { kind: "assigned-to", from: "p2", to: "d2" } }],
+          // A link taken out and made again stands at the end of the links now.
+          [{ op: "remove-edge", edge: { kind: "assigned-to", from: "p1", to: "d1" } }, { op: "add-edge", edge: { kind: "assigned-to", from: "p1", to: "d1" } }],
+          [{ op: "remove-edge", edge: { kind: "assigned-to", from: "p2", to: "d2" } }, { op: "remove-node", node: { id: "p2", kind: "person", label: "Bo", accent: "moss" } as never }],
+          // A record taken out and made again stands at the end of the records.
+          [{ op: "remove-node", node: { id: "p1", kind: "person", label: "Ana" } as never }, { op: "add-node", node: { id: "p1", kind: "person", label: "Ana again" } as never }],
+        ];
+        for (const [at, primitives] of changes.entries()) {
+          const trial = graph.begin();
+          graph.applyPrimitives(primitives);
+          const touched = trial.touched();
+          trial.end();
+          await adapter.saveTouched("h", touched as never);
+          await adapter.save("whole", graph.snapshot());
+          same(await adapter.load("h"), await adapter.load("whole"), `the graph after change ${at + 1}`);
+        }
+        // A whole save after changes saved as touched replaces them all.
+        await adapter.save("h", snapshot);
+        await adapter.save("whole", snapshot);
+        same(await adapter.load("h"), await adapter.load("whole"), "the graph saved whole again");
+      },
+    },
+    {
       name: "deletes a scope without touching the others",
       async run() {
         const adapter = make();

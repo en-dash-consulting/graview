@@ -18,6 +18,7 @@ import {
   type Operation,
   type PersistenceAdapter,
   type StoreOptions,
+  type TouchedChange,
   type VerifyResult,
 } from "@graview/core";
 import { frictionSinkTo, type FrictionStore } from "@graview/core/friction";
@@ -479,9 +480,34 @@ export async function openStore<S extends AnySchema>(
     report(error);
   }
   let writing: Promise<void> = Promise.resolve();
-  const unsubscribe = store.subscribe((diff, ops) => {
+  /*
+   * WHAT A CHANGE TOUCHED IS WHAT IS SAVED (Graview HQ
+   * feature:f-live-write-costs-what-it-touches): an adapter that can save
+   * part of the graph (`saveTouched`) is handed the records and links each
+   * change wrote and took out, not the whole graph again. The whole graph
+   * is saved where that cannot be said: the first change after the open
+   * (what is stored may not be what the store opened on), a change the
+   * store did not say row by row, one that put a record back where it
+   * stood among the rest, and the change after a save that failed.
+   */
+  let first = true;
+  let failed = false;
+  let order = store.graph.orderMoves;
+  /*
+   * Each change counted as it is told, and the count a whole save reached
+   * when it read the graph: the graph it saved already holds every change
+   * told by then, so their rows are not saved again on top of it.
+   */
+  let told = 0;
+  let wholeThrough = 0;
+  const unsubscribe = store.subscribe((diff, ops, touched) => {
     // The day turning (`store.tick`) changes no record: nothing to write.
     if (ops.length === 0 && isEmptyDiff(diff as never)) return;
+    const reordered = store.graph.orderMoves !== order;
+    order = store.graph.orderMoves;
+    const change: TouchedChange | undefined = adapter.saveTouched && touched && !first && !reordered ? (touched as TouchedChange) : undefined;
+    first = false;
+    const number = ++told;
     const stamped = ops.map((op) => ({ ...op, seq: seq++ }));
     /*
      * KEPT BEFORE `apply` RETURNS. The adapter's own write lands on the
@@ -504,10 +530,40 @@ export async function openStore<S extends AnySchema>(
          * is written: this store is no longer the scope's writer.
          */
         if (stamped.length > 0) await adapter.appendOps?.(scope, stamped, { head: stamped[0]!.seq });
-        await adapter.save(scope, store.snapshot());
+        if (change && !failed) {
+          if (number > wholeThrough) await adapter.saveTouched!(scope, change);
+        } else {
+          wholeThrough = told;
+          await adapter.save(scope, store.snapshot());
+        }
+        failed = false;
+        // What a change reached past the fan-out limit, judged once it is saved (docs/larger-apps.md, D13).
+        sweepSoon();
       })
-      .catch(report);
+      .catch((error: unknown) => {
+        failed = true;
+        report(error);
+      });
   });
+
+  /*
+   * WHAT IS STILL BEING CHECKED, JUDGED BETWEEN CHANGES (docs/larger-apps.md,
+   * D13): a fan-out limit's worth at a time, each after the last, until
+   * nothing is left, so a large change's dependents are judged soon without
+   * one long pause.
+   */
+  let sweeping = false;
+  let closed = false;
+  function sweepSoon(): void {
+    if (sweeping || !store.checking()) return;
+    sweeping = true;
+    setTimeout(() => {
+      sweeping = false;
+      if (closed || !store.checking()) return;
+      store.sweep();
+      sweepSoon();
+    }, 0);
+  }
 
   // The day turning judges the rules that read the clock again (FR-176).
   const stopDays = options.tick === false ? () => {} : tickEachDay(store);
@@ -536,6 +592,7 @@ export async function openStore<S extends AnySchema>(
     ...(rebuilt ? { rebuilt } : {}),
     flush: () => writing,
     close: () => {
+      closed = true;
       unsubscribe();
       stopTicking();
     },
