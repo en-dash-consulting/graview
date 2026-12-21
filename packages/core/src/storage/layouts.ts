@@ -148,9 +148,12 @@ export const layout = {
    * A text is kept by its fold, then as written (`indexedPart`,
    * `field-index.ts`): `"File"` and `"file"` are two values, two groups and
    * two counts, as a list groups them today, read one at a time by
-   * `ofValue`, and side by side in the fold's order. A range over a folded
-   * text field is cut by the fold (`between`), so case and marks land on the
-   * same side of a bound. Kept for live records only, as K is.
+   * `ofValue`, and side by side in the fold's order, so a range by the fold
+   * finds both in one read. Two names `nameKey` calls equal always fold
+   * alike, so a `unique` field, compared by `nameKey`, is one read of the
+   * fold's range. A range over a folded text field is cut by the fold
+   * (`between`), so case and marks land on the same side of a bound. Kept
+   * for live records only, as K is.
    */
   F: {
     entry: (kind: string, fields: IndexedFields, values: IndexedValues, rank: string, id: string): Key => encodeKey(["F", kind, fieldsName(fields), ...valuesOf(values), rank, id]),
