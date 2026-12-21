@@ -1,4 +1,4 @@
-import { labelOf, logSeenBy, Store, type AnySchema, type Principal, type Store } from "@graview/core";
+import { labelOf, logSeenBy, Store, type AnySchema, type Principal } from "@graview/core";
 import { search } from "@graview/core/search";
 import { describe, expect, it } from "vitest";
 import { largeApp, seats, storesAt, TODAY } from "./large-apps/oracle.js";

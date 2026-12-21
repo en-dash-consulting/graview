@@ -84,6 +84,8 @@ write, walks the kind (3.3 s at 1M); open is linear and fine at 100k.
   today's cost would pass.
 - Take `continue-on-error` off the nightly job once it has run green on
   a runner (its first numbers there, and whether 1,000,000 records fit a
-  16 GB runner, are not known yet).
+  16 GB runner, are not known yet). Then decide the pace: deadlines stretch
+  up to twice and budgets up to four times, so on a runner past about 1.65
+  the 1M checkpoint meets its deadline before its budget.
 - Decide, in the 0.4 rows for search and facts, whether an answer may move
   when a checkpoint moves the horizon (pinned by the oracle's known test).
