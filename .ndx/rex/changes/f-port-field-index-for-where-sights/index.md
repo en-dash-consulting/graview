@@ -57,6 +57,8 @@ As planned for 1 to 3, with what the cold review found:
   turn on it, whether or not its own read reached those records, and a
   window's record is served again when a record it names in any field is
   written (the latter held before this slice too, for every lead).
+- The fold trims spaces and makes each run of them one (P2.3), and a test
+  holds that every two names `nameKey` calls equal fold alike.
 - A window whose count alone a commit moves (a value's count, a kind's) is
   counted again without reading its page, once for every window of the same
   seat and kind; each value's range ends where the page did.
@@ -83,8 +85,11 @@ record taken out still withholds what names it, judged as the kind it was,
 and knowing that no record holds a string the names index does not keep
 needs an index of those strings, which this slice does not keep. Also left:
 rebuilding F alone when the fields a `where` leads with change (the port is
-built again from the log today, D10); `unique` held by F (P2: compare the
-fold, `unique: { exact: true }` to opt out); a `where` with an `empty` or a
+built again from the log today, D10); `unique` held by F (P2 as settled on
+#1064: compare by `nameKey` within one read of the fold's range, which the
+fold now allows since it trims and collapses spaces as `nameKey` does;
+`unique: { asWritten: true }` to opt out; a new `unique` over existing
+near-duplicates a checker finding); a `where` with an `empty` or a
 time test, a seat whose sights name two relations or whose two records both
 reach the kind, still counted by reading under the budget; matching an act
 against 100 windows is over 0.4.2's 1 ms.

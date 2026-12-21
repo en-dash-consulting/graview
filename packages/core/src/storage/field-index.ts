@@ -23,10 +23,10 @@ const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[
 /**
  * A FIELD'S VALUE AS F KEYS IT, or undefined for one it does not keep.
  *
- * - **Text** by its fold, then as written (open point P2): case and marks
- *   folded first, so a range by the fold keeps `"File"` and `"file"`
- *   together, then by code point, so each text as written is a value of its
- *   own. `is` compares the text as written, and so does a read of one value.
+ * - **Text** by its fold, then as written (P2): case, marks and runs of
+ *   spaces folded first (`foldBytes`), so a range by the fold keeps `"File"`
+ *   and `"file"` together, then by code point, so each text as written is a
+ *   value of its own. `is` compares the text as written, and so does a read of one value.
  * - **A number** by value; **a boolean** as one byte (false, then true);
  *   **null** as itself.
  * - **Nothing else**: a list, an object, a text longer than

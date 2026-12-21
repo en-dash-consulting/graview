@@ -128,7 +128,10 @@ those each seat made, and of those each relation joins. F holds every field a
 sight's `where` tests with `is`, on the kinds the sight names (D10): each live
 record under its value, then its rank, with a count per value. A text is
 kept by its fold, then as written, so `"File"` and `"file"` are two values
-read one at a time and side by side in the fold's order; a number by value, a
+read one at a time and side by side in the fold's order (the fold folds
+case and marks, trims spaces and makes each run of them one, so two names
+`nameKey` calls equal fold alike and a `unique` check is one read of the
+fold's range); a number by value, a
 boolean, and null as themselves; a list, an object, or a text past 512
 characters is not kept. EP, T, R, X and V keep their layouts, and this
 version does not write them.
