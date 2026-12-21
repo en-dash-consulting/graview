@@ -209,8 +209,11 @@ such records each kind holds, and the kind of a record taken out.
   commit's index writes are matched against them: a window they reach reads
   its page again, one whose count alone they reach (a value's count, a
   kind's) is counted again without reading its page, and one whose drawn
-  records alone were written serves those records again. `onWindow` hears what entered, changed and left, and
-  the count. `catchUp(seat, ask, { from, held })` answers the same for a
+  records alone were written serves those records again. A window also
+  reads its page again when a commit writes a record its drawn records name,
+  and, where its seat's sight turns on other records, when one they name is
+  seen otherwise than it was. `onWindow` hears what entered, changed and
+  left, and the count, and nothing when a read again moved none of them. `catchUp(seat, ask, { from, held })` answers the same for a
   page that held `held` at seq `from`.
 - **The seams** (`scanKind`, `countKind`, `edgesOf`, `logPage`) are counted
   by the reason each call names (`store.census`), as are the reads a list
