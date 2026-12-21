@@ -70,6 +70,8 @@ export default defineConfig({
       "@graview/core/retry": fileURLToPath(new URL("./packages/core/src/retry.ts", import.meta.url)),
       "@graview/core/compiled": fileURLToPath(new URL("./packages/core/src/compiled.ts", import.meta.url)),
       "@graview/core/document": fileURLToPath(new URL("./packages/core/src/document/index.ts", import.meta.url)),
+      "@graview/core/storage/conformance": fileURLToPath(new URL("./packages/core/src/storage/conformance.ts", import.meta.url)),
+      "@graview/core/storage": fileURLToPath(new URL("./packages/core/src/storage/index.ts", import.meta.url)),
       "@graview/core/conformance": fileURLToPath(new URL("./packages/core/src/conformance/index.ts", import.meta.url)),
       "@graview/core/sync": fileURLToPath(new URL("./packages/core/src/sync/index.ts", import.meta.url)),
       "@graview/core/import": fileURLToPath(new URL("./packages/core/src/import/index.ts", import.meta.url)),
