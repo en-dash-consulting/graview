@@ -1,8 +1,0 @@
----
-"@graview/core": patch
-"@graview/ship": patch
----
-
-Typing a page waited to send is no longer put in the wrong place when the page comes back past the server's horizon (Graview HQ feature:f-typing-carried-over-a-compacted-log). When the server's log begins after the page's last confirmed op (compacted, or a copy sent the whole state), what others typed in between reaches the page only in the snapshot, and the page's waiting runs were carried over the rest of the log alone: a run could land inside somebody else's word, and the server took it there. Now `Store.adopt` reads that change as text, the field as the page last confirmed it against the server's text where its log begins, and carries every run on the field over it when each lies clear of wherever the change could have been made, so the run lands whole and in place. Where the change meets a run, or could have been made on either side of it (text added beside the same text), the run is not placed: `adopt` says it in `refused` as a `TypingConflict` (`@graview/core/typing`) naming the field, theirs and yours. A remote page tells it once through `onConflict`, with the text it showed as yours, and `useMine` puts that text back over theirs. A run already on its way is the server's to answer, and the conflict the server raises for it offers the same text.
-
-Compatibility: `@graview/core/typing` gains `TypingConflict`. `AdoptResult.refused` can now hold a run of typing that could not be placed past a horizon, where before it was applied again at an offset that could be wrong. `onConflict` (or, with no conflict listener, `onRefusal`) hears such a run. Ops, stored formats and the wire are unchanged.

@@ -1,5 +1,20 @@
 # @graview/ship
 
+## 0.3.13
+
+### Patch Changes
+
+- f6bc49a: A link to a record the app's host keeps reads the same whether or not that record is in the seat's first 500. Past the cut, the server also reads the records that the seat's own records link, each by its id as the seat and judged by the declaration's sight, and sends them with the window (`HostWindowPart.outside`). A record the seat is served reads by its name, and one it isn't reads "no access". A link made while a page is open is read the same way. On a server, an agent's `find_linked` reads a link to the host's records through the new `hostLinks` option (`hostLinksAsSeat` from `@graview/core/host`), the host read as the seat, and answers as that seat's page does. A store made with `hostLinksJudgedByServer` is refused where it would judge: when it is also handed `refusesLinkTo`, served by a live protocol or a handler, handed the host's judge in `askLinks`, or handed the host for a workflow run. With typing carried over a compacted log in the same release, a hosted page carries 1.7 KB more up front.
+  
+  Compatibility: a store made with `hostLinksJudgedByServer` now throws when it is served, handed the host or handed `refusesLinkTo`; only a page's own store sets it. `Store.hostLinksJudgedByServer` can now be read. The host's window part may carry `outside`, and a page that doesn't know it reads those links as before. `ToolRuntimeOptions` and `McpHttpOptions` take `hostLinks`; without it, `find_linked` reads every link to the host's records on a server "no access", as before. Nothing changes for an app with no kind its host keeps.
+- 03fd217: Typing a page waited to send is no longer put in the wrong place when the page comes back past the server's horizon (Graview HQ feature:f-typing-carried-over-a-compacted-log). When the server's log begins after the page's last confirmed op (compacted, or a copy sent the whole state), what others typed in between reaches the page only in the snapshot, and the page's waiting runs were carried over the rest of the log alone: a run could land inside somebody else's word, and the server took it there. Now `Store.adopt` reads that change as text, the field as the page last confirmed it against the server's text where its log begins, and carries every run on the field over it when each lies clear of wherever the change could have been made, so the run lands whole and in place. Where the change meets a run, or could have been made on either side of it (text added beside the same text), the run is not placed: `adopt` says it in `refused` as a `TypingConflict` (`@graview/core/typing`) naming the field, theirs and yours. A remote page tells it once through `onConflict`, with the text it showed as yours, and `useMine` puts that text back over theirs. A run already on its way is the server's to answer, and the conflict the server raises for it offers the same text.
+  
+  Compatibility: `@graview/core/typing` gains `TypingConflict`. `AdoptResult.refused` can now hold a run of typing that could not be placed past a horizon, where before it was applied again at an offset that could be wrong. `onConflict` (or, with no conflict listener, `onRefusal`) hears such a run. Ops, stored formats and the wire are unchanged.
+- Updated dependencies [425ec13]
+- Updated dependencies [f6bc49a]
+- Updated dependencies [03fd217]
+  - @graview/core@0.3.13
+
 ## 0.3.12
 
 ### Patch Changes
