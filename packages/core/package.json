@@ -225,6 +225,14 @@
       "types": "./dist/conformance/index.d.ts",
       "default": "./dist/conformance/index.js"
     },
+    "./storage": {
+      "types": "./dist/storage/index.d.ts",
+      "default": "./dist/storage/index.js"
+    },
+    "./storage/conformance": {
+      "types": "./dist/storage/conformance.d.ts",
+      "default": "./dist/storage/conformance.js"
+    },
     "./sqlite": {
       "types": "./dist/persistence/sqlite.d.ts",
       "default": "./dist/persistence/sqlite.js"
