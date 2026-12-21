@@ -29,6 +29,7 @@ export function posterAddress(poster: string | undefined, options: PosterOptions
   if (typeof poster !== "string" || poster === "") return undefined;
   /* A host that says where its files are served and answers nothing for one serves it nowhere: no still. */
   if (APP_IMAGE.test(poster)) return options.asset ? options.asset(poster) : poster;
+  /* Only the record the frame is drawn over, read as the viewer: the frame is handed that field already, so whether a still is drawn tells it nothing new. Narrow what a frame is handed of its records and narrow this with it. */
   const id = options.input?.node?.id;
   if (id === undefined) return undefined;
   const record = options.store.seenBy(options.principal).graph.getNode(id) as unknown as Readonly<Record<string, unknown>> | undefined;

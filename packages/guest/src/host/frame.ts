@@ -562,7 +562,11 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
       const loaded = (failed: boolean) => () => {
         if (still !== image || !stillLoading) return;
         stillLoading = false;
-        if (failed) iframe.setAttribute("data-guest-view-poster-failed", "");
+        /* As tall as the frame stood, so a picture taken now is not a sliver of words. */
+        if (failed) {
+          iframe.setAttribute("data-guest-view-poster-failed", "");
+          image.style.minHeight = iframe.style.height || "160px";
+        }
         drew();
       };
       image.addEventListener("load", loaded(false));

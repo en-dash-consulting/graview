@@ -253,7 +253,7 @@ window.__handle.drawn().then(() => { window.__ready = true; });
         response.writeHead(404);
         return response.end();
       }
-      response.writeHead(200, { "content-type": "text/html", "content-security-policy": request.url === "/masthead.html" ? MASTHEAD_POLICY : request.url === "/lettering.html" ? LETTERING_POLICY : VIEW_POLICY });
+      response.writeHead(200, { "content-type": "text/html", "content-security-policy": request.url === "/masthead.html" ? MASTHEAD_POLICY : request.url === "/lettering.html" || request.url === "/globe.html" ? LETTERING_POLICY : VIEW_POLICY });
       response.end(body);
     }).listen(GUEST_PORT, "localhost"),
   ];
