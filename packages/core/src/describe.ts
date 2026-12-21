@@ -8,7 +8,7 @@
  * page loads first. Only an agent's seat reaches this, and it loads when
  * the seat does.
  */
-export { describePlace, placeText, shadowedPageSlots } from "./document/describe-place.js";
+export { describePlace, placeText, shadowedPageSlots, WEBGL_NOT_DRAWN } from "./document/describe-place.js";
 // A record's point as a map reads it (HQ feature:f-map-lens): the point the host kept beside a place, or a latitude and a longitude.
 export { geoOf, mapPointOf } from "./map-point.js";
 /*
@@ -20,7 +20,7 @@ export { geoOf, mapPointOf } from "./map-point.js";
 export { columnActs, columnChoices, columnMoves, columnOf, columnReach, columnSteps, statusColumns } from "./columns.js";
 export type { ColumnChoice, ColumnMove, ColumnReach, StatusColumn } from "./columns.js";
 export type { DescribePlaceOptions } from "./document/describe-place.js";
-export type { DescribedFact, DescribedForm, DescribedFormField, DescribedHostView, DescribedItem, DescribedMasthead, DescribedPart, DescribedPictureLeft, DescribedProblem, DescribedVideo, DescribePlaceResult, PlaceDescription } from "./document/described.js";
+export type { DescribedFact, DescribedForm, DescribedFormField, DescribedHostView, DescribedItem, DescribedMasthead, DescribedNotDrawn, DescribedPart, DescribedPictureLeft, DescribedProblem, DescribedVideo, DescribePlaceResult, PlaceDescription } from "./document/described.js";
 /*
  * A record's declared blocks — or the home's — resolved over what a seat
  * may see exactly as the faces and the describer resolve them: one call for

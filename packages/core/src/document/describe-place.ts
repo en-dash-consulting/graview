@@ -69,6 +69,15 @@ export interface DescribePlaceOptions<S extends AnySchema> {
   readonly views?: readonly DescribedHostView[];
 }
 
+/** The sentence a view that asked for WebGL is said with where a picture of its place could not draw it (Graview HQ feature:f-frame-view-poster-for-pictures). */
+export const WEBGL_NOT_DRAWN = "this view asked for WebGL, which pictures can't draw";
+
+/** What a view the host keeps asked for that its picture could not draw, as its part says it: never described as drawn. */
+function notDrawnOf(view: Pick<DescribedHostView, "asked" | "poster"> | undefined): { readonly asked?: readonly "webgl"[]; readonly notDrawn?: string; readonly poster?: true } {
+  if (!view?.asked?.includes("webgl")) return {};
+  return { asked: ["webgl"], notDrawn: WEBGL_NOT_DRAWN, ...(typeof view.poster === "string" && view.poster !== "" ? { poster: true as const } : {}) };
+}
+
 /**
  * A PAGE SLOT A VIEW SHADOWS: a kind whose page blocks (`views.<kind>.page`)
  * are never drawn, because the host keeps a view of one of its records that
@@ -239,7 +248,7 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
     const page = views[record.kind]?.page;
     /* A view the host keeps of one of its records: at the head, the slot under it; or, replacing the page, alone (Roadmap feature:page-slot-blocks-…). */
     const view = hostViews?.find((one) => one.attach === record.kind && one.cardinality === "one");
-    if (view) parts.push({ t: "view", name: view.name, ...(view.title ? { title: view.title } : {}), ...(view.replaces === "page" ? { replaces: true as const } : {}), ...(view.parts ? { parts: view.parts } : {}) });
+    if (view) parts.push({ t: "view", name: view.name, ...(view.title ? { title: view.title } : {}), ...(view.replaces === "page" ? { replaces: true as const } : {}), ...(view.parts ? { parts: view.parts } : {}), ...notDrawnOf(view) });
     if (view?.replaces === "page") {
       drawnBy = `view:${view.name}`;
       problems.push(...shadowedPageSlots(app as never, [view]));
@@ -269,7 +278,7 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
        */
       const view = hostViews?.find((one) => one.name === at.view);
       drawnBy = `view:${at.view}`;
-      parts.push({ t: "view", name: at.view, title: view?.title ?? at.title, ...(typeof view?.flows === "boolean" ? { flows: view.flows } : {}), ...(view?.parts ? { parts: view.parts } : {}) });
+      parts.push({ t: "view", name: at.view, title: view?.title ?? at.title, ...(typeof view?.flows === "boolean" ? { flows: view.flows } : {}), ...(view?.parts ? { parts: view.parts } : {}), ...notDrawnOf(view) });
     } else if (at.kind === null) {
       const brand = app.brand;
       const name = brand?.name ?? app.name;
@@ -316,7 +325,7 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
       const homeView = hostViews?.filter((one) => one.attach === "home" && !one.hidden).at(-1);
       if (homeView) {
         drawnBy = `view:${homeView.name}`;
-        parts.push({ t: "view", name: homeView.name, ...(homeView.title ? { title: homeView.title } : {}), ...(homeView.parts ? { parts: homeView.parts } : {}) });
+        parts.push({ t: "view", name: homeView.name, ...(homeView.title ? { title: homeView.title } : {}), ...(homeView.parts ? { parts: homeView.parts } : {}), ...notDrawnOf(homeView) });
       } else if (app.home && anything) {
         drawnBy = "blocks";
         // On the routed face the home is the page: its first headline is the page's own h1.
@@ -393,7 +402,7 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
     } else if (listView) {
       drawnBy = `view:${listView.name}`;
       parts.push({ t: "heading", level: 1, text: at.title });
-      parts.push({ t: "view", name: listView.name, ...(listView.title ? { title: listView.title } : {}), replaces: true, ...(listView.parts ? { parts: listView.parts } : {}) });
+      parts.push({ t: "view", name: listView.name, ...(listView.title ? { title: listView.title } : {}), replaces: true, ...(listView.parts ? { parts: listView.parts } : {}), ...notDrawnOf(listView) });
     } else {
       // A kind's list page: each current record by its row.
       drawnBy = "derived";
@@ -490,6 +499,8 @@ export function placeText(description: Omit<PlaceDescription, "text">): string {
           break;
         case "view":
           lines.push(`${indent}[the view "${part.title ?? part.name}"${part.replaces ? ", in place of the page" : ""}${part.flows === true ? ", flowing with the page" : part.flows === false ? ", in a frame of its own" : ""}]`);
+          /* What a picture of it could not draw, and the still drawn in its place, before anything it is said to have drawn. */
+          if (part.notDrawn) lines.push(`${indent}  (${part.notDrawn}${part.poster ? "; its poster is drawn in its place" : ""})`);
           if (part.parts) walk(part.parts, `${indent}  `);
           break;
       }

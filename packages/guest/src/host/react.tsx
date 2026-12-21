@@ -113,6 +113,13 @@ export interface GuestViewOptions {
    * view that is a place.
    */
   readonly present?: true;
+  /**
+   * The still a frame guest is drawn as where the browser gives it no
+   * WebGL (Graview HQ feature:f-frame-view-poster-for-pictures): an image
+   * field of the record it is drawn over, or a picture the app holds
+   * (`MountGuestViewOptions.poster`), as its manifest names it.
+   */
+  readonly poster?: string;
 }
 
 /* Whether two seats are one: who, with which roles, for whom (worker-react.tsx says it too: a module both shared would be a chunk of its own up front). */
@@ -350,6 +357,7 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
           ...(fits ? { height: "window" as const } : {}),
           ...(options.files ? { files: options.files } : {}),
           ...(options.forms ? { forms: options.forms, hostForms: () => box.formed.current } : {}),
+          ...(options.poster ? { poster: options.poster } : {}),
         });
         if (!mounted.iframe.style.height) mounted.iframe.style.height = fits ? "100vh" : `${first}px`;
         const drawn = mounted;
@@ -435,6 +443,7 @@ export function registerFrameView<S extends AnySchema>(views: ReactViewRegistry<
     ...(manifest.height !== undefined ? { height: manifest.height } : {}),
     ...(manifest.files !== undefined ? { files: manifest.files } : {}),
     ...(manifest.forms !== undefined ? { forms: manifest.forms } : {}),
+    ...(manifest.poster !== undefined ? { poster: manifest.poster } : {}),
   }) as unknown as ViewComponent<S>;
   if (manifest.attach === "home") {
     if (!views.home) throw new Error(`The frame view "${manifest.name}" is the home's body: this registry draws no home.`);

@@ -68,6 +68,8 @@ export const VIEW_PROBLEM_CODES = [
   "place-not-kept",
   /** A part of the host the view needs (its player, its drop, its jumps and file links) could not be loaded. */
   "host-part-not-loaded",
+  /** A frame asked for a WebGL context and this browser gave none (as a browser that pictures a page has none): where its manifest names a `poster`, that still is drawn in its place. */
+  "webgl-not-drawn",
   /** The view drew more than `maxNodes` at once: what fits stays drawn, the rest is left out, and a notice says so until it fits again. */
   "view-too-large",
 ] as const;

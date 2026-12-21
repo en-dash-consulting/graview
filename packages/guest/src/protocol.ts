@@ -15,6 +15,7 @@
  *   guest → host     { type: "navigate", nonce, place, where?, section? } (over the port: go to a named place or a kind's list, by its slug, narrowed)
  *   guest → host     { type: "size", nonce, height }                 (over the port: the height it wants)
  *   guest → host     { type: "records", nonce, boxes, shows }        (over the port: the records it marks with `data-record`, and where those in sight are)
+ *   guest → host     { type: "not-drawn", nonce, asked: ["webgl"] } (over the port: a frame asked for a WebGL context and this browser gave none; never answered)
  *   host  → guest    { type: "answer", id, ok, … }                   (over the port: what became of an act)
  *   host  → guest    { type: "away", away }                          (over the port: kept off the page, out of sight, and back on it)
  *
@@ -902,6 +903,15 @@ export type GuestRequest =
    * their records. It is never answered.
    */
   | { readonly type: "records"; readonly nonce: string; readonly boxes: readonly GuestRecordBox[]; readonly shows?: readonly string[] }
+  /**
+   * WHAT THIS BROWSER COULD NOT DRAW FOR A FRAME (Graview HQ
+   * feature:f-frame-view-poster-for-pictures): its page asked for a WebGL
+   * or WebGL 2 context and was given none, as a browser that pictures a
+   * page has none. Said by the frame's client once a document, and never
+   * answered: the host says so, and draws the still its manifest names
+   * (`poster`) in the frame's place.
+   */
+  | { readonly type: "not-drawn"; readonly nonce: string; readonly asked: readonly GuestNotDrawn[] }
   /** A worker guest's drawing: Remote DOM mutation records, with each listener sent as `{ listener: id }`. */
   /*
    * `heard`: how many `dom-event`s a worker view's runtime had been told
@@ -923,6 +933,9 @@ export type GuestRequest =
   | { readonly type: "style"; readonly nonce: string; readonly sheets: readonly string[] }
   /** An open-kit view's runtime has drawn props push `push`, its listeners taking `ms` (FR-94). */
   | { readonly type: "pushed"; readonly nonce: string; readonly push: number; readonly ms: number };
+
+/** What a browser may not draw for a frame that asks for it: a WebGL context, either version. */
+export type GuestNotDrawn = "webgl";
 
 /** One record a frame drew (`data-record`), in the frame's own CSS pixels. */
 export interface GuestRecordBox {

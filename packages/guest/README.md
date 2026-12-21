@@ -101,6 +101,26 @@ picture lands just there keeps its whole height. Size the
 page by its content. `guestView({ onSize })` is told each height the frame
 takes.
 
+### Where the browser gives it no WebGL
+
+A browser that pictures a page (a host's pictures, covers and share cards)
+often has no WebGL, and a frame whose page asks a canvas for `webgl2` or
+`webgl` there is handed `null`. The frame's client watches its own canvases
+ask, and says once, over its port, that none was given
+(`{ type: "not-drawn", asked: ["webgl"] }`; a page that falls back to WebGL
+1 in the same turn has drawn, and a canvas that already holds a 2D context
+is not counted). The page is handed the very context it would have been.
+The host wears it on the frame (`data-guest-view-not-drawn="webgl"`, and
+`frame.notDrawn`), tells `{ onProblem }` (`webgl-not-drawn`), and where
+the view names a still it is drawn as — `poster` in its manifest, or
+`guestView({ poster })`: an image field of the record a view of one is
+drawn over, or a picture the app holds (`/graview/assets/<sha256>.png`),
+read as the viewer and served where `file` or `asset` say — hides the frame
+and draws the still in its place, said drawn once the still has loaded (a
+still that does not load leaves the frame as it drew). `checkFrameView`
+refuses a poster that is no image field, and `frameViewCheck` warns of a
+page that asks for WebGL and names none (`frame-webgl-no-poster`).
+
 ### The window it is seen through
 
 A frame as tall as its content is scrolled by the page, so its own `position:
@@ -1302,6 +1322,7 @@ view, the relation and the kind — so a host files a standing fault once. The l
 | `viewer-state-refused` | What the view keeps for its viewer (`graview.mine`) could not be read or kept. |
 | `place-not-kept` | The place the view asked to keep in the address (`graview.here`) was refused: no string, or longer than a place may be. |
 | `host-part-not-loaded` | A part of the host the view needs (its player, its drop, its jumps) could not be loaded. |
+| `webgl-not-drawn` | A frame asked for a WebGL context and the browser gave none: where its manifest names a `poster`, that still is drawn in its place. |
 | `view-too-large` | The view drew more than `maxNodes` at once: what fits stays drawn, the rest is left out, and a notice above it says so until it fits again. |
 
 ### A view with no build
