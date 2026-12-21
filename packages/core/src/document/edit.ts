@@ -67,7 +67,8 @@ import { documentListFields, kindListFindings, kindListWords, listGroup, listSor
 import { computedOf, validateComputed } from "./computed.js";
 import type { TemplatePart } from "./template.js";
 import { parseTemplate, templateBraces, TemplateError } from "./template-parse.js";
-import { validateViews, VIEW_SLOTS } from "./views.js";
+import { VIEW_SLOTS } from "./views.js";
+import { validateViews } from "./view-check.js";
 import { brandFindings, emojiIconSentence, groundWords, splashSentence, subtitleSentence, viewsCssSentence, viewsFontsSentence, viewsMotionSentence } from "./brand-check.js";
 import { darkLogoSentence, logoParts } from "./logo.js";
 import { emojiOf } from "../theme/marks.js";

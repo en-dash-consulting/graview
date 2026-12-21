@@ -3,7 +3,8 @@ import { isLongText } from "../schema/reading.js";
 import { linkedRelations } from "../schema/linked.js";
 import { fieldSpecOf } from "./field-spec.js";
 import type { Finding } from "./findings.js";
-import { blockLenses, holdsFiles, own, subjectless, validateAll, type KindNames, type Vocabulary } from "./views.js";
+import { holdsFiles } from "./views.js";
+import { blockLenses, own, subjectless, validateAll, type KindNames, type Vocabulary } from "./view-check.js";
 
 /*
  * A DECLARATION'S VIEW SPECS, CHECKED (FR-03): what `graview check` asks of
