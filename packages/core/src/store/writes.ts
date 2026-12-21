@@ -1,6 +1,6 @@
 import { keptMaking } from "../graph/touched.js";
 import { GraphError } from "../graph/graph.js";
-import { diffTouched } from "../graph/diff.js";
+import { EMPTY_DIFF, type GraphDiff } from "../graph/diff.js";
 import { type Primitive, normalize, writesOf } from "../graph/primitives.js";
 import { keepLinked, keepsLinked } from "../keep-linked.js";
 import type { InvariantContext } from "../invariants/types.js";
@@ -64,8 +64,10 @@ export const WRITES_METHODS = {
     const intents: string[] = [];
 
     const before = this.violations(context);
-    const rollback = this.graph.snapshot();
+    // What the gesture writes, journaled as it goes: the way back if any of it is refused, and what it changed (Graview HQ feature:f-live-write-costs-what-it-touches).
+    const trial = this.graph.begin();
     const kept = this.log.length;
+    let undone = false;
 
     /*
      * Permission is checked for the WHOLE gesture before any of it runs.
@@ -240,22 +242,28 @@ export const WRITES_METHODS = {
       }
       /* A gesture that made nothing leaves nothing, a person with nothing done by them among it. */
       if (person && ops.length === 1) {
-        this.putBack(rollback, kept);
+        this.putBack(trial, kept);
+        undone = true;
         ops.length = 0;
         allPrimitives.length = 0;
         writes.clear();
       }
     } catch (error) {
       // A batch refused part way keeps none of it: the graph, and the ops it had logged before the refusal.
-      this.putBack(rollback, kept);
+      if (!undone) this.putBack(trial, kept);
       throw error;
     }
 
-    // What the act touched, never the whole graph again (W-205).
-    const diff = diffTouched(rollback, this.graph.snapshot(), allPrimitives);
-    this.admitted(options, ops, allPrimitives, diff, rollback, kept);
+    // What the act wrote, never the whole graph again (W-205).
+    const diff = undone ? (EMPTY_DIFF as GraphDiff<never>) : trial.diff();
+    let touched: ReturnType<typeof trial.touched> | undefined;
+    if (!undone) {
+      this.admitted(options, ops, allPrimitives, diff, trial, kept);
+      touched = trial.touched();
+      trial.end();
+    }
     const after = this.violations(context);
-    this.notify(diff, ops);
+    this.notify(diff, ops, touched);
 
     return {
       batch,
@@ -268,6 +276,7 @@ export const WRITES_METHODS = {
       intent: options.intent ?? intents.join("; "),
       ...this.moved(before, after),
       violationsAfter: after,
+      ...this.stillChecking(),
     };
   },
 
@@ -303,12 +312,12 @@ export const WRITES_METHODS = {
       taken.add(op.id);
       return op;
     });
-    const before = this.graph.snapshot();
+    const trial = this.graph.begin();
     for (const op of built) {
       try {
         this.graph.applyPrimitives(op.primitives, { restoring: op.undoes !== undefined });
       } catch (error) {
-        this.graph.load(before);
+        trial.rollBack();
         throw new ReceiveError(op, error);
       }
     }
@@ -317,13 +326,15 @@ export const WRITES_METHODS = {
       this.log.append(op);
       this.stamped(op);
     }
-    const diff = diffTouched(before, this.graph.snapshot(), built.flatMap((op) => op.primitives));
+    const diff = trial.diff();
     // A host's ops are held to the app's limits as an act's are: an import past them is refused whole.
-    this.limited(built, diff, before, kept);
+    this.limited(built, diff, trial, kept);
+    const touched = trial.touched();
+    trial.end();
     // An id or batch the host named is the log's now: the next one minted counts past it (FR-204).
     this.countPast(built);
     for (const op of built) tellTheWatchOfAnAuthor(op.author.id);
-    this.notify(diff, built);
+    this.notify(diff, built, touched);
     return built;
   },
 
@@ -332,18 +343,18 @@ export const WRITES_METHODS = {
     const batch = this.ownBatch(options.batch) ?? this.mintBatch("batch");
     const author = withValidProfile(options.author ?? this.by);
     const before = this.violations();
-    const rollback = this.graph.snapshot();
+    const trial = this.graph.begin();
     const kept = this.log.length;
     const intent = options.intent ?? "Apply a change";
     const lineage = this.heldLineage(lineageOf(options.lineage), author);
     const handed = keptMaking({ primitives: this.asSplices(primitives, options.base).map(normalize) }).primitives;
     // What follows it (Roadmap f-keep-linked), worked out on the graph as it lands: the host's change keeps derived records in step too.
-    this.graph.applyPrimitives(handed);
     let recorded = handed;
     try {
+      this.graph.applyPrimitives(handed);
       if (keepsLinked(this.schema)) recorded = [...handed, ...keepLinked(this.schema, this.graph, handed, { mayWriteBack: this.writesBack(author as Principal) }).map(normalize)];
     } catch (error) {
-      this.putBack(rollback, this.log.length);
+      this.putBack(trial, this.log.length);
       throw error;
     }
     const ops: Operation[] = [];
@@ -367,10 +378,12 @@ export const WRITES_METHODS = {
       ops.push(op);
       tellTheWatchOfAnAuthor(author.id);
     }
-    const diff = diffTouched(rollback, this.graph.snapshot(), recorded);
-    this.limited(ops, diff, rollback, kept);
+    const diff = trial.diff();
+    this.limited(ops, diff, trial, kept);
+    const touched = trial.touched();
+    trial.end();
     const after = this.violations();
-    this.notify(diff, ops);
+    this.notify(diff, ops, touched);
     return {
       batch,
       ops,
@@ -381,6 +394,7 @@ export const WRITES_METHODS = {
       intent,
       ...this.moved(before, after),
       violationsAfter: after,
+      ...this.stillChecking(),
     };
   },
 } satisfies Pick<Store<AnySchema>, "applying" | "applyingCalls" | "append" | "applyPrimitives">;

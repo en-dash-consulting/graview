@@ -197,7 +197,7 @@ function bytesMoved(diff: GraphDiff): number {
  * costs is what the change touched; the bytes are measured whole once, the
  * first time a held store keeps a change, from the graph as it stood.
  */
-function judge(store: LimitedStore, ops: readonly Operation[], diff: GraphDiff, rollback: GraphSnapshot): void {
+function judge(store: LimitedStore, ops: readonly Operation[], diff: GraphDiff, before: () => GraphSnapshot): void {
   const held = HELD.get(store);
   const limits = held?.limits;
   if (!held || !limits) return;
@@ -209,10 +209,10 @@ function judge(store: LimitedStore, ops: readonly Operation[], diff: GraphDiff, 
   const records = store.graph.size.nodes;
   if (records > limits.records && diff.addedNodes.length > diff.removedNodes.length) throw new LimitError("records", limits.records, records);
   // Kept before anything is refused, so a store over its bytes is not measured whole again at each change refused.
-  const before = (held.bytes ??= bytesOfGraph(rollback));
+  const was = (held.bytes ??= bytesOfGraph(before()));
   const moved = bytesMoved(diff);
-  if (moved > 0 && before + moved > limits.graphBytes) throw new LimitError("graphBytes", limits.graphBytes, before + moved);
-  held.pending = { diff, bytes: before + moved };
+  if (moved > 0 && was + moved > limits.graphBytes) throw new LimitError("graphBytes", limits.graphBytes, was + moved);
+  held.pending = { diff, bytes: was + moved };
 }
 
 LIMITS.hold = holdToLimits;

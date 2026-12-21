@@ -1,6 +1,6 @@
 import { keptMaking } from "../graph/touched.js";
 import { GraphError } from "../graph/graph.js";
-import { diffSnapshots, diffTouched } from "../graph/diff.js";
+import { diffSnapshots } from "../graph/diff.js";
 import { bareOp, inverseOf } from "../ops/inverse.js";
 import type { MutationCall } from "../mutations/types.js";
 import type { Operation } from "../ops/types.js";
@@ -22,7 +22,8 @@ export const SYNC_METHODS = {
     // Each record an op adds kept without what its payload said of its making: the op that lands it here says that (`keptMaking`).
     const fresh = ops.filter((op) => !known.has(op.id)).map(keptMaking);
     if (fresh.length === 0) return [];
-    const before = this.graph.snapshot();
+    // What the ops write, journaled: the way back if one fails, and what they changed.
+    const trial = this.graph.begin();
     const landed: Operation[] = [];
     /*
      * ALL OR NOTHING, ACROSS THE OPS TOO (FR-26). Every op's primitives go
@@ -44,7 +45,7 @@ export const SYNC_METHODS = {
           this.landingSeq = op.seq;
           this.graph.applyPrimitives(op.primitives, { restoring: op.undoes !== undefined, ...this.servedLacking() });
         } catch (error) {
-          this.graph.load(before);
+          trial.rollBack();
           throw new ReceiveError(op, error);
         } finally {
           this.landingSeq = undefined;
@@ -60,7 +61,10 @@ export const SYNC_METHODS = {
       landed.push(here);
     }
     this.countPast(landed);
-    this.notify(diffTouched(before, this.graph.snapshot(), fresh.flatMap((op) => op.primitives)), landed);
+    const diff = trial.diff();
+    const touched = trial.touched();
+    trial.end();
+    this.notify(diff, landed, touched);
     return landed;
   },
 
@@ -82,7 +86,8 @@ export const SYNC_METHODS = {
     const epoch = this.log.lastEpoch();
     if (epoch && epoch.seq > cut) throw new GraphError(`Cannot rebase across an epoch: one begins at seq ${epoch.seq}, after pending op "${tail[0]!.id}"`);
 
-    const before = this.graph.snapshot();
+    // What the rebase writes, journaled: the way back if the server's ops will not land, and what it changed.
+    const trial = this.graph.begin();
     const landed: Operation[] = [];
     const replayed: Operation[] = [];
     const refused: { batch: string; error: unknown }[] = [];
@@ -137,15 +142,17 @@ export const SYNC_METHODS = {
       // A store handed a bad op is the store it was.
       this.log.truncate(cut);
       for (const op of tail) this.log.append(op);
-      this.graph.load(before);
+      trial.rollBack();
       throw error;
     } finally {
       this.quiet--;
     }
 
-    const diff = diffSnapshots(before, this.graph.snapshot());
+    const diff = trial.diff();
+    const touched = trial.touched();
+    trial.end();
     const ops = [...landed, ...replayed];
-    this.notify(diff, ops);
+    this.notify(diff, ops, touched);
     return { diff, confirmed: landed, pending: replayed, refused };
   },
 

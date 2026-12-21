@@ -33,6 +33,8 @@ import {
   type TalkSwitch,
   type StoreOptions,
   isBounded,
+  rowsTouchedBy,
+  type TouchedChange,
 } from "@graview/core";
 import { bindKindHost, HOST_REREAD_MS, type HostBinding, type KindHost } from "@graview/core/host";
 import { judgeWithLines } from "@graview/core/lines";
@@ -445,7 +447,7 @@ export type UniverseAnswerer = (store: Store<AnySchema>, app: GraviewApp<AnySche
 export interface DeclarationChange {
   readonly app: GraviewApp<AnySchema>;
   readonly store?: Store<AnySchema>;
-  readonly flush?: (landed: readonly Operation[]) => Promise<void>;
+  readonly flush?: (landed: readonly Operation[], touched: TouchedChange) => Promise<void>;
   readonly migrated?: readonly string[];
 }
 
@@ -519,9 +521,11 @@ export interface HeldStoreHandlerOptions<S extends AnySchema> extends HandlerOpt
    * Resolves once what landed is durable: a call's answer waits for it.
    * Handed the ops not yet durable, in seq order (`liveProtocol`'s
    * `flush`); one that rejects refuses the call `unavailable`, and the
-   * change is kept and sent again. Absent, the answer goes at once.
+   * change is kept and sent again. Absent, the answer goes at once. Handed
+   * too the rows those ops reached (`TouchedChange`): a host that keeps the
+   * graph as rows writes those, not the whole graph.
    */
-  readonly flush?: (landed: readonly Operation[]) => Promise<void>;
+  readonly flush?: (landed: readonly Operation[], touched: TouchedChange) => Promise<void>;
   /** What opening the store migrated, in the migrations' own words: said in the state, as `openStore`'s would be. */
   readonly migrated?: readonly string[];
 }
@@ -800,19 +804,19 @@ export async function createStoreHandler<S extends AnySchema>(options: StoreHand
 interface Serving {
   readonly app: GraviewApp<AnySchema>;
   readonly store: Store<AnySchema>;
-  readonly flush: ((landed: readonly Operation[]) => Promise<void>) | undefined;
+  readonly flush: ((landed: readonly Operation[], touched: TouchedChange) => Promise<void>) | undefined;
   readonly migrated: string[];
   readonly wire: Wire<AnySchema>;
   readonly protocol: LiveProtocol<AnySchema>;
 }
 
-type Swap = (app: GraviewApp<AnySchema>, open: () => Promise<{ store: Store<AnySchema>; flush?: (landed: readonly Operation[]) => Promise<void>; migrated: readonly string[] }>) => Promise<void>;
+type Swap = (app: GraviewApp<AnySchema>, open: () => Promise<{ store: Store<AnySchema>; flush?: (landed: readonly Operation[], touched: TouchedChange) => Promise<void>; migrated: readonly string[] }>) => Promise<void>;
 
 function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, adapterName = "held by the host"): { handler: Omit<StoreHandler<S>, "declarationChanged">; swap: Swap } {
   const system = options.trustSystemSeat === true;
   const seatOf = options.seatOf ?? (options.trustSeatHeaders ? (request: Request) => seatFromHeaders(request, { system }) : undefined);
   const flush = async (landed: readonly Operation[] = []): Promise<void> => {
-    await serving.flush?.(landed);
+    await serving.flush?.(landed, rowsTouchedBy(serving.store.graph, landed));
   };
   /*
    * THE HOST OF THE KINDS AN APP KEEPS THERE, bound to the app served: one
@@ -827,7 +831,7 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
     if (!definitions.some((definition) => definition.host !== undefined)) return undefined;
     return bindKindHost(app, options.kindHost, options.kindHostName !== undefined ? { name: options.kindHostName } : {});
   };
-  const serve = (app: GraviewApp<AnySchema>, store: Store<AnySchema>, flushing: ((landed: readonly Operation[]) => Promise<void>) | undefined, migrated: readonly string[], kindHost: HostBinding | undefined = kindHostFor(app)): Serving => ({
+  const serve = (app: GraviewApp<AnySchema>, store: Store<AnySchema>, flushing: ((landed: readonly Operation[], touched: TouchedChange) => Promise<void>) | undefined, migrated: readonly string[], kindHost: HostBinding | undefined = kindHostFor(app)): Serving => ({
     app,
     store,
     flush: flushing,
@@ -838,7 +842,7 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       version: app.version ?? 1,
       migrated,
       // Only a flush the host has: one without pushes every op the moment it lands.
-      ...(flushing ? { flush: (landed: readonly Operation[]) => flushing(landed) } : {}),
+      ...(flushing ? { flush: (landed: readonly Operation[], touched: TouchedChange) => flushing(landed, touched) } : {}),
       ...(options.build ? { build: options.build } : {}),
       ...(options.minProtocol !== undefined ? { minProtocol: options.minProtocol } : {}),
       ...(options.minHostProtocol !== undefined ? { minHostProtocol: options.minHostProtocol } : {}),

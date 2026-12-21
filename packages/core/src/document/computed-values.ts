@@ -96,7 +96,7 @@ function computedOver(schema: AnySchema, graph: GraphReader, node: AnyGraphNode 
   // The graph's revision: a number on the store's own graph, a string on a seat's (its graph's and the store's), absent on a graph that keeps none.
   const given = (graph as { readonly revision?: unknown }).revision;
   const revision = typeof given === "number" || typeof given === "string" ? given : undefined;
-  if (had && had.node === node && had.key === key && had.linked === linked && (had.revision !== undefined && had.revision === revision ? true : stillReads(graph, had.reads))) {
+  if (had && had.node === node && had.key === key && had.linked === linked && (had.revision !== undefined && had.revision === revision ? (noteKept(graph, had.reads), true) : stillReads(graph, had.reads))) {
     had.revision = revision;
     return { values: { ...had.values }, refused: { ...had.refused } };
   }
@@ -157,6 +157,24 @@ const keptFor = (schema: AnySchema, graph: GraphReader): Map<string, Kept> => {
   return kept;
 };
 
+/** What a graph that watches its reads (`Graph.noteReads`) is told a kept answer read: each walk's record and the records it answered, each sweep's kind. */
+interface ReadsNoted {
+  readonly readsWatched?: boolean;
+  noteReads?(ids: Iterable<string>, kinds?: Iterable<string>): void;
+}
+function noteKept(graph: GraphReader, reads: readonly Read[]): void {
+  const noted = graph as unknown as ReadsNoted;
+  if (!noted.readsWatched || !noted.noteReads) return;
+  const ids: string[] = [];
+  const kinds: string[] = [];
+  for (const read of reads) {
+    if (read.by === "nodesOfKind") kinds.push(read.kind);
+    else ids.push(read.id);
+    for (const one of read.got) ids.push(one.id);
+  }
+  noted.noteReads(ids, kinds);
+}
+
 /** Whether each walk and sweep answers now what it answered then: the same records, in the same order. */
 const stillReads = (graph: GraphReader, reads: readonly Read[]): boolean =>
   reads.every((read) => {
@@ -181,6 +199,7 @@ function swept(graph: GraphReader, kind: string, options: unknown): readonly Any
   const key = `${kind}\u0000${options === undefined ? "" : JSON.stringify(options)}`;
   let got = held.kinds.get(key);
   if (!got) held.kinds.set(key, (got = graph.nodesOfKind(kind as never, options as never)));
+  else (graph as unknown as ReadsNoted).noteReads?.([], [kind]);
   return got;
 }
 

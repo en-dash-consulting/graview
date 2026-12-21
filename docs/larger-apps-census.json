@@ -10,12 +10,12 @@
   ],
   "packages": {
     "core": {
-      "total": 279,
-      "allNodes(": 29,
+      "total": 267,
+      "allNodes(": 30,
       "allEdges(": 10,
-      "nodesOfKind(": 93,
+      "nodesOfKind(": 95,
       "edgesOfKind(": 8,
-      ".snapshot()": 44,
+      ".snapshot()": 29,
       "log.all()": 95
     },
     "create-graview": {

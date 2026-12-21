@@ -48,7 +48,7 @@ export const LIMITS: {
   /** Holds a store to a host's tier from now on; `undefined` holds it to none. */
   hold?: (store: object, tier: AppLimitsTier | undefined) => void;
   /** A change applied and logged, judged before it is kept: throws a `LimitError` when it is over a limit the store is held to. */
-  judge?: (store: LimitedStore, ops: readonly Operation[], diff: GraphDiff, rollback: GraphSnapshot) => void;
+  judge?: (store: LimitedStore, ops: readonly Operation[], diff: GraphDiff, before: () => GraphSnapshot) => void;
   /** A change the store kept, told before anybody listening: what it holds moves by it. */
   told?: (store: LimitedStore, diff: GraphDiff) => void;
   /** What every copy of the entry keeps of each store, one map for all. */

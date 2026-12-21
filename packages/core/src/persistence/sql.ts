@@ -135,6 +135,19 @@ export function createSqlAdapter(options: SqlAdapterOptions): PersistenceAdapter
     });
   };
 
+  const insertNode = (key: string, node: AnyGraphNode): void => {
+    run(`INSERT INTO ${nodeTable} (${scope}, id, kind, data) VALUES (?, ?, ?, ?)`, key, node.id, node.kind, JSON.stringify(node));
+  };
+  const insertEdge = (key: string, edge: GraphEdge, position: number): void => {
+    const extra = extraOf(edge);
+    if (extra === null) {
+      run(`INSERT INTO ${edgeTable} (${scope}, position, kind, from_id, to_id) VALUES (?, ?, ?, ?, ?)`, key, position, edge.kind, edge.from, edge.to);
+      return;
+    }
+    if (!hasEdgeData()) throw new Error(`${edgeTable} has no "data" column to keep a link's id and data in`);
+    run(`INSERT INTO ${edgeTable} (${scope}, position, kind, from_id, to_id, data) VALUES (?, ?, ?, ?, ?, ?)`, key, position, edge.kind, edge.from, edge.to, extra);
+  };
+
   const clear = (key: string) => {
     run(`DELETE FROM ${edgeTable} WHERE ${scope} = ?`, key);
     run(`DELETE FROM ${nodeTable} WHERE ${scope} = ?`, key);
@@ -162,18 +175,29 @@ export function createSqlAdapter(options: SqlAdapterOptions): PersistenceAdapter
     async save(key, snapshot: GraphSnapshot) {
       transaction(() => {
         clear(key);
-        for (const node of snapshot.nodes) {
-          run(`INSERT INTO ${nodeTable} (${scope}, id, kind, data) VALUES (?, ?, ?, ?)`, key, node.id, node.kind, JSON.stringify(node));
+        for (const node of snapshot.nodes) insertNode(key, node);
+        snapshot.edges.forEach((edge, position) => insertEdge(key, edge, position));
+      });
+    },
+    /*
+     * WHAT ONE CHANGE TOUCHED, AS ROWS (Graview HQ
+     * feature:f-live-write-costs-what-it-touches): the records and links it
+     * took out deleted, each record it wrote updated where its row stands
+     * or added after the rest, each link it made added after the rest — so
+     * the rows read back in the order a whole save writes them.
+     */
+    async saveTouched(key, change) {
+      transaction(() => {
+        for (const id of change.removed) run(`DELETE FROM ${nodeTable} WHERE ${scope} = ? AND id = ?`, key, id);
+        for (const edge of change.unlinked) run(`DELETE FROM ${edgeTable} WHERE ${scope} = ? AND kind = ? AND from_id = ? AND to_id = ?`, key, edge.kind, edge.from, edge.to);
+        for (const node of change.upserted) {
+          if (rows(`SELECT id FROM ${nodeTable} WHERE ${scope} = ? AND id = ?`, key, node.id).length > 0) run(`UPDATE ${nodeTable} SET kind = ?, data = ? WHERE ${scope} = ? AND id = ?`, node.kind, JSON.stringify(node), key, node.id);
+          else insertNode(key, node);
         }
-        snapshot.edges.forEach((edge, position) => {
-          const extra = extraOf(edge);
-          if (extra === null) {
-            run(`INSERT INTO ${edgeTable} (${scope}, position, kind, from_id, to_id) VALUES (?, ?, ?, ?, ?)`, key, position, edge.kind, edge.from, edge.to);
-            return;
-          }
-          if (!hasEdgeData()) throw new Error(`${edgeTable} has no "data" column to keep a link's id and data in`);
-          run(`INSERT INTO ${edgeTable} (${scope}, position, kind, from_id, to_id, data) VALUES (?, ?, ?, ?, ?, ?)`, key, position, edge.kind, edge.from, edge.to, extra);
-        });
+        if (change.linked.length === 0) return;
+        const [last] = rows<{ position: number | null }>(`SELECT MAX(position) AS position FROM ${edgeTable} WHERE ${scope} = ?`, key);
+        let position = last?.position === null || last?.position === undefined ? -1 : Number(last.position);
+        for (const edge of change.linked) insertEdge(key, edge, ++position);
       });
     },
     async delete(key) {

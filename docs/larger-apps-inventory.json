@@ -15,7 +15,7 @@
   "oracleTest": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts",
   "counts": {
     "design": 87,
-    "census": 407,
+    "census": 405,
     "heldByTheOracle": 8
   },
   "rows": [
@@ -1418,6 +1418,19 @@
       "status": "open"
     },
     {
+      "id": "census:packages/core/src/document/computed-values.ts#noteKept",
+      "file": "packages/core/src/document/computed-values.ts",
+      "function": "noteKept",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
       "id": "census:packages/core/src/document/computed-values.ts#stillReads",
       "file": "packages/core/src/document/computed-values.ts",
       "function": "stillReads",
@@ -2038,6 +2051,32 @@
         "allNodes(": 1
       },
       "design": "core.violations",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/invariants/kept.ts#KeptJudgment.judgeAll",
+      "file": "packages/core/src/invariants/kept.ts",
+      "function": "KeptJudgment.judgeAll",
+      "package": "core",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/invariants/kept.ts#KeptJudgment.judgeWhole",
+      "file": "packages/core/src/invariants/kept.ts",
+      "function": "KeptJudgment.judgeWhole",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
       "oracle": null,
       "source": "census",
       "status": "open"
@@ -3026,32 +3065,6 @@
       "status": "open"
     },
     {
-      "id": "census:packages/core/src/store/preview.ts#preview",
-      "file": "packages/core/src/store/preview.ts",
-      "function": "preview",
-      "package": "core",
-      "reads": {
-        ".snapshot()": 1
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/core/src/store/preview.ts#previewPrimitives",
-      "file": "packages/core/src/store/preview.ts",
-      "function": "previewPrimitives",
-      "package": "core",
-      "reads": {
-        ".snapshot()": 1
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
       "id": "census:packages/core/src/store/preview.ts#rehearsal",
       "file": "packages/core/src/store/preview.ts",
       "function": "rehearsal",
@@ -3059,19 +3072,6 @@
       "reads": {
         ".snapshot()": 1,
         "log.all()": 1
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/core/src/store/preview.ts#wouldApply",
-      "file": "packages/core/src/store/preview.ts",
-      "function": "wouldApply",
-      "package": "core",
-      "reads": {
-        ".snapshot()": 1
       },
       "design": null,
       "oracle": null,
@@ -3150,8 +3150,7 @@
       "function": "rebase",
       "package": "core",
       "reads": {
-        "log.all()": 3,
-        ".snapshot()": 2
+        "log.all()": 3
       },
       "design": null,
       "oracle": null,
@@ -3164,8 +3163,7 @@
       "function": "receive",
       "package": "core",
       "reads": {
-        "log.all()": 1,
-        ".snapshot()": 2
+        "log.all()": 1
       },
       "design": null,
       "oracle": null,
@@ -3230,8 +3228,7 @@
       "function": "undoing",
       "package": "core",
       "reads": {
-        "log.all()": 2,
-        ".snapshot()": 2
+        "log.all()": 2
       },
       "design": null,
       "oracle": null,
@@ -3244,34 +3241,7 @@
       "function": "append",
       "package": "core",
       "reads": {
-        "log.all()": 1,
-        ".snapshot()": 2
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/core/src/store/writes.ts#applyingCalls",
-      "file": "packages/core/src/store/writes.ts",
-      "function": "applyingCalls",
-      "package": "core",
-      "reads": {
-        ".snapshot()": 2
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/core/src/store/writes.ts#applyPrimitives",
-      "file": "packages/core/src/store/writes.ts",
-      "function": "applyPrimitives",
-      "package": "core",
-      "reads": {
-        ".snapshot()": 2
+        "log.all()": 1
       },
       "design": null,
       "oracle": null,

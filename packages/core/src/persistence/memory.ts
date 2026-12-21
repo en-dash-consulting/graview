@@ -2,6 +2,7 @@ import type { GraphSnapshot } from "../graph/types.js";
 import type { Epoch, LogArchive } from "../ops/log.js";
 import type { Operation } from "../ops/types.js";
 import { assertHead, headOf, type PersistenceAdapter } from "./types.js";
+import { TouchedRows } from "./touched.js";
 
 /** The seq a compacted log begins at: its checkpoint's (FR-23), or 0. */
 const horizonOf = (epochs: readonly Epoch[] | undefined): number => [...(epochs ?? [])].reverse().find((epoch) => epoch.horizon)?.seq ?? 0;
@@ -11,8 +12,9 @@ const horizonOf = (epochs: readonly Epoch[] | undefined): number => [...(epochs 
 export function createMemoryAdapter(
   seed: Record<string, GraphSnapshot> = {},
 ): PersistenceAdapter<string> {
-  const graphs = new Map<string, GraphSnapshot>(
-    Object.entries(seed).map(([k, v]) => [k, clone(v)]),
+  // Each scope's graph as rows, so a change is saved as what it touched (`saveTouched`).
+  const graphs = new Map<string, TouchedRows>(
+    Object.entries(seed).map(([k, v]) => [k, new TouchedRows(clone(v))]),
   );
   const logs = new Map<string, Operation[]>();
   const epochs = new Map<string, Epoch[]>();
@@ -23,10 +25,15 @@ export function createMemoryAdapter(
     name: "memory",
     async load(scope) {
       const found = graphs.get(scope);
-      return found ? clone(found) : null;
+      return found ? clone(found.saved()) : null;
     },
     async save(scope, snapshot) {
-      graphs.set(scope, clone(snapshot));
+      graphs.set(scope, new TouchedRows(clone(snapshot)));
+    },
+    async saveTouched(scope, change) {
+      let rows = graphs.get(scope);
+      if (!rows) graphs.set(scope, (rows = new TouchedRows()));
+      rows.fold(clone(change));
     },
     async delete(scope) {
       graphs.delete(scope);

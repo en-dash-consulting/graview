@@ -18,6 +18,7 @@ import {
   type Operation,
   type PersistenceAdapter,
   type StoreOptions,
+  type TouchedChange,
   type VerifyResult,
 } from "@graview/core";
 import { frictionSinkTo, type FrictionStore } from "@graview/core/friction";
@@ -479,9 +480,26 @@ export async function openStore<S extends AnySchema>(
     report(error);
   }
   let writing: Promise<void> = Promise.resolve();
-  const unsubscribe = store.subscribe((diff, ops) => {
+  /*
+   * WHAT A CHANGE TOUCHED IS WHAT IS SAVED (Graview HQ
+   * feature:f-live-write-costs-what-it-touches): an adapter that can save
+   * part of the graph (`saveTouched`) is handed the records and links each
+   * change wrote and took out, not the whole graph again. The whole graph
+   * is saved where that cannot be said: the first change after the open
+   * (what is stored may not be what the store opened on), a change the
+   * store did not say row by row, one that put a record back where it
+   * stood among the rest, and the change after a save that failed.
+   */
+  let first = true;
+  let failed = false;
+  let order = store.graph.orderMoves;
+  const unsubscribe = store.subscribe((diff, ops, touched) => {
     // The day turning (`store.tick`) changes no record: nothing to write.
     if (ops.length === 0 && isEmptyDiff(diff as never)) return;
+    const reordered = store.graph.orderMoves !== order;
+    order = store.graph.orderMoves;
+    const change: TouchedChange | undefined = adapter.saveTouched && touched && !first && !reordered ? (touched as TouchedChange) : undefined;
+    first = false;
     const stamped = ops.map((op) => ({ ...op, seq: seq++ }));
     /*
      * KEPT BEFORE `apply` RETURNS. The adapter's own write lands on the
@@ -504,9 +522,16 @@ export async function openStore<S extends AnySchema>(
          * is written: this store is no longer the scope's writer.
          */
         if (stamped.length > 0) await adapter.appendOps?.(scope, stamped, { head: stamped[0]!.seq });
-        await adapter.save(scope, store.snapshot());
+        if (change && !failed) await adapter.saveTouched!(scope, change);
+        else await adapter.save(scope, store.snapshot());
+        failed = false;
+        // What a change reached past the fan-out limit, judged once it is saved (docs/larger-apps.md, D13).
+        if (store.checking()) store.sweep();
       })
-      .catch(report);
+      .catch((error: unknown) => {
+        failed = true;
+        report(error);
+      });
   });
 
   // The day turning judges the rules that read the clock again (FR-176).

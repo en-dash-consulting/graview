@@ -65,6 +65,34 @@ describe("sql adapter over better-sqlite3", () => {
   });
 });
 
+describe("a change saved as what it touched (Graview HQ feature:f-live-write-costs-what-it-touches)", () => {
+  it("writes the rows of the records and links it touched, and no other", async () => {
+    const db = householdTables();
+    const written: string[] = [];
+    const counting = {
+      prepare: (sql: string) => {
+        const statement = db.prepare(sql);
+        return new Proxy(statement, {
+          get(target, prop) {
+            const value = Reflect.get(target, prop, target) as unknown;
+            if (prop === "run") return (...args: unknown[]) => (written.push(sql.split(" ").slice(0, 3).join(" ")), (value as (...a: unknown[]) => unknown).apply(target, args));
+            return typeof value === "function" ? (value as (...a: unknown[]) => unknown).bind(target) : value;
+          },
+        });
+      },
+      exec: (sql: string) => db.exec(sql),
+      transaction: db.transaction.bind(db),
+    };
+    const adapter = createSqlAdapter(sqlFromDatabase(counting as never));
+    await adapter.save("h", snapshot);
+    written.length = 0;
+    await adapter.saveTouched!("h", { upserted: [{ id: "d1", kind: "duty", label: "Morning", at: 540 }], removed: [], linked: [{ kind: "assigned-to", from: "p2", to: "d1" }], unlinked: [] });
+    // One record's row changed where it stands, one link added after the rest: not the household cleared and written again.
+    expect(written).toEqual(["UPDATE graph_nodes SET", "INSERT INTO graph_edges"]);
+    expect(await adapter.load("h")).toEqual({ nodes: [{ id: "d1", kind: "duty", label: "Morning", at: 540 }, snapshot.nodes[0], snapshot.nodes[1]], edges: [...snapshot.edges, { kind: "assigned-to", from: "p2", to: "d1" }] });
+  });
+});
+
 describe("sqlite adapter", () => {
   it("keeps the id and kind columns authoritative over the JSON blob", async () => {
     const db = householdTables();
