@@ -130,8 +130,8 @@ export const UNDO_METHODS = {
         ops.push(op);
       }
     } catch (error) {
-      // As an undo always was: what it took back before the one that failed stays taken back.
-      trial.end();
+      // An undo refused part way keeps none of it, as an act refused part way keeps none: the graph and the log as they were, and nothing a subscriber was not told of.
+      this.putBack(trial, kept);
       throw error;
     }
 

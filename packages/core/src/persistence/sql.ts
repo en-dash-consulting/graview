@@ -197,7 +197,17 @@ export function createSqlAdapter(options: SqlAdapterOptions): PersistenceAdapter
         if (change.linked.length === 0) return;
         const [last] = rows<{ position: number | null }>(`SELECT MAX(position) AS position FROM ${edgeTable} WHERE ${scope} = ?`, key);
         let position = last?.position === null || last?.position === undefined ? -1 : Number(last.position);
-        for (const edge of change.linked) insertEdge(key, edge, ++position);
+        for (const edge of change.linked) {
+          // A link already held is changed where it stands; one not held is added after the rest.
+          const [held] = rows<{ position: number }>(`SELECT position FROM ${edgeTable} WHERE ${scope} = ? AND kind = ? AND from_id = ? AND to_id = ?`, key, edge.kind, edge.from, edge.to);
+          if (!held) {
+            insertEdge(key, edge, ++position);
+            continue;
+          }
+          const extra = extraOf(edge);
+          if (extra !== null && !hasEdgeData()) throw new Error(`${edgeTable} has no "data" column to keep a link's id and data in`);
+          if (hasEdgeData()) run(`UPDATE ${edgeTable} SET data = ? WHERE ${scope} = ? AND position = ?`, extra, key, held.position);
+        }
       });
     },
     async delete(key) {

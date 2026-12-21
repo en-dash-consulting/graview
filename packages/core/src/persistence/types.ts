@@ -115,9 +115,12 @@ export interface PersistenceAdapter<Scope = string> {
  * WHAT ONE CHANGE DID TO WHAT IS SAVED, row by row (`saveTouched`): each
  * record it wrote — made, changed, stamped, or linked or unlinked at —
  * as it stands after it, in the graph's order; each record it took out,
- * by id; each link it made, in the graph's order; each it took out. A
+ * by id; each link it made or changed the data of, in the graph's order;
+ * each it took out. A
  * record or link taken out and put back by the change stands at the end of
- * the graph now, and is in both lists: take out first, then put in.
+ * the graph now, and is in both lists: take out first, then put in. A
+ * record taken out takes its links with it: an adapter that keeps links as
+ * rows of their own takes out those of each record in `removed` too.
  */
 export interface TouchedChange {
   readonly upserted: readonly AnyGraphNode[];

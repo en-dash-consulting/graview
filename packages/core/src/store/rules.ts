@@ -121,7 +121,16 @@ export const RULES_METHODS = {
   keptRules<S extends AnySchema>(this: Store<S>, state: string, said: unknown, invariants: readonly InvariantDefinition<S>[]): KeptRules<S> {
     const held = this.kept;
     if (held && held.state === state && held.said === said && held.invariants.length === invariants.length && held.invariants.every((rule, at) => rule === invariants[at])) {
-      held.judgment.rejudge(held.watch.take(), this.fanOut);
+      try {
+        held.judgment.rejudge(held.watch.take(), this.fanOut);
+        // What is still being checked is judged on read too, a fan-out limit's worth each time, so every host's store comes to the end of it.
+        if (held.judgment.stale.size > 0) held.judgment.sweep(this.fanOut);
+      } catch (error) {
+        // A judgment that threw part way is not kept half made: the next read judges whole.
+        held.watch.stop();
+        this.kept = undefined;
+        throw error;
+      }
       return held;
     }
     held?.watch.stop();

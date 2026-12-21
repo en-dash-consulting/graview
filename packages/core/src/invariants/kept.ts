@@ -151,7 +151,8 @@ export class KeptJudgment<S extends AnySchema> {
   /** Up to `limit` stale judgments made now, the oldest first, or those about `ids` alone; answers how many are still stale. */
   sweep(limit: number, ids?: ReadonlySet<string>): number {
     let done = 0;
-    for (const key of [...this.stale]) {
+    // The set itself, not a copy: a sweep costs what it judges, however many are left.
+    for (const key of this.stale) {
       if (done >= limit) break;
       if (ids && !ids.has(subjectOf(key))) continue;
       this.answer = undefined;

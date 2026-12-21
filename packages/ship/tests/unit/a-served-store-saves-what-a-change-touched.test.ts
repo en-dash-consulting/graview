@@ -115,6 +115,21 @@ describe("openStore", () => {
     expect(reopened.store.snapshot()).toEqual(opened.store.snapshot());
   });
 
+  it("saves no change's rows again on top of a whole save that already held it", async () => {
+    const { adapter, saved, touched } = counted();
+    const opened = await openStore({ app, adapter });
+    // Two changes told before the first is written: the whole save made for the first reads the graph after both.
+    opened.store.apply({ name: "jot", args: { label: "First" } });
+    opened.store.apply({ name: "jot", args: { label: "Second" } });
+    await opened.flush();
+    expect(saved.mock.calls.at(-1)![1]).toEqual(opened.store.snapshot());
+    expect(touched).not.toHaveBeenCalled();
+    opened.store.apply({ name: "jot", args: { label: "Third" } });
+    await opened.flush();
+    expect(touched).toHaveBeenCalledTimes(1);
+    expect((await openStore({ app, adapter })).store.snapshot()).toEqual(opened.store.snapshot());
+  });
+
   it("saves the whole graph after a save that failed", async () => {
     const { adapter, saved, touched } = counted();
     const errors: unknown[] = [];
@@ -159,7 +174,7 @@ describe("a host's flush", () => {
     await live.receive(peer, JSON.stringify({ t: "call", cid: "c1", calls: [{ name: "jot", args: { label: "Cake" } }] }));
     expect(heard.at(-1)).toMatchObject({ t: "ack", cid: "c1" });
     expect(handed.at(-1)!.upserted.map((node) => node["label"])).toEqual(["Cake"]);
-    const id = store.graph.nodesOfKind("note" as never)[0]!.id;
+    const id = (store.graph.nodesOfKind("note" as never) as readonly { readonly id: string }[])[0]!.id;
     await live.receive(peer, JSON.stringify({ t: "call", cid: "c2", calls: [{ name: "relabel", args: { id, label: "Cake, iced" } }] }));
     expect(handed.at(-1)).toEqual({ upserted: [store.graph.getNode(id)], removed: [], linked: [], unlinked: [] });
   });

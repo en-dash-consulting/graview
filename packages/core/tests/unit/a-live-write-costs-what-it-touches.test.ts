@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Graph, Store, TouchedRows, type AnySchema, type GraviewApp } from "../../src/index.js";
+import { ARCHIVED, Graph, Store, TouchedRows, type AnySchema, type GraviewApp } from "../../src/index.js";
 import { compileDocument } from "../../src/check.js";
 
 /*
@@ -99,7 +99,7 @@ function seeded(seed: number): () => number {
 /** One act, picked at random among those the graph can take now. */
 function anAct(store: Store<AnySchema>, random: () => number): { name: string; args: Record<string, unknown> } {
   const pick = <T>(list: readonly T[]): T | undefined => (list.length === 0 ? undefined : list[Math.floor(random() * list.length)]);
-  const ids = (kind: string) => store.graph.nodesOfKind(kind as never).map((node) => node.id);
+  const ids = (kind: string) => (store.graph.nodesOfKind(kind as never) as readonly { readonly id: string }[]).map((node) => node.id);
   const feature = pick(ids("feature"));
   const request = pick(ids("request"));
   const area = pick(ids("area"));
@@ -147,10 +147,11 @@ describe("a preview of one change", () => {
 });
 
 describe("past the fan-out limit", () => {
-  // One request that three features came from: a vote for it reaches each one's demand.
+  // One request that ten features came from: a vote for it reaches each one's demand.
+  const many = Array.from({ length: 10 }, (_, at) => `g${at}`);
   const crowded = {
-    nodes: [...SNAPSHOT.nodes, { id: "f3", kind: "feature", name: "Lists that keep up" }, { id: "f4", kind: "feature", name: "Lists for many" }],
-    edges: [...SNAPSHOT.edges, { kind: "partOf", from: "f3", to: "a1" }, { kind: "partOf", from: "f4", to: "a1" }, { kind: "became", from: "r1", to: "f3" }, { kind: "became", from: "r1", to: "f4" }],
+    nodes: [...SNAPSHOT.nodes, ...many.map((id) => ({ id, kind: "feature", name: `Lists, part ${id}` }))],
+    edges: [...SNAPSHOT.edges, ...many.flatMap((id) => [{ kind: "partOf", from: id, to: "a1" }, { kind: "became", from: "r1", to: id }])],
   };
   const said = (store: Store<AnySchema>) => store.violations().map((violation) => `${violation.invariant}:${violation.subjectId}`).sort();
 
@@ -163,10 +164,10 @@ describe("past the fan-out limit", () => {
     expect(checking?.said).toMatch(/^Still checking/);
     expect(store.checking()).toEqual(checking);
     // What is still being checked says what it said before the change: not every feature is said to be asked for by three yet.
-    expect(said(store).length).toBeLessThan(4);
+    expect(said(store).length).toBeLessThan(12);
     store.sweep(Number.POSITIVE_INFINITY);
     expect(store.checking()).toBeUndefined();
-    expect(said(store)).toEqual(["placed:f2", "quiet:f1", "quiet:f3", "quiet:f4"]);
+    expect(said(store)).toEqual(["placed:f2", "quiet:f1", ...many.map((id) => `quiet:${id}`)].sort());
     expect(store.violations()).toEqual(judgedAfresh(store));
   });
 
@@ -175,9 +176,23 @@ describe("past the fan-out limit", () => {
     store.violations();
     for (const to of ["p1", "p2", "p3"]) store.apply({ name: "vote", args: { id: "r1", to } } as never);
     expect(store.checking()).toBeDefined();
-    expect(said(store)).not.toContain("quiet:f3");
-    store.sweep(Number.POSITIVE_INFINITY, ["f3"]);
-    expect(said(store)).toContain("quiet:f3");
+    expect(said(store)).not.toContain("quiet:g9");
+    store.sweep(Number.POSITIVE_INFINITY, ["g9"]);
+    expect(said(store)).toContain("quiet:g9");
+  });
+
+  it("judges a limit's worth more at each read, until nothing is left to check", () => {
+    const store = storeOver(crowded, { fanOut: 2 });
+    store.violations();
+    for (const to of ["p1", "p2", "p3"]) store.apply({ name: "vote", args: { id: "r1", to } } as never);
+    const left = [store.checking()?.judgments ?? 0];
+    while (left.at(-1)! > 0 && left.length < 20) {
+      store.violations();
+      left.push(store.checking()?.judgments ?? 0);
+    }
+    expect(left.at(-1)).toBe(0);
+    for (let at = 1; at < left.length; at++) expect(left[at]).toBe(Math.max(0, left[at - 1]! - 2));
+    expect(store.violations()).toEqual(judgedAfresh(store));
   });
 
   it("leaves nothing to check when a change reaches no more than the limit", () => {
@@ -186,6 +201,39 @@ describe("past the fan-out limit", () => {
     const result = store.apply({ name: "vote", args: { id: "r1", to: "p1" } } as never);
     expect(result.checking).toBeUndefined();
     expect(store.checking()).toBeUndefined();
+  });
+});
+
+describe("a run of writes", () => {
+  it("is ended by an act refused before it writes, and by a rebase whose pending act is refused now", () => {
+    const store = new Store<AnySchema>({
+      schema: app.schema,
+      mutations: (app.mutations ?? []) as never,
+      invariants: (app.invariants ?? []) as never,
+      snapshot: structuredClone(SNAPSHOT) as never,
+      policy: { grants: [{ roles: ["maker"], mutations: "*" }] },
+    });
+    const open = () => (store.graph as unknown as { trials: unknown[] }).trials.length;
+    const maker = { kind: "human", id: "person:ada", roles: ["maker"] } as const;
+    const nobody = { kind: "human", id: "person:bo", roles: [] } as const;
+    expect(() => store.apply({ name: "ship", args: { id: "f2" } }, { author: nobody as never })).toThrow();
+    expect(open()).toBe(0);
+    store.apply({ name: "ship", args: { id: "f2" } }, { author: maker as never });
+    expect(open()).toBe(0);
+  });
+
+  it("judges a rule again when a record its walk passed over comes back from being set aside", () => {
+    const store = storeOver();
+    const said = () => store.violations().map((violation) => `${violation.invariant}:${violation.subjectId}`).sort();
+    expect(said()).toEqual(["placed:f2"]);
+    const archive = (id: string, on: boolean) => {
+      store.applyPrimitives([{ op: "patch-node", id, before: { [ARCHIVED]: on ? undefined : true }, after: { [ARCHIVED]: on ? true : undefined } }]);
+    };
+    archive("a1", true);
+    expect(said()).toEqual(["placed:f1", "placed:f2"]);
+    archive("a1", false);
+    expect(said()).toEqual(["placed:f2"]);
+    expect(store.violations()).toEqual(judgedAfresh(store));
   });
 });
 

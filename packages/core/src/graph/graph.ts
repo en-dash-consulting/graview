@@ -317,6 +317,8 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
   private journal: Journal<NodeOfSchema<S>> | undefined;
   /* The runs of writes open (`begin`), innermost last: each list's journal is taken into every one of them. */
   private readonly trials: Journal<NodeOfSchema<S>>[] = [];
+  /* How each open run ends when the run it was begun inside ends first (`begin`). */
+  private readonly closers = new Map<Journal<NodeOfSchema<S>>, () => void>();
   /* Open runs that tell nobody (`begin({ quiet: true })`): no listener hears a list, no watcher a write. */
   private hushed = 0;
   /* How many times something was put back where it stood among the rest (`orderMoves`). */
@@ -449,19 +451,24 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
   }
 
   out(id: string, kind?: string, options?: ArchivedOption): NodeOfSchema<S>[] {
-    return this.walked(id, this.reach(this.resolve(this.outIndex.get(id), kind, "to"), options, this.held));
+    return this.walked(id, this.reach(this.resolve(this.outIndex.get(id), kind, "to"), options, this.held), this.outIndex.get(id), kind, "to");
   }
 
   in(id: string, kind?: string, options?: ArchivedOption): NodeOfSchema<S>[] {
-    return this.walked(id, this.reach(this.resolve(this.inIndex.get(id), kind, "from"), options, this.held));
+    return this.walked(id, this.reach(this.resolve(this.inIndex.get(id), kind, "from"), options, this.held), this.inIndex.get(id), kind, "from");
   }
 
-  /** A walk from `id`, told to the judgment being made (`readsOf`): the record walked from, and every record it reached, were read. */
-  private walked(id: string, reached: NodeOfSchema<S>[]): NodeOfSchema<S>[] {
+  /**
+   * A walk from `id`, told to the judgment being made (`readsOf`): the
+   * record walked from, and the far end of every link it walked, were read —
+   * the ones it left out too (set aside, held, or not there), whose coming
+   * back changes what it reaches.
+   */
+  private walked(id: string, reached: NodeOfSchema<S>[], links: Set<string> | undefined, kind: string | undefined, end: "from" | "to"): NodeOfSchema<S>[] {
     const tracking = this.tracking;
     if (tracking) {
       tracking.ids.add(id);
-      for (const node of reached) tracking.ids.add(node.id);
+      for (const edge of this.edgesFrom(links, kind)) tracking.ids.add(edge[end]);
     }
     return reached;
   }
@@ -636,11 +643,19 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
     let open = true;
     const close = () => {
       if (!open) throw new GraphError("This run of writes has ended already.");
-      if (this.trials.at(-1) !== journal) throw new GraphError("A run of writes ends before the runs begun inside it.");
+      if (!this.trials.includes(journal)) throw new GraphError("This run of writes was ended by the run it was begun inside.");
+      /*
+       * A RUN BEGUN INSIDE THIS ONE AND LEFT OPEN (a refusal thrown past
+       * whoever began it) ends with it: kept, its writes being this run's
+       * too, or put back if it was a rehearsal. A run left open would take
+       * in every write after it, for good.
+       */
+      while (this.trials.at(-1) !== journal) this.closers.get(this.trials.at(-1)!)!();
       open = false;
       this.trials.pop();
+      this.closers.delete(journal);
     };
-    return {
+    const trial: GraphTrial<NodeOfSchema<S>> = {
       diff: () => (journal.broken ? (() => { throw new GraphError("This run of writes put the whole graph back, and cannot say what it wrote."); })() : this.diffOf(journal)),
       written: () => {
         const ids = new Map<string, Set<string>>();
@@ -687,7 +702,8 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
         for (const [key, was] of journal.edges) {
           const now = this.edges.get(key);
           const moved = was !== undefined && now !== undefined && rank(EDGE + key) !== this.ranks.get(EDGE + key);
-          if (was !== undefined && (now === undefined || moved || now !== was)) unlinked.push(was);
+          // A link that stands where it stood, its data changed, is said as made: an adapter changes it where it stands.
+          if (was !== undefined && (now === undefined || moved)) unlinked.push(was);
           if (now !== undefined && (was === undefined || moved || now !== was)) linked.push(now);
         }
         upserted.sort((a, b) => this.ranks.get(NODE + a.id)! - this.ranks.get(NODE + b.id)!);
@@ -711,6 +727,8 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
         }
       },
     };
+    this.closers.set(journal, () => (quiet ? trial.rollBack() : trial.end()));
+    return trial;
   }
 
   /**

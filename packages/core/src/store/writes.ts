@@ -64,8 +64,6 @@ export const WRITES_METHODS = {
     const intents: string[] = [];
 
     const before = this.violations(context);
-    // What the gesture writes, journaled as it goes: the way back if any of it is refused, and what it changed (Graview HQ feature:f-live-write-costs-what-it-touches).
-    const trial = this.graph.begin();
     const kept = this.log.length;
     let undone = false;
 
@@ -126,6 +124,8 @@ export const WRITES_METHODS = {
      */
     const renamed = new Map<string, string>();
     const rename = (value: unknown): unknown => (typeof value === "string" ? (renamed.get(value) ?? value) : Array.isArray(value) ? value.map(rename) : value);
+    // What the gesture writes, journaled as it goes: the way back if any of it is refused, and what it changed (Graview HQ feature:f-live-write-costs-what-it-touches). Begun once nothing can refuse it before a write, so every way out of the `try` closes it.
+    const trial = this.graph.begin();
     try {
       /* A PROFILE'S PERSON, MADE ON FIRST USE: its own op, in this batch, so a refused gesture keeps none of it and a client's optimism is rebased with the rest. */
       const person = this.personToMake(author, batch, options);

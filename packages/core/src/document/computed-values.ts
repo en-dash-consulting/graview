@@ -157,7 +157,7 @@ const keptFor = (schema: AnySchema, graph: GraphReader): Map<string, Kept> => {
   return kept;
 };
 
-/** What a graph that watches its reads (`Graph.noteReads`) is told a kept answer read: each walk's record and the records it answered, each sweep's kind. */
+/** What a graph that watches its reads (`Graph.noteReads`) is told a kept answer read: each walk walked again, as the graph tells it, and each sweep's kind. */
 interface ReadsNoted {
   readonly readsWatched?: boolean;
   noteReads?(ids: Iterable<string>, kinds?: Iterable<string>): void;
@@ -165,14 +165,12 @@ interface ReadsNoted {
 function noteKept(graph: GraphReader, reads: readonly Read[]): void {
   const noted = graph as unknown as ReadsNoted;
   if (!noted.readsWatched || !noted.noteReads) return;
-  const ids: string[] = [];
   const kinds: string[] = [];
   for (const read of reads) {
     if (read.by === "nodesOfKind") kinds.push(read.kind);
-    else ids.push(read.id);
-    for (const one of read.got) ids.push(one.id);
+    else graph[read.by](read.id, read.kind, read.options as never);
   }
-  noted.noteReads(ids, kinds);
+  noted.noteReads([], kinds);
 }
 
 /** Whether each walk and sweep answers now what it answered then: the same records, in the same order. */
