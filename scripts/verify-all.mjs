@@ -198,6 +198,8 @@ const CHAIN = [
   ["first-load", "verify-first-load.mjs"],
   // A busy factory's headquarters, nearly three thousand records and the views it draws its home and Roadmap with: opened, moved between and scrolled at a desk and on a slow phone, and a lease renewed elsewhere handing a view that reads no lease nothing and one that does what changed once (HQ feature:f-hq-feels-laggy).
   ["large-app", "verify-large-app.mjs"],
+  // 0.4.0's tracer bullet: the large app's tasks through a node:sqlite storage port, a seat's list window paged, reached by another seat's act, quiet for a record it is not shown, and caught up after a reload (HQ feature:f-tracer-bullet-one-kind-at-a-million).
+  ["tracer", "verify-tracer.mjs"],
   // A real catalog, built for production: what a person can read, at sixty frames a second.
   ["scale", "verify-scale.mjs"],
   // A thousand records under a hand: no React state while a drag moves, the grid moving with the picture, and what letting go costs, held to a reference.

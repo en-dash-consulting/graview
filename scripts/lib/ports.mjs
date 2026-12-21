@@ -150,6 +150,8 @@ export const OWN = {
   "first-load-tasks": 5251,
   /** `verify-large-app`'s preview of Cloud's shell over a large app (2,758 records) with its own worker views: opening, moving, scrolling and a change from another session, timed. */
   "large-app": 5260,
+  /** `verify-tracer`'s server of the large app's tasks through a node:sqlite storage port: a seat's list window, paged, reached by another seat's act and caught up after a reload (Graview HQ feature:f-tracer-bullet-one-kind-at-a-million). */
+  tracer: 5264,
   /** `graview preview` of a small team's tasks mounted whole as the one face (`sceneUnderPages`), for `verify-embed-one-face`. */
   "embed-one-face": 5272,
   /** The local hub `verify-hub` starts under a GRAVIEW_HOME of its own (FR-242); a person's hub listens on 4977, outside the block, unless told. */
