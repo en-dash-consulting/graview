@@ -166,13 +166,13 @@ export function readSeen<N = GraphNodeBase, S extends AnySchema = AnySchema>(giv
   let read = 0;
   const met = new Set<string>();
   /** Reads one record of a stream: false once the budget is spent and the read must stop. */
-  const take = (node: Node): boolean => {
+  const take = (node: Node, alreadyServed: boolean): boolean => {
     if (met.has(node.id)) return true;
     if (read >= budget) return false;
     read++;
     met.add(node.id);
     if (node.kind !== kind || isArchived(node)) return true;
-    const served = head ? (seen.getNode(node.id) as Node | undefined) : node;
+    const served = head && !alreadyServed ? (seen.getNode(node.id) as Node | undefined) : node;
     if (!served || isArchived(served) || !holds(served, where)) return true;
     count++;
     if (records.length < limit) records.push(served as N);
@@ -180,9 +180,11 @@ export function readSeen<N = GraphNodeBase, S extends AnySchema = AnySchema>(giv
   };
   const answer = (exact: boolean): SeenRead<N> => ({ count, exact, asOf, records });
   // The kind (K): the one read of a whole kind here, which the port answers from its index.
-  const ofKind = (): readonly Node[] => full.nodesOfKind(kind as never) as unknown as readonly Node[];
-  const through = (nodes: Iterable<Node>): boolean => {
-    for (const node of nodes) if (!take(node)) return false;
+  // Read as the seat is served it, judged once for the whole read as a page's list is: the memory graph's whole kind, which the port pages.
+  const ofKind = (): readonly Node[] => seen.nodesOfKind(kind as never) as unknown as readonly Node[];
+  /** Reads a stream; `served` when its records come as the seat is served them, else each is judged. */
+  const through = (nodes: Iterable<Node>, served = false): boolean => {
+    for (const node of nodes) if (!take(node, served)) return false;
     return true;
   };
 
@@ -193,7 +195,7 @@ export function readSeen<N = GraphNodeBase, S extends AnySchema = AnySchema>(giv
     // The links the seat is served (`outEdges`, `inEdges` of its view), and the record at each far end as it is served it.
     const ends = (way: "out" | "in"): readonly Node[] =>
       (way === "out" ? seen.outEdges(linkedTo.id, linkedTo.relation) : seen.inEdges(linkedTo.id, linkedTo.relation)).flatMap((edge) => (seen.getNode(way === "out" ? edge.to : edge.from) as Node | undefined) ?? []);
-    for (const way of ways) if (!through(ends(way))) return answer(false);
+    for (const way of ways) if (!through(ends(way), true)) return answer(false);
     return answer(true);
   }
   // The kind whole, by its own count (N): exact, and only the records handed back are read.
@@ -201,8 +203,7 @@ export function readSeen<N = GraphNodeBase, S extends AnySchema = AnySchema>(giv
     count = full.count(kind as never);
     if (limit > 0) for (const node of ofKind()) {
       if (records.length >= limit) break;
-      const served = head ? seen.getNode(node.id) : node;
-      if (served) records.push(served as N);
+      records.push(node as N);
     }
     return { count, exact: true, asOf, records };
   }
@@ -213,7 +214,7 @@ export function readSeen<N = GraphNodeBase, S extends AnySchema = AnySchema>(giv
     return answer(true);
   }
   // Else the kind (K), each record judged by the seat's sight.
-  return answer(through(ofKind()));
+  return answer(through(ofKind(), true));
 }
 
 /**
