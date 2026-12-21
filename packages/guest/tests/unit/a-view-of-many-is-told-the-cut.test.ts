@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { erin, lin, offersApp, offersSeed } from "../../../../scripts/fixtures/offers-app.js";
 import { workerViewPage, workerViewProps, type WorkerViewManifest } from "../../src/host/manifest.js";
 import { createMorePages } from "../../src/host/more.js";
+import { createGuestHost } from "../../src/host/session.js";
 import { viewerOf } from "../../src/host/mine.js";
 import type { GuestMorePage, GuestProps } from "../../src/protocol.js";
 import type { Principal } from "@graview/core";
@@ -146,5 +147,31 @@ describe("a view asks for more", () => {
     const next = page(pages.more(first.more));
     expect(ids(next)).toEqual(["offer:build", "offer:margin"]);
     expect(next.moved).toBe(true);
+  });
+});
+
+describe("a view's host answers `more`", () => {
+  it("answers the page, and counts its records as handed", () => {
+    const on = store();
+    const pages = pagesFor(on as never, lin, 1);
+    const said: unknown[] = [];
+    const host = createGuestHost({ store: on, principal: lin, view: "offers", nonce: "n", send: (message) => said.push(message), props: () => pages.props(), more: (cursor) => pages.more(cursor) });
+    host.push();
+    const props = (said[0] as { props: GuestProps }).props;
+    expect(props.cut).toBe(true);
+    host.receive({ type: "more", nonce: "n", id: 1, cursor: props.more });
+    expect(said[1]).toMatchObject({ type: "more-answer", id: 1, ok: true, page: { nodes: [{ id: "offer:strategy" }] } });
+    expect(host.handed.has("offer:strategy")).toBe(true);
+    host.dispose();
+  });
+
+  it("says a view is handed no more where its host pages nothing", () => {
+    const said: unknown[] = [];
+    const host = createGuestHost({ store: store(), principal: lin, view: "frame", nonce: "n", send: (message) => said.push(message), input: () => ({ nodes: [{ id: "offer:coaching" }] }) });
+    host.push();
+    expect((said[0] as { props: GuestProps }).props).toMatchObject({ total: { count: 1, exact: true }, cut: false });
+    host.receive({ type: "more", nonce: "n", id: 2, cursor: "anything" });
+    expect(said[1]).toMatchObject({ type: "more-answer", id: 2, ok: false });
+    host.dispose();
   });
 });

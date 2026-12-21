@@ -15,7 +15,8 @@ import { keepsApart, keptUnder, sightIsTotal, signedOut, kindsRead } from "./tot
 import { changeReaches } from "./reaches.js";
 import { PART_SHARE } from "../part.js";
 import { createViewRecords } from "./view-records.js";
-import { checkManifest, checkProposedManifest, edgesReadWithoutTheirKindsProblems, readsComputed, workerViewProps, type ComputedOn, type WorkerViewManifest } from "./manifest.js";
+import { checkManifest, checkProposedManifest, edgesReadWithoutTheirKindsProblems, readsComputed, VIEW_RECORDS_MOST, workerViewPage, workerViewProps, type ComputedOn, type WorkerViewFrom, type WorkerViewManifest, type WorkerViewPage } from "./manifest.js";
+import { createMorePages } from "./more.js";
 import type { OpenDrawing, ViewRefusal } from "./open-draw.js";
 import { createGuestHost, createGuestLimiter, type GuestHost, type GuestLimits, type GuestStats, type GuestViewInput } from "./session.js";
 import { startWorker, type GuestWorkerSource, type StartedWorker } from "./worker-start.js";
@@ -122,6 +123,17 @@ export interface WorkerViewLimits extends GuestLimits {
    * The sentence a stopped view is given names the budget it was held to.
    */
   readonly pushMs?: number;
+  /**
+   * THE MOST RECORDS A VIEW IS HANDED AT ONCE (Graview HQ
+   * feature:f-guest-views-know-the-cut): of its own kind's members and the
+   * kinds it reads, in the order it is handed them. Past it, the view is
+   * told `cut`, the total, and a cursor it asks `graview.more` with.
+   * `VIEW_RECORDS_MOST` (20 000, as many as an app holds by default) by
+   * default.
+   */
+  readonly records?: number;
+  /** The most records one `graview.more` hands. 500 by default. */
+  readonly moreRecords?: number;
   /**
    * The most of any one second the host's page may spend drawing what the
    * view sent, in milliseconds, on a fast device: past it the batch is left
@@ -1588,11 +1600,30 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
     onLate: () => session?.push(),
   });
   letGoOfMine = () => mine.dispose();
+  /*
+   * WHAT IT IS HANDED, A PAGE AT A TIME (Graview HQ
+   * feature:f-guest-views-know-the-cut, more.ts): the first `records`, told
+   * the total and the cut, and the next page by a cursor minted for this
+   * view and its seat, read through the seat's sight as the first was.
+   */
+  const pageNow = (most: number, from?: WorkerViewFrom) =>
+    workerViewPage(options.store, options.principal, { manifest, ...(options.input ? { input: options.input() } : {}), ...(options.linked?.() ? { linked: options.linked()! } : {}), theme: theme(), places: guestPlacesOf(vocabulary()), kept: kept(), ...(computed ? { computed } : {}), records: most, ...(from ? { from } : {}) });
+  const pages = createMorePages({
+    seat: () => viewerOf(options.principal),
+    seq: () => options.store.servedSeq,
+    records: options.limits?.records ?? VIEW_RECORDS_MOST,
+    ...(options.limits?.moreRecords !== undefined ? { moreRecords: options.limits.moreRecords } : {}),
+    page: (most, from) => {
+      let made: WorkerViewPage | undefined;
+      inOneBatch(() => (made = pageNow(most, from)));
+      return made!;
+    },
+  });
   /* What it is shown now, as its seat sees it: one answer to what the seat is kept from, for its places and what it is told it cannot see (`batch.kept`). */
   const propsNow = (): GuestProps => {
     let made: GuestProps | undefined;
     inOneBatch(() => {
-      made = workerViewProps(options.store, options.principal, { manifest, ...(options.input ? { input: options.input() } : {}), ...(options.linked?.() ? { linked: options.linked()! } : {}), theme: theme(), places: guestPlacesOf(vocabulary()), kept: kept(), ...(computed ? { computed } : {}) });
+      made = pages.props();
     });
     const here = hereNow();
     const its = mine.values();
@@ -1642,6 +1673,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
           given.postMessage(message.type === "props" ? { ...message, partMs: limits.pushMs / PART_SHARE, partMark } : message);
         },
         mine,
+        more: (cursor) => pages.more(cursor),
         props: () => {
           const props = propsNow();
           const was = shown;

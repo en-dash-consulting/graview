@@ -111,6 +111,16 @@ two either side stay filled, so Tab goes row by row; Cmd/Ctrl-F and
 printing fill every row. Under 60 rows it draws them as they are. A far
 row is empty: hide nothing by `:empty`.
 
+Past what one push holds (`limits.records`, as many as the app holds by
+default), the view is handed the first of them and told so:
+`props.total` is `{ count, exact }` (`exact: false`: at least `count`),
+`props.cut` whether fewer were handed, `props.asOf` the seq. Say "the
+first 500 of 2,340" from `nodes.length` and `total`, never as if that
+were all. Where `props.more` is there, `await graview.more()` hands the
+next page as the seat sees it (`nodes`, `edges`, `total`, `more`, and
+`moved` where the app changed since); the next push hands every page
+asked for, so draw from props.
+
 ## Then find out whether it worked
 
 1. `graview check` the app, and `checkManifest(manifest, store)` from

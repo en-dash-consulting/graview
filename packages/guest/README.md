@@ -772,6 +772,37 @@ the host gives the link the keyboard and a link's role instead. The kit's `gv-li
 keeps `links.origins`: it is the kit's one deliberate way out, to the
 origins a host lists, and an open-kit view has none.
 
+### A view of many is told the cut, and may ask for more
+
+A worker view is handed at most `limits.records` records at once (its own
+kind's members and every record of the kinds it reads, in the order it is
+handed them; `VIEW_RECORDS_MOST`, 20,000, as many as an app holds by
+default), and every view's props say how that stands:
+
+```ts
+props.total; // { count: 2340, exact: true }: what the seat's sight holds; exact: false where count is "at least"
+props.cut;   // true: fewer were handed than that
+props.asOf;  // the seq of the app's log what it was handed is as of
+props.more;  // a cursor for the next page, where one is left
+```
+
+`exact` is false where the host holds only the first of a kind's records
+(a kind its host keeps, whose window was cut): there `cut` is true and no
+`more` is offered. Where `more` is there, `await graview.more()` (or
+`graview.more(cursor)`) answers the next page, at most `limits.moreRecords`
+(500 by default) records, read as the seat sees the app now, through the
+same sight as the first page: `{ nodes, edges, total, cut, asOf, more?,
+moved? }`, with the `choices`, `occurrences`, `cites` and `linked` of its
+records. `moved: true` says the app changed since the cursor was handed,
+and the page is as of the new `asOf`: a record that did not change is never
+repeated or skipped. A cursor is minted by the view's host for that view
+and its seat, and kept nowhere else; one it did not mint, one too old, or
+one minted for another seat is refused, the promise rejecting with the
+sentence. Each page asked for stays handed, so the next push hands them
+all. A view that never asks draws as it did. A frame guest is told
+`total`, `cut` and `asOf` of what its face handed it; a headless run hands
+no page after its props.
+
 ### A view's own place, kept in the address
 
 A view that has tabs, opens a record's detail in itself or searches keeps

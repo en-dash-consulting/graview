@@ -100,6 +100,10 @@ const runtime = createViewRuntime({
       else if (request.op === "set" && request.value === null) keeps.delete(request.key);
       else if (request.op === "set") keeps.set(request.key, request.value as string);
       microtask(() => runtime.hear(refused ? { type: "mine-answer", id, ok: false, sentence: refused } : { type: "mine-answer", id, ok: true, ...(request.op === "get" ? { value: keeps.get(request.key) ?? null } : {}) }));
+    } else if (request.type === "more") {
+      /* A headless run hands what its props hold, and no page after them. */
+      const id = request.id as number;
+      microtask(() => runtime.hear({ type: "more-answer", id, ok: false, sentence: "A headless run hands no more than its props." }));
     } else if (request.type === "here") {
       heres += 1;
       const refused = hereRefusal(request.value);
