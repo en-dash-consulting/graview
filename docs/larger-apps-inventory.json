@@ -33,8 +33,8 @@
     },
     {
       "id": "core.write-path",
-      "file": "packages/core/src/store.ts",
-      "function": "Store.applying",
+      "file": "packages/core/src/store/writes.ts",
+      "function": "applying",
       "reads": "a rollback snapshot",
       "surface": "every act and undo",
       "answer": "f",
@@ -921,7 +921,7 @@
     },
     {
       "id": "ship.kept-digest",
-      "file": "packages/ship/src/live-protocol.ts",
+      "file": "packages/ship/src/live/copies.ts",
       "function": "keptOf",
       "reads": "the rebuilt seat snapshot",
       "surface": "reconnect",
@@ -945,7 +945,7 @@
     },
     {
       "id": "ship.presence",
-      "file": "packages/ship/src/live-protocol.ts",
+      "file": "packages/ship/src/live/presence.ts",
       "function": "presenceSeenBy",
       "reads": "every record",
       "surface": "presence",
@@ -2896,105 +2896,12 @@
       "status": "open"
     },
     {
-      "id": "census:packages/core/src/store.ts#nodesOfKind",
-      "file": "packages/core/src/store.ts",
-      "function": "nodesOfKind",
-      "package": "core",
-      "reads": {
-        "nodesOfKind(": 1
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
       "id": "census:packages/core/src/store.ts#Store",
       "file": "packages/core/src/store.ts",
       "function": "Store",
       "package": "core",
       "reads": {
         "log.all()": 2
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/core/src/store.ts#Store.adopt",
-      "file": "packages/core/src/store.ts",
-      "function": "Store.adopt",
-      "package": "core",
-      "reads": {
-        "log.all()": 2,
-        ".snapshot()": 2
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/core/src/store.ts#Store.append",
-      "file": "packages/core/src/store.ts",
-      "function": "Store.append",
-      "package": "core",
-      "reads": {
-        "log.all()": 1,
-        ".snapshot()": 2
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/core/src/store.ts#Store.applyingCalls",
-      "file": "packages/core/src/store.ts",
-      "function": "Store.applyingCalls",
-      "package": "core",
-      "reads": {
-        ".snapshot()": 2
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/core/src/store.ts#Store.applyPrimitives",
-      "file": "packages/core/src/store.ts",
-      "function": "Store.applyPrimitives",
-      "package": "core",
-      "reads": {
-        ".snapshot()": 2
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/core/src/store.ts#Store.boundWhen",
-      "file": "packages/core/src/store.ts",
-      "function": "Store.boundWhen",
-      "package": "core",
-      "reads": {
-        "log.all()": 1
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/core/src/store.ts#Store.checkpoint",
-      "file": "packages/core/src/store.ts",
-      "function": "Store.checkpoint",
-      "package": "core",
-      "reads": {
-        "log.all()": 1
       },
       "design": null,
       "oracle": null,
@@ -3015,58 +2922,6 @@
       "status": "open"
     },
     {
-      "id": "census:packages/core/src/store.ts#Store.epochAt",
-      "file": "packages/core/src/store.ts",
-      "function": "Store.epochAt",
-      "package": "core",
-      "reads": {
-        "log.all()": 1
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/core/src/store.ts#Store.findings",
-      "file": "packages/core/src/store.ts",
-      "function": "Store.findings",
-      "package": "core",
-      "reads": {
-        ".snapshot()": 1
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/core/src/store.ts#Store.folded",
-      "file": "packages/core/src/store.ts",
-      "function": "Store.folded",
-      "package": "core",
-      "reads": {
-        ".snapshot()": 2
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/core/src/store.ts#Store.kindsKeptFrom",
-      "file": "packages/core/src/store.ts",
-      "function": "Store.kindsKeptFrom",
-      "package": "core",
-      "reads": {
-        "log.all()": 1
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
       "id": "census:packages/core/src/store.ts#Store.modules",
       "file": "packages/core/src/store.ts",
       "function": "Store.modules",
@@ -3080,129 +2935,9 @@
       "status": "open"
     },
     {
-      "id": "census:packages/core/src/store.ts#Store.nextSightFlip",
-      "file": "packages/core/src/store.ts",
-      "function": "Store.nextSightFlip",
-      "package": "core",
-      "reads": {
-        "nodesOfKind(": 1
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/core/src/store.ts#Store.personFor",
-      "file": "packages/core/src/store.ts",
-      "function": "Store.personFor",
-      "package": "core",
-      "reads": {
-        "nodesOfKind(": 1
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/core/src/store.ts#Store.preview",
-      "file": "packages/core/src/store.ts",
-      "function": "Store.preview",
-      "package": "core",
-      "reads": {
-        ".snapshot()": 1
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/core/src/store.ts#Store.previewPrimitives",
-      "file": "packages/core/src/store.ts",
-      "function": "Store.previewPrimitives",
-      "package": "core",
-      "reads": {
-        ".snapshot()": 1
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/core/src/store.ts#Store.previewUndo",
-      "file": "packages/core/src/store.ts",
-      "function": "Store.previewUndo",
-      "package": "core",
-      "reads": {
-        "log.all()": 1
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/core/src/store.ts#Store.rebase",
-      "file": "packages/core/src/store.ts",
-      "function": "Store.rebase",
-      "package": "core",
-      "reads": {
-        "log.all()": 3,
-        ".snapshot()": 2
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/core/src/store.ts#Store.receive",
-      "file": "packages/core/src/store.ts",
-      "function": "Store.receive",
-      "package": "core",
-      "reads": {
-        "log.all()": 1,
-        ".snapshot()": 2
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
       "id": "census:packages/core/src/store.ts#Store.refuseDeclined",
       "file": "packages/core/src/store.ts",
       "function": "Store.refuseDeclined",
-      "package": "core",
-      "reads": {
-        "log.all()": 1
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/core/src/store.ts#Store.rehearsal",
-      "file": "packages/core/src/store.ts",
-      "function": "Store.rehearsal",
-      "package": "core",
-      "reads": {
-        ".snapshot()": 1,
-        "log.all()": 1
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/core/src/store.ts#Store.replay",
-      "file": "packages/core/src/store.ts",
-      "function": "Store.replay",
       "package": "core",
       "reads": {
         "log.all()": 1
@@ -3226,9 +2961,9 @@
       "status": "open"
     },
     {
-      "id": "census:packages/core/src/store.ts#Store.toldCheck",
-      "file": "packages/core/src/store.ts",
-      "function": "Store.toldCheck",
+      "id": "census:packages/core/src/store/log.ts#checkpoint",
+      "file": "packages/core/src/store/log.ts",
+      "function": "checkpoint",
       "package": "core",
       "reads": {
         "log.all()": 1
@@ -3239,9 +2974,166 @@
       "status": "open"
     },
     {
-      "id": "census:packages/core/src/store.ts#Store.undoing",
-      "file": "packages/core/src/store.ts",
-      "function": "Store.undoing",
+      "id": "census:packages/core/src/store/log.ts#epochAt",
+      "file": "packages/core/src/store/log.ts",
+      "function": "epochAt",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/log.ts#folded",
+      "file": "packages/core/src/store/log.ts",
+      "function": "folded",
+      "package": "core",
+      "reads": {
+        ".snapshot()": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/log.ts#verify",
+      "file": "packages/core/src/store/log.ts",
+      "function": "verify",
+      "package": "core",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/people.ts#personFor",
+      "file": "packages/core/src/store/people.ts",
+      "function": "personFor",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/preview.ts#preview",
+      "file": "packages/core/src/store/preview.ts",
+      "function": "preview",
+      "package": "core",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/preview.ts#previewPrimitives",
+      "file": "packages/core/src/store/preview.ts",
+      "function": "previewPrimitives",
+      "package": "core",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/preview.ts#rehearsal",
+      "file": "packages/core/src/store/preview.ts",
+      "function": "rehearsal",
+      "package": "core",
+      "reads": {
+        ".snapshot()": 1,
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/preview.ts#wouldApply",
+      "file": "packages/core/src/store/preview.ts",
+      "function": "wouldApply",
+      "package": "core",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/rules.ts#findings",
+      "file": "packages/core/src/store/rules.ts",
+      "function": "findings",
+      "package": "core",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/sight.ts#kindsKeptFrom",
+      "file": "packages/core/src/store/sight.ts",
+      "function": "kindsKeptFrom",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/sight.ts#nextSightFlip",
+      "file": "packages/core/src/store/sight.ts",
+      "function": "nextSightFlip",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/sight.ts#nodesOfKind",
+      "file": "packages/core/src/store/sight.ts",
+      "function": "nodesOfKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/sync.ts#adopt",
+      "file": "packages/core/src/store/sync.ts",
+      "function": "adopt",
       "package": "core",
       "reads": {
         "log.all()": 2,
@@ -3253,12 +3145,13 @@
       "status": "open"
     },
     {
-      "id": "census:packages/core/src/store.ts#Store.verify",
-      "file": "packages/core/src/store.ts",
-      "function": "Store.verify",
+      "id": "census:packages/core/src/store/sync.ts#rebase",
+      "file": "packages/core/src/store/sync.ts",
+      "function": "rebase",
       "package": "core",
       "reads": {
-        ".snapshot()": 1
+        "log.all()": 3,
+        ".snapshot()": 2
       },
       "design": null,
       "oracle": null,
@@ -3266,12 +3159,119 @@
       "status": "open"
     },
     {
-      "id": "census:packages/core/src/store.ts#Store.wouldApply",
-      "file": "packages/core/src/store.ts",
-      "function": "Store.wouldApply",
+      "id": "census:packages/core/src/store/sync.ts#receive",
+      "file": "packages/core/src/store/sync.ts",
+      "function": "receive",
       "package": "core",
       "reads": {
-        ".snapshot()": 1
+        "log.all()": 1,
+        ".snapshot()": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/sync.ts#replay",
+      "file": "packages/core/src/store/sync.ts",
+      "function": "replay",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/undo.ts#boundWhen",
+      "file": "packages/core/src/store/undo.ts",
+      "function": "boundWhen",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/undo.ts#previewUndo",
+      "file": "packages/core/src/store/undo.ts",
+      "function": "previewUndo",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/undo.ts#toldCheck",
+      "file": "packages/core/src/store/undo.ts",
+      "function": "toldCheck",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/undo.ts#undoing",
+      "file": "packages/core/src/store/undo.ts",
+      "function": "undoing",
+      "package": "core",
+      "reads": {
+        "log.all()": 2,
+        ".snapshot()": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/writes.ts#append",
+      "file": "packages/core/src/store/writes.ts",
+      "function": "append",
+      "package": "core",
+      "reads": {
+        "log.all()": 1,
+        ".snapshot()": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/writes.ts#applyingCalls",
+      "file": "packages/core/src/store/writes.ts",
+      "function": "applyingCalls",
+      "package": "core",
+      "reads": {
+        ".snapshot()": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/writes.ts#applyPrimitives",
+      "file": "packages/core/src/store/writes.ts",
+      "function": "applyPrimitives",
+      "package": "core",
+      "reads": {
+        ".snapshot()": 2
       },
       "design": null,
       "oracle": null,
@@ -5188,71 +5188,6 @@
       "status": "open"
     },
     {
-      "id": "census:packages/ship/src/live-protocol.ts#all",
-      "file": "packages/ship/src/live-protocol.ts",
-      "function": "all",
-      "package": "ship",
-      "reads": {
-        ".snapshot()": 1
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/ship/src/live-protocol.ts#before",
-      "file": "packages/ship/src/live-protocol.ts",
-      "function": "before",
-      "package": "ship",
-      "reads": {
-        ".snapshot()": 1
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/ship/src/live-protocol.ts#claim",
-      "file": "packages/ship/src/live-protocol.ts",
-      "function": "claim",
-      "package": "ship",
-      "reads": {
-        "log.all()": 1
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/ship/src/live-protocol.ts#copyHolds",
-      "file": "packages/ship/src/live-protocol.ts",
-      "function": "copyHolds",
-      "package": "ship",
-      "reads": {
-        ".snapshot()": 4
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/ship/src/live-protocol.ts#current",
-      "file": "packages/ship/src/live-protocol.ts",
-      "function": "current",
-      "package": "ship",
-      "reads": {
-        "log.all()": 1
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
       "id": "census:packages/ship/src/live-protocol.ts#openedGraph",
       "file": "packages/ship/src/live-protocol.ts",
       "function": "openedGraph",
@@ -5279,38 +5214,12 @@
       "status": "open"
     },
     {
-      "id": "census:packages/ship/src/live-protocol.ts#recordNamesOf",
-      "file": "packages/ship/src/live-protocol.ts",
-      "function": "recordNamesOf",
-      "package": "ship",
-      "reads": {
-        "allNodes(": 1
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
       "id": "census:packages/ship/src/live-protocol.ts#reset",
       "file": "packages/ship/src/live-protocol.ts",
       "function": "reset",
       "package": "ship",
       "reads": {
         ".snapshot()": 2
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/ship/src/live-protocol.ts#seenLog",
-      "file": "packages/ship/src/live-protocol.ts",
-      "function": "seenLog",
-      "package": "ship",
-      "reads": {
-        "log.all()": 2
       },
       "design": null,
       "oracle": null,
@@ -5344,12 +5253,103 @@
       "status": "open"
     },
     {
-      "id": "census:packages/ship/src/live-protocol.ts#wholeSplices",
-      "file": "packages/ship/src/live-protocol.ts",
+      "id": "census:packages/ship/src/live/copies.ts#copyHolds",
+      "file": "packages/ship/src/live/copies.ts",
+      "function": "copyHolds",
+      "package": "ship",
+      "reads": {
+        ".snapshot()": 4
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/live/copies.ts#wholeSplices",
+      "file": "packages/ship/src/live/copies.ts",
       "function": "wholeSplices",
       "package": "ship",
       "reads": {
         "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/live/pages-held.ts#all",
+      "file": "packages/ship/src/live/pages-held.ts",
+      "function": "all",
+      "package": "ship",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/live/pages-held.ts#before",
+      "file": "packages/ship/src/live/pages-held.ts",
+      "function": "before",
+      "package": "ship",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/live/presence.ts#recordNamesOf",
+      "file": "packages/ship/src/live/presence.ts",
+      "function": "recordNamesOf",
+      "package": "ship",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/live/wire.ts#claim",
+      "file": "packages/ship/src/live/wire.ts",
+      "function": "claim",
+      "package": "ship",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/live/wire.ts#current",
+      "file": "packages/ship/src/live/wire.ts",
+      "function": "current",
+      "package": "ship",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/live/wire.ts#seenLog",
+      "file": "packages/ship/src/live/wire.ts",
+      "function": "seenLog",
+      "package": "ship",
+      "reads": {
+        "log.all()": 2
       },
       "design": null,
       "oracle": null,
