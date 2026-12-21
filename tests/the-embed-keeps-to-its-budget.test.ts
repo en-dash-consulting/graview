@@ -91,7 +91,8 @@ describe("the embed's bundle budget", () => {
     // 444_500 with the 0.3.11 batch (2026-12-20): a public app found by search and AI, long text arriving after the first draw where a host turns it on, and security and reliability fixes for what a view asks of a person, measured at 444_005, 8_191 more than main and 7_505 over the 436_500 line before it.
     // 448_500 with the 0.3.12 batch (2026-12-20): a page opening on the copy it kept and fetching only the changes since, and a page coming back sent only the ops it missed, measured at 447_929, 3_924 more than main and 3_429 over the 444_500 line before it.
     // 450_000 with the 0.3.13 batch (2026-12-20): typing carried over a compacted log, and a link to a host's record read the same in and out of the seat's window, measured at 449_593, 1_664 more than main and 1_093 over the 448_500 line before it.
-    if (budgetMode() === "fail") expect(form.minified).toBeLessThan(450_000);
+    // 459_000 with the 0.3.14 batch (2026-12-21): a change elsewhere redrawing a large app's page only where it reaches, and the bar's search keeping what was typed, measured at 458_755, 9_162 more than main and 8_755 over the 450_000 line before it.
+    if (budgetMode() === "fail") expect(form.minified).toBeLessThan(459_000);
     expect(form.minified).toBeLessThan(pages.minified * 0.6);
   }, 60_000);
 

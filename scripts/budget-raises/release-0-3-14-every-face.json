@@ -1,0 +1,6 @@
+{
+  "budget": "every face",
+  "minified": 11078,
+  "gzipped": 3429,
+  "note": "Raised for 0.3.14: a fold and a checkpoint cost what they touch, a change elsewhere redraws a large app's page only where it reaches, the Graverse says what its lines join and draws at once, and the bar's search keeps what was typed. Measured at 4_105_398 / 1_491_330 B against 4_094_320 / 1_488_101 B. 3229 B gzipped over, raised 3429 for the few bytes gzip moves between runs."
+}
