@@ -98,7 +98,7 @@ function vendorStore(): Store<AnySchema> {
   const store = new Store<AnySchema>({ schema: vendors, mutations: [addVendor] as never, snapshot: seed as never, ...clock() });
   const r = rng(11);
   for (let i = 0; i < 12; i++) store.apply({ name: "add-vendor", args: { label: `Vendor ${i}` } }, { author: i % 2 ? nick : ada });
-  const ids = () => store.graph.nodesOfKind("vendor").map((one) => one.id);
+  const ids = () => store.graph.allNodes().filter((one) => one.kind === "vendor").map((one) => one.id);
   for (let step = 0; step < 40; step++) {
     const all = ids();
     const id = all[Math.floor(r() * all.length)]!;
