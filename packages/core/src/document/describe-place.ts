@@ -1,3 +1,4 @@
+import { readSeen } from "../count-seen.js";
 import { mapPointOf } from "../map-point.js";
 import { lowerFirst } from "../capital.js";
 import type { GraviewApp } from "../app.js";
@@ -315,7 +316,8 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
         .find((one) => one.act !== undefined);
       // Nothing the home lists but the seat's own record, and somewhere it may begin: the way in.
       const beginsHere = begins !== undefined && !shown.some((kind) => current(kind).some((node) => node.id !== me));
-      const anything = (schema.kinds as readonly string[]).some((kind) => !kept.has(kind) && graph.nodesOfKind(kind).some((node) => node.id !== me));
+      // Read as the sighted count reads (`readSeen`), led by the seat's sight: two records it sees are enough to say one is not its own.
+      const anything = (schema.kinds as readonly string[]).some((kind) => !kept.has(kind) && readSeen(seen as never, principal, { kind }, { limit: 2 }).records.some((node) => node.id !== me));
       /*
        * A VIEW THE HOST KEEPS OF THE HOME IS THE HOME (Graview HQ
        * feature:f-home-view-draws-on-an-empty-app), as the routed face draws

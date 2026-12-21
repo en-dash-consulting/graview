@@ -1,4 +1,5 @@
-import { countSeen, readSeen, seenCountSaid, type AnySchema, type Principal, type Store } from "@graview/core";
+import { countedSeen, countSeen, readSeen, seenCountSaid, type AnySchema, type Principal, type Store } from "@graview/core";
+import { answerInApp } from "@graview/hub/runtime/in-app";
 import { describe, expect, it } from "vitest";
 import { largeApp, seats, storesAt } from "./large-apps/oracle.js";
 
@@ -85,6 +86,9 @@ describe("a count says what a seat sees", () => {
     expect(countSeen(live, staff, { kind: "task" }, { budget: live.graph.count("task") })).toEqual({ count: whole, exact: true, asOf: live.servedSeq });
     expect(seenCountSaid(countSeen(live, staff, { kind: "task" }, { budget: 5 }))).toMatch(/^at least \d+$/);
     expect(seenCountSaid({ count: 2000, exact: true })).toBe("2,000");
+    // As a page says a kind's count: its noun, and "at least" where it was cut.
+    expect(countedSeen(live.schema, "task", { count: 2000, exact: false })).toBe("at least 2,000 tasks");
+    expect(countedSeen(live.schema, "task", { count: 1, exact: true })).toBe("1 task");
   });
 
   it("leads with the sight: a kind seen whole is counted from its own count, a via sight from the seat's own links", () => {
@@ -114,5 +118,18 @@ describe("a count says what a seat sees", () => {
     const after = countSeen(store, staff, { kind: "task" });
     expect(after).toEqual({ count: before.count + 1, exact: true, asOf: store.servedSeq });
     expect(after.asOf).toBeGreaterThan(before.asOf);
+  });
+
+  it("has the hub's facts count as the seat sees, and say a count cut at its budget is at least its number", () => {
+    const staff = who["staffA"]!;
+    const whole = answerInApp(live, app, staff, { q: "facts", budget: {} }, { now: () => 0 });
+    expect(whole.atLeast).toBeUndefined();
+    for (const kind of whole.seen) expect(whole.counts[kind], kind).toBe(served(staff, kind).length);
+    const cut = answerInApp(live, app, staff, { q: "facts", budget: {} }, { now: () => 0, countBudget: 5 });
+    expect(cut.atLeast).toContain("task");
+    expect(cut.counts["task"]).toBeLessThanOrEqual(5);
+    expect(cut.more?.said).toMatch(/^Stopped short at its count's budget: .*\btask\b.* counted to their budget \(at least the number given/);
+    // Never more than the seat is served, whatever the budget.
+    for (const kind of cut.seen) expect(cut.counts[kind]!, kind).toBeLessThanOrEqual(served(staff, kind).length);
   });
 });

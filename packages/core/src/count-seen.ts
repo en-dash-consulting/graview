@@ -1,4 +1,5 @@
 import { numberAsRead } from "./days.js";
+import { counted } from "./schema/define-node.js";
 import { isArchived } from "./graph/archived.js";
 import type { GraphNodeBase } from "./graph/types.js";
 import { actingAs, boundPersonOf, grantsTo, isBounded, isSystem, seatedIn } from "./permissions/policy.js";
@@ -75,15 +76,9 @@ export interface ReadOptions extends CountOptions {
 }
 
 type Node = GraphNodeBase & Readonly<Record<string, unknown>>;
-type Reader = {
-  getNode(id: string): Node | undefined;
-  nodesOfKind(kind: string): readonly Node[];
-  count(kind: string): number;
-  out(id: string, relation?: string): readonly Node[];
-  in(id: string, relation?: string): readonly Node[];
-  readonly heldFromHost?: { readonly kinds: ReadonlySet<string> } | undefined;
-};
 type Counted = Store<AnySchema>;
+/** The graph a count reads: a store's, or a seat's view of one. */
+type Reader = Counted["graph"];
 
 /** Whether two principals are the same seat, for a view handed in already as the seat it is asked for. */
 const sameSeat = (one: Principal, other: Principal): boolean => one === other || (one.kind === other.kind && one.id === other.id && JSON.stringify([...(one.roles ?? [])].sort()) === JSON.stringify([...(other.roles ?? [])].sort()) && one.onBehalfOf?.id === other.onBehalfOf?.id && one.boundBy === other.boundBy);
@@ -141,12 +136,14 @@ function seesWhole(store: Counted, seat: Principal, kind: string): boolean {
  * the order they were read (none unless asked). Every record handed back
  * or counted is one the seat is served, as it is served it.
  */
-export function readSeen<N = GraphNodeBase>(store: Counted, seat: Principal, ask: CountAsk, options: ReadOptions = {}): SeenRead<N> {
+export function readSeen<N = GraphNodeBase>(store: Counted, asked: Principal | undefined, ask: CountAsk, options: ReadOptions = {}): SeenRead<N> {
   const owner = seatOf(store);
-  const base = (owner?.store ?? store) as Counted;
-  const view = (owner && sameSeat(owner.principal, seat) ? store : base.seenBy(seat)) as Counted;
+  // No seat named: the seat a view is of, else the store as it stands — every record it holds, as a page holds what its host served it.
+  const seat = asked ?? owner?.principal;
+  const base = (seat && owner ? owner.store : store) as Counted;
+  const view = (seat === undefined || (owner && sameSeat(owner.principal, seat)) ? store : base.seenBy(seat)) as Counted;
   // The head as this seat is served it: the store's own graph is read and each record judged. Any other view (as readers are served, a past) is read as it serves.
-  const head = view === base || view === base.seenBy(seat);
+  const head = seat !== undefined && (view === base || view === base.seenBy(seat));
   const full = (head ? base.graph : view.graph) as unknown as Reader;
   const seen = view.graph as unknown as Reader;
   const asOf = (view as { readonly servedSeq?: number }).servedSeq ?? base.log.length;
@@ -164,13 +161,15 @@ export function readSeen<N = GraphNodeBase>(store: Counted, seat: Principal, ask
     read++;
     met.add(node.id);
     if (node.kind !== kind || isArchived(node)) return true;
-    const served = head ? seen.getNode(node.id) : node;
+    const served = head ? (seen.getNode(node.id) as Node | undefined) : node;
     if (!served || isArchived(served) || !holds(served, where)) return true;
     count++;
     if (records.length < limit) records.push(served as N);
     return true;
   };
   const answer = (exact: boolean): SeenRead<N> => ({ count, exact, asOf, records });
+  // The kind (K): the one read of a whole kind here, which the port answers from its index.
+  const ofKind = (): readonly Node[] => full.nodesOfKind(kind as never) as unknown as readonly Node[];
   const through = (nodes: Iterable<Node>): boolean => {
     for (const node of nodes) if (!take(node)) return false;
     return true;
@@ -180,37 +179,43 @@ export function readSeen<N = GraphNodeBase>(store: Counted, seat: Principal, ask
   if (linkedTo) {
     if (!seen.getNode(linkedTo.id)) return answer(true);
     const ways = linkedTo.direction ? [linkedTo.direction] : (["out", "in"] as const);
-    for (const way of ways) if (!through(full[way](linkedTo.id, linkedTo.relation))) return answer(false);
+    for (const way of ways) if (!through(full[way](linkedTo.id, linkedTo.relation) as unknown as readonly Node[])) return answer(false);
     return answer(true);
   }
   // The kind whole, by its own count (N): exact, and only the records handed back are read.
-  if (!where && head && !full.heldFromHost?.kinds.has(kind) && seesWhole(base, seat, kind)) {
-    count = full.count(kind);
-    if (limit > 0) for (const node of full.nodesOfKind(kind)) {
+  if (!where && (seat === undefined || (head && !full.heldFromHost?.kinds.has(kind) && seesWhole(base, seat, kind)))) {
+    count = full.count(kind as never);
+    if (limit > 0) for (const node of ofKind()) {
       if (records.length >= limit) break;
-      const served = seen.getNode(node.id);
+      const served = head ? seen.getNode(node.id) : node;
       if (served) records.push(served as N);
     }
     return { count, exact: true, asOf, records };
   }
   // Only what a relation joins to the seat's own record: those links (E), each record judged.
-  const via = head && !full.heldFromHost?.kinds.has(kind) ? viaStreams(base, seat, kind) : undefined;
+  const via = seat !== undefined && head && !full.heldFromHost?.kinds.has(kind) ? viaStreams(base, seat, kind) : undefined;
   if (via) {
-    for (const id of via.ids) for (const relation of via.relations) for (const way of ["in", "out"] as const) if (!through(full[way](id, relation))) return answer(false);
+    for (const id of via.ids) for (const relation of via.relations) for (const way of ["in", "out"] as const) if (!through(full[way](id, relation) as unknown as readonly Node[])) return answer(false);
     return answer(true);
   }
   // Else the kind (K), each record judged by the seat's sight.
-  return answer(through(full.nodesOfKind(kind)));
+  return answer(through(ofKind()));
 }
 
 /**
  * HOW MANY RECORDS OF A KIND A SEAT SEES (`readSeen` without the records):
- * `{ count, exact, asOf }`. Say it with `seenCountSaid`.
+ * `{ count, exact, asOf }`. Say it with `seenCountSaid` or `countedSeen`.
+ * Asked of a seat's view with no seat, it counts as that seat; of a store
+ * with none, every record the store holds — a page's store holds what its
+ * host served its seat.
  */
-export function countSeen(store: Counted, seat: Principal, ask: CountAsk, options: CountOptions = {}): SeenCount {
+export function countSeen(store: Counted, seat: Principal | undefined, ask: CountAsk, options: CountOptions = {}): SeenCount {
   const { count, exact, asOf } = readSeen(store, seat, ask, { ...options, limit: 0 });
   return { count, exact, asOf };
 }
 
 /** A count in words, in the page's locale: "1,204", or "at least 2,000" where the count was cut. */
 export const seenCountSaid = (seen: Pick<SeenCount, "count" | "exact">, locale?: string): string => (seen.exact ? numberAsRead(seen.count, locale) : `at least ${numberAsRead(seen.count, locale)}`);
+
+/** A kind's count in words, in the page's locale: "12 tasks", "1 task", or "at least 2,000 tasks" where it was cut. */
+export const countedSeen = (schema: Parameters<typeof counted>[0], kind: string, seen: Pick<SeenCount, "count" | "exact">): string => `${seen.exact ? "" : "at least "}${counted(schema, kind, seen.count)}`;
