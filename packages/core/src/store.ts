@@ -4462,7 +4462,7 @@ export class Store<S extends AnySchema> {
     }
     if (head) {
       // A write held as written (FR-28) is one `verify()` does not fold: the store is judged in its words, as it always was.
-      if (!made.held && sameSnapshot(made.graph.snapshot(), this.graph.snapshot())) this.foldedHead = { length: this.log.length, last: this.log.all().at(-1), revision: this.graph.revision, epochs: [...this.log.epochs()], bases: new Map() };
+      if (!made.held && sameSnapshot(made.graph.snapshot(), this.graph.snapshot())) this.foldedHead = { length: this.log.length, last: this.log.opsFrom(this.log.length - 1).at(-1), revision: this.graph.revision, epochs: [...this.log.epochs()], bases: new Map() };
       else {
         this.foldedHead = undefined;
         this.mustVerify();
@@ -4481,7 +4481,7 @@ export class Store<S extends AnySchema> {
   /** Whether the log still folds to the graph held as it did when last found to (`folded`): nothing written, appended or cut since, and its epochs the same, but for a horizon put at a checkpoint made from that fold. */
   private headStillFolds(): boolean {
     const was = this.foldedHead;
-    if (!was || was.length !== this.log.length || was.last !== this.log.all().at(-1) || was.revision !== this.graph.revision) return false;
+    if (!was || was.length !== this.log.length || was.last !== this.log.opsFrom(this.log.length - 1).at(-1) || was.revision !== this.graph.revision) return false;
     return this.log.epochs().every((epoch) => was.epochs.includes(epoch) || (epoch.horizon === true && was.bases.get(epoch.base) === epoch.seq));
   }
 

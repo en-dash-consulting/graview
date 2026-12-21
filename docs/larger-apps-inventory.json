@@ -15,7 +15,7 @@
   "oracleTest": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts",
   "counts": {
     "design": 87,
-    "census": 408,
+    "census": 409,
     "heldByTheOracle": 8
   },
   "rows": [
@@ -1678,19 +1678,6 @@
       "status": "open"
     },
     {
-      "id": "census:packages/core/src/graph/graph.ts#Graph.applyPrimitives",
-      "file": "packages/core/src/graph/graph.ts",
-      "function": "Graph.applyPrimitives",
-      "package": "core",
-      "reads": {
-        ".snapshot()": 2
-      },
-      "design": "core.apply-primitives",
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
       "id": "census:packages/core/src/graph/graph.ts#Graph.count",
       "file": "packages/core/src/graph/graph.ts",
       "function": "Graph.count",
@@ -2265,9 +2252,9 @@
       "status": "open"
     },
     {
-      "id": "census:packages/core/src/ops/log.ts#OperationLog.checkpointAt",
+      "id": "census:packages/core/src/ops/log.ts#OperationLog.foldThrough",
       "file": "packages/core/src/ops/log.ts",
-      "function": "OperationLog.checkpointAt",
+      "function": "OperationLog.foldThrough",
       "package": "core",
       "reads": {
         ".snapshot()": 1
@@ -3060,6 +3047,33 @@
       "package": "core",
       "reads": {
         ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store.ts#Store.folded",
+      "file": "packages/core/src/store.ts",
+      "function": "Store.folded",
+      "package": "core",
+      "reads": {
+        ".snapshot()": 2,
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store.ts#Store.headStillFolds",
+      "file": "packages/core/src/store.ts",
+      "function": "Store.headStillFolds",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
       },
       "design": null,
       "oracle": null,
