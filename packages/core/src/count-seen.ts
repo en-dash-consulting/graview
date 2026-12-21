@@ -3,7 +3,7 @@ import { counted } from "./schema/define-node.js";
 import { isArchived } from "./graph/archived.js";
 import type { GraphNodeBase } from "./graph/types.js";
 import { actingAs, boundPersonOf, grantsTo, isBounded, isSystem, seatedIn } from "./permissions/policy.js";
-import { admitsSeat, fieldsJudged, linksJudgedEach, partialSight, scopedSight, sightReaches } from "./permissions/sight.js";
+import { admitsSeat, fieldsJudged, heldAsOwner, linksJudgedEach, partialSight, scopedSight } from "./permissions/sight.js";
 import type { Principal, Sight } from "./permissions/types.js";
 import type { AnySchema } from "./schema/schema.js";
 import { seatOf } from "./seat-of.js";
@@ -134,7 +134,9 @@ function seesWhole(store: Counted, seat: Principal, kind: string): boolean {
   if (sights.length === 0 || isSystem(seat)) return true;
   const acting = actingAs(seatedIn(store.graph as never, seat));
   const judged = fieldsJudged(store);
-  return sights.some((sight) => sight.kinds.includes(kind) && sightReaches(store.policy, sight, acting, kind) && admitsSeat(sight, seat) && !sight.own && !sight.via && !scopedSight(sight) && (judged || !partialSight(sight)));
+  // The owner held on the kind is shown it only by a sight that binds them, asked of the seat as `sees` asks it.
+  const bound = heldAsOwner(store.policy, seat, kind);
+  return sights.some((sight) => sight.kinds.includes(kind) && grantsTo(sight, acting) && (!bound || sight.owner === "bound") && admitsSeat(sight, seat) && !sight.own && !sight.via && !scopedSight(sight) && (judged || !partialSight(sight)));
 }
 
 /**
