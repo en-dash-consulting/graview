@@ -14,14 +14,16 @@
  * The live protocol onto windows is 0.4.2's; this is the shape it carries.
  *
  * The claims, each asked of staff seat A (whose sight is its own tasks and
- * those it is assigned, a union C and E lead) and of the admin (the kind
- * whole, K):
+ * those it is assigned, a union C and E lead), of the admin (the kind
+ * whole, K) and of the reader (the open tasks, a `where` F leads):
  *
  *   the first page is the port's first page for the seat, and says its count;
  *   the next page, by the cursor, is the port's next page;
  *   another seat's act on a record the window draws changes it in place;
  *   another seat's act that makes a record the seat's own raises its count;
  *   an act on a record the seat is not shown tells its window nothing;
+ *   an act that moves a task out of what a `where` shows takes it off the
+ *   window and lowers its count;
  *   a page gone and come back catches up from the seq it held;
  *   no page error.
  *
@@ -154,7 +156,7 @@ const asAdmin = (name, args) => {
   return done;
 };
 
-for (const name of quick ? ["staffA"] : ["staffA", "admin"]) {
+for (const name of quick ? ["staffA"] : ["staffA", "admin", "reader"]) {
   const seat = seats[name];
   const context = await browser.newContext();
   const page = await context.newPage();
@@ -205,6 +207,16 @@ for (const name of quick ? ["staffA"] : ["staffA", "admin"]) {
     asAdmin("rename-task", { id: hidden, title: "Renamed where staff seat A cannot see" });
     await page.waitForTimeout(500);
     claim(`${name}: an act on a record the seat is not shown tells its window nothing`, (await page.evaluate(() => window.__updates ?? 0)) === quiet, { updates: (await page.evaluate(() => window.__updates ?? 0)) - quiet });
+  }
+
+  // Another seat's act that moves a task out of the values a `where` shows: it leaves the window, and the count falls.
+  if (name === "reader") {
+    const countBefore = store.countSeen(seat, "task");
+    const leaving = (await idsOn(page))[0];
+    asAdmin("set-status", { id: leaving, status: "done" });
+    const wanted = said({ ...countBefore, count: countBefore.count - 1 });
+    await page.waitForFunction(([id, text]) => !document.querySelector(`[data-record="${id}"]`) && document.getElementById("count")?.textContent === text, [leaving, wanted], { timeout: 5_000 }).catch(() => undefined);
+    claim(`${name}: an act that moves a task out of what its \`where\` shows takes it off the window and lowers its count`, !(await idsOn(page)).includes(leaving) && (await countOn(page)) === wanted, { count: await countOn(page), wanted, led: first.led });
   }
 
   // Gone, then back: the page catches up from the seq it held.
