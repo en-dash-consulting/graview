@@ -287,10 +287,72 @@ export function summaryMarkdown({ label, harnesses }, { run } = {}) {
 /** Whether a run's harnesses all held: a flake holds, a failure or a harness with no verdict does not. */
 export const allHeld = (harnesses) => harnesses.length > 0 && harnesses.every((one) => one.verdict === "held" || one.verdict === "flaky");
 
+/*
+ * A VERDICT THAT WAS NEVER BROUGHT BACK. One artifact's connection reset
+ * once stopped `gh run download` for the whole run, and some thirty
+ * harnesses whose jobs had all succeeded were printed as FAIL. Each
+ * artifact is now fetched on its own and tried again after a wait that
+ * doubles; one that still cannot be brought leaves its harnesses said as
+ * not downloaded, which is neither a hold nor a failure: the run's jobs say
+ * which it was.
+ */
+export const NOT_DOWNLOADED = "not downloaded";
+/** How many times an artifact is asked for, and the first wait between asks (doubling after). */
+export const DOWNLOAD_TRIES = 4;
+export const DOWNLOAD_FIRST_WAIT_MS = 2000;
+
+/**
+ * Each artifact named, fetched by `fetch(name)` (which throws when it could
+ * not), tried `tries` times with a wait of `firstWait`, doubling, between
+ * tries. One that fails every try does not stop the rest. Returns those
+ * brought and those not, each with the first line of what its last try said.
+ */
+export async function downloadEach({ names, fetch, wait, tries = DOWNLOAD_TRIES, firstWait = DOWNLOAD_FIRST_WAIT_MS }) {
+  const got = [];
+  const missed = [];
+  for (const name of names) {
+    let said = "";
+    let brought = false;
+    for (let attempt = 1; attempt <= tries && !brought; attempt += 1) {
+      try {
+        await fetch(name);
+        brought = true;
+      } catch (error) {
+        said = String(error?.stderr || error?.message || error).trim().split("\n")[0];
+        if (attempt < tries) await wait(firstWait * 2 ** (attempt - 1));
+      }
+    }
+    if (brought) got.push(name);
+    else missed.push({ name, tries, said });
+  }
+  return { got, missed };
+}
+
+/**
+ * A harness asked for that no downloaded summary names: not downloaded when
+ * some artifact could not be brought (its verdict may be in that one), and
+ * otherwise no verdict, which is a failure: every shard spoke and none ran it.
+ */
+export function withoutAVerdict(name, { notDownloaded = [], run } = {}) {
+  if (notDownloaded.length > 0) {
+    return { name, verdict: NOT_DOWNLOADED, took: null, claims: [`its verdict may be in ${notDownloaded.join(", ")}, which could not be downloaded${run ? `: read the run, ${run}` : ""}`], files: [] };
+  }
+  return { name, verdict: "no verdict", took: null, claims: ["no shard said anything of it: read the run"], files: [] };
+}
+
+/** Whether the run holds: every job succeeded, at least one harness was asked, and none that was brought back failed. One not downloaded is left to its job's conclusion. */
+export const runHeld = (harnesses, conclusion) =>
+  conclusion === "success" && harnesses.length > 0 && harnesses.every((one) => one.verdict === "held" || one.verdict === "flaky" || one.verdict === NOT_DOWNLOADED);
+
 /** The run's harnesses said in the terminal, a line each and every failing claim under it. */
 export function terminalLines(harnesses) {
   const out = [];
   for (const one of harnesses) {
+    if (one.verdict === NOT_DOWNLOADED) {
+      out.push(`?     ${one.name.padEnd(14)}     — ${NOT_DOWNLOADED}`);
+      for (const claim of one.claims) out.push(`        ${claim}`);
+      continue;
+    }
     const word = one.verdict === "held" ? "ok   " : one.verdict === "flaky" ? "flaky" : "FAIL ";
     out.push(`${word} ${one.name.padEnd(14)} ${one.took === null ? "    —" : `${String(one.took).padStart(4)}s`}`);
     if (one.verdict !== "held") for (const claim of one.claims) out.push(`        ${claim}`);

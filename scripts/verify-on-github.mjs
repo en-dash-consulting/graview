@@ -19,8 +19,10 @@
  * docs/ — every docs/<name>.json, docs/watch/*.json and shot the run wrote,
  * but not the shard's own last-run, ledger and flakes, which would
  * overwrite this checkout's — and prints each harness's verdict with every
- * claim that failed, by name. Exits 1 when any harness failed or the run
- * did not succeed, 2 when it could not be started.
+ * claim that failed, by name. Each shard's artifact is downloaded on its
+ * own and tried again after a wait; a harness whose verdict could still not
+ * be brought is said as not downloaded, never as a failure. Exits 1 when a
+ * job failed or a verdict says failed, 2 when the run could not be started.
  *
  * The laptop stays free: it runs `gh`, and waits.
  */
@@ -30,7 +32,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { allHeld, askedHarnesses, SHARD_OWN, shardUnits, terminalLines, tokenFor } from "./lib/on-github.mjs";
+import { askedHarnesses, downloadEach, runHeld, SHARD_OWN, shardUnits, terminalLines, tokenFor, withoutAVerdict } from "./lib/on-github.mjs";
 import { missedByTheWhole, PARTS, splitUnit, writeMerged } from "./lib/parts.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -166,12 +168,30 @@ const into = mkdtempSync(join(tmpdir(), "graview-verify-on-github-"));
 const downloaded = Date.now();
 const harnesses = [];
 const failedWhole = [];
+const notDownloaded = [];
 try {
-  try {
-    gh("run", "download", String(run.databaseId), "--pattern", "verdicts-*", "--dir", into);
-  } catch (error) {
-    say(`note  no verdicts to download: ${(error.stderr || error.message).trim().split("\n")[0]}`);
-  }
+  // Each artifact on its own, tried again after a wait (lib/on-github.mjs, downloadEach): one connection reset once lost every shard's verdict.
+  let artifacts = [];
+  const listing = await downloadEach({
+    names: ["the list"],
+    fetch: async () => {
+      artifacts = gh("api", `repos/{owner}/{repo}/actions/runs/${run.databaseId}/artifacts`, "--paginate", "--jq", ".artifacts[] | select(.expired | not) | .name")
+        .split("\n")
+        .filter((name) => name.startsWith("verdicts-"));
+    },
+    wait,
+  });
+  if (listing.missed.length > 0) say(`note  could not list the run's artifacts: ${listing.missed[0].said}`);
+  else if (artifacts.length === 0) say("note  the run kept no verdicts to download");
+  const { missed } = await downloadEach({ names: artifacts, fetch: async (name) => {
+      // A try cut off part way leaves nothing behind for the next.
+      rmSync(join(into, name), { recursive: true, force: true });
+      gh("run", "download", String(run.databaseId), "--name", name, "--dir", join(into, name));
+    },
+    wait,
+  });
+  for (const one of missed) say(`note  ${one.name} not downloaded after ${one.tries} tries: ${one.said}`);
+  notDownloaded.push(...(listing.missed.length > 0 ? ["the run's artifacts"] : missed.map((one) => one.name)));
   const brought = [];
   for (const artifact of existsSync(into) ? readdirSync(into) : []) {
     const root = join(into, artifact);
@@ -213,10 +233,13 @@ try {
 
 // A harness asked for and in no shard's summary did not run: that is not a hold. A harness run in parts is said part by part, as the shards ran it.
 names = shardUnits(names);
-for (const name of names) if (!harnesses.some((one) => one.name === name)) harnesses.push({ name, verdict: "no verdict", took: null, claims: ["no shard said anything of it: read the run"], files: [] });
+// Not downloaded when an artifact could not be brought (its verdict may be there), no verdict when every artifact came.
+for (const name of names) if (!harnesses.some((one) => one.name === name)) harnesses.push(withoutAVerdict(name, { notDownloaded, run: run.url }));
 const ordered = [...(names.length > 0 ? names.map((name) => harnesses.find((one) => one.name === name)) : harnesses), ...failedWhole];
 for (const line of terminalLines(ordered)) say(line);
-const held = allHeld(ordered) && view.conclusion === "success";
-const broken = ordered.filter((one) => one.verdict !== "held" && one.verdict !== "flaky").length;
-say(`\n${ordered.length - broken} of ${ordered.length} harnesses hold; the run ${view.conclusion}: ${run.url}`);
+// A failure is a job that failed or a verdict that says so; a verdict not downloaded is said, and left to its job's conclusion.
+const held = runHeld(ordered, view.conclusion);
+const unread = ordered.filter((one) => one.verdict === "not downloaded").length;
+const broken = ordered.filter((one) => one.verdict !== "held" && one.verdict !== "flaky" && one.verdict !== "not downloaded").length;
+say(`\n${ordered.length - broken - unread} of ${ordered.length} harnesses hold${unread > 0 ? `, ${unread} not downloaded` : ""}; the run ${view.conclusion}: ${run.url}`);
 process.exit(held ? 0 : 1);
