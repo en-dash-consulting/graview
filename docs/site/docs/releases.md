@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.3.16`](https://graview.dev/docs/releases.html#v0-3-16)
 - [`0.3.15`](https://graview.dev/docs/releases.html#v0-3-15)
 - [`0.3.14`](https://graview.dev/docs/releases.html#v0-3-14)
 - [`0.3.13`](https://graview.dev/docs/releases.html#v0-3-13)
@@ -138,9 +139,26 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.3.15
+## 0.3.16
 
 Published December 21, 2026 · the current version
+
+A change costs what it touches, so a large app acts and previews in milliseconds; a count says how many a seat sees; and a view of many is told where it was cut.
+
+- **A change costs what it touches, not the whole app.** The store judges its rules again only where a change reached, and tries a change on the live graph and puts it back rather than copying the graph. At 1,000,000 records an act went from about 330 ms to about 6 ms, and a preview from about 10 s to about 7 ms. A server saves only what a change touched, not the whole graph. Where a change reaches more records than one write judges at once, the rest are said as still being checked until they are.
+- **A count says how many records a seat sees, and when it is "at least".** Counts on the city, the boards, the Connections page, "See all", the hub and the Graverse are each the number the person looking may see; past a limit a count says "at least 2,000" instead of reading every record.
+- **A view of many records is told the total and where it was cut, and can ask for more.** A worker view is handed its seat's records up to a limit, told how many there are and whether the count is exact, and asks for the next page with `graview.more()`, so it can say "the first 500 of 2,340".
+- **A storage port a host can implement and test.** `@graview/core/storage` describes the ordered-key store a large app's records, log and indexes will be kept in, with a memory and an SQLite port, and `@graview/core/storage/conformance` is the suite a host runs against its own. Nothing reads through it yet.
+- **The store and the live wire are reorganized for the work ahead.** Their code is split by concern; nothing behaves differently.
+- **A hosted page carries 13.3 KB more up front (4.6 KB more gzipped),** the judgment a live write keeps and the count a seat sees.
+
+**Before you upgrade:** Breaks for a host: a type check compares a `Store` by its public members only, since its declarations no longer name private ones. A store's subscribers are handed a third argument, `touched`, what the change did row by row, absent where the store cannot say. A held store's `flush` (`liveProtocol`, `createStoreHandler`) is handed a second argument, the rows its ops reached. A limits hook's `judge` is handed the graph as it stood as a function (`before()`), not a snapshot. Where a change reaches more dependents than `StoreOptions.fanOut` (1,000 by default), the rest keep what they said until judged, and are said as still being checked (`ApplyResult.checking`, `Preview.checking`, `store.checking()`, `store.sweep()`); `openStore` sweeps after each save. An undo refused part way keeps none of it, as an act refused part way keeps none. The file adapter may hold `touched.jsonl` beside `snapshot.json`: read the graph with `load`, not from `snapshot.json` alone. The worker view's runtime and the frame client are built again, so a host that pins their hashes takes the new ones. What a host gains: `PersistenceAdapter.saveTouched`, optional, which the memory, SQL, sqlite and file adapters implement; `StoreOptions.fanOut`, `DEFAULT_FAN_OUT`, `Checking`, `GraphTrial`, `GraphReads`, `GraphWrites`, `GraphTouched`, `TouchedChange`, `TouchedRows` and `rowsTouchedBy`; `countSeen`, `readSeen`, `COUNT_BUDGET`, `seenCountSaid` and `countedSeen`, with `AppFacts.atLeast`, a cloud kind's `atLeast` and `KindMap`'s `exact`, optional to read; `GuestProps`' `total`, `cut`, `asOf` and `more`, the `more` ask and its answer on the guest protocol, and `WorkerViewLimits`' `records` and `moreRecords`; and the `@graview/core/storage` and `@graview/core/storage/conformance` entries. A view that never asks for more draws as it did, and an app within the default limits hands every view every record. Ops, stored formats, the wire and the declaration are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.16) · [The full changelog for 0.3.16](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0316)
+
+## 0.3.15
+
+Published December 21, 2026
 
 A public site starts with graview create, a hosted page loads 12 KB less up front, and an app's limits are data a host tiers by plan.
 
