@@ -11,6 +11,7 @@
  *
  *   open         the open: the head and the formats, the rows it read
  *   list         a seat's first list page of tasks and the next by cursor, every seat
+ *                (the reader's sight of tasks is a `where`, which F leads)
  *   count        a seat's count of tasks, with exact
  *   act          an act's service time (CPU) and latency, alone and in groups of ten
  *   window       a hundred list windows open; an act's match against them; a catch-up from a seq
@@ -273,6 +274,8 @@ function verdict(built, measured) {
     "the heap after a collection is within 64 MB at the end": claim(measured.end.heapMb <= TARGETS.heapMb, measured.end.heapMb, TARGETS.heapMb),
     "matching an act against 100 open windows costs within 1 ms (0.4.2's row)": claim(matchPerAct <= TARGETS.matchPerActMsAt100Windows, ms(matchPerAct), TARGETS.matchPerActMsAt100Windows, "0.4.2's target, measured early: the act's latency with 100 windows open less its latency alone"),
     "every act was committed": claim(measured.act.refused === 0, measured.act.refused, 0),
+    "the `where` seat's list page is led by F and reads rows in proportion to the page": claim(measured.list.reader?.led === "F" && measured.list.reader.rowsReadP95 <= 4 * 50, `${measured.list.reader?.led}, ${measured.list.reader?.rowsReadP95} rows`, "F, ≤ 200 rows for a page of 50"),
+    "the `where` seat's count is exact": claim(measured.list.reader?.count?.exact === true, `${measured.list.reader?.count?.count}${measured.list.reader?.count?.exact ? ", exact" : ", at least"}`, "exact"),
   };
 }
 

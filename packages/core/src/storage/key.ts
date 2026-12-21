@@ -21,8 +21,8 @@
  * - **Folded text** (`{ folded: "…" }`, the order of an indexed text field,
  *   D11) by its fold first: compatibility forms folded (`"Ａ"` as `"A"`),
  *   marks folded (`"É"` as `"E"`), case folded one code point at a time
- *   (`"ß"` as `"ss"`, `"Σ"` as `"σ"` wherever it stands), runs of ASCII
- *   digits by value (`"a2"` < `"a10"`), the rest by code point. Letters
+ *   (`"ß"` as `"ss"`, `"Σ"` as `"σ"` wherever it stands), spaces trimmed
+ *   and each run of them one space, runs of ASCII digits by value (`"a2"` < `"a10"`), the rest by code point. Letters
  *   Unicode does not decompose (`"ø"`, `"ł"`, `"æ"`) and digits other than
  *   ASCII's stay as they are, ordered by code point;
  *   text whose folds are equal then by code point of the text as written
@@ -118,8 +118,10 @@ function numberOf(bytes: Uint8Array): number {
  */
 export function foldBytes(text: string): Uint8Array {
   // Each code point on its own, so no letter folds by what stands beside it (Greek's final sigma); upper then lower, so "ß" folds as "ss".
-  let folded = "";
-  for (const c of text.normalize("NFKD").replace(/\p{M}/gu, "")) folded += c.toUpperCase().toLowerCase();
+  let cased = "";
+  for (const c of text.normalize("NFKD").replace(/\p{M}/gu, "")) cased += c.toUpperCase().toLowerCase();
+  // Spaces trimmed and each run of them one space, as a name is compared (`nameKey`): two names that compare equal fold alike.
+  const folded = cased.trim().replace(/\s+/g, " ");
   const out: number[] = [];
   let i = 0;
   while (i < folded.length) {

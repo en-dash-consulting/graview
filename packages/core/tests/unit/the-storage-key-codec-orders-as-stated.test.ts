@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { nameKey } from "../../src/labels.js";
 import { compareKeys, decodeKey, encodeKey, foldBytes, prefixRange, stringPrefixRange, type KeyPart } from "../../src/storage/key.js";
 
 /*
@@ -24,12 +25,12 @@ describe("the key codec", () => {
     expect("😀" < "\uE000").toBe(true);
   });
 
-  it("orders folded text with case and marks folded, digit runs by value, and ties by the text as written", () => {
+  it("orders folded text with case and marks folded, spaces trimmed, digit runs by value, and ties by the text as written", () => {
     inOrder([
       [{ folded: "" }],
-      [{ folded: " x" }],
       [{ folded: "2" }],
       [{ folded: "10" }],
+      [{ folded: " a " }],
       [{ folded: "a" }],
       [{ folded: "A1" }],
       [{ folded: "a02" }],
@@ -57,6 +58,25 @@ describe("the key codec", () => {
     same("Ａ１", "a1");
     same("Ångström", "angstrom");
     expect(compareKeys(foldBytes("ø"), foldBytes("o"))).not.toBe(0);
+  });
+
+  it("folds alike every two names nameKey calls equal, spaces trimmed and runs of them one", () => {
+    const same = (a: string, b: string) => Buffer.from(foldBytes(a)).equals(Buffer.from(foldBytes(b)));
+    expect(same("  Amber   Ledger ", "amber ledger")).toBe(true);
+    expect(same("amber\t\nledger", "AMBER LEDGER")).toBe(true);
+    expect(same("Café\u00a0Noir", "cafe noir")).toBe(true);
+    // Different names may share a fold (digit runs by value), never the other way round.
+    expect(same("A-01", "A-1")).toBe(true);
+    expect(nameKey("A-01")).not.toBe(nameKey("A-1"));
+    const alphabet = ["a", "A", "é", "É", "e\u0301", " ", "  ", "\t", "\u00a0", "ß", "SS", "Σ", "σ", "ς", "ﬁ", "fi", "Ａ", "1", "01", "ǅ", "Ǆ", "ǆ", "İ", "i", "-"];
+    let seed = 7;
+    const random = () => ((seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648) / 2_147_483_648);
+    const byName = new Map<string, string[]>();
+    for (let n = 0; n < 4_000; n++) {
+      const text = Array.from({ length: 1 + Math.floor(random() * 6) }, () => alphabet[Math.floor(random() * alphabet.length)]).join("");
+      byName.set(nameKey(text), [...(byName.get(nameKey(text)) ?? []), text]);
+    }
+    for (const [name, texts] of byName) for (const text of texts) expect(same(text, texts[0]!), `${JSON.stringify(text)} and ${JSON.stringify(texts[0])}, both ${JSON.stringify(name)}`).toBe(true);
   });
 
   it("refuses a string with a lone surrogate, which UTF-8 cannot hold", () => {

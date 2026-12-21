@@ -119,13 +119,22 @@ store.apply({ name: "set-status", args: { id, status: "done" } }, { author: seat
 
 What it keeps in the port, as core's key layouts: each record (with its
 rank, and the seq that last changed it), who made it, the log, the head and
-the formats, and the indexes K, C and E with their counts, and N's count of a
-kind and the seq that last changed it. E is kept a second way at a people
-kind's records (format 2): each link in the order of the record at its far
-end, by that record's kind and rank, with a count of the live records of each
-kind the links reach (each once, however many links join them) and of those
-each seat made. EP, F, T, R, X and V keep their layouts, and this version does
-not write them.
+the formats, and the indexes K, C, E and F with their counts, and N's count
+of a kind and the seq that last changed it. E is kept a second way at a
+people kind's records (format 3): each link in the order of the record at its
+far end, by that record's kind and rank, with a count of the live records of
+each kind the links reach (each once, however many links join them), of
+those each seat made, and of those each relation joins. F holds every field a
+sight's `where` tests with `is`, on the kinds the sight names (D10): each live
+record under its value, then its rank, with a count per value. A text is
+kept by its fold, then as written, so `"File"` and `"file"` are two values
+read one at a time and side by side in the fold's order (the fold folds
+case and marks, trims spaces and makes each run of them one, so two names
+`nameKey` calls equal fold alike and a `unique` check is one read of the
+fold's range); a number by value, a
+boolean, and null as themselves; a list, an object, or a text past 512
+characters is not kept. EP, T, R, X and V keep their layouts, and this
+version does not write them.
 
 Beside them it keeps what a count needs to leave out what a seat is not
 served, so a count does not read the kind: the strings in each record's
@@ -145,8 +154,9 @@ such records each kind holds, and the kind of a record taken out.
   is cut.
 - **A port is read only under the declaration it was written under.** What
   is kept as naming a record turns on which fields are required, their
-  choices and the people kinds, so the port keeps them, and `openPortStore`
-  refuses a port written under others: build it again from the log (D10).
+  choices, the people kinds, and the fields F keeps, so the port keeps them,
+  and `openPortStore` refuses a port written under others: build it again
+  from the log (D10).
 - **What a count leaves out is read no further than its budget.** The
   records past it are left out unjudged, as many as the kept count says, and
   the count is not exact.
@@ -159,12 +169,22 @@ such records each kind holds, and the kind of a record taken out.
   reads are held to the budget, and a page cut there says `partly` and goes
   on from the last record read. The count of an `own` sight is three kept
   counts (what the seat made, the records its links reach, and the part of
-  those it made) less what is withheld; a `via` sight alone, or a seat with
-  two records of its own, counts by reading what its streams reach, under the
-  budget. A seat whose own record is not a people kind's reads every link of
-  it, as before. Any other sight reads the kind, each record judged by `sees`,
-  under the budget, and answers "at least" (`exact: false`) and `partly` when
-  it was cut. A count never holds a record the seat is not served; where
+  those it made) less what is withheld; a `via` sight of one relation is that
+  relation's kept count less what is withheld. A seat with two records of its
+  own is counted so where at most one of them reaches the kind; where both
+  do, or a seat's sights name two relations, what they share is an
+  intersection no count holds (D3), and it counts by reading what its streams
+  reach, under the budget. A seat whose own record is not a people kind's
+  reads every link of it, as before. A seat whose every sight of the kind
+  carries a `where` with an `is` test F keeps reads F: the entries of each
+  value its sights may show, merged in rank order from the cursor, each
+  record judged by the seat's whole sight. Where each of its sights is one
+  `where` test on one field and nothing else, its count is F's count of each
+  value less what is withheld, exact at any size; otherwise it counts by
+  reading those entries under the budget. Any other sight (an `empty` or a
+  time test alone, `follows`, `reachedFrom`, sights of several shapes) reads
+  the kind, each record judged by `sees`, under the budget, and answers "at
+  least" (`exact: false`) and `partly` when it was cut. A count never holds a record the seat is not served; where
   judging that would read past the budget, it leaves the rest out and says
   it is not exact. Every record is served as the seat is served it: no field its
   sight keeps, and when and by whom it was touched only where nothing is
@@ -187,9 +207,13 @@ such records each kind holds, and the kind of a record taken out.
 - **Windows** (D7). `openWindow(seat, { kind, limit })` reads a page and keeps
   the key ranges it read it from, and the keys its count came from. A
   commit's index writes are matched against them: a window they reach reads
-  its page again, and one whose drawn records alone were written serves
-  those records again. `onWindow` hears what entered, changed and left, and
-  the count. `catchUp(seat, ask, { from, held })` answers the same for a
+  its page again, one whose count alone they reach (a value's count, a
+  kind's) is counted again without reading its page, and one whose drawn
+  records alone were written serves those records again. A window also
+  reads its page again when a commit writes a record its drawn records name,
+  and, where its seat's sight turns on other records, when one they name is
+  seen otherwise than it was. `onWindow` hears what entered, changed and
+  left, and the count, and nothing when a read again moved none of them. `catchUp(seat, ask, { from, held })` answers the same for a
   page that held `held` at seq `from`.
 - **The seams** (`scanKind`, `countKind`, `edgesOf`, `logPage`) are counted
   by the reason each call names (`store.census`), as are the reads a list

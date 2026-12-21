@@ -9,6 +9,7 @@ import { actingAs } from "../permissions/policy.js";
 import type { Principal } from "../permissions/types.js";
 import { applySplice } from "../text/splice.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, encodeNumber, prefixRange, type Bytes, type Key, type KeyRange } from "./key.js";
+import { indexedPart } from "./field-index.js";
 import { layout, type IndexName, INDEX_FORMATS, type LinkDirection } from "./layouts.js";
 import { formatKey, HEAD_KEY, keptHead, type StoragePort, type Write } from "./port.js";
 
@@ -19,9 +20,10 @@ import { formatKey, HEAD_KEY, keptHead, type StoragePort, type Write } from "./p
  * An op becomes writes: the records it wrote, the log entry, the head, and
  * every index entry the op touches, in the key layouts core owns. This slice
  * keeps the records, the log, K, C, E (each with its count, and at a people
- * kind's records in the order of their far ends) and N (a kind's live count
- * and the seq of the last op that touched it); EP, F, T, R, X and V
- * keep their layouts and are not written yet. A group of ops is written in
+ * kind's records in the order of their far ends), F (the fields a `where`
+ * sight leads with, with a count per value) and N (a kind's live count and
+ * the seq of the last op that touched it); EP, T, R, X and V keep their
+ * layouts and are not written yet. A group of ops is written in
  * one `batch` held to the head (D4), so a record, every index entry it
  * touches and the log entry commit together or not at all.
  */
@@ -30,7 +32,7 @@ const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
 /** The indexes this slice maintains, and so the formats it writes. */
-export const KEPT_INDEXES: readonly IndexName[] = ["records", "log", "K", "C", "E", "N"];
+export const KEPT_INDEXES: readonly IndexName[] = ["records", "log", "K", "C", "E", "F", "N"];
 
 /** A record as the port keeps it: its fields, its rank, and the seq of the last op that touched it. */
 export interface KeptRecord {
@@ -82,6 +84,8 @@ export interface KeptShape {
   readonly choices: (kind: string, field: string) => ReadonlySet<string> | undefined;
   /** Whether a kind stands for the people: its records keep their links in the order of their far ends. */
   readonly people: (kind: string) => boolean;
+  /** The fields of a kind F keeps (`indexedFields`): those a `where` sight leads with. */
+  readonly indexed: (kind: string) => readonly string[];
   /** The kinds whose required fields may hold this id among the strings the names index does not keep (`"*"`: any kind); undefined for an id a kept string alone can name. */
   readonly unkeptBy: (id: string) => readonly string[] | undefined;
   /** All of the above as one text, kept with the port (`SHAPE_KEY`): a port is read only under the declaration it was written under. */
@@ -351,6 +355,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       const unkept = pending.shape?.unkeptBy(node.id);
       if (unkept && pending.get(unkeptKey(node.id)) === undefined) pending.put(unkeptKey(node.id), json(unkept));
       namingWrites(pending, was?.node, node);
+      fieldWrites(pending, was, record);
       if (was) refar(pending, was, record, makerWas, makerKept(pending, node.id));
       touchedKinds.add(node.kind);
       return;
@@ -373,6 +378,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       pending.delete(layout.records.entry(record.node.id));
       pending.put(goneKey(record.node.id), bytesOf(record.node.kind));
       namingWrites(pending, record.node, undefined);
+      fieldWrites(pending, record, undefined);
       touchedKinds.add(record.node.kind);
       return;
     }
@@ -402,6 +408,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       } else if (was !== is) listed(pending, next, maker, is);
       bind(pending, record.node, next.node);
       namingWrites(pending, record.node, next.node);
+      fieldWrites(pending, record, next);
       refar(pending, record, next, maker, maker);
       touchedKinds.add(record.node.kind);
       return;
@@ -447,12 +454,13 @@ function unlinkAt(pending: Pending, key: Key, value: Bytes, touch: (id: string) 
 }
 
 /*
- * A PEOPLE KIND'S LINKS IN THE ORDER OF THEIR FAR ENDS (E, format 2). A
+ * A PEOPLE KIND'S LINKS IN THE ORDER OF THEIR FAR ENDS (E, format 3). A
  * seat's `own` and `via` sight reach what its record's links reach, so its
  * list of a kind is that record's links to the kind, in the kind's rank:
  * kept as `layout.E.far`, one entry a link, with a count of the live records
- * of each kind the links reach (each once, however many links join them)
- * and of those each seat made, so a count is three reads, not every link.
+ * of each kind the links reach (each once, however many links join them),
+ * of those each seat made, and of those each relation joins, so a count is
+ * a few reads, not every link.
  */
 const across = (direction: LinkDirection): LinkDirection => (direction === "out" ? "in" : "out");
 
@@ -469,14 +477,23 @@ function farLink(pending: Pending, edge: GraphEdge, adding: boolean): void {
     const other = pending.record(far);
     if (!other) continue;
     const key = layout.E.far(me, other.node.kind, other.rank, far, edge.kind, direction);
-    const alone = (): boolean => pending.scan(layout.E.farRecord(me, other.node.kind, other.rank, far), pending.fresh.has(far)).length === 0;
+    // Whether any link, and any link of this relation, still joins the two.
+    const joined = (): { readonly any: boolean; readonly relation: boolean } => {
+      const links = pending.scan(layout.E.farRecord(me, other.node.kind, other.rank, far), pending.fresh.has(far));
+      return { any: links.length > 0, relation: links.some(([one]) => decodeKey(one)[5] === edge.kind) };
+    };
     if (adding) {
-      const first = alone();
+      const was = joined();
       pending.put(key, new Uint8Array(0));
-      if (first && live(other.node)) farCounted(pending, me, other.node.kind, makerKept(pending, far), 1);
+      if (!live(other.node)) continue;
+      if (!was.any) farCounted(pending, me, other.node.kind, makerKept(pending, far), 1);
+      if (!was.relation) pending.add(layout.E.farRelationCount(me, other.node.kind, edge.kind), 1);
     } else {
       pending.delete(key);
-      if (alone() && live(other.node)) farCounted(pending, me, other.node.kind, makerKept(pending, far), -1);
+      if (!live(other.node)) continue;
+      const is = joined();
+      if (!is.any) farCounted(pending, me, other.node.kind, makerKept(pending, far), -1);
+      if (!is.relation) pending.add(layout.E.farRelationCount(me, other.node.kind, edge.kind), -1);
     }
   }
 }
@@ -518,24 +535,73 @@ function refar(pending: Pending, before: KeptRecord, after: KeptRecord, makerBef
       }
       if (live(before.node)) farCounted(pending, other, before.node.kind, makerBefore, -1);
       if (live(after.node)) farCounted(pending, other, after.node.kind, makerAfter, 1);
+      for (const relation of new Set(joined.map((link) => link.relation))) {
+        if (live(before.node)) pending.add(layout.E.farRelationCount(other, before.node.kind, relation), -1);
+        if (live(after.node)) pending.add(layout.E.farRelationCount(other, after.node.kind, relation), 1);
+      }
     }
   }
   // Its own entries: taken out where it is no longer a people kind's record, written again where it became one, or where it is linked to itself and moved.
   if (wasPeople && (!isPeople || (self && moved))) {
     for (const [key] of pending.scan(layout.E.farOfRecord(id))) pending.delete(key);
     for (const [key] of pending.scan(layout.E.farCountsOfRecord(id))) pending.delete(key);
+    for (const [key] of pending.scan(layout.E.farRelationCountsOfRecord(id))) pending.delete(key);
   }
   if (isPeople && (!wasPeople || (self && moved))) {
     const counted = new Set<string>();
+    const byRelation = new Set<string>();
     for (const link of links) {
       const far = link.other === id ? after : pending.record(link.other);
       if (!far) continue;
       pending.put(layout.E.far(id, far.node.kind, far.rank, link.other, link.relation, link.direction), new Uint8Array(0));
-      if (counted.has(link.other) || !live(far.node)) continue;
+      if (!live(far.node)) continue;
+      const relationOnce = JSON.stringify([link.other, link.relation]);
+      if (!byRelation.has(relationOnce)) {
+        byRelation.add(relationOnce);
+        pending.add(layout.E.farRelationCount(id, far.node.kind, link.relation), 1);
+      }
+      if (counted.has(link.other)) continue;
       counted.add(link.other);
       farCounted(pending, id, far.node.kind, link.other === id ? makerAfter : makerKept(pending, link.other), 1);
     }
   }
+}
+
+/*
+ * F: A LIVE RECORD'S ENTRY UNDER EACH VALUE OF THE FIELDS A `where` SIGHT
+ * LEADS WITH, by its kind, the field, the value as `indexedPart` keys it,
+ * its rank and its id, with a count per value. Written where the record is
+ * added, changed (its value, its kind, its life) or taken out; a write that
+ * leaves every such value as it was writes nothing here.
+ */
+function fieldEntries(pending: Pending, record: KeptRecord | undefined): Map<string, { readonly key: Key; readonly count: Key }> {
+  const out = new Map<string, { readonly key: Key; readonly count: Key }>();
+  const shape = pending.shape;
+  if (!record || !shape || !live(record.node)) return out;
+  const { node, rank } = record;
+  for (const field of shape.indexed(node.kind)) {
+    if (!Object.hasOwn(node, field)) continue;
+    const part = indexedPart((node as Record<string, unknown>)[field]);
+    if (part === undefined) continue;
+    const key = layout.F.entry(node.kind, field, part, rank, node.id);
+    out.set(hexOf(key), { key, count: layout.F.count(node.kind, field, part) });
+  }
+  return out;
+}
+
+function fieldWrites(pending: Pending, before: KeptRecord | undefined, after: KeptRecord | undefined): void {
+  const was = fieldEntries(pending, before);
+  const is = fieldEntries(pending, after);
+  for (const [hex, one] of was)
+    if (!is.has(hex)) {
+      pending.delete(one.key);
+      pending.add(one.count, -1);
+    }
+  for (const [hex, one] of is)
+    if (!was.has(hex)) {
+      pending.put(one.key, new Uint8Array(0));
+      pending.add(one.count, 1);
+    }
 }
 
 /** A record of the people kind bound to a seat, kept by seat so `personBoundTo` is one read. */

@@ -182,6 +182,8 @@ export function largeAppDocument() {
         { roles: ["staff"], kinds: ["member"], hide: ["email"] },
         // `where`: published projects only.
         { roles: ["staff", "reader"], kinds: ["project"], where: { field: "published", is: [true] } },
+        // `where` on the tracer kind: a reader sees the open tasks, those to do and those under way.
+        { roles: ["reader"], kinds: ["task"], where: { field: "status", is: ["todo", "doing"] } },
         // A union: the tasks a staff member made (`own`), and the tasks they are assigned (`via`).
         { roles: ["staff"], kinds: ["task"], own: true },
         { roles: ["staff"], kinds: ["task"], via: "assignees" },

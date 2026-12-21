@@ -127,22 +127,22 @@ describe("0.4.0's tracer bullet: one kind through the storage port", () => {
   it("leads each seat's read of the tracer kind with the index its sight names (D3)", () => {
     const stores = twoStores(app, 400, PORTS["sqlitePort"]!());
     const led = Object.fromEntries(Object.entries(seats()).map(([name, seat]) => [name, stores.port.listPage(seat, { kind: "task", limit: 5 }).led]));
-    expect(led).toEqual({ admin: "K", staffA: "C and E", staffB: "C and E", agentA: "C and E", guest: "nothing", reader: "nothing" });
-    // A `where` sight has no index to lead with in this slice: the kind, judged, under the budget.
-    expect(stores.port.listPage(seats()["reader"]!, { kind: "project", limit: 5 }).led).toBe("K, judged");
+    expect(led).toEqual({ admin: "K", staffA: "C and E", staffB: "C and E", agentA: "C and E", guest: "nothing", reader: "F" });
+    // A `where` sight leads with F on the field it tests, a boolean here as a state there.
+    expect(stores.port.listPage(seats()["reader"]!, { kind: "project", limit: 5 }).led).toBe("F");
     // A sight that hides a field shows every record: the kind leads, and the field is kept from what is served.
     expect(stores.port.listPage(seats()["staffA"]!, { kind: "member", limit: 5 }).led).toBe("K");
   }, 120_000);
 
-  it("says a count of a kind read past its budget is at least n, and a page cut there is partly (D3)", () => {
+  it("says a page cut by its budget is partly, and counts a `where` seat exactly from F however small the budget (D3)", () => {
     const stores = twoStores(app, 400, PORTS["memoryPort"]!());
     const port = stores.port as unknown as { budget: number };
     port.budget = 5;
     const page = stores.port.listPage(seats()["reader"]!, { kind: "project", limit: 50 });
     const whole = servedByMemory(stores.memory, seats()["reader"]!, "project");
-    expect(page.count.exact).toBe(false);
-    expect(page.count.count).toBeLessThan(whole.length);
+    expect(page.count).toEqual({ count: whole.length, exact: true, asOf: stores.port.head });
     expect(page.partly).toBe(true);
+    expect(page.items.length).toBeLessThan(whole.length);
     expect(page.items.map((node) => node.id)).toEqual(whole.slice(0, page.items.length).map((node) => node.id));
   }, 120_000);
 

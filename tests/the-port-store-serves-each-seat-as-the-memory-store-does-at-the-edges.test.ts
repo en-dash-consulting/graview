@@ -89,6 +89,22 @@ function differs(stores: Bent, seat: Principal, kind: string, { count = true } =
   return undefined;
 }
 
+/** A project the reader is shown: one published. */
+const publishedIn = (log: readonly Operation[]): string => {
+  const projects = new Map<string, Record<string, unknown>>();
+  for (const op of log)
+    for (const one of op.primitives as readonly Record<string, any>[]) {
+      if (one["op"] === "add-node" && one["node"].kind === "project") projects.set(one["node"].id, { ...one["node"] });
+      if (one["op"] === "patch-node" && projects.has(one["id"])) Object.assign(projects.get(one["id"])!, one["after"]);
+    }
+  return [...projects.values()].find((project) => project["published"] === true)!["id"] as string;
+};
+
+/** The sights of a role on a kind, each said again with `said` over it. */
+function sightsSay(doc: ReturnType<typeof largeAppDocument>, role: string, kind: string, said: Record<string, unknown>): void {
+  for (const sight of (doc as unknown as { policy: { sees: Record<string, unknown>[] } }).policy.sees) if ((sight["kinds"] as string[]).includes(kind) && (sight["roles"] as string[]).includes(role)) Object.assign(sight, said);
+}
+
 const patch = (id: string, after: Record<string, unknown>, author: Principal | typeof SYSTEM = ADMIN as never): Partial<Operation> => ({ author: author as never, primitives: [{ op: "patch-node", id, before: {}, after } as never], writes: [id] });
 
 /** A project the reader is not shown: one not published. */
@@ -220,7 +236,9 @@ describe("the port store at the edges of sight", () => {
   });
 
   it("goes on past a run of records the seat is not shown longer than its budget, and reaches every one it is", () => {
-    const stores = bent();
+    // A sight that only keeps records back leads with no index: the kind, each record judged.
+    const stores = bent({ document: (doc) => sightsSay(doc, "reader", "project", { where: undefined, unless: { field: "published", is: [false] } }) });
+    expect(stores.port.listPage(SEATS["reader"]!, { kind: "project", limit: 5 }).led).toBe("K, judged");
     stores.port.budget = 1;
     const reached = throughThePort(stores.port, SEATS["reader"]!, "project", 5);
     expect(compare(reached.items, stores.memory.seenBy(SEATS["reader"]!).graph.nodesOfKind("project" as never))).toBeUndefined();
@@ -261,7 +279,7 @@ const unlinking = (kind: string, from: string, to: string): Partial<Operation> =
 const tasksIn = (log: readonly Operation[]): string[] => log.flatMap((op) => (op.primitives as readonly Record<string, any>[]).filter((one) => one["op"] === "add-node" && one["node"].kind === "task").map((one) => one["node"].id as string));
 
 describe("the port store keeps only what can name a record, and reads a seat's links from its cursor", () => {
-  it("writes four rows for an act that sets a task's state or renames it in words", () => {
+  it("writes four rows for an act that renames a task in words, and four more where it moves the task between the values of a field a `where` sight leads with", () => {
     const stores = bent({ port: sqlitePort({ database: new DatabaseSync(":memory:") }) });
     const task = (stores.memory.graph.nodesOfKind("task" as never)[3] as unknown as { id: string }).id;
     const rows = (act: { name: string; args: Record<string, unknown> }) => {
@@ -270,8 +288,9 @@ describe("the port store keeps only what can name a record, and reads a seat's l
       return stores.port.rows.written - before;
     };
     // The record, the log entry, the head and the kind's last change: a state and a title in words name no record, so neither is kept as one that may.
-    expect(rows({ name: "set-status", args: { id: task, status: "done" } })).toBe(4);
-    expect(rows({ name: "set-status", args: { id: task, status: "todo" } })).toBe(4);
+    // A task's state is a field the reader's `where` leads with: its entry moves from one value to the other, and both values' counts change.
+    expect(rows({ name: "set-status", args: { id: task, status: "done" } })).toBe(8);
+    expect(rows({ name: "set-status", args: { id: task, status: "todo" } })).toBe(8);
     expect(rows({ name: "rename-task", args: { id: task, title: "Mend the quiet lantern" } })).toBe(4);
   });
 
@@ -468,5 +487,253 @@ describe("the port store keeps only what can name a record, and reads a seat's l
     const compiled = compileDocument(doc);
     if (!compiled.ok) throw new Error("does not compile");
     expect(() => openPortStore({ port, app: compiled.app as GraviewApp<AnySchema> })).not.toThrow();
+  });
+});
+
+describe("the port store leads a `where` sight with F, the field index", () => {
+  const reader = SEATS["reader"]!;
+
+  it("reads a `where` seat's page and count in proportion to the page, not the kind, and counts it exactly", () => {
+    // One task in thirteen has the estimate the reader may see.
+    const stores = bent({ records: 1_000, document: (doc) => sightsSay(doc, "reader", "task", { where: { field: "estimate", is: [13] } }) });
+    const before = stores.port.rows.read;
+    const page = stores.port.listPage(reader, { kind: "task", limit: 5 });
+    const rows = stores.port.rows.read - before;
+    expect(page.led).toBe("F");
+    expect(page.items.length).toBe(5);
+    expect(rows).toBeLessThan(40);
+    expect(differs(stores, reader, "task")).toBeUndefined();
+  });
+
+  it("tells a text from its other case and marks, a number's text from the number, and a boolean from its text, as `is` does", () => {
+    const stores = bent({
+      document: (doc) => {
+        sightsSay(doc, "reader", "task", { where: { field: "title", is: ["Mend"] } });
+        (doc as unknown as { policy: { sees: Record<string, unknown>[] } }).policy.sees.push({ roles: ["reader"], kinds: ["comment"], where: { field: "body", is: ["7"] } }, { roles: ["reader"], kinds: ["member"], where: { field: "name", is: ["Ada Abbot"] } });
+      },
+      // Each written as an op, past what an act would let through: a value of another type than its field's.
+      ops: (log) => {
+        const [a, b, c, d] = tasksIn(log) as [string, string, string, string];
+        const comments = log.flatMap((op) => (op.primitives as readonly Record<string, any>[]).filter((one) => one["op"] === "add-node" && one["node"].kind === "comment").map((one) => one["node"].id as string));
+        return [patch(a, { title: "Mend" }), patch(b, { title: "mend" }), patch(c, { title: "MEND" }), patch(d, { title: "Mënd" }), patch(comments[0]!, { body: "7" }), patch(comments[1]!, { body: 7 }), patch(comments[2]!, { body: true }), patch("m_4", { name: "Ada Abbot" }), patch("m_5", { name: "ada abbot" }), patch("p_1", { published: 1 }), patch("p_2", { published: "true" })];
+      },
+    });
+    expect(stores.port.listPage(reader, { kind: "task", limit: 5 }).led).toBe("F");
+    expect((stores.memory.seenBy(reader).graph.nodesOfKind("task" as never) as unknown[]).length).toBe(1);
+    expect((stores.memory.seenBy(reader).graph.nodesOfKind("comment" as never) as unknown[]).length).toBe(1);
+    expect((stores.memory.seenBy(reader).graph.nodesOfKind("member" as never) as unknown[]).length).toBe(1);
+    for (const kind of ["task", "project", "comment", "member"]) expect(differs(stores, reader, kind), kind).toBeUndefined();
+  });
+
+  it("never counts a record a `where` shows that the seat is withheld, nor one whose value moved out, and tells its window", () => {
+    let unpublished = "";
+    let tasks: string[] = [];
+    const stores = bent({
+      ops: (log) => {
+        unpublished = unpublishedIn(log);
+        tasks = tasksIn(log);
+        // A task the reader's `where` shows whose title names a project it may not see: withheld whole.
+        return [patch(tasks[0]!, { title: unpublished, status: "todo" }), patch(tasks[1]!, { status: "doing" })];
+      },
+    });
+    expect(differs(stores, reader, "task")).toBeUndefined();
+    const told: WindowUpdate[] = [];
+    stores.port.onWindow((update) => told.push(update));
+    const window = stores.port.openWindow(reader, { kind: "task", limit: 10 });
+    const leaving = window.page.items[0]!.id;
+    expect(stores.port.apply({ name: "set-status", args: { id: leaving, status: "done" } }, { author: SEATS["admin"]! }).ok).toBe(true);
+    expect(stores.memory.apply({ name: "set-status", args: { id: leaving, status: "done" } } as never, { author: SEATS["admin"]! }).ops.length).toBeGreaterThan(0);
+    expect(told.flatMap((update) => update.left)).toContain(leaving);
+    expect(window.page.count.count).toBe((stores.memory.seenBy(reader).graph.nodesOfKind("task" as never) as unknown[]).length);
+    expect(differs(stores, reader, "task")).toBeUndefined();
+  });
+
+  it("judges each record a `where` with more to it shows, counts it by reading under the budget, and says at least n where the budget cuts it", () => {
+    const stores = bent({
+      document: (doc) => {
+        sightsSay(doc, "reader", "task", { where: { field: "status", is: ["todo", "doing"] }, unless: { field: "estimate", is: [1, 2, 3] } });
+        // A second sight on another field: what both show, once.
+        (doc as unknown as { policy: { sees: Record<string, unknown>[] } }).policy.sees.push({ roles: ["reader"], kinds: ["task"], where: { field: "estimate", is: [2] } });
+      },
+    });
+    const first = stores.port.listPage(reader, { kind: "task", limit: 5 });
+    expect(first.led).toBe("F");
+    expect(differs(stores, reader, "task")).toBeUndefined();
+    stores.port.budget = 10;
+    const cut = stores.port.countSeen(reader, "task");
+    expect(cut.exact).toBe(false);
+    expect(cut.count).toBeLessThanOrEqual((stores.memory.seenBy(reader).graph.nodesOfKind("task" as never) as unknown[]).length);
+  });
+
+  it("keeps a `where` seat's window as a fresh read serves it after another kind's record changes, where some id is one no kept string can name", () => {
+    let published = "";
+    const stores = bent({
+      ops: (log) => {
+        const projects = new Map<string, Record<string, unknown>>();
+        for (const op of log)
+          for (const one of op.primitives as readonly Record<string, any>[]) {
+            if (one["op"] === "add-node" && one["node"].kind === "project") projects.set(one["node"].id, { ...one["node"] });
+            if (one["op"] === "patch-node" && projects.has(one["id"])) Object.assign(projects.get(one["id"])!, one["after"]);
+          }
+        published = [...projects.values()].find((project) => project["published"] === true)!["id"] as string;
+        return [patch(tasksIn(log)[0]!, { title: published, status: "todo" }), adding({ id: "a project", kind: "project", title: "With a space", status: "planned", published: false })];
+      },
+    });
+    const window = stores.port.openWindow(reader, { kind: "task", limit: 500 });
+    const unpublish = patch(published, { published: false });
+    const seq = stores.port.head;
+    const op = { id: `u${seq}`, seq, batch: `batch:u${seq}`, mutation: null, reads: [], at: "2026-06-02T00:00:00.000Z", intent: "unpublish", ...unpublish } as unknown as Operation;
+    stores.port.commitOps([op]);
+    const fresh = stores.port.listPage(reader, { kind: "task", limit: 500 });
+    expect(window.page.count).toEqual(fresh.count);
+    expect(window.page.items.map((node) => node.id)).toEqual(fresh.items.map((node) => node.id));
+  });
+
+  it("serves a window's record again when a record an optional field of it names leaves the seat's sight, and comes back", () => {
+    let published = "";
+    let task = "";
+    const stores = bent({
+      ops: (log) => {
+        published = publishedIn(log);
+        task = tasksIn(log)[0]!;
+        return [patch(task, { notes: published, status: "todo" })];
+      },
+    });
+    const window = stores.port.openWindow(reader, { kind: "task", limit: 20 });
+    expect(window.page.items.find((node) => node.id === task)?.["notes" as never]).toBe(published);
+    for (const now of [false, true]) {
+      const seq = stores.port.head;
+      stores.port.commitOps([{ id: `u${seq}`, seq, batch: `batch:u${seq}`, mutation: null, reads: [], at: "2026-06-02T00:00:00.000Z", intent: "flip", ...patch(published, { published: now }) } as unknown as Operation]);
+      expect(window.page.items, `published: ${now}`).toEqual(stores.port.listPage(reader, { kind: "task", limit: 20 }).items);
+    }
+  });
+
+  it("serves a window's record again when a field it gained in place names a record that then leaves sight, or one the seat reaches through records of another kind that change", () => {
+    let team = "";
+    const passes: { id: string; opens: string; holder: string }[] = [];
+    const stores = bent({
+      document: (doc) => void ((doc as { kinds: Record<string, { fields: Record<string, unknown> }> }).kinds["team"]!.fields["ref"] = { type: "string" }),
+      ops: (log) => {
+        for (const op of log)
+          for (const one of op.primitives as readonly Record<string, any>[]) {
+            if (one["op"] === "add-node" && one["node"].kind === "team" && !team) team = one["node"].id;
+            if (one["op"] === "add-edge" && one["edge"].kind === "opens") passes.push({ id: one["edge"].from, opens: one["edge"].to, holder: "" });
+            if (one["op"] === "add-edge" && one["edge"].kind === "holder") passes.find((pass) => pass.id === one["edge"].from)!.holder = one["edge"].to;
+          }
+        return [];
+      },
+    });
+    const commit = (primitives: readonly unknown[], writes: readonly string[]) => {
+      const seq = stores.port.head;
+      stores.port.commitOps([{ id: `x${seq}`, seq, batch: `batch:x${seq}`, mutation: null, reads: [], at: "2026-06-02T00:00:00.000Z", intent: "x", author: ADMIN, primitives, writes } as unknown as Operation]);
+    };
+    const same = (window: { page: { items: readonly { id: string }[] } }, seat: Principal) => expect(window.page.items.find((node) => node.id === team)).toEqual(stores.port.listPage(seat, { kind: "team", limit: 500 }).items.find((node) => node.id === team));
+    // The reader: the field is written after the window opened, then the project it names is no longer published.
+    const published = publishedIn(stores.log);
+    const read = stores.port.openWindow(reader, { kind: "team", limit: 500 });
+    commit([{ op: "patch-node", id: team, before: {}, after: { ref: published } }], [team]);
+    expect(read.page.items.find((node) => node.id === team)?.["ref" as never]).toBe(published);
+    commit([{ op: "patch-node", id: published, before: {}, after: { published: false } }], [published]);
+    same(read, reader);
+    // The guest, who reaches a project through the passes it holds: the passes are set aside, and the project is not written.
+    const guest = SEATS["guest"]!;
+    const held = passes.filter((pass) => pass.holder === guest.id);
+    commit([{ op: "patch-node", id: team, before: {}, after: { ref: held[0]!.opens } }], [team]);
+    const guests = stores.port.openWindow(guest, { kind: "team", limit: 500 });
+    expect(guests.page.items.find((node) => node.id === team)?.["ref" as never]).toBe(held[0]!.opens);
+    commit(held.map((pass) => ({ op: "patch-node", id: pass.id, before: {}, after: { $archived: true } })), held.map((pass) => pass.id));
+    same(guests, guest);
+  });
+
+  it("keeps a window's count from saying more than the seat is served when its page spent the budget and a recount did not", () => {
+    let published = "";
+    const stores = bent({
+      ops: (log) => {
+        published = publishedIn(log);
+        // A task past the page whose title names a project the reader is shown, until it is not.
+        return [patch(tasksIn(log).at(-1)!, { title: published, status: "todo" })];
+      },
+    });
+    stores.port.budget = 1;
+    const window = stores.port.openWindow(reader, { kind: "task", limit: 1 });
+    // A task added past the page: its count alone moves, and is counted again with the budget the page did not spend.
+    expect(stores.port.apply({ name: "add-task", args: { title: "Past the page", status: "todo" } }, { author: SEATS["admin"]! }).ok).toBe(true);
+    const seq = stores.port.head;
+    stores.port.commitOps([{ id: `u${seq}`, seq, batch: `batch:u${seq}`, mutation: null, reads: [], at: "2026-06-02T00:00:00.000Z", intent: "unpublish", ...patch(published, { published: false }) } as unknown as Operation]);
+    stores.port.budget = 100_000;
+    expect(window.page.count.count).toBeLessThanOrEqual(stores.port.countSeen(reader, "task").count);
+  });
+
+  it("leads with no index a `where` F does not keep, and says so", () => {
+    const stores = bent({ document: (doc) => sightsSay(doc, "reader", "task", { where: { field: "notes", empty: false } }) });
+    expect(stores.port.listPage(reader, { kind: "task", limit: 5 }).led).toBe("K, judged");
+    expect(differs(stores, reader, "task")).toBeUndefined();
+    stores.port.budget = 5;
+    const page = stores.port.listPage(reader, { kind: "task", limit: 50 });
+    expect(page.count.exact).toBe(false);
+    expect(page.partly).toBe(true);
+  });
+
+  it("refuses a port written before F was kept for the fields its `where` sights lead with", () => {
+    const port = memoryPort();
+    const doc = largeAppDocument();
+    (doc as unknown as { policy: { sees: Record<string, unknown>[] } }).policy.sees = (doc as unknown as { policy: { sees: Record<string, unknown>[] } }).policy.sees.filter((sight) => sight["where"] === undefined);
+    const compiled = compileDocument(doc);
+    if (!compiled.ok) throw new Error("does not compile");
+    const kept = openPortStore({ port, app: compiled.app as GraviewApp<AnySchema> });
+    kept.commitOps(largeAppLog({ records: 200, ops: 220 }) as Operation[]);
+    expect(() => openPortStore({ port, app: bent({ records: 50 }).app })).toThrow(/differ/);
+  });
+});
+
+describe("the port store counts a `via` seat, and a seat with two records of its own, from kept counts", () => {
+  const served = (stores: Bent, seat: Principal, kind: string) => (stores.memory.seenBy(seat).graph.nodesOfKind(kind as never) as unknown[]).length;
+
+  it("counts a seat whose one sight of a kind is `via` a relation exactly, however small the budget", () => {
+    const stores = bent({
+      document: (doc) => {
+        const sees = (doc as unknown as { policy: { sees: Record<string, unknown>[] } }).policy.sees;
+        sees.splice(0, sees.length, ...sees.filter((sight) => !((sight["kinds"] as string[]).includes("task") && sight["own"] === true)));
+      },
+      // Linked by the relation both ways and by another, set aside, and taken back: each record once, and only while the relation joins it.
+      ops: (log) => {
+        const [a, b, c, d, e, f] = tasksIn(log).slice(30) as [string, string, string, string, string, string];
+        return [
+          linking("assignees", a, "m_0"),
+          linking("assignees", "m_0", a),
+          linking("watches", b, "m_0"),
+          linking("assignees", c, "m_0"),
+          patch(c, { $archived: true }),
+          linking("assignees", d, "m_0"),
+          unlinking("assignees", d, "m_0"),
+          // Changes kind and back, and is taken out.
+          linking("assignees", e, "m_0"),
+          { author: SYSTEM as never, primitives: [{ op: "patch-node", id: e, before: { kind: "task" }, after: { kind: "comment", body: "Was a task" } } as never], writes: [e] },
+          { author: SYSTEM as never, primitives: [{ op: "patch-node", id: e, before: { kind: "comment" }, after: { kind: "task" } } as never], writes: [e] },
+          linking("assignees", f, "m_0"),
+          { author: ADMIN as never, primitives: [{ op: "remove-node", node: { id: f, kind: "task" } } as never], writes: [f] },
+        ];
+      },
+    });
+    for (const name of ["staffA", "staffB", "agentA", "guest"]) expect(differs(stores, SEATS[name]!, name === "guest" ? "pass" : "task"), name).toBeUndefined();
+    stores.port.budget = 3;
+    for (const [name, kind] of [["staffA", "task"], ["guest", "pass"]] as const) expect(stores.port.countSeen(SEATS[name]!, kind), name).toEqual({ count: served(stores, SEATS[name]!, kind), exact: true, asOf: stores.port.head });
+  });
+
+  it("counts a seat with two records of its own exactly where one of them reaches the kind, and says at least n under the budget where both do", () => {
+    const seat = SEATS["staffA"]!;
+    // Staff seat A's id is a member's, and a second member is bound to it.
+    const second = adding({ id: "m_second", kind: "member", name: "Second Self", $seat: "m_0" });
+    const one = bent({ ops: () => [second] });
+    expect(differs(one, seat, "task")).toBeUndefined();
+    one.port.budget = 3;
+    expect(one.port.countSeen(seat, "task")).toEqual({ count: served(one, seat, "task"), exact: true, asOf: one.port.head });
+    // A task joined to the second record too: what the two reach may overlap, and no kept count says by how much.
+    const both = bent({ ops: (log) => [second, linking("assignees", tasksIn(log).at(-1)!, "m_second")] });
+    expect(differs(both, seat, "task")).toBeUndefined();
+    both.port.budget = 3;
+    const cut = both.port.countSeen(seat, "task");
+    expect(cut.exact).toBe(false);
+    expect(cut.count).toBeLessThanOrEqual(served(both, seat, "task"));
   });
 });

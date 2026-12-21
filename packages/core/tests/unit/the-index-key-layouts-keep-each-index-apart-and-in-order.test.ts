@@ -22,6 +22,7 @@ describe("the index key layouts", () => {
     "E#": layout.E.count("t1", "owner", "out"),
     Ek: layout.E.far("p1", "task", "a0", "t1", "owner", "in"),
     "Ek#": layout.E.farCount("p1", "task"),
+    "Ekr#": layout.E.farRelationCount("p1", "task", "owner"),
     EP: layout.EP.entry("task", "owner", "person"),
     F: layout.F.entry("task", "due", 1_700_000_000_000, "a0", "t1"),
     "F#": layout.F.count("task", "state", "open"),
@@ -54,7 +55,7 @@ describe("the index key layouts", () => {
       records: [layout.records.all()],
       log: [layout.log.all()],
       K: [layout.K.all()],
-      E: [layout.E.all(), layout.E.counts(), layout.E.allFar(), layout.E.farCounts()],
+      E: [layout.E.all(), layout.E.counts(), layout.E.allFar(), layout.E.farCounts(), layout.E.farRelationCounts()],
       EP: [layout.EP.all()],
       F: [layout.F.all(), layout.F.counts()],
       C: [layout.C.all(), layout.C.counts()],
@@ -64,7 +65,7 @@ describe("the index key layouts", () => {
       V: layout.V.all(),
       N: [layout.N.all()],
     };
-    const OWNS: Record<string, readonly string[]> = { records: ["records"], log: ["log"], K: ["K"], E: ["E", "E#", "Ek", "Ek#"], EP: ["EP"], F: ["F", "F#"], C: ["C", "C#"], T: ["Td", "Tp", "Tg"], R: ["Rr", "Ru"], X: ["X"], V: ["V", "Vr", "Vs"], N: ["N"] };
+    const OWNS: Record<string, readonly string[]> = { records: ["records"], log: ["log"], K: ["K"], E: ["E", "E#", "Ek", "Ek#", "Ekr#"], EP: ["EP"], F: ["F", "F#"], C: ["C", "C#"], T: ["Td", "Tp", "Tg"], R: ["Rr", "Ru"], X: ["X"], V: ["V", "Vr", "Vs"], N: ["N"] };
     expect(Object.keys(ranges).sort()).toEqual(Object.keys(INDEX_FORMATS).sort());
     for (const [index, own] of Object.entries(ranges)) {
       const port = memoryPort();
@@ -112,6 +113,16 @@ describe("the index key layouts", () => {
     const port = memoryPort();
     port.batch(["File", "file"].map((title, i) => ({ put: layout.F.entry("task", "title", { folded: title }, "a0", `t${i}`), value: new Uint8Array(0) })));
     expect(scanned(port, layout.F.ofValue("task", "title", { folded: "file" })).map((k) => k[5])).toEqual(["t1"]);
+  });
+
+  it("keeps a boolean apart from a number, a text and none, false before true", () => {
+    const values = [true, 1, { folded: "true" }, null, false, 0] as const;
+    const keys = values.map((value) => layout.F.count("project", "published", value));
+    expect(new Set(keys.map((key) => key.join())).size).toBe(values.length);
+    const port = memoryPort();
+    port.batch(values.map((value, i) => ({ put: layout.F.entry("project", "published", value, "a0", `p${i}`), value: new Uint8Array(0) })));
+    expect(scanned(port, layout.F.ofField("project", "published")).map((k) => k[5])).toEqual(["p3", "p5", "p1", "p2", "p4", "p0"]);
+    expect(scanned(port, layout.F.ofValue("project", "published", true)).map((k) => k[5])).toEqual(["p0"]);
   });
 
   it("reads a declared composite by its leading value, in the order of the next", () => {
