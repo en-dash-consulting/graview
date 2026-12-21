@@ -527,6 +527,8 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
    * before was taken out and so went back at the end of its map — the maps
    * and those records' links in rank order again, which is the order they
    * stood in. Silent; counted as a write, as putting the whole graph back was.
+   * Only the order of what was taken out a while ago (`lapsed`) is not kept:
+   * a rank put back goes to its end, so the cap may forget another first.
    */
   private rollBack(journal: Journal<NodeOfSchema<S>>): void {
     this.written++;

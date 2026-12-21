@@ -883,7 +883,7 @@ export class Store<S extends AnySchema> {
   readonly talk: TalkOptions | undefined;
   /** The projection, and the log it was read from: its length and its last op. */
   /* Where the log was last found, folded to its head, to be the graph held (`folded`), and the checkpoints made from that fold. */
-  private foldedHead: { readonly length: number; readonly last: Operation | undefined; readonly revision: number; readonly epochs: readonly Epoch[]; readonly bases: Set<unknown> } | undefined;
+  private foldedHead: { readonly length: number; readonly last: Operation | undefined; readonly revision: number; readonly epochs: readonly Epoch[]; readonly bases: Map<unknown, number> } | undefined;
   private projected: { readonly projection: ModuleProjection; readonly length: number; readonly last: string | undefined; readonly said: readonly string[] | undefined } | undefined;
   private readonly nextId: () => string;
   private readonly now: () => string;
@@ -4343,7 +4343,7 @@ export class Store<S extends AnySchema> {
    */
   private folded(stops: readonly number[], verify: boolean): ReadonlyMap<number, Epoch> {
     const head = verify && !this.headStillFolds();
-    let made: { readonly checkpoints: readonly Epoch[]; readonly graph: Graph<S> };
+    let made: { readonly checkpoints: readonly Epoch[]; readonly graph: Graph<S>; readonly held: boolean };
     try {
       made = this.log.foldThrough(this.schema, stops, { validate: this.validate, ...(head ? {} : { to: Math.max(...stops) }) });
     } catch (error) {
@@ -4351,13 +4351,14 @@ export class Store<S extends AnySchema> {
       throw error;
     }
     if (head) {
-      if (sameSnapshot(made.graph.snapshot(), this.graph.snapshot())) this.foldedHead = { length: this.log.length, last: this.log.all().at(-1), revision: this.graph.revision, epochs: [...this.log.epochs()], bases: new Set() };
+      // A write held as written (FR-28) is one `verify()` does not fold: the store is judged in its words, as it always was.
+      if (!made.held && sameSnapshot(made.graph.snapshot(), this.graph.snapshot())) this.foldedHead = { length: this.log.length, last: this.log.all().at(-1), revision: this.graph.revision, epochs: [...this.log.epochs()], bases: new Map() };
       else {
         this.foldedHead = undefined;
         this.mustVerify();
       }
     }
-    if (verify) for (const checkpoint of made.checkpoints) this.foldedHead?.bases.add(checkpoint.base);
+    if (verify) for (const checkpoint of made.checkpoints) this.foldedHead?.bases.set(checkpoint.base, checkpoint.seq);
     return new Map(stops.map((seq, at) => [seq, made.checkpoints[at]!]));
   }
 
@@ -4371,7 +4372,7 @@ export class Store<S extends AnySchema> {
   private headStillFolds(): boolean {
     const was = this.foldedHead;
     if (!was || was.length !== this.log.length || was.last !== this.log.all().at(-1) || was.revision !== this.graph.revision) return false;
-    return this.log.epochs().every((epoch) => was.epochs.includes(epoch) || (epoch.horizon === true && was.bases.has(epoch.base)));
+    return this.log.epochs().every((epoch) => was.epochs.includes(epoch) || (epoch.horizon === true && was.bases.get(epoch.base) === epoch.seq));
   }
 
   /** The checkpoint at `seq`, which the log holds, from the graph `folded` there, and what it keeps of the ops behind it — but for the published seqs behind it. */

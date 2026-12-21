@@ -4,7 +4,7 @@ import { z } from "zod";
 import "../../src/publishing.js";
 import "../../src/tidying.js";
 import { FAR_BATCH } from "../../src/linked.js";
-import { bindSchema, createSchema, defineNode, PUBLISH, Store, type AnySchema, type Author, type Epoch, type Principal, type Publishing } from "../../src/index.js";
+import { bindSchema, createSchema, defineNode, PUBLISH, Store, type AnySchema, type Author, type Epoch, type Operation, type Principal, type Publishing } from "../../src/index.js";
 import { rng, storeAt, world, type World } from "../support/unseen-worlds.js";
 
 /**
@@ -131,7 +131,21 @@ function cases(): Record<string, unknown> {
   return out;
 }
 
+// A write an older declaration accepted, held as written (FR-28): `verify()` does not fold it, so no checkpoint is made over it.
+const sized = createSchema([defineNode("item", { fields: z.object({ name: z.string(), size: z.number() }) })]);
+const heldWrite = (): Store<AnySchema> => {
+  const author: Author = { kind: "human", id: "pat", name: "Pat" };
+  const op = (seq: number, primitives: Operation["primitives"]): Operation => ({ id: `op-${seq}`, seq, batch: `b-${seq}`, author, intent: "Change", mutation: null, primitives, reads: [], writes: [], at: `2026-10-0${seq + 1}T09:00:00.000Z` });
+  return new Store<AnySchema>({ schema: sized, log: [op(0, [{ op: "add-node", node: { id: "a", kind: "item", name: "A" } as never }]), op(1, [{ op: "add-node", node: { id: "b", kind: "item", name: "B", size: 2 } as never }])] });
+};
+
 describe("a checkpoint", () => {
+  it("is refused over a write held as written, in verify()'s words, as it was", () => {
+    const store = heldWrite();
+    expect(store.verify().ok).toBe(false);
+    expect(() => store.checkpoint({ seq: 2 })).toThrow(/does not verify/);
+  });
+
   it("is the epoch the build before made, over random histories, publishes, declines, removals and far changes", () => {
     const made = cases();
     if (process.env.GRAVIEW_WRITE_CHECKPOINTS === "1" || !existsSync(FIXTURE)) {

@@ -198,7 +198,10 @@ export interface Compaction {
    * as `checkpoint.base` holds it; `removed`, each the old checkpoint held
    * and the new one does not. The old rows with these rewritten are the new
    * checkpoint. Before a first checkpoint every record it holds is upserted;
-   * empty when nothing was old enough to archive.
+   * empty when nothing was old enough to archive. It speaks of the records
+   * of `checkpoint.base` alone: what the checkpoint keeps beside them (who
+   * made and wrote what, what was removed, what readers were served) is
+   * the checkpoint's whole, to be kept whole.
    */
   readonly changed: { readonly upserted: readonly string[]; readonly removed: readonly string[] };
 }

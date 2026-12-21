@@ -331,9 +331,10 @@ export class OperationLog {
    * onto each later epoch's base as it is reached, and on to `to` (the head
    * when unsaid), whose graph is returned with them. A store that verified
    * and then made a checkpoint, and one for each published seq behind it,
-   * folded its tail once for each.
+   * folded its tail once for each. `held` says whether any op it folded
+   * was a write held as written (FR-28, `foldOp`).
    */
-  foldThrough<S extends AnySchema>(schema: S, stops: readonly number[], options: { validate?: boolean; to?: number } = {}): { readonly checkpoints: readonly Epoch[]; readonly graph: Graph<S> } {
+  foldThrough<S extends AnySchema>(schema: S, stops: readonly number[], options: { validate?: boolean; to?: number } = {}): { readonly checkpoints: readonly Epoch[]; readonly graph: Graph<S>; readonly held: boolean } {
     const to = options.to ?? this.length;
     for (const seq of [...stops, to]) {
       if (!Number.isInteger(seq) || seq < this.start || seq > this.length) {
@@ -351,6 +352,7 @@ export class OperationLog {
     const made = new Map<number, Epoch>();
     let next = 0;
     let stop = 0;
+    let held = false;
     for (let seq = from?.seq ?? 0; ; seq++) {
       // An epoch here is the graph here: its base, folded on from (the last of several at one seq, as `checkpointAt` takes it).
       while (later[next]?.seq === seq) graph = graphOf((from = later[next++]!));
@@ -363,9 +365,9 @@ export class OperationLog {
         }
       }
       if (seq >= to) break;
-      foldOp(graph, this.ops[seq - this.start]!);
+      if (foldOp(graph, this.ops[seq - this.start]!)) held = true;
     }
-    return { checkpoints: stops.map((seq) => made.get(seq)!), graph };
+    return { checkpoints: stops.map((seq) => made.get(seq)!), graph, held };
   }
 
   /**
@@ -455,19 +457,23 @@ export class OperationLog {
 /**
  * ONE OP FOLDED ONTO A GRAPH, as `fold` lands each: an undo puts back what
  * was there, a write is judged as a write, and one an older declaration
- * accepted and this one does not is held as written (FR-28).
+ * accepted and this one does not is held as written (FR-28) — which it
+ * says, by returning true.
  */
-export function foldOp<S extends AnySchema>(graph: Graph<S>, op: Operation): void {
+export function foldOp<S extends AnySchema>(graph: Graph<S>, op: Operation): boolean {
+  let held = false;
   if (op.undoes !== undefined) graph.applyPrimitives(op.primitives, { restoring: true });
   else {
     try {
       graph.applyPrimitives(op.primitives);
     } catch {
       graph.applyPrimitives(op.primitives, { restoring: true });
+      held = true;
     }
   }
   // Each record it wrote says when, and who, as it did when the op was made (`touched.ts`).
   graph.touch(op);
+  return held;
 }
 
 /**
