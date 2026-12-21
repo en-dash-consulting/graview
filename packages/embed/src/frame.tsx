@@ -1218,6 +1218,8 @@ export function FrameBar({
       current={at === null ? null : barPlaceAt(places, at)}
       reach={reach}
       onFind={onFind}
+      // A design that goes without Find keeps no room for one, before the pages chunk can say so (Graview HQ feature:f-bar-search-corner-cases).
+      find={!(at !== null && without?.has("find"))}
       {...(faces || at === null ? { scenePlaces: scene } : {})}
       {...(barActions ? { actions: barActions } : {})}
       {...(menu ? { menu } : {})}
