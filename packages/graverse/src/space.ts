@@ -749,9 +749,16 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
         const seen = lane.points.map((point) => project(cam, v, { x: point.x, y: point.y, z: point.z }));
         const shown = seen.flatMap((point, i) => (inView(point) ? [i] : []));
         if (shown.length === 0) return [];
-        const middle = seen[shown[Math.floor(shown.length / 2)]!]!;
+        const mid = Math.floor(shown.length / 2);
+        const middle = seen[shown[mid]!]!;
+        // Other places on the line, nearest its middle first: where its reason goes when the middle is not clear.
+        const along = shown
+          .map((index, i) => ({ index, by: Math.abs(i - mid) }))
+          .filter(({ by }) => by > 0)
+          .sort((p, q) => p.by - q.by)
+          .map(({ index }) => ({ x: seen[index]!.x, y: seen[index]!.y }));
         const space = apps.get(lane.line.a)?.placed.space ?? "";
-        const out: { key: string; line: string; text: string; space: string; x: number; y: number; asked: boolean }[] = [{ key: lane.line.key, line: lane.line.key, text: lane.line.reasons[0]!.short, space, x: middle.x, y: middle.y - 12, asked: true }];
+        const out: { key: string; line: string; text: string; space: string; x: number; y: number; asked: boolean; along: { x: number; y: number }[] }[] = [{ key: lane.line.key, line: lane.line.key, text: lane.line.reasons[0]!.short, space, x: middle.x, y: middle.y - 12, asked: true, along }];
         for (const [end, at] of [
           [lane.line.a, shown[0]!],
           [lane.line.b, shown.at(-1)!],
@@ -759,7 +766,9 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
           const drawn = apps.get(end);
           if (!drawn || inView(project(cam, v, drawn.placed.at))) continue;
           const edge = seen[at]!;
-          out.push({ key: `${lane.line.key}#${end}`, line: lane.line.key, text: `to ${state.names?.get(end) ?? drawn.placed.name}`, space, x: edge.x, y: edge.y + 12, asked: true });
+          // Inward from where the line leaves the screen, when the edge itself is not clear.
+          const inward = (end === lane.line.a ? shown.slice(1, 8) : shown.slice(-8, -1).reverse()).map((index) => ({ x: seen[index]!.x, y: seen[index]!.y + 12 }));
+          out.push({ key: `${lane.line.key}#${end}`, line: lane.line.key, text: `to ${state.names?.get(end) ?? drawn.placed.name}`, space, x: edge.x, y: edge.y + 12, asked: true, along: inward });
         }
         return out.map((one) => ({ ...one, asked: asked || one.asked }));
       }),

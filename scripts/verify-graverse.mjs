@@ -615,6 +615,33 @@ try {
                   return { kind: node.dataset.label, app: node.dataset.app ?? null, space: node.dataset.space, line: node.dataset.line ?? null, text: node.firstChild?.textContent ?? "", sub: node.querySelector("small")?.textContent ?? "", left: box.left, right: box.right, top: box.top, bottom: box.bottom };
                 }),
             );
+          const meets = (p, q) => p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom;
+          /** Where a line's reason covers an app's point (the point and its glow, nine pixels round), an app's label or a space's name. */
+          const reasonsCovering = async (labels) => {
+            const points = await page.evaluate((addresses) => {
+              const box = document.querySelector(".gv-stage canvas").getBoundingClientRect();
+              return addresses.map((address) => ({ address, ...window.__graverse.project(address) })).filter((one) => one.depth > 0).map((one) => ({ address: one.address, x: box.x + one.x, y: box.y + one.y }));
+            }, ADDRESSES);
+            const out = [];
+            for (const why of labels.filter((one) => one.kind === "line")) {
+              for (const point of points) if (meets(why, { left: point.x - 9, right: point.x + 9, top: point.y - 9, bottom: point.y + 9 })) out.push(`"${why.text}" over ${point.address}'s point`);
+              for (const other of labels.filter((one) => one.kind === "app" || one.kind === "space")) if (meets(why, other)) out.push(`"${why.text}" over ${other.text}`);
+            }
+            return out;
+          };
+          /** Where one kind's name stands over another's, or over an app's. */
+          const kindsMeeting = (labels) => {
+            const kinds = labels.filter((one) => one.kind === "kind");
+            const out = [];
+            kinds.forEach((one, i) => {
+              for (const other of kinds.slice(i + 1)) if (meets(one, other)) out.push(`${one.text} over ${other.text}`);
+              for (const app of labels.filter((label) => label.kind === "app")) if (meets(one, app)) out.push(`${one.text} over ${app.text}`);
+            });
+            return out;
+          };
+          const covering = [];
+          const kindsOver = [];
+          let kindsSeen = 0;
           const overlapping = (labels) => {
             const out = [];
             for (const space of labels.filter((one) => one.kind === "space")) for (const app of labels.filter((one) => one.kind === "app")) if (space.left < app.right && app.left < space.right && space.top < app.bottom && app.top < space.bottom) out.push(`${space.text} over ${app.text}`);
@@ -667,8 +694,13 @@ try {
             await page.locator("[data-key='app:@club/fixtures']").click();
             await settle(page);
             const showing = await page.evaluate(() => window.__graverse.showing());
+            // Its records come, and their kinds are named.
+            await page.waitForFunction(() => document.querySelector(".gv-lb[data-label='kind']"), null, { timeout: 10_000 }).catch(() => {});
             const named = await boxes();
             clashes.push(...overlapping(named));
+            covering.push(...(await reasonsCovering(named)));
+            kindsOver.push(...kindsMeeting(named));
+            kindsSeen += named.filter((one) => one.kind === "kind").length;
             // Each end named: by its own label where it is on the screen, or where the line leaves the screen toward it.
             const endsNamed = [
               ["@club/fixtures", "Fixtures"],
@@ -685,12 +717,24 @@ try {
             await page.locator(".gv-note", { hasText: "Fixtures and Roster" }).hover();
             await page.waitForTimeout(250);
             const lit = await page.evaluate(() => window.__graverse.showing());
+            covering.push(...(await reasonsCovering(await boxes())));
             claim("aPlaceToStartLightsItsLinesWhilePointedAt", where, { lit, ok: lit.length === 1 && lit[0].key === LINE && lit[0].asked && lit[0].marked });
             await page.mouse.move(2, viewport.height - 2);
             claim("aSpaceNameNeverStandsOverAnAppLabel", where, { clashes, ok: clashes.length === 0 });
+            claim("aLinesReasonNeverCoversAnAppOrItsLabel", where, { covering, ok: covering.length === 0 });
+            claim("theKindsInsideAnAppNeverStandOverEachOther", where, { kindsSeen, kindsOver, ok: kindsSeen > 0 && kindsOver.length === 0 });
           } else {
             const said = { said: "This engine drew no WebGL here: the page is the index alone.", drawn: false, ok: engine !== "chromium" };
-            for (const name of ["aHoverNamesTheAppWithItsCountAndAtMostTwoOthersByName", "everyDrawnLineHasAReasonAndALineWithoutOneIsNotDrawn", "aShownLineHasItsEndsMarkedAndNamedAndSaysWhy", "aPlaceToStartLightsItsLinesWhilePointedAt", "aSpaceNameNeverStandsOverAnAppLabel"]) claim(name, where, said);
+            for (const name of [
+              "aHoverNamesTheAppWithItsCountAndAtMostTwoOthersByName",
+              "everyDrawnLineHasAReasonAndALineWithoutOneIsNotDrawn",
+              "aShownLineHasItsEndsMarkedAndNamedAndSaysWhy",
+              "aPlaceToStartLightsItsLinesWhilePointedAt",
+              "aSpaceNameNeverStandsOverAnAppLabel",
+              "aLinesReasonNeverCoversAnAppOrItsLabel",
+              "theKindsInsideAnAppNeverStandOverEachOther",
+            ])
+              claim(name, where, said);
           }
 
           // From the keyboard, with or without the drawing: the app's connections are listed, and a line chosen says why and offers each app.

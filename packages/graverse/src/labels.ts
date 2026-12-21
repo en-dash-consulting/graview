@@ -36,8 +36,14 @@ export interface LabelState {
   readonly today?: string;
   /** The apps at the ends of the lines pointed at, chosen or lit: each named. */
   readonly ends?: readonly AppAddress[];
-  /** Why each line showing is drawn, at its middle: those `asked` (pointed at, chosen, lit) always, the rest where there is room. */
-  readonly lines?: readonly { readonly key: string; readonly line?: string; readonly text: string; readonly space: string; readonly x: number; readonly y: number; readonly asked: boolean }[];
+  /**
+   * Why each line showing is drawn, at its middle, else at the first of
+   * `along` (places on the line, nearest its middle first) where it covers
+   * no app's point, no app's label and no space's name; with no such place
+   * it is not written, and is said when the line is pointed at. Those
+   * `asked` (pointed at, chosen, lit) claim a place before the rest.
+   */
+  readonly lines?: readonly { readonly key: string; readonly line?: string; readonly text: string; readonly space: string; readonly x: number; readonly y: number; readonly asked: boolean; readonly along?: readonly { readonly x: number; readonly y: number }[] }[];
   /** How wide a label is drawn, in pixels, where the drawing can measure it; estimated from its letters otherwise. */
   readonly measure?: (label: Label) => number | undefined;
 }
@@ -85,6 +91,13 @@ const onScreen = (point: { readonly x: number; readonly y: number; readonly dept
 
 const counted = (n: number, one: string, many: string): string => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
+/** How far around an app's point, in pixels, is kept clear of a reason's words: the point and its glow. */
+export const POINT_CLEAR = 9;
+/** Where a kind's name may stand, tried in turn from where its records gather: there, then a line and two above and below. */
+const KIND_STEPS = [0, -20, 20, -40, 40] as const;
+/** Beside a line, tried at each place along it: on it, above it, below it. */
+const LINE_STEPS = [0, -16, 16] as const;
+
 /** Where a space's name may stand, tried in turn: its far edge, its near edge, its left, its right (fractions of its radius across x and z). */
 const SPACE_SPOTS = [
   [0, -0.92],
@@ -100,6 +113,7 @@ export function labelsFor(layout: UniverseLayout, camera: CameraState, view: Vie
   /** The names shown only where there is room, in the order they claim it. */
   const roomy: { readonly label: Label; readonly rank: string }[] = [];
   const kinds: Label[] = [];
+  const focusKinds = new Set<string>();
   const eye = positionOf(camera);
   const searching = state.matches !== null;
   const inside = searching || state.selected.app ? undefined : insideOf(layout, camera, view);
@@ -128,6 +142,7 @@ export function labelsFor(layout: UniverseLayout, camera: CameraState, view: Vie
         const place = project(camera, view, add(app.at, add(kind.at, vec(0, kind.spread * 1.2, 0))));
         if (!onScreen(place, view, 0)) continue;
         kinds.push({ key: `kind:${app.address}#${kind.kind}`, kind: "kind", text: kind.plural, sub: kind.count.toLocaleString("en-US"), space: app.space, app: app.address, x: place.x, y: place.y });
+        if (state.selected.app === app.address) focusKinds.add(`kind:${app.address}#${kind.kind}`);
       }
     }
   }
@@ -145,22 +160,52 @@ export function labelsFor(layout: UniverseLayout, camera: CameraState, view: Vie
       });
   }
   roomy.sort((p, q) => q.rank.localeCompare(p.rank) || p.label.key.localeCompare(q.label.key));
-  // Why a line is drawn, at its middle: asked after the names asked for, and before any name shown only for room.
-  const why = (state.lines ?? []).map((one): Label => ({ key: `line:${one.key}`, kind: "line", text: one.text, space: one.space, line: one.line ?? one.key, x: one.x, y: one.y }));
-  const askedWhy = searching ? [] : why.filter((_, i) => state.lines![i]!.asked);
-  const roomyWhy = searching ? [] : why.filter((_, i) => !state.lines![i]!.asked);
-  const apps = apart(
-    [...asked, ...askedWhy],
-    [...roomyWhy, ...roomy.map((one) => one.label)],
+  const named = apart(
+    asked,
+    roomy.map((one) => one.label),
     view,
     state.measure,
   );
+  const inset0 = view.inset ?? { top: 0, right: 0, bottom: 0, left: 0 };
+  const whole = (box: Box) => box.left >= inset0.left && box.right <= view.width - inset0.right && box.top >= inset0.top && box.bottom <= view.height - inset0.bottom;
+  const placed: Box[] = named.map((label) => boxOf(label, state.measure));
+  // Every app's point, labeled or not: a reason's words never hide one.
+  const points: Box[] = [...seenOf.values()].map((at) => ({ left: at.x - POINT_CLEAR, right: at.x + POINT_CLEAR, top: at.y - POINT_CLEAR, bottom: at.y + POINT_CLEAR }));
+  /** The first of these places where the label is whole on the screen and meets none of `against`, or none. */
+  const firstClear = (label: Label, spots: readonly { readonly x: number; readonly y: number }[], against: readonly Box[]): Label | undefined => {
+    for (const spot of spots) {
+      const moved = { ...label, x: spot.x, y: spot.y };
+      const box = boxOf(moved, state.measure);
+      if (whole(box) && !against.some((other) => meets(box, other))) return moved;
+    }
+    return undefined;
+  };
+  // Why a line is drawn: those asked first, each where it covers no app's point and no name; or, with no such place, only said when pointed at.
+  const lines = searching ? [] : [...(state.lines ?? [])].sort((p, q) => Number(q.asked) - Number(p.asked));
+  const why: Label[] = [];
+  for (const one of lines) {
+    const label: Label = { key: `line:${one.key}`, kind: "line", text: one.text, space: one.space, line: one.line ?? one.key, x: one.x, y: one.y };
+    const spots = [{ x: one.x, y: one.y }, ...(one.along ?? [])].flatMap((at) => LINE_STEPS.map((dy) => ({ x: at.x, y: at.y + dy })));
+    const clear = firstClear(label, spots, [...placed, ...points]);
+    if (!clear) continue;
+    placed.push(boxOf(clear, state.measure));
+    why.push(clear);
+  }
+  // The kinds inside an app: the chosen app's first, each where its records gather or just above or below, over no other word; else not shown.
+  const kindsShown: Label[] = [];
+  for (const kind of [...kinds].sort((p, q) => Number(focusKinds.has(q.key)) - Number(focusKinds.has(p.key)))) {
+    const clear = firstClear(kind, KIND_STEPS.map((dy) => ({ x: kind.x, y: kind.y + dy })), placed);
+    if (!clear) continue;
+    placed.push(boxOf(clear, state.measure));
+    kindsShown.push(clear);
+  }
+  const apps = [...named, ...why];
   // A space's name last, where no app's label and no kind's stands, whole inside what the panels leave; none while inside an app or searching.
   const spaces: Label[] = [];
   const inset = view.inset ?? { top: 0, right: 0, bottom: 0, left: 0 };
   const clear = (box: Box) => box.left >= inset.left && box.right <= view.width - inset.right && box.top >= inset.top && box.bottom <= view.height - inset.bottom;
   if (!searching && !state.selected.app) {
-    const taken = [...apps, ...kinds].map((label) => boxOf(label, state.measure));
+    const taken = [...apps, ...kindsShown].map((label) => boxOf(label, state.measure));
     for (const space of layout.spaces) {
       for (const [dx, dz] of SPACE_SPOTS) {
         const seen = project(camera, view, add(space.at, vec(space.radius * dx, 0, space.radius * dz)));
@@ -174,7 +219,7 @@ export function labelsFor(layout: UniverseLayout, camera: CameraState, view: Vie
       }
     }
   }
-  return [...spaces, ...apps, ...kinds];
+  return [...spaces, ...apps, ...kindsShown];
 }
 
 export interface Box {

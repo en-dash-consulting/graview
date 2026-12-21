@@ -131,3 +131,51 @@ describe("a space's name", () => {
     expect(mostRecentSpace(layout)?.space).toBe(busy.space);
   });
 });
+
+/** An app's point on the screen, as the drawing lights it: a reason's label must leave it seen. */
+const POINT = 9;
+const covers = (label: Label, point: { readonly x: number; readonly y: number }) => {
+  const box = boxOf(label);
+  return box.left < point.x + POINT && point.x - POINT < box.right && box.top < point.y + POINT && point.y - POINT < box.bottom;
+};
+
+describe("a line's reason", () => {
+  const camera = landing(DESK);
+  const seen = (address: AppAddress) => project(camera, DESK, layout.apps.find((one) => one.address === address)!.at);
+  const [a, b, c] = layout.apps.filter((one) => one.space === busy.space).map((one) => one.address);
+  // Its middle lands on a third app's point, where the drawing would have hidden it.
+  const middle = seen(c!);
+  // The line runs on from there, down and to the left, across the space.
+  const along = Array.from({ length: 9 }, (_, i) => ({ x: middle.x - 40 * i, y: middle.y + 18 * i }));
+  const state = (lines: NonNullable<Parameters<typeof labelsFor>[3]["lines"]>) => ({ selected: { app: a! }, matches: null, kinds: new Map(), today: TODAY, ends: [a!, b!], lines });
+
+  it("never covers an app's point, an app's label or a space's name: it moves along its line to where it is clear", () => {
+    const labels = labelsFor(layout, camera, DESK, state([{ key: "a b", text: "nearly the same records", space: busy.space, x: middle.x, y: middle.y, asked: true, along }]));
+    const why = labels.find((one) => one.kind === "line");
+    expect(why).toBeDefined();
+    for (const app of layout.apps) {
+      const at = project(camera, DESK, app.at);
+      if (at.depth > 0) expect(covers(why!, at), app.name).toBe(false);
+    }
+    for (const other of labels.filter((one) => one.kind === "app" || one.kind === "space")) expect(overlaps(why!, other), other.text).toBe(false);
+  });
+
+  it("is said only when its line is pointed at, where no clear place along it exists", () => {
+    const labels = labelsFor(layout, camera, DESK, state([{ key: "a b", text: "nearly the same records", space: busy.space, x: middle.x, y: middle.y, asked: true, along: [middle] }]));
+    expect(labels.filter((one) => one.kind === "line")).toEqual([]);
+  });
+});
+
+describe("the kinds inside an app", () => {
+  it("never stand over one another or over an app's label", () => {
+    const app = layout.apps.find((one) => one.space === busy.space)!;
+    const camera = { ...framing(BASE, app.at, app.radius * 2, DESK) };
+    // Six kinds crowded at nearly one place, as a small cloud's are.
+    const kinds = Array.from({ length: 6 }, (_, i) => ({ kind: `k${i}`, plural: `kind number ${i}s`, count: 10 + i, at: { x: (i - 2.5) * app.radius * 0.12, y: 0, z: (i % 2) * app.radius * 0.1 }, spread: app.radius * 0.1 }));
+    const labels = labelsFor(layout, camera, DESK, { selected: { app: app.address }, matches: null, kinds: new Map([[app.address, kinds as never]]), today: TODAY });
+    const shown = labels.filter((one) => one.kind === "kind");
+    expect(shown.length).toBeGreaterThan(0);
+    for (let i = 0; i < shown.length; i++) for (let j = i + 1; j < shown.length; j++) expect(overlaps(shown[i]!, shown[j]!), `${shown[i]!.text} / ${shown[j]!.text}`).toBe(false);
+    for (const kind of shown) for (const name of appsOf(labels)) expect(overlaps(kind, name), `${kind.text} / ${name.text}`).toBe(false);
+  });
+});
