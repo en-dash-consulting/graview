@@ -1,0 +1,1040 @@
+{
+  "at": "2026-12-21T06:33:03.470Z",
+  "engine": "chromium",
+  "runs": 3,
+  "profiles": [
+    {
+      "name": "desk",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "cpu": 1
+    },
+    {
+      "name": "phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "cpu": 4
+    }
+  ],
+  "measured": {
+    "desk": {
+      "open": {
+        "useful": 388,
+        "drawn": 833,
+        "settled": 833,
+        "longTasks": 153,
+        "longest": 93,
+        "task": 381,
+        "script": 143,
+        "layout": 25,
+        "style": 15
+      },
+      "toRoadmap": {
+        "painted": 328,
+        "settled": 328,
+        "longTasks": 0,
+        "task": 92
+      },
+      "toHome": {
+        "painted": 337,
+        "settled": 337,
+        "longTasks": 81,
+        "task": 171
+      },
+      "homeScroll": {
+        "longest": 17,
+        "p95": 17,
+        "over50": 0,
+        "longTasks": 0,
+        "height": 2354
+      },
+      "roadmapScroll": {
+        "longest": 17,
+        "p95": 17,
+        "over50": 0,
+        "longTasks": 0,
+        "height": 3046
+      },
+      "homeRenewed": {
+        "longTasks": 0,
+        "longest": 0,
+        "task": 74,
+        "script": 39,
+        "pushes": [
+          [
+            {
+              "view": "factory-floor",
+              "nodes": 2652
+            }
+          ],
+          [
+            {
+              "view": "factory-floor",
+              "nodes": 2652
+            }
+          ],
+          [
+            {
+              "view": "factory-floor",
+              "nodes": 2652
+            }
+          ],
+          [
+            {
+              "view": "factory-floor",
+              "nodes": 2652
+            }
+          ],
+          [
+            {
+              "view": "factory-floor",
+              "nodes": 2652
+            }
+          ],
+          [
+            {
+              "view": "factory-floor",
+              "nodes": 2652
+            }
+          ],
+          [
+            {
+              "view": "factory-floor",
+              "nodes": 2652
+            }
+          ],
+          [
+            {
+              "view": "factory-floor",
+              "nodes": 2652
+            }
+          ],
+          [
+            {
+              "view": "factory-floor",
+              "nodes": 2652
+            }
+          ]
+        ]
+      },
+      "roadmapRenewed": {
+        "longTasks": 0,
+        "longest": 0,
+        "task": 20,
+        "script": 15,
+        "pushes": [
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          []
+        ]
+      },
+      "errors": [],
+      "runs": [
+        {
+          "errors": [],
+          "open": {
+            "useful": 388,
+            "drawn": 833,
+            "settled": 833,
+            "longTasks": 147,
+            "longest": 91,
+            "main": {
+              "task": 381,
+              "script": 140,
+              "layout": 25,
+              "style": 15
+            }
+          },
+          "homeScroll": {
+            "height": 2354,
+            "count": 160,
+            "longest": 17,
+            "p95": 17,
+            "over50": 0,
+            "longTasks": 0,
+            "main": {
+              "task": 110,
+              "script": 5,
+              "layout": 1,
+              "style": 11
+            }
+          },
+          "homeRenewed": {
+            "longTasks": 0,
+            "longest": 0,
+            "task": 74,
+            "script": 37,
+            "layout": 1,
+            "style": 5,
+            "pushes": [
+              [
+                {
+                  "view": "factory-floor",
+                  "nodes": 2652
+                }
+              ],
+              [
+                {
+                  "view": "factory-floor",
+                  "nodes": 2652
+                }
+              ],
+              [
+                {
+                  "view": "factory-floor",
+                  "nodes": 2652
+                }
+              ]
+            ]
+          },
+          "toRoadmap": {
+            "painted": 328,
+            "settled": 328,
+            "longTasks": 0,
+            "longest": 0,
+            "main": {
+              "task": 93,
+              "script": 47,
+              "layout": 4,
+              "style": 2
+            }
+          },
+          "roadmapScroll": {
+            "height": 3046,
+            "count": 162,
+            "longest": 17,
+            "p95": 17,
+            "over50": 0,
+            "longTasks": 0,
+            "main": {
+              "task": 58,
+              "script": 7,
+              "layout": 4,
+              "style": 5
+            }
+          },
+          "roadmapRenewed": {
+            "longTasks": 0,
+            "longest": 0,
+            "task": 20,
+            "script": 15,
+            "layout": 0,
+            "style": 0,
+            "pushes": [
+              [],
+              [],
+              []
+            ]
+          },
+          "toHome": {
+            "painted": 334,
+            "settled": 334,
+            "longTasks": 80,
+            "longest": 80,
+            "main": {
+              "task": 171,
+              "script": 82,
+              "layout": 4,
+              "style": 13
+            }
+          }
+        },
+        {
+          "errors": [],
+          "open": {
+            "useful": 366,
+            "drawn": 802,
+            "settled": 802,
+            "longTasks": 156,
+            "longest": 93,
+            "main": {
+              "task": 374,
+              "script": 146,
+              "layout": 25,
+              "style": 12
+            }
+          },
+          "homeScroll": {
+            "height": 2354,
+            "count": 161,
+            "longest": 17,
+            "p95": 17,
+            "over50": 0,
+            "longTasks": 0,
+            "main": {
+              "task": 112,
+              "script": 5,
+              "layout": 1,
+              "style": 12
+            }
+          },
+          "homeRenewed": {
+            "longTasks": 0,
+            "longest": 0,
+            "task": 69,
+            "script": 39,
+            "layout": 0,
+            "style": 5,
+            "pushes": [
+              [
+                {
+                  "view": "factory-floor",
+                  "nodes": 2652
+                }
+              ],
+              [
+                {
+                  "view": "factory-floor",
+                  "nodes": 2652
+                }
+              ],
+              [
+                {
+                  "view": "factory-floor",
+                  "nodes": 2652
+                }
+              ]
+            ]
+          },
+          "toRoadmap": {
+            "painted": 328,
+            "settled": 328,
+            "longTasks": 0,
+            "longest": 0,
+            "main": {
+              "task": 92,
+              "script": 50,
+              "layout": 4,
+              "style": 2
+            }
+          },
+          "roadmapScroll": {
+            "height": 3046,
+            "count": 164,
+            "longest": 17,
+            "p95": 17,
+            "over50": 0,
+            "longTasks": 0,
+            "main": {
+              "task": 78,
+              "script": 9,
+              "layout": 5,
+              "style": 5
+            }
+          },
+          "roadmapRenewed": {
+            "longTasks": 0,
+            "longest": 0,
+            "task": 23,
+            "script": 16,
+            "layout": 0,
+            "style": 0,
+            "pushes": [
+              [],
+              [],
+              []
+            ]
+          },
+          "toHome": {
+            "painted": 337,
+            "settled": 337,
+            "longTasks": 83,
+            "longest": 83,
+            "main": {
+              "task": 185,
+              "script": 85,
+              "layout": 5,
+              "style": 16
+            }
+          }
+        },
+        {
+          "errors": [],
+          "open": {
+            "useful": 400,
+            "drawn": 844,
+            "settled": 844,
+            "longTasks": 153,
+            "longest": 94,
+            "main": {
+              "task": 386,
+              "script": 143,
+              "layout": 24,
+              "style": 15
+            }
+          },
+          "homeScroll": {
+            "height": 2354,
+            "count": 161,
+            "longest": 17,
+            "p95": 17,
+            "over50": 0,
+            "longTasks": 0,
+            "main": {
+              "task": 134,
+              "script": 6,
+              "layout": 1,
+              "style": 16
+            }
+          },
+          "homeRenewed": {
+            "longTasks": 0,
+            "longest": 0,
+            "task": 75,
+            "script": 39,
+            "layout": 0,
+            "style": 6,
+            "pushes": [
+              [
+                {
+                  "view": "factory-floor",
+                  "nodes": 2652
+                }
+              ],
+              [
+                {
+                  "view": "factory-floor",
+                  "nodes": 2652
+                }
+              ],
+              [
+                {
+                  "view": "factory-floor",
+                  "nodes": 2652
+                }
+              ]
+            ]
+          },
+          "toRoadmap": {
+            "painted": 332,
+            "settled": 332,
+            "longTasks": 0,
+            "longest": 0,
+            "main": {
+              "task": 91,
+              "script": 51,
+              "layout": 4,
+              "style": 2
+            }
+          },
+          "roadmapScroll": {
+            "height": 3046,
+            "count": 165,
+            "longest": 17,
+            "p95": 17,
+            "over50": 0,
+            "longTasks": 0,
+            "main": {
+              "task": 77,
+              "script": 10,
+              "layout": 5,
+              "style": 6
+            }
+          },
+          "roadmapRenewed": {
+            "longTasks": 0,
+            "longest": 0,
+            "task": 19,
+            "script": 14,
+            "layout": 0,
+            "style": 0,
+            "pushes": [
+              [],
+              [],
+              []
+            ]
+          },
+          "toHome": {
+            "painted": 342,
+            "settled": 342,
+            "longTasks": 81,
+            "longest": 81,
+            "main": {
+              "task": 164,
+              "script": 83,
+              "layout": 5,
+              "style": 11
+            }
+          }
+        }
+      ]
+    },
+    "phone": {
+      "open": {
+        "useful": 856,
+        "drawn": 1730,
+        "settled": 1730,
+        "longTasks": 890,
+        "longest": 372,
+        "task": 1360,
+        "script": 583,
+        "layout": 75,
+        "style": 23
+      },
+      "toRoadmap": {
+        "painted": 517,
+        "settled": 517,
+        "longTasks": 224,
+        "task": 415
+      },
+      "toHome": {
+        "painted": 654,
+        "settled": 654,
+        "longTasks": 347,
+        "task": 475
+      },
+      "homeScroll": {
+        "longest": 50,
+        "p95": 17,
+        "over50": 0,
+        "longTasks": 0,
+        "height": 3652
+      },
+      "roadmapScroll": {
+        "longest": 17,
+        "p95": 17,
+        "over50": 0,
+        "longTasks": 0,
+        "height": 5444
+      },
+      "homeRenewed": {
+        "longTasks": 157,
+        "longest": 157,
+        "task": 196,
+        "script": 160,
+        "pushes": [
+          [
+            {
+              "view": "factory-floor",
+              "nodes": 2652
+            }
+          ],
+          [
+            {
+              "view": "factory-floor",
+              "nodes": 2652
+            }
+          ],
+          [
+            {
+              "view": "factory-floor",
+              "nodes": 2652
+            }
+          ],
+          [
+            {
+              "view": "factory-floor",
+              "nodes": 2652
+            }
+          ],
+          [
+            {
+              "view": "factory-floor",
+              "nodes": 2652
+            }
+          ],
+          [
+            {
+              "view": "factory-floor",
+              "nodes": 2652
+            }
+          ],
+          [
+            {
+              "view": "factory-floor",
+              "nodes": 2652
+            }
+          ],
+          [
+            {
+              "view": "factory-floor",
+              "nodes": 2652
+            }
+          ],
+          [
+            {
+              "view": "factory-floor",
+              "nodes": 2652
+            }
+          ]
+        ]
+      },
+      "roadmapRenewed": {
+        "longTasks": 60,
+        "longest": 60,
+        "task": 77,
+        "script": 64,
+        "pushes": [
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          []
+        ]
+      },
+      "errors": [],
+      "runs": [
+        {
+          "errors": [],
+          "open": {
+            "useful": 856,
+            "drawn": 1720,
+            "settled": 1720,
+            "longTasks": 874,
+            "longest": 372,
+            "main": {
+              "task": 1332,
+              "script": 573,
+              "layout": 70,
+              "style": 21
+            }
+          },
+          "homeScroll": {
+            "height": 3652,
+            "count": 163,
+            "longest": 50,
+            "p95": 17,
+            "over50": 0,
+            "longTasks": 0,
+            "main": {
+              "task": 137,
+              "script": 8,
+              "layout": 0,
+              "style": 26
+            }
+          },
+          "homeRenewed": {
+            "longTasks": 147,
+            "longest": 147,
+            "task": 188,
+            "script": 151,
+            "layout": 2,
+            "style": 6,
+            "pushes": [
+              [
+                {
+                  "view": "factory-floor",
+                  "nodes": 2652
+                }
+              ],
+              [
+                {
+                  "view": "factory-floor",
+                  "nodes": 2652
+                }
+              ],
+              [
+                {
+                  "view": "factory-floor",
+                  "nodes": 2652
+                }
+              ]
+            ]
+          },
+          "toRoadmap": {
+            "painted": 512,
+            "settled": 512,
+            "longTasks": 210,
+            "longest": 87,
+            "main": {
+              "task": 372,
+              "script": 200,
+              "layout": 25,
+              "style": 10
+            }
+          },
+          "roadmapScroll": {
+            "height": 5444,
+            "count": 304,
+            "longest": 17,
+            "p95": 17,
+            "over50": 0,
+            "longTasks": 0,
+            "main": {
+              "task": 493,
+              "script": 37,
+              "layout": 57,
+              "style": 47
+            }
+          },
+          "roadmapRenewed": {
+            "longTasks": 60,
+            "longest": 60,
+            "task": 77,
+            "script": 64,
+            "layout": 2,
+            "style": 0,
+            "pushes": [
+              [],
+              [],
+              []
+            ]
+          },
+          "toHome": {
+            "painted": 619,
+            "settled": 619,
+            "longTasks": 324,
+            "longest": 324,
+            "main": {
+              "task": 397,
+              "script": 348,
+              "layout": 8,
+              "style": 11
+            }
+          }
+        },
+        {
+          "errors": [],
+          "open": {
+            "useful": 854,
+            "drawn": 1730,
+            "settled": 1730,
+            "longTasks": 890,
+            "longest": 372,
+            "main": {
+              "task": 1360,
+              "script": 583,
+              "layout": 75,
+              "style": 23
+            }
+          },
+          "homeScroll": {
+            "height": 3652,
+            "count": 159,
+            "longest": 50,
+            "p95": 17,
+            "over50": 0,
+            "longTasks": 0,
+            "main": {
+              "task": 162,
+              "script": 9,
+              "layout": 0,
+              "style": 25
+            }
+          },
+          "homeRenewed": {
+            "longTasks": 159,
+            "longest": 159,
+            "task": 196,
+            "script": 160,
+            "layout": 2,
+            "style": 9,
+            "pushes": [
+              [
+                {
+                  "view": "factory-floor",
+                  "nodes": 2652
+                }
+              ],
+              [
+                {
+                  "view": "factory-floor",
+                  "nodes": 2652
+                }
+              ],
+              [
+                {
+                  "view": "factory-floor",
+                  "nodes": 2652
+                }
+              ]
+            ]
+          },
+          "toRoadmap": {
+            "painted": 517,
+            "settled": 517,
+            "longTasks": 224,
+            "longest": 93,
+            "main": {
+              "task": 415,
+              "script": 206,
+              "layout": 28,
+              "style": 10
+            }
+          },
+          "roadmapScroll": {
+            "height": 5444,
+            "count": 299,
+            "longest": 17,
+            "p95": 17,
+            "over50": 0,
+            "longTasks": 0,
+            "main": {
+              "task": 582,
+              "script": 45,
+              "layout": 63,
+              "style": 61
+            }
+          },
+          "roadmapRenewed": {
+            "longTasks": 58,
+            "longest": 58,
+            "task": 75,
+            "script": 61,
+            "layout": 2,
+            "style": 0,
+            "pushes": [
+              [],
+              [],
+              []
+            ]
+          },
+          "toHome": {
+            "painted": 658,
+            "settled": 658,
+            "longTasks": 364,
+            "longest": 364,
+            "main": {
+              "task": 475,
+              "script": 391,
+              "layout": 8,
+              "style": 27
+            }
+          }
+        },
+        {
+          "errors": [],
+          "open": {
+            "useful": 1019,
+            "drawn": 1777,
+            "settled": 1777,
+            "longTasks": 908,
+            "longest": 377,
+            "main": {
+              "task": 1412,
+              "script": 605,
+              "layout": 79,
+              "style": 29
+            }
+          },
+          "homeScroll": {
+            "height": 3652,
+            "count": 165,
+            "longest": 50,
+            "p95": 17,
+            "over50": 0,
+            "longTasks": 0,
+            "main": {
+              "task": 214,
+              "script": 15,
+              "layout": 0,
+              "style": 45
+            }
+          },
+          "homeRenewed": {
+            "longTasks": 157,
+            "longest": 157,
+            "task": 220,
+            "script": 160,
+            "layout": 2,
+            "style": 12,
+            "pushes": [
+              [
+                {
+                  "view": "factory-floor",
+                  "nodes": 2652
+                }
+              ],
+              [
+                {
+                  "view": "factory-floor",
+                  "nodes": 2652
+                }
+              ],
+              [
+                {
+                  "view": "factory-floor",
+                  "nodes": 2652
+                }
+              ]
+            ]
+          },
+          "toRoadmap": {
+            "painted": 605,
+            "settled": 605,
+            "longTasks": 265,
+            "longest": 108,
+            "main": {
+              "task": 510,
+              "script": 255,
+              "layout": 33,
+              "style": 13
+            }
+          },
+          "roadmapScroll": {
+            "height": 5444,
+            "count": 305,
+            "longest": 17,
+            "p95": 17,
+            "over50": 0,
+            "longTasks": 0,
+            "main": {
+              "task": 817,
+              "script": 55,
+              "layout": 71,
+              "style": 94
+            }
+          },
+          "roadmapRenewed": {
+            "longTasks": 68,
+            "longest": 68,
+            "task": 95,
+            "script": 72,
+            "layout": 2,
+            "style": 0,
+            "pushes": [
+              [],
+              [],
+              []
+            ]
+          },
+          "toHome": {
+            "painted": 654,
+            "settled": 654,
+            "longTasks": 347,
+            "longest": 347,
+            "main": {
+              "task": 510,
+              "script": 378,
+              "layout": 9,
+              "style": 32
+            }
+          }
+        }
+      ]
+    }
+  },
+  "checks": {
+    "desk: the home opens cold and is drawn within its budget": {
+      "ok": true,
+      "measured": 833,
+      "budget": 2000
+    },
+    "desk: the Roadmap, gone to from the home, is drawn within its budget": {
+      "ok": true,
+      "measured": 328,
+      "budget": 900
+    },
+    "desk: the home, gone back to, is drawn within its budget": {
+      "ok": true,
+      "measured": 337,
+      "budget": 900
+    },
+    "desk: no frame scrolling the home takes longer than its budget": {
+      "ok": true,
+      "measured": 17,
+      "budget": 120
+    },
+    "desk: no frame scrolling the Roadmap takes longer than its budget": {
+      "ok": true,
+      "measured": 17,
+      "budget": 120
+    },
+    "desk: a lease renewed elsewhere hands the Roadmap's view nothing, which reads no lease": {
+      "ok": true,
+      "measured": 0
+    },
+    "desk: a lease renewed elsewhere costs the page under the Roadmap no task past its budget": {
+      "ok": true,
+      "measured": 0,
+      "budget": 50
+    },
+    "desk: a lease renewed elsewhere hands the home's view, which reads leases, what changed once": {
+      "ok": true,
+      "measured": "1,1,1,1,1,1,1,1,1"
+    },
+    "desk: a lease renewed elsewhere costs the page under the home no task past its budget": {
+      "ok": true,
+      "measured": 0,
+      "budget": 120
+    },
+    "desk: no page error": {
+      "ok": true,
+      "measured": 0
+    },
+    "phone: the home opens cold and is drawn within its budget": {
+      "ok": true,
+      "measured": 1730,
+      "budget": 4000
+    },
+    "phone: the Roadmap, gone to from the home, is drawn within its budget": {
+      "ok": true,
+      "measured": 517,
+      "budget": 1800
+    },
+    "phone: the home, gone back to, is drawn within its budget": {
+      "ok": true,
+      "measured": 654,
+      "budget": 1800
+    },
+    "phone: no frame scrolling the home takes longer than its budget": {
+      "ok": true,
+      "measured": 50,
+      "budget": 120
+    },
+    "phone: no frame scrolling the Roadmap takes longer than its budget": {
+      "ok": true,
+      "measured": 17,
+      "budget": 120
+    },
+    "phone: a lease renewed elsewhere hands the Roadmap's view nothing, which reads no lease": {
+      "ok": true,
+      "measured": 0
+    },
+    "phone: a lease renewed elsewhere costs the page under the Roadmap no task past its budget": {
+      "ok": true,
+      "measured": 60,
+      "budget": 150
+    },
+    "phone: a lease renewed elsewhere hands the home's view, which reads leases, what changed once": {
+      "ok": true,
+      "measured": "1,1,1,1,1,1,1,1,1"
+    },
+    "phone: a lease renewed elsewhere costs the page under the home no task past its budget": {
+      "ok": true,
+      "measured": 157,
+      "budget": 290
+    },
+    "phone: no page error": {
+      "ok": true,
+      "measured": 0
+    }
+  },
+  "app": {
+    "records": 2758,
+    "links": 4458,
+    "seedBytes": 3898905,
+    "documentAndStateBytes": 4083204
+  },
+  "passed": true,
+  "timing": {
+    "wall": 154,
+    "cpu": 92,
+    "serverStartup": 0,
+    "servers": [],
+    "beforeFirstBrowser": null,
+    "browsers": 0,
+    "browserLaunch": 0,
+    "fixedWaits": 0,
+    "fixedWaitCount": 0,
+    "fixedWaitSites": [],
+    "settledWaits": 0,
+    "settledWaitCount": 0,
+    "settledWaitSites": [],
+    "worker": 0
+  }
+}

@@ -1,5 +1,5 @@
 import type { ViewProblem } from "./problems.js";
-import { choiceWords, madeByFor, citedFieldsOf, dayZoneFor, holdsValue, InvalidArguments, isRepeat, isRoomAct, isSystem, listSeenBy, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, roomsOpenToPrincipal, timeZoneFor, unseated, zoneFor, type AnySchema, type LinkedReader, type Policy, type Principal, type Store, touchesSaid, valuesSaid, type ViewItem } from "@graview/core";
+import { choiceWords, madeByFor, citedFieldsOf, dayZoneFor, holdsValue, InvalidArguments, isRepeat, isRoomAct, isSystem, listSeenBy, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, roomsOpenToPrincipal, timeZoneFor, unseated, zoneFor, type AnySchema, type LinkedReader, type Policy, type Principal, type Store, touchesSaid, valuesSaid, type ViewItem, type GraphDiff } from "@graview/core";
 import type { GuestPictureLimits } from "./pictures.js";
 import type { Arrival, Destination } from "./links.js";
 import type { Mine } from "./mine.js";
@@ -113,6 +113,12 @@ export interface GuestHostOptions<S extends AnySchema> {
   send(message: HostMessage, transfer?: readonly ArrayBuffer[]): void;
   /** What is drawn where the guest is, read on every push. */
   readonly input?: () => GuestViewInput;
+  /**
+   * Whether a change to the store reaches what the guest is handed
+   * (`changeReaches`): one that does not pushes it nothing. Absent, every
+   * change is pushed.
+   */
+  readonly reaches?: (diff: GraphDiff<never>) => boolean;
   /**
    * The other kinds and the edges the guest is shown, beyond the records it
    * is drawn over (FR-85): each record of those kinds and each edge of
@@ -794,10 +800,13 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
     options.send({ type: "props", props: options.hand ? options.hand(now) : now, push: pushes, ...(heres > 0 ? { heres } : {}) });
   };
 
-  /* Every change to the store is a push, coalesced: a batch of five ops is one message, not five. */
+  /* A change to a record it was handed, or to one of a kind it has been handed, whatever its manifest says it reads: a face may hand it more. */
+  const namesHanded = (diff: GraphDiff<never>): boolean =>
+    [...(diff.addedNodes as readonly { readonly id: string; readonly kind: string }[]), ...(diff.removedNodes as readonly { readonly id: string; readonly kind: string }[]), ...(diff.changedNodes as readonly { readonly after: { readonly id: string; readonly kind: string } }[]).map((change) => change.after)].some((node) => handed.has(node.id) || kindsHanded.has(node.kind));
+  /* Every change to the store that reaches what it is handed is a push, coalesced: a batch of five ops is one message, not five. */
   let pending = false;
-  const off = options.store.subscribe(() => {
-    if (pending) return;
+  const off = options.store.subscribe((diff) => {
+    if (pending || (options.reaches && !options.reaches(diff as GraphDiff<never>) && !namesHanded(diff as GraphDiff<never>))) return;
     pending = true;
     queueMicrotask(() => {
       pending = false;

@@ -64,6 +64,7 @@ export const RUNNER_SECONDS = {
   growing: 228,
   lines: 223,
   "first-load": 180,
+  "large-app": 240,
   menu: 177,
   audit: 153,
   brand: 146,

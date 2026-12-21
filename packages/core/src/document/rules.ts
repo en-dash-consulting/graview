@@ -13,6 +13,7 @@ import { renderTemplate } from "./template.js";
 import { isoToday } from "../days.js";
 import { parseTemplate } from "./template-parse.js";
 import { parsedComputed } from "./computed.js";
+import { ruleReach } from "./computed-reach.js";
 import { linkedRelations, type LinkedReader } from "../schema/linked.js";
 import { resolveCovers, uncovered, type CoverPlan, type CoverSpec } from "./covers.js";
 
@@ -144,6 +145,8 @@ export function expressionRule(
     ...(spec.description ? { description: spec.description } : {}),
     ...(spec.repairs && spec.repairs.length > 0 ? { repairs: [...spec.repairs] } : {}),
     ...(spec.judgesPast ? { judgesPast: true } : {}),
+    // What it can read, so a store judges it again only for a change that reaches it (HQ feature:f-hq-feels-laggy).
+    ...(spec.over === "graph" ? {} : { reads: (schema: AnySchema) => ruleReach(schema, kinds ?? heldShapesOf(schema), spec.over, [require, when, says]) }),
   };
   return (
     spec.over === "graph"

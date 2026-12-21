@@ -877,7 +877,14 @@ export interface WorkerViewPropsInput {
 }
 
 /** A record's computed values over the viewer's graph, by name — a link to another app walked through the viewer's reader; none for a kind that has none. */
-export type ComputedOn = (graph: unknown, node: unknown, linked?: LinkedReader) => Readonly<Record<string, unknown>>;
+export type ComputedOn = ((graph: unknown, node: unknown, linked?: LinkedReader) => Readonly<Record<string, unknown>>) & {
+  /**
+   * The kinds and relations the computed values of `kinds` may read, through
+   * every kind they reach (`computedReach`); `undefined` where that cannot be
+   * told. Absent, a host takes it that any change may move them.
+   */
+  readonly reach?: (kinds: Iterable<string>) => { readonly kinds: ReadonlySet<string>; readonly edges: ReadonlySet<string> } | undefined;
+};
 
 /** Whether any kind a view is handed records of has computed values: its own kind's, or one it reads. */
 export function readsComputed<S extends AnySchema>(store: Store<S>, manifest: WorkerViewManifest): boolean {
