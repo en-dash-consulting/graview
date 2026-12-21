@@ -28,3 +28,9 @@ source: "Graview HQ feature:f-sighted-count; docs/larger-apps.md (design/larger-
 - `describePlace` asks whether a seat sees anything besides its own record through `readSeen`.
 
 Nearby has no "+n via" chip yet (0.4.3 draws it); `countSeen`'s `linkedTo` ask is what it will read. A list's header counts the members the list already holds, on this side of the horizon, so it stays as it is.
+
+## Follow-ups from review (#1056)
+
+- A host-backed kind's window says `exact: true` even where the host cut it; it should say what the host's count says.
+- `kindMap` counts every kind even for a caller that reads only the relations; a relation-only caller should not pay for the counts.
+- The hub's time budget is not charged for count reads; a count should spend from the same budget as the reads around it.
