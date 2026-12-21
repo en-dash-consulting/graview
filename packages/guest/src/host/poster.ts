@@ -27,11 +27,13 @@ export interface PosterOptions {
 /** Where the poster a view names is served, as the viewer reads it; undefined where it names none they may see. */
 export function posterAddress(poster: string | undefined, options: PosterOptions): string | undefined {
   if (typeof poster !== "string" || poster === "") return undefined;
-  if (APP_IMAGE.test(poster)) return options.asset?.(poster) ?? poster;
+  /* A host that says where its files are served and answers nothing for one serves it nowhere: no still. */
+  if (APP_IMAGE.test(poster)) return options.asset ? options.asset(poster) : poster;
   const id = options.input?.node?.id;
   if (id === undefined) return undefined;
   const record = options.store.seenBy(options.principal).graph.getNode(id) as unknown as Readonly<Record<string, unknown>> | undefined;
   if (!record || !Object.hasOwn(record, poster)) return undefined;
   const picture = storedFilesOf(record[poster]).find((one) => isImage(one) && safeFileHref(one.href));
-  return picture ? (options.file?.(picture.href) ?? picture.href) : undefined;
+  if (!picture) return undefined;
+  return options.file ? options.file(picture.href) : picture.href;
 }

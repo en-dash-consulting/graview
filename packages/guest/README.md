@@ -117,7 +117,15 @@ the view names a still it is drawn as — `poster` in its manifest, or
 drawn over, or a picture the app holds (`/graview/assets/<sha256>.png`),
 read as the viewer and served where `file` or `asset` say — hides the frame
 and draws the still in its place, said drawn once the still has loaded (a
-still that does not load leaves the frame as it drew). `checkFrameView`
+still that does not load stands as its words, the frame still hidden). A
+host that pictures a place hands what the frame wore to `describePlace`
+(`asked: frame.notDrawn` on the view, and `poster` where the still drew),
+so the place is said with "this view asked for WebGL, which pictures can't
+draw". The client sees what its own document's canvases ask once it has
+loaded: put it before the page's own scripts, ask for the context before
+the first height is asked for (a frame said drawn before is drawn again as
+its still), and a canvas in a worker or a nested frame is not watched.
+`checkFrameView`
 refuses a poster that is no image field, and `frameViewCheck` warns of a
 page that asks for WebGL and names none (`frame-webgl-no-poster`).
 
@@ -1322,8 +1330,8 @@ view, the relation and the kind — so a host files a standing fault once. The l
 | `viewer-state-refused` | What the view keeps for its viewer (`graview.mine`) could not be read or kept. |
 | `place-not-kept` | The place the view asked to keep in the address (`graview.here`) was refused: no string, or longer than a place may be. |
 | `host-part-not-loaded` | A part of the host the view needs (its player, its drop, its jumps) could not be loaded. |
-| `webgl-not-drawn` | A frame asked for a WebGL context and the browser gave none: where its manifest names a `poster`, that still is drawn in its place. |
 | `view-too-large` | The view drew more than `maxNodes` at once: what fits stays drawn, the rest is left out, and a notice above it says so until it fits again. |
+| `webgl-not-drawn` | A frame asked for a WebGL context and the browser gave none: where its manifest names a `poster`, that still is drawn in its place. |
 
 ### A view with no build
 

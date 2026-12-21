@@ -94,7 +94,7 @@ export interface DescribedHostView {
    * is not described as drawn.
    */
   readonly asked?: readonly DescribedNotDrawn[];
-  /** The still its manifest names (`poster`), drawn in its place where what it asked for is not. */
+  /** The still its manifest names (`poster`), where the host drew it in its place (its frame's `img[data-guest-view-poster]` loaded): left out where it named none or drew none. */
   readonly poster?: string;
 }
 

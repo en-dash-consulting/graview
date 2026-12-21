@@ -66,7 +66,7 @@ export function watchWebgl(at: object, heard?: () => void): () => void {
       prototype.getContext = function getContext(this: object, type: string, ...rest: unknown[]): unknown {
         const held = holding.has(this);
         const context = asked.call(this, type, ...rest);
-        const webgl = typeof type === "string" && WEBGL.has(type.toLowerCase());
+        const webgl = typeof type === "string" && WEBGL.has(type);
         if (context !== null && context !== undefined) {
           holding.add(this);
           if (webgl) made.given = true;

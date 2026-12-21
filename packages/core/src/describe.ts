@@ -8,7 +8,7 @@
  * page loads first. Only an agent's seat reaches this, and it loads when
  * the seat does.
  */
-export { describePlace, placeText, shadowedPageSlots, WEBGL_NOT_DRAWN } from "./document/describe-place.js";
+export { describePlace, placeText, shadowedPageSlots } from "./document/describe-place.js";
 // A record's point as a map reads it (HQ feature:f-map-lens): the point the host kept beside a place, or a latitude and a longitude.
 export { geoOf, mapPointOf } from "./map-point.js";
 /*

@@ -20,7 +20,7 @@ import { GUEST_PROTOCOL, type HostHello } from "../../src/protocol.js";
 const globe = defineNode("globe", { fields: z.object({ label: z.string(), cover: imageField().optional(), notes: z.string().optional() }), plural: "Globes" });
 const schema = createSchema([globe]);
 const COVER = { href: "/graview/files/7c1d.jpg", name: "earth.jpg", type: "image/jpeg", bytes: 48_000 };
-const atlas = () => new Store({ schema, snapshot: { nodes: [{ id: "globe:earth", kind: "globe", label: "Earth", cover: COVER }], edges: [] } as never });
+const atlas = (policy?: { readonly sees: readonly object[] }) => new Store({ schema, ...(policy ? { policy: { grants: [], ...policy } as never } : {}), snapshot: { nodes: [{ id: "globe:earth", kind: "globe", label: "Earth", cover: COVER }], edges: [] } as never }) as unknown as Store<AnySchema>;
 const reader: Principal = { kind: "human", id: "u:ada", roles: ["owner"] };
 
 /** A window whose canvases are given no WebGL, as a browser that pictures a page; `handsWebgl1`, a browser with WebGL 1 alone. */
@@ -97,7 +97,7 @@ describe("a frame's client", () => {
   });
 });
 
-function mounted(poster?: string) {
+function mounted(poster?: string, more: { readonly file?: (href: string) => string | undefined; readonly store?: Store<AnySchema> } = {}) {
   const element = document.createElement("div");
   document.body.appendChild(element);
   const problems: [string, string][] = [];
@@ -105,10 +105,10 @@ function mounted(poster?: string) {
     url: "https://views.example/globe.html",
     view: "globe",
     title: "The globe",
-    store: atlas(),
+    store: more.store ?? atlas(),
     principal: reader,
     input: () => ({ node: { id: "globe:earth" } }),
-    file: (href) => `https://files.example${href}`,
+    file: more.file ?? ((href) => `https://files.example${href}`),
     asset: (path) => `https://assets.example${path}`,
     onProblem: (said, problem) => problems.push([problem.code, said]),
     ...(poster ? { poster } : {}),
@@ -157,13 +157,28 @@ describe("a frame whose page was given no WebGL", () => {
     expect(iframe.getAttribute("data-guest-view-not-drawn")).toBe("webgl");
   });
 
-  it("goes back to the frame where the still does not load", async () => {
+  it("stands as the still's words where it does not load, the frame still hidden, and says it drew", async () => {
     const { element, iframe, say } = mounted("cover");
     say({ type: "not-drawn", asked: ["webgl"] });
     await vi.waitFor(() => expect(element.querySelector("img[data-guest-view-poster]")).not.toBeNull());
     element.querySelector("img")!.dispatchEvent(new Event("error"));
-    expect(element.querySelector("img")).toBeNull();
-    expect(iframe.style.display).toBe("block");
+    expect(element.querySelector("img")?.alt).toBe("The globe, as a still");
+    expect(iframe.style.display).toBe("none");
+    expect(iframe.hasAttribute("data-guest-view-poster-failed")).toBe(true);
+    expect(iframe.hasAttribute("data-guest-view-drawn")).toBe(true);
+  });
+
+  it("draws no still the host serves nowhere, or of a record the viewer may not see", async () => {
+    const refused = mounted("cover", { file: () => undefined });
+    refused.say({ type: "not-drawn", asked: ["webgl"] });
+    await vi.waitFor(() => expect(refused.problems.map(([code]) => code)).toEqual(["webgl-not-drawn"]));
+    expect(refused.element.querySelector("img")).toBeNull();
+    frame!.dispose();
+    const unseen = mounted("cover", { store: atlas({ sees: [{ roles: ["staff"], kinds: ["globe"] }] }) });
+    unseen.say({ type: "not-drawn", asked: ["webgl"] });
+    await vi.waitFor(() => expect(unseen.problems.map(([code]) => code)).toEqual(["webgl-not-drawn"]));
+    expect(unseen.element.querySelector("img")).toBeNull();
+    expect(unseen.iframe.style.display).toBe("block");
   });
 
   it("takes nothing else it says of what it could not draw", async () => {

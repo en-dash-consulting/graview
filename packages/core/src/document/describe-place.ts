@@ -70,7 +70,7 @@ export interface DescribePlaceOptions<S extends AnySchema> {
 }
 
 /** The sentence a view that asked for WebGL is said with where a picture of its place could not draw it (Graview HQ feature:f-frame-view-poster-for-pictures). */
-export const WEBGL_NOT_DRAWN = "this view asked for WebGL, which pictures can't draw";
+const WEBGL_NOT_DRAWN = "this view asked for WebGL, which pictures can't draw";
 
 /** What a view the host keeps asked for that its picture could not draw, as its part says it: never described as drawn. */
 function notDrawnOf(view: Pick<DescribedHostView, "asked" | "poster"> | undefined): { readonly asked?: readonly "webgl"[]; readonly notDrawn?: string; readonly poster?: true } {

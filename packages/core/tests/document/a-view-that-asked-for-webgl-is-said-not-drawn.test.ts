@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describePlace, WEBGL_NOT_DRAWN, type DescribedHostView } from "../../src/describe.js";
+import { describePlace, type DescribedHostView } from "../../src/describe.js";
 import { Store, type AnySchema, type Principal } from "../../src/index.js";
 import { compileDocumentWithoutCheck, type GraviewDocument } from "../../src/document/index.js";
 
@@ -18,6 +18,7 @@ const document = {
   kinds: { site: { fields: { name: { type: "string", required: true } } } },
 } as unknown as GraviewDocument;
 
+const WEBGL_NOT_DRAWN = "this view asked for WebGL, which pictures can't draw";
 const owner: Principal = { kind: "human", id: "u:owner", roles: ["owner"] };
 const compiled = compileDocumentWithoutCheck(document);
 if (!compiled.ok) throw new Error("does not compile");
@@ -34,7 +35,6 @@ describe("a view a picture could not draw", () => {
   it("is said with the sentence, not as a view that drew, where it asked for WebGL", () => {
     const page = said("s1", [{ name: "globe", attach: "site", cardinality: "one", replaces: "page", asked: ["webgl"] }]);
     expect(page.parts).toEqual([{ t: "view", name: "globe", replaces: true, asked: ["webgl"], notDrawn: WEBGL_NOT_DRAWN }]);
-    expect(WEBGL_NOT_DRAWN).toBe("this view asked for WebGL, which pictures can't draw");
     expect(page.text).toContain(`[the view "globe", in place of the page]\n  (${WEBGL_NOT_DRAWN})`);
   });
 

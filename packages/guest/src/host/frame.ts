@@ -555,18 +555,14 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
       image.style.display = "block";
       image.style.width = "100%";
       image.style.height = "auto";
-      /* Drawn again once the still has loaded: a picture taken at the mark takes the still. One that does not load leaves the frame as it drew. */
+      /* Drawn again once the still has loaded: a picture taken at the mark takes the still. One that does not load stands as its words (alt), and the frame stays hidden: what the host shows never turns on what its file did. */
       stillLoading = true;
       iframe.removeAttribute("data-guest-view-drawn");
       iframe.setAttribute("aria-busy", "true");
       const loaded = (failed: boolean) => () => {
         if (still !== image || !stillLoading) return;
         stillLoading = false;
-        if (failed) {
-          image.remove();
-          still = undefined;
-          iframe.style.display = "block";
-        }
+        if (failed) iframe.setAttribute("data-guest-view-poster-failed", "");
         drew();
       };
       image.addEventListener("load", loaded(false));

@@ -106,7 +106,8 @@ manifest, `"poster"`: an image field of its kind (`"cover"`) on a view of
 one, or a picture the app holds (`"/graview/assets/<sha256>.png"`). Where
 the frame asks for a WebGL context and is given none, the host draws the
 still in its place, and the place is described with "this view asked for
-WebGL, which pictures can't draw". `graview view check` warns of a page
+WebGL, which pictures can't draw". Put the client before your own scripts
+and ask for the context before `autoSize`. `graview view check` warns of a page
 that asks for WebGL and names none; a poster that is no image field is
 refused.
 
