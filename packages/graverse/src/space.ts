@@ -710,10 +710,29 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
       kinds,
       ends: [...new Set(named.flatMap((one) => [one.lane.line.a, one.lane.line.b]))],
       lines: named.flatMap(({ lane, asked }) => {
-        const middle = lane.points[Math.floor(lane.points.length / 2)];
-        if (!middle) return [];
-        const seen = project(cam, v, { x: middle.x, y: middle.y, z: middle.z });
-        return seen.depth > 0 ? [{ key: lane.line.key, text: lane.line.reasons[0]!.short, space: apps.get(lane.line.a)?.placed.space ?? "", x: seen.x, y: seen.y - 12, asked }] : [];
+        /*
+         * Said where the line can be seen: its reason at the middle of what
+         * shows of it, and an end that is off the screen named where the
+         * line leaves it, so what it joins is never a guess.
+         */
+        const inset = v.inset ?? { top: 0, right: 0, bottom: 0, left: 0 };
+        const inView = (p: { x: number; y: number; depth: number }) => p.depth > 0 && p.x >= inset.left + 12 && p.x <= v.width - inset.right - 12 && p.y >= inset.top + 12 && p.y <= v.height - inset.bottom - 12;
+        const seen = lane.points.map((point) => project(cam, v, { x: point.x, y: point.y, z: point.z }));
+        const shown = seen.flatMap((point, i) => (inView(point) ? [i] : []));
+        if (shown.length === 0) return [];
+        const middle = seen[shown[Math.floor(shown.length / 2)]!]!;
+        const space = apps.get(lane.line.a)?.placed.space ?? "";
+        const out: { key: string; line: string; text: string; space: string; x: number; y: number; asked: boolean }[] = [{ key: lane.line.key, line: lane.line.key, text: lane.line.reasons[0]!.short, space, x: middle.x, y: middle.y - 12, asked: true }];
+        for (const [end, at] of [
+          [lane.line.a, shown[0]!],
+          [lane.line.b, shown.at(-1)!],
+        ] as const) {
+          const drawn = apps.get(end);
+          if (!drawn || inView(project(cam, v, drawn.placed.at))) continue;
+          const edge = seen[at]!;
+          out.push({ key: `${lane.line.key}#${end}`, line: lane.line.key, text: `to ${state.names?.get(end) ?? drawn.placed.name}`, space, x: edge.x, y: edge.y + 12, asked: true });
+        }
+        return out.map((one) => ({ ...one, asked: asked || one.asked }));
       }),
       measure,
     });

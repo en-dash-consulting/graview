@@ -37,7 +37,7 @@ export interface LabelState {
   /** The apps at the ends of the lines pointed at, chosen or lit: each named. */
   readonly ends?: readonly AppAddress[];
   /** Why each line showing is drawn, at its middle: those `asked` (pointed at, chosen, lit) always, the rest where there is room. */
-  readonly lines?: readonly { readonly key: string; readonly text: string; readonly space: string; readonly x: number; readonly y: number; readonly asked: boolean }[];
+  readonly lines?: readonly { readonly key: string; readonly line?: string; readonly text: string; readonly space: string; readonly x: number; readonly y: number; readonly asked: boolean }[];
   /** How wide a label is drawn, in pixels, where the drawing can measure it; estimated from its letters otherwise. */
   readonly measure?: (label: Label) => number | undefined;
 }
@@ -146,7 +146,7 @@ export function labelsFor(layout: UniverseLayout, camera: CameraState, view: Vie
   }
   roomy.sort((p, q) => q.rank.localeCompare(p.rank) || p.label.key.localeCompare(q.label.key));
   // Why a line is drawn, at its middle: asked after the names asked for, and before any name shown only for room.
-  const why = (state.lines ?? []).map((one): Label => ({ key: `line:${one.key}`, kind: "line", text: one.text, space: one.space, line: one.key, x: one.x, y: one.y }));
+  const why = (state.lines ?? []).map((one): Label => ({ key: `line:${one.key}`, kind: "line", text: one.text, space: one.space, line: one.line ?? one.key, x: one.x, y: one.y }));
   const askedWhy = searching ? [] : why.filter((_, i) => state.lines![i]!.asked);
   const roomyWhy = searching ? [] : why.filter((_, i) => !state.lines![i]!.asked);
   const apps = apart(
