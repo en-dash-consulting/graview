@@ -39,8 +39,19 @@ export interface GraverseClient {
   graverse<T>(tool: string, args: Readonly<Record<string, unknown>>): Promise<(T & { readonly said: string }) | Refused>;
 }
 
-const refusedOf = (status: number, body: unknown): Refused =>
-  typeof body === "object" && body !== null && typeof (body as { refused?: unknown }).refused === "string" ? (body as Refused) : { refused: `The hub answered ${status}.` };
+/**
+ * A refusal that may pass: the hub not reached, or failing (5xx). The page
+ * keeps what it drew through one, and forgets what it kept only for a
+ * refusal of the seat itself. A host's own client that says nothing of it
+ * is taken at its word: every refusal is the seat's.
+ */
+export type Passing = Refused & { readonly passing?: true };
+export const isPassing = (answer: unknown): boolean => typeof answer === "object" && answer !== null && (answer as Passing).passing === true;
+
+const refusedOf = (status: number, body: unknown): Passing => {
+  const said = typeof body === "object" && body !== null && typeof (body as { refused?: unknown }).refused === "string" ? (body as Refused) : { refused: `The hub answered ${status}.` };
+  return status >= 500 ? { ...said, passing: true } : said;
+};
 
 async function post<T>(fetcher: typeof fetch, url: string, body: unknown, unreached: string, signal?: AbortSignal): Promise<T | Refused> {
   try {
@@ -50,7 +61,7 @@ async function post<T>(fetcher: typeof fetch, url: string, body: unknown, unreac
     return parsed as T;
   } catch (error) {
     if (signal?.aborted) throw error;
-    return { refused: unreached };
+    return { refused: unreached, passing: true } as Passing;
   }
 }
 

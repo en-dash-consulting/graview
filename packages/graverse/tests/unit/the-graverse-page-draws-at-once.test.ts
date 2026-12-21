@@ -24,7 +24,7 @@ const facts = (i: number) => ({ seen: ["note"], counts: { note: 10 * i }, change
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 /** A host that answers describe in pages of `PAGE` apps' facts, each `apart` ms after it was asked; `gate` holds every answer after the first until it is opened. */
-function host(apps: readonly DescribedApp[], { apart = 30, refuseLater = false }: { apart?: number; refuseLater?: boolean } = {}) {
+function host(apps: readonly DescribedApp[], { apart = 30, refuseLater = false, failLater = false }: { apart?: number; refuseLater?: boolean; failLater?: boolean } = {}) {
   let open!: () => void;
   const gate = new Promise<void>((done) => (open = done));
   const asked: string[] = [];
@@ -38,9 +38,12 @@ function host(apps: readonly DescribedApp[], { apart = 30, refuseLater = false }
   const client: GraverseClient = {
     async describe(options = {}) {
       asked.push(`describe${options.after ? ` ${options.after}` : ""}`);
-      if (refuse || (refuseLater && options.after)) return { refused: "You are signed out." };
+      if (refuse) return { refused: "You are signed out." };
       await wait(apart);
       if (options.after) await gate;
+      if (refuseLater && options.after) return { refused: "You are signed out." };
+      // As the hub's own client says a hub restarting: a refusal that may pass.
+      if (failLater && options.after) return { refused: "The hub answered 503.", passing: true } as Refused;
       return describeOf(options.after ? Number(options.after.slice(5)) : 0);
     },
     async cloud() {
@@ -209,11 +212,78 @@ describe("the universe kept in this browser", () => {
     mounted!.destroy();
     document.body.innerHTML = "";
     const next = host(apps, { refuseLater: true });
+    next.open();
     const two = mount(next.client, { remember: "hub" });
     await until(() => two.shell().dataset["graverse"] === "refused");
     await wait(30);
     expect(two.rows()).toEqual([]);
     expect(window.localStorage.getItem(`${REMEMBERED_KEY}:hub`)).toBeNull();
+  });
+
+  it("stays drawn and kept through a hub that fails a later page, as one restarting does", async () => {
+    const apps = Array.from({ length: 8 }, (_, i) => app(i + 1));
+    const first = host(apps);
+    first.open();
+    const one = mount(first.client, { remember: "hub" });
+    await until(() => one.shell().dataset["described"] === "whole");
+    mounted!.destroy();
+    document.body.innerHTML = "";
+    const next = host(apps, { failLater: true });
+    next.open();
+    const two = mount(next.client, { remember: "hub" });
+    await until(() => next.asked.length >= 2);
+    await wait(80);
+    expect(two.shell().dataset["graverse"]).toBe("ready");
+    expect(two.rows()).toHaveLength(8);
+    expect(window.localStorage.getItem(`${REMEMBERED_KEY}:hub`)).toContain("App 08");
+  });
+
+  it("carries a kept app's facts only of kinds the seat still sees, its age from those alone", async () => {
+    const shaped = (i: number, kinds: string[]): DescribedApp => ({ ...app(i), shape: { description: "", kinds: kinds.map((kind) => ({ kind, noun: kind, plural: `${kind}s`, dates: [], fields: [], relations: [], supplied: false })), acts: [], reachesOut: [], places: [], rooms: false, workflows: [] } as unknown as DescribedApp["shape"] });
+    window.localStorage.setItem(
+      `${REMEMBERED_KEY}:hub`,
+      JSON.stringify({
+        v: 1,
+        at: TODAY,
+        description: {
+          apps: [{ ...shaped(1, ["note", "secret"]), facts: { seen: ["note", "secret"], counts: { note: 3, secret: 9 }, changed: hoursAgo(0.1), changedByKind: { note: hoursAgo(30), secret: hoursAgo(0.1) }, unlinked: 0, store: "live" } }],
+          overlap: [],
+          starts: [],
+        },
+      }),
+    );
+    // The host now shows the seat notes alone, and has not counted them yet.
+    const { client } = host([]);
+    const uncounted: GraverseClient = { ...client, describe: async () => ({ apps: [shaped(1, ["note"])], spaces: [], overlap: [], starts: [], noFactsYet: [app(1).app.address], slow: [], said: "" }) };
+    const two = mount(uncounted, { remember: "hub" });
+    await mounted!.ready;
+    (two.root.querySelector("[data-key='app:@demos/app-01']") as HTMLElement).click();
+    const detail = two.root.querySelector(".gv-detail")?.textContent ?? "";
+    expect(detail).toContain("notes");
+    expect(detail).not.toContain("secret");
+    // Its age is its notes' alone: thirty hours, not the hidden kind's six minutes.
+    expect(detail).not.toMatch(/minutes? ago|just now/);
+  });
+
+  it("shows nothing it had chosen once the host refuses the seat, and says no more is being counted", async () => {
+    const apps = Array.from({ length: 8 }, (_, i) => app(i + 1));
+    const first = host(apps, { refuseLater: true });
+    const one = mount(first.client, { remember: "hub" });
+    await mounted!.ready;
+    (one.root.querySelector("[data-key='app:@demos/app-01']") as HTMLElement).click();
+    expect(one.root.querySelector(".gv-detail:not([hidden]) h2")?.textContent).toBe("App 01");
+    first.open();
+    await until(() => one.shell().dataset["graverse"] === "refused");
+    expect(one.root.querySelector(".gv-detail:not([hidden]) h2")).toBeNull();
+    expect(one.root.querySelector(".gv-crumbs")?.textContent ?? "").not.toContain("App 01");
+  });
+
+  it("is not left counting when a host's describe throws", async () => {
+    const { client } = host([app(1)]);
+    const throwing: GraverseClient = { ...client, describe: async () => Promise.reject(new Error("down")) };
+    const page = mount(throwing, { manage: false });
+    await mounted!.ready.catch(() => {});
+    expect(page.root.querySelector("[data-testid=count-the-rest]")?.textContent ?? "").not.toBe("Counting…");
   });
 
   it("keeps no record of any app, only the apps, their counts and what they share", async () => {

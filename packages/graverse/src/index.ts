@@ -1,6 +1,6 @@
 import type { AppAddress, AppCloud, DescribedApp, EverywhereAnswer, EverywhereGroup, Refused, UniverseDescription, UniverseHit } from "@graview/hub/runtime";
 import { personIndicator } from "@graview/core";
-import { hubClient, type GraverseClient } from "./client.js";
+import { hubClient, isPassing, type GraverseClient } from "./client.js";
 import type { Manage } from "./manage.js";
 import type { ChosenHit, KeptPanel } from "./kept.js";
 import { samePlaces, universeLayout, type UniverseLayout } from "./layout.js";
@@ -582,9 +582,21 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
         if (one.facts || one.refused) return one;
         const kept = had.get(one.app.address)?.facts;
         if (!kept) return one;
-        // Counts kept from before only for kinds the seat still sees there: a kind hidden since is said nothing of.
+        // Facts kept from before only of kinds the seat still sees there: a kind hidden since is said nothing of, nor lights the app.
         const seen = new Set((one.shape?.kinds ?? []).map((kind) => kind.kind));
-        return { ...one, facts: { ...kept, counts: Object.fromEntries(Object.entries(kept.counts).filter(([kind]) => seen.has(kind))) } };
+        const changedByKind = Object.fromEntries(Object.entries(kept.changedByKind).filter(([kind]) => seen.has(kind)));
+        const changed = Object.values(changedByKind).filter((at): at is string => typeof at === "string").sort().at(-1);
+        const { changed: _was, ...rest } = kept;
+        return {
+          ...one,
+          facts: {
+            ...rest,
+            seen: kept.seen.filter((kind) => seen.has(kind)),
+            counts: Object.fromEntries(Object.entries(kept.counts).filter(([kind]) => seen.has(kind))),
+            changedByKind,
+            ...(changed ? { changed } : {}),
+          },
+        };
       }),
       overlap: unionBy(answer.overlap, (before?.overlap ?? []).filter(still), overlapKey),
       starts: unionBy(answer.starts, (before?.starts ?? []).filter(still), startKey),
@@ -623,6 +635,8 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
       const page: UniverseDescription | Refused = await client.describe({ after: next });
       if (destroyed || mine !== describing || !description) return;
       if ("refused" in page) {
+        // The hub not reached or failing: what is drawn stays, and the rest is asked another time.
+        if (isPassing(page)) break;
         refuse(page.refused);
         return;
       }
@@ -667,8 +681,16 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     if (remember) forgetUniverse(remember);
     description = null;
     layout = null;
+    chosen = {};
+    search = null;
+    clouds.clear();
+    lately = [];
+    lit = null;
+    litFrom = null;
     space?.destroy();
     space = null;
+    stage.setAttribute("aria-hidden", "true");
+    delete shell.dataset["space"];
     render();
   }
 
@@ -678,9 +700,21 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     whole = false;
     // Held from the first ask: Count the rest waits for this describe's own follow.
     following = true;
-    const answer = await client.describe();
+    let answer: UniverseDescription | Refused;
+    try {
+      answer = await client.describe();
+    } catch (error) {
+      if (mine === describing) following = false;
+      throw error;
+    }
     if (destroyed || mine !== describing) return;
     if ("refused" in answer) {
+      // The hub not reached or failing, with a universe drawn from what was kept: it stays drawn, kept, and said to be partly described.
+      if (isPassing(answer) && description) {
+        following = false;
+        render();
+        return;
+      }
       refuse(answer.refused);
       return;
     }
@@ -721,6 +755,8 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     lately = lately.filter((one) => appOf(one.app.app.address));
     render();
     space?.changed();
+    // Drawn again after a refusal, the drawing comes back too.
+    if (!space && description) await mountDrawing();
   }
 
   function find(query: string, cursor?: string): void {

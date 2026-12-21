@@ -145,7 +145,8 @@ describe("the Graverse page mounted with no hosted options is the local hub's", 
     const unreached = hubClient("", async () => {
       throw new TypeError("down");
     });
-    expect(await unreached.describe()).toEqual({ refused: HUB_UNREACHED });
+    // Said as one that may pass: the page keeps what it drew through it.
+    expect(await unreached.describe()).toEqual({ refused: HUB_UNREACHED, passing: true });
     expect(HUB_UNREACHED).toContain("graview hub status");
   });
 });
@@ -302,7 +303,7 @@ describe("a hosted account's Graverse page", () => {
     } finally {
       globalThis.fetch = realFetch;
     }
-    expect(await hubClient("", async () => Promise.reject(new TypeError("down")), { unreachable: words.unreachable }).describe()).toEqual({ refused: words.unreachable });
+    expect(await hubClient("", async () => Promise.reject(new TypeError("down")), { unreachable: words.unreachable }).describe()).toEqual({ refused: words.unreachable, passing: true });
   });
 
   it("puts the host's controls in their slot after the find box, kept across every drawing of the index", async () => {

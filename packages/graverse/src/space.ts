@@ -1003,7 +1003,10 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
     const recordKey = drawn?.cloud && state.chosen.record ? `${drawn.placed.address}#${state.chosen.record.id}` : "";
     if (recordKey !== markedFor) {
       markedFor = recordKey;
-      for (const child of [...marked.children]) marked.remove(child);
+      for (const child of [...marked.children]) {
+        marked.remove(child);
+        disposeObject(child);
+      }
       if (drawn?.cloud && state.chosen.record) {
         const index = drawn.cloud.source.points.findIndex((point) => point.id === state.chosen.record!.id);
         if (index !== -1) {
