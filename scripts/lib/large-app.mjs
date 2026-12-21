@@ -32,6 +32,8 @@ export const SEED = 0x6a7e;
 
 /** The day every op is stamped from, and the year the dates fall in. */
 const EPOCH_MS = Date.UTC(2026, 0, 1);
+/** Fifteen seconds between ops: a million ops end in June 2026, before the suite's clock (2026-12-01), and every one is older than a checkpoint's 90 days. */
+const STEP_MS = 15_000;
 
 const REGIONS = ["north", "south", "east", "west"];
 const PROJECT_STATES = ["planned", "active", "done"];
@@ -238,8 +240,8 @@ const AUTHORS = 8;
 /**
  * THE LOG THAT MAKES THE APP, op by op: one op a record, in kind order, then
  * edits — a task's status set, a task renamed, a comment added, a project
- * published or not — until `ops` ops are written. Each op is stamped a
- * minute after the one before, from 2026-01-01, by a member or the admin.
+ * published or not — until `ops` ops are written. Each op is stamped
+ * fifteen seconds after the one before, from 2026-01-01, by a member or the admin.
  * Deterministic from `seed`.
  */
 export function* largeAppOps({ records, ops = records, seed = SEED } = {}) {
@@ -248,7 +250,7 @@ export function* largeAppOps({ records, ops = records, seed = SEED } = {}) {
   const memberAuthor = (n) => ({ kind: "human", id: idOf("m", n), name: memberName(n) });
   const admin = { kind: "human", id: "seat-admin", name: "Admin seat" };
   let seq = 0;
-  const stamp = () => new Date(EPOCH_MS + seq * 60_000).toISOString();
+  const stamp = () => new Date(EPOCH_MS + seq * STEP_MS).toISOString();
   const op = (author, intent, primitives, writes, reads = []) => {
     const made = { id: `op${seq + 1}`, seq, batch: `batch:large:${seq + 1}`, author, intent, mutation: null, primitives, reads, writes, at: stamp() };
     seq += 1;
@@ -411,6 +413,6 @@ export function largeAppKept({ records, ops = records + 1_000, tail = 1_000, see
       else if (primitive.op === "patch-node") nodes.set(primitive.id, { ...nodes.get(primitive.id), ...primitive.after });
     }
   }
-  const checkpoint = { seq: horizon, base, horizon: true, at: new Date(EPOCH_MS + horizon * 60_000).toISOString(), creators };
+  const checkpoint = { seq: horizon, base, horizon: true, at: new Date(EPOCH_MS + horizon * STEP_MS).toISOString(), creators };
   return { checkpoint, tail: tailOps, head: { nodes: [...nodes.values()], edges }, horizon };
 }
