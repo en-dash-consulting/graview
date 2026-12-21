@@ -62,7 +62,8 @@ import {
 } from "@graview/core";
 import type { GraphSnapshot } from "./snapshot.js";
 import { pastOf } from "@graview/core/past";
-import { actOnHost, hostIdsWrittenFor, hostLinkJudge, HostBusy, HostUnreached, isHostAct, readHostWindow, type HostBinding } from "@graview/core/host";
+import { DEFAULT_LIMITS, holdToLimits, LimitError, limitsHeldBy, type AppLimitsTier } from "@graview/core/limits";
+import { actOnHost, hostIdsWrittenFor, hostLinkJudge, HostBusy, HostUnreached, isHostAct, pastTheCut, readHostWindow, touchPastTheCut, type HostBinding, type PastTheCut } from "@graview/core/host";
 // Whether a seat bounded by another's sight was served less than the seat alone (Graview HQ feature:f-seat-bounded-by-another-seat), said beside what it is served.
 import { heldServedTo, leftOut, sightKeyOf, type ServedHeld } from "@graview/core/seat";
 // What a seat is served keeps the fields its sight keeps (Roadmap f-field-sight): the protocol judges them.
@@ -364,10 +365,21 @@ export interface LiveProtocolOptions<S extends AnySchema> {
    * is shortened.
    */
   readonly openDeferAbove?: number;
+  /**
+   * THE HOST'S TIER (Graview HQ feature:f-limits-as-data): any part of
+   * `AppLimits` (`@graview/core/limits`), over `DEFAULT_LIMITS`, which the
+   * store is held to from here on (`holdToLimits`). A change over
+   * them — one op over `perOp`, or a write that would take the app past
+   * `records` or `graphBytes` — is refused whole, `limit` (413 over HTTP),
+   * in a sentence that names the limit, before `admit` is asked; and
+   * `copyReach` and `fieldsPage` are read from it. Absent, the store keeps
+   * whatever limits it was opened with.
+   */
+  readonly limits?: AppLimitsTier;
 }
 
-/** The most records one `GET /graview/fields` may ask for. */
-export const FIELDS_MOST = 200;
+/** The most records one `GET /graview/fields` may ask for, by default: a host's tier says its own (`AppLimits.fieldsPage`). */
+export const FIELDS_MOST = DEFAULT_LIMITS.fieldsPage;
 
 /** What a seat is served, said never to be kept by a cache between it and the server: it is that seat's, as it stands now. */
 const NOT_KEPT: Readonly<Record<string, string>> = { "cache-control": "no-store" };
@@ -567,8 +579,8 @@ export interface KeptCopy {
  */
 export type CopyDropped = "horizon" | "doc" | "sight" | "published";
 
-/** The most ops since a copy's cursor it is weighed across: past it, the whole state is sent without weighing (Graview HQ feature:f-page-keeps-its-copy). */
-export const COPY_REACH = 300;
+/** The most ops since a copy's cursor it is weighed across, by default: past it, the whole state is sent without weighing (Graview HQ feature:f-page-keeps-its-copy). A host's tier says its own (`AppLimits.copyReach`). */
+export const COPY_REACH = DEFAULT_LIMITS.copyReach;
 
 /** The kept copy a request names (`?since=<cursor>&doc=<version>&sight=<key>&held=<digest>&back=<held back>&last=<op id>`), or undefined when it names none or names it badly. */
 export function keptOf(url: URL | string): KeptCopy | undefined {
@@ -1501,6 +1513,8 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
   const { store } = options;
   // What it serves, it judges: a page's store, which leaves links to the host's records to its server, serves nobody (Graview HQ feature:f-host-links-after-0-3-5).
   refuseHostLinksJudgedElsewhere(store, "A store served to others");
+  // The host's tier, which every change the store keeps is held to from here on (Graview HQ feature:f-limits-as-data).
+  if (options.limits) holdToLimits(store, options.limits);
   const wire = wireOf(store, options.withheldKey);
   /** The store, as what a reader before op format 3 is sent is read from: each splice whole (`opsFor`). */
   const served = store as unknown as Store<AnySchema>;
@@ -1867,7 +1881,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
   const copyHolds = (seat: Principal, since: number, held: string | undefined, back: HeldBack | undefined): boolean => {
     if (held === undefined) return false;
     if (wire.sighted(seat) && readsSightClock(store.policy)) return false;
-    if (store.log.length - 1 - since > COPY_REACH) return false;
+    if (store.log.length - 1 - since > limitsHeldBy(store).copyReach) return false;
     // The log as it stands: its length and the op it ends with, so a log restored to the same length is weighed again.
     const standing = `${store.log.length}\u0000${store.log.length > store.log.horizon ? (store.log.opsFrom(store.log.length - 1)[0]?.id ?? "") : ""}`;
     if (copiesWeighed.at !== standing) {
@@ -2000,6 +2014,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
       if (error instanceof HostBusy) return { limited: { retryAfter: error.retryAfterMs, sentence: error.sentence } };
       // Whether the host did it is not known: kept and sent again under the same batch, never refused for a second press.
       if (error instanceof HostUnreached) return { limited: { unavailable: error.sentence } };
+      if (error instanceof LimitError) return { limited: { refuse: error.message } };
       const worded = options.refusal?.(error, change.calls, { seat, via });
       return { refusal: worded ?? wireRefusalOf(served, error) };
     }
@@ -2023,10 +2038,27 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
    * one and puts back what a press had just changed.
    */
   const hostReading = new WeakMap<object, Promise<void>>();
+  /*
+   * WHAT EACH SOCKET LAST READ PAST ITS SEAT'S CUT (Graview HQ
+   * feature:f-host-window-rereads-bounded): a read of the window asks the
+   * host again for at most `pastCut` (the tier's, `HOST_PAST_CUT_MOST` by default) of the records its served
+   * records link past the cut, and judges the rest again from this, as the
+   * seat. Kept while the socket is, for its one seat, and begun again by a
+   * hello.
+   */
+  const hostPast = new WeakMap<object, PastTheCut>();
+  const keptPastTheCut = (peer: LivePeer): PastTheCut => {
+    let kept = hostPast.get(peer);
+    if (!kept) hostPast.set(peer, (kept = pastTheCut()));
+    return kept;
+  };
   const sendHost = (peer: LivePeer, seat: Principal, asked: { readonly kind?: string; readonly ids?: readonly string[]; readonly linked?: boolean } = {}, afresh = false): Promise<void> => {
     const next = (hostReading.get(peer) ?? Promise.resolve())
       .then(() => {
-        if (afresh) hostSent.delete(peer);
+        if (afresh) {
+          hostSent.delete(peer);
+          hostPast.delete(peer);
+        }
         return sendHostNow(peer, seat, asked);
       })
       .catch(() => undefined);
@@ -2043,7 +2075,9 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
      * linked on a record the seat is served (`readLinkedPastTheCut`).
      */
     const linked = asked.ids === undefined || asked.linked === true;
-    const parts = await readHostWindow(binding, served, seat, { ...(asked.kind !== undefined ? { kind: asked.kind } : {}), ...(asked.ids !== undefined ? { ids: asked.ids } : {}), ...(linked ? { linked: true } : {}) }).catch(() => [] as HostWindowPart[]);
+    // The host said a whole kind changed (`hostChanged`, an act's answer): what was kept of it past the cut is asked again first, not served as it was (Graview HQ feature:f-host-window-rereads-bounded).
+    if (asked.kind !== undefined && asked.ids === undefined) touchPastTheCut(keptPastTheCut(peer), seat, asked.kind);
+    const parts = await readHostWindow(binding, served, seat, { ...(asked.kind !== undefined ? { kind: asked.kind } : {}), ...(asked.ids !== undefined ? { ids: asked.ids } : {}), ...(linked ? { linked: true } : {}), kept: keptPastTheCut(peer) }).catch(() => [] as HostWindowPart[]);
     // What was sent is the seat's: a socket whose seat changed is sent its window whole again.
     const seatKey = JSON.stringify(seat);
     let sent = hostSent.get(peer);
@@ -2103,9 +2137,19 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
     if (cutKinds.length === 0) return;
     const written = hostIdsWrittenFor(served, seat, ops);
     for (const [kind, had] of cutKinds) {
-      const ids = [...(written.get(kind) ?? [])].filter((id) => !had.versions.has(id) && !had.outside.has(id));
+      const all = [...(written.get(kind) ?? [])];
+      // Linked again by a changed record: asked again at the next read of the window, whatever its age (Graview HQ feature:f-host-window-rereads-bounded).
+      touchPastTheCut(keptPastTheCut(peer), seat, kind, all.filter((id) => had.outside.has(id)));
+      // Within the bound: what is left is read at the next read of the window, never read first.
+      const ids = all.filter((id) => !had.versions.has(id) && !had.outside.has(id)).slice(0, limitsHeldBy(store).pastCut);
       if (ids.length > 0) void sendHost(peer, seat, { kind, ids, linked: true });
     }
+  };
+  /** The ops of the log after `from` through `to` that are not among `ops`: what a catch-up sent beyond the change at hand, none from behind the horizon. */
+  const newlySent = (from: number | undefined, to: number | undefined, ops: readonly Operation[]): readonly Operation[] => {
+    if (from === undefined || to === undefined || to <= from || from + 1 < store.log.horizon) return [];
+    const already = new Set(ops.map((op) => op.seq));
+    return store.log.opsFrom(from + 1).filter((op) => op.seq <= to && !already.has(op.seq));
   };
   /** Whether a socket's seat is the one a host's change names: the same kind of author with the same id. */
   const sameSeat = (one: Principal, other: Principal): boolean => one.kind === other.kind && one.id === other.id;
@@ -2147,6 +2191,8 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
     } catch (error) {
       taking = undefined;
       if (error instanceof NotAdmitted) return { limited: error.answer };
+      // Over the app's own limits: refused `limit` as a host's cap is, in the sentence that names the limit.
+      if (error instanceof LimitError) return { limited: { refuse: error.message } };
       const worded = options.refusal?.(error, change.calls, { seat, via });
       return { refusal: worded ?? wireRefusalOf(store as unknown as Store<AnySchema>, error) };
     }
@@ -2515,9 +2561,17 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
         const seat = principalOf(peer, sight);
         if (!seat) lost(peer);
         else {
+          const from = peer.cursor;
           catchUp(peer, ops, seat, sight);
           settle(peer, seat, ops, sight);
-          readLinkedPastTheCut(peer, seat, ops);
+          /*
+           * A reader of an app that publishes is sent at a publish the ops
+           * it was not served before: the links they made are read now, not
+           * at the next read of the window (Graview HQ
+           * feature:f-host-window-rereads-bounded). Which of them it is
+           * served is judged by `hostIdsWrittenFor`, as the seat.
+           */
+          readLinkedPastTheCut(peer, seat, [...ops, ...newlySent(from, peer.cursor, ops)]);
         }
       }
     },
@@ -2642,7 +2696,8 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
       }, { ...NOT_KEPT });
     },
     fields(ids, asked) {
-      if (!Array.isArray(ids) || ids.length > FIELDS_MOST) return reply(400, { error: `Ask for at most ${FIELDS_MOST} records at once.`, refused: true, reason: "invalid", ...answering(asked) });
+      const fieldsPage = limitsHeldBy(store).fieldsPage;
+      if (!Array.isArray(ids) || ids.length > fieldsPage) return reply(400, { error: `Ask for at most ${fieldsPage} records at once.`, refused: true, reason: "invalid", ...answering(asked) });
       // The seat's own view, exactly as `state` serves it: a record it may not see is not in it, a field it may not see is not on the record.
       const seen = wire.seenFor(asked.seat);
       const above = options.openDeferAbove !== undefined && options.openDeferAbove > 0 ? options.openDeferAbove : DEFERRED_PREVIEW_CHARS;

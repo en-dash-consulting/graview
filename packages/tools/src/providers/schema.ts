@@ -558,14 +558,14 @@ function otherOptionalArgs(input: unknown, subjectArg: string): string[] {
     .map(([name]) => name);
 }
 
-/** Whether the mutation, called with exactly these arguments, would go through. */
+/** Whether the mutation, called with exactly these arguments, would go through: no rule judged, which only says what it would break (HQ feature:f-hq-feels-laggy). */
 function rehearses(
   store: Pick<Store<AnySchema>, "preview">,
   name: string,
   args: Record<string, unknown>,
 ): boolean {
   try {
-    store.preview({ name, args });
+    store.preview({ name, args }, undefined, { judged: false });
     return true;
   } catch {
     return false;

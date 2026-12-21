@@ -1,5 +1,5 @@
 import type { AnySchema } from "@graview/core";
-import { computedNames, computedValues } from "@graview/core/blocks";
+import { computedNames, computedReach, computedValues } from "@graview/core/blocks";
 import type { ComputedOn } from "./manifest.js";
 
 /**
@@ -15,7 +15,7 @@ import type { ComputedOn } from "./manifest.js";
  */
 export function computedOn(schema: AnySchema, clock: { readonly timeZone?: string | undefined; readonly today?: () => string | undefined } = {}): ComputedOn {
   const names = new Map<string, number>();
-  return (graph, node, linked) => {
+  const on = (graph: unknown, node: unknown, linked?: Parameters<ComputedOn>[2]) => {
     const kind = (node as { readonly kind: string }).kind;
     let count = names.get(kind);
     if (count === undefined) names.set(kind, (count = computedNames(schema, kind).length));
@@ -25,4 +25,6 @@ export function computedOn(schema: AnySchema, clock: { readonly timeZone?: strin
     // A link to another app is walked through the viewer's reader, handed with the push; never one registered for another seat's graph.
     return computedValues(schema, graph as never, node as never, { timeZone: clock.timeZone, ...(today ? { today } : {}), ...(linked ? { linked } : {}) }).values;
   };
+  // What they can read, so a host pushes a view again only for a change that reaches it (HQ feature:f-hq-feels-laggy).
+  return Object.assign(on, { reach: (kinds: Iterable<string>) => computedReach(schema, kinds) });
 }

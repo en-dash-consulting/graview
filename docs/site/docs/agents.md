@@ -25,6 +25,8 @@ The package: [`@graview/tools`](https://graview.dev/docs/packages/tools.html).
 ```text
 graview describe <entry> [--as <role>] [--views <module>] [--place <slug|id>]
 
+    --seed <snapshot.json> also says what that seed holds against the
+    app's limits: records, bytes, the log, one change.
     --place <slug|id> [--seed <snapshot.json>] [--width <px>] [--id <who>] says what one
     place shows that seat instead: headings, figures, lists and problems.
 

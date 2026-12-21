@@ -1,7 +1,7 @@
 import { facesNotLentToFrames, frameFaceFix, frameFaceNotLentSentence } from "../../css/frame-faces.js";
 import { documentOf } from "../../document/to-document.js";
 import { viewsHeld } from "../../document/sight-notices.js";
-import { viewBraces, viewKeys } from "../../document/views.js";
+import { viewBraces, viewKeys } from "../../document/view-check.js";
 import { validateViewSpecs } from "../../document/view-specs.js";
 import type { AnySchema } from "../../schema/schema.js";
 import type { HostView } from "../../views/types.js";

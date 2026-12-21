@@ -521,7 +521,7 @@ export function FindBox<S extends AnySchema>({ compact = false }: { readonly com
         {...(expanded && current ? { "aria-activedescendant": current.id } : {})}
         data-testid="find-box"
         placeholder="Find…"
-        aria-keyshortcuts="/ Meta+K Control+K"
+        aria-keyshortcuts={asks ? "/" : "/ Meta+K Control+K"}
         value={q}
         onChange={(event) => {
           const typed = event.target.value;

@@ -51,6 +51,7 @@ export { lastChangeOf, PageUndo } from "./face-controls.js";
 export type { FaceControl, LastChange, UndoLook } from "./face-controls.js";
 export type { ControlSize } from "./control-size.js";
 export { ONE_FACE_ARRIVING, PagesApp, PagesAppWithoutAi, PagesRoutes } from "./router.js";
+export { siteFaceFor } from "./site-face.js";
 export { PageTrail, placeHere, usePlaceHere } from "./place-here.js";
 export type { PlaceHere, PlaceStep } from "./place-here.js";
 export type { NavigationHow, PagesAppProps, PagesSteering, PageComponent } from "./router.js";

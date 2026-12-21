@@ -7,6 +7,7 @@ import type { GuestPictures } from "./pictures.js";
 import { thumbRefusal } from "./picture-thumb.js";
 import { choicesOf, citesFor, occurrencesFor, plainNode, readAcross, type GuestViewInput } from "./session.js";
 import { linkedHanded, NOT_READ } from "./linked-handed.js";
+import { APP_IMAGE } from "./poster.js";
 import { unseenOf, viewKinds } from "./unseen.js";
 
 /*
@@ -433,6 +434,32 @@ export interface FrameViewManifest {
   readonly files?: readonly string[];
   /** The app's visitor forms it may open and send (`guest.openForm`, `guest.submitForm`), by the names `app.forms` gives them. */
   readonly forms?: readonly string[];
+  /**
+   * THE STILL IT IS DRAWN AS WHERE WEBGL IS NOT (Graview HQ
+   * feature:f-frame-view-poster-for-pictures): an image field of its kind
+   * (`"cover"`), on a view of one, or a picture the app holds
+   * (`"/graview/assets/<sha256>.png"`). A browser that pictures a page has
+   * no WebGL: where the frame asks for it there, this is drawn in its place,
+   * and a host's covers and share cards may draw it too.
+   */
+  readonly poster?: string;
+}
+
+const POSTER_SHAPE = 'The view\'s poster is the still it is drawn as where WebGL is not: an image field of the kind it draws ("cover"), on a view of one record, or a picture the app holds ("/graview/assets/<sha256>.png").';
+
+/** What is wrong with the still a view names (`poster`). */
+function posterProblems(view: FrameViewManifest, app?: FrameViewApp): readonly string[] {
+  const { poster } = view;
+  if (poster === undefined) return [];
+  if (typeof poster !== "string" || poster.trim() === "" || poster.length > 200) return [POSTER_SHAPE];
+  if (APP_IMAGE.test(poster)) return [];
+  if (/[/:.]/.test(poster)) return [`The view's poster "${poster}" is no picture the app holds: name one by its address, "/graview/assets/<sha256>.png", or an image field of the kind it draws.`];
+  if (view.attach === "home" || view.cardinality !== "one") return [`The view's poster names the field "${poster}", and a view of ${view.attach === "home" ? "the home" : "many records"} is drawn over no one record: name a picture the app holds, "/graview/assets/<sha256>.png".`];
+  if (!app || !(app.schema.kinds as readonly string[]).includes(view.attach)) return [];
+  const shape = (app.schema.tryDefinition(view.attach as never)?.fields as { readonly shape?: object } | undefined)?.shape ?? {};
+  if (!Object.hasOwn(shape, poster)) return [`The view's poster names "${poster}", which is no field of ${view.attach}: name its image field, or a picture the app holds.`];
+  const held = fileFieldOf(app, view.attach, poster);
+  return held?.as === "image" ? [] : [`The view's poster names "${poster}", which holds ${held?.as === "video" ? "a video" : held ? "files" : "no picture"}: name an image field of ${view.attach}, or a picture the app holds.`];
 }
 
 /** What is wrong with a view's `height`. */
@@ -508,7 +535,9 @@ export type FrameOptionTakes =
   /** A list of the app's file fields, "kind.field". */
   | { readonly type: "files" }
   /** A list of the app's visitor forms, by name. */
-  | { readonly type: "forms" };
+  | { readonly type: "forms" }
+  /** An image field of the kind it draws, on a view of one, or a picture the app holds by its address (`/graview/assets/<sha256>.png`). */
+  | { readonly type: "poster" };
 
 /** One option of a frame view's manifest (`FRAME_VIEW_OPTIONS`). */
 export interface FrameViewOption {
@@ -671,6 +700,13 @@ export const FRAME_VIEW_OPTIONS: readonly FrameViewOption[] = [
     says: "The app's visitor forms it may open, and send when somebody presses.",
     takes: { type: "forms" },
     wrong: ({ forms }, app) => formsProblems(forms, app?.forms),
+  },
+  {
+    name: "poster",
+    title: "Still",
+    says: "The picture it is drawn as where its 3D cannot be: in a picture of the page, a cover or a share card.",
+    takes: { type: "poster" },
+    wrong: posterProblems,
   },
 ];
 
@@ -877,7 +913,14 @@ export interface WorkerViewPropsInput {
 }
 
 /** A record's computed values over the viewer's graph, by name — a link to another app walked through the viewer's reader; none for a kind that has none. */
-export type ComputedOn = (graph: unknown, node: unknown, linked?: LinkedReader) => Readonly<Record<string, unknown>>;
+export type ComputedOn = ((graph: unknown, node: unknown, linked?: LinkedReader) => Readonly<Record<string, unknown>>) & {
+  /**
+   * The kinds and relations the computed values of `kinds` may read, through
+   * every kind they reach (`computedReach`); `undefined` where that cannot be
+   * told. Absent, a host takes it that any change may move them.
+   */
+  readonly reach?: (kinds: Iterable<string>) => { readonly kinds: ReadonlySet<string>; readonly edges: ReadonlySet<string> } | undefined;
+};
 
 /** Whether any kind a view is handed records of has computed values: its own kind's, or one it reads. */
 export function readsComputed<S extends AnySchema>(store: Store<S>, manifest: WorkerViewManifest): boolean {

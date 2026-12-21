@@ -4,12 +4,11 @@ import type { AppAddress, AppCloud, DescribedApp, Refused, UniverseDescription }
 import { LATELY_RECORDS, LATELY_WAIT_MS, mountGraverse, type Graverse, type GraverseClient } from "../../src/index.js";
 
 /*
- * THE GRAVERSE PAGE SETTLES IN ONCE, AND OPENS ON WHAT IS ALIVE (Graview HQ
- * feature:f-graverse-page-arrives-alive). A host that answers describe in
- * four pages, apart, still has the index drawn one time, on the whole; the
- * first view names the records changed most lately, with their app and
- * when; and an app slow to give its records neither holds the page nor
- * moves it when they come.
+ * THE GRAVERSE PAGE OPENS ON WHAT IS ALIVE (Graview HQ
+ * feature:f-graverse-page-arrives-alive): the first view names the records
+ * changed most lately, with their app and when; and an app slow to give
+ * its records neither holds the page nor moves it when they come. How the
+ * page draws at once and fills in is the-graverse-page-draws-at-once.
  */
 
 const TODAY = "2026-12-16T12:00:00.000Z";
@@ -99,37 +98,6 @@ async function open(client: GraverseClient): Promise<{ root: HTMLElement; drawn:
   return { root, drawn };
 }
 
-describe("the Graverse page settles in once", () => {
-  it("draws the index one time when four describe answers arrive apart", async () => {
-    const apps = Array.from({ length: 30 }, (_, i) => app(i + 1));
-    const { client, asked } = host(apps);
-    const { root, drawn } = await open(client);
-    expect(asked.filter((one) => one.startsWith("describe"))).toHaveLength(4);
-    // The apps were drawn once, already whole: every one with its count, in their final order.
-    expect(drawn).toHaveLength(1);
-    expect(root.querySelectorAll(".gv-row.app")).toHaveLength(30);
-    expect([...root.querySelectorAll(".gv-row.app .n")].every((one) => /^\d+$/.test(one.textContent ?? ""))).toBe(true);
-    // Laid out once, and ready only then.
-    expect(root.querySelector<HTMLElement>(".gv")!.dataset["layouts"]).toBe("1");
-    expect(root.querySelector<HTMLElement>(".gv")!.dataset["graverse"]).toBe("ready");
-  });
-
-  it("says it is asking until then, and nothing else", async () => {
-    const apps = Array.from({ length: 30 }, (_, i) => app(i + 1));
-    const { client } = host(apps, { apart: 60 });
-    const root = document.createElement("div");
-    document.body.append(root);
-    mounted = mountGraverse(root, { client, space: false, manage: false, kept: false, today: TODAY });
-    for (let i = 0; i < 4; i++) {
-      await wait(70);
-      if (root.querySelector<HTMLElement>(".gv")!.dataset["graverse"] === "ready") break;
-      expect(root.querySelectorAll(".gv-row")).toHaveLength(0);
-      expect(root.querySelector(".gv-listed")?.textContent).toBe("Asking the hub for every app…");
-    }
-    await mounted.ready;
-  });
-});
-
 describe("the Graverse page's first view", () => {
   it("names the records changed most lately, newest first, each with its app and when, and opens each where it is", async () => {
     const apps = Array.from({ length: 12 }, (_, i) => app(i + 1));
@@ -153,8 +121,13 @@ describe("the Graverse page's first view", () => {
     const { client } = host(apps, { cloudMs: (i) => (i === 1 ? LATELY_WAIT_MS + 600 : 5) });
     const started = Date.now();
     const { root, drawn } = await open(client);
-    expect(Date.now() - started).toBeLessThan(LATELY_WAIT_MS + 1000);
+    // The page is up at once; what changed lately comes into the place held for it.
+    expect(Date.now() - started).toBeLessThan(LATELY_WAIT_MS);
     expect(drawn).toHaveLength(1);
+    for (let waited = 0; root.querySelector("[data-testid=lately]")?.getAttribute("aria-busy") === "true"; waited += 20) {
+      expect(waited).toBeLessThan(LATELY_WAIT_MS + 1000);
+      await wait(20);
+    }
     const before = root.querySelector("[data-testid=lately]")?.textContent;
     expect(before).toContain("Note 0 of app 2");
     expect(before).not.toContain("of app 1");

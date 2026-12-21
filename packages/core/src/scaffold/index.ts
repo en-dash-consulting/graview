@@ -33,6 +33,7 @@ import {
 import { agentsMd, claudeMd } from "./agents.js";
 import { schemaTs, mutationsTs, invariantsTs, brandTs, appTs, domainTest } from "./domain.js";
 import { indexHtml, embedHtml, embedTsx, viewsTsx, pagesTsx, seatTsx, mainTsx } from "./ui.js";
+import { siteMainTsx, siteOfTemplate } from "./site.js";
 import { documentAppTs, documentBrandTs, documentJson, documentSchemaTs, documentTest, rawModuleDts, templateJson, templateKind, templateViewFiles, SHARED_VIEW_SCRIPT } from "./from-template.js";
 import type { GraviewTemplate } from "../document/graview-template.js";
 import type { DevTools } from "./project.js";
@@ -212,6 +213,7 @@ export function scaffoldProject(given: ScaffoldOptions): Scaffold {
     address: options.address,
     workerViews: (template?.views ?? []).filter((view) => options.templateViews?.[view.name] !== undefined).map((view) => view.name),
     sharedViewScript: template?.sharedViewScript === true && options.templateViews?.[SHARED_VIEW_SCRIPT] !== undefined,
+    ...(template ? siteOfTemplate(template) : {}),
   };
 
   /*
@@ -248,7 +250,7 @@ export function scaffoldProject(given: ScaffoldOptions): Scaffold {
     { path: "src/ui/views.tsx", contents: viewsTsx(ids) },
     { path: "src/ui/pages.tsx", contents: pagesTsx(ids) },
     { path: "src/ui/seat.tsx", contents: seatTsx(ids) },
-    { path: "src/main.tsx", contents: mainTsx(ids) },
+    { path: "src/main.tsx", contents: ids.site ? siteMainTsx(ids, ids.site) : mainTsx(ids) },
     { path: "src/embed.tsx", contents: embedTsx(ids) },
     { path: "tests/domain.test.ts", contents: template ? documentTest(ids) : domainTest(ids) },
     { path: ".github/workflows/ci.yml", contents: ciYml(ids) },

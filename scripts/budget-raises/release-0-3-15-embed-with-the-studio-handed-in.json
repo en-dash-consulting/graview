@@ -1,0 +1,6 @@
+{
+  "budget": "embed with the studio handed in",
+  "minified": 8077,
+  "gzipped": 2744,
+  "note": "Raised for 0.3.15: a view's checks kept off the page that draws it, an app's limits read as data a host tiers, a WebGL view naming a still for pictures, and a site started with graview create. Measured at 2_421_483 / 852_034 B against 2_413_406 / 849_262 B, 8077 / 2724 B over, raised 8077 / 2744 for the few bytes a build and gzip move between runs."
+}

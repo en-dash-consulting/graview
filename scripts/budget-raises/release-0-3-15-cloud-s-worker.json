@@ -1,0 +1,5 @@
+{
+  "budget": "Cloud's worker",
+  "bytes": 19614,
+  "note": "Raised for 0.3.15: a view's checks kept off the page that draws it, an app's limits read as data a host tiers, a WebGL view naming a still for pictures, and a site started with graview create. Measured at 3_571_429 B against 3_551_833 B, 19582 over, raised 19614 for the few bytes a build moves between runs."
+}

@@ -1,0 +1,6 @@
+{
+  "budget": "a visitor's form alone",
+  "minified": 1049,
+  "gzipped": 378,
+  "note": "Raised for 0.3.15: a view's checks kept off the page that draws it, an app's limits read as data a host tiers, a WebGL view naming a still for pictures, and a site started with graview create. Measured at 352_851 / 124_746 B against 351_802 / 124_388 B, 1049 / 358 B over, raised 1049 / 378 for the few bytes a build and gzip move between runs."
+}

@@ -18,7 +18,7 @@ import type { HostRecord } from "./types.js";
  * again. On a page: no `node:` builtin and nothing of the checker.
  */
 
-/** The most records of one kind a seat is read at once: past it, a list says it shows the first of them. */
+/** The most records of one kind a seat is read at once, by default: past it, a list says it shows the first of them. `DEFAULT_LIMITS.seatWindow` (`@graview/core/limits`) is read from it, and a host's tier says its own. */
 export const HOST_WINDOW_MOST = 500;
 
 /**
@@ -46,6 +46,8 @@ export interface HostWindowPart {
 /** What a page may say of one kind's window: cut at the most, read before the socket dropped, or not reached. */
 export interface HostWindowState {
   readonly cut?: true;
+  /** Cut: how many of the kind's records the window holds, as wide as the host's tier says (`AppLimits.seatWindow`), records read past the cut aside. */
+  readonly shown?: number;
   readonly stale?: true;
   readonly unreached?: string;
 }
@@ -108,7 +110,8 @@ export function heldHostRecords(kinds: Iterable<string>): HostRecordsHeld {
       if (!records) return;
       if (part.unreached !== undefined) {
         // Not read: what was held stays, and is said to be from before.
-        states.set(part.kind, { ...(states.get(part.kind)?.cut ? { cut: true as const } : {}), stale: true, unreached: part.unreached });
+        const was = states.get(part.kind);
+        states.set(part.kind, { ...(was?.cut ? { cut: true as const, ...(was.shown !== undefined ? { shown: was.shown } : {}) } : {}), stale: true, unreached: part.unreached });
         revision += 1;
         return;
       }
@@ -125,7 +128,10 @@ export function heldHostRecords(kinds: Iterable<string>): HostRecordsHeld {
       }
       for (const record of part.records) if (typeof record?.id === "string") records.set(record.id, hostNodeOf(part.kind, record));
       // Read whole, the window is as fresh as it says; a few records read again leave what is said of the rest as it was.
-      if (part.whole) states.set(part.kind, part.cut ? { cut: true } : {});
+      if (part.whole) {
+        const past = new Set(Array.isArray(part.outside) ? part.outside : []);
+        states.set(part.kind, part.cut ? { cut: true, shown: part.records.filter((record) => !past.has(record?.id)).length } : {});
+      }
       revision += 1;
     },
     staleAll() {

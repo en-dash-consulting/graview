@@ -28,6 +28,7 @@ import * as findable from "../../src/findable.js";
 import * as rooms from "../../src/rooms.js";
 import * as workflows from "../../src/workflows.js";
 import * as learn from "../../src/learn.js";
+import * as limits from "../../src/limits.js";
 import * as told from "../../src/told.js";
 import * as past from "../../src/past.js";
 import * as importing from "../../src/import/index.js";
@@ -71,6 +72,8 @@ const OFF_THE_PAGE = {
   "@graview/core/record-boxes": { from: recordBoxes, names: ["holdRecordBoxes", "judgeRecordBoxes", "judgeRecordIds", "MOST_RECORD_BOXES", "RECORD_BOXES", "RECORD_BOXES_ATTRIBUTE", "RECORD_BOXES_MOVED", "recordBoxAt", "recordBoxesMoved", "recordBoxesOf"] },
   // Graview HQ feature:f-app-declares-its-address (FR-243): an app's claimed address read, written and tidied — the checker's, `graview create`'s and a hub's.
   "@graview/core/app-address": { from: appAddress, names: ["ADDRESS_PART", "ADDRESS_PART_MOST", "addressPart", "DECLARED_ADDRESS", "formatAppAddress", "isDeclaredAddress", "normalizeAppAddress", "parseAppAddress"] },
+  // Graview HQ feature:f-limits-as-data: an app's limits as data, a host's tier over the defaults, the refusal of a change over them and what the app holds against them — loaded by a host that holds a store to them (ship's server does), and on no page: the store carries only the shape, `DEFAULT_LIMITS` and the hooks it fills.
+  "@graview/core/limits": { from: limits, names: ["bytesWords", "DEFAULT_LIMITS", "holdToLimits", "isHeldToLimits", "jsonBytes", "LimitError", "limitsHeldBy", "limitsOf", "limitsUsage", "usageWords"] },
   "@graview/core/head": { from: head, names: ["headHtml", "homeScreenOf", "MANIFEST_PATH", "themeColorsOf"] },
   // Roadmap f-playback: the timeline around the past, fetched with it when somebody opens the past.
   "@graview/core/history": { from: history, names: ["CHANGE_LINE_MAX", "changeLine", "changeWords", "namesById", "sayableAsSaid", "tickDetails", "declarationSentence", "digestWords", "foldDigests", "typedRowWords", "historyInWords", "makerOf", "makerWords", "restoreBatches", "ticksOf", "typedCounts", "typedRun", "typedSpans", "typingSentence", "typingWords", "unpublished"] },
@@ -81,7 +84,7 @@ const OFF_THE_PAGE = {
   // and a host's own (HQ feature:f-universe-host-per-writer-links): the apps a store links and who wrote each link, and a link check awaited;
   // and a far act's door (HQ feature:f-far-act-made-once-everywhere): the batch a change from another app is kept in, and what its key made.
   "@graview/core/linked": { from: linked, names: ["applyChecked", "askLinks", "checksLinks", "FAR_BATCH", "farMade", "findLinkedRecords", "HOST_LINKS_JUDGED_ELSEWHERE", "isFarBatch", "linkWriterOf", "linkedAppsOf", "linkedChange", "linkedRecordsOver", "linkedRelationWords", "linksTheHost", "readLinkedRecord", "recordLinkedChange", "recordsLinking", "refuseHostLinksJudgedElsewhere", "walkLinkedRecord", "watchLinkedApps"] },
-  "@graview/core/blocks": { from: blocks, names: ["compileBlocks", "homeSaysTheLine", "fieldSpecsOf", "isTallBlock", "resolveBlocks", "safeHref", "sayNumber", "whatBlocksSay", "blocksName", "computedNames", "computedValues", "withComputed", "factNames", "factValues", "blockContextFor", "CARD_BUDGET", "PAGE_BUDGET", "fieldSpecOf", "fileFieldsOf", "fileWords", "firstPicture", "sizeWords", "typeWords", "videoClock"] },
+  "@graview/core/blocks": { from: blocks, names: ["compileBlocks", "homeSaysTheLine", "fieldSpecsOf", "isTallBlock", "resolveBlocks", "safeHref", "sayNumber", "whatBlocksSay", "blocksName", "computedNames", "computedValues", "withComputed", "computedReach", "factNames", "factValues", "blockContextFor", "CARD_BUDGET", "PAGE_BUDGET", "fieldSpecOf", "fileFieldsOf", "fileWords", "firstPicture", "sizeWords", "typeWords", "videoClock"] },
   "@graview/core/field-sight": { from: fieldSight, names: ["fieldsKept", "keptFrom", "ownServedTo", "partialKinds", "withoutKeptFields"] },
   "@graview/core/forms": { from: forms, names: ["askedFormFields", "changedArgs", "editStart", "formArgs", "formComplete", "formField", "formFields", "undecidableArguments", "VISITOR_ROLE", "formReceived", "formVisitor", "pickersIn", "visitorForm", "visitorSeesKind", "visitorFormCall", "runVisitorForm", "MOST_FORM_BYTES"] },
   "@graview/core/import": { from: importing, names: ["coerceCell", "ImportMappingError", "importRows", "parseCsv", "previewImport", "proposeMapping", "readBoolean", "readDateTime", "readDay", "readNumber", "readOption"] },
@@ -114,7 +117,7 @@ const OFF_THE_PAGE = {
   // Roadmap f-friction-log: what people looked for and could not do — kept, counted across people, said to a model; a page records through the main entry's `recordFriction` alone.
   // Roadmap f-invite-binds-existing-person: binding a joining account to the person entered for it — the act, who may, and when it stays — a host's, on no page.
   // Graview HQ feature:f-host-backed-kinds: kinds the host keeps — its mark on its own declarations, what the checker says of them, each seat's window read from the host and its acts asked of it — a host's, on no page; what a page holds of them is the main entry's (`holdHostRecords`).
-  "@graview/core/host": { from: host, names: ["actOnHost", "bindKindHost", "compiledAsItsHostsOwn", "declarationHash", "HOST_DEADLINE_MS", "HOST_REREAD_MS", "hostActorOf", "HostBusy", "hostIdsWrittenFor", "hostKeysOf", "hostKindFindings", "hostKindsOf", "HOST_LINK_NOT_SERVED", "hostLinkJudge", "hostLinksAsSeat", "HostUnreached", "isHostAct", "isSystemDeclaration", "manifestProblem", "readHostWindow", "servedHostRecord", "systemDeclaration"] },
+  "@graview/core/host": { from: host, names: ["actOnHost", "bindKindHost", "compiledAsItsHostsOwn", "declarationHash", "HOST_DEADLINE_MS", "HOST_PAST_CUT_FRESH_MS", "HOST_PAST_CUT_MOST", "HOST_REREAD_MS", "hostActorOf", "HostBusy", "hostIdsWrittenFor", "hostKeysOf", "hostKindFindings", "hostKindsOf", "HOST_LINK_NOT_SERVED", "hostLinkJudge", "hostLinksAsSeat", "HostUnreached", "isHostAct", "isSystemDeclaration", "manifestProblem", "pastTheCut", "readHostWindow", "servedHostRecord", "systemDeclaration", "touchPastTheCut"] },
   "@graview/core/binding": { from: binding, names: ["bindPerson", "hostSeat", "mayBind", "mergePerson", "rebindPerson", "unbindPerson"] },
   "@graview/core/friction": {
     from: friction,

@@ -4,6 +4,8 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.3.15`](https://graview.dev/docs/releases.html#v0-3-15)
+- [`0.3.14`](https://graview.dev/docs/releases.html#v0-3-14)
 - [`0.3.13`](https://graview.dev/docs/releases.html#v0-3-13)
 - [`0.3.12`](https://graview.dev/docs/releases.html#v0-3-12)
 - [`0.3.11`](https://graview.dev/docs/releases.html#v0-3-11)
@@ -136,9 +138,43 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.3.13
+## 0.3.15
 
 Published December 21, 2026 · the current version
+
+A public site starts with graview create, a hosted page loads 12 KB less up front, and an app's limits are data a host tiers by plan.
+
+- **`graview create --template site` starts a public site with the owner's desk behind it.** Visitors see the design alone at `/`; the owner signs in and edits the page's words and records at `/desk`, with no act to write for it.
+- **A project `graview create` wrote now loads once it is built.** The built page no longer stops at its first line. A project made before this adds one line as the first line of `manualChunks` in its `vite.config.ts`: `if (id.includes("vite/preload-helper")) return "vendor";`.
+- **A hosted page loads 12.0 KB less up front (4.0 KB less gzipped).** What tells an author how to fix a view stays with the checked compile, and the page keeps only the limits it enforces. A page handed an already compiled app carries 2.1 KB more.
+- **An app's limits are data a host tiers by plan.** How many records an app may hold, how big one change may be and how far a read pages are one shape with the framework's defaults; a host hands each plan its own, and a change over one is refused whole and said in a sentence that names the limit, with nothing changed.
+- **A WebGL view names a still that pictures, covers and share cards draw.** Where a picture can't draw 3D, it draws that still in the view's place and says so, instead of a blank frame.
+
+**Before you upgrade:** Breaks for a host: `compileDocumentWithoutCheck` no longer refuses a document for an author's mistake in a view (an unknown block, tone, field or relation, a template or expression that does not parse, a list's sort, limit or group), only for what a page can't draw in time (a view nested more than four deep, more than 40 blocks at its top or 120 in all, words past 300 characters), now also inside a block the checker calls malformed; a host that judged a document with it judges it with `compileDocument`, which says every finding as before, a view's findings but those limits now after the document's other sentences. The frame guest's client text changes, so a host that pins `GUEST_CLIENT_SHA256` in a frame's policy takes the new hash, and the wire gains one guest request, `not-drawn`, which an older host drops unread. `HostWindowState.shown` follows the tier's window rather than the default. A store given `limits` refuses whole a change over them with a `LimitError` (`limit` over the wire, 413 over HTTP); a store given none refuses nothing for its size. A folded app's policy carries one more framework grant per content kind, written back as the kind's `content`. `FRAME_VIEW_OPTIONS` gains a `poster` option with a new `takes.type`, which a host drawing a form from the list draws as a text field until it knows it. A project made by `graview create` before this adds one line to its `vite.config.ts`. What a host gains: the `@graview/core/limits` entry (`AppLimits`, `DEFAULT_LIMITS`, `limitsOf`, `holdToLimits`, `limitsUsage`, `LimitError` and the rest), `StoreOptions.limits`, `limits` on `liveProtocol`, `createStoreHandler` and `serveStore`, `DescribeOptions.usage`; `pages.site`, a kind's `content`, `PagesAppProps.site`, `siteFaceFor`, `siteOf`, `isSiteMember` and `SITE_VISITOR_WITHOUT`; `graview document` and `graview create --template site`; `FrameViewManifest.poster`, `VIEW_PROBLEM_CODES`' `webgl-not-drawn` and `DescribedHostView`'s `asked` and `poster`. Ops, stored formats and the document format are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.15) · [The full changelog for 0.3.15](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0315)
+
+## 0.3.14
+
+Published December 21, 2026
+
+A big app trims its history in a fraction of the time and stays quick while others work in it, and the Graverse says what its lines join and draws at once.
+
+- **A big app trims its history in a fraction of the time.** Saving a checkpoint costs what changed, not the whole app: on an app of 20,000 records, a checkpoint went from 11 seconds to 0.2.
+- **A change someone else makes redraws only what it reaches.** A view on your page is drawn again only when a change touches what it shows, so a big app's page stays quick while other people and agents work in it.
+- **The Graverse is calmer and says why its lines are there.** Apps are labeled without crowding one another, each line between two apps says what it joins and why, and choosing one opens both apps side by side.
+- **The Graverse draws at once, then again from where you left it.** Every app shows on the host's first answer, and the next visit starts from the universe you saw last.
+- **The bar's search keeps what you typed**, however fast you type and wherever the page's address is kept.
+- **A link to a host's record past the first 500 is read again within a bound**, and reads by its name right after a publish.
+- **A hosted page carries 9.0 KB more up front.**
+
+**Before you upgrade:** Breaks for a host: a worker view is now pushed records again only for a change that reaches it (a record of a kind it is handed or reads, of a kind its records' computed values read, or a link from or to one), so a view that counted pushes or relied on one to learn of an unrelated change sees fewer. `hubClient` marks a refusal from a hub not reached or failing with `passing: true`, and the Graverse page keeps what it drew through it; a host's own client that never says so has every refusal taken as the seat's. A host drawing its own Graverse space implements `Space.relayout`, which the page calls to slide to each new layout. The Graverse page is ready on the host's first describe answer, so a host that waited on `ready` for every count reads `data-described="whole"` instead. A host that keeps the address sees the face's own navigation to a path it handed back carry `{ handedBack: true }` in its history state, and the bar's search navigations carry `typed` beside `found`. A seat's window with more than `HOST_PAST_CUT_MOST` (200) links past its cut reads the rest over the next rereads, a page saying those not yet read as not read. What a host gains: `Compaction.changed` names the records a compaction rewrote or dropped, and `OperationLog.foldThrough` is the one fold; `computedReach` on `@graview/core/blocks`; an optional `reads` on `InvariantDefinition`; `Store.preview` takes `judged: false`; `@graview/core/host` adds `pastTheCut`, `touchPastTheCut`, `HOST_PAST_CUT_MOST`, `HOST_PAST_CUT_FRESH_MS`, `PastTheCut` and `readHostWindow`'s `kept`; `mountGraverse` takes `remember`, `Chosen` gains `line`, `SpaceView` gains `lines` and `lit`. A checkpoint and a verify say what they said before, and a diff does, but for a link taken out by its own id, now said with the ends it had. The declaration, ops, stored formats and the wire are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.14) · [The full changelog for 0.3.14](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0314)
+
+## 0.3.13
+
+Published December 21, 2026
 
 Typing that waited on a page lands whole and in place even when the server's history was trimmed while it was away, and a link to a record the host keeps reads the same wherever that record falls.
 

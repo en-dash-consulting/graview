@@ -34,3 +34,14 @@ export function asksIn(page: string): AsksIn {
   const onViewport = after("onViewport").length > 0;
   return { open: once(open), openForm: once(openForm), submitForm: once(submitForm), file: once(file), onViewport, any: onViewport || [open, file, openForm, submitForm].some((all) => all.length > 0) };
 }
+
+/**
+ * Whether a frame's page asks for a WebGL context, read from its text (Graview
+ * HQ feature:f-frame-view-poster-for-pictures): `getContext("webgl2")` or
+ * `"webgl"` said outright, or three's `WebGLRenderer`. A browser that pictures
+ * a page has no WebGL, so what such a page draws there is its poster, or a blank.
+ */
+export function asksForWebgl(page: string): boolean {
+  const source = page.slice(0, 8_000_000).replace(/<!--[\s\S]*?-->/g, " ");
+  return /\bgetContext\s*\(\s*(["'`])(?:webgl2?|experimental-webgl)\1/i.test(source) || /\bWebGL(?:1|2)?Renderer\b/.test(source);
+}

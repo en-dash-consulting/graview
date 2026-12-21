@@ -22,6 +22,7 @@ graview add-on <name> [--dir <project>] [--document <file>] [--list]
       --dir <project>    the project (default: here)
       --document <file>  merge into this document or template instead, and
                          write no skill
+${DOCUMENT_USAGE}
 ```
 
 Takes one add-on of the starter a project was made from (graview create
@@ -94,6 +95,8 @@ Starts a product on Graview in <dir>: the declaration split into domain and UI, 
 ```text
 graview describe <entry> [--as <role>] [--views <module>] [--place <slug|id>]
 
+    --seed <snapshot.json> also says what that seed holds against the
+    app's limits: records, bytes, the log, one change.
     --place <slug|id> [--seed <snapshot.json>] [--width <px>] [--id <who>] says what one
     place shows that seat instead: headings, figures, lists and problems.
 

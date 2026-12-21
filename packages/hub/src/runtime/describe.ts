@@ -22,8 +22,10 @@ const DAY = 86_400_000;
 /** WHERE TO START: what in a universe asks for a person's attention, said once for the page and for agents. */
 export function startsOf(description: Pick<UniverseDescription, "apps" | "overlap">, today = new Date().toISOString().slice(0, 10)): StartingPoint[] {
   const out: StartingPoint[] = [];
+  // Two apps said by the names a person knows them by, never by their addresses.
+  const nameOf = (address: AppAddress) => description.apps.find((one) => one.app.address === address)?.app.name ?? address;
   for (const overlap of description.overlap) {
-    if (overlap.records === "nearly-the-same") out.push({ about: "near-identical", apps: [...overlap.apps], said: `${overlap.apps[0]} and ${overlap.apps[1]} hold nearly the same records.` });
+    if (overlap.records === "nearly-the-same") out.push({ about: "near-identical", apps: [...overlap.apps], said: `${nameOf(overlap.apps[0])} and ${nameOf(overlap.apps[1])} hold nearly the same records.` });
   }
   const spacesOf = new Map<string, Set<string>>();
   const appsOf = new Map<string, AppAddress[]>();

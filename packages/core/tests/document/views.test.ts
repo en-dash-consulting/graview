@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { compileDocument } from "../../src/check.js";
 import { compileDocumentWithoutCheck, diffDocuments, readDocument, type GraviewDocument } from "../../src/document/index.js";
 
 const vendors = JSON.parse(readFileSync(new URL("./fixtures/vendors.gdd.json", import.meta.url), "utf8"));
@@ -89,8 +90,13 @@ describe("view specs are checked into findings with JSON paths", () => {
   });
 
   it("refuses a document whose views do not check, when compiled", () => {
-    const c = compileDocumentWithoutCheck(withViews({ vendor: { card: [{ badge: "{status}", tone: "green" }] } }));
-    expect(c.ok).toBe(false);
+    expect(compileDocument(withViews({ vendor: { card: [{ badge: "{status}", tone: "green" }] } })).ok).toBe(false);
+  });
+
+  // A tone outside the kit is drawn quiet; telling its author is the checker's (Graview HQ feature:f-view-checks-off-the-page). A view past its size a page refuses itself.
+  it("leaves a page's compile to refuse only a view past the limits a drawing holds to", () => {
+    expect(compileDocumentWithoutCheck(withViews({ vendor: { card: [{ badge: "{status}", tone: "green" }] } })).ok).toBe(true);
+    expect(compileDocumentWithoutCheck(withViews({ vendor: { card: Array.from({ length: 41 }, () => ({ divider: true })) } })).ok).toBe(false);
   });
 });
 

@@ -12,6 +12,7 @@ import { retryingImport } from "@graview/core/retry";
 import type { GuestDeck, GuestDomEvent, GuestPlace, GuestProps, GuestTheme } from "../protocol.js";
 import { hereRefusal, SEAT_PLACE } from "../here.js";
 import { keepsApart, keptUnder, sightIsTotal, signedOut, kindsRead } from "./total.js";
+import { changeReaches } from "./reaches.js";
 import { PART_SHARE } from "../part.js";
 import { createViewRecords } from "./view-records.js";
 import { checkManifest, checkProposedManifest, edgesReadWithoutTheirKindsProblems, readsComputed, workerViewProps, type ComputedOn, type WorkerViewManifest } from "./manifest.js";
@@ -1624,10 +1625,13 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
       pace = paceOf(keepStart(window, startMs));
       Object.assign(limits, fitBudget(base, pace));
       startTiming();
+      /* A change that reaches nothing it is handed pushes it nothing (HQ feature:f-hq-feels-laggy). */
+      const reaching = options.draft ? undefined : changeReaches(options.store, manifest, { needed: readsComputed(options.store, manifest), on: computed });
       const live = createGuestHost({
         store: options.store,
         principal: options.principal,
         view: manifest.name,
+        ...(reaching ? { reaches: reaching } : {}),
         nonce,
         send: (message) => {
           if (message.type === "props" && typeof message.push === "number") {

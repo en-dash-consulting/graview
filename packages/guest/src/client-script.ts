@@ -16,5 +16,10 @@
  * (`GUEST_CLIENT`, from `@graview/guest/client`) where a frame's policy
  * allows inline script alone.
  */
+import { watchWebgl } from "./webgl-asked.js";
+
 export { connectGuest as connect } from "./guest.js";
 export { GUEST_PROTOCOL as protocol } from "./protocol.js";
+
+/* Watched from the moment the client loads, so a canvas that asks for WebGL before the page connects is heard as well. */
+watchWebgl(globalThis);
