@@ -1,0 +1,6 @@
+{
+  "budget": "the guest host, drawing a worker view on the open kit",
+  "minified": 3564,
+  "gzipped": 1403,
+  "note": "Raised for 0.3.16: a live write that costs what it touches (kept judgment and graph trials on the write path), a count that says what a seat sees, a view of many told where it was cut, the storage port as code, and the store and the live wire split by concern. Measured at 440_074 / 170_232 B against 436_510 / 168_849 B, 3564 / 1383 B over, raised 3564 / 1403 for the few bytes a build and gzip move between runs."
+}

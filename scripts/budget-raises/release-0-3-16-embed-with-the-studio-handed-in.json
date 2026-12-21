@@ -1,0 +1,6 @@
+{
+  "budget": "embed with the studio handed in",
+  "minified": 13958,
+  "gzipped": 4748,
+  "note": "Raised for 0.3.16: a live write that costs what it touches (kept judgment and graph trials on the write path), a count that says what a seat sees, a view of many told where it was cut, the storage port as code, and the store and the live wire split by concern. Measured at 2_435_441 / 856_782 B against 2_421_483 / 852_054 B, 13958 / 4728 B over, raised 13958 / 4748 for the few bytes a build and gzip move between runs."
+}

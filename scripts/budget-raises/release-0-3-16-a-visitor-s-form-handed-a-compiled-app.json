@@ -1,0 +1,6 @@
+{
+  "budget": "a visitor's form handed a compiled app",
+  "minified": 11099,
+  "gzipped": 3703,
+  "note": "Raised for 0.3.16: a live write that costs what it touches (kept judgment and graph trials on the write path), a count that says what a seat sees, a view of many told where it was cut, the storage port as code, and the store and the live wire split by concern. Measured at 471_157 / 168_242 B against 460_058 / 164_559 B, 11099 / 3683 B over, raised 11099 / 3703 for the few bytes a build and gzip move between runs."
+}

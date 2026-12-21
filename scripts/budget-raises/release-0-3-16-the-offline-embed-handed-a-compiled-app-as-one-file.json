@@ -1,0 +1,6 @@
+{
+  "budget": "the offline embed handed a compiled app, as one file",
+  "minified": 18347,
+  "gzipped": 6500,
+  "note": "Raised for 0.3.16: a live write that costs what it touches (kept judgment and graph trials on the write path), a count that says what a seat sees, a view of many told where it was cut, the storage port as code, and the store and the live wire split by concern. Measured at 2_563_521 / 873_150 B against 2_545_174 / 866_716 B, 18347 / 6434 B over, raised 18347 / 6500 for the few bytes a build and gzip move between runs (a second measure gzipped 28 B more)."
+}

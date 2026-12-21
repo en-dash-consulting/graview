@@ -1,0 +1,6 @@
+{
+  "budget": "the guest host, drawing a worker",
+  "minified": 434,
+  "gzipped": 126,
+  "note": "Raised for 0.3.16: a live write that costs what it touches (kept judgment and graph trials on the write path), a count that says what a seat sees, a view of many told where it was cut, the storage port as code, and the store and the live wire split by concern. Measured at 76_264 / 30_442 B against 75_830 / 30_336 B, 434 / 106 B over, raised 434 / 126 for the few bytes a build and gzip move between runs."
+}

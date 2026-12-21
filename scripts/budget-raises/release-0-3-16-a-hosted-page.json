@@ -1,0 +1,7 @@
+{
+  "budget": "a hosted page",
+  "minified": 1305,
+  "gzipped": 576,
+  "changeset": "a-live-write-costs-what-it-touches.md",
+  "note": "Raised for 0.3.16: a live write that costs what it touches (kept judgment and graph trials on the write path), a count that says what a seat sees, a view of many told where it was cut, the storage port as code, and the store and the live wire split by concern. Measured at 883_875 / 307_657 B against 882_570 / 307_102 B, 1305 / 556 B over, raised 1305 / 576 for the few bytes a build and gzip move between runs."
+}
