@@ -95,6 +95,8 @@
  *
  *   guest → host     { type: "mine", nonce, id, op: "get", key }        (over the port: a value, by key)
  *   guest → host     { type: "mine", nonce, id, op: "set", key, value } (over the port: keep it, or forget it with `null`)
+ *   guest → host     { type: "more", nonce, id, cursor }                 (over the port: the next page after a cut, by `props.more`)
+ *   host  → guest    { type: "more-answer", id, ok, page | sentence }
  *   host  → guest    { type: "mine-answer", id, ok, value?, sentence? } (over the port: the value, or why it was not kept)
  *
  * A WORKER VIEW KEEPS ITS OWN PLACE IN THE ADDRESS (`graview.here`): which
@@ -476,6 +478,64 @@ export interface GuestProps {
    * drawn as none.
    */
   readonly here?: string;
+  /**
+   * HOW MANY RECORDS THE VIEW'S SIGHT HOLDS (Graview HQ
+   * feature:f-guest-views-know-the-cut): of what `nodes` is handed from — a
+   * view of many's members, and every record of the kinds it reads — as
+   * its seat sees them. `exact: false` where the host knows only a lower
+   * bound: a kind its host keeps whose window was cut (`count` is then "at
+   * least"). Said only where the host builds the props it reads.
+   */
+  readonly total?: GuestTotal;
+  /**
+   * Whether fewer records were handed than the view's sight holds: `nodes`
+   * is the first of them, in the order the host hands them. A view says
+   * "the first 500 of 2,340" from `nodes.length` and `total`, and asks for
+   * the next with `graview.more()` where `more` is there.
+   */
+  readonly cut?: boolean;
+  /** The seq of the app's log what the view was handed is as of: every record in it as it stood there. */
+  readonly asOf?: number;
+  /**
+   * THE CURSOR FOR THE NEXT PAGE, where the view was cut and the host can
+   * hand more (`graview.more(props.more)`): a string the host minted for
+   * this view and this seat, and no other's. Absent where nothing is left,
+   * and where what was cut is past what the host holds (a host kind's
+   * window: `cut` with `total.exact` false and no `more`).
+   */
+  readonly more?: string;
+}
+
+/** How many records a view's sight holds: `exact` false where `count` is a lower bound ("at least"). */
+export interface GuestTotal {
+  readonly count: number;
+  readonly exact: boolean;
+}
+
+/**
+ * THE NEXT PAGE A VIEW ASKED FOR (`graview.more`), read as its seat sees
+ * the app now: the records after the cursor's, never one its sight hides,
+ * and the links among what it has been handed. `moved`: the app changed
+ * since the cursor was handed, so this page is as of the new `asOf` — a
+ * record that changed meanwhile may come twice or not at all, and one that
+ * did not is never repeated or skipped. A view that wants one consistent
+ * state draws its next push, which hands every page it asked for.
+ */
+export interface GuestMorePage {
+  readonly nodes: readonly GuestNode[];
+  readonly edges: readonly GuestEdge[];
+  readonly total: GuestTotal;
+  /** Whether records are still left after this page. */
+  readonly cut: boolean;
+  readonly asOf: number;
+  /** The cursor for the page after this one, where there is one. */
+  readonly more?: string;
+  readonly moved?: true;
+  readonly choices?: GuestProps["choices"];
+  readonly occurrences?: GuestProps["occurrences"];
+  readonly cites?: GuestProps["cites"];
+  readonly uncited?: GuestProps["uncited"];
+  readonly linked?: GuestProps["linked"];
 }
 
 /** A deck as a view is told it: open or left, the slide it shows (from 0), and how many it has. */
@@ -862,6 +922,9 @@ export type HostMessage =
   | GuestAsked
   /** The part of the window the frame is seen through, to a frame that hears it. */
   | ({ readonly type: "viewport" } & GuestViewport)
+  /** What became of `graview.more`'s ask: the next page, or why there is none, in a sentence. */
+  | { readonly type: "more-answer"; readonly id: string | number; readonly ok: true; readonly page: GuestMorePage }
+  | { readonly type: "more-answer"; readonly id: string | number; readonly ok: false; readonly sentence: string }
   /** What became of `graview.mine`'s ask. */
   | { readonly type: "mine-answer"; readonly id: string | number; readonly ok: boolean; readonly value?: string | null; readonly sentence?: string }
   | HostHeartbeat;
@@ -871,6 +934,8 @@ export type GuestRequest =
   | { readonly type: "act"; readonly nonce: string; readonly id: string | number; readonly name: string; readonly args: Readonly<Record<string, unknown>> | readonly Readonly<Record<string, unknown>>[] }
   /** `graview.mine`: a value by its key, or kept (`value`; `null` forgets it). A view names no view: the host knows which it is. */
   | { readonly type: "mine"; readonly nonce: string; readonly id: string | number; readonly op: "get" | "set"; readonly key: string; readonly value?: string | null }
+  /** `graview.more`: the next page of the records a view was cut at, by the cursor its props handed (`props.more`). */
+  | { readonly type: "more"; readonly nonce: string; readonly id: string | number; readonly cursor: string }
   /** Where a worker view's `graview.on` listens for a wheel, a drag or a pinch, all of it, again whenever it moves (0.1.42). */
   | { readonly type: "gestures"; readonly nonce: string; readonly bound: readonly GuestGestureBinding[] }
   /** The events a worker view's `graview.on` listens for, each said once (FR-193): a view that hears `drop` is left the drop. And a frame that hears "viewport" is told it. */
