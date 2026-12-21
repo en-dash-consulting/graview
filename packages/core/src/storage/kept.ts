@@ -180,13 +180,22 @@ export class Pending {
     return this.held.keys();
   }
 
-  /** Every entry in a range, as committed and as written since, in key order: for the few links of one record. */
-  scan(range: KeyRange): [Key, Bytes][] {
+  /**
+   * Records added in this group where none stood: nothing committed is
+   * keyed by one (its links, or a link to it by its rank) that this group did
+   * not take back already, so a scan of what is keyed by one reads only
+   * what the group holds.
+   */
+  readonly fresh = new Set<string>();
+
+  /** Every entry in a range, as committed and as written since, in key order: for the few links of one record. `held` alone where nothing committed can lie in it. */
+  scan(range: KeyRange, held = false): [Key, Bytes][] {
     const found = new Map<string, [Key, Bytes]>();
-    for (const [key, value] of this.port.scan({ ...range, limit: Number.MAX_SAFE_INTEGER })) {
-      this.read++;
-      found.set(hexOf(key), [key, value]);
-    }
+    if (!held)
+      for (const [key, value] of this.port.scan({ ...range, limit: Number.MAX_SAFE_INTEGER })) {
+        this.read++;
+        found.set(hexOf(key), [key, value]);
+      }
     for (const hex of this.heldIn(range)) {
       const { key, value } = this.held.get(hex)!;
       if (compareKeys(key, range.from) < 0 || compareKeys(key, range.to) >= 0) continue;
@@ -326,6 +335,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       const node = primitive.node;
       const was = pending.record(node.id);
       const makerWas = was ? makerKept(pending, node.id) : undefined;
+      if (!was) pending.fresh.add(node.id);
       const rankAt = pending.number(RANK_KEY);
       pending.put(RANK_KEY, encodeNumber(rankAt + 1));
       const record: KeptRecord = { node, rank: rankOf(rankAt), seq };
@@ -390,7 +400,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
     case "add-edge": {
       const edge = primitive.edge;
       // One link of a kind between two records: the same link again is nothing new (the memory store's `keep-edge`).
-      for (const [, value] of pending.scan(layout.E.of(edge.from, edge.kind, "out"))) if (parsed<GraphEdge>(value).to === edge.to) return;
+      for (const [, value] of pending.scan(layout.E.of(edge.from, edge.kind, "out"), pending.fresh.has(edge.from))) if (parsed<GraphEdge>(value).to === edge.to) return;
       const linkAt = pending.number(LINK_KEY);
       pending.put(LINK_KEY, encodeNumber(linkAt + 1));
       const linkRank = rankOf(linkAt);
@@ -450,7 +460,7 @@ function farLink(pending: Pending, edge: GraphEdge, adding: boolean): void {
     const other = pending.record(far);
     if (!other) continue;
     const key = layout.E.far(me, other.node.kind, other.rank, far, edge.kind, direction);
-    const alone = (): boolean => pending.scan(layout.E.farRecord(me, other.node.kind, other.rank, far)).length === 0;
+    const alone = (): boolean => pending.scan(layout.E.farRecord(me, other.node.kind, other.rank, far), pending.fresh.has(far)).length === 0;
     if (adding) {
       const first = alone();
       pending.put(key, new Uint8Array(0));
