@@ -1,4 +1,5 @@
 import {
+  countSeen,
   defOf,
   pluralLabel,
   labelOf,
@@ -295,7 +296,8 @@ export interface KindRelation {
 }
 
 export interface KindMap {
-  readonly kinds: readonly { readonly kind: string; readonly plural: string; readonly count: number }[];
+  /** Each kind, with how many of it the store holds as its seat sees them (`countSeen`): `exact` false is "at least". */
+  readonly kinds: readonly { readonly kind: string; readonly plural: string; readonly count: number; readonly exact: boolean }[];
   readonly relations: readonly KindRelation[];
 }
 
@@ -307,11 +309,10 @@ export interface KindMap {
  * graph actually joins it to, and once as "*" when it joins none yet.
  */
 export function kindMap<S extends AnySchema>(store: Store<S>): KindMap {
-  const kinds = (store.schema.kinds as readonly string[]).map((kind) => ({
-    kind,
-    plural: pluralLabel(store.schema, kind),
-    count: store.graph.nodesOfKind(kind).length,
-  }));
+  const kinds = (store.schema.kinds as readonly string[]).map((kind) => {
+    const { count, exact } = countSeen(store, undefined, { kind });
+    return { kind, plural: pluralLabel(store.schema, kind), count, exact };
+  });
   const counts = new Map<string, number>();
   for (const edge of store.graph.allEdges()) {
     const from = store.graph.getNode(edge.from);

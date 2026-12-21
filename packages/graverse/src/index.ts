@@ -469,6 +469,11 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
   });
   const readable = (app: DescribedApp) => app.state === "ready" || app.state === "seed-only";
   const recordsIn = (app: DescribedApp) => Object.values(app.facts?.counts ?? {}).reduce((sum, n) => sum + n, 0);
+  /** Whether an app's count of records is a floor: a kind's count was cut at its budget (`AppFacts.atLeast`). */
+  const cutIn = (app: DescribedApp) => (app.facts?.atLeast?.length ?? 0) > 0;
+  /** A count in words: "1,204", or "at least 2,000" where it was cut. */
+  const countWords = (n: number, cut: boolean) => `${cut ? "at least " : ""}${n.toLocaleString("en-US")}`;
+  const recordsSaid = (app: DescribedApp) => countWords(recordsIn(app), cutIn(app));
   const changedOf = (app: DescribedApp) => app.facts?.changed ?? app.changed;
   const terms = () => (search ? termsOf(search.query).filter((term) => !/^[a-z][\w-]*(?:>=|<=|[:=<>])/i.test(term)) : []);
   const highlight = (text: string) => {
@@ -586,7 +591,8 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
         const seen = new Set((one.shape?.kinds ?? []).map((kind) => kind.kind));
         const changedByKind = Object.fromEntries(Object.entries(kept.changedByKind ?? {}).filter(([kind]) => seen.has(kind)));
         const changed = Object.values(changedByKind).filter((at): at is string => typeof at === "string").sort().at(-1);
-        const { changed: _was, ...rest } = kept;
+        const { changed: _was, atLeast: _cut, ...rest } = kept;
+        const atLeast = (kept.atLeast ?? []).filter((kind) => seen.has(kind));
         return {
           ...one,
           facts: {
@@ -595,6 +601,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
             counts: Object.fromEntries(Object.entries(kept.counts ?? {}).filter(([kind]) => seen.has(kind))),
             changedByKind,
             ...(changed ? { changed } : {}),
+            ...(atLeast.length > 0 ? { atLeast } : {}),
           },
         };
       }),
@@ -1002,7 +1009,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
       }
       const appItem = (app: DescribedApp) => {
         const item = el("li");
-        const sub = readable(app) ? (app.facts ? recordsIn(app).toLocaleString("en-US") : "") : "cannot be read";
+        const sub = readable(app) ? (app.facts ? recordsSaid(app) : "") : "cannot be read";
         item.append(
           row(
             `app:${app.app.address}`,
@@ -1192,7 +1199,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     if (app) {
       const host = app.host;
       const facts: string[] = [];
-      if (app.facts) facts.push(`<dt>Records</dt><dd>${recordsIn(app).toLocaleString("en-US")}</dd>`);
+      if (app.facts) facts.push(`<dt>Records</dt><dd>${recordsSaid(app)}</dd>`);
       const changed = changedOf(app);
       if (changed) facts.push(`<dt>Changed</dt><dd>${esc(agoWords(changed, today()))}</dd>`);
       if (host.kind === "local") {
@@ -1229,7 +1236,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
       if (counts.length > 0) {
         detail.append(heading("Kinds"));
         const ul = el("ul");
-        for (const [kind, n] of counts.sort((a, b) => b[1] - a[1])) ul.append(el("li", { class: "gv-row" }, `<span class="t">${esc(pluralOf(app.shape, kind))}</span><span class="n">${n.toLocaleString("en-US")}</span>`));
+        for (const [kind, n] of counts.sort((a, b) => b[1] - a[1])) ul.append(el("li", { class: "gv-row" }, `<span class="t">${esc(pluralOf(app.shape, kind))}</span><span class="n">${countWords(n, app.facts?.atLeast?.includes(kind) === true)}</span>`));
         detail.append(ul);
       }
       const cloud = clouds.get(app.app.address);
@@ -1252,11 +1259,12 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     // A space: its apps.
     const apps = (description?.apps ?? []).filter((one) => one.app.space === chosen.space);
     const total = apps.reduce((sum, one) => sum + recordsIn(one), 0);
-    detail.innerHTML = `<div class="gv-over">Space</div>${h2(chosen.space!)}<p>${esc(counted(apps.length, "app"))}, ${esc(counted(total, "record"))} in all.</p>`;
+    const cut = apps.some(cutIn);
+    detail.innerHTML = `<div class="gv-over">Space</div>${h2(chosen.space!)}<p>${esc(counted(apps.length, "app"))}, ${cut ? "at least " : ""}${esc(counted(total, "record"))} in all.</p>`;
     const ul = el("ul");
     for (const one of apps) {
       const li = el("li");
-      li.append(row(`detail-app:${one.app.address}`, `<span class="t">${esc(nameOf(one))}</span><span class="n">${readable(one) ? recordsIn(one).toLocaleString("en-US") : "cannot be read"}</span>`, () => choose({ space: one.app.space, app: one.app.address }, { focus: "detail" })));
+      li.append(row(`detail-app:${one.app.address}`, `<span class="t">${esc(nameOf(one))}</span><span class="n">${readable(one) ? recordsSaid(one) : "cannot be read"}</span>`, () => choose({ space: one.app.space, app: one.app.address }, { focus: "detail" })));
       ul.append(li);
     }
     detail.append(heading("Apps"), ul);

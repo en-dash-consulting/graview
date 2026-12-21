@@ -1,4 +1,4 @@
-import { isFrameworkKind, labelOf, ONE_FACE_LAYERS, roomsOfSchema, talkOn, type AnySchema, type Principal, type Store } from "@graview/core";
+import { countSeen, isFrameworkKind, labelOf, seenCountSaid, ONE_FACE_LAYERS, roomsOfSchema, talkOn, type AnySchema, type Principal, type Store } from "@graview/core";
 import { askerOfReader, readsSharedTalk, talkSeenOf } from "./asker-of-reader.js";
 import { RECORD_BOXES_ATTRIBUTE, RECORD_BOXES_MOVED, recordBoxesOf } from "@graview/core/record-boxes";
 import { EMPTY_VIEW, toUrl, withOverview, type ViewState } from "@graview/layout/view";
@@ -296,7 +296,7 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
     return out;
   }, [violations, store]);
   // The framework's own kinds (a room's messages) stand on no district, so they have no name on the map.
-  const districtNames = (store.schema.kinds as readonly string[]).filter((kind) => !isFrameworkKind(store.schema.tryDefinition(kind as never)) && (store.schema.tryDefinition(kind as never) as { readonly persona?: boolean } | undefined)?.persona !== true).map((kind) => ({ kind, plural: pluralOf(store, kind), count: store.graph.count(kind as never), problems: problemsOf.get(kind) ?? 0 }));
+  const districtNames = (store.schema.kinds as readonly string[]).filter((kind) => !isFrameworkKind(store.schema.tryDefinition(kind as never)) && (store.schema.tryDefinition(kind as never) as { readonly persona?: boolean } | undefined)?.persona !== true).map((kind) => ({ kind, plural: pluralOf(store, kind), ...countSeen(store, undefined, { kind }), problems: problemsOf.get(kind) ?? 0 }));
   const tagEls = useRef(new Map<string, HTMLElement>());
   const tagLayer = useRef<HTMLDivElement>(null);
   /*
@@ -2415,13 +2415,13 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
             style={{ visibility: "hidden" }}
           >
             {opensList(one.kind) ? (
-              <button type="button" data-graview-district-open={one.kind} aria-label={`${one.plural}, ${one.count === 0 ? "none yet" : one.count.toLocaleString()}: open the list`} title={`${one.plural}, ${one.count}`} onClick={() => openKind(one.kind, PANEL)}>
-                <span data-graview-district-tag-name="">{one.plural}</span> <span data-graview-district-tag-count="">{one.count === 0 ? "none yet" : one.count.toLocaleString()}</span>
+              <button type="button" data-graview-district-open={one.kind} aria-label={`${one.plural}, ${one.count === 0 && one.exact ? "none yet" : seenCountSaid(one)}: open the list`} title={`${one.plural}, ${seenCountSaid(one)}`} onClick={() => openKind(one.kind, PANEL)}>
+                <span data-graview-district-tag-name="">{one.plural}</span> <span data-graview-district-tag-count="">{one.count === 0 && one.exact ? "none yet" : seenCountSaid(one)}</span>
               </button>
             ) : (
               // A list this seat is not offered: the district says its name and count, and opens nothing.
-              <span data-graview-district-closed={one.kind} title={`${one.plural}, ${one.count}`}>
-                <span data-graview-district-tag-name="">{one.plural}</span> <span data-graview-district-tag-count="">{one.count === 0 ? "none yet" : one.count.toLocaleString()}</span>
+              <span data-graview-district-closed={one.kind} title={`${one.plural}, ${seenCountSaid(one)}`}>
+                <span data-graview-district-tag-name="">{one.plural}</span> <span data-graview-district-tag-count="">{one.count === 0 && one.exact ? "none yet" : seenCountSaid(one)}</span>
               </span>
             )}
             {one.problems > 0 ? (

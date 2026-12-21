@@ -68,6 +68,8 @@ const DESIGN = [
   ["core.sync", "packages/core/src/sync/engine.ts", "SyncEngine", "every record, to match external ids", "Todoist, calendar, Notion", "b", ""],
   ["core.arrangement", "packages/core/src/shown-list.ts", "shownList", "every link, whole kinds", "lists, filters through links", "b", "S", oracle("a list's arrange")],
   ["core.describe-place", "packages/core/src/document/describe-place.ts", "describePlace", "whole kinds per lens", "agents", "c", "S", oracle("describePlace")],
+  // Section 7, item 7: the sighted count every count above asks (Graview HQ feature:f-sighted-count).
+  ["core.sighted-count", "packages/core/src/count-seen.ts", "readSeen", "N for a kind seen whole, E from the seat's record for a via sight, else K judged per record under a budget", "hub facts, page counts, the districts' counts", "b, c", "S", oracle("countSeen")],
   ["core.scene-districts", "packages/core/src/scene-districts.ts", "sceneDistricts", "counts already", "app pictures", "d", "S"],
   ["core.scene-thumbnail", "packages/core/src/document/thumbnail.ts", "sceneThumbnail", "counts already", "cards", "d", "S"],
   ["core.city-map", "packages/core/src/city.ts", "cityMap", "the declaration", "the map", "a", ""],

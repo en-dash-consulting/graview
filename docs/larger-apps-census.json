@@ -64,10 +64,10 @@
       "log.all()": 1
     },
     "hub": {
-      "total": 6,
+      "total": 5,
       "allNodes(": 1,
       "allEdges(": 0,
-      "nodesOfKind(": 2,
+      "nodesOfKind(": 1,
       "edgesOfKind(": 0,
       ".snapshot()": 0,
       "log.all()": 3
@@ -82,10 +82,10 @@
       "log.all()": 0
     },
     "pages": {
-      "total": 30,
+      "total": 28,
       "allNodes(": 1,
       "allEdges(": 3,
-      "nodesOfKind(": 21,
+      "nodesOfKind(": 19,
       "edgesOfKind(": 0,
       ".snapshot()": 1,
       "log.all()": 4
