@@ -42,7 +42,31 @@ export const TYPING: {
   /**
    * A client's own typing, still pending, carried over what the server
    * says (`Store.rebase`): each pending batch that only types, as the calls
-   * that make its keystrokes on the text the landed ops leave.
+   * that make its keystrokes on the text the landed ops leave — or, where
+   * `gap` says what landed is only in the server's snapshot and the run
+   * cannot be placed for sure, the conflict that says so (`Store.adopt`).
    */
-  carried?: (rolledBack: readonly Operation[], landed: readonly Operation[], pending: readonly string[]) => ReadonlyMap<string, readonly MutationCall[]>;
+  carried?: (rolledBack: readonly Operation[], landed: readonly Operation[], pending: readonly string[], gap?: TypingGap) => ReadonlyMap<string, readonly MutationCall[] | Error>;
 } = {};
+
+/**
+ * WHAT A CLIENT TAKING THE SERVER'S WHOLE STATE DID NOT SEE (`Store.adopt`):
+ * the server's log begins past this client's last confirmed op, so what
+ * others changed in between is in the snapshot and in no op. Read as text,
+ * a field as this client showed it and as the server holds it now; and the
+ * server's log as it was handed.
+ */
+export interface TypingGap {
+  /** A field's text as this client showed it, its own typing in it; undefined when it holds none. */
+  mine(node: string, field: string): unknown;
+  /** A field as the server's snapshot holds it; undefined when it cannot be read whole here (a preview). */
+  theirs(node: string, field: string): unknown;
+  /** Whether the server's snapshot holds the record, and the field can be read whole. */
+  readable(node: string, field: string): boolean;
+  /** The server's log, from `horizon` on. */
+  readonly log: readonly Operation[];
+  /** The seq the server's log begins at. */
+  readonly horizon: number;
+  /** The last seq this client had confirmed. */
+  readonly saw: number;
+}

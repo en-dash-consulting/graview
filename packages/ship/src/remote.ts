@@ -47,7 +47,7 @@ import { FRICTION_PATH } from "./remote-friction.js";
 import { copyKeyOf, type KeptCopies } from "./kept-copy.js";
 import { heldDigestOf } from "./held-digest.js";
 import { LIVE_PATH, LIVE_SUBPROTOCOL, LIVE_WIRE, type LiveClientMessage, type LiveServerMessage } from "./live.js";
-import type { RemoteTyping, TypingInsides } from "./remote-typing.js";
+import type { RemoteTyping, TypingInsides, Unplaced, UnplacedInsides } from "./remote-typing.js";
 import { boundSaid, SEAT_HEADERS, SERVE_KEY, servedAddress } from "./seat-headers.js";
 import type { GraphSnapshot } from "./snapshot.js";
 
@@ -1024,6 +1024,8 @@ async function opening<S extends AnySchema>(
   if (state.stops || state.stoppedKinds) store.stopsServed = { stops: state.stops ?? [], kinds: state.stoppedKinds ?? [] };
   const resync = (): void => {
     if (resyncing) return;
+    // What an earlier state offered and was never answered stands in the way of no conflict from here on.
+    offeredYours.clear();
     resyncing = track(
       fetchState()
         .then((next) => {
@@ -1045,6 +1047,7 @@ async function opening<S extends AnySchema>(
             pending: [...pending],
             drop: [...provisional].filter((batch) => !pending.includes(batch)),
           });
+          // Typing that could not be placed for sure in what the state holds: said, not lost (Graview HQ feature:f-typing-carried-over-a-compacted-log).
           // The only provisional ops in the log now are the ones applied again.
           provisional.clear();
           for (const op of adopted.pending) provisional.add(op.batch);
@@ -1056,6 +1059,15 @@ async function opening<S extends AnySchema>(
           if (fillBegun && store.deferredIds().length > 0) void fillDeferred();
           keepCopy();
           for (const batch of answered) tellAnswered(batch, next.log);
+          /*
+           * Typing that could not be placed for sure in what the state holds: said, not lost (Graview HQ
+           * feature:f-typing-carried-over-a-compacted-log), through the typing door, fetched now if no field opened it.
+           * Within the resync, so the server's own conflict for a run on its way is told after it, and not twice.
+           */
+          if (adopted.refused.some(({ error }) => error instanceof Error && error.name === "TypingConflict")) {
+            return (typingLoaded ? Promise.resolve(typingLoaded) : import("./remote-typing.js")).then((loaded) => loaded.tellUnplaced(unplacedInsides(), adopted.refused));
+          }
+          return undefined;
         })
         .then(
           () => {
@@ -1133,6 +1145,15 @@ async function opening<S extends AnySchema>(
   const answers = new Map<string, Promise<unknown>>();
   /** Provisional batches let go of without ever being sent — a run of typing that came to change nothing — so an undo of one is let go of too. */
   const letGo = new Set<string>();
+  /** Typing batches sent and not yet answered: what the server says of one decides it, not this page. */
+  const transmitted = new Set<string>();
+  /** A run on its way that the whole state left unplaced here: what this page showed, for the conflict the server's answer may raise. */
+  const unplaced = new Map<string, Unplaced>();
+  /** A typed field's conflict told and not yet chosen: the text it offers as yours, so the same text is not offered twice. */
+  const offeredYours = new Map<string, unknown>();
+  /** Runs the whole state left unplaced and said: nothing of them is in the log, so a reload or a new declaration carries none of them. */
+  const leftUnplaced = new Set<string>();
+  const fieldKey = (node: string, field: string) => `${node}\u0000${field}`;
   /** What each provisional batch asked for, so a conflict's `useMine` can ask again. */
   const asked = new Map<string, { calls: readonly MutationCall[]; intent?: string; via?: Via; lineage?: Lineage }>();
   /** Every post not yet answered, so `settled` can wait for the verdicts. */
@@ -1487,6 +1508,8 @@ async function opening<S extends AnySchema>(
     const carried: Carried[] = [];
     let undos = 0;
     for (const batch of pending) {
+      // Said already as a conflict, and nothing of it is in the log: not carried, nor counted as an undo.
+      if (leftUnplaced.has(batch) && !store.log.all().some((op) => op.batch === batch)) continue;
       const made = asked.get(batch);
       if (made) carried.push({ calls: made.calls, ...(made.intent ? { intent: made.intent } : {}), ...(made.via ? { via: made.via } : {}), ...lined(made), batch });
       else undos++;
@@ -1726,7 +1749,11 @@ async function opening<S extends AnySchema>(
     const refusal = error instanceof RemoteRefusedError ? error.refusal : refusalOf(error);
     const reason = refusal.sentence;
     // A run of typing that conflicts: what this page showed is "yours" (Roadmap f-collab-text).
-    const typed = error instanceof StaleWrite ? typingLoaded?.yoursOf(store as unknown as Store<AnySchema>, asked.get(batch)?.calls ?? []) : undefined;
+    const kept = unplaced.get(batch);
+    unplaced.delete(batch);
+    const typed = error instanceof StaleWrite ? typingLoaded?.yoursOf(store as unknown as Store<AnySchema>, asked.get(batch)?.calls ?? [], kept?.yours) : undefined;
+    // Refused for another reason: the runs the whole state left unplaced behind it are said now.
+    if (!(error instanceof StaleWrite)) kept?.later?.();
     settle(batch);
     try {
       land([], [batch]);
@@ -1753,16 +1780,22 @@ async function opening<S extends AnySchema>(
     // Taking the server's whole state: the person chooses once theirs is what stands here.
     if (error instanceof StaleWrite && resyncing) await resyncing;
     if (error instanceof StaleWrite && conflictListeners.size > 0) {
+      // The same text offered already, by the conflict the whole state raised for the runs behind this one: not again.
+      if (typed && offeredYours.has(fieldKey(typed.node, typed.field)) && offeredYours.get(fieldKey(typed.node, typed.field)) === typed.yours) return;
       let chosen = false;
+      if (typed) offeredYours.set(fieldKey(typed.node, typed.field), typed.yours);
+      const answered = () => typed && offeredYours.get(fieldKey(typed.node, typed.field)) === typed.yours && offeredYours.delete(fieldKey(typed.node, typed.field));
       const conflict: RemoteConflict = {
         sentence: reason,
         conflicts: typed ? error.conflicts.map((one) => (one.node === typed.node && one.field === typed.field ? { ...one, yours: typed.yours } : one)) : error.conflicts,
         keepTheirs() {
           chosen = true;
+          answered();
         },
         useMine() {
           if (chosen || !made) return;
           chosen = true;
+          answered();
           overriding = true;
           try {
             store.applyAll(typed ? [typed.over(seen)] : made.calls, { ...(made.intent ? { intent: made.intent } : {}), ...(made.via ? { via: made.via } : {}), ...lined(made) });
@@ -1776,6 +1809,29 @@ async function opening<S extends AnySchema>(
     }
     for (const told of refusals) told(reason, refusal);
   };
+  /** What `./remote-typing.js` tells typing the whole state left unplaced with (`tellUnplaced`). */
+  const unplacedInsides = (): UnplacedInsides => ({
+    store: store as unknown as Store<AnySchema>,
+    transmitted,
+    unplaced,
+    offered: offeredYours,
+    left: leftUnplaced,
+    seen: () => seen,
+    tell(sentence, conflict) {
+      tally.conflicts++;
+      if (conflictListeners.size > 0) return void conflictListeners.forEach((listener) => listener(conflict));
+      conflict.keepTheirs();
+      for (const listener of refusals) listener(sentence, refused(sentence));
+    },
+    over(calls) {
+      overriding = true;
+      try {
+        store.applyAll(calls as never);
+      } finally {
+        overriding = false;
+      }
+    },
+  });
   /*
    * EVERY WAY THE GRAPH CHANGES GOES DOWN THE WIRE. `apply` is one call;
    * `applyAll` is a whole gesture — a seat's plan lands as one batch — and
@@ -2209,7 +2265,27 @@ async function opening<S extends AnySchema>(
     asked,
     answers,
     letGo,
-    sent: (batch, calls) => track(transmit({ calls, batch }, batch).catch((error: unknown) => takeBack(batch, error))),
+    sent: (batch, calls) => {
+      transmitted.add(batch);
+      return track(
+        transmit({ calls, batch }, batch).then(
+          (answer) => {
+            transmitted.delete(batch);
+            // Landed by the server after all: the runs the whole state left unplaced behind it are said now.
+            const kept = unplaced.get(batch);
+            unplaced.delete(batch);
+            kept?.later?.();
+            return answer;
+          },
+          (error: unknown) => {
+            // On its way until its answer is taken back, so a whole state taken in between keeps what this page showed of it.
+            const back = takeBack(batch, error);
+            transmitted.delete(batch);
+            return back;
+          },
+        ),
+      );
+    },
     settle,
     land,
     seen: () => seen,
