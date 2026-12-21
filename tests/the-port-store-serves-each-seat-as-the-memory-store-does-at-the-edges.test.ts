@@ -89,6 +89,17 @@ function differs(stores: Bent, seat: Principal, kind: string, { count = true } =
   return undefined;
 }
 
+/** A project the reader is shown: one published. */
+const publishedIn = (log: readonly Operation[]): string => {
+  const projects = new Map<string, Record<string, unknown>>();
+  for (const op of log)
+    for (const one of op.primitives as readonly Record<string, any>[]) {
+      if (one["op"] === "add-node" && one["node"].kind === "project") projects.set(one["node"].id, { ...one["node"] });
+      if (one["op"] === "patch-node" && projects.has(one["id"])) Object.assign(projects.get(one["id"])!, one["after"]);
+    }
+  return [...projects.values()].find((project) => project["published"] === true)!["id"] as string;
+};
+
 /** The sights of a role on a kind, each said again with `said` over it. */
 function sightsSay(doc: ReturnType<typeof largeAppDocument>, role: string, kind: string, said: Record<string, unknown>): void {
   for (const sight of (doc as unknown as { policy: { sees: Record<string, unknown>[] } }).policy.sees) if ((sight["kinds"] as string[]).includes(kind) && (sight["roles"] as string[]).includes(role)) Object.assign(sight, said);
@@ -576,6 +587,44 @@ describe("the port store leads a `where` sight with F, the field index", () => {
     const fresh = stores.port.listPage(reader, { kind: "task", limit: 500 });
     expect(window.page.count).toEqual(fresh.count);
     expect(window.page.items.map((node) => node.id)).toEqual(fresh.items.map((node) => node.id));
+  });
+
+  it("serves a window's record again when a record an optional field of it names leaves the seat's sight, and comes back", () => {
+    let published = "";
+    let task = "";
+    const stores = bent({
+      ops: (log) => {
+        published = publishedIn(log);
+        task = tasksIn(log)[0]!;
+        return [patch(task, { notes: published, status: "todo" })];
+      },
+    });
+    const window = stores.port.openWindow(reader, { kind: "task", limit: 20 });
+    expect(window.page.items.find((node) => node.id === task)?.["notes" as never]).toBe(published);
+    for (const now of [false, true]) {
+      const seq = stores.port.head;
+      stores.port.commitOps([{ id: `u${seq}`, seq, batch: `batch:u${seq}`, mutation: null, reads: [], at: "2026-06-02T00:00:00.000Z", intent: "flip", ...patch(published, { published: now }) } as unknown as Operation]);
+      expect(window.page.items, `published: ${now}`).toEqual(stores.port.listPage(reader, { kind: "task", limit: 20 }).items);
+    }
+  });
+
+  it("keeps a window's count from saying more than the seat is served when its page spent the budget and a recount did not", () => {
+    let published = "";
+    const stores = bent({
+      ops: (log) => {
+        published = publishedIn(log);
+        // A task past the page whose title names a project the reader is shown, until it is not.
+        return [patch(tasksIn(log).at(-1)!, { title: published, status: "todo" })];
+      },
+    });
+    stores.port.budget = 1;
+    const window = stores.port.openWindow(reader, { kind: "task", limit: 1 });
+    // A task added past the page: its count alone moves, and is counted again with the budget the page did not spend.
+    expect(stores.port.apply({ name: "add-task", args: { title: "Past the page", status: "todo" } }, { author: SEATS["admin"]! }).ok).toBe(true);
+    const seq = stores.port.head;
+    stores.port.commitOps([{ id: `u${seq}`, seq, batch: `batch:u${seq}`, mutation: null, reads: [], at: "2026-06-02T00:00:00.000Z", intent: "unpublish", ...patch(published, { published: false }) } as unknown as Operation]);
+    stores.port.budget = 100_000;
+    expect(window.page.count.count).toBeLessThanOrEqual(stores.port.countSeen(reader, "task").count);
   });
 
   it("leads with no index a `where` F does not keep, and says so", () => {

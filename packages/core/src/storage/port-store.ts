@@ -118,6 +118,8 @@ export interface PortWindow {
   selves: readonly string[];
   /** The keys only its count was read from: a commit that writes one counts it again, and reads no page. */
   counted: readonly KeyRange[];
+  /** Every id the records it draws name, in any field: a commit that writes one serves its page again, since a field naming a record the seat may not see is cleared. */
+  named: ReadonlySet<string>;
 }
 
 /** What a read answers, with the key ranges its page was read from and those only its count was. */
@@ -647,8 +649,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         if (naming.n.some((named) => !this.seesId(seat, named))) ids.set(decodeKey(key)[3] as string, naming.m);
       }
     const unread = Math.max(0, total - read);
-    // Whether a named record is seen may turn on any kind's records: a window counted this way hears every kind's change (a record's own key is matched as a drawn record, never as a range).
-    if (read > 0) for (const one of this.options.app.schema.kinds as readonly string[]) ranges.push(exactly(layout.N.changed(one)));
+    // Whether a named record is seen may turn on any kind's records: a window counted this way hears every kind's change (a record's own key is matched as a drawn record, never as a range), and so does one whose budget read none of them, since a read with more room may.
+    if (total > 0) for (const one of this.options.app.schema.kinds as readonly string[]) ranges.push(exactly(layout.N.changed(one)));
     return { ids, unread, exact: unread === 0, trusted: true, ranges };
   }
 
@@ -1449,9 +1451,30 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   openWindow(seat: Principal, ask: SeatPageAsk): PortWindow {
     const { page, ranges, counted = [] } = this.read(seat, ask);
     const id = `w${++this.windowsOpened}`;
-    const window: PortWindow = { id, seat, ask, page, ranges, counted, drawn: new Set(page.items.map((node) => node.id)), selves: this.selvesOf(seat, ask.kind) };
+    const window: PortWindow = { id, seat, ask, page, ranges, counted, drawn: new Set(page.items.map((node) => node.id)), selves: this.selvesOf(seat, ask.kind), named: this.namedBy(page.items) };
     this.windows.set(id, window);
     return window;
+  }
+
+  /** Every id the drawn records name in any field, as the port keeps them (not as served, which may have cleared one). */
+  private namedBy(items: readonly AnyGraphNode[]): ReadonlySet<string> {
+    const named = new Set<string>();
+    const walk = (value: unknown): void => {
+      if (typeof value === "string") {
+        if (idShaped(value)) named.add(value);
+      } else if (Array.isArray(value)) for (const one of value) walk(one);
+      else if (value !== null && typeof value === "object")
+        for (const key in value) {
+          if (!Object.hasOwn(value, key)) continue;
+          if (idShaped(key)) named.add(key);
+          walk((value as Record<string, unknown>)[key]);
+        }
+    };
+    for (const record of this.load(items.map((node) => node.id))) {
+      if (!record) continue;
+      for (const field in record.node) if (Object.hasOwn(record.node, field) && field !== "id" && field !== "kind") walk((record.node as Record<string, unknown>)[field]);
+    }
+    return named;
   }
 
   /** The records a seat's read of a kind is led by, where it is led by its own (`C and E`). */
@@ -1491,12 +1514,13 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       window.counted = counted;
       window.drawn = new Set(page.items.map((node) => node.id));
       window.selves = this.selvesOf(window.seat, window.ask.kind);
+      window.named = this.namedBy(page.items);
       const update = delta(window.id, before.items, page, (id) => records.has(id));
       for (const listener of this.listeners) listener(update);
     };
     for (const window of this.windows.values()) {
       const before = window.page;
-      if (window.selves.some((id) => records.has(id)) || rest.some((key) => window.ranges.some((range) => within(key, range)))) {
+      if (window.selves.some((id) => records.has(id)) || [...records].some((id) => window.named.has(id)) || rest.some((key) => window.ranges.some((range) => within(key, range)))) {
         // What it holds may have moved: read the page again.
         reread(window, before);
         continue;

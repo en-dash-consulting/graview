@@ -53,6 +53,10 @@ As planned for 1 to 3, with what the cold review found:
   fresh read would not serve.
 - A text whose compatibility form is long is not kept, so an F key stays a
   few kilobytes.
+- A window hears every kind's change wherever what a count leaves out may
+  turn on it, whether or not its own read reached those records, and a
+  window's record is served again when a record it names in any field is
+  written (the latter held before this slice too, for every lead).
 - A window whose count alone a commit moves (a value's count, a kind's) is
   counted again without reading its page, once for every window of the same
   seat and kind; each value's range ends where the page did.
