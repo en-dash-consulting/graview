@@ -1,7 +1,8 @@
 # Larger apps: the 0.4 design
 
 **Status:** a draft for review, third cut, with the second review's rulings
-(R1 to R14 on #1040) written in. No 0.4 code starts until it is agreed. 0.3.x
+(R1 to R14 on #1040) written in, and the two points the port's build raised
+(P1 and P2 on #1040) settled. No 0.4 code starts until it is agreed. 0.3.x
 ships only the priming in section 7, which breaks no host and adds no memory.
 
 Today every Graview app is one store held whole in memory: the graph, and the
@@ -80,11 +81,12 @@ interface StoragePort {
 Every index (section 2) is core's key layout over `scan`, so its order and
 its answers are identical on every host, and a host writes about five methods
 that one **conformance suite** proves. Records, every index entry they touch
-and the log entry commit in one `batch`. A range delete drops an index, takes
-back an import (D9) and deletes an app. No index is handed to a host's native
-feature (SQLite's FTS, say): a host's tokenizer and order are not core's, and
-the answers would stop being the same on every host. This is the least
-reversible decision here.
+and the log entry commit in one `batch`. A range delete drops an index (D10)
+and deletes an app, and nothing else: no layout keys an import's entries
+together, so an import is taken back from its op, as undo is (D9). No index
+is handed to a host's native feature (SQLite's FTS, say): a host's tokenizer
+and order are not core's, and the answers would stop being the same on
+every host. This is the least reversible decision here.
 
 ### D3. Every read leads with the seat's sight
 
@@ -235,15 +237,35 @@ total. It is an MCP tool and a hub question.
 A million rows arrive by import or a connection. One op per row through every
 index is not a plan. An **import op** names a batch of rows kept in storage
 beside the log; folding it writes records and index entries in bulk, in
-pages, as a resumable job; undoing it removes the batch as one. A
-connection's first sync is an import; later syncs are ordinary ops.
+pages, as a resumable job. A connection's first sync is an import; later
+syncs are ordinary ops.
 
-- **Seen when it ends.** The job writes under a key prefix no read reaches,
-  and the import's records are seen together when its last page commits.
-  Until then the app says an import is running and how far it is.
-- **Undo follows undo's own rule.** A record of the batch that somebody has
-  since changed or linked is treated as undo treats any op whose records
-  changed after it; the import's undo says how many it left.
+- **The op stays small.** The ids it wrote, and what it changed on records
+  it found (under `match`, an import changes fields and adds links on records
+  already there, `core/src/import/rows.ts`), are in the batch kept beside the
+  log, not in the op. A log entry naming a million ids would be the largest
+  read the log has.
+- **Seen when it ends.** The job writes the import's entries into the
+  indexes' own keys, each entry's value marked with the running import, so a
+  read skips them without reading the record, and a read that passes through
+  them counts them against its budget. The import's counts land in the batch
+  that ends it, with the mark that says it ended, so its records are seen
+  together in one small commit. Until then the app says an import is running
+  and how far it is. Staging under a prefix of its own and moving the entries
+  at the end would write the import twice, and the move could not be one
+  batch.
+- **Taken back from its op, as undo is.** No layout keys an import's entries
+  together, so no range delete takes one back. The take-back is one op in
+  the log; a resumable job builds it from the kept batch, as undo builds an
+  inverse from an op: it removes what the import made and puts back what it
+  changed and linked. It commits in groups under the write budget, each held
+  to the head (D4), and judges each group by undo's own rule as that group
+  commits, not once at the start: a record somebody changed or linked since,
+  even while the take-back runs, is left, and the take-back says how many it
+  left. It is seen as it goes, not at once: while it runs the app says how
+  far it is, and every count carries `asOf`. An import stopped before it
+  ended is taken back the same way. The kept batch stays after a take-back,
+  so the log still verifies.
 - **The log still verifies.** The op carries the batch's hash, so integrity
   covers the rows kept beside the log.
 - **History** shows one import with the count each seat may see of it.
@@ -264,8 +286,8 @@ connection's first sync is an import; later syncs are ordinary ops.
   change that names a new field backfills that one F. While it builds, that
   seat's reads are the budgeted scan and say `building`.
 - **A `unique` declared over existing duplicates** is a finding: the checker
-  and the backfill report each pair, and the field is held unique from then
-  on, never silently passed.
+  and the backfill report each pair, near duplicates included (D11), and the
+  field is held unique from then on, never silently passed.
 - **A scrub** is a resumable job that compares each index with the records
   and reports drift in health. A wrong count is a sight fault nobody would
   otherwise see, so the scrub runs on a schedule, not only when asked.
@@ -278,16 +300,33 @@ by any field or a far end's label. So:
   checker suggests indexes for the fields its lists sort, group and filter by;
 - a list ordered or grouped by an indexed field is exact at any size;
 - **an indexed text field sorts by one stated folded order**: case and marks
-  folded, runs of digits by value, then by code point. Lists sort text with
-  `localeCompare` today, and no portable key keeps a locale's order, so an
-  indexed text field uses the folded order at **every** size, small apps
-  included: the answer never changes as an app grows. The release notes say
-  it; a text field that is not indexed sorts as today;
+  folded, spaces trimmed and collapsed, runs of digits by value, then by
+  code point. Lists sort text with `localeCompare` today, and no portable
+  key keeps a locale's order, so an indexed text field uses the folded
+  order at **every** size, small apps included: the answer never changes as
+  an app grows. The release notes say it; a text field that is not indexed sorts as today;
 - sorting by a far end's label is not indexed in 0.4, and says "sorted
   within the first n";
 - otherwise a list says honestly "sorted within the first n";
+- **F keys text by the fold, then the text as written.** A range and an order
+  follow the fold, so case and marks land together; a value, its group and
+  its count are the text as written, so `"File"` and `"file"` are still two
+  groups and two counts, as a list groups them today. The fold also trims
+  and collapses spaces, so every two texts that are the same name (below)
+  fold alike, and the key codec's tests hold it;
 - a declared `unique` field is held by F exactly, judged on every act, never
-  demoted to a sweep.
+  demoted to a sweep. **It compares names as Graview already does**: case,
+  marks and compatibility forms folded, spaces trimmed and collapsed, runs
+  of digits as written (`nameKey`, `core/src/labels.ts`). That is how an act
+  resolves a record by its name and how an import's `match` finds a record,
+  so `unique` never admits two records a name could not tell apart, and
+  never refuses a row an import would have matched. Digits are compared as
+  written because `"A-01"` and `"A-1"`, or `"02139"` and `"2139"`, are
+  different codes, though the order sorts them together. The check is one
+  read of the values that fold alike, then that comparison over the few it
+  finds. A refusal names the value it met, as written. A kind that wants
+  case and marks kept apart declares `unique: { asWritten: true }`; it is
+  not called `exact`, which every count uses for "not cut".
 
 ### D12. What search finds at size
 
@@ -427,7 +466,7 @@ Each is a key layout core writes through the port's `batch` and reads with
 | **K** kind scan | The ids of a kind in fold order (the kept rank), with a cursor. |
 | **E** links in and out | `(id, relation, direction) → ids` by link rank, with a count. |
 | **EP** kind-pair counts | `(fromKind, relation, toKind) → n`. |
-| **F** field index | `(kind, field, value) → ids` by rank, with a count per value, for declared indexed fields (D11), state and lifecycle fields, and `unique` fields. Dates by range, external ids by prefix, places by tile. |
+| **F** field index | `(kind, field, value) → ids` by rank, with a count per value, for declared indexed fields (D11), state and lifecycle fields, and `unique` fields. Text by the fold, then as written (D11); dates by range, external ids by prefix, places by tile. |
 | **C** creators | `seat → ids made`, for `own` sight and `mine`. |
 | **T** terms | An ordered term dictionary and posting lists per `(kind, field)`, so field sight drops a field's words (D12). |
 | **R** order | The rank column, and an `updatedAt` order. |
@@ -754,6 +793,8 @@ left as a question:
 | Stacks and bringing forward | Membership apart from place; membership moves when a person does; a labeled stack. |
 | Rules over the whole app | Judged per act while they fit the scan budget, in a sweep with `asOf` once they don't; `unique` exact always. |
 | "At least" counts | Said wherever an intersection was cut under its budget, not only for walks. |
+| Taking back an import (P1) | From its op, as undo is, in groups judged by undo's rule as each commits; a range delete only drops an index or deletes an app. |
+| Text in F and `unique` (P2) | F keys by the fold, then the text as written; `unique` compares names as `nameKey` does, digits as written; `unique: { asWritten: true }` opts out. |
 
 The tracer bullet (0.4.0) is where D1, D2, D3 and D6 are proved or changed:
 if a number in D6 cannot be met on the tracer kind, the design comes back
