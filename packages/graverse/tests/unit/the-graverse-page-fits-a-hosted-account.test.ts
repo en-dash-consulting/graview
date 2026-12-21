@@ -111,6 +111,8 @@ afterEach(() => {
   mounted?.destroy();
   mounted = null;
   document.body.innerHTML = "";
+  // The universe the local hub's page keeps for next time (Graview HQ feature:f-graverse-legible) is each test's own.
+  window.localStorage.clear();
 });
 
 describe("the Graverse page mounted with no hosted options is the local hub's", () => {

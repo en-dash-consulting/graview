@@ -4,17 +4,23 @@ import type { PlacedKind, PlacedSpace, UniverseLayout } from "./layout.js";
 import { agoWords } from "./words.js";
 
 /*
- * WHICH WORDS THE GRAVERSE SHOWS, AND WHERE (Graview HQ feature:f-graverse-page).
+ * WHICH WORDS THE GRAVERSE SHOWS, AND WHERE (Graview HQ feature:f-graverse-page,
+ * made calmer by feature:f-graverse-legible).
  *
- * Quiet at rest: one label per space, nothing else; none once inside an app. An app's name, its
- * count and its kinds come on approach, on pointing or on choosing it.
- * Come into a space (the camera over its ground, near enough that it fills
- * what is seen, as the page opens on the space changed most lately) and its
- * apps are named with how lately each changed, the most recent first, as
- * many as there is room for without one name over another.
- * While a search is on it is unmistakable: every app with matches is
- * labeled with its count at any distance, and the rest say nothing. Pure,
- * so the rule a person sees is the rule a test holds.
+ * Quiet at rest: one label per space, nothing else; none once inside an app.
+ * Pointing at an app names it, with its count and how lately it changed,
+ * and at most `NEAREST` of the apps nearest it on the screen, by name alone:
+ * never a column of cards. Choosing an app names it the same way. Come into
+ * a space (the camera over its ground, near enough that it fills what is
+ * seen, as the page opens on the space changed most lately), or choose one,
+ * and its apps are named by name alone, the most recent first, as many as
+ * there is room for without one name over another. Counts and ages are the
+ * focused app's. A line's two ends are named while it is pointed at,
+ * chosen or lit. A space's name is placed last, where no app's label
+ * stands: on its far edge, else its near edge, else its sides, else not
+ * at all. While a search is on it is unmistakable: every app with matches
+ * is labeled with its count at any distance, and the rest say nothing.
+ * Pure, so the rule a person sees is the rule a test holds.
  */
 
 export interface LabelState {
@@ -26,13 +32,19 @@ export interface LabelState {
   readonly kinds: ReadonlyMap<AppAddress, readonly PlacedKind[]>;
   /** The name each app is shown by instead of its own, when a person chose to see apps by folder. */
   readonly names?: ReadonlyMap<AppAddress, string> | null;
-  /** Today, for how lately an app changed: its label says so when this is given. */
+  /** Today, for how lately an app changed: the focused app's label says so when this is given. */
   readonly today?: string;
+  /** The apps at the ends of the lines pointed at, chosen or lit: each named. */
+  readonly ends?: readonly AppAddress[];
+  /** Why each line showing is drawn, at its middle: those `asked` (pointed at, chosen, lit) always, the rest where there is room. */
+  readonly lines?: readonly { readonly key: string; readonly text: string; readonly space: string; readonly x: number; readonly y: number; readonly asked: boolean }[];
+  /** How wide a label is drawn, in pixels, where the drawing can measure it; estimated from its letters otherwise. */
+  readonly measure?: (label: Label) => number | undefined;
 }
 
 export interface Label {
   readonly key: string;
-  readonly kind: "space" | "app" | "kind";
+  readonly kind: "space" | "app" | "kind" | "line";
   readonly text: string;
   readonly sub?: string;
   /** What choosing it chooses. */
@@ -44,6 +56,8 @@ export interface Label {
   readonly found?: true;
   /** An app's name set on its left, where its right has no room; on its right otherwise. */
   readonly side?: "left";
+  /** The line a reason's label says why of, by its key. */
+  readonly line?: string;
 }
 
 /** How near, in app radii, an app must be before its name shows unasked, and before its kinds do. */
@@ -51,6 +65,8 @@ export const NAMED_WITHIN = 7;
 export const KINDS_WITHIN = 3.2;
 /** How much farther than the camera that frames a space the camera may stand and still be in it. */
 export const INSIDE_WITHIN = 1.25;
+/** How many of the apps nearest the one pointed at are named beside it: a few, never a column. */
+export const NEAREST = 2;
 
 /**
  * THE SPACE THE CAMERA HAS COME INTO: the one whose ground it looks at,
@@ -69,102 +85,160 @@ const onScreen = (point: { readonly x: number; readonly y: number; readonly dept
 
 const counted = (n: number, one: string, many: string): string => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
+/** Where a space's name may stand, tried in turn: its far edge, its near edge, its left, its right (fractions of its radius across x and z). */
+const SPACE_SPOTS = [
+  [0, -0.92],
+  [0, 0.92],
+  [-0.92, 0],
+  [0.92, 0],
+] as const;
+
 /** The labels to show for this camera, in the order they are drawn (spaces first, so an app's name sits over them). */
 export function labelsFor(layout: UniverseLayout, camera: CameraState, view: Viewport, state: LabelState): Label[] {
-  const out: Label[] = [];
-  /** The names shown only because the camera is in their space: placed where there is room, the most recent first. */
-  const roomy: { readonly label: Label; readonly changed: string; readonly short?: Label }[] = [];
+  /** The names asked for: an app pointed at or chosen, a line's ends, a search's matches. */
+  const asked: Label[] = [];
+  /** The names shown only where there is room, in the order they claim it. */
+  const roomy: { readonly label: Label; readonly rank: string }[] = [];
+  const kinds: Label[] = [];
   const eye = positionOf(camera);
   const searching = state.matches !== null;
   const inside = searching || state.selected.app ? undefined : insideOf(layout, camera, view);
+  const ends = new Set(state.ends ?? []);
+  const pointedApp = searching ? undefined : state.pointed?.app;
   const subOf = (app: UniverseLayout["apps"][number]): string =>
     app.readable ? `${counted(app.records, "record", "records")}${state.today && app.changed ? ` · ${agoWords(app.changed, state.today)}` : ""}` : "cannot be read now";
-  for (const space of layout.spaces) {
-    // Inside an app, its own words are enough: the ground's name returns when the camera steps back.
-    if (searching || state.selected.app) continue;
-    // Over the space's far edge, so it names the ground and never sits on an app.
-    const at = add(space.at, vec(0, 0, -space.radius * 0.92));
-    const seen = project(camera, view, at);
-    if (!onScreen(seen, view)) continue;
-    out.push({ key: `space:${space.space}`, kind: "space", text: space.space, space: space.space, x: seen.x, y: seen.y });
-  }
+  const seenOf = new Map<AppAddress, { readonly x: number; readonly y: number }>();
   for (const app of layout.apps) {
     const seen = project(camera, view, app.at);
     if (!onScreen(seen, view)) continue;
-    const near = distance(eye, app.at) / app.radius;
+    seenOf.set(app.address, seen);
+    const base: Label = { key: `app:${app.address}`, kind: "app", text: state.names?.get(app.address) ?? app.name, space: app.space, app: app.address, x: seen.x, y: seen.y };
     if (searching) {
       const found = state.matches!.get(app.address) ?? 0;
-      if (found > 0) out.push({ key: `app:${app.address}`, kind: "app", text: state.names?.get(app.address) ?? app.name, sub: `${found.toLocaleString("en-US")} found`, space: app.space, app: app.address, x: seen.x, y: seen.y, found: true });
+      if (found > 0) asked.push({ ...base, sub: `${found.toLocaleString("en-US")} found`, found: true });
       continue;
     }
-    const chosen = state.selected.app === app.address || state.pointed?.app === app.address;
-    const inSpace = state.selected.space === app.space || state.pointed?.space === app.space;
-    const label: Label = { key: `app:${app.address}`, kind: "app", text: state.names?.get(app.address) ?? app.name, sub: subOf(app), space: app.space, app: app.address, x: seen.x, y: seen.y };
-    if (chosen || inSpace || near < NAMED_WITHIN) out.push(label);
-    // Where a whole line has no room beside it (a phone's narrow strip), how lately it changed is said alone.
-    else if (inside?.space === app.space) roomy.push({ label, changed: app.changed ?? "", ...(app.readable && state.today && app.changed ? { short: { ...label, sub: agoWords(app.changed, state.today) } } : {}) });
-    if (state.selected.app === app.address || near < KINDS_WITHIN) {
+    const focused = state.selected.app === app.address || pointedApp === app.address;
+    if (focused) asked.push({ ...base, sub: subOf(app) });
+    else if (ends.has(app.address)) asked.push(base);
+    // Pointing at an app quiets the rest: only the few nearest it are named, below.
+    else if (!pointedApp && (state.selected.space === app.space || inside?.space === app.space || distance(eye, app.at) / app.radius < NAMED_WITHIN)) roomy.push({ label: base, rank: app.changed ?? "" });
+    if (state.selected.app === app.address || distance(eye, app.at) / app.radius < KINDS_WITHIN) {
       for (const kind of state.kinds.get(app.address) ?? []) {
         const place = project(camera, view, add(app.at, add(kind.at, vec(0, kind.spread * 1.2, 0))));
         if (!onScreen(place, view, 0)) continue;
-        out.push({ key: `kind:${app.address}#${kind.kind}`, kind: "kind", text: kind.plural, sub: kind.count.toLocaleString("en-US"), space: app.space, app: app.address, x: place.x, y: place.y });
+        kinds.push({ key: `kind:${app.address}#${kind.kind}`, kind: "kind", text: kind.plural, sub: kind.count.toLocaleString("en-US"), space: app.space, app: app.address, x: place.x, y: place.y });
       }
     }
   }
-  roomy.sort((a, b) => b.changed.localeCompare(a.changed) || a.label.key.localeCompare(b.label.key));
-  return apart(out, roomy.map((one) => [one.label, ...(one.short ? [one.short] : [])]), view);
+  // Pointing at an app: a few of the apps nearest it on the screen, by name alone, where there is room.
+  const at = pointedApp ? seenOf.get(pointedApp) : undefined;
+  if (at) {
+    layout.apps
+      .filter((one) => one.address !== pointedApp && seenOf.has(one.address) && !ends.has(one.address) && state.selected.app !== one.address)
+      .map((one) => ({ one, by: Math.hypot(seenOf.get(one.address)!.x - at.x, seenOf.get(one.address)!.y - at.y) }))
+      .sort((p, q) => p.by - q.by || (p.one.address < q.one.address ? -1 : 1))
+      .slice(0, NEAREST)
+      .forEach(({ one }, i) => {
+        const seen = seenOf.get(one.address)!;
+        roomy.push({ label: { key: `app:${one.address}`, kind: "app", text: state.names?.get(one.address) ?? one.name, space: one.space, app: one.address, x: seen.x, y: seen.y }, rank: `~${9 - i}` });
+      });
+  }
+  roomy.sort((p, q) => q.rank.localeCompare(p.rank) || p.label.key.localeCompare(q.label.key));
+  // Why a line is drawn, at its middle: asked after the names asked for, and before any name shown only for room.
+  const why = (state.lines ?? []).map((one): Label => ({ key: `line:${one.key}`, kind: "line", text: one.text, space: one.space, line: one.key, x: one.x, y: one.y }));
+  const askedWhy = searching ? [] : why.filter((_, i) => state.lines![i]!.asked);
+  const roomyWhy = searching ? [] : why.filter((_, i) => !state.lines![i]!.asked);
+  const apps = apart(
+    [...asked, ...askedWhy],
+    [...roomyWhy, ...roomy.map((one) => one.label)],
+    view,
+    state.measure,
+  );
+  // A space's name last, where no app's label and no kind's stands, whole inside what the panels leave; none while inside an app or searching.
+  const spaces: Label[] = [];
+  const inset = view.inset ?? { top: 0, right: 0, bottom: 0, left: 0 };
+  const clear = (box: Box) => box.left >= inset.left && box.right <= view.width - inset.right && box.top >= inset.top && box.bottom <= view.height - inset.bottom;
+  if (!searching && !state.selected.app) {
+    const taken = [...apps, ...kinds].map((label) => boxOf(label, state.measure));
+    for (const space of layout.spaces) {
+      for (const [dx, dz] of SPACE_SPOTS) {
+        const seen = project(camera, view, add(space.at, vec(space.radius * dx, 0, space.radius * dz)));
+        if (!onScreen(seen, view)) continue;
+        const label: Label = { key: `space:${space.space}`, kind: "space", text: space.space, space: space.space, x: seen.x, y: seen.y };
+        const box = boxOf(label, state.measure);
+        if (!clear(box) || taken.some((other) => meets(box, other))) continue;
+        taken.push(box);
+        spaces.push(label);
+        break;
+      }
+    }
+  }
+  return [...spaces, ...apps, ...kinds];
 }
 
-/** How wide an app's label is, near enough to keep two apart: its longer line at about seven pixels a letter. */
-const widthOf = (label: Label): number => Math.max(label.text.length, label.sub?.length ?? 0) * 7 + 18;
-const LINE = 30;
-/** Where an app's label stands across the screen: from its app rightward, or leftward when set on its left. */
-const spanOf = (label: Label): { readonly left: number; readonly right: number } => (label.side === "left" ? { left: label.x - 8 - widthOf(label), right: label.x } : { left: label.x, right: label.x + 8 + widthOf(label) });
+export interface Box {
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly bottom: number;
+}
+
+const meets = (a: Box, b: Box): boolean => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+/** How wide a label is where it is not measured: its longer line at about seven pixels a letter (a space's capitals, spaced, at nine). */
+function widthOf(label: Label): number {
+  if (label.kind === "space") return label.text.length * 9 + 16;
+  if (label.kind === "kind") return (label.text.length + (label.sub?.length ?? 0) + 1) * 6.5 + 8;
+  if (label.kind === "line") return label.text.length * 6.5 + 16;
+  return Math.max(label.text.length, label.sub?.length ?? 0) * 7 + 18;
+}
 
 /**
- * NO NAME OVER ANOTHER: an app's label that would cover one already placed
- * steps down a line at a time, so apps close together on the screen are
- * still each named (a search's every match among them). A name shown only
- * for being in the camera's space (`roomy`) is shown where it stands or
- * not at all: it never steps away from its app.
+ * WHERE A LABEL STANDS ON THE SCREEN: an app's beside its app, on its right
+ * or its left; a space's and a kind's centered where they stand. As tall as
+ * its lines, with a little room.
  */
-function apart(labels: Label[], roomy: readonly (readonly Label[])[] = [], view?: Viewport): Label[] {
-  const placed: Label[] = [];
+export function boxOf(label: Label, measure?: (label: Label) => number | undefined): Box {
+  const width = measure?.(label) ?? widthOf(label);
+  if (label.kind === "space" || label.kind === "kind" || label.kind === "line") return { left: label.x - width / 2, right: label.x + width / 2, top: label.y - 10, bottom: label.y + 10 };
+  const half = label.sub ? 19 : 12;
+  return label.side === "left" ? { left: label.x - 8 - width, right: label.x, top: label.y - half, bottom: label.y + half } : { left: label.x, right: label.x + 8 + width, top: label.y - half, bottom: label.y + half };
+}
+
+/**
+ * NO NAME OVER ANOTHER. The names asked for (an app pointed at or chosen, a
+ * line's ends, a search's matches) are few: one that would cover another
+ * steps down until it covers none, so each is named. A name shown only for
+ * room stands beside its app, on its right or its left, where it covers
+ * nothing and is whole inside what the panels leave, or is not shown: it
+ * never steps away from its app.
+ */
+function apart(asked: readonly Label[], roomy: readonly Label[], view: Viewport, measure?: (label: Label) => number | undefined): Label[] {
+  const placed: Box[] = [];
   const out: Label[] = [];
-  const clashes = (label: Label, y: number) => {
-    const span = spanOf(label);
-    return placed.find((other) => span.left < spanOf(other).right && spanOf(other).left < span.right && Math.abs(other.y - y) < LINE);
-  };
-  // A space's name, centered where it stands, one line high: a roomy name never covers it.
-  const spaces = labels.filter((one) => one.kind === "space").map((one) => ({ left: one.x - (one.text.length * 9 + 16) / 2, right: one.x + (one.text.length * 9 + 16) / 2, y: one.y }));
-  const inset = view?.inset ?? { top: 0, right: 0, bottom: 0, left: 0 };
-  // Inside what the panels leave of the screen, whole: a name half under a panel, or cut at the edge, is not shown unasked.
-  const seen = (label: Label) => !view || (spanOf(label).left >= inset.left && spanOf(label).right <= view.width - inset.right && label.y - LINE / 2 >= inset.top && label.y + LINE / 2 <= view.height - inset.bottom);
-  // Beside its app, on its right, or on its left where the right has no room (an app near the screen's right edge, a phone's narrow strip).
-  const fits = (label: Label) => seen(label) && !clashes(label, label.y) && !spaces.some((space) => spanOf(label).left < space.right && space.left < spanOf(label).right && Math.abs(space.y - label.y) < LINE * 0.75);
-  for (const ways of roomy) {
-    const beside = ways.flatMap((label) => [label, { ...label, side: "left" as const }]).find(fits);
-    if (beside) placed.push(beside);
-  }
-  // The names asked for (chosen, pointed, near) are placed among themselves; the roomy ones are drawn after, where none of them stands.
-  const kept = [...placed];
-  placed.length = 0;
-  for (const label of labels) {
-    if (label.kind !== "app") {
-      out.push(label);
-      continue;
-    }
-    let y = label.y;
+  for (const label of asked) {
+    let moved = label;
     for (let step = 0; step < 8; step++) {
-      const clash = clashes(label, y);
+      const box = boxOf(moved, measure);
+      const clash = placed.find((other) => meets(box, other));
       if (!clash) break;
-      y = clash.y + LINE;
+      moved = { ...label, y: moved.y + (clash.bottom - box.top) };
     }
-    const moved = y === label.y ? label : { ...label, y };
-    placed.push(moved);
+    placed.push(boxOf(moved, measure));
     out.push(moved);
   }
-  // A roomy name an asked-for one now covers gives way to it.
-  for (const label of kept) if (!clashes(label, label.y)) out.push(label);
+  const inset = view.inset ?? { top: 0, right: 0, bottom: 0, left: 0 };
+  const whole = (box: Box) => box.left >= inset.left && box.right <= view.width - inset.right && box.top >= inset.top && box.bottom <= view.height - inset.bottom;
+  for (const label of roomy) {
+    if (out.some((one) => one.key === label.key)) continue;
+    const beside = [label, { ...label, side: "left" as const }].find((one) => {
+      const box = boxOf(one, measure);
+      return whole(box) && !placed.some((other) => meets(box, other));
+    });
+    if (!beside) continue;
+    placed.push(boxOf(beside, measure));
+    out.push(beside);
+  }
   return out;
 }

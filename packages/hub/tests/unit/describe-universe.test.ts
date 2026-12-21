@@ -65,6 +65,9 @@ describe("describe the universe", () => {
     const r = await answered(describeUniverse(universe, seatOf()));
     expect(r.overlap).toEqual([{ apps: ["@neumo/crm", "@nick/club"], kinds: [{ kind: "person", fields: ["name", "email", "phone"] }], records: "nearly-the-same" }]);
     expect(r.starts).toEqual(expect.arrayContaining([expect.objectContaining({ about: "near-identical", apps: ["@neumo/crm", "@nick/club"] })]));
+    // Said by the apps' names, as a person knows them, never by their addresses (Graview HQ feature:f-graverse-legible).
+    const [crm, club] = ["@neumo/crm", "@nick/club"].map((address) => r.apps.find((one) => one.app.address === address)!.app.name);
+    expect(r.starts.find((one) => one.about === "near-identical")?.said).toBe(`${crm} and ${club} hold nearly the same records.`);
   });
 
   it("an app outside reach is never named, and an app the seat holds no seat in is listed with why", async () => {
