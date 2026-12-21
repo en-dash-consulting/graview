@@ -1,0 +1,7 @@
+---
+"@graview/core": patch
+---
+
+An app served through its storage port (`openPortStore`) writes less and reads a restricted seat's list from its cursor. Beside its records it now keeps only the strings that can name a record: one shaped as an id, in a field a record cannot do without, and not one of the choices its field is held to. A state or a title in words is not kept, so an act that sets a state or renames a task writes four rows, and the million-task app builds in a third of the time. What a count leaves out of what a seat is not served is read no further than the count's budget, and past it the count says "at least". A seat that sees what it made and what its record's links reach reads both from its cursor, its links kept in the order of the records at their far ends, and is counted from kept counts, so its page reads rows in proportion to the page, not to its links. A page a budget cuts says so and goes on from where it stopped. A count still never holds a record the seat is not served, which the test against the memory store holds for every seat.
+
+Compatibility: nothing changes for an app opened as a `Store`. The port store keeps its links a second way, so it writes E in format 2 (`INDEX_FORMATS.E`), and `openPortStore` refuses a port whose links an earlier version kept: build it again from the app's log. `layout.E` gains `far`, `farOfKind`, `farRecord`, `farOfRecord`, `farCount`, `farMadeCount`, `farCountsOfRecord`, `allFar` and `farCounts`, and `LAYOUT_PREFIXES` gains `Ek` and `Ek#`.
