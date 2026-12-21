@@ -141,12 +141,14 @@ read. A window's open and a catch-up pay the same (about 53 ms).
 A cold review found cases where sight turns on more than a kind; each is
 now held against the memory store by a row of
 `tests/the-port-store-serves-each-seat-as-the-memory-store-does-at-the-edges.test.ts`,
-each red before its fix. Two smaller differences remain for the next slice,
-one in what a seat is said back of its own words and one in a count.
+each red before its fix, and a second review of counts alone found one
+more, fixed the same way. One difference remains, on the safe side: a field
+a seat wrote itself is judged like any other, since the port does not keep
+who wrote each field.
 
 ## Next slice
 
-The two differences above, F (a
+Who wrote each field (the difference above), F (a
 `where` sight read through its field index, counted exactly), E in the
 far record's rank order with the overlap count (the miss above), EP, T, R, X
 and V, ref fields cleared for unseen ids in what is served, a time zone and

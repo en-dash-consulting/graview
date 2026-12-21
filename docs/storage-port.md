@@ -120,8 +120,11 @@ store.apply({ name: "set-status", args: { id, status: "done" } }, { author: seat
 What it keeps in the port, as core's key layouts: each record (with its
 rank, and the seq that last changed it), who made it, the log, the head and
 the formats, and the indexes K, C and E with their counts, and N's count of a
-kind and the seq that last changed it. EP, F, T, R, X and V keep their
-layouts, and this version does not write them.
+kind and the seq that last changed it. Beside them it keeps the strings each
+record's required fields hold, which records those name, and the kind of a
+record taken out, so a count leaves out every record a seat is not served
+without reading the kind. EP, F, T, R, X and V keep their layouts, and this
+version does not write them.
 
 - **A seat's list page leads with its sight** (D3). A seat that sees a kind
   whole reads K and is counted by N, exactly. A seat whose sights of the kind
@@ -130,7 +133,9 @@ layouts, and this version does not write them.
   records E reaches that the seat did not make, exact when E was read inside
   the budget. Any other sight reads the kind, each record judged by `sees`,
   under the budget, and answers "at least" (`exact: false`) and `partly` when
-  it was cut. Every record is served as the seat is served it: no field its
+  it was cut. A count never holds a record the seat is not served; where
+  judging that would read past the budget, it leaves the rest out and says
+  it is not exact. Every record is served as the seat is served it: no field its
   sight keeps, and when and by whom it was touched only where nothing is
   kept from the seat, through the same steps as the memory store's seat
   lens. One difference is on the safe side: a field a seat wrote itself is
