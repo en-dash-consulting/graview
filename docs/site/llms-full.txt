@@ -6,7 +6,7 @@
 - Start a product: `npm create graview@latest my-app` (Node 22.22 or later; Node 24 from March 2027)
 - License: Elastic License 2.0 — source-available, free to build with and to ship products on
 - Source: https://github.com/en-dash-consulting/graview
-- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.3.16)
+- npm: https://www.npmjs.com/package/graview — 16 packages, one version ()
 - Hosted: Graview Cloud, https://graview.cloud (private alpha, invite-only)
 
 ## Questions, answered plainly
@@ -1267,7 +1267,7 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 
 ## 0.3.16
 
-Published December 21, 2026 · the current version
+Published December 21, 2026
 
 A change costs what it touches, so a large app acts and previews in milliseconds; a count says how many a seat sees; and a view of many is told where it was cut.
 

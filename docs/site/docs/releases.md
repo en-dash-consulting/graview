@@ -141,7 +141,7 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 
 ## 0.3.16
 
-Published December 21, 2026 · the current version
+Published December 21, 2026
 
 A change costs what it touches, so a large app acts and previews in milliseconds; a count says how many a seat sees; and a view of many is told where it was cut.
 
