@@ -89,6 +89,11 @@ function differs(stores: Bent, seat: Principal, kind: string, { count = true } =
   return undefined;
 }
 
+/** The sights of a role on a kind, each said again with `said` over it. */
+function sightsSay(doc: ReturnType<typeof largeAppDocument>, role: string, kind: string, said: Record<string, unknown>): void {
+  for (const sight of (doc as unknown as { policy: { sees: Record<string, unknown>[] } }).policy.sees) if ((sight["kinds"] as string[]).includes(kind) && (sight["roles"] as string[]).includes(role)) Object.assign(sight, said);
+}
+
 const patch = (id: string, after: Record<string, unknown>, author: Principal | typeof SYSTEM = ADMIN as never): Partial<Operation> => ({ author: author as never, primitives: [{ op: "patch-node", id, before: {}, after } as never], writes: [id] });
 
 /** A project the reader is not shown: one not published. */
@@ -220,7 +225,9 @@ describe("the port store at the edges of sight", () => {
   });
 
   it("goes on past a run of records the seat is not shown longer than its budget, and reaches every one it is", () => {
-    const stores = bent();
+    // A sight that only keeps records back leads with no index: the kind, each record judged.
+    const stores = bent({ document: (doc) => sightsSay(doc, "reader", "project", { where: undefined, unless: { field: "published", is: [false] } }) });
+    expect(stores.port.listPage(SEATS["reader"]!, { kind: "project", limit: 5 }).led).toBe("K, judged");
     stores.port.budget = 1;
     const reached = throughThePort(stores.port, SEATS["reader"]!, "project", 5);
     expect(compare(reached.items, stores.memory.seenBy(SEATS["reader"]!).graph.nodesOfKind("project" as never))).toBeUndefined();
@@ -261,7 +268,7 @@ const unlinking = (kind: string, from: string, to: string): Partial<Operation> =
 const tasksIn = (log: readonly Operation[]): string[] => log.flatMap((op) => (op.primitives as readonly Record<string, any>[]).filter((one) => one["op"] === "add-node" && one["node"].kind === "task").map((one) => one["node"].id as string));
 
 describe("the port store keeps only what can name a record, and reads a seat's links from its cursor", () => {
-  it("writes four rows for an act that sets a task's state or renames it in words", () => {
+  it("writes four rows for an act that renames a task in words, and four more where it moves the task between the values of a field a `where` sight leads with", () => {
     const stores = bent({ port: sqlitePort({ database: new DatabaseSync(":memory:") }) });
     const task = (stores.memory.graph.nodesOfKind("task" as never)[3] as unknown as { id: string }).id;
     const rows = (act: { name: string; args: Record<string, unknown> }) => {
@@ -270,8 +277,9 @@ describe("the port store keeps only what can name a record, and reads a seat's l
       return stores.port.rows.written - before;
     };
     // The record, the log entry, the head and the kind's last change: a state and a title in words name no record, so neither is kept as one that may.
-    expect(rows({ name: "set-status", args: { id: task, status: "done" } })).toBe(4);
-    expect(rows({ name: "set-status", args: { id: task, status: "todo" } })).toBe(4);
+    // A task's state is a field the reader's `where` leads with: its entry moves from one value to the other, and both values' counts change.
+    expect(rows({ name: "set-status", args: { id: task, status: "done" } })).toBe(8);
+    expect(rows({ name: "set-status", args: { id: task, status: "todo" } })).toBe(8);
     expect(rows({ name: "rename-task", args: { id: task, title: "Mend the quiet lantern" } })).toBe(4);
   });
 
@@ -468,5 +476,102 @@ describe("the port store keeps only what can name a record, and reads a seat's l
     const compiled = compileDocument(doc);
     if (!compiled.ok) throw new Error("does not compile");
     expect(() => openPortStore({ port, app: compiled.app as GraviewApp<AnySchema> })).not.toThrow();
+  });
+});
+
+describe("the port store leads a `where` sight with F, the field index", () => {
+  const reader = SEATS["reader"]!;
+
+  it("reads a `where` seat's page and count in proportion to the page, not the kind, and counts it exactly", () => {
+    // One task in thirteen has the estimate the reader may see.
+    const stores = bent({ records: 1_000, document: (doc) => sightsSay(doc, "reader", "task", { where: { field: "estimate", is: [13] } }) });
+    const before = stores.port.rows.read;
+    const page = stores.port.listPage(reader, { kind: "task", limit: 5 });
+    const rows = stores.port.rows.read - before;
+    expect(page.led).toBe("F");
+    expect(page.items.length).toBe(5);
+    expect(rows).toBeLessThan(40);
+    expect(differs(stores, reader, "task")).toBeUndefined();
+  });
+
+  it("tells a text from its other case and marks, a number's text from the number, and a boolean from its text, as `is` does", () => {
+    const stores = bent({
+      document: (doc) => {
+        sightsSay(doc, "reader", "task", { where: { field: "title", is: ["Mend"] } });
+        (doc as unknown as { policy: { sees: Record<string, unknown>[] } }).policy.sees.push({ roles: ["reader"], kinds: ["comment"], where: { field: "body", is: ["7"] } }, { roles: ["reader"], kinds: ["member"], where: { field: "name", is: ["Ada Abbot"] } });
+      },
+      // Each written as an op, past what an act would let through: a value of another type than its field's.
+      ops: (log) => {
+        const [a, b, c, d] = tasksIn(log) as [string, string, string, string];
+        const comments = log.flatMap((op) => (op.primitives as readonly Record<string, any>[]).filter((one) => one["op"] === "add-node" && one["node"].kind === "comment").map((one) => one["node"].id as string));
+        return [patch(a, { title: "Mend" }), patch(b, { title: "mend" }), patch(c, { title: "MEND" }), patch(d, { title: "Mënd" }), patch(comments[0]!, { body: "7" }), patch(comments[1]!, { body: 7 }), patch(comments[2]!, { body: true }), patch("m_4", { name: "Ada Abbot" }), patch("m_5", { name: "ada abbot" }), patch("p_1", { published: 1 }), patch("p_2", { published: "true" })];
+      },
+    });
+    expect(stores.port.listPage(reader, { kind: "task", limit: 5 }).led).toBe("F");
+    expect((stores.memory.seenBy(reader).graph.nodesOfKind("task" as never) as unknown[]).length).toBe(1);
+    expect((stores.memory.seenBy(reader).graph.nodesOfKind("comment" as never) as unknown[]).length).toBe(1);
+    expect((stores.memory.seenBy(reader).graph.nodesOfKind("member" as never) as unknown[]).length).toBe(1);
+    for (const kind of ["task", "project", "comment", "member"]) expect(differs(stores, reader, kind), kind).toBeUndefined();
+  });
+
+  it("never counts a record a `where` shows that the seat is withheld, nor one whose value moved out, and tells its window", () => {
+    let unpublished = "";
+    let tasks: string[] = [];
+    const stores = bent({
+      ops: (log) => {
+        unpublished = unpublishedIn(log);
+        tasks = tasksIn(log);
+        // A task the reader's `where` shows whose title names a project it may not see: withheld whole.
+        return [patch(tasks[0]!, { title: unpublished, status: "todo" }), patch(tasks[1]!, { status: "doing" })];
+      },
+    });
+    expect(differs(stores, reader, "task")).toBeUndefined();
+    const told: WindowUpdate[] = [];
+    stores.port.onWindow((update) => told.push(update));
+    const window = stores.port.openWindow(reader, { kind: "task", limit: 10 });
+    const leaving = window.page.items[0]!.id;
+    expect(stores.port.apply({ name: "set-status", args: { id: leaving, status: "done" } }, { author: SEATS["admin"]! }).ok).toBe(true);
+    expect(stores.memory.apply({ name: "set-status", args: { id: leaving, status: "done" } } as never, { author: SEATS["admin"]! }).ops.length).toBeGreaterThan(0);
+    expect(told.flatMap((update) => update.left)).toContain(leaving);
+    expect(window.page.count.count).toBe((stores.memory.seenBy(reader).graph.nodesOfKind("task" as never) as unknown[]).length);
+    expect(differs(stores, reader, "task")).toBeUndefined();
+  });
+
+  it("judges each record a `where` with more to it shows, counts it by reading under the budget, and says at least n where the budget cuts it", () => {
+    const stores = bent({
+      document: (doc) => {
+        sightsSay(doc, "reader", "task", { where: { field: "status", is: ["todo", "doing"] }, unless: { field: "estimate", is: [1, 2, 3] } });
+        // A second sight on another field: what both show, once.
+        (doc as unknown as { policy: { sees: Record<string, unknown>[] } }).policy.sees.push({ roles: ["reader"], kinds: ["task"], where: { field: "estimate", is: [2] } });
+      },
+    });
+    const first = stores.port.listPage(reader, { kind: "task", limit: 5 });
+    expect(first.led).toBe("F");
+    expect(differs(stores, reader, "task")).toBeUndefined();
+    stores.port.budget = 10;
+    const cut = stores.port.countSeen(reader, "task");
+    expect(cut.exact).toBe(false);
+    expect(cut.count).toBeLessThanOrEqual((stores.memory.seenBy(reader).graph.nodesOfKind("task" as never) as unknown[]).length);
+  });
+
+  it("leads with no index a `where` F does not keep, and says so", () => {
+    const stores = bent({ document: (doc) => sightsSay(doc, "reader", "task", { where: { field: "notes", empty: false } }) });
+    expect(stores.port.listPage(reader, { kind: "task", limit: 5 }).led).toBe("K, judged");
+    expect(differs(stores, reader, "task")).toBeUndefined();
+    stores.port.budget = 5;
+    const page = stores.port.listPage(reader, { kind: "task", limit: 50 });
+    expect(page.count.exact).toBe(false);
+    expect(page.partly).toBe(true);
+  });
+
+  it("refuses a port written before F was kept for the fields its `where` sights lead with", () => {
+    const port = memoryPort();
+    const doc = largeAppDocument();
+    (doc as unknown as { policy: { sees: Record<string, unknown>[] } }).policy.sees = (doc as unknown as { policy: { sees: Record<string, unknown>[] } }).policy.sees.filter((sight) => sight["where"] === undefined);
+    const compiled = compileDocument(doc);
+    if (!compiled.ok) throw new Error("does not compile");
+    const kept = openPortStore({ port, app: compiled.app as GraviewApp<AnySchema> });
+    kept.commitOps(largeAppLog({ records: 200, ops: 220 }) as Operation[]);
+    expect(() => openPortStore({ port, app: bent({ records: 50 }).app })).toThrow(/differ/);
   });
 });

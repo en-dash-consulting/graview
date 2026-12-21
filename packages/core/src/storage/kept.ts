@@ -9,6 +9,7 @@ import { actingAs } from "../permissions/policy.js";
 import type { Principal } from "../permissions/types.js";
 import { applySplice } from "../text/splice.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, encodeNumber, prefixRange, type Bytes, type Key, type KeyRange } from "./key.js";
+import { indexedPart } from "./field-index.js";
 import { layout, type IndexName, INDEX_FORMATS, type LinkDirection } from "./layouts.js";
 import { formatKey, HEAD_KEY, keptHead, type StoragePort, type Write } from "./port.js";
 
@@ -19,9 +20,10 @@ import { formatKey, HEAD_KEY, keptHead, type StoragePort, type Write } from "./p
  * An op becomes writes: the records it wrote, the log entry, the head, and
  * every index entry the op touches, in the key layouts core owns. This slice
  * keeps the records, the log, K, C, E (each with its count, and at a people
- * kind's records in the order of their far ends) and N (a kind's live count
- * and the seq of the last op that touched it); EP, F, T, R, X and V
- * keep their layouts and are not written yet. A group of ops is written in
+ * kind's records in the order of their far ends), F (the fields a `where`
+ * sight leads with, with a count per value) and N (a kind's live count and
+ * the seq of the last op that touched it); EP, T, R, X and V keep their
+ * layouts and are not written yet. A group of ops is written in
  * one `batch` held to the head (D4), so a record, every index entry it
  * touches and the log entry commit together or not at all.
  */
@@ -30,7 +32,7 @@ const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
 /** The indexes this slice maintains, and so the formats it writes. */
-export const KEPT_INDEXES: readonly IndexName[] = ["records", "log", "K", "C", "E", "N"];
+export const KEPT_INDEXES: readonly IndexName[] = ["records", "log", "K", "C", "E", "F", "N"];
 
 /** A record as the port keeps it: its fields, its rank, and the seq of the last op that touched it. */
 export interface KeptRecord {
@@ -82,6 +84,8 @@ export interface KeptShape {
   readonly choices: (kind: string, field: string) => ReadonlySet<string> | undefined;
   /** Whether a kind stands for the people: its records keep their links in the order of their far ends. */
   readonly people: (kind: string) => boolean;
+  /** The fields of a kind F keeps (`indexedFields`): those a `where` sight leads with. */
+  readonly indexed: (kind: string) => readonly string[];
   /** The kinds whose required fields may hold this id among the strings the names index does not keep (`"*"`: any kind); undefined for an id a kept string alone can name. */
   readonly unkeptBy: (id: string) => readonly string[] | undefined;
   /** All of the above as one text, kept with the port (`SHAPE_KEY`): a port is read only under the declaration it was written under. */
@@ -351,6 +355,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       const unkept = pending.shape?.unkeptBy(node.id);
       if (unkept && pending.get(unkeptKey(node.id)) === undefined) pending.put(unkeptKey(node.id), json(unkept));
       namingWrites(pending, was?.node, node);
+      fieldWrites(pending, was, record);
       if (was) refar(pending, was, record, makerWas, makerKept(pending, node.id));
       touchedKinds.add(node.kind);
       return;
@@ -373,6 +378,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       pending.delete(layout.records.entry(record.node.id));
       pending.put(goneKey(record.node.id), bytesOf(record.node.kind));
       namingWrites(pending, record.node, undefined);
+      fieldWrites(pending, record, undefined);
       touchedKinds.add(record.node.kind);
       return;
     }
@@ -402,6 +408,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       } else if (was !== is) listed(pending, next, maker, is);
       bind(pending, record.node, next.node);
       namingWrites(pending, record.node, next.node);
+      fieldWrites(pending, record, next);
       refar(pending, record, next, maker, maker);
       touchedKinds.add(record.node.kind);
       return;
@@ -536,6 +543,43 @@ function refar(pending: Pending, before: KeptRecord, after: KeptRecord, makerBef
       farCounted(pending, id, far.node.kind, link.other === id ? makerAfter : makerKept(pending, link.other), 1);
     }
   }
+}
+
+/*
+ * F: A LIVE RECORD'S ENTRY UNDER EACH VALUE OF THE FIELDS A `where` SIGHT
+ * LEADS WITH, by its kind, the field, the value as `indexedPart` keys it,
+ * its rank and its id, with a count per value. Written where the record is
+ * added, changed (its value, its kind, its life) or taken out; a write that
+ * leaves every such value as it was writes nothing here.
+ */
+function fieldEntries(pending: Pending, record: KeptRecord | undefined): Map<string, { readonly key: Key; readonly count: Key }> {
+  const out = new Map<string, { readonly key: Key; readonly count: Key }>();
+  const shape = pending.shape;
+  if (!record || !shape || !live(record.node)) return out;
+  const { node, rank } = record;
+  for (const field of shape.indexed(node.kind)) {
+    if (!Object.hasOwn(node, field)) continue;
+    const part = indexedPart((node as Record<string, unknown>)[field]);
+    if (part === undefined) continue;
+    const key = layout.F.entry(node.kind, field, part, rank, node.id);
+    out.set(hexOf(key), { key, count: layout.F.count(node.kind, field, part) });
+  }
+  return out;
+}
+
+function fieldWrites(pending: Pending, before: KeptRecord | undefined, after: KeptRecord | undefined): void {
+  const was = fieldEntries(pending, before);
+  const is = fieldEntries(pending, after);
+  for (const [hex, one] of was)
+    if (!is.has(hex)) {
+      pending.delete(one.key);
+      pending.add(one.count, -1);
+    }
+  for (const [hex, one] of is)
+    if (!was.has(hex)) {
+      pending.put(one.key, new Uint8Array(0));
+      pending.add(one.count, 1);
+    }
 }
 
 /** A record of the people kind bound to a seat, kept by seat so `personBoundTo` is one read. */

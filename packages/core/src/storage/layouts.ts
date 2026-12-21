@@ -5,7 +5,8 @@ import { formatKey, HEAD_KEY } from "./port.js";
  * THE KEY LAYOUTS core keeps over the port (docs/larger-apps.md, section 2),
  * one builder per index. Each index's keys begin with its own name, so a
  * range delete of `layout.X.all()` drops one index whole (D10) and nothing
- * else. Not maintained by the store yet: these say where each entry goes.
+ * else. The store keeps those `KEPT_INDEXES` names (`kept.ts`); the rest say
+ * where each entry goes.
  *
  * An entry's key carries what a scan orders by; its value carries nothing a
  * scan needs (an empty value) unless it says otherwise. A count is a key of
@@ -45,16 +46,19 @@ function fieldsName(fields: IndexedFields): string {
   return typeof fields === "string" ? fields : fields.join(",");
 }
 
+/** A value as a key part: a boolean is one byte, false then true, after every text. */
+const partOf = (value: IndexedValue): KeyPart => (typeof value === "boolean" ? Uint8Array.of(value ? 1 : 0) : value);
+
 function valuesOf(values: IndexedValues): KeyPart[] {
-  return Array.isArray(values) ? [...(values as readonly IndexedValue[])] : [values as IndexedValue];
+  return Array.isArray(values) ? (values as readonly IndexedValue[]).map(partOf) : [partOf(values as IndexedValue)];
 }
 
 function isFolded(value: IndexedValue): value is FoldedText {
   return value !== null && typeof value === "object";
 }
 
-/** A value an F index orders by: a number (a date by its time, an amount), text in the folded order, a plain string (a choice, an external id read by prefix, a place's tile), or none. */
-export type IndexedValue = number | string | FoldedText | null;
+/** A value an F index orders by: a number (a date by its time, an amount), text in the folded order, a plain string (an external id read by prefix, a place's tile), a boolean, or none. */
+export type IndexedValue = number | string | FoldedText | boolean | null;
 
 /** The key of a record, holding the record. */
 const record = (id: string): Key => encodeKey(["records", id]);
@@ -136,10 +140,12 @@ export const layout = {
    * (`["state", "due"]`) is one index over both values in turn, so a count
    * of one state's records and a page of them by due date are each one read.
    *
-   * A value is the text as written: `"File"` and `"file"` are two values,
-   * two groups and two counts, as a list groups them today, and `unique`
-   * holds them apart. A range over a folded text field is cut by the fold
-   * (`between`), so case and marks land on the same side of a bound.
+   * A text is kept by its fold, then as written (`indexedPart`,
+   * `field-index.ts`): `"File"` and `"file"` are two values, two groups and
+   * two counts, as a list groups them today, read one at a time by
+   * `ofValue`, and side by side in the fold's order. A range over a folded
+   * text field is cut by the fold (`between`), so case and marks land on the
+   * same side of a bound. Kept for live records only, as K is.
    */
   F: {
     entry: (kind: string, fields: IndexedFields, values: IndexedValues, rank: string, id: string): Key => encodeKey(["F", kind, fieldsName(fields), ...valuesOf(values), rank, id]),
@@ -151,12 +157,12 @@ export const layout = {
      * amounts, or of folded text cut by the fold.
      */
     between: (kind: string, fields: IndexedFields, from: IndexedValue, to: IndexedValue, values: readonly IndexedValue[] = []): KeyRange => {
-      const lead: KeyPart[] = ["F", kind, fieldsName(fields), ...values];
-      const bound = (value: IndexedValue): Key => (isFolded(value) ? foldedBound(lead, value.folded) : encodeKey([...lead, value]));
+      const lead: KeyPart[] = ["F", kind, fieldsName(fields), ...values.map(partOf)];
+      const bound = (value: IndexedValue): Key => (isFolded(value) ? foldedBound(lead, value.folded) : encodeKey([...lead, partOf(value)]));
       return { from: bound(from), to: bound(to) };
     },
     /** String values that begin with `prefix`, after the composite's leading `values`: external ids, tiles. */
-    prefixed: (kind: string, fields: IndexedFields, prefix: string, values: readonly IndexedValue[] = []): KeyRange => stringPrefixRange(["F", kind, fieldsName(fields), ...values], prefix),
+    prefixed: (kind: string, fields: IndexedFields, prefix: string, values: readonly IndexedValue[] = []): KeyRange => stringPrefixRange(["F", kind, fieldsName(fields), ...values.map(partOf)], prefix),
     ofField: (kind: string, fields: IndexedFields): KeyRange => prefixRange(["F", kind, fieldsName(fields)]),
     count: (kind: string, fields: IndexedFields, values: IndexedValues): Key => encodeKey(["F#", kind, fieldsName(fields), ...valuesOf(values)]),
     all: (): KeyRange => prefixRange(["F"]),
