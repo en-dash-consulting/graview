@@ -53,4 +53,34 @@ measured.
 
 # The plan as built
 
-(Filled in with the measurements once the slice is measured.)
+As planned, with what two cold reviews found:
+
+- A link of a record to itself is unlinked once when the record is taken out.
+- A window led by a seat's own records reads its page again when one of them is
+  written (`PortWindow.selves`), whatever kind it is or becomes.
+- The port keeps the declaration's shape as the kept indexes read it (people
+  kinds, required fields and their choices), and `openPortStore` refuses a
+  port written under another, or before it was kept.
+- A group reads only what it holds for the links of a record it added where
+  none stood, and a key's ASCII parts skip the encoder: the build's cost.
+
+D6 at 1,000,000 tasks (1,515,152 records, node:sqlite, darwin arm64;
+`docs/tracer-bullet.json`):
+
+| Row | Target | Tracer bullet | This slice |
+|---|---|---|---|
+| open | head and formats | 7 rows, 0.4 ms | 8 rows (and the shape), 1.0 ms |
+| act service p95 | 5 ms | 2.4 ms | 2.3 ms |
+| act latency p95, alone | 20 ms | 2.4 ms | 2.3 ms |
+| list page p95, worst seat | 100 ms | 60.5 ms (staff) | 3.6 ms (admin); staff 2.4 ms |
+| 10 ms read slice | 10 ms | 60.5 ms, missed | 3.6 ms, met |
+| heap after a collection | 64 MB | 31.7 MB | 27.4 MB |
+| matching an act at 100 windows (0.4.2's row) | 1 ms | 1.31 ms | 1.01 ms, missed by a hair |
+| rows written per act, median and p95 | measured | 6 and 6 | 4 and 4 |
+| building the file | measured | 1,958 s, 29.8 M rows | 660 s, 33.5 M rows |
+
+Left: F leading `where` sights; a `via`-only seat, or one with two records of
+its own, is counted by reading its links under the budget; an app with an
+imported id that has a space in it counts every kind by judging each record
+(the unkept keys are never taken out); a declaration change needs the port
+built again from the log, with no rebuild in code yet (D10).
