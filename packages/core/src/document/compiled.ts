@@ -4,6 +4,8 @@
  * split the page's first chunks differently, a third of a kilobyte more up
  * front (docs/hosted-page.md).
  */
+import { ruleReach } from "./computed-reach.js";
+import type { AnySchema } from "../schema/schema.js";
 import { withRooms } from "../rooms/kind.js";
 import { readTouched, TOUCHED_FIELDS } from "../graph/touched.js";
 import {
@@ -1020,6 +1022,8 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
       judgment: { ...(rule.require ? { require: rule.require } : {}), ...(rule.covers ? { covers: rule.covers } : {}), ...(rule.when ? { when: rule.when } : {}), ...(rule.says ? { says: rule.says } : {}) },
       ...(rule.description ? { description: rule.description } : {}),
       ...(repairs.length > 0 ? { repairs: repairs.map((r) => r.act) } : {}),
+      // What it can read, so a store judges it again only for a change that reaches it (HQ feature:f-hq-feels-laggy); a coverage rule's walk is not read so.
+      ...(rule.over === "graph" || covers ? {} : { reads: (schema: AnySchema) => ruleReach(schema, shapes, rule.over, [require, when, says]) }),
     };
     invariants.push(
       (rule.over === "graph"

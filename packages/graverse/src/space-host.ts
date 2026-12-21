@@ -1,6 +1,7 @@
 import type { AppAddress, AppCloud, Refused, UniverseDescription, UniverseHit } from "@graview/hub/runtime";
 import type { CameraState, Viewport } from "./camera.js";
 import type { UniverseLayout } from "./layout.js";
+import type { Connection } from "./lines.js";
 
 /*
  * WHAT THE PAGE AND ITS DRAWING SAY TO EACH OTHER. The page owns the state
@@ -9,11 +10,12 @@ import type { UniverseLayout } from "./layout.js";
  * names the drawing without loading it.
  */
 
-/** What is chosen: a space, an app in it, a record in that. */
+/** What is chosen: a space, an app in it, a record in that; or a line between two apps, by its key. */
 export interface Chosen {
   readonly space?: string;
   readonly app?: AppAddress;
   readonly record?: { readonly id: string; readonly label: string; readonly kind: string; readonly url: string; readonly at?: string };
+  readonly line?: string;
 }
 
 export interface SpaceView {
@@ -28,6 +30,10 @@ export interface SpaceView {
   readonly names?: ReadonlyMap<AppAddress, string> | null;
   /** Today, for how lately things changed: now unless the page was told. */
   readonly today?: string;
+  /** Every line the universe has a reason for (Graview HQ feature:f-graverse-legible): only these are drawn. */
+  readonly lines: readonly Connection[];
+  /** The apps the index lights while a person points at or focuses a place to start or a line: the lines between them show. */
+  readonly lit: readonly AppAddress[] | null;
 }
 
 export interface SpaceHost {
@@ -50,6 +56,8 @@ export interface Space {
   changed(): void;
   /** Glide to what is chosen (or everything). */
   frame(chosen: Chosen): void;
+  /** The universe laid out again (more of it described, apps added or gone): what stands in both slides to its new place. */
+  relayout(layout: UniverseLayout): void;
   camera(): CameraState;
   destroy(): void;
 }

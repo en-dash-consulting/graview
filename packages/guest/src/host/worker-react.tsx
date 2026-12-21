@@ -129,8 +129,6 @@ interface MountProps {
   readonly onFailure: (reason: WorkerViewFailure, detail?: string) => void;
   /** The host draws nothing in a failed view's place: the component draws the kind's own face instead. */
   readonly drawsItsOwn?: boolean;
-  /** Changes when what the view is drawn over does. */
-  readonly tick?: unknown;
   /** Where it is drawn, when that is a page of its own to be gone back to: its drawing is kept as the page is left, and stands at once when it is returned to. */
   readonly keptAs?: string | undefined;
 }
@@ -204,7 +202,7 @@ function drawInstead(definition: WorkerViewDefinition, source: string | undefine
 }
 
 /** The region a worker view is drawn in, mounted when it is drawn; the host's half is fetched then. */
-function WorkerViewMount({ definition: given, store, principal, input, goTo, places, arrangement, items, scheme, brand, onFailure, drawsItsOwn, tick, keptAs }: MountProps) {
+function WorkerViewMount({ definition: given, store, principal, input, goTo, places, arrangement, items, scheme, brand, onFailure, drawsItsOwn, keptAs }: MountProps) {
   /* A revision kept in this page is drawn in the view's own place, from its code. */
   const instead = useSyncExternalStore(hearDrawnInstead, () => DRAWN_INSTEAD.get(given), () => undefined);
   const definition = useMemo<WorkerViewDefinition>(() => (instead === undefined ? given : { ...given, worker: { source: instead } }), [given, instead]);
@@ -382,7 +380,15 @@ function WorkerViewMount({ definition: given, store, principal, input, goTo, pla
   const deckSaid = deck ? `${deck.state.presenting} ${deck.state.slide} ${deck.state.slides}` : "";
   /* Where the address says it is, by what it says: pushed again after Back, Forward and its own write. */
   const hereSaid = here ? `in the address: ${here.value ?? ""}` : "";
-  useEffect(() => mounted.current?.update(), [scheme, served, reelSaid, tick, deckSaid, hereSaid]);
+  /*
+   * What the face hands it, by what it says (HQ feature:f-hq-feels-laggy):
+   * the records it is drawn over, by id, and how, and the places, the
+   * arrangement and the lists its links are judged by. A change to the
+   * store reaches the view through its own subscription; the face drawn
+   * again for the same change, handing the same, pushes nothing more.
+   */
+  const handedSaid = JSON.stringify([input?.(), places?.(), arrangement?.(), items?.()]);
+  useEffect(() => mounted.current?.update(), [scheme, served, reelSaid, handedSaid, deckSaid, hereSaid]);
   /* Never wider than what holds it (Roadmap f-view-place-min-width): a grid item at its content's min-content width took a phone's page past its edge. */
   const place = <div ref={holder} data-worker-view-place={definition.manifest.name} style={{ minWidth: 0 }} />;
   if (!definition.draft) return place;
@@ -491,7 +497,6 @@ export function workerView(definition: WorkerViewDefinition, options: { readonly
         items={() => graview.views.items?.() ?? []}
         scheme={graview.scheme}
         brand={graview.brand}
-        tick={props}
         keptAs={page !== null && props.mode === "fullscreen" && props.fidelity === "full" ? `${page} ${definition.manifest.name} ${props.node?.id ?? ""}` : undefined}
         drawsItsOwn={Fallback !== undefined || fallsBack !== null}
         onFailure={(reason, detail) => {

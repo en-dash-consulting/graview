@@ -311,7 +311,8 @@ function Reported({ onNavigate, path }: { readonly onNavigate: PagesAppProps<Any
   useEffect(() => {
     if (path === undefined || path === asked.current) return;
     asked.current = path;
-    if (path !== here) navigate(path);
+    // Said as the host's: a box whose own address comes back so knows it as its own (PageFind).
+    if (path !== here) navigate(path, { state: { handedBack: true } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path]);
   return null;

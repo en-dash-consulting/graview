@@ -146,6 +146,8 @@ export const OWN = {
   /** `verify-first-load`'s two previews of Cloud's shell: the roadmap at the Roadmap's size, and a small team's tasks. */
   "first-load-roadmap": 5250,
   "first-load-tasks": 5251,
+  /** `verify-large-app`'s preview of Cloud's shell over a large app (2,758 records) with its own worker views: opening, moving, scrolling and a change from another session, timed. */
+  "large-app": 5260,
   /** `graview preview` of a small team's tasks mounted whole as the one face (`sceneUnderPages`), for `verify-embed-one-face`. */
   "embed-one-face": 5272,
   /** The local hub `verify-hub` starts under a GRAVIEW_HOME of its own (FR-242); a person's hub listens on 4977, outside the block, unless told. */

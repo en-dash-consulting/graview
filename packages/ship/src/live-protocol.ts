@@ -62,7 +62,7 @@ import {
 } from "@graview/core";
 import type { GraphSnapshot } from "./snapshot.js";
 import { pastOf } from "@graview/core/past";
-import { actOnHost, hostIdsWrittenFor, hostLinkJudge, HostBusy, HostUnreached, isHostAct, readHostWindow, type HostBinding } from "@graview/core/host";
+import { actOnHost, hostIdsWrittenFor, hostLinkJudge, HostBusy, HostUnreached, HOST_PAST_CUT_MOST, isHostAct, pastTheCut, readHostWindow, touchPastTheCut, type HostBinding, type PastTheCut } from "@graview/core/host";
 // Whether a seat bounded by another's sight was served less than the seat alone (Graview HQ feature:f-seat-bounded-by-another-seat), said beside what it is served.
 import { heldServedTo, leftOut, sightKeyOf, type ServedHeld } from "@graview/core/seat";
 // What a seat is served keeps the fields its sight keeps (Roadmap f-field-sight): the protocol judges them.
@@ -2023,10 +2023,27 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
    * one and puts back what a press had just changed.
    */
   const hostReading = new WeakMap<object, Promise<void>>();
+  /*
+   * WHAT EACH SOCKET LAST READ PAST ITS SEAT'S CUT (Graview HQ
+   * feature:f-host-window-rereads-bounded): a read of the window asks the
+   * host again for at most HOST_PAST_CUT_MOST of the records its served
+   * records link past the cut, and judges the rest again from this, as the
+   * seat. Kept while the socket is, for its one seat, and begun again by a
+   * hello.
+   */
+  const hostPast = new WeakMap<object, PastTheCut>();
+  const keptPastTheCut = (peer: LivePeer): PastTheCut => {
+    let kept = hostPast.get(peer);
+    if (!kept) hostPast.set(peer, (kept = pastTheCut()));
+    return kept;
+  };
   const sendHost = (peer: LivePeer, seat: Principal, asked: { readonly kind?: string; readonly ids?: readonly string[]; readonly linked?: boolean } = {}, afresh = false): Promise<void> => {
     const next = (hostReading.get(peer) ?? Promise.resolve())
       .then(() => {
-        if (afresh) hostSent.delete(peer);
+        if (afresh) {
+          hostSent.delete(peer);
+          hostPast.delete(peer);
+        }
         return sendHostNow(peer, seat, asked);
       })
       .catch(() => undefined);
@@ -2043,7 +2060,9 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
      * linked on a record the seat is served (`readLinkedPastTheCut`).
      */
     const linked = asked.ids === undefined || asked.linked === true;
-    const parts = await readHostWindow(binding, served, seat, { ...(asked.kind !== undefined ? { kind: asked.kind } : {}), ...(asked.ids !== undefined ? { ids: asked.ids } : {}), ...(linked ? { linked: true } : {}) }).catch(() => [] as HostWindowPart[]);
+    // The host said a whole kind changed (`hostChanged`, an act's answer): what was kept of it past the cut is asked again first, not served as it was (Graview HQ feature:f-host-window-rereads-bounded).
+    if (asked.kind !== undefined && asked.ids === undefined) touchPastTheCut(keptPastTheCut(peer), seat, asked.kind);
+    const parts = await readHostWindow(binding, served, seat, { ...(asked.kind !== undefined ? { kind: asked.kind } : {}), ...(asked.ids !== undefined ? { ids: asked.ids } : {}), ...(linked ? { linked: true } : {}), kept: keptPastTheCut(peer) }).catch(() => [] as HostWindowPart[]);
     // What was sent is the seat's: a socket whose seat changed is sent its window whole again.
     const seatKey = JSON.stringify(seat);
     let sent = hostSent.get(peer);
@@ -2103,9 +2122,19 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
     if (cutKinds.length === 0) return;
     const written = hostIdsWrittenFor(served, seat, ops);
     for (const [kind, had] of cutKinds) {
-      const ids = [...(written.get(kind) ?? [])].filter((id) => !had.versions.has(id) && !had.outside.has(id));
+      const all = [...(written.get(kind) ?? [])];
+      // Linked again by a changed record: asked again at the next read of the window, whatever its age (Graview HQ feature:f-host-window-rereads-bounded).
+      touchPastTheCut(keptPastTheCut(peer), seat, kind, all.filter((id) => had.outside.has(id)));
+      // Within the bound: what is left is read at the next read of the window, never read first.
+      const ids = all.filter((id) => !had.versions.has(id) && !had.outside.has(id)).slice(0, HOST_PAST_CUT_MOST);
       if (ids.length > 0) void sendHost(peer, seat, { kind, ids, linked: true });
     }
+  };
+  /** The ops of the log after `from` through `to` that are not among `ops`: what a catch-up sent beyond the change at hand, none from behind the horizon. */
+  const newlySent = (from: number | undefined, to: number | undefined, ops: readonly Operation[]): readonly Operation[] => {
+    if (from === undefined || to === undefined || to <= from || from + 1 < store.log.horizon) return [];
+    const already = new Set(ops.map((op) => op.seq));
+    return store.log.opsFrom(from + 1).filter((op) => op.seq <= to && !already.has(op.seq));
   };
   /** Whether a socket's seat is the one a host's change names: the same kind of author with the same id. */
   const sameSeat = (one: Principal, other: Principal): boolean => one.kind === other.kind && one.id === other.id;
@@ -2515,9 +2544,17 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
         const seat = principalOf(peer, sight);
         if (!seat) lost(peer);
         else {
+          const from = peer.cursor;
           catchUp(peer, ops, seat, sight);
           settle(peer, seat, ops, sight);
-          readLinkedPastTheCut(peer, seat, ops);
+          /*
+           * A reader of an app that publishes is sent at a publish the ops
+           * it was not served before: the links they made are read now, not
+           * at the next read of the window (Graview HQ
+           * feature:f-host-window-rereads-bounded). Which of them it is
+           * served is judged by `hostIdsWrittenFor`, as the seat.
+           */
+          readLinkedPastTheCut(peer, seat, [...ops, ...newlySent(from, peer.cursor, ops)]);
         }
       }
     },

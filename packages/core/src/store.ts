@@ -19,7 +19,7 @@ import { bareOp, inverseOf } from "./ops/inverse.js";
 import { LabelIndex, refusalFor, type RefCandidate, type RefResolution } from "./labels.js";
 import { heldRefKinds, nodeRefArgs, type NodeRefArg } from "./mutations/node-ref.js";
 import type { GraphSnapshot } from "./graph/types.js";
-import { verifyFold, type VerifyResult } from "./integrity.js";
+import { sameSnapshot, verifyFold, type VerifyResult } from "./integrity.js";
 import { evaluate, judgedWithNow } from "./invariants/engine.js";
 import type {
   EvaluateOptions,
@@ -882,6 +882,8 @@ export class Store<S extends AnySchema> {
   /** The talk its host supplied (`StoreOptions.talk`), said in full; undefined where it supplied none. */
   readonly talk: TalkOptions | undefined;
   /** The projection, and the log it was read from: its length and its last op. */
+  /* Where the log was last found, folded to its head, to be the graph held (`folded`), and the checkpoints made from that fold. */
+  private foldedHead: { readonly length: number; readonly last: Operation | undefined; readonly revision: number; readonly epochs: readonly Epoch[]; readonly bases: Map<unknown, number> } | undefined;
   private projected: { readonly projection: ModuleProjection; readonly length: number; readonly last: string | undefined; readonly said: readonly string[] | undefined } | undefined;
   private readonly nextId: () => string;
   private readonly now: () => string;
@@ -1076,6 +1078,8 @@ export class Store<S extends AnySchema> {
     this.graph.servedTold = () => servedTold(this);
     // What its server said its own seat holds where the page holds no membership to read, for that seat alone (Graview HQ feature:f-held-in-everywhere-it-is-judged).
     this.graph.heldServed = (principal) => (servedToSeat(this, principal) ? servedHeld(this) : undefined);
+    // Which of its graph's writes no rule can read, so its rules' judgment is carried past them (`violations`).
+    this.graph.subscribe((diff) => this.heardWrite(diff as GraphDiff<never>));
 
     /*
      * A HYDRATED STORE COUNTS ON FROM WHERE THE LOG LEFT OFF.
@@ -2320,6 +2324,93 @@ export class Store<S extends AnySchema> {
    * with the graph, the store and what the seat may see, so the answer
    * over it is kept as the store's own is, one for each such graph.
    */
+  /*
+   * AND PAST A WRITE NO RULE CAN READ (HQ feature:f-hq-feels-laggy). Kept
+   * only as long as the graph's revision did not move, every change was
+   * judged afresh: on a large app a lease renewed by somebody else every few
+   * minutes — a record no rule is about — judged every rule over every
+   * record again, a fifth of a second of a phone's main thread. So each
+   * write the store's own graph is heard to make is read against what its
+   * rules can read (`InvariantDefinition.reads`): a run of writes, each heard
+   * and each touching no kind and no relation any rule reads, carries the
+   * judgment kept before them on to the revision after them. A write not
+   * heard (a rollback, a record stamped, the whole put back), a rule that
+   * cannot say what it reads (one in code, one over the whole graph) or one
+   * enabled since, and the run is broken, and the rules are judged again.
+   */
+  private passedOver: { from: number; to: number } | undefined;
+  private rulesRead: readonly [readonly InvariantDefinition<S>[], { readonly kinds: ReadonlySet<string>; readonly edges: ReadonlySet<string> } | undefined] | undefined;
+  /** What every rule in force may read, the kinds at both ends of every relation from or to a kind among them included; `undefined` where any rule cannot say. */
+  private readByRules(invariants: readonly InvariantDefinition<S>[]): { readonly kinds: ReadonlySet<string>; readonly edges: ReadonlySet<string> } | undefined {
+    const known = this.rulesRead;
+    if (known && known[0].length === invariants.length && known[0].every((rule, at) => rule === invariants[at])) return known[1];
+    let read: { kinds: Set<string>; edges: Set<string> } | undefined = { kinds: new Set(), edges: new Set() };
+    for (const rule of invariants) {
+      const one = rule.reads?.(this.schema);
+      if (!one) {
+        read = undefined;
+        break;
+      }
+      for (const kind of one.kinds) read.kinds.add(kind);
+      for (const edge of one.edges) read.edges.add(edge);
+    }
+    if (read) {
+      for (const kind of this.schema.kinds as readonly string[]) {
+        const edges = (this.schema.tryDefinition(kind as never) as { readonly edges?: Readonly<Record<string, { readonly to: readonly string[] | "*" }>> } | undefined)?.edges ?? {};
+        for (const [name, edge] of Object.entries(edges)) {
+          if (edge.to === "*") {
+            read = undefined;
+            break;
+          }
+          if (read.kinds.has(kind) || edge.to.some((to) => read!.kinds.has(to))) read.edges.add(name);
+        }
+        if (!read) break;
+      }
+    }
+    // The rules in force changed: a run heard under others says nothing of these.
+    this.passedOver = undefined;
+    this.rulesRead = [invariants, read];
+    return read;
+  }
+  /** A write its graph was heard to make: one no rule can read lengthens the run `violations` carries its judgment over, and any other ends it. */
+  private heardWrite(diff: GraphDiff<never>): void {
+    const at = this.graph.revision;
+    const read = this.invariants.length === 0 ? undefined : this.readByRules(this.allInvariants());
+    const node = (one: { readonly kind: string }) => read!.kinds.has(one.kind);
+    const reaches =
+      !read ||
+      (diff.addedNodes as readonly { readonly kind: string }[]).some(node) ||
+      (diff.removedNodes as readonly { readonly kind: string }[]).some(node) ||
+      (diff.changedNodes as readonly { readonly before: { readonly kind: string }; readonly after: { readonly kind: string } }[]).some((change) => node(change.before) || node(change.after)) ||
+      diff.addedEdges.some((edge) => read.edges.has(edge.kind)) ||
+      diff.removedEdges.some((edge) => read.edges.has(edge.kind));
+    this.passOver(at - 1, at, reaches);
+  }
+  /**
+   * The records an op wrote stamped with when and by whom (`touched.ts`): a
+   * write the graph makes without a word, heard here as the store makes it,
+   * so a stamp on a record no rule reads — the lease just renewed — does
+   * not end the run either.
+   */
+  private stamped(op: Parameters<Graph<S>["touch"]>[0]): void {
+    const was = this.graph.revision;
+    this.graph.touch(op);
+    const now = this.graph.revision;
+    if (now === was) return;
+    const read = this.invariants.length === 0 ? undefined : this.readByRules(this.allInvariants());
+    const kinds = [...op.primitives.flatMap(writesOf), ...(op.writes ?? [])].flatMap((id) => {
+      const node = this.graph.getNode(id);
+      return node ? [node.kind as string] : [];
+    });
+    this.passOver(was, now, !read || kinds.some((kind) => read.kinds.has(kind)));
+  }
+  /** Writes from revision `from` to `to`: carried over where none reaches a rule and they follow the run on, or begin it. */
+  private passOver(from: number, to: number, reaches: boolean): void {
+    if (reaches) this.passedOver = undefined;
+    else if (this.passedOver && this.passedOver.to === from) this.passedOver.to = to;
+    else this.passedOver = { from, to };
+  }
+
   violations(context?: InvariantContext, over: Graph<S> = this.graph): Violation[] {
     const invariants = this.allInvariants();
     /*
@@ -2331,22 +2422,31 @@ export class Store<S extends AnySchema> {
     const keeps = context === undefined && (over === this.graph || SERVED_GRAPHS.has(over)) && ![over, this.graph].some(linkedReaderOf) && !(this.timeOfDay ??= readsTheTimeOfDay(this.schema, this.invariants as never));
     // The quarter hour (9e5 ms), as well as the store's day: every zone's midnight falls on one, so whatever zone a rule reads today() in, the day it reads is the day it was judged on.
     // And the page's locale and zone, which a problem's words say its days in, and a store with no zone of its own reads today() in.
-    const state = `${over.revision}|${this.today()}|${Math.floor(Date.now() / 9e5)}|${offersTouches(this)}|${localeFor()}|${dayZoneFor()}`;
+    const revision = over.revision;
+    const state = `${this.today()}|${Math.floor(Date.now() / 9e5)}|${offersTouches(this)}|${localeFor()}|${dayZoneFor()}`;
     // And how a judgment is said (its lines, once loaded).
     const said = judgedWithNow();
     const kept = this.judgedKept.get(over);
-    if (keeps && kept?.[0] === state && kept[1] === said && kept[2].length === invariants.length && kept[2].every((rule, at) => rule === invariants[at])) return [...kept[3]];
+    // Asked first: the rules in force changed since, and no run heard under the others is carried.
+    const readable = over === this.graph && kept !== undefined && kept[4] !== revision && this.invariants.length > 0 && this.readByRules(invariants) !== undefined;
+    const passed = this.passedOver;
+    // Judged at this revision, or on its own graph before a run of writes no rule can read that ends at this one.
+    const current = kept !== undefined && (kept[4] === revision || (readable && passed !== undefined && passed.to === revision && passed.from <= kept[4] && kept[4] <= revision));
+    if (keeps && current && kept[0] === state && kept[1] === said && kept[2].length === invariants.length && kept[2].every((rule, at) => rule === invariants[at])) {
+      if (kept[4] !== revision) this.judgedKept.set(over, [kept[0], kept[1], kept[2], kept[3], revision]);
+      return [...kept[3]];
+    }
     const all = evaluate(over, invariants, this.judging(context)).map((violation) => this.asking(violation));
     // A store whose seat is told none of a record's four (a page's, as its server said) reports no rule its judgment read them for: it was judged on blanks.
     const told = offersTouches(this) ? all : all.filter((violation) => !judgedOnTouches(violation));
     // A rule over a record whose long text has not arrived is pending, not broken (Graview HQ feature:f-page-keeps-its-copy).
     const judged = this.heldBack.any ? told.filter((violation) => !this.pendingOnText(violation, invariants)) : told;
-    if (keeps) this.judgedKept.set(over, [state, said, invariants, judged]);
+    if (keeps) this.judgedKept.set(over, [state, said, invariants, judged, revision]);
     return keeps ? [...judged] : judged;
   }
 
-  /** What `violations` keeps over each graph it keeps an answer over (its own, and each a seat is served), never handed out: the state it was judged at, how a judgment was said, the rules in force, and the answer. */
-  private readonly judgedKept = new WeakMap<Graph<S>, readonly [string, unknown, readonly InvariantDefinition<S>[], readonly Violation[]]>();
+  /** What `violations` keeps over each graph it keeps an answer over (its own, and each a seat is served), never handed out: the state it was judged at, how a judgment was said, the rules in force, the answer, and the graph's revision it holds at. */
+  private readonly judgedKept = new WeakMap<Graph<S>, readonly [string, unknown, readonly InvariantDefinition<S>[], readonly Violation[], number]>();
   /** Whether its rules read the time of day (`readsTheTimeOfDay`), worked out once. */
   private timeOfDay: boolean | undefined;
 
@@ -2770,7 +2870,15 @@ export class Store<S extends AnySchema> {
     return true;
   }
 
-  preview(call: MutationCall, context?: InvariantContext, options: { readonly author?: Principal } = {}): Preview<S> {
+  /**
+   * What a call would do, without doing it. `judged: false` asks only
+   * whether it goes through — compiled, what follows it worked out, applied
+   * to a copy — and judges no rule, before or after: what a face asks of an
+   * act it may offer as one press, which on a large app judged every rule
+   * over every record twice for each such act on each page opened (HQ
+   * feature:f-hq-feels-laggy). It says no problem made or mended.
+   */
+  preview(call: MutationCall, context?: InvariantContext, options: { readonly author?: Principal; readonly judged?: false } = {}): Preview<S> {
     call = this.spelledCall(call);
     const definition = this.mutation(call.name);
     const compiled = compileMutation(this.graph, definition, call.args, this.sighted(options.author));
@@ -2787,6 +2895,7 @@ export class Store<S extends AnySchema> {
       writes: compiled.writes,
       intent: compiled.intent,
       context,
+      ...(options.judged === false ? { judged: false as const } : {}),
     });
   }
 
@@ -2877,15 +2986,18 @@ export class Store<S extends AnySchema> {
       context?: InvariantContext;
       /** An undo: what it puts back is held as it was (FR-28). */
       restoring?: boolean;
+      /** Only whether it goes through: no rule judged (`preview`'s `judged`). */
+      judged?: false;
     },
   ): Preview<S> {
-    const before = this.violations(meta.context);
+    const unjudged = meta.judged === false;
+    const before = unjudged ? [] : this.violations(meta.context);
     const trial = Graph.from(this.schema, this.graph.snapshot());
     // What it holds back holds on the copy too, so a rule that reads it is pending after as before (Graview HQ feature:f-page-keeps-its-copy).
     const holds = this.heldBack.any ? (this.graph as unknown as Record<symbol, unknown>)[HELD_BACK] : undefined;
     if (holds) Object.defineProperty(trial, HELD_BACK, { value: holds, configurable: true });
     const diff = trial.applyPrimitives(primitives, { restoring: meta.restoring === true });
-    const judged = evaluate(trial, this.allInvariants(), this.judging(meta.context));
+    const judged = unjudged ? [] : evaluate(trial, this.allInvariants(), this.judging(meta.context));
     // Pending over text not here yet, as `violations` says before (Graview HQ feature:f-page-keeps-its-copy).
     const after = this.heldBack.any ? judged.filter((violation) => !this.pendingOnText(violation, this.allInvariants())) : judged;
 
@@ -3012,7 +3124,7 @@ export class Store<S extends AnySchema> {
       if (person) {
         this.graph.applyPrimitives(person.primitives);
         this.log.append(person);
-        this.graph.touch(person);
+        this.stamped(person);
         ops.push(person);
         allPrimitives.push(...person.primitives);
         writes.add(person.writes[0]!);
@@ -3113,7 +3225,7 @@ export class Store<S extends AnySchema> {
         };
         this.log.append(op);
         // Every record it wrote says when, and who (`touched.ts`).
-        this.graph.touch(op);
+        this.stamped(op);
         ops.push(op);
         allPrimitives.push(...op.primitives);
         for (const id of op.reads) reads.add(id);
@@ -3235,7 +3347,7 @@ export class Store<S extends AnySchema> {
       const here = bareOp({ ...op, seq: seq + index });
       this.log.append(here);
       // Stamped as it was made, applied here before or not: a client's own stamp gives way to the server's.
-      this.graph.touch(here);
+      this.stamped(here);
       landed.push(here);
     }
     this.countPast(landed);
@@ -3304,7 +3416,7 @@ export class Store<S extends AnySchema> {
     }
     for (const op of built) {
       this.log.append(op);
-      this.graph.touch(op);
+      this.stamped(op);
     }
     // An id or batch the host named is the log's now: the next one minted counts past it (FR-204).
     this.countPast(built);
@@ -3358,7 +3470,7 @@ export class Store<S extends AnySchema> {
         ...given("lineage", lineage),
       };
       this.log.append(op);
-      this.graph.touch(op);
+      this.stamped(op);
       ops.push(op);
       tellTheWatchOfAnAuthor(author.id);
     }
@@ -3523,7 +3635,7 @@ export class Store<S extends AnySchema> {
       this.graph.applyPrimitives(op.primitives, { restoring: putsBack(target) });
       this.log.append(op);
       // An undo touches what it puts back: now, by whoever took it back.
-      this.graph.touch(op);
+      this.stamped(op);
       ops.push(op);
     }
 
@@ -3988,7 +4100,7 @@ export class Store<S extends AnySchema> {
         }
         const here = bareOp({ ...op, seq: this.log.length });
         this.log.append(here);
-        this.graph.touch(here);
+        this.stamped(here);
         known.add(op.id);
         landed.push(here);
       }
@@ -4301,9 +4413,8 @@ export class Store<S extends AnySchema> {
     };
     seq = settled(seq);
     if (seq <= this.log.horizon) return undefined;
-    const verified = this.verify();
-    if (!verified.ok) throw new GraphError(`Cannot compact a store that does not verify: ${verified.reason}`);
-    let checkpoint = this.checkpointWithPublished(seq);
+    // Verified on the way: the fold that makes it runs on to the head, where it is compared with the graph held (`folded`).
+    let checkpoint = this.checkpointWithPublished(seq, true);
     /*
      * READABLE AS THE FORMAT ASKED FOR (FR-31): a checkpoint keeping the app as readers are served at a seq behind it
      * (`published`) is snapshot format 2, which a build before it would misread (`formatStamp`). Asked for format 1,
@@ -4323,17 +4434,62 @@ export class Store<S extends AnySchema> {
    * again: folded here where the log still holds it, carried from the checkpoint before where it does not, so a horizon
    * past old publishes loses none.
    */
-  private checkpointWithPublished(seq: number): Epoch {
+  private checkpointWithPublished(seq: number, verify = false): Epoch {
     const carried = this.log.horizonEpoch()?.published ?? [];
-    const published = (PUBLISHING.behind?.(this, seq) ?? []).flatMap((at) => (at >= this.log.horizon ? [this.epochAt(at)] : carried.filter((one) => one.seq === at)));
-    return { ...this.epochAt(seq), ...(published.length > 0 && { published }) };
+    const behind = PUBLISHING.behind?.(this, seq) ?? [];
+    const folded = this.folded([...behind.filter((at) => at >= this.log.horizon), seq], verify);
+    const published = behind.flatMap((at) => (at >= this.log.horizon ? [this.epochAt(at, folded.get(at)!)] : carried.filter((one) => one.seq === at)));
+    return { ...this.epochAt(seq, folded.get(seq)!), ...(published.length > 0 && { published }) };
   }
 
-  /** The checkpoint at `seq`, which the log holds, and what it keeps of the ops behind it — but for the published seqs behind it. */
-  private epochAt(seq: number): Epoch {
+  /**
+   * THE GRAPH AT EACH OF `stops`, FROM ONE FOLD (Graview HQ
+   * feature:f-large-apps-framework). Verifying, the fold runs on to the head
+   * and is compared with the graph held: that compare is `verify()`, and
+   * only where the two part is the log folded again, by `verify()` itself,
+   * for its words. A store verified this way and compacted at what the fold
+   * made, with nothing written since, still folds to the graph it holds, so
+   * the next checkpoint folds only as far as its stops.
+   */
+  private folded(stops: readonly number[], verify: boolean): ReadonlyMap<number, Epoch> {
+    const head = verify && !this.headStillFolds();
+    let made: { readonly checkpoints: readonly Epoch[]; readonly graph: Graph<S>; readonly held: boolean };
+    try {
+      made = this.log.foldThrough(this.schema, stops, { validate: this.validate, ...(head ? {} : { to: Math.max(...stops) }) });
+    } catch (error) {
+      if (head) this.mustVerify();
+      throw error;
+    }
+    if (head) {
+      // A write held as written (FR-28) is one `verify()` does not fold: the store is judged in its words, as it always was.
+      if (!made.held && sameSnapshot(made.graph.snapshot(), this.graph.snapshot())) this.foldedHead = { length: this.log.length, last: this.log.opsFrom(this.log.length - 1).at(-1), revision: this.graph.revision, epochs: [...this.log.epochs()], bases: new Map() };
+      else {
+        this.foldedHead = undefined;
+        this.mustVerify();
+      }
+    }
+    if (verify) for (const checkpoint of made.checkpoints) this.foldedHead?.bases.set(checkpoint.base, checkpoint.seq);
+    return new Map(stops.map((seq, at) => [seq, made.checkpoints[at]!]));
+  }
+
+  /** Refuses to compact a store whose graph is not what its log folds to, in `verify()`'s words. */
+  private mustVerify(): void {
+    const verified = this.verify();
+    if (!verified.ok) throw new GraphError(`Cannot compact a store that does not verify: ${verified.reason}`);
+  }
+
+  /** Whether the log still folds to the graph held as it did when last found to (`folded`): nothing written, appended or cut since, and its epochs the same, but for a horizon put at a checkpoint made from that fold. */
+  private headStillFolds(): boolean {
+    const was = this.foldedHead;
+    if (!was || was.length !== this.log.length || was.last !== this.log.opsFrom(this.log.length - 1).at(-1) || was.revision !== this.graph.revision) return false;
+    return this.log.epochs().every((epoch) => was.epochs.includes(epoch) || (epoch.horizon === true && was.bases.get(epoch.base) === epoch.seq));
+  }
+
+  /** The checkpoint at `seq`, which the log holds, from the graph `folded` there, and what it keeps of the ops behind it — but for the published seqs behind it. */
+  private epochAt(seq: number, folded: Epoch): Epoch {
     const ops = this.log.all();
     // What the store keeps of who made what and what was removed is written here, from the log, never carried over from an epoch.
-    const { creators: _creators, removed: _removed, writers: _writers, published: _published, declines: _declines, bound: _bound, far: _far, ...checkpoint } = this.log.checkpointAt(this.schema, seq, { validate: this.validate });
+    const { creators: _creators, removed: _removed, writers: _writers, published: _published, declines: _declines, bound: _bound, far: _far, ...checkpoint } = folded;
     /*
      * Who made each record behind it, so a store opened on it still knows (an `own` sight reads the log for it);
      * what each record removed behind it was, so a field naming one is still judged as naming it; and who wrote
@@ -4342,7 +4498,10 @@ export class Store<S extends AnySchema> {
     const base = new Set(checkpoint.base.nodes.map((node) => node.id));
     const { creators, removed } = behind(this.log, seq, (id) => base.has(id));
     const records = recordsOf(this.log);
-    const writers = writersBehind(this.log, seq, checkpoint.base.nodes, (value, node, field) => linkedRelations(this.schema.tryDefinition(node.kind as string) as never).has(field) || namesUnseen(value, (id) => !base.has(id) && records.kindOf(id) === undefined));
+    // A kind's relations to other apps read once for the kind, not once for each of its records.
+    const relations = new Map<string, ReadonlyMap<string, unknown>>();
+    const relationsOf = (kind: string) => relations.get(kind) ?? relations.set(kind, linkedRelations(this.schema.tryDefinition(kind) as never)).get(kind)!;
+    const writers = writersBehind(this.log, seq, checkpoint.base.nodes, (value, node, field) => relationsOf(node.kind as string).has(field) || namesUnseen(value, (id) => !base.has(id) && records.kindOf(id) === undefined));
     // Who wrote each link to another app, link by link, where the module that reads them is loaded (`@graview/core/linked`, wherever links are served).
     const linkWriters = LINK_WRITERS.behind?.(this as never, checkpoint.base.nodes);
     if (linkWriters) for (const [id, wrote] of Object.entries(linkWriters)) (writers as Record<string, Record<string, string>>)[id] = { ...(writers as Record<string, Record<string, string>>)[id], ...wrote };
