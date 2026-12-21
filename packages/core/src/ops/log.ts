@@ -321,20 +321,51 @@ export class OperationLog {
    * the undo horizon. `at` is when the last op before it was made.
    */
   checkpointAt<S extends AnySchema>(schema: S, seq: number, options: { validate?: boolean } = {}): Epoch {
-    if (!Number.isInteger(seq) || seq < this.start || seq > this.length) {
-      throw new Error(`No checkpoint at seq ${seq}: this log holds seqs ${this.start} to ${this.length}`);
+    return this.foldThrough(schema, [seq], { ...options, to: seq }).checkpoints[0]!;
+  }
+
+  /**
+   * ONE FOLD, STOPPING ON THE WAY (Graview HQ feature:f-large-apps-framework):
+   * the checkpoint at each seq of `stops`, as `checkpointAt` makes each,
+   * from a single fold — from the last epoch at or before the first stop,
+   * onto each later epoch's base as it is reached, and on to `to` (the head
+   * when unsaid), whose graph is returned with them. A store that verified
+   * and then made a checkpoint, and one for each published seq behind it,
+   * folded its tail once for each.
+   */
+  foldThrough<S extends AnySchema>(schema: S, stops: readonly number[], options: { validate?: boolean; to?: number } = {}): { readonly checkpoints: readonly Epoch[]; readonly graph: Graph<S> } {
+    const to = options.to ?? this.length;
+    for (const seq of [...stops, to]) {
+      if (!Number.isInteger(seq) || seq < this.start || seq > this.length) {
+        throw new Error(`No checkpoint at seq ${seq}: this log holds seqs ${this.start} to ${this.length}`);
+      }
     }
-    const from = [...this.marks].reverse().find((epoch) => epoch.seq <= seq);
-    if (from?.seq === seq) return { ...from, horizon: true };
-    const base = this.fold(schema, { ...options, ...(from ? { from } : {}), to: seq }).snapshot();
-    const at = this.ops[seq - 1 - this.start]?.at ?? from?.at;
-    return {
-      seq,
-      base,
-      ...(from?.version !== undefined ? { version: from.version } : {}),
-      ...(at !== undefined ? { at } : {}),
-      horizon: true,
-    };
+    const sorted = [...new Set(stops)].sort((a, b) => a - b);
+    if (sorted.length > 0 && sorted.at(-1)! > to) throw new Error(`No checkpoint at seq ${sorted.at(-1)}: the fold stops at seq ${to}`);
+    const first = sorted[0] ?? to;
+    let from = [...this.marks].reverse().find((epoch) => epoch.seq <= first);
+    if (!from && this.start > 0) throw new Error(`A log compacted at seq ${this.start} does not fold from empty: fold from its checkpoint`);
+    const graphOf = (epoch: Epoch | undefined) => Graph.from(schema, (epoch?.base ?? { nodes: [], edges: [] }) as GraphSnapshot<NodeOfSchema<S>>, options.validate !== undefined ? { validate: options.validate } : {});
+    let graph = graphOf(from);
+    const later = this.marks.filter((epoch) => epoch.seq > (from?.seq ?? 0) && epoch.seq <= to);
+    const made = new Map<number, Epoch>();
+    let next = 0;
+    let stop = 0;
+    for (let seq = from?.seq ?? 0; ; seq++) {
+      // An epoch here is the graph here: its base, folded on from (the last of several at one seq, as `checkpointAt` takes it).
+      while (later[next]?.seq === seq) graph = graphOf((from = later[next++]!));
+      if (sorted[stop] === seq) {
+        stop++;
+        if (from?.seq === seq) made.set(seq, { ...from, horizon: true });
+        else {
+          const at = this.ops[seq - 1 - this.start]?.at ?? from?.at;
+          made.set(seq, { seq, base: graph.snapshot(), ...(from?.version !== undefined ? { version: from.version } : {}), ...(at !== undefined ? { at } : {}), horizon: true });
+        }
+      }
+      if (seq >= to) break;
+      foldOp(graph, this.ops[seq - this.start]!);
+    }
+    return { checkpoints: stops.map((seq) => made.get(seq)!), graph };
   }
 
   /**

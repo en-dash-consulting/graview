@@ -21,7 +21,7 @@ export function largeLog(records: number, patches: number): Operation[] {
   };
   for (let from = 0; from < records; from += 1000) {
     const ids = Array.from({ length: Math.min(1000, records - from) }, (_, k) => `i${from + k}`);
-    ops.push(op(ids.map((id) => ({ op: "add-node", node: { id, kind: "item", name: id, note: "n".repeat(200) } as never })), ids));
+    ops.push(op(ids.map((id) => ({ op: "add-node", node: { id, kind: "item", name: `Item ${id.slice(1)}`, note: "n".repeat(200) } as never })), ids));
   }
   for (let k = 0; k < patches; k++) {
     const id = `i${(k * 7919) % records}`;

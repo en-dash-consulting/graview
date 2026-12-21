@@ -254,7 +254,8 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
     options: GraphOptions = {},
   ): Graph<S> {
     const graph = new Graph(schema, options);
-    graph.load(snapshot);
+    // Nobody listens to a graph not yet made, so nothing is compared to say what loading it changed (`load`).
+    graph.restore(snapshot);
     return graph;
   }
 

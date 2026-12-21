@@ -37,15 +37,42 @@ function canonicalJson(value: unknown): string {
 
 const byKey = (a: { key: string }, b: { key: string }) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
 
+/** A link as its canonical form holds it. */
+const linkValue = (edge: GraphSnapshot["edges"][number]) => ({ kind: edge.kind, from: edge.from, to: edge.to, id: edge.id, data: edge.data });
+
 /** The graph in the one form two equal graphs share. */
 function canonicalSnapshot(snapshot: GraphSnapshot): string {
   // When each record was made and last touched (`touched.ts`) is left out: a graph from before they were kept hashes as the same graph folded now.
   const nodes = snapshot.nodes.map((node) => ({ key: node.id, value: untouched(node) })).sort(byKey);
   const edges = snapshot.edges
     // A link's own id and data (reserved) count when it carries them; a graph without them hashes as it always did.
-    .map((edge) => ({ key: edgeId(edge), value: { kind: edge.kind, from: edge.from, to: edge.to, id: edge.id, data: edge.data } }))
+    .map((edge) => ({ key: edgeId(edge), value: linkValue(edge) }))
     .sort(byKey);
   return canonicalJson({ nodes: nodes.map((n) => n.value), edges: edges.map((e) => e.value) });
+}
+
+/**
+ * WHETHER TWO SNAPSHOTS ARE ONE GRAPH, as their `snapshotHash`es would say:
+ * the same records by id and links by where they stand, each the same in
+ * its canonical form. A record or link both hold is the same without a
+ * look, so a store comparing the fold of its log with the graph it holds
+ * reads only what differs in identity, not every byte of the graph.
+ */
+export function sameSnapshot(a: GraphSnapshot, b: GraphSnapshot): boolean {
+  if (a.nodes.length !== b.nodes.length || a.edges.length !== b.edges.length) return false;
+  const nodes = new Map(b.nodes.map((node) => [node.id, node]));
+  for (const node of a.nodes) {
+    const other = nodes.get(node.id);
+    if (other === undefined) return false;
+    if (other !== node && canonicalJson(untouched(node)) !== canonicalJson(untouched(other))) return false;
+  }
+  const edges = new Map(b.edges.map((edge) => [edgeId(edge), edge]));
+  for (const edge of a.edges) {
+    const other = edges.get(edgeId(edge));
+    if (other === undefined) return false;
+    if (other !== edge && canonicalJson(linkValue(edge)) !== canonicalJson(linkValue(other))) return false;
+  }
+  return true;
 }
 
 /**
