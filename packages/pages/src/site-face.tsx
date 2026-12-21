@@ -17,6 +17,9 @@ import type { FaceControl } from "./face-placed.js";
  * leave off (`siteFaceFor(…).themed`); the face draws none of its own.
  * A member is drawn the app as it always was.
  */
+/** How a seat is drawn a site, as `@graview/core` says it: re-exported here, so a page that draws `PagesApp` reads it from the face it already imports. */
+export { siteFaceFor };
+
 export function siteFaceOf<S extends AnySchema>(context: PageContext<S>, site: SiteDeclaration | false | undefined): SiteFace {
   if (site === false) return siteFaceFor(undefined, context.principal);
   return siteFaceFor(context.app?.pages ?? context.views?.arrangement?.(), context.principal, site);

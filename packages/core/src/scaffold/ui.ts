@@ -16,9 +16,16 @@ export function indexHtml(ids: Ids): string {
 <!-- No icon of its own until the face draws the brand's mark: Chrome asks for /favicon.ico before any script runs, and a 404 there is an error on the console. -->
 <link rel="icon" href="data:," />
 <style>
-  /* The theme is injected by src/main.tsx from the declared brand; this is
+${
+    ids.site
+      ? `  /* A site's public page paints its own ground (views/site.js), and a
+     visitor's page carries no theme; the desk's theme is injected by
+     src/main.tsx. This is only the pre-paint ground. */
+  html, body { margin: 0; background: #f6f2ea; color: #1d2320; }`
+      : `  /* The theme is injected by src/main.tsx from the declared brand; this is
      only the pre-paint ground so the page never flashes white. */
-  html, body { margin: 0; background: #0b0d0b; color: #eaf0ea; }
+  html, body { margin: 0; background: #0b0d0b; color: #eaf0ea; }`
+  }
 </style>
 <div id="root"></div>
 <script type="module" src="/src/main.tsx"></script>
