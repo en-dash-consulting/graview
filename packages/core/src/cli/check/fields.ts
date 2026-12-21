@@ -2,6 +2,7 @@ import { editVia, fieldWriters, subjectKindsOf, unwrittenFields } from "../../mu
 import { nodeRefArgs } from "../../mutations/node-ref.js";
 import { withArticle } from "../../schema/define-node.js";
 import { OFFERED, permits, rolesOf } from "../../permissions/policy.js";
+import { isRoomsOwn } from "../../rooms/kind.js";
 import type { AnySchema } from "../../schema/schema.js";
 
 /**
@@ -73,12 +74,15 @@ export function checkEditableFields<S extends AnySchema>(ctx: CheckContext<S>): 
       } else if (app.policy) {
         const via = editVia(app.schema, declaredMutations, definition.kind);
         // A grant held in a record reaches the edit where the role is held: offered, as the store offers it.
+        // Page copy (`content`) rides no act: its edit is granted to the roles it names as the app is folded (`withContentGrants`); a role nobody holds is `content-role-unknown`'s to say.
+        const content = ((definition as { readonly content?: { readonly editableBy?: readonly string[] } }).content?.editableBy ?? []).length > 0;
         const reachable =
-          via.length > 0 &&
+          content ||
+          (via.length > 0 &&
           (roles.some((role) =>
             permits(app.policy, { kind: "human", roles: [role] }, derivedName, definition.kind, via, undefined, undefined, undefined, undefined, undefined, OFFERED).ok,
           ) ||
-            permits(app.policy, { kind: "human", roles: [] }, derivedName, definition.kind, via, undefined, undefined, undefined, undefined, undefined, OFFERED).ok);
+            permits(app.policy, { kind: "human", roles: [] }, derivedName, definition.kind, via, undefined, undefined, undefined, undefined, undefined, OFFERED).ok));
         if (!reachable) {
           reason =
             via.length === 0
@@ -96,6 +100,27 @@ export function checkEditableFields<S extends AnySchema>(ctx: CheckContext<S>): 
           fix:
             `Declare writes: ["${field}"] on the act that changes it (and grant that act), ` +
             `or mark it fixed: { ${field}: "why it never changes" } on defineNode("${definition.kind}").`,
+        });
+      }
+    }
+  }
+
+  /*
+   * PAGE COPY NAMES THE ROLES THAT CHANGE IT (Graview HQ
+   * feature:f-site-starter-and-site-mode): a role the policy names nowhere
+   * is held by nobody, so the copy is out of everyone's reach.
+   */
+  if (app.policy) {
+    const declared = new Set([...(app.policy.roles ?? []), ...app.policy.grants.filter((grant) => !isRoomsOwn(grant)).flatMap((grant) => (grant.roles === "*" ? [] : grant.roles))]);
+    for (const definition of app.schema.definitions) {
+      const editableBy = (definition as { readonly content?: { readonly editableBy?: readonly string[] } }).content?.editableBy ?? [];
+      for (const role of editableBy.filter((one) => !declared.has(one))) {
+        add({
+          severity: "warning",
+          code: "content-role-unknown",
+          where: `defineNode("${definition.kind}").content.editableBy`,
+          message: `"${definition.kind}" is page copy changed by "${role}", a role the policy names nowhere, so nobody holding it can change it.`,
+          fix: `Name one of ${[...declared].map((one) => `"${one}"`).join(", ") || "the policy's roles"}, or declare "${role}" in the app's roles.`,
         });
       }
     }

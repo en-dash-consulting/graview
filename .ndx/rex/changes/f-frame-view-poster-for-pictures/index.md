@@ -12,6 +12,9 @@ priority: "medium"
 tags:
   - "guest"
   - "core"
+  - "skills"
   - "hq:feature:f-frame-view-poster-for-pictures"
 source: "Graview HQ feature:f-frame-view-poster-for-pictures, brief:b-framework-2026-12-18-frame-views-and-sites"
 ---
+
+No frame runs headless: a frame's page runs in the browser that pictures the place. So its client watches its own canvases ask for WebGL and says once that none was given (not-drawn); its host draws the poster and says webgl-not-drawn, and the static check (frame-check.ts, asksForWebgl in headless/asks-in-page.ts) warns of a page that asks for WebGL and names no poster.

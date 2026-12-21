@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.3.15`](https://graview.dev/docs/releases.html#v0-3-15)
 - [`0.3.14`](https://graview.dev/docs/releases.html#v0-3-14)
 - [`0.3.13`](https://graview.dev/docs/releases.html#v0-3-13)
 - [`0.3.12`](https://graview.dev/docs/releases.html#v0-3-12)
@@ -137,9 +138,25 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.3.14
+## 0.3.15
 
 Published December 21, 2026 · the current version
+
+A public site starts with graview create, a hosted page loads 12 KB less up front, and an app's limits are data a host tiers by plan.
+
+- **`graview create --template site` starts a public site with the owner's desk behind it.** Visitors see the design alone at `/`; the owner signs in and edits the page's words and records at `/desk`, with no act to write for it.
+- **A project `graview create` wrote now loads once it is built.** The built page no longer stops at its first line. A project made before this adds one line as the first line of `manualChunks` in its `vite.config.ts`: `if (id.includes("vite/preload-helper")) return "vendor";`.
+- **A hosted page loads 12.0 KB less up front (4.0 KB less gzipped).** What tells an author how to fix a view stays with the checked compile, and the page keeps only the limits it enforces. A page handed an already compiled app carries 2.1 KB more.
+- **An app's limits are data a host tiers by plan.** How many records an app may hold, how big one change may be and how far a read pages are one shape with the framework's defaults; a host hands each plan its own, and a change over one is refused whole and said in a sentence that names the limit, with nothing changed.
+- **A WebGL view names a still that pictures, covers and share cards draw.** Where a picture can't draw 3D, it draws that still in the view's place and says so, instead of a blank frame.
+
+**Before you upgrade:** Breaks for a host: `compileDocumentWithoutCheck` no longer refuses a document for an author's mistake in a view (an unknown block, tone, field or relation, a template or expression that does not parse, a list's sort, limit or group), only for what a page can't draw in time (a view nested more than four deep, more than 40 blocks at its top or 120 in all, words past 300 characters), now also inside a block the checker calls malformed; a host that judged a document with it judges it with `compileDocument`, which says every finding as before, a view's findings but those limits now after the document's other sentences. The frame guest's client text changes, so a host that pins `GUEST_CLIENT_SHA256` in a frame's policy takes the new hash, and the wire gains one guest request, `not-drawn`, which an older host drops unread. `HostWindowState.shown` follows the tier's window rather than the default. A store given `limits` refuses whole a change over them with a `LimitError` (`limit` over the wire, 413 over HTTP); a store given none refuses nothing for its size. A folded app's policy carries one more framework grant per content kind, written back as the kind's `content`. `FRAME_VIEW_OPTIONS` gains a `poster` option with a new `takes.type`, which a host drawing a form from the list draws as a text field until it knows it. A project made by `graview create` before this adds one line to its `vite.config.ts`. What a host gains: the `@graview/core/limits` entry (`AppLimits`, `DEFAULT_LIMITS`, `limitsOf`, `holdToLimits`, `limitsUsage`, `LimitError` and the rest), `StoreOptions.limits`, `limits` on `liveProtocol`, `createStoreHandler` and `serveStore`, `DescribeOptions.usage`; `pages.site`, a kind's `content`, `PagesAppProps.site`, `siteFaceFor`, `siteOf`, `isSiteMember` and `SITE_VISITOR_WITHOUT`; `graview document` and `graview create --template site`; `FrameViewManifest.poster`, `VIEW_PROBLEM_CODES`' `webgl-not-drawn` and `DescribedHostView`'s `asked` and `poster`. Ops, stored formats and the document format are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.15) · [The full changelog for 0.3.15](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0315)
+
+## 0.3.14
+
+Published December 21, 2026
 
 A big app trims its history in a fraction of the time and stays quick while others work in it, and the Graverse says what its lines join and draws at once.
 

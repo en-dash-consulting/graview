@@ -1,5 +1,26 @@
 # graview
 
+## 0.3.15
+
+### Patch Changes
+
+- 9fda420: A site: an app whose home is a public website (Graview HQ feature:f-site-starter-and-site-mode). `graview create --template site` writes one, a small agency's homes and the words on its page as records: one store, the design at `/` (its worker view, `views/site.js`, the home's view at the page's whole width) and the owner's desk, the derived pages, at `/desk`. The declaration says it once, `pages: { site: { desk, mark, members, theme } }`, and every face reads the same answer for a seat through `siteFaceFor(pages, principal)` (on `@graview/core` and `@graview/pages`): a visitor (nobody signed in, a host's shared seat, a `visitor`, or a seat holding none of `members`) is drawn the design alone, and a member the app as it always was. `PagesApp` draws a visitor no bar, Find, way back or trail, routes them only the home and the app's own routes (any other address lands home), and hands their page only what a design draws with: the store, the seat, the app, its words and look, a visitor's forms and the sign-in, never the AI, the people, who is here, kept views, exports, files, history, the seat or the studio a host may put on the same context. With `mark: true` and a desk it draws one small "Desk" link at the corner. The face is how a page is drawn; what a seat may see and change is still the policy's. The starter, as scaffolded, is a preview in one browser: the address says which face is drawn, and the store is the browser's until a host serves it. A host leaves the theme's stylesheet off a visitor's page where `themed` is false, as the starter's `src/main.tsx` does; `theme: true` keeps it. `PagesApp` takes `site` too, to say it for a code app, or `false` to draw everybody the app's face.
+  
+  Page copy needs no act: a kind marked `content: { editableBy: "owner" }` (a word or a list of roles, in a document or on `defineNode`) has its derived edit, `edit-<kind>`, granted to those roles on that kind (never an act of the app's own by that name), and `graview check` no longer warns that nothing can change its fields (`content-role-unknown` names a role the policy has nowhere). A project marks a JSON file its face rightly reads as an asset in its `package.json`, by path with its reason (`"graview": { "assets": { "src/site/lot.json": "the lot's survey, drawn as the plan" } }`, a folder ending in `/`), and `face-reads-content-beside-the-graph` stands down for it; a mark with no reason silences nothing and says so. `graview document <entry> [--out <file>] [--json]` writes a code app's declaration as a document, compiled first (with `--json` it prints the document and what it left out, and still writes `--out`), and lists what it left out, each at its path, a rule judged in code now naming the repairs it works out.
+  
+  Compatibility: additive. `PagesArrangement` and a document's `pages` take `site`, a kind takes `content`, `PagesAppProps` takes `site`, and `siteFaceFor`, `siteOf`, `isSiteMember` and `SITE_VISITOR_WITHOUT` are new exports; an app that declares neither draws and checks as before. A folded app's policy carries one more framework grant per content kind, which `toDocument` writes back as the kind's `content`. `graview document` is a new command, and `create --template site` a new starter. Ops, stored formats and the wire are unchanged.
+- Updated dependencies [97d7658]
+- Updated dependencies [e3d4848]
+- Updated dependencies [9fda420]
+- Updated dependencies [72f3842]
+- Updated dependencies [3c74ab0]
+  - @graview/core@0.3.15
+  - @graview/guest@0.3.15
+  - @graview/skills@0.3.15
+  - @graview/ship@0.3.15
+  - @graview/hub@0.3.15
+  - @graview/tools@0.3.15
+
 ## 0.3.14
 
 ### Patch Changes

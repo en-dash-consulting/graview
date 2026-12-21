@@ -15,7 +15,7 @@
   "oracleTest": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts",
   "counts": {
     "design": 87,
-    "census": 408,
+    "census": 407,
     "heldByTheOracle": 8
   },
   "rows": [
@@ -2017,40 +2017,14 @@
       "status": "open"
     },
     {
-      "id": "census:packages/core/src/integrity.ts#backwardAt",
+      "id": "census:packages/core/src/integrity.ts#hashOf",
       "file": "packages/core/src/integrity.ts",
-      "function": "backwardAt",
+      "function": "hashOf",
       "package": "core",
       "reads": {
         ".snapshot()": 1
       },
       "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/core/src/integrity.ts#forwardAt",
-      "file": "packages/core/src/integrity.ts",
-      "function": "forwardAt",
-      "package": "core",
-      "reads": {
-        ".snapshot()": 1
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/core/src/integrity.ts#verifyFold",
-      "file": "packages/core/src/integrity.ts",
-      "function": "verifyFold",
-      "package": "core",
-      "reads": {
-        ".snapshot()": 2
-      },
-      "design": "core.integrity-verify",
       "oracle": null,
       "source": "census",
       "status": "open"
@@ -2125,6 +2099,19 @@
       "id": "census:packages/core/src/left-out.ts#shape",
       "file": "packages/core/src/left-out.ts",
       "function": "shape",
+      "package": "core",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/limits.ts#measured",
+      "file": "packages/core/src/limits.ts",
+      "function": "measured",
       "package": "core",
       "reads": {
         ".snapshot()": 1

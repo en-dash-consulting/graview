@@ -71,6 +71,7 @@ import { FORMATS } from "./format-error.js";
 import { formatStamp } from "./formats.js";
 import { HELD_BACK, holdBackIn, type DeferredFields, type FilledValues } from "./deferred.js";
 import { HeldBackText, WAIT as HELD_WAIT } from "./held-back.js";
+import { LIMITS, type AppLimitsTier } from "./limits-hook.js";
 
 
 /**
@@ -339,6 +340,15 @@ export interface StoreOptions<S extends AnySchema> {
   readonly pastEvery?: number;
   /** A store of the past (`pastOf`, `@graview/core/past`): read, never changed. Set by `pastOf` itself. */
   readonly past?: PastPoint;
+  /**
+   * THE HOST'S TIER (Graview HQ feature:f-limits-as-data): any part of
+   * `AppLimits` (`@graview/core/limits`, which must be loaded), over
+   * `DEFAULT_LIMITS`. Given, a change over them is refused whole with a
+   * `LimitError` — one op over `perOp`, or a write that would take the app
+   * past `records` or `graphBytes` — and nothing of it is kept. Absent,
+   * nothing is refused for its size.
+   */
+  readonly limits?: AppLimitsTier;
 }
 
 /**
@@ -971,6 +981,10 @@ export class Store<S extends AnySchema> {
   constructor(handed: StoreOptions<S>) {
     // The host's rooms folded in where it supplied talk (Graview HQ feature:f-talk-to-the-app): the schema, acts and policy of `withTalk`.
     const options = talkedParts(handed as never) as StoreOptions<S>;
+    if (handed.limits) {
+      if (!LIMITS.hold) throw new GraphError("Import @graview/core/limits to hold a store to limits.");
+      LIMITS.hold(this, handed.limits);
+    }
     // Said to the page only where the rooms were folded in: a schema no fold made has none to offer.
     this.talk = talkOfSchema(options.schema) !== undefined ? talkOptionsOf(handed.talk) : undefined;
     this.pastEvery = Math.max(1, options.pastEvery ?? 64);
@@ -2957,6 +2971,8 @@ export class Store<S extends AnySchema> {
     // A rehearsal of what a host served one seat holds only what it served, and judges as this store does (`FIELD_SIGHT.served`), and holds what its host said of it (`markServed`).
     if (FIELD_SIGHT.served.has(this)) FIELD_SIGHT.served.add(twin);
     servedLike(twin, this);
+    // Held to the limits this store is, from what it holds now: a preview is refused where the apply would be.
+    LIMITS.twin?.(this, twin);
     return twin;
   }
 
@@ -3414,14 +3430,18 @@ export class Store<S extends AnySchema> {
         throw new ReceiveError(op, error);
       }
     }
+    const kept = this.log.length;
     for (const op of built) {
       this.log.append(op);
       this.stamped(op);
     }
+    const diff = diffTouched(before, this.graph.snapshot(), built.flatMap((op) => op.primitives));
+    // A host's ops are held to the app's limits as an act's are: an import past them is refused whole.
+    this.limited(built, diff, before, kept);
     // An id or batch the host named is the log's now: the next one minted counts past it (FR-204).
     this.countPast(built);
     for (const op of built) tellTheWatchOfAnAuthor(op.author.id);
-    this.notify(diffTouched(before, this.graph.snapshot(), built.flatMap((op) => op.primitives)), built);
+    this.notify(diff, built);
     return built;
   }
 
@@ -3441,6 +3461,7 @@ export class Store<S extends AnySchema> {
     const author = withValidProfile(options.author ?? this.by);
     const before = this.violations();
     const rollback = this.graph.snapshot();
+    const kept = this.log.length;
     const intent = options.intent ?? "Apply a change";
     const lineage = this.heldLineage(lineageOf(options.lineage), author);
     const handed = keptMaking({ primitives: this.asSplices(primitives, options.base).map(normalize) }).primitives;
@@ -3474,8 +3495,9 @@ export class Store<S extends AnySchema> {
       ops.push(op);
       tellTheWatchOfAnAuthor(author.id);
     }
-    const after = this.violations();
     const diff = diffTouched(rollback, this.graph.snapshot(), recorded);
+    this.limited(ops, diff, rollback, kept);
+    const after = this.violations();
     this.notify(diff, ops);
     return {
       batch,
@@ -3962,6 +3984,17 @@ export class Store<S extends AnySchema> {
     if (declined) this.refuse({ mutation: calls[0]!.name, message: `${this.authorName(author)} may not make this again: a person declined it on ${declined.at.slice(0, 10)}.`, wouldNeed: [] }, author.id);
   }
 
+  /** A change held to the app's limits (`@graview/core/limits`), when they are loaded: one over them is put back whole, and its `LimitError` goes on up. */
+  private limited(ops: readonly Operation[], diff: GraphDiff<NodeOfSchema<S>>, rollback: GraphSnapshot<NodeOfSchema<S>>, kept: number): void {
+    if (!LIMITS.judge || ops.length === 0) return;
+    try {
+      LIMITS.judge(this, ops, diff as GraphDiff, rollback);
+    } catch (error) {
+      this.putBack(rollback, kept);
+      throw error;
+    }
+  }
+
   /** A change not kept: the graph as it was, and the log cut back to where it stood. */
   private putBack(rollback: GraphSnapshot<NodeOfSchema<S>>, kept: number): void {
     this.graph.load(rollback);
@@ -3972,6 +4005,8 @@ export class Store<S extends AnySchema> {
 
   /** Asks the host's `admit`, when there is one, with the change as planned; one it refuses is put back, and its word goes on up. */
   private admitted(options: ApplyOptions, ops: readonly Operation[], primitives: readonly Primitive[], diff: GraphDiff<NodeOfSchema<S>>, rollback: GraphSnapshot<NodeOfSchema<S>>, kept: number): void {
+    // The app's own limits first: a host's `admit` is asked only of a change within them.
+    this.limited(ops, diff, rollback, kept);
     if (!options.admit || ops.length === 0) return;
     const size = this.graph.size;
     try {
@@ -4023,6 +4058,7 @@ export class Store<S extends AnySchema> {
     this.personMade = undefined;
     if (this.quiet > 0) return;
     if (ops.length === 0 && isEmptyDiff(diff as GraphDiff<never>)) return;
+    LIMITS.told?.(this, diff as GraphDiff);
     for (const listener of this.listeners) listener(diff, ops);
   }
 

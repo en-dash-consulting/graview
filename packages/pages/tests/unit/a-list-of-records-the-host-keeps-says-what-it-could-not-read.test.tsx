@@ -65,7 +65,8 @@ describe("a list of records the host keeps", () => {
       held.fold({ kind: "app", whole: true, cut: true, records: [{ id: "a1", fields: { name: "Ledger" }, version: "1" }] });
       store.reread();
     });
-    expect(host.querySelector('[data-testid="host-window"]')?.textContent).toBe("Showing the first 500.");
+    // As many as the window holds, however wide the host's tier makes it (Graview HQ feature:f-limits-as-data).
+    expect(host.querySelector('[data-testid="host-window"]')?.textContent).toBe("Showing the first 1.");
     await done();
   });
 });

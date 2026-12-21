@@ -137,6 +137,12 @@ export type Ids = {
   sharedViewScript?: boolean;
   /** The address the app claims (FR-243), or none. */
   address: string | undefined;
+  /**
+   * A site (Graview HQ feature:f-site-starter-and-site-mode): the template's
+   * document says `pages.site`, so the design is drawn at `/` to a visitor
+   * and the derived pages at `desk` to the role that keeps it, over one store.
+   */
+  site?: { readonly desk: string; readonly keeper: string };
 };
 
 /* -------------------------------------------------------------- escapes */

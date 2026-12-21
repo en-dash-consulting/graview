@@ -21,7 +21,7 @@ by hand. Read both before your first commit.
 
 ```
 packages/
-  graview/         graview              the one CLI: create, add-on, check, types, doctor, migrate, docs, describe, lens, figure, serve, preview, shots, mcp, skills, hub; carries the preview page and the Graverse page, built
+  graview/         graview              the one CLI: create, add-on, check, types, document, doctor, migrate, docs, describe, lens, figure, serve, preview, shots, mcp, skills, hub; carries the preview page and the Graverse page, built
   create-graview/  create-graview       `npm create graview` — a three-line door to `graview create`
   core/            @graview/core        schema, graph, invariants, op log, adapters, the checker, the scaffolder
   layout/          @graview/layout      positions and planes — headless, pure
@@ -143,6 +143,7 @@ These are pinned by tests, not by convention:
   kinds the host keeps — the host's mark on its own declarations (`systemDeclaration`, `declarationHash`, `compiledAsItsHostsOwn`), the `KindHost` shapes and what the checker says of them (`hostKindFindings`) — on `/host`, on no page,
   where a view drawn where the page cannot read shows its records (`judgeRecordBoxes`, `recordBoxesOf`, the one face's lines) on `/record-boxes`,
   the address an app claims, read, written and tidied (`parseAppAddress`, `formatAppAddress`, `normalizeAppAddress`) on `/app-address`, which a page may fetch,
+  an app's limits as data — `AppLimits`, `DEFAULT_LIMITS`, a host's tier over them (`limitsOf`, `holdToLimits`), the refusal of a change over them (`LimitError`), what an app holds against them (`limitsUsage`) — on `/limits`, on no page: loading it fills the store's hooks (`limits-hook.ts`), and a host that hands a store `limits` imports it,
   what a project is due when Graview moves on — the migrations each breaking release adds, a declaration moved by them, what a source file must change by hand (`MIGRATIONS`, `migrateDocument`, `handChanges`) — on `/migrate`, on no page,
   and a kind's JSON Schema and an act's tool schema on `/json-schema`
   (`packages/core/tests/unit/the-main-entry-carries-only-what-a-page-draws-with.test.ts`).
@@ -246,7 +247,7 @@ pinned at 1.49.1 on purpose.
   deprecated aliases for a package nobody depends on yet; the changelog
   records the change.
 - **Public API is `src/index.ts` → `exports` in `package.json`**, with the
-  entries listed there (core's `./document`, `./compiled`, `./retry`, `./check`, `./migrate`, `./scene`, `./city`, `./provenance`, `./history`, `./past`, `./linked`, `./tidying`, `./catalog`, `./jobs`, `./devices`, `./findable`, `./workflows`, `./compose`, `./composer`, `./traits`, `./subscriptions`, `./friction`, `./learn`, `./told`, `./revisions`, `./head`, `./record-boxes`, `./app-address`,
+  entries listed there (core's `./document`, `./compiled`, `./retry`, `./check`, `./migrate`, `./scene`, `./city`, `./provenance`, `./history`, `./past`, `./linked`, `./tidying`, `./catalog`, `./jobs`, `./devices`, `./findable`, `./workflows`, `./compose`, `./composer`, `./traits`, `./subscriptions`, `./friction`, `./learn`, `./told`, `./revisions`, `./head`, `./record-boxes`, `./app-address`, `./limits`,
   `./figures`, `./blocks`, `./describe`, `./arrange`, `./shown`, `./csv`, `./navigate`, `./forms`, `./json-schema`, `./search`, `./words`, `./markdown`, `./field-sight`, `./publishing`, `./binding`, `./host`, `./typing`, `./seat`, `./typed`, `./sync`, `./import`, `./snapshot`, `./conformance`, `./scaffold`,
   `./lines`, `./testing`, the `./document.schema.json` the build writes and `./starters/*` (a starter's template, views and add-ons, as `graview create --template` reads them); layout's `./view`, `./sizes` and `./view-moves`; guest's `./host/frame`; react's `./provider` and `./drawing`;
   tools' `./frame`, `./edit`, `./suggest`, `./derive`, `./go`, `./draft`, `./keep`, `./turn`, `./several`, `./inline-ai`, `./reshape` (a seat's words read as a change to the app) and `./tidy` (the app's own actor's judges and `dream`, on no page); embed's `./pages`, `./form` (a visitor's form alone), `./offline` (an app handed compiled and no model: every face a reader sees, and no studio, compiler or AI, built as one file), `./host-bar` (the app's bar on a page of the host's own, with no app and no store; primitives' `./host-bar` is the component) and `./first-draw` (what a face's first draw opens, for a host's build); pages' `./static` (a place, or the whole app as one file, as static HTML, no React), `./device` (a place on a fixed e-ink screen with what each region does, no React), `./found` (what search and AI are told of a public app, read as the signed-out seat: a page's head and structured data, the sitemap, robots rules, `llms.txt` and each page as Markdown, no React) and `./visitor-form`;
@@ -367,7 +368,7 @@ Graview host over its host API and carries no Graview code.
 | Path | Purpose |
 |------|---------|
 | `packages/graview/src/index.ts` | The CLI dispatcher — the only place subcommands are wired |
-| `packages/core/src/cli/` | `check`, `create`, `add-on`, `types`, `doctor`, `migrate`, `docs`, `describe`, `lens`, `figure` |
+| `packages/core/src/cli/` | `check`, `create`, `add-on`, `types`, `document`, `doctor`, `migrate`, `docs`, `describe`, `lens`, `figure` |
 | `packages/core/src/scaffold/` | What `graview create` writes; `project.ts` holds the manifest and the package lists |
 | `packages/skills/skills/*/SKILL.md` | The authoring skills a product installs |
 | `scripts/verify-all.mjs` | The harness chain: the pool (`lib/pool.mjs`), what each cost (`lib/timing.mjs`), what a change reaches (`lib/changed.mjs`, `lib/coverage.mjs`) |

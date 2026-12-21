@@ -1,11 +1,12 @@
 import { actsFromFrame, facesNotLentToFrames, frameFaceFix, frameFaceNotLentSentence } from "@graview/core/check";
 import { checkFrameView, checkFrameViewAlone, FRAME_VIEW_OPTIONS, unknownFrameOptions, type FrameViewManifest } from "./host/manifest.js";
 import { kindsRead, sightIsTotal } from "./host/total.js";
+import { asksForWebgl } from "./headless/asks-in-page.js";
 
 /** Something a frame view's check warns of: kept all the same. */
 export interface FrameViewWarning {
   /** A face the app lends by its family alone, a manifest key no frame view has, or an act the person confirms first. */
-  readonly code: "frame-face-not-lent" | "frame-option-unknown" | "frame-acts-confirmed";
+  readonly code: "frame-face-not-lent" | "frame-option-unknown" | "frame-acts-confirmed" | "frame-webgl-no-poster";
   readonly family?: string;
   readonly option?: string;
   readonly message: string;
@@ -45,6 +46,10 @@ export function frameViewCheck(manifest: FrameViewManifest, store: Parameters<ty
       ...unread(manifest),
       ...(page !== undefined && actsFromFrame(page) && !sightIsTotal(store, kindsRead(manifest))
         ? [{ code: "frame-acts-confirmed" as const, message: `"${name}" asks for acts (guest.act), and in this app some records are read only by some members, so the person confirms each one in the host's dialog, which shows the act and its values, before it applies.`, fix: 'Ask for an act from a button the person presses, once, and read its answer: "declined" where they said no. Or draw it as a script view, whose data-act buttons apply at the press.' }]
+        : []),
+      /* A page that draws WebGL and names no still: pictured where there is no WebGL, it is a blank (Graview HQ feature:f-frame-view-poster-for-pictures). */
+      ...(page !== undefined && manifest?.poster === undefined && asksForWebgl(page)
+        ? [{ code: "frame-webgl-no-poster" as const, message: `"${name}" asks for WebGL, which pictures can't draw: a picture of its place, a cover or a share card shows a blank where it draws.`, fix: 'Name a still in its manifest, "poster": an image field of the kind it draws ("cover"), on a view of one, or a picture the app holds ("/graview/assets/<sha256>.png"). It is drawn in the frame\'s place where WebGL is not.' }]
         : []),
     ],
   };

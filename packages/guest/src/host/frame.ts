@@ -1,7 +1,8 @@
 import type { ViewProblemSaid } from "./problems.js";
 import type { AnySchema, AppVideo, HostForms, LinkedReader, Principal, Store, ViewItem } from "@graview/core";
 import { holdRecordBoxes, judgeRecordBoxes, judgeRecordIds, MOST_RECORD_BOXES, recordBoxesMoved } from "@graview/core/record-boxes";
-import { GUEST_ASKS, GUEST_PROTOCOL, GUEST_SANDBOX, OPAQUE_ORIGIN, isGuestReady, type GuestDeck, type GuestFont, type GuestPlace, type GuestStep, type GuestTheme, type HostHello, type HostMessage } from "../protocol.js";
+import { GUEST_ASKS, GUEST_PROTOCOL, GUEST_SANDBOX, OPAQUE_ORIGIN, isGuestReady, type GuestDeck, type GuestFont, type GuestNotDrawn, type GuestPlace, type GuestStep, type GuestTheme, type HostHello, type HostMessage } from "../protocol.js";
+import { posterAddress } from "./poster.js";
 import { mintNonce } from "./nonce.js";
 import { linkedHanded } from "./linked-handed.js";
 import { createGuestHost, createGuestLimiter, type GuestHost, type GuestLimits, type GuestReads, type GuestStats, type GuestViewInput } from "./session.js";
@@ -185,6 +186,17 @@ export interface MountGuestViewOptions<S extends AnySchema> {
   readonly onDeck?: (presenting: boolean, slide?: number) => void;
   /** The deck the frame is drawn in, handed on every push as `props.deck`. */
   readonly deck?: () => GuestDeck | undefined;
+  /**
+   * THE STILL IT IS DRAWN AS WHERE ITS WEBGL IS NOT (Graview HQ
+   * feature:f-frame-view-poster-for-pictures): its manifest's `poster`, an
+   * image field of the record it is drawn over or a picture the app holds
+   * (`/graview/assets/<sha256>.png`), served where `file` or `asset` say.
+   * Where the frame asks for a WebGL context and the browser gives none (a
+   * browser that pictures a page has none), the frame is hidden and this
+   * is drawn in its place, and `onProblem` is told, as `webgl-not-drawn`,
+   * whether or not a poster is named.
+   */
+  readonly poster?: string;
 }
 
 export interface GuestFrame {
@@ -214,6 +226,8 @@ export interface GuestFrame {
   step(to: GuestStep): void;
   /** What this frame has been refused or had dropped, across every document it has loaded. */
   readonly stats: Readonly<GuestStats>;
+  /** What the browser could not draw for it: `["webgl"]` once its page asked for a WebGL context and was given none. Worn on the frame as `data-guest-view-not-drawn`. */
+  readonly notDrawn: readonly GuestNotDrawn[];
   dispose(): void;
 }
 
@@ -504,8 +518,13 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
    */
   let handed = false;
   let quiet: ReturnType<typeof setTimeout> | undefined;
+  /* What the browser could not draw it, and the still drawn in its place (below). */
+  let notDrawn: readonly GuestNotDrawn[] = [];
+  let still: HTMLImageElement | undefined;
+  let stillLoading = false;
+
   const drew = () => {
-    if (!handed || pictures?.waiting() || fontsReading) return;
+    if (!handed || pictures?.waiting() || fontsReading || stillLoading) return;
     clearTimeout(quiet);
     iframe.removeAttribute("data-guest-view-failed");
     iframe.removeAttribute("aria-busy");
@@ -514,6 +533,50 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
   const soon = () => {
     clearTimeout(quiet);
     quiet = setTimeout(drew, 250);
+  };
+  /*
+   * WHAT THIS BROWSER COULD NOT DRAW IT (Graview HQ
+   * feature:f-frame-view-poster-for-pictures): its page asked for a WebGL
+   * context and was given none, as its client says once. Worn on the frame,
+   * said to `onProblem`, and, where the view names a still it may be drawn
+   * as (`poster`), the frame is hidden and the still drawn in its place —
+   * said to have drawn once the still has loaded, or failed to.
+   */
+  const drawnWithout = (asked: readonly GuestNotDrawn[]) => {
+    if (notDrawn.length > 0 || asked.length === 0) return;
+    notDrawn = asked;
+    iframe.setAttribute("data-guest-view-not-drawn", asked.join(" "));
+    const name = options.title ?? options.view;
+    const address = posterAddress(options.poster, { store: options.store as unknown as Store<AnySchema>, principal: options.principal, input: options.input?.(), file: options.file, asset: options.asset });
+    if (address) {
+      const image = document.createElement("img");
+      image.setAttribute("data-guest-view-poster", options.view);
+      image.alt = `${name}, as a still`;
+      image.style.display = "block";
+      image.style.width = "100%";
+      image.style.height = "auto";
+      /* Drawn again once the still has loaded: a picture taken at the mark takes the still. One that does not load stands as its words (alt), and the frame stays hidden: what the host shows never turns on what its file did. */
+      stillLoading = true;
+      iframe.removeAttribute("data-guest-view-drawn");
+      iframe.setAttribute("aria-busy", "true");
+      const loaded = (failed: boolean) => () => {
+        if (still !== image || !stillLoading) return;
+        stillLoading = false;
+        /* As tall as the frame stood, so a picture taken now is not a sliver of words. */
+        if (failed) {
+          iframe.setAttribute("data-guest-view-poster-failed", "");
+          image.style.minHeight = iframe.style.height || "160px";
+        }
+        drew();
+      };
+      image.addEventListener("load", loaded(false));
+      image.addEventListener("error", loaded(true));
+      image.src = address;
+      still = image;
+      iframe.style.display = "none";
+      iframe.before(image);
+    }
+    options.onProblem?.(`The view "${name}" asked for WebGL, which this browser can't draw${address ? ", so the still its manifest names (poster) is drawn in its place" : ': name a still for it in its manifest ("poster": an image field of its record, or a picture the app holds), and it is drawn in its place'}.`, { code: "webgl-not-drawn" });
   };
   const unready = () =>
     setTimeout(() => {
@@ -641,6 +704,7 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
           }
         : {}),
       onRecords: report,
+      onNotDrawn: drawnWithout,
       ...(options.onSlide ? { onSlide: (at: number, count: number) => (presenting ? options.onSlide!(at, count) : undefined) } : {}),
       /* Taken only while the deck is open: a frame says nothing to a deck it is not in. */
       ...(options.onLeave ? { onLeave: () => (presenting ? options.onLeave!() : undefined) } : {}),
@@ -739,6 +803,7 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
         return false;
       }
       resting = { shelf, theme: look };
+      still?.remove();
       press.moved();
       /* Told it is off the page (HQ f-kept-frame-told-off-page): its client pauses what it plays, and its code hears it. */
       port?.postMessage({ type: "away", away: true } satisfies HostMessage);
@@ -765,6 +830,7 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
       }
       holder = onto;
       resting = undefined;
+      if (still) iframe.before(still);
       was.shelf.remove();
       onto.removeAttribute("aria-busy");
       session.rest(undefined);
@@ -787,6 +853,9 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
       tally();
       return stats;
     },
+    get notDrawn() {
+      return notDrawn;
+    },
     dispose() {
       unwatchReloads();
       end();
@@ -805,6 +874,7 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
       window.removeEventListener("message", onMessage);
       holdRecordBoxes(iframe, undefined);
       iframe.remove();
+      still?.remove();
       resting?.shelf.remove();
     },
   };

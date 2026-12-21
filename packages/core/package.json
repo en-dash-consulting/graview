@@ -1,6 +1,6 @@
 {
   "name": "@graview/core",
-  "version": "0.3.14",
+  "version": "0.3.15",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -64,6 +64,10 @@
     "./app-address": {
       "types": "./dist/app-address.d.ts",
       "default": "./dist/app-address.js"
+    },
+    "./limits": {
+      "types": "./dist/limits.d.ts",
+      "default": "./dist/limits.js"
     },
     "./head": {
       "types": "./dist/head.d.ts",
@@ -279,6 +283,8 @@
   "sideEffects": [
     "./dist/field-sight.js",
     "./src/field-sight.ts",
+    "./dist/limits.js",
+    "./src/limits.ts",
     "./dist/publishing.js",
     "./dist/rooms/persona.js",
     "./src/rooms/persona.ts",
