@@ -472,11 +472,12 @@ export const COMPILER_MODULES = [
  * feature:f-hosted-page-leaves-the-checker-out): what the checked compile
  * (`compileDocument`, `@graview/core/check`) and the composer judge a
  * document by beyond what the app it compiles to relies on: its sights,
- * grants and memberships, and every sentence that says to its author what
- * to fix. A code added to any of them, with its words, must cost a hosted
+ * grants and memberships, what a view's blocks say and name
+ * (feature:f-view-checks-off-the-page), and every sentence that says to its
+ * author what to fix. A code added to any of them, with its words, must cost a hosted
  * page nothing up front.
  */
-export const CHECKER_WORDS = ["core/src/document/judge.ts", "core/src/document/sight-conditions.ts", "core/src/document/compile-checked.ts"];
+export const CHECKER_WORDS = ["core/src/document/judge.ts", "core/src/document/sight-conditions.ts", "core/src/document/compile-checked.ts", "core/src/document/view-check.ts"];
 
 /** Each of these modules with a kilobyte of words more, said at its top level: kept in any bundle that reaches the module at all. */
 export function withWordsAdded(repo, modules = CHECKER_WORDS) {
