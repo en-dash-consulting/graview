@@ -1,0 +1,6 @@
+{
+  "budget": "the pages face alone",
+  "minified": 4330,
+  "gzipped": 1589,
+  "note": "Raised for 0.3.15: a view's checks kept off the page that draws it, an app's limits read as data a host tiers, a WebGL view naming a still for pictures, and a site started with graview create. Measured at 1_013_180 / 369_511 B against 1_008_850 / 367_892 B, 4330 / 1569 B over, raised 4330 / 1589 for the few bytes a build and gzip move between runs."
+}

@@ -1,0 +1,6 @@
+{
+  "budget": "the guest host, drawing a worker view on the open kit",
+  "minified": 1678,
+  "gzipped": 529,
+  "note": "Raised for 0.3.15: a view's checks kept off the page that draws it, an app's limits read as data a host tiers, a WebGL view naming a still for pictures, and a site started with graview create. Measured at 436_510 / 168_829 B against 434_832 / 168_320 B, 1678 / 509 B over, raised 1678 / 529 for the few bytes a build and gzip move between runs."
+}

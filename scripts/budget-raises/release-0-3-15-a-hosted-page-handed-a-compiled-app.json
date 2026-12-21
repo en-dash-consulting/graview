@@ -1,0 +1,7 @@
+{
+  "budget": "a hosted page handed a compiled app",
+  "minified": 2170,
+  "gzipped": 777,
+  "changeset": "a-hosted-page-carries-only-the-view-limits-it-enforces.md",
+  "note": "Raised for 0.3.15: a view's checks kept off the page that draws it, an app's limits read as data a host tiers, a WebGL view naming a still for pictures, and a site started with graview create. Measured at 822_052 / 286_344 B against 819_882 / 285_567 B, 2170 / 757 B over, raised 2170 / 777 for the few bytes a build and gzip move between runs."
+}
