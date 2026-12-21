@@ -895,13 +895,19 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const cut = !more && merged.starved;
     for (const stream of streams) if (stream.range) ranges.push(stream.range);
     if (lead.maker !== undefined) ranges.push(exactly(layout.C.count(lead.maker, kind)));
-    // The count.
+    // The count: from kept counts where one of the seat's records at most reaches the kind, by every link (`own`) or by one relation (`via`); two that both reach it may reach the same record, and no count holds what they share (D3).
     let count: Count | undefined;
-    if (lead.own && lead.maker !== undefined && mine.length <= 1) {
-      const out = this.leftOut(seat, kind, Math.max(0, budget - spent));
-      if (out.trusted) {
-        ranges.push(...out.ranges);
-        count = this.ownCounted(seat, kind, lead.maker, mine[0], out, ranges);
+    const via = !lead.own && lead.vias.length === 1 ? lead.vias[0]! : undefined;
+    if ((lead.own && lead.maker !== undefined) || via !== undefined) {
+      const reachKey = (record: KeptRecord): Key => (via !== undefined ? layout.E.farRelationCount(record.node.id, kind, via) : layout.E.farCount(record.node.id, kind));
+      for (const record of mine) ranges.push(exactly(reachKey(record)));
+      const reaching = mine.filter((record) => this.number(reachKey(record)) > 0);
+      if (reaching.length <= 1) {
+        const out = this.leftOut(seat, kind, Math.max(0, budget - spent));
+        if (out.trusted) {
+          ranges.push(...out.ranges);
+          count = via !== undefined ? this.viaCounted(kind, via, reaching[0], out) : this.ownCounted(seat, kind, lead.maker!, reaching[0], mine, out, ranges);
+        }
       }
     }
     if (!count) {
@@ -972,18 +978,19 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
 
   /**
    * AN `own` SEAT'S COUNT FROM KEPT COUNTS: what it made (C's count), and
-   * the live records its record's links reach that it did not make (that
-   * record's count by far ends, less the part it made), its own record where
-   * it is of the kind and shown, less what is withheld from it.
+   * the live records the one of its records that reaches the kind links to
+   * that it did not make (that record's count by far ends, less the part it
+   * made), each of its own records that is of the kind and shown and neither
+   * made nor reached, less what is withheld from it.
    */
-  private ownCounted(seat: Principal, kind: string, maker: string, me: KeptRecord | undefined, out: LeftOut, ranges: KeyRange[]): Count {
+  private ownCounted(seat: Principal, kind: string, maker: string, me: KeptRecord | undefined, selves: readonly KeptRecord[], out: LeftOut, ranges: KeyRange[]): Count {
     let count = this.number(layout.C.count(maker, kind));
     const linked = (record: KeptRecord): boolean => me !== undefined && [...this.port.scan({ ...layout.E.farRecord(me.node.id, kind, record.rank, record.node.id), limit: 1 })].length > 0;
     if (me) {
       count += this.number(layout.E.farCount(me.node.id, kind)) - this.number(layout.E.farMadeCount(me.node.id, kind, maker));
       ranges.push(exactly(layout.E.farCount(me.node.id, kind)), exactly(layout.E.farMadeCount(me.node.id, kind, maker)));
-      if (me.node.kind === kind && this.makerOf(me.node.id) !== maker && !linked(me) && this.shown(seat, me)) count++;
     }
+    for (const self of selves) if (self.node.kind === kind && this.makerOf(self.node.id) !== maker && !linked(self) && this.shown(seat, self)) count++;
     for (const [id, madeBy] of out.ids) {
       if (madeBy === maker) {
         count--;
@@ -991,6 +998,22 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       }
       const record = this.recordOf(id);
       if (record && linked(record)) count--;
+    }
+    return { count: Math.max(0, count - out.unread), exact: out.exact, asOf: this.head };
+  }
+
+  /**
+   * A `via` SEAT'S COUNT FROM KEPT COUNTS: the live records of the kind its
+   * one relation joins to the one of its records that reaches the kind, less
+   * what is withheld from it.
+   */
+  private viaCounted(kind: string, via: string, me: KeptRecord | undefined, out: LeftOut): Count {
+    if (!me) return { count: 0, exact: true, asOf: this.head };
+    let count = this.number(layout.E.farRelationCount(me.node.id, kind, via));
+    for (const id of out.ids.keys()) {
+      const record = this.recordOf(id);
+      if (!record || isArchived(record.node) || record.node.kind !== kind) continue;
+      if ([...this.port.scan({ ...layout.E.farRecord(me.node.id, kind, record.rank, record.node.id), limit: Number.MAX_SAFE_INTEGER })].some(([key]) => decodeKey(key)[5] === via)) count--;
     }
     return { count: Math.max(0, count - out.unread), exact: out.exact, asOf: this.head };
   }

@@ -575,3 +575,55 @@ describe("the port store leads a `where` sight with F, the field index", () => {
     expect(() => openPortStore({ port, app: bent({ records: 50 }).app })).toThrow(/differ/);
   });
 });
+
+describe("the port store counts a `via` seat, and a seat with two records of its own, from kept counts", () => {
+  const served = (stores: Bent, seat: Principal, kind: string) => (stores.memory.seenBy(seat).graph.nodesOfKind(kind as never) as unknown[]).length;
+
+  it("counts a seat whose one sight of a kind is `via` a relation exactly, however small the budget", () => {
+    const stores = bent({
+      document: (doc) => {
+        const sees = (doc as unknown as { policy: { sees: Record<string, unknown>[] } }).policy.sees;
+        sees.splice(0, sees.length, ...sees.filter((sight) => !((sight["kinds"] as string[]).includes("task") && sight["own"] === true)));
+      },
+      // Linked by the relation both ways and by another, set aside, and taken back: each record once, and only while the relation joins it.
+      ops: (log) => {
+        const [a, b, c, d, e, f] = tasksIn(log).slice(30) as [string, string, string, string, string, string];
+        return [
+          linking("assignees", a, "m_0"),
+          linking("assignees", "m_0", a),
+          linking("watches", b, "m_0"),
+          linking("assignees", c, "m_0"),
+          patch(c, { $archived: true }),
+          linking("assignees", d, "m_0"),
+          unlinking("assignees", d, "m_0"),
+          // Changes kind and back, and is taken out.
+          linking("assignees", e, "m_0"),
+          { author: SYSTEM as never, primitives: [{ op: "patch-node", id: e, before: { kind: "task" }, after: { kind: "comment", body: "Was a task" } } as never], writes: [e] },
+          { author: SYSTEM as never, primitives: [{ op: "patch-node", id: e, before: { kind: "comment" }, after: { kind: "task" } } as never], writes: [e] },
+          linking("assignees", f, "m_0"),
+          { author: ADMIN as never, primitives: [{ op: "remove-node", node: { id: f, kind: "task" } } as never], writes: [f] },
+        ];
+      },
+    });
+    for (const name of ["staffA", "staffB", "agentA", "guest"]) expect(differs(stores, SEATS[name]!, name === "guest" ? "pass" : "task"), name).toBeUndefined();
+    stores.port.budget = 3;
+    for (const [name, kind] of [["staffA", "task"], ["guest", "pass"]] as const) expect(stores.port.countSeen(SEATS[name]!, kind), name).toEqual({ count: served(stores, SEATS[name]!, kind), exact: true, asOf: stores.port.head });
+  });
+
+  it("counts a seat with two records of its own exactly where one of them reaches the kind, and says at least n under the budget where both do", () => {
+    const seat = SEATS["staffA"]!;
+    // Staff seat A's id is a member's, and a second member is bound to it.
+    const second = adding({ id: "m_second", kind: "member", name: "Second Self", $seat: "m_0" });
+    const one = bent({ ops: () => [second] });
+    expect(differs(one, seat, "task")).toBeUndefined();
+    one.port.budget = 3;
+    expect(one.port.countSeen(seat, "task")).toEqual({ count: served(one, seat, "task"), exact: true, asOf: one.port.head });
+    // A task joined to the second record too: what the two reach may overlap, and no kept count says by how much.
+    const both = bent({ ops: (log) => [second, linking("assignees", tasksIn(log).at(-1)!, "m_second")] });
+    expect(differs(both, seat, "task")).toBeUndefined();
+    both.port.budget = 3;
+    const cut = both.port.countSeen(seat, "task");
+    expect(cut.exact).toBe(false);
+    expect(cut.count).toBeLessThanOrEqual(served(both, seat, "task"));
+  });
+});

@@ -454,12 +454,13 @@ function unlinkAt(pending: Pending, key: Key, value: Bytes, touch: (id: string) 
 }
 
 /*
- * A PEOPLE KIND'S LINKS IN THE ORDER OF THEIR FAR ENDS (E, format 2). A
+ * A PEOPLE KIND'S LINKS IN THE ORDER OF THEIR FAR ENDS (E, format 3). A
  * seat's `own` and `via` sight reach what its record's links reach, so its
  * list of a kind is that record's links to the kind, in the kind's rank:
  * kept as `layout.E.far`, one entry a link, with a count of the live records
- * of each kind the links reach (each once, however many links join them)
- * and of those each seat made, so a count is three reads, not every link.
+ * of each kind the links reach (each once, however many links join them),
+ * of those each seat made, and of those each relation joins, so a count is
+ * a few reads, not every link.
  */
 const across = (direction: LinkDirection): LinkDirection => (direction === "out" ? "in" : "out");
 
@@ -476,14 +477,23 @@ function farLink(pending: Pending, edge: GraphEdge, adding: boolean): void {
     const other = pending.record(far);
     if (!other) continue;
     const key = layout.E.far(me, other.node.kind, other.rank, far, edge.kind, direction);
-    const alone = (): boolean => pending.scan(layout.E.farRecord(me, other.node.kind, other.rank, far), pending.fresh.has(far)).length === 0;
+    // Whether any link, and any link of this relation, still joins the two.
+    const joined = (): { readonly any: boolean; readonly relation: boolean } => {
+      const links = pending.scan(layout.E.farRecord(me, other.node.kind, other.rank, far), pending.fresh.has(far));
+      return { any: links.length > 0, relation: links.some(([one]) => decodeKey(one)[5] === edge.kind) };
+    };
     if (adding) {
-      const first = alone();
+      const was = joined();
       pending.put(key, new Uint8Array(0));
-      if (first && live(other.node)) farCounted(pending, me, other.node.kind, makerKept(pending, far), 1);
+      if (!live(other.node)) continue;
+      if (!was.any) farCounted(pending, me, other.node.kind, makerKept(pending, far), 1);
+      if (!was.relation) pending.add(layout.E.farRelationCount(me, other.node.kind, edge.kind), 1);
     } else {
       pending.delete(key);
-      if (alone() && live(other.node)) farCounted(pending, me, other.node.kind, makerKept(pending, far), -1);
+      if (!live(other.node)) continue;
+      const is = joined();
+      if (!is.any) farCounted(pending, me, other.node.kind, makerKept(pending, far), -1);
+      if (!is.relation) pending.add(layout.E.farRelationCount(me, other.node.kind, edge.kind), -1);
     }
   }
 }
@@ -525,20 +535,32 @@ function refar(pending: Pending, before: KeptRecord, after: KeptRecord, makerBef
       }
       if (live(before.node)) farCounted(pending, other, before.node.kind, makerBefore, -1);
       if (live(after.node)) farCounted(pending, other, after.node.kind, makerAfter, 1);
+      for (const relation of new Set(joined.map((link) => link.relation))) {
+        if (live(before.node)) pending.add(layout.E.farRelationCount(other, before.node.kind, relation), -1);
+        if (live(after.node)) pending.add(layout.E.farRelationCount(other, after.node.kind, relation), 1);
+      }
     }
   }
   // Its own entries: taken out where it is no longer a people kind's record, written again where it became one, or where it is linked to itself and moved.
   if (wasPeople && (!isPeople || (self && moved))) {
     for (const [key] of pending.scan(layout.E.farOfRecord(id))) pending.delete(key);
     for (const [key] of pending.scan(layout.E.farCountsOfRecord(id))) pending.delete(key);
+    for (const [key] of pending.scan(layout.E.farRelationCountsOfRecord(id))) pending.delete(key);
   }
   if (isPeople && (!wasPeople || (self && moved))) {
     const counted = new Set<string>();
+    const byRelation = new Set<string>();
     for (const link of links) {
       const far = link.other === id ? after : pending.record(link.other);
       if (!far) continue;
       pending.put(layout.E.far(id, far.node.kind, far.rank, link.other, link.relation, link.direction), new Uint8Array(0));
-      if (counted.has(link.other) || !live(far.node)) continue;
+      if (!live(far.node)) continue;
+      const relationOnce = JSON.stringify([link.other, link.relation]);
+      if (!byRelation.has(relationOnce)) {
+        byRelation.add(relationOnce);
+        pending.add(layout.E.farRelationCount(id, far.node.kind, link.relation), 1);
+      }
+      if (counted.has(link.other)) continue;
       counted.add(link.other);
       farCounted(pending, id, far.node.kind, link.other === id ? makerAfter : makerKept(pending, link.other), 1);
     }

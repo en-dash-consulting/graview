@@ -19,7 +19,7 @@ export const INDEX_FORMATS = {
   records: 1,
   log: 1,
   K: 1,
-  E: 2,
+  E: 3,
   EP: 1,
   F: 1,
   C: 1,
@@ -104,7 +104,7 @@ export const layout = {
     counts: (): KeyRange => prefixRange(["E#"]),
     /**
      * A record's links in the order of the record at their far end: its
-     * kind, its rank, its id, then the link (format 2). Kept at a people
+     * kind, its rank, its id, then the link (from format 2). Kept at a people
      * kind's records, which `own` and `via` sight read from, so a seat's
      * list of one kind is read from its cursor, not whole (D3).
      */
@@ -121,8 +121,13 @@ export const layout = {
     farMadeCount: (id: string, farKind: string, maker: string): Key => encodeKey(["Ek#", id, farKind, maker]),
     /** Every count a record keeps by its far ends. */
     farCountsOfRecord: (id: string): KeyRange => prefixRange(["Ek#", id]),
+    /** How many live records of a kind one relation joins to a record, either way, each once (format 3): what a `via` sight reaches (D3). */
+    farRelationCount: (id: string, farKind: string, relation: string): Key => encodeKey(["Ekr#", id, farKind, relation]),
+    /** Every count a record keeps by relation. */
+    farRelationCountsOfRecord: (id: string): KeyRange => prefixRange(["Ekr#", id]),
     allFar: (): KeyRange => prefixRange(["Ek"]),
     farCounts: (): KeyRange => prefixRange(["Ek#"]),
+    farRelationCounts: (): KeyRange => prefixRange(["Ekr#"]),
   },
 
   /** EP: how many links of a relation join one kind to another; the value is the count. */
@@ -239,4 +244,4 @@ export const layout = {
 } as const;
 
 /** Every key prefix the layouts write, so a test can hold that no two indexes share one. */
-export const LAYOUT_PREFIXES: readonly KeyPart[] = ["meta", "records", "log", "K", "E", "E#", "Ek", "Ek#", "EP", "F", "F#", "C", "C#", "Td", "Tp", "Tg", "Rr", "Ru", "X", "V", "Vr", "Vs", "N"];
+export const LAYOUT_PREFIXES: readonly KeyPart[] = ["meta", "records", "log", "K", "E", "E#", "Ek", "Ek#", "Ekr#", "EP", "F", "F#", "C", "C#", "Td", "Tp", "Tg", "Rr", "Ru", "X", "V", "Vr", "Vs", "N"];
