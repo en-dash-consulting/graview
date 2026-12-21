@@ -355,7 +355,11 @@ export class OperationLog {
     let held = false;
     for (let seq = from?.seq ?? 0; ; seq++) {
       // An epoch here is the graph here: its base, folded on from (the last of several at one seq, as `checkpointAt` takes it).
-      while (later[next]?.seq === seq) graph = graphOf((from = later[next++]!));
+      while (later[next]?.seq === seq) {
+        graph = graphOf((from = later[next++]!));
+        // What was held behind an epoch does not reach the graph past it, as `verify()` folds from the last epoch alone.
+        held = false;
+      }
       if (sorted[stop] === seq) {
         stop++;
         if (from?.seq === seq) made.set(seq, { ...from, horizon: true });
