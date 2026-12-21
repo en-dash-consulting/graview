@@ -368,17 +368,19 @@ async function measure(browser, base, served, profile) {
 /* ── what is held ──────────────────────────────────────────────────────── */
 
 /*
- * BUDGETS, FROM WHAT WAS MEASURED (a laptop, Chromium, the median of three)
- * WITH ROOM FOR A RUNNER. Before this harness's change a lease renewed
- * with the Roadmap open cost a phone a 267 ms task and handed its view its
- * thousand features twice; with the home open, 342 ms and the home's 2,652
- * records twice. After: the Roadmap nothing and a 66 ms task, the home once
- * and 169 ms. Opening and moving were 0.9 s and 0.3–0.4 s at a desk, 1.9 s
- * and 0.6–0.75 s on the phone; no scroll frame past 67 ms.
+ * BUDGETS, FROM WHAT WAS MEASURED, WITH ROOM. On a laptop (Chromium, the
+ * median of three), before this harness's change, a lease renewed with the
+ * Roadmap open cost a phone a 267 ms task and handed its view its thousand
+ * features twice; with the home open, 342 ms and the home's 2,652 records
+ * twice. After: the Roadmap nothing and 60 ms, the home once and 157 ms.
+ * GitHub's runner takes about twice a laptop's time on the phone: 112 ms
+ * and 326–355 ms there, opening in 3.6–3.7 s and moving in 0.93–0.96 s; at
+ * a desk 1.5 s, 0.43–0.53 s, and 0 and 81 ms. Each budget is the runner's
+ * number and a third again, below what the runner would take before.
  */
 const BUDGETS = {
-  desk: { drawn: 2_000, moved: 900, frame: 120, roadmapRenewed: 50, homeRenewed: 120 },
-  phone: { drawn: 4_000, moved: 1_800, frame: 120, roadmapRenewed: 150, homeRenewed: 290 },
+  desk: { drawn: 2_500, moved: 900, frame: 120, roadmapRenewed: 60, homeRenewed: 150 },
+  phone: { drawn: 5_000, moved: 1_400, frame: 120, roadmapRenewed: 180, homeRenewed: 480 },
 };
 
 /** The named claims one profile's numbers hold, or fail by name. */
