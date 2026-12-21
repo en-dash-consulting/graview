@@ -41,7 +41,7 @@ beforeAll(async () => {
 describe("the composer, bundled alone", () => {
   it("carries no store, no seat's judging and no op log", () => {
     expect(bundle.modules).toContain("packages/core/src/revisions/policy-views.ts");
-    expect(bundle.modules.filter((module) => NO_STORE.includes(module))).toEqual([]);
+    expect(bundle.modules.filter((module) => NO_STORE.includes(module) || module.startsWith("packages/core/src/store/"))).toEqual([]);
   });
 
   it(`costs at most 3% over 0.2.30's ${AT_0_2_30.toLocaleString("en-US")} bytes minified`, () => {
