@@ -1317,7 +1317,7 @@ function HostWindowLine({ graph, kind, tick }: { readonly graph: object; readonl
   void tick;
   const state = hostWindowStateOf(graph, kind);
   if (!state) return null;
-  const said = state.unreached ?? (state.stale ? "Updating…" : state.cut ? `Showing the first ${HOST_WINDOW_MOST}.` : undefined);
+  const said = state.unreached ?? (state.stale ? "Updating…" : state.cut ? `Showing the first ${state.shown ?? HOST_WINDOW_MOST}.` : undefined);
   if (!said) return null;
   return (
     <p role="status" data-testid="host-window" data-host-window={state.unreached ? "unreached" : state.stale ? "stale" : "cut"} style={{ margin: 0, color: "var(--graview-ink-muted)", fontSize: "0.9em" }}>

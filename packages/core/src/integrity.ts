@@ -127,6 +127,8 @@ export function verifyFold<S extends AnySchema>(
   const validate = options.validate ?? true;
   const base = (options.base ?? { nodes: [], edges: [] }) as GraphSnapshot<NodeOfSchema<S>>;
   const actual = snapshotHash(current);
+  // A fold is judged by the hash of what it holds: the one whole read here.
+  const hashOf = (graph: { snapshot(): GraphSnapshot }): string => snapshotHash(graph.snapshot());
 
   const folded = Graph.from(schema, base, { validate });
   for (const [index, op] of ops.entries()) {
@@ -136,26 +138,26 @@ export function verifyFold<S extends AnySchema>(
       const previous = ops[index - 1];
       return {
         ok: false,
-        expected: snapshotHash(folded.snapshot()),
+        expected: hashOf(folded),
         actual,
         ...(previous ? { divergedAfter: previous.id } : {}),
         reason: `The log does not fold: op "${op.id}" (${op.intent}) could not be applied. ${error instanceof Error ? error.message : String(error)}`,
       };
     }
   }
-  const expected = snapshotHash(folded.snapshot());
+  const expected = hashOf(folded);
   if (expected === actual) return { ok: true, hash: actual };
 
   const forwardAt = (k: number): string => {
     const graph = Graph.from(schema, base, { validate });
     for (let i = 0; i <= k; i++) graph.applyPrimitives(ops[i]!.primitives);
-    return snapshotHash(graph.snapshot());
+    return hashOf(graph);
   };
   const backwardAt = (k: number): string | undefined => {
     try {
       const graph = Graph.from(schema, current as GraphSnapshot<NodeOfSchema<S>>, { validate });
       for (let i = ops.length - 1; i > k; i--) graph.applyPrimitives(inverseOf(ops[i]!));
-      return snapshotHash(graph.snapshot());
+      return hashOf(graph);
     } catch {
       return undefined;
     }

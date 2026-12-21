@@ -1,5 +1,5 @@
 {
-  "at": "2026-10-15T01:05:23.996Z",
+  "at": "2026-12-21T10:39:10.885Z",
   "engine": "chromium",
   "steps": {
     "seed": {
@@ -15,7 +15,7 @@
     "reloaded": {
       "deposit": "Pay the deposit, remembered08-28",
       "log": [
-        "you Rename to \"Pay the deposit, remembered\"undoPay the deposit, remembered"
+        "you Rename to \"Pay the deposit, remembered\"As it wasUndoPay the deposit, remembered"
       ],
       "undo": true,
       "remembered": "Remembered in this browserStart fresh",
@@ -48,11 +48,11 @@
     },
     "secondVisit": {
       "before": [
-        "you Rename to \"Pay the deposit, on the first visit\"undoPay the deposit, on the first visit"
+        "you Rename to \"Pay the deposit, on the first visit\"As it wasUndoPay the deposit, on the first visit"
       ],
       "log": [
-        "you Rename to \"Pay the deposit, on the second\"undoPay the deposit, on the second",
-        "you Rename to \"Pay the deposit, on the first visit\"undo +1Pay the deposit, on the second"
+        "you Rename to \"Pay the deposit, on the second\"As it wasUndoPay the deposit, on the second",
+        "you Rename to \"Pay the deposit, on the first visit\"As it wasUndo 2 changesPay the deposit, on the second"
       ],
       "undo": true,
       "remembered": "Remembered in this browserStart fresh",
@@ -64,7 +64,7 @@
     "garden": {
       "planted": {
         "nodes": 16,
-        "gardeners": "Gardeners2open ▾Who tends what",
+        "gardeners": "Gardeners2◆open ▾",
         "address": "?theme=light&remember=1"
       },
       "offered": [
@@ -73,17 +73,17 @@
       ],
       "emptied": {
         "nodes": 0,
-        "gardeners": "Gardenersnone yetWho tends what",
+        "gardeners": "Gardenersnone yet◆",
         "address": "?theme=light&remember=1"
       },
       "reloaded": {
         "nodes": 0,
-        "gardeners": "Gardenersnone yetWho tends what",
+        "gardeners": "Gardenersnone yet◆",
         "address": "?theme=light&remember=1"
       },
       "restored": {
         "nodes": 16,
-        "gardeners": "Gardeners2open ▾Who tends what",
+        "gardeners": "Gardeners2◆open ▾",
         "address": "?theme=light&remember=1"
       },
       "byFlag": {
@@ -96,7 +96,8 @@
       "beforeEdit": true,
       "afterEdit": false,
       "afterReload": false,
-      "atItsOwnPort": false,
+      "onAFreshPage": false,
+      "atItsOwnPort": true,
       "separate": true
     },
     "deskErrors": []
@@ -116,7 +117,8 @@
     "thePagesFaceSharesTheStore": true,
     "aDrivenBrowserStartsFromTheSeed": true,
     "aFreshContextStartsFromTheSeed": true,
-    "theLauncherMountsTheDemoTheWayItOpensItself": true,
+    "anEditOnTheDeskIsKeptInTheDesksStore": true,
+    "theAppAtItsOwnPortOpensOnItsOwnStore": true,
     "eachDemoKeepsItsOwnStore": true,
     "theGardenOpensPlanted": true,
     "thePersonMenuOffersStartEmptyAndTheExample": true,
@@ -127,5 +129,107 @@
     "nothingThrewInTheGarden": true,
     "nothingThrewOnTheDesk": true
   },
-  "passed": true
+  "passed": true,
+  "timing": {
+    "wall": 51,
+    "cpu": 21.3,
+    "serverStartup": 0,
+    "servers": [
+      {
+        "name": "todo",
+        "port": 5193,
+        "ms": 84,
+        "borrowed": true
+      },
+      {
+        "name": "seedbed",
+        "port": 5194,
+        "ms": 38,
+        "borrowed": true
+      },
+      {
+        "name": "launcher",
+        "port": 5199,
+        "ms": 34,
+        "borrowed": true
+      },
+      {
+        "name": "todo",
+        "port": 5193,
+        "ms": 39,
+        "borrowed": true
+      }
+    ],
+    "beforeFirstBrowser": 311,
+    "browsers": 1,
+    "browserLaunch": 137,
+    "fixedWaits": 28900,
+    "fixedWaitCount": 48,
+    "fixedWaitSites": [
+      {
+        "at": "verify-remember.mjs:47",
+        "ms": 5600,
+        "count": 8
+      },
+      {
+        "at": "verify-remember.mjs:62",
+        "ms": 4000,
+        "count": 5
+      },
+      {
+        "at": "verify-remember.mjs:212",
+        "ms": 3600,
+        "count": 4
+      },
+      {
+        "at": "verify-remember.mjs:285",
+        "ms": 3000,
+        "count": 3
+      },
+      {
+        "at": "verify-remember.mjs:67",
+        "ms": 2500,
+        "count": 5
+      },
+      {
+        "at": "verify-remember.mjs:79",
+        "ms": 2000,
+        "count": 5
+      },
+      {
+        "at": "verify-remember.mjs:83",
+        "ms": 1500,
+        "count": 5
+      },
+      {
+        "at": "verify-remember.mjs:64",
+        "ms": 1000,
+        "count": 5
+      },
+      {
+        "at": "verify-remember.mjs:297",
+        "ms": 1000,
+        "count": 1
+      },
+      {
+        "at": "verify-remember.mjs:307",
+        "ms": 1000,
+        "count": 1
+      },
+      {
+        "at": "verify-remember.mjs:316",
+        "ms": 1000,
+        "count": 1
+      },
+      {
+        "at": "verify-remember.mjs:238",
+        "ms": 900,
+        "count": 1
+      }
+    ],
+    "settledWaits": 0,
+    "settledWaitCount": 0,
+    "settledWaitSites": [],
+    "worker": 0
+  }
 }

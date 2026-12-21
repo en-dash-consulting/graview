@@ -5,7 +5,8 @@ import { sees, sightOptions } from "../permissions/sight.js";
 import { isHostRelation, linkedRefsOf, linkedRelations } from "../schema/linked.js";
 import type { Policy } from "../permissions/types.js";
 import { hidesFrom, seatLens } from "../seen.js";
-import { HOST_WINDOW_MOST, hostNodeOf, type HostWindowPart } from "./held.js";
+import { hostNodeOf, type HostWindowPart } from "./held.js";
+import { DEFAULT_LIMITS, limitsHeldBy } from "../limits.js";
 import { compiledAsItsHostsOwn } from "./mark.js";
 import type { HostRecord, KindHost } from "./types.js";
 
@@ -91,6 +92,9 @@ export const unreachedSentence = (binding: HostBinding, kind: string): string =>
 
 /** The store a seat's sight is judged in: what `seenBy` reads. */
 type Judging = Parameters<typeof seatLens>[0];
+
+/** The most of one kind a seat is read at once, one at the least: the `seatWindow` the store is held to (a host's tier, `@graview/core/limits`), else the default, `HOST_WINDOW_MOST`. */
+const windowOf = (store: Judging): number => Math.max(1, limitsHeldBy(store).seatWindow);
 
 /**
  * A HOST'S RECORD AS THIS SEAT IS SERVED IT, or nothing: only a field its
@@ -193,8 +197,9 @@ async function readByIds(binding: HostBinding, store: Judging, seat: Principal, 
   const records: HostRecord[] = [];
   const gone: string[] = [];
   const answers = new Map<string, HostRecord | null>();
-  for (let from = 0; from < ids.length; from += HOST_WINDOW_MOST) {
-    const asked = ids.slice(from, from + HOST_WINDOW_MOST);
+  const most = windowOf(store);
+  for (let from = 0; from < ids.length; from += most) {
+    const asked = ids.slice(from, from + most);
     const answered = await withinDeadline(binding, (inner) => binding.host.read(seat, kind, asked, inner), signal);
     asked.forEach((id, at) => {
       const one = Array.isArray(answered) ? answered[at] : undefined;
@@ -209,8 +214,8 @@ async function readByIds(binding: HostBinding, store: Judging, seat: Principal, 
   return { records, gone, answers };
 }
 
-/** The most host records past a seat's cut read by id in one read of its window: the rest are kept from the last read (`PastTheCut`). */
-export const HOST_PAST_CUT_MOST = 200;
+/** The most host records past a seat's cut read by id in one read of its window, by default: the rest are kept from the last read (`PastTheCut`). A host's tier says its own (`AppLimits.pastCut`, `@graview/core/limits`). */
+export const HOST_PAST_CUT_MOST = DEFAULT_LIMITS.pastCut;
 
 /** How long a host record read past a seat's cut is kept before a read of the window asks for it again (ms). */
 export const HOST_PAST_CUT_FRESH_MS = 5 * 60_000;
@@ -258,8 +263,8 @@ export function touchPastTheCut(kept: PastTheCut, seat: Principal, kind: string,
 }
 
 /**
- * EACH KIND'S WINDOW, AS THIS SEAT IS SERVED IT: up to `HOST_WINDOW_MOST`
- * records of each kind the host keeps, in the host's own order, asked of
+ * EACH KIND'S WINDOW, AS THIS SEAT IS SERVED IT: up to the store's
+ * `limits.seatWindow` (`HOST_WINDOW_MOST` by default) records of each kind the host keeps, in the host's own order, asked of
  * the host as the seat. A kind the host does not answer in time, or throws
  * for, is `unreached` in a sentence, and the others are served as ever.
  * With `ids`, only those records of one kind are read again: each answered
@@ -276,11 +281,12 @@ export async function readHostWindow(binding: HostBinding, store: Judging, seat:
   let linkedIds: Map<string, Set<string>> | undefined;
   const linkedOf = (kind: string): ReadonlySet<string> => (linkedIds ??= hostIdsLinkedFor(store, seat)).get(kind) ?? new Set();
   const kinds = asked.kind !== undefined ? (binding.kinds.has(asked.kind) ? [asked.kind] : []) : [...binding.kinds.keys()];
+  const most = windowOf(store);
   return Promise.all(
     kinds.map(async (kind): Promise<HostWindowPart> => {
       try {
         if (asked.ids !== undefined) {
-          const ids = [...new Set(asked.ids.filter((id) => typeof id === "string" && id.length > 0))].slice(0, HOST_WINDOW_MOST);
+          const ids = [...new Set(asked.ids.filter((id) => typeof id === "string" && id.length > 0))].slice(0, most);
           if (ids.length === 0) return { kind, records: [] };
           const { records, gone, answers } = await readByIds(binding, store, seat, kind, ids, asked.signal);
           if (asked.kept) {
@@ -292,8 +298,8 @@ export async function readHostWindow(binding: HostBinding, store: Judging, seat:
           }
           return { kind, records, ...(gone.length > 0 ? { gone } : {}), ...(asked.linked ? { outside: ids } : {}) };
         }
-        const found = await withinDeadline(binding, (signal) => binding.host.find(seat, kind, { limit: HOST_WINDOW_MOST }, signal), asked.signal);
-        const answered = Array.isArray(found?.records) ? found.records.slice(0, HOST_WINDOW_MOST) : [];
+        const found = await withinDeadline(binding, (signal) => binding.host.find(seat, kind, { limit: most }, signal), asked.signal);
+        const answered = Array.isArray(found?.records) ? found.records.slice(0, most) : [];
         const seen = new Set<string>();
         const records = answered.flatMap((record) => {
           const served = servedHostRecord(binding, store, seat, kind, record);
@@ -301,7 +307,7 @@ export async function readHostWindow(binding: HostBinding, store: Judging, seat:
           seen.add(served.id);
           return [served];
         });
-        const cut = found.records.length > HOST_WINDOW_MOST || found.next !== undefined || (typeof found.total === "number" && found.total > answered.length);
+        const cut = found.records.length > most || found.next !== undefined || (typeof found.total === "number" && found.total > answered.length);
         if (!cut) return { kind, records, whole: true };
         // Past the cut, the records the seat's own records link are read by id as the seat, so a link reads the same in the window and out of it.
         const linked = asked.linked ? [...linkedOf(kind)].filter((id) => id.length > 0 && !seen.has(id)) : [];
@@ -327,7 +333,7 @@ export async function readHostWindow(binding: HostBinding, store: Judging, seat:
             if (one.touched !== other.touched) return one.touched ? -1 : 1;
             return one.at - other.at;
           })
-          .slice(0, HOST_PAST_CUT_MOST);
+          .slice(0, limitsHeldBy(store).pastCut);
         if (due.length > 0) {
           const past = await readByIds(binding, store, seat, kind, due, asked.signal);
           for (const [id, answer] of past.answers) kept.set(id, { answer, at: now, touched: false });

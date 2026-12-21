@@ -108,6 +108,16 @@ to it, is `graview-sync`; serving it over HTTP is `examples/serve.md`.
 4. **Health is coherence, not liveness.** `health(store)` reports sizes,
    standing and dangling edges — poll it per deployment, curl it self-hosted.
 
+   **Limits are data.** How much an app may hold and one change may carry,
+   and how far a read pages, is `AppLimits` on `@graview/core/limits`, with
+   `DEFAULT_LIMITS` (20,000 records, 10,000 primitives and 4 MB an op, a
+   seat's host window of 500). Hand your plan's numbers, any part of the
+   shape, as `limits` to `serveStore` or `createStoreHandler` (or
+   `StoreOptions.limits`): a change over them is refused whole, `limit`
+   (413), in a sentence naming the limit. With none, nothing is refused
+   for its size. `limitsUsage(store)` measures what the app holds;
+   `describeApp(app, { usage })` says it.
+
    **Files are yours to store.** An `image`/`file` field keeps a `FileValue`;
    its `href` is your path; a document's `preview: { src }`, a
    picture of it. Hand `mount` `files: { upload, maxBytes, kinds }`

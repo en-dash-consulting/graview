@@ -29,6 +29,8 @@ export function refusalOf(error: unknown): WireRefusal {
     return { reason: "forbidden", sentence, ...(roles.length > 0 ? { wouldNeed: [...roles] } : {}) };
   }
   if (error instanceof MissingRecordError) return { reason: "missing", sentence };
+  // Over the app's limits (`@graview/core/limits`): refused whole, in the sentence that names the limit.
+  if (error instanceof Error && error.name === "LimitError") return { reason: "limit", sentence };
   // An act's own refusal says its reason (FR-110).
   if (error instanceof ActRefusal) return { reason: error.reason, sentence: error.sentence };
   if (error instanceof UndoBlockedError) return { reason: error.check.reason ?? "invalid", sentence };
