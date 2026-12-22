@@ -210,9 +210,10 @@ export function TakeBack<S extends AnySchema>({
       <span role="status" aria-live="polite" style={visuallyHidden}>
         {heard}
       </span>
+      {/* Docked, a landmark of its own, as the notices are: its sentence is words outside any control now, and in no other landmark. */}
       <div
         ref={dock}
-        {...(docked ? { popover: "manual", "data-graview-foot": "", "data-graview-offstage": "" } : {})}
+        {...(docked ? { popover: "manual", "data-graview-foot": "", "data-graview-offstage": "", role: "region", "aria-label": "Last change" } : {})}
         data-testid={docked ? "face-undo-dock" : "page-undo-place"}
         {...(docked ? { style: { ...THE_PLACE, ...corner } } : { className: "graview-undo-place" })}
       >

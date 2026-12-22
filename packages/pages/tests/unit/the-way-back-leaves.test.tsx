@@ -162,6 +162,8 @@ describe("the way back on the routed face", () => {
     const words = said()!;
     expect(words.tagName).toBe("SPAN");
     expect(words.closest("button, a")).toBeNull();
+    // Words outside any control stand in a landmark of their own.
+    expect(words.closest('[role="region"]')?.getAttribute("aria-label")).toBe("Last change");
     await act(async () => words.click());
     expect(store.graph.getNode("i1")?.label).toBe("Later");
     expect(offer()).not.toBeNull();
