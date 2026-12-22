@@ -130,7 +130,11 @@ export interface ShootOptions {
  * (`[data-embed-content]`), not the document: Playwright's `fullPage` sees
  * only the document, so a long place stopped at the window. Any other page
  * shots is pointed at: the tallest box that scrolls, when it is most of the
- * window, and nothing when the document itself scrolls.
+ * window. And when the window itself scrolls the place, as the one face's
+ * page does under its bar, what the document runs past the window: grown to
+ * it rather than stitched, so what the face holds at the window's foot (the
+ * level control) stands at the picture's foot, not partway down the place
+ * (HQ feature:f-preview-draws-the-one-face).
  */
 export const OVERFLOW_PAST_THE_WINDOW = `(() => {
   const scrolls = (el) => /(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1;
@@ -138,7 +142,9 @@ export const OVERFLOW_PAST_THE_WINDOW = `(() => {
   const box = content && scrolls(content)
     ? content
     : [...document.querySelectorAll("body *")].filter((el) => scrolls(el) && el.clientHeight >= innerHeight / 2).sort((a, b) => b.clientHeight - a.clientHeight)[0];
-  return box ? Math.ceil(box.scrollHeight - box.clientHeight) : 0;
+  if (box) return Math.ceil(box.scrollHeight - box.clientHeight);
+  const page = document.scrollingElement || document.documentElement;
+  return Math.max(0, Math.ceil(page.scrollHeight - innerHeight));
 })()`;
 
 /** Chromium's tallest picture is 16,384 pixels; a place past that is pictured to there. */
