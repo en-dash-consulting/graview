@@ -57,20 +57,45 @@ afterEach(() => {
 
 describe("a panel drawn again and again", () => {
   it("keeps the one observer it was given, and is measured only when that observer answers", async () => {
-    const root = createRoot(host);
-    for (const words of ["One", "Two", "Three", "Four"]) {
+    /*
+     * Frames are held until the draws are done: changed words are read the
+     * frame after, and jsdom's frame is a 16 ms timer, so on a loaded machine
+     * one fell between two draws and counted as a measure in the middle of
+     * them. Held, the draws are judged alone, and the frame after reads once
+     * for all four.
+     */
+    const frames: FrameRequestCallback[] = [];
+    const raf = Object.getOwnPropertyDescriptor(globalThis, "requestAnimationFrame");
+    const caf = Object.getOwnPropertyDescriptor(globalThis, "cancelAnimationFrame");
+    Object.defineProperty(globalThis, "requestAnimationFrame", { configurable: true, writable: true, value: (frame: FrameRequestCallback) => frames.push(frame) });
+    Object.defineProperty(globalThis, "cancelAnimationFrame", { configurable: true, writable: true, value: (id: number) => frames.splice(id - 1, 1, () => undefined) });
+    try {
+      const root = createRoot(host);
+      for (const words of ["One", "Two", "Three", "Four"]) {
+        await act(async () => {
+          root.render(
+            <Panel title="The week">
+              <p>{words}</p>
+            </Panel>,
+          );
+        });
+      }
+      expect(made).toBe(1);
+      // The observer answers as it is given each thing to watch (the scroller and its child), and nothing else measures.
+      expect(measured).toBeLessThanOrEqual(2);
+      // The words that changed are read once, the frame after, however many draws changed them.
+      const drawn = measured;
       await act(async () => {
-        root.render(
-          <Panel title="The week">
-            <p>{words}</p>
-          </Panel>,
-        );
+        for (const frame of frames.splice(0)) frame(0);
       });
+      expect(measured).toBe(drawn + 1);
+      await act(async () => root.unmount());
+    } finally {
+      for (const [name, had] of [["requestAnimationFrame", raf], ["cancelAnimationFrame", caf]] as const) {
+        if (had) Object.defineProperty(globalThis, name, had);
+        else delete (globalThis as unknown as Record<string, unknown>)[name];
+      }
     }
-    expect(made).toBe(1);
-    // The observer answers as it is given each thing to watch (the scroller and its child), and nothing else measures.
-    expect(measured).toBeLessThanOrEqual(2);
-    await act(async () => root.unmount());
   });
 });
 

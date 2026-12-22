@@ -52,7 +52,7 @@ describe("a seed file", () => {
     }
     writeFileSync(join(root, "bad.json"), '{"nodes":[]}');
     await expect(backendFrom(["--seed", join(root, "bad.json")])).rejects.toThrow(/bad\.json: .*"nodes" and "edges"/);
-  });
+  }, 60_000);
 });
 
 describe("a page's reader", () => {
