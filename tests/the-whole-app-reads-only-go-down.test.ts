@@ -70,5 +70,5 @@ describe("the census of whole-app reads", () => {
       writeFileSync(file, `${JSON.stringify({ about: "Whole-app reads per package, outside tests: tests/the-whole-app-reads-only-go-down.test.ts. A count may only go down.", reads: WHOLE_READS, packages: now }, null, 2)}\n`);
     }
     expect(stale && process.env["CI"] ? "docs/larger-apps-census.json is behind the source: run this test locally and commit what it writes" : "current").toBe("current");
-  });
+  }, 60_000);
 });

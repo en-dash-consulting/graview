@@ -73,13 +73,19 @@ class ManyHost implements KindHost {
   async act(): Promise<{ ok: true }> {
     return { ok: true };
   }
-  /** The ids read by id as this seat since `from`. */
-  /** The reread the timer asks for, as a page that stays open meets it: waited for, and every read it starts let land. */
+  /**
+   * The reread the timer asks for, as a page that stays open meets it: the
+   * handler's interval moved on by one period, so it fires exactly once
+   * however slowly a loaded machine lets what follows run, then waited for,
+   * and every read it starts let land.
+   */
   async reread(): Promise<void> {
     const finds = this.asked.filter((one) => one.call === "find").length;
+    vi.advanceTimersByTime(this.rereadEveryMs);
     for (let tries = 0; tries < 400 && this.asked.filter((one) => one.call === "find").length === finds; tries++) await new Promise((done) => setTimeout(done, 5));
     await settle();
   }
+  /** The ids read by id as this seat since `from`. */
   readById(seat: string, from = 0): string[] {
     return this.asked.slice(from).filter((one) => one.call === "read" && one.seat === seat).flatMap((one) => one.ids ?? []);
   }
@@ -136,10 +142,12 @@ afterEach(() => {
 
 describe("a seat's window past the cut, read again", () => {
   it(`reads at most ${HOST_PAST_CUT_MOST} linked records by id each time, never-read first, and keeps the rest from the last read`, async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
+    // The handler's own interval, held to the test's clock: a period passes only when a reread below moves it on, so a
+    // loaded machine's slow settle never lets a second reread land inside one counted (the bound is per reread).
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
     vi.setSystemTime(new Date("2026-12-21T08:00:00Z"));
     const host = new ManyHost();
-    // The timer's reread, often enough for a test: each one waited for below, never asked by hand.
+    // The timer's reread: each one fired by its own interval and waited for below, never asked by hand.
     host.rereadEveryMs = 150;
     host.apps.set("ada", many());
     const { app, store, handler } = await handlerWith(host);

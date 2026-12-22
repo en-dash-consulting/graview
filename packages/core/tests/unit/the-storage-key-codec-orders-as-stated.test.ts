@@ -65,10 +65,12 @@ describe("the key codec", () => {
     expect(same("  Amber   Ledger ", "amber ledger")).toBe(true);
     expect(same("amber\t\nledger", "AMBER LEDGER")).toBe(true);
     expect(same("Café\u00a0Noir", "cafe noir")).toBe(true);
+    // The capital sharp s lowers to "ß" in a name, and so folds as "ß" does.
+    expect(same("ẞ", "ß")).toBe(true);
     // Different names may share a fold (digit runs by value), never the other way round.
     expect(same("A-01", "A-1")).toBe(true);
     expect(nameKey("A-01")).not.toBe(nameKey("A-1"));
-    const alphabet = ["a", "A", "é", "É", "e\u0301", " ", "  ", "\t", "\u00a0", "ß", "SS", "Σ", "σ", "ς", "ﬁ", "fi", "Ａ", "1", "01", "ǅ", "Ǆ", "ǆ", "İ", "i", "-"];
+    const alphabet = ["a", "A", "é", "É", "e\u0301", " ", "  ", "\t", "\u00a0", "ß", "ẞ", "SS", "Σ", "σ", "ς", "ﬁ", "fi", "Ａ", "1", "01", "ǅ", "Ǆ", "ǆ", "İ", "i", "-"];
     let seed = 7;
     const random = () => ((seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648) / 2_147_483_648);
     const byName = new Map<string, string[]>();

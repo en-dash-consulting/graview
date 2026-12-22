@@ -218,6 +218,7 @@ A declaration that compiled and checked clean on one version compiles on the nex
   | `rule-error` | a rule threw rather than judged (`could-not-judge`; `detail` names the rule) | none: the declaration's to fix |
   | `rule-budget` | a rule would have read more than its budget (`over-budget`) | none: the declaration's to fix |
   | `derived-out-of-step` | a record that follows another (`kinds.<kind>.derives`) holds a value other than its source works out (`detail` names the field) | set the field again from its source |
+  | `unique-shared` | records of a kind share a value the kind holds `unique` (`detail` names the field), near duplicates included: they were stored before the field was unique | none: a person tells them apart or merges them |
 
 - The declaration document format (FR-01) is versioned like a stored format, and `capabilities().documentFormats` lists what a build parses.
 - A key may be added to a document format within its version when it is optional and a document without it means what it meant: `kinds.<kind>.computed` (FR-83) arrived in `graview-document@1` this way. Every key is closed, so a build that predates one refuses a document that uses it as `unknown-key`, by path, and never misreads it. A host that keeps documents for more than one build reads `capabilities().shipped` before it writes the key.

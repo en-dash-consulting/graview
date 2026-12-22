@@ -125,7 +125,8 @@ people kind's records (format 3): each link in the order of the record at its
 far end, by that record's kind and rank, with a count of the live records of
 each kind the links reach (each once, however many links join them), of
 those each seat made, and of those each relation joins. F holds every field a
-sight's `where` tests with `is`, on the kinds the sight names (D10): each live
+sight's `where` tests with `is`, on the kinds the sight names (D10), and
+every field a kind declares `unique` (D11), on that kind: each live
 record under its value, then its rank, with a count per value. A text is
 kept by its fold, then as written, so `"File"` and `"file"` are two values
 read one at a time and side by side in the fold's order (the fold folds
@@ -154,7 +155,8 @@ such records each kind holds, and the kind of a record taken out.
   is cut.
 - **A port is read only under the declaration it was written under.** What
   is kept as naming a record turns on which fields are required, their
-  choices, the people kinds, and the fields F keeps, so the port keeps them,
+  choices, the people kinds, and the fields F keeps (a `where` sight's and
+  a `unique` field's), so the port keeps them,
   and `openPortStore` refuses a port written under others: build it again
   from the log (D10).
 - **What a count leaves out is read no further than its budget.** The
@@ -204,6 +206,23 @@ such records each kind holds, and the kind of a record taken out.
   loaded, at most twice. An act that lists a kind the working set does not
   hold whole is refused (`ReadsPastItsWorkingSet`). It is never judged on
   part of the app.
+- **A `unique` field is held by F** (D11). F learns which fields from the
+  declaration: every field a kind declares `unique` is kept beside the
+  fields `where` sights lead with, so declaring one changes what the port
+  keeps, and a port written before is built again from the log. An act that
+  makes a record with a value, changes it, or brings back or moves a record
+  holding one is judged by the store's own code on its working set, and
+  past the working set by one read of F: for a text compared as a name,
+  the entries whose fold is the text's fold (`layout.F.alike`), since two
+  names `nameKey` calls equal fold alike (the fold lower-cases a text
+  whole first, as `nameKey` does, F's format 2); for `{ asWritten: true }`, the
+  entries of the text as written; for a number, its entries. Each entry
+  found is compared as the memory store compares it, so both refuse and
+  allow the same acts. The group's earlier acts are read through what it
+  has written so far. A `unique` text is at most 512 characters, the
+  longest F keeps, and an act that writes a longer one is refused. The
+  refusal (`NotUniqueError`) names the value the act wrote, never the
+  record that holds it.
 - **Windows** (D7). `openWindow(seat, { kind, limit })` reads a page and keeps
   the key ranges it read it from, and the keys its count came from. A
   commit's index writes are matched against them: a window they reach reads

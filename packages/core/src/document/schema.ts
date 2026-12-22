@@ -70,6 +70,9 @@ export const EDGE_NAME = /^(?:[a-z][a-z0-9]*(?:-[a-z0-9]+)*|[a-z][A-Za-z0-9]*)$/
 export const FIELD_TYPES = ["string", "text", "number", "integer", "boolean", "date", "datetime", "enum", "list", "url", "email", "image", "video", "file", "app-link", "phone", "place", "duration", "time"] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
 
+/** The field types a `unique` holds: those whose value is one text, number or date. */
+export const UNIQUE_TYPES = ["string", "text", "number", "integer", "date", "datetime", "time", "enum", "url", "email", "phone"] as const satisfies readonly FieldType[];
+
 /*
  * THE SHAPES ARE BUILT ON FIRST USE. Some hundred and fifty zod schemas make
  * up the document's shape, and building them is work a Worker's cold isolate
@@ -172,6 +175,13 @@ function build() {
        * there is uncited, which the checker and the app's own actor say.
        */
       cites: z.optional(str(1, 80)),
+      /**
+       * No two records of the kind hold the same value (docs/larger-apps.md,
+       * D11): `true` compares text as a name does — case, accents and
+       * spacing aside, digits as written — and `{ "asWritten": true }`
+       * compares it exactly. A number compares by value.
+       */
+      unique: z.optional(z.union([z.literal(true), z.strictObject({ asWritten: z.literal(true) })])),
     })
     .check(
       z.superRefine((f, ctx) => {
@@ -184,6 +194,7 @@ function build() {
         if (f.type !== "list" && f.of) ctx.addIssue({ code: "custom", message: '"of" belongs only on a list field', path: ["of"] });
         if (f.places !== undefined && !(f.format === "money" || (!f.format && /^[A-Z]{3}$/.test(f.unit ?? "")))) ctx.addIssue({ code: "custom", message: '"places" belongs only on money: a number field with "format": "money"', path: ["places"] });
         if (f.repeats && f.type !== "date" && f.type !== "datetime") ctx.addIssue({ code: "custom", message: '"repeats" belongs only on a date or datetime field', path: ["repeats"] });
+        if (f.unique !== undefined && (!(UNIQUE_TYPES as readonly string[]).includes(f.type) || f.multiple)) ctx.addIssue({ code: "custom", message: `"unique" belongs only on a field that holds one text, number or date (${UNIQUE_TYPES.join(", ")})`, path: ["unique"] });
       }),
     );
 

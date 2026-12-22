@@ -40,6 +40,7 @@ import { actingAs, grantsTo, meOf, permits, seatedIn, withValidProfile, type Pol
 import { PROPOSE_CHANGES, proposeChangesMutation } from "./mutations/propose-changes.js";
 import { nounOf } from "./schema/define-node.js";
 import { FIELD_SIGHT, mayKeepField, readsSightClock, servedToSeat, type SightClock } from "./permissions/sight.js";
+import type { UniqueReader } from "./unique.js";
 import { PermissionDeniedError, type HeldIn, type Policy, type Principal, type Refusal } from "./permissions/types.js";
 import { checkUndo, type UndoCheck } from "./ops/undo.js";
 import type { AnySchema, NodeOfSchema } from "./schema/schema.js";
@@ -669,6 +670,8 @@ export class Store<S extends AnySchema> {
   /** @internal */ toldOfOwnSecret = false;
   /** Which far records an act may link, as the host said (`StoreOptions.refusesLinkTo`). */
   /** @internal */ readonly refusesLinkTo: StoreOptions<S>["refusesLinkTo"];
+  /** Whether a record this store does not hold holds a `unique` value an act asks for: a storage port's, over an act's working set (`unique.ts`). */
+  /** @internal */ uniqueBeyond: UniqueReader["beyond"];
   /** Whether a link to the host's records is the server's to judge (`StoreOptions.hostLinksJudgedByServer`): a page's store, which no server may serve others from or hand the host (`refuseHostLinksJudgedElsewhere`). */
   readonly hostLinksJudgedByServer: boolean;
   /** Whether any kind links the host's records: one that has none never looks. */

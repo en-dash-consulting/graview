@@ -10,6 +10,7 @@ export * from "./modules.js";
 export * from "./relations.js";
 export * from "./loses-nothing.js";
 export * from "./fields.js";
+export * from "./unique.js";
 export * from "./policy.js";
 export * from "./arrangement.js";
 export * from "./views.js";
