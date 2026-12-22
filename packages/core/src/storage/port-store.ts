@@ -187,6 +187,12 @@ interface MatchContext {
   readonly readAgain: Map<string, Held>;
   /** By seat and kind: a count read again. */
   readonly recounted: Map<string, Read>;
+  /** The last record of a kind each seat is shown, by its K key (`lastShown`), once a commit for each seat and kind. */
+  readonly beyond: Map<string, Key | null | undefined>;
+  /** What the commit wrote in the whole of each seat's streams of a kind (`wroteIn`). */
+  readonly wrote: Map<string, ReturnType<PortStore<AnySchema>["wroteIn"]>>;
+  /** The kinds the commit changed (`N.changed`). */
+  readonly changedKinds: ReadonlySet<string>;
   /** By record: what it names. */
   readonly named: Map<string, readonly string[]>;
   /** By field (or K) and record: its entry now, as a page's streams are matched against it. */
@@ -410,6 +416,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   private readonly gone = new Map<string, string | null>();
   /** The person each seat asked of is bound to, and whether any seat is: read once, and again after the next commit, the only writer of the port. */
   private readonly boundTo = new Map<string, string | undefined>();
+  /** The whole of each stream a lead reads (`wholeOf`). */
+  private readonly wholes = new WeakMap<Entries["lead"], readonly KeyRange[]>();
   /** Where each seat's read of a kind starts, until a commit binds a seat. */
   private readonly leads = new Map<string, Lead>();
   private anySeats?: boolean;
@@ -1768,10 +1776,14 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     // The records the commit wrote, and the rest of its keys: an index entry, a count or a seat's binding, which is what moves a window's membership.
     const records = new Set<string>();
     const rest: Key[] = [];
+    const changedKinds = new Set<string>();
     for (const key of keys) {
       const tuple = decodeKey(key);
       if (tuple[0] === "records") records.add(tuple[1] as string);
-      else rest.push(key);
+      else {
+        rest.push(key);
+        if (compareKeys(key, layout.N.changed(String(tuple.at(-1)))) === 0) changedKinds.add(String(tuple.at(-1)));
+      }
     }
     // Any kind's change, which a window whose records name others hears where its seat's sight may turn on other records.
     const everyKind = this.everyKindChanged();
@@ -1780,7 +1792,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const rebound = rest.some((key) => within(key, EVERY_SEAT));
     const clock = this.clockNow();
     const outcomes = new Map<Held, Outcome>();
-    const ctx: MatchContext = { records, rest, anyKindChanged, rebound, clock, seen: new Map(), served: new Map(), readAgain: new Map(), recounted: new Map(), named: new Map(), entries: new Map(), said: new WeakMap(), seatKey: keyedOnce() };
+    const ctx: MatchContext = { records, rest, anyKindChanged, rebound, clock, seen: new Map(), served: new Map(), readAgain: new Map(), recounted: new Map(), beyond: new Map(), wrote: new Map(), changedKinds, named: new Map(), entries: new Map(), said: new WeakMap(), seatKey: keyedOnce() };
     // Every window is brought to this commit before any listener hears of it: a listener may commit again, and that commit is matched once this one is told.
     const told: WindowUpdate[] = [];
     // Windows of one seat and kind read on from one cursor read one list, each to its own limit: the longest is matched, and a shorter one whose page it moved is its first records (`derived`).
@@ -1861,11 +1873,14 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     let next: Held = held;
     // Whether the page draws the same records in the same places, as one served again in place does.
     let sameIds = true;
+    // Whether the page still says there is more past its end only because it did before.
+    let endKept = before.cursor !== undefined;
     const hits = rest.filter((key) => held.ranges.some((range) => within(key, range)));
     if (hits.length > 0) {
       // Entries the commit moved where the page was read from: the records it wrote placed in it as they are now, where nothing else can have moved it.
       const placed = this.placed(held, hits, ctx);
       if (!placed) return reread();
+      endKept = placed.endKept;
       if (placed.page !== before) {
         page = placed.page;
         sameIds = placed.sameIds;
@@ -1889,9 +1904,19 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       recount = again.page.count.count !== before.count.count || again.page.count.exact !== before.count.exact;
       page = { ...page, count: again.page.count, asOf: this.head };
     }
+    // A record past its end that came or went may leave nothing after it: where the commit wrote past the end of a page read from its entries, whether anything is still there is asked.
+    if (endKept && page.cursor && next.entries && this.pastEnd(held, next.entries, ctx) === "ask") {
+      const end = next.entries.keys.at(-1);
+      const last = !held.ask.after && page.count.exact ? undefined : memoOf(ctx.beyond, `${ctx.seatKey(held.seat)}\u0000${held.ask.kind}`, () => this.lastShown(held.seat, next.entries!.lead, held.ask.kind));
+      const still = !held.ask.after && page.count.exact ? page.count.count > page.items.length : end !== undefined && last !== undefined && last !== null && compareKeys(last, end) > 0;
+      if (!still) return reread();
+    }
+    // Read on from a cursor, and the kind changed since: moved, as a fresh read says (`movedSince`).
+    if (held.ask.after && !page.moved && ctx.changedKinds.has(held.ask.kind)) page = { ...page, moved: true };
     if (page === before) return { held: next };
     const update = delta(before.items, page, (id) => records.has(id), ctx.said, sameIds, { was: held.drawn, now: next.drawn });
-    return { held: { ...next, page }, told: update.entered.length > 0 || update.left.length > 0 || update.changed.length > 0 || recount ? update : undefined };
+    // What it holds was judged now, where the commit's records were: a clock moved back past this instant reads it again (`clockPassed`).
+    return { held: { ...next, page, clock: ctx.clock }, told: update.entered.length > 0 || update.left.length > 0 || update.changed.length > 0 || recount ? update : undefined };
   }
 
   /**
@@ -2001,7 +2026,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * written, a page cut by its budget, or one placed again that a fresh read
    * might cut.
    */
-  private placed(held: Held, hits: readonly Key[], ctx: MatchContext): { readonly page: SeatPage; readonly entries: Entries; readonly sameIds: boolean } | undefined {
+  private placed(held: Held, hits: readonly Key[], ctx: MatchContext): { readonly page: SeatPage; readonly entries: Entries; readonly sameIds: boolean; readonly endKept: boolean } | undefined {
     const { seat, ask, page: before, entries } = held;
     if (!entries || before.partly) return undefined;
     const { lead, ranges } = entries;
@@ -2016,7 +2041,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       if (tuple.at(-2) !== this.recordOf(id)?.rank) reranked = true;
     }
     const limit = Math.max(0, Math.floor(ask.limit));
-    if (limit === 0) return { page: before, entries, sameIds: true };
+    if (limit === 0) return { page: before, entries, sameIds: true, endKept: false };
     // Each written record of the kind: its entry now, where it has one in the streams, and the record as the seat is shown it there.
     const asked = ctx.seatKey(seat);
     const now = new Map<string, { readonly key: Key; readonly node: AnyGraphNode } | undefined>();
@@ -2040,18 +2065,22 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const drawn = before.items;
     // Served again in place, where every written record it draws is still on it, none comes in and none moved.
     if (!reranked && [...now].every(([id, one]) => (held.drawn.has(id) ? one !== undefined : one === undefined))) {
-      return { page: { ...before, items: drawn.map((node) => now.get(node.id)?.node ?? node), asOf: this.head }, entries, sameIds: true };
+      return { page: { ...before, items: drawn.map((node) => now.get(node.id)?.node ?? node), asOf: this.head }, entries, sameIds: true, endKept: true };
     }
     // The records it drew that the commit did not write, and each written record shown in the streams, in key order.
     let items: { readonly node: AnyGraphNode; readonly key: Key }[] = drawn.flatMap((node, at) => (now.has(node.id) ? [] : [{ node, key: entries.keys[at]! }]));
     for (const one of now.values()) if (one) items.push(one);
     items.sort((a, b) => compareKeys(a.key, b.key));
     let more = before.cursor !== undefined;
+    // Whether there is more past its end is what it was, unless it was cut here or read on.
+    let endKept = more;
     if (items.length > limit) {
+      endKept = false;
       items = items.slice(0, limit);
       more = true;
     } else if (more && items.length < limit) {
       // Records left it: those past its end come in, read on from there.
+      endKept = false;
       const fill = this.read(seat, { kind, limit: limit - items.length, after: before.cursor! }, true);
       if (fill.page.partly || !fill.entries) return undefined;
       spent += fill.entries.spent;
@@ -2074,10 +2103,86 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       count: before.count,
       asOf: this.head,
       // Moved once, moved for good; otherwise moved where this commit changed the kind (`movedSince`).
-      ...(ask.after && (before.moved || ctx.rest.some((key) => compareKeys(key, layout.N.changed(kind)) === 0)) ? { moved: true } : {}),
+      ...(ask.after && (before.moved || ctx.changedKinds.has(kind)) ? { moved: true } : {}),
       led: before.led,
     };
-    return { page, entries: { lead, ranges: streams, spent, keys: items.map((one) => one.key) }, sameIds: false };
+    return { page, entries: { lead, ranges: streams, spent, keys: items.map((one) => one.key) }, sameIds: false, endKept };
+  }
+
+  /**
+   * What a commit wrote past the end of a page read from its entries: a
+   * record it wrote shown there now ("more", so there is still more past
+   * it), or else an entry of the values it reads written or taken out there,
+   * or a record it wrote there no longer shown ("ask": what is still past
+   * it is read); "none" where it wrote nothing past the end.
+   */
+  private pastEnd(held: Held, entries: Entries, ctx: MatchContext): "more" | "ask" | "none" {
+    const { ranges } = entries;
+    const wrote = this.wroteIn(held.seat, entries.lead, held.ask.kind, ctx);
+    let any = false;
+    for (const one of wrote.records) {
+      if (within(one.key, ranges[one.at]!)) continue;
+      if (one.shown) return "more";
+      any = true;
+    }
+    return any || wrote.keys.some((one) => !within(one.key, ranges[one.at]!)) ? "ask" : "none";
+  }
+
+  /** Everything a commit wrote in the whole of a lead's streams, once for each seat and kind: the keys, and each written record's entry there now and whether the seat is shown it, judged as `placed` judges it. */
+  private wroteIn(seat: Principal, lead: Entries["lead"], kind: string, ctx: MatchContext): { readonly keys: readonly { readonly key: Key; readonly at: number }[]; readonly records: readonly { readonly key: Key; readonly at: number; readonly shown: boolean }[] } {
+    const asked = ctx.seatKey(seat);
+    return memoOf(ctx.wrote, `${asked}\u0000${kind}`, () => {
+      const whole = this.wholeOf(lead, kind);
+      const at = (key: Key) => whole.findIndex((range) => within(key, range));
+      const keys = ctx.rest.flatMap((key) => (at(key) >= 0 ? [{ key, at: at(key) }] : []));
+      const records: { key: Key; at: number; shown: boolean }[] = [];
+      for (const id of ctx.records) {
+        const record = this.recordOf(id);
+        if (!record || isArchived(record.node) || record.node.kind !== kind) continue;
+        const key = this.entryIn(lead, whole, kind, record, ctx.entries);
+        if (!key) continue;
+        const node = memoOf(ctx.served, JSON.stringify(lead.by === "K" ? [asked, "K", id] : [asked, id]), () => (lead.by === "K" ? this.served(seat, record.node) : this.shown(seat, record)));
+        records.push({ key, at: at(key), shown: node !== undefined });
+      }
+      return { keys, records };
+    });
+  }
+
+  /** The whole of each stream a lead reads, in its order: the kind's K, or F for each value its `where` leads with. */
+  private wholeOf(lead: Entries["lead"], kind: string): readonly KeyRange[] {
+    return memoOf(this.wholes, lead, () => (lead.by === "K" ? [layout.K.ofKind(kind)] : lead.field.map(({ field, value }) => layout.F.ofValue(kind, field, value))));
+  }
+
+  /**
+   * THE LAST RECORD OF A KIND A SEAT IS SHOWN, among the entries a page of
+   * it is read from, by its K key: read back from the end of each stream
+   * until one is shown, judged as `placed` judges it. Null where none is;
+   * undefined where the budget ran out first. Whether anything is past a
+   * page's end is whether this is.
+   */
+  private lastShown(seat: Principal, lead: Entries["lead"], kind: string): Key | null | undefined {
+    const whole = this.wholeOf(lead, kind);
+    let last: Key | null = null;
+    let spent = 0;
+    for (const range of whole) {
+      let to = range.to;
+      for (let found = false; !found; ) {
+        const rows = [...this.port.scan({ from: range.from, to, reverse: true, limit: 64 })];
+        if (rows.length === 0) break;
+        const records = this.load(rows.map(([key]) => String(decodeKey(key).at(-1))));
+        for (const record of records) {
+          if (++spent > this.budget) return undefined;
+          if (!record || isArchived(record.node) || record.node.kind !== kind) continue;
+          if (!(lead.by === "K" ? this.served(seat, record.node) : this.shown(seat, record))) continue;
+          const key = this.kindKey(kind, record);
+          if (last === null || compareKeys(key, last) > 0) last = key;
+          found = true;
+          break;
+        }
+        to = rows.at(-1)![0];
+      }
+    }
+    return last;
   }
 
   /** A live record's entry in a page's streams, where it has one: its K key for K, the entry of the value it holds for F. */

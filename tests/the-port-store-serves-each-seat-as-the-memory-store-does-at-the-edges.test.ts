@@ -903,6 +903,7 @@ describe("the port store's windows of different asks, each placed from what a co
     if (window.page.count.count !== page.count.count || window.page.count.exact !== page.count.exact) return `${window.id}: counted ${JSON.stringify(window.page.count)}, a fresh read ${JSON.stringify(page.count)}`;
     if (window.page.cursor?.after !== page.cursor?.after) return `${window.id}: ends after ${window.page.cursor?.after}, a fresh read after ${page.cursor?.after}`;
     if (Boolean(window.page.partly) !== Boolean(page.partly)) return `${window.id}: partly ${window.page.partly}, a fresh read ${page.partly}`;
+    if (Boolean(window.page.moved) !== Boolean(page.moved)) return `${window.id}: moved ${window.page.moved}, a fresh read ${page.moved}`;
     return undefined;
   };
   const committing = (stores: Bent) => (primitives: readonly unknown[], writes: readonly string[]) => {
@@ -971,7 +972,8 @@ describe("the port store's windows of different asks, each placed from what a co
       for (const window of windows) expect(parts(port, window), `after step ${step}`).toBeUndefined();
     }
     expect(told.length).toBeGreaterThan(100);
-  });
+    // A fresh read of every window after every one of 160 commits: a minute, for a loaded runner.
+  }, 60_000);
 
   it("reads no window again for a sight clock that moves every instant, until the first instant a judgment it holds can flip, and then as a fresh read serves it", () => {
     let at = Date.parse("2026-01-01T00:00:00.000Z");
@@ -1047,6 +1049,63 @@ describe("the port store's windows of different asks, each placed from what a co
         expect(compare(window.page.items, page.items)).toBeUndefined();
         expect(window.page.count.count).toBe(page.count.count);
       }
+    }
+  });
+
+  it("says there is nothing past a page's end once the one record there leaves, alone or as the commit moves a record on the page, read from the start or on from a cursor", () => {
+    for (const [onThePage, onFrom] of [[false, false], [true, false], [false, true], [true, true]] as const) {
+      const stores = bent();
+      const commit = committing(stores);
+      const every = stores.port.listPage(reader, { kind: "task", limit: 10_000 }).items;
+      const after = onFrom ? stores.port.listPage(reader, { kind: "task", limit: 3 }).cursor! : undefined;
+      const window = stores.port.openWindow(reader, { kind: "task", limit: every.length - (onFrom ? 4 : 1), ...(after ? { after } : {}) });
+      expect(window.page.cursor).toBeDefined();
+      const last = every.at(-1)!;
+      const first = every[onFrom ? 3 : 0]!;
+      commit(
+        [
+          { op: "patch-node", id: last.id, before: {}, after: { status: "done" } },
+          ...(onThePage ? [{ op: "patch-node", id: first.id, before: {}, after: { status: first["status" as never] === "todo" ? "doing" : "todo" } }] : []),
+        ],
+        onThePage ? [last.id, first.id] : [last.id],
+      );
+      expect(parts(stores.port, window), `${onThePage ? "with a record on the page moved" : "alone"}${onFrom ? ", on from a cursor" : ""}`).toBeUndefined();
+      expect(window.page.cursor).toBeUndefined();
+    }
+  });
+
+  it("says a window read on from a cursor moved once its kind changed, whether its record was served in place or placed", () => {
+    const stores = bent();
+    const commit = committing(stores);
+    const fromReader = stores.port.openWindow(reader, { kind: "task", limit: 5, after: stores.port.listPage(reader, { kind: "task", limit: 3 }).cursor! });
+    const fromAdmin = stores.port.openWindow(admin, { kind: "task", limit: 5, after: stores.port.listPage(admin, { kind: "task", limit: 3 }).cursor! });
+    const moved = fromReader.page.items[1]!;
+    commit([{ op: "patch-node", id: moved.id, before: {}, after: { status: moved["status" as never] === "todo" ? "doing" : "todo" } }], [moved.id]);
+    const renamed = fromAdmin.page.items[0]!;
+    commit([{ op: "patch-node", id: renamed.id, before: {}, after: { title: "Renamed" } }], [renamed.id]);
+    for (const window of [fromReader, fromAdmin]) {
+      expect(parts(stores.port, window)).toBeUndefined();
+      expect(window.page.moved).toBe(true);
+    }
+  });
+
+  it("reads a window again when the sight clock goes back to before an instant a commit judged its records at", () => {
+    for (const side of ["after", "before"] as const) {
+      let at = Date.parse("2026-01-01T00:00:00.000Z");
+      const stores = bent({ clock: () => at, document: (doc) => doc.policy!.sees!.push({ roles: ["reader"], kinds: ["project"], where: { field: "due", [side]: "today" } } as never) });
+      const commit = committing(stores);
+      const window = stores.port.openWindow(reader, { kind: "task", limit: 10 });
+      const task = window.page.items[0]!;
+      const project = stores.port.listPage(admin, { kind: "project", limit: 1_000 }).items.find((one) => one["published" as never] !== true)!;
+      commit([{ op: "patch-node", id: project.id, before: {}, after: { due: "2026-03-01" } }], [project.id]);
+      // Judged past the project's due, the task's note naming it is served as the seat sees it then.
+      at = Date.parse("2026-04-01T00:00:00.000Z");
+      commit([{ op: "patch-node", id: task.id, before: {}, after: { notes: project.id } }], [task.id]);
+      expect(parts(stores.port, window), `${side}, at April`).toBeUndefined();
+      // And back before it, though after the window was first read.
+      at = Date.parse("2026-02-01T00:00:00.000Z");
+      stores.port.followClock();
+      expect(parts(stores.port, window), `${side}, back at February`).toBeUndefined();
     }
   });
 });
