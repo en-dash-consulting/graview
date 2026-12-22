@@ -2,6 +2,7 @@ import { isTouchedField } from "../graph/touched.js";
 import { SIGHT_CONDITIONS } from "../permissions/conditions/index.js";
 import { testsOf } from "../permissions/conditions/types.js";
 import type { Policy, Sight } from "../permissions/types.js";
+import { keptText, MOST_KEPT_TEXT, uniqueFieldsOf } from "../unique.js";
 import type { IndexedValue } from "./layouts.js";
 
 /*
@@ -10,15 +11,15 @@ import type { IndexedValue } from "./layouts.js";
  * on the kinds the sight names, implicitly: a seat whose sight is such a
  * `where` reads its page from the index entries of the values it may see,
  * and counts them from the index's count per value, not from the kind.
+ * Every field a kind holds `unique` is indexed too: an act's check that no
+ * other record holds its value is one read of the values that fold alike.
  *
  * Which values are kept, and how a text is keyed, is said here once, so the
  * choice can change in one place.
  */
 
-/** The longest text F keeps as a value, as written and in its compatibility form, so a key stays a few kilobytes. A longer one is not indexed, and a `where` that tests for one is not led by F. */
-export const MOST_INDEXED_TEXT = 512;
-
-const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+/** The longest text F keeps as a value, as written and in its compatibility form, so a key stays a few kilobytes. A longer one is not indexed, and a `where` that tests for one is not led by F; a `unique` field holds none (`unique.ts`). */
+export const MOST_INDEXED_TEXT = MOST_KEPT_TEXT;
 
 /**
  * A FIELD'S VALUE AS F KEYS IT, or undefined for one it does not keep.
@@ -39,7 +40,7 @@ export function indexedPart(value: unknown): IndexedValue | undefined {
   if (value === null) return null;
   if (typeof value === "boolean") return value;
   if (typeof value === "number") return Number.isFinite(value) ? value : undefined;
-  if (typeof value === "string") return value.length <= MOST_INDEXED_TEXT && !LONE_SURROGATE.test(value) && value.normalize("NFKD").length <= 2 * MOST_INDEXED_TEXT ? { folded: value } : undefined;
+  if (typeof value === "string") return keptText(value) ? { folded: value } : undefined;
   return undefined;
 }
 
@@ -77,13 +78,18 @@ export function onlyWhere(sight: Sight): boolean {
   return testsOf(sight.where).length === 1 && testsOf(sight.unless).length === 0 && leadingTest(sight) !== undefined && SIGHT_CONDITIONS.every((condition) => condition.name === "field" || !condition.carried(sight));
 }
 
-/** The fields F keeps for each kind: every field a sight's `where` leads with, on each kind it names, in name order. */
-export function indexedFields(policy: Pick<Policy, "sees"> | undefined): ReadonlyMap<string, readonly string[]> {
+/**
+ * The fields F keeps for each kind, in name order: every field a sight's
+ * `where` leads with, on each kind it names, and every field a kind holds
+ * `unique` (`unique.ts`), whose check is one read of F.
+ */
+export function indexedFields(policy: Pick<Policy, "sees"> | undefined, schema?: { readonly kinds: readonly string[]; tryDefinition(kind: string): { readonly unique?: Readonly<Record<string, unknown>> } | undefined }): ReadonlyMap<string, readonly string[]> {
   const out = new Map<string, Set<string>>();
   for (const sight of policy?.sees ?? []) {
     const test = leadingTest(sight);
     if (!test) continue;
     for (const kind of sight.kinds) out.set(kind, (out.get(kind) ?? new Set()).add(test.field));
   }
+  for (const kind of schema?.kinds ?? []) for (const { field } of uniqueFieldsOf(schema!.tryDefinition(kind))) out.set(kind, (out.get(kind) ?? new Set()).add(field));
   return new Map([...out].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([kind, fields]) => [kind, [...fields].sort()]));
 }

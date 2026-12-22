@@ -4,7 +4,8 @@ import { UNSET, type Primitive } from "./graph/primitives.js";
 import { edgeId, type AnyGraphNode, type GraphEdge, type GraphSnapshot } from "./graph/types.js";
 import { evaluate } from "./invariants/engine.js";
 import type { EvaluateOptions, InvariantDefinition } from "./invariants/types.js";
-import { humanizeField, labelOf } from "./schema/define-node.js";
+import { humanizeField, labelOf, nounOf } from "./schema/define-node.js";
+import { sharedValues } from "./unique.js";
 import { keepsLinked, outOfStep } from "./keep-linked.js";
 import type { AnySchema } from "./schema/schema.js";
 import { own } from "./own.js";
@@ -29,6 +30,7 @@ import { own } from "./own.js";
  *   rule-budget      a rule would have read more than its budget (`over-budget`)
  *   derived-out-of-step  a record that follows another (`derives`) says other than its source works out
  *   person-seat-shared  two people are bound to one account, so neither is its record (Roadmap f-invite-binds-existing-person)
+ *   unique-shared    records of a kind share a value the kind holds `unique`, near duplicates included (`unique.ts`)
  */
 export type GraphFindingCode =
   | "node-shape"
@@ -38,7 +40,8 @@ export type GraphFindingCode =
   | "rule-error"
   | "rule-budget"
   | "derived-out-of-step"
-  | "person-seat-shared";
+  | "person-seat-shared"
+  | "unique-shared";
 
 /** Every code, in the order findings are reported. */
 export const GRAPH_FINDING_CODES: readonly GraphFindingCode[] = [
@@ -50,6 +53,7 @@ export const GRAPH_FINDING_CODES: readonly GraphFindingCode[] = [
   "rule-budget",
   "derived-out-of-step",
   "person-seat-shared",
+  "unique-shared",
 ];
 
 /**
@@ -330,6 +334,27 @@ export function validateGraph<S extends AnySchema>(
         id: node.id,
         message: `${named(schema, node)} and ${others} other${others > 1 ? "s" : ""} are bound to one account, so none of them is that account's record until it is bound again`,
         repair: { action: "clear", primitives: shared.map((one): Primitive => ({ op: "patch-node", id: one.id, before: { [PERSON_SEAT]: (one as Record<string, unknown>)[PERSON_SEAT] }, after: { [PERSON_SEAT]: UNSET } })) },
+      });
+    }
+  }
+
+  /*
+   * RECORDS THAT SHARE A VALUE THEIR KIND HOLDS UNIQUE (docs/larger-apps.md,
+   * D10 and D11): a kind that declared `unique` over records stored before,
+   * near duplicates included ("Acme" and "acme"). No act made them, and
+   * none is refused for them until it gives one of them a value; which to
+   * rename, merge or keep is a person's to say, so there is no repair.
+   */
+  for (const shared of sharedValues((kind) => schema.tryDefinition(kind) as never, schema.kinds as readonly string[], [...nodes.values()].filter((node) => !unknownKind.has(node.id)))) {
+    const others = shared.ids.length - 1;
+    const noun = nounOf(schema.tryDefinition(shared.kind) as never, shared.kind);
+    const field = humanizeField(shared.field).toLowerCase();
+    for (const id of shared.ids) {
+      findings.push({
+        code: "unique-shared",
+        id,
+        detail: shared.field,
+        message: `${named(schema, nodes.get(id)!)} has the same ${field} as ${others} other ${noun}${others > 1 ? "s" : ""}${shared.asWritten ? "" : ", case, accents and spacing aside"}, and the ${field} is unique: tell them apart, or merge them`,
       });
     }
   }

@@ -1,3 +1,4 @@
+import type { UniqueDeclaration } from "../unique.js";
 import type { z } from "zod";
 import type { Figure } from "./figures.js";
 import type { DerivesDeclaration } from "../keep-linked.js";
@@ -178,6 +179,19 @@ export interface NodeDefinitionSpec<
    * purpose, and `graview check` stops asking who writes it.
    */
   readonly fixed?: Readonly<Record<string, string>>;
+  /**
+   * FIELDS NO TWO OF ITS RECORDS SHARE: `{ code: true }`. An act that would
+   * give a live record a value another live record of the kind holds is
+   * refused (`NotUniqueError`), by the store in memory and through a storage
+   * port alike. Text compares as a name does — case, accents and spacing
+   * aside, digits as written, so "Acme" and "acme" are one value and "A-01"
+   * and "A-1" two — unless the field says `{ asWritten: true }`, which
+   * compares the text exactly. A number compares by value; a blank text
+   * holds nothing, and a `unique` text is at most 512 characters. Records
+   * that shared a value before are a finding (`unique-shared`), not refused
+   * until one of them changes it.
+   */
+  readonly unique?: Readonly<Record<string, UniqueDeclaration>>;
   /**
    * FIELDS ANOTHER SYSTEM KEEPS IN STEP: those a declared connection maps
    * (a Notion database's properties, a calendar event's parts). The other

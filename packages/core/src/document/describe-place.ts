@@ -121,6 +121,8 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
   const seen = store.seenBy(principal);
   const schema = seen.schema as AnySchema;
   const graph = seen.graph as unknown as GraphReader;
+  // A kind's current records, as every list this place draws reads them.
+  const current = (kind: string) => graph.nodesOfKind(kind).filter((node) => isCurrent(schema.tryDefinition(kind), node));
   /* Only the host's views this seat is drawn (Graview HQ feature:f-places-and-views-by-role): one said for roles it holds none of is told of nowhere here. */
   const hostViews = options.views?.filter((view) => seesByRole(view.roles, principal));
   // A titled view of many the host keeps is a place of the app's, by the slug the router gives it; only the places this seat is drawn.
@@ -309,7 +311,6 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
       // Nor a kind whose own list is said for roles this seat holds none of (Graview HQ feature:f-kind-list-roles), as the routed home leaves it off.
       const shown = orderKinds(schema.kinds as readonly string[], arranged?.order).filter((kind) => !hidden.has(kind) && listSeenBy(itemsOf(app), kind, principal));
       const me = store.personOf(principal);
-      const current = (kind: string) => graph.nodesOfKind(kind).filter((node) => isCurrent(schema.tryDefinition(kind), node));
       // Where to begin, in the act's own words: one this seat may take, as the face's home names it.
       const begins = shown
         .map((kind) => ({ kind, act: store.allMutations().find((mutation) => (mutation.creates ?? []).includes(kind as never) && store.permits({ name: mutation.name, args: {} }, principal).ok) }))
@@ -365,7 +366,7 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
         if (!field) continue;
         const columns = statusColumns(schema, kind, field);
         // In the order the lens draws its cards (`options.sort`), as they were written where it says none.
-        const members = sortForGrid(graph.nodesOfKind(kind).filter((node) => isCurrent(schema.tryDefinition(kind), node)), lens.options["sort"], (node, key) => (key === "label" ? labelOf(schema.tryDefinition(node.kind), node) : (node as Record<string, unknown>)[key]));
+        const members = sortForGrid(current(kind), lens.options["sort"], (node, key) => (key === "label" ? labelOf(schema.tryDefinition(node.kind), node) : (node as Record<string, unknown>)[key]));
         if (Object.keys(bindings).length > 1) parts.push({ t: "heading", level: 2, text: kindWord(schema, kind, 2).replace(/^./, (c) => c.toUpperCase()) });
         parts.push({ t: "text", text: `${members.length} ${kindWord(schema, kind, members.length)} in columns by ${fieldWords(schema.tryDefinition(kind), field).toLowerCase()}.` });
         const groups = columns
@@ -385,7 +386,7 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
       drawnBy = "lens:map";
       const bindings = (lens.options["bindings"] ?? {}) as Readonly<Record<string, Parameters<typeof mapPointOf>[1]>>;
       for (const kind of Object.keys(bindings)) {
-        const members = graph.nodesOfKind(kind).filter((node) => isCurrent(schema.tryDefinition(kind), node));
+        const members = current(kind);
         const pinned = members.filter((node) => mapPointOf(node, bindings[kind]) !== undefined);
         const missing = members.length - pinned.length;
         parts.push({ t: "text", text: `A map of ${pinned.length} ${kindWord(schema, kind, pinned.length)}${missing > 0 ? `; ${missing} ${kindWord(schema, kind, missing)} ${missing === 1 ? "has" : "have"} no place yet` : ""}.` });
@@ -398,7 +399,7 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
     } else if (lens) {
       // A picture's geometry is not words: say what it is over, and the records it draws.
       drawnBy = `lens:${lens.lens}`;
-      const members = lens.kinds.flatMap((kind) => graph.nodesOfKind(kind).filter((node) => isCurrent(schema.tryDefinition(kind), node)));
+      const members = lens.kinds.flatMap((kind) => current(kind));
       parts.push({ t: "text", text: `A ${lens.lens} of ${members.length} ${lens.kinds.map((kind) => kindWord(schema, kind, members.length)).join(" and ")}.` });
       parts.push({ t: "list", as: "name", columns: 1, groups: [{ items: members.map((node) => item(node, "name", 1)) }] });
     } else if (listView) {
@@ -408,7 +409,7 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
     } else {
       // A kind's list page: each current record by its row.
       drawnBy = "derived";
-      const members = graph.nodesOfKind(at.kind).filter((node) => isCurrent(schema.tryDefinition(at.kind!), node));
+      const members = current(at.kind);
       parts.push({ t: "heading", level: 1, text: at.title });
       if (members.length === 0) parts.push({ t: "list", as: "row", columns: 1, groups: [], empty: `No ${kindWord(schema, at.kind, 0)} yet.` });
       else parts.push({ t: "list", as: "row", columns: 1, groups: [{ items: members.map((node) => item(node, "row", 1)) }] });

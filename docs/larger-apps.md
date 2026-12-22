@@ -324,7 +324,8 @@ by any field or a far end's label. So:
   written because `"A-01"` and `"A-1"`, or `"02139"` and `"2139"`, are
   different codes, though the order sorts them together. The check is one
   read of the values that fold alike, then that comparison over the few it
-  finds. A refusal names the value it met, as written. A kind that wants
+  finds. A refusal names the value the act wrote, never the record that
+  holds it. A kind that wants
   case and marks kept apart declares `unique: { asWritten: true }`; it is
   not called `exact`, which every count uses for "not cut".
 

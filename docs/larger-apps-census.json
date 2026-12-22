@@ -10,10 +10,10 @@
   ],
   "packages": {
     "core": {
-      "total": 267,
+      "total": 264,
       "allNodes(": 30,
       "allEdges(": 10,
-      "nodesOfKind(": 95,
+      "nodesOfKind(": 92,
       "edgesOfKind(": 8,
       ".snapshot()": 29,
       "log.all()": 95

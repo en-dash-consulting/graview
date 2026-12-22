@@ -553,6 +553,8 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
     // Defaults stay out of the zod schema (hydration must not invent values) and ride beside it, for a repair to read.
     const defaults = Object.fromEntries(Object.entries(spec.fields).filter(([, f]) => f.default !== undefined).map(([n, f]) => [n, f.default]));
     madeAs.set(kind, defaults);
+    // The fields no two of its records share, by field, as the kind declares them (`unique.ts`).
+    const unique = Object.fromEntries(Object.entries(spec.fields).flatMap(([n, f]) => (f.unique !== undefined ? [[n, f.unique === true ? true : { asWritten: true }] as const] : [])));
     // A relation as the kind declares it, less the name it had in the version before, which is the migration's.
     const edgeDecls = Object.fromEntries(Object.entries(localEdges(spec.edges, hosted, kind)).map(([n, { renamedFrom: _, notes: _notes, ...e }]) => [n, e]));
     // What the definition says as the document says it, where it is said.
@@ -587,6 +589,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
         ? { display: { ...(named ? { labels } : {}), ...(formatted ? { format } : {}), ...(spec.glance ? { glance: [...spec.glance] } : {}), ...(spec.page ? { page: spec.page } : {}) } }
         : {}),
       ...(Object.keys(defaults).length > 0 ? { defaults } : {}),
+      ...(Object.keys(unique).length > 0 ? { unique } : {}),
       // The fields a declared connection maps, which its derived edit writes whoever else does.
       ...(plan.kinds[kind]?.keptInStep ? { keptInStep: plan.kinds[kind].keptInStep } : {}),
       // What it follows (Roadmap f-keep-linked): each value read standing on the source, `to` this record; the store keeps them in step.
