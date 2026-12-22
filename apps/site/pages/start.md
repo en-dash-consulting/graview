@@ -237,8 +237,9 @@ holds `data.violations`, and says how many more there are. Ask again with
 Until you say otherwise, Graview draws every app the same way: the same
 face, the same navy, and a home that counts every kind. An app looks made
 when its look comes from its subject. Read the `graview-brand`,
-`graview-logo` and `graview-view-specs` skills, then add three keys to
-`app.json`. The three finished examples above each do it differently.
+`graview-logo` and `graview-view-specs` skills, then add `brand` and
+`views` to `app.json`. The three finished examples above each do it
+differently.
 
 - **`brand`, from the subject.**
   - `typography`: a `display` face for the headline and titles, a `body`
