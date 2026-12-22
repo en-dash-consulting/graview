@@ -2119,13 +2119,15 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   private pastEnd(held: Held, entries: Entries, ctx: MatchContext): "more" | "ask" | "none" {
     const { ranges } = entries;
     const wrote = this.wroteIn(held.seat, entries.lead, held.ask.kind, ctx);
+    // Past the end is at or past where a stream ends; what lies before a page read on from a cursor is no part of it.
+    const beyond = (one: { readonly key: Key; readonly at: number }): boolean => compareKeys(one.key, ranges[one.at]!.to) >= 0;
     let any = false;
     for (const one of wrote.records) {
-      if (within(one.key, ranges[one.at]!)) continue;
+      if (!beyond(one)) continue;
       if (one.shown) return "more";
       any = true;
     }
-    return any || wrote.keys.some((one) => !within(one.key, ranges[one.at]!)) ? "ask" : "none";
+    return any || wrote.keys.some(beyond) ? "ask" : "none";
   }
 
   /** Everything a commit wrote in the whole of a lead's streams, once for each seat and kind: the keys, and each written record's entry there now and whether the seat is shown it, judged as `placed` judges it. */

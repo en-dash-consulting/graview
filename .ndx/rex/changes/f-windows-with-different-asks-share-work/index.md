@@ -73,8 +73,10 @@ fourth read on from a cursor) at a million tasks, before changing anything:
 
 Reviewed cold twice. The first review found cases where a window parted
 from a fresh read — among them a page keeping a cursor past its last record
-or missing `moved`, which predate this change — all fixed and held by rows
-that fail before. The port's on-disk format does not change.
+or missing `moved`, which predate this change — and the second one more of
+a page read on from a cursor keeping a cursor past its last record; all
+fixed and held by rows that fail before. The port's on-disk format does not
+change. No byte budget moved (0 of 25 entries).
 
 D6 at 1,000,000 tasks (node:sqlite, darwin arm64, a loaded machine;
 `docs/tracer-bullet.json`; the file #1075 built, with acts since):
@@ -99,4 +101,6 @@ name.
 Left: a page whose "more" came from before and whose seat's reads are led
 by C and E (a staff seat's own records and links) keeps a cursor past the
 last record when the one record past its end leaves its sight; a cursor's
-`asOf` stays at the head it was read at until its page changes.
+`asOf` stays at the head it was read at until its page changes; a page its
+budget cut short (`partly`) can part from a fresh read where a commit past
+the cut moves where the cut falls, as it did before this change.

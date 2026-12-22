@@ -1074,6 +1074,51 @@ describe("the port store's windows of different asks, each placed from what a co
     }
   });
 
+  it("says there is nothing past the end of a page read on from a cursor once the one record there leaves, though a record before the cursor comes in by the same commit", () => {
+    // Led by F: the last task the reader sees moves out of its values, and a done task before the cursor moves into them.
+    {
+      const stores = bent();
+      const commit = committing(stores);
+      const every = stores.port.listPage(reader, { kind: "task", limit: 10_000 }).items;
+      const after = stores.port.listPage(reader, { kind: "task", limit: 5 }).cursor!;
+      const window = stores.port.openWindow(reader, { kind: "task", limit: every.length - 6, after });
+      expect(window.page.cursor).toBeDefined();
+      const last = every.at(-1)!;
+      const first = new Set(every.slice(0, 5).map((node) => node.id));
+      const whole = stores.port.listPage(admin, { kind: "task", limit: 10_000 }).items;
+      const before = whole.slice(0, whole.findIndex((node) => node.id === every[4]!.id)).find((node) => node["status" as never] === "done" && !first.has(node.id) && !node["$archived" as never])!;
+      expect(before).toBeDefined();
+      commit(
+        [
+          { op: "patch-node", id: last.id, before: {}, after: { status: "done" } },
+          { op: "patch-node", id: before.id, before: {}, after: { status: "todo" } },
+        ],
+        [last.id, before.id],
+      );
+      expect(parts(stores.port, window), "led by F").toBeUndefined();
+    }
+    // Led by K: the last task is set aside, and one before the cursor brought back.
+    {
+      const stores = bent();
+      const commit = committing(stores);
+      const aside = stores.port.listPage(admin, { kind: "task", limit: 2 }).items[1]!;
+      commit([{ op: "patch-node", id: aside.id, before: {}, after: { $archived: true } }], [aside.id]);
+      const every = stores.port.listPage(admin, { kind: "task", limit: 10_000 }).items;
+      const after = stores.port.listPage(admin, { kind: "task", limit: 5 }).cursor!;
+      const window = stores.port.openWindow(admin, { kind: "task", limit: every.length - 6, after });
+      expect(window.page.cursor).toBeDefined();
+      const last = every.at(-1)!;
+      commit(
+        [
+          { op: "patch-node", id: last.id, before: {}, after: { $archived: true } },
+          { op: "patch-node", id: aside.id, before: {}, after: { $archived: false } },
+        ],
+        [last.id, aside.id],
+      );
+      expect(parts(stores.port, window), "led by K").toBeUndefined();
+    }
+  });
+
   it("says a window read on from a cursor moved once its kind changed, whether its record was served in place or placed", () => {
     const stores = bent();
     const commit = committing(stores);
