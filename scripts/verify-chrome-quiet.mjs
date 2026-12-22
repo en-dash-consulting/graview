@@ -2564,7 +2564,7 @@ async function theWayBackOnPages(page) {
   await settled(page, { most: 300 });
   const words = { said: ((await dockSays(page)) ?? "").startsWith("Added “Way back five”"), didNothing: !(await takenBack(page, batch)) && (await dockSays(page)) !== null };
   const button = page.locator('[data-testid="face-undo-dock"] [data-testid="page-undo-view"]');
-  const named = await button.evaluate((one) => one.tagName === "BUTTON" && one.getAttribute("aria-label") === "View Way back five" && one.getAttribute("aria-describedby") !== null).catch(() => false);
+  const viewNamed = await button.evaluate((one) => one.tagName === "BUTTON" && one.getAttribute("aria-label") === "View Way back five" && one.getAttribute("aria-describedby") !== null).catch(() => false);
   // From the keyboard: the focus on View, and Enter.
   await button.focus().catch(() => undefined);
   await page.keyboard.press("Enter");
@@ -2575,7 +2575,7 @@ async function theWayBackOnPages(page) {
     const title = document.querySelector("[data-graview-page-title]") ?? document.querySelector("[data-embed-content] main h1");
     return { onItsPage: id !== undefined && decodeURIComponent(location.href).includes(id), titled: (title?.textContent ?? "").includes("Way back five") };
   }, batch);
-  const view = { ...words, named, ...landed, changedNothing: !(await takenBack(page, batch)), undoStillThere: (await dockSays(page)) !== null };
+  const view = { ...words, named: viewNamed, ...landed, changedNothing: !(await takenBack(page, batch)), undoStillThere: (await dockSays(page)) !== null };
   /* Its Undo, on the record's page, takes the change back. */
   await page.locator('[data-testid="face-undo-dock"] [data-testid="page-undo"]').click().catch(() => undefined);
   await settled(page, { most: 400 });
