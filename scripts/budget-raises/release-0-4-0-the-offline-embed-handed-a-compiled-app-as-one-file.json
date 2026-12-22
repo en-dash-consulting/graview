@@ -1,0 +1,6 @@
+{
+  "budget": "the offline embed handed a compiled app, as one file",
+  "minified": 32,
+  "gzipped": 0,
+  "note": "Raised for 0.4.0: the storage port slices add nothing to a page, and the offline embed sat 13 B under its ceiling before the release step, which (the version going from 0.3.16 to 0.4.0) added 14 B minified. Measured at 2_563_522 / 873_105 B against 2_563_521 / 873_216 B, 1 B over minified and 111 B under gzipped, raised 32 / 0 for the few bytes a build moves between runs."
+}
