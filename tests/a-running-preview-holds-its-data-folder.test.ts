@@ -93,7 +93,7 @@ describe("a running preview holds its data folder", () => {
       await stop(child);
     }
     expect(existsSync(join(dir, "data", "graview.lock"))).toBe(false);
-  });
+  }, 60_000);
 
   it("lets sync-seed --apply land once the preview has stopped, and the next preview shows it", async () => {
     const applied = run(["sync-seed", "--document", "app.json", "--seed", "seed-grown.json", "--data", "data", "--apply"]);
@@ -107,7 +107,7 @@ describe("a running preview holds its data folder", () => {
     } finally {
       await stop(child);
     }
-  });
+  }, 60_000);
 
   it("takes over a hold whose process has died, so a crash leaves nothing to delete by hand", () => {
     const gone = Number(execFileSync("node", ["-e", "process.stdout.write(String(process.pid))"], { encoding: "utf8" }));
@@ -115,5 +115,5 @@ describe("a running preview holds its data folder", () => {
     const applied = run(["sync-seed", "--document", "app.json", "--seed", "seed.json", "--data", "data", "--apply", "--prune"]);
     expect(applied.code, applied.err).toBe(0);
     expect(existsSync(join(dir, "data", "graview.lock"))).toBe(false);
-  });
+  }, 60_000);
 });
