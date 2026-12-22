@@ -272,10 +272,11 @@ function placeOnce(asked: SignsAsked, early: ReadonlyMap<string, number>, wanted
      * building, its roof reached 14 pixels above it, and a name two pixels
      * into that air stood "over records" and was not drawn (Deep Time at
      * Nearby, 1440 wide: Species named nowhere, its name clear of the "+26"
-     * by twelve pixels).
+     * by twelve pixels). Beside a page, where a name over records is put
+     * away rather than weighed (`nameReach`); the City weighs as it did.
      */
     const isWords = (one: Box) => words.some((other) => other.x === one.x && other.y === one.y && other.width === one.width && other.height === one.height);
-    const roofs = buildings.filter((one) => !isWords(one)).map((one) => ({ x: one.x - 4, y: one.y - 14, width: one.width + 8, height: one.height + 14 }));
+    const roofs = buildings.filter((one) => asked.nameReach === undefined || !isWords(one)).map((one) => ({ x: one.x - 4, y: one.y - 14, width: one.width + 8, height: one.height + 14 }));
     // And never on a board, nor across the post it stands on: the views stood first, where they belong; a name has more places to go.
     const signRooms = [...feet].flatMap(([key, foot]) => {
       const face = card(foot, scales.get(key) ?? 1);
@@ -430,11 +431,12 @@ function placeOnce(asked: SignsAsked, early: ReadonlyMap<string, number>, wanted
         // A quarter of a name's height and a sixth of its width apart, as far as a name may stand from its district.
         const stepX = (size.width + 6) / 6;
         const stepY = (size.height + 4) / 4;
-        const rings = Math.ceil(((asked.nameReach ?? 0) + Math.max(tile.width, tile.height) / 2 + size.width) / Math.min(stepX, stepY));
-        for (let ring = 1; ring <= rings; ring++) {
-          for (let row = -ring; row <= ring; row++) {
-            for (let col = -ring; col <= ring; col++) {
-              if (Math.max(Math.abs(row), Math.abs(col)) !== ring) continue;
+        const reachOut = asked.nameReach ?? 0;
+        const cols = Math.ceil((reachOut + tile.width / 2 + size.width) / stepX);
+        const rows = Math.ceil((reachOut + tile.height / 2 + size.height) / stepY);
+        for (let row = -rows; row <= rows; row++) {
+          {
+            for (let col = -cols; col <= cols; col++) {
               consider({ x: cx - size.width / 2 + col * stepX, y: tile.y + tile.height / 2 - size.height / 2 + row * stepY, ...size });
             }
           }
@@ -638,7 +640,14 @@ export function placeSigns(asked: SignsAsked): SignsPlaced {
       const again = placeOnce(asked, new Map([...early, [kind, rank]]), wanted);
       // No place of this rank: none of a later one either.
       if (!again.names.has(kind)) break;
-      const keeps = (asked.viewsOwed === false || views.every((key) => again.feet.has(key))) && [...best.names.keys()].every((one) => again.names.has(one));
+      // And no board drawn over the name placed first: beside a page a covered board stands nowhere, but under the page one may stand where it covers least.
+      const own = again.names.get(kind)!;
+      const clear = [...again.feet].every(([key, foot]) => {
+        if (asked.signs.some((sign) => sign.key === key && sign.building)) return true;
+        const scale = again.scales.get(key) ?? 1;
+        return overlap(own, { x: foot.x - (width * scale) / 2, y: foot.y - height * scale, width: width * scale, height: height * scale + (again.posts.get(key) ?? post) }) <= 0.5;
+      });
+      const keeps = clear && (asked.viewsOwed === false || views.every((key) => again.feet.has(key))) && [...best.names.keys()].every((one) => again.names.has(one));
       if (keeps) {
         early.set(kind, rank);
         best = again;
