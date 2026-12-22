@@ -20,8 +20,8 @@ source: "Graview HQ feature:f-three-harness-waits-hold-on-a-slow-runner"
 1. **The watch's cover.** `pinnedEdge` and `scrollsOutFrom` leave
    `watchInPage` for module scope (put into the page beside it, as
    `namesOf` is) so a unit test holds the judgment: a fixed bar whose two
-   insets both read as lengths is stuck to the nearer edge of its
-   rectangle.
+   insets both read as lengths is stuck to the edge whose inset is
+   the smaller.
 2. **video-embeds.** `ready` is read after `settled` and two readings two
    frames apart that agree, not when the play buttons first appear.
 3. **told.** The quick ask is opened once and put away before the menu is
