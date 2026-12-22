@@ -1239,6 +1239,8 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
             target.findings().filter((finding) => {
               // Who is bound to whom is the host's alone, which binds people (Roadmap f-invite-binds-existing-person).
               if ((finding as { readonly code?: string }).code === "person-seat-shared") return false;
+              // Which records share a value their kind holds unique is the host's to say, as it says every finding of the whole app.
+              if ((finding as { readonly code?: string }).code === "unique-shared") return false;
               const ids = finding.id.includes("->") ? finding.id.split("->").map((end, at) => (at === 0 ? end.slice(end.indexOf(":") + 1) : end)) : [finding.id];
               return ids.every((id) => !full.has(id) || seenId(id)) && !namesUnseen(finding, lens.sees);
             });

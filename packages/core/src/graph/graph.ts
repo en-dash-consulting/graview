@@ -769,6 +769,21 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
     for (const kind of kinds) tracking.kinds.add(kind);
   }
 
+  /**
+   * A READ NO JUDGMENT IS TOLD OF: what the store reads to judge a change
+   * itself (another record holding a `unique` value), which is not what
+   * the act read, so `readsOf` does not count it.
+   */
+  unnoticed<T>(read: () => T): T {
+    const tracking = this.tracking;
+    this.tracking = undefined;
+    try {
+      return read();
+    } finally {
+      this.tracking = tracking;
+    }
+  }
+
   /** Whether `readsOf` is watching what is read (`noteReads`). */
   get readsWatched(): boolean {
     return this.tracking !== undefined;

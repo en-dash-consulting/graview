@@ -1,7 +1,8 @@
 import { ARCHIVED, isArchived, LEFT_ALONE, PERSON_SEAT, personSeatOf } from "../graph/archived.js";
 import { UNSET, type Primitive } from "../graph/primitives.js";
 import { touchedOf } from "../graph/touched.js";
-import type { GraphEdge } from "../graph/types.js";
+import type { AnyGraphNode, GraphEdge } from "../graph/types.js";
+import { sharedValues, type SharedValue } from "../unique.js";
 import { canonicalize } from "./canonical.js";
 import { hasRange, outsideRange, rangeWords } from "./range.js";
 import type { FieldSpec, FieldType, GraviewDocument } from "./schema.js";
@@ -71,6 +72,16 @@ export interface MigrationPlan {
    * host's, and what becomes of them is the host's to decide.
    */
   readonly files: readonly FileValue[];
+  /**
+   * RECORDS THAT WOULD SHARE A VALUE THE CHANGE MAKES UNIQUE
+   * (docs/larger-apps.md, D10): a field that becomes `unique`, or that
+   * compares by name where it compared as written, over records that hold
+   * the same value, near duplicates included. They are kept as they are
+   * and said; the field is held unique from then on, so the next act that
+   * gives one of them that value again is refused (`validateGraph` says
+   * `unique-shared` of each until they are told apart).
+   */
+  readonly shared: readonly SharedValue[];
 }
 
 /** Whether a plan loses anything: a value cleared, a record or link removed, a required value left missing, the framework's messages taken by a kind of the app's (`counts.talkTaken`) or taken out with a room the change removes (`counts.talkRemoved`). */
@@ -326,6 +337,8 @@ export function planMigration(before: GraviewDocument, after: GraviewDocument, g
 
   const removedIds = new Set<string>(takenIds);
   const rekinded = new Map<string, Record<string, unknown>>();
+  // Each record of the app's as the change leaves it, for what it would hold unique.
+  const migrated: AnyGraphNode[] = [];
   // Every file a record holds afterwards, by its address; what a record held before and none holds after is lost.
   const held = new Set<string>();
 
@@ -440,6 +453,7 @@ export function planMigration(before: GraviewDocument, after: GraviewDocument, g
         note(`${newKind}'s ${field} removed, with its value(s)`);
       }
     }
+    migrated.push({ ...next, id, kind: newKind } as AnyGraphNode);
     if (newKind !== oldKind) {
       // A kind cannot change in place: the record is made again under the new kind, with the same id.
       rekinded.set(id, { id, kind: newKind, ...next });
@@ -541,5 +555,30 @@ export function planMigration(before: GraviewDocument, after: GraviewDocument, g
   if (before.kinds[MESSAGE_KIND] === undefined) for (const node of graph.nodes) if (node["kind"] === MESSAGE_KIND && (!removedIds.has(String(node["id"])) || takenIds.has(String(node["id"])))) for (const file of Object.values(node).flatMap(filesOf)) held.add(file.href);
   const files = [...new Map(graph.nodes.flatMap((node) => Object.values(node).flatMap(filesOf)).filter((file) => !held.has(file.href)).map((file) => [file.href, file])).values()];
   if (files.length > 0) words.push(`${plural(files.length, "file")} no record would hold any more (${files.map((file) => file.name).join(", ")}); the host decides what becomes of ${files.length === 1 ? "it" : "them"}.`);
-  return { primitives, words, counts, missingRequired, files };
+  const shared = sharedOnceUnique(before, after, kindAfter, migrated);
+  for (const group of new Map(shared.map((one) => [`${one.kind}.${one.field}`, one])).values()) {
+    const groups = shared.filter((one) => one.kind === group.kind && one.field === group.field);
+    const records = groups.reduce((n, one) => n + one.ids.length, 0);
+    words.push(`${plural(records, `${group.kind} record`)} share their ${group.field} with another${group.asWritten ? "" : ", case, accents and spacing aside"} (${plural(groups.length, "value")}): they are kept, and the ${group.field} is unique from now on, so tell them apart or merge them.`);
+  }
+  return { primitives, words, counts, missingRequired, files, shared };
+}
+
+/** How each kind of a document holds its fields unique, as `uniqueFieldsOf` reads a kind. */
+const uniqueOf = (kinds: Kinds, kind: string): { readonly unique?: Readonly<Record<string, unknown>> } => ({ unique: Object.fromEntries(Object.entries(kinds[kind]?.fields ?? {}).flatMap(([field, spec]) => (spec.unique !== undefined ? [[field, spec.unique]] : []))) });
+
+/** The records, as the change leaves them, that share a value a field holds unique where it did not before, or held as written before and by name now. */
+function sharedOnceUnique(before: GraviewDocument, after: GraviewDocument, kindAfter: ReadonlyMap<string, string>, migrated: readonly AnyGraphNode[]): SharedValue[] {
+  const was = new Map<string, boolean>();
+  for (const [from, to] of kindAfter) {
+    const beforeFields = before.kinds[from]?.fields;
+    for (const [field, spec] of Object.entries(after.kinds[to]?.fields ?? {})) {
+      const src = sourceField(beforeFields, field, spec as FieldSpec & { renamedFrom?: string });
+      const held = src ? beforeFields![src]!.unique : undefined;
+      if (held !== undefined) was.set(`${to}.${field}`, held !== true);
+    }
+  }
+  // Newly held, or held more closely: by name where it was held as written.
+  const tighter = (kind: string, field: string, asWritten: boolean) => !was.has(`${kind}.${field}`) || (was.get(`${kind}.${field}`) === true && !asWritten);
+  return sharedValues((kind) => uniqueOf(after.kinds, kind), Object.keys(after.kinds), migrated).filter((one) => tighter(one.kind, one.field, one.asWritten));
 }

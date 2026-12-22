@@ -33,6 +33,7 @@ import {
   checkLosesNothing,
   checkBlankInstallation,
   checkEditableFields,
+  checkUniqueFields,
   checkFigures,
   checkLensBindings,
   checkDeclaredLenses,
@@ -160,6 +161,7 @@ export function checkApp<S extends AnySchema>(given: GraviewApp<S>, options: Che
   checkActsFromEnds(ctx, writtenByAModel);
   checkLosesNothing(ctx);
   checkEditableFields(ctx);
+  checkUniqueFields(ctx);
   checkPolicy(ctx);
   checkPeople(ctx);
   checkFieldSight(ctx);

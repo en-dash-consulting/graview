@@ -48,6 +48,7 @@ import {
   EdgeSpec,
   FIELD_NAME,
   FIELD_TYPES,
+  UNIQUE_TYPES,
   FORMAT_VERSION,
   FieldSpec,
   GrantSpec,
@@ -254,6 +255,7 @@ export const EDIT_OPS = [
   "set-default",
   "set-repeats",
   "set-cites",
+  "set-unique",
   "remove-field",
   "add-relation",
   "rename-relation",
@@ -352,6 +354,7 @@ function buildShapes(): Record<EditOp, z.ZodMiniType> {
     "set-default": z.strictObject({ op: z.literal("set-default"), kind: kindName, field: fieldName, default: z.unknown() }),
     "set-repeats": z.strictObject({ op: z.literal("set-repeats"), kind: kindName, field: fieldName, repeats: z.boolean() }),
     "set-cites": z.strictObject({ op: z.literal("set-cites"), kind: kindName, field: fieldName, cites: z.union([z.string().check(z.minLength(1), z.maxLength(80)), z.null()]) }),
+    "set-unique": z.strictObject({ op: z.literal("set-unique"), kind: kindName, field: fieldName, unique: z.union([z.literal(true), z.strictObject({ asWritten: z.literal(true) }), z.null()]) }),
     "remove-field": z.strictObject({ op: z.literal("remove-field"), kind: kindName, field: fieldName }),
     "add-relation": z.looseObject({ op: z.literal("add-relation"), kind: kindName, relation: edgeName }),
     "rename-relation": z.strictObject({ op: z.literal("rename-relation"), kind: kindName, relation: edgeName, to: edgeName }),
@@ -1185,6 +1188,20 @@ class Editor {
         if (!spec.fields[e.cites] && !spec.edges?.[e.cites]) return this.fail(i, "cites", `${e.kind} has no field or relation "${e.cites}" to hold the citation`);
         f.cites = e.cites;
         this.said.push(`${e.kind}'s ${e.field} is cited by its ${e.cites}: a record holding a ${e.field} with no ${e.cites} is said to be uncited.`);
+        return;
+      }
+      case "set-unique": {
+        // No two records of the kind share its value (docs/larger-apps.md, D11): by name, or as written. Records that already do are the migration's to say.
+        const f = this.field(i, e.kind, e.field);
+        if (!f) return;
+        if (e.unique === null) {
+          delete f.unique;
+          this.said.push(`${e.kind}'s ${e.field} may be shared by several records.`);
+          return;
+        }
+        if (!(UNIQUE_TYPES as readonly string[]).includes(f.type) || f.multiple) return this.fail(i, "unique", `${e.kind}'s ${e.field} is ${f.type === "enum" ? "a choice of several" : `a ${f.type}`}, and only a field that holds one text, number or date can be unique`);
+        f.unique = e.unique === true ? true : { asWritten: true };
+        this.said.push(e.unique === true ? `No two ${e.kind} records may share a ${e.field}, case, accents and spacing aside.` : `No two ${e.kind} records may share a ${e.field} as written.`);
         return;
       }
       case "remove-field":

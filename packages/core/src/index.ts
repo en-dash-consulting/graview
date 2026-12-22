@@ -121,6 +121,7 @@ export { capabilities, WIRE_PROTOCOL } from "./capabilities.js";
 export type { Capabilities } from "./capabilities.js";
 export { REFUSAL_REASONS, refusalOf } from "./refusal.js";
 export { ActRefusal } from "./refused.js";
+export { NotUniqueError, sharedValues, uniqueFieldsOf, type SharedValue, type UniqueDeclaration, type UniqueField } from "./unique.js";
 export type { RefusalReason, WireRefusal } from "./refusal.js";
 export { assertReadable, FORMATS, formatStamp, NewerFormatError, PRIMITIVE_OPS, upgradeOp, upgradeSnapshot, VALUE_TYPES } from "./formats.js";
 export { unknownPrimitive } from "./format-error.js";

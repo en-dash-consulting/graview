@@ -19,6 +19,7 @@ const ONE_OF_EACH: Record<(typeof EDIT_OPS)[number], Record<string, unknown>> = 
   "set-default": { op: "set-default", kind: "category", field: "budget", default: 0 },
   "set-repeats": { op: "set-repeats", kind: "vendor", field: "due", repeats: true },
   "set-cites": { op: "set-cites", kind: "vendor", field: "quote", cites: "notes" },
+  "set-unique": { op: "set-unique", kind: "vendor", field: "name", unique: true },
   "remove-field": { op: "remove-field", kind: "vendor", field: "notes" },
   "add-relation": { op: "add-relation", kind: "vendor", relation: "recommendedBy", to: ["vendor"] },
   "rename-relation": { op: "rename-relation", kind: "vendor", relation: "fills", to: "covers" },

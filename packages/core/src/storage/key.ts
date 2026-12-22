@@ -117,9 +117,10 @@ function numberOf(bytes: Uint8Array): number {
  * significant digits, then the digits), the rest as UTF-8.
  */
 export function foldBytes(text: string): Uint8Array {
-  // Each code point on its own, so no letter folds by what stands beside it (Greek's final sigma); upper then lower, so "ß" folds as "ss".
+  // Lower-cased whole first, as a name is compared (`nameKey`), so two texts that compare equal as names fold alike ("ẞ" lowers to "ß", as "ß" does).
+  // Then each code point on its own, so no letter folds by what stands beside it (Greek's final sigma); upper then lower, so "ß" folds as "ss".
   let cased = "";
-  for (const c of text.normalize("NFKD").replace(/\p{M}/gu, "")) cased += c.toUpperCase().toLowerCase();
+  for (const c of text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase()) cased += c.toUpperCase().toLowerCase();
   // Spaces trimmed and each run of them one space, as a name is compared (`nameKey`): two names that compare equal fold alike.
   const folded = cased.trim().replace(/\s+/g, " ");
   const out: number[] = [];
