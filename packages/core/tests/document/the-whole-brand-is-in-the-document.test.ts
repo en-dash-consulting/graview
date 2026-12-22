@@ -163,13 +163,34 @@ describe("check refuses a face from anywhere but the list", () => {
     });
   }
 
-  it("takes faces quoted in pairs, and writes them as given", () => {
-    for (const face of ['"Times New Roman", serif', "'Source Serif 4', Georgia, serif", "Times New Roman, serif", '"Georgia"']) {
+  it("takes faces quoted in pairs, and writes them as given where they end in a generic family", () => {
+    for (const face of ['"Times New Roman", serif', "'Source Serif 4', Georgia, serif", "Times New Roman, serif"]) {
       expect(refusals(withBrand({ typography: { display: face } })), face).toEqual([]);
       const result = compileDocumentWithoutCheck(withBrand({ typography: { display: face } }));
       if (!result.ok) throw new Error("does not compile");
       expect((result.app as GraviewApp<AnySchema>).brand?.typography?.display, face).toBe(face);
     }
+  });
+
+  /*
+   * A FACE NAMED ALONE STILL SETS THE PAGE. "Source Sans 3" written into a
+   * style sheet unquoted is a declaration the browser throws away (a word
+   * of a family may not begin with a digit), and the page was set in Times;
+   * a web font that never loads fell back to Times too. Each family is
+   * quoted where CSS needs it, and the stack ends in the generic family of
+   * its kind.
+   */
+  it("quotes a face CSS cannot read bare, and ends a stack in the generic family of its kind", () => {
+    const said = (face: string) => {
+      const result = compileDocumentWithoutCheck(withBrand({ typography: { display: face } }));
+      if (!result.ok) throw new Error("does not compile");
+      return (result.app as GraviewApp<AnySchema>).brand?.typography?.display;
+    };
+    expect(said("Source Sans 3")).toBe('"Source Sans 3", sans-serif');
+    expect(said("Literata")).toBe("Literata, serif");
+    expect(said('"Georgia"')).toBe('"Georgia", serif');
+    expect(said("JetBrains Mono")).toBe("JetBrains Mono, monospace");
+    expect(said("Inter, system-ui")).toBe("Inter, system-ui");
   });
 
   it("takes a face the host says it serves itself", () => {

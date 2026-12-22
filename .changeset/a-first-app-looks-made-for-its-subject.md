@@ -1,0 +1,9 @@
+---
+"@graview/core": patch
+"@graview/pages": patch
+"@graview/primitives": patch
+---
+
+An app that has not been designed yet draws fewer boxes, and one that has been designed reads as a page. On the built-in home, a kind with no picture of its own is drawn as a typeset sheet: each record's name over its glance, in quiet words, with no panel or chip around it inside the picture's frame. It used to be a panel of chips, each with a border and a dot. The sheet reads from the top, so a long one runs off its foot rather than its head, and it holds twelve records where it held eight. A card the app wrote is still drawn as written. The row of kinds under "What is here" is words and a count, with no frame around each. A home written as blocks keeps the line under its headline close to it and at the reading size, and sets the title of each section at the heading step, with room above it. A document's typeface is written as CSS reads it: "Source Sans 3" named alone used to be a declaration the browser threw away, which left the page in Times. Each family is now quoted where CSS needs it, and the stack ends in the generic family of its kind (serif, monospace or sans-serif), so a web font that never loads falls back to the system's face of that kind.
+
+Compatibility: no API changes. A document's `brand.typography` stack that names no generic family now ends in one (`"Literata"` compiles to `Literata, serif`), and a family that is not plain words is quoted. A host that reads `brand.typography` from a compiled document sees the longer stack. The built-in home's kind sheet no longer draws the framework's summary card, so a selector for `[data-graview-primitive="panel"]` inside `[data-testid="kind-sheet"]` finds nothing unless the app gave the kind a card of its own; each record there is `[data-testid="sheet-entry"]`.
