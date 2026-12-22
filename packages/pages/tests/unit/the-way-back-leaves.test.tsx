@@ -64,6 +64,8 @@ async function face(store: Store<typeof schema>, initialPath = "/") {
 }
 
 const offer = () => document.querySelector<HTMLButtonElement>('[data-testid="face-undo-dock"] [data-testid="page-undo"]');
+const said = () => document.querySelector<HTMLElement>('[data-testid="face-undo-dock"] [data-testid="page-undo-said"]');
+const view = () => document.querySelector<HTMLButtonElement>('[data-testid="face-undo-dock"] [data-testid="page-undo-view"]');
 /* An act, and the way back it brings — fetched with the first change. */
 const act_ = async (store: Store<typeof schema>, label: string) => {
   await act(async () => void store.apply({ name: "rename-item", args: { id: "i1", label } }, { author: nina }));
@@ -83,7 +85,8 @@ describe("the way back on the routed face", () => {
     const store = fresh();
     await face(store);
     await act_(store, "Later");
-    expect(offer()?.textContent).toContain("Take back “Rename to \"Later\"”");
+    expect(said()?.textContent).toBe("Renamed “Pay the deposit” to “Later”");
+    expect(offer()?.textContent).toBe("Undo");
     await wait(WAY_BACK_MS - 100);
     expect(offer()).not.toBeNull();
     await wait(200);
@@ -112,7 +115,7 @@ describe("the way back on the routed face", () => {
     await act_(store, "Later");
     const close = document.querySelector<HTMLButtonElement>('[data-testid="page-undo-dismiss"]')!;
     expect(close.tagName).toBe("BUTTON");
-    expect(close.getAttribute("aria-label")).toBe("Dismiss: Take back “Rename to \"Later\"”");
+    expect(close.getAttribute("aria-label")).toBe("Dismiss: Renamed “Pay the deposit” to “Later”");
     await act(async () => close.click());
     expect(offer()).toBeNull();
     expect(store.graph.getNode("i1")?.label).toBe("Later");
@@ -124,7 +127,7 @@ describe("the way back on the routed face", () => {
     await act_(store, "Later");
     await wait(WAY_BACK_MS - 1000);
     await act_(store, "Later still");
-    expect(offer()?.textContent).toContain("Later still");
+    expect(said()?.textContent).toContain("Later still");
     // The next act's offer has its own whole time.
     await wait(WAY_BACK_MS - 100);
     expect(offer()).not.toBeNull();
@@ -145,5 +148,43 @@ describe("the way back on the routed face", () => {
     expect(record).not.toBeNull();
     await act(async () => void record!.click());
     expect(offer()).toBeNull();
+  });
+
+  /*
+   * WHAT CHANGED, AND TWO WAYS ON (Graview HQ
+   * feature:f-change-toast-view-and-undo): the whole notice was one button,
+   * and a person who pressed it to go to the record took the change back.
+   */
+  it("says what changed as a statement, and its words do nothing when pressed", async () => {
+    const store = fresh();
+    await face(store);
+    await act_(store, "Later");
+    const words = said()!;
+    expect(words.tagName).toBe("SPAN");
+    expect(words.closest("button, a")).toBeNull();
+    await act(async () => words.click());
+    expect(store.graph.getNode("i1")?.label).toBe("Later");
+    expect(offer()).not.toBeNull();
+  });
+
+  it("goes to the changed record with View, changes nothing, and keeps the Undo in reach there", async () => {
+    const store = fresh();
+    const host = await face(store);
+    await act_(store, "Later");
+    const go = view()!;
+    expect(go.tagName).toBe("BUTTON");
+    expect(go.textContent).toBe("View");
+    expect(go.getAttribute("aria-label")).toBe("View Later");
+    expect(document.getElementById(go.getAttribute("aria-describedby")!)?.textContent).toBe(said()!.textContent);
+    await act(async () => go.click());
+    await act(async () => vi.dynamicImportSettled());
+    expect(host.querySelector("[data-graview-page-title], main h1")?.textContent).toContain("Later");
+    expect(store.graph.getNode("i1")?.label).toBe("Later");
+    // On the record's page, well after the act: its Undo still stands, and takes the change back.
+    await wait(2000);
+    expect(offer()).not.toBeNull();
+    expect(offer()!.getAttribute("aria-keyshortcuts")).toBe("Meta+Z Control+Z");
+    await act(async () => offer()!.click());
+    expect(store.graph.getNode("i1")?.label).toBe("Pay the deposit");
   });
 });

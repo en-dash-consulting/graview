@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+import { changeStatement } from "../../src/history.js";
+import { bindSchema, createSchema, defineNode, Store, z } from "../../src/index.js";
+
+/**
+ * A CHANGE IS SAID AS WHAT HAPPENED, NOT AS WHAT TO DO (Graview HQ
+ * feature:f-change-toast-view-and-undo). The notice after an act read
+ * `Take back “Set the person of Ron's adjustable seat to Ron”`, and a
+ * person pressed it to go to the record. It says the change as a statement
+ * about the record it was to, and names that record, so its View can go
+ * there.
+ */
+const person = defineNode("person", { fields: z.object({ label: z.string() }), plural: "People" });
+const seat = defineNode("seat", {
+  fields: z.object({ label: z.string(), done: z.optional(z.boolean()), stage: z.optional(z.enum(["open", "taken"])) }),
+  edges: { person: { to: ["person"], cardinality: "one" }, tags: { to: ["person"] } },
+});
+const schema = createSchema([person, seat]);
+const { defineMutation } = bindSchema(schema);
+const seed = defineMutation("seed", {
+  title: "Seed",
+  creates: ["person", "seat"],
+  input: z.object({}),
+  apply: (ctx) => {
+    ctx.addNode({ id: "p-ron", kind: "person", label: "Ron" });
+    ctx.addNode({ id: "p-ann", kind: "person", label: "Ann" });
+    ctx.addNode({ id: "s1", kind: "seat", label: "Ron's adjustable seat" });
+  },
+});
+const lastBatch = (store: Store<typeof schema>) => store.batches().at(-1)!.id;
+
+describe("a change said as what happened", () => {
+  it("says a link that holds one as what it is now, and names the record it was to", () => {
+    const store = new Store({ schema, mutations: [seed] });
+    store.apply({ name: "seed", args: {} });
+    store.apply({ name: "connect-seat-person", args: { id: "s1", to: "p-ron" } });
+    expect(store.batches().at(-1)!.intent).toBe("Set the person of Ron's adjustable seat to Ron");
+    expect(changeStatement(store, lastBatch(store))).toEqual({ sentence: "Ron's adjustable seat: person is now Ron", record: { id: "s1", kind: "seat", name: "Ron's adjustable seat" } });
+    // Replacing the one it holds is said as what it is now, never "unlinked from Ron".
+    store.apply({ name: "connect-seat-person", args: { id: "s1", to: "p-ann" } });
+    expect(changeStatement(store, lastBatch(store)).sentence).toBe("Ron's adjustable seat: person is now Ann");
+  });
+
+  it("says fields by their labels and values as the record says them, and a rename as one", () => {
+    const store = new Store({ schema, mutations: [seed] });
+    store.apply({ name: "seed", args: {} });
+    store.apply({ name: "edit-seat", args: { id: "s1", stage: "taken", done: true } });
+    expect(changeStatement(store, lastBatch(store)).sentence).toBe("Ron's adjustable seat: marked done and stage is now Taken");
+    store.apply({ name: "edit-seat", args: { id: "s1", label: "The window seat" } });
+    expect(changeStatement(store, lastBatch(store)).sentence).toBe("Renamed “Ron's adjustable seat” to “The window seat”");
+  });
+
+  it("says a record added by its name, and one removed with no record to go to", () => {
+    const store = new Store({ schema, mutations: [seed] });
+    store.apply({ name: "seed", args: {} });
+    store.apply({ name: "connect-seat-tags", args: { id: "s1", to: "p-ann" } });
+    expect(changeStatement(store, lastBatch(store)).sentence).toBe("Ron's adjustable seat: linked to Ann");
+    store.apply({ name: "remove-seat", args: { id: "s1" } });
+    const removed = changeStatement(store, lastBatch(store));
+    expect(removed.sentence).toBe("Removed “Ron's adjustable seat”");
+    expect(removed.record).toBeUndefined();
+  });
+});
+
+describe("one act on several records", () => {
+  it("is said by what it did, counted, with no one record to go to", () => {
+    const store = new Store({ schema, mutations: [seed] });
+    store.apply({ name: "seed", args: {} });
+    store.applyAll([
+      { name: "edit-person", args: { id: "p-ron", label: "Ronald" } },
+      { name: "edit-person", args: { id: "p-ann", label: "Annie" } },
+    ]);
+    const said = changeStatement(store, lastBatch(store));
+    expect(said.record).toBeUndefined();
+    expect(said.sentence).toBe("Changed name on 2 people");
+  });
+});

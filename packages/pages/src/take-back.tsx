@@ -1,7 +1,10 @@
 import { isRoomAct, layer, type AnySchema, type Store } from "@graview/core";
-import { FOOT_MOVED, freshChangeOf, lastChangeOf, placeAtTheFoot, takeBackLast, takeBackWords, WAY_BACK_MS } from "@graview/primitives/pages";
+import { changeStatement } from "@graview/core/history";
+import { FOOT_MOVED, freshChangeOf, lastChangeOf, placeAtTheFoot, takeBackLast, takeBackWords, UNDO_KEYS, undoneWords, WAY_BACK_MS } from "@graview/primitives/pages";
 import { inTopLayer } from "@graview/react/provider";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useNavigate } from "react-router";
+import { recordPath } from "./registry.js";
 import type { PageContext } from "./page-context.js";
 import { useStoreTick } from "./page-context.js";
 import { classes, sizedBy } from "./control-size.js";
@@ -13,6 +16,15 @@ import type { UndoLook } from "./face-controls.js";
  * change at all (`PageUndo`, face-controls.tsx). A face nobody changes
  * carries none of it.
  */
+
+/** After View, the keyboard on the record's page: its title, where what changed is read from. */
+function landOnTheRecord(face: Element | null) {
+  const root = face ?? document;
+  const target = root.querySelector<HTMLElement>("[data-graview-page-title]") ?? root.querySelector("main")?.querySelector<HTMLElement>("h1, h2") ?? null;
+  if (!target) return;
+  if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+  target.focus({ preventScroll: true });
+}
 
 /** Where the keyboard goes when the control it pressed is gone: the page's heading, where the change shows. */
 function landOnThePage(face: Element | null) {
@@ -76,8 +88,12 @@ function useTakeBack<S extends AnySchema>(context: PageContext<S>, at: string, s
     setSaid("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store, principal, tick]);
+  // A move the offer's own View made carries it along: the record's page is where its Undo is wanted.
+  const viewing = useRef(false);
   useEffect(() => {
-    setOffer((one) => (!one || one.at === at ? one : Date.now() - one.when < THE_ACTS_OWN_MOVE_MS ? { ...one, at } : undefined));
+    const carried = viewing.current;
+    viewing.current = false;
+    setOffer((one) => (!one || one.at === at ? one : carried || Date.now() - one.when < THE_ACTS_OWN_MOVE_MS ? { ...one, at } : undefined));
   }, [at]);
   const [refused, setRefused] = useState<string | null>(null);
   const close = useCallback(() => {
@@ -87,14 +103,16 @@ function useTakeBack<S extends AnySchema>(context: PageContext<S>, at: string, s
   const takeBack = useCallback(() => {
     setRefused(null);
     try {
+      const last = lastChangeOf(store, principal);
+      const statement = last ? changeStatement(store, last.batch) : undefined;
       const taken = takeBackLast(store, principal);
-      if (taken) setSaid(`Took back “${taken.intent}”`);
+      if (taken) setSaid(undoneWords(taken, statement));
     } catch (error) {
       setRefused(error instanceof Error ? error.message : String(error));
     }
   }, [store, principal]);
   const offered = change && offer?.batch === change.batch && offer.at === at ? change : undefined;
-  return { change, offered, close, takeBack, refused, said };
+  return { change, offered, close, takeBack, refused, said, viewing };
 }
 
 /** The way back: docked, a notice over the face; placed, a control in a shell's row. `since` is how many batches the log held when the face was drawn. */
@@ -107,7 +125,9 @@ export function TakeBack<S extends AnySchema>({
   className,
   size,
 }: { readonly context: PageContext<S>; readonly docked: boolean; readonly at: string; readonly since: number } & UndoLook) {
-  const { change: last, offered, close, takeBack, refused, said } = useTakeBack(context, at, since);
+  const { change: last, offered, close, takeBack, refused, said, viewing } = useTakeBack(context, at, since);
+  const navigate = useNavigate();
+  const sentenceId = useId();
   // Docked, it is a notice: only the offer an act brought. Placed in a shell's row, it is a control: whatever can be taken back.
   const change = docked ? offered : last;
   const dock = useRef<HTMLDivElement | null>(null);
@@ -121,8 +141,20 @@ export function TakeBack<S extends AnySchema>({
     wait();
     return () => clearTimeout(going);
   }, [shown, change?.batch, refused, close]);
-  // What can be taken back, said politely as it comes (FR-133); what was taken back, once it is.
-  const heard = said || (docked && change ? takeBackWords(change) : "");
+  /*
+   * WHAT CHANGED, SAID AS WHAT HAPPENED (Graview HQ
+   * feature:f-change-toast-view-and-undo). The notice was one button,
+   * `↶ Take back “Set the person of Ron's adjustable seat to Ron”`: a person
+   * pressed it to go to the record and took their change back instead. It
+   * says the change as a statement about its record now, and offers two
+   * words — View, to that record's page, and Undo — and its sentence does
+   * nothing when pressed.
+   */
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const statement = useMemo(() => (docked && change ? changeStatement(context.store, change.batch) : undefined), [docked, change?.batch, context.store]);
+  const record = statement?.record;
+  // What changed, said politely as it comes (FR-133); what was taken back, once it is.
+  const heard = said || (statement ? statement.sentence : "");
   const corner: React.CSSProperties = docked
     ? {
         /*
@@ -150,7 +182,8 @@ export function TakeBack<S extends AnySchema>({
         ...(shown ? {} : { display: "none" }),
       }
     : {};
-  const control = change ? (
+  // Placed in a shell's row, it is one control that names what it takes back.
+  const control = change && !docked ? (
     <button
       type="button"
       data-testid="page-undo"
@@ -162,17 +195,13 @@ export function TakeBack<S extends AnySchema>({
         // After the face has drawn the change gone: if this control went with it, the keyboard lands on the page.
         requestAnimationFrame(() => landOnThePage(face));
       }}
-      {...(docked
-        ? { style: DOCKED }
-        : {
-            className: classes("graview-undo", className),
-            ...sizedBy(size),
-            // Compact, the words are "Undo": what it takes back is its name, as it is its title.
-            ...(compact ? { "data-compact": "", "aria-label": takeBackWords(change) } : {}),
-          })}
+      className={classes("graview-undo", className)}
+      {...sizedBy(size)}
+      // Compact, the words are "Undo": what it takes back is its name, as it is its title.
+      {...(compact ? { "data-compact": "", "aria-label": takeBackWords(change) } : {})}
     >
       <span aria-hidden="true">↶</span>
-      {docked ? <span style={WRAPPED}>{takeBackWords(change)}</span> : <span className="graview-undo-words">{compact ? "Undo" : takeBackWords(change)}</span>}
+      <span className="graview-undo-words">{compact ? "Undo" : takeBackWords(change)}</span>
     </button>
   ) : null;
   return (
@@ -188,14 +217,51 @@ export function TakeBack<S extends AnySchema>({
         {...(docked ? { style: { ...THE_PLACE, ...corner } } : { className: "graview-undo-place" })}
       >
         {docked ? null : <style>{UNDO_CSS}</style>}
-        {docked && change ? (
-          /* The notice's own panel: the way back, and the × that closes it (FR-152). */
+        {docked && change && statement ? (
+          /* The notice's own panel: what changed, View, Undo, and the × that closes it (FR-152). */
           <div data-testid="page-undo-notice" style={PANEL}>
-            {control}
+            <span id={sentenceId} data-testid="page-undo-said" style={SAID}>
+              {statement.sentence}
+            </span>
+            <span style={WORDS}>
+              {record ? (
+                <button
+                  type="button"
+                  data-testid="page-undo-view"
+                  aria-label={`View ${record.name}`}
+                  aria-describedby={sentenceId}
+                  onClick={(event) => {
+                    const face = event.currentTarget.closest("[data-graview-face]");
+                    viewing.current = true;
+                    navigate(recordPath(context.store.schema, record.kind, record.id));
+                    // On the record's page, the keyboard on what it is called: the change is there to read.
+                    requestAnimationFrame(() => requestAnimationFrame(() => landOnTheRecord(face)));
+                  }}
+                  style={WORD}
+                >
+                  View
+                </button>
+              ) : null}
+              <button
+                type="button"
+                data-testid="page-undo"
+                aria-describedby={sentenceId}
+                aria-keyshortcuts={UNDO_KEYS}
+                title="Undo — ⌘Z or Ctrl+Z"
+                onClick={(event) => {
+                  const face = event.currentTarget.closest("[data-graview-face]");
+                  takeBack();
+                  requestAnimationFrame(() => landOnThePage(face));
+                }}
+                style={WORD}
+              >
+                Undo
+              </button>
+            </span>
             <button
               type="button"
               data-testid="page-undo-dismiss"
-              aria-label={`Dismiss: ${takeBackWords(change)}`}
+              aria-label={`Dismiss: ${statement.sentence}`}
               title="Dismiss"
               onClick={(event) => {
                 const face = event.currentTarget.closest("[data-graview-face]");
@@ -293,30 +359,46 @@ const UNDO_CSS = `:where(.graview-undo-place){display:grid;justify-items:end;gap
 /** The dock's own box, under its corner. */
 const THE_PLACE: React.CSSProperties = { display: "grid", justifyItems: "end", gap: 4, maxWidth: "100%", minWidth: 0 };
 
-/** Docked, it is a notice: the floating panel's look, a quiet corner rather than a capsule (FR-117). */
-const DOCKED: React.CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 6,
-  minHeight: 36,
-  maxWidth: "100%",
+/** What changed: the notice's sentence, wrapped, never a control. */
+const SAID: React.CSSProperties = {
+  flex: "1 1 14rem",
   minWidth: 0,
-  borderRadius: 999,
-  font: "inherit",
+  padding: "8px 6px 8px 14px",
   fontSize: "0.875rem",
-  cursor: "pointer",
-  textAlign: "start",
-  lineHeight: 1.4,
-  padding: "8px 4px 8px 14px",
-  border: "none",
-  background: "none",
-  color: "inherit",
+  lineHeight: 1.45,
+  overflow: "hidden",
+  overflowWrap: "anywhere",
+  display: "-webkit-box",
+  WebkitBoxOrient: "vertical",
+  WebkitLineClamp: 4,
 };
 
-/** The notice the docked way back stands in: the way back, and its ×. */
+/** View and Undo, side by side: words, not boxes. */
+const WORDS: React.CSSProperties = { display: "inline-flex", alignItems: "center", flex: "0 0 auto", gap: 2 };
+
+/** A word to press, in the accent, its hit area a comfortable target and no box (as a toast's acts are, `notice-stacks.tsx`). */
+const WORD: React.CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  minHeight: 32,
+  padding: "2px 8px",
+  borderRadius: 6,
+  border: "none",
+  background: "none",
+  boxShadow: "none",
+  color: "var(--graview-accent)",
+  font: "inherit",
+  fontSize: "0.875rem",
+  fontWeight: 600,
+  cursor: "pointer",
+};
+
+/** The notice the docked way back stands in: what changed, View, Undo, and its ×. */
 const PANEL: React.CSSProperties = {
   display: "flex",
+  flexWrap: "wrap",
   alignItems: "center",
+  justifyContent: "flex-end",
   gap: 2,
   maxWidth: "100%",
   minWidth: 0,
@@ -340,16 +422,6 @@ const DISMISS: React.CSSProperties = {
   font: "inherit",
   fontSize: "1rem",
   cursor: "pointer",
-};
-
-/** Wrapped, not cut: four lines before anything is (FR-118), and what is cut is still whole in the button's name and title. */
-const WRAPPED: React.CSSProperties = {
-  minWidth: 0,
-  overflow: "hidden",
-  overflowWrap: "anywhere",
-  display: "-webkit-box",
-  WebkitBoxOrient: "vertical",
-  WebkitLineClamp: 4,
 };
 
 const visuallyHidden: React.CSSProperties = {

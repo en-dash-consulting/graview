@@ -334,7 +334,7 @@ try {
     await checkIn.click();
     await page.waitForTimeout(800);
     report.walks.several.refused = await page.locator('[data-testid="several-refused"] li').allTextContents();
-    const offer = page.getByRole("button", { name: /Take back/ }).first();
+    const offer = page.getByRole("button", { name: /^(Undo$|Take back)/ }).first();
     report.walks.several.acted = {
       bar: await page.locator('[data-testid="several-bar"]').count(),
       offer: (await offer.isVisible().catch(() => false)) ? await page.locator('[data-testid="notices-toasts"]').textContent().catch(() => null) : null,
@@ -392,7 +392,7 @@ try {
     report.walks.severalSome.outcome = await page.locator('[data-testid="several-outcome"]').textContent({ timeout: 500 }).catch(() => null);
     report.walks.severalSome.offer = await page.locator('[data-testid="notices-toasts"]').textContent().catch(() => null);
     for (let back = 0; back < 2; back += 1) {
-      const undo = page.getByRole("button", { name: /Take back/ }).first();
+      const undo = page.getByRole("button", { name: /^(Undo$|Take back)/ }).first();
       if (!(await undo.isVisible().catch(() => false))) break;
       await undo.click();
       await page.waitForTimeout(600);
