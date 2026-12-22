@@ -46,7 +46,7 @@ export const MENU_ITEMS_CSS = `
 .graview-one-menu-share-links{display:flex;flex-wrap:wrap;gap:4px 16px}
 .graview-one-menu-banner{display:grid;gap:4px;margin:0 0 16px;padding:0 0 14px;border-bottom:1px solid var(--graview-edge)}
 .graview-one-menu-banner-title{display:flex;align-items:center;gap:6px;margin:0;font-size:.875rem;font-weight:600;line-height:1.3;color:var(--graview-ink)}
-button.graview-one-menu-banner-title{width:100%;min-height:28px;margin:-4px 0;padding:0;border:0;border-radius:6px;background:none;box-shadow:none;font:inherit;font-size:.875rem;font-weight:600;text-align:left;cursor:pointer}
+button.graview-one-menu-banner-title{width:100%;height:auto!important;min-height:28px;margin:-4px 0;padding:0!important;border:0!important;border-radius:6px;background:none!important;box-shadow:none!important;font:inherit;font-size:.875rem;font-weight:600;letter-spacing:normal;text-transform:none;text-align:left;color:var(--graview-ink)!important;cursor:pointer}
 button.graview-one-menu-banner-title:focus-visible{outline:2px solid var(--graview-accent);outline-offset:2px}
 .graview-one-menu-banner-title .graview-one-menu-chevron{margin-left:auto}
 .graview-one-menu-banner-title[aria-expanded=false] .graview-one-menu-chevron{transform:rotate(-90deg)}
