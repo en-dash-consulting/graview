@@ -1,0 +1,5 @@
+{
+  "budget": "Cloud's worker",
+  "bytes": 13070,
+  "note": "Raised for 0.4.1: #1069 (a field held `unique`: the store judging it on every write, the text fold names are compared by, and the `unique-shared` finding) adds 13_070 B, with the checker's `unique-unknown-field`, `unique-not-one-value` and `unique-shape` and the `set-unique` edit the worker's `graview check` and `editDocument` carry; #1071 and #1072 add nothing. Measured at 3_613_858 B against 0.4.0's 3_600_788 B, 13_037 over."
+}
