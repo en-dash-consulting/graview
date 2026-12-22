@@ -63,3 +63,30 @@ describe("a shot says how much of the place it holds (Roadmap f-revisions-say-wh
     expect(await coverageOf({ evaluate: async () => Promise.reject(new Error("gone")) })).toBeUndefined();
   });
 });
+
+describe("what the place runs past the window (HQ feature:f-preview-draws-the-one-face)", () => {
+  /** The measure run over a page with no box that scrolls, whose document is `tall` in a window `window` high. */
+  const pastTheWindow = (tall: number, window: number, boxes: { overflowY: string; scrollHeight: number; clientHeight: number }[] = []): number => {
+    const document = {
+      querySelector: () => null,
+      querySelectorAll: () => boxes,
+      scrollingElement: { scrollHeight: tall },
+      documentElement: { scrollHeight: tall },
+    };
+    const getComputedStyle = (el: { overflowY: string }) => ({ overflowY: el.overflowY });
+    return new Function("document", "getComputedStyle", "innerHeight", `return ${OVERFLOW_PAST_THE_WINDOW};`)(document, getComputedStyle, window) as number;
+  };
+
+  it("is what the document runs past the window when the window scrolls the place, as the one face's page does", () => {
+    expect(pastTheWindow(1_347, 900)).toBe(447);
+  });
+
+  it("is nothing when the document fits the window", () => {
+    expect(pastTheWindow(900, 900)).toBe(0);
+    expect(pastTheWindow(600, 900)).toBe(0);
+  });
+
+  it("is what the place's own scroller hides when there is one, not the document's", () => {
+    expect(pastTheWindow(900, 900, [{ overflowY: "auto", scrollHeight: 1_400, clientHeight: 860 }])).toBe(540);
+  });
+});

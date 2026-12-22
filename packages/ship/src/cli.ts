@@ -109,8 +109,9 @@ export const SERVE_USAGE = `  graview serve <entry> [--data <dir>] [--port <n>] 
   graview preview <document.json | app module> [--seed <file>] [--port <n>] [--host <address>]
                   [--data <dir> | --sqlite <file>] [--as <id>] [--roles a,b] [--no-sync]
                   [--view <view.js> --manifest <manifest.json>]
-      Serves the store and Graview's own faces over it — the scene and
-      Pages, with the bar — so a document and a snapshot can be looked at
+      Serves the store and Graview's one face over it — each place's page
+      over the app's city, with the bar (?graview-one-face=0 on the address
+      draws the routed face) — so a document and a snapshot can be looked at
       with no product. Nothing to build or install: the page ships with
       graview. An app declared in code is taken as graview check takes it
       (./dist/domain/app.js), its module bundled for the page with the

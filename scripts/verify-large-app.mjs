@@ -332,7 +332,8 @@ async function measure(browser, base, served, profile) {
     const result = { errors };
     // Cold: the home, from nothing.
     await traced(cdp, `${profile.name}-${run}-open`, async () => {
-      await page.goto(`${base}/`, { waitUntil: "commit" });
+      // The routed face, whose first draw and renewals its budgets were measured on: the preview draws the one face unless told (`?graview-one-face=0`, HQ feature:f-preview-draws-the-one-face).
+      await page.goto(`${base}/?graview-one-face=0`, { waitUntil: "commit" });
       await page.waitForFunction(() => window.__useful !== undefined, null, { timeout: 120_000, polling: 50 });
       await page.waitForFunction(() => window.__drawn.length > 0, null, { timeout: 60_000, polling: 50 });
       const { useful, drawn } = await page.evaluate(() => ({ useful: window.__useful, drawn: window.__drawn[0] }));

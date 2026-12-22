@@ -239,7 +239,8 @@ try {
 
   /* ---- the scene: the card's value changed in place, and the act's ask, both with the same editor */
   {
-    const page = await open("/#focus=meeting%3Aplanning");
+    // The routed face's Scene, whose card and ask this edits: the preview draws the one face unless told (HQ feature:f-preview-draws-the-one-face).
+    const page = await open("/?graview-one-face=0#focus=meeting%3Aplanning");
     await page.waitForSelector('[data-graview-view="meeting:planning"] button[data-graview-field=starts]', { timeout: 30_000 });
     const before = (await meetings())["Planning"];
     await page.locator('[data-graview-view="meeting:planning"] button[data-graview-field=starts]').click();
