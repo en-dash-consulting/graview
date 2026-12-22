@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.4.0`](https://graview.dev/docs/releases.html#v0-4-0)
 - [`0.3.16`](https://graview.dev/docs/releases.html#v0-3-16)
 - [`0.3.15`](https://graview.dev/docs/releases.html#v0-3-15)
 - [`0.3.14`](https://graview.dev/docs/releases.html#v0-3-14)
@@ -139,9 +140,25 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.3.16
+## 0.4.0
 
 Published December 21, 2026 · the current version
+
+Larger apps begin: a kind can hold a million records in a storage port on SQLite, and a list page and its count read a page, not the whole kind.
+
+- **A kind at a million records, kept in a storage port on SQLite.** An app its host says is large can be served from a storage port (`openPortStore`, `@graview/core/storage`) instead of being held whole in memory. It is opt-in. Opening it reads a handful of rows, not the app, and what it reads it keeps only while there is room. Measured at a million tasks, an act takes about 3 ms and the store holds under 30 MB.
+- **A list page and a count read a page, not the kind.** Each person's list is read the way their access allows, from the kind's own order, from what they made and what their records link to, or from the field their access turns on, so a page of 50 reads about as many rows as it shows. At a million tasks every person's first page came back in under 4 ms. A count is exact where the kept counts can say it, and says "at least" where it had to stop reading.
+- **Who sees what holds as in memory.** A person is shown through the port exactly what the in-memory store shows them, and a count never includes a record they may not see; a test holds this for every person of the large-app suite.
+- **Writes in groups, and a list that stays live.** Acts are committed in groups, each checked by the store's own rules, and an act can ask to be refused if its records changed since a point (`ifUnchangedSince`). A list left open hears what a change made enter, change or leave it, and one that went away catches up from where it was.
+- **No page loads more.** Every page's bytes are where 0.3.16 left them.
+
+**Before you upgrade:** Breaks for a host: nothing, for a host that does not opt in. The in-memory `Store` stays every app's default and reads and writes as before; ops, the wire and the declaration are unchanged. For a host that opts in: the storage port's format on disk is new in 0.4.0, and `openPortStore` refuses a port written by an earlier build, or under a declaration whose required fields, choices, people kinds or `where` sights differ; build it again from the app's log. On `@graview/core/storage`, `foldBytes` now trims spaces and makes each run of them one, `INDEX_FORMATS.E` is 3, and `layout.E` keys links a second way. What a host gains: `openPortStore`, `PortStore`, `ReadsPastItsWorkingSet`, `ChangedSince`, `KEPT_INDEXES` and the types `PortStoreOptions`, `PortAct`, `PortActAsked`, `PortActResult`, `SeatPage`, `SeatPageAsk`, `PortWindow`, `WindowUpdate`, `Lead` and `CountedRows`.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.4.0) · [The full changelog for 0.4.0](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#040)
+
+## 0.3.16
+
+Published December 21, 2026
 
 A change costs what it touches, so a large app acts and previews in milliseconds; a count says how many a seat sees; and a view of many is told where it was cut.
 
