@@ -1136,7 +1136,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
     </section>
     <section id="v0-4-0" aria-labelledby="h-v0-4-0">
       <div class="head"><span class="tick" aria-hidden="true"></span><h2 id="h-v0-4-0">0.4.0</h2></div>
-      <p class="release-when sm dim">Published December 21, 2026 · the current version</p>
+      <p class="release-when sm dim">Published December 21, 2026</p>
       <p class="release-headline">Larger apps begin: a kind can hold a million records in a storage port on SQLite, and a list page and its count read a page, not the whole kind.</p>
       <ul>
 <li><strong>A kind at a million records, kept in a storage port on SQLite.</strong> An app its host says is large can be served from a storage port (<code>openPortStore</code>, <code>@graview/core/storage</code>) instead of being held whole in memory. It is opt-in. Opening it reads a handful of rows, not the app, and what it reads it keeps only while there is room. Measured at a million tasks, an act takes about 3 ms and the store holds under 30 MB.</li>

@@ -142,7 +142,7 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 
 ## 0.4.0
 
-Published December 21, 2026 · the current version
+Published December 21, 2026
 
 Larger apps begin: a kind can hold a million records in a storage port on SQLite, and a list page and its count read a page, not the whole kind.
 
