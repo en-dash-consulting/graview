@@ -1534,19 +1534,6 @@
       "status": "open"
     },
     {
-      "id": "census:packages/core/src/document/describe-place.ts#describePlace",
-      "file": "packages/core/src/document/describe-place.ts",
-      "function": "describePlace",
-      "package": "core",
-      "reads": {
-        "nodesOfKind(": 4
-      },
-      "design": "core.describe-place",
-      "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › describePlace",
-      "source": "census",
-      "status": "open"
-    },
-    {
       "id": "census:packages/core/src/document/expr/evaluate.ts#call",
       "file": "packages/core/src/document/expr/evaluate.ts",
       "function": "call",
@@ -3018,6 +3005,19 @@
       "package": "core",
       "reads": {
         ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/limits.ts#ofKind",
+      "file": "packages/core/src/store/limits.ts",
+      "function": "ofKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
       },
       "design": null,
       "oracle": null,
