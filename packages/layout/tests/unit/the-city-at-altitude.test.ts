@@ -171,6 +171,25 @@ describe("the city at altitude", () => {
     expect(cameraLimit({ width: 500, height: 300 })).toEqual({ x: 225, y: 135 });
   });
 
+  it("reaches every corner of the city into the part a page beside it leaves, wherever in the window that part stands", () => {
+    // Nearby at a desk: the bar over the top 48 pixels, the page over everything right of 636, the control under 852.
+    const seen = { x: 0, y: 48, width: 636, height: 804 };
+    const extent = { x: -260, y: -140, width: 1900, height: 1250 };
+    const city = { extent } as never;
+    const limit = cameraLimit({ width: 1440, height: 900, city, visible: seen });
+    const margin = 24;
+    // Each edge of the city can be brought inside the seen part by a pan the limit allows.
+    expect(extent.x + extent.width - limit.x).toBeLessThanOrEqual(seen.x + seen.width - margin);
+    expect(extent.x + limit.x).toBeGreaterThanOrEqual(seen.x + margin);
+    expect(extent.y + extent.height - limit.y).toBeLessThanOrEqual(seen.y + seen.height - margin);
+    expect(extent.y + limit.y).toBeGreaterThanOrEqual(seen.y + margin);
+    // A part that starts away from the corner counts where it starts: a city whose top edge stands under the bar is reached below it.
+    const near = cameraLimit({ width: 1440, height: 900, city: { extent: { x: 0, y: 0, width: 600, height: 300 } } as never, visible: { x: 0, y: 600, width: 636, height: 252 } });
+    expect(0 + near.y).toBeGreaterThanOrEqual(600 + margin);
+    // Where the seen part is the box's corner, nothing changes.
+    expect(cameraLimit({ width: 1440, height: 900, city, visible: { width: 636, height: 804 } })).toEqual(cameraLimit({ width: 1440, height: 900, city, visible: { x: 0, y: 0, width: 636, height: 804 } }));
+  });
+
   it("starts closer where its names cannot all be said in the window, says every one under its own district, and keeps the chosen one in sight", () => {
     const wide = { width: 180, height: 22, short: { width: 180, height: 22 } };
     const cards = ["week", "duty", "person", "note"].map((kind) => ({ id: kindCardId(kind), kind, count: 3, opened: 0, nameplate: wide }));
