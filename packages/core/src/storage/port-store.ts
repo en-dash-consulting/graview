@@ -410,7 +410,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   private readonly gone = new Map<string, string | null>();
   /** The person each seat asked of is bound to, and whether any seat is: read once, and again after the next commit, the only writer of the port. */
   private readonly boundTo = new Map<string, string | undefined>();
-  /** Where each seat's read of a kind starts, between commits. */
+  /** Where each seat's read of a kind starts, until a commit binds a seat. */
   private readonly leads = new Map<string, Lead>();
   private anySeats?: boolean;
   private readonly windows = new Map<string, PortWindow>();
@@ -780,7 +780,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * shows it the kind carries a `where` F leads (`leadingTest`).
    */
   leadFor(seat: Principal, kind: string): Lead {
-    // Once a seat and kind between commits: a commit may bind the seat to another person.
+    // Once a seat and kind until a commit binds a seat to another person (`afterCommit`).
     const asked = `${kind}\u0000${JSON.stringify(seat)}`;
     let lead = this.leads.get(asked);
     if (!lead) {
@@ -1438,10 +1438,13 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   }
 
   private afterCommit(pending: Pending): void {
-    this.boundTo.clear();
-    this.leads.clear();
-    this.anySeats = undefined;
     const keys = pending.keys();
+    // Who each seat is bound to, and where its reads start, hold until a commit binds a seat, rebinds it or lets it go.
+    if (keys.some((key) => within(key, EVERY_SEAT))) {
+      this.boundTo.clear();
+      this.leads.clear();
+      this.anySeats = undefined;
+    }
     for (const key of keys) {
       const tuple = decodeKey(key);
       if (tuple[0] === "records") this.forget(tuple[1] as string);
@@ -1781,17 +1784,19 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     // Every window is brought to this commit before any listener hears of it: a listener may commit again, and that commit is matched once this one is told.
     const told: WindowUpdate[] = [];
     // Windows of one seat and kind read on from one cursor read one list, each to its own limit: the longest is matched, and a shorter one whose page it moved is its first records (`derived`).
-    const listOf = (held: Held) => `${ctx.seatKey(held.seat)}\u0000${held.ask.kind}\u0000${held.ask.after?.after ?? ""}\u0000${held.ask.after?.asOf ?? ""}`;
     const longest = new Map<string, Held>();
+    const listOf = new Map<Held, string>();
     for (const held of this.held.values()) {
-      const list = listOf(held);
+      if (listOf.has(held)) continue;
+      const list = `${ctx.seatKey(held.seat)}\u0000${held.ask.kind}\u0000${held.ask.after?.after ?? ""}\u0000${held.ask.after?.asOf ?? ""}`;
+      listOf.set(held, list);
       const was = longest.get(list);
       if (!was || limitOf(held.ask) > limitOf(was.ask)) longest.set(list, held);
     }
     const outcomeOf = (held: Held): Outcome => {
       let outcome = outcomes.get(held);
       if (outcome) return outcome;
-      const first = longest.get(listOf(held))!;
+      const first = longest.get(listOf.get(held)!)!;
       // Taken from the longest only where this one's own match would place or read its page again.
       const moves = first !== held && (ctx.rebound || clockPassed(held, ctx.clock) || rest.some((key) => held.ranges.some((range) => within(key, range))));
       const theirs = moves ? outcomeOf(first) : undefined;
@@ -1835,7 +1840,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const reread = (): Outcome => {
       const again = memoOf(ctx.readAgain, JSON.stringify([held.seat, held.ask]), () => this.readHeld(held.seat, held.ask, ctx.clock, seenBy(held.seat)));
       // Every record served otherwise than it was is changed, written or not (a field naming one the seat no longer sees is cleared); a read that moved nothing tells the seat nothing.
-      const update = delta(before.items, again.page, () => true, ctx.said);
+      const update = delta(before.items, again.page, () => true, ctx.said, false, { was: held.drawn, now: again.drawn });
       const moved = update.entered.length > 0 || update.changed.length > 0 || update.left.length > 0 || update.count.count !== before.count.count || update.count.exact !== before.count.exact;
       return { held: again, told: moved ? update : undefined };
     };
@@ -1885,7 +1890,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       page = { ...page, count: again.page.count, asOf: this.head };
     }
     if (page === before) return { held: next };
-    const update = delta(before.items, page, (id) => records.has(id), ctx.said, sameIds);
+    const update = delta(before.items, page, (id) => records.has(id), ctx.said, sameIds, { was: held.drawn, now: next.drawn });
     return { held: { ...next, page }, told: update.entered.length > 0 || update.left.length > 0 || update.changed.length > 0 || recount ? update : undefined };
   }
 
@@ -1943,7 +1948,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       entries: { lead, ranges: streams, spent, keys: keys.slice(0, count) },
     };
     // Every record served otherwise than it was is changed, written or not, as a read again tells it.
-    const update = delta(before.items, page, () => true, ctx.said, sameIds);
+    const update = delta(before.items, page, () => true, ctx.said, sameIds, { was: held.drawn, now: next.drawn });
     return { held: next, told: update.entered.length > 0 || update.left.length > 0 || update.changed.length > 0 || recounted ? update : undefined };
   }
 
@@ -2068,7 +2073,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       ...(end ? { cursor: cursorAfter(end.key, this.head) } : {}),
       count: before.count,
       asOf: this.head,
-      ...(ask.after && this.movedSince(kind, ask.after.asOf) ? { moved: true } : {}),
+      // Moved once, moved for good; otherwise moved where this commit changed the kind (`movedSince`).
+      ...(ask.after && (before.moved || ctx.rest.some((key) => compareKeys(key, layout.N.changed(kind)) === 0)) ? { moved: true } : {}),
       led: before.led,
     };
     return { page, entries: { lead, ranges: streams, spent, keys: items.map((one) => one.key) }, sameIds: false };
@@ -2236,17 +2242,20 @@ function touchedBy(op: Operation): string[] {
   return [...out];
 }
 
-function delta(before: readonly AnyGraphNode[], page: SeatPage, wrote: (id: string) => boolean, said: WeakMap<AnyGraphNode, string> = new WeakMap(), sameIds = false): Omit<WindowUpdate, "window"> {
-  const was = new Map(before.map((node) => [node.id, node]));
-  const now = new Set(page.items.map((node) => node.id));
+function delta(before: readonly AnyGraphNode[], page: SeatPage, wrote: (id: string) => boolean, said: WeakMap<AnyGraphNode, string> = new WeakMap(), sameIds = false, ids?: { readonly was: ReadonlySet<string>; readonly now: ReadonlySet<string> }): Omit<WindowUpdate, "window"> {
   const json = (node: AnyGraphNode): string => memoOf(said, node, () => JSON.stringify(node));
   // The same records in the same places: only those written may have changed.
   if (sameIds || (page.items.length === before.length && page.items.every((node, at) => node.id === before[at]!.id)))
     return { asOf: page.asOf, entered: [], changed: page.items.filter((node, at) => node !== before[at] && wrote(node.id) && json(node) !== json(before[at]!)), left: [], count: page.count };
+  const was = ids?.was ?? new Set(before.map((node) => node.id));
+  const now = ids?.now ?? new Set(page.items.map((node) => node.id));
+  // Each record on both, as it was: only those that may have changed are looked up.
+  const prior = new Map<string, AnyGraphNode>();
+  for (const node of before) if (now.has(node.id) && wrote(node.id)) prior.set(node.id, node);
   return {
     asOf: page.asOf,
     entered: page.items.filter((node) => !was.has(node.id)),
-    changed: page.items.filter((node) => was.has(node.id) && wrote(node.id) && node !== was.get(node.id) && json(node) !== json(was.get(node.id)!)),
+    changed: page.items.filter((node) => prior.has(node.id) && node !== prior.get(node.id) && json(node) !== json(prior.get(node.id)!)),
     left: before.filter((node) => !now.has(node.id)).map((node) => node.id),
     count: page.count,
   };
