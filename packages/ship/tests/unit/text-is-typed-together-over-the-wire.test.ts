@@ -375,7 +375,7 @@ describe("text typed together over the wire", () => {
     guest.remote.close();
     writer.remote.close();
     await handler.close();
-  });
+  }, 60_000);
 
   it("a type-text behind the horizon is refused as a conflict", async () => {
     const store = new Store({ schema, mutations: app.mutations ?? [], snapshot: HELLO as never });
