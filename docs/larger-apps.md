@@ -328,6 +328,17 @@ by any field or a far end's label. So:
   holds it. A kind that wants
   case and marks kept apart declares `unique: { asWritten: true }`; it is
   not called `exact`, which every count uses for "not cut".
+- `unique` is held across every record of the kind, so a refusal tells
+  the writer the value is taken. The author chooses where it is held: `unique: { code: { within: "sight" } }` holds the value unique
+  only among the records the writing seat sees, with the field in sight
+  (the memory store judges each holder by the seat's sight; the port reads
+  the holders F finds into the act's working set and judges them the same
+  way), and `{ within: "app" }` keeps it across the app on purpose. The
+  checker says `unique-beside-a-narrow-sight` (a warning) of a field held
+  across the app that a role seeing only some of the kind's records, or
+  not the field, may write, until one of these is said or the role may no
+  longer write it. Records sharing a value held within sight are no
+  `unique-shared` finding.
 
 ### D12. What search finds at size
 

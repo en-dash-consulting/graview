@@ -1379,13 +1379,16 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const drawn: string[] = [];
     const base = this.options.ids;
     let extra = new Set<string>();
-    for (let attempt = 0; attempt < 3; attempt++) {
+    // Whether a holder of a value held within the writer's sight was read in: its sight may reach further, and each run that reads something new runs again.
+    let readIn = false;
+    for (let attempt = 0; ; attempt++) {
       let at = 0;
       const ids = base ? () => (at < drawn.length ? drawn[at++]! : (drawn.push(base()), drawn[at++]!)) : undefined;
       const set = this.actWorkingSet(pending, asked, extra);
       const store = this.storeOver(set, head, ids, this.bindings(pending));
-      // Who else holds a `unique` value: F, past the records the working set holds, as the group has written it so far (`unique.ts`).
-      store.uniqueBeyond = (ask) => heldBeyond(pending, ask, set.ids);
+      // Who else holds a `unique` value: F, past the records the working set holds, as the group has written it so far (`unique.ts`). One held within the writer's sight is judged by its sight, so each holder found there is read into the working set and the act runs again.
+      const holdersPast = new Set<string>();
+      store.uniqueBeyond = (ask) => (ask.within === "sight" ? (heldBeyond(pending, ask, set.ids, (id) => holdersPast.add(id)), false) : heldBeyond(pending, ask, set.ids));
       // The working set judged once whole, as any store opens: not the act's own reads.
       store.violations();
       const graph = store.graph as unknown as { personBoundTo(seat: string): string | undefined; hasPersonSeats(): boolean; readsOf<T>(judge: () => T): { result: T; reads: { ids: ReadonlySet<string>; kinds: ReadonlySet<string>; whole: boolean } } };
@@ -1405,16 +1408,16 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         walking[name] = (id: string, ...rest: unknown[]) => (walked.add(id), own(id, ...rest));
       }
       const { result, reads } = graph.readsOf(() => store.apply({ name: act.name, args: act.args as never }, { author: asked.author }));
-      const missed = [...new Set([...[...reads.ids].filter((id) => !set.ids.has(id)), ...[...walked].filter((id) => !set.linked.has(id))])].filter((id) => pending.record(id) !== undefined);
+      const missed = [...new Set([...[...reads.ids].filter((id) => !set.ids.has(id)), ...[...walked].filter((id) => !set.linked.has(id)), ...holdersPast])].filter((id) => pending.record(id) !== undefined);
       const listed = [...reads.kinds].filter((kind) => pending.number(layout.N.kind(kind)) !== set.snapshot.nodes.filter((node) => node.kind === kind && !isArchived(node)).length);
-      if (missed.length > 0 && attempt < 2) {
+      readIn ||= holdersPast.size > 0;
+      if (missed.length > 0 && (attempt < 2 || (readIn && missed.some((id) => !extra.has(id))))) {
         extra = new Set([...extra, ...missed]);
         continue;
       }
       if (missed.length > 0 || listed.length > 0 || reads.whole) throw new ReadsPastItsWorkingSet(act.name, listed);
       return result.ops;
     }
-    throw new ReadsPastItsWorkingSet(act.name, []);
   }
 
   private storeOver(set: { readonly snapshot: GraphSnapshot; readonly creators: Record<string, string> }, head: number, ids: (() => string) | undefined, bound: Record<string, string>): Store<S> {
@@ -1662,9 +1665,11 @@ interface Stream {
  * read of F, of the texts that fold as it does (two texts `nameKey` calls
  * equal fold alike), of the text as written, or of the number, each
  * compared as the memory store compares it (`uniqueKeyOf`). F keeps live
- * records only, as the memory store's check reads them.
+ * records only, as the memory store's check reads them. With `each`, every
+ * such record is told to it and the answer is false: a value held within
+ * the writer's sight, whose holders are judged once read in.
  */
-function heldBeyond(pending: Pending, ask: UniqueAsk, held: ReadonlySet<string>): boolean {
+function heldBeyond(pending: Pending, ask: UniqueAsk, held: ReadonlySet<string>, each?: (id: string) => void): boolean {
   const range = typeof ask.value === "number" ? layout.F.ofValue(ask.kind, ask.field, ask.value) : ask.asWritten ? layout.F.ofValue(ask.kind, ask.field, { folded: ask.value }) : layout.F.alike(ask.kind, ask.field, ask.value);
   for (const [key] of pending.scan(range)) {
     const tuple = decodeKey(key);
@@ -1672,7 +1677,9 @@ function heldBeyond(pending: Pending, ask: UniqueAsk, held: ReadonlySet<string>)
     if (id === ask.id || held.has(id)) continue;
     const part = tuple[3];
     const value = part !== null && typeof part === "object" && "folded" in part ? part.folded : part;
-    if (uniqueKeyOf(value, ask.asWritten) === ask.key) return true;
+    if (uniqueKeyOf(value, ask.asWritten) !== ask.key) continue;
+    if (!each) return true;
+    each(id);
   }
   return false;
 }

@@ -189,7 +189,10 @@ export interface NodeDefinitionSpec<
    * compares the text exactly. A number compares by value; a blank text
    * holds nothing, and a `unique` text is at most 512 characters. Records
    * that shared a value before are a finding (`unique-shared`), not refused
-   * until one of them changes it.
+   * until one of them changes it. Held across the app, a refusal tells the
+   * writer the value is taken; `{ within: "sight" }` holds it only among
+   * the records the writing seat sees, and `{ within: "app" }` says it is
+   * meant across the app (`unique-beside-a-narrow-sight`).
    */
   readonly unique?: Readonly<Record<string, UniqueDeclaration>>;
   /**

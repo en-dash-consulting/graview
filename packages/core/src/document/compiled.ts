@@ -554,7 +554,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
     const defaults = Object.fromEntries(Object.entries(spec.fields).filter(([, f]) => f.default !== undefined).map(([n, f]) => [n, f.default]));
     madeAs.set(kind, defaults);
     // The fields no two of its records share, by field, as the kind declares them (`unique.ts`).
-    const unique = Object.fromEntries(Object.entries(spec.fields).flatMap(([n, f]) => (f.unique !== undefined ? [[n, f.unique === true ? true : { asWritten: true }] as const] : [])));
+    const unique = Object.fromEntries(Object.entries(spec.fields).flatMap(([n, f]) => (f.unique !== undefined ? [[n, f.unique === true || (f.unique.asWritten === undefined && f.unique.within === undefined) ? true : { ...(f.unique.asWritten ? { asWritten: true as const } : {}), ...(f.unique.within !== undefined ? { within: f.unique.within } : {}) }] as const] : [])));
     // A relation as the kind declares it, less the name it had in the version before, which is the migration's.
     const edgeDecls = Object.fromEntries(Object.entries(localEdges(spec.edges, hosted, kind)).map(([n, { renamedFrom: _, notes: _notes, ...e }]) => [n, e]));
     // What the definition says as the document says it, where it is said.

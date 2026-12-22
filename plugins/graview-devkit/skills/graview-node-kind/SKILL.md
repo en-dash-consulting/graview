@@ -111,6 +111,10 @@ data; `fieldRoles` for the timeline); `apps/seedbed/src/domain/schema.ts` (a
   as a name does, so "Acme" and "acme" are one and "A-01" and "A-1" two;
   `{ asWritten: true }` compares it exactly. An act that would make a second
   is refused; records that shared it before are a `unique-shared` finding.
+  It is held across the app, so a refusal tells the writer the value is
+  taken; where a seat that sees only some records may write it, choose
+  `{ within: "sight" }` (unique among what the writer sees) or
+  `{ within: "app" }` (`graview-sight/examples/unique-and-sight.md`).
 - **`display.page`** when a record should not read in declared order:
   `page: { fields: ["subject", "draft"], groups: [{ title: "Schedule",
   fields: ["due"] }] }` puts those first, the rest under "Details" (a

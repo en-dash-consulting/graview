@@ -70,6 +70,7 @@ pnpm build && npx graview check ./dist/domain/app.js
 
 - `sight-unnamed-kind`: a kind no sight names, seen by nobody but the system. The field findings are `examples/field-sight.md`'s.
 - `act-reads-hidden-kind` (a warning): an act a role may run reads a kind that role may not see — its condition, its refusal, a value it sets, or what a TypeScript act declares it `reads`. Let the role see the kind, keep the act from it, or read only what it sees.
+- `unique-beside-a-narrow-sight` (a warning): `examples/unique-and-sight.md`.
 - `sight-binds-the-owner`, `sight-owner-exempt` and `sight-skips-a-bound-owner`: whether the owner is held to a sight.
 - `membership-*` and `sight-held-in-*`, `membership-self-granted` (a warning: a role the sight is for could write its own membership) and `membership-kept-by-host` (a warning: the host keeps the membership kind, so nothing is held in it): `graview-permissions/examples/team-membership.md`.
 - `rule-says-hidden-fact` (a warning): a rule's message says a fact over a kind some role told of it may not see in full. A seat's problems are judged over what it sees.
@@ -283,6 +284,38 @@ A grant to open the hall is shown to staff until it runs out or somebody revokes
 Prove it: open a store with `sightClock: () => wall`, read the grant as staff, move `wall` past `expiresAt`, and read again — the seat's graph, its log (`logSeenBy`) and `store.sees` say it is gone, with nothing written (`packages/core/tests/unit/a-sight-shows-a-grant-only-until-it-ends.test.ts`).
 
 *From `examples/time-and-names.md`.*
+
+### A unique field beside a narrow sight
+
+A field a kind holds `unique` (`graview-node-kind`) is held across every record of the kind. An act that would make a second holder is refused, and the refusal tells whoever wrote the value that it is taken. Where a seat that sees only part of the kind, or not the field, may write it, the checker asks the author to say where the value is held.
+
+#### What the checker says
+
+`unique-beside-a-narrow-sight` (a warning) names each role that may make a record of the kind, bring one back, or set the field, while seeing only some of the kind's records or not the field. It is said once per field.
+
+#### The three answers
+
+1. **Unique among what each writer sees.** The value is held unique only among the records the writing seat sees, with the field in sight, and the refusal rests on nothing else. Two seats that never see each other's records may each hold "Acme".
+
+```ts unique: { code: { within: "sight" } } // a document: "unique": { "within": "sight" } unique: { code: { asWritten: true, within: "sight" } } ```
+
+1. **Unique across the app, on purpose.** An invoice number, a username, a slug in an address: two records must never share it, whoever made them. Say so, and the warning is answered.
+
+```ts unique: { number: { within: "app" } } ```
+
+1. **Narrow who writes it.** Let only roles that see every record of the kind, and the field, make or change it (`graview-permissions`).
+
+#### What changes with `within: "sight"`
+
+- An act by a seat that sees every record is judged as before.
+- Records that share a value are no `unique-shared` finding: each seat may hold its own. Changing the field to `within: "app"` later is a migration that says the records then sharing a value, as making a field unique does.
+- The refusal's words name the value the act wrote, never the record that holds it, in both modes.
+
+#### Then find out whether it worked
+
+`npx graview check` no longer says `unique-beside-a-narrow-sight` for the field.
+
+*From `examples/unique-and-sight.md`.*
 
 ---
 

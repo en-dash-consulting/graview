@@ -4,8 +4,11 @@ import type { GraphTrial } from "../graph/graph.js";
 import type { Operation } from "../ops/types.js";
 import type { AnySchema, NodeOfSchema } from "../schema/schema.js";
 import { LIMITS } from "../limits-hook.js";
-import { holdUnique } from "../unique.js";
+import { holdUnique, type UniqueAsk } from "../unique.js";
 import type { ApplyOptions, Store } from "../store.js";
+import { hidesFrom, seesId } from "../seen.js";
+import { FIELD_SIGHT } from "../permissions/sight.js";
+import type { Principal } from "../permissions/types.js";
 
 /*
  * WHAT A CHANGE IS HELD TO BEFORE IT IS KEPT: its kinds' `unique` fields,
@@ -21,12 +24,28 @@ export const LIMITS_METHODS = {
     try {
       // A value its kind holds unique, held by one live record only (`unique.ts`), looked up in who holds each (`Graph.uniqueHolders`): read past what this store holds where a port says it holds more.
       const graph = this.graph;
-      holdUnique((kind) => this.schema.tryDefinition(kind) as never, diff as GraphDiff, { holders: (kind, field, asWritten, key) => graph.uniqueHolders(kind, field, asWritten, key), ...(this.uniqueBeyond ? { beyond: this.uniqueBeyond } : {}) });
+      holdUnique((kind) => this.schema.tryDefinition(kind) as never, diff as GraphDiff, { holders: (kind, field, asWritten, key) => graph.uniqueHolders(kind, field, asWritten, key), ...(this.uniqueBeyond ? { beyond: this.uniqueBeyond } : {}), seen: this.seenByWriters(ops) });
       LIMITS.judge?.(this, ops, diff as GraphDiff, () => trial.before());
     } catch (error) {
       this.putBack(trial, kept);
       throw error;
     }
+  },
+
+  /**
+   * WHETHER EVERY SEAT THAT WROTE A CHANGE SEES A RECORD, AND A FIELD ON IT
+   * (`unique: { within: "sight" }`): as each is served the app, by the
+   * record's sight and by field sight. A holder one of them does not see is
+   * not counted, so no writer's answer rests on a record it may not see.
+   */
+  seenByWriters<S extends AnySchema>(this: Store<S>, ops: readonly Operation[]): (ask: UniqueAsk, id: string) => boolean {
+    // Judged once asked, and only then: most changes write no value held within sight.
+    let judged: { readonly sees: (id: string) => boolean; readonly kept: ReturnType<NonNullable<typeof FIELD_SIGHT.keptFrom>> }[] | undefined;
+    return (ask, id) => {
+      judged ??= [...new Set(ops.map((op) => op.author as Principal))].filter((author) => hidesFrom(this, author)).map((author) => ({ sees: seesId(this, author), kept: FIELD_SIGHT.keptFrom?.(this as never, author) }));
+      const node = this.graph.getNode(id);
+      return judged.every(({ sees, kept }) => sees(id) && !(node && kept?.(node)?.(ask.field)));
+    };
   },
 
   /** A change not kept: the graph as it was, from what the change wrote (`GraphTrial`), and the log cut back to where it stood. */
@@ -58,4 +77,4 @@ export const LIMITS_METHODS = {
       throw error;
     }
   },
-} satisfies Pick<Store<AnySchema>, "limited" | "putBack" | "admitted">;
+} satisfies Pick<Store<AnySchema>, "limited" | "seenByWriters" | "putBack" | "admitted">;
