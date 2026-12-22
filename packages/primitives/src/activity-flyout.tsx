@@ -17,7 +17,8 @@ import { besideTheMark } from "./menu-opener.js";
  * history.
  *
  * The face holds the seat and the calls its agent made, and the seat is
- * mounted once: so the item asks the face, by an event on the mark
+ * drawn in one place at a time (hidden, the inbox's Activity tab, or here):
+ * so the item asks the face, by an event on the mark
  * (`ACTIVITY_EVENT`), and the face's inbox opens it with the seat in it. A
  * face that keeps no inbox here leaves the event unheard, and the item
  * opens Activity itself, with no seat, since none is seated. What the pane

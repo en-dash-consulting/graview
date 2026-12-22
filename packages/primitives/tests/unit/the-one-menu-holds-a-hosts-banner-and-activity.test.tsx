@@ -182,6 +182,24 @@ describe("a host's banner above the one menu", () => {
     expect(link.getAttribute("rel")).toBe("noopener");
   });
 
+  it("leaves the keyboard on the menu's first row when it opens, as without a banner", async () => {
+    const landsOn = async (menu: BarMenu) => {
+      bar({ menu });
+      act(() => $('[data-testid="app-menu-open"]')!.click());
+      await settled(() => expect($('[data-testid="app-menu"] [data-testid="app-menu-display"]')).not.toBeNull());
+      act(() => $('[data-testid="app-menu-open"]')!.click());
+      act(() => $('[data-testid="app-menu-open"]')!.click());
+      const at = document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.textContent ?? null;
+      act(() => root!.unmount());
+      host!.remove();
+      return at;
+    };
+    const without = await landsOn({});
+    expect(without).not.toBe("app-menu-banner-toggle");
+    expect(await landsOn({ banner: HOW_TO })).toBe(without);
+    expect(await landsOn({ banner: { ...HOW_TO, collapsible: false } })).toBe(without);
+  });
+
   it("draws nothing above the parts where the host hands none", async () => {
     bar({});
     const menu = await opened();
@@ -273,9 +291,10 @@ const ask = bindSchema(shops).defineMutation("ask", {
   },
 });
 const policy: Policy = {
-  grants: [{ roles: ["shopper"], mutations: ["ask"], self: true }],
-  sees: [{ roles: ["shopper"], kinds: ["shopper", "enquiry"], own: true }],
+  grants: [{ roles: ["shopper"], mutations: ["ask"], self: true }, { roles: ["clerk"], mutations: ["ask"] }],
+  sees: [{ roles: ["shopper"], kinds: ["shopper", "enquiry"], own: true }, { roles: ["clerk"], kinds: ["shopper", "enquiry"] }],
 };
+const clerk: Principal = { kind: "human", id: "clerk:owen", name: "Owen Price", roles: ["clerk"] };
 const bethan: Principal = { kind: "human", id: "shopper:bethan", name: "Bethan", roles: ["shopper"] };
 const freya: Principal = { kind: "human", id: "shopper:freya", name: "Freya Davies", roles: ["shopper"] };
 
@@ -315,6 +334,31 @@ describe("Activity in the one menu, as the seat may see the app", () => {
     expect(pane.textContent).toContain("A test drive");
     expect(pane.textContent).not.toMatch(/Freya|Finance|shopper:freya|cannot see/);
     expect(pane.querySelector('[data-testid="withheld-change"]')).toBeNull();
+  });
+
+  it("says a change part of which is kept from the seat by what it may see alone, never by its maker's words or name", async () => {
+    const store = new Store({
+      schema: shops,
+      mutations: [ask],
+      policy,
+      snapshot: { nodes: [{ id: "shopper:bethan", kind: "shopper", label: "Bethan" }, { id: "shopper:freya", kind: "shopper", label: "Freya Davies" }] as never, edges: [] },
+    });
+    // One gesture: Bethan's enquiry, seen by her, then Freya's, kept from her; its words name Freya.
+    store.applyAll(
+      [
+        { name: "ask", args: { shopperId: "shopper:bethan", label: "A test drive" } },
+        { name: "ask", args: { shopperId: "shopper:freya", label: "Finance on the Golf" } },
+      ],
+      { author: clerk, intent: "Book the enquiries for Bethan and Freya Davies" },
+    );
+    bar({ store: store as unknown as Store<AnySchema>, principal: bethan });
+    const menu = await opened();
+    await settled(() => expect(menu.querySelector('[data-testid="app-menu-activity"]')).not.toBeNull());
+    act(() => menu.querySelector<HTMLButtonElement>('[data-testid="app-menu-activity"]')!.click());
+    await settled(() => expect($('[data-testid="menu-activity"] [data-testid="diff-log"]')).not.toBeNull());
+    const pane = $('[data-testid="menu-activity"]')!;
+    expect(pane.textContent).toContain("A test drive");
+    expect(pane.textContent).not.toMatch(/Freya|Finance|Owen|Book the enquiries/);
   });
 
   it("names no field a sight keeps from the seat", async () => {

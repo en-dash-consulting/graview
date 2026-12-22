@@ -135,6 +135,8 @@ export function BannerPart({ menu, close }: Pick<MenuPartProps, "menu" | "close"
           type="button"
           className="graview-one-menu-banner-title"
           data-testid="app-menu-banner-toggle"
+          // The keyboard lands on the menu's first row, as without a banner; Shift+Tab reaches it.
+          data-graview-not-first=""
           aria-expanded={!shut}
           aria-controls={id}
           onClick={() => {
@@ -157,6 +159,7 @@ export function BannerPart({ menu, close }: Pick<MenuPartProps, "menu" | "close"
           <a
             href={banner.link.href}
             data-testid="app-menu-banner-link"
+            data-graview-not-first=""
             {...(banner.link.target ? { target: banner.link.target, rel: "noopener" } : {})}
             onClick={close}
           >

@@ -1,4 +1,4 @@
-import { ARCHIVED, freshAddress, humanizeField, isWithheld, labelOf, nameOfAuthor, type AnySchema, type Author, type Batch, type Operation } from "@graview/core";
+import { ARCHIVED, WITHHELD_AUTHOR, freshAddress, humanizeField, isWithheld, labelOf, nameOfAuthor, type AnySchema, type Author, type Batch, type Operation } from "@graview/core";
 import { viaSaid } from "@graview/core/words";
 import { lineageWords } from "@graview/core/provenance";
 import { changeLine, digestWords, foldDigests, typedRowWords } from "@graview/core/history";
@@ -100,15 +100,28 @@ const isExamples = (batch: Pick<Batch, "id">): boolean => batch.id === "examples
 /** What a template's example content is called in Activity, and what taking it back is called. */
 const EXAMPLES_WORDS = "Example records from the template";
 
+/**
+ * A BATCH PART OF WHICH IS KEPT FROM THIS SEAT, as it may be told it: its
+ * caller's words and its maker's name came with its first op, and may name
+ * what the rest touched, so it is said by the ops it is served alone, by
+ * nobody it may be told of, and on no basis — as a subscription tells it.
+ */
+function servedWhole(batch: Batch): Batch {
+  if (!batch.ops.some(isWithheld) || batch.ops.every(isWithheld)) return batch;
+  return { id: batch.id, author: WITHHELD_AUTHOR, intent: [...new Set(batch.ops.filter((op) => !isWithheld(op)).map((op) => op.intent))].join("; "), at: batch.at, ops: batch.ops, undone: batch.undone };
+}
+
 /** One batch as a row of Activity. */
-const changeOf = (store: { readonly schema: AnySchema }, batch: Batch, carried: ReadonlyMap<string, string> = carriedNames(store, [batch])): Change => ({
+const changeOf = (store: { readonly schema: AnySchema }, given: Batch, carried: ReadonlyMap<string, string> = carriedNames(store, [given])): Change => changeServed(store, servedWhole(given), carried, given.ops.some(isWithheld));
+
+const changeServed = (store: { readonly schema: AnySchema }, batch: Batch, carried: ReadonlyMap<string, string>, partly: boolean): Change => ({
   // A sync's or a migration's intent that named every record it touched is said in one line, as the timeline says it (`changeLine`).
   intent: isExamples(batch) ? EXAMPLES_WORDS : "graph" in store ? changeLine(store as never, batchWords(batch), batch.ops.filter((op) => !isWithheld(op))) : batchWords(batch),
   ...(isExamples(batch) ? { examples: true as const } : {}),
   author: batch.author.kind,
   ...(batch.author.id ? { authorId: batch.author.id } : {}),
   by: batch.author,
-  ...(batch.ops[0]?.via ? { via: batch.ops[0].via } : {}),
+  ...(batch.ops[0]?.via && !partly ? { via: batch.ops[0].via } : {}),
   // A kind of thing stopped says it in its own words: its basis would say it again.
   ...(batch.lineage && batch.lineage.stopsKind !== true ? { basis: lineageWords(batch.lineage) } : {}),
   // What a withheld op touched is not said, even the part this seat may see.
