@@ -421,10 +421,14 @@ try {
      * runner (GRAVIEW_SLOW=4) lost that race and gave none. Opened once and
      * put away, its idle fetch of the chunk taken, nothing asked or kept.
      */
+    /* Heard as it arrives: a dev server's page fetches more modules than the browser's resource timings keep (250). */
+    const chunkArrives = page.waitForEvent("requestfinished", { predicate: (request) => /told-ui/.test(request.url()), timeout: 20_000 }).then(() => true, () => false);
     await page.keyboard.press("Control+k");
     await page.waitForSelector(CARD, { timeout: 20_000 });
     await page.evaluate(() => new Promise((done) => (window.requestIdleCallback ? requestIdleCallback(() => done(), { timeout: 3000 }) : setTimeout(done, 300))));
-    await settled(page, { most: 3000 });
+    /* The chunk itself arrived, then everything it brings and its module's load (settled: no request on its way, the page quiet). */
+    const chunkHere = await chunkArrives;
+    await settled(page, { most: 5000 });
     await page.keyboard.press("Escape");
     await page.waitForSelector(CARD, { state: "detached", timeout: 10_000 });
     const keptBefore = (await toldNow(page)).length;
@@ -448,9 +452,11 @@ try {
       nothingAppliedYet: done.join() === before.join(),
       newest: { id: newest?.id, examples: newest?.examples },
       keptBefore,
+      chunkHere,
       examplesGiven: examples.length,
       ok:
         keptBefore === 1 &&
+        chunkHere &&
         menu.suggested.length === 1 &&
         // The row's words are only the act on what the menu is on: nothing of where it came from.
         row.text === `Mark the ${weekTasks.length} tasks in This week done` &&

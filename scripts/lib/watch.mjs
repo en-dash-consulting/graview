@@ -231,32 +231,34 @@ export function authorsOf(store) {
 /* ------------------------------------------------------------------ */
 
 /*
- * WHICH EDGE A PINNED BAR IS STUCK TO, given its computed style, its
- * rectangle and the height it is pinned in. graview.dev's rail at 900 wide
- * is sticky at the top, and at the foot of the long version, scrolled as far
+ * WHICH EDGE A PINNED BAR IS STUCK TO, given its computed style.
+ * graview.dev's rail at 900 wide is sticky at the top, and at the foot of the long version, scrolled as far
  * as it goes, "Chapter fourteen" stood under the rail's lower half. Judged
  * by their middles the rail stood below the link, so the link was told to
  * scroll up the page where there was no room, and was said to be covered
  * for good — when scrolling back toward the top brings it out at once.
  *
  * Where only one of `top` and `bottom` is set, that is the edge. Where both
- * read as lengths, the rectangle says: Chromium resolves a fixed box's every
- * inset to the length it is drawn at, so the one face's bar, `top: 0` and
- * nothing said of its foot, reads `bottom: 852px` at 900 tall — and was
- * judged by middles, so "Sort and filter why this is here" under its lower
- * edge at the end of a page was said covered or not by where a slow frame
- * left the two (rooms, at 1440 wide). The nearer edge is the one it is
- * stuck to; at neither, nothing is said and the middles decide.
+ * read as lengths, the lengths say: Chromium resolves a fixed box's every
+ * inset to the length it is drawn at, against its own containing block, so
+ * the one face's bar, `top: 0` and nothing said of its foot, reads
+ * `bottom: 852px` at 900 tall — and was judged by middles, so "Sort and
+ * filter why this is here" under its lower edge at the end of a page was
+ * said covered or not by where a slow frame left the two (rooms, at 1440
+ * wide). The nearer edge is the one it is stuck to. The rectangle would not
+ * do: a face in an embed's box (`contain: layout paint`) pins its bar to
+ * the box, which may stand anywhere in the window. At neither, nothing is
+ * said and the middles decide.
  */
-export function pinnedEdge(style, rect, height) {
+export function pinnedEdge(style) {
   const top = style.top !== "auto";
   const bottom = style.bottom !== "auto";
   if (top && !bottom) return "top";
   if (bottom && !top) return "bottom";
   if (!top || !bottom) return null;
-  const fromTop = rect.top;
-  const fromBottom = height - rect.bottom;
-  if (Math.abs(fromTop - fromBottom) <= 1) return null;
+  const fromTop = Number.parseFloat(style.top);
+  const fromBottom = Number.parseFloat(style.bottom);
+  if (!Number.isFinite(fromTop) || !Number.isFinite(fromBottom) || Math.abs(fromTop - fromBottom) <= 1) return null;
   return fromTop < fromBottom ? "top" : "bottom";
 }
 
@@ -509,7 +511,7 @@ function watchInPage() {
     for (let at = cover; at && at !== document.body; at = at.parentElement) {
       const style = getComputedStyle(at);
       if (style.position !== "sticky" && style.position !== "fixed") continue;
-      return pinnedEdge(style, at.getBoundingClientRect(), document.documentElement.clientHeight);
+      return pinnedEdge(style);
     }
     return null;
   };
