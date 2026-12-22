@@ -62,6 +62,8 @@ import { MenuOpenerContext } from "./menu-opener.js";
  *   a divider, then
  *   the workspace's card — ("This workspace": Switch, Other apps,
  *                     Settings), a section of its own between rules;
+ *   above them all, the host's few words where it gives some (`banner`):
+ *                     a title, a line and a link, folded once and kept so;
  *   the host's part — headed by the host's full logo as given, and its
  *                     words only where it says them: its items (Graverse,
  *                     Account settings), Search, unless the host places it
@@ -466,6 +468,8 @@ export function OneMenu({
           {...(compact ? { "data-sheet": "" } : {})}
           style={POPOVER_STYLE}
         >
+          {/* The host's few words, above every part, a search box placed first too (Graview HQ feature:f-menu-how-to-use-banner). */}
+          {menu?.banner ? part("banner", undefined, false) : null}
           {parts.includes("search") ? (
             <div
               role="group"

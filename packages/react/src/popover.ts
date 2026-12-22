@@ -21,6 +21,8 @@ export const POPOVERS = {
   "app-menu": { trigger: "app-menu-open", pane: "app-menu", opens: "press", focus: "into", drawn: ["shell", "embed", "pages"] },
   /** One inbox (Roadmap f-app-bar-calm): what waits for you, what has happened and what you asked, from Notifications in the one menu, hung from its control. */
   inbox: { trigger: "inbox-button", pane: "inbox", opens: "press", focus: "into", drawn: ["shell", "embed", "pages"] },
+  /** What has happened and the app's recent changes, from Activity in the one menu, hung from its control (Graview HQ feature:f-menu-activity-flyout). */
+  "menu-activity": { trigger: "app-menu-activity", pane: "menu-activity", opens: "press", focus: "into", drawn: ["shell", "embed", "pages"] },
   /** What has happened, from the studio's own bar; the app bar holds it in the inbox. */
   activity: { trigger: "activity-button", pane: "activity", opens: "press", focus: "into", drawn: ["studio"] },
   /** What the words find, under the Find box. */

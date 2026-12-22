@@ -135,7 +135,7 @@ const changeOf = (store: { readonly schema: AnySchema }, batch: Batch, carried: 
  * A human edit and an agent edit render the same way, because the log cannot
  * tell them apart.
  */
-export function useRecentChanges(limit = 4): readonly Change[] {
+export function useRecentChanges(limit = 4, { seenOnly = false }: { /** Leaves out a change every part of which was kept from this seat, rather than saying one happened. */ readonly seenOnly?: boolean } = {}): readonly Change[] {
   const { store: shown, principal } = useGraview<AnySchema>();
   /* What has happened is now's, whichever moment the face draws (Roadmap f-playback). */
   const store = useLiveStore(shown, principal);
@@ -146,7 +146,7 @@ export function useRecentChanges(limit = 4): readonly Change[] {
    * (`foldDigests`).
    */
   return useMemo(() => {
-      const batches = store.batches();
+      const batches = seenOnly ? store.batches().filter((batch) => !batch.ops.every(isWithheld)) : store.batches();
       const carried = carriedNames(store, batches);
       return foldDigests(batches, (id) => store.log.get(id), (name) => store.declaredAct(name))
         .reverse()
@@ -174,7 +174,7 @@ export function useRecentChanges(limit = 4): readonly Change[] {
     },
     // The log only grows at its end, an undo too: its length says when to read it again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [store, length, limit],
+    [store, length, limit, seenOnly],
   );
 }
 
@@ -467,6 +467,8 @@ export function ActivityFeed({
   remembers = false,
   close,
   headed = true,
+  limit = 4,
+  seenOnly = false,
 }: {
   readonly calls: readonly ToolCall[];
   /**
@@ -488,8 +490,12 @@ export function ActivityFeed({
   readonly close: () => void;
   /** Whether it says its own heading: the inbox's tab says it there. */
   readonly headed?: boolean;
+  /** How many of the latest changes it lists. */
+  readonly limit?: number;
+  /** Whether it lists only what this seat may see, leaving out a change kept from it whole (Graview HQ feature:f-menu-activity-flyout). */
+  readonly seenOnly?: boolean;
 }) {
-  const recent = useRecentChanges();
+  const recent = useRecentChanges(limit, { seenOnly });
   const { store: shown, principal, seats, people } = useGraview<AnySchema>();
   /*
    * AI INTERACTIONS ARE ENTRIES OF THE SAME FEED (Roadmap f-activity-ai-

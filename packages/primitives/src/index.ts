@@ -142,7 +142,7 @@ export { freshChangeOf, isTakeBackKey, lastChangeOf, takeBackLast, takeBackWords
 export type { LastChange } from "./way-back.js";
 // Whether a key is typed into a field, read from where it was typed: a shortcut's character stays in the field (Roadmap f-slash-stays-in-the-field).
 export { keysAreWriting } from "./writing.js";
-export type { BarAppSegment, BarMark, BarMenu, BarMenuItem, BarMenuBuiltIn, BarBuiltIn, BarMenuCard, BarMenuHost, BarNotifications, BarMenuSearch, BarMenuSearchAt, BarMenuPart, BarAction, BarFace, BarFaces, BarFind, BarGo, BarPlace, BarPlaceGroup, BarScheme, BarShare, BarShareLink, BarStatus, SchemeChoice } from "./app-bar.js";
+export type { BarAppSegment, BarMark, BarMenu, BarMenuItem, BarMenuBuiltIn, BarBuiltIn, BarMenuBanner, BarMenuBannerLink, BarMenuCard, BarMenuHost, BarNotifications, BarMenuSearch, BarMenuSearchAt, BarMenuPart, BarAction, BarFace, BarFaces, BarFind, BarGo, BarPlace, BarPlaceGroup, BarScheme, BarShare, BarShareLink, BarStatus, SchemeChoice } from "./app-bar.js";
 // The ways past what stands before the work (WCAG 2.4.1), and the groups that are one Tab stop.
 export { focusInto, SkipLinks } from "./skip-links.js";
 export type { SkipTo } from "./skip-links.js";

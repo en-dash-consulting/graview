@@ -371,10 +371,11 @@ export interface BarMenuItem {
  * leave them out (`BarMenu.app`, `BarMenu.omit`): Sharing, the face's
  * conversations and the host's support where it stands there, the face's
  * tools (Notifications, the standing), the scene and the pages,
- * History, Search where it stands in the app's part, the host's buttons
- * where it has no part of its own, Display, and the keeper's ways in.
+ * History, Activity (right after History unless the host places it),
+ * Search where it stands in the app's part, the host's buttons where it
+ * has no part of its own, Display, and the keeper's ways in.
  */
-export type BarBuiltIn = "share" | "conversations" | "tools" | "faces" | "history" | "search" | "buttons" | "display" | "keeping";
+export type BarBuiltIn = "share" | "conversations" | "tools" | "faces" | "history" | "activity" | "search" | "buttons" | "display" | "keeping";
 
 /** One of the framework's own items, placed among the host's in `BarMenu.app`. */
 export interface BarMenuBuiltIn {
@@ -460,6 +461,15 @@ export interface BarMark {
 export interface BarMenu {
   readonly mark?: BarMark;
   /**
+   * A FEW WORDS ABOVE EVERY PART OF THE MENU (Graview HQ
+   * feature:f-menu-how-to-use-banner): a host's "How to use", its title,
+   * one line and a link, drawn at the card's top, above a search box placed
+   * first too. It opens expanded; once a person folds it, it stays folded
+   * for them on every page and every visit (kept in this browser under
+   * `rememberAs`).
+   */
+  readonly banner?: BarMenuBanner;
+  /**
    * Who is at this page, by name, where there is no app to say (Graview HQ
    * feature:f-host-pages-wear-the-bar): their initials in the indicator's
    * tile, and the indicator's name. Inside an app the person is the one who
@@ -486,6 +496,26 @@ export interface BarMenu {
   readonly omit?: readonly BarBuiltIn[];
   readonly host?: BarMenuHost;
   readonly search?: BarMenuSearch;
+}
+
+/** The words a host puts above every part of the one menu (`BarMenu.banner`). */
+export interface BarMenuBanner {
+  readonly title: string;
+  /** One line under the title. */
+  readonly body: string;
+  /** Where to read more: opened in place, unless `target` says where. */
+  readonly link?: BarMenuBannerLink;
+  /** Whether a person may fold it to its title. Unsaid, they may. */
+  readonly collapsible?: boolean;
+  /** The name it is remembered folded under in this browser, so two hosts' banners are folded apart. Unsaid, one name for every banner. */
+  readonly rememberAs?: string;
+}
+
+/** The banner's link: its words, where it goes, and where it opens. */
+export interface BarMenuBannerLink {
+  readonly label: string;
+  readonly href: string;
+  readonly target?: string;
 }
 
 /** A host's notifications, as one row of the menu: where they are read, and how many are unread. */
@@ -533,14 +563,16 @@ export const isBuiltIn = (entry: BarMenuItem | BarMenuBuiltIn): entry is BarMenu
 
 /* The framework's own items of the app's part where the host names none: Sharing before the host's, the rest after them. */
 const BUILT_IN_BEFORE: readonly BarBuiltIn[] = ["share"];
+// Activity is not among them: it follows History, wherever History stands (`appOrder`).
 const BUILT_IN_AFTER: readonly BarBuiltIn[] = ["conversations", "tools", "faces", "history", "search", "buttons", "display", "keeping"];
 
 /**
  * THE APP'S PART IN ORDER (Graview HQ feature:f-one-menu-as-drawn): the
  * host's `app` entries where it puts them, a `{ builtIn }` among them placing
  * one of the framework's own there; the framework's items it names nowhere
- * keep their places — Sharing first, the rest after the host's — and those
- * in `omit` are not drawn.
+ * keep their places — Sharing first, the rest after the host's, Activity
+ * right after History (Graview HQ feature:f-menu-activity-flyout) — and
+ * those in `omit` are not drawn.
  */
 export function appOrder(menu: BarMenu | undefined): readonly BarAppSegment[] {
   const entries = menu?.app ?? [];
@@ -550,6 +582,8 @@ export function appOrder(menu: BarMenu | undefined): readonly BarAppSegment[] {
   const add = (entry: BarMenuItem | BarMenuBuiltIn) => {
     if (isBuiltIn(entry)) {
       if (!omit.has(entry.builtIn)) out.push({ builtIn: entry.builtIn });
+      // Where History stands, Activity after it, unless the host placed Activity itself; History left out, Activity still where it would have been.
+      if (entry.builtIn === "history" && !named.has("activity") && !omit.has("activity")) out.push({ builtIn: "activity" });
       return;
     }
     const last = out.at(-1);
