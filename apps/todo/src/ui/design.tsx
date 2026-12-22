@@ -138,7 +138,7 @@ const CSS = `
 }
 /* A name is read whole: a reason that is a sentence wraps rather than losing its end. */
 /* A row that breaks a rule says so beside its name, in the warning's color: a mark, not a box. */
-.th-row.bad:not(:has(.th-chip.warn)) .name::before { content: "⚠\00a0"; color: var(--graview-warn); }
+.th-row.bad:not(:has(.th-chip.warn)) .name::before { content: "⚠\u00a0"; color: var(--graview-warn); }
 .th-row .name { flex: 1 1 8rem; min-width: 0; min-height: 1.5rem; overflow-wrap: anywhere; font-size: 0.98rem; }
 .th-row.done .name { text-decoration: line-through; color: var(--graview-ink-muted); }
 .th-row .meta { margin-left: auto; display: flex; align-items: center; gap: 0.6rem; font-size: 0.8rem; color: var(--graview-ink-faint); font-variant-numeric: tabular-nums; flex: 0 1 auto; min-width: 0; white-space: nowrap; }
