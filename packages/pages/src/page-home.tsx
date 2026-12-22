@@ -217,7 +217,8 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
           {/* The home the app draws by itself, for a seat that may change the app: to anybody else it is a page nobody chose for them. */}
           {hostsHome && mayChangeDeclaration(store, principal) ? (
             <p style={{ ...quiet, margin: 0 }} data-testid="home-original">
-              <Link to="/?drawn=built-in" style={{ color: "inherit" }} data-testid="built-in-home" aria-label="The original home page">
+              {/* A target 24 pixels tall: on the one face it can stand by the level control at the window's foot (HQ feature:f-preview-draws-the-one-face). */}
+              <Link to="/?drawn=built-in" style={{ color: "inherit", display: "inline-flex", alignItems: "center", minHeight: 24 }} data-testid="built-in-home" aria-label="The original home page">
                 Original
               </Link>
             </p>

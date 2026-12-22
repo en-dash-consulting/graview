@@ -164,7 +164,8 @@ describe("the places graview shots photographs", () => {
     expect(asked.unknown).toEqual([]);
     expect(asked.shots.map((shot) => [shot.name, shot.address])).toEqual([
       ["people", "/people"],
-      ["people-scene", "/places/overview#focus=aggregate:person"],
+      // The stop is the routed face's Scene's: the one face's Map has none.
+      ["people-scene", "/places/overview?graview-one-face=0#focus=aggregate:person"],
       ["people-p1", "/people/p1"],
     ]);
     expect(shotsOf(preview.app, ["nowhere"], ["pages"]).unknown).toEqual(["nowhere"]);

@@ -203,7 +203,8 @@ try {
   report.pageErrors = [];
   page.on("pageerror", (error) => report.pageErrors.push(String(error).slice(0, 200)));
   await page.addInitScript(counting);
-  await page.goto(`${base}/places/overview`, { waitUntil: "load" });
+  // The routed face's Scene, whose drag and wheel this times: the preview draws the one face unless told (`?graview-one-face=0`, HQ feature:f-preview-draws-the-one-face).
+  await page.goto(`${base}/places/overview?graview-one-face=0`, { waitUntil: "load" });
   await page.waitForSelector("[data-graview-drawn]", { timeout: 120_000 });
   await page.waitForTimeout(1_500);
   const cdp = await page.context().newCDPSession(page);

@@ -68,7 +68,7 @@ const STRIPS = resolve(repoRoot, "docs/one-face");
 
 const report = { at: new Date().toISOString(), engines, app: "apps/todo", checks: {} };
 const errors = [];
-const seen = { titleSplits: [], switch: [], button: [], node: [], lines: [], views: [], chosen: [], shear: [], duplicate: [], risen: [], sunk: [], scrubbed: [], takenBack: [], stand: [], cover: [], inside: [], names: [], ground: [], free: [], overshoot: [], bar: [], viewLines: [], resize: [], resizeLines: [], resizeKept: [], pinch: [], standsOut: [], noCityWords: [], connected: [], chosenRecord: [], crossing: [], offSight: [], pointsOut: [], shortcuts: [], keysTurnOff: [], zoomKeys: [], inField: [], shortcutsRun: [], folds: [], dragged: [], keptChoice: [], sliderRun: [], small: [], legend: [], richClear: [], richNamed: [], richWords: [], richLegend: [], richViews: [], richRecords: [], richNearbyViews: [], richPhoneLines: [], richNamesBeside: [], richHomeScale: [], richControls: [], richOwnDistrict: [], richLegible: [], richHomeNearby: [], richOneLevel: [], richSmooth: [], richFocusSeen: [], richProblems: [], richHand: [], richHomeViews: [], richPanelCrossings: [], richBoardsUnder: [], richHomeClear: [], richProblemsOfKind: [], richPosts: [], richPostsUnder: [], recordInPlace: [], oneRuleFades: [], noWordsAfterPress: [], drawnOnce: [], nearbyZoom: [], nearbyPan: [], nearbyBack: [], panelPinch: [], phoneCity: [], panelWidth: [], panelSpacing: [], viewInPanel: [], panStill: [], homeReadSize: [], homeReadBeside: [], pinchPan: [] };
+const seen = { titleSplits: [], switch: [], button: [], node: [], lines: [], views: [], chosen: [], shear: [], duplicate: [], risen: [], sunk: [], scrubbed: [], takenBack: [], stand: [], cover: [], inside: [], names: [], ground: [], free: [], overshoot: [], bar: [], viewLines: [], resize: [], resizeLines: [], resizeKept: [], pinch: [], standsOut: [], noCityWords: [], connected: [], chosenRecord: [], crossing: [], offSight: [], pointsOut: [], shortcuts: [], keysTurnOff: [], zoomKeys: [], inField: [], shortcutsRun: [], folds: [], dragged: [], keptChoice: [], sliderRun: [], small: [], legend: [], richClear: [], richNamed: [], richWords: [], richLegend: [], richViews: [], richRecords: [], richNearbyViews: [], richPhoneLines: [], richNamesBeside: [], richHomeScale: [], richControls: [], richOwnDistrict: [], richLegible: [], richHomeNearby: [], richOneLevel: [], richSmooth: [], richFocusSeen: [], richProblems: [], richHand: [], richHomeViews: [], richPanelCrossings: [], richBoardsUnder: [], richHomeClear: [], richProblemsOfKind: [], richPosts: [], richPostsUnder: [], recordInPlace: [], oneRuleFades: [], noWordsAfterPress: [], drawnOnce: [], nearbyZoom: [], nearbyPan: [], nearbyBack: [], panelPinch: [], phoneCity: [], panelWidth: [], panelSpacing: [], viewInPanel: [], panStill: [], homeReadSize: [], homeReadBeside: [], pinchPan: [], nearbyReach: [] };
 
 /* ------------------------------------------------------------------ */
 /* In the page                                                         */
@@ -3603,6 +3603,91 @@ const gesture = (name, list, options, device, run) => ({
     await context.close().catch(() => {});
   },
 });
+/*
+ * AT NEARBY A HAND PANS EVERY DISTRICT OUT FROM UNDER THE PAGE (Graview HQ
+ * feature:f-nearby-pans-past-the-flyout). The page beside the city stands
+ * over it without taking room from it, and the camera reached as if the
+ * whole window were the city's: closer than the city fits, a district under
+ * the page could not be panned out from under it. On the rich app beside a
+ * record's page, as Nearby frames it and closer by a pinch, each district in
+ * turn is panned toward the middle of what the bar, the page and the level
+ * control leave, and must stand there whole; and its name, where the face
+ * draws it, whole in that part too, never cut by the window's edge.
+ */
+async function nearbyReach(browser, device, closer) {
+  const phone = device.width <= 600;
+  const where = { device: `${device.width}×${device.height}`, closer };
+  const context = await browser.newContext({ viewport: device, colorScheme: "dark" });
+  const page = await context.newPage();
+  page.on("pageerror", (error) => errors.push(`nearbyReach ${where.device}: ${error.message}`));
+  const result = { where, stranded: [], cut: [], kinds: 0 };
+  try {
+    await page.goto(`${richHost.url}/formations/formation-3?theme=dark`, { waitUntil: "load" });
+    await ready(page);
+    await page.keyboard.press("2");
+    await restAt(page, 1, 15_000);
+    // The city's side: under the bar, beside the page (above the sheet on a phone), above the level control.
+    const side = await page.evaluate(() => {
+      const panel = document.querySelector("[data-graview-one-place]").getBoundingClientRect();
+      const bar = document.querySelector('[data-testid="one-place-bar"]').getBoundingClientRect().bottom;
+      const dock = document.querySelector("[data-graview-one-face-dock]")?.getBoundingClientRect();
+      const foot = innerWidth <= 600 ? Math.min(panel.top, dock ? dock.top : panel.top) : dock ? dock.top : innerHeight;
+      return { x: 0, y: bar, right: innerWidth <= 600 ? innerWidth : panel.left, bottom: foot };
+    });
+    result.side = side;
+    const read = () =>
+      page.evaluate(() =>
+        Object.fromEntries(
+          [...document.querySelectorAll("[data-graview-district-tag]")].map((el) => {
+            const kind = el.getAttribute("data-graview-district-tag");
+            const style = getComputedStyle(el);
+            const name = el.getBoundingClientRect();
+            const tile = document.querySelector(`[data-testid="one-place-city"] [data-graview-plot="kind:${kind}"] .graview-plot-tile`)?.getBoundingClientRect();
+            const box = (r) => ({ x: Math.round(r.left), y: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom) });
+            return [kind, { name: box(name), drawn: style.visibility !== "hidden" && Number(style.opacity) > 0.5, tile: tile ? box(tile) : null }];
+          }),
+        ),
+      );
+    const inside = (b) => b.x >= side.x - 1 && b.y >= side.y - 1 && b.right <= side.right + 1 && b.bottom <= side.bottom + 1;
+    // A district drawn larger than the side, closer, is brought in as far as it can be: across the side's middle on that axis.
+    const along = (lo, hi, from, to) => (hi - lo > to - from ? lo <= (from + to) / 2 && hi >= (from + to) / 2 : lo >= from - 1 && hi <= to + 1);
+    const reached = (b) => along(b.x, b.right, side.x, side.right) && along(b.y, b.bottom, side.y, side.bottom);
+    const mid = { x: (side.x + side.right) / 2, y: (side.y + side.bottom) / 2 };
+    const kinds = Object.keys(await read());
+    result.kinds = kinds.length;
+    for (const kind of kinds) {
+      // Back to Nearby's framing, and closer by a pinch where the claim asks it.
+      await page.keyboard.press("2");
+      await restAt(page, 1, 15_000);
+      for (let turn = 0; turn < closer; turn++) {
+        await page.mouse.move(mid.x, mid.y);
+        await page.keyboard.down("Control");
+        await page.mouse.wheel(0, -60);
+        await page.keyboard.up("Control");
+        await page.waitForTimeout(60);
+      }
+      await page.waitForTimeout(700);
+      let now = (await read())[kind];
+      for (let step = 0; step < 6 && now?.tile; step++) {
+        const dx = mid.x - (now.tile.x + now.tile.right) / 2;
+        const dy = mid.y - (now.tile.y + now.tile.bottom) / 2;
+        if (Math.hypot(dx, dy) < 4) break;
+        await page.mouse.move(Math.min(mid.x, side.right - 30), Math.min(mid.y, side.bottom - 30));
+        await page.mouse.wheel(-dx, -dy);
+        await page.waitForTimeout(600);
+        now = (await read())[kind];
+      }
+      await settled(page, { most: 600 });
+      now = (await read())[kind];
+      if (!now?.tile || !reached(now.tile)) result.stranded.push({ kind, tile: now?.tile ?? null });
+      if (now?.drawn && !inside(now.name)) result.cut.push({ kind, name: now.name });
+    }
+  } catch (error) {
+    result.error = String(error?.message ?? error);
+  }
+  await context.close().catch(() => {});
+  return { ...result, phone, ok: Boolean(!result.error && result.kinds > 0 && result.stranded.length === 0 && result.cut.length === 0) };
+}
 const onDesk = (name, list, run) => gesture(`desk/${name}`, list, () => ({ viewport: DESK }), "desk 1440×900", run);
 const onPhone = (name, list, run, more = {}) => ({ ...gesture(`phone/${name}`, list, (engine) => ({ ...devices[PHONE], ...(engine === "chromium" ? {} : { isMobile: false }) }), PHONE, run), ...more });
 const CHROMIUM = { engines: ["chromium"] };
@@ -3674,6 +3759,14 @@ const steps = chooseSteps([
         seen.homeReadSize.push({ where: read.where, zoom: read.zoom, least: read.least, error: read.error, ok: Boolean(!read.error && read.least && read.least.times >= HOME_READS) });
         seen.homeReadBeside.push({ where: read.where, names: read.names, boards: read.boards, error: read.error, ok: Boolean(!read.error && read.names.seen > 0 && read.names.astray.length === 0 && read.names.unnamed.length === 0 && read.boards.astray.length === 0) });
       },
+    })),
+  ),
+  ...[{ width: 1440, height: 900 }, { width: 1100, height: 760 }, { width: 390, height: 844 }].flatMap((device) =>
+    [0, 8].map((closer) => ({
+      name: `rich/reach/${sized(device)}/${closer === 0 ? "framed" : "closer"}`,
+      keys: ["rich", "nearbyReach"],
+      ...CHROMIUM,
+      run: async () => seen.nearbyReach.push(await nearbyReach(browser, device, closer)),
     })),
   ),
   { name: "recordInPlace", keys: ["rich"], ...CHROMIUM, run: () => recordInPlace(browser) },
@@ -3791,6 +3884,7 @@ try {
   report.checks.aDistrictsWarningChipOpensTheProblemsOfThatKindAlone = { held: seen.richProblemsOfKind, ok: every(seen.richProblemsOfKind) };
   report.checks.atNearbyAPinchOverTheCityZoomsItAndThePanelAndTheLevelStay = { held: seen.nearbyZoom, ok: every(seen.nearbyZoom) };
   report.checks.atNearbyADragOrAScrollOverTheCityPansIt = { held: seen.nearbyPan, ok: every(seen.nearbyPan) };
+  report.checks.atNearbyEveryDistrictPansWholeIntoWhatThePageLeaves = { held: seen.nearbyReach, ok: every(seen.nearbyReach) };
   report.checks.atNearbyTheLevelControlAndItsKeyBringTheCameraBackToNearby = { held: seen.nearbyBack, ok: every(seen.nearbyBack) };
   report.checks.atNearbyAPinchOverThePanelStepsTheLevelAndAScrollScrollsThePage = { held: seen.panelPinch, ok: every(seen.panelPinch) };
   report.checks.onAPhoneTheCityAboveTheSheetTakesAPinchAndADrag = { held: seen.phoneCity, ok: every(seen.phoneCity) };

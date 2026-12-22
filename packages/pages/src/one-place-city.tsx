@@ -176,6 +176,9 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
   const overlay = useRef<SVGSVGElement>(null);
   const rings = useRef<HTMLDivElement>(null);
   const camera = useRef<SceneCamera | null>(null);
+  /** The part of the window the city is seen in while a page stands beside it, as the Scene asks for it when a hand pans (`seenPart`). */
+  const seenPartOf = useRef<() => Box | null>(() => null);
+  const seenPart = useCallback(() => seenPartOf.current(), []);
   /*
    * EVERY RECTANGLE IN THE FRAME'S TERMS. The view, the page's box and every
    * layer here are placed from the frame's corner: the window's, or the
@@ -191,6 +194,11 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
     const at = frameOrigin(frame?.current ?? null);
     return at.x === 0 && at.y === 0 ? rect : new DOMRect(rect.x - at.x, rect.y - at.y, rect.width, rect.height);
   }
+  /** And back: a box in the frame's terms, in the window's. */
+  const inWindow = (box: Box): Box => {
+    const at = frameOrigin(frame?.current ?? null);
+    return { x: box.x + at.x, y: box.y + at.y, width: box.width, height: box.height };
+  };
 
   /*
    * THE SCENE'S STOP: always the overview — its lens over the grid and its
@@ -406,11 +414,7 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
       });
       const around = boxes.length > 1 ? unionOf([...boxes, ...named]) : null;
       if (!around) return base;
-      // The city's side of the window at Nearby: beside the panel above what stands at the foot, or above a phone's sheet and the control riding on it.
-      const bar = view.top ?? 0;
-      const panel = panelBox(view);
-      const dock = footNow().rest[0];
-      const area: Box = view.width <= PHONE ? { x: 0, y: bar, width: view.width, height: Math.max(1, panel.y - bar - footRoom()) } : { x: 0, y: bar, width: panel.x, height: Math.max(1, (dock ? dock.y : view.height) - bar) };
+      const area = nearbySide();
       const margin = 28;
       /*
        * ALREADY IN SIGHT, THE CAMERA STAYS: a record opened from the city
@@ -731,6 +735,17 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
       const win = { x: 0, y: 0, width: view.width, height: view.height };
       const across = (a: Box, b: Box) => Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > 1 && Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > 1;
       const seenAt = (box: Box) => across(box, win) && !out.some((k) => across(box, k));
+      /*
+       * A NAME IS HELD ONLY WHOLE (Graview HQ feature:f-nearby-pans-past-the-flyout).
+       * A name stands inside the city's side when it is placed, beside its
+       * district or as near it as that side allows; a pan carries it with the
+       * city. One the pan left cut by the window's edge ("EVENTS 20" half off
+       * the left) was held there, its district panned into the middle and its
+       * name left behind at the edge: it is placed again, beside its district.
+       * Beside the page only: a small window's City pans, and there a name
+       * may stand past the edge, held as the pan left it.
+       */
+      const wholeAt = (box: Box) => box.x >= win.x && box.y >= win.y && box.x + box.width <= win.x + win.width && box.y + box.height <= win.y + win.height && !out.some((k) => across(box, k));
       const heldFeet = new Map<string, Point>();
       const heldNames = new Map<string, Box>();
       if (holding) {
@@ -742,7 +757,7 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
         }
         for (const [kind, b] of held.names) {
           const box = { ...project(cam, b), width: b.width * cam.s, height: b.height * cam.s };
-          if (seenAt(box)) heldNames.set(kind, box);
+          if (lvl === PANEL ? wholeAt(box) : seenAt(box)) heldNames.set(kind, box);
         }
         for (const one of heldFeet.keys()) holds.add(one);
         for (const kind of heldNames.keys()) holds.add(`name:${kind}`);
@@ -855,6 +870,27 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
     const placeFor = (lvl: number, to: Live, zoomNow: number) => {
       if (lvl === PAGE) return;
       standAll(world, zoomNow, to, shownAt(lvl), lvl);
+    };
+    /** The city's side of the window at Nearby: beside the panel above what stands at the foot, or above a phone's sheet and the control riding on it. */
+    const nearbySide = (): Box => {
+      const view = state.current.view;
+      const bar = view.top ?? 0;
+      const panel = panelBox(view);
+      const dock = footNow().rest[0];
+      return view.width <= PHONE ? { x: 0, y: bar, width: view.width, height: Math.max(1, panel.y - bar - footRoom()) } : { x: 0, y: bar, width: panel.x, height: Math.max(1, (dock ? dock.y : view.height) - bar) };
+    };
+    /*
+     * A HAND PANS THE CITY INTO THAT SIDE (Graview HQ
+     * feature:f-nearby-pans-past-the-flyout). The page beside the city stands
+     * over the Scene without taking room from it, so the Scene's camera
+     * reached as if the whole window were the city's: a district under the
+     * page could not be panned out from under it. At Nearby the Scene is told
+     * the part the page, the bar and the control leave, in the window's
+     * terms; at the City and the page, nothing, and it reaches as it did.
+     */
+    seenPartOf.current = () => {
+      if (rest !== PANEL) return null;
+      return inWindow(nearbySide());
     };
     /** How much of the window above a phone's sheet the control and the legend keep, at Nearby. */
     const footRoom = (): number => {
@@ -2391,7 +2427,7 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
         {/* The Scene's own zoom and its signs past the edge are not this face's: the control at the foot and the camera are. */}
         {sceneSheet === null ? null : <style>{sceneSheet}</style>}
         <style>{CITY_CSS}</style>
-        <Scene renderer="dom" blur={false} animate={false} camera={camera} options={sceneOptions} style={{ width: "100%", height: "100%" }} />
+        <Scene renderer="dom" blur={false} animate={false} camera={camera} seenPart={seenPart} options={sceneOptions} style={{ width: "100%", height: "100%" }} />
       </div>
       <svg ref={overlay} aria-hidden="true" data-testid="one-place-lines" width={view.width} height={view.height} style={{ position: "fixed", left: 0, top: 0, zIndex: ONE_FACE_LAYERS.marks, pointerEvents: "none", overflow: "visible", opacity: 0, ...belowTheStrip(view.host) }} />
       {/* Each line's end, a ring the keyboard and the pointer reach: that record, in the panel. */}

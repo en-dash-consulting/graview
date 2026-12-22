@@ -40,7 +40,7 @@ an app on a page is `graview-host-page`; on somebody else's page,
 
 3. **Look at a document with no product.** `graview preview <document.json>
    --seed <snapshot.json>` is `serve` with Graview's own faces over the
-   store — the scene and Pages, in memory unless `--data` says where, which
+   store — the one face (Page, Nearby, Map), in memory unless `--data` says where, which
    it then holds: `sync-seed --apply` and `apply` refuse until it stops
    (Ctrl-C or `kill` stops it within seconds, open pages or not; a hold
    whose process died is taken over, and says so) — and

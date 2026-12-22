@@ -10,7 +10,8 @@
  * face's slot (`[data-graview-one-face-bar]`), fixed at the window's top
  * above every layer of the face. Held here at a desk (1280 × 800) and on a
  * phone (390 × 844), over `graview preview` of a small team's tasks, mounted
- * as Cloud mounts it (whole page, address routing, `?graview-one-face=1`):
+ * as Cloud mounts it (whole page, address routing; the one face is the
+ * preview's own default, HQ feature:f-preview-draws-the-one-face):
  *
  *   drawsTheOneFace                 the one face is drawn, the embed's root is
  *                                   the pages', and the bar offers no switch
@@ -246,7 +247,7 @@ async function profile(browser, url, { name, options }, errors) {
   const checks = {};
   const at = (what) => `${what}On${name[0].toUpperCase()}${name.slice(1)}`;
   try {
-    await page.goto(`${url}/tasks?graview-one-face=1`, { waitUntil: "load" });
+    await page.goto(`${url}/tasks`, { waitUntil: "load" });
     await page.waitForFunction(() => window.__graviewReady === true, null, { timeout: 60_000 });
     // What Cloud hands the bar: its Share and a notification, so both stand on it.
     await page.evaluate(() => {
@@ -369,7 +370,7 @@ async function panelOption(browser, url, errors) {
     const page = await context.newPage();
     page.on("pageerror", (error) => errors.push(`panel option: ${error.message}`));
     try {
-      await page.goto(`${url}/tasks?graview-one-face=1${search}`, { waitUntil: "load" });
+      await page.goto(`${url}/tasks${search ? `?${search.slice(1)}` : ""}`, { waitUntil: "load" });
       await page.waitForFunction(() => window.__graviewReady === true, null, { timeout: 60_000 });
       await page.waitForSelector("[data-graview-one-place]", { timeout: 30_000 });
       await blur(page);
@@ -402,7 +403,7 @@ async function openWith(browser, url, { name, options }, search, errors) {
   const context = await browser.newContext({ ...options, colorScheme: "light", reducedMotion: "no-preference" });
   const page = await context.newPage();
   page.on("pageerror", (error) => errors.push(`${name} ${search}: ${error.message}`));
-  await page.goto(`${url}/tasks?graview-one-face=1${search}`, { waitUntil: "load" });
+  await page.goto(`${url}/tasks${search ? `?${search.slice(1)}` : ""}`, { waitUntil: "load" });
   await page.waitForFunction(() => window.__graviewReady === true, null, { timeout: 60_000 });
   await page.waitForSelector("[data-graview-one-place]", { timeout: 30_000 });
   await page.waitForSelector("[data-graview-one-face-bar] [data-graview-app-bar]", { timeout: 30_000 });
@@ -641,7 +642,7 @@ async function sceneRules(browser, url, scheme, app, errors) {
   const checks = {};
   const Scheme = `${scheme[0].toUpperCase()}${scheme.slice(1)}`;
   try {
-    await page.goto(`${url}/tasks?graview-one-face=1`, { waitUntil: "load" });
+    await page.goto(`${url}/tasks`, { waitUntil: "load" });
     await page.waitForFunction(() => window.__graviewReady === true, null, { timeout: 60_000 });
     await page.waitForSelector("[data-graview-one-place]", { timeout: 30_000 });
     await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; animation: none !important; }" });
@@ -980,7 +981,7 @@ async function asOneFile(browser, url, errors) {
 
     // Where the hosted page stands at 1280: Cloud's, under address routing.
     const hosted = await context.newPage();
-    await hosted.goto(`${url}/tasks?graview-one-face=1`, { waitUntil: "load" });
+    await hosted.goto(`${url}/tasks`, { waitUntil: "load" });
     await hosted.waitForFunction(() => window.__graviewReady === true, null, { timeout: 60_000 });
     await hosted.waitForSelector("[data-graview-page-title]", { timeout: 30_000 });
     await hosted.waitForTimeout(600);

@@ -1168,7 +1168,7 @@ chain.unreachable;  // what nothing here can make — often right, always worth 
 <h3>Then find out whether it worked</h3>
 <div class="code" data-scroller><pre><code class="language-sh">pnpm build:domain &amp;&amp; npx graview check ./dist/domain/app.js
 npx graview describe ./dist/domain/app.js</code></pre></div>
-<p>A document (<code>app.json</code>, a graview-document) needs no build: <code>npx graview describe --document app.json</code> reads the same chain out, and <code>npx graview preview app.json --seed seed.json</code> serves the scene and Pages over a snapshot (<code>{ "nodes": [{ "id", "kind", …fields }], "edges": [{ "kind", "from", "to" }] }</code>) so you can walk in as a person would.</p>
+<p>A document (<code>app.json</code>, a graview-document) needs no build: <code>npx graview describe --document app.json</code> reads the same chain out, and <code>npx graview preview app.json --seed seed.json</code> serves the one face (Page, Nearby and Map) over a snapshot (<code>{ "nodes": [{ "id", "kind", …fields }], "edges": [{ "kind", "from", "to" }] }</code>) so you can walk in as a person would.</p>
 <h3>Or from a template</h3>
 <p>A graview-template (Graview Cloud's shape) is the document, the questions asked to set it up, and what their answers do as ordinary acts:</p>
 <div class="code" data-scroller><pre><code class="language-json">"questions": [{ "id": "date", "ask": "What day?", "type": "date" },
