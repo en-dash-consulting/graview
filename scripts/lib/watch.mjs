@@ -225,6 +225,63 @@ export function authorsOf(store) {
 }
 
 /* ------------------------------------------------------------------ */
+/* What the watch judges a cover by. Plain functions, put into the     */
+/* page beside `watchInPage`, and imported by the test that holds them */
+/* (tests/the-watch-judges-a-cover-a-page-can-scroll-out-from.test.ts). */
+/* ------------------------------------------------------------------ */
+
+/*
+ * WHICH EDGE A PINNED BAR IS STUCK TO, given its computed style, its
+ * rectangle and the height it is pinned in. graview.dev's rail at 900 wide
+ * is sticky at the top, and at the foot of the long version, scrolled as far
+ * as it goes, "Chapter fourteen" stood under the rail's lower half. Judged
+ * by their middles the rail stood below the link, so the link was told to
+ * scroll up the page where there was no room, and was said to be covered
+ * for good — when scrolling back toward the top brings it out at once.
+ *
+ * Where only one of `top` and `bottom` is set, that is the edge. Where both
+ * read as lengths, the rectangle says: Chromium resolves a fixed box's every
+ * inset to the length it is drawn at, so the one face's bar, `top: 0` and
+ * nothing said of its foot, reads `bottom: 852px` at 900 tall — and was
+ * judged by middles, so "Sort and filter why this is here" under its lower
+ * edge at the end of a page was said covered or not by where a slow frame
+ * left the two (rooms, at 1440 wide). The nearer edge is the one it is
+ * stuck to; at neither, nothing is said and the middles decide.
+ */
+export function pinnedEdge(style, rect, height) {
+  const top = style.top !== "auto";
+  const bottom = style.bottom !== "auto";
+  if (top && !bottom) return "top";
+  if (bottom && !top) return "bottom";
+  if (!top || !bottom) return null;
+  const fromTop = rect.top;
+  const fromBottom = height - rect.bottom;
+  if (Math.abs(fromTop - fromBottom) <= 1) return null;
+  return fromTop < fromBottom ? "top" : "bottom";
+}
+
+/*
+ * A bar that stays put while what is under it scrolls — a sticky heading,
+ * the ask field at the foot — covers nothing a person can scroll out from
+ * under it, by any box it scrolls in; it does cover what is already as far
+ * as it can go. `edge` is the one the bar is stuck to (null where nothing
+ * says), `mine` the control's rectangle, `theirs` the bar's, and `rooms`
+ * how far each box the control scrolls in, that holds the bar still, can
+ * still go up and down.
+ *
+ * Which way it scrolls clear: away from the side the bar stands on. A bar
+ * at the foot stands below whatever it covers, even a row cut by the
+ * window's own foot whose middle is lower than the field's: judged by
+ * their middles, that row was told to scroll up, where there was no room,
+ * and a page that scrolls on was said to end under the field.
+ */
+export function scrollsOutFrom(edge, mine, theirs, rooms) {
+  const below = (edge ?? (theirs.top + theirs.bottom > mine.top + mine.bottom ? "bottom" : "top")) === "bottom";
+  const needed = below ? mine.bottom - theirs.top : theirs.bottom - mine.top;
+  return rooms.some((room) => (below ? room.down : room.up) >= needed - 1);
+}
+
+/* ------------------------------------------------------------------ */
 /* In the page. Serialized by addInitScript: no closure over Node.     */
 /* ------------------------------------------------------------------ */
 
@@ -447,22 +504,12 @@ function watchInPage() {
     }
     return false;
   };
-  /*
-   * WHICH EDGE A PINNED BAR IS STUCK TO, where its own `top` or `bottom`
-   * says so: graview.dev's rail at 900 wide is sticky at the top, and at the
-   * foot of the long version, scrolled as far as it goes, "Chapter
-   * fourteen" stood under the rail's lower half. Judged by their middles
-   * the rail stood below the link, so the link was told to scroll up the
-   * page where there was no room, and was said to be covered for good —
-   * when scrolling back toward the top brings it out at once.
-   */
+  /* Which edge the pinned bar that holds `cover` is stuck to (`pinnedEdge`, above), or null. */
   const stuckTo = (cover) => {
     for (let at = cover; at && at !== document.body; at = at.parentElement) {
       const style = getComputedStyle(at);
       if (style.position !== "sticky" && style.position !== "fixed") continue;
-      if (style.top !== "auto" && style.bottom === "auto") return "top";
-      if (style.bottom !== "auto" && style.top === "auto") return "bottom";
-      return null;
+      return pinnedEdge(style, at.getBoundingClientRect(), document.documentElement.clientHeight);
     }
     return null;
   };
@@ -473,25 +520,15 @@ function watchInPage() {
    * as it can go.
    */
   const scrollsClear = (el, cover) => {
-    const mine = el.getBoundingClientRect();
-    const theirs = cover.getBoundingClientRect();
-    /*
-     * Which way it scrolls clear: away from the side the bar stands on. A
-     * bar at the foot (the ask field) stands below whatever it covers, even
-     * a row cut by the window's own foot whose middle is lower than the
-     * field's: judged by their middles, that row was told to scroll up,
-     * where there was no room, and a page that scrolls on was said to end
-     * under the field.
-     */
-    const below = cover.closest("[data-graview-foot]") !== null || (stuckTo(cover) ?? (theirs.top + theirs.bottom > mine.top + mine.bottom ? "bottom" : "top")) === "bottom";
-    const needed = below ? mine.bottom - theirs.top : theirs.bottom - mine.top;
-    return scrollersOf(el).some((scroller) => {
-      const page = scroller === document.scrollingElement || scroller === document.documentElement;
-      const stays = page ? pinned(cover, document.body) : !scroller.contains(cover) || pinned(cover, scroller);
-      if (!stays) return false;
-      const room = below ? scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop : scroller.scrollTop;
-      return room >= needed - 1;
-    });
+    /* A bar at the foot (the ask field) stands below whatever it covers: see `scrollsOutFrom`. */
+    const edge = cover.closest("[data-graview-foot]") !== null ? "bottom" : stuckTo(cover);
+    const rooms = scrollersOf(el)
+      .filter((scroller) => {
+        const page = scroller === document.scrollingElement || scroller === document.documentElement;
+        return page ? pinned(cover, document.body) : !scroller.contains(cover) || pinned(cover, scroller);
+      })
+      .map((scroller) => ({ up: scroller.scrollTop, down: scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop }));
+    return scrollsOutFrom(edge, el.getBoundingClientRect(), cover.getBoundingClientRect(), rooms);
   };
   const coveredAt = (el) => {
     const box = el.getBoundingClientRect();
@@ -982,7 +1019,7 @@ export function watched(browser, engine) {
     attached.add(context);
     await context.exposeBinding("__graviewWatchReport", (_source, violation) => record(violation));
     // The page's watch, and what it reads a store with beside it.
-    await context.addInitScript({ content: `${spoken}\n${namesOf}\n${mintedIds}\n${unseenOf}\n${authorsOf}\n(${watchInPage})();` });
+    await context.addInitScript({ content: `${spoken}\n${namesOf}\n${mintedIds}\n${unseenOf}\n${authorsOf}\n${pinnedEdge}\n${scrollsOutFrom}\n(${watchInPage})();` });
     context.on("page", (page) => listen(page));
     for (const page of context.pages()) listen(page);
   };
