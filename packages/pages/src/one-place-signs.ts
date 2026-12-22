@@ -69,6 +69,12 @@ export interface SignsAsked {
   /** How far from its district a name may stand, edge to edge: past it, none (beside a page). */
   readonly nameReach?: number;
   /**
+   * Whether every view's board that stands is owed its place before a name
+   * placed again for a district that had none (a desk beside a page): on a
+   * small window, where no board is owed, a district's name comes first.
+   */
+  readonly viewsOwed?: boolean;
+  /**
    * WHAT ALREADY STANDS, KEPT WHERE IT STANDS (a pan let go of: Graview HQ
    * feature:f-one-face-pan-stops-still). A pan moves the camera, not the
    * city, so every board and name it carried stays where the last frame
@@ -159,7 +165,13 @@ const gapTo = (p: Point, b: Box): number => Math.hypot(Math.max(b.x - p.x, 0, p.
  */
 const POST_CROSSING = 1e-3;
 
-export function placeSigns(asked: SignsAsked): SignsPlaced {
+/**
+ * `early`: districts whose names stand before the views, each at the place
+ * of that rank among those allowed it (the least covered first); `wanted`:
+ * where the views stood when they stood first, which weighs against a place
+ * for an early name, so a view gives up its place last.
+ */
+function placeOnce(asked: SignsAsked, early: ReadonlyMap<string, number>, wanted: readonly Box[] = []): SignsPlaced {
   const { tiles, buildings, board } = asked;
   const reserved = asked.reserved ?? [];
   const words = asked.words ?? [];
@@ -247,14 +259,23 @@ export function placeSigns(asked: SignsAsked): SignsPlaced {
     nameBoxes = [...names.values()];
   }
 
-  const placeNames = () => {
+  const placeNames = (only?: ReadonlySet<string>) => {
     /*
      * THE NAMES, LAST (or, asked, before the lists): beside the district, else under its front corner,
      * and only where none of those is clear on the district's own ground —
      * never over its buildings and their names, which are what Nearby is
      * for: a name drawn as a card over its records hid them.
      */
-    const roofs = buildings.map((one) => ({ x: one.x - 4, y: one.y - 14, width: one.width + 8, height: one.height + 14 }));
+    /*
+     * A district's "+n" is words, not a building: it is kept clear as a name
+     * is (`words`), never given a building's roof over it. Taken as a
+     * building, its roof reached 14 pixels above it, and a name two pixels
+     * into that air stood "over records" and was not drawn (Deep Time at
+     * Nearby, 1440 wide: Species named nowhere, its name clear of the "+26"
+     * by twelve pixels).
+     */
+    const isWords = (one: Box) => words.some((other) => other.x === one.x && other.y === one.y && other.width === one.width && other.height === one.height);
+    const roofs = buildings.filter((one) => !isWords(one)).map((one) => ({ x: one.x - 4, y: one.y - 14, width: one.width + 8, height: one.height + 14 }));
     // And never on a board, nor across the post it stands on: the views stood first, where they belong; a name has more places to go.
     const signRooms = [...feet].flatMap(([key, foot]) => {
       const face = card(foot, scales.get(key) ?? 1);
@@ -263,7 +284,7 @@ export function placeSigns(asked: SignsAsked): SignsPlaced {
     const byFront = [...kinds].sort((a, b) => tiles.get(b)!.y + tiles.get(b)!.height - (tiles.get(a)!.y + tiles.get(a)!.height));
     for (const kind of byFront) {
       const size = asked.names.get(kind);
-      if (!size || names.has(kind)) continue;
+      if (!size || names.has(kind) || (only && !only.has(kind))) continue;
       const tile = tiles.get(kind)!;
       // A district the camera does not show says nothing: its name past the edge is a name cut off.
       if (bounds && overlap(tile, bounds) < tile.width * tile.height * 0.15) continue;
@@ -311,77 +332,122 @@ export function placeSigns(asked: SignsAsked): SignsPlaced {
         outside(box) * 2 +
         roofs.reduce((sum, roof) => sum + overlap(box, roof), 0) +
         signRooms.reduce((sum, room) => sum + overlap(grow(box, 2), room) * 8, 0) +
+        (only ? wanted.reduce((sum, room) => sum + overlap(grow(box, 2), room) * 8, 0) : 0) +
         kinds.reduce((sum, other) => sum + (other !== kind && diamondReach(box, tiles.get(other)!) < 1 ? (1 - diamondReach(box, tiles.get(other)!)) * size.width * size.height : 0), 0);
-      let best = tries[0]!;
-      let least = Infinity;
-      for (const box of tries) {
-        if (!nearEnough(box)) continue;
-        const c = cost(box);
-        if (c < least - 0.5) {
-          least = c;
-          best = box;
-        }
-        if (c <= 0.5) break;
-      }
-      /*
-       * Where every place by the district is taken (a small window's City,
-       * the lattice dense), the nearest clear place round it: a little further
-       * from its district, never over another name.
-       */
-      if (least > 0.5) {
-        search: for (let ring = 1; ring <= 10; ring++) {
-          for (let row = -ring; row <= ring; row++) {
-            for (let col = -ring; col <= ring; col++) {
-              if (Math.max(Math.abs(row), Math.abs(col)) !== ring) continue;
-              const box = { x: cx - size.width / 2 + (col * (size.width + 6)) / 2, y: tile.y + tile.height / 2 - size.height / 2 + row * (size.height + 4), ...size };
-              if (!nearEnough(box)) continue;
-              const c = cost(box);
-              if (c < least - 0.5) {
-                least = c;
-                best = box;
-              }
-              if (c <= 0.5) break search;
-            }
-          }
-        }
-      }
-      // Never past the edge of what is shown: kept inside it, as near its district as it can stand.
-      if (bounds && outside(best) > 0.5) {
-        best = { ...best, x: Math.max(bounds.x, Math.min(bounds.x + bounds.width - best.width, best.x)), y: Math.max(bounds.y, Math.min(bounds.y + bounds.height - best.height, best.y)) };
-        if (best.x > tile.x + tile.width || best.x + best.width < tile.x) continue;
-      }
-      if (!nearEnough(best)) continue;
-      /*
-       * NEVER ON ANOTHER NAME, NOR A BOARD. A name and its problems are
-       * controls: one standing on another took the other's presses. Where
-       * every place by its district is taken (a small window beside a page),
-       * the nearest place clear of them both, inside what is shown, on a
-       * district's ground if it must be; with none, the district says no name
-       * here rather than one over another.
-       */
       const onAnother = (box: Box) => [...names.values(), ...words].some((other) => overlap(grow(box, 2), other) > 0.5) || signRooms.some((room) => overlap(grow(box, 2), room) > 0.5);
-      if (onAnother(best)) {
-        let clear: Box | null = null;
-        let leastClear = Infinity;
-        for (let ring = 1; ring <= 10 && !clear; ring++) {
-          for (let row = -ring; row <= ring; row++) {
-            for (let col = -ring; col <= ring; col++) {
-              if (Math.max(Math.abs(row), Math.abs(col)) !== ring) continue;
-              const box = { x: best.x + (col * (size.width + 6)) / 3, y: best.y + row * (size.height + 4), ...size };
-              if ((bounds && outside(box) > 0.5) || onAnother(box) || !nearEnough(box)) continue;
-              const c = cost(box);
-              if (c < leastClear) {
-                leastClear = c;
-                clear = box;
+      const overRecords = (box: Box) => roofs.some((roof) => overlap(box, roof) > 0.5);
+      /** The place the search finds: the least covered by the district, kept inside what is shown and off every other name and board; null where it would stand where no name may. */
+      const found = (): Box | null => {
+        let best = tries[0]!;
+        let least = Infinity;
+        for (const box of tries) {
+          if (!nearEnough(box)) continue;
+          const c = cost(box);
+          if (c < least - 0.5) {
+            least = c;
+            best = box;
+          }
+          if (c <= 0.5) break;
+        }
+        /*
+         * Where every place by the district is taken (a small window's City,
+         * the lattice dense), the nearest clear place round it: a little further
+         * from its district, never over another name.
+         */
+        if (least > 0.5) {
+          search: for (let ring = 1; ring <= 10; ring++) {
+            for (let row = -ring; row <= ring; row++) {
+              for (let col = -ring; col <= ring; col++) {
+                if (Math.max(Math.abs(row), Math.abs(col)) !== ring) continue;
+                const box = { x: cx - size.width / 2 + (col * (size.width + 6)) / 2, y: tile.y + tile.height / 2 - size.height / 2 + row * (size.height + 4), ...size };
+                if (!nearEnough(box)) continue;
+                const c = cost(box);
+                if (c < least - 0.5) {
+                  least = c;
+                  best = box;
+                }
+                if (c <= 0.5) break search;
               }
             }
           }
         }
-        if (!clear) continue;
-        best = clear;
-      }
-      // Kept beside its district, a name never stands over records instead: with nothing clear that near, none.
-      if (asked.nameReach !== undefined && roofs.some((roof) => overlap(best, roof) > 0.5)) continue;
+        // Never past the edge of what is shown: kept inside it, as near its district as it can stand.
+        if (bounds && outside(best) > 0.5) {
+          best = { ...best, x: Math.max(bounds.x, Math.min(bounds.x + bounds.width - best.width, best.x)), y: Math.max(bounds.y, Math.min(bounds.y + bounds.height - best.height, best.y)) };
+          if (best.x > tile.x + tile.width || best.x + best.width < tile.x) return null;
+        }
+        if (!nearEnough(best)) return null;
+        /*
+         * NEVER ON ANOTHER NAME, NOR A BOARD. A name and its problems are
+         * controls: one standing on another took the other's presses. Where
+         * every place by its district is taken (a small window beside a page),
+         * the nearest place clear of them both, inside what is shown, on a
+         * district's ground if it must be; with none, the district says no name
+         * here rather than one over another.
+         */
+        if (onAnother(best)) {
+          let clear: Box | null = null;
+          let leastClear = Infinity;
+          for (let ring = 1; ring <= 10 && !clear; ring++) {
+            for (let row = -ring; row <= ring; row++) {
+              for (let col = -ring; col <= ring; col++) {
+                if (Math.max(Math.abs(row), Math.abs(col)) !== ring) continue;
+                const box = { x: best.x + (col * (size.width + 6)) / 3, y: best.y + row * (size.height + 4), ...size };
+                if ((bounds && outside(box) > 0.5) || onAnother(box) || !nearEnough(box)) continue;
+                const c = cost(box);
+                if (c < leastClear) {
+                  leastClear = c;
+                  clear = box;
+                }
+              }
+            }
+          }
+          if (!clear) return null;
+          best = clear;
+        }
+        // Kept beside its district, a name never stands over records instead: with nothing clear that near, none.
+        if (asked.nameReach !== undefined && overRecords(best)) return null;
+        return best;
+      };
+      /*
+       * A NAME PLACED BEFORE THE VIEWS (`placeSigns`, a district the first
+       * placing left without one): every place round its district, judged by
+       * the rules the search above judges the one place it finds by — inside
+       * what is shown, beside its own district, on no other name or board,
+       * over no records — the least covered first, and of those the one of
+       * the rank asked.
+       */
+      // The cheap tests first: inside what is shown, and within reach of the district's box before its ground.
+      const reachBox = asked.nameReach === undefined ? null : grow(tile, asked.nameReach);
+      const allowed = (box: Box) => !(bounds && outside(box) > 0.5) && (!reachBox || overlap(box, reachBox) > 0) && nearEnough(box) && !onAnother(box) && !overRecords(box);
+      /** Every allowed place, the least covered first, each clear of those before it by half its size at least. */
+      const ranked = (): Box[] => {
+        const found: { box: Box; cost: number }[] = [];
+        const consider = (box: Box) => {
+          if (allowed(box)) found.push({ box, cost: cost(box) });
+        };
+        for (const box of tries) consider(box);
+        // A quarter of a name's height and a sixth of its width apart, as far as a name may stand from its district.
+        const stepX = (size.width + 6) / 6;
+        const stepY = (size.height + 4) / 4;
+        const rings = Math.ceil(((asked.nameReach ?? 0) + Math.max(tile.width, tile.height) / 2 + size.width) / Math.min(stepX, stepY));
+        for (let ring = 1; ring <= rings; ring++) {
+          for (let row = -ring; row <= ring; row++) {
+            for (let col = -ring; col <= ring; col++) {
+              if (Math.max(Math.abs(row), Math.abs(col)) !== ring) continue;
+              consider({ x: cx - size.width / 2 + col * stepX, y: tile.y + tile.height / 2 - size.height / 2 + row * stepY, ...size });
+            }
+          }
+        }
+        found.sort((a, b) => a.cost - b.cost);
+        const apart: Box[] = [];
+        for (const { box } of found) if (apart.every((other) => overlap(box, other) < (box.width * box.height) / 2)) apart.push(box);
+        return apart;
+      };
+      /* Placed before the views (`placeSigns`): the place of that rank among the allowed ones. */
+      const rank = early.get(kind);
+      const best = only ? (rank === undefined ? null : (ranked()[rank] ?? null)) : found();
+      if (!best) continue;
       names.set(kind, best);
     }
     nameBoxes = [...names.values()];
@@ -497,6 +563,8 @@ export function placeSigns(asked: SignsAsked): SignsPlaced {
    */
   const firsts = asked.signs.filter((one) => one.first && !one.building && one.kind !== null && tiles.has(one.kind));
   const roomOver = (kind: string) => tiles.get(kind)!.y - (bounds?.y ?? 0);
+  /* A name the views left no room for, asked to stand before them (`placeSigns`): the views then stand round it. */
+  if (early.size > 0) placeNames(new Set(early.keys()));
   for (const sign of [...firsts].sort((a, b) => roomOver(a.kind!) - roomOver(b.kind!))) standOn(sign.key, sign.kind!);
   /*
    * THE NAMES BEFORE THE LISTS (beside a page, where the city's side is
@@ -520,4 +588,63 @@ export function placeSigns(asked: SignsAsked): SignsPlaced {
   const boxes: Box[] = [...allTiles, ...names.values(), ...[...feet].map(([key, foot]) => taken(card(foot, scales.get(key) ?? 1), posts.get(key) ?? post))];
   const whole = boxes.length === 0 ? null : boxes.reduce((a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.max(a.x + a.width, b.x + b.width) - Math.min(a.x, b.x), height: Math.max(a.y + a.height, b.y + b.height) - Math.min(a.y, b.y) }));
   return { feet, posts, scales, names, whole };
+}
+
+const NONE: ReadonlyMap<string, number> = new Map();
+
+/** The first placing alone: the views, then each name beside its district or nowhere, then the lists. `placeSigns` places a name it left out again. */
+export function placeSignsOnce(asked: SignsAsked): SignsPlaced {
+  return placeOnce(asked, NONE);
+}
+/** How many of the places allowed a name are tried before the views, the least covered first, before its district says no name. */
+const EARLY_TRIES = 4;
+
+/**
+ * EVERY DISTRICT IN SIGHT BESIDE A PAGE SAYS ITS NAME (Graview HQ
+ * feature:f-nearby-names-every-district-in-view). Beside a page the views
+ * stand first and each name after them, beside its own district or nowhere.
+ * Where a view's board took the one clear place by a district (Deep Time at
+ * Nearby, 1100 wide: Species, the room beside it taken by the Extinctions
+ * board over the event district's back and the Dig map over the site's),
+ * that district said no name though all of it was in sight. A board has a
+ * post and can stand higher or to one side; a name has only the few places
+ * beside its district. So a district left without a name is placed again
+ * with its name standing first, in each of the places allowed it in turn,
+ * and the views standing round it: the first that keeps every view's board
+ * where one is owed (`viewsOwed`) and every name already said is kept.
+ */
+export function placeSigns(asked: SignsAsked): SignsPlaced {
+  const placed = placeSignsOnce(asked);
+  if (!asked.namesFirst) return placed;
+  const bounds = asked.bounds;
+  const seen = (tile: Box) => !bounds || overlap(tile, bounds) >= tile.width * tile.height * 0.15;
+  const unnamed = [...asked.tiles].filter(([kind, tile]) => asked.names.has(kind) && !placed.names.has(kind) && seen(tile)).map(([kind]) => kind);
+  if (unnamed.length === 0) return placed;
+  const views = asked.signs.filter((sign) => sign.first && placed.feet.has(sign.key)).map((sign) => sign.key);
+  // Where each view stood, its card and its post: weighed against a place for a name placed first, so a view gives up its place last.
+  const { width, height, post } = asked.board;
+  const wanted = views.flatMap((key) => {
+    const foot = placed.feet.get(key)!;
+    const scale = placed.scales.get(key) ?? 1;
+    return [
+      { x: foot.x - (width * scale) / 2, y: foot.y - height * scale, width: width * scale, height: height * scale },
+      { x: foot.x - 3, y: foot.y, width: 6, height: placed.posts.get(key) ?? post },
+    ];
+  });
+  let best = placed;
+  const early = new Map<string, number>();
+  for (const kind of unnamed) {
+    for (let rank = 0; rank < EARLY_TRIES; rank++) {
+      const again = placeOnce(asked, new Map([...early, [kind, rank]]), wanted);
+      // No place of this rank: none of a later one either.
+      if (!again.names.has(kind)) break;
+      const keeps = (asked.viewsOwed === false || views.every((key) => again.feet.has(key))) && [...best.names.keys()].every((one) => again.names.has(one));
+      if (keeps) {
+        early.set(kind, rank);
+        best = again;
+        break;
+      }
+    }
+  }
+  return best;
 }
