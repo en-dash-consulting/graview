@@ -57,6 +57,14 @@ function doorFor<S extends AnySchema>(lens: DrawnLens): ViewComponent<S> {
   // A place drawn from blocks is a page's own column of words and cards: it flows with the page, never a box that scrolls inside itself.
   if (lens.lens === "blocks") (Door as { flows?: boolean }).flows = true;
   /*
+   * A COVERAGE ON ITS OWN PAGE IS A TABLE, AND A TABLE SCROLLS WITH THE PAGE
+   * (feature:f-designed-apps-next-pass): it stood in a bordered box most of
+   * the window tall that scrolled on its own, its last rows cut at the box's
+   * foot. It reads to its end down the page, and stacks where its columns
+   * would not fit.
+   */
+  if (lens.lens === "coverage") (Door as { scrollsWithPage?: boolean }).scrollsWithPage = true;
+  /*
    * A place drawn from blocks that opens with a headline hands it to its page (`lede`): the page says it
    * as the line under its title, in place of its count, and the lens leaves it out (`PlacePageHead`).
    */

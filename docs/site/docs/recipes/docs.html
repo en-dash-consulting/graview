@@ -1333,14 +1333,14 @@ cd larkspur &amp;&amp; git init -q &amp;&amp; git add -A &amp;&amp; git commit -
     "doc": {
       "row": [
         { "title": "{title}" },
-        { "text": "{path}", "lines": 1 },
+        { "text": "{path}", "lines": 1, "mono": true },
         { "when": "present(lastReviewed)", "show": [{ "field": "lastReviewed", "as": "relative", "label": "Reviewed" }] }
       ]
     },
     "decision": {
       "row": [
         { "title": "ADR {number} · {title}" },
-        { "text": "{decided | date}", "lines": 1 }
+        { "field": "decided" }
       ]
     }
   }

@@ -1,0 +1,131 @@
+import { compileDocument } from "@graview/core/check";
+import { Store, type AnySchema, type GraviewApp, type Principal } from "@graview/core";
+import { EMPTY_VIEW } from "@graview/layout";
+import { compileBlocks, declaredViews, SpecPlace } from "@graview/primitives";
+import { GraviewProvider, type ViewComponent } from "@graview/react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { rowColumnsOf } from "../../src/spec-views.js";
+
+/**
+ * A LIST'S ROWS SHARE THEIR COLUMNS (feature:f-designed-apps-next-pass).
+ *
+ * On a home written as blocks a row was a flex line, so its second fact
+ * started wherever that row's share put it — "README.md" at one x and
+ * "docs/guides/…md" at another, a date floating mid-page. Each top-level
+ * block of a row is now a cell, every row of the list one kind's, and the
+ * list says the grid the cells share (`--graview-row-columns`): the name
+ * takes the room left, a figure stands at its column's end, a condition
+ * that does not hold leaves its cell empty so what follows keeps its x.
+ *
+ * And two things a row needed and could not say: a fact set in the brand's
+ * mono face (`"mono": true` on a text or a field), and a field said without
+ * its name — on a row the column says what it is, so "Date  Mar 3, 2025"
+ * is "Mar 3, 2025", unless the block writes its own `label`.
+ */
+const document = {
+  format: "graview-document",
+  formatVersion: 1,
+  name: "Docs",
+  kinds: {
+    doc: {
+      noun: "doc",
+      plural: "docs",
+      fields: { title: { type: "string", required: true }, path: { type: "string" }, reviewed: { type: "date" }, decided: { type: "date" } },
+    },
+  },
+  views: {
+    home: [{ headline: "Docs" }, { list: "all('doc')", as: "row", sort: "title" }],
+    doc: {
+      row: [
+        { title: "{title}" },
+        { text: "{path}", lines: 1, mono: true },
+        { when: "present(reviewed)", show: [{ field: "reviewed", label: "Reviewed" }] },
+        { field: "decided" },
+      ],
+    },
+  },
+};
+const anyone: Principal = { kind: "human", id: "u:anyone", roles: [] };
+
+const drawn = () => {
+  const compiled = compileDocument(document, { today: () => "2026-12-22" });
+  if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings.filter((f) => f.severity === "error")));
+  const app = compiled.app as GraviewApp<AnySchema>;
+  const store = new Store<AnySchema>({
+    schema: app.schema,
+    snapshot: {
+      nodes: [
+        { id: "doc:readme", kind: "doc", title: "Larkspur", path: "README.md", decided: "2025-03-03" },
+        { id: "doc:arch", kind: "doc", title: "Architecture", path: "docs/architecture.md", reviewed: "2025-05-15", decided: "2024-01-17" },
+      ],
+      edges: [],
+    } as never,
+  });
+  const views = declaredViews(app);
+  return renderToStaticMarkup(
+    <GraviewProvider store={store} views={views as never} initialView={EMPTY_VIEW} principal={anyone}>
+      <SpecPlace blocks={compileBlocks(document.views.home)} slot="home" />
+    </GraviewProvider>,
+  );
+};
+
+describe("a list's rows", () => {
+  it("say the columns they share: the name the room left, the rest as wide as they need, a trailing figure on the edge", () => {
+    const html = drawn();
+    expect(html).toMatch(/class="graview-spec-listing" data-graview-columns="" style="--graview-row-columns:minmax\(0,1.5fr\) fit-content\(40%\) fit-content\(30%\) fit-content\(30%\)"/);
+    expect(html).toContain('class="graview-spec-listing-room"');
+  });
+
+  it("draw each block in a cell of its own, an unmet condition as an empty cell, so every row has as many", () => {
+    const html = drawn();
+    const rows = [...html.matchAll(/<div class="graview-spec graview-spec-row"[^>]*>(.*?)<\/div><\/div>/g)].map((m) => [...m[1]!.matchAll(/<span class="graview-spec-cell" data-graview-cell="(\w+)"( data-graview-cell-end="")?>(.*?)<\/span>(?=<span class="graview-spec-cell"|$)/g)]);
+    expect(rows).toHaveLength(2);
+    for (const cells of rows) expect(cells.map((cell) => cell[1])).toEqual(["name", "mono", "figure", "figure"]);
+    // Larkspur has no review: its third cell is there, and empty.
+    const larkspur = rows.find((cells) => cells[0]![3]!.includes("Larkspur"))!;
+    expect(larkspur[2]![3]).toBe("");
+    expect(larkspur[3]![2]).toBe(' data-graview-cell-end=""');
+  });
+
+  it("set a text said mono in the mono face", () => {
+    expect(drawn()).toMatch(/<p class="graview-spec-text" data-graview-mono=""[^>]*>docs\/architecture\.md<\/p>/);
+  });
+
+  it("say a field without its name, and with the label its block wrote", () => {
+    const html = drawn();
+    expect(html).toMatch(/data-graview-field="decided"><span class="graview-spec-value">Mar 3, 2025<\/span>/);
+    expect(html).not.toContain(">Decided<");
+    expect(html).toMatch(/data-graview-field="reviewed"><span class="graview-spec-label">Reviewed<\/span>/);
+  });
+
+  it("keep a field's name on a card, where it is read alone", () => {
+    const compiled = compileDocument({ ...document, views: { doc: { card: [{ title: "{title}" }, { field: "decided" }] } } }, { today: () => "2026-12-22" });
+    if (!compiled.ok) throw new Error("did not compile");
+    const app = compiled.app as GraviewApp<AnySchema>;
+    const store = new Store<AnySchema>({ schema: app.schema, snapshot: { nodes: [{ id: "doc:a", kind: "doc", title: "A", decided: "2025-03-03" }], edges: [] } as never });
+    const views = declaredViews(app);
+    const Card = views.lookup("doc" as never, { cardinality: "one", fidelity: "summary" }) as ViewComponent<AnySchema>;
+    const html = renderToStaticMarkup(
+      <GraviewProvider store={store} views={views} initialView={EMPTY_VIEW} principal={anyone}>
+        <Card node={store.graph.getNode("doc:a") as never} cardinality="one" fidelity="summary" mode="scene" selected={false} />
+      </GraviewProvider>,
+    );
+    expect(html).toMatch(/<span class="graview-spec-label">Decided<\/span>/);
+  });
+});
+
+describe("the columns of a row", () => {
+  it("are none for a row taller than a line", () => {
+    expect(rowColumnsOf(compileBlocks([{ title: "{name}" }, { list: "all('doc')" }]), false)).toBeNull();
+  });
+
+  it("lead with the name where no block names the record, and give the room left to words where nothing names it", () => {
+    expect(rowColumnsOf(compileBlocks([{ text: "{path}", mono: true }, { field: "decided" }]), true)?.map((column) => column.sort)).toEqual(["name", "mono", "figure"]);
+    expect(rowColumnsOf(compileBlocks([{ badge: "{status}" }, { text: "{summary}" }]), false)?.map((column) => column.sort)).toEqual(["mark", "name"]);
+  });
+
+  it("let trailing words share the room with the name", () => {
+    expect(rowColumnsOf(compileBlocks([{ title: "{path}" }, { text: "{summary}" }]), false)).toEqual([{ sort: "name" }, { sort: "words", fill: true }]);
+  });
+});

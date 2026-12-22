@@ -222,14 +222,14 @@ The files: [`app.json`](https://graview.dev/recipes/docs/app.json) and [`seed.js
     "doc": {
       "row": [
         { "title": "{title}" },
-        { "text": "{path}", "lines": 1 },
+        { "text": "{path}", "lines": 1, "mono": true },
         { "when": "present(lastReviewed)", "show": [{ "field": "lastReviewed", "as": "relative", "label": "Reviewed" }] }
       ]
     },
     "decision": {
       "row": [
         { "title": "ADR {number} · {title}" },
-        { "text": "{decided | date}", "lines": 1 }
+        { "field": "decided" }
       ]
     }
   }

@@ -571,7 +571,8 @@ The files: [`app.json`](https://graview.dev/recipes/dependencies/app.json) and [
         },
         {
           "text": "{pinned} → {latest}",
-          "lines": 1
+          "lines": 1,
+          "mono": true
         },
         {
           "when": "present(assignedTo)",

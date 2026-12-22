@@ -279,8 +279,13 @@ differently.
   warns of a second headline (`design-home-unfocused`).
 - **`views.<kind>.row`: the record at a glance**, for each kind the home
   lists (`"views": { "module": { "row": [ … ] } }`). Begin with a `title` that names the record the way people
-  say it (`"{number} · {title}"`). Then one or two facts as `text`, such as
-  `"{pinned} → {latest}"` or `"{date | date}"`, with `"lines": 1`. A
+  say it (`"{number} · {title}"`). Then one or two facts. Each block is a
+  column the whole list shares, so the facts line up down the page. A date
+  or a number is a `field` (`{ "field": "date" }`): a row says its value
+  without the field's name, and stands it on the right edge. Words are
+  `text` with `"lines": 1`. Add `"mono": true` to a path, a version or code
+  (`{ "text": "{pinned} → {latest}", "lines": 1, "mono": true }`), and it is
+  set in the `mono` face. A
   `badge` is for a state a person acts on, at most one to a row, and
   never for a fact. Leave out `divider`: space and titles separate things.
 - **A lens where a list can't say it** (`graview-shipped-lens`), in
@@ -306,6 +311,8 @@ photograph again.
   that answers it.
 - Under the bar, nothing you declared draws a box: no border around a
   record or a fact, only the hairlines between rows.
+- At 1280, each fact starts at the same x down a list, and dates and
+  numbers end on the right edge.
 - Only the accent, the ink and a badge's tone carry color. A row has at
   most one badge.
 - No text is cut mid-word, unless `lines` cuts it at the end of a line.

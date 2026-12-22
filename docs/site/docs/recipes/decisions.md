@@ -175,8 +175,8 @@ The files: [`app.json`](https://graview.dev/recipes/decisions/app.json) and [`se
     "decision": {
       "row": [
         { "title": "{number} · {title}" },
-        { "when": "present(supersededBy)", "show": [{ "text": "{date | date}, replaced by {supersededBy.number}", "lines": 2 }] },
-        { "when": "!present(supersededBy)", "show": [{ "text": "{date | date}", "lines": 1 }] }
+        { "when": "present(supersededBy)", "show": [{ "text": "replaced by {supersededBy.number}", "lines": 1 }] },
+        { "field": "date" }
       ]
     },
     "module": {

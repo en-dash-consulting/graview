@@ -34,7 +34,11 @@ fields, edges, label, roles — is `graview-node-kind`.
    and `page` above the default record. Tones are `good`, `warn`, `bad`,
    `neutral` and `accent`, the theme's own. A card shows three lines of a
    `text` block and a row one; `{ text: "{awards}", lines: 6 }` shows six,
-   `lines: 0` the text whole (`view-lines` refuses past 12). Nothing in a spec runs: no CSS,
+   `lines: 0` the text whole (`view-lines` refuses past 12). `mono: true`
+   sets a text or a field in the brand's mono face (a path, a version).
+   In a list, a row's top-level blocks are columns every row shares, a
+   figure on the right; a row says a field without its name unless the
+   block writes `label`. Nothing in a spec runs: no CSS,
    no markup, and the only link drawn is an http(s) `url` field's own value,
    or a listed record. The scaffold's `views()` draws them
    (`registerViewSpecs`); so does the embed, by itself.

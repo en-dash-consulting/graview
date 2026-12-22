@@ -121,6 +121,47 @@ ${/* A FIGURE SAID LARGE ("emphasis": "large"): a stat tile's number at the
 .graview-spec-number[data-emphasis="large"] .graview-spec-number-value{font-size:clamp(2.25rem,6vw,3.25rem);line-height:1}
 .graview-spec-card .graview-spec-number[data-emphasis="large"] .graview-spec-number-value,.graview-spec-row .graview-spec-number[data-emphasis="large"] .graview-spec-number-value{font-size:1.75rem}
 .graview-spec-listing { display: grid; gap: var(--graview-space-5,24px); min-width: 0; position: relative; z-index: ${LOCAL_LAYERS.raised}; }
+${/* ROWS SHARE THEIR LIST'S COLUMNS (feature:f-designed-apps-next-pass).
+   Each of a row's blocks is a cell, and on a list wider than 36rem the
+   cells stand on one grid the whole list shares, under every group's
+   heading — the list page's subgrid, for a home written as blocks — so a
+   fact starts at one x down the list, and a last date or number stands on
+   the right edge in figures of one width. The facts are the quiet ink
+   after the name. Narrower, a row is its name, then its facts on the line
+   under it, the last figure still on the right; an empty cell says
+   nothing. The room is what the width is read from, raised as the listing
+   is, since what it holds is above a card's own link. Only the row's own
+   cells stand on a baseline: one asked of every grid between the list and
+   the row put the row's words 33 million pixels up in Chromium. The room
+   between columns is a filled cell's own, never a gap, so a column no row
+   fills (nobody assigned, no badge) takes no room at all. A mono fact is
+   a literal value, said in the ink; words and figures after the name are
+   the quiet ink. */ ""}
+.graview-spec-listing-room{container-type:inline-size;min-width:0;position:relative;z-index:${LOCAL_LAYERS.raised}}
+.graview-spec-row[data-graview-subgrid]{flex-wrap:wrap;align-items:baseline;column-gap:var(--graview-space-4,16px)}
+.graview-spec-cell{flex:1 1 8rem;min-width:0}
+.graview-spec-cell:is([data-graview-cell="figure"],[data-graview-cell="mark"]){flex:0 0 auto}
+.graview-spec-cell:empty{display:none}
+.graview-spec-cell[data-graview-cell="name"]{flex:1 1 65%}
+.graview-spec-cell[data-graview-cell-end]:last-child{margin-inline-start:auto;text-align:end}
+.graview-spec-cell>.graview-spec-title{font-weight:500}
+.graview-spec-cell:not([data-graview-cell="name"]){font-variant-numeric:tabular-nums}
+.graview-spec-cell:is([data-graview-cell="words"],[data-graview-cell="figure"]) :is(.graview-spec-text:not([data-graview-tone]),.graview-spec-value){color:var(--graview-ink-muted)}
+.graview-spec-cell .graview-spec-field{flex-wrap:nowrap}
+@container (min-width:36rem){
+.graview-spec-listing[data-graview-columns]{grid-template-columns:var(--graview-row-columns);column-gap:0}
+.graview-spec-listing[data-graview-columns]>*,.graview-spec-listing[data-graview-columns] .graview-spec-list-heading{grid-column:1/-1}
+.graview-spec-listing[data-graview-columns] [data-graview-subgrid]{grid-column:1/-1;display:grid;grid-template-columns:subgrid;column-gap:0;align-items:start}
+.graview-spec-listing[data-graview-columns] .graview-spec-row[data-graview-subgrid]>*+*:not(:empty){padding-inline-start:var(--graview-space-5,24px)}
+.graview-spec-listing[data-graview-columns] .graview-spec-row[data-graview-subgrid]{align-items:baseline;align-content:center}
+.graview-spec-listing[data-graview-columns] .graview-spec-cell:empty{display:block}
+.graview-spec-listing[data-graview-columns] .graview-spec-cell[data-graview-cell-end]{justify-self:end;margin:0;text-align:end}
+}
+${/* A PATH, A VERSION, CODE: a text or a field said \`mono\` is set in the
+   brand's mono face (\`brand.typography.mono\`), a step smaller, since a
+   mono face stands taller than the text face at one size, every figure
+   one width and no ligature joining what is written apart. */ ""}
+.graview-spec-text[data-graview-mono],.graview-spec-field[data-graview-mono]>.graview-spec-value{font-family:var(--graview-font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);font-size:.92em;letter-spacing:0;font-variant-ligatures:none;font-variant-numeric:tabular-nums}
 .graview-spec-list-group{display:grid;gap:var(--graview-space-2,8px);min-width:0}
 ${/* A GROUP'S HEADING IS A LABEL AND ITS COUNT, as a kind's list says one:
    the text face, small and semibold, the count muted beside it, room
