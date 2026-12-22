@@ -18,6 +18,7 @@ import { seesEveryRecord, toldTouches } from "../seen.js";
 import { own } from "../own.js";
 import { anyBound, SOMEONE } from "../touches-said.js";
 import { Store, type StoreOptions } from "../store.js";
+import { uniqueKeyOf, type UniqueAsk } from "../unique.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, stringPrefixRange, type Bytes, type Key, type KeyRange } from "./key.js";
 import { decodeRecord, hexOf, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming } from "./kept.js";
 import { indexedFields, indexedPart, leadingTest, onlyWhere } from "./field-index.js";
@@ -231,8 +232,8 @@ function shapeOf(schema: AnySchema, policy: { readonly sees?: readonly Sight[] }
     said.push([kind, definitionOf(kind)?.people === true, fields.filter((field) => required(kind, field)).map((field) => [field, [...(choices(kind, field) ?? [])].sort()])]);
     for (const field of fields) if (required(kind, field)) for (const choice of choices(kind, field) ?? []) byChoice.set(choice, (byChoice.get(choice) ?? new Set()).add(kind));
   }
-  // The fields F keeps: what a port keeps turns on them, so they are said with the rest, where there are any.
-  const indexed = indexedFields(policy);
+  // The fields F keeps (a `where` sight's, a `unique` field's): what a port keeps turns on them, so they are said with the rest, where there are any.
+  const indexed = indexedFields(policy, schema as never);
   if (indexed.size > 0) said.push(["F", [...indexed]]);
   return {
     said: JSON.stringify(said),
@@ -1381,6 +1382,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       const ids = base ? () => (at < drawn.length ? drawn[at++]! : (drawn.push(base()), drawn[at++]!)) : undefined;
       const set = this.actWorkingSet(pending, asked, extra);
       const store = this.storeOver(set, head, ids, this.bindings(pending));
+      // Who else holds a `unique` value: F, past the records the working set holds, as the group has written it so far (`unique.ts`).
+      store.uniqueBeyond = (ask) => heldBeyond(pending, ask, set.ids);
       // The working set judged once whole, as any store opens: not the act's own reads.
       store.violations();
       const graph = store.graph as unknown as { personBoundTo(seat: string): string | undefined; hasPersonSeats(): boolean; readsOf<T>(judge: () => T): { result: T; reads: { ids: ReadonlySet<string>; kinds: ReadonlySet<string>; whole: boolean } } };
@@ -1650,6 +1653,26 @@ interface Stream {
   ended(): boolean;
   /** Reads on until it holds a candidate or ends; false where the budget stopped it first. */
   fill(mayRead: () => number, read: () => void): boolean;
+}
+
+/**
+ * WHETHER A RECORD PAST AN ACT'S WORKING SET HOLDS A `unique` VALUE: one
+ * read of F, of the texts that fold as it does (two texts `nameKey` calls
+ * equal fold alike), of the text as written, or of the number, each
+ * compared as the memory store compares it (`uniqueKeyOf`). F keeps live
+ * records only, as the memory store's check reads them.
+ */
+function heldBeyond(pending: Pending, ask: UniqueAsk, held: ReadonlySet<string>): boolean {
+  const range = typeof ask.value === "number" ? layout.F.ofValue(ask.kind, ask.field, ask.value) : ask.asWritten ? layout.F.ofValue(ask.kind, ask.field, { folded: ask.value }) : layout.F.alike(ask.kind, ask.field, ask.value);
+  for (const [key] of pending.scan(range)) {
+    const tuple = decodeKey(key);
+    const id = tuple[tuple.length - 1] as string;
+    if (id === ask.id || held.has(id)) continue;
+    const part = tuple[3];
+    const value = part !== null && typeof part === "object" && "folded" in part ? part.folded : part;
+    if (uniqueKeyOf(value, ask.asWritten) === ask.key) return true;
+  }
+  return false;
 }
 
 function fixedStream(candidates: readonly Candidate[]): Stream {

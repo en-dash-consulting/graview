@@ -169,6 +169,19 @@ export const layout = {
       const bound = (value: IndexedValue): Key => (isFolded(value) ? foldedBound(lead, value.folded) : encodeKey([...lead, partOf(value)]));
       return { from: bound(from), to: bound(to) };
     },
+    /**
+     * Every text that folds as `text` does, each as written, in the fold's
+     * order: what a `unique` field's check reads, since two texts `nameKey`
+     * calls equal fold alike. A text whose fold only begins with this one's
+     * is past it.
+     */
+    alike: (kind: string, fields: IndexedFields, text: string): KeyRange => {
+      const from = foldedBound(["F", kind, fieldsName(fields)], text);
+      const to = new Uint8Array(from.length + 1);
+      to.set(from);
+      to[from.length] = 0xff;
+      return { from, to };
+    },
     /** String values that begin with `prefix`, after the composite's leading `values`: external ids, tiles. */
     prefixed: (kind: string, fields: IndexedFields, prefix: string, values: readonly IndexedValue[] = []): KeyRange => stringPrefixRange(["F", kind, fieldsName(fields), ...values.map(partOf)], prefix),
     ofField: (kind: string, fields: IndexedFields): KeyRange => prefixRange(["F", kind, fieldsName(fields)]),
