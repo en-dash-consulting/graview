@@ -30,22 +30,28 @@ const vendors = {
 
 const document = () => readDocument(structuredClone(vendors)).document!;
 
+/** The document an edit leaves, or a failed test saying why there is none. */
+function edited(...args: Parameters<typeof editDocument>) {
+  const outcome = editDocument(...args);
+  if (!outcome.ok) throw new Error(JSON.stringify(outcome.findings));
+  return outcome.document;
+}
+
 describe("a unique field is declared, checked and migrated", () => {
   it("a document's field says unique, and a TypeScript kind reads it back", () => {
-    const changed = editDocument(document(), [
+    const changed = edited(document(), [
       { op: "set-unique", kind: "vendor", field: "name", unique: true },
       { op: "set-unique", kind: "vendor", field: "code", unique: { asWritten: true } },
     ]);
-    expect(changed.ok, JSON.stringify(changed)).toBe(true);
-    const compiled = compileDocument(changed.document!);
-    expect(compiled.ok).toBe(true);
-    const definition = compiled.app!.schema.tryDefinition("vendor") as { unique?: unknown };
+    const compiled = compileDocument(changed);
+    if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings));
+    const definition = compiled.app.schema.tryDefinition("vendor") as { unique?: unknown };
     expect(definition.unique).toEqual({ name: true, code: { asWritten: true } });
-    const back = toDocument(compiled.app!).document!;
+    const back = toDocument(compiled.app).document!;
     expect(back.kinds["vendor"]!.fields["name"]!.unique).toBe(true);
     expect(back.kinds["vendor"]!.fields["code"]!.unique).toEqual({ asWritten: true });
-    const off = editDocument(changed.document!, [{ op: "set-unique", kind: "vendor", field: "code", unique: null }]);
-    expect(off.document!.kinds["vendor"]!.fields["code"]!.unique).toBeUndefined();
+    const off = edited(changed, [{ op: "set-unique", kind: "vendor", field: "code", unique: null }]);
+    expect(off.kinds["vendor"]!.fields["code"]!.unique).toBeUndefined();
   });
 
   it("only a field of one text, number or date may be unique", () => {
@@ -70,7 +76,7 @@ describe("a unique field is declared, checked and migrated", () => {
 
   it("a change that makes a field unique says which records already share it, near duplicates included, and keeps them", () => {
     const before = document();
-    const after = editDocument(before, [{ op: "set-unique", kind: "vendor", field: "name", unique: true }]).document!;
+    const after = edited(before, [{ op: "set-unique", kind: "vendor", field: "name", unique: true }]);
     const graph = {
       nodes: [
         { id: "a", kind: "vendor", name: "Acme" },
