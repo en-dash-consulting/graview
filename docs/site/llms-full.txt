@@ -3616,7 +3616,7 @@ mount(stage, { app, seed, sceneUnderPages: false, face: "graview", stop: "#focus
 handle.setStop("#overview=1&expand=kind:plot");
 ```
 
-There, a scene with nowhere to be — no `stop`, no `path` but the overview's, no first place in the declaration — opens on the overview, everything from above, as `graview preview` at `/places/overview` does: `mount(stage, { face: "scene", sceneUnderPages: false })` under either routing, and `routing: "address"` at a bare base. A `stop` set then or later goes down to it.
+There, a scene with nowhere to be — no `stop`, no `path` but the overview's, no first place in the declaration — opens on the overview, everything from above, as `graview preview` at `/places/overview?graview-one-face=0` does: `mount(stage, { face: "scene", sceneUnderPages: false })` under either routing, and `routing: "address"` at a bare base. A `stop` set then or later goes down to it.
 
 `<Embed {...options} />` is the same thing as a React component.
 
@@ -4093,7 +4093,7 @@ graview serve ./dist/domain/app.js    # the store behind HTTP, data in a folder
 graview mcp ./dist/domain/app.js      # the same store, for an agent over MCP (stdio)
 graview apply ./dist/domain/app.js --call <act> --args '{...}'   # one act, from a shell
 graview sync-seed ./dist/domain/app.js --seed ./seed.json        # default content, moved without a wipe
-graview preview app.json --seed seed.json   # the store AND the scene and Pages over it, no product needed
+graview preview app.json --seed seed.json   # the store AND the one face over it (Page, Nearby, Map), no product needed
 graview shots app.json --seed seed.json --places home,overview   # named places, headless, to PNGs
 graview doctor                        # one Graview release in package.json, the lockfile, node_modules, the documents, React's pair
 graview skills install .              # the authoring skills, for Claude Code and Codex
@@ -6497,7 +6497,7 @@ It is drawn where its manifest attaches — the home, a kind's list at the place
 
 #### Pictures of places, with no product
 
-`graview preview <document.json>` serves the store and Graview's own faces over a document, at the address it prints (it carries the run's key, which the page trades for a cookie; nothing but health answers without it); `graview shots <document.json> --places a,b --scheme both
+`graview preview <document.json>` serves the store and Graview's one face (each place's page over the app's city, as an embed draws it; `?graview-one-face=0` on its address draws the routed face instead) over a document, at the address it prints (it carries the run's key, which the page trades for a cookie; nothing but health answers without it); `graview shots <document.json> --places a,b --scheme both
 
 --width 390,1280` photographs places to PNGs, waiting for `data-graview-drawn` before each. Both take an app declared in code as `graview check` does (`./dist/domain/app.js`): the store runs it, and the page is handed its module bundled with the project's esbuild. Both take a proposed view as `--view <view.js> --manifest <manifest.json>`, drawn as a draft where it attaches; `shots` takes its place by its title, as a kept view's (`--places "The week"`), and lists it among the places.
 
@@ -8078,7 +8078,7 @@ pnpm build:domain && npx graview check ./dist/domain/app.js
 npx graview describe ./dist/domain/app.js
 ```
 
-A document (`app.json`, a graview-document) needs no build: `npx graview describe --document app.json` reads the same chain out, and `npx graview preview app.json --seed seed.json` serves the scene and Pages over a snapshot (`{ "nodes": [{ "id", "kind", …fields }], "edges": [{ "kind", "from", "to" }] }`) so you can walk in as a person would.
+A document (`app.json`, a graview-document) needs no build: `npx graview describe --document app.json` reads the same chain out, and `npx graview preview app.json --seed seed.json` serves the one face (Page, Nearby and Map) over a snapshot (`{ "nodes": [{ "id", "kind", …fields }], "edges": [{ "kind", "from", "to" }] }`) so you can walk in as a person would.
 
 ### Or from a template
 

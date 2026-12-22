@@ -36,7 +36,7 @@ handle.setStop("#overview=1&expand=kind:plot");
 
 There, a scene with nowhere to be — no `stop`, no `path` but the
 overview's, no first place in the declaration — opens on the overview,
-everything from above, as `graview preview` at `/places/overview` does:
+everything from above, as `graview preview` at `/places/overview?graview-one-face=0` does:
 `mount(stage, { face: "scene", sceneUnderPages: false })` under either
 routing, and `routing: "address"` at a bare base. A `stop` set then or
 later goes down to it.

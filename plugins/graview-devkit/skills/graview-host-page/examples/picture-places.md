@@ -62,7 +62,9 @@ Writing the view itself is `graview-worker-view`.
 
 ## Pictures of places, with no product
 
-`graview preview <document.json>` serves the store and Graview's own faces
+`graview preview <document.json>` serves the store and Graview's one face
+(each place's page over the app's city, as an embed draws it;
+`?graview-one-face=0` on its address draws the routed face instead)
 over a document, at the address it prints (it carries the run's key, which
 the page trades for a cookie; nothing but health answers without it); `graview shots <document.json> --places a,b --scheme both
 --width 390,1280` photographs places to PNGs, waiting for
