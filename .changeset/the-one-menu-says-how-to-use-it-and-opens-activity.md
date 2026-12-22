@@ -2,6 +2,7 @@
 "@graview/primitives": patch
 "@graview/react": patch
 "@graview/embed": patch
+"@graview/skills": patch
 ---
 
 A host can put a few words above every part of the one menu: `BarMenu.banner` takes a title, one line and a link (its "How to use"), and draws them at the card's top, above a search box placed first too, as type over the card with a rule under it rather than a box. The title is a disclosure: it opens expanded, and once a person folds it, it stays folded for them on every page and every visit, kept in this browser under `rememberAs` (one name for every banner where the host names none); unfolded, it forgets. Its link opens in place unless the host gives a `target`. `collapsible: false` keeps it open.
