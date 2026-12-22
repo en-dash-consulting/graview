@@ -134,6 +134,27 @@ export interface PortWindow {
  */
 interface Held extends Pick<PortWindow, "seat" | "ask" | "page" | "ranges" | "counted" | "drawn" | "selves" | "named" | "wide" | "seen"> {
   readonly clock: number | undefined;
+  /** Where its page was read from entries a record's own values place (`Entries`): a commit that moves only those is placed from the records it wrote. */
+  readonly entries?: Entries;
+  /** What each record it draws names, by id: `named` is all of them. */
+  readonly names: ReadonlyMap<string, readonly string[]>;
+}
+
+/**
+ * THE ENTRIES A PAGE WAS READ FROM, where a record's place among them is
+ * its own: K's, where the kind is read whole, and F's, where a `where` leads
+ * and F's counts are the count. Each range is one stream's, in the lead's
+ * order, from the page's start to its end; a record is on the page exactly
+ * when its entry is in one of them and the seat is shown it. `spent` is
+ * how many entries the read judged, so a page placed again stays as far
+ * inside its budget as a fresh read would.
+ */
+interface Entries {
+  readonly lead: Extract<Lead, { by: "K" } | { by: "F" }>;
+  readonly ranges: readonly KeyRange[];
+  readonly spent: number;
+  /** Each record's K key, as the page's items are ordered. */
+  readonly keys: readonly Key[];
 }
 
 /** What a commit makes of a state a window holds: the state it holds now, and what its windows are told, if anything. */
@@ -157,12 +178,18 @@ interface MatchContext {
   readonly readAgain: Map<string, Held>;
   /** By seat and kind: a count read again. */
   readonly recounted: Map<string, Read>;
-  /** By the ids a page draws: what they name. */
-  readonly named: Map<string, ReadonlySet<string>>;
+  /** By record: what it names. */
+  readonly named: Map<string, readonly string[]>;
+  /** By field (or K) and record: its entry now, as a page's streams are matched against it. */
+  readonly entries: Map<string, Key | null>;
+  /** A seat as text, once a seat a commit. */
+  readonly seatKey: (seat: Principal) => string;
+  /** By record as served: its JSON, what tells a record served otherwise. */
+  readonly said: WeakMap<AnyGraphNode, string>;
 }
 
 /** A memo's value for a key, made once. */
-function memoOf<K, V>(memo: Map<K, V>, key: K, make: () => V): V {
+function memoOf<K, V>(memo: { has(key: K): boolean; get(key: K): V | undefined; set(key: K, value: V): unknown }, key: K, make: () => V): V {
   if (memo.has(key)) return memo.get(key)!;
   const value = make();
   memo.set(key, value);
@@ -174,6 +201,7 @@ interface Read {
   readonly page: SeatPage;
   readonly ranges: readonly KeyRange[];
   readonly counted?: readonly KeyRange[];
+  readonly entries?: Entries;
 }
 
 export interface PortStoreOptions<S extends AnySchema = AnySchema> {
@@ -373,6 +401,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   private readonly gone = new Map<string, string | null>();
   /** The person each seat asked of is bound to, and whether any seat is: read once, and again after the next commit, the only writer of the port. */
   private readonly boundTo = new Map<string, string | undefined>();
+  /** Where each seat's read of a kind starts, between commits. */
+  private readonly leads = new Map<string, Lead>();
   private anySeats?: boolean;
   private readonly windows = new Map<string, PortWindow>();
   /** What each open window holds, by its id; shared by windows that hold the same. */
@@ -735,6 +765,17 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * shows it the kind carries a `where` F leads (`leadingTest`).
    */
   leadFor(seat: Principal, kind: string): Lead {
+    // Once a seat and kind between commits: a commit may bind the seat to another person.
+    const asked = `${kind}\u0000${JSON.stringify(seat)}`;
+    let lead = this.leads.get(asked);
+    if (!lead) {
+      if (this.leads.size > 10_000) this.leads.clear();
+      this.leads.set(asked, (lead = this.leadAfresh(seat, kind)));
+    }
+    return lead;
+  }
+
+  private leadAfresh(seat: Principal, kind: string): Lead {
     const sights = (this.policy?.sees ?? []) as readonly Sight[];
     if (sights.length === 0) return { by: "K" };
     const seated = seatedIn(this.judging as never, seat);
@@ -784,7 +825,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     return this.read(seat, { kind, limit: 0 }).page.count;
   }
 
-  private read(seat: Principal, ask: SeatPageAsk): Read {
+  /** A seat's page and count; `pageOnly`, the page alone, for a page placed again that reads on past its end (its count is not read, and says nothing). */
+  private read(seat: Principal, ask: SeatPageAsk, pageOnly = false): Read {
     const { kind } = ask;
     const limit = Math.max(0, Math.floor(ask.limit));
     const asOf = this.head;
@@ -835,13 +877,15 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         at = past(keys.at(-1)![0]);
       }
       const to = more && found.length > 0 ? past(this.kindKey(kind, found.at(-1)!.record)) : kindRange.to;
+      const keys = found.map((one) => this.kindKey(kind, one.record));
+      if (pageOnly) return { ...done(found, more, { count: 0, exact: false, asOf }, [{ from, to }]), entries: { lead, ranges: [{ from, to }], spent: 0, keys } };
       const out = this.leftOut(seat, kind, this.budget);
       if (!out.trusted) return done(found, more, this.countJudged(seat, kind), [{ from, to }, kindRange, ...out.ranges, ...this.everyKindChanged()]);
-      return { ...done(found, more, { count: Math.max(0, this.number(layout.N.kind(kind)) - out.ids.size - out.unread), exact: out.exact, asOf }, [{ from, to }, ...out.ranges]), counted: [exactly(layout.N.kind(kind))] };
+      return { ...done(found, more, { count: Math.max(0, this.number(layout.N.kind(kind)) - out.ids.size - out.unread), exact: out.exact, asOf }, [{ from, to }, ...out.ranges]), counted: [exactly(layout.N.kind(kind))], entries: { lead, ranges: [{ from, to }], spent: 0, keys } };
     }
 
     if (lead.by === "C and E") return this.readOwn(seat, ask, lead, afterKey, done);
-    if (lead.by === "F") return this.readField(seat, ask, lead, afterKey, done);
+    if (lead.by === "F") return this.readField(seat, ask, lead, afterKey, done, pageOnly);
 
     // The kind, each record judged by the seat's sight, under the budget.
     this.seam("list-page, judged");
@@ -1110,6 +1154,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     lead: Extract<Lead, { by: "F" }>,
     afterKey: Key | undefined,
     done: (items: readonly Shown[], more: boolean, count: Count, ranges: KeyRange[], partly?: boolean, cursorAt?: Key) => { page: SeatPage; ranges: readonly KeyRange[] },
+    pageOnly = false,
   ): Read {
     this.seam("list-page, F");
     const { kind } = ask;
@@ -1145,6 +1190,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       const { field, value } = lead.field[at]!;
       ranges.push({ from: stream.range.from, to: end ? past(layout.F.entry(kind, field, value, end[2], end[3])) : stream.range.to });
     });
+    const keys = found.map((one) => this.kindKey(kind, one.record));
+    if (pageOnly) return { ...done(found, more || (cut && (lastRead ?? afterKey) !== undefined), { count: 0, exact: false, asOf: this.head }, ranges, cut, cut ? (lastRead ?? afterKey) : undefined), ...(lead.counted && !cut ? { entries: { lead, ranges: [...ranges], spent, keys } } : {}) };
     const counted: KeyRange[] = [];
     let count: Count | undefined;
     if (lead.counted) {
@@ -1179,7 +1226,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     }
     // A sight with a condition beyond its one `where` may read another kind's records, and so may a count that judged what a page withholds: every kind's last change reaches it.
     if (!lead.counted || !kept) ranges.push(...this.everyKindChanged());
-    return { ...done(found, more || (cut && (lastRead ?? afterKey) !== undefined), count, ranges, cut, cut ? (lastRead ?? afterKey) : undefined), counted };
+    // Counted from F and read inside the budget: the page is its entries' first records the seat is shown, which the records a commit writes place again.
+    const entries: Entries | undefined = kept && !cut ? { lead, ranges: ranges.slice(0, streams.length), spent, keys } : undefined;
+    return { ...done(found, more || (cut && (lastRead ?? afterKey) !== undefined), count, ranges, cut, cut ? (lastRead ?? afterKey) : undefined), counted, ...(entries ? { entries } : {}) };
   }
 
   /** The F entries of each value a `where` lead reads, from past the cursor's rank and id. */
@@ -1375,6 +1424,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
 
   private afterCommit(pending: Pending): void {
     this.boundTo.clear();
+    this.leads.clear();
     this.anySeats = undefined;
     const keys = pending.keys();
     for (const key of keys) {
@@ -1532,10 +1582,11 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
 
   /** What a window holds read afresh for a seat and an ask, at an instant of the sight clock. */
   private readHeld(seat: Principal, ask: SeatPageAsk, clock: number | undefined, seen: Map<string, boolean | null> = new Map()): Held {
-    const { page, ranges, counted = [] } = this.read(seat, ask);
-    const named = this.namedBy(page.items);
+    const { page, ranges, counted = [], entries } = this.read(seat, ask);
+    const names = this.namesOf(page.items.map((node) => node.id), new Map());
+    const named = new Set([...names.values()].flat());
     const wide = this.seesThroughOthers(seat);
-    return { seat, ask, page, ranges, counted, drawn: new Set(page.items.map((node) => node.id)), selves: this.selvesOf(seat, ask.kind), named, wide, seen: wide ? this.seenOf(seat, named, seen) : new Map(), clock };
+    return { seat, ask, page, ranges, counted, drawn: new Set(page.items.map((node) => node.id)), selves: this.selvesOf(seat, ask.kind), named, names, wide, seen: wide ? this.seenOf(seat, named, seen) : new Map(), clock, ...(entries ? { entries } : {}) };
   }
 
   /** A window's state set from what it holds. */
@@ -1585,25 +1636,27 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     return now;
   }
 
-  /** Every id the drawn records name in any field but the touched ones, as the port keeps them (not as served, which may have cleared one). */
-  private namedBy(items: readonly AnyGraphNode[]): ReadonlySet<string> {
-    const named = new Set<string>();
-    const walk = (value: unknown): void => {
-      if (typeof value === "string") {
-        if (idShaped(value)) named.add(value);
-      } else if (Array.isArray(value)) for (const one of value) walk(one);
-      else if (value !== null && typeof value === "object")
-        for (const key in value) {
-          if (!Object.hasOwn(value, key)) continue;
-          if (idShaped(key)) named.add(key);
-          walk((value as Record<string, unknown>)[key]);
-        }
-    };
-    for (const record of this.load(items.map((node) => node.id))) {
-      if (!record) continue;
-      for (const field in record.node) if (Object.hasOwn(record.node, field) && field !== "id" && field !== "kind" && !isTouchedField(field)) walk((record.node as Record<string, unknown>)[field]);
-    }
-    return named;
+  /** What each drawn record names in any field but the touched ones, as the port keeps it (not as served, which may have cleared one), sorted; once a record in a memo. */
+  private namesOf(ids: readonly string[], memo: Map<string, readonly string[]>): ReadonlyMap<string, readonly string[]> {
+    const unread = ids.filter((id) => !memo.has(id));
+    if (unread.length > 0)
+      this.load(unread).forEach((record, at) => {
+        const names = new Set<string>();
+        const walk = (value: unknown): void => {
+          if (typeof value === "string") {
+            if (idShaped(value)) names.add(value);
+          } else if (Array.isArray(value)) for (const one of value) walk(one);
+          else if (value !== null && typeof value === "object")
+            for (const key in value) {
+              if (!Object.hasOwn(value, key)) continue;
+              if (idShaped(key)) names.add(key);
+              walk((value as Record<string, unknown>)[key]);
+            }
+        };
+        if (record) for (const field in record.node) if (Object.hasOwn(record.node, field) && field !== "id" && field !== "kind" && !isTouchedField(field)) walk((record.node as Record<string, unknown>)[field]);
+        memo.set(unread[at]!, [...names].sort());
+      });
+    return new Map(ids.map((id) => [id, memo.get(id)!]));
   }
 
   /** The records a seat's read of a kind is led by, where it is led by its own (`C and E`). */
@@ -1613,8 +1666,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   }
 
   /** Records a window draws that a commit wrote, as the seat is served each now, judged once a commit for each seat and record. */
-  private shownNow(seat: Principal, written: readonly AnyGraphNode[], memo: Map<string, AnyGraphNode | undefined>): (AnyGraphNode | undefined)[] {
-    const asked = JSON.stringify(seat);
+  private shownNow(seat: Principal, written: readonly AnyGraphNode[], memo: Map<string, AnyGraphNode | undefined>, asked = JSON.stringify(seat)): (AnyGraphNode | undefined)[] {
     const key = (id: string) => JSON.stringify([asked, id]);
     const unjudged = written.filter((node) => !memo.has(key(node.id)));
     if (unjudged.length > 0) this.load(unjudged.map((node) => node.id)).forEach((record, at) => memo.set(key(unjudged[at]!.id), this.shown(seat, record)));
@@ -1682,13 +1734,31 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const rebound = rest.some((key) => within(key, EVERY_SEAT));
     const clock = this.clockNow();
     const outcomes = new Map<Held, Outcome>();
-    const ctx: MatchContext = { records, rest, anyKindChanged, rebound, clock, seen: new Map(), served: new Map(), readAgain: new Map(), recounted: new Map(), named: new Map() };
+    const ctx: MatchContext = { records, rest, anyKindChanged, rebound, clock, seen: new Map(), served: new Map(), readAgain: new Map(), recounted: new Map(), named: new Map(), entries: new Map(), said: new WeakMap(), seatKey: keyedOnce() };
     // Every window is brought to this commit before any listener hears of it: a listener may commit again, and that commit is matched once this one is told.
     const told: WindowUpdate[] = [];
+    // Windows of one seat and kind read on from one cursor read one list, each to its own limit: the longest is matched, and a shorter one whose page it moved is its first records (`derived`).
+    const listOf = (held: Held) => `${ctx.seatKey(held.seat)}\u0000${held.ask.kind}\u0000${held.ask.after?.after ?? ""}\u0000${held.ask.after?.asOf ?? ""}`;
+    const longest = new Map<string, Held>();
+    for (const held of this.held.values()) {
+      const list = listOf(held);
+      const was = longest.get(list);
+      if (!was || limitOf(held.ask) > limitOf(was.ask)) longest.set(list, held);
+    }
+    const outcomeOf = (held: Held): Outcome => {
+      let outcome = outcomes.get(held);
+      if (outcome) return outcome;
+      const first = longest.get(listOf(held))!;
+      // Taken from the longest only where this one's own match would place or read its page again.
+      const moves = first !== held && (ctx.rebound || held.clock !== ctx.clock || rest.some((key) => held.ranges.some((range) => within(key, range))));
+      const theirs = moves ? outcomeOf(first) : undefined;
+      outcome = theirs && theirs.held !== first && derivable(theirs.held) ? this.derived(held, theirs.held, ctx) : this.step(held, ctx);
+      outcomes.set(held, outcome);
+      return outcome;
+    };
     for (const window of this.windows.values()) {
       const held = this.held.get(window.id)!;
-      let outcome = outcomes.get(held);
-      if (!outcome) outcomes.set(held, (outcome = this.step(held, ctx)));
+      const outcome = outcomeOf(held);
       if (outcome.held !== held) this.holdWindow(window, outcome.held);
       if (outcome.told) told.push({ ...outcome.told, window: window.id });
     }
@@ -1705,11 +1775,11 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   private step(held: Held, ctx: MatchContext): Outcome {
     const { records, rest } = ctx;
     const before = held.page;
-    const seenBy = (seat: Principal) => memoOf(ctx.seen, JSON.stringify(seat), () => new Map<string, boolean | null>());
+    const seenBy = (seat: Principal) => memoOf(ctx.seen, ctx.seatKey(seat), () => new Map<string, boolean | null>());
     const reread = (): Outcome => {
       const again = memoOf(ctx.readAgain, JSON.stringify([held.seat, held.ask]), () => this.readHeld(held.seat, held.ask, ctx.clock, seenBy(held.seat)));
       // Every record served otherwise than it was is changed, written or not (a field naming one the seat no longer sees is cleared); a read that moved nothing tells the seat nothing.
-      const update = delta(before.items, again.page, () => true);
+      const update = delta(before.items, again.page, () => true, ctx.said);
       const moved = update.entered.length > 0 || update.changed.length > 0 || update.left.length > 0 || update.count.count !== before.count.count || update.count.exact !== before.count.exact;
       return { held: again, told: moved ? update : undefined };
     };
@@ -1722,33 +1792,246 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       }
       return false;
     };
-    if (ctx.rebound || held.clock !== ctx.clock || held.selves.some((id) => records.has(id)) || [...records].some((id) => held.named.has(id)) || turned() || rest.some((key) => held.ranges.some((range) => within(key, range)))) {
+    if (ctx.rebound || held.clock !== ctx.clock || held.selves.some((id) => records.has(id)) || [...records].some((id) => held.named.has(id)) || turned()) {
       // What it holds may have moved: read the page again.
       return reread();
     }
-    // Records it draws that were written: each judged and served again in its place, unless one is no longer shown to the seat (set aside, taken out, out of its sight, withheld), which moves the page.
-    const written = before.items.filter((node) => records.has(node.id));
-    const now = written.length === 0 ? [] : this.shownNow(held.seat, written, ctx.served);
-    if (now.some((node) => node === undefined)) return reread();
-    const served = new Map(now.map((node) => [node!.id, node!]));
-    let page: SeatPage = written.length > 0 ? { ...before, items: before.items.map((node) => served.get(node.id) ?? node), asOf: this.head } : before;
+    let page: SeatPage = before;
     let next: Held = held;
-    // A record written in place may name others it did not.
-    if (written.length > 0) {
-      const named = memoOf(ctx.named, page.items.map((node) => node.id).join("\n"), () => this.namedBy(page.items));
-      next = { ...held, named, seen: held.wide ? this.seenOf(held.seat, named, seenBy(held.seat)) : held.seen };
+    // Whether the page draws the same records in the same places, as one served again in place does.
+    let sameIds = true;
+    const hits = rest.filter((key) => held.ranges.some((range) => within(key, range)));
+    if (hits.length > 0) {
+      // Entries the commit moved where the page was read from: the records it wrote placed in it as they are now, where nothing else can have moved it.
+      const placed = this.placed(held, hits, ctx);
+      if (!placed) return reread();
+      if (placed.page !== before) {
+        page = placed.page;
+        sameIds = placed.sameIds;
+        next = { ...held, page, ranges: [...placed.entries.ranges, ...held.ranges.slice(placed.entries.ranges.length)], entries: placed.entries };
+      }
+    } else {
+      // Records it draws that were written: each judged and served again in its place, unless one is no longer shown to the seat (set aside, taken out, out of its sight, withheld), which moves the page.
+      const written = [...records].some((id) => held.drawn.has(id)) ? before.items.filter((node) => records.has(node.id)) : [];
+      const now = written.length === 0 ? [] : this.shownNow(held.seat, written, ctx.served, ctx.seatKey(held.seat));
+      if (now.some((node) => node === undefined)) return reread();
+      const served = new Map(now.map((node) => [node!.id, node!]));
+      if (written.length > 0) next = { ...held, page: (page = { ...before, items: before.items.map((node) => served.get(node.id) ?? node), asOf: this.head }) };
     }
+    // A record written in place, or placed, may name others it did not: what each names is worked out again for the records written or new to it alone.
+    if (page !== before) next = { ...next, ...this.namedAgain(held, page, ctx, seenBy(held.seat), sameIds) };
     // Its count alone moved: counted again, not read.
     let recount = false;
     if (rest.some((key) => held.counted.some((range) => within(key, range)))) {
-      const again = memoOf(ctx.recounted, JSON.stringify([held.seat, held.ask.kind]), () => this.read(held.seat, { kind: held.ask.kind, limit: 0 }));
+      const again = memoOf(ctx.recounted, `${held.ask.kind}\u0000${ctx.seatKey(held.seat)}`, () => this.read(held.seat, { kind: held.ask.kind, limit: 0 }));
       next = { ...next, counted: again.counted ?? held.counted };
       recount = again.page.count.count !== before.count.count || again.page.count.exact !== before.count.exact;
       page = { ...page, count: again.page.count, asOf: this.head };
     }
     if (page === before) return { held: next };
-    const update = delta(before.items, page, (id) => records.has(id));
-    return { held: { ...next, page }, told: update.changed.length > 0 || recount ? update : undefined };
+    const update = delta(before.items, page, (id) => records.has(id), ctx.said, sameIds);
+    return { held: { ...next, page }, told: update.entered.length > 0 || update.left.length > 0 || update.changed.length > 0 || recount ? update : undefined };
+  }
+
+  /**
+   * A WINDOW'S PAGE AS THE FIRST RECORDS OF A LONGER ONE'S (D7): the same
+   * seat and kind, read on from the same cursor, so a fresh read of the
+   * shorter one is the first records of a fresh read of the longer, which
+   * the commit has just brought to it. Taken only from a page read from its
+   * entries (`Entries`), whole and counted exactly, so neither the budget
+   * nor the count turns on the limit.
+   */
+  private derived(held: Held, from: Held, ctx: MatchContext): Outcome {
+    const before = held.page;
+    const kind = held.ask.kind;
+    const limit = limitOf(held.ask);
+    const { lead, ranges, spent, keys } = from.entries!;
+    const longer = from.page.items;
+    const count = limit === 0 ? 0 : Math.min(limit, longer.length);
+    const items = longer.slice(0, count);
+    const more = limit > 0 && (longer.length > limit || (longer.length === limit && from.page.cursor !== undefined));
+    const end = more ? keys[limit - 1]! : undefined;
+    const [, , rank, id] = end ? (decodeKey(end) as [string, string, string, string]) : [];
+    const streams =
+      lead.by === "K"
+        ? [{ from: ranges[0]!.from, to: end ? past(end) : layout.K.ofKind(kind).to }]
+        : lead.field.map(({ field, value }, at) => ({ from: ranges[at]!.from, to: end ? past(layout.F.entry(kind, field, value, rank!, id!)) : layout.F.ofValue(kind, field, value).to }));
+    const page: SeatPage = {
+      kind,
+      items,
+      ...(end ? { cursor: cursorAfter(end, this.head) } : {}),
+      count: from.page.count,
+      asOf: this.head,
+      ...(from.page.moved ? { moved: true } : {}),
+      led: from.page.led,
+    };
+    const sameIds = items.length === before.items.length && items.every((node, at) => node.id === before.items[at]!.id);
+    const recounted = before.count.count !== page.count.count || before.count.exact !== page.count.exact;
+    // What its records name, and what the seat sees of that, as the longer page holds them.
+    const names = new Map(items.map((node) => [node.id, from.names.get(node.id)!]));
+    const named = new Set<string>();
+    for (const one of names.values()) for (const name of one) named.add(name);
+    const next: Held = {
+      ...held,
+      page,
+      ranges: [...streams, ...from.ranges.slice(ranges.length)],
+      counted: from.counted,
+      drawn: sameIds ? held.drawn : new Set(items.map((node) => node.id)),
+      selves: from.selves,
+      names,
+      named,
+      wide: from.wide,
+      seen: from.wide ? new Map([...from.seen].filter(([name]) => named.has(name))) : from.seen,
+      clock: from.clock,
+      entries: { lead, ranges: streams, spent, keys: keys.slice(0, count) },
+    };
+    // Every record served otherwise than it was is changed, written or not, as a read again tells it.
+    const update = delta(before.items, page, () => true, ctx.said, sameIds);
+    return { held: next, told: update.entered.length > 0 || update.left.length > 0 || update.changed.length > 0 || recounted ? update : undefined };
+  }
+
+  /** What a page placed or served again draws, names and sees, from what it held: only the records the commit wrote, and those that came or went, are worked out again. */
+  private namedAgain(held: Held, page: SeatPage, ctx: MatchContext, seen: Map<string, boolean | null>, sameIds: boolean): Pick<Held, "drawn" | "names" | "named" | "seen"> {
+    const before = held.page.items;
+    const { records } = ctx;
+    const drawn = sameIds ? held.drawn : new Set(page.items.map((node) => node.id));
+    // Each record that came, or was written: what it names now. Each that went, or was written: what it named.
+    const fresh = this.namesOf(sameIds ? [...records].filter((id) => drawn.has(id)) : page.items.flatMap((node) => (records.has(node.id) || !held.drawn.has(node.id) ? [node.id] : [])), ctx.named);
+    const gone: string[] = [];
+    if (sameIds) for (const id of fresh.keys()) gone.push(...held.names.get(id)!);
+    else for (const node of before) if (records.has(node.id) || !drawn.has(node.id)) gone.push(...held.names.get(node.id)!);
+    const came = [...fresh.values()].flat();
+    if (sameIds && [...fresh].every(([id, now]) => sameNames(held.names.get(id), now))) return { drawn, names: held.names, named: held.named, seen: held.seen };
+    const names = new Map(held.names);
+    if (!sameIds) for (const node of before) if (!drawn.has(node.id)) names.delete(node.id);
+    for (const [id, now] of fresh) names.set(id, now);
+    const named = new Set(held.named);
+    const left: string[] = [];
+    let all: (readonly string[])[] | undefined;
+    for (const id of gone) {
+      if (!named.has(id) || came.includes(id) || (all ??= [...names.values()]).some((one) => one.includes(id))) continue;
+      named.delete(id);
+      left.push(id);
+    }
+    const added = came.filter((id) => !held.named.has(id));
+    for (const id of added) named.add(id);
+    if (!held.wide) return { drawn, names, named, seen: held.seen };
+    // What the seat sees of what they name: those no record names now let go, those newly named judged.
+    const seenNow = new Map(held.seen);
+    for (const id of left) seenNow.delete(id);
+    for (const id of added) {
+      const one = this.seenNow(held.seat, id, seen);
+      if (one !== null) seenNow.set(id, one);
+    }
+    return { drawn, names, named, seen: seenNow };
+  }
+
+  /**
+   * A PAGE PLACED AGAIN FROM THE RECORDS A COMMIT WROTE (D7), where the
+   * only keys it reached are entries of the page's own streams (`Entries`)
+   * and each is a written record's: a record whose value moved between
+   * values the seat sees keeps its place and is served again; one that left
+   * them leaves the page, and the records past its end come in at the end;
+   * one that came into them comes in at its place, and the last record goes
+   * past the end. A record the commit did not write is where it was and as
+   * it was served, as an in-place serve already holds. Undefined where the
+   * page must be read again: a key outside its streams or of a record not
+   * written, a page cut by its budget, or one placed again that a fresh read
+   * might cut.
+   */
+  private placed(held: Held, hits: readonly Key[], ctx: MatchContext): { readonly page: SeatPage; readonly entries: Entries; readonly sameIds: boolean } | undefined {
+    const { seat, ask, page: before, entries } = held;
+    if (!entries || before.partly) return undefined;
+    const { lead, ranges } = entries;
+    const kind = ask.kind;
+    // A record whose rank moved had its entry written under the old rank, so it may move on the page.
+    let reranked = false;
+    for (const key of hits) {
+      if (!ranges.some((range) => within(key, range))) return undefined;
+      const tuple = decodeKey(key);
+      const id = String(tuple.at(-1));
+      if (!ctx.records.has(id)) return undefined;
+      if (tuple.at(-2) !== this.recordOf(id)?.rank) reranked = true;
+    }
+    const limit = Math.max(0, Math.floor(ask.limit));
+    if (limit === 0) return { page: before, entries, sameIds: true };
+    // Each written record of the kind: its entry now, where it has one in the streams, and the record as the seat is shown it there.
+    const asked = ctx.seatKey(seat);
+    const now = new Map<string, { readonly key: Key; readonly node: AnyGraphNode } | undefined>();
+    let added = 0;
+    for (const id of ctx.records) {
+      const record = this.recordOf(id);
+      const entry = record && !isArchived(record.node) && record.node.kind === kind ? this.entryIn(lead, ranges, kind, record, ctx.entries) : undefined;
+      if (!record || entry === undefined) {
+        now.set(id, undefined);
+        continue;
+      }
+      if (hits.some((key) => compareKeys(key, entry) === 0)) added++;
+      // As the read judges a record of its entries: K's served as every record of the kind is, F's judged by the whole sight.
+      const node = memoOf(ctx.served, JSON.stringify(lead.by === "K" ? [asked, "K", id] : [asked, id]), () => (lead.by === "K" ? this.served(seat, record.node) : this.shown(seat, record)));
+      now.set(id, node ? { key: memoOf(ctx.entries, `\u0000${id}`, () => this.kindKey(kind, record))!, node } : undefined);
+    }
+    // A page placed again reads no further than a fresh read could inside its budget.
+    const room = (spent: number) => lead.by === "K" || spent + 2 * 64 * ranges.length < this.budget;
+    let spent = entries.spent + added;
+    if (!room(spent)) return undefined;
+    const drawn = before.items;
+    // Served again in place, where every written record it draws is still on it, none comes in and none moved.
+    if (!reranked && [...now].every(([id, one]) => (held.drawn.has(id) ? one !== undefined : one === undefined))) {
+      return { page: { ...before, items: drawn.map((node) => now.get(node.id)?.node ?? node), asOf: this.head }, entries, sameIds: true };
+    }
+    // The records it drew that the commit did not write, and each written record shown in the streams, in key order.
+    let items: { readonly node: AnyGraphNode; readonly key: Key }[] = drawn.flatMap((node, at) => (now.has(node.id) ? [] : [{ node, key: entries.keys[at]! }]));
+    for (const one of now.values()) if (one) items.push(one);
+    items.sort((a, b) => compareKeys(a.key, b.key));
+    let more = before.cursor !== undefined;
+    if (items.length > limit) {
+      items = items.slice(0, limit);
+      more = true;
+    } else if (more && items.length < limit) {
+      // Records left it: those past its end come in, read on from there.
+      const fill = this.read(seat, { kind, limit: limit - items.length, after: before.cursor! }, true);
+      if (fill.page.partly || !fill.entries) return undefined;
+      spent += fill.entries.spent;
+      if (!room(spent)) return undefined;
+      items = [...items, ...fill.page.items.map((node, at) => ({ node, key: fill.entries!.keys[at]! }))];
+      more = fill.page.cursor !== undefined;
+    }
+    const end = more ? items.at(-1) : undefined;
+    if (more && !end) return undefined;
+    // The streams end where the page now does.
+    const [, , rank, id] = end ? (decodeKey(end.key) as [string, string, string, string]) : [];
+    const streams =
+      lead.by === "K"
+        ? [{ from: ranges[0]!.from, to: end ? past(end.key) : layout.K.ofKind(kind).to }]
+        : lead.field.map(({ field, value }, at) => ({ from: ranges[at]!.from, to: end ? past(layout.F.entry(kind, field, value, rank!, id!)) : layout.F.ofValue(kind, field, value).to }));
+    const page: SeatPage = {
+      kind,
+      items: items.map((one) => one.node),
+      ...(end ? { cursor: cursorAfter(end.key, this.head) } : {}),
+      count: before.count,
+      asOf: this.head,
+      ...(ask.after && this.movedSince(kind, ask.after.asOf) ? { moved: true } : {}),
+      led: before.led,
+    };
+    return { page, entries: { lead, ranges: streams, spent, keys: items.map((one) => one.key) }, sameIds: false };
+  }
+
+  /** A live record's entry in a page's streams, where it has one: its K key for K, the entry of the value it holds for F. */
+  private entryIn(lead: Entries["lead"], ranges: readonly KeyRange[], kind: string, record: KeptRecord, memo: Map<string, Key | null>): Key | undefined {
+    const id = record.node.id;
+    if (lead.by === "K") {
+      const key = memoOf(memo, `\u0000${id}`, () => this.kindKey(kind, record))!;
+      return within(key, ranges[0]!) ? key : undefined;
+    }
+    for (const [at, { field }] of lead.field.entries()) {
+      const key = memoOf(memo, `${field}\u0000${id}`, () => {
+        const part = Object.hasOwn(record.node, field) ? indexedPart((record.node as Record<string, unknown>)[field]) : undefined;
+        return part === undefined ? null : layout.F.entry(kind, field, part, record.rank, id);
+      });
+      if (key && within(key, ranges[at]!)) return key;
+    }
+    return undefined;
   }
 
   /**
@@ -1860,6 +2143,23 @@ function merging(streams: readonly Stream[], mayRead: () => number, read: () => 
   };
 }
 
+/** A list ask's limit, as a read takes it. */
+const limitOf = (ask: SeatPageAsk): number => Math.max(0, Math.floor(ask.limit));
+
+/** Whether a page brought to a commit can lend its first records to a shorter window's (`PortStore.derived`): read from its entries, whole, counted exactly. */
+const derivable = (held: Held): boolean => held.entries !== undefined && held.page.partly !== true && held.page.count.exact;
+
+/** Each object as JSON, worked out once while it is held. */
+function keyedOnce(): (one: object) => string {
+  const keys = new WeakMap<object, string>();
+  return (one) => memoOf(keys, one, () => JSON.stringify(one));
+}
+
+/** Whether two records name the same ids (each list sorted). */
+function sameNames(a: readonly string[] | undefined, b: readonly string[]): boolean {
+  return a !== undefined && (a === b || (a.length === b.length && a.every((id, at) => id === b[at])));
+}
+
 /** A value as F keys it, as text: what tells two values apart. */
 function keyed(value: IndexedValue): string {
   return hexOf(layout.F.count("", "", value));
@@ -1876,13 +2176,17 @@ function touchedBy(op: Operation): string[] {
   return [...out];
 }
 
-function delta(before: readonly AnyGraphNode[], page: SeatPage, wrote: (id: string) => boolean): Omit<WindowUpdate, "window"> {
+function delta(before: readonly AnyGraphNode[], page: SeatPage, wrote: (id: string) => boolean, said: WeakMap<AnyGraphNode, string> = new WeakMap(), sameIds = false): Omit<WindowUpdate, "window"> {
   const was = new Map(before.map((node) => [node.id, node]));
   const now = new Set(page.items.map((node) => node.id));
+  const json = (node: AnyGraphNode): string => memoOf(said, node, () => JSON.stringify(node));
+  // The same records in the same places: only those written may have changed.
+  if (sameIds || (page.items.length === before.length && page.items.every((node, at) => node.id === before[at]!.id)))
+    return { asOf: page.asOf, entered: [], changed: page.items.filter((node, at) => node !== before[at] && wrote(node.id) && json(node) !== json(before[at]!)), left: [], count: page.count };
   return {
     asOf: page.asOf,
     entered: page.items.filter((node) => !was.has(node.id)),
-    changed: page.items.filter((node) => was.has(node.id) && wrote(node.id) && JSON.stringify(node) !== JSON.stringify(was.get(node.id))),
+    changed: page.items.filter((node) => was.has(node.id) && wrote(node.id) && node !== was.get(node.id) && json(node) !== json(was.get(node.id)!)),
     left: before.filter((node) => !now.has(node.id)).map((node) => node.id),
     count: page.count,
   };
