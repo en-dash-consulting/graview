@@ -37,7 +37,8 @@ export const FRAME_VIEWS_PATH = "/graview/frames/";
  * `graview serve` is the store and draws nothing, so a stranger holding a
  * JSON document and a snapshot had to build a product to look at it. This
  * serves the same store and, beside it, a page that is Graview's own faces
- * — the scene and Pages, with the bar and the address bar — built once at
+ * — the one face, each place's page over the app's city, with the bar and
+ * the address bar (`?graview-one-face=0`: the routed face) — built once at
  * the framework's build and shipped in the `graview` package
  * (`dist/preview/`). The page asks `/graview/document` for the document,
  * the app compiled from it here, and the seat it sits in; everything else

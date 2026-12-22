@@ -215,9 +215,10 @@ try {
 
   /*
    * ---- graview shots of a place taller than the window: the whole place,
-   * not the window's worth. The page scrolls inside the embed's box, which
-   * Playwright's fullPage does not see; Threat Watch's By type (fourteen
-   * threats in four groups) is about 1,400 pixels on a desk.
+   * not the window's worth. On the one face the window scrolls the page,
+   * and shots grows the window to it so the level control stands at the
+   * picture's foot; Threat Watch's By type (fourteen threats in four
+   * groups) is about 1,400 pixels on a desk.
    */
   {
     const out = join(shotsDir, "long");

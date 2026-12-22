@@ -51,7 +51,8 @@ export function shotsOf(app: GraviewApp<AnySchema>, asked: readonly string[], fa
       continue;
     }
     if (faces.includes("pages")) shots.push({ name: place.slug, address: place.address, scene: false });
-    if (faces.includes("scene")) shots.push({ name: `${place.slug}-scene`, address: `/places/overview${place.stop === "#" ? "" : place.stop}`, scene: true });
+    // A place's stop is the routed face's Scene: the one face takes the overview's address to its Map over the home, and a stop with it (HQ feature:f-preview-draws-the-one-face).
+    if (faces.includes("scene")) shots.push({ name: `${place.slug}-scene`, address: `/places/overview?graview-one-face=0${place.stop === "#" ? "" : place.stop}`, scene: true });
   }
   for (const path of paths) shots.push({ name: fileWord(path), address: path, scene: path.startsWith("/places/overview") });
   return { shots, unknown };

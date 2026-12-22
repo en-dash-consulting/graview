@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
  * `graview preview` is the first app a stranger meets (graview.dev's
  * start prompt runs it), and it drew the routed face, with the old Scene
  * and Pages switch, unless its address said `?graview-one-face=1`, while
- * every embed has drawn the one face since 0.3.0. The page now asks the
+ * every embed has drawn the one face since 0.2.17. The page now asks the
  * embed for the one face unless the address says `?graview-one-face=0`,
  * as a host says `sceneUnderPages: false` (HQ
  * feature:f-preview-draws-the-one-face).
