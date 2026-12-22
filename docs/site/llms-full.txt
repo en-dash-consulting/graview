@@ -11177,6 +11177,34 @@ The files: [`app.json`](https://graview.dev/recipes/decisions/app.json) and [`se
       "says": "ADR {number} is accepted but names no module it affects",
       "repairs": [{ "act": "affect-module", "label": "Name a module it affects" }]
     }
+  },
+"brand": {
+    "accent": "#8c2f39",
+    "typography": { "display": "EB Garamond", "body": "IBM Plex Sans", "mono": "IBM Plex Mono" },
+    "shape": { "radius": 2 },
+    "logo": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#8c2f39\" stroke-width=\"1.6\"><circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M8 12.5l2.6 2.6L16 9.5\"/></svg>",
+    "favicon": { "emoji": "⚖️" },
+    "subtitle": false
+  },
+  "views": {
+    "home": [
+      { "headline": "{count(all('decision') where status == 'accepted')|words|capital} decisions stand, and {count(all('decision') where status == 'proposed')|words} wait for a ruling." },
+      { "text": "Larkspur's architecture decision records, from docs/adr: what was decided, what replaced it, and the modules each one binds." },
+      { "list": "all('decision')", "as": "row", "group": { "by": "status", "headings": { "proposed": "Waiting for a ruling", "accepted": "In force", "rejected": "Turned down", "superseded": "Replaced" } }, "sort": { "by": "number", "direction": "desc" } }
+    ],
+    "decision": {
+      "row": [
+        { "title": "{number} · {title}" },
+        { "when": "present(supersededBy)", "show": [{ "text": "{date | date}, replaced by {supersededBy.number}", "lines": 2 }] },
+        { "when": "!present(supersededBy)", "show": [{ "text": "{date | date}", "lines": 1 }] }
+      ]
+    },
+    "module": {
+      "row": [
+        { "title": "{path}" },
+        { "text": "{description}", "lines": 1 }
+      ]
+    }
   }
 }
 ```
@@ -11678,8 +11706,113 @@ The files: [`app.json`](https://graview.dev/recipes/dependencies/app.json) and [
     }
   },
   "brand": {
+    "accent": "#2b59c3",
+    "ground": "#eef1f5",
     "accents": {
       "decision": 175
+    },
+    "typography": {
+      "display": "Space Grotesk",
+      "body": "IBM Plex Sans",
+      "mono": "JetBrains Mono"
+    },
+    "shape": {
+      "radius": 2,
+      "density": 0.9
+    },
+    "logo": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#2b59c3\" stroke-width=\"1.6\"><path d=\"M12 3l7.5 4.3v9.4L12 21l-7.5-4.3V7.3z\"/><path d=\"M4.5 7.3L12 11.6l7.5-4.3M12 11.6V21\"/></svg>",
+    "favicon": {
+      "emoji": "📦"
+    },
+    "subtitle": false
+  },
+  "views": {
+    "home": [
+      {
+        "headline": "{count(all('package') where upgrade == 'major')|words|capital} of {count(all('package'))|words} packages are a major version behind."
+      },
+      {
+        "text": "{count(all('package') where upgrade == 'major' && !present(assignedTo))|words|capital} of them have nobody doing the upgrade. Each row is a package the repository pins, against the latest on npm; the fix is on its page."
+      },
+      {
+        "group": [
+          {
+            "figure": "count(all('package') where upgrade == 'minor')",
+            "as": "number",
+            "label": "A minor version behind"
+          },
+          {
+            "figure": "count(all('package') where upgrade == 'patch')",
+            "as": "number",
+            "label": "A patch behind"
+          },
+          {
+            "figure": "count(all('module'))",
+            "as": "number",
+            "label": "Modules that pin them"
+          },
+          {
+            "figure": "count(all('dependency'))",
+            "as": "number",
+            "label": "Lines in a package.json"
+          }
+        ],
+        "direction": "row"
+      },
+      {
+        "title": "Major upgrades"
+      },
+      {
+        "list": "all('package') where upgrade == 'major'",
+        "as": "row",
+        "sort": "name",
+        "empty": "Nothing is a major version behind."
+      },
+      {
+        "title": "Minor and patch"
+      },
+      {
+        "list": "all('package') where upgrade == 'minor' || upgrade == 'patch'",
+        "as": "row",
+        "group": {
+          "by": "upgrade",
+          "headings": {
+            "minor": "Minor",
+            "patch": "Patch"
+          }
+        },
+        "sort": "name",
+        "empty": "Nothing else is behind."
+      }
+    ],
+    "package": {
+      "row": [
+        {
+          "title": "{name}"
+        },
+        {
+          "text": "{pinned} → {latest}",
+          "lines": 1
+        },
+        {
+          "when": "present(assignedTo)",
+          "show": [
+            {
+              "text": "{assignedTo.handle}",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "when": "plan == 'drop'",
+          "show": [
+            {
+              "badge": "drop",
+              "tone": "warn"
+            }
+          ]
+        }
+      ]
     }
   }
 }
@@ -11886,6 +12019,48 @@ The files: [`app.json`](https://graview.dev/recipes/docs/app.json) and [`seed.js
       "require": "exists(in('supersedes'))",
       "says": "{title} is marked superseded but no record supersedes it",
       "repairs": [{ "act": "supersede", "label": "Say which record supersedes it" }]
+    }
+  },
+"brand": {
+    "accent": "#1f5f5b",
+    "ground": "#f7f4ee",
+    "typography": { "display": "Literata", "body": "Source Sans 3", "mono": "Source Code Pro" },
+    "shape": { "radius": 4 },
+    "logo": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#1f5f5b\" stroke-width=\"1.6\"><path d=\"M6 3h8l4 4v14H6z\"/><path d=\"M14 3v4h4M9 12h6M9 15.5h6\"/></svg>",
+    "favicon": { "emoji": "📖" },
+    "subtitle": false
+  },
+  "views": {
+    "items": [
+      { "id": "coverage", "title": "Which doc covers which module", "of": "module", "draws": "coverage", "create": false, "bindings": { "rows": { "kind": "module" }, "columns": { "kind": "doc" }, "link": { "edge": "documentedIn" } } }
+    ],
+    "home": [
+      { "headline": "{count(all('module') where !exists(out('documentedIn')))|words|capital} of {count(all('module'))|words} modules have no doc." },
+      { "text": "Larkspur's docs, the modules they cover and who owns each. Start with the modules nobody has written up; every row opens the module, and the fix is on its page.", "tone": "neutral" },
+      { "list": "all('module') where !exists(out('documentedIn'))", "as": "row", "sort": "path", "empty": "Every module has a doc." },
+      { "title": "The docs" },
+      { "list": "all('doc')", "as": "row", "group": { "by": "section", "headings": { "overview": "Start here", "guide": "Guides", "runbook": "Runbooks", "api": "API reference", "index": "Indexes" } }, "sort": "title" },
+      { "title": "Decisions on record" },
+      { "list": "all('decision') where status == 'accepted'", "as": "row", "sort": { "by": "number", "direction": "desc" }, "limit": 5, "empty": "No accepted decisions yet." }
+    ],
+    "module": {
+      "row": [
+        { "title": "{path}" },
+        { "text": "{summary}", "lines": 1 }
+      ]
+    },
+    "doc": {
+      "row": [
+        { "title": "{title}" },
+        { "text": "{path}", "lines": 1 },
+        { "when": "present(lastReviewed)", "show": [{ "field": "lastReviewed", "as": "relative", "label": "Reviewed" }] }
+      ]
+    },
+    "decision": {
+      "row": [
+        { "title": "ADR {number} · {title}" },
+        { "badge": "{status}", "tone": { "expr": "if(status == 'accepted', 'good', if(status == 'proposed', 'accent', 'neutral'))" } }
+      ]
     }
   }
 }

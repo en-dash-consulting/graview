@@ -140,8 +140,11 @@
     "subtitle": false
   },
   "views": {
+    "items": [
+      { "id": "coverage", "title": "Which doc covers which module", "of": "module", "draws": "coverage", "create": false, "bindings": { "rows": { "kind": "module" }, "columns": { "kind": "doc" }, "link": { "edge": "documentedIn" } } }
+    ],
     "home": [
-      { "headline": "{count(all('module') where !exists(out('documentedIn')))|words|capital} of Larkspur's {count(all('module'))|words} modules have no doc." },
+      { "headline": "{count(all('module') where !exists(out('documentedIn')))|words|capital} of {count(all('module'))|words} modules have no doc." },
       { "text": "Larkspur's docs, the modules they cover and who owns each. Start with the modules nobody has written up; every row opens the module, and the fix is on its page.", "tone": "neutral" },
       { "list": "all('module') where !exists(out('documentedIn'))", "as": "row", "sort": "path", "empty": "Every module has a doc." },
       { "title": "The docs" },

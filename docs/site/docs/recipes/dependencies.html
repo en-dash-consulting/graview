@@ -1596,8 +1596,113 @@ cd larkspur &amp;&amp; git init -q &amp;&amp; git add -A &amp;&amp; git commit -
     }
   },
   "brand": {
+    "accent": "#2b59c3",
+    "ground": "#eef1f5",
     "accents": {
       "decision": 175
+    },
+    "typography": {
+      "display": "Space Grotesk",
+      "body": "IBM Plex Sans",
+      "mono": "JetBrains Mono"
+    },
+    "shape": {
+      "radius": 2,
+      "density": 0.9
+    },
+    "logo": "&lt;svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#2b59c3\" stroke-width=\"1.6\"&gt;&lt;path d=\"M12 3l7.5 4.3v9.4L12 21l-7.5-4.3V7.3z\"/&gt;&lt;path d=\"M4.5 7.3L12 11.6l7.5-4.3M12 11.6V21\"/&gt;&lt;/svg&gt;",
+    "favicon": {
+      "emoji": "📦"
+    },
+    "subtitle": false
+  },
+  "views": {
+    "home": [
+      {
+        "headline": "{count(all('package') where upgrade == 'major')|words|capital} of {count(all('package'))|words} packages are a major version behind."
+      },
+      {
+        "text": "{count(all('package') where upgrade == 'major' &amp;&amp; !present(assignedTo))|words|capital} of them have nobody doing the upgrade. Each row is a package the repository pins, against the latest on npm; the fix is on its page."
+      },
+      {
+        "group": [
+          {
+            "figure": "count(all('package') where upgrade == 'minor')",
+            "as": "number",
+            "label": "A minor version behind"
+          },
+          {
+            "figure": "count(all('package') where upgrade == 'patch')",
+            "as": "number",
+            "label": "A patch behind"
+          },
+          {
+            "figure": "count(all('module'))",
+            "as": "number",
+            "label": "Modules that pin them"
+          },
+          {
+            "figure": "count(all('dependency'))",
+            "as": "number",
+            "label": "Lines in a package.json"
+          }
+        ],
+        "direction": "row"
+      },
+      {
+        "title": "Major upgrades"
+      },
+      {
+        "list": "all('package') where upgrade == 'major'",
+        "as": "row",
+        "sort": "name",
+        "empty": "Nothing is a major version behind."
+      },
+      {
+        "title": "Minor and patch"
+      },
+      {
+        "list": "all('package') where upgrade == 'minor' || upgrade == 'patch'",
+        "as": "row",
+        "group": {
+          "by": "upgrade",
+          "headings": {
+            "minor": "Minor",
+            "patch": "Patch"
+          }
+        },
+        "sort": "name",
+        "empty": "Nothing else is behind."
+      }
+    ],
+    "package": {
+      "row": [
+        {
+          "title": "{name}"
+        },
+        {
+          "text": "{pinned} → {latest}",
+          "lines": 1
+        },
+        {
+          "when": "present(assignedTo)",
+          "show": [
+            {
+              "text": "{assignedTo.handle}",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "when": "plan == 'drop'",
+          "show": [
+            {
+              "badge": "drop",
+              "tone": "warn"
+            }
+          ]
+        }
+      ]
     }
   }
 }</code></pre></div>
