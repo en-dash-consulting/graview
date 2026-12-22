@@ -159,7 +159,8 @@ export function useRecentChanges(limit = 4, { seenOnly = false }: { /** Leaves o
    * (`foldDigests`).
    */
   return useMemo(() => {
-      const batches = seenOnly ? store.batches().filter((batch) => !batch.ops.every(isWithheld)) : store.batches();
+      // Each as this seat may be told it before any is folded: a batch kept from it in part is nobody's it may name, and folds into no digest.
+      const batches = (seenOnly ? store.batches().filter((batch) => !batch.ops.every(isWithheld)) : store.batches()).map(servedWhole);
       const carried = carriedNames(store, batches);
       return foldDigests(batches, (id) => store.log.get(id), (name) => store.declaredAct(name))
         .reverse()

@@ -361,6 +361,32 @@ describe("Activity in the one menu, as the seat may see the app", () => {
     expect(pane.textContent).not.toMatch(/Freya|Finance|Owen|Book the enquiries/);
   });
 
+  it("counts and names in a digest of the app's own actor only what the seat may see", async () => {
+    const store = new Store({
+      schema: shops,
+      mutations: [ask],
+      policy: { ...policy, grants: [...policy.grants, { roles: ["actor"], mutations: ["ask"] }] },
+      snapshot: { nodes: [{ id: "shopper:bethan", kind: "shopper", label: "Bethan" }, { id: "shopper:freya", kind: "shopper", label: "Freya Davies" }] as never, edges: [] },
+    });
+    const actor = { kind: "system", id: "tidying", name: "Graview, tidying", automated: true, tidying: true, roles: ["actor"] } as const;
+    store.apply({ name: "ask", args: { shopperId: "shopper:bethan", label: "A test drive" } }, { author: actor as never });
+    store.applyAll(
+      [
+        { name: "ask", args: { shopperId: "shopper:bethan", label: "A paint quote" } },
+        { name: "ask", args: { shopperId: "shopper:freya", label: "Finance on the Golf" } },
+      ],
+      { author: actor as never },
+    );
+    bar({ store: store as unknown as Store<AnySchema>, principal: bethan });
+    const menu = await opened();
+    await settled(() => expect(menu.querySelector('[data-testid="app-menu-activity"]')).not.toBeNull());
+    act(() => menu.querySelector<HTMLButtonElement>('[data-testid="app-menu-activity"]')!.click());
+    await settled(() => expect($('[data-testid="menu-activity"] [data-testid="diff-log"]')).not.toBeNull());
+    const pane = $('[data-testid="menu-activity"]')!;
+    // The change kept from Bethan in part is nobody's she may be told of, and folds into no count of the actor's.
+    expect(pane.textContent).not.toMatch(/Freya|Finance|3 things/);
+  });
+
   it("names no field a sight keeps from the seat", async () => {
     const compiled = compileDocument(tips);
     if (!compiled.ok) throw new Error("the tips document does not compile");
