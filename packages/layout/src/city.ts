@@ -549,17 +549,28 @@ export function placeCity(
  * window: every district is reachable, none is lost. Symmetric about the
  * center so the same limit serves both directions, and read by the scene
  * and by the tests alike, so "reachable" means one thing.
+ *
+ * THE PART A READER SEES NEED NOT BE THE BOX'S CORNER. A panel docked over
+ * the map leaves its left and top; the one face's page beside the city
+ * (Graview HQ feature:f-nearby-pans-past-the-flyout) leaves a column under
+ * the bar and above the control at its foot. `visible` says where that part
+ * stands (`x`, `y`, from the box's corner; unsaid, the corner), and every
+ * edge of the city is reachable into it: a district under the page, or under
+ * the bar, is a pan away and never stranded.
  */
-export function cameraLimit(result: { readonly width: number; readonly height: number; readonly city?: CityFrame; readonly visible?: { readonly width: number; readonly height: number } }): { readonly x: number; readonly y: number } {
+export function cameraLimit(result: { readonly width: number; readonly height: number; readonly city?: CityFrame; readonly visible?: { readonly x?: number; readonly y?: number; readonly width: number; readonly height: number } }): { readonly x: number; readonly y: number } {
   // The reader's window is what a panel over the scene leaves, not the whole painted ground.
-  const { width, height } = result.visible ?? result;
+  const seen = result.visible ?? result;
+  const { width, height } = seen;
+  const left = result.visible?.x ?? 0;
+  const top = result.visible?.y ?? 0;
   const slack = { x: width * 0.45, y: height * 0.45 };
   if (!result.city) return slack;
   const { extent } = result.city;
   const margin = 24;
   return {
-    x: Math.max(slack.x, extent.x + extent.width - width + margin, -extent.x + margin),
-    y: Math.max(slack.y, extent.y + extent.height - height + margin, -extent.y + margin),
+    x: Math.max(slack.x, extent.x + extent.width - (left + width) + margin, left - extent.x + margin),
+    y: Math.max(slack.y, extent.y + extent.height - (top + height) + margin, top - extent.y + margin),
   };
 }
 

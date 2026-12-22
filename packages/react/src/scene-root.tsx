@@ -152,6 +152,16 @@ export interface SceneProps {
    * building) moves the one camera rather than a second one over the box.
    */
   readonly camera?: { current: SceneCamera | null };
+  /**
+   * THE PART OF THE SCENE A READER SEES, where a host stands something over
+   * the rest of it without taking room from the city (the one face's page
+   * beside the city at Nearby, under its bar and above its control): asked
+   * for a box in the window's coordinates each time a hand pans. The camera reaches
+   * every edge of the city into it, so nothing is stranded under what the
+   * host stands there. Null, or unsaid, the scene's own box less a docked
+   * panel (`--graview-dock`), as before.
+   */
+  readonly seenPart?: () => { readonly x: number; readonly y: number; readonly width: number; readonly height: number } | null;
 }
 
 /** The Scene's camera from altitude, as `camera` hands it out. */
@@ -961,6 +971,7 @@ export function Scene<S extends AnySchema>({
   animate = true,
   children,
   camera,
+  seenPart,
 }: SceneProps) {
   const context = useGraview<S>();
   /* The app's workflows, its own or its document's: a compiled app carries them only there (`declaredWorkflows`). */
@@ -1089,10 +1100,21 @@ export function Scene<S extends AnySchema>({
 
   // Wired here, where the shift exists; see the ref's own note in `useSteering`.
   settleLive.current = shift.settle;
+  /*
+   * HOW FAR A HAND MAY TAKE THE CAMERA: into the part a reader sees, where a
+   * host has said which part that is (`seenPart`), in the scene's own box's
+   * terms; otherwise as the layout says (`visible`, a docked panel).
+   */
+  const reach = () => {
+    const part = seenPart?.();
+    const box = part ? wrapperRef.current?.getBoundingClientRect() : undefined;
+    if (!part || !box || part.width <= 0 || part.height <= 0) return cameraLimit(result);
+    return cameraLimit({ ...result, visible: { x: part.x - box.left, y: part.y - box.top, width: part.width, height: part.height } });
+  };
   const { onGroundDown, onCardDown, onDragMove, onDragUp, onDragCancel, swallow } = useSceneDrag({
     view,
     panned,
-    limit: () => cameraLimit(result),
+    limit: reach,
     panWithin,
     // Both paths: on the GPU the canvas is one of the layers the hand moves, its pixels with it.
     moveByTransform: true,
@@ -1166,7 +1188,7 @@ export function Scene<S extends AnySchema>({
     setView((now) => withPan(now, panForZoom(now.pan ?? { x: 0, y: 0 }, cameraLive.current, about, center, next / current)));
   };
   /** The view's own pan moved by so much, held within the camera's reach. */
-  const nudge = (dx: number, dy: number, limit = cameraLimit(result)) =>
+  const nudge = (dx: number, dy: number, limit = reach()) =>
     setView((current) => withPan(current, panWithin(limit, { x: (current.pan?.x ?? 0) + dx, y: (current.pan?.y ?? 0) + dy }, current.pan ?? { x: 0, y: 0 })));
   // Tab passes over a card the panel covers, and the camera brings the one it lands on into the part that is seen.
   useKeyboardKeepsToWhatIsSeen(wrapperRef, dock, (dx, dy) => nudge(dx, dy));
@@ -1197,7 +1219,7 @@ export function Scene<S extends AnySchema>({
   }
   panBy.current = (dx, dy) => {
     steer();
-    const limit = cameraLimit(result);
+    const limit = reach();
     const pan = view.pan ?? { x: 0, y: 0 };
     /*
      * THE WHEEL IS A HAND TOO — so it moves the picture, and only the
