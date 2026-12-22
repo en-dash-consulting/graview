@@ -324,6 +324,8 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
    * under its compare key; a kind's own declaration plays no part, so a
    * changed declaration leaves it true.
    */
+  /* Who holds each value of the one host-kept kind and field last asked (`uniqueHolders`), at the revision it was read. */
+  private hostedHolding: { readonly at: string; readonly holders: Map<string, Set<string>> } | undefined;
   private readonly holding = new Map<string, { readonly field: string; readonly asWritten: boolean; readonly holders: Map<string, Set<string>> }[]>();
   private readonly listeners = new Set<GraphListener<S>>();
   /* What the list being applied wrote (`Journal`); none outside `applyPrimitives`. */
@@ -786,14 +788,23 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
    * THE LIVE RECORDS OF `kind` WHOSE `field` COMPARES AS `key`
    * (`uniqueKeyOf`), read from what is kept for it (`holding`), and as no
    * judgment's read; none where none does. A kind whose records the host
-   * keeps (`holdFromHost`) is read as `nodesOfKind` reads it, each time:
-   * they change without this graph being written.
+   * keeps (`holdFromHost`) is read as `nodesOfKind` reads it, once for
+   * each revision of the graph (`revision`, which the host's records moving
+   * moves): they change without this graph being written.
    */
   uniqueHolders(kind: string, field: string, asWritten: boolean, key: string): ReadonlySet<string> {
     if (this.hosted?.kinds.has(kind)) {
-      const ids = new Set<string>();
-      for (const node of this.hostedOfKind(kind) as NodeOfSchema<S>[]) if (node.kind === kind && !isArchived(node) && uniqueKeyOf((node as Record<string, unknown>)[field], asWritten) === key) ids.add(node.id);
-      return ids;
+      const at = `${this.revision}\u0000${kind}\u0000${field}\u0000${asWritten}`;
+      if (this.hostedHolding?.at !== at) {
+        const holders = new Map<string, Set<string>>();
+        for (const node of this.hostedOfKind(kind) as NodeOfSchema<S>[]) {
+          if (node.kind !== kind || isArchived(node)) continue;
+          const held = uniqueKeyOf((node as Record<string, unknown>)[field], asWritten);
+          if (held !== undefined) holders.set(held, (holders.get(held) ?? new Set()).add(node.id));
+        }
+        this.hostedHolding = { at, holders };
+      }
+      return this.hostedHolding.holders.get(key) ?? NO_HOLDERS;
     }
     let kept = this.holding.get(kind);
     let held = kept?.find((one) => one.field === field && one.asWritten === asWritten);

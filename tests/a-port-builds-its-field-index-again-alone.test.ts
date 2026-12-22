@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NotUniqueError, type AnySchema, type GraviewApp, type Principal } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
-import { layout, memoryPort, openPortStore, rebuildFieldIndex, type StoragePort } from "@graview/core/storage";
+import { encodeNumber, formatKey, layout, memoryPort, openPortStore, rebuildFieldIndex, type StoragePort } from "@graview/core/storage";
 
 /*
  * F BUILT AGAIN ALONE (docs/storage-port.md, D10): a declaration that only
@@ -99,6 +99,14 @@ describe("a port builds its field index again alone", () => {
     rebuildFieldIndex<AnySchema>({ port, app: app(false) });
     expect(ofF(port)).toEqual(ofF(written(app(false))));
     expect(() => openPortStore<AnySchema>({ port, app: app(false) })).not.toThrow();
+  });
+
+  it("F kept in a format newer than this version reads is refused, and nothing is written", () => {
+    const port = written(app(false));
+    port.batch([{ put: formatKey("F"), value: encodeNumber(99) }]);
+    const before = everything(port);
+    expect(() => rebuildFieldIndex<AnySchema>({ port, app: app(true) })).toThrow(/format 99/);
+    expect(everything(port)).toEqual(before);
   });
 
   it("a declaration that changes more than F is refused, and nothing is written", () => {

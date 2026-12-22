@@ -267,6 +267,19 @@ describe("who holds each unique value is kept alike on every write path", () => 
     { row: "a text spliced into a value held is refused", steps: [act("add-supplier", { name: "Acme", code: "A-01" }), act("add-supplier", { name: "Other", code: "B-01" }), primitives((made) => [{ op: "splice-text", id: made[1], field: "code", at: 0, removed: "B", inserted: "A" }])], last: "refused" },
   ];
 
+  it("a kind the host keeps is read as it stands at each revision: a value it comes to hold is held, and one it lets go is free", () => {
+    const declared = twoKinds();
+    const store = new Store<AnySchema>({ schema: declared.schema, mutations: declared.mutations ?? [], now: () => NOW });
+    let records: { id: string; kind: string; name: string }[] = [{ id: "h1", kind: "vendor", name: "Acme" }];
+    let revision = 1;
+    store.graph.holdFromHost({ kinds: new Set(["vendor"]), get revision() { return revision; }, nodesOfKind: (kind) => records.filter((one) => one.kind === kind), getNode: (id) => records.find((one) => one.id === id) });
+    expect([...store.graph.uniqueHolders("vendor", "name", false, uniqueKeyOf("acme", false)!)]).toEqual(["h1"]);
+    records = [{ id: "h2", kind: "vendor", name: "Zed" }];
+    revision = 2;
+    expect([...store.graph.uniqueHolders("vendor", "name", false, uniqueKeyOf("acme", false)!)]).toEqual([]);
+    expect([...store.graph.uniqueHolders("vendor", "name", false, uniqueKeyOf("ZED ", false)!)]).toEqual(["h2"]);
+  });
+
   for (const { row, steps, last, alsoRefused } of ROWS_KEPT) {
     it(row, () => {
       const kept = run(steps, true);

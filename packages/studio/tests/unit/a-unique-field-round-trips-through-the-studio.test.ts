@@ -154,4 +154,19 @@ describe("a unique field and a cited one, in the studio", () => {
     removed.store.apply({ name: "remove-field", args: { id: "field:supplier.source" } } as never);
     expect(citedFieldsOf(removed.declaration().schema, "supplier")).toEqual({});
   });
+
+  it("in a document, a citation that follows the field it names is the rename's or the removal's, never a set-cites of its own", async () => {
+    const renamed = createStudio(compiled());
+    renamed.store.apply({ name: "rename-field", args: { id: "field:supplier.source", to: "origin" } } as never);
+    expect(renamed.edits().filter((edit) => edit.op === "set-cites")).toEqual([]);
+    const outcome = renamed.document();
+    if (!outcome?.ok) throw new Error(JSON.stringify(outcome));
+    expect(outcome.document.kinds["supplier"]!.fields["population"]).toMatchObject({ cites: "origin" });
+    const removed = createStudio(compiled());
+    removed.store.apply({ name: "remove-field", args: { id: "field:supplier.source" } } as never);
+    expect(removed.edits().filter((edit) => edit.op === "set-cites")).toEqual([]);
+    const gone = removed.document();
+    if (!gone?.ok) throw new Error(JSON.stringify(gone));
+    expect(gone.document.kinds["supplier"]!.fields["population"]).not.toHaveProperty("cites");
+  });
 });

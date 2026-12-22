@@ -16,8 +16,14 @@ import type { Cursor } from "./windows.js";
  * written again from the live records of its kind, read a page at a time
  * through the kind's seam (`scanKind`), with its counts, F's format and the
  * declaration it was written under, in one batch held to the head it read.
- * Every other index stands. A change to anything else still needs the port
- * built again from the log.
+ * Every other index stands, and so does F's part for a kind whose fields
+ * did not change. A change to anything else still needs the port built
+ * again from the log.
+ *
+ * The batch holds every entry it writes: one for each value of each field
+ * of each kind it builds, so building F for a kind of a million records
+ * with one unique field holds a million keys in memory, and the port takes
+ * them as one transaction.
  */
 
 /** What building F again did: the records read and the entries written; `rebuilt: false` where the port already keeps F as this declaration says. */
@@ -34,7 +40,8 @@ const PAGE = 1000;
 function split(said: string): { readonly rest: string; readonly kept: readonly (readonly [string, readonly string[]])[] } {
   const parts = JSON.parse(said) as unknown[];
   const last = parts.at(-1);
-  if (Array.isArray(last) && last[0] === "F") return { rest: JSON.stringify(parts.slice(0, -1)), kept: last[1] as [string, string[]][] };
+  // F's part is two long, its fields a list; a kind's is three (its name, whether it is the people, its required fields), so a kind named "F" is not it.
+  if (Array.isArray(last) && last.length === 2 && last[0] === "F" && Array.isArray(last[1])) return { rest: JSON.stringify(parts.slice(0, -1)), kept: last[1] as [string, string[]][] };
   return { rest: JSON.stringify(parts), kept: [] };
 }
 
@@ -51,16 +58,23 @@ export function rebuildFieldIndex<S extends AnySchema>(options: PortStoreOptions
   const store = new PortStore<S>(options);
   const shape = store.shape;
   const keptBytes = port.get([SHAPE_KEY])[0];
-  if (keptBytes === undefined) return { rebuilt: false, records: 0, entries: 0 };
-  const was = split(text(keptBytes));
-  if (text(keptBytes) === shape.said && port.formats()["F"] === INDEX_FORMATS.F) return { rebuilt: false, records: 0, entries: 0 };
-  if (was.rest !== split(shape.said).rest) throw new RangeError("This port was written under a declaration whose required fields, choices or people kinds differ from this one's, not only the fields F keeps: build the port again from the app's log.");
   const head = keptHead(port);
+  // Nothing written yet: nothing to build. Written with no declaration kept, by a version before it was kept: what it keeps cannot be told.
+  if (keptBytes === undefined && head === 0) return { rebuilt: false, records: 0, entries: 0 };
+  if (keptBytes === undefined) throw new RangeError("This port keeps no declaration it was written under: build the port again from the app's log.");
+  const format = port.formats()["F"];
+  if (format !== undefined && format > INDEX_FORMATS.F) throw new RangeError(`This port keeps F in format ${format}, which this version of Graview does not read (it reads ${INDEX_FORMATS.F}).`);
+  const was = split(text(keptBytes));
+  const current = format === INDEX_FORMATS.F;
+  if (text(keptBytes) === shape.said && current) return { rebuilt: false, records: 0, entries: 0 };
+  if (was.rest !== split(shape.said).rest) throw new RangeError("This port was written under a declaration whose required fields, choices or people kinds differ from this one's, not only the fields F keeps: build the port again from the app's log.");
   const writes: Write[] = [];
-  // Each field F kept or keeps now, dropped whole with its counts.
-  const kinds = (options.app.schema.kinds as readonly string[]).filter((kind) => shape.indexed(kind).length > 0);
-  const fields = new Map<string, readonly string[]>([...was.kept, ...kinds.map((kind) => [kind, shape.indexed(kind)] as const)].map(([kind, list]) => [kind, [...new Set([...(was.kept.find((one) => one[0] === kind)?.[1] ?? []), ...list])]]));
-  for (const [kind, list] of fields) for (const field of list) writes.push({ deleteRange: layout.F.ofField(kind, field) }, { deleteRange: layout.F.countsOfField(kind, field) });
+  // The kinds whose fields in F change (every kind F keeps a field of, where F's format does): each field it kept or keeps now dropped whole with its counts, and those it keeps written again.
+  const keptOf = (kind: string): readonly string[] => was.kept.find((one) => one[0] === kind)?.[1] ?? [];
+  const same = (kind: string) => JSON.stringify([...keptOf(kind)].sort()) === JSON.stringify([...shape.indexed(kind)].sort());
+  const touched = [...new Set([...was.kept.map(([kind]) => kind), ...(options.app.schema.kinds as readonly string[])])].filter((kind) => !current || !same(kind));
+  for (const kind of touched) for (const field of new Set([...keptOf(kind), ...shape.indexed(kind)])) writes.push({ deleteRange: layout.F.ofField(kind, field) }, { deleteRange: layout.F.countsOfField(kind, field) });
+  const kinds = touched.filter((kind) => shape.indexed(kind).length > 0 && (options.app.schema.kinds as readonly string[]).includes(kind));
   // Then written again from the live records of each kind it keeps a field of.
   const pending = new Pending(port, shape);
   const counts = new Map<string, { readonly key: Key; n: number }>();

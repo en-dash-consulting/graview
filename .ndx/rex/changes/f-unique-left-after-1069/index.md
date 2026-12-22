@@ -72,6 +72,17 @@ source: "Graview HQ feature:f-unique-left-after-1069"
    held to the head it read. Building the port from the log reads the log
    and writes every index.
 
+The cold review (no blocker) found: a kind the host keeps was read once
+per value asked rather than once per check (now read once per graph
+revision); `rebuildFieldIndex` rebuilt every kind with a field in F (now
+only the kinds whose fields changed, or all where F's format is older), took
+a kind named "F" for F's part of the shape, answered "nothing to do" for a
+port that keeps no shape, and would rewrite a newer F format (now refused);
+and the studio said a `set-cites` that only followed a renamed or removed
+field, which `editDocument` follows itself (now not said). It holds every
+entry it writes in one batch: building F for a kind of a million records
+holds a million keys, said in its comment.
+
 Left: the studio follows a relation's rename into `cites` on the document
 path but not in its graph or its TypeScript; a `cites` change on a kind
 that already exists is listed for the checkout, not written. Dropping the

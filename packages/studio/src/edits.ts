@@ -288,8 +288,17 @@ export function documentEdits(document: GraviewDocument, before: Reading, after:
   for (const [id, field] of fieldsAfter) {
     const kind = ownerOf(now, field);
     const old = fieldsBefore.get(id);
-    if (!kind || str(field, "cites") === (old ? str(old, "cites") : undefined)) continue;
-    edits.push({ op: "set-cites", kind: label(kind), field: label(field), cites: str(field, "cites") ?? null });
+    const cites = str(field, "cites");
+    const citedBefore = old ? str(old, "cites") : undefined;
+    if (!kind || cites === citedBefore) continue;
+    // A citation that only followed the field or relation it names, renamed or taken out: `editDocument` follows it there itself.
+    if (old && citedBefore !== undefined) {
+      const home = ownerOf(was, old)?.id;
+      const named = [...fieldsBefore.values()].find((one) => label(one) === citedBefore && ownerOf(was, one)?.id === home) ?? [...edgesBefore.values()].find((one) => label(one) === citedBefore && declaredOn(was, one)?.id === home);
+      const after = named ? (fieldsAfter.get(named.id) ?? edgesAfter.get(named.id)) : undefined;
+      if (named && (after ? label(after) === cites : cites === undefined)) continue;
+    }
+    edits.push({ op: "set-cites", kind: label(kind), field: label(field), cites: cites ?? null });
   }
 
   // ── what no op says about a kind or a relation that stays ──
