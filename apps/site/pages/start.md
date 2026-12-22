@@ -252,12 +252,13 @@ differently.
     Grotesk for something measured. If `check` refuses a face, it lists
     the faces it takes.
   - `accent`: one color, `"#rrggbb"`, that belongs to the subject. It is the
-    only color you choose: links, the current place and the mark wear it.
+    only color you choose: links and the current place wear it.
     `check` says when it can't be read on the page, and names a shade that
     can. `ground` is optional: a page color near white, each pair of
     hex digits `e8` or more (`"#f7f4ee"`, paper).
-  - `logo`: inline SVG with a 24 by 24 `viewBox`, drawn in strokes of the
-    accent, with two to four shapes and no text. A page, a seal, a box:
+  - `logo`: inline SVG with a 24 by 24 `viewBox`, drawn in strokes of
+    `stroke="currentColor"` so it reads in both schemes, with two to four
+    shapes and no text. A page, a seal, a box:
     something that stands for the subject. `favicon`: `{ "emoji": "📖" }`.
   - `shape.radius`: 2 to 4 for a precise subject (code, money, records),
     8 to 12 for a soft one. Add `"subtitle": false` when the home's own
@@ -276,8 +277,8 @@ differently.
   the subject is numbers, put them in one `group` with
   `"direction": "row"`, and never repeat the headline's count. `check`
   warns of a second headline (`design-home-unfocused`).
-- **`views.<kind>`: a row that is the record at a glance**, for each kind
-  the home lists. Begin with a `title` that names the record the way people
+- **`views.<kind>.row`: the record at a glance**, for each kind the home
+  lists (`"views": { "module": { "row": [ … ] } }`). Begin with a `title` that names the record the way people
   say it (`"{number} · {title}"`). Then one or two facts as `text`, such as
   `"{pinned} → {latest}"` or `"{date | date}"`, with `"lines": 1`. A
   `badge` is for a state a person acts on, at most one to a row, and
@@ -305,7 +306,8 @@ photograph again.
   that answers it.
 - Under the bar, nothing you declared draws a box: no border around a
   record or a fact, only the hairlines between rows.
-- Only the accent and the ink carry color. A row has at most one badge.
+- Only the accent, the ink and a badge's tone carry color. A row has at
+  most one badge.
 - No text is cut mid-word, unless `lines` cuts it at the end of a line.
 - The dark photographs show the same page, with the accent still easy to
   read.

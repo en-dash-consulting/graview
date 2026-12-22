@@ -195,7 +195,7 @@ describe("start.md, the page the agent reads", () => {
      * agent with no taste of its own can check, and names where each is said.
      */
     const design = /## 6\. Design\n([\s\S]*?)\n## 7\. /.exec(start)?.[1] ?? "";
-    for (const key of ["`brand`", "`typography`", "`display`", "`body`", "`accent`", "`logo`", "`views.home`", "`headline`", "`views.<kind>`", "`title`", "`views.items`", "`coverage`"]) expect(design, key).toContain(key);
+    for (const key of ["`brand`", "`typography`", "`display`", "`body`", "`accent`", "`logo`", "`views.home`", "`headline`", "`views.<kind>.row`", "`title`", "`views.items`", "`coverage`"]) expect(design, key).toContain(key);
     for (const skill of ["graview-brand", "graview-logo", "graview-view-specs", "graview-shipped-lens"]) expect(design, skill).toContain(skill);
     expect(design).toContain("npx graview shots app.json --seed seed.json --out shots --width 390,1280 --scheme both");
     expect(design).toMatch(/never a count of every kind/);

@@ -162,7 +162,7 @@ The files: [`app.json`](https://graview.dev/recipes/decisions/app.json) and [`se
     "accent": "#8c2f39",
     "typography": { "display": "EB Garamond", "body": "IBM Plex Sans", "mono": "IBM Plex Mono" },
     "shape": { "radius": 2 },
-    "logo": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#8c2f39\" stroke-width=\"1.6\"><circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M8 12.5l2.6 2.6L16 9.5\"/></svg>",
+    "logo": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"><circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M8 12.5l2.6 2.6L16 9.5\"/></svg>",
     "favicon": { "emoji": "⚖️" },
     "subtitle": false
   },
