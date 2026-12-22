@@ -12,12 +12,12 @@ ${/* A ROW IS A LINE OF A LIST, NOT A CAPSULE (FR-113, FR-117). It was a
 .graview-spec-row{flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 10px;box-sizing:border-box;max-width:100%;padding:5px 10px;border:1px solid var(--graview-edge);border-radius:var(--graview-radius-sm,8px);background:var(--graview-panel);font-size:.875rem}
 .graview-spec-row[data-selected]{border-color:var(--graview-accent)}
 .graview-spec-row>*{flex:0 0 auto;min-width:0;max-width:100%}
-.graview-spec-row>.graview-spec-title,.graview-spec-row>.graview-spec-text{flex:1 1 9rem;overflow-wrap:anywhere}
-.graview-spec-row>.graview-spec-title{font-size:.9375rem}
-.graview-spec-row>.graview-spec-progress{grid-template-columns:auto minmax(3rem,5rem) auto;align-items:center;column-gap:6px}
+:is(.graview-spec-row,.graview-spec-cell)>.graview-spec-title,:is(.graview-spec-row,.graview-spec-cell)>.graview-spec-text{flex:1 1 9rem;overflow-wrap:anywhere}
+:is(.graview-spec-row,.graview-spec-cell)>.graview-spec-title{font-size:.9375rem}
+:is(.graview-spec-row,.graview-spec-cell)>.graview-spec-progress{grid-template-columns:auto minmax(3rem,5rem) auto;align-items:center;column-gap:6px}
 .graview-spec-list[data-as="row"] .graview-spec-row{border-width:0 0 1px;border-radius:0;background:transparent;min-height:2.75rem;padding:var(--graview-space-2,8px) 0}
 [data-graview-rows] .graview-spec-row{border-width:0;border-radius:0;background:transparent;padding:2px 0}
-[data-graview-rows] .graview-spec-row>.graview-spec-title{font-size:var(--graview-text-body);font-weight:500}
+[data-graview-rows] :is(.graview-spec-row,.graview-spec-cell)>.graview-spec-title{font-size:var(--graview-text-body);font-weight:500}
 ${/* A RECORD'S NAME IN A LIST IS READ, NOT DISPLAYED (one type scale). A
    row said its name in the display face at 600, tight — heavy for a list
    of seventy and louder than the page's own title. A row's name and a
@@ -25,7 +25,7 @@ ${/* A RECORD'S NAME IN A LIST IS READ, NOT DISPLAYED (one type scale). A
    normal tracking; the display face is the page's title and its sections'. */ ""}
 .graview-spec-row :is(.graview-spec-headline,.graview-spec-title),.graview-spec-card .graview-spec-headline{font-family:var(--graview-font-body);letter-spacing:normal;line-height:1.3}
 .graview-spec-row .graview-spec-headline[data-level]{font-size:.9375rem;font-weight:500}
-.graview-spec-row>.graview-spec-title{font-weight:500}
+:is(.graview-spec-row,.graview-spec-cell)>.graview-spec-title{font-weight:500}
 .graview-spec-card .graview-spec-headline[data-level]{font-size:1rem;font-weight:600}
 [data-graview-page-main] .graview-spec-row :is(.graview-spec-headline[data-level],.graview-spec-title){font-size:var(--graview-text-body)}
 ${/* A LINE OF FACTS WITH A CHOICE IN IT (\`runs\`): the choices as small

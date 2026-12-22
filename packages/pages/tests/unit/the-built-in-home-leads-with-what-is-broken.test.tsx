@@ -64,9 +64,14 @@ describe("the sentence a broken rule leads with", () => {
   const kindOf = () => "duty";
   const broken = (invariant: string, label: string, ids: readonly string[]): Violation[] => ids.map((id) => ({ invariant, label, message: `${id} breaks ${label}`, nodeIds: [id], repairs: [] }));
 
-  it("takes the rule that names the most records, the first declared on a tie", () => {
+  it("takes the rule that names the most records, the first listed on a tie", () => {
     expect(brokenRuleSentence([...broken("a", "Rule A", ["1", "2"]), ...broken("b", "Rule B", ["3", "4", "5"])], schema, kindOf)).toBe("Three duties break “Rule B.”");
     expect(brokenRuleSentence([...broken("a", "Rule A", ["1", "2"]), ...broken("b", "Rule B", ["3", "4"])], schema, kindOf)).toBe("Two duties break “Rule A.”");
+  });
+
+  it("counts only the records the home draws, and keeps a rule's own question mark", () => {
+    expect(brokenRuleSentence([...broken("a", "Rule A", ["1", "2", "3"]), ...broken("b", "Rule B", ["4", "5"])], schema, kindOf, new Set(["1", "4", "5"]))).toBe("Two duties break “Rule B.”");
+    expect(brokenRuleSentence(broken("a", "Is every duty owned?", ["1", "2"]), schema, kindOf)).toBe("Two duties break “Is every duty owned?”");
   });
 
   it("says a count past twelve in figures, and nothing where nothing is broken", () => {

@@ -48,14 +48,14 @@ const document = {
 };
 const anyone: Principal = { kind: "human", id: "u:anyone", roles: [] };
 
-const drawn = () => {
-  const compiled = compileDocument(document, { today: () => "2026-12-22" });
+const drawn = (doc: typeof document | Record<string, unknown> = document, nodes?: readonly Record<string, unknown>[]) => {
+  const compiled = compileDocument(doc, { today: () => "2026-12-22" });
   if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings.filter((f) => f.severity === "error")));
   const app = compiled.app as GraviewApp<AnySchema>;
   const store = new Store<AnySchema>({
     schema: app.schema,
     snapshot: {
-      nodes: [
+      nodes: nodes ?? [
         { id: "doc:readme", kind: "doc", title: "Larkspur", path: "README.md", decided: "2025-03-03" },
         { id: "doc:arch", kind: "doc", title: "Architecture", path: "docs/architecture.md", reviewed: "2025-05-15", decided: "2024-01-17" },
       ],
@@ -86,6 +86,16 @@ describe("a list's rows", () => {
     const larkspur = rows.find((cells) => cells[0]![3]!.includes("Larkspur"))!;
     expect(larkspur[2]![3]).toBe("");
     expect(larkspur[3]![2]).toBe(' data-graview-cell-end=""');
+  });
+
+  it("lead with every record's name where any record's blocks leave it out, whatever the first one says", () => {
+    const pathOnly = { ...document, views: { home: document.views.home, doc: { row: [{ text: "{path}", lines: 1, mono: true }] } } };
+    const html = drawn(pathOnly, [
+      { id: "doc:a", kind: "doc", title: "README", path: "README.md" },
+      { id: "doc:b", kind: "doc", title: "How it fits together", path: "docs/architecture.md" },
+    ]);
+    expect(html.match(/data-graview-row-name=""/g)).toHaveLength(2);
+    expect(html).toContain(">How it fits together</strong>");
   });
 
   it("set a text said mono in the mono face", () => {
@@ -123,6 +133,15 @@ describe("the columns of a row", () => {
   it("lead with the name where no block names the record, and give the room left to words where nothing names it", () => {
     expect(rowColumnsOf(compileBlocks([{ text: "{path}", mono: true }, { field: "decided" }]), true)?.map((column) => column.sort)).toEqual(["name", "mono", "figure"]);
     expect(rowColumnsOf(compileBlocks([{ badge: "{status}" }, { text: "{summary}" }]), false)?.map((column) => column.sort)).toEqual(["mark", "name"]);
+  });
+
+  it("stand a date or a number on the edge, and say a field of words as words", () => {
+    const typeOf = (field: string) => ({ owner: "string", due: "date", size: "number" })[field];
+    expect(rowColumnsOf(compileBlocks([{ title: "{name}" }, { field: "owner" }, { field: "size" }, { field: "due" }]), false, typeOf)).toEqual([{ sort: "name" }, { sort: "words" }, { sort: "figure", end: true }, { sort: "figure", end: true }]);
+  });
+
+  it("never make a cell some rows leave empty the name", () => {
+    expect(rowColumnsOf(compileBlocks([{ when: "present(x)", show: [{ title: "{x}" }] }, { text: "{summary}" }]), true)?.map((column) => column.sort)).toEqual(["name", "words", "words"]);
   });
 
   it("let trailing words share the room with the name", () => {

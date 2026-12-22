@@ -4,7 +4,7 @@ import { kindFacts } from "./facts.js";
 import { ViewBoundary } from "@graview/react/drawing";
 import { PageOfItsOwn, ViewModeProvider, bleeds, bleedsFull, isDefaultView, listPageViewOf, type ViewProps } from "@graview/react/provider";
 import { arrange, arrangeable, formatArrangement, parseArrangement } from "@graview/core/arrange";
-import { useLayoutEffect, useRef, useState, type ComponentType, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type ComponentType, type ReactNode, type RefObject } from "react";
 import { DerivedForm } from "./form.js";
 import { placePath, pluralSlug, recordPath } from "./registry.js";
 import { type PageContext, useStoreTick } from "./page-context.js";
@@ -846,17 +846,19 @@ export function DefaultPlacePage<S extends AnySchema>({ context, asList }: { con
         {/*
           * ONE TITLE, ONE FRAME (feature:f-designed-apps-next-pass): the page's
           * heading names the place, so the lens's panel does not say it again,
-          * and the panel is the page here — no card, border and scroll box of
-          * its own inside the page's — as the map's panel draws a lens.
+          * and where the place draws no frame the panel is the page — no card,
+          * border and scroll box of its own inside the page's — as the map's
+          * panel draws a lens.
           */}
         <NamedAbove.Provider value={place.title}>
-          <ViewModeProvider mode="fullscreen">
+          {/* Only where the place draws no frame: a framed lens keeps its panel's own scroller inside the frame. */}
+          <AsThePage when={unframed}>
             <PlacePageHead.Provider value={headline !== undefined ? SAID_ABOVE : UNDER_THE_HEAD}>
               <PageOfItsOwn.Provider value={`place ${placeKey(place)}`}>
                 <LensOnPage context={context} place={place} filter={narrowedTo} bled={full} {...(chosen?.at === placeKey(place) ? { chosen: chosen.ids } : {})} />
               </PageOfItsOwn.Provider>
             </PlacePageHead.Provider>
-          </ViewModeProvider>
+          </AsThePage>
         </NamedAbove.Provider>
       </div>
       </Bleed>
@@ -874,4 +876,9 @@ export function DefaultPlacePage<S extends AnySchema>({ context, asList }: { con
       ) : null}
     </PageMain>
   );
+}
+
+/** A lens drawn as the page itself (the panel's page variant), where its place draws no frame; else as its place's frame holds it. */
+function AsThePage({ when, children }: { readonly when: boolean; readonly children: ReactNode }) {
+  return when ? <ViewModeProvider mode="fullscreen">{children}</ViewModeProvider> : <>{children}</>;
 }

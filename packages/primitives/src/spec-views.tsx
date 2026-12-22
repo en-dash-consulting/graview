@@ -121,20 +121,30 @@ const TRACKS: Readonly<Record<RowColumn["sort"], string>> = {
   mark: "fit-content(30%)",
 };
 
-function columnOf(block: SpecBlock): RowColumn {
+/** The field types a row says as figures: a value read by its digits, which lines up at its column's end. */
+const FIGURE_TYPES: ReadonlySet<string> = new Set(["date", "datetime", "time", "number", "integer", "money", "percent", "duration", "rating"]);
+
+function columnOf(block: SpecBlock, typeOf: (field: string) => string | undefined): RowColumn {
   switch (block.t) {
     case "title":
     case "headline":
       return { sort: "name" };
     case "text":
       return { sort: block.mono ? "mono" : "words" };
-    case "field":
-      return { sort: block.mono ? "mono" : "figure" };
+    case "field": {
+      if (block.mono) return { sort: "mono" };
+      // A field said as money, a number or a date is a figure; else its type says: a date is, a person's name or a choice is words.
+      const type = block.as !== undefined ? "number" : typeOf(block.field);
+      return { sort: type === undefined || FIGURE_TYPES.has(type) ? "figure" : "words" };
+    }
     case "number":
     case "progress":
       return { sort: "figure" };
-    case "when":
-      return block.show[0] ? columnOf(block.show[0]) : { sort: "words" };
+    case "when": {
+      // A cell some rows leave empty is never the name: a row whose condition fails would have none.
+      const shown = block.show[0] ? columnOf(block.show[0], typeOf) : undefined;
+      return shown && shown.sort !== "name" ? shown : { sort: "words" };
+    }
     case "badge":
     case "image":
     case "figure":
@@ -152,9 +162,9 @@ function columnOf(block: SpecBlock): RowColumn {
  * a row taller than a line: a row that lists records or says a figure large
  * is a block of its own.
  */
-export function rowColumnsOf(blocks: readonly SpecBlock[], leadsWithName: boolean): readonly RowColumn[] | null {
+export function rowColumnsOf(blocks: readonly SpecBlock[], leadsWithName: boolean, typeOf: (field: string) => string | undefined = () => undefined): readonly RowColumn[] | null {
   if (blocks.length === 0 || blocks.some(isTallBlock)) return null;
-  const columns = [...(leadsWithName ? [{ sort: "name" } as RowColumn] : []), ...blocks.map(columnOf)];
+  const columns = [...(leadsWithName ? [{ sort: "name" } as RowColumn] : []), ...blocks.map((block) => columnOf(block, typeOf))];
   // One column takes the room left: the name, else the first that says words.
   if (!columns.some((column) => column.sort === "name")) {
     const at = Math.max(0, columns.findIndex((column) => column.sort === "words"));
@@ -732,7 +742,7 @@ function SpecList({ list }: { readonly list: ResolvedList }) {
 }
 
 /** A row view that can say, without drawing, the columns its rows stand in. */
-type Columned = { columns?: (node: AnyGraphNode, graph: GraphReader) => { readonly columns: readonly RowColumn[]; readonly lead: boolean } | null };
+type Columned = { columns?: (nodes: readonly AnyGraphNode[], graph: GraphReader) => { readonly columns: readonly RowColumn[]; readonly lead: boolean } | null };
 
 /**
  * THE COLUMNS A LIST'S ROWS SHARE: where every record is of one kind, its
@@ -744,7 +754,7 @@ function sharedColumns(members: readonly AnyGraphNode[], views: ReactViewRegistr
   if (!first || members.some((node) => node.kind !== first.kind)) return null;
   const View = views.lookup(first.kind as never, { cardinality: "one", fidelity: "glyph" }) as unknown;
   if (!View || isDefaultView(View as ViewComponent<AnySchema>)) return { columns: NAME_AND_GLANCE, lead: true };
-  return (View as Columned).columns?.(first, store.graph as GraphReader) ?? null;
+  return (View as Columned).columns?.(members, store.graph as GraphReader) ?? null;
 }
 
 /** Blocks about no one record — the home's body, a blocks lens — drawn under the provider, from the graph its seat may see, as `view`: `"home"`, or a blocks lens's own address. */
@@ -951,9 +961,14 @@ export function registerViewSpecs<S extends AnySchema>(registry: ReactViewRegist
       // What the row says, so a list that draws it can add the glance's other facts and not repeat its own.
       (Row as SaysWhat).says = (node, graph) => whatBlocksSay(blocks, resolveBlocks(blocks, blockContextFor({ graph, schema }, null, node, { slot: "row" })));
       // The columns its rows stand in, in a list of them: led by the record's name where no block names it.
-      (Row as Columned).columns = (node, graph) => {
-        const lead = !blocksName(resolveBlocks(blocks, blockContextFor({ graph, schema }, null, node, { slot: "row" })), labelOf(schema.tryDefinition(node.kind), node));
-        const columns = rowColumnsOf(blocks, lead);
+      // The whole list leads with the name, or none of it does: decided by what the blocks say of every record, not of the first.
+      (Row as Columned).columns = (nodes, graph) => {
+        const first = nodes[0];
+        if (!first) return null;
+        const named = blocks.some((block) => block.t === "title" || block.t === "headline");
+        const lead = !named && nodes.some((node) => !blocksName(resolveBlocks(blocks, blockContextFor({ graph, schema }, null, node, { slot: "row" })), labelOf(schema.tryDefinition(node.kind), node)));
+        const { fields } = blockContextFor({ graph, schema }, null, first, { slot: "row" });
+        const columns = rowColumnsOf(blocks, lead, (field) => fields[field]?.type);
         return columns ? { columns, lead } : null;
       };
       registry.register(at, { cardinality: "one", fidelity: "glyph" }, Row);

@@ -40,7 +40,8 @@ import { Bleed, PageMain, PageTitle } from "./page-shell.js";
  */
 function ProblemsHere({ violations, led = false }: { readonly violations: readonly Violation[]; /** The headline already says the rule: the line is the way to the records and their fixes. */ readonly led?: boolean }) {
   const error = violations.some((violation) => violation.status === "could-not-judge" || violation.status === "over-budget");
-  const rules = new Set(violations.map((violation) => violation.invariant)).size;
+  // The rules broken, not the ones that could not be judged: those are the warning's.
+  const rules = new Set(violations.filter((violation) => violation.status === undefined || violation.status === "violated").map((violation) => violation.invariant)).size;
   return (
     <Link to="/problems" data-testid="problems-here" data-graview-problems-tone={error ? "error" : "rule"} style={{ ...link, color: error ? "var(--graview-warn)" : "var(--graview-ink-muted)" }}>
       {/* A warning carries its mark as well as its words, never its hue alone (Roadmap f-better-bare-app-defaults). */}
@@ -60,16 +61,17 @@ const SMALL_NUMBERS = ["no", "one", "two", "three", "four", "five", "six", "seve
  * does this one: of the rules broken on what the home draws, the one that
  * names the most records, said once as a sentence — the rule's own sentence
  * where it names one record ("No doc covers packages/search."), else how
- * many break it ("Three modules break “Every module has a doc.”"). Ties go
- * to the rule declared first. Undefined where none is broken.
+ * many break it ("Three modules break “Every module has a doc.”"), counting
+ * only the records `counted` holds where it is given (those the home draws).
+ * Ties go to the rule listed first. Undefined where none is broken.
  */
-export function brokenRuleSentence(violations: readonly Violation[], schema: { tryDefinition(kind: string): { readonly noun?: string; readonly plural?: string } | undefined }, kindOf: (id: string) => string | undefined): string | undefined {
+export function brokenRuleSentence(violations: readonly Violation[], schema: { tryDefinition(kind: string): { readonly noun?: string; readonly plural?: string } | undefined }, kindOf: (id: string) => string | undefined, counted?: ReadonlySet<string>): string | undefined {
   const byRule = new Map<string, Violation[]>();
   for (const violation of violations) if (violation.status === undefined || violation.status === "violated") byRule.set(violation.invariant, [...(byRule.get(violation.invariant) ?? []), violation]);
   let lead: Violation[] | undefined;
   let most = 0;
   for (const broken of byRule.values()) {
-    const records = new Set(broken.flatMap((violation) => violation.nodeIds)).size;
+    const records = new Set(broken.flatMap((violation) => violation.nodeIds).filter((id) => !counted || counted.has(id))).size;
     if (records > most) [lead, most] = [broken, records];
   }
   if (!lead) return undefined;
@@ -78,12 +80,16 @@ export function brokenRuleSentence(violations: readonly Violation[], schema: { t
     return `${said.charAt(0).toUpperCase()}${said.slice(1)}${/[.!?…”"]$/.test(said) ? "" : "."}`;
   };
   if (most <= 1 || lead.length === 1) return sentence(lead[0]!.message);
-  const kinds = new Set(lead.flatMap((violation) => violation.nodeIds).map(kindOf).filter((kind): kind is string => kind !== undefined));
+  const kinds = new Set(lead.flatMap((violation) => violation.nodeIds).filter((id) => !counted || counted.has(id)).map(kindOf).filter((kind): kind is string => kind !== undefined));
   const [kind] = kinds;
-  const records = kinds.size === 1 && kind !== undefined ? (most < SMALL_NUMBERS.length ? `${SMALL_NUMBERS[most]} ${pluralOfKind(schema, kind).toLowerCase()}` : countOf(schema, kind, most)) : `${most < SMALL_NUMBERS.length ? SMALL_NUMBERS[most] : numberAsRead(most)} records`;
+  const records = kinds.size === 1 && kind !== undefined ? (most < SMALL_NUMBERS.length ? `${SMALL_NUMBERS[most]} ${inSentence(pluralOfKind(schema, kind))}` : countOf(schema, kind, most)) : `${most < SMALL_NUMBERS.length ? SMALL_NUMBERS[most] : numberAsRead(most)} records`;
   // The rule as it is written, quoted, its stop inside the quotes as American English sets it.
-  return sentence(`${records} break “${lead[0]!.label.replace(/[.\s]+$/, "")}.”`);
+  const rule = lead[0]!.label.trim().replace(/\.$/, "");
+  return sentence(`${records} break “${rule}${/[!?…]$/.test(rule) ? "" : "."}”`);
 }
+
+/** A kind's plural inside a sentence: "Modules" as "modules", but "APIs" and "URLs" as written. */
+const inSentence = (plural: string): string => (/^[A-Z][A-Z]/.test(plural) ? plural : `${plural.charAt(0).toLowerCase()}${plural.slice(1)}`);
 
 /**
  * RECENTLY SAYS ONLY WHAT THE READER MAY SEE (Roadmap f-recently-hides-unseen).
@@ -306,7 +312,7 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
    * nothing broken, what the app holds is said as a quiet line, and the
    * pictures are what the eye goes to.
    */
-  const ruleLeads = !beginsHere && !leads ? brokenRuleSentence(here, store.schema, (id) => store.graph.getNode(id)?.kind) : undefined;
+  const ruleLeads = !beginsHere && !leads ? brokenRuleSentence(here, store.schema, (id) => store.graph.getNode(id)?.kind, drawn) : undefined;
 
   const page = (
     <PageMain context={context} style={wide}>
@@ -317,7 +323,7 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
         {leads && !beginsHere ? null : ruleLeads !== undefined ? (
           <PageTitle context={context} data-testid="home-lead">{ruleLeads}</PageTitle>
         ) : (
-          <PageTitle context={context} data-testid="standing" {...(beginsHere ? {} : { look: "quiet" as const })}>{summary}</PageTitle>
+          <PageTitle context={context} data-testid="standing" {...(beginsHere || violations.length > 0 ? {} : { look: "quiet" as const })}>{summary}</PageTitle>
         )}
         {standingCard ? <p style={{ ...lede, display: "grid", gap: 4 }} data-testid="standing-card">
           {beginsHere && beginning ? (
