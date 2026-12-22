@@ -214,7 +214,8 @@ such records each kind holds, and the kind of a record taken out.
   holding one is judged by the store's own code on its working set, and
   past the working set by one read of F: for a text compared as a name,
   the entries whose fold is the text's fold (`layout.F.alike`), since two
-  names `nameKey` calls equal fold alike; for `{ asWritten: true }`, the
+  names `nameKey` calls equal fold alike (the fold lower-cases a text
+  whole first, as `nameKey` does, F's format 2); for `{ asWritten: true }`, the
   entries of the text as written; for a number, its entries. Each entry
   found is compared as the memory store compares it, so both refuse and
   allow the same acts. The group's earlier acts are read through what it

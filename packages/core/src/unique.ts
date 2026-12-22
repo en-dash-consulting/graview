@@ -121,7 +121,7 @@ export function uniqueAsks(definitionOf: DefinitionOf, diff: Pick<GraphDiff, "ad
     for (const { field, asWritten } of uniqueFieldsOf(definitionOf(node.kind))) {
       if (!changed(field)) continue;
       const value = (node as Record<string, unknown>)[field];
-      if (typeof value === "string" && value.trim() !== "" && !keptText(value)) throw refusal(definitionOf, { kind: node.kind, field, asWritten, value }, `A {noun}'s {field} is held unique, so it is at most ${MOST_KEPT_TEXT} characters.`);
+      if (typeof value === "string" && value.trim() !== "" && !keptText(value)) throw refusal(definitionOf, { kind: node.kind, field, asWritten, value }, LONE_SURROGATE.test(value) ? "A {noun}'s {field} is held unique, so it is text that can be written down whole: this one holds half a character." : `A {noun}'s {field} is held unique, so it is at most ${MOST_KEPT_TEXT} characters.`);
       const key = uniqueKeyOf(value, asWritten);
       if (key !== undefined) asks.push({ id: node.id, kind: node.kind, field, asWritten, value: value as string | number, key });
     }

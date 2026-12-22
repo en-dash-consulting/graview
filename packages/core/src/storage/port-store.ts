@@ -351,7 +351,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   holdShape(): void {
     const kept = this.port.get([SHAPE_KEY])[0];
     if (kept === undefined && this.head > 0) throw new RangeError("This port was written by an earlier version of Graview, which kept no record of its declaration. Build the port again from the app's log.");
-    if (kept !== undefined && text(kept) !== this.shape.said) throw new RangeError("This port was written under a declaration whose required fields, choices, people kinds or fields its `where` sights lead with differ from this one's: what it keeps turns on them. Build the port again from the app's log.");
+    if (kept !== undefined && text(kept) !== this.shape.said) throw new RangeError("This port was written under a declaration whose required fields, choices, people kinds, fields its `where` sights lead with or `unique` fields differ from this one's: what it keeps turns on them. Build the port again from the app's log.");
   }
 
   /** The seq the next op takes: what every answer is as of (D5). */
@@ -1298,7 +1298,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
 
   /**
    * OPS ALREADY MADE, COMMITTED AS ONE GROUP: what an import or a replay
-   * writes (the log as it was), held to the head as any group is.
+   * writes (the log as it was), held to the head as any group is. They are
+   * kept as they were made, judged by nothing here, `unique` included: what
+   * judges an op is the store that made it.
    */
   commitOps(ops: readonly Operation[]): void {
     if (ops.length === 0) return;

@@ -21,7 +21,7 @@ export const INDEX_FORMATS = {
   K: 1,
   E: 3,
   EP: 1,
-  F: 1,
+  F: 2,
   C: 1,
   T: 1,
   R: 1,

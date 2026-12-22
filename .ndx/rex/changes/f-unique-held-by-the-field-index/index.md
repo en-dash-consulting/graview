@@ -58,8 +58,19 @@ additive: no write an app made before is refused until it declares one.
 - A refusal (`NotUniqueError`, reason `invalid`) says the value the act
   wrote and the field, and nothing of the record that holds it.
 - `unique-shared` is a finding of the whole app, said to the host.
+- The cold review found one pair of names `nameKey` calls equal that
+  folded apart ("ẞ" and "ß"), so the port missed a holder the memory store
+  found. The fold now lower-cases a text whole first, as `nameKey` does, so
+  the implication holds for every text (the codec's test gains the pair),
+  and F moves to format 2. It also found that most rows of the oracle
+  reached the holder through the act's working set; rows that rename an
+  unrelated record now reach it only through F (twelve of them fail with
+  F's read switched off). Its other findings are fixed or left below.
 
-Left: dropping the ids recorded as colliding once no record holds them
+Left: the memory store reads a kind whole for each act that writes a
+`unique` value (a kept index of each value would make it one lookup); a
+migration that merges two kinds, or retypes a field that was already
+unique, does not say the groups that makes. Also left: dropping the ids recorded as colliding once no record holds them
 (knowing no record holds such a string needs an index of those strings,
 which the port does not keep; not cheap, so not this slice). The studio's
 meta-schema does not carry `unique` yet (nor `cites`), so a declaration

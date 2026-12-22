@@ -24,7 +24,8 @@ function document() {
       supplier: {
         noun: "supplier",
         plural: "suppliers",
-        label: "{name}",
+        // Labeled by another field, so an act's working set never holds a record for its name: a holder past it is found in F.
+        label: "{note}",
         fields: {
           name: { type: "string", required: true, unique: true },
           code: { type: "text", unique: { asWritten: true } },
@@ -52,10 +53,11 @@ type Call = { readonly name: string; readonly args: Record<string, unknown>; rea
 type Said = { readonly ok: true } | { readonly ok: false; readonly unique: boolean; readonly message: string };
 
 const SEED: readonly Call[] = [
-  { name: "add-supplier", args: { name: "Acme", code: "A-01", seats: 5, region: "north" } },
-  { name: "add-supplier", args: { name: "Bloom & Co", code: "B-1", region: "south" } },
-  { name: "add-supplier", args: { name: "Unit A-01", region: "north" } },
-  { name: "add-supplier", args: { name: "Retired", region: "north" } },
+  { name: "add-supplier", args: { name: "Acme", note: "first", code: "A-01", seats: 5, region: "north" } },
+  { name: "add-supplier", args: { name: "Bloom & Co", note: "second", code: "B-1", region: "south" } },
+  { name: "add-supplier", args: { name: "Unit A-01", note: "third", region: "north" } },
+  { name: "add-supplier", args: { name: "Retired", note: "fourth", region: "north" } },
+  { name: "add-supplier", args: { name: "ẞ", note: "fifth", region: "north" } },
 ];
 
 function app(): GraviewApp<AnySchema> {
@@ -128,6 +130,15 @@ const ROWS: readonly { readonly row: string; readonly calls: readonly Call[]; re
   { row: "a record brought back holding a value another now holds is refused", calls: [{ name: "archive-supplier", args: { id: "s4" } }, add({ name: "retired" }), { name: "unarchive-supplier", args: { id: "s4" } }], last: "refused" },
   { row: "a value made by an earlier act in the same run is held", calls: [add({ name: "Zed" }), add({ name: "zed" })], last: "refused" },
   { row: "a value a seat may not see is still held", calls: [add({ name: "bloom & co" }, MEMBER)], last: "refused" },
+  { row: "renaming an unrelated record to a name held past the working set, by case, is refused", calls: [{ name: "edit-supplier", args: { id: "s4", name: "ACME" } }], last: "refused" },
+  { row: "renaming an unrelated record to a name held past the working set, by accents and spacing, is refused", calls: [{ name: "edit-supplier", args: { id: "s4", name: " Ácme  " } }], last: "refused" },
+  { row: "renaming an unrelated record to a code held past the working set, as written, is refused", calls: [{ name: "edit-supplier", args: { id: "s4", code: "B-1" } }], last: "refused" },
+  { row: "renaming an unrelated record to a code that differs in case is allowed", calls: [{ name: "edit-supplier", args: { id: "s4", code: "b-1" } }], last: "allowed" },
+  { row: "renaming an unrelated record to a seat count held past the working set is refused", calls: [{ name: "edit-supplier", args: { id: "s4", seats: 5 } }], last: "refused" },
+  { row: "digits as written past the working set: Unit A-1 beside Unit A-01 is allowed", calls: [{ name: "edit-supplier", args: { id: "s4", name: "Unit A-1" } }], last: "allowed" },
+  { row: "a name a seat may not see, held past the working set, is still held", calls: [{ name: "edit-supplier", args: { id: "s4", name: "BLOOM & CO" }, as: MEMBER }], last: "refused" },
+  { row: "the small sharp s is the capital's name: ß beside ẞ is refused", calls: [{ name: "edit-supplier", args: { id: "s4", name: "ß" } }], last: "refused" },
+  { row: "ss is another name than ẞ", calls: [{ name: "edit-supplier", args: { id: "s4", name: "SS" } }], last: "allowed" },
   { row: "a unique text past 512 characters is refused", calls: [add({ name: "Long", code: "x".repeat(513) })], last: "refused" },
 ];
 
@@ -157,7 +168,7 @@ describe("a unique field is held alike in memory and through a port", () => {
     const { memory } = both([add({ name: "bloom & co" }, MEMBER)]);
     const final = memory[0] as Extract<Said, { ok: false }>;
     expect(final.message).toContain('"bloom & co"');
-    expect(final.message).not.toMatch(/Bloom|s2|B-1/);
+    expect(final.message).not.toMatch(/Bloom|second|B-1/);
   });
 
   it("records that shared a value before it was unique are each a finding, and are not refused for an edit elsewhere", () => {
