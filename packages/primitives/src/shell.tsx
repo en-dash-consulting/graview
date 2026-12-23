@@ -228,7 +228,7 @@ function ShellFace<S extends AnySchema>({
   const { view, go } = useNavigation();
   /* The lenses this reader kept from the seat, beside the app's own places, before anything draws them. */
   useState(() => registerReaderLenses(views, store.schema, appKeyOf(brand, store.schema)));
-  /* The board the app speaks on: the host's, else the shell's own — a kept lens is said there, with Take back. */
+  /* The board the app speaks on: the host's, else the shell's own — a kept lens is said there, with Undo. */
   const [ownBoard] = useState(() => createNoticeBoard());
   const board = notices ?? ownBoard;
   // What the app's own surfaces say on it is the framework's, which a host's Report this may answer (FR-237).

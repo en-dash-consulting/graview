@@ -130,8 +130,8 @@ export function useLensKeeping(go: (move: SeatMove) => void): LensKeeping {
     const kept: SeatKept = { edit, written };
     seatTalk.setDraft(null);
     seatTalk.setTurns((turns) => [...turns, { role: "seat" as const, text: sentence, kept }]);
-    // Said in a notice (FR-133) with its Take back, that goes when the way back on a face does, after `WAY_BACK_MS` (FR-152; the number, not the module, which would come with it); and in the conversation, where a product draws one.
-    board?.notify({ kind: "toast", id: `kept:${title}`, sentence, timeout: 10_000, action: { label: "Take back", onSelect: () => void takeBack(kept) } });
+    // Said in a notice (FR-133) with its Undo, that goes when the way back on a face does, after `WAY_BACK_MS` (FR-152; the number, not the module, which would come with it); and in the conversation, where a product draws one.
+    board?.notify({ kind: "toast", id: `kept:${title}`, sentence, timeout: 10_000, action: { label: "Undo", onSelect: () => void takeBack(kept) } });
     if (place) go({ to: "picture", kind: place.kind, as: place.as, title, address: placePath(place.as, sharesItsName(place, places) ? kindPath(store.schema, place.kind).slice(1) : undefined), said: `Went to ${title}.` });
   };
 

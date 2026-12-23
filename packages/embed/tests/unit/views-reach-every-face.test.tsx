@@ -79,11 +79,11 @@ describe("views reach every face", () => {
 
   it("keeps every default mount({ views }) does not override", async () => {
     await mounted({ face: "pages", views: hostViews }, (host) => {
-      // Categories were not touched: their sheet is the framework's own summary cards, not bare chips.
+      // Categories were not touched: their sheet says each record with its glance, as the framework's own summary does, not bare names.
       const card = [...host.querySelectorAll('[data-testid="kind-card"]')].find((one) => one.textContent?.includes("Categories"));
       const sheet = card?.querySelector('[data-testid="kind-sheet"]');
       expect(sheet).toBeTruthy();
-      expect(sheet!.querySelector('[data-graview-primitive="panel"]')).not.toBeNull();
+      expect(sheet!.querySelector('[data-testid="sheet-entry"]')).not.toBeNull();
     });
   });
 

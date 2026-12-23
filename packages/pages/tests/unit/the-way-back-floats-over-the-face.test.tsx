@@ -10,7 +10,7 @@ import { PagesApp } from "../../src/index.js";
 /**
  * THE WAY BACK FLOATS OVER THE FACE (FR-133).
  *
- * On an embed, "Take back “Mark done: Could Val lead…”" was a sticky box
+ * On an embed, the way back ("Take back “Mark done: Could Val lead…”" then) was a sticky box
  * at the top of the face's flow: it opened a band of its own under the
  * strip, pushed the heading and every row down, and cut its sentence off
  * with an ellipsis. It is a notice: fixed over the face at its foot, in no
@@ -28,7 +28,7 @@ const markDone = defineMutation("mark-done", {
   input: z.object({ id: nodeRef(["item"]) }),
   describe: () => "Mark done: Could Val lead the Thursday shift while Sam is away for the fortnight",
   apply(ctx, args) {
-    ctx.patchNode(args.id, { label: "done" });
+    ctx.patchNode(args.id, { label: "Could Val lead the Thursday shift while Sam is away for the fortnight" });
   },
 });
 const nina: Principal = { kind: "human", id: "nina", roles: ["keeper"] };
@@ -68,13 +68,14 @@ describe("the way back, docked by the face", () => {
         expect(dock.style.bottom).toContain("env(safe-area-inset-bottom");
       });
 
-      it("wraps its sentence over lines rather than cutting it to one, and keeps the whole of it in its name and title", async () => {
+      it("wraps its sentence over lines rather than cutting it to one, and keeps the whole of it in what its Undo is described by", async () => {
         const host = await face(embedded);
         const button = host.querySelector<HTMLButtonElement>('[data-testid="page-undo"]')!;
-        const words = "Take back “Mark done: Could Val lead the Thursday shift while Sam is away for the fortnight”";
-        expect(button.textContent).toContain(words);
-        expect(button.title).toContain(words);
-        const sentence = [...button.querySelectorAll("span")].find((one) => one.textContent === words)!;
+        const words = "Renamed “Could Val lead” to “Could Val lead the Thursday shift while Sam is away for the fortnight”";
+        const sentence = host.querySelector<HTMLElement>('[data-testid="page-undo-said"]')!;
+        expect(sentence.textContent).toBe(words);
+        expect(button.textContent).toBe("Undo");
+        expect(document.getElementById(button.getAttribute("aria-describedby")!)).toBe(sentence);
         expect(sentence.style.whiteSpace).not.toBe("nowrap");
         expect(Number(sentence.style.webkitLineClamp)).toBeGreaterThanOrEqual(2);
       });
@@ -82,7 +83,7 @@ describe("the way back, docked by the face", () => {
       it("is said politely when it comes", async () => {
         const host = await face(embedded);
         await act(async () => new Promise((done) => setTimeout(done, 80)));
-        const status = [...host.querySelectorAll('[role="status"]')].find((one) => one.textContent?.includes("Take back “Mark done: Could Val lead"));
+        const status = [...host.querySelectorAll('[role="status"]')].find((one) => one.textContent?.includes("Renamed “Could Val lead”"));
         expect(status).toBeDefined();
         expect(status!.getAttribute("aria-live") ?? "polite").toBe("polite");
       });

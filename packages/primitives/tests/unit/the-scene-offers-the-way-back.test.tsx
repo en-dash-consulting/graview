@@ -2,7 +2,7 @@
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 import { bindSchema, createSchema, defineNode, nodeRef, Store, type Principal } from "@graview/core";
 import { EMPTY_VIEW } from "@graview/layout";
-import { createViews, GraviewProvider } from "@graview/react";
+import { createViews, GraviewProvider, useGraview } from "@graview/react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -14,7 +14,7 @@ import { createNoticeBoard, fetchNotices, NoticeBoardContext, Notices, registerD
  * Pages face a person could take a change back; Down in a district on the
  * scene there was no undo in reach but opening Activity and finding the
  * turn, and ⌘Z did nothing. The scene now says an act on the app's board
- * with Take back, for as long as the routed face's offer stands, and hears
+ * with View and Undo, for as long as the routed face's offer stands, and hears
  * ⌘Z; and a toast stands while a pointer or the keyboard is on it.
  */
 const item = defineNode("item", { fields: z.object({ label: z.string() }), plural: "Items" });
@@ -52,6 +52,7 @@ async function scene(store: Store<typeof schema>, board: NoticeBoard) {
       <GraviewProvider store={store} views={registerDefaultViews(schema, createViews(schema))} initialView={EMPTY_VIEW} principal={nina}>
         <NoticeBoardContext.Provider value={board}>
           <SceneWayBack />
+          <Focus />
           <Notices board={board} anchor={() => host} />
         </NoticeBoardContext.Provider>
       </GraviewProvider>,
@@ -63,27 +64,54 @@ async function scene(store: Store<typeof schema>, board: NoticeBoard) {
   return host;
 }
 
+/** Where the scene is focused, said for the test to read. */
+function Focus() {
+  const { view } = useGraview();
+  return <span data-testid="scene-focus">{view.focusId ?? ""}</span>;
+}
+
 // What draws a notice is fetched with the first; here it is fetched before.
 beforeAll(() => fetchNotices());
 
 const renameTo = (store: Store<typeof schema>, label: string, id = "i1") => act(async () => void store.apply({ name: "rename-item", args: { id, label } }, { author: nina }));
 const offered = (board: NoticeBoard) => board.list().find((one) => one.id === "way-back");
+const undoOf = (board: NoticeBoard) => offered(board)?.actions?.find((one) => one.label === "Undo");
+const pressed = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('[data-testid="notice-action"]')].find((one) => one.textContent === label);
 const ctrlZ = () => act(async () => void document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true })));
 
 describe("the scene's way back", () => {
-  it("offers an act back in its own words, for as long as the routed face does", async () => {
+  it("says what an act changed, with View and Undo, for as long as the routed face does", async () => {
     const store = fresh();
     const board = createNoticeBoard();
     await scene(store, board);
     expect(offered(board)).toBeUndefined();
     await renameTo(store, "Later");
-    expect(offered(board)).toMatchObject({ kind: "toast", sentence: 'Rename to "Later"', timeout: WAY_BACK_MS, action: { label: "Take back" } });
-    const take = [...document.querySelectorAll<HTMLButtonElement>('[data-testid="notice-action"]')].find((one) => one.textContent === "Take back");
-    expect(take).toBeDefined();
-    await act(async () => take!.click());
+    expect(offered(board)).toMatchObject({ kind: "toast", sentence: "Renamed “Pay the deposit” to “Later”", timeout: WAY_BACK_MS });
+    expect(offered(board)?.actions?.map((one) => one.label)).toEqual(["View", "Undo"]);
+    // The words do nothing; Undo takes it back.
+    await act(async () => document.querySelector<HTMLElement>('[data-testid="notice-sentence"]')!.click());
+    expect(store.graph.getNode("i1")?.label).toBe("Later");
+    const undo = pressed("Undo");
+    expect(undo).toBeDefined();
+    await act(async () => undo!.click());
     expect(store.graph.getNode("i1")?.label).toBe("Pay the deposit");
     expect(store.batches().at(-1)?.author).toMatchObject({ id: "nina" });
-    expect(offered(board)?.sentence).toBe('Took back “Rename to "Later"”');
+    expect(offered(board)?.sentence).toBe("Undid the change to Later");
+  });
+
+  it("goes to the changed record with View, changes nothing, and stays so its Undo is in reach there", async () => {
+    const store = fresh();
+    const board = createNoticeBoard();
+    await scene(store, board);
+    await renameTo(store, "Later");
+    const view = pressed("View")!;
+    expect(view.tagName).toBe("BUTTON");
+    expect(view.getAttribute("aria-label")).toBe("View Later");
+    expect(document.getElementById(view.getAttribute("aria-describedby")!)?.textContent).toBe("Renamed “Pay the deposit” to “Later”");
+    await act(async () => view.click());
+    expect(store.graph.getNode("i1")?.label).toBe("Later");
+    expect(document.querySelector('[data-testid="scene-focus"]')?.textContent).toBe("i1");
+    expect(offered(board)).toBeDefined();
   });
 
   /*
@@ -93,13 +121,13 @@ describe("the scene's way back", () => {
    * back all along, said nowhere a screen reader or a person reading the
    * offer would find it.
    */
-  it("says on its Take back that ⌘Z or Ctrl+Z does the same", async () => {
+  it("says on its Undo that ⌘Z or Ctrl+Z does the same", async () => {
     const store = fresh();
     const board = createNoticeBoard();
     await scene(store, board);
     await renameTo(store, "Later");
-    expect(offered(board)?.action).toMatchObject({ label: "Take back", keys: "Meta+Z Control+Z" });
-    const take = [...document.querySelectorAll<HTMLButtonElement>('[data-testid="notice-action"]')].find((one) => one.textContent === "Take back")!;
+    expect(undoOf(board)).toMatchObject({ label: "Undo", keys: "Meta+Z Control+Z" });
+    const take = pressed("Undo")!;
     expect(take.getAttribute("aria-keyshortcuts")).toBe("Meta+Z Control+Z");
     expect(take.title).toMatch(/⌘Z or Ctrl\+Z/);
   });
@@ -155,7 +183,7 @@ describe("the scene's way back", () => {
     expect(offered(board)).toBeUndefined();
     // Pressed anyway, from a copy somebody kept, it takes back only the act it offered.
     await renameTo(store, "On the pages face", "i2");
-    await act(async () => void toast!.action!.onSelect!());
+    await act(async () => void toast!.actions!.find((one) => one.label === "Undo")!.onSelect!());
     expect(store.graph.getNode("i2")?.label).toBe("On the pages face");
   });
 });

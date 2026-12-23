@@ -94,4 +94,40 @@ describe("a unique field is declared, checked and migrated", () => {
     // Already unique as before: nothing new to say.
     expect(planMigration(after, after, graph).shared).toEqual([]);
   });
+
+  it("a retype of a field already unique says the groups it makes, and not those that stood before", () => {
+    const before = edited(document(), [{ op: "set-unique", kind: "vendor", field: "code", unique: true }]);
+    const after = structuredClone(before);
+    (after.kinds.vendor!.fields as Record<string, unknown>)["code"] = { type: "number", unique: true };
+    const graph = {
+      nodes: [
+        { id: "a", kind: "vendor", name: "A", code: "5" },
+        { id: "b", kind: "vendor", name: "B", code: "5.0" },
+        { id: "c", kind: "vendor", name: "C", code: "7" },
+        { id: "d", kind: "vendor", name: "D", code: "7" },
+        { id: "e", kind: "vendor", name: "E", code: "9" },
+      ],
+      edges: [],
+    };
+    const plan = planMigration(before, after, graph);
+    // "5" and "5.0" come to one number; the two "7"s shared it already, a finding before the change.
+    expect(plan.shared).toEqual([{ kind: "vendor", field: "code", asWritten: false, ids: ["a", "b"] }]);
+    expect(plan.words.join(" ")).toContain("2 vendor records would come to share their code with another (1 value), as the change converts or brings them together: they are kept, and the code is still unique");
+  });
+
+  it("records brought back into a unique field's kind say the groups they make", () => {
+    const before = edited(document(), [{ op: "set-unique", kind: "vendor", field: "name", unique: true }]);
+    const after = edited(before, [{ op: "set-archives", kind: "vendor", archives: false }]);
+    const graph = {
+      nodes: [
+        { id: "a", kind: "vendor", name: "Acme" },
+        { id: "b", kind: "vendor", name: "ACME", $archived: true },
+        { id: "c", kind: "vendor", name: "Bloom" },
+      ],
+      edges: [],
+    };
+    const plan = planMigration(before, after, graph);
+    expect(plan.counts.broughtBack).toBe(1);
+    expect(plan.shared).toEqual([{ kind: "vendor", field: "name", asWritten: false, ids: ["a", "b"] }]);
+  });
 });

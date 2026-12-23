@@ -110,6 +110,36 @@ describe("every recipe", () => {
   }
 });
 
+describe("the recipes look made for their subjects", () => {
+  /*
+   * Each recipe follows start.md's design step: a brand of its own and a
+   * home that leads with one headline. And each is its own: no two share an
+   * accent or a display face, or they would read as one app with the names
+   * changed.
+   */
+  type Designed = { brand?: { accent?: string; logo?: string; typography?: { display?: string; body?: string } }; views?: { home?: Record<string, unknown>[] } };
+  const designed = index.recipes.filter((recipe) => recipe.slug !== "architecture").map((recipe) => ({ slug: recipe.slug, document: documentOf(recipe.slug) as Designed }));
+
+  for (const { slug, document } of designed) {
+    it(`${slug} declares two faces, one accent, a mark, and a home that opens on one headline`, () => {
+      const { brand, views } = document;
+      expect(brand?.accent, slug).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(brand?.typography?.display, slug).toBeTruthy();
+      expect(brand?.typography?.body, slug).toBeTruthy();
+      expect(brand?.typography?.display, slug).not.toBe(brand?.typography?.body);
+      expect(brand?.logo, slug).toMatch(/^<svg/);
+      const home = views?.home ?? [];
+      expect(Object.keys(home[0] ?? {}), slug).toEqual(["headline"]);
+      expect(home.filter((block) => "headline" in block), slug).toHaveLength(1);
+    });
+  }
+
+  it("gives no two recipes the same accent or display face", () => {
+    expect(new Set(designed.map(({ document }) => document.brand?.accent)).size).toBe(designed.length);
+    expect(new Set(designed.map(({ document }) => document.brand?.typography?.display)).size).toBe(designed.length);
+  });
+});
+
 describe("the home", () => {
   it("hands an agent the prompt start.md answers first, and links the recipes from the docs", () => {
     /*
@@ -150,17 +180,34 @@ describe("start.md, the page the agent reads", () => {
     expect(choose).toMatch(/relations between them/);
     expect(choose).toMatch(/a rule has something to find/);
     expect(choose).toMatch(/Say what you chose and why/);
-    const report = start.slice(start.indexOf("## 6. Report back"));
-    expect(report).toMatch(/^## 6\. Report back\n\nShow the person the app first/);
+    const report = start.slice(start.indexOf("## 7. Report back"));
+    expect(report).toMatch(/^## 7\. Report back\n\nShow the person the app first/);
     expect(report).toContain("which part of the repository you mapped and why you chose it");
     // And the asks it already took are still there: a named part, and a domain in words.
     expect(start).toMatch(/\*\*An app from a named part of the repository\*\*/);
     expect(start).toMatch(/\*\*An app for something named in words\*\*/);
   });
 
-  it("walks the six steps in order", () => {
+  it("has a design step that names the keys, the skills and the photographs that check it, and the report says the identity chosen", () => {
+    /*
+     * Every first app looked like the framework's default (feature:f-start-apps-look-designed):
+     * the page said nothing about how an app looks. The step gives rules an
+     * agent with no taste of its own can check, and names where each is said.
+     */
+    const design = /## 6\. Design\n([\s\S]*?)\n## 7\. /.exec(start)?.[1] ?? "";
+    for (const key of ["`brand`", "`typography`", "`display`", "`body`", "`accent`", "`logo`", "`views.home`", "`headline`", "`views.<kind>.row`", "`title`", "`views.items`", "`coverage`"]) expect(design, key).toContain(key);
+    for (const skill of ["graview-brand", "graview-logo", "graview-view-specs", "graview-shipped-lens"]) expect(design, skill).toContain(skill);
+    expect(design).toContain("npx graview shots app.json --seed seed.json --out shots --width 390,1280 --scheme both");
+    expect(design).toMatch(/never a count of every kind/);
+    expect(start.slice(start.indexOf("## 7. Report back"))).toMatch(/the identity you gave it, and why it fits the subject/);
+    // The step's example headline is the docs recipe's own.
+    const headline = /`"(\{count\(all\('module'\)[^`]*)"`/.exec(design)?.[1];
+    expect(JSON.stringify((documentOf("docs") as { views?: { home?: unknown[] } }).views?.home?.[0])).toContain(JSON.stringify(headline).slice(1, -1));
+  });
+
+  it("walks the seven steps in order", () => {
     const steps = [...start.matchAll(/^## (\d)\. (.+)$/gm)].map(([, n, title]) => `${n} ${title}`);
-    expect(steps).toEqual(["1 Scaffold", "2 Read the root file and the skills", "3 Declare", "4 Check", "5 Preview", "6 Report back"]);
+    expect(steps).toEqual(["1 Scaffold", "2 Read the root file and the skills", "3 Declare", "4 Check", "5 Preview", "6 Design", "7 Report back"]);
   });
 
   it("names only subcommands and flags the CLI has", () => {
