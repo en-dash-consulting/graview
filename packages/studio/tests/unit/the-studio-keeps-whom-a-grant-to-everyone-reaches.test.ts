@@ -5,8 +5,8 @@ import { createStudio } from "../../src/index.js";
 
 /**
  * THE STUDIO KEEPS WHOM A GRANT TO EVERYONE REACHES. `visitors` said
- * either way — `true`, signed-out visitors too, or `false`, only people
- * signed in, as the checker asks a host to say — opened in the studio and
+ * either way — `true`, people who came by the link too, or `false`, only
+ * the app's members, as the checker asks a host to say — opened in the studio and
  * written back is said the same way: a `false` dropped would be asked again.
  */
 const note = defineNode("note", { fields: z.object({ label: z.string() }) });

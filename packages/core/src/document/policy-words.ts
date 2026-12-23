@@ -37,8 +37,8 @@ export const peopleKinds = (kinds: Kinds): string[] => Object.keys(kinds).filter
 /** "everyone", "an organizer", "an organizer or a participant". */
 export const whoWords = (roles: readonly string[] | "*"): string => (roles === "*" ? "everyone" : listed(roles.map((role) => withA(spoken(role))), "or"));
 
-/** Who a grant reaches: "everyone", "everyone (signed-out visitors too)", or the roles it names. */
-export const grantWho = (grant: Pick<GrantWords, "roles" | "visitors">): string => (grant.roles === "*" && grant.visitors === true ? "everyone (signed-out visitors too)" : whoWords(grant.roles));
+/** Who a grant reaches: "everyone", "everyone (people who came by the link too)", or the roles it names. */
+export const grantWho = (grant: Pick<GrantWords, "roles" | "visitors">): string => (grant.roles === "*" && grant.visitors === true ? "everyone (people who came by the link too)" : whoWords(grant.roles));
 
 /** An act as its button says it: its title, or a derived edit's ("Change the participant"). */
 export function actWords(document: GraviewDocument, act: string): string {

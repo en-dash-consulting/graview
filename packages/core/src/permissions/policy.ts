@@ -5,6 +5,7 @@ import { listed } from "../capital.js";
 import type { Author, Operation, SeatProfile } from "../ops/types.js";
 import type { Grant, HeldIn, Policy, Principal, Refusal } from "./types.js";
 import { personSeatOf } from "../graph/archived.js";
+import { sha256Hex } from "../sha256.js";
 
 const matches = (allowed: readonly string[] | "*", value: string): boolean =>
   allowed === "*" || allowed.includes(value);
@@ -113,6 +114,17 @@ export function visitorAskerOf(principal: Principal | undefined): string | undef
 }
 
 /**
+ * WHO THE SEAT EVERY SIGNED-OUT VISITOR SHARES IS IN WHAT AN ACT WRITES
+ * (`ctx.me`, `meOf`, `meIn`): the one visitor its host names, as a digest of
+ * it — `visitor~` and hex, never the host's key, since a value an act writes
+ * is served to whoever reads the record. Undefined where it names none.
+ */
+export function visitorMeOf(principal: Principal | undefined): string | undefined {
+  const visitor = visitorAskerOf(principal);
+  return visitor === undefined ? undefined : `visitor~${sha256Hex(`graview:me\u0000${visitor}`).slice(0, 24)}`;
+}
+
+/**
  * WHETHER A PRINCIPAL IS A SEAT NO ONE PERSON HOLDS (`Principal.shared`), or
  * an agent acting for one: every signed-out visitor the host serves as it is
  * the same seat, so nothing is theirs (`own`, `self`, `ownEnd`, what
@@ -202,8 +214,8 @@ export function withValidProfile<A extends Author>(seat: A): A {
  * is nobody.
  */
 export function meOf(principal: Author): string | undefined {
-  // The seat every signed-out visitor shares is the one visitor its host names (`visitorAskerOf`), never the seat's id; naming none, nobody.
-  if (isSharedSeat(principal)) return visitorAskerOf(principal as Principal);
+  // The seat every signed-out visitor shares is the one visitor its host names (`visitorMeOf`), never the seat's id; naming none, nobody.
+  if (isSharedSeat(principal)) return visitorMeOf(principal as Principal);
   return boundPersonOf(principal) ?? (profileOf(principal) ? undefined : seatPersonOf(principal));
 }
 
@@ -278,10 +290,10 @@ export function seatedIn<P extends Author>(graph: PersonBindings | undefined, pr
  * none is there is no person to be: an act's `ctx.me` is the account's, with a
  * profile or without, since a profile never changes what its account may do.
  * The seat every signed-out visitor shares is the one visitor its host names
- * (`visitorAskerOf`), and nobody where it names none.
+ * (`visitorMeOf`), and nobody where it names none.
  */
 export function meIn(schema: { readonly definitions: readonly unknown[] }, principal: Author): string | undefined {
-  if (isSharedSeat(principal)) return visitorAskerOf(principal as Principal);
+  if (isSharedSeat(principal)) return visitorMeOf(principal as Principal);
   return schema.definitions.some((definition) => (definition as { readonly people?: boolean }).people) ? meOf(principal) : actingAs(principal as Principal).id;
 }
 
@@ -336,11 +348,13 @@ export const grantsTo = (grant: Pick<Grant, "roles">, principal: Principal): boo
 /**
  * WHETHER A GRANT REACHES A PRINCIPAL, before looking at the call: its
  * roles cover it (`grantsTo`), and a grant to everybody (`roles: "*"`)
- * reaches a seat every signed-out visitor shares (`isSharedSeat`) only where
- * it says `visitors: true`. A role named outright reaches whoever holds it.
+ * reaches the app's members, and people who came by its link — the seat
+ * every signed-out visitor shares (`isSharedSeat`) and a person signed in
+ * who is not a member (`isLinkVisitor`) — only where it says
+ * `visitors: true`. A role named outright reaches whoever holds it.
  */
 export const grantReaches = (grant: Pick<Grant, "roles" | "visitors">, principal: Principal): boolean =>
-  grantsTo(grant, principal) && (grant.roles !== "*" || grant.visitors === true || !isSharedSeat(principal));
+  grantsTo(grant, principal) && (grant.roles !== "*" || grant.visitors === true || (!isSharedSeat(principal) && !isLinkVisitor(principal)));
 
 /** The id a seat's own records are read by (`own`, what it made): its account's, and none for a seat every signed-out visitor shares or one holding a `~`. */
 export function ownAccountOf(principal: Principal): string | undefined {
@@ -467,7 +481,7 @@ export function permits(
     const heldMiss = !ridden && policy.grants.some((grant) => grant.heldIn !== undefined && grantReaches(grant, principal) && names.some((name) => matches(grant.mutations, name)) && (grant.kinds === undefined || grant.kinds === "*" || (kind !== undefined && grant.kinds.includes(kind))));
     const who =
       (ridden ? "only on what you made; " : "") +
-      (heldMiss ? `only where you are ${heldWho(policy, names, kind)}` : !ridden && signInFirst(policy, principal, names, kind) ? SIGN_IN_FIRST : wouldNeed.length === 0
+      (heldMiss ? `only where you are ${heldWho(policy, names, kind)}` : !ridden && signInFirst(policy, principal, names, kind) ? (isSharedSeat(principal) ? SIGN_IN_FIRST : MEMBERS_ONLY) : wouldNeed.length === 0
         ? via.length === 0
           ? "no declared act creates or changes it, so no role can"
           : "no role can"
@@ -511,7 +525,7 @@ export function permits(
   }
 
   const wouldNeed = rolesWhoCould(policy, mutation, kind);
-  const who = theirs ? "only on your own end of the link" : heldOnly ? `only where you are ${heldWho(policy, [mutation], kind)}` : signInFirst(policy, principal, [mutation], kind) ? SIGN_IN_FIRST : wouldNeed.length === 0 ? "no role can" : `${rolesSaid(wouldNeed)} can`;
+  const who = theirs ? "only on your own end of the link" : heldOnly ? `only where you are ${heldWho(policy, [mutation], kind)}` : signInFirst(policy, principal, [mutation], kind) ? (isSharedSeat(principal) ? SIGN_IN_FIRST : MEMBERS_ONLY) : wouldNeed.length === 0 ? "no role can" : `${rolesSaid(wouldNeed)} can`;
   return {
     ok: false,
     refusal: {
@@ -525,10 +539,12 @@ export function permits(
 
 /** What a refusal says to the visitor seat where a grant to everyone signed in would have let it. */
 const SIGN_IN_FIRST = "sign in to do it";
+/** And to a person signed in who came by the app's link and is not a member. */
+const MEMBERS_ONLY = "only the app's members may";
 
-/** Whether a grant to everyone signed in names one of these acts on this kind, and the seat is the visitor seat it does not reach. */
+/** Whether a grant to everyone names one of these acts on this kind, and the seat is one who came by the link, which it does not reach. */
 const signInFirst = (policy: Policy, principal: Principal, names: readonly string[], kind: string | undefined): boolean =>
-  isSharedSeat(principal) && names.some((name) => grantsOf(policy, name, kind).some((grant) => grant.roles === "*" && grant.visitors !== true && !grant.self && !grant.ownEnd && grant.heldIn === undefined));
+  (isSharedSeat(principal) || isLinkVisitor(principal)) && names.some((name) => grantsOf(policy, name, kind).some((grant) => grant.roles === "*" && grant.visitors !== true && !grant.self && !grant.ownEnd && grant.heldIn === undefined));
 
 /** Who a grant held in a record asks the principal to be there: "an owner or an admin", "a member". */
 function heldWho(policy: Policy, names: readonly string[], kind: string | undefined): string {

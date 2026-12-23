@@ -20,17 +20,6 @@ export function nameAtTheScreen(author: Author, account: string | undefined): st
 }
 
 /**
- * A PRESENCE AS THE SERVER BUILDS IT. Keyed by the seat — a client cannot
- * claim to be somebody else — with only the session taken from what it
- * said, and stamped with the server's clock. What it is, and for whom it
- * acts, are the seat's (FR-47): a claimed `kind`, `onBehalfOf`, `until` or
- * `held` is dropped, and the seat's name stands over a claimed one. `participant`
- * is the key the server already gave this socket (its welcome said it):
- * given, the claimed key is not read at all. A deck is kept only as one
- * (`deckOf`), and its claim to lead only when `mayLead` says the seat has
- * edit access (Graview HQ feature:f-present-lead-and-follow).
- */
-/**
  * THE ONE VISITOR A SESSION IS, on the seat every signed-out visitor shares:
  * a digest of the visitor its host names, never the host's key, at the
  * front of the session, so one visitor's presence is never another's to
@@ -49,6 +38,17 @@ export const sessionOf = (seat: Principal, session: string): string => {
   return part === undefined || session.startsWith(part) ? session : `${part}${session}`;
 };
 
+/**
+ * A PRESENCE AS THE SERVER BUILDS IT. Keyed by the seat — a client cannot
+ * claim to be somebody else — with only the session taken from what it
+ * said, and stamped with the server's clock. What it is, and for whom it
+ * acts, are the seat's (FR-47): a claimed `kind`, `onBehalfOf`, `until` or
+ * `held` is dropped, and the seat's name stands over a claimed one. `participant`
+ * is the key the server already gave this socket (its welcome said it):
+ * given, the claimed key is not read at all. A deck is kept only as one
+ * (`deckOf`), and its claim to lead only when `mayLead` says the seat has
+ * edit access (Graview HQ feature:f-present-lead-and-follow).
+ */
 export function presenceFrom(told: Presence, seat: Principal, now: Date = new Date(), participant?: string, mayLead = false): Presence {
   const { participant: claimed, kind: _kind, name: claimedName, onBehalfOf: _for, onBehalfOfName: _forName, until: _until, held: _held, at: _at, caret: claimedCaret, deck: claimedDeck, ...said } = told;
   const caret = caretOf(claimedCaret);

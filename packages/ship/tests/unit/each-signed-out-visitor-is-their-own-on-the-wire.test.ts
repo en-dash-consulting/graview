@@ -48,10 +48,21 @@ describe("a batch on the seat signed-out visitors share", () => {
     expect({ b1: b.said("b1")?.t, other: store.graph.has("other"), a2: a.said("a2")?.t, two: store.graph.has("two") }).toEqual({ b1: "refused", other: false, a2: "ack", two: true });
   });
 
-  it("is owned by nobody for a seat that names no visitor", () => {
-    expect(authoredBy(seat, seat)).toBe(false);
+  it("is the same visitor's, and a seat that names no visitor is never a named one", () => {
     expect(authoredBy(first, second)).toBe(false);
     expect(authoredBy(first, first)).toBe(true);
+    expect(authoredBy(first, seat)).toBe(false);
+    expect(authoredBy(seat, first)).toBe(false);
+  });
+
+  it("lands one change after another, and a retry, from a seat that names no visitor", async () => {
+    const store = hostsStore();
+    const live = liveProtocol({ store });
+    const a = await peerOf(live, seat);
+    await live.receive(a.peer, call("a1", "batch:ntab:1", "one"));
+    await live.receive(a.peer, call("a2", "batch:ntab:2", "two"));
+    await live.receive(a.peer, call("a3", "batch:ntab:1", "one"));
+    expect({ a1: a.said("a1")?.t, a2: a.said("a2")?.t, a3: a.said("a3")?.t, two: store.graph.has("two") }).toEqual({ a1: "ack", a2: "ack", a3: "ack", two: true });
   });
 });
 

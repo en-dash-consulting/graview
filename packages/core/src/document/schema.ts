@@ -476,7 +476,7 @@ function build() {
       self: z.optional(z.boolean()),
       /** Only on the principal's own end of the link the act connects or severs. */
       ownEnd: z.optional(z.boolean()),
-      /** With roles "*": signed-out visitors on the app's link may run these acts too. Unsaid, "*" is everybody signed in. */
+      /** With roles "*": people who came by the app's link, signed in or not, may run these acts too. Unsaid, "*" is the app's members. */
       visitors: z.optional(z.boolean()),
       /** Acts these roles may propose and may not run (Roadmap f-proposals-for-review): kept as a suggestion somebody who may run them accepts. */
       propose: z.optional(z.union([some(name("act"), 1), z.literal("*")])),

@@ -9,24 +9,23 @@ import type { CheckContext } from "./context.js";
  * (`CheckOptions.visitors`, an app whose link lets people in signed out),
  * or the declaration does — a site, whose visitors get its design
  * (`pages.site`), how the app is found by search, said outright
- * (`findable`), a form a visitor answers (`forms`), or talk that lets
- * visitors in (`talk.visitors`).
+ * (`findable`), or talk that lets visitors in (`talk.visitors`). A form a
+ * visitor answers is its own door, run as a visitor made for the answer.
  */
 export function letsVisitorsIn<S extends AnySchema>(app: CheckContext<S>["app"], hostSays?: boolean): boolean {
   if (hostSays !== undefined) return hostSays;
   return (
     siteOf(app.pages) !== undefined ||
     (typeof app.findable === "object" && app.findable !== null) ||
-    Object.keys(app.forms ?? {}).length > 0 ||
     (talkOfSchema(app.schema)?.visitors ?? false) !== false
   );
 }
 
 /**
  * A GRANT TO EVERYBODY NAMES WHO IT REACHES (`everyone-grant-visitors-unsaid`).
- * `roles: "*"` is everybody signed in; the seat a host serves every
- * signed-out visitor as runs its acts only where the grant says
- * `visitors: true`. In an app that lets visitors in, a grant to everybody
+ * `roles: "*"` is the app's members; people who came by its link — the seat
+ * a host serves every signed-out visitor as, and a person signed in who is
+ * not a member — run its acts only where the grant says `visitors: true`. In an app that lets visitors in, a grant to everybody
  * that says neither is asked once which it means: a warning, never a
  * failure, and none for the framework's own grants. A document's finding
  * carries the edits that say `visitors: false` on it, so a host offers it
@@ -50,8 +49,8 @@ export function checkVisitorGrants<S extends AnySchema>(ctx: CheckContext<S>, ho
         severity: "warning",
         code: "grant-visitors-not-everyone",
         where: `${at}.${i}.visitors`,
-        message: `A grant to ${grant.roles.map((role) => `"${role}"`).join(", ")} says visitors, which only a grant to everyone ("*") reads: it reaches whoever holds those roles, and no signed-out visitor.`,
-        fix: `Take visitors off it, or give the acts to everyone ("*") with visitors: true if signed-out visitors may run them.`,
+        message: `A grant to ${grant.roles.map((role) => `"${role}"`).join(", ")} says visitors, which only a grant to everyone ("*") reads: it reaches whoever holds those roles, and nobody else who came by the app's link.`,
+        fix: `Take visitors off it, or give the acts to everyone ("*") with visitors: true if people who came by the app's link may run them.`,
       });
       continue;
     }
@@ -61,7 +60,7 @@ export function checkVisitorGrants<S extends AnySchema>(ctx: CheckContext<S>, ho
         code: "grant-visitors-on-their-own",
         where: `${at}.${i}.visitors`,
         message: `A grant to everyone held to ${grant.self ? "the seat's own record" : grant.ownEnd ? "the seat's own end of a link" : "a role held in a record"} says visitors: true, and a signed-out visitor has no record of their own here, so it reaches none of them.`,
-        fix: "Take visitors off it, or give signed-out visitors a grant of their own that is not held to their own record.",
+        fix: "Take visitors off it, or give people who came by the app's link a grant of their own that is not held to their own record.",
       });
       continue;
     }
@@ -73,8 +72,8 @@ export function checkVisitorGrants<S extends AnySchema>(ctx: CheckContext<S>, ho
       severity: "warning",
       code: "everyone-grant-visitors-unsaid",
       where: `${at}.${i}`,
-      message: `A grant to everyone ("*") of ${acts} reaches everybody signed in — its members, and anybody signed in who opens the app's link — and not signed-out visitors.`,
-      fix: `Say visitors: true on it if signed-out visitors may run ${grant.mutations === "*" ? "them" : "it"} too, or visitors: false to keep it to people signed in.`,
+      message: `A grant to everyone ("*") of ${acts} reaches the app's members; people who came by its link, signed in or not, only when it says visitors: true.`,
+      fix: `Say visitors: true on it if people who came by the app's link may run ${grant.mutations === "*" ? "them" : "it"} too, or visitors: false to keep it to the app's members.`,
       ...(said ? { edits: [{ op: "remove-grant", ...said }, { op: "add-grant", ...said, visitors: false }] } : {}),
     });
   }

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { checkApp, compileDocument } from "../../src/check.js";
-import { bindSchema, createSchema, declareInstallation, defineApp, defineNode, meIn, meOf, nodeRef, Store, visitorAskerOf, z, type AnySchema, type Policy, type Principal } from "../../src/index.js";
+import { bindSchema, createSchema, declareInstallation, defineApp, defineNode, meIn, meOf, nodeRef, Store, z, type AnySchema, type Policy, type Principal } from "../../src/index.js";
 import { ActRefusal } from "../../src/refused.js";
 import { messagesIn } from "../../src/rooms.js";
 import { makerOf } from "../../src/history.js";
@@ -46,8 +46,11 @@ const label = (store: Store<AnySchema>, id: string) => (store.graph.getNode(id) 
 
 describe("who an act is done as, on the visitor seat", () => {
   it("is the one visitor the host names", () => {
-    expect(meIn(schema, keyed("A"))).toBe(visitorAskerOf(keyed("A")));
-    expect(meOf(keyed("A"))).toBe(visitorAskerOf(keyed("A")));
+    expect(meIn(schema, keyed("A"))).toBe(meOf(keyed("A")));
+    expect(meOf(keyed("A"))).toMatch(/^visitor~[0-9a-f]{24}$/);
+    expect(meOf(keyed("A"))).toBe(meOf(keyed("A")));
+    // Never the host's key itself, which a value an act writes would serve to every reader.
+    expect(meOf(keyed("secret-of-a"))).not.toContain("secret-of-a");
     expect(meIn(schema, keyed("A"))).not.toBe(meIn(schema, keyed("B")));
     expect(meIn(schema, seat)).toBeUndefined();
   });
@@ -163,8 +166,9 @@ describe("graview check, of whom a grant reaches", () => {
     expect(codes(appWith({ roles: "*", mutations: ["jot"], visitors: true, self: true }))).toContain("grant-visitors-on-their-own");
   });
 
-  it("asks of a grant to everyone in an app with a visitor's form", () => {
-    expect(codes(appWith({ roles: "*", mutations: ["jot"] }, { forms: { note: { act: "jot", title: "Leave a note" } } }))).toContain("everyone-grant-visitors-unsaid");
+  it("asks of a grant to everyone in an app that says how it is found, and not for a visitor's form alone", () => {
+    expect(codes(appWith({ roles: "*", mutations: ["jot"] }, { findable: { search: true } }))).toContain("everyone-grant-visitors-unsaid");
+    expect(codes(appWith({ roles: "*", mutations: ["jot"] }, { forms: { note: { act: "jot", title: "Leave a note" } } }))).not.toContain("everyone-grant-visitors-unsaid");
   });
 
   it("offers the edits that keep a document's grant to people signed in", () => {
@@ -178,5 +182,29 @@ describe("graview check, of whom a grant reaches", () => {
     expect(edited.document.policy?.grants.some((grant) => grant.roles === "*" && grant.visitors === false && JSON.stringify(grant.mutations) === JSON.stringify(["add-idea", "vote-for", "champion"]))).toBe(true);
     const again = compileDocument(edited.document, { visitors: true });
     expect(again.findings.filter((one) => one.code === "check:everyone-grant-visitors-unsaid")).toHaveLength(0);
+  });
+});
+
+describe("a person signed in who came by the app's link and is not a member", () => {
+  const onTheLink: Principal = { kind: "human", id: "zed", roles: [], linkVisitor: true };
+  const member: Principal = { kind: "human", id: "ann", roles: [] };
+  const open = (visitors?: boolean) =>
+    new Store<AnySchema>({ schema, mutations: [reply, withdraw] as never, policy: { grants: [{ roles: "*", mutations: ["reply"], ...(visitors === undefined ? {} : { visitors }) }], sees: [{ roles: "*", kinds: ["rsvp"] }] } });
+  const call = { name: "reply", args: { id: "r:z", label: "Z" } };
+
+  it("reads, and runs no act granted to everyone that does not say visitors", () => {
+    expect(open().permits(call, onTheLink).ok).toBe(false);
+    expect(open(false).permits(call, onTheLink).ok).toBe(false);
+    expect(open().permittedMutations(onTheLink).map((one) => one.name)).not.toContain("reply");
+    expect(() => open().apply(call, { author: onTheLink })).toThrow(/members/);
+  });
+
+  it("runs one that says visitors: true", () => {
+    expect(open(true).permits(call, onTheLink).ok).toBe(true);
+  });
+
+  it("leaves a member reached either way", () => {
+    expect(open().permits(call, member).ok).toBe(true);
+    expect(open(true).permits(call, member).ok).toBe(true);
   });
 });

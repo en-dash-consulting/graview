@@ -13,5 +13,6 @@ export function seatIdOf(by: ActingSeat | undefined, me: string | undefined | ((
     return `agent:${name}${by.person?.id !== undefined ? `@${by.person.id}` : ""}`;
   }
   // Who the act is done as is read only where the seat has no id of its own: a seat asked to sign in posts as itself.
-  return by?.id ?? (typeof me === "function" ? me() : me) ?? by?.kind ?? "someone";
+  // A visitor's seat with no id of its own is said as its kind, never as who an act is done as.
+  return by?.id ?? (by?.visitor === true ? undefined : typeof me === "function" ? me() : me) ?? by?.kind ?? "someone";
 }

@@ -1,4 +1,4 @@
-import { grantReaches, isVisitorSeat, type AnySchema, type Principal, type Store } from "@graview/core";
+import { grantReaches, isLinkVisitor, isVisitorSeat, type AnySchema, type Principal, type Store } from "@graview/core";
 
 /**
  * WHOSE SEAT MAY CHANGE THE DECLARATION — the judgment the studio's door
@@ -17,8 +17,8 @@ import { grantReaches, isVisitorSeat, type AnySchema, type Principal, type Store
  * nothing but sign up; a viewer is never offered it.
  */
 export function mayChangeDeclaration<S extends AnySchema>(store: Store<S>, principal: Principal | undefined): boolean {
-  // Never somebody who never joined (a visitor, the seat signed-out visitors share, or an agent for either), policy or none.
-  if (isVisitorSeat(principal)) return false;
+  // Never somebody who never joined (a visitor, the seat signed-out visitors share, a person on the link who is not a member, or an agent for any), policy or none.
+  if (isVisitorSeat(principal) || isLinkVisitor(principal)) return false;
   const administered = [...store.modules.administered.keys()];
   if (administered.length > 0) return administered.some((name) => store.mayAdminister(name, principal));
   const policy = store.policy;

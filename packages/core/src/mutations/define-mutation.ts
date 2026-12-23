@@ -138,10 +138,10 @@ export function emptyRecordsLeftOut(input: unknown, given: unknown): unknown {
  */
 const validId = (id: unknown): id is string => typeof id === "string" && id.length <= 200 && /^[^\s\p{Cc}]+$/u.test(id);
 
-/** A `~` is the mark between an account and its profile in a seat (`seatPersonOf`), and no record's id. */
 /** What an act done as somebody says to the seat every signed-out visitor shares. */
 export const signInToDo = (title: string): string => `"${title}" is done as you: sign in to do it`;
 
+/** A `~` is the mark between an account and its profile in a seat (`seatPersonOf`), and no record's id. */
 function refuseProfileId(id: string, hostsOwn: boolean | undefined): void {
   if (!hostsOwn && id.includes("~")) throw new GraphError("An id cannot hold a ~", "Leave id out and let the act mint one, or ask for one without it.");
 }
