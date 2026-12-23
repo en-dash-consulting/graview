@@ -63,6 +63,7 @@ import {
   holdsBack,
   whenFilled,
   isSharedSeat,
+  isLinkVisitor,
 } from "@graview/core";
 // A reader of an app that publishes is served the last publish (Roadmap f-publishing-lifecycle).
 import { publishMutation, publishRefusal } from "@graview/core/publishing";
@@ -907,6 +908,9 @@ export function surfaceHash(definitions: readonly ToolDefinition[]): string {
 }
 
 /** The surface, from every act there is and the ones this seat may run. */
+/** Whether a seat came by the app's link: the seat signed-out visitors share, or a person signed in who is not a member. */
+const byLink = (principal: Principal): boolean => isSharedSeat(principal) || isLinkVisitor(principal);
+
 function surfaceOf(
   acts: readonly AnyMutationDefinition[],
   permitted: ReadonlySet<string>,
@@ -930,10 +934,13 @@ function surfaceOf(
   proposes = false,
   /** The rooms this seat may use (`roomsOpenToPrincipal`): all a room act's `room` offers, and no room act that takes one where there are none. */
   rooms: readonly string[] = [],
+  /** Whether the seat came by the app's link (`byLink`): offered no act and able to propose none, it is handed the tools that read. */
+  linked = false,
 ): { readonly definitions: readonly ToolDefinition[]; readonly names: ReadonlyMap<string, string> } {
   const names = toolNames(acts.map((act) => act.name));
-  const drawing = [...draftTools(drafts, readOnly), ...(links ? [FIND_LINKED] : []), ...(subscribes ? SUBSCRIPTION_TOOLS : []), ...(learns ? [LIST_APP_SUGGESTIONS] : [])];
   const offered = acts.filter((act) => permitted.has(act.name)).map((act) => actTool(act, names.get(act.name)!, kept(act), schema as AnySchema, rooms)).filter((tool): tool is ToolDefinition => tool !== undefined);
+  readOnly ||= linked && offered.length === 0 && !proposes;
+  const drawing = [...draftTools(drafts, readOnly), ...(links ? [FIND_LINKED] : []), ...(subscribes ? SUBSCRIPTION_TOOLS : []), ...(learns ? [LIST_APP_SUGGESTIONS] : [])];
   const definitions = readOnly
     ? [...READ_TOOLS.filter((tool) => !tool.mutating), ...drawing]
     : [...READ_TOOLS, ACT_ON_SEVERAL, ...(automated ? [SUGGEST_CHANGES] : []), ...(proposes ? [PROPOSE_CHANGES_TOOL] : []), ...drawing, ...workflows, ...offered];
@@ -999,7 +1006,7 @@ export function toolDefinitions<S extends AnySchema>(
   ]);
   // A seat kept from every person is nobody here: an act done as `$me` is not offered it.
   if (nobody) for (const act of acts) if (act.doneAsMe) permitted.delete(act.name);
-  const { definitions } = surfaceOf(acts, permitted, options.readOnly === true, options.drafts, (act) => argumentsNeverShown(app.schema as AnySchema, app.policy, principal, act as never), linksAnotherApp(app.schema as AnySchema), options.subscriptions === true, isAutomated(principal), app.schema as AnySchema, options.learned === true, workflowToolsOf(options.workflows?.names ?? [], options.workflows ? (options.workflows.manage ? "manage" : "run") : undefined), proposedMutations(app.policy, principal, acts).length > 0, roomsOpenToPrincipal(app.schema as AnySchema, principal));
+  const { definitions } = surfaceOf(acts, permitted, options.readOnly === true, options.drafts, (act) => argumentsNeverShown(app.schema as AnySchema, app.policy, principal, act as never), linksAnotherApp(app.schema as AnySchema), options.subscriptions === true, isAutomated(principal), app.schema as AnySchema, options.learned === true, workflowToolsOf(options.workflows?.names ?? [], options.workflows ? (options.workflows.manage ? "manage" : "run") : undefined), proposedMutations(app.policy, principal, acts).length > 0, roomsOpenToPrincipal(app.schema as AnySchema, principal), byLink(principal));
   return { definitions, hash: surfaceHash(definitions) };
 }
 
@@ -1041,6 +1048,7 @@ export function createToolRuntime<S extends AnySchema>(
     workflowToolsOf(options.workflows?.declared().map((one) => one.name) ?? [], options.workflows ? (options.workflows.edit ? "manage" : "run") : undefined),
     proposedMutations(store.policy, principal, acts).length > 0,
     roomsOpenToPrincipal(store.schema as AnySchema, principal),
+    byLink(principal),
   );
   const hash = surfaceHash(definitions);
   /*

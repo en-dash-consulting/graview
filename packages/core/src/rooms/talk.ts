@@ -112,6 +112,7 @@ export function talkedParts<P extends StoreParts>(parts: P): P {
   const talked = withTalk(app, parts.talk);
   if (talked === app) return parts;
   const mutations = parts.mutations === undefined ? undefined : parts.mutations === app.mutations ? talked.mutations : [...parts.mutations.filter((act) => !isRoomsOwn(act)), ...(talked.mutations ?? []).filter((act) => isRoomsOwn(act))];
-  const policy = parts.policy === undefined ? undefined : parts.policy === app.policy ? talked.policy : refolded(parts.policy, talked.policy);
+  // A store handed no policy takes the fold's, so Talk's own door is there beside what the app's members may do.
+  const policy = parts.policy === undefined ? talked.policy : parts.policy === app.policy ? talked.policy : refolded(parts.policy, talked.policy);
   return { ...parts, schema: talked.schema, ...(mutations ? { mutations } : {}), ...(policy ? { policy } : {}) };
 }

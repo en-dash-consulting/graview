@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { checkApp } from "../../src/check.js";
 import { bindSchema, createSchema, defineApp, defineNode, nodeRef, Store, z, type AnySchema, type Policy, type Principal } from "../../src/index.js";
 import { messagesIn, withRooms } from "../../src/rooms.js";
+import { importRows } from "../../src/import/rows.js";
 
 /*
  * AN APP THAT DECLARES NO PERMISSIONS LETS PEOPLE WHO CAME BY ITS LINK READ.
@@ -110,6 +111,35 @@ describe("an app that declares no permissions", () => {
     expect(store.permits(jotCall("note:m"), member).ok).toBe(true);
     expect(store.permits(jotCall("note:s"), seat).ok).toBe(false);
     expect(store.permits(jotCall("note:l"), linkVisitor).ok).toBe(false);
+  });
+});
+
+describe("an import, in an app that declares no permissions", () => {
+  it("brings rows in for a member and nothing for people who came by its link", () => {
+    const tag = defineNode("tag", { fields: z.object({ label: z.string() }), plural: "Tags" });
+    const tags = createSchema([tag]);
+    const rows = [["label"], ["Urgent"]];
+    for (const [one, words] of [[seat, /sign in/i], [linkVisitor, /members/], [agentFor(linkVisitor), /members/]] as const) {
+      const store = new Store<AnySchema>({ schema: tags, mutations: [] });
+      const done = importRows(store, "tag", rows, { label: "label" }, { by: one });
+      expect(done.made).toBe(0);
+      expect(JSON.stringify(done.rows)).toMatch(words);
+      expect(store.graph.nodesOfKind("tag")).toHaveLength(0);
+    }
+    const store = new Store<AnySchema>({ schema: tags, mutations: [] });
+    expect(importRows(store, "tag", rows, { label: "label" }, { by: member }).made).toBe(1);
+  });
+});
+
+describe("Talk, in a store handed no policy", () => {
+  it("still lets a visitor post where it lets visitors in", () => {
+    const app = defineApp({ name: "Notes", schema, mutations: mutations as never });
+    const store = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations as never, talk: { visitors: "limited" }, now: () => "2026-12-23T12:00:00.000Z", snapshot });
+    store.apply({ name: "post-message", args: { room: "owners", body: "Hello" } }, { author: seat });
+    expect(messagesIn(store.graph as never, "owners").map((one) => one.body)).toEqual(["Hello"]);
+    expect(() => store.apply(jotCall("note:t"), { author: seat })).toThrow(/sign in/i);
+    store.apply(jotCall("note:t"), { author: member });
+    expect(store.graph.getNode("note:t")).toBeDefined();
   });
 });
 

@@ -170,7 +170,8 @@ export interface StoreOptions<S extends AnySchema> {
    */
   readonly appTimeZone?: string | null;
   /**
-   * Who may run what. Absent means permission is not a concern here.
+   * Who may run what. Absent, the app's members may run everything, and
+   * people who came by its link only read.
    *
    * It lives on the STORE and nowhere else. The tool runtime calls the same
    * mutations a person does, so a check in a React component is not a

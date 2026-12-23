@@ -84,7 +84,7 @@ export function checkNoPolicyVisitors<S extends AnySchema>(ctx: CheckContext<S>,
     severity: "note",
     code: "no-policy-visitors-read",
     where: document ? "policy" : "defineApp(…).policy",
-    message: "This app declares no permissions, so its members may do everything and people who came by its link, signed in or not, can only read it.",
+    message: "This app declares no permissions, so its members may do everything and people who came by its link, signed in or not, read it and run none of its acts (beside Talk, where it lets them in).",
     fix: 'To let them act too, declare a policy whose grant says visitors: true: { grants: [{ roles: "*", mutations: "*", visitors: true }] } lets them do everything a member may.',
     ...(document ? { edits: [{ op: "add-grant", roles: "*", mutations: "*", visitors: true }] } : {}),
   });

@@ -254,14 +254,11 @@ export const UNDO_METHODS = {
           if (judged.vote.advisory && !isSystem(author as Principal) && advisoryVoterOf(author as Principal) !== judged.vote.voter && !(this.policy && this.grantsEveryAct(author as Principal))) {
             return { mutation: "undo", wouldNeed: [], message: `Not permitted to undo "${target.intent}": only whoever voted takes their vote back.` };
           }
-          if (this.policy && !isSystem(author as Principal) && by !== actingAs(author as Principal).id && !this.grantsEveryAct(author as Principal)) {
+          // With no policy, too, of people who came by the app's link: they read, and take back only what was their own.
+          if ((this.policy || cameByLink(author as Principal)) && !isSystem(author as Principal) && by !== actingAs(author as Principal).id && !this.grantsEveryAct(author as Principal)) {
             return { mutation: "undo", wouldNeed: [], message: `Not permitted to undo "${target.intent}": only whoever voted takes their vote back.` };
           }
           continue;
-        }
-        // With no policy, people who came by the app's link only read: they take nothing back.
-        if (!this.policy && cameByLink(author as Principal)) {
-          return { mutation: "undo", wouldNeed: [], message: `Not permitted to undo "${target.intent}": ${isSharedSeat(author) ? "sign in to take back a change." : "only the app's members may."}` };
         }
         // A suggestion is taken back by who made it, or decided by whoever may make its change: a seat that may not has a vote.
         if (judged.suggests && !isSystem(author as Principal) && (judged.author.kind !== author.kind || judged.author.id !== author.id)) {
@@ -283,7 +280,7 @@ export const UNDO_METHODS = {
            * author was its authority. It is taken back by the system, by
            * whoever made it, or by a seat the policy grants every act.
            */
-          if (this.policy && !isSystem(author as Principal) && by !== actingAs(author as Principal).id && !this.grantsEveryAct(author as Principal)) {
+          if ((this.policy || cameByLink(author as Principal)) && !isSystem(author as Principal) && by !== actingAs(author as Principal).id && !this.grantsEveryAct(author as Principal)) {
             return { mutation: "undo", wouldNeed: [], message: `Not permitted to undo "${target.intent}": no act made it, so only whoever did may take it back.` };
           }
           continue;

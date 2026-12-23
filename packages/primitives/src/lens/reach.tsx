@@ -72,7 +72,7 @@ export function ReachView<S extends AnySchema>({ label, fidelity, mode }: ViewPr
   if (!policy || roles.length === 0) {
     return (
       <div data-testid="reach-lens" style={{ padding: 14, color: "var(--graview-ink-muted)", fontSize: "0.875rem" }}>
-        {title}: this installation has no policy, so everyone may do everything.
+        {title}: this installation has no policy, so its members may do everything and people who came by its link only read.
       </div>
     );
   }

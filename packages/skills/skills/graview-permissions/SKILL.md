@@ -71,7 +71,8 @@ yesterday and now the button is gone.
 4. **Do not filter anything yourself.** The narrowing happens once, in
    `deriveAffordances`. A provider written tomorrow inherits it.
 
-5. **Remember the absence of a policy permits everything.** That keeps
+5. **Remember the absence of a policy lets members do everything** (link
+   visitors only read). That keeps
    permission opt-in rather than a tax every app pays before it has decided it
    has users.
 

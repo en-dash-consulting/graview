@@ -1,7 +1,7 @@
 import { bindSchema, createSchema, defineApp, defineNode, Store, type AnySchema, type Principal } from "@graview/core";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { toolDefinitions } from "../../src/index.js";
+import { createToolRuntime, toolDefinitions } from "../../src/index.js";
 
 /*
  * THE TOOL SURFACE OFFERS PEOPLE WHO CAME BY THE LINK NO ACT, IN AN APP
@@ -28,14 +28,17 @@ const agentFor = (one: Principal): Principal => ({ kind: "agent", id: "helper", 
 
 describe("the tools of somebody who came by the link, where no policy is declared", () => {
   it("offer a member's agent the app's acts", () => {
-    expect(toolDefinitions(app as never, agentFor(member)).definitions.map((tool) => tool.name)).toContain("jot");
+    expect(toolDefinitions(app as never, agentFor(member)).definitions.map((tool) => tool.name)).toEqual(expect.arrayContaining(["jot", "undo_batch"]));
   });
 
   it("offer no act to the shared seat or a person on the link, as the store does", () => {
     const store = new Store<AnySchema>({ schema, mutations: app.mutations as never, policy: app.policy });
     for (const one of [seat, linkVisitor, agentFor(seat), agentFor(linkVisitor)]) {
       expect(store.permittedMutations(one).map((act) => act.name)).not.toContain("jot");
-      expect(toolDefinitions(app as never, one).definitions.map((tool) => tool.name)).not.toContain("jot");
+      const tools = toolDefinitions(app as never, one).definitions.map((tool) => tool.name);
+      for (const name of ["jot", "undo_batch", "accept_suggestion", "decline_suggestion", "act_on_several"]) expect(tools).not.toContain(name);
+      const runtime = createToolRuntime(store, { author: one }).definitions.map((tool) => tool.name);
+      for (const name of ["jot", "undo_batch", "accept_suggestion", "decline_suggestion", "act_on_several"]) expect(runtime).not.toContain(name);
     }
   });
 });
