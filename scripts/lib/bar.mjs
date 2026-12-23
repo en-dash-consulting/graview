@@ -16,15 +16,48 @@
 
 const at = (page, within, selector) => (within ? page.locator(within).locator(selector) : page.locator(selector)).locator("visible=true").first();
 
+/**
+ * Open the one menu from the mark, unless it stands open or is opening.
+ * The pane is always drawn, hidden while the menu is closed. A press that only
+ * put away what stood open before it (a record's acts, a context menu) leaves
+ * the mark unexpanded, and is pressed again, as a person would. A press that
+ * took (the mark says `aria-expanded="true"`) is never pressed again, however
+ * late the pane shows on a loaded runner: a second press closed a menu that
+ * was opening, and the press after it found nothing.
+ */
+async function openFromTheMark(page, { within, timeout }) {
+  const menu = at(page, within, '[data-testid="app-menu"]');
+  const mark = at(page, within, '[data-testid="app-menu-open"]');
+  const expanded = async () => (await mark.getAttribute("aria-expanded", { timeout: 1_000 }).catch(() => null)) === "true";
+  for (let press = 0; press < 2 && !(await menu.isVisible().catch(() => false)); press++) {
+    if (!(await expanded())) {
+      await mark.click({ timeout });
+      // The mark says it took the press, or the pane shows; a press that took neither within 2 s was eaten.
+      await page
+        .waitForFunction(
+          (within) => {
+            const root = within ? document.querySelector(within) : document;
+            const shown = (one) => one && one.getClientRects().length > 0 && getComputedStyle(one).visibility !== "hidden";
+            const marks = [...(root?.querySelectorAll('[data-testid="app-menu-open"]') ?? [])].filter(shown);
+            const panes = [...(root?.querySelectorAll('[data-testid="app-menu"]') ?? [])].filter(shown);
+            return panes.length > 0 || marks.some((one) => one.getAttribute("aria-expanded") === "true");
+          },
+          within ?? null,
+          { timeout: 2_000 },
+        )
+        .catch(() => {});
+    }
+    if (await expanded()) {
+      // Opening: wait for the pane, and press no more.
+      await menu.waitFor({ state: "visible", timeout });
+      return;
+    }
+  }
+}
+
 /** Open the one menu (if it is not open already) and wait for its rows. */
 export async function openAppMenu(page, { within, timeout = 10_000 } = {}) {
-  const menu = at(page, within, '[data-testid="app-menu"]');
-  // The pane is always drawn, hidden while the menu is closed: opened from the mark unless it stands open.
-  // A press that only put away what stood open before it (a record's acts, a context menu) is pressed again, as a person would.
-  for (let press = 0; press < 2 && !(await menu.isVisible().catch(() => false)); press++) {
-    await at(page, within, '[data-testid="app-menu-open"]').click({ timeout });
-    await menu.waitFor({ state: "visible", timeout: 2_000 }).catch(() => {});
-  }
+  await openFromTheMark(page, { within, timeout });
   await at(page, within, '[data-testid="app-menu"] [data-testid="app-faces"] button, [data-testid="app-menu"] [data-testid="app-menu-item"], [data-testid="app-menu"] [data-testid="app-menu-display"], [data-testid="app-menu"] [data-testid="profile-open"], [data-testid="app-menu"] [data-testid="profile-signed-out"]').waitFor({ state: "visible", timeout });
 }
 
@@ -107,13 +140,7 @@ export async function closeInbox(page, { within } = {}) {
  * the item, press it. The menu puts itself away.
  */
 export async function pressInTheMenu(page, selector, { within, timeout = 10_000 } = {}) {
-  const menu = at(page, within, '[data-testid="app-menu"]');
-  // The pane is always drawn, hidden while the menu is closed: opened from the mark unless it stands open.
-  // A press that only put away what stood open before it (a record's acts, a context menu) is pressed again, as a person would.
-  for (let press = 0; press < 2 && !(await menu.isVisible().catch(() => false)); press++) {
-    await at(page, within, '[data-testid="app-menu-open"]').click({ timeout });
-    await menu.waitFor({ state: "visible", timeout: 2_000 }).catch(() => {});
-  }
+  await openFromTheMark(page, { within, timeout });
   const item = at(page, within, `[data-testid="app-menu"] ${selector}`);
   await item.waitFor({ state: "visible", timeout });
   await item.click({ timeout });

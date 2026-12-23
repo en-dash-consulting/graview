@@ -774,13 +774,21 @@ try {
   const theirsId = await reader.$$eval(THEIRS, (all) => all.at(-1)?.getAttribute("data-message-id"));
   await reader.hover(`${LOG} [data-message-id="${theirsId}"]`);
   await reader.click(`${LOG} [data-message-id="${theirsId}"] > .gv-tools [data-testid="message-more"]`);
-  const theirRows = await reader.$$eval(`${LOG} [data-message-id="${theirsId}"] [data-testid="message-menu"] [role="menuitem"]`, (all) => all.map((row) => row.textContent.trim()));
+  // The menu takes the keyboard a frame after it opens: wait, bounded, for it to stand open with the keyboard in it.
+  // Pressed before then, End and the arrows went nowhere, the late focus put the keyboard on Reply, and Enter replied.
+  const THEIR_MENU = `${LOG} [data-message-id="${theirsId}"] [data-testid="message-menu"]`;
+  const inTheirMenu = (selector) => reader.waitForFunction((selector) => !!document.activeElement?.closest(selector), selector, { timeout: 5_000 }).then(() => true, () => false);
+  const theirMenuHasTheKeyboard = await inTheirMenu(THEIR_MENU);
+  const theirRows = await reader.$$eval(`${THEIR_MENU} [role="menuitem"]`, (all) => all.map((row) => row.textContent.trim()));
   // A row that leaves nothing behind to press (Copy text) gives the keyboard back to "⋯", never the page's body.
   await reader.keyboard.press("End");
   for (let press = 0; press < 4 && (await keyboard(reader)).on !== "message-copy"; press++) await reader.keyboard.press("ArrowUp");
-  await reader.keyboard.press("Enter");
-  await reader.waitForTimeout(200);
-  const afterCopy = await keyboard(reader);
+  // Enter only on Copy text: on any other row it would judge that row, not Copy.
+  const onCopy = (await keyboard(reader)).on === "message-copy";
+  if (onCopy) await reader.keyboard.press("Enter");
+  // The keyboard goes back to "⋯" a frame after the row: wait for it, bounded, rather than read at a fixed 200 ms.
+  if (onCopy) await reader.waitForFunction(() => document.activeElement?.getAttribute("data-testid") === "message-more", null, { timeout: 3_000 }).catch(() => {});
+  const afterCopy = { ...(await keyboard(reader)), theirMenuHasTheKeyboard, onCopy };
   report.checks.theMessageMenuIsQuietUntilAsked = {
     quietly,
     onHover,
