@@ -177,3 +177,11 @@ describe("an older change, as Activity says it after later ones (Graview HQ feat
     expect(changeStatement(store, lastBatch(store)).sentence).toBe("Merged “Ann” into “Ron”, and 1 more change");
   });
 });
+
+describe("a change no act made", () => {
+  it("is said in its own words, as a migration says what it was for", () => {
+    const store = new Store({ schema, mutations: [seed] });
+    store.applyPrimitives([{ op: "add-node", node: { id: "p-jo", kind: "person", label: "Jo" } } as never], { intent: "Every seat adopts the agreement" });
+    expect(changeStatement(store, lastBatch(store)).sentence).toBe("Every seat adopts the agreement");
+  });
+});

@@ -60,10 +60,16 @@ export function changeStatement<S extends AnySchema>(store: Store<S>, batch: str
   const found = typeof batch === "string" ? store.batches().find((one) => one.id === batch) : batch;
   if (!found) return { sentence: "" };
   const ops = found.ops.filter((op) => !isWithheld(op));
-  // A change that took another back says so in its own words ("Undo: Finish …"): its primitives are the other's, inverted, and no act of the reader's.
-  if (ops.length > 0 && ops.every((op) => op.undoes !== undefined)) return { sentence: found.intent };
   // A batch part of which is kept from this reader is said by the ops it is served, as Activity has said it.
   const intent = ops.length === found.ops.length ? found.intent : [...new Set(ops.map((op) => op.intent))].join("; ");
+  /*
+   * A change that took another back says so in its own words ("Undo: Finish
+   * …"): its primitives are the other's, inverted, and no act of the
+   * reader's. So does one no act made — a migration ("Every garden adopts
+   * the agreement"), a sync — which says what it was for better than what
+   * it touched.
+   */
+  if (ops.length > 0 && ops.every((op) => op.undoes !== undefined || !op.mutation)) return { sentence: intent };
   const primitives = ops.flatMap((op) => op.primitives);
   const definition = (kind: string) => store.schema.tryDefinition(kind) as AnyNodeDefinition | undefined;
   // The record as the change held it, else as the graph holds it now.
