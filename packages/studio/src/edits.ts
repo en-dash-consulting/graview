@@ -45,8 +45,13 @@ const printed = (text: string | undefined): string | undefined => {
     return text;
   }
 };
-/** A field's `unique` as a document says it: `true`, `{ asWritten: true }`, or null where two may share it. */
-const uniqueOf = (field: Node): true | { readonly asWritten: true } | null => (field["unique"] !== true ? null : field["asWritten"] === true ? { asWritten: true } : true);
+/** A field's `unique` as a document says it: `true`, `{ asWritten: true }`, `{ within: "sight" }` and the like, or null where two may share it. */
+const uniqueOf = (field: Node): true | { readonly asWritten?: true; readonly within?: "app" | "sight" } | null => {
+  if (field["unique"] !== true) return null;
+  const asWritten = field["asWritten"] === true;
+  const within = field["uniqueWithin"] === "app" || field["uniqueWithin"] === "sight" ? field["uniqueWithin"] : undefined;
+  return !asWritten && within === undefined ? true : { ...(asWritten ? { asWritten: true as const } : {}), ...(within !== undefined ? { within } : {}) };
+};
 const unsaid = (path: string, message: string): Finding => error("studio-unsaid", path, message, "make this change in the document itself, or take it back in the studio");
 
 const KIND_PROPERTIES = ["plural", "noun", "description", "lifecycleField", "retired", "figure"] as const;

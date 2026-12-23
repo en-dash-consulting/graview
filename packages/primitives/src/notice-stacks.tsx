@@ -1,6 +1,6 @@
 import { FRAMEWORK_VERSION, layer } from "@graview/core";
 import { inTopLayer, raiseOverPopovers } from "@graview/react/provider";
-import { useLayoutEffect, useRef, type CSSProperties } from "react";
+import { useId, useLayoutEffect, useRef, type CSSProperties } from "react";
 import "./frame.js"; // A door: tied to what the page drew first (TIED DOORS, packages/primitives/src/frame.ts).
 import { FOOT_MOVED, oneFaceBarOver, placeAtTheFoot, placeAtTheTop } from "./notice-place.js";
 import type { HeldNotice, NoticeBoard, NoticeReporting, NoticeTone } from "./notices.js";
@@ -157,6 +157,16 @@ function NoticeCard({ notice, board, report }: { readonly notice: HeldNotice; re
   const tone = notice.tone ?? "info";
   const acts = [...(notice.action ? [notice.action] : []), ...(notice.actions ?? [])];
   const close = () => board.dismiss(notice.id);
+  const sentenceId = useId();
+  /*
+   * A TOAST'S ACTS ARE WORDS, NOT BOXES (Graview HQ
+   * feature:f-change-toast-view-and-undo): plain text buttons in the
+   * accent, beside the sentence
+   * they answer — a toast is a line said at the foot of the page, never a
+   * second filled button on a screen that has one. A banner stays, and its
+   * acts stand as buttons.
+   */
+  const look = (index: number): CSSProperties => (notice.kind === "toast" ? WORD : { ...ACT, ...(index === 0 ? FIRST : {}) });
   return (
     <div
       data-testid="notice"
@@ -197,11 +207,11 @@ function NoticeCard({ notice, board, report }: { readonly notice: HeldNotice; re
       >
         {GLYPH[tone]}
       </span>
-      <span data-testid="notice-sentence" style={{ flex: "1 1 16rem", minWidth: 0 }}>
+      <span id={sentenceId} data-testid="notice-sentence" style={{ flex: "1 1 16rem", minWidth: 0 }}>
         {notice.sentence}
       </span>
       {acts.length > 0 ? (
-        <span style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+        <span style={{ display: "flex", flexWrap: "wrap", gap: notice.kind === "toast" ? 2 : 6 }}>
           {acts.map((act, index) =>
             act.href !== undefined ? (
               <a
@@ -209,11 +219,13 @@ function NoticeCard({ notice, board, report }: { readonly notice: HeldNotice; re
                 href={act.href}
                 {...(act.target ? { target: act.target, rel: "noopener" } : {})}
                 data-testid="notice-action"
+                {...(act.name ? { "aria-label": act.name } : {})}
+                aria-describedby={sentenceId}
                 onClick={() => {
                   act.onSelect?.();
-                  close();
+                  if (!act.stays) close();
                 }}
-                style={{ ...ACT, ...(index === 0 ? FIRST : {}) }}
+                style={look(index)}
               >
                 {act.label}
               </a>
@@ -222,12 +234,14 @@ function NoticeCard({ notice, board, report }: { readonly notice: HeldNotice; re
                 key={act.label}
                 type="button"
                 data-testid="notice-action"
+                {...(act.name ? { "aria-label": act.name } : {})}
+                aria-describedby={sentenceId}
                 {...(act.keys ? { "aria-keyshortcuts": act.keys, title: `${act.label} — ${keysSaid(act.keys)}` } : {})}
                 onClick={() => {
-                  close();
+                  if (!act.stays) close();
                   act.onSelect?.();
                 }}
-                style={{ ...ACT, ...(index === 0 ? FIRST : {}) }}
+                style={look(index)}
               >
                 {act.label}
               </button>
@@ -278,6 +292,23 @@ const ACT: CSSProperties = {
 
 /** The first act is the one the notice asks for. */
 const FIRST: CSSProperties = { background: "var(--graview-accent)", borderColor: "var(--graview-accent)", color: "var(--graview-accent-ink)" };
+
+/** A toast's act: a word in the accent's ink, its hit area a comfortable target, no box. */
+const WORD: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  minHeight: 28,
+  padding: "2px 8px",
+  borderRadius: 6,
+  border: "none",
+  background: "none",
+  boxShadow: "none",
+  color: "var(--graview-accent)",
+  font: "inherit",
+  fontWeight: 600,
+  textDecoration: "none",
+  cursor: "pointer",
+};
 
 const DISMISS: CSSProperties = {
   minWidth: 28,
