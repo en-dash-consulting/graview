@@ -1683,7 +1683,7 @@ try {
           rows: rows.length,
           panel: { scrollWidth: panel.scrollWidth, clientWidth: panel.clientWidth, left: Math.round(box.left), right: Math.round(box.right), page: innerWidth },
           wideRows: rows.filter(wide).map((row) => ({ scrollWidth: row.scrollWidth, clientWidth: row.clientWidth })),
-          // The long row's words to press, each inside the panel: View, Undo and the record's name.
+          // The long row's words to press, each inside the panel: View and Undo (the record's name, a link in its sentence, is read as chip below).
           buttons: long ? [...long.querySelectorAll("button")].map((one) => ({ name: one.getAttribute("data-testid") ?? one.textContent, inside: inside(one) })) : [],
           chip: chip ? { title: chip.getAttribute("title"), whole: chip.textContent, width: Math.round(chip.getBoundingClientRect().width), inside: inside(chip) } : null,
           chips: long ? long.querySelectorAll('[data-graview-primitive="chip"]').length : null,

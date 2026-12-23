@@ -145,4 +145,16 @@ describe("a row of Activity", () => {
     expect(row!.querySelector("[data-graview-activity-words]")!.textContent).toBe("you Removed “Old news”");
     expect(row!.querySelector('[data-testid="activity-record"]')).toBeNull();
   });
+
+  it("says a merge whole, however long the names, as its toast does", async () => {
+    const store = storeOf();
+    const long = "Redirect the post from the old flat on Wellington Street to the new one";
+    store.apply({ name: "edit-post", args: { id: "p2", label: long } }, { author: nora });
+    store.applyAll([{ name: "merge-post", args: { id: "p2", into: "p1" } }, { name: "archive-post", args: { id: "p3" } }], { author: nora, intent: "Cursor: merge-post, archive-post" });
+    const toast = changeStatement(store, store.batches().at(-1)!.id).sentence;
+    expect(toast).toBe(`Merged “${long}” into “Redirect the post” and archived “Old news”`);
+    expect(toast.length).toBeGreaterThan(120);
+    const [row] = await rows(store);
+    expect(row!.querySelector("[data-graview-activity-words]")!.textContent).toBe(`you ${toast}`);
+  });
 });

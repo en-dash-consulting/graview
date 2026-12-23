@@ -110,7 +110,9 @@ function rowSaid(store: { readonly schema: AnySchema }, batch: Batch): Pick<Chan
   if (isExamples(batch)) return { intent: EXAMPLES_WORDS };
   if (!("graph" in store) || batch.ops.every(isWithheld)) return { intent: batch.intent };
   const statement = changeStatement(store as Store<AnySchema>, batch);
-  return { intent: changeLine(store as Store<AnySchema>, statement.sentence, batch.ops.filter((op) => !isWithheld(op))), ...(statement.record ? { record: statement.record } : {}) };
+  // Only the batch's own words are cut to one line: a statement names records by their labels, and is said whole, as its toast says it.
+  const said = statement.sentence === batch.intent ? changeLine(store as Store<AnySchema>, statement.sentence, batch.ops.filter((op) => !isWithheld(op))) : statement.sentence;
+  return { intent: said, ...(statement.record ? { record: statement.record } : {}) };
 }
 
 const changeServed = (store: { readonly schema: AnySchema }, batch: Batch, carried: ReadonlyMap<string, string>, partly: boolean): Change => ({
@@ -220,7 +222,9 @@ function namesOf(touched: readonly string[], carried: ReadonlyMap<string, string
 
 /** Who made a change, as Activity says it: "you" for the person at the keyboard, else their name and the channel. */
 function Who({ change }: { readonly change: Change }) {
-  const { store, principal, seats, people } = useGraview<AnySchema>();
+  const { store: shown, principal, seats, people } = useGraview<AnySchema>();
+  /* Named from now's records, whichever moment the face draws (Roadmap f-playback). */
+  const store = useLiveStore(shown, principal);
   return (
     <strong style={{ fontWeight: 600 }}>
       {change.author === "human" && change.by?.onBehalfOf === undefined && (change.authorId === undefined || principal.id === undefined || change.authorId === principal.id)
@@ -291,9 +295,9 @@ function Said({ change, goes }: { readonly change: Change; readonly goes: (id: s
   if (!record) return <>{change.intent}</>;
   const go = goes(record.id);
   const name = <RecordName id={record.id} name={record.name} go={go} />;
-  // Quoted first, so "Merged “Anna” into “Ann”" finds the record that stays, never a name it begins.
+  // "Ann: note is now “Ann”" is about the record it starts with; else quoted first, so "Merged “Anna” into “Ann”" finds the record that stays, never a name it begins.
   const quoted = change.intent.indexOf(`“${record.name}”`);
-  const at = quoted >= 0 ? quoted + 1 : change.intent.indexOf(record.name);
+  const at = change.intent.startsWith(`${record.name}:`) ? 0 : quoted >= 0 ? quoted + 1 : change.intent.indexOf(record.name);
   if (at < 0) return <>{change.intent} · {name}</>;
   return (
     <>

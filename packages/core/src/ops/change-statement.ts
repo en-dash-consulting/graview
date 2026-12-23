@@ -60,6 +60,8 @@ export function changeStatement<S extends AnySchema>(store: Store<S>, batch: str
   const found = typeof batch === "string" ? store.batches().find((one) => one.id === batch) : batch;
   if (!found) return { sentence: "" };
   const ops = found.ops.filter((op) => !isWithheld(op));
+  // A change that took another back says so in its own words ("Undo: Finish …"): its primitives are the other's, inverted, and no act of the reader's.
+  if (ops.length > 0 && ops.every((op) => op.undoes !== undefined)) return { sentence: found.intent };
   // A batch part of which is kept from this reader is said by the ops it is served, as Activity has said it.
   const intent = ops.length === found.ops.length ? found.intent : [...new Set(ops.map((op) => op.intent))].join("; ");
   const primitives = ops.flatMap((op) => op.primitives);
@@ -103,7 +105,8 @@ export function changeStatement<S extends AnySchema>(store: Store<S>, batch: str
   };
   const outs = ops.map(outOf).filter((one) => one !== undefined);
   // One act on several records ("Mark it done" on three tasks) was to no one record: said by what it did, counted in the app's words.
-  if (subjects.size > 1) {
+  // So is a batch of several acts that took a record out of the counts, whether or not its acts name what they are on.
+  if (subjects.size > 1 || (outs.length > 0 && ops.length > 1)) {
     if (outs.length === 0) return { sentence: changeWords(primitives, { schema: store.schema as never, node: (id) => nodeOf(id) }).line };
     // Each record it took out of the counts named, the first few, and the rest of what it did counted.
     const named = outs.slice(0, OUT_NAMED).map((one) => one.said);
@@ -179,10 +182,17 @@ export function changeStatement<S extends AnySchema>(store: Store<S>, batch: str
     } catch {
       before = undefined;
     }
-    if (before !== undefined && before.trim() !== "" && before !== name) {
-      renamed = `Renamed “${before}” to “${name}”`;
+    // What the change named it, not what it is called now: Activity says older changes too, and a later rename is its own row.
+    let after = name;
+    try {
+      after = labelOf(def as never, { ...node, ...Object.fromEntries(written) } as never);
+    } catch {
+      after = name;
+    }
+    if (before !== undefined && before.trim() !== "" && before !== after) {
+      renamed = `Renamed “${before}” to “${after}”`;
       // The fields the name is read from are said by the rename.
-      for (const [key, value] of [...written]) if (typeof value === "string" && value !== "" && name.includes(value)) written.delete(key);
+      for (const [key, value] of [...written]) if (typeof value === "string" && value !== "" && after.includes(value)) written.delete(key);
     }
   }
   for (const [key, value] of written) {

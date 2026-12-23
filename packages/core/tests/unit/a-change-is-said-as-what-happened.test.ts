@@ -141,3 +141,39 @@ describe("a record added to another (Graview HQ feature:f-activity-reads-as-sent
   });
 });
 
+
+describe("an older change, as Activity says it after later ones (Graview HQ feature:f-activity-reads-as-sentences)", () => {
+  it("says a rename with the name it gave, not the name the record has since", () => {
+    const store = new Store({ schema, mutations: [seed] });
+    store.apply({ name: "seed", args: {} });
+    store.apply({ name: "edit-seat", args: { id: "s1", label: "The window seat" } });
+    const first = lastBatch(store);
+    store.apply({ name: "edit-seat", args: { id: "s1", label: "The aisle seat" } });
+    expect(changeStatement(store, first).sentence).toBe("Renamed “Ron's adjustable seat” to “The window seat”");
+    expect(changeStatement(store, lastBatch(store)).sentence).toBe("Renamed “The window seat” to “The aisle seat”");
+  });
+
+  it("says a change that took another back in its own words, never as the reader's own act", () => {
+    const store = new Store({ schema, mutations: [seed] });
+    store.apply({ name: "seed", args: {} });
+    store.apply({ name: "edit-seat", args: { id: "s1", done: true } });
+    store.undo(lastBatch(store));
+    const said = changeStatement(store, lastBatch(store)).sentence;
+    expect(said).toBe(store.batches().at(-1)!.intent);
+    expect(said).not.toMatch(/^Ron's adjustable seat: no longer done/);
+  });
+
+  it("names a merge in a batch of acts that name no subject", () => {
+    const tidy = defineMutation("tidy", {
+      title: "Tidy",
+      input: z.object({}),
+      apply: (ctx) => {
+        ctx.patchNode("s1", { done: true });
+      },
+    });
+    const store = new Store({ schema, mutations: [seed, tidy] });
+    store.apply({ name: "seed", args: {} });
+    store.applyAll([{ name: "tidy", args: {} }, { name: "merge-person", args: { id: "p-ann", into: "p-ron" } }], { intent: "Agent: tidy" });
+    expect(changeStatement(store, lastBatch(store)).sentence).toBe("Merged “Ann” into “Ron”, and 1 more change");
+  });
+});
