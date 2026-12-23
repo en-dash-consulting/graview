@@ -11,9 +11,11 @@ import { z } from "zod";
 import { ActivityRail, registerDefaultViews } from "../../src/index.js";
 
 /**
- * A CALL'S CHIPS ARE TOLD APART BY THE ARGUMENT, not by what it says.
+ * A CALL'S NAMES ARE TOLD APART BY THE ARGUMENT, not by what it says.
  *
- * The activity shows the words a call was handed, one chip each. Keyed by
+ * The activity shows the words a call was handed, one name each — words
+ * in a line since Graview HQ feature:f-activity-reads-as-sentences, a
+ * record still here the way to it, never a chip. Keyed by
  * the value, a piece of kit whose id is `trailer` and whose type is
  * `trailer` was two children with one key: React said so in the console
  * of every product that seeded such a thing, and is free to drop or
@@ -40,7 +42,7 @@ afterEach(() => {
 });
 
 describe("a call in the activity", () => {
-  it("draws a chip for each argument, even when two of them say the same word", async () => {
+  it("names each argument, even when two of them say the same word", async () => {
     const store = new Store({ schema, mutations: [addEquipment] });
     store.apply({ name: "add-equipment", args: { id: "trailer", label: "Hive trailer", type: "trailer" } });
     const calls: readonly ToolCall[] = [
@@ -66,7 +68,8 @@ describe("a call in the activity", () => {
     );
     await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="activity-button"]')!.click());
     const call = host.querySelector('[data-testid="activity"] ol li')!;
-    expect(call.querySelectorAll('[data-graview-primitive="chip"]')).toHaveLength(3);
+    expect([...call.querySelectorAll('[data-testid="activity-record"], [data-graview-record-name]')].map((one) => one.textContent)).toEqual(["Hive trailer", "Hive trailer", "Hive trailer"]);
+    expect(call.querySelector('[data-graview-primitive="chip"]')).toBeNull();
     expect(said.filter((line) => line.includes("same key"))).toEqual([]);
     await act(async () => root.unmount());
   });
@@ -92,7 +95,7 @@ describe("a call in the activity", () => {
     );
     await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="activity-button"]')!.click());
     const reads = host.querySelector('[data-testid="activity-reads"]')!;
-    expect([...reads.querySelectorAll('[data-graview-primitive="chip"]')].map((chip) => chip.getAttribute("title"))).toEqual([
+    expect([...reads.querySelectorAll('[data-testid="activity-record"], [data-graview-record-name]')].map((one) => one.textContent)).toEqual([
       "trailer",
       "extractor",
     ]);

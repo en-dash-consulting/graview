@@ -152,7 +152,8 @@ export interface ViewPolicyRefusal {
 
 /** What the policy refuses each view now, as `graview check` says it (`viewsRefusedByPolicy` says it as a host's problems). */
 export function viewPolicyRefusals(app: Judged, views: readonly HostView[]): readonly ViewPolicyRefusal[] {
-  if (!app.policy) return [];
+  // With no policy every member may call every act, and a view drawn for visitors is refused every act it calls.
+  if (!app.policy && !views.some((view) => view.roles?.includes(VISITOR_SEAT))) return [];
   const judged = judge(app);
   const out: ViewPolicyRefusal[] = [];
   for (const view of views) {
@@ -175,7 +176,8 @@ export function viewPolicyRefusals(app: Judged, views: readonly HostView[]): rea
  * WHAT THE POLICY REFUSES A VIEW NOW: each act it calls that no seat it is
  * drawn for may call, and each kind it reads none of them is shown — keyed
  * so a host files each fault once (`view-act-refused:<view>:<act>`,
- * `view-kind-unseen:<view>:<kind>`). An app with no policy refuses nothing.
+ * `view-kind-unseen:<view>:<kind>`). An app with no policy refuses only a
+ * view drawn for visitors the acts it calls.
  */
 export function viewsRefusedByPolicy(app: Judged, views: readonly HostView[]): readonly ViewProblem[] {
   return viewPolicyRefusals(app, views).map((one) => ({ view: one.view, at: one.at, key: `${one.code}:${one.view}:${one.at.slice(one.at.indexOf(".") + 1)}`, says: `${one.message} ${one.fix}` }));

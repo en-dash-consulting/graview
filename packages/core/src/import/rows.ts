@@ -7,6 +7,7 @@ import { mintId, slug } from "../mutations/define-mutation.js";
 import { nodeRefArgs } from "../mutations/node-ref.js";
 import type { Author, Operation, Via } from "../ops/types.js";
 import type { Principal } from "../permissions/types.js";
+import { cameByLink, isSharedSeat } from "../permissions/policy.js";
 import { article, counted, fieldWords, labelOf, nounOf, pluralOf } from "../schema/define-node.js";
 import { edgeWords, valueWords } from "../schema/value-words.js";
 import type { AnySchema } from "../schema/schema.js";
@@ -568,6 +569,12 @@ function tabulate(rows: readonly ImportRow[]): { header: string[]; records: { ro
   return { header, records };
 }
 
+/** What an import says to people who came by the app's link where it declares no policy: they read, and bring nothing in. */
+function noPolicyByLink<S extends AnySchema>(store: Store<S>, by: Principal): string | undefined {
+  if (store.policy !== undefined || !cameByLink(by)) return undefined;
+  return isSharedSeat(by) ? "Not permitted: sign in to import." : "Not permitted: only the app's members may import.";
+}
+
 /**
  * Why this importer may not add the kind at all, or nothing. Asked of the
  * acts that create it — who may bring one into being by hand may bring
@@ -577,6 +584,9 @@ function tabulate(rows: readonly ImportRow[]): { header: string[]; records: { ro
  */
 function policyRefusal<S extends AnySchema>(store: Store<S>, kind: string, noun: string, by: Principal): string | undefined {
   if (store.modules.disabledKinds.has(kind)) return `${capital(store.schema.tryDefinition(kind)?.plural ?? `${noun}s`)} belong to a module this workspace has turned off.`;
+  // With no policy, people who came by the app's link only read.
+  const byLink = noPolicyByLink(store, by);
+  if (byLink) return byLink;
   const creators = store.allMutations().filter((mutation) => !mutation.derived && (mutation.creates ?? []).includes(kind as never));
   if (creators.length === 0) return store.policy === undefined && by.kind !== "agent" ? undefined : `Nothing in this app adds ${article(noun)} ${noun}, so none can be imported.`;
   let first: string | undefined;
@@ -695,8 +705,8 @@ function linking<S extends AnySchema>(store: Store<S>, by: Principal): (relation
   return (relation, far, farKind, near) => {
     const key = `${relation}\u0000${far}\u0000${near ?? ""}`;
     if (asked.has(key)) return asked.get(key);
-    let answer: string | undefined;
-    if (store.policy !== undefined || by.kind === "agent") {
+    let answer: string | undefined = noPolicyByLink(store, by);
+    if (answer === undefined && (store.policy !== undefined || by.kind === "agent")) {
       const linkers = store.allMutations().filter((mutation) => (mutation.connects ?? []).includes(relation));
       if (linkers.length === 0) {
         if (store.policy !== undefined) answer = `nothing in this app links ${linkWords(store, relation, farKind)} that way, so none can be imported`;

@@ -1,6 +1,6 @@
 import { documentOf } from "../../document/to-document.js";
 import { siteOf } from "../../site.js";
-import { isRoomsOwn, talkOfSchema } from "../../rooms/kind.js";
+import { isRoomsOwn, talkOfSchema, unfoldedApp } from "../../rooms/kind.js";
 import type { AnySchema } from "../../schema/schema.js";
 import type { CheckContext } from "./context.js";
 
@@ -65,4 +65,27 @@ export function checkVisitorGrants<S extends AnySchema>(ctx: CheckContext<S>, ho
       ...(said ? { edits: [{ op: "remove-grant", ...said }, { op: "add-grant", ...said, visitors: false }] } : {}),
     });
   }
+}
+
+/**
+ * AN APP THAT DECLARES NO PERMISSIONS, SERVED BY ITS LINK
+ * (`no-policy-visitors-read`): its members may do everything, and people
+ * who came by its link — signed out, or signed in without joining — read
+ * it and run no act. Said once, as a note, where the app lets people in by
+ * its link; a document's finding carries the edit that adds the smallest
+ * policy that lets them act, a grant of every act to everyone with
+ * `visitors: true`.
+ */
+export function checkNoPolicyVisitors<S extends AnySchema>(ctx: CheckContext<S>, hostSays?: boolean): void {
+  const { app, add } = ctx;
+  if (unfoldedApp(app).policy !== undefined || !letsVisitorsIn(app, hostSays)) return;
+  const document = documentOf(app);
+  add({
+    severity: "note",
+    code: "no-policy-visitors-read",
+    where: document ? "policy" : "defineApp(…).policy",
+    message: "This app declares no permissions, so its members may do everything and people who came by its link, signed in or not, read it and run none of its acts (beside Talk, where it lets them in).",
+    fix: 'To let them act too, declare a policy whose grant says visitors: true: { grants: [{ roles: "*", mutations: "*", visitors: true }] } lets them do everything a member may.',
+    ...(document ? { edits: [{ op: "add-grant", roles: "*", mutations: "*", visitors: true }] } : {}),
+  });
 }

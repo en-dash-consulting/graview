@@ -78,4 +78,38 @@ describe("the activity rail, on a log a seat may not fully see", () => {
     expect(row?.querySelector('[data-testid="undo-turn"]')).toBeNull();
     await act(async () => root.unmount());
   });
+  it("says a change kept from the seat in part by what it may see, never the batch's own words", async () => {
+    const full = new Store({
+      schema,
+      mutations: [ask],
+      policy,
+      snapshot: { nodes: [{ id: "shopper:bethan", kind: "shopper", label: "Bethan" }, { id: "shopper:freya", kind: "shopper", label: "Freya Davies" }] as never, edges: [] },
+    });
+    full.applyAll(
+      [
+        { name: "ask", args: { shopperId: "shopper:freya", label: "Finance on the Golf" } },
+        { name: "ask", args: { shopperId: "shopper:bethan", label: "Golf club dues" } },
+      ],
+      { author: { kind: "system", id: "sync" }, intent: "Sync: Freya Davies asked about Finance on the Golf" },
+    );
+    const seen = full.seenBy(bethan);
+    const store = new Store({ schema, mutations: [ask], policy, snapshot: seen.snapshot(), log: [...seen.log.all()] as Operation[] });
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    await act(async () => {
+      root.render(
+        <GraviewProvider store={store} views={registerDefaultViews(schema, createViews(schema))} initialView={EMPTY_VIEW} principal={bethan}>
+          <ActivityRail calls={[]} />
+        </GraviewProvider>,
+      );
+    });
+    await act(async () => {
+      host.querySelector<HTMLButtonElement>('[data-testid="activity-button"]')!.click();
+    });
+    const said = host.querySelector('[data-testid="diff-log"]')?.textContent ?? "";
+    expect(said).toContain("Golf club dues");
+    expect(said).not.toMatch(/Freya|Finance|shopper:freya|Sync:/);
+    await act(async () => root.unmount());
+  });
 });

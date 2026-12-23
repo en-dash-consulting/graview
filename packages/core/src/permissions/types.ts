@@ -178,7 +178,8 @@ export interface Membership {
 }
 
 /**
- * A policy is deny-by-default, and its ABSENCE permits everything.
+ * A policy is deny-by-default, and its ABSENCE lets the app's members do
+ * everything (people who came by its link only read).
  *
  * The second half matters as much as the first: a store with no policy is not
  * a store where nothing works, it is a store where permission is not a

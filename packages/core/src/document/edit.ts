@@ -2948,7 +2948,7 @@ class Editor {
       }
     }
     if (!this.doc.policy) {
-      // No policy permits everything; a sight alone would take every act away, so its policy says everyone may still do them.
+      // No policy lets the app's members do everything; a sight alone would take every act away, so its policy says they may still do them (and people who came by its link, as before, only read).
       const everything = { roles: "*", mutations: "*" } as const;
       this.doc.policy = { grants: sight ? [everything] : [] };
       said.push(FIRST_GRANT, ...(sight ? [grantSentence(this.doc, everything)] : []));

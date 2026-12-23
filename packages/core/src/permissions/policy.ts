@@ -152,6 +152,16 @@ export const isVisitorSeat = (principal: Principal | undefined): boolean => visi
 export const isLinkVisitor = (principal: Principal | undefined): boolean => principal?.linkVisitor === true || principal?.onBehalfOf?.linkVisitor === true;
 
 /**
+ * WHETHER A PRINCIPAL REACHED THE APP ONLY BY ITS LINK: the seat every
+ * signed-out visitor shares (`isSharedSeat`) or a person signed in who is
+ * not a member (`isLinkVisitor`), or an agent acting for either. A grant to
+ * everybody reaches them only where it says `visitors: true`, and an app
+ * that declares no policy lets them read and run no act. A form's visitor
+ * (`kind: "visitor"`) is its own door, and not one of them.
+ */
+export const cameByLink = (principal: Principal | undefined): boolean => isSharedSeat(principal) || isLinkVisitor(principal);
+
+/**
  * WHO IS ACTING, AS THEMSELVES (Graview HQ feature:f-chat-rooms): the
  * seat's kind, id and name — an agent as itself — with the roles it acts
  * with, bounded by the person it acts for (`actingAs`). `MutationContext.by`.
@@ -431,8 +441,8 @@ export function permits(
 ): { readonly ok: true } | { readonly ok: false; readonly refusal: Refusal } {
   // A seat bounded by another's sight only looks (`Principal.boundBy`), policy or none.
   if (isBounded(principal)) return { ok: false, refusal: boundedRefusal(mutation) };
-  // No policy means permission is not a concern in this installation.
-  if (!policy) return { ok: true };
+  // No policy: the app's members, and the host, may do everything; people who came by its link only read, until a policy lets them in (`visitors: true`).
+  if (!policy) return cameByLink(principal) ? { ok: false, refusal: { mutation, ...(kind === undefined ? {} : { kind }), wouldNeed: [], message: said(NO_GRANTS, [mutation], kind, isSharedSeat(principal) ? SIGN_IN_FIRST : MEMBERS_ONLY, words) } } : { ok: true };
   if (isSystem(principal)) return { ok: true };
   principal = actingAs(principal);
 
@@ -541,6 +551,9 @@ export function permits(
   };
 }
 
+/** The grants of an app that declares no policy, to say a refusal from: none, so it gives no reason of a grant's. */
+const NO_GRANTS: Policy = { grants: [] };
+
 /** What a refusal says to the visitor seat where a grant to everyone signed in would have let it. */
 const SIGN_IN_FIRST = "sign in to do it";
 /** And to a person signed in who came by the app's link and is not a member. */
@@ -637,7 +650,8 @@ export function permittedMutations<S extends AnySchema>(
   mutations: readonly AnyMutationDefinition<S>[],
 ): readonly AnyMutationDefinition<S>[] {
   if (isBounded(principal)) return [];
-  if (!policy) return mutations;
+  // No policy: every act for the app's members, none for people who came by its link (`permits`).
+  if (!policy) return cameByLink(principal) ? [] : mutations;
   return mutations.filter((mutation) => {
     // Permitted for ANY of its subject kinds is enough to offer the tool; the
     // store still refuses the individual call that is not allowed.
