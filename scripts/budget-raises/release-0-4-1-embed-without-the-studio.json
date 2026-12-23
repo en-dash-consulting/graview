@@ -1,0 +1,6 @@
+{
+  "budget": "embed without the studio",
+  "minified": 0,
+  "gzipped": 1280,
+  "note": "Raised for 0.4.1: #1069 (a field held `unique`: the page's store judging it on every write, the text fold names are compared by, and the `unique-shared` finding) adds 3_508 / 1_257 B up front, #1071 (Nearby pans every district out from under the page) 8 B gzipped and #1072 1 B. The minified ceiling had room; the gzipped one did not. Measured at 628_281 / 220_699 B against 0.4.0's 624_773 / 219_433 B, raised 0 / 1280 for the few bytes a build and gzip move between runs."
+}

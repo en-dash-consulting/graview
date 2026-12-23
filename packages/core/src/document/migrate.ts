@@ -76,7 +76,9 @@ export interface MigrationPlan {
    * RECORDS THAT WOULD SHARE A VALUE THE CHANGE MAKES UNIQUE
    * (docs/larger-apps.md, D10): a field that becomes `unique`, or that
    * compares by name where it compared as written, over records that hold
-   * the same value, near duplicates included. They are kept as they are
+   * the same value, near duplicates included; and, of a field already
+   * unique, records the change brings to one value (a value converted by
+   * a retype, a record brought back). They are kept as they are
    * and said; the field is held unique from then on, so the next act that
    * gives one of them that value again is refused (`validateGraph` says
    * `unique-shared` of each until they are told apart).
@@ -555,11 +557,17 @@ export function planMigration(before: GraviewDocument, after: GraviewDocument, g
   if (before.kinds[MESSAGE_KIND] === undefined) for (const node of graph.nodes) if (node["kind"] === MESSAGE_KIND && (!removedIds.has(String(node["id"])) || takenIds.has(String(node["id"])))) for (const file of Object.values(node).flatMap(filesOf)) held.add(file.href);
   const files = [...new Map(graph.nodes.flatMap((node) => Object.values(node).flatMap(filesOf)).filter((file) => !held.has(file.href)).map((file) => [file.href, file])).values()];
   if (files.length > 0) words.push(`${plural(files.length, "file")} no record would hold any more (${files.map((file) => file.name).join(", ")}); the host decides what becomes of ${files.length === 1 ? "it" : "them"}.`);
-  const shared = sharedOnceUnique(before, after, kindAfter, migrated);
+  const { shared, already } = sharedOnceUnique(before, after, kindAfter, graph.nodes as readonly AnyGraphNode[], migrated);
   for (const group of new Map(shared.map((one) => [`${one.kind}.${one.field}`, one])).values()) {
     const groups = shared.filter((one) => one.kind === group.kind && one.field === group.field);
     const records = groups.reduce((n, one) => n + one.ids.length, 0);
-    words.push(`${plural(records, `${group.kind} record`)} share their ${group.field} with another${group.asWritten ? "" : ", case, accents and spacing aside"} (${plural(groups.length, "value")}): they are kept, and the ${group.field} is unique from now on, so tell them apart or merge them.`);
+    // A number compares by value: only a text is compared as a name.
+    const how = group.asWritten || after.kinds[group.kind]?.fields[group.field]?.type === "number" || after.kinds[group.kind]?.fields[group.field]?.type === "integer" ? "" : ", case, accents and spacing aside";
+    words.push(
+      already.has(`${group.kind}.${group.field}`)
+        ? `${plural(records, `${group.kind} record`)} would come to share their ${group.field} with another${how} (${plural(groups.length, "value")}), as the change converts or brings them together: they are kept, and the ${group.field} is still unique, so tell them apart or merge them.`
+        : `${plural(records, `${group.kind} record`)} share their ${group.field} with another${how} (${plural(groups.length, "value")}): they are kept, and the ${group.field} is unique from now on, so tell them apart or merge them.`,
+    );
   }
   return { primitives, words, counts, missingRequired, files, shared };
 }
@@ -567,18 +575,41 @@ export function planMigration(before: GraviewDocument, after: GraviewDocument, g
 /** How each kind of a document holds its fields unique, as `uniqueFieldsOf` reads a kind. */
 const uniqueOf = (kinds: Kinds, kind: string): { readonly unique?: Readonly<Record<string, unknown>> } => ({ unique: Object.fromEntries(Object.entries(kinds[kind]?.fields ?? {}).flatMap(([field, spec]) => (spec.unique !== undefined ? [[field, spec.unique]] : []))) });
 
-/** The records, as the change leaves them, that share a value a field holds unique where it did not before, or held as written before and by name now. */
-function sharedOnceUnique(before: GraviewDocument, after: GraviewDocument, kindAfter: ReadonlyMap<string, string>, migrated: readonly AnyGraphNode[]): SharedValue[] {
+/**
+ * The records, as the change leaves them, that share a value a field holds
+ * unique and did not share it before: where the field did not hold it
+ * unique before, or held it as written and by name now (each group then),
+ * and where it did, each group the change makes — a value converted to
+ * one another record holds ("5" and "5.0" as numbers), records brought
+ * back or brought into one kind. `already`: the fields that were unique
+ * before, said as the change leaves them.
+ */
+function sharedOnceUnique(before: GraviewDocument, after: GraviewDocument, kindAfter: ReadonlyMap<string, string>, stored: readonly AnyGraphNode[], migrated: readonly AnyGraphNode[]): { readonly shared: SharedValue[]; readonly already: ReadonlySet<string> } {
   const was = new Map<string, boolean>();
+  // Which before-kind's field each after-kind's field continues, for the groups that stood before.
+  const fieldAfter = new Map<string, string>();
   for (const [from, to] of kindAfter) {
     const beforeFields = before.kinds[from]?.fields;
     for (const [field, spec] of Object.entries(after.kinds[to]?.fields ?? {})) {
       const src = sourceField(beforeFields, field, spec as FieldSpec & { renamedFrom?: string });
+      if (src) fieldAfter.set(`${from}\u0000${src}`, `${to}.${field}`);
       const held = src ? beforeFields![src]!.unique : undefined;
       if (held !== undefined) was.set(`${to}.${field}`, held !== true);
     }
   }
   // Newly held, or held more closely: by name where it was held as written.
   const tighter = (kind: string, field: string, asWritten: boolean) => !was.has(`${kind}.${field}`) || (was.get(`${kind}.${field}`) === true && !asWritten);
-  return sharedValues((kind) => uniqueOf(after.kinds, kind), Object.keys(after.kinds), migrated).filter((one) => tighter(one.kind, one.field, one.asWritten));
+  // The records that shared a value before, as the declaration before held it: each one's group, by the field it continues as.
+  const stood = new Map<string, number>();
+  sharedValues((kind) => uniqueOf(before.kinds, kind), Object.keys(before.kinds), stored).forEach((group, at) => {
+    const into = fieldAfter.get(`${group.kind}\u0000${group.field}`);
+    if (into !== undefined) for (const id of group.ids) stood.set(`${into}\u0000${id}`, at);
+  });
+  // A group the change makes: two of its records did not share the value before.
+  const made = (one: SharedValue) => {
+    const first = stood.get(`${one.kind}.${one.field}\u0000${one.ids[0]}`);
+    return first === undefined || one.ids.some((id) => stood.get(`${one.kind}.${one.field}\u0000${id}`) !== first);
+  };
+  const shared = sharedValues((kind) => uniqueOf(after.kinds, kind), Object.keys(after.kinds), migrated).filter((one) => tighter(one.kind, one.field, one.asWritten) || made(one));
+  return { shared, already: new Set(shared.filter((one) => !tighter(one.kind, one.field, one.asWritten)).map((one) => `${one.kind}.${one.field}`)) };
 }
