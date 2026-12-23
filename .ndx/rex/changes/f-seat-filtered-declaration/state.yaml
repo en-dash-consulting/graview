@@ -1,6 +1,10 @@
 schema: "rex/v2"
 items:
   "0e6515e9-d93d-454f-9ad8-aea5ad50991f":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-12-23T18:00:00Z"
-    lastModified: "2026-12-23T18:00:00Z"
+    completedAt: "2026-12-23T19:15:00Z"
+    endedAt: "2026-12-23T19:15:00Z"
+    resolutionType: "code-change"
+    resolutionDetail: "Built in #1099."
+    lastModified: "2026-12-23T19:15:00Z"
