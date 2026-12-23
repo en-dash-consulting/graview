@@ -55,41 +55,48 @@ const draw = (path: string, withViews = true, notes: readonly string[] = ["Milk"
 };
 
 describe("the pictures on pages", () => {
-  it("lands on the gallery: the standing as the headline, then every picture, large and live, before anything else", () => {
+  it("lands on the standing as the headline, then every picture as a section of the page, its name a heading and the lens at its own size, before anything else", () => {
     const html = draw("/");
     const at = (text: string) => html.indexOf(text);
     expect(html).toContain('data-testid="standing">2 tasks and 1 note.</h2>');
     expect(html).toContain('data-testid="gallery"');
-    expect(html.match(/data-testid="place-card"/g)).toHaveLength(2);
+    expect(html.match(/data-testid="place-section"/g)).toHaveLength(2);
     expect(html).toContain(`href="${placePath("the-board")}"`);
     expect(html).toContain(`href="${placePath("the-week")}"`);
-    // The lens itself, drawn live: its own words are in the card, and the card takes no pointer.
+    // The lens itself, drawn live: its own words are in the picture, and the picture takes no pointer and no Tab stop of its own.
     expect(html).toContain("The board: 2 on the board");
-    expect(html.match(/data-testid="place-picture"[^>]*inert/g)).toHaveLength(2);
+    expect(html.match(/data-testid="place-picture"[^>]*>(<span inert)/g)).toHaveLength(2);
+    expect(html).toMatch(/tabindex="-1"[^>]*data-testid="place-picture"/);
+    // No frame, no fixed card, no scaled-down picture (feature:f-derived-home-gallery-unframed).
+    expect(html).not.toContain('data-testid="place-card"');
+    expect(html).not.toMatch(/transform:scale\(/);
     // The gallery comes before the row of kinds, which comes before anything recent.
     expect(at('data-testid="gallery"')).toBeLessThan(at('data-testid="kinds"'));
     // What used to be the readme is gone from the home: no section per kind with its description.
     expect(html).not.toContain("Things to do.</p>");
   });
 
-  it("draws a kind with no picture of its own as a card anyway — a contact sheet of its members — so naming a lens replaces the card rather than adding to it", () => {
+  it("sets a kind with no picture of its own as a section anyway — its name and how many, then its records — so naming a lens replaces the section rather than adding to it", () => {
     const html = draw("/");
-    // Tasks have two pictures and so no card of their own; notes have none and get one.
-    expect(html.match(/data-testid="kind-card"/g)).toHaveLength(1);
-    expect(html).toContain('href="/notes"');
-    expect(html).toContain('data-testid="kind-sheet"');
+    // Tasks have two pictures and so no section of their own; notes have none and get one.
+    expect(html.match(/data-testid="kind-section"/g)).toHaveLength(1);
+    // A narrow kind with no narrow neighbor takes the whole measure rather than half of it beside nothing.
+    expect(html).toContain('data-testid="kind-section" data-graview-kind="note" data-graview-wide=""');
+    expect(html).toMatch(/<h2[^>]*><a href="\/notes"[^>]*>Notes<\/a><span>1<\/span><\/h2>/);
+    expect(html).toContain('data-testid="kind-rows"');
     expect(html).toContain("Milk");
-    expect(html).toContain("1 note · Something written down.");
   });
 
-  it("sets the framework's own sheet as words, each record's name over its glance, with no panel or chip of its own inside the picture's frame (feature:f-start-apps-look-designed)", () => {
-    const html = draw("/", true, ["Milk", "Eggs"]);
-    const sheet = html.slice(html.indexOf('data-testid="kind-sheet"'), html.indexOf('data-testid="kind-sheet"') + 4000);
-    expect(sheet.match(/data-testid="sheet-entry"/g)).toHaveLength(2);
-    expect(sheet).not.toContain('data-graview-primitive="panel"');
-    expect(sheet).not.toContain('data-graview-primitive="chip"');
-    // Read from the top: a sheet longer than its frame runs off the foot, never the head.
-    expect(sheet).toContain("align-content:start");
+  it("lists a kind's first records as the rows a home of blocks draws, at the reading size, with no panel or chip, and the way to the rest under them (feature:f-derived-home-gallery-unframed)", () => {
+    const html = draw("/", true, ["Milk", "Eggs", "Bread", "Tea", "Rice", "Oats", "Salt"]);
+    const rows = html.slice(html.indexOf('data-testid="kind-rows"'), html.indexOf('data-testid="kind-more"'));
+    expect(rows.match(/data-graview-listed="/g)).toHaveLength(5);
+    expect(rows).toContain('data-as="row"');
+    expect(rows).not.toContain('data-graview-primitive="panel"');
+    expect(rows).not.toContain('data-graview-primitive="chip"');
+    // The list says nothing of the rest itself: the section's own line does, once.
+    expect(rows).not.toContain('data-testid="see-all"');
+    expect(html).toMatch(/data-testid="kind-more"[^>]*>\+2 more · all notes</);
   });
 
   it("says on an empty picture what would fill it, rather than showing a blank frame, where the pictures are listed", () => {
@@ -113,7 +120,7 @@ describe("the pictures on pages", () => {
     // Notes only: the picture is filed under tasks, declared first, which hold nothing.
     const notesOnly = new Store({ schema, mutations: [], snapshot: { nodes: [{ id: "n1", kind: "note", label: "Milk" }] as never, edges: [] } });
     const html = renderToStaticMarkup(<PagesApp context={{ store: notesOnly, views: over }} initialPath="/" />);
-    expect(html.match(/data-testid="place-card"/g)).toHaveLength(1);
+    expect(html.match(/data-testid="place-section"/g)).toHaveLength(1);
     expect(html).not.toContain('data-testid="picture-empty"');
   });
 
@@ -126,10 +133,10 @@ describe("the pictures on pages", () => {
     expect(html).not.toContain('data-testid="map-link"');
   });
 
-  it("lists every place on the index at /places too, the same gallery", () => {
+  it("lists every place on the index at /places too, the same sections", () => {
     const html = draw("/places");
     expect(html).toContain("Pictures");
-    expect(html.match(/data-testid="place-card"/g)).toHaveLength(2);
+    expect(html.match(/data-testid="place-section"/g)).toHaveLength(2);
     expect(html).toContain("2 tasks");
   });
 
@@ -186,10 +193,10 @@ describe("the pictures on pages", () => {
     expect(html).toContain(">The week<");
   });
 
-  it("still lands on a gallery when the face is given no views: every kind a card of its members' names", () => {
+  it("still sets every kind when the face is given no views: each a section of its members' names", () => {
     const html = draw("/", false);
-    expect(html).not.toContain('data-testid="place-card"');
-    expect(html.match(/data-testid="kind-card"/g)).toHaveLength(2);
+    expect(html).not.toContain('data-testid="place-section"');
+    expect(html.match(/data-testid="kind-section"/g)).toHaveLength(2);
     expect(html).toContain("Pay the deposit");
     expect(html).toContain("Milk");
     expect(draw("/places", false)).toContain("None of its own yet");

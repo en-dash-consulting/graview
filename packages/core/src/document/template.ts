@@ -128,16 +128,7 @@ export function namerOf(schema: { tryDefinition(kind: string): unknown } | undef
  * and blocks have always found it.
  */
 export { formatMoney, type Money } from "./money.js";
-
-const ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
-const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
-
-/** A whole number from zero to ninety-nine in words; anything else in figures. */
-function inWords(n: number, locale?: string): string {
-  if (!Number.isInteger(n) || n < 0 || n > 99) return numberAsRead(n, locale);
-  if (n < 20) return ONES[n]!;
-  return n % 10 === 0 ? TENS[n / 10]! : `${TENS[Math.floor(n / 10)]}-${ONES[n % 10]}`;
-}
+import { inWords } from "./says-count.js";
 
 /** The plural English makes of a noun: offers, parties, boxes. */
 function pluralOf(noun: string): string {

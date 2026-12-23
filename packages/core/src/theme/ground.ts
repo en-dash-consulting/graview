@@ -62,7 +62,8 @@ function lightOn(base: ThemeTokens, ground: string, color: Rgba): ThemeTokens {
     panelMuted: hex(mix(color, WHITE, 0.55)),
     edge: rgba(hsl(h, Math.min(s, 0.5), 0.14), 0.14),
     edgeBright: litEdge(base, panel),
-    bar: rgba(panel, 0.96),
+    // The bar stands on the ground with a hairline under it, as a dark one does: drawn as the card, it was a white band across a tinted page.
+    bar: rgba(color, 0.96),
     float: hex(panel),
   };
 }
