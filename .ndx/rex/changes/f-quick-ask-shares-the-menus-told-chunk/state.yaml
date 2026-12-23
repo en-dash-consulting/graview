@@ -1,0 +1,6 @@
+schema: "rex/v2"
+items:
+  "ac182499-2323-47d8-81d8-854c9474343f":
+    status: "in_progress"
+    startedAt: "2026-12-23T00:00:00Z"
+    lastModified: "2026-12-23T00:10:00Z"
