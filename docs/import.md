@@ -146,7 +146,8 @@ into being by hand may bring one in from a sheet. A policy that refuses every
 such act to them, or an agent's `may` that names none, refuses every row in its
 own words ("Not permitted: “Add a vendor” — a planner can."). A kind of a module
 the workspace has turned off is refused. Where no policy is declared, a kind no
-act creates is the host's to import; where one is, nobody's.
+act creates is the host's and the members' to import, and people who came by
+the app's link import nothing; where one is, nobody's.
 
 A host's `admit` (as on `applyAll`) is asked with the import as planned before
 anything is kept, and whatever it throws goes on up with nothing kept — the way

@@ -6,7 +6,7 @@ import { BINDING, boundAtHorizon, isBindingAct } from "../binding-served.js";
 import { PERSON_SEAT } from "../graph/archived.js";
 import { VOTE_SUGGESTION, advisoryVoterOf } from "../mutations/vote-suggestion.js";
 import { DECLINES } from "../ops/tidying.js";
-import { actingAs, boundedRefusal, isBounded, isSharedSeat, isSystem, meOf, rolesSaid, seatPersonOf, visitorAskerOf, withValidProfile } from "../permissions/policy.js";
+import { actingAs, boundedRefusal, cameByLink, isBounded, isSharedSeat, isSystem, meOf, rolesSaid, seatPersonOf, visitorAskerOf, withValidProfile } from "../permissions/policy.js";
 import { redact } from "../ops/withheld.js";
 import { PermissionDeniedError, type Principal, type Refusal } from "../permissions/types.js";
 import { UndoBlockedError, type UndoCheck, checkUndo, undoPrimitives, undoneInverses } from "../ops/undo.js";
@@ -224,7 +224,7 @@ export const UNDO_METHODS = {
       const verdict = BINDING.judged(this, root.mutation!, author as Principal);
       if (!verdict.ok) return { ...verdict.refusal, message: `Not permitted to undo "${target.intent}": ${verdict.refusal.message}` };
     }
-    if (this.policy || this.publisher) {
+    if (this.policy || this.publisher || cameByLink(author as Principal)) {
       for (const target of ops) {
         /*
          * AN UNDO OF AN UNDO PUTS BACK THE CHANGE IT TOOK BACK, and is judged
@@ -254,7 +254,8 @@ export const UNDO_METHODS = {
           if (judged.vote.advisory && !isSystem(author as Principal) && advisoryVoterOf(author as Principal) !== judged.vote.voter && !(this.policy && this.grantsEveryAct(author as Principal))) {
             return { mutation: "undo", wouldNeed: [], message: `Not permitted to undo "${target.intent}": only whoever voted takes their vote back.` };
           }
-          if (this.policy && !isSystem(author as Principal) && by !== actingAs(author as Principal).id && !this.grantsEveryAct(author as Principal)) {
+          // With no policy, too, of people who came by the app's link: they read, and take back only what was their own.
+          if ((this.policy || cameByLink(author as Principal)) && !isSystem(author as Principal) && by !== actingAs(author as Principal).id && !this.grantsEveryAct(author as Principal)) {
             return { mutation: "undo", wouldNeed: [], message: `Not permitted to undo "${target.intent}": only whoever voted takes their vote back.` };
           }
           continue;
@@ -279,7 +280,7 @@ export const UNDO_METHODS = {
            * author was its authority. It is taken back by the system, by
            * whoever made it, or by a seat the policy grants every act.
            */
-          if (this.policy && !isSystem(author as Principal) && by !== actingAs(author as Principal).id && !this.grantsEveryAct(author as Principal)) {
+          if ((this.policy || cameByLink(author as Principal)) && !isSystem(author as Principal) && by !== actingAs(author as Principal).id && !this.grantsEveryAct(author as Principal)) {
             return { mutation: "undo", wouldNeed: [], message: `Not permitted to undo "${target.intent}": no act made it, so only whoever did may take it back.` };
           }
           continue;

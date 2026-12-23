@@ -300,7 +300,7 @@ export function deriveAffordances<S extends AnySchema>(
    * app calling this directly — got a face full of acts that refused on
    * press, which is the one thing the permission contract exists to prevent.
    *
-   * Opt-in is unaffected: a store with no policy permits this principal
+   * Opt-in is unaffected: a store with no policy permits a member
    * everything, which is exactly what made the old shortcut look harmless.
    */
   const asking: Principal = options.principal ?? { kind: "human" };

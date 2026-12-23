@@ -62,6 +62,7 @@ import {
   checkCodeDescribes,
   checkForms,
   checkVisitorGrants,
+  checkNoPolicyVisitors,
   checkPublishing,
   checkTidying,
   checkAddress,
@@ -175,6 +176,7 @@ export function checkApp<S extends AnySchema>(given: GraviewApp<S>, options: Che
   checkFieldSight(ctx);
   checkForms(ctx);
   checkVisitorGrants(ctx, options.visitors);
+  checkNoPolicyVisitors(ctx, options.visitors);
   checkPublishing(ctx);
   checkTidying(ctx);
   checkPalette(ctx);

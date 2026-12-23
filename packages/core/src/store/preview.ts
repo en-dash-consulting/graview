@@ -15,7 +15,7 @@ import { ActRefusal } from "../refused.js";
 import { VOTING } from "../mutations/vote-suggestion.js";
 import { TYPE_TEXT, TYPING } from "../text/typing-hook.js";
 import { isAutomated, isTidyingActor, tidyingRefusal } from "../ops/tidying.js";
-import { actingAs, profileOf, seatPersonOf, withValidProfile } from "../permissions/policy.js";
+import { actingAs, cameByLink, profileOf, seatPersonOf, withValidProfile } from "../permissions/policy.js";
 import { FIELD_SIGHT } from "../permissions/sight.js";
 import type { Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
@@ -84,7 +84,8 @@ export const PREVIEW_METHODS = {
     // A vote is judged with no policy too: a shared seat's vote is refused whether or not the app says who may do what (Roadmap f-votes-shared-seat).
     const voting = this.voter !== undefined && this.mutations.get(call.name) === this.voter;
     const binding = this.isBinder(this.mutations.get(call.name));
-    const verdict = this.policy || (this.publisher && call.name === PUBLISH) || voting || binding || this.mutations.get(call.name) === this.proposer ? this.judged(call, as as Principal) : undefined;
+    // And people who came by the app's link, who with no policy only read (`permits`).
+    const verdict = this.policy || cameByLink(as as Principal) || (this.publisher && call.name === PUBLISH) || voting || binding || this.mutations.get(call.name) === this.proposer ? this.judged(call, as as Principal) : undefined;
     // Rehearsing a proposal, an act its author may propose stands as the reviewer's would (Roadmap f-proposals-for-review).
     if (verdict && !verdict.ok && !(this.proposing && this.mayPropose(call, as as Principal))) this.refuse(verdict.refusal, as.id);
   },

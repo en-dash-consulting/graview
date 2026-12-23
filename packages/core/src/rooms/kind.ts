@@ -888,7 +888,8 @@ export function frameworkRoomSights(policy: Policy | undefined): Sight[] {
  * AI to whoever asked it.
  */
 export function roomsPolicy(policy: Policy | undefined, rooms: AppRooms, kinds: readonly string[], taken: ReadonlySet<string> = new Set(), personas = false): Policy | undefined {
-  const base: Policy = policy ?? { grants: [framework({ roles: "*", visitors: true, mutations: "*", describe: "Everybody may do everything here." } as Grant)] };
+  // No policy: the app's members may do everything, and people who came by its link read (`permits`); a room's acts are the rooms grant's, which says who it lets in.
+  const base: Policy = policy ?? { grants: [framework({ roles: "*", mutations: "*" } as Grant)] };
   // A persona's two acts (Graview HQ feature:f-mention-any-marked-kind-and-act-as): open to every seat, each refusing whoever is not the persona's owner or their agent.
   const acts = [...(Object.keys(rooms).length > 0 ? ROOM_ACTS : []), ...AI_ROOM_ACTS, ...(personas ? PERSONA_ACTS : [])];
   const grant = taken.size === 0 && acts.length === ROOMS_GRANT.mutations.length ? ROOMS_GRANT : framework({ ...ROOMS_GRANT, mutations: acts.filter((act) => !taken.has(act)) } as Grant);
