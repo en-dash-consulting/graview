@@ -51,7 +51,9 @@ describe("one place says how many problems there are (FR-122)", () => {
     expect(html).not.toContain('data-testid="standing-count"');
     // Counted as rules, the way the problems are drawn: "2 rules broken in 3 places".
     expect(html).toMatch(/aria-label="\d+ rules? broken/);
-    expect(html).toContain("Rules are broken — see what, and what would fix it");
+    // The rule broken leads the home, said once as its title; the line under it is the way to the fixes (feature:f-designed-apps-next-pass).
+    expect(html).toContain('data-testid="home-lead"');
+    expect(html).toMatch(/data-testid="problems-here"[^>]*>See (each one and )?what would fix it/);
   });
 
   it("leaves the count to the bar above an embedded face, and the home says what to do", () => {
@@ -60,13 +62,14 @@ describe("one place says how many problems there are (FR-122)", () => {
     expect(html).not.toContain('data-testid="standing-link"');
     // The way to the problems is still a link from the home; the bar's standing opens them too.
     expect([...html.matchAll(/href="\/problems"/g)].length).toBeGreaterThanOrEqual(1);
-    expect(html).toContain("Rules are broken — see what, and what would fix it");
+    expect(html).toMatch(/data-testid="problems-here"[^>]*>See (each one and )?what would fix it/);
   });
 
-  it("says one broken rule in the singular, without a number", () => {
+  it("leads with one broken rule in its own sentence, without a number", () => {
     const one = new Store({ schema, mutations: [], invariants: [tooLong], snapshot: { nodes: [{ id: "a", kind: "duty", label: "School run", minutes: 75 }] as never, edges: [] } });
     const html = renderToStaticMarkup(<PagesApp context={{ store: one, embedded: true, barAbove: true }} initialPath="/" />);
-    expect(html).toContain("A rule is broken — see what, and what would fix it");
+    expect(html).toMatch(/data-testid="home-lead">School run runs over an hour\.</);
+    expect(html).toContain(">See what would fix it</a>");
     expect(html).not.toMatch(/1 problem/);
   });
 });

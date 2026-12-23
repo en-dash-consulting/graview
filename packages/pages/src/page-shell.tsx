@@ -389,16 +389,27 @@ const UNSEEN: React.CSSProperties = { position: "absolute", width: 1, height: 1,
  * says as the heading — so a level below it (`titleLevel`, `2` by default),
  * never a second `h1` on a page that is the app's.
  */
+/** A page's title said as a quiet line: the reading face and size, the quiet ink. */
+const QUIET_TITLE: React.CSSProperties = { ...h1, fontFamily: "var(--graview-font-body)", fontSize: "var(--graview-text-body)", fontWeight: 400, letterSpacing: "normal", lineHeight: 1.5, color: "var(--graview-ink-muted)" };
+
 export function PageTitle<S extends AnySchema>({
   context,
   unseen,
+  look,
   children,
   ...rest
-}: { context: PageContext<S>; children?: ReactNode; /** Said to a screen reader and the keyboard only: what is under it draws its own heading. */ unseen?: boolean } & Record<`data-${string}`, string>) {
+}: {
+  context: PageContext<S>;
+  children?: ReactNode;
+  /** Said to a screen reader and the keyboard only: what is under it draws its own heading. */
+  unseen?: boolean;
+  /** `quiet`: a heading said as a line in the page's quiet ink, where something else on the page is what the eye goes to. */
+  look?: "quiet";
+} & Record<`data-${string}`, string>) {
   // Under a shell of the app's own, which says the app however it likes, a page's title is its h1 again.
   const Tag = `h${context.titleLevel ?? (context.framed && !context.barAbove ? 1 : 2)}` as "h2";
   return (
-    <Tag style={unseen ? UNSEEN : h1} data-graview-page-title="" {...rest}>
+    <Tag style={unseen ? UNSEEN : look === "quiet" ? QUIET_TITLE : h1} data-graview-page-title="" {...(look ? { "data-graview-title-look": look } : {})} {...rest}>
       {children}
     </Tag>
   );

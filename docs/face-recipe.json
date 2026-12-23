@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-22T18:13:34.086Z",
+  "at": "2026-12-23T03:59:04.053Z",
   "engine": "chromium",
   "recipe": "docs/site/recipes/architecture",
   "claims": {
@@ -49,7 +49,7 @@
         "modules": [
           "tools/migrate"
         ],
-        "map": "http://localhost:6750/places/overview#focus=zone-tooling"
+        "map": "http://localhost:5950/places/overview#focus=zone-tooling"
       }
     },
     "a change another seat makes on the preview reaches the open face live, over the socket the proxy carries, and a change made on the face is kept by the preview's store": {
@@ -64,26 +64,41 @@
         "kept": true,
         "sockets": [
           {
-            "url": "ws://localhost:6751/?token=5KJJaQ2YUSqq",
+            "url": "ws://localhost:5951/?token=xwLlCpUsGWOS",
             "open": false,
             "frames": 1
           },
           {
-            "url": "ws://localhost:6751/graview/live?x-graview-seat=preview&x-graview-roles=engineer&x-graview-name=You&x-graview-via=web",
+            "url": "ws://localhost:5951/graview/live?x-graview-seat=preview&x-graview-roles=engineer&x-graview-name=You&x-graview-via=web",
             "open": false,
             "frames": 1
           },
           {
-            "url": "ws://localhost:6751/?token=5KJJaQ2YUSqq",
+            "url": "ws://localhost:5951/?token=xwLlCpUsGWOS",
             "open": true,
             "frames": 1
           },
           {
-            "url": "ws://localhost:6751/graview/live?x-graview-seat=preview&x-graview-roles=engineer&x-graview-name=You&x-graview-via=web",
+            "url": "ws://localhost:5951/graview/live?x-graview-seat=preview&x-graview-roles=engineer&x-graview-name=You&x-graview-via=web",
             "open": true,
             "frames": 3
           }
         ]
+      }
+    },
+    "a row of six facts keeps its name's column at least eight rem wide at a tablet and a desk, flowing where the columns do not fit": {
+      "ok": true,
+      "detail": {
+        "600": {
+          "narrowest": 27.8701171875,
+          "rows": 5,
+          "grid": false
+        },
+        "1280": {
+          "narrowest": 21.8759765625,
+          "rows": 5,
+          "grid": true
+        }
       }
     },
     "no page threw": {
@@ -91,27 +106,5 @@
       "detail": []
     }
   },
-  "passed": true,
-  "timing": {
-    "wall": 7,
-    "cpu": 7.1,
-    "serverStartup": 0,
-    "servers": [],
-    "beforeFirstBrowser": 3864,
-    "browsers": 1,
-    "browserLaunch": 218,
-    "fixedWaits": 500,
-    "fixedWaitCount": 1,
-    "fixedWaitSites": [
-      {
-        "at": "verify-face-recipe.mjs:141",
-        "ms": 500,
-        "count": 1
-      }
-    ],
-    "settledWaits": 0,
-    "settledWaitCount": 0,
-    "settledWaitSites": [],
-    "worker": 8
-  }
+  "passed": true
 }
