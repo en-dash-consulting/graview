@@ -1,5 +1,28 @@
 # @graview/ship
 
+## 0.4.2
+
+### Patch Changes
+
+- df73b91: A grant to everyone reaches the app's members; people who came by its link, signed in or not, are reached only by a grant that names visitors, and the shared visitor seat is judged as each visitor its host names. A grant with `roles: "*"` says whether people who came by the app's link — the seat a host serves signed-out visitors as, and a person signed in who is not a member — may run its acts too: `visitors: true` lets them, and unsaid it is the app's members. On the shared seat an act's `ctx.me` (and `meOf`, `meIn`) is the one visitor the host names, as a digest that never carries the host's key, and nobody where it names none, so an act that reads it asks that seat to sign in; an act done as its author's own record (`$me`), and an edit or a removal that rides a grant to everyone, is not offered to it and is refused in the words "sign in to do it". What is somebody's own (`own`, `self`, `ownEnd`, what they made) is a signed-in person's. A batch, a batch tag and a presence on that seat are the same visitor's alone, an op's author is served with the host's key for its visitor only to that visitor and the host, and "You" in Talk, Activity, a record's page, history and what changed since a visit is the same visitor. Subscriptions, what a seat told Graview and what it could not do are kept for people signed in, a linked read carries the visitor seat to the far app as it is, and keeping the app and changing its declaration are for the app's members. A visitor's form, an advisory vote and Talk keep their own doors. `graview check` asks of a grant to everyone in an app that lets people in by its link — its host says so with `visitors` on the check and on the checked compile, or it has a site, says how it is found, or lets visitors into Talk — which it means (`everyone-grant-visitors-unsaid`, a warning whose edits say `visitors: false` on a document's grant), and says `visitors` where nothing reads it (`grant-visitors-not-everyone`, a warning). The studio, a document and the permissions skill say `visitors` either way, as they say `ownEnd`. Security and reliability fixes.
+  
+  Compatibility: breaking for a host that lets people into an app by its link — signed out, as one shared seat (`Principal.shared`), or signed in without being a member (`Principal.linkVisitor`) — in the declaration's policy and the wire. A grant to everyone (`roles: "*"`) reaches them only where it says `visitors: true`, so an app whose link visitors run acts says it on those grants, and without it they only read; the grant a document is given with its first sight (`{ roles: "*", mutations: "*" }`) says no `visitors`, so a document with no policy that gains a sight keeps them to reading. Keeping the app and changing its declaration are refused to them, with a policy or without. On the shared seat `own` sights, `self` and `ownEnd` grants and what a seat made reach nothing; an act's `ctx.me` is `visitor~` and a digest of the visitor the host names, or undefined; subscriptions, tellings and friction are kept for people signed in; an undo takes back only an op whose author carries the same `visitorKey`; a batch and a batch tag are that visitor's alone; and an op's author is served without `visitorKey` to anybody but the host's seat and that visitor. `Grant.visitors`, `CheckOptions.visitors`, `CompileOptions.visitors`, `grantReaches`, `isSharedSeat`, `isVisitorSeat`, `isLinkVisitor`, `sameVisitor`, `visitorMeOf`, `isSignedOutAuthor`, `LinkedViewer`'s `shared`, `linkVisitor` and `visitorKey`, and the check code `grant-visitors-not-everyone` are new on `@graview/core`.
+- Updated dependencies [77642eb]
+- Updated dependencies [33b985b]
+- Updated dependencies [e47b187]
+- Updated dependencies [df73b91]
+- Updated dependencies [d1211f2]
+- Updated dependencies [1f6271b]
+- Updated dependencies [2e139fa]
+- Updated dependencies [e6eb04a]
+- Updated dependencies [6664976]
+- Updated dependencies [ec2e726]
+- Updated dependencies [02b5d78]
+- Updated dependencies [bf4b3e1]
+- Updated dependencies [c7499d1]
+- Updated dependencies [4e62b79]
+  - @graview/core@0.4.2
+
 ## 0.4.1
 
 ### Patch Changes

@@ -143,7 +143,7 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 
 ## 0.4.1
 
-Published December 22, 2026 · the current version
+Published December 22, 2026
 
 A field can be held unique, compared the way names are; Nearby pans every record out from under the page; and `graview preview` draws the one face.
 

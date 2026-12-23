@@ -1,5 +1,41 @@
 # @graview/embed
 
+## 0.4.2
+
+### Patch Changes
+
+- 75dcce7: A host can put a few words above every part of the one menu: `BarMenu.banner` takes a title, one line and a link (its "How to use"), and draws them at the card's top, above a search box placed first too, as type over the card with a rule under it rather than a box. The title is a disclosure: it opens expanded, and once a person folds it, it stays folded for them on every page and every visit, kept in this browser under `rememberAs` (one name for every banner where the host names none); unfolded, it forgets. Its link opens in place unless the host gives a `target`. `collapsible: false` keeps it open.
+  
+  Activity is an item of the app's part of the one menu, right after History, on every face: the scene, the routed face and the one face. Pressed, the menu is put away and Activity hangs from the menu's control as Notifications does: what has happened, the latest changes to the app by anyone, each with its way back and the records it touched (a press on one goes there), what the agent did and its seat where the face gives one, and at its foot the way into the whole history. It lists only what the seat may see: a change kept from it whole is left out rather than said, and no record or field its sight keeps is named. What it holds is fetched as it is first opened, so a page where nobody opens it carries none of it. An app that opens on its pages had no Activity in the menu before. Activity, here and in the inbox, says a change part of which was kept from the seat by the parts it may see alone, made by "Someone": no longer in the words its maker gave the whole change, nor under its maker's name. The banner and its link are not where the keyboard lands as the menu opens: it lands on the menu's first row, as before.
+  
+  Compatibility: additive. `BarMenu` gains `banner` (`BarMenuBanner`, `BarMenuBannerLink`), and `BarBuiltIn` gains `"activity"`, which is shown by default right after History wherever History stands (where History is left out, where it would have stood); a host leaves it out with `omit: ["activity"]` or places it with `{ builtIn: "activity" }`. A test or script that listed the app part's items in order meets Activity after History. The popover family (`POPOVERS`) gains `"menu-activity"`. `ActivityFeed` takes `limit` and `seenOnly`, and `useRecentChanges` a second argument, `{ seenOnly }`.
+- Updated dependencies [77642eb]
+- Updated dependencies [33b985b]
+- Updated dependencies [e47b187]
+- Updated dependencies [df73b91]
+- Updated dependencies [d1211f2]
+- Updated dependencies [1f6271b]
+- Updated dependencies [2e139fa]
+- Updated dependencies [e6eb04a]
+- Updated dependencies [6664976]
+- Updated dependencies [ec2e726]
+- Updated dependencies [de87a80]
+- Updated dependencies [02b5d78]
+- Updated dependencies [9c9c01f]
+- Updated dependencies [75dcce7]
+- Updated dependencies [7d1bfee]
+- Updated dependencies [bf4b3e1]
+- Updated dependencies [c7499d1]
+- Updated dependencies [4e62b79]
+  - @graview/core@0.4.2
+  - @graview/primitives@0.4.2
+  - @graview/pages@0.4.2
+  - @graview/tools@0.4.2
+  - @graview/studio@0.4.2
+  - @graview/guest@0.4.2
+  - @graview/react@0.4.2
+  - @graview/layout@0.4.2
+
 ## 0.4.1
 
 ### Patch Changes
