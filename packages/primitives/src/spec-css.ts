@@ -140,7 +140,8 @@ ${/* ROWS SHARE THEIR LIST'S COLUMNS (feature:f-designed-apps-next-pass).
    a literal value, said in the ink; words and figures after the name are
    the quiet ink. */ ""}
 .graview-spec-listing-room{container-type:inline-size;min-width:0;position:relative;z-index:${LOCAL_LAYERS.raised}}
-.graview-spec-listing-room[data-graview-short]{max-width:40rem}
+${/* Rows that say a name and one fact keep to a short measure — whichever blocks the row declares, it is the cells a row fills that count: across a desk's whole width the fact stood a thousand pixels from its name. */ ""}
+.graview-spec-listing-room:not(:has(.graview-spec-row>.graview-spec-cell:nth-child(n+3):not(:empty))){max-width:40rem}
 .graview-spec-row[data-graview-subgrid]{flex-wrap:wrap;align-items:baseline;column-gap:var(--graview-space-4,16px)}
 .graview-spec-cell{flex:1 1 8rem;min-width:0}
 .graview-spec-cell:is([data-graview-cell="figure"],[data-graview-cell="mark"]){flex:0 0 auto}

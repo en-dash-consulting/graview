@@ -320,7 +320,8 @@ const HOME_KINDS_CSS = `
 .graview-home-kind>h2>a:hover{text-decoration:underline 1px color-mix(in srgb,currentColor 40%,transparent);text-underline-offset:.18em}
 .graview-home-kind>h2>span{font-family:var(--graview-font-body);font-size:var(--graview-text-small);font-weight:var(--graview-weight-body);color:var(--graview-ink-muted);font-variant-numeric:tabular-nums}
 .graview-home-kind-more{justify-self:start}
-.graview-home-picture{display:grid;grid-template-rows:minmax(0,1fr);height:22rem;overflow:hidden;color:inherit;text-decoration:none;-webkit-mask-image:linear-gradient(#000 calc(100% - 4rem),transparent);mask-image:linear-gradient(#000 calc(100% - 4rem),transparent)}
+.graview-home-picture{display:grid;grid-template-rows:minmax(0,1fr);max-height:22rem;overflow:hidden;color:inherit;text-decoration:none}
+.graview-home-kind[data-graview-wide]>[data-testid="kind-rows"]{max-width:56rem}
 .graview-home-picture .graview-arrange{display:none}
 `;
 
@@ -395,13 +396,52 @@ function KindRows<S extends AnySchema>({ context, kind, rows }: { context: PageC
   );
 }
 
+/**
+ * WHERE A PICTURE STOPS, IT STOPS BETWEEN LINES. A window onto a lens held
+ * a fixed height and faded at its foot, and a row stood half in it: a name
+ * grayed, the line under it sliced through. The window ends above the first
+ * line its height would cut, so what it shows is whole and "All of it"
+ * under it goes on. Measured where the picture is drawn, again as it resizes.
+ */
+function useCutAtAWholeLine(ref: RefObject<HTMLElement | null>, drawn: boolean): number | null {
+  const [cut, setCut] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const box = ref.current;
+    if (!drawn || !box || typeof ResizeObserver === "undefined") return undefined;
+    const measure = () => {
+      const most = parseFloat(getComputedStyle(box).maxHeight);
+      const inner = box.firstElementChild;
+      if (!inner || !Number.isFinite(most) || inner.scrollHeight <= most) return setCut(null);
+      const top = box.getBoundingClientRect().top;
+      const lines = [...inner.querySelectorAll("*")].filter((el) => el.childElementCount === 0 && (el.textContent ?? "").trim() !== "").map((el) => el.getBoundingClientRect()).filter((at) => at.height > 0);
+      let at = most;
+      for (let moved = true; moved; ) {
+        moved = false;
+        for (const line of lines) if (line.top - top < at && line.bottom - top > at) {
+          at = line.top - top;
+          moved = true;
+        }
+      }
+      setCut(Math.max(0, Math.floor(at)));
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(box);
+    // The window, what it holds, and the drawing inside: a lens that draws late grows only the last of them.
+    for (let el = box.firstElementChild, depth = 0; el && depth < 4; el = el.firstElementChild, depth++) watch.observe(el);
+    return () => watch.disconnect();
+  }, [ref, drawn]);
+  return cut;
+}
+
 /** A picture on the home, at the size its own page draws it: a window onto the lens, the whole of it a way to its page. */
 function HomePicture<S extends AnySchema>({ context, entry }: { context: PageContext<S>; entry: GalleryEntry }) {
   const ref = useRef<HTMLAnchorElement>(null);
   const near = useNearTheWindow(ref);
+  const cut = useCutAtAWholeLine(ref, near);
   return (
     // The heading is the way in for a keyboard and a reader; the picture is the same way for a hand, said once.
-    <Link ref={ref} to={entry.to} tabIndex={-1} aria-hidden="true" aria-label={entry.title} className="graview-home-picture" data-testid={entry.place ? "place-picture" : "kind-picture"}>
+    <Link ref={ref} to={entry.to} tabIndex={-1} aria-hidden="true" aria-label={entry.title} className="graview-home-picture" data-testid={entry.place ? "place-picture" : "kind-picture"} {...(cut === null ? {} : { style: { height: cut } })}>
       <span inert style={{ display: "grid", gridTemplateRows: "minmax(0,1fr)", minWidth: 0, pointerEvents: "none" }}>
         {near ? (
           // Named by the section's heading, and drawn as its own page draws it: no frame, no title again, no tools a picture cannot use.
