@@ -1,5 +1,5 @@
 {
-  "at": "2026-11-12T13:03:22.645Z",
+  "at": "2026-12-23T02:03:46.520Z",
   "engine": "chromium",
   "checks": {
     "phoneHome": {
@@ -37,7 +37,7 @@
       "ok": true
     },
     "readersOwnTextSize": {
-      "/pages": {
+      "/": {
         "root": "32px",
         "body": "28px",
         "scrollWidth": 390,
@@ -45,7 +45,7 @@
         "widest": [],
         "ok": true
       },
-      "/pages/tasks": {
+      "/tasks": {
         "root": "32px",
         "body": "28px",
         "scrollWidth": 390,
@@ -53,7 +53,7 @@
         "widest": [],
         "ok": true
       },
-      "/pages/tasks/t-deposit": {
+      "/tasks/t-deposit": {
         "root": "32px",
         "body": "28px",
         "scrollWidth": 390,
@@ -61,7 +61,7 @@
         "widest": [],
         "ok": true
       },
-      "/pages/problems": {
+      "/problems": {
         "root": "32px",
         "body": "28px",
         "scrollWidth": 390,
@@ -90,7 +90,7 @@
       "seen": [
         {
           "app": "todo",
-          "path": "/pages/tasks",
+          "path": "/tasks",
           "width": 1440,
           "under": 48,
           "relatedRepeats": [],
@@ -103,6 +103,7 @@
           "scrolls": false,
           "end": {
             "end": 761,
+            "window": 900,
             "feet": [
               852
             ],
@@ -112,7 +113,7 @@
         },
         {
           "app": "todo",
-          "path": "/pages/reasons",
+          "path": "/reasons",
           "width": 1440,
           "under": 48,
           "relatedRepeats": [],
@@ -124,7 +125,8 @@
           "countedInAnEyebrow": false,
           "scrolls": false,
           "end": {
-            "end": 267,
+            "end": 266,
+            "window": 900,
             "feet": [
               852
             ],
@@ -134,11 +136,11 @@
         },
         {
           "app": "todo",
-          "path": "/pages/tasks",
+          "path": "/tasks",
           "width": 390,
-          "under": 93,
+          "under": 48,
           "relatedRepeats": [],
-          "first": 361,
+          "first": 316,
           "fromTop": 268,
           "lines": 1,
           "selects": 0,
@@ -146,7 +148,8 @@
           "countedInAnEyebrow": false,
           "scrolls": false,
           "end": {
-            "end": 668,
+            "end": 669,
+            "window": 844,
             "feet": [
               772
             ],
@@ -156,11 +159,11 @@
         },
         {
           "app": "todo",
-          "path": "/pages/reasons",
+          "path": "/reasons",
           "width": 390,
-          "under": 93,
+          "under": 48,
           "relatedRepeats": [],
-          "first": 243,
+          "first": 198,
           "fromTop": 150,
           "lines": 1,
           "selects": 0,
@@ -168,7 +171,8 @@
           "countedInAnEyebrow": false,
           "scrolls": false,
           "end": {
-            "end": 283,
+            "end": 237,
+            "window": 844,
             "feet": [
               772
             ],
@@ -182,25 +186,25 @@
     "noSelectArrangesAList": {
       "seen": [
         {
-          "path": "/pages/tasks",
+          "path": "/tasks",
           "width": 1440,
           "lines": 1,
           "selects": 0
         },
         {
-          "path": "/pages/reasons",
+          "path": "/reasons",
           "width": 1440,
           "lines": 1,
           "selects": 0
         },
         {
-          "path": "/pages/tasks",
+          "path": "/tasks",
           "width": 390,
           "lines": 1,
           "selects": 0
         },
         {
-          "path": "/pages/reasons",
+          "path": "/reasons",
           "width": 390,
           "lines": 1,
           "selects": 0
@@ -221,24 +225,24 @@
             {
               "word": "sort",
               "reached": true,
-              "entries": 13,
-              "visited": 13,
+              "entries": 15,
+              "visited": 15,
               "closed": true,
               "onTrigger": true
             },
             {
               "word": "group",
               "reached": true,
-              "entries": 7,
-              "visited": 7,
+              "entries": 9,
+              "visited": 9,
               "closed": true,
               "onTrigger": true
             },
             {
               "word": "add",
               "reached": true,
-              "entries": 8,
-              "visited": 8,
+              "entries": 10,
+              "visited": 10,
               "closed": true,
               "onTrigger": true
             }
@@ -255,16 +259,16 @@
             {
               "word": "add",
               "reached": true,
-              "entries": 8,
-              "visited": 8,
+              "entries": 10,
+              "visited": 10,
               "closed": true,
               "onTrigger": true
             },
             {
               "word": "all",
               "reached": true,
-              "entries": 20,
-              "visited": 20,
+              "entries": 24,
+              "visited": 24,
               "closed": true,
               "onTrigger": true
             }
@@ -304,7 +308,7 @@
       "ok": true
     },
     "exportingAGroupedListWritesTheRowsOnScreenInTheirOrder": {
-      "file": "Tasks — 2026-11-12.csv",
+      "file": "Tasks — 2026-12-23.csv",
       "header": [
         "Group",
         "Name",
@@ -436,22 +440,23 @@
     },
     "theWordsFindItOnAPage": {
       "cold": {
-        "heading": "10 tasks and 1 reason for “the”",
+        "heading": "10 tasks, 1 reason and 1 persona for “the”",
         "groups": [
           "reason",
-          "task"
+          "task",
+          "persona"
         ],
-        "hits": 11,
-        "why": 0,
-        "taskList": "/pages/tasks?q=the"
+        "hits": 12,
+        "why": 1,
+        "taskList": "/tasks?q=the"
       },
       "intoTheList": {
-        "url": "/pages/tasks?q=the",
+        "url": "/tasks?q=the",
         "query": "the",
         "rows": 10
       },
       "typed": {
-        "url": "/pages/search?q=deposit",
+        "url": "/search?q=deposit",
         "hits": [
           "⚠ Pay the deposit",
           "The landlord holds the date for 48 hours once the deposit…"
@@ -463,7 +468,7 @@
       },
       "nothing": {
         "heading": "Nothing here is called “zzzz”.",
-        "searched": "Lists, tasks, rules, reasons, people and invitations, current ones; add is:any for past ones.",
+        "searched": "Lists, tasks, rules, reasons, people, invitations and personas, current ones; add is:any for past ones.",
         "beginnings": [
           "A task called “zzzz”",
           "A user called “zzzz”"
@@ -539,11 +544,11 @@
       "pressed": {
         "how": "touch",
         "said": "1 task chosen",
-        "path": "/pages/tasks"
+        "path": "/tasks"
       },
       "tapped": {
         "said": "3 tasks chosen",
-        "path": "/pages/tasks"
+        "path": "/tasks"
       },
       "after": {
         "rows": 7,
@@ -580,11 +585,11 @@
     "recordOffersNoSecondFace": true,
     "placesIndex": {
       "cards": [
-        "/pages/places/the-lists",
-        "/pages/places/what-is-left",
-        "/pages/places/the-month",
-        "/pages/places/the-week",
-        "/pages/places/who-may-do-what"
+        "/places/the-lists",
+        "/places/what-is-left",
+        "/places/the-month",
+        "/places/the-week",
+        "/places/who-may-do-what"
       ],
       "inert": true,
       "drawn": true,
@@ -601,6 +606,7 @@
         "Reasons",
         "People",
         "Invitations",
+        "Personas",
         "The lists",
         "What is left",
         "Who may do what",
@@ -612,13 +618,13 @@
     "placePage": {
       "present": true,
       "picks": 9,
-      "asList": "/pages/tasks",
+      "asList": "/tasks",
       "repeats": false,
       "noSideScroll": true,
       "ok": true
     },
     "aPickTravelsToTheRecord": {
-      "landed": "/pages/tasks/t-boxes",
+      "landed": "/tasks/t-boxes",
       "ok": true
     },
     "phonePlaces": {
@@ -690,8 +696,8 @@
       "ok": true
     },
     "aRecordLinksTheOtherWayRound": {
-      "related": "/pages/plots?tended-by=june",
-      "path": "/pages/plots?tended-by=june",
+      "related": "/plots?tended-by=june",
+      "path": "/plots?tended-by=june",
       "rows": 1,
       "note": "Who looks after it: June×",
       "ok": true
@@ -705,7 +711,7 @@
           "links": [
             {
               "words": "Gardeners",
-              "href": "/pages/gardeners"
+              "href": "/gardeners"
             }
           ],
           "current": "June",
@@ -714,7 +720,7 @@
           "oneLine": true,
           "noSideScroll": true,
           "went": {
-            "path": "/pages/gardeners",
+            "path": "/gardeners",
             "heading": "Gardeners"
           },
           "inSection": {
@@ -723,7 +729,7 @@
               "Plantings"
             ],
             "links": [
-              "/pages/plantings"
+              "/plantings"
             ],
             "current": "Beans",
             "oneLine": true
@@ -736,7 +742,7 @@
           "links": [
             {
               "words": "Gardeners",
-              "href": "/pages/gardeners"
+              "href": "/gardeners"
             }
           ],
           "current": "June",
@@ -745,7 +751,7 @@
           "oneLine": true,
           "noSideScroll": true,
           "went": {
-            "path": "/pages/gardeners",
+            "path": "/gardeners",
             "heading": "Gardeners"
           },
           "inSection": {
@@ -754,7 +760,7 @@
               "Plantings"
             ],
             "links": [
-              "/pages/plantings"
+              "/plantings"
             ],
             "current": "Beans",
             "oneLine": true
@@ -767,7 +773,7 @@
           "links": [
             {
               "words": "Gardeners",
-              "href": "/pages/gardeners"
+              "href": "/gardeners"
             }
           ],
           "current": "June",
@@ -776,7 +782,7 @@
           "oneLine": true,
           "noSideScroll": true,
           "went": {
-            "path": "/pages/gardeners",
+            "path": "/gardeners",
             "heading": "Gardeners"
           },
           "inSection": {
@@ -785,7 +791,7 @@
               "Plantings"
             ],
             "links": [
-              "/pages/plantings"
+              "/plantings"
             ],
             "current": "Beans",
             "oneLine": true
@@ -798,7 +804,7 @@
           "links": [
             {
               "words": "Gardeners",
-              "href": "/pages/gardeners"
+              "href": "/gardeners"
             }
           ],
           "current": "June",
@@ -807,7 +813,7 @@
           "oneLine": true,
           "noSideScroll": true,
           "went": {
-            "path": "/pages/gardeners",
+            "path": "/gardeners",
             "heading": "Gardeners"
           },
           "inSection": {
@@ -816,7 +822,7 @@
               "Plantings"
             ],
             "links": [
-              "/pages/plantings"
+              "/plantings"
             ],
             "current": "Beans",
             "oneLine": true
@@ -829,7 +835,7 @@
           "links": [
             {
               "words": "Gardeners",
-              "href": "/pages/gardeners"
+              "href": "/gardeners"
             }
           ],
           "current": "June",
@@ -838,7 +844,7 @@
           "oneLine": true,
           "noSideScroll": true,
           "went": {
-            "path": "/pages/gardeners",
+            "path": "/gardeners",
             "heading": "Gardeners"
           },
           "inSection": {
@@ -847,7 +853,7 @@
               "Plantings"
             ],
             "links": [
-              "/pages/plantings"
+              "/plantings"
             ],
             "current": "Beans",
             "oneLine": true
@@ -860,7 +866,7 @@
           "links": [
             {
               "words": "Gardeners",
-              "href": "/pages/gardeners"
+              "href": "/gardeners"
             }
           ],
           "current": "June",
@@ -869,7 +875,7 @@
           "oneLine": true,
           "noSideScroll": true,
           "went": {
-            "path": "/pages/gardeners",
+            "path": "/gardeners",
             "heading": "Gardeners"
           },
           "inSection": {
@@ -878,7 +884,7 @@
               "Plantings"
             ],
             "links": [
-              "/pages/plantings"
+              "/plantings"
             ],
             "current": "Beans",
             "oneLine": true
@@ -903,9 +909,9 @@
         },
         {
           "width": 390,
-          "under": 93,
+          "under": 48,
           "relatedRepeats": [],
-          "first": 352,
+          "first": 307,
           "fromTop": 259,
           "lines": 1,
           "selects": 0,
@@ -924,24 +930,24 @@
           {
             "word": "sort",
             "reached": true,
-            "entries": 8,
-            "visited": 8,
+            "entries": 10,
+            "visited": 10,
             "closed": true,
             "onTrigger": true
           },
           {
             "word": "group",
             "reached": true,
-            "entries": 5,
-            "visited": 5,
+            "entries": 7,
+            "visited": 7,
             "closed": true,
             "onTrigger": true
           },
           {
             "word": "add",
             "reached": true,
-            "entries": 4,
-            "visited": 4,
+            "entries": 6,
+            "visited": 6,
             "closed": true,
             "onTrigger": true
           }
@@ -961,9 +967,9 @@
             "2024",
             "2023"
           ],
-          "rows": 479,
+          "rows": 39,
           "saysWhoseAndWhen": true,
-          "placeholder": "Narrow…",
+          "placeholder": "Narrow albums…",
           "placeholderFits": true,
           "selects": 0,
           "eyebrow": false,
@@ -979,9 +985,9 @@
             "2024",
             "2023"
           ],
-          "rows": 479,
+          "rows": 39,
           "saysWhoseAndWhen": true,
-          "placeholder": "Narrow…",
+          "placeholder": "Narrow albums…",
           "placeholderFits": true,
           "selects": 0,
           "eyebrow": false,
@@ -997,14 +1003,14 @@
             "2024",
             "2023"
           ],
-          "rows": 479,
+          "rows": 23,
           "saysWhoseAndWhen": true,
           "placeholder": "Narrow…",
           "placeholderFits": null,
           "selects": 0,
           "eyebrow": false,
           "indexCut": false,
-          "jumped": 65
+          "jumped": 64
         }
       ],
       "ok": true
@@ -1035,17 +1041,16 @@
     "rowTitlesClampToTwoLinesAndRowsAreOneOfTwoHeights": {
       "seen": [
         {
-          "path": "/pages/sessions?group=day&sort=label",
+          "path": "/sessions?group=day&sort=label",
           "width": 1440,
           "root": 16,
           "longerThanTwoLines": 0,
           "heights": [
-            59,
-            44
+            59
           ]
         },
         {
-          "path": "/pages/talks",
+          "path": "/talks",
           "width": 1440,
           "root": 16,
           "longerThanTwoLines": 0,
@@ -1055,7 +1060,7 @@
           ]
         },
         {
-          "path": "/pages/sessions?group=day&sort=label",
+          "path": "/sessions?group=day&sort=label",
           "width": 390,
           "root": 16,
           "longerThanTwoLines": 0,
@@ -1064,17 +1069,16 @@
           ]
         },
         {
-          "path": "/pages/talks",
+          "path": "/talks",
           "width": 390,
           "root": 16,
           "longerThanTwoLines": 0,
           "heights": [
-            62,
             80
           ]
         },
         {
-          "path": "/pages/sessions?group=day&sort=label",
+          "path": "/sessions?group=day&sort=label",
           "width": 390,
           "root": 32,
           "longerThanTwoLines": 0,
@@ -1083,7 +1087,7 @@
           ]
         },
         {
-          "path": "/pages/talks",
+          "path": "/talks",
           "width": 390,
           "root": 32,
           "longerThanTwoLines": 0,
@@ -1096,9 +1100,9 @@
     },
     "theDatesDownAListShareAnXOnADesk": {
       "seen": {
-        "glances": 60,
+        "glances": 32,
         "xs": [
-          817
+          706
         ]
       },
       "ok": true
@@ -1106,58 +1110,118 @@
     "theLastRowScrollsClearOfTheFoot": {
       "seen": [
         {
-          "path": "/pages/sessions?group=day&sort=label",
+          "path": "/sessions?group=day&sort=label",
           "width": 1440,
           "root": 16,
           "end": 745,
-          "feet": [],
-          "last": "li 2026 · Day 3 · Morning · Track D — Secur",
-          "ok": true
+          "window": 900,
+          "feet": [
+            852
+          ],
+          "last": "li ",
+          "ok": true,
+          "rest": {
+            "end": 745,
+            "drawn": true,
+            "past": 0,
+            "page": 15828,
+            "atRest": true
+          }
         },
         {
-          "path": "/pages/talks",
+          "path": "/talks",
           "width": 1440,
           "root": 16,
-          "end": 745,
-          "feet": [],
+          "end": 782,
+          "window": 900,
+          "feet": [
+            852
+          ],
           "last": "a past-link",
-          "ok": true
+          "ok": true,
+          "rest": {
+            "end": 745,
+            "drawn": true,
+            "past": 0,
+            "page": 111483,
+            "atRest": true
+          }
         },
         {
-          "path": "/pages/sessions?group=day&sort=label",
+          "path": "/sessions?group=day&sort=label",
           "width": 390,
           "root": 16,
-          "end": 689,
-          "feet": [],
-          "last": "li 2026 · Day 3 · Morning · Track D — Secur",
-          "ok": true
+          "end": 636,
+          "window": 844,
+          "feet": [
+            772
+          ],
+          "last": "li ",
+          "ok": true,
+          "rest": {
+            "end": 637,
+            "drawn": true,
+            "past": 0,
+            "page": 15948,
+            "atRest": true
+          }
         },
         {
-          "path": "/pages/talks",
+          "path": "/talks",
           "width": 390,
           "root": 16,
-          "end": 689,
-          "feet": [],
+          "end": 636,
+          "window": 844,
+          "feet": [
+            772
+          ],
           "last": "a past-link",
-          "ok": true
+          "ok": true,
+          "rest": {
+            "end": 601,
+            "drawn": true,
+            "past": 0,
+            "page": 158206,
+            "atRest": true
+          }
         },
         {
-          "path": "/pages/sessions?group=day&sort=label",
+          "path": "/sessions?group=day&sort=label",
           "width": 390,
           "root": 32,
-          "end": 633,
-          "feet": [],
+          "end": 582,
+          "window": 844,
+          "feet": [
+            772
+          ],
           "last": "li 2026 · Day 3 · Morning · Track D — Secur",
-          "ok": true
+          "ok": true,
+          "rest": {
+            "end": 581,
+            "drawn": true,
+            "past": 0,
+            "page": 31510,
+            "atRest": true
+          }
         },
         {
-          "path": "/pages/talks",
+          "path": "/talks",
           "width": 390,
           "root": 32,
-          "end": 633,
-          "feet": [],
+          "end": 581,
+          "window": 844,
+          "feet": [
+            772
+          ],
           "last": "a past-link",
-          "ok": true
+          "ok": true,
+          "rest": {
+            "end": 529,
+            "drawn": true,
+            "past": 0,
+            "page": 392435,
+            "atRest": true
+          }
         }
       ],
       "ok": true
@@ -1165,7 +1229,7 @@
     "aListsTypeComesFromTheScale": {
       "seen": [
         {
-          "path": "/pages/sessions?group=day&sort=label",
+          "path": "/sessions?group=day&sort=label",
           "width": 1440,
           "root": 16,
           "sizes": {
@@ -1181,7 +1245,7 @@
           "bigEnoughToHit": []
         },
         {
-          "path": "/pages/talks",
+          "path": "/talks",
           "width": 1440,
           "root": 16,
           "sizes": {
@@ -1197,7 +1261,7 @@
           "bigEnoughToHit": []
         },
         {
-          "path": "/pages/sessions?group=day&sort=label",
+          "path": "/sessions?group=day&sort=label",
           "width": 390,
           "root": 16,
           "sizes": {
@@ -1213,7 +1277,7 @@
           "bigEnoughToHit": []
         },
         {
-          "path": "/pages/talks",
+          "path": "/talks",
           "width": 390,
           "root": 16,
           "sizes": {
@@ -1229,7 +1293,7 @@
           "bigEnoughToHit": []
         },
         {
-          "path": "/pages/sessions?group=day&sort=label",
+          "path": "/sessions?group=day&sort=label",
           "width": 390,
           "root": 32,
           "sizes": {
@@ -1245,7 +1309,7 @@
           "bigEnoughToHit": []
         },
         {
-          "path": "/pages/talks",
+          "path": "/talks",
           "width": 390,
           "root": 32,
           "sizes": {
@@ -1302,8 +1366,11 @@
         "cards": 8,
         "placeCards": 6,
         "kindCards": 2,
-        "narrowest": 566,
-        "rows": 4,
+        "picturesSpan": true,
+        "kindRows": 1,
+        "unframed": true,
+        "narrowest": 552,
+        "rows": 7,
         "barLines": 1,
         "barHeight": 48,
         "drawn": true,
@@ -1315,6 +1382,9 @@
         "cards": 8,
         "placeCards": 6,
         "kindCards": 2,
+        "picturesSpan": true,
+        "kindRows": 2,
+        "unframed": true,
         "narrowest": 350,
         "rows": 8,
         "barLines": 1,
@@ -1328,8 +1398,11 @@
         "cards": 4,
         "placeCards": 0,
         "kindCards": 4,
-        "narrowest": 566,
-        "rows": 2,
+        "picturesSpan": true,
+        "kindRows": 3,
+        "unframed": true,
+        "narrowest": 552,
+        "rows": 3,
         "barLines": 1,
         "barHeight": 48,
         "drawn": true,
@@ -1339,12 +1412,12 @@
       "ok": true
     },
     "aNewPageOpensAtItsTop": {
-      "pressedFrom": 1284,
+      "pressedFrom": 2416,
       "landedAt": {
-        "path": "/pages/rules",
+        "path": "/rules",
         "scrollY": 0
       },
-      "cameBackTo": 1284,
+      "cameBackTo": 2416,
       "ok": true
     },
     "theBarIsOneRow": {
@@ -1383,5 +1456,107 @@
     }
   },
   "failing": [],
-  "passed": true
+  "passed": true,
+  "timing": {
+    "wall": 269,
+    "cpu": 170.4,
+    "serverStartup": 0,
+    "servers": [
+      {
+        "name": "todo",
+        "port": 5193,
+        "ms": 399,
+        "borrowed": true
+      },
+      {
+        "name": "seedbed",
+        "port": 5194,
+        "ms": 45,
+        "borrowed": true
+      },
+      {
+        "name": "discography",
+        "port": 5197,
+        "ms": 47,
+        "borrowed": true
+      },
+      {
+        "name": "gauntlet",
+        "port": 5191,
+        "ms": 46,
+        "borrowed": true
+      }
+    ],
+    "beforeFirstBrowser": 724,
+    "browsers": 3,
+    "browserLaunch": 1686,
+    "fixedWaits": 56600,
+    "fixedWaitCount": 153,
+    "fixedWaitSites": [
+      {
+        "at": "verify-pages.mjs:570",
+        "ms": 9600,
+        "count": 24
+      },
+      {
+        "at": "verify-pages.mjs:986",
+        "ms": 3000,
+        "count": 6
+      },
+      {
+        "at": "verify-pages.mjs:1159",
+        "ms": 3000,
+        "count": 20
+      },
+      {
+        "at": "verify-pages.mjs:644",
+        "ms": 2800,
+        "count": 4
+      },
+      {
+        "at": "verify-pages.mjs:1416",
+        "ms": 2800,
+        "count": 7
+      },
+      {
+        "at": "verify-pages.mjs:604",
+        "ms": 2400,
+        "count": 4
+      },
+      {
+        "at": "verify-pages.mjs:1150",
+        "ms": 1800,
+        "count": 3
+      },
+      {
+        "at": "verify-pages.mjs:169",
+        "ms": 1600,
+        "count": 4
+      },
+      {
+        "at": "verify-pages.mjs:262",
+        "ms": 1200,
+        "count": 4
+      },
+      {
+        "at": "lib/arranging-line.mjs:148",
+        "ms": 1200,
+        "count": 8
+      },
+      {
+        "at": "verify-pages.mjs:878",
+        "ms": 1200,
+        "count": 3
+      },
+      {
+        "at": "verify-pages.mjs:1165",
+        "ms": 1200,
+        "count": 3
+      }
+    ],
+    "settledWaits": 0,
+    "settledWaitCount": 0,
+    "settledWaitSites": [],
+    "worker": 0
+  }
 }

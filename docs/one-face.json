@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-01T09:44:37.154Z",
+  "at": "2026-12-23T02:16:38.902Z",
   "parts": [
     "desk",
     "phone",
@@ -168,7 +168,7 @@
                   ],
                   "said": "Altitude: map, 3 of 3",
                   "key": true,
-                  "sheetTop": 403.91790771484375,
+                  "sheetTop": 380.8607177734375,
                   "controlBottom": 884
                 }
               ],
@@ -235,8 +235,8 @@
                   "level": 1,
                   "at": {
                     "left": 16,
-                    "bottom": 458,
-                    "top": 333,
+                    "bottom": 485,
+                    "top": 306,
                     "height": 48
                   },
                   "stops": [
@@ -267,8 +267,8 @@
                   ],
                   "said": "Altitude: nearby, 2 of 3",
                   "key": true,
-                  "sheetTop": 391,
-                  "controlBottom": 381
+                  "sheetTop": 364,
+                  "controlBottom": 354
                 },
                 {
                   "level": 2,
@@ -306,7 +306,7 @@
                   ],
                   "said": "Altitude: map, 3 of 3",
                   "key": true,
-                  "sheetTop": 425.2059020996094,
+                  "sheetTop": 327.805908203125,
                   "controlBottom": 823
                 }
               ],
@@ -334,13 +334,13 @@
                 "engine": "chromium",
                 "device": "desk 1440×900"
               },
-              "frames": 263,
-              "moved": 121,
+              "frames": 254,
+              "moved": 108,
               "same": true,
               "jump": {
-                "worst": 0.153,
-                "at": 172,
-                "steepest": 0.153,
+                "worst": 0.185,
+                "at": 162,
+                "steepest": 0.185,
                 "flash": null,
                 "altitudeLeap": null
               },
@@ -356,13 +356,13 @@
                 "engine": "chromium",
                 "device": "Pixel 7"
               },
-              "frames": 258,
-              "moved": 152,
+              "frames": 251,
+              "moved": 143,
               "same": true,
               "jump": {
-                "worst": 0.189,
+                "worst": 0.122,
                 "at": 2,
-                "steepest": 0.189,
+                "steepest": 0.122,
                 "flash": null,
                 "altitudeLeap": null
               },
@@ -384,7 +384,7 @@
                 "device": "desk 1440×900"
               },
               "worst": 0.52,
-              "counted": 581,
+              "counted": 577,
               "examples": [],
               "ok": true
             }
@@ -398,7 +398,7 @@
                 "engine": "chromium",
                 "device": "Pixel 7"
               },
-              "worst": 0.49,
+              "worst": 0.51,
               "counted": 542,
               "examples": [],
               "ok": true
@@ -424,8 +424,8 @@
                   "to": 1,
                   "how": "control",
                   "arrived": true,
-                  "moved": 23,
-                  "frames": 114,
+                  "moved": 27,
+                  "frames": 118,
                   "zoomBack": 0,
                   "widthBack": 0
                 },
@@ -434,8 +434,8 @@
                   "to": 2,
                   "how": "control",
                   "arrived": true,
-                  "moved": 21,
-                  "frames": 180,
+                  "moved": 22,
+                  "frames": 184,
                   "zoomBack": 0,
                   "widthBack": 0
                 },
@@ -444,7 +444,7 @@
                   "to": 1,
                   "how": "keys",
                   "arrived": true,
-                  "moved": 21,
+                  "moved": 20,
                   "frames": 261,
                   "zoomBack": 0,
                   "widthBack": 0
@@ -464,8 +464,8 @@
                   "to": 2,
                   "how": "control",
                   "arrived": true,
-                  "moved": 22,
-                  "frames": 370,
+                  "moved": 24,
+                  "frames": 410,
                   "zoomBack": 0,
                   "widthBack": 0
                 },
@@ -474,8 +474,8 @@
                   "to": 0,
                   "how": "control",
                   "arrived": true,
-                  "moved": 24,
-                  "frames": 456,
+                  "moved": 23,
+                  "frames": 450,
                   "zoomBack": 0,
                   "widthBack": 0
                 }
@@ -498,8 +498,8 @@
                   "to": 1,
                   "how": "control",
                   "arrived": true,
-                  "moved": 33,
-                  "frames": 104,
+                  "moved": 30,
+                  "frames": 102,
                   "zoomBack": 0,
                   "widthBack": 0
                 },
@@ -518,8 +518,8 @@
                   "to": 1,
                   "how": "keys",
                   "arrived": true,
-                  "moved": 34,
-                  "frames": 273,
+                  "moved": 33,
+                  "frames": 246,
                   "zoomBack": 0,
                   "widthBack": 0
                 },
@@ -528,8 +528,8 @@
                   "to": 0,
                   "how": "keys",
                   "arrived": true,
-                  "moved": 33,
-                  "frames": 344,
+                  "moved": 32,
+                  "frames": 340,
                   "zoomBack": 0,
                   "widthBack": 0
                 },
@@ -548,8 +548,8 @@
                   "to": 0,
                   "how": "control",
                   "arrived": true,
-                  "moved": 34,
-                  "frames": 528,
+                  "moved": 31,
+                  "frames": 510,
                   "zoomBack": 0,
                   "widthBack": 0
                 }
@@ -571,7 +571,7 @@
                 "engine": "chromium",
                 "device": "desk 1440×900"
               },
-              "frames": 263,
+              "frames": 254,
               "sheared": 0,
               "first": null,
               "reachedTheCity": true,
@@ -587,7 +587,7 @@
                 "engine": "chromium",
                 "device": "Pixel 7"
               },
-              "frames": 258,
+              "frames": 251,
               "sheared": 0,
               "first": null,
               "reachedTheCity": true,
@@ -614,13 +614,6 @@
                   "top": 0,
                   "controls": [
                     {
-                      "name": "Things — app menu",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
                       "name": "Find anything",
                       "inside": true,
                       "clear": true,
@@ -628,21 +621,7 @@
                       "tabbable": true
                     },
                     {
-                      "name": "Inbox — 2 need you: 2 rules broken",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
-                      "name": "2 rules broken",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
-                      "name": "Nora — you, your seat and your settings",
+                      "name": "Nora — menu: Things",
                       "inside": true,
                       "clear": true,
                       "inert": false,
@@ -655,13 +634,6 @@
                   "top": 0,
                   "controls": [
                     {
-                      "name": "Things — app menu",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
                       "name": "Find anything",
                       "inside": true,
                       "clear": true,
@@ -669,21 +641,7 @@
                       "tabbable": true
                     },
                     {
-                      "name": "Inbox — 2 need you: 2 rules broken",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
-                      "name": "2 rules broken",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
-                      "name": "Nora — you, your seat and your settings",
+                      "name": "Nora — menu: Things",
                       "inside": true,
                       "clear": true,
                       "inert": false,
@@ -696,13 +654,6 @@
                   "top": 0,
                   "controls": [
                     {
-                      "name": "Things — app menu",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
                       "name": "Find anything",
                       "inside": true,
                       "clear": true,
@@ -710,21 +661,7 @@
                       "tabbable": true
                     },
                     {
-                      "name": "Inbox — 2 need you: 2 rules broken",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
-                      "name": "2 rules broken",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
-                      "name": "Nora — you, your seat and your settings",
+                      "name": "Nora — menu: Things",
                       "inside": true,
                       "clear": true,
                       "inert": false,
@@ -737,13 +674,6 @@
                   "top": 0,
                   "controls": [
                     {
-                      "name": "Things — app menu",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
                       "name": "Find anything",
                       "inside": true,
                       "clear": true,
@@ -751,21 +681,7 @@
                       "tabbable": true
                     },
                     {
-                      "name": "Inbox — 2 need you: 2 rules broken",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
-                      "name": "2 rules broken",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
-                      "name": "Nora — you, your seat and your settings",
+                      "name": "Nora — menu: Things",
                       "inside": true,
                       "clear": true,
                       "inert": false,
@@ -778,13 +694,6 @@
                   "top": 0,
                   "controls": [
                     {
-                      "name": "Things — app menu",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
                       "name": "Find anything",
                       "inside": true,
                       "clear": true,
@@ -792,21 +701,7 @@
                       "tabbable": true
                     },
                     {
-                      "name": "Inbox — 2 need you: 2 rules broken",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
-                      "name": "2 rules broken",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
-                      "name": "Nora — you, your seat and your settings",
+                      "name": "Nora — menu: Things",
                       "inside": true,
                       "clear": true,
                       "inert": false,
@@ -835,35 +730,7 @@
                   "top": 0,
                   "controls": [
                     {
-                      "name": "Things — app menu",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
-                      "name": "Find",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
-                      "name": "Inbox — 2 need you: 2 rules broken",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
-                      "name": "2 rules broken",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
-                      "name": "Nora — you, your seat and your settings",
+                      "name": "Nora — menu: Things",
                       "inside": true,
                       "clear": true,
                       "inert": false,
@@ -876,35 +743,7 @@
                   "top": 0,
                   "controls": [
                     {
-                      "name": "Things — app menu",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
-                      "name": "Find",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
-                      "name": "Inbox — 2 need you: 2 rules broken",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
-                      "name": "2 rules broken",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
-                      "name": "Nora — you, your seat and your settings",
+                      "name": "Nora — menu: Things",
                       "inside": true,
                       "clear": true,
                       "inert": false,
@@ -917,35 +756,7 @@
                   "top": 0,
                   "controls": [
                     {
-                      "name": "Things — app menu",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
-                      "name": "Find",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
-                      "name": "Inbox — 2 need you: 2 rules broken",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
-                      "name": "2 rules broken",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
-                      "name": "Nora — you, your seat and your settings",
+                      "name": "Nora — menu: Things",
                       "inside": true,
                       "clear": true,
                       "inert": false,
@@ -958,35 +769,7 @@
                   "top": 0,
                   "controls": [
                     {
-                      "name": "Things — app menu",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
-                      "name": "Find",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
-                      "name": "Inbox — 2 need you: 2 rules broken",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
-                      "name": "2 rules broken",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
-                      "name": "Nora — you, your seat and your settings",
+                      "name": "Nora — menu: Things",
                       "inside": true,
                       "clear": true,
                       "inert": false,
@@ -999,35 +782,7 @@
                   "top": 0,
                   "controls": [
                     {
-                      "name": "Things — app menu",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
-                      "name": "Find",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
-                      "name": "Inbox — 2 need you: 2 rules broken",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
-                      "name": "2 rules broken",
-                      "inside": true,
-                      "clear": true,
-                      "inert": false,
-                      "tabbable": true
-                    },
-                    {
-                      "name": "Nora — you, your seat and your settings",
+                      "name": "Nora — menu: Things",
                       "inside": true,
                       "clear": true,
                       "inert": false,
@@ -1066,6 +821,7 @@
                 "/reasons",
                 "/people",
                 "/invitations",
+                "/personas",
                 "/places/the-lists",
                 "/places/what-is-left",
                 "/places/who-may-do-what",
@@ -1079,6 +835,7 @@
                 "Reasons",
                 "People",
                 "Invitations",
+                "Personas",
                 "The lists",
                 "What is left",
                 "Who may do what",
@@ -1108,6 +865,7 @@
                 "/reasons",
                 "/people",
                 "/invitations",
+                "/personas",
                 "/places/the-lists",
                 "/places/what-is-left",
                 "/places/who-may-do-what",
@@ -1123,6 +881,7 @@
                 "Reasons",
                 "People",
                 "Invitations",
+                "Personas",
                 "The lists",
                 "What is left",
                 "Who may do what",
@@ -1228,6 +987,8 @@
                 "device": "Pixel 7"
               },
               "outside": [
+                "Home",
+                "Who may do what",
                 "Connections"
               ],
               "ok": true
@@ -1334,9 +1095,9 @@
                   "start": 0,
                   "same": true,
                   "jump": {
-                    "worst": 0.23,
-                    "at": 19,
-                    "steepest": 0.23,
+                    "worst": 0.233,
+                    "at": 18,
+                    "steepest": 0.233,
                     "flash": null,
                     "altitudeLeap": null
                   },
@@ -1359,9 +1120,9 @@
                   "start": 0,
                   "same": true,
                   "jump": {
-                    "worst": 0.231,
+                    "worst": 0.234,
                     "at": 18,
-                    "steepest": 0.231,
+                    "steepest": 0.234,
                     "flash": null,
                     "altitudeLeap": null
                   },
@@ -1384,9 +1145,9 @@
                   "start": 0,
                   "same": true,
                   "jump": {
-                    "worst": 0.231,
+                    "worst": 0.235,
                     "at": 18,
-                    "steepest": 0.231,
+                    "steepest": 0.235,
                     "flash": null,
                     "altitudeLeap": null
                   },
@@ -1409,9 +1170,9 @@
                   "start": 0,
                   "same": true,
                   "jump": {
-                    "worst": 0.189,
-                    "at": 13,
-                    "steepest": 0.189,
+                    "worst": 0.198,
+                    "at": 17,
+                    "steepest": 0.198,
                     "flash": null,
                     "altitudeLeap": null
                   },
@@ -1434,9 +1195,9 @@
                   "start": null,
                   "same": true,
                   "jump": {
-                    "worst": 0.164,
-                    "at": 15,
-                    "steepest": 0.164,
+                    "worst": 0.175,
+                    "at": 14,
+                    "steepest": 0.175,
                     "flash": null,
                     "altitudeLeap": null
                   },
@@ -1489,7 +1250,7 @@
                 "engine": "chromium",
                 "device": "desk 1440×900"
               },
-              "before": 0.9435,
+              "before": 0.9942,
               "closer": 3,
               "levels": [
                 2
@@ -1566,7 +1327,7 @@
                 "device": "desk 1440×900"
               },
               "path": "/tasks/t-deposit",
-              "counted": 354,
+              "counted": 351,
               "crossed": 0,
               "examples": [],
               "ok": true
@@ -1582,7 +1343,7 @@
                 "device": "Pixel 7"
               },
               "path": "/tasks",
-              "counted": 271,
+              "counted": 275,
               "crossed": 0,
               "examples": [],
               "ok": true
@@ -1593,7 +1354,7 @@
                 "device": "Pixel 7"
               },
               "path": "resizing",
-              "counted": 171,
+              "counted": 180,
               "crossed": 0,
               "examples": [],
               "ok": true
@@ -1622,7 +1383,7 @@
               "path": "/tasks/t-book",
               "pointed": 0,
               "inSight": 3,
-              "counted": 228,
+              "counted": 213,
               "crossed": 0,
               "examples": [],
               "ok": true
@@ -1637,25 +1398,25 @@
       "byPart": {
         "desk": {
           "waits": 50,
-          "longest": 747,
+          "longest": 800,
           "neverRested": [],
           "ok": true
         },
         "phone": {
           "waits": 82,
-          "longest": 1212,
+          "longest": 1211,
           "neverRested": [],
           "ok": true
         },
         "rich": {
-          "waits": 87,
-          "longest": 1073,
+          "waits": 165,
+          "longest": 1659,
           "neverRested": [],
           "ok": true
         },
         "rest": {
           "waits": 94,
-          "longest": 1270,
+          "longest": 1146,
           "neverRested": [],
           "ok": true
         }
@@ -1694,16 +1455,16 @@
               },
               "before": {
                 "width": 396,
-                "height": 440
+                "height": 467
               },
               "dragged": {
                 "width": 396,
-                "height": 486
+                "height": 531
               },
               "role": "separator",
               "range": [
                 30,
-                66
+                68
               ],
               "ok": true
             }
@@ -1748,7 +1509,7 @@
                 "device": "Pixel 7"
               },
               "worst": 0,
-              "counted": 342,
+              "counted": 360,
               "examples": [],
               "ok": true
             }
@@ -1890,8 +1651,8 @@
                 0,
                 0,
                 0,
-                0.24,
-                0.84,
+                0.36,
+                0.95,
                 1.14,
                 1.33,
                 1.52,
@@ -1919,9 +1680,9 @@
                 0,
                 0,
                 0,
-                0.36,
+                0.24,
                 0.6,
-                1.14,
+                0.96,
                 1.33,
                 1.52,
                 1.71,
@@ -2219,7 +1980,7 @@
                 "unnamed": []
               },
               "boards": {
-                "seen": 2,
+                "seen": 3,
                 "astray": []
               },
               "ok": true
@@ -2353,7 +2114,7 @@
               },
               "spot": {
                 "x": 60,
-                "y": 213
+                "y": 177
               },
               "zoom0": 1.02,
               "zoomed": 3,
@@ -2369,9 +2130,9 @@
                 "altitude": 1,
                 "box": {
                   "x": 8,
-                  "y": 391,
+                  "y": 364,
                   "width": 396,
-                  "height": 440
+                  "height": 467
                 }
               },
               "ok": true
@@ -2397,19 +2158,19 @@
                   "way": "two fingers apart, their middle moving",
                   "spot": {
                     "x": 223,
-                    "y": 210
+                    "y": 179
                   },
                   "worst": 0.03,
                   "worstAt": {
                     "key": "name list",
-                    "frame": 7,
-                    "of": 44,
-                    "at": 124,
+                    "frame": 6,
+                    "of": 43,
+                    "at": 108,
                     "off": 0
                   },
                   "astray": [],
-                  "pairs": 202,
-                  "frames": 44,
+                  "pairs": 204,
+                  "frames": 43,
                   "zoomed": 2.05,
                   "groundMoved": 65,
                   "ok": true
@@ -2417,46 +2178,46 @@
                 {
                   "way": "two fingers together, their middle moving",
                   "spot": {
-                    "x": 244,
-                    "y": 231
+                    "x": 253,
+                    "y": 179
                   },
                   "worst": 0.02,
                   "worstAt": {
-                    "key": "name list",
-                    "frame": 42,
+                    "key": "board place:list:the-lists",
+                    "frame": 39,
                     "of": 43,
-                    "at": 704,
+                    "at": 654,
                     "off": 0
                   },
                   "astray": [],
-                  "pairs": 210,
+                  "pairs": 252,
                   "frames": 43,
                   "zoomed": 0.6,
-                  "groundMoved": 70,
+                  "groundMoved": 61,
                   "ok": true
                 },
                 {
                   "way": "one finger on a board, one beside it, apart and moving",
                   "spot": {
                     "board": {
-                      "x": 120.25,
-                      "y": 140.8828125
+                      "x": 123.84375,
+                      "y": 103.8828125
                     },
                     "ground": {
-                      "x": 210.25,
-                      "y": 140.8828125
+                      "x": 213.84375,
+                      "y": 103.8828125
                     }
                   },
-                  "worst": 0.03,
+                  "worst": 0.02,
                   "worstAt": {
-                    "key": "name reason",
+                    "key": "name task",
                     "frame": 9,
                     "of": 43,
-                    "at": 159,
+                    "at": 160,
                     "off": 0
                   },
                   "astray": [],
-                  "pairs": 137,
+                  "pairs": 143,
                   "frames": 43,
                   "zoomed": 1.622,
                   "groundMoved": 98,
@@ -2466,18 +2227,18 @@
                   "way": "a pinch let go of, and a pan straight after",
                   "spot": {
                     "x": 223,
-                    "y": 210
+                    "y": 179
                   },
-                  "worst": 0.07,
+                  "worst": 0.11,
                   "worstAt": {
-                    "key": "board place:task:what-is-left",
+                    "key": "board place:task:the-month",
                     "frame": 23,
                     "of": 65,
-                    "at": 403,
+                    "at": 405,
                     "off": 0.1
                   },
                   "astray": [],
-                  "pairs": 257,
+                  "pairs": 294,
                   "frames": 65,
                   "zoomed": 1.699,
                   "groundMoved": 80,
@@ -2497,21 +2258,21 @@
                   "way": "two fingers apart, their middle moving",
                   "spot": {
                     "x": 223,
-                    "y": 266
+                    "y": 242
                   },
                   "worst": 0.03,
                   "worstAt": {
                     "key": "name list",
                     "frame": 3,
                     "of": 43,
-                    "at": 53,
+                    "at": 70,
                     "off": 0
                   },
                   "astray": [],
-                  "pairs": 375,
+                  "pairs": 388,
                   "frames": 43,
                   "zoomed": 2.05,
-                  "groundMoved": 169,
+                  "groundMoved": 171,
                   "ok": true
                 },
                 {
@@ -2519,11 +2280,11 @@
                   "spot": {
                     "board": {
                       "x": 289.59375,
-                      "y": 476.8515625
+                      "y": 454.3515625
                     },
                     "ground": {
                       "x": 379.59375,
-                      "y": 476.8515625
+                      "y": 454.3515625
                     }
                   },
                   "worst": 0.03,
@@ -2531,11 +2292,11 @@
                     "key": "name list",
                     "frame": 21,
                     "of": 43,
-                    "at": 368,
+                    "at": 425,
                     "off": 0
                   },
                   "astray": [],
-                  "pairs": 378,
+                  "pairs": 398,
                   "frames": 43,
                   "zoomed": 1.622,
                   "groundMoved": 56,
@@ -2545,21 +2306,21 @@
                   "way": "a pinch let go of, and a pan straight after",
                   "spot": {
                     "x": 223,
-                    "y": 266
+                    "y": 242
                   },
                   "worst": 0.11,
                   "worstAt": {
                     "key": "board place:task:the-month",
                     "frame": 23,
                     "of": 65,
-                    "at": 396,
+                    "at": 416,
                     "off": 0.1
                   },
                   "astray": [],
-                  "pairs": 570,
+                  "pairs": 580,
                   "frames": 65,
                   "zoomed": 1.701,
-                  "groundMoved": 137,
+                  "groundMoved": 138,
                   "ok": true
                 }
               ],
@@ -2588,16 +2349,16 @@
                   "afresh": false,
                   "spot": {
                     "x": 40,
-                    "y": 198
+                    "y": 162
                   },
                   "groundMoved": 84,
                   "measured": 5,
                   "worst": 0,
                   "worstAt": null,
-                  "frames": 36,
+                  "frames": 35,
                   "boxes": 6,
                   "cameUp": [
-                    "name reason"
+                    "board place:task:the-week"
                   ],
                   "putAway": [],
                   "after": {
@@ -2622,13 +2383,13 @@
                   "afresh": false,
                   "spot": {
                     "x": 63,
-                    "y": 207
+                    "y": 173
                   },
                   "groundMoved": 84,
                   "measured": 17,
                   "worst": 0,
                   "worstAt": null,
-                  "frames": 36,
+                  "frames": 37,
                   "boxes": 18,
                   "cameUp": [],
                   "putAway": [],
@@ -2665,7 +2426,7 @@
                   "measured": 10,
                   "worst": 0,
                   "worstAt": null,
-                  "frames": 34,
+                  "frames": 37,
                   "boxes": 11,
                   "cameUp": [],
                   "putAway": [],
@@ -2735,7 +2496,7 @@
                   "worst": 0,
                   "worstAt": {
                     "key": "ground",
-                    "at": 89,
+                    "at": 82,
                     "from": [
                       488,
                       267,
@@ -2749,7 +2510,7 @@
                       116
                     ]
                   },
-                  "frames": 34,
+                  "frames": 36,
                   "boxes": 6,
                   "cameUp": [
                     "board kind:list",
@@ -2776,7 +2537,7 @@
                   "measured": 5,
                   "worst": 0,
                   "worstAt": null,
-                  "frames": 36,
+                  "frames": 35,
                   "boxes": 6,
                   "cameUp": [],
                   "putAway": [],
@@ -2802,14 +2563,14 @@
                   "afresh": false,
                   "spot": {
                     "x": 40,
-                    "y": 211
+                    "y": 199
                   },
                   "groundMoved": 96,
-                  "measured": 18,
+                  "measured": 19,
                   "worst": 0,
                   "worstAt": null,
-                  "frames": 37,
-                  "boxes": 19,
+                  "frames": 36,
+                  "boxes": 20,
                   "cameUp": [],
                   "putAway": [],
                   "after": {
@@ -2823,15 +2584,15 @@
                   "zoom": false,
                   "afresh": false,
                   "spot": {
-                    "x": 592.6640625,
-                    "y": 274.265625
+                    "x": 530.890625,
+                    "y": 241.328125
                   },
                   "groundMoved": 96,
-                  "measured": 17,
+                  "measured": 18,
                   "worst": 0,
                   "worstAt": null,
-                  "frames": 37,
-                  "boxes": 18,
+                  "frames": 35,
+                  "boxes": 19,
                   "cameUp": [],
                   "putAway": [],
                   "after": {
@@ -2846,14 +2607,14 @@
                   "afresh": false,
                   "spot": {
                     "x": 40,
-                    "y": 271
+                    "y": 259
                   },
                   "groundMoved": 220,
-                  "measured": 17,
+                  "measured": 18,
                   "worst": 0,
                   "worstAt": null,
-                  "frames": 37,
-                  "boxes": 18,
+                  "frames": 36,
+                  "boxes": 19,
                   "cameUp": [],
                   "putAway": [],
                   "after": {
@@ -2865,26 +2626,37 @@
                 {
                   "way": "a scroll",
                   "zoom": false,
-                  "afresh": true,
+                  "afresh": false,
                   "spot": {
                     "x": 40,
-                    "y": 271
+                    "y": 259
                   },
                   "groundMoved": 300,
-                  "measured": 10,
-                  "firstStep": 0,
-                  "firstAt": null,
-                  "groundStep": 0,
-                  "firstAfterMs": 0,
-                  "leap": 0.115,
-                  "leapAt": {
-                    "key": "name reason",
-                    "whole": 35,
-                    "step": 4,
-                    "way": "-17:781,161,88,24 0:781,161,88,24 17:781,161,88,24 34:781,161,88,24 50:781,161,88,24 102:781,161,88,24 105:779,161,88,24 117:778,161,88,24 151:774,161,88,24 167:772,161,88,24 184:769,161,88,24 200:766,161,88,24 218:763,161,88,24 234:760,161,88,24 250:757,161,88,24 267:755,161,88,24 284:752,161,88,24 301:750,161,88,24 318:748,161,88,24 334:747,161,88,24 351:746,161,88,24 367:745,161,88,24 384:745,161,88,24 400:745,161,88,24 416:745,161,88,24 433:745,161,88,24 450:745,161,88,24 467:745,161,88,24 483:745,161,88,24 500:745,161,88,24 517:745,161,88,24 533:745,161,88,24 550:745,161,88,24 566:745,161,88,24 584:745,161,88,24 600:745,161,88,24"
+                  "measured": 11,
+                  "worst": 0,
+                  "worstAt": {
+                    "key": "ground",
+                    "at": 83,
+                    "from": [
+                      743,
+                      257,
+                      166,
+                      83
+                    ],
+                    "to": [
+                      743,
+                      257,
+                      166,
+                      83
+                    ]
                   },
-                  "frames": 35,
-                  "boxes": 11,
+                  "frames": 36,
+                  "boxes": 12,
+                  "cameUp": [
+                    "board place:list:the-lists",
+                    "name rule"
+                  ],
+                  "putAway": [],
                   "after": {
                     "on": [],
                     "missing": []
@@ -2896,15 +2668,15 @@
                   "zoom": false,
                   "afresh": false,
                   "spot": {
-                    "x": 824.6499938964844,
-                    "y": 316.65000915527344
+                    "x": 826.1499938964844,
+                    "y": 298.6000061035156
                   },
                   "groundMoved": 240,
-                  "measured": 18,
+                  "measured": 19,
                   "worst": 0,
                   "worstAt": null,
-                  "frames": 37,
-                  "boxes": 19,
+                  "frames": 36,
+                  "boxes": 20,
                   "cameUp": [],
                   "putAway": [],
                   "after": {
@@ -2939,20 +2711,20 @@
                   "afresh": false,
                   "spot": {
                     "x": 203,
-                    "y": 220
+                    "y": 186
                   },
                   "groundMoved": 46,
                   "measured": 6,
                   "firstStep": 0,
                   "firstAt": null,
                   "groundStep": 0,
-                  "firstAfterMs": 0,
-                  "leap": 0.087,
+                  "firstAfterMs": 17,
+                  "leap": 0.086,
                   "leapAt": {
-                    "key": "name task",
-                    "whole": 18,
-                    "step": 2,
-                    "way": "-17:253,279,86,24 0:253,279,86,24 17:253,279,86,24 40:253,279,86,24 53:253,279,86,24 68:253,279,86,24 84:253,279,86,24 100:253,279,86,24 116:253,279,86,24 133:253,279,86,24 150:253,279,86,24 167:253,279,86,24 183:253,279,86,24 200:253,279,86,24 217:253,279,86,24 233:253,279,86,24 250:253,279,86,24 267:253,279,86,24 286:253,279,86,24 300:253,279,86,24 317:253,279,86,24 333:254,279,86,24 350:255,279,86,24 367:256,278,86,24 383:258,278,86,24 400:259,277,86,24 417:261,277,86,24 434:262,277,86,24 450:264,276,86,24 467:265,276,86,24 484:267,275,86,24 500:268,275,86,24 517:269,275,86,24 534:270,275,86,24 550:271,274,86,24 567:271,274,86,24 584:271,274,86,24"
+                    "key": "board place:list:the-lists",
+                    "whole": 70,
+                    "step": 6,
+                    "way": "0:275,141,68,45 17:275,141,68,45 50:275,141,68,45 53:275,141,68,45 68:275,141,68,45 84:275,141,68,45 100:275,141,68,45 116:275,141,68,45 133:275,141,68,45 150:275,141,68,45 166:275,141,68,45 183:275,141,68,45 200:275,141,68,45 216:275,141,68,45 233:275,141,68,45 250:275,141,68,45 266:275,141,68,45 285:275,141,68,45 300:275,140,68,45 317:275,138,68,45 333:274,135,68,45 350:274,131,68,45 367:273,127,68,45 383:273,122,68,45 400:272,116,68,45 417:271,110,68,45 433:270,104,68,45 450:270,98,68,45 467:269,92,68,45 483:268,87,68,45 500:268,82,68,45 517:267,77,68,45 533:266,73,68,45 550:266,70,68,45 567:266,70,68,45 583:266,70,68,45 600:266,70,68,45"
                   },
                   "frames": 36,
                   "boxes": 7,
@@ -2978,22 +2750,22 @@
                   "afresh": false,
                   "spot": {
                     "x": 112,
-                    "y": 231
+                    "y": 208
                   },
                   "groundMoved": 72,
                   "measured": 12,
                   "firstStep": 0,
                   "firstAt": null,
                   "groundStep": 0,
-                  "firstAfterMs": 0,
-                  "leap": 0.086,
+                  "firstAfterMs": 17,
+                  "leap": 0.09,
                   "leapAt": {
                     "key": "board kind:reason",
-                    "whole": 12,
+                    "whole": 11,
                     "step": 1,
-                    "way": "-17:338,290,68,45 0:338,290,68,45 16:338,290,68,45 44:338,290,68,45 53:338,290,68,45 67:338,290,68,45 84:338,290,68,45 100:338,290,68,45 117:338,290,68,45 133:338,290,68,45 150:338,290,68,45 167:338,290,68,45 183:338,290,68,45 200:338,290,68,45 217:338,290,68,45 233:338,290,68,45 250:338,290,68,45 267:338,290,68,45 286:338,290,68,45 300:337,290,68,45 317:337,290,68,45 334:337,290,68,45 350:336,290,68,45 367:335,289,68,45 384:334,289,68,45 400:334,289,68,45 417:333,288,68,45 434:332,288,68,45 450:331,288,68,45 467:330,288,68,45 484:329,287,68,45 500:328,287,68,45 517:327,287,68,45 533:326,286,68,45 550:326,286,68,45 567:326,286,68,45 584:326,286,68,45"
+                    "way": "0:338,268,68,45 17:338,268,68,45 48:338,268,68,45 50:338,268,68,45 67:338,268,68,45 83:338,268,68,45 100:338,268,68,45 117:338,268,68,45 133:338,268,68,45 150:338,268,68,45 167:338,268,68,45 183:338,268,68,45 200:338,268,68,45 217:338,268,68,45 233:338,268,68,45 250:338,268,68,45 267:338,268,68,45 286:338,268,68,45 300:337,268,68,45 317:337,268,68,45 334:337,267,68,45 350:336,267,68,45 367:335,267,68,45 384:334,267,68,45 400:334,266,68,45 417:333,266,68,45 434:332,266,68,45 450:331,265,68,45 467:330,265,68,45 483:329,265,68,45 501:328,265,68,45 517:327,264,68,45 534:326,264,68,45 550:326,264,68,45 567:326,264,68,45 583:326,264,68,45"
                   },
-                  "frames": 36,
+                  "frames": 35,
                   "boxes": 13,
                   "after": {
                     "on": [],
@@ -3030,14 +2802,14 @@
                   "firstAt": null,
                   "groundStep": 0,
                   "firstAfterMs": 0,
-                  "leap": 0.087,
+                  "leap": 0.086,
                   "leapAt": {
                     "key": "board place:task:the-month",
                     "whole": 58,
                     "step": 5,
-                    "way": "-17:499,646,69,46 0:499,646,69,46 17:499,646,69,46 33:499,646,69,46 50:499,646,69,46 95:499,646,69,46 116:499,646,69,46 163:499,646,69,46 172:499,646,69,46 184:499,646,69,46 217:499,646,69,46 234:499,646,69,46 250:499,646,69,46 267:499,646,69,46 283:499,646,69,46 300:499,646,69,46 320:499,646,69,46 334:498,646,69,46 351:497,644,69,46 367:495,642,69,46 384:491,639,69,46 400:488,635,69,46 417:483,631,69,46 434:479,626,69,46 450:474,621,69,46 467:469,616,69,46 484:464,611,69,46 500:459,606,69,46 517:455,602,69,46 534:450,597,69,46 550:447,594,69,46 567:444,590,69,46 584:441,588,69,46"
+                    "way": "-17:499,646,69,46 0:499,646,69,46 17:499,646,69,46 34:499,646,69,46 50:499,646,69,46 91:499,646,69,46 111:499,646,69,46 132:499,646,69,46 138:499,646,69,46 151:499,646,69,46 167:499,646,69,46 183:499,646,69,46 200:499,646,69,46 217:499,646,69,46 234:499,646,69,46 250:499,646,69,46 267:499,646,69,46 283:499,646,69,46 300:499,646,69,46 320:499,646,69,46 334:498,646,69,46 350:497,644,69,46 367:495,642,69,46 384:491,639,69,46 401:488,635,69,46 417:483,631,69,46 434:479,626,69,46 451:474,621,69,46 467:469,616,69,46 484:464,611,69,46 501:459,606,69,46 517:455,602,69,46 534:450,597,69,46 551:447,594,69,46 567:444,590,69,46 584:441,588,69,46"
                   },
-                  "frames": 32,
+                  "frames": 35,
                   "boxes": 6,
                   "after": {
                     "on": [],
@@ -3059,14 +2831,14 @@
                   "firstAt": null,
                   "groundStep": 0,
                   "firstAfterMs": 0,
-                  "leap": 0.091,
+                  "leap": 0.088,
                   "leapAt": {
                     "key": "name task",
-                    "whole": 8,
+                    "whole": 9,
                     "step": 1,
-                    "way": "-17:385,845,113,24 0:385,845,113,24 16:385,845,113,24 33:385,845,113,24 50:385,845,113,24 92:385,844,113,24 103:385,844,113,24 117:385,844,113,24 150:385,844,113,24 167:385,844,113,24 183:385,844,113,24 201:385,844,113,24 217:385,844,113,24 233:385,844,113,24 250:385,844,113,24 266:385,844,113,24 283:385,844,113,24 300:385,844,113,24 320:385,844,113,24 333:385,844,113,24 350:385,844,113,24 366:384,844,113,24 383:384,844,113,24 404:383,844,113,24 417:383,844,113,24 433:382,843,113,24 450:381,843,113,24 467:380,843,113,24 483:380,843,113,24 501:379,842,113,24 517:378,842,113,24 533:378,842,113,24 550:377,842,113,24 567:377,841,113,24 583:377,841,113,24 600:377,841,113,24"
+                    "way": "-17:385,845,113,24 0:385,845,113,24 17:385,845,113,24 33:385,845,113,24 50:385,845,113,24 89:385,844,113,24 104:385,844,113,24 126:385,844,113,24 134:385,844,113,24 150:385,844,113,24 166:385,844,113,24 183:385,844,113,24 200:385,844,113,24 216:385,844,113,24 233:385,844,113,24 250:385,844,113,24 266:385,844,113,24 283:385,844,113,24 300:385,844,113,24 319:385,844,113,24 333:385,844,113,24 350:385,844,113,24 367:384,844,113,24 383:384,844,113,24 400:383,844,113,24 416:383,844,113,24 433:382,843,113,24 450:381,843,113,24 467:380,843,113,24 483:380,843,113,24 500:379,842,113,24 517:378,842,113,24 533:378,842,113,24 550:377,842,113,24 566:377,841,113,24 583:376,841,113,24 600:376,841,113,24"
                   },
-                  "frames": 35,
+                  "frames": 36,
                   "boxes": 6,
                   "after": {
                     "on": [],
@@ -3090,9 +2862,9 @@
                   "afresh": false,
                   "spot": {
                     "x": 40,
-                    "y": 241
+                    "y": 229
                   },
-                  "groundMoved": 334,
+                  "groundMoved": 333,
                   "measured": 12,
                   "firstStep": 0,
                   "firstAt": null,
@@ -3100,12 +2872,12 @@
                   "firstAfterMs": 0,
                   "leap": 0.087,
                   "leapAt": {
-                    "key": "board kind:list",
-                    "whole": 8,
-                    "step": 1,
-                    "way": "-17:1327,543,82,55 0:1327,543,82,55 17:1327,543,82,55 33:1327,543,82,55 50:1327,543,82,55 97:1327,543,82,55 118:1327,543,82,55 128:1327,543,82,55 171:1327,543,82,55 185:1327,543,82,55 200:1327,543,82,55 217:1327,543,82,55 233:1327,543,82,55 250:1327,543,82,55 267:1327,543,82,55 283:1327,543,82,55 300:1327,543,82,55 320:1327,543,82,55 334:1327,543,82,55 351:1327,543,82,55 368:1327,542,82,55 384:1327,542,82,55 400:1327,541,82,55 417:1327,541,82,55 434:1327,540,82,55 450:1327,539,82,55 467:1327,539,82,55 484:1327,538,82,55 500:1327,537,82,55 517:1327,536,82,55 534:1327,536,82,55 550:1327,535,82,55 567:1327,535,82,55 584:1327,534,82,55"
+                    "key": "board place:task:what-is-left",
+                    "whole": 36,
+                    "step": 3,
+                    "way": "-17:913,674,67,45 0:913,674,67,45 17:913,674,67,45 33:913,674,67,45 50:913,674,67,45 90:913,675,67,45 109:913,675,67,45 146:913,675,67,45 151:913,675,67,45 167:913,675,67,45 184:913,675,67,45 200:913,675,67,45 217:913,675,67,45 234:913,675,67,45 250:913,675,67,45 267:913,675,67,45 283:913,675,67,45 300:913,675,67,45 319:913,675,67,45 334:914,674,67,45 350:914,674,68,45 367:916,673,68,45 384:918,673,69,46 401:920,672,69,46 417:923,670,70,47 434:926,669,71,47 450:929,668,72,48 467:932,667,73,49 484:935,665,74,49 500:938,664,75,50 517:941,663,76,51 534:943,662,77,51 550:946,661,78,52 567:947,660,78,52 584:949,659,79,52"
                   },
-                  "frames": 33,
+                  "frames": 34,
                   "boxes": 13,
                   "after": {
                     "on": [],
@@ -3118,10 +2890,10 @@
                   "zoom": true,
                   "afresh": false,
                   "spot": {
-                    "x": 1368.5499877929688,
-                    "y": 675.6499938964844
+                    "x": 1370.5,
+                    "y": 655.3499755859375
                   },
-                  "groundMoved": 60,
+                  "groundMoved": 63,
                   "measured": 15,
                   "firstStep": 0,
                   "firstAt": null,
@@ -3129,10 +2901,10 @@
                   "firstAfterMs": 0,
                   "leap": 0.086,
                   "leapAt": {
-                    "key": "board place:task:the-week",
-                    "whole": 82,
-                    "step": 7,
-                    "way": "-17:1090,593,91,60 0:1090,593,91,60 17:1090,593,91,60 33:1090,593,91,60 50:1090,593,91,60 94:1090,593,91,60 104:1090,593,91,60 109:1090,593,91,60 167:1090,593,91,60 183:1090,593,91,60 200:1090,593,91,60 216:1090,593,91,60 233:1090,593,91,60 250:1090,593,91,60 266:1090,593,91,60 283:1090,593,91,60 300:1090,593,91,60 321:1090,593,91,60 334:1091,592,91,60 350:1093,590,91,60 367:1096,587,91,60 384:1099,582,91,60 400:1104,577,91,60 417:1109,571,91,60 434:1114,564,91,60 450:1120,558,91,60 467:1126,550,91,60 484:1132,543,91,60 500:1137,537,91,60 517:1143,530,91,60 533:1148,524,91,60 550:1152,519,91,60 567:1156,514,91,60 584:1159,511,91,60"
+                    "key": "board place:task:what-is-left",
+                    "whole": 23,
+                    "step": 2,
+                    "way": "-16:1046,632,95,64 0:1046,632,95,64 17:1046,632,95,64 33:1046,632,95,64 50:1046,632,95,64 104:1046,632,95,64 120:1046,632,95,64 121:1046,632,95,64 167:1046,632,95,64 183:1046,632,95,64 200:1046,632,95,64 217:1046,632,95,64 233:1046,632,95,64 250:1046,632,95,64 267:1046,632,95,64 283:1046,632,95,64 300:1046,632,95,64 321:1046,632,95,64 334:1046,632,95,64 351:1045,633,95,63 367:1044,633,94,63 384:1043,634,94,62 401:1042,635,93,62 417:1040,636,92,61 434:1038,637,91,60 451:1036,639,89,60 467:1034,640,88,59 484:1032,641,87,58 501:1030,642,86,57 517:1028,644,85,57 534:1027,645,84,56 551:1025,646,83,55 567:1024,646,82,55 584:1023,647,82,54"
                   },
                   "frames": 33,
                   "boxes": 16,
@@ -3432,8 +3204,8 @@
                 "device": "390×844"
               },
               "titles": {
-                "city": 15,
-                "nearby": 2
+                "city": 16,
+                "nearby": 3
               },
               "city": [],
               "nearby": [],
@@ -3477,7 +3249,7 @@
                 "device": "360×640"
               },
               "titles": {
-                "city": 13,
+                "city": 15,
                 "nearby": 1
               },
               "city": [],
@@ -3611,12 +3383,12 @@
                 {
                   "to": 1,
                   "leaps": [],
-                  "frames": 118
+                  "frames": 121
                 },
                 {
                   "to": 2,
                   "leaps": [],
-                  "frames": 97
+                  "frames": 104
                 }
               ],
               "ok": true
@@ -3629,12 +3401,12 @@
                 {
                   "to": 1,
                   "leaps": [],
-                  "frames": 113
+                  "frames": 116
                 },
                 {
                   "to": 2,
                   "leaps": [],
-                  "frames": 106
+                  "frames": 102
                 }
               ],
               "ok": true
@@ -3683,12 +3455,12 @@
                 {
                   "to": 1,
                   "leaps": [],
-                  "frames": 113
+                  "frames": 110
                 },
                 {
                   "to": 2,
                   "leaps": [],
-                  "frames": 99
+                  "frames": 95
                 }
               ],
               "ok": true
@@ -3963,9 +3735,9 @@
               },
               "stayed": true,
               "opened": {
-                "url": "/pages/periods",
+                "url": "/pages/places/timeline",
                 "level": 1,
-                "wanted": "/periods"
+                "wanted": "/places/timeline"
               },
               "ok": true
             }
@@ -4059,15 +3831,14 @@
               "where": {
                 "device": "360×640"
               },
-              "underThePansBar": [
-                "place:event:extinctions"
-              ],
+              "underThePansBar": [],
               "boards": [
                 "View · periods · Timeline",
                 "View · species · Tree of life",
-                "View · sites · Dig map"
+                "View · sites · Dig map",
+                "View · events · Extinctions"
               ],
-              "asThemselves": 3,
+              "asThemselves": 4,
               "alike": [],
               "ok": true
             }
@@ -4204,7 +3975,7 @@
                 "device": "390×844"
               },
               "lines": 14,
-              "words": 8,
+              "words": 9,
               "across": [],
               "risers": {
                 "era": 1,
@@ -4462,11 +4233,14 @@
                 "device": "390×844"
               },
               "districtsInSight": [
+                "epoch",
                 "formation",
-                "period"
+                "period",
+                "site"
               ],
               "owed": [
-                "period:timeline"
+                "period:timeline",
+                "site:dig-map"
               ],
               "standing": [
                 "Timeline",
@@ -4903,22 +4677,22 @@
               },
               "side": {
                 "x": 8,
-                "y": 101,
+                "y": 56,
                 "width": 374,
-                "height": 226
+                "height": 244
               },
               "city": {
                 "x": -169.5,
-                "y": -4.699981689453125,
+                "y": -42.100006103515625,
                 "right": 559.5999755859375,
-                "bottom": 421.4000244140625
+                "bottom": 384
               },
               "underPage": [],
               "behind": [],
               "districts": 11,
               "free": {
                 "width": 390,
-                "height": 300
+                "height": 318
               },
               "ok": true
             },
@@ -5007,22 +4781,22 @@
               },
               "side": {
                 "x": 8,
-                "y": 101,
+                "y": 56,
                 "width": 344,
-                "height": 145
+                "height": 163
               },
               "city": {
                 "x": -192.79998779296875,
-                "y": -51.399993896484375,
+                "y": -87.39999389648438,
                 "right": 552.5999755859375,
-                "bottom": 384.20001220703125
+                "bottom": 348.20001220703125
               },
               "underPage": [],
               "behind": [],
               "districts": 11,
               "free": {
                 "width": 360,
-                "height": 219
+                "height": 237
               },
               "ok": true
             }
@@ -5043,8 +4817,7 @@
               "kinds": [
                 "period",
                 "event",
-                "species",
-                "site"
+                "species"
               ],
               "framed": [
                 "period",
@@ -5060,8 +4833,7 @@
               "kinds": [
                 "period",
                 "event",
-                "species",
-                "site"
+                "species"
               ],
               "framed": [
                 "period",
@@ -5077,8 +4849,7 @@
               "kinds": [
                 "period",
                 "event",
-                "species",
-                "site"
+                "species"
               ],
               "framed": [
                 "period",
@@ -5121,8 +4892,7 @@
               },
               "kinds": [
                 "period",
-                "event",
-                "species"
+                "event"
               ],
               "framed": [
                 "period"
@@ -5220,8 +4990,8 @@
               "where": {
                 "device": "390×844"
               },
-              "parts": 3,
-              "pieces": 6,
+              "parts": 4,
+              "pieces": 9,
               "crossings": [],
               "ok": true
             },
@@ -5575,6 +5345,11 @@
                   "under": true
                 },
                 {
+                  "post": "Species",
+                  "across": "“Sites”",
+                  "under": true
+                },
+                {
                   "post": "Formations",
                   "across": "“Events”",
                   "under": true
@@ -5617,6 +5392,11 @@
                 {
                   "post": "Extinctions",
                   "across": "“Solnhofen”",
+                  "under": true
+                },
+                {
+                  "post": "Periods",
+                  "across": "“Timeline”",
                   "under": true
                 }
               ],
@@ -5725,7 +5505,17 @@
                 },
                 {
                   "post": "Formations",
+                  "across": "“Extinctions”",
+                  "under": true
+                },
+                {
+                  "post": "Formations",
                   "across": "“Solnhofen”",
+                  "under": true
+                },
+                {
+                  "post": "Researchers",
+                  "across": "“Eras”",
                   "under": true
                 },
                 {
@@ -5736,6 +5526,16 @@
                 {
                   "post": "Timeline",
                   "across": "“Periods”",
+                  "under": true
+                },
+                {
+                  "post": "Extinctions",
+                  "across": "“Events”",
+                  "under": true
+                },
+                {
+                  "post": "Extinctions",
+                  "across": "“Solnhofen”",
                   "under": true
                 }
               ],
@@ -5814,6 +5614,118 @@
         }
       }
     },
+    "atNearbyEveryDistrictPansWholeIntoWhatThePageLeaves": {
+      "ok": true,
+      "byPart": {
+        "rich": {
+          "held": [
+            {
+              "where": {
+                "device": "1440×900",
+                "closer": 0
+              },
+              "stranded": [],
+              "cut": [],
+              "kinds": 11,
+              "side": {
+                "x": 0,
+                "y": 48,
+                "right": 636,
+                "bottom": 852
+              },
+              "phone": false,
+              "ok": true
+            },
+            {
+              "where": {
+                "device": "1440×900",
+                "closer": 8
+              },
+              "stranded": [],
+              "cut": [],
+              "kinds": 11,
+              "side": {
+                "x": 0,
+                "y": 48,
+                "right": 636,
+                "bottom": 852
+              },
+              "phone": false,
+              "ok": true
+            },
+            {
+              "where": {
+                "device": "1100×760",
+                "closer": 0
+              },
+              "stranded": [],
+              "cut": [],
+              "kinds": 11,
+              "side": {
+                "x": 0,
+                "y": 48,
+                "right": 483,
+                "bottom": 712
+              },
+              "phone": false,
+              "ok": true
+            },
+            {
+              "where": {
+                "device": "1100×760",
+                "closer": 8
+              },
+              "stranded": [],
+              "cut": [],
+              "kinds": 11,
+              "side": {
+                "x": 0,
+                "y": 48,
+                "right": 483,
+                "bottom": 712
+              },
+              "phone": false,
+              "ok": true
+            },
+            {
+              "where": {
+                "device": "390×844",
+                "closer": 0
+              },
+              "stranded": [],
+              "cut": [],
+              "kinds": 11,
+              "side": {
+                "x": 0,
+                "y": 48,
+                "right": 390,
+                "bottom": 308
+              },
+              "phone": true,
+              "ok": true
+            },
+            {
+              "where": {
+                "device": "390×844",
+                "closer": 8
+              },
+              "stranded": [],
+              "cut": [],
+              "kinds": 11,
+              "side": {
+                "x": 0,
+                "y": 48,
+                "right": 390,
+                "bottom": 308
+              },
+              "phone": true,
+              "ok": true
+            }
+          ],
+          "ok": true
+        }
+      }
+    },
     "aRecordMadeInTheRangeRisesAsTheScrubCrossesIt": {
       "ok": true,
       "byPart": {
@@ -5824,7 +5736,7 @@
                 "engine": "chromium",
                 "device": "desk 1440×900"
               },
-              "frames": 135,
+              "frames": 126,
               "madeRises": true,
               "droppedRisesGoingBack": true,
               "madeSinksGoingBack": true,
@@ -5834,13 +5746,13 @@
               "takenBack": {
                 "from": 0.428,
                 "first": 0.428,
-                "framesToFull": 14,
+                "framesToFull": 13,
                 "ok": true
               },
               "buttonMovesInThePast": true,
               "trails": {
-                "made": "10848:1:1.00L 10857:1:1.00L 10901:1:1.00L 10921:1:1.00L 10935:1:0.99L 10952:1:0.98L 10969:1:0.94L 10986:1:0.89L 11002:1:0.81L 11019:1:0.72L 11035:1:0.61L 11052:1:0.52L 11069:1:0.43L 11085:1:0.35L 11102:1:0.29L 11118:1:0.24L 11135:1:0.19L 11152:1:0.15L 11169:1:0.12L 11184:1:0.10L 11201:1:0.07L 11217:1:0.05L 11234:1:0.04L 11254:1:0.03L 11268:1:0.02L 11284:1:0.01L 11301:1:0.00L 11317:1:0.00L 11347:1:0.00L 11356:- 11380:- 11420:- 11438:- 11451:- 11468:- 11484:- 11501:- 11517:- 11534:- 11551:- 11701:4:0.00 11706:4:0.00 11750:4:0.00 11754:4:0.00 11774:4:0.01 11787:4:0.02 11804:4:0.06 11820:4:0.11 11836:4:0.19 11853:4:0.28 11870:4:0.39 11887:4:0.49 11903:4:0.57 11920:4:0.65 11936:4:0.71 11953:4:0.76 11970:4:0.81 11986:4:0.85 12004:4:0.88 12018:4:0.91 12034:4:0.93 12051:4:0.95 12068:4:0.96 12086:4:0.97 12102:4:0.98 12119:4:0.99 12136:4:1.00 12152:4:1.00 12169:4:1.00 12188:4:1.00 12202:4:1.00 12247:4:1.00 12257:4:1.00 12268:4:1.00 12285:4:1.00 12301:4:1.00 12318:4:1.00 12335:4:1.00 12351:4:1.00 12368:4:1.00 12385:4:1.00 12401:4:1.00 12533:4:1.00L 12537:4:1.00L 12598:4:1.00L 12610:4:1.00L 12619:4:0.99L 12636:4:0.98L 12652:4:0.94L 12669:4:0.89L 12686:4:0.81L 12704:4:0.72L 12719:4:0.61L 12737:4:0.52L 12753:4:0.43L 12900:4:0.43 12905:4:0.43 12956:4:0.43 12972:4:0.43 12988:4:0.44 13002:4:0.47 13020:4:0.55 13036:4:0.65 13053:4:0.74 13070:4:0.82 13086:4:0.87 13102:4:0.91 13120:4:0.94 13135:4:0.96 13152:4:0.98 13169:4:0.99 13185:4:1.00 13204:4:1.00 13225:4:1.00 13245:4:1.00 13253:4:1.00 13268:4:1.00 13287:4:1.00 13301:4:1.00 13318:4:1.00 13334:4:1.00 13351:4:1.00 13368:4:1.00 13385:4:1.00 13408:4:1.00 13455:4:1.00 13468:4:1.00 13485:4:1.00 13501:4:1.00 13518:4:1.00 13535:4:1.00 13551:4:1.00 13568:4:1.00 13585:4:1.00 13601:4:1.00",
-                "dropped": "10848:2:0.00 10857:2:0.00 10901:2:0.00 10921:2:0.00 10935:2:0.01 10952:2:0.02 10969:2:0.06 10986:2:0.11 11002:2:0.19 11019:2:0.28 11035:2:0.39 11052:2:0.48 11069:2:0.57 11085:2:0.65 11102:2:0.71 11118:2:0.76 11135:2:0.81 11152:2:0.85 11169:2:0.88 11184:2:0.91 11201:2:0.93 11217:2:0.95 11234:2:0.96 11254:2:0.97 11268:2:0.98 11284:2:0.99 11301:2:1.00 11317:2:1.00 11347:2:1.00 11356:2:1.00 11380:2:1.00 11420:2:1.00 11438:2:1.00 11451:2:1.00 11468:2:1.00 11484:2:1.00 11501:2:1.00 11517:2:1.00 11534:2:1.00 11551:2:1.00 11701:2:1.00L 11706:2:1.00L 11750:2:1.00L 11754:2:1.00L 11774:2:0.99L 11787:2:0.98L 11804:2:0.94L 11820:2:0.89L 11836:2:0.81L 11853:2:0.72L 11870:2:0.61L 11887:2:0.51L 11903:2:0.43L 11920:2:0.35L 11936:2:0.29L 11953:2:0.24L 11970:2:0.19L 11986:2:0.15L 12004:2:0.12L 12018:2:0.10L 12034:2:0.07L 12051:2:0.05L 12068:2:0.04L 12086:2:0.03L 12102:2:0.02L 12119:2:0.01L 12136:2:0.00L 12152:2:0.00L 12169:2:0.00L 12188:- 12202:- 12247:- 12257:- 12268:- 12285:- 12301:- 12318:- 12335:- 12351:- 12368:- 12385:- 12401:- 12533:5:0.00 12537:5:0.00 12598:5:0.00 12610:5:0.00 12619:5:0.01 12636:5:0.02 12652:5:0.06 12669:5:0.11 12686:5:0.19 12704:5:0.28 12719:5:0.39 12737:5:0.48 12753:5:0.57 12900:5:0.57L 12905:5:0.57L 12956:5:0.57L 12972:5:0.57L 12988:5:0.56L 13002:5:0.53L 13020:5:0.45L 13036:5:0.35L 13053:5:0.26L 13070:5:0.18L 13086:5:0.13L 13102:5:0.09L 13120:5:0.06L 13135:5:0.04L 13152:5:0.02L 13169:5:0.01L 13185:5:0.00L 13204:5:0.00L 13225:- 13245:- 13253:- 13268:- 13287:- 13301:- 13318:- 13334:- 13351:- 13368:- 13385:- 13408:- 13455:- 13468:- 13485:- 13501:- 13518:- 13535:- 13551:- 13568:- 13585:- 13601:-"
+                "made": "8107:1:1.00L 8111:1:1.00L 8153:1:1.00L 8164:1:1.00L 8178:1:0.99L 8199:1:0.98L 8215:1:0.94L 8231:1:0.89L 8246:1:0.81L 8262:1:0.71L 8278:1:0.61L 8295:1:0.51L 8312:1:0.43L 8329:1:0.35L 8346:1:0.29L 8362:1:0.24L 8379:1:0.19L 8396:1:0.15L 8412:1:0.12L 8428:1:0.10L 8444:1:0.07L 8461:1:0.05L 8481:1:0.04L 8494:1:0.03L 8513:1:0.02L 8527:1:0.01L 8544:1:0.00L 8561:1:0.00L 8588:1:0.00L 8599:- 8624:- 8674:- 8695:- 8711:- 8727:- 8744:- 8761:- 8777:- 8794:- 8811:- 8963:4:0.00 8968:4:0.00 9005:4:0.00 9052:4:0.00 9094:4:0.02 9144:4:0.06 9196:4:0.11 9230:4:0.19 9273:4:0.28 9308:4:0.48 9351:4:0.65 9386:4:0.76 9423:4:0.81 9464:4:0.85 9506:4:0.88 9545:4:0.91 9583:4:0.95 9621:4:0.96 9661:4:0.98 9697:4:1.00 9739:4:1.00 9781:4:1.00 9818:4:1.00 9864:4:1.00 9908:4:1.00 10003:4:1.00 10026:4:1.00 10056:4:1.00 10103:4:1.00 10111:4:1.00 10128:4:1.00 10244:4:1.00L 10251:4:1.00L 10288:4:1.00L 10298:4:1.00L 10313:4:0.99L 10329:4:0.98L 10346:4:0.94L 10362:4:0.89L 10379:4:0.81L 10396:4:0.72L 10412:4:0.61L 10429:4:0.51L 10446:4:0.43L 10614:4:0.43 10617:4:0.43 10665:4:0.43 10694:4:0.43 10715:4:0.47 10731:4:0.55 10745:4:0.65 10762:4:0.74 10779:4:0.82 10796:4:0.87 10819:4:0.91 10829:4:0.94 10846:4:0.96 10862:4:0.98 10879:4:0.99 10896:4:1.00 10912:4:1.00 10931:4:1.00 10945:4:1.00 10963:4:1.00 10978:4:1.00 10995:4:1.00 11011:4:1.00 11028:4:1.00 11045:4:1.00 11062:4:1.00 11078:4:1.00 11100:4:1.00 11111:4:1.00 11139:4:1.00 11145:4:1.00 11161:4:1.00 11178:4:1.00 11194:4:1.00 11211:4:1.00 11227:4:1.00 11244:4:1.00 11261:4:1.00 11277:4:1.00 11294:4:1.00 11310:4:1.00 11327:4:1.00",
+                "dropped": "8107:2:0.00 8111:2:0.00 8153:2:0.00 8164:2:0.00 8178:2:0.01 8199:2:0.02 8215:2:0.06 8231:2:0.11 8246:2:0.19 8262:2:0.28 8278:2:0.39 8295:2:0.49 8312:2:0.57 8329:2:0.65 8346:2:0.71 8362:2:0.76 8379:2:0.81 8396:2:0.85 8412:2:0.88 8428:2:0.91 8444:2:0.93 8461:2:0.95 8481:2:0.96 8494:2:0.97 8513:2:0.98 8527:2:0.99 8544:2:1.00 8561:2:1.00 8588:2:1.00 8599:2:1.00 8624:2:1.00 8674:2:1.00 8695:2:1.00 8711:2:1.00 8727:2:1.00 8744:2:1.00 8761:2:1.00 8777:2:1.00 8794:2:1.00 8811:2:1.00 8963:2:1.00L 8968:2:1.00L 9005:2:1.00L 9052:2:1.00L 9094:2:0.98L 9144:2:0.94L 9196:2:0.89L 9230:2:0.81L 9273:2:0.72L 9308:2:0.52L 9351:2:0.35L 9386:2:0.24L 9423:2:0.19L 9464:2:0.15L 9506:2:0.12L 9545:2:0.10L 9583:2:0.05L 9621:2:0.04L 9661:2:0.02L 9697:2:0.00L 9739:- 9781:- 9818:- 9864:- 9908:- 10003:- 10026:- 10056:- 10103:- 10111:- 10128:- 10244:5:0.00 10251:5:0.00 10288:5:0.00 10298:5:0.00 10313:5:0.01 10329:5:0.02 10346:5:0.06 10362:5:0.11 10379:5:0.19 10396:5:0.28 10412:5:0.39 10429:5:0.49 10446:5:0.57 10614:5:0.57L 10617:5:0.57L 10665:5:0.57L 10694:5:0.57L 10715:5:0.53L 10731:5:0.45L 10745:5:0.35L 10762:5:0.26L 10779:5:0.18L 10796:5:0.13L 10819:5:0.09L 10829:5:0.06L 10846:5:0.04L 10862:5:0.02L 10879:5:0.01L 10896:5:0.00L 10912:5:0.00L 10931:- 10945:- 10963:- 10978:- 10995:- 11011:- 11028:- 11045:- 11062:- 11078:- 11100:- 11111:- 11139:- 11145:- 11161:- 11178:- 11194:- 11211:- 11227:- 11244:- 11261:- 11277:- 11294:- 11310:- 11327:-"
               },
               "ok": true
             }
@@ -5901,7 +5813,7 @@
               "ok": true,
               "from": 0.428,
               "first": 0.428,
-              "framesToFull": 14
+              "framesToFull": 13
             }
           ],
           "ok": true
@@ -6162,25 +6074,10 @@
               "found": [
                 {
                   "severity": "warning",
-                  "message": "The view \"Root causes\" shows every root cause as a list and nothing else, which is what the Root causes page (/root-causes) already shows — two boards and two places for one view. Keep the Root causes page.",
-                  "edits": [
-                    {
-                      "op": "remove-lens",
-                      "title": "Root causes"
-                    }
-                  ]
-                },
-                {
-                  "severity": "note",
-                  "message": "The view \"This week\" shows every week as a list and nothing else, which is what the Weeks page (/weeks) already shows. The arrangement names \"This week\", so it stays until the arrangement names the list instead.",
-                  "edits": null
-                },
-                {
-                  "severity": "warning",
                   "message": "The views \"Where they stand\" and \"Standing\" draw the same blocks of the same root causes, with the same options — two boards and two places for one view. Keep \"Where they stand\", said first.",
                   "edits": [
                     {
-                      "op": "remove-lens",
+                      "op": "remove-view",
                       "title": "Standing"
                     }
                   ]
@@ -6363,12 +6260,12 @@
               "levels": [
                 1
               ],
-              "frames": 183,
+              "frames": 190,
               "boxMoved": 0,
               "offLevel": 0,
               "lines": {
                 "worst": 0.58,
-                "counted": 700,
+                "counted": 728,
                 "examples": []
               },
               "altitude": 1,
@@ -6479,7 +6376,7 @@
               "down": true,
               "scroll": {
                 "from": 0,
-                "to": 241,
+                "to": 231,
                 "level": 1,
                 "altitude": 1
               },
@@ -6601,56 +6498,56 @@
       "app": "apps/todo",
       "stepSeconds": {
         "desk/switch": 3.7,
-        "desk/button": 8.9,
-        "desk/node": 9.9,
+        "desk/button": 10,
+        "desk/node": 9.2,
         "desk/views": 3.5,
-        "desk/chosen": 57.1,
-        "desk/free": 8.4,
-        "desk/overshoot": 13.7,
-        "desk/bar": 6,
-        "desk/viewLines": 20.6
+        "desk/chosen": 59.8,
+        "desk/free": 8.6,
+        "desk/overshoot": 14.4,
+        "desk/bar": 5.9,
+        "desk/viewLines": 21.5
       },
       "pace": {
         "arrivals": 33,
         "missed": [],
         "slowest": [
           {
-            "at": "/tasks/t-deposit",
+            "at": "/places/the-week",
             "level": 1,
             "ok": true,
-            "ms": 1589,
+            "ms": 1510,
             "drawn": 46
           },
           {
             "at": "/places/the-month",
             "level": 1,
             "ok": true,
-            "ms": 1399,
-            "drawn": 44
+            "ms": 1393,
+            "drawn": 45
           },
           {
             "at": "/tasks/t-deposit",
             "level": 1,
             "ok": true,
-            "ms": 1332,
+            "ms": 1372,
             "drawn": 45
+          },
+          {
+            "at": "/tasks",
+            "level": 1,
+            "ok": true,
+            "ms": 1345,
+            "drawn": 44
           },
           {
             "at": "/tasks/t-deposit",
             "level": 2,
             "ok": true,
-            "ms": 1326,
-            "drawn": 44
-          },
-          {
-            "at": "/places/what-is-left",
-            "level": 1,
-            "ok": true,
-            "ms": 1325,
-            "drawn": 45
+            "ms": 1299,
+            "drawn": 43
           }
         ],
-        "msPerFrame": 31.5
+        "msPerFrame": 32.2
       }
     },
     "phone": {
@@ -6659,29 +6556,29 @@
       ],
       "app": "apps/todo",
       "stepSeconds": {
-        "phone/button": 8.1,
-        "phone/node": 7.5,
-        "phone/views": 3,
-        "phone/overshoot": 11.6,
-        "phone/bar": 4.8,
-        "phone/resize": 8.6,
-        "phone/pinch": 6,
-        "phone/sliderRun": 5.3,
-        "phone/phoneCity": 6.2,
-        "phone/panStill/nearby": 8.2,
-        "phone/panStill/city": 8.2,
-        "phone/pinchPan/nearby": 17.7,
-        "phone/pinchPan/city": 14.9,
-        "homeReads/deep-time/1520x900": 6.4,
-        "homeReads/deep-time/1280x800": 5.7,
-        "homeReads/deep-time/390x844": 5.6,
-        "homeReads/deep-time/768x1024": 5.5,
-        "homeReads/deep-time/844x390": 5.4,
-        "homeReads/harbor/1520x900": 6.3,
-        "homeReads/harbor/1280x800": 5.9,
-        "homeReads/harbor/390x844": 5.6,
-        "homeReads/harbor/768x1024": 5.8,
-        "homeReads/harbor/844x390": 5.1
+        "phone/button": 8.4,
+        "phone/node": 7.9,
+        "phone/views": 3.5,
+        "phone/overshoot": 11.7,
+        "phone/bar": 5,
+        "phone/resize": 9,
+        "phone/pinch": 6.3,
+        "phone/sliderRun": 5.7,
+        "phone/phoneCity": 6.5,
+        "phone/panStill/nearby": 8.4,
+        "phone/panStill/city": 8.5,
+        "phone/pinchPan/nearby": 18,
+        "phone/pinchPan/city": 15.5,
+        "homeReads/deep-time/1520x900": 7.8,
+        "homeReads/deep-time/1280x800": 6.6,
+        "homeReads/deep-time/390x844": 6,
+        "homeReads/deep-time/768x1024": 6,
+        "homeReads/deep-time/844x390": 5.8,
+        "homeReads/harbor/1520x900": 8,
+        "homeReads/harbor/1280x800": 7,
+        "homeReads/harbor/390x844": 5.9,
+        "homeReads/harbor/768x1024": 6.2,
+        "homeReads/harbor/844x390": 5.4
       },
       "pace": {
         "arrivals": 54,
@@ -6691,39 +6588,39 @@
             "at": "/pages/",
             "level": 1,
             "ok": true,
-            "ms": 1412,
-            "drawn": 45
+            "ms": 2151,
+            "drawn": 67
           },
           {
             "at": "/pages/",
             "level": 1,
             "ok": true,
-            "ms": 1395,
-            "drawn": 44
+            "ms": 1908,
+            "drawn": 49
           },
           {
             "at": "/pages/",
             "level": 1,
             "ok": true,
-            "ms": 1115,
-            "drawn": 42
+            "ms": 1633,
+            "drawn": 62
           },
           {
             "at": "/pages/",
             "level": 1,
             "ok": true,
-            "ms": 1061,
-            "drawn": 40
+            "ms": 1430,
+            "drawn": 46
           },
           {
             "at": "/pages/",
-            "level": 1,
+            "level": 2,
             "ok": true,
-            "ms": 972,
-            "drawn": 40
+            "ms": 1325,
+            "drawn": 30
           }
         ],
-        "msPerFrame": 19.5
+        "msPerFrame": 22.1
       }
     },
     "rich": {
@@ -6732,56 +6629,62 @@
       ],
       "app": "apps/todo",
       "stepSeconds": {
-        "rich/1520x900": 19.3,
-        "rich/1280x800": 55.4,
-        "rich/390x844": 26.5,
-        "rich/844x390": 15.5,
+        "rich/1520x900": 19.9,
+        "rich/1280x800": 55.9,
+        "rich/390x844": 26.7,
+        "rich/844x390": 15.6,
         "rich/768x1024": 15.8,
-        "rich/360x640": 16.1,
+        "rich/360x640": 15.8,
         "richPhoneLines/390x844": 4,
-        "richPhoneLines/412x915": 4
+        "richPhoneLines/412x915": 4.1,
+        "rich/reach/1440x900/framed": 47.7,
+        "rich/reach/1440x900/closer": 63.4,
+        "rich/reach/1100x760/framed": 46.9,
+        "rich/reach/1100x760/closer": 59.9,
+        "rich/reach/390x844/framed": 49.6,
+        "rich/reach/390x844/closer": 52.9
       },
       "pace": {
-        "arrivals": 51,
+        "arrivals": 123,
         "missed": [],
         "slowest": [
           {
             "at": "/pages/",
             "level": 1,
             "ok": true,
-            "ms": 1821,
+            "ms": 1929,
             "drawn": 49
           },
           {
             "at": "/pages/formations/formation-3",
-            "level": 2,
+            "level": 1,
             "ok": true,
-            "ms": 1648,
+            "ms": 1586,
+            "drawn": 49
+          },
+          {
+            "at": "/pages/formations/formation-3",
+            "level": 1,
+            "ok": true,
+            "ms": 1396,
             "drawn": 47
           },
           {
             "at": "/pages/formations/formation-3",
             "level": 1,
             "ok": true,
-            "ms": 1342,
-            "drawn": 45
-          },
-          {
-            "at": "/pages/",
-            "level": 1,
-            "ok": true,
-            "ms": 1232,
-            "drawn": 43
+            "ms": 1390,
+            "drawn": 46
           },
           {
             "at": "/pages/formations/formation-3",
             "level": 2,
             "ok": true,
-            "ms": 1162,
-            "drawn": 41
+            "ms": 1242,
+            "drawn": 28
           }
         ],
-        "msPerFrame": 22
+        "msPerFrame": 22.3
       }
     },
     "rest": {
@@ -6790,25 +6693,25 @@
       ],
       "app": "apps/todo",
       "stepSeconds": {
-        "desk/risen": 16.7,
-        "desk/resize": 14.1,
-        "desk/chosenRecord": 5.8,
-        "desk/offSight": 9.9,
-        "desk/shortcutsRun": 17.8,
-        "desk/sliderRun": 7.7,
-        "desk/legend": 6.3,
-        "desk/nearbyZoom": 18,
-        "desk/panelPinch": 16.4,
-        "desk/panelWidth": 19.2,
-        "desk/panelSpacing": 7.5,
-        "desk/panStill/nearby": 21.7,
-        "desk/panStill/city": 20.3,
-        "viewInPanel": 6.3,
-        "root": 2.6,
-        "recordInPlace": 22.3,
-        "drawnOnce": 3.7,
-        "strips/light": 20.6,
-        "strips/dark": 20.9,
+        "desk/risen": 13.6,
+        "desk/resize": 11.3,
+        "desk/chosenRecord": 5.1,
+        "desk/offSight": 8.6,
+        "desk/shortcutsRun": 14.4,
+        "desk/sliderRun": 7.1,
+        "desk/legend": 6.2,
+        "desk/nearbyZoom": 16.2,
+        "desk/panelPinch": 12.8,
+        "desk/panelWidth": 16.9,
+        "desk/panelSpacing": 5.4,
+        "desk/panStill/nearby": 20,
+        "desk/panStill/city": 19,
+        "viewInPanel": 5,
+        "root": 2.4,
+        "recordInPlace": 19.3,
+        "drawnOnce": 3.5,
+        "strips/light": 17.5,
+        "strips/dark": 17.6,
         "duplicate": 0.3
       },
       "strips": [
@@ -6825,39 +6728,39 @@
             "at": "/tasks/t-deposit",
             "level": 1,
             "ok": true,
-            "ms": 4447,
-            "drawn": 47
+            "ms": 3667,
+            "drawn": 49
           },
           {
             "at": "/tasks/t-deposit",
             "level": 1,
             "ok": true,
-            "ms": 2453,
-            "drawn": 50
+            "ms": 1519,
+            "drawn": 44
+          },
+          {
+            "at": "/tasks/t-deposit",
+            "level": 1,
+            "ok": true,
+            "ms": 1506,
+            "drawn": 48
+          },
+          {
+            "at": "/tasks/t-deposit",
+            "level": 1,
+            "ok": true,
+            "ms": 1497,
+            "drawn": 45
           },
           {
             "at": "/tasks",
             "level": 1,
             "ok": true,
-            "ms": 2139,
-            "drawn": 47
-          },
-          {
-            "at": "/pages/specimens",
-            "level": 1,
-            "ok": true,
-            "ms": 2091,
-            "drawn": 51
-          },
-          {
-            "at": "/tasks/t-deposit",
-            "level": 1,
-            "ok": true,
-            "ms": 2034,
-            "drawn": 50
+            "ms": 1438,
+            "drawn": 42
           }
         ],
-        "msPerFrame": 42.5
+        "msPerFrame": 32.6
       }
     }
   }

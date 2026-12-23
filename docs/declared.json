@@ -1,5 +1,5 @@
 {
-  "at": "2026-10-24T02:40:51.833Z",
+  "at": "2026-12-23T02:13:37.603Z",
   "engine": "chromium",
   "document": "packages/core/tests/document/fixtures/every-lens.gdd.json",
   "checks": {
@@ -12,7 +12,8 @@
         "The building",
         "Who may do what",
         "Who keeps the hall",
-        "By day"
+        "By day",
+        "Where they are"
       ],
       "pictures": [
         "The floor",
@@ -22,7 +23,8 @@
         "The building",
         "Who may do what",
         "Who keeps the hall",
-        "By day"
+        "By day",
+        "Where they are"
       ],
       "ok": true
     },
@@ -35,7 +37,8 @@
         "shifts: The week",
         "shifts: The month",
         "shifts: Who covers what",
-        "shifts: By day"
+        "shifts: By day",
+        "shifts: Where they are"
       ],
       "ok": true
     },
@@ -76,6 +79,10 @@
         },
         "By day": {
           "stop": "#focus=aggregate%3Ashift&in.view=by-day",
+          "titled": true
+        },
+        "Where they are": {
+          "stop": "#focus=aggregate%3Ashift&in.view=where-they-are",
           "titled": true
         }
       },
@@ -122,7 +129,19 @@
           "heading": "By day",
           "lens": true,
           "drawn": true
+        },
+        "Where they are": {
+          "heading": "Where they are",
+          "lens": true,
+          "drawn": true
         }
+      },
+      "ok": true
+    },
+    "aTimelineBoundToMinutesAndDaysDrawsEachSpanOnItsPage": {
+      "spans": {
+        "monday": true,
+        "friday": true
       },
       "ok": true
     },
@@ -151,6 +170,7 @@
         "/places/who-may-do-what",
         "/places/who-keeps-the-hall",
         "/places/by-day",
+        "/places/where-they-are",
         "/map"
       ],
       "gallery": [
@@ -159,6 +179,7 @@
         "/places/the-month",
         "/places/who-covers-what",
         "/places/by-day",
+        "/places/where-they-are",
         "/places/the-building",
         "/places/who-may-do-what",
         "/places/who-keeps-the-hall",
@@ -169,7 +190,8 @@
     "theHiddenKindLeavesTheNavAndIsReachedByLinkAndSearch": {
       "byLink": true,
       "inNav": false,
-      "listedWhileOn": true,
+      "offStillWhileOn": true,
+      "titledWhileOn": "Rooms",
       "bySearch": true,
       "ok": true
     },
@@ -2331,6 +2353,11 @@
       "bare": false,
       "ok": true
     },
+    "aSumWholeToTheCentReadsWithoutCentsAndNeverPointOhOh": {
+      "whole": true,
+      "pointOhOh": false,
+      "ok": true
+    },
     "aMoneyFieldIsSaidAsMoneyInItsListsRows": {
       "dollars": true,
       "cents": true,
@@ -2373,13 +2400,13 @@
       "landed": {
         "face": "scene",
         "path": "/places/overview",
-        "stop": "#focus=aggregate%3Aweek&in.view=this-week"
+        "stop": "#focus=aggregate%3Aweek"
       },
       "home": {
         "where": {
           "face": "pages",
           "path": "/",
-          "stop": "#focus=aggregate%3Aweek&in.view=this-week"
+          "stop": "#focus=aggregate%3Aweek"
         },
         "headline": "Two findings, worst first"
       },
@@ -2421,18 +2448,10 @@
         },
         {
           "path": "/root-causes",
-          "text": "All root causes"
-        },
-        {
-          "path": "/weeks",
-          "text": "Weeks"
-        },
-        {
-          "path": "/places/root-causes",
           "text": "Root causes"
         },
         {
-          "path": "/places/this-week",
+          "path": "/weeks",
           "text": "This week"
         },
         {
@@ -2469,10 +2488,10 @@
         "1440×900": {
           "texts": {
             "tops": [
-              338,
-              338,
-              338,
-              338
+              314,
+              314,
+              314,
+              314
             ],
             "lefts": [
               140,
@@ -2490,8 +2509,8 @@
           },
           "columns": {
             "tops": [
-              395,
-              395
+              391,
+              391
             ],
             "lefts": [
               140,
@@ -2508,10 +2527,10 @@
         "390×844": {
           "texts": {
             "tops": [
-              636,
-              686,
-              737,
-              788
+              572,
+              623,
+              673,
+              724
             ],
             "lefts": [
               20,
@@ -2529,8 +2548,8 @@
           },
           "columns": {
             "tops": [
-              844,
-              1026
+              781,
+              963
             ],
             "lefts": [
               20,
@@ -2611,21 +2630,21 @@
             296
           ],
           "page": [
-            354,
-            354,
-            354
+            304,
+            304,
+            304
           ]
         },
         "390×844": {
           "card": [
-            317,
-            317,
-            317
+            272,
+            272,
+            272
           ],
           "page": [
-            416,
-            416,
-            416
+            321,
+            321,
+            321
           ]
         }
       },
@@ -2668,10 +2687,435 @@
       },
       "ok": true
     },
+    "aMapPinsEachTripTheHostFoundAPointForAsANamedLink": {
+      "seen": {
+        "1440x900": {
+          "pins": [
+            {
+              "id": "trip-museum",
+              "name": "Natural History Museum",
+              "link": true,
+              "box": [
+                624.671875,
+                637.84375,
+                648.671875,
+                661.84375
+              ],
+              "inside": true
+            },
+            {
+              "id": "trip-science",
+              "name": "Science Museum",
+              "link": true,
+              "box": [
+                624.671875,
+                663.796875,
+                648.671875,
+                687.796875
+              ],
+              "inside": true
+            },
+            {
+              "id": "trip-kew",
+              "name": "Kew Gardens",
+              "link": true,
+              "box": [
+                254.953125,
+                742.484375,
+                278.953125,
+                766.484375
+              ],
+              "inside": true
+            },
+            {
+              "id": "trip-greenwich",
+              "name": "Royal Observatory",
+              "link": true,
+              "box": [
+                1163.03125,
+                751.375,
+                1187.03125,
+                775.375
+              ],
+              "inside": true
+            },
+            {
+              "id": "trip-zoo",
+              "name": "London Zoo",
+              "link": true,
+              "box": [
+                692.53125,
+                462.671875,
+                716.53125,
+                486.671875
+              ],
+              "inside": true
+            }
+          ],
+          "apart": true,
+          "said": "2 trips have no place yet.",
+          "images": 0,
+          "width": 1128,
+          "page": true
+        },
+        "390x844": {
+          "pins": [
+            {
+              "id": "trip-museum",
+              "name": "Natural History Museum",
+              "link": true,
+              "box": [
+                160.328125,
+                437.015625,
+                184.328125,
+                461.015625
+              ],
+              "inside": true
+            },
+            {
+              "id": "trip-science",
+              "name": "Science Museum",
+              "link": true,
+              "box": [
+                160.328125,
+                462.859375,
+                184.328125,
+                486.859375
+              ],
+              "inside": true
+            },
+            {
+              "id": "trip-kew",
+              "name": "Kew Gardens",
+              "link": true,
+              "box": [
+                56.578125,
+                475.671875,
+                80.578125,
+                499.671875
+              ],
+              "inside": true
+            },
+            {
+              "id": "trip-greenwich",
+              "name": "Royal Observatory",
+              "link": true,
+              "box": [
+                311.40625,
+                478.15625,
+                335.40625,
+                502.15625
+              ],
+              "inside": true
+            },
+            {
+              "id": "trip-zoo",
+              "name": "London Zoo",
+              "link": true,
+              "box": [
+                179.375,
+                397.140625,
+                203.375,
+                421.140625
+              ],
+              "inside": true
+            }
+          ],
+          "apart": true,
+          "said": "2 trips have no place yet.",
+          "images": 0,
+          "width": 318,
+          "page": true
+        }
+      },
+      "ok": true
+    },
+    "noPinCoversAnotherEvenAtOneDoor": {
+      "apart": {
+        "1440x900": true,
+        "390x844": true
+      },
+      "ok": true
+    },
+    "aMapSaysTheTripsItHasNoPlaceFor": {
+      "said": {
+        "1440x900": "2 trips have no place yet.",
+        "390x844": "2 trips have no place yet."
+      },
+      "ok": true
+    },
+    "aMapLoadsNoTilesItWasNotHanded": {
+      "images": {
+        "1440x900": 0,
+        "390x844": 0
+      },
+      "ok": true
+    },
+    "aPinOpensItsTripOnAPressAndOnEnter": {
+      "opened": {
+        "1440x900": {
+          "pressed": {
+            "path": "/trips/trip-kew",
+            "heading": null
+          },
+          "focused": "trip-zoo",
+          "entered": {
+            "path": "/trips/trip-zoo",
+            "heading": null
+          }
+        },
+        "390x844": {
+          "pressed": {
+            "path": "/trips/trip-kew",
+            "heading": null
+          },
+          "focused": "trip-zoo",
+          "entered": {
+            "path": "/trips/trip-zoo",
+            "heading": null
+          }
+        }
+      },
+      "ok": true
+    },
+    "theHomeOpensOnTheJobsAtADeskAndAPhoneInBothSchemes": {
+      "seen": {
+        "1440-light": {
+          "title": "What's late?",
+          "leads": "late",
+          "count": "7 tasks",
+          "rows": 5,
+          "acts": 5,
+          "more": "2 more",
+          "others": [
+            "unassigned"
+          ],
+          "quiet": [
+            "What's due today? No tasks right now."
+          ],
+          "galleryAfter": true,
+          "gallerySmall": true,
+          "firstRowInView": true,
+          "filled": 0,
+          "spills": false
+        },
+        "1440-dark": {
+          "title": "What's late?",
+          "leads": "late",
+          "count": "7 tasks",
+          "rows": 5,
+          "acts": 5,
+          "more": "2 more",
+          "others": [
+            "unassigned"
+          ],
+          "quiet": [
+            "What's due today? No tasks right now."
+          ],
+          "galleryAfter": true,
+          "gallerySmall": true,
+          "firstRowInView": true,
+          "filled": 0,
+          "spills": false
+        },
+        "390-light": {
+          "title": "What's late?",
+          "leads": "late",
+          "count": "7 tasks",
+          "rows": 5,
+          "acts": 5,
+          "more": "2 more",
+          "others": [
+            "unassigned"
+          ],
+          "quiet": [
+            "What's due today? No tasks right now."
+          ],
+          "galleryAfter": true,
+          "gallerySmall": true,
+          "firstRowInView": true,
+          "filled": 0,
+          "spills": false
+        },
+        "390-dark": {
+          "title": "What's late?",
+          "leads": "late",
+          "count": "7 tasks",
+          "rows": 5,
+          "acts": 5,
+          "more": "2 more",
+          "others": [
+            "unassigned"
+          ],
+          "quiet": [
+            "What's due today? No tasks right now."
+          ],
+          "galleryAfter": true,
+          "gallerySmall": true,
+          "firstRowInView": true,
+          "filled": 0,
+          "spills": false
+        }
+      },
+      "ok": true
+    },
+    "theJobsActIsTakenFromTheHomeAndItsRecordLeavesTheJob": {
+      "acted": {
+        "count": "6 tasks",
+        "first": "j2",
+        "focus": true
+      },
+      "ok": true
+    },
+    "aDeclaredJobIsOfferedFromTheBarUnderAHomeOfTheAppsOwnAndOpensItsRecords": {
+      "offered": [
+        {
+          "key": "home",
+          "label": "Home",
+          "path": "/"
+        },
+        {
+          "key": "job:unassigned",
+          "label": "What has nobody on it?",
+          "path": "/~jobs/unassigned"
+        },
+        {
+          "key": "job:due-today",
+          "label": "What's due today?",
+          "path": "/~jobs/due-today"
+        },
+        {
+          "key": "kind:task",
+          "label": "Tasks",
+          "path": "/tasks"
+        },
+        {
+          "key": "kind:person",
+          "label": "People",
+          "path": "/people"
+        },
+        {
+          "key": "place:task:the-board",
+          "label": "The board",
+          "path": "/places/the-board"
+        },
+        {
+          "key": "place:task:late-tasks",
+          "label": "Late tasks",
+          "path": "/places/late-tasks"
+        },
+        {
+          "key": "connections",
+          "label": "Connections",
+          "path": "/map"
+        }
+      ],
+      "opened": {
+        "title": "What has nobody on it?",
+        "rows": 6,
+        "acts": [
+          "assign",
+          "assign",
+          "assign",
+          "assign",
+          "assign",
+          "assign"
+        ]
+      },
+      "ok": true
+    },
     "noPageThrew": {
       "errors": [],
       "ok": true
     }
   },
-  "passed": true
+  "passed": true,
+  "timing": {
+    "wall": 174,
+    "cpu": 28.1,
+    "serverStartup": 0,
+    "servers": [],
+    "beforeFirstBrowser": 776,
+    "browsers": 1,
+    "browserLaunch": 120,
+    "fixedWaits": 2400,
+    "fixedWaitCount": 16,
+    "fixedWaitSites": [
+      {
+        "at": "verify-declared.mjs:620",
+        "ms": 1200,
+        "count": 8
+      },
+      {
+        "at": "verify-declared.mjs:623",
+        "ms": 1200,
+        "count": 8
+      }
+    ],
+    "settledWaits": 82508,
+    "settledWaitCount": 176,
+    "settledWaitSites": [
+      {
+        "at": "verify-declared.mjs:324",
+        "ms": 39031,
+        "count": 119
+      },
+      {
+        "at": "verify-declared.mjs:333",
+        "ms": 27107,
+        "count": 25
+      },
+      {
+        "at": "verify-declared.mjs:626",
+        "ms": 3210,
+        "count": 8
+      },
+      {
+        "at": "verify-declared.mjs:633",
+        "ms": 3209,
+        "count": 8
+      },
+      {
+        "at": "verify-declared.mjs:724",
+        "ms": 2622,
+        "count": 4
+      },
+      {
+        "at": "verify-declared.mjs:1158",
+        "ms": 2150,
+        "count": 4
+      },
+      {
+        "at": "verify-declared.mjs:828",
+        "ms": 985,
+        "count": 1
+      },
+      {
+        "at": "verify-declared.mjs:880",
+        "ms": 772,
+        "count": 1
+      },
+      {
+        "at": "verify-declared.mjs:1217",
+        "ms": 719,
+        "count": 1
+      },
+      {
+        "at": "verify-declared.mjs:410",
+        "ms": 602,
+        "count": 1
+      },
+      {
+        "at": "verify-declared.mjs:1189",
+        "ms": 601,
+        "count": 1
+      },
+      {
+        "at": "verify-declared.mjs:1045",
+        "ms": 600,
+        "count": 1
+      }
+    ],
+    "worker": 0
+  }
 }
