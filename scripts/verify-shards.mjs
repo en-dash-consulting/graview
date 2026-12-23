@@ -33,7 +33,7 @@ try {
 const shards = Number.parseInt(process.env.VERIFY_SHARDS ?? "8", 10);
 const plan = planShards(names, { shards: Number.isFinite(shards) && shards > 0 ? Math.min(shards, 32) : 8, order: chain.flatMap((name) => [name, ...shardUnits([name])]) });
 const matrix = JSON.stringify({ include: plan.map(({ names, label }) => ({ names, label })) });
-// A byte ceiling over, taken as CI takes it on this branch: a warning on a build's, a failure on main and a batch (lib/budget-mode.mjs).
+// A byte ceiling over, taken as CI takes it on this branch: a warning on a build's and on main, a failure on a batch and the Version packages branch (lib/budget-mode.mjs).
 const budget = budgetModeOnBranch(process.env.GITHUB_REF_NAME);
 process.stdout.write(`byte budgets: ${budget} on ${process.env.GITHUB_REF_NAME || "no branch named"}\n`);
 for (const shard of plan) process.stdout.write(`${shard.label}  (~${Math.round(shard.seconds / 60)} min)\n`);

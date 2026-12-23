@@ -9,16 +9,38 @@ import { annotation, budgetMode, budgetModeOnBranch, byteClaim, bytesOver, holdB
 import { budgetFailures } from "../scripts/lib/bundle-budget.mjs";
 
 /**
- * A BYTE BUDGET OVER WARNS ON A PULL REQUEST AND FAILS ON THE BATCH (HQ
- * feature f-budgets-raised-on-the-batch). Each pull request's raise was
- * measured against main alone, and batched they did not sum: the 0.2.4
- * batch needed five raises more, and #608, #612 and #614 each went red on a
- * budget first. A pull request that is not a batch runs with
- * GRAVIEW_BUDGET=warn; what guards a mistake fails everywhere.
+ * A BYTE BUDGET OVER WARNS ON MAIN AND ITS PULL REQUESTS, AND FAILS ON THE
+ * BATCH, IN NIGHTLY AND AT THE RELEASE (HQ features
+ * f-budgets-raised-on-the-batch and f-factory-red-on-main-goes-first). Each
+ * pull request's raise was measured against main alone, and batched they did
+ * not sum: the 0.2.4 batch needed five raises more, and #608, #612 and #614
+ * each went red on a budget first. A pull request that is not a batch runs
+ * with GRAVIEW_BUDGET=warn, and since 2026-12-23 (Nick) a push to main does
+ * too, so main is not red on bytes between a build's merge and the batch's
+ * raise; Nightly, the release, a batch and the Version packages branch fail.
+ * What guards a mistake fails everywhere.
  */
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const within = { name: "every face", minified: 900, gzipped: 300, budget: { minified: 1000, gzipped: 400 } };
 const over = { name: "every face", minified: 1_234, gzipped: 456, budget: { minified: 1000, gzipped: 400 } };
+/**
+ * A workflow's `${{ … }}` expression evaluated against a run's `github`
+ * context, so a case is pinned by what the workflow decides rather than by
+ * the words it is written in. Only what these expressions use: `==`, `!`,
+ * `&&`, `||`, `startsWith` and string literals.
+ */
+function evaluate(expression: string, github: Record<string, string>): unknown {
+  const body = expression.replace(/^\$\{\{\s*/, "").replace(/\s*\}\}\s*$/, "");
+  expect(body, "an expression this reads").toMatch(/^[\w\s.'"/!=&|(),*-]+$/);
+  const js = body.replace(/github\.(\w+)/g, (_, key: string) => JSON.stringify(github[key] ?? "")).replace(/==/g, "===");
+  return new Function("startsWith", `return (${js});`)((text: string, prefix: string) => String(text).startsWith(prefix));
+}
+const setIn = (workflow: string) => [...readFileSync(resolve(repo, ".github/workflows", workflow), "utf8").matchAll(/^\s+GRAVIEW_BUDGET: (.+)$/gm)].map((match) => match[1] ?? "");
+const pullRequest = (head: string) => ({ event_name: "pull_request", base_ref: "main", head_ref: head, ref: "refs/pull/1/merge", ref_name: "1/merge" });
+const push = (branch: string) => ({ event_name: "push", base_ref: "", head_ref: "", ref: `refs/heads/${branch}`, ref_name: branch });
+const dispatched = (branch: string) => ({ event_name: "workflow_dispatch", base_ref: "", head_ref: "", ref: `refs/heads/${branch}`, ref_name: branch });
+const scheduled = (branch: string) => ({ event_name: "schedule", base_ref: "", head_ref: "", ref: `refs/heads/${branch}`, ref_name: branch });
+
 const measured = (more: Record<string, unknown> = {}) => ({ ...over, carries: [], defers: [], lazy: [], over: true, ...more });
 
 describe("the switch", () => {
@@ -41,7 +63,7 @@ describe("the switch", () => {
     expect(() => holdBytes({ ...over, gzipped: Number.NaN }, { env: {} })).toThrow(/NaN B gzipped/);
   });
 
-  it("fails a byte ceiling over on the batch, on main, in Nightly and in the release, saying the entry and the bytes", () => {
+  it("fails a byte ceiling over on the batch, in Nightly and in the release, saying the entry and the bytes", () => {
     const warned: unknown[] = [];
     const failures = holdBytes(over, { env: {}, warn: (one: unknown) => warned.push(one) }) as string[];
     expect(failures).toEqual(["every face is 234 B minified and 56 B gzipped over its budget: 1,234 / 456 B against 1,000 / 400 B"]);
@@ -49,7 +71,7 @@ describe("the switch", () => {
     expect(holdBytes(within, { env: {} })).toEqual([]);
   });
 
-  it("warns of a byte ceiling over on a pull request that is not a batch, and passes", () => {
+  it("warns of a byte ceiling over on a pull request that is not a batch, and on main, and passes", () => {
     const warned: { name: string; over: unknown }[] = [];
     expect(holdBytes(over, { env: { GRAVIEW_BUDGET: "warn" }, warn: (one: { name: string; over: unknown }) => warned.push(one) })).toEqual([]);
     expect(warned).toMatchObject([{ name: "every face", over: { minified: 234, gzipped: 56 } }]);
@@ -65,10 +87,10 @@ describe("the switch", () => {
 });
 
 describe("a run dispatched on a branch (verify.yml)", () => {
-  it("takes a byte ceiling as CI takes it on that branch: warns on a build's branch, fails on main, a batch and the Version packages branch", () => {
+  it("takes a byte ceiling as CI takes it on that branch: warns on a build's branch and on main, fails on a batch, the Version packages branch and a branch nobody named", () => {
     expect(budgetModeOnBranch("process/verify-on-github-lessons")).toBe("warn");
     expect(budgetModeOnBranch("build/fr-300")).toBe("warn");
-    expect(budgetModeOnBranch("main")).toBe("fail");
+    expect(budgetModeOnBranch("main")).toBe("warn");
     expect(budgetModeOnBranch("batch/0-2-39")).toBe("fail");
     expect(budgetModeOnBranch("changeset-release/main")).toBe("fail");
     expect(budgetModeOnBranch("")).toBe("fail");
@@ -147,29 +169,67 @@ describe("the warning, said once", () => {
 describe("where it is set", () => {
   const ci = readFileSync(resolve(repo, ".github/workflows/ci.yml"), "utf8");
 
-  it("warns only on a pull request into main whose head is not a batch nor the Version packages branch", () => {
-    const set = ci.match(/^\s+GRAVIEW_BUDGET: (.+)$/m)?.[1] ?? "";
-    expect(set).toContain("github.event_name == 'pull_request'");
-    expect(set).toContain("github.base_ref == 'main'");
-    expect(set).toContain("!startsWith(github.head_ref, 'batch/')");
-    expect(set).toContain("!startsWith(github.head_ref, 'changeset-release/')");
-    expect(set).toMatch(/&& 'warn' \|\| 'fail'/);
+  it("is set once in CI, for every job", () => {
+    expect(setIn("ci.yml")).toHaveLength(1);
   });
 
-  it("is set nowhere else, so the release and Pages fail a budget that is over", () => {
-    for (const workflow of ["release.yml", "pages.yml"]) {
-      expect(readFileSync(resolve(repo, ".github/workflows", workflow), "utf8")).not.toContain("GRAVIEW_BUDGET");
+  it("warns on a pull request into main whose head is not a batch nor the Version packages branch", () => {
+    const [set = ""] = setIn("ci.yml");
+    expect(evaluate(set, pullRequest("build/fr-300"))).toBe("warn");
+    expect(evaluate(set, pullRequest("process/byte-ceilings-warn-on-main"))).toBe("warn");
+    expect(evaluate(set, { ...pullRequest("build/fr-300"), base_ref: "batch/0-2-41" })).toBe("fail");
+  });
+
+  it("warns on a push to main, whose job summary lists every entry over its ceiling", () => {
+    const [set = ""] = setIn("ci.yml");
+    expect(evaluate(set, push("main"))).toBe("warn");
+    // The overs are said in main's summary as on a pull request's: the report steps run whatever the event.
+    const steps = ci.split(/\n(?=\s+- name: )/).filter((step) => step.includes("node scripts/budget-report.mjs"));
+    expect(steps).toHaveLength(2);
+    for (const step of steps) {
+      expect(step).toMatch(/if: always\(\)/);
+      expect(step).not.toMatch(/github\.event_name/);
     }
   });
 
-  it("is taken by Nightly as verify.yml takes it on the branch: a failure on main, a batch and the Version packages branch, a warning on a build's", () => {
-    const nightly = readFileSync(resolve(repo, ".github/workflows/nightly.yml"), "utf8");
-    const set = [...nightly.matchAll(/^\s+GRAVIEW_BUDGET: (.+)$/gm)].map((match) => match[1] ?? "");
+  it("fails on a batch, as its pull request, pushed, or dispatched", () => {
+    const [set = ""] = setIn("ci.yml");
+    expect(evaluate(set, pullRequest("batch/0-2-41"))).toBe("fail");
+    expect(evaluate(set, push("batch/0-2-41"))).toBe("fail");
+    expect(evaluate(set, dispatched("batch/0-2-41"))).toBe("fail");
+  });
+
+  it("fails on the Version packages branch, as its pull request or dispatched by the release workflow", () => {
+    const [set = ""] = setIn("ci.yml");
+    expect(evaluate(set, pullRequest("changeset-release/main"))).toBe("fail");
+    expect(evaluate(set, dispatched("changeset-release/main"))).toBe("fail");
+  });
+
+  it("fails CI dispatched on main, or on a branch it was not named for", () => {
+    const [set = ""] = setIn("ci.yml");
+    expect(evaluate(set, dispatched("main"))).toBe("fail");
+    expect(evaluate(set, dispatched("build/fr-300"))).toBe("fail");
+    expect(evaluate(set, { event_name: "", base_ref: "", head_ref: "", ref: "", ref_name: "" })).toBe("fail");
+  });
+
+  it("is set nowhere in the release or Pages, so the release job's own tests fail a budget that is over", () => {
+    for (const workflow of ["release.yml", "pages.yml"]) {
+      expect(readFileSync(resolve(repo, ".github/workflows", workflow), "utf8")).not.toContain("GRAVIEW_BUDGET");
+    }
+    expect(budgetMode({})).toBe("fail");
+  });
+
+  it("fails in Nightly on main, scheduled or dispatched, as on a batch and the Version packages branch, and does not take main's warning from budgetModeOnBranch", () => {
+    const set = setIn("nightly.yml");
     expect(set).toHaveLength(1);
-    expect(set[0]).toContain("github.ref_name == 'main'");
-    expect(set[0]).toContain("startsWith(github.ref_name, 'batch/')");
-    expect(set[0]).toContain("startsWith(github.ref_name, 'changeset-release/')");
-    expect(set[0]).toMatch(/\) && 'fail' \|\| 'warn' \}\}$/);
+    const [nightly = ""] = set;
+    expect(nightly).not.toContain("budgetModeOnBranch");
+    expect(evaluate(nightly, scheduled("main"))).toBe("fail");
+    expect(evaluate(nightly, dispatched("main"))).toBe("fail");
+    expect(evaluate(nightly, dispatched("batch/0-2-41"))).toBe("fail");
+    expect(evaluate(nightly, dispatched("changeset-release/main"))).toBe("fail");
+    // A build's frozen head warns, as its pull request does: it may not write a raise.
+    expect(evaluate(nightly, dispatched("build/fr-300"))).toBe("warn");
   });
 
   it("is read where every byte ceiling is held, and the overs said after the tests and the tarballs", () => {
