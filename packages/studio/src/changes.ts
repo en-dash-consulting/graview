@@ -1,6 +1,6 @@
 import type { AnySchema, DeclarationChange, GraviewApp, StudioDoorSource } from "@graview/core";
 import { migrationSteps } from "./migration.js";
-import { actLines, camel, edgeParts, fieldsOf, kindLines, label, q, Read, ruleLines, zodSource, type Node } from "./source.js";
+import { actLines, camel, edgeParts, fieldsOf, kindLines, label, q, Read, ruleLines, uniqueSource, zodSource, type Node } from "./source.js";
 import type { Reading } from "./to-declaration.js";
 
 /**
@@ -86,6 +86,12 @@ export function sourceChanges(before: Reading, after: Reading, base?: GraviewApp
       else if (zodSource(prior.type, prior.required, prior.options, undefined, prior.markdown) !== zod) changes.push({ what: "change-field", kind: label(kind), field: name, zod });
     }
     for (const name of had.keys()) if (!has.has(name)) changes.push({ what: "remove-field", kind: label(kind), field: name });
+    // Which fields no two records share is the kind's own `unique`, said whole.
+    const uniqueNow = uniqueSource([...has.values()]);
+    if (uniqueSource([...had.values()]) !== uniqueNow) changes.push({ what: "set-kind-property", kind: label(kind), property: "unique", text: uniqueNow });
+    for (const [name, field] of has) {
+      if ((had.get(name)?.cites ?? undefined) !== field.cites) unwritten.push(`"${label(kind)}"'s ${name} is ${field.cites ? `cited by ${field.cites}` : "no longer cited"} — the studio cannot yet write that into the checkout.`);
+    }
   }
 
   // Edges: by name. The same name on another kind is a move.

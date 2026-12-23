@@ -1,6 +1,6 @@
 import { unfoldedApp } from "@graview/core/rooms";
 import { membershipFields, sightHeldFields } from "./sight-held.js";
-import { ANY_RECORD_TARGET, bindsOf, isAnyRecordRelation, isLensItem, isPlacePoint, isRepeatField, linkedRelationOf, nodeRefArgs, ofKinds, placeSlug, repeatedBy, repeatKey, requiredRolesOf, type LensDeclaration, type ViewItem } from "@graview/core";
+import { ANY_RECORD_TARGET, bindsOf, citedFieldsOf, isAnyRecordRelation, isLensItem, isPlacePoint, isRepeatField, linkedRelationOf, nodeRefArgs, ofKinds, placeSlug, repeatedBy, repeatKey, requiredRolesOf, type LensDeclaration, type ViewItem } from "@graview/core";
 import { computedOf, documentOf } from "@graview/core/document";
 import { fieldSpecOf } from "@graview/core/blocks";
 import { isMarkdownField } from "@graview/core/words";
@@ -116,6 +116,9 @@ export function declarationToGraph<S extends AnySchema>(folded: GraviewApp<S>): 
       ...(app.policy?.credentials?.includes(def.kind) ? { credential: true } : {}),
     });
     const fields = shapeOf(def.fields);
+    // What cites each field, and which no two records share (`unique`): the kind's own, as a document's compiled kind says them too.
+    const cited = citedFieldsOf(app.schema, def.kind);
+    const unique = ((def as { unique?: Readonly<Record<string, unknown>> }).unique ?? {}) as Readonly<Record<string, unknown>>;
     for (const [name, type] of Object.entries(fields)) {
       // How a date repeats is the date's `repeats`, not a field of its own.
       const repeated = isRepeatField(type) ? repeatedBy(name) : undefined;
@@ -157,6 +160,9 @@ export function declarationToGraph<S extends AnySchema>(folded: GraviewApp<S>): 
         ...(def.display?.labels?.[name] ? { description: def.display.labels[name] } : {}),
         // Written in Markdown (FR-180): the declaration's mark, or the document's format.
         ...(typed.type === "text" && (isMarkdownField(type) || document?.kinds[def.kind]?.fields[name]?.format === "markdown") ? { markdown: true } : {}),
+        // No two records share it (`unique`): as a name compares, or as written.
+        ...(unique[name] === true ? { unique: true } : unique[name] !== null && typeof unique[name] === "object" && (unique[name] as { asWritten?: unknown }).asWritten === true ? { unique: true, asWritten: true } : {}),
+        ...(cited[name] !== undefined ? { cites: cited[name] } : {}),
       });
       edges.push({ kind: "of", from: id, to: kindId(def.kind) });
     }

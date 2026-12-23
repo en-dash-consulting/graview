@@ -158,7 +158,11 @@ such records each kind holds, and the kind of a record taken out.
   choices, the people kinds, and the fields F keeps (a `where` sight's and
   a `unique` field's), so the port keeps them,
   and `openPortStore` refuses a port written under others: build it again
-  from the log (D10).
+  from the log (D10). Where only the fields F keeps differ, or F is kept in
+  an earlier format, `rebuildFieldIndex` writes F alone again from the live
+  records of each kind it keeps a field of, read through the kind's seam, in
+  one batch held to the head; it refuses, writing nothing, a declaration
+  that differs in more.
 - **What a count leaves out is read no further than its budget.** The
   records past it are left out unjudged, as many as the kept count says, and
   the count is not exact.

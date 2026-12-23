@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { NotUniqueError, Store, validateGraph, type AnySchema, type GraviewApp, type Principal } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
 import { memoryPort, openPortStore, type PortStore } from "@graview/core/storage";
+import { uniqueKeyOf } from "../packages/core/src/unique.js";
 
 /*
  * A `unique` FIELD, HELD ALIKE (docs/larger-apps.md, D11, P2.2 to P2.5): the
@@ -188,4 +189,105 @@ describe("a unique field is held alike in memory and through a port", () => {
     expect(() => store.apply({ name: "edit-supplier", args: { id: "b", note: "the same firm" } as never })).not.toThrow();
     expect(() => store.apply({ name: "edit-supplier", args: { id: "c", name: "acme" } as never })).toThrow(NotUniqueError);
   });
+});
+
+/*
+ * WHO HOLDS EACH VALUE, KEPT (`Graph.uniqueHolders`): the memory store looks
+ * a value up rather than reading the kind. Every write path keeps it — an
+ * act, an undo, a host's primitives, a text spliced, archive and bring back,
+ * a change of kind, a change refused and put back — and on each a store that
+ * keeps it answers as one that reads the kind whole, and what it keeps is
+ * what the kind holds.
+ */
+describe("who holds each unique value is kept alike on every write path", () => {
+  const twoKinds = () => {
+    const kind = (noun: string) => ({ noun, plural: `${noun}s`, fields: { name: { type: "string", required: true, unique: true }, code: { type: "text", unique: { asWritten: true } }, seats: { type: "number", unique: true } } });
+    const compiled = compileDocument({ format: "graview-document", formatVersion: 2, name: "Two", kinds: { supplier: kind("supplier"), vendor: kind("vendor") }, acts: { "add-supplier": { title: "Add a supplier", creates: "supplier" }, "add-vendor": { title: "Add a vendor", creates: "vendor" } } });
+    if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings));
+    return compiled.app as GraviewApp<AnySchema>;
+  };
+  type Step = (store: Store<AnySchema>, made: string[]) => void;
+  const act = (name: string, args: Record<string, unknown>): Step => (store, made) => {
+    const done = store.apply({ name, args: Object.fromEntries(Object.entries(args).map(([key, value]) => [key, typeof value === "string" && /^#\d$/.test(value) ? made[Number(value.slice(1))] : value])) as never });
+    if (done.minted?.[0]) made.push(done.minted[0]);
+    batches.set(store, [...(batches.get(store) ?? []), done.batch]);
+  };
+  const batches = new WeakMap<Store<AnySchema>, string[]>();
+  const undoLast: Step = (store) => {
+    const kept = batches.get(store)!;
+    store.undo(kept.pop()!);
+  };
+  const primitives = (list: (made: string[]) => unknown[]): Step => (store, made) => {
+    store.applyPrimitives(list(made) as never, { author: ADMIN });
+  };
+  const VALUES = ["acme", "Acme", "ACME ", "Zed", "A-01", "a-01", 5, 6];
+
+  /** The answer of each step in turn, and after each, whether what the store keeps is what its kinds hold. */
+  const run = (steps: readonly Step[], kept: boolean) => {
+    const declared = twoKinds();
+    let n = 0;
+    const store = new Store<AnySchema>({ schema: declared.schema, mutations: declared.mutations ?? [], now: () => NOW, ids: () => `r${++n}` });
+    // The judgment as it was before the store kept who holds each value: the kind read whole, each time.
+    const readWhole = (kind: string, field: string, asWritten: boolean, key: string) => new Set(store.graph.nodesOfKind(kind).filter((node) => uniqueKeyOf((node as Record<string, unknown>)[field], asWritten) === key).map((node) => node.id));
+    if (!kept) (store.graph as unknown as { uniqueHolders: typeof readWhole }).uniqueHolders = readWhole;
+    const made: string[] = [];
+    return steps.map((step) => {
+      let answer: Said = { ok: true };
+      try {
+        step(store, made);
+      } catch (error) {
+        answer = said(error);
+      }
+      if (kept) {
+        for (const kind of ["supplier", "vendor"]) {
+          for (const [field, asWritten] of [["name", false], ["code", true], ["seats", false]] as const) {
+            for (const value of VALUES) {
+              const key = uniqueKeyOf(value, asWritten)!;
+              expect([...store.graph.uniqueHolders(kind, field, asWritten, key)].sort(), `${kind}.${field} ${String(value)}`).toEqual([...readWhole(kind, field, asWritten, key)].sort());
+            }
+          }
+        }
+      }
+      return answer;
+    });
+  };
+
+  const ROWS_KEPT: readonly { readonly row: string; readonly steps: readonly Step[]; readonly last: "allowed" | "refused"; readonly alsoRefused?: number }[] = [
+    { row: "an undo of a record's making frees its value", steps: [act("add-supplier", { name: "Acme" }), undoLast, act("add-supplier", { name: "acme" })], last: "allowed" },
+    { row: "an undo of a rename holds the old value again", steps: [act("add-supplier", { name: "Acme" }), act("edit-supplier", { id: "#0", name: "Zed" }), undoLast, act("add-supplier", { name: "ACME " })], last: "refused" },
+    { row: "an undo that would bring back a value another now holds is refused", steps: [act("add-supplier", { name: "Acme" }), act("edit-supplier", { id: "#0", name: "Zed" }), act("add-supplier", { name: "acme" }), (store) => store.undo(batches.get(store)!.at(-2)!)], last: "refused" },
+    { row: "archived, a record holds nothing; brought back, it holds its value again", steps: [act("add-supplier", { name: "Acme", seats: 5 }), act("archive-supplier", { id: "#0" }), act("add-vendor", { name: "Acme" }), act("unarchive-supplier", { id: "#0" }), act("add-supplier", { name: "Other", seats: 5 })], last: "refused" },
+    { row: "an undo of an archive brings the value back with the record", steps: [act("add-supplier", { name: "Acme" }), act("archive-supplier", { id: "#0" }), undoLast, act("add-supplier", { name: "acme" })], last: "refused" },
+    { row: "a record that changes kind takes its value with it, out of the kind it left", steps: [act("add-supplier", { name: "Acme", code: "A-01" }), primitives((made) => [{ op: "patch-node", id: made[0], before: { kind: "supplier" }, after: { kind: "vendor" } }]), act("add-supplier", { name: "acme", code: "A-01" })], last: "allowed" },
+    { row: "a record that changes kind holds its value in the kind it joined", steps: [act("add-supplier", { name: "Acme" }), primitives((made) => [{ op: "patch-node", id: made[0], before: { kind: "supplier" }, after: { kind: "vendor" } }]), act("add-vendor", { name: "ACME " })], last: "refused" },
+    { row: "a record that changes kind into a value its new kind holds is refused, and put back", steps: [act("add-supplier", { name: "Acme" }), act("add-vendor", { name: "acme" }), primitives((made) => [{ op: "patch-node", id: made[0], before: { kind: "supplier" }, after: { kind: "vendor" } }]), act("add-supplier", { name: "Acme" })], last: "refused", alsoRefused: 2 },
+    { row: "a rename refused is put back: the old value is held and the asked one is free", steps: [act("add-supplier", { name: "Acme" }), act("add-supplier", { name: "Zed" }), act("edit-supplier", { id: "#1", name: "acme" }), act("add-supplier", { name: "zed" })], last: "refused", alsoRefused: 2 },
+    { row: "a host's primitives that make and remove a record keep who holds its value", steps: [primitives(() => [{ op: "add-node", node: { id: "h1", kind: "supplier", name: "Acme" } }]), primitives(() => [{ op: "remove-node", node: { id: "h1", kind: "supplier", name: "Acme" } }]), act("add-supplier", { name: "acme" })], last: "allowed" },
+    { row: "a text spliced into another value moves who holds it", steps: [act("add-supplier", { name: "Acme", code: "A-01" }), primitives((made) => [{ op: "splice-text", id: made[0], field: "code", at: 0, removed: "A", inserted: "B" }]), act("add-supplier", { name: "Other", code: "A-01" })], last: "allowed" },
+    { row: "a text spliced into a value held is refused", steps: [act("add-supplier", { name: "Acme", code: "A-01" }), act("add-supplier", { name: "Other", code: "B-01" }), primitives((made) => [{ op: "splice-text", id: made[1], field: "code", at: 0, removed: "B", inserted: "A" }])], last: "refused" },
+  ];
+
+  it("a kind the host keeps is read as it stands at each revision: a value it comes to hold is held, and one it lets go is free", () => {
+    const declared = twoKinds();
+    const store = new Store<AnySchema>({ schema: declared.schema, mutations: declared.mutations ?? [], now: () => NOW });
+    let records: { id: string; kind: string; name: string }[] = [{ id: "h1", kind: "vendor", name: "Acme" }];
+    let revision = 1;
+    store.graph.holdFromHost({ kinds: new Set(["vendor"]), get revision() { return revision; }, nodesOfKind: (kind) => records.filter((one) => one.kind === kind), getNode: (id) => records.find((one) => one.id === id) });
+    expect([...store.graph.uniqueHolders("vendor", "name", false, uniqueKeyOf("acme", false)!)]).toEqual(["h1"]);
+    records = [{ id: "h2", kind: "vendor", name: "Zed" }];
+    revision = 2;
+    expect([...store.graph.uniqueHolders("vendor", "name", false, uniqueKeyOf("acme", false)!)]).toEqual([]);
+    expect([...store.graph.uniqueHolders("vendor", "name", false, uniqueKeyOf("ZED ", false)!)]).toEqual(["h2"]);
+  });
+
+  for (const { row, steps, last, alsoRefused } of ROWS_KEPT) {
+    it(row, () => {
+      const kept = run(steps, true);
+      expect(kept).toEqual(run(steps, false));
+      kept.slice(0, -1).forEach((answer, at) => (at === alsoRefused ? expect(answer).toMatchObject({ ok: false, unique: true }) : expect(answer, JSON.stringify(kept)).toEqual({ ok: true })));
+      const final = kept.at(-1)!;
+      expect(final.ok, JSON.stringify(final)).toBe(last === "allowed");
+      if (!final.ok) expect(final.unique).toBe(true);
+    });
+  }
 });

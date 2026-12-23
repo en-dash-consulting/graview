@@ -1,0 +1,6 @@
+{
+  "budget": "embed with the studio handed in",
+  "minified": 6120,
+  "gzipped": 1940,
+  "note": "Raised for 0.4.1: #1069 (a field held `unique`: the page's store judging it on every write, the text fold names are compared by, and the `unique-shared` finding) adds 5_818 / 1_908 B, #1071 (Nearby's pan past the page) 237 / 100 B, and #1072 (the home's \"Original\" link target) 55 / 16 B. Measured at 2_441_550 / 858_752 B against 0.4.0's 2_435_440 / 856_728 B, raised 6120 / 1940 for the few bytes a build and gzip move between runs."
+}
