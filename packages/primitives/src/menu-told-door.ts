@@ -19,8 +19,13 @@ export type { ToldSuggestion } from "./menu-told.js";
 export const TOLD_SUGGESTED_MOST = 2;
 
 type MenuTold = typeof import("./told-ui.js");
-let fetched: Promise<MenuTold> | undefined;
-const fetchMenuTold = (): Promise<MenuTold> => (fetched ??= import("./told-ui.js").catch((error: unknown) => ((fetched = undefined), Promise.reject(error))));
+/*
+ * Through every door's one handle (`told-chunk.ts`), so the quick ask a
+ * suggestion opens holds at once what the menu fetched. The handle is
+ * fetched with the chunk, never up front: what retries a fetch is no part
+ * of the page's first load.
+ */
+const fetchMenuTold = (): Promise<MenuTold> => import("./told-chunk.js").then((handle) => handle.toldChunk.load());
 
 type Read = { readonly tellings: readonly Telling[]; readonly module: MenuTold };
 
