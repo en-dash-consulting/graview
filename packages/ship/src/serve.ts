@@ -75,6 +75,8 @@ export interface ServeOptions<S extends AnySchema> extends AdapterStoreHandlerOp
   readonly maxBodyBytes?: number;
 }
 
+export { viewClaimed } from "./view-claimed.js";
+
 /** The largest body a request may carry unless the host says otherwise: what a live message may (`websocket.ts`). */
 export const MAX_BODY_BYTES = 16 * 1024 * 1024;
 
@@ -219,7 +221,9 @@ export async function serveStore<S extends AnySchema>(options: ServeOptions<S>):
       .catch((error: unknown) => {
         if (error instanceof TooLarge) {
           // Said, and the connection closed behind it: what is still coming is not read.
-          const text = JSON.stringify({ error: `A request's body is at most ${maxBodyBytes} bytes.`, reason: "limit" });
+          // A page pushed to the host API is told that route's cap, in its words.
+          const viewMax = /^\/api\/apps\/[^/]+\/views$/.test(addressOf(incoming)?.pathname ?? "") ? rest.hostApi?.frameViewMax : undefined;
+          const text = JSON.stringify(viewMax !== undefined ? { error: "too_large", said: `A frame view's page is at most ${viewMax} bytes here.`, max: viewMax } : { error: `A request's body is at most ${maxBodyBytes} bytes.`, reason: "limit" });
           if (!outgoing.headersSent) outgoing.writeHead(413, { "content-type": "application/json", "content-length": Buffer.byteLength(text), connection: "close" });
           outgoing.once("finish", () => incoming.socket.destroy());
           outgoing.end(text);

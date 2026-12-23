@@ -1,0 +1,6 @@
+{
+  "budget": "the offline embed handed a compiled app, as one file",
+  "minified": 2700,
+  "gzipped": 1000,
+  "note": "Raised with the 0.3.7 batch (2026-12-18): a workflow that starts when its host says a kind it keeps changed and acts as the seat it declares (#1002), and a long board that scrolls with room on a phone (#1003). Measured on the batch: 2,670 / 957 B over its budget, held to 2,700 / 1,000. Measured at 2,464,670 / 837,757 B against 2,462,000 / 836,800 B."
+}

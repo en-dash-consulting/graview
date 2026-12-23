@@ -12,8 +12,7 @@ import { openQuickAsk, type QuickAskOpening } from "./quick-ask-desk.js";
 import { VISUALLY_HIDDEN } from "./primitives/measure.js";
 import type { AppPlan } from "./quick-ask-plan.js";
 import type { Telling, TellingChange, ToldStore } from "@graview/core/told";
-import { retryingImport } from "@graview/core/retry";
-import { lazyModule } from "@graview/react/provider";
+import { toldChunk as toldCard } from "./told-chunk.js";
 import "./frame.js"; // A door: tied to what the page drew first (TIED DOORS, packages/primitives/src/frame.ts).
 
 /*
@@ -21,8 +20,9 @@ import "./frame.js"; // A door: tied to what the page drew first (TIED DOORS, pa
  * thumbs and the like ones that worked are a chunk of their own, asked for
  * once the card is open and the page is idle, and only where the host keeps
  * tellings — never in the way of the bar, the answer or its first paint.
+ * The handle is every door's (`told-chunk.ts`): fetched by the menu, it is
+ * here for the card too.
  */
-const toldCard = /* @__PURE__ */ lazyModule(retryingImport(() => import("./told-ui.js")));
 const Rate = /* @__PURE__ */ toldCard.part((module, props: { readonly told: ToldStore; readonly telling: Telling }) => <module.RateTelling {...props} />, { quiet: true });
 /**
  * FIND, ASKED FOR THESE WORDS: the face's own Find box — the scene's, or the
@@ -292,7 +292,7 @@ export function QuickAskCard({ face, opening, close }: QuickAskCardProps) {
       if (earlier) toldSay({ outcome: "abandoned" });
       const started = Date.now();
       // The like 👍 tellings of this app, given to Jev and the light model as examples (Roadmap f-menu-learns): only what is at hand, never waited for.
-      // Already fetched (by the menu, or as this card opened) it is here in a tick; otherwise not waited for.
+      // Already fetched by any door (the menu, as it offered a suggestion, or this card as it opened) it is here at once, through the one handle; otherwise waited for a moment, never longer.
       const toldHere = env.ai.told ? (toldCard.current ?? (await Promise.race([toldCard.load().catch(() => undefined), new Promise<undefined>((resolve) => setTimeout(resolve, 50))]))) : undefined;
       const like = env.ai.told && toldHere ? toldHere.examplesHere(env.ai.told, env.store, env.principal, asked, target) : { examples: [], ids: [] as readonly string[] };
       const examples = [...new Set([...(earlier ? [] : (opening.suggested ? [opening.suggested] : [])), ...like.ids])];

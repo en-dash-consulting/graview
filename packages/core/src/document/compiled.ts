@@ -4,6 +4,8 @@
  * split the page's first chunks differently, a third of a kilobyte more up
  * front (docs/hosted-page.md).
  */
+import { ruleReach } from "./computed-reach.js";
+import type { AnySchema } from "../schema/schema.js";
 import { withRooms } from "../rooms/kind.js";
 import { readTouched, TOUCHED_FIELDS } from "../graph/touched.js";
 import {
@@ -282,7 +284,7 @@ export function fieldSchema(spec: FieldSpec, optional: boolean, money?: Money): 
       schema = z.string().check(z.maxLength(500));
       break;
     case "phone":
-      schema = z.string().check(z.maxLength(40), z.regex(PHONE, "a phone number"));
+      schema = z.string().check(z.maxLength(40, { abort: true }), z.regex(PHONE, "a phone number"));
       break;
     case "text":
       schema = z.string().check(z.maxLength(20_000));
@@ -551,6 +553,8 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
     // Defaults stay out of the zod schema (hydration must not invent values) and ride beside it, for a repair to read.
     const defaults = Object.fromEntries(Object.entries(spec.fields).filter(([, f]) => f.default !== undefined).map(([n, f]) => [n, f.default]));
     madeAs.set(kind, defaults);
+    // The fields no two of its records share, by field, as the kind declares them (`unique.ts`).
+    const unique = Object.fromEntries(Object.entries(spec.fields).flatMap(([n, f]) => (f.unique !== undefined ? [[n, f.unique === true || (f.unique.asWritten === undefined && f.unique.within === undefined) ? true : { ...(f.unique.asWritten ? { asWritten: true as const } : {}), ...(f.unique.within !== undefined ? { within: f.unique.within } : {}) }] as const] : [])));
     // A relation as the kind declares it, less the name it had in the version before, which is the migration's.
     const edgeDecls = Object.fromEntries(Object.entries(localEdges(spec.edges, hosted, kind)).map(([n, { renamedFrom: _, notes: _notes, ...e }]) => [n, e]));
     // What the definition says as the document says it, where it is said.
@@ -577,12 +581,15 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
       ...(spec.tidying ? { tidying: spec.tidying } : {}),
       // Kept by the host, not here (Graview HQ feature:f-host-backed-kinds): no derived edit, create or remove.
       ...(spec.host !== undefined ? { host: spec.host } : {}),
+      // Page copy, changed by the roles it names through its derived edit (Graview HQ feature:f-site-starter-and-site-mode).
+      ...(spec.content ? { content: { editableBy: [spec.content.editableBy].flat() } } : {}),
       // As the document says them, each the compile read as a length of time saying `as: "duration"` (`durations.ts`).
       ...(computed.length > 0 ? { computed: Object.fromEntries(computed.map(([n, c]) => [n, workedOutAs(c, durations?.includes(n) ?? false, money) ?? spec.computed![n]])) } : {}),
       ...(named || formatted || spec.glance || spec.page
         ? { display: { ...(named ? { labels } : {}), ...(formatted ? { format } : {}), ...(spec.glance ? { glance: [...spec.glance] } : {}), ...(spec.page ? { page: spec.page } : {}) } }
         : {}),
       ...(Object.keys(defaults).length > 0 ? { defaults } : {}),
+      ...(Object.keys(unique).length > 0 ? { unique } : {}),
       // The fields a declared connection maps, which its derived edit writes whoever else does.
       ...(plan.kinds[kind]?.keptInStep ? { keptInStep: plan.kinds[kind].keptInStep } : {}),
       // What it follows (Roadmap f-keep-linked): each value read standing on the source, `to` this record; the store keeps them in step.
@@ -612,6 +619,15 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
     const untoldBy = (graph: GraphReader): boolean => (graph as { readonly toldTouches?: boolean }).toldTouches === false;
     const unjudged = (subject: AnyGraphNode | null) => `"${title}" asks when ${subject ? labelFor(subject) : "a record"} was made or last changed, which is not said to you here, so it cannot be judged for you`;
     /** What `run` worked out, and whether it read one of the four, for a seat told none of them; any other seat is never asked. */
+    /*
+     * AN ACT NEVER JUDGED, NOR WORKED OUT, FROM TEXT NOT HERE YET (Graview HQ
+     * feature:f-page-keeps-its-copy): a condition or a value that reads text
+     * whose whole has not arrived waits for it, refused in the words the
+     * store refuses a write over it in, never judged on its first words.
+     */
+    const stillLoading = (): never => {
+      throw new ActRefusal("That text has not finished loading here yet. Try again in a moment.");
+    };
     const tracked = <T>(graph: GraphReader, run: (onTouched?: () => void) => T): { readonly value: T; readonly touched: boolean } => {
       if (!untoldBy(graph)) return { value: run(), touched: false };
       let touched = false;
@@ -642,7 +658,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
     const refusedBy = (graph: GraphReader, subject: AnyGraphNode, bindings: Record<string, Value>): string | undefined => {
       let allowed: { readonly value: Value; readonly touched: boolean };
       try {
-        allowed = tracked(graph, (onTouched) => evaluateExpr(guard!, { graph, subject, kinds: shapes, bindings, args: bindings, today: today(), ...saying, ...(onTouched ? { onTouched } : {}) }));
+        allowed = tracked(graph, (onTouched) => evaluateExpr(guard!, { graph, subject, kinds: shapes, bindings, args: bindings, today: today(), ...saying, onHeld: stillLoading, ...(onTouched ? { onTouched } : {}) }));
       } catch (e) {
         if (e instanceof ExprEvalError) throw new ActRefusal(`"${title}" could not be judged: ${e.sentence}`);
         throw e;
@@ -659,7 +675,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
     /** What an effect's value is, as the act works it out: an expression, a literal (`$$` saying one `$`), the time or an argument. */
     const valueOf = (value: ValueSpec, bindings: Record<string, unknown>, graph: GraphReader, subject: AnyGraphNode | null = null): unknown => {
       if (isRecord(value) && "expr" in value) {
-        const worked = tracked(graph, (onTouched) => evaluateExpr(exprs.get(value.expr)!, { graph, subject, kinds: shapes, bindings: bindings as Record<string, Value>, args: bindings as Record<string, Value>, today: today(), ...saying, ...(onTouched ? { onTouched } : {}) }));
+        const worked = tracked(graph, (onTouched) => evaluateExpr(exprs.get(value.expr)!, { graph, subject, kinds: shapes, bindings: bindings as Record<string, Value>, args: bindings as Record<string, Value>, today: today(), ...saying, onHeld: stillLoading, ...(onTouched ? { onTouched } : {}) }));
         // A value worked out from one of the four, by an actor told none of them: refused, so it is never written where others read it.
         if (worked.touched) throw new ActRefusal(unjudged(subject));
         return worked.value;
@@ -722,7 +738,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
                 const subject = graph.getNode(id);
                 if (!subject || (subjectKinds.length > 0 && !subjectKinds.includes(subject.kind))) return false;
                 try {
-                  const allowed = tracked(graph, (onTouched) => evaluateExpr(guard, { graph, subject, kinds: shapes, bindings: {}, today: today(), ...saying, ...(onTouched ? { onTouched } : {}) }));
+                  const allowed = tracked(graph, (onTouched) => evaluateExpr(guard, { graph, subject, kinds: shapes, bindings: {}, today: today(), ...saying, onHeld: stillLoading, ...(onTouched ? { onTouched } : {}) }));
                   return !allowed.touched && allowed.value === true;
                 } catch {
                   return false;
@@ -937,7 +953,9 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
       // Whether judging it, or saying it, read when a record was made or touched, or who did (`READ_TOUCHED`): never shown to a seat told none of them.
       let touched = false;
       const onTouched = () => void (touched = true);
-      const ctx = { graph, subject, kinds: shapes, today: day, ...saying, ...(linked ? { linked } : {}), onUnread: (u: UnreadLink) => unread.push(u), onTouched };
+      // A rule that read text whose whole has not arrived is pending, never judged on its first words (Graview HQ feature:f-page-keeps-its-copy).
+      let pending = false;
+      const ctx = { graph, subject, kinds: shapes, today: day, ...saying, ...(linked ? { linked } : {}), onUnread: (u: UnreadLink) => unread.push(u), onTouched, onHeld: () => void (pending = true) };
       let holds: boolean;
       /*
        * A RULE THAT CANNOT ANSWER IS THE ENGINE'S TO SAY (FR-29). Out of
@@ -957,8 +975,10 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
         } else {
           holds = evaluateExpr(require!, ctx) === true;
         }
+        if (!holds && pending) return [];
         if (!holds && unread.length > 0) throw new ExprEvalError(`it reads ${unreadSaid(unread[0]!)}`, 0);
       } catch (e) {
+        if (pending) return [];
         if (e instanceof ExprBudgetError) throw new RuleBudgetError(e.sentence);
         if (e instanceof ExprEvalError) throw new Error(e.sentence);
         throw e;
@@ -1007,6 +1027,8 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
       judgment: { ...(rule.require ? { require: rule.require } : {}), ...(rule.covers ? { covers: rule.covers } : {}), ...(rule.when ? { when: rule.when } : {}), ...(rule.says ? { says: rule.says } : {}) },
       ...(rule.description ? { description: rule.description } : {}),
       ...(repairs.length > 0 ? { repairs: repairs.map((r) => r.act) } : {}),
+      // What it can read, so a store judges it again only for a change that reaches it (HQ feature:f-hq-feels-laggy); a coverage rule's walk is not read so.
+      ...(rule.over === "graph" || covers ? {} : { reads: (schema: AnySchema) => ruleReach(schema, shapes, rule.over, [require, when, says]) }),
     };
     invariants.push(
       (rule.over === "graph"
@@ -1067,6 +1089,8 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
     ...(document.purpose ? { purpose: document.purpose } : {}),
     // The screens a device offers (Roadmap f-device-nav-bar): data the e-ink render draws as its strip.
     ...(document.devices ? { devices: document.devices } : {}),
+    // How it is found by search and AI (Graview HQ feature:f-app-found-by-search-and-ai): data a host's outputs read.
+    ...(document.findable !== undefined ? { findable: document.findable } : {}),
     // Where its people talk (Graview HQ feature:f-chat-rooms): folded in below, with the message kind and its acts.
     ...(document.rooms ? { rooms: document.rooms } : {}),
     // The document's views are the declaration's view specs (FR-03): data the framework draws.

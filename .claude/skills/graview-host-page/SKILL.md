@@ -48,8 +48,8 @@ decides the frame; the app still decides what is in it.**
    `@graview/embed/pages` and bundle nothing else.
 4. **Put the host's own furniture inside the embed, never over it.**
    The bar holds only the app, its pages and the person's indicator
-   (a tile holding `avatar` or their initials, a dot under it), which opens
-   the one menu, a card: `menu: { avatar?, app?, host?, mark?, search?, omit? }`
+   (a tile holding `avatar` or their initials, and nothing else), which opens
+   the one menu, a card: `menu: { avatar?, app?, host?, mark?, search?, omit?, banner? }`
    — `app: [{ label, href }]` (or `onSelect` for a press; `items` opens
    Rename and Move under App settings) first in the app part's grid, a
    `{ builtIn: "display" }` among them placing the framework's own, `omit`
@@ -57,7 +57,9 @@ decides the frame; the app still decides what is in it.**
    the card a section of its own, then the host's part headed by `mark`,
    the full logo drawn whole, with words only if `label`; `search: { at?,
    label, onSearch, index? }` stands last in the host's part unless `at`
-   or `index` says otherwise; `setMenu` changes it. `barActions` puts a press ("Send
+   or `index` says otherwise; `banner: { title, body, link?, rememberAs? }`
+   stands above every part, and once folded stays so (Activity, after
+   History, is `omit: ["activity"]` away); `setMenu` changes it. `barActions` puts a press ("Send
    feedback") in the menu too; `schemeChoice`, `share` and `notifications` fill the
    menu's Appearance, Share and the inbox, each with a `set…` on the
    handle; a notification with `needs: true` stands under Needs you, and
@@ -76,6 +78,15 @@ decides the frame; the app still decides what is in it.**
    store)`, not a remount, keeps the face, the page and the stop, and a
    `label` that was the app's name takes the new name. To remount, pass
    `handle.where()` back as `mount(…, { at })`.
+   **Your own pages outside any app wear the same bar**, never a copy:
+   `mountHostBar(element, { name, mark, home, tabs: [{ label, href,
+   current }], search: { label, onSearch }, menu })` from
+   `@graview/embed/host-bar`, changed with `set`. `menu` is the one you
+   hand an app, plus what only an app could say: `person` (the
+   indicator's initials) and `notifications: { href, unread }` (one row,
+   and the badge), both ignored inside an app, so nothing doubles. Keep
+   its element `min-height: 48px`; `scheme: "page"` wears your tokens.
+   The Graverse page takes it as `bar: (at) => mountHostBar(at, …)`.
 6. **Start what it loads before it asks.** Each face is a chunk of its
    own, fetched as it is first drawn: `preload(face)` starts it beside the
    host's own requests, and `handle.drawn()` waits for the face to be on
@@ -88,7 +99,9 @@ decides the frame; the app still decides what is in it.**
    `mount`; serve each as its bytes' type, `nosniff`. A page with a CSP
    allows the files route in `object-src`, or a record's PDF is its one
    line — name, type, size, Open / Download — and no box. Under a base:
-   `assetsAt`. Keep smaller copies of pictures? Answer
+   `assetsAt`. A page that draws frame views says `frame-src` with the one
+   origin they are served from, beside the video players', and nothing
+   wider. Keep smaller copies of pictures? Answer
    `files.picture(href, width)` with `{ src, bytes }`: a view fetches that
    copy to draw at `width` device pixels and its pictures budget counts
    `bytes`, while the full-screen viewer and downloads get the original.
@@ -112,7 +125,17 @@ unsaid, a note), `placesOf(app, { views })` (each listed with `view`),
 `describePlace(…, { views })` (a titled view's `/places/<slug>` described
 as a view's place) and `runWorkerViewHeadless({ …, views })`, whose check
 then knows a link to a titled view's place; unsaid, it says such a link
-as a doubt, not as going nowhere.
+as a doubt, not as going nowhere. Say whether the app's link lets people in
+signed out as `visitors` to `compileDocument` and `checkApp`, so a grant to
+everyone that does not say whom it reaches is asked.
+A finished HTML page is delivered as a file: `graview view push page.html
+--app <address> --manifest m.json` posts it to `/api/apps/{app}/views`,
+which your host answers with `hostApi({ frameViews: { store, check, max } })`
+(`@graview/ship`): who may add a view, the size and the whole check are
+judged there, whatever the client checked. Serve the page with
+`FRAME_VIEW_HEADERS` and yours that draws it with `FRAME_VIEWS_PAGE_POLICY`, register it with `registerFrameView`, and draw your
+settings form from `FRAME_VIEW_OPTIONS` (`@graview/guest/host/views`), the
+list `checkFrameView` reads.
 The place menu's Hide on a kind's list reaches `keptViews.lens` as
 `{ op: "set-view-hidden", title: "<kind>", hidden }`: written into
 `pages.hide`, as any declared lens's is.

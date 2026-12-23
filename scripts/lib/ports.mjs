@@ -35,6 +35,8 @@ export const OWN = {
   "preview-host": 5217,
   /** `graview serve` of Things' data, for `verify-rooms` to sit two people in one room from two browsers (Graview HQ feature:f-chat-rooms). */
   "rooms-served": 5206,
+  /** A host's page for an app that declares no people, for `verify-rooms` to name the host's members in chat (Graview HQ feature:f-at-offers-an-apps-members). */
+  "rooms-members": 5218,
   /** `graview preview` of a Cloud document and its seed, for `verify-preview`; and the `graview shots` it runs after. */
   preview: 5200,
   "preview-shots": 5201,
@@ -57,6 +59,8 @@ export const OWN = {
   /** The app `smoke-create` scaffolds, and the linked one after it. */
   created: 5280,
   linked: 5281,
+  /** The site `smoke-create` scaffolds with --template site, built and served: its design at /, the desk at /desk. */
+  "created-site": 5265,
   /** `guest-sandbox`'s host page, and the chat's stand-in that frames a widget; it also logs what reaches it. */
   "guest-host": 5282,
   /** `guest-sandbox`'s other origin: the frame guests, and the widget's sandbox proxy. */
@@ -64,6 +68,8 @@ export const OWN = {
   /** `graview preview` of the architecture recipe's document, and the recipe's product face over it on a dev server of its own, for `verify-face-recipe`. */
   "face-recipe-preview": 5240,
   "face-recipe": 5241,
+  /** `graview preview` of a list whose rows say six facts each, for `verify-face-recipe` to measure the name's column at a desk and a tablet. */
+  "face-recipe-rows": 5242,
   /** `guest-sandbox`'s attacker for the open kit: every request and every connection that reaches it is a view getting out. */
   "guest-attacker": 5279,
   /** The scratch app `rehearse-studio` writes, and the model it stands in for. */
@@ -107,6 +113,8 @@ export const OWN = {
   "embeds-host": 5234,
   /** The host's page `verify-drawn` mounts a roadmap into with a late font, a late image and a view that fails, to hold `data-graview-drawn` to what a person sees (FR-188). */
   "drawn-host": 5259,
+  /** A host's own page and its Graverse page, outside any app, wearing the app's bar, for `verify-chrome-quiet` and `verify-graverse` (Graview HQ feature:f-host-pages-wear-the-bar). */
+  "host-bar-host": 5235,
   /** The host's page `verify-nav-styles` mounts the org document into, its nav as the address says (Graview HQ feature:f-nav-styles-declared). */
   "nav-styles-host": 5261,
   /** The host's page `verify-screen-reader` mounts a roadmap into, in two tabs sat down as two people, to hear what a screen reader is told. */
@@ -142,6 +150,10 @@ export const OWN = {
   /** `verify-first-load`'s two previews of Cloud's shell: the roadmap at the Roadmap's size, and a small team's tasks. */
   "first-load-roadmap": 5250,
   "first-load-tasks": 5251,
+  /** `verify-large-app`'s preview of Cloud's shell over a large app (2,758 records) with its own worker views: opening, moving, scrolling and a change from another session, timed. */
+  "large-app": 5260,
+  /** `verify-tracer`'s server of the large app's tasks through a node:sqlite storage port: a seat's list window, paged, reached by another seat's act and caught up after a reload (Graview HQ feature:f-tracer-bullet-one-kind-at-a-million). */
+  tracer: 5264,
   /** `graview preview` of a small team's tasks mounted whole as the one face (`sceneUnderPages`), for `verify-embed-one-face`. */
   "embed-one-face": 5272,
   /** The local hub `verify-hub` starts under a GRAVIEW_HOME of its own (FR-242); a person's hub listens on 4977, outside the block, unless told. */

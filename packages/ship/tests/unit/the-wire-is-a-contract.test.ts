@@ -44,6 +44,7 @@ describe("the wire", () => {
     expect(WIRE.map((route) => route.path)).toEqual([
       "/graview/state",
       "/graview/ops",
+      "/graview/fields",
       "/graview/since",
       "/graview/health",
       "/graview/export",
@@ -54,6 +55,7 @@ describe("the wire", () => {
       "/graview/told",
       "/graview/friction",
       "/graview/views",
+      "/graview/forms",
       "/graview/universe",
       "/graview/host",
       "/graview/live",

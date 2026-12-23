@@ -3,12 +3,12 @@ import { actsOn, fold, search, touchWeights } from "@graview/core/search";
 import { kindCardId, withFocus, withJackIn, withOverview, withPicture, withSelection } from "@graview/layout/view";
 import { withoutSearch, withQuery } from "@graview/layout/view-moves";
 import { useKit } from "@graview/react/drawing";
-import { matchWith, POPOVER_STYLE, useFound, useGraview, usePopover, useViolations } from "@graview/react/provider";
+import { matchWith, POPOVER_STYLE, useFound, useGraview, usePopover, useViolations, useWholeTextFor } from "@graview/react/provider";
 import { hueFor } from "@graview/render";
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { VISUALLY_HIDDEN } from "./primitives/index.js";
 import { openQuickAsk, useQuickAskDrawn } from "./quick-ask-desk.js";
-import { keysAreWriting } from "./writing.js";
+import { findBoxStyle, useFindKey } from "./find-box.js";
 
 // The Find box searches: it hands the provider the matcher as it is fetched (FR-179).
 matchWith({ search, touchWeights });
@@ -123,47 +123,11 @@ export function FindBox<S extends AnySchema>({ compact = false }: { readonly com
   // The records whose acts were asked for under their rows (a narrow strip's "⋯", or →).
   const [opened, setOpened] = useState<readonly string[]>([]);
   const q = view.q ?? "";
+  // Words to find ask for the rest of the long text first (Graview HQ feature:f-page-keeps-its-copy).
+  useWholeTextFor(store, q);
 
-  /*
-   * `/` OR ⌘K, FROM ANYWHERE. ⌘K is a chord nobody types into a field, so
-   * it works from one; `/` is a character, so it only reaches the box when
-   * the keys are not already somewhere writing. Inside an embed, on
-   * somebody else's page, only a key pressed in the embed or on nothing at
-   * all is the box's (`/` only in the embed), and one the host's page
-   * already answered is not: ⌘K
-   * in the host's own editor stays the editor's, and of two embeds the
-   * first to answer has it (FR-131).
-   */
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return;
-      const chord = event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey;
-      const slash = event.key === "/" && !event.metaKey && !event.ctrlKey && !event.altKey;
-      if (!chord && !slash) return;
-      const box = input.current;
-      if (!box) return;
-      const root = box.closest("[data-graview-embed]");
-      const target = event.target;
-      const nowhere = target === document.body || target === document.documentElement || target === window;
-      // `/` is a character the host's page may want (a browser's quick find): inside an embed it is the box's only from within.
-      if (root && !((chord && nowhere) || (target instanceof Node && root.contains(target)))) return;
-      // Where the key was typed, a worker view's shadow root or a guest's frame included: `document.activeElement` names only their host.
-      if (slash && keysAreWriting(event)) return;
-      event.preventDefault();
-      // The bar keeps the box put away until it is asked for (Graview HQ feature:f-one-menu-as-drawn).
-      if (box.getClientRects().length === 0) {
-        const bar = box.closest<HTMLElement>("[data-graview-app-bar]");
-        // Shown at once, so the keyboard is in the box before the next key; the bar's own state follows the event.
-        bar?.setAttribute("data-finding", "");
-        bar?.dispatchEvent(new CustomEvent("graview:open-find")); // OPEN_FIND_EVENT (app-bar.tsx)
-      }
-      box.focus({ preventScroll: true });
-      box.select();
-      setOpen(true);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  // `/` or ⌘K, from anywhere (`useFindKey`).
+  useFindKey(input, () => setOpen(true));
 
   /*
    * THE GROUPS: a kind's rows under its heading, the kinds in the order of
@@ -557,7 +521,7 @@ export function FindBox<S extends AnySchema>({ compact = false }: { readonly com
         {...(expanded && current ? { "aria-activedescendant": current.id } : {})}
         data-testid="find-box"
         placeholder="Find…"
-        aria-keyshortcuts="/ Meta+K Control+K"
+        aria-keyshortcuts={asks ? "/" : "/ Meta+K Control+K"}
         value={q}
         onChange={(event) => {
           const typed = event.target.value;
@@ -567,20 +531,7 @@ export function FindBox<S extends AnySchema>({ compact = false }: { readonly com
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={onKeyDown}
-        style={{
-          width: "100%",
-          boxSizing: "border-box",
-          minWidth: 0,
-          height: 30,
-          // Room at its end for the shortcut the bar says over it until it is used.
-          padding: "0 var(--graview-bar-find-end, 10px) 0 10px",
-          font: "inherit",
-          fontSize: "0.875rem",
-          color: "var(--graview-ink)",
-          background: "var(--graview-panel)",
-          border: `1px solid ${q ? "var(--graview-accent)" : "var(--graview-edge)"}`,
-          borderRadius: 8,
-        }}
+        style={findBoxStyle(q !== "")}
       />
       {/* The count, said as it changes — the strip is the list, this is the sentence. */}
       <span role="status" aria-live="polite" style={VISUALLY_HIDDEN} data-testid="find-count">

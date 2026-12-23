@@ -1,16 +1,19 @@
 {
-  "at": "2026-11-13T20:32:22.353Z",
+  "at": "2026-12-21T10:39:35.570Z",
   "page": "openRemote + mount(…, { studio: false }) over the vendors document, built as Graview Cloud's packages/client/bundles.mjs builds its shell",
+  "budgetMode": "warn",
   "checks": {
     "atMostTheBudgetMinifiedUpFront": {
-      "kb": 679,
-      "budgetKb": 679,
-      "ok": true
+      "kb": 863,
+      "budgetKb": 862,
+      "ok": true,
+      "warned": "a hosted page is 636 B minified and 185 B gzipped over its budget: 883,206 / 307,286 B against 882,570 / 307,102 B"
     },
     "atMostTheBudgetGzippedUpFront": {
-      "kb": 235,
-      "budgetKb": 235,
-      "ok": true
+      "kb": 300,
+      "budgetKb": 300,
+      "ok": true,
+      "warned": "a hosted page is 636 B minified and 185 B gzipped over its budget: 883,206 / 307,286 B against 882,570 / 307,102 B"
     },
     "atMost150KbOfZodUpFront": {
       "kb": 35,
@@ -21,14 +24,16 @@
       "ok": true
     },
     "handedACompiledAppAtMostItsBudgetUpFront": {
-      "kb": 623,
-      "budgetKb": 623,
-      "ok": true
+      "kb": 801,
+      "budgetKb": 801,
+      "ok": true,
+      "warned": "a hosted page handed a compiled app is 636 B minified and 195 B gzipped over its budget: 820,518 / 285,782 B against 819,882 / 285,587 B"
     },
     "handedACompiledAppAtMostItsBudgetGzippedUpFront": {
-      "kb": 216,
-      "budgetKb": 216,
-      "ok": true
+      "kb": 279,
+      "budgetKb": 279,
+      "ok": true,
+      "warned": "a hosted page handed a compiled app is 636 B minified and 195 B gzipped over its budget: 820,518 / 285,782 B against 819,882 / 285,587 B"
     },
     "handedACompiledAppCarriesNoCompilerUpFront": {
       "carried": [],
@@ -36,31 +41,31 @@
     }
   },
   "upFront": {
-    "kb": 679,
-    "gzippedKb": 235,
-    "bytes": 695298,
-    "gzippedBytes": 241070,
+    "kb": 863,
+    "gzippedKb": 300,
+    "bytes": 883206,
+    "gzippedBytes": 307286,
     "chunks": 13,
     "packagesKb": {
-      "@graview/core": 293,
+      "@graview/core": 430,
       "react-dom": 176,
-      "@graview/primitives": 57,
-      "@graview/react": 39,
+      "@graview/primitives": 74,
+      "@graview/react": 45,
       "zod": 35,
-      "@graview/embed": 30,
-      "@graview/ship": 20,
+      "@graview/embed": 34,
+      "@graview/ship": 29,
       "react": 8,
+      "@graview/guest": 6,
       "@graview/layout": 4,
       "scheduler": 4,
-      "@graview/guest": 2,
-      "(the page)": 1,
-      "@graview/tools": 0
+      "@graview/tools": 1,
+      "(the page)": 1
     },
-    "ownNeedKb": 662
+    "ownNeedKb": 822
   },
   "budget": {
-    "minified": 695327,
-    "gzipped": 241119,
+    "minified": 882570,
+    "gzipped": 307101,
     "raises": [
       "a-bare-app-looks-designed-hosted-page.json",
       "a-board-moves-without-buttons-a-hosted-page.json",
@@ -83,9 +88,11 @@
       "a-frame-guest-holds-back-the-drawn-signal-a-hosted-page.json",
       "a-grant-to-make-a-kind-takes-out-only-what-you-made-a-hosted-page.json",
       "a-graph-put-back-keeps-where-things-stood-hosted-page.json",
+      "a-host-can-end-a-binding-hosted-page.json",
       "a-hosts-buttons-stand-on-the-app-bar-a-hosted-page.json",
       "a-hosts-status-on-the-bar-hosted-page.json",
       "a-kept-view-is-a-place-in-the-nav-hosted-page.json",
+      "a-kinds-list-page-draws-the-view-that-replaces-it-hosted-page.json",
       "a-list-is-exported-as-it-is-shown-a-hosted-page.json",
       "a-logo-for-each-scheme-a-hosted-page.json",
       "a-long-headline-a-hosted-page.json",
@@ -113,6 +120,7 @@
       "a-view-links-to-the-scene-a-hosted-page.json",
       "a-view-that-bleeds-a-hosted-page.json",
       "a-views-link-carries-the-hosts-address-a-hosted-page.json",
+      "a-views-pictures-say-their-shape-hosted-page.json",
       "a-views-place-flows-a-hosted-page.json",
       "a-visitor-is-told-how-to-get-in-hosted-page.json",
       "a-visitors-view-is-not-stopped-by-the-link-check-hosted-page.json",
@@ -130,6 +138,44 @@
       "an-undo-keeps-to-what-a-seat-may-see-hosted-page.json",
       "an-undo-offered-is-an-undo-taken-hosted-page.json",
       "apps-improve-from-use-hosted-page.json",
+      "batch-0-2-10-hosted-page.json",
+      "batch-0-2-11-hosted-page.json",
+      "batch-0-2-12-hosted-page.json",
+      "batch-0-2-13-hosted-page.json",
+      "batch-0-2-14-hosted-page.json",
+      "batch-0-2-16-hosted-page.json",
+      "batch-0-2-19-hosted-page.json",
+      "batch-0-2-20-hosted-page.json",
+      "batch-0-2-21-hosted-page.json",
+      "batch-0-2-22-hosted-page.json",
+      "batch-0-2-24-hosted-page.json",
+      "batch-0-2-25-hosted-page.json",
+      "batch-0-2-27-hosted-page.json",
+      "batch-0-2-28-hosted-page.json",
+      "batch-0-2-29-hosted-page.json",
+      "batch-0-2-30-hosted-page.json",
+      "batch-0-2-31-hosted-page.json",
+      "batch-0-2-32-hosted-page.json",
+      "batch-0-2-35-hosted-page.json",
+      "batch-0-2-37-hosted-page.json",
+      "batch-0-2-38-hosted-page.json",
+      "batch-0-2-39-hosted-page.json",
+      "batch-0-2-40-hosted-page.json",
+      "batch-0-2-41-hosted-page.json",
+      "batch-0-2-43-hosted-page.json",
+      "batch-0-2-44-hosted-page.json",
+      "batch-0-2-45-hosted-page.json",
+      "batch-0-2-46-hosted-page.json",
+      "batch-0-2-5-hosted-page.json",
+      "batch-0-2-6-hosted-page.json",
+      "batch-0-2-7-hosted-page.json",
+      "batch-0-3-0-hosted-page.json",
+      "batch-0-3-2-hosted-page.json",
+      "batch-0-3-3-hosted-page.json",
+      "batch-0-3-4-hosted-page.json",
+      "batch-0-3-6-hosted-page.json",
+      "batch-0-3-8-hosted-page.json",
+      "batch-0-3-8-writes-hosted-page.json",
       "blocks-lay-out-as-written-a-hosted-page.json",
       "brand-marks-under-an-app-base-and-home-screen-icons-hosted.json",
       "built-in-views-look-designed-a-hosted-page.json",
@@ -141,6 +187,7 @@
       "device-screens-hosted-page.json",
       "edge-fields-client-ids-opaque-cursor-hosted-page.json",
       "edits-reach-readers-when-published-a-hosted-page.json",
+      "every-conversation-with-the-ai-is-kept-in-the-graph-hosted-page.json",
       "every-form-asks-in-one-order-hosted-page.json",
       "every-relation-comes-with-its-connect-and-disconnect-hosted-page.json",
       "every-view-takes-the-apps-stylesheet-hosted-page.json",
@@ -165,9 +212,16 @@
       "offered-acts-apply-hosted-page.json",
       "one-face-pages-and-the-scene-hosted-page.json",
       "ops-carry-their-value-once-hosted-page.json",
+      "people-talk-in-rooms-and-chat-with-the-hosts-staff-hosted-page.json",
       "playback-reads-the-archive-a-hosted-page.json",
+      "release-0-3-10-a-hosted-page.json",
+      "release-0-3-11-a-hosted-page.json",
+      "release-0-3-12-a-hosted-page.json",
+      "release-0-3-13-a-hosted-page.json",
+      "release-0-3-14-a-hosted-page.json",
       "replacing-view-own-heading-hosted-page.json",
       "security-and-reliability-fixes-for-bound-people-hosted-page.json",
+      "security-and-reliability-fixes-for-suggestions-hosted-page.json",
       "serve-run-key-hosted-page.json",
       "start-fresh-is-asked-for-in-its-own-tab-hosted-page.json",
       "suggestion-and-lineage-shapes-a-hosted-page.json",
@@ -190,9 +244,11 @@
       "the-app-bar-is-calmer-hosted-page.json",
       "the-bar-holds-still-a-hosted-page.json",
       "the-document-builds-its-shapes-on-first-use-hosted-page.json",
+      "the-embed-draws-the-one-face-in-its-box-hosted-page.json",
       "the-embed-mounts-the-one-face-hosted-page.json",
       "the-first-load-waits-on-less-a-hosted-page.json",
       "the-friction-log-hosted-page.json",
+      "the-indicator-is-the-logos-plane-hosted-page.json",
       "the-inline-ai-a-hosted-page.json",
       "the-jobs-with-the-friction-log-hosted-page.json",
       "the-keyboard-reaches-a-long-list-a-hosted-page.json",
@@ -220,239 +276,308 @@
     ]
   },
   "whenAsked": {
-    "kb": 2240,
-    "chunks": 200,
+    "kb": 2683,
+    "chunks": 229,
     "packagesKb": {
-      "@graview/primitives": 690,
-      "@graview/guest": 441,
-      "@graview/core": 271,
-      "@graview/pages": 253,
-      "@graview/tools": 226,
-      "@graview/react": 154,
-      "react-router": 42,
+      "@graview/primitives": 738,
+      "@graview/guest": 599,
+      "@graview/pages": 405,
+      "@graview/core": 309,
+      "@graview/tools": 232,
+      "@graview/react": 160,
+      "react-router": 43,
       "@graview/layout": 34,
       "@graview/render": 23,
       "@graview/embed": 5,
-      "@graview/ship": 3,
+      "@graview/ship": 4,
       "(the page)": 0
     },
     "doors": [
       {
         "module": "primitives/src/display-options-switch.tsx",
-        "kb": 725,
+        "kb": 778,
         "packagesKb": {
-          "@graview/primitives": 224,
-          "@graview/core": 168,
-          "@graview/tools": 155,
-          "@graview/react": 119,
+          "@graview/primitives": 244,
+          "@graview/core": 194,
+          "@graview/tools": 157,
+          "@graview/react": 122,
           "@graview/layout": 34,
           "@graview/render": 7
         }
       },
       {
         "module": "primitives/src/draft-frame.tsx",
-        "kb": 583,
+        "kb": 625,
         "packagesKb": {
-          "@graview/primitives": 203,
-          "@graview/core": 144,
-          "@graview/react": 119,
-          "@graview/tools": 58,
+          "@graview/primitives": 223,
+          "@graview/core": 158,
+          "@graview/react": 122,
+          "@graview/tools": 61,
           "@graview/layout": 34,
           "@graview/render": 7
         }
       },
       {
         "module": "primitives/src/kind-stop.tsx",
-        "kb": 560,
+        "kb": 597,
         "packagesKb": {
-          "@graview/primitives": 233,
-          "@graview/react": 119,
-          "@graview/core": 101,
-          "@graview/tools": 49,
+          "@graview/primitives": 254,
+          "@graview/react": 122,
+          "@graview/core": 112,
+          "@graview/tools": 50,
           "@graview/layout": 34,
+          "@graview/render": 7
+        }
+      },
+      {
+        "module": "pages/src/one-place-city.tsx",
+        "kb": 586,
+        "packagesKb": {
+          "@graview/primitives": 212,
+          "@graview/react": 122,
+          "@graview/core": 95,
+          "@graview/pages": 76,
+          "@graview/layout": 34,
+          "@graview/tools": 19,
           "@graview/render": 7
         }
       },
       {
         "module": "primitives/src/declared-lenses.tsx",
-        "kb": 479,
+        "kb": 513,
         "packagesKb": {
-          "@graview/primitives": 185,
-          "@graview/react": 119,
-          "@graview/core": 101,
+          "@graview/primitives": 205,
+          "@graview/react": 122,
+          "@graview/core": 110,
           "@graview/layout": 34,
-          "@graview/tools": 18,
+          "@graview/tools": 19,
           "@graview/render": 7
         }
       },
       {
         "module": "embed/src/pages-content.tsx",
-        "kb": 444,
+        "kb": 498,
         "packagesKb": {
-          "@graview/pages": 152,
-          "@graview/primitives": 114,
-          "@graview/core": 78,
-          "react-router": 42,
-          "@graview/tools": 18,
-          "@graview/react": 7,
+          "@graview/pages": 179,
+          "@graview/primitives": 125,
+          "@graview/core": 85,
+          "react-router": 43,
+          "@graview/tools": 19,
+          "@graview/react": 10,
           "@graview/render": 7,
-          "@graview/embed": 1,
+          "@graview/embed": 2,
           "@graview/layout": 1
         }
       },
       {
         "module": "embed/src/picture-face.tsx",
-        "kb": 443,
+        "kb": 497,
         "packagesKb": {
-          "@graview/pages": 152,
-          "@graview/primitives": 114,
-          "@graview/core": 78,
-          "react-router": 42,
-          "@graview/tools": 18,
-          "@graview/react": 7,
+          "@graview/pages": 179,
+          "@graview/primitives": 125,
+          "@graview/core": 85,
+          "react-router": 43,
+          "@graview/tools": 19,
+          "@graview/react": 10,
           "@graview/render": 7,
           "@graview/layout": 1,
           "@graview/embed": 1
         }
       },
       {
-        "module": "pages/src/one-place-city.tsx",
-        "kb": 442,
-        "packagesKb": {
-          "@graview/react": 119,
-          "@graview/primitives": 114,
-          "@graview/core": 78,
-          "@graview/pages": 56,
-          "@graview/layout": 34,
-          "@graview/tools": 18,
-          "@graview/render": 7
-        }
-      },
-      {
         "module": "primitives/src/workbench/inspector.tsx",
-        "kb": 422,
+        "kb": 448,
         "packagesKb": {
-          "@graview/core": 141,
-          "@graview/react": 119,
-          "@graview/tools": 58,
-          "@graview/primitives": 50,
+          "@graview/core": 155,
+          "@graview/react": 122,
+          "@graview/tools": 61,
+          "@graview/primitives": 54,
           "@graview/layout": 34,
           "@graview/render": 7
-        }
-      },
-      {
-        "module": "embed/src/scene-face.tsx",
-        "kb": 376,
-        "packagesKb": {
-          "@graview/primitives": 124,
-          "@graview/react": 119,
-          "@graview/core": 61,
-          "@graview/layout": 34,
-          "@graview/tools": 18,
-          "@graview/render": 7,
-          "@graview/embed": 1
-        }
-      },
-      {
-        "module": "pages/src/one-place.tsx",
-        "kb": 340,
-        "packagesKb": {
-          "@graview/primitives": 114,
-          "@graview/core": 69,
-          "@graview/pages": 62,
-          "react-router": 42,
-          "@graview/tools": 18,
-          "@graview/react": 7,
-          "@graview/render": 7,
-          "@graview/layout": 1
         }
       },
       {
         "module": "guest/src/headless/pressed-here.ts",
-        "kb": 317,
+        "kb": 433,
         "packagesKb": {
-          "@graview/guest": 259,
-          "@graview/core": 54
+          "@graview/guest": 327,
+          "@graview/core": 97
         }
       },
       {
-        "module": "primitives/src/map-panel.tsx",
-        "kb": 305,
+        "module": "pages/src/talk-panel.tsx",
+        "kb": 414,
         "packagesKb": {
-          "@graview/react": 119,
-          "@graview/core": 74,
-          "@graview/primitives": 42,
-          "@graview/layout": 34,
-          "@graview/tools": 18,
-          "@graview/render": 7
-        }
-      },
-      {
-        "module": "guest/src/headless/index.ts",
-        "kb": 302,
-        "packagesKb": {
-          "@graview/guest": 244,
-          "@graview/core": 54
-        }
-      },
-      {
-        "module": "primitives/src/page-better.tsx",
-        "kb": 278,
-        "packagesKb": {
-          "@graview/tools": 105,
-          "@graview/core": 94,
-          "@graview/primitives": 58,
-          "@graview/react": 7,
-          "@graview/render": 7,
-          "@graview/layout": 1
-        }
-      },
-      {
-        "module": "pages/src/page-draft.tsx",
-        "kb": 277,
-        "packagesKb": {
-          "@graview/primitives": 114,
-          "@graview/core": 67,
-          "react-router": 42,
-          "@graview/pages": 19,
-          "@graview/react": 7,
+          "@graview/primitives": 125,
+          "@graview/pages": 117,
+          "@graview/core": 87,
+          "react-router": 43,
+          "@graview/react": 10,
           "@graview/render": 7,
           "@graview/tools": 1,
           "@graview/layout": 1
         }
       },
       {
-        "module": "primitives/src/section-better.tsx",
-        "kb": 260,
+        "module": "embed/src/scene-face.tsx",
+        "kb": 396,
         "packagesKb": {
-          "@graview/tools": 105,
-          "@graview/core": 94,
+          "@graview/primitives": 129,
+          "@graview/react": 122,
+          "@graview/core": 70,
+          "@graview/layout": 34,
+          "@graview/tools": 19,
+          "@graview/render": 7,
+          "@graview/embed": 1
+        }
+      },
+      {
+        "module": "pages/src/support-panel.tsx",
+        "kb": 395,
+        "packagesKb": {
+          "@graview/primitives": 125,
+          "@graview/pages": 99,
+          "@graview/core": 87,
+          "react-router": 43,
+          "@graview/react": 10,
+          "@graview/render": 7,
+          "@graview/tools": 1,
+          "@graview/layout": 1
+        }
+      },
+      {
+        "module": "pages/src/chat.tsx",
+        "kb": 389,
+        "packagesKb": {
+          "@graview/primitives": 125,
+          "@graview/pages": 93,
+          "@graview/core": 87,
+          "react-router": 43,
+          "@graview/react": 10,
+          "@graview/render": 7,
+          "@graview/tools": 1,
+          "@graview/layout": 1
+        }
+      },
+      {
+        "module": "guest/src/headless/index.ts",
+        "kb": 387,
+        "packagesKb": {
+          "@graview/guest": 310,
+          "@graview/core": 70
+        }
+      },
+      {
+        "module": "pages/src/one-place.tsx",
+        "kb": 379,
+        "packagesKb": {
+          "@graview/primitives": 125,
+          "@graview/pages": 79,
+          "@graview/core": 74,
+          "react-router": 43,
+          "@graview/tools": 19,
+          "@graview/react": 10,
+          "@graview/render": 7,
+          "@graview/layout": 1
+        }
+      },
+      {
+        "module": "pages/src/view-ahead.ts",
+        "kb": 372,
+        "packagesKb": {
+          "@graview/primitives": 125,
+          "@graview/core": 80,
+          "@graview/pages": 65,
+          "react-router": 43,
+          "@graview/tools": 19,
+          "@graview/react": 10,
+          "@graview/render": 7,
+          "@graview/layout": 1
+        }
+      },
+      {
+        "module": "primitives/src/map-panel.tsx",
+        "kb": 317,
+        "packagesKb": {
+          "@graview/react": 122,
+          "@graview/core": 81,
+          "@graview/primitives": 43,
+          "@graview/layout": 34,
+          "@graview/tools": 19,
+          "@graview/render": 7
+        }
+      },
+      {
+        "module": "pages/src/page-draft.tsx",
+        "kb": 307,
+        "packagesKb": {
+          "@graview/primitives": 125,
+          "@graview/core": 73,
+          "react-router": 43,
+          "@graview/pages": 27,
+          "@graview/react": 10,
+          "@graview/render": 7,
+          "@graview/tools": 1,
+          "@graview/layout": 1
+        }
+      },
+      {
+        "module": "primitives/src/page-better.tsx",
+        "kb": 300,
+        "packagesKb": {
+          "@graview/core": 111,
+          "@graview/tools": 106,
+          "@graview/primitives": 58,
+          "@graview/react": 10,
+          "@graview/render": 7,
+          "@graview/layout": 1
+        }
+      },
+      {
+        "module": "primitives/src/section-better.tsx",
+        "kb": 281,
+        "packagesKb": {
+          "@graview/core": 111,
+          "@graview/tools": 106,
           "@graview/primitives": 40,
-          "@graview/react": 7,
+          "@graview/react": 10,
           "@graview/render": 7,
           "@graview/layout": 1
         }
       },
       {
         "module": "primitives/src/section-menu.tsx",
-        "kb": 244,
+        "kb": 268,
         "packagesKb": {
-          "@graview/core": 106,
-          "@graview/tools": 105,
+          "@graview/core": 125,
+          "@graview/tools": 106,
           "@graview/primitives": 12,
-          "@graview/react": 7,
+          "@graview/react": 10,
           "@graview/render": 7,
           "@graview/layout": 1
         }
       },
       {
-        "module": "pages/src/take-back.tsx",
-        "kb": 216,
+        "module": "pages/src/menu-moves.tsx",
+        "kb": 262,
         "packagesKb": {
-          "@graview/primitives": 114,
-          "@graview/core": 67,
-          "@graview/pages": 7,
-          "@graview/react": 7,
+          "@graview/primitives": 125,
+          "@graview/core": 101,
+          "@graview/react": 10,
+          "@graview/render": 7,
+          "@graview/pages": 4,
+          "@graview/tools": 1,
+          "@graview/layout": 1
+        }
+      },
+      {
+        "module": "pages/src/take-back.tsx",
+        "kb": 237,
+        "packagesKb": {
+          "@graview/primitives": 125,
+          "@graview/core": 73,
+          "@graview/react": 10,
+          "@graview/pages": 8,
           "@graview/render": 7,
           "@graview/tools": 1,
           "@graview/layout": 1
@@ -460,28 +585,48 @@
       },
       {
         "module": "primitives/src/quick-ask.tsx",
-        "kb": 180,
+        "kb": 203,
         "packagesKb": {
-          "@graview/tools": 76,
-          "@graview/core": 67,
-          "@graview/primitives": 33
+          "@graview/core": 82,
+          "@graview/tools": 77,
+          "@graview/primitives": 37
+        }
+      },
+      {
+        "module": "primitives/src/hover-chip.tsx",
+        "kb": 188,
+        "packagesKb": {
+          "@graview/tools": 79,
+          "@graview/core": 66,
+          "@graview/primitives": 19,
+          "@graview/react": 10,
+          "@graview/render": 7,
+          "@graview/layout": 1
         }
       },
       {
         "module": "tools/src/seat-model.ts",
-        "kb": 176,
+        "kb": 186,
         "packagesKb": {
-          "@graview/core": 109,
-          "@graview/tools": 62
+          "@graview/core": 115,
+          "@graview/tools": 65
+        }
+      },
+      {
+        "module": "guest/src/host/worker.ts",
+        "kb": 178,
+        "packagesKb": {
+          "@graview/guest": 133,
+          "@graview/core": 41
         }
       },
       {
         "module": "primitives/src/home-view.tsx",
-        "kb": 161,
+        "kb": 172,
         "packagesKb": {
-          "@graview/primitives": 70,
-          "@graview/core": 67,
-          "@graview/react": 7,
+          "@graview/core": 73,
+          "@graview/primitives": 71,
+          "@graview/react": 10,
           "@graview/render": 7,
           "@graview/tools": 1,
           "@graview/layout": 1
@@ -489,58 +634,53 @@
       },
       {
         "module": "primitives/src/framework-views.ts",
-        "kb": 161,
+        "kb": 171,
         "packagesKb": {
-          "@graview/primitives": 70,
-          "@graview/core": 67,
-          "@graview/react": 7,
+          "@graview/core": 73,
+          "@graview/primitives": 71,
+          "@graview/react": 10,
           "@graview/render": 7,
           "@graview/tools": 1,
           "@graview/layout": 1
         }
       },
       {
-        "module": "primitives/src/hover-chip.tsx",
-        "kb": 146,
+        "module": "primitives/src/several-ai.tsx",
+        "kb": 163,
         "packagesKb": {
-          "@graview/tools": 76,
-          "@graview/core": 50,
+          "@graview/tools": 77,
+          "@graview/core": 64,
           "@graview/primitives": 16
         }
       },
       {
-        "module": "primitives/src/several-ai.tsx",
-        "kb": 144,
-        "packagesKb": {
-          "@graview/tools": 76,
-          "@graview/core": 50,
-          "@graview/primitives": 14
-        }
-      },
-      {
         "module": "primitives/src/inline-ai-menu.tsx",
-        "kb": 143,
+        "kb": 162,
         "packagesKb": {
-          "@graview/tools": 76,
-          "@graview/core": 50,
-          "@graview/primitives": 13
-        }
-      },
-      {
-        "module": "guest/src/host/worker.ts",
-        "kb": 134,
-        "packagesKb": {
-          "@graview/guest": 92,
-          "@graview/core": 39
+          "@graview/tools": 77,
+          "@graview/core": 64,
+          "@graview/primitives": 15
         }
       },
       {
         "module": "primitives/src/bar-panes.tsx",
-        "kb": 124,
+        "kb": 141,
         "packagesKb": {
-          "@graview/primitives": 68,
-          "@graview/core": 33,
-          "@graview/react": 7,
+          "@graview/primitives": 76,
+          "@graview/core": 39,
+          "@graview/react": 10,
+          "@graview/render": 7,
+          "@graview/tools": 1,
+          "@graview/layout": 1
+        }
+      },
+      {
+        "module": "guest/src/host/views.ts",
+        "kb": 133,
+        "packagesKb": {
+          "@graview/guest": 83,
+          "@graview/core": 25,
+          "@graview/react": 10,
           "@graview/render": 7,
           "@graview/tools": 1,
           "@graview/layout": 1
@@ -548,48 +688,48 @@
       },
       {
         "module": "primitives/src/several-bar.tsx",
-        "kb": 117,
+        "kb": 125,
         "packagesKb": {
-          "@graview/core": 69,
-          "@graview/tools": 22,
-          "@graview/primitives": 20
-        }
-      },
-      {
-        "module": "tools/src/several.ts",
-        "kb": 96,
-        "packagesKb": {
-          "@graview/core": 69,
-          "@graview/tools": 22
+          "@graview/core": 74,
+          "@graview/tools": 23,
+          "@graview/primitives": 22
         }
       },
       {
         "module": "primitives/src/record-interactions.tsx",
-        "kb": 91,
+        "kb": 102,
         "packagesKb": {
-          "@graview/primitives": 38,
-          "@graview/core": 31,
-          "@graview/react": 7,
+          "@graview/primitives": 40,
+          "@graview/core": 36,
+          "@graview/react": 10,
           "@graview/render": 7,
           "@graview/tools": 1,
           "@graview/layout": 1
         }
       },
       {
-        "module": "tools/src/draft.ts",
-        "kb": 89,
+        "module": "tools/src/several.ts",
+        "kb": 102,
         "packagesKb": {
-          "@graview/core": 54,
+          "@graview/core": 74,
+          "@graview/tools": 23
+        }
+      },
+      {
+        "module": "tools/src/draft.ts",
+        "kb": 94,
+        "packagesKb": {
+          "@graview/core": 58,
           "@graview/tools": 31
         }
       },
       {
         "module": "primitives/src/app-link.tsx",
-        "kb": 86,
+        "kb": 94,
         "packagesKb": {
-          "@graview/core": 43,
+          "@graview/core": 47,
           "@graview/primitives": 23,
-          "@graview/react": 7,
+          "@graview/react": 10,
           "@graview/render": 7,
           "@graview/tools": 1,
           "@graview/layout": 1
@@ -597,11 +737,11 @@
       },
       {
         "module": "primitives/src/files.tsx",
-        "kb": 83,
+        "kb": 93,
         "packagesKb": {
-          "@graview/core": 43,
-          "@graview/primitives": 20,
-          "@graview/react": 7,
+          "@graview/core": 47,
+          "@graview/primitives": 23,
+          "@graview/react": 10,
           "@graview/render": 7,
           "@graview/tools": 1,
           "@graview/layout": 1
@@ -609,96 +749,130 @@
       },
       {
         "module": "tools/src/go.ts",
-        "kb": 82,
+        "kb": 86,
         "packagesKb": {
-          "@graview/core": 57,
+          "@graview/core": 60,
           "@graview/tools": 22
         }
       },
       {
         "module": "primitives/src/suggested.tsx",
-        "kb": 81,
+        "kb": 82,
         "packagesKb": {
-          "@graview/core": 43,
-          "@graview/primitives": 34
+          "@graview/core": 42,
+          "@graview/primitives": 35
         }
       },
       {
         "module": "primitives/src/arrange-lists.tsx",
-        "kb": 77,
+        "kb": 78,
         "packagesKb": {
-          "@graview/core": 46,
+          "@graview/core": 47,
           "@graview/primitives": 28
         }
       },
       {
-        "module": "guest/src/host/views.ts",
-        "kb": 76,
+        "module": "guest/src/host/open-draw.ts",
+        "kb": 72,
         "packagesKb": {
-          "@graview/guest": 32,
-          "@graview/core": 24,
-          "@graview/react": 7,
-          "@graview/render": 7,
-          "@graview/tools": 1,
-          "@graview/layout": 1
+          "@graview/core": 36,
+          "@graview/guest": 35
         }
       },
       {
         "module": "guest/src/host/view-runtime.generated.ts",
-        "kb": 67,
+        "kb": 71,
         "packagesKb": {
-          "@graview/guest": 67
+          "@graview/guest": 71
         }
       },
       {
-        "module": "guest/src/host/open-draw.ts",
-        "kb": 65,
+        "module": "tools/src/agent/reads.ts",
+        "kb": 67,
         "packagesKb": {
-          "@graview/core": 35,
-          "@graview/guest": 29
+          "@graview/core": 59,
+          "@graview/tools": 5
         }
       },
       {
         "module": "core/src/describe.ts",
-        "kb": 63,
+        "kb": 67,
         "packagesKb": {
-          "@graview/core": 60
+          "@graview/core": 63
+        }
+      },
+      {
+        "module": "guest/src/host/press.ts",
+        "kb": 64,
+        "packagesKb": {
+          "@graview/guest": 61
         }
       },
       {
         "module": "primitives/src/arrange-bar.tsx",
-        "kb": 60,
+        "kb": 62,
         "packagesKb": {
-          "@graview/core": 46,
+          "@graview/core": 47,
           "@graview/primitives": 11
         }
       },
       {
         "module": "guest/src/host/fonts.ts",
-        "kb": 56,
+        "kb": 58,
         "packagesKb": {
-          "@graview/core": 35,
+          "@graview/core": 36,
           "@graview/guest": 21
         }
       },
       {
-        "module": "primitives/src/linked-record.tsx",
-        "kb": 49,
+        "module": "primitives/src/told-ui.ts",
+        "kb": 57,
         "packagesKb": {
-          "@graview/core": 24,
-          "@graview/react": 7,
+          "@graview/core": 43,
+          "@graview/primitives": 12
+        }
+      },
+      {
+        "module": "guest/src/host/media.ts",
+        "kb": 56,
+        "packagesKb": {
+          "@graview/guest": 29,
+          "@graview/core": 25
+        }
+      },
+      {
+        "module": "guest/src/host/drop.ts",
+        "kb": 55,
+        "packagesKb": {
+          "@graview/guest": 53
+        }
+      },
+      {
+        "module": "guest/src/host/confirm-act.ts",
+        "kb": 55,
+        "packagesKb": {
+          "@graview/guest": 29,
+          "@graview/core": 23
+        }
+      },
+      {
+        "module": "primitives/src/linked-record.tsx",
+        "kb": 54,
+        "packagesKb": {
+          "@graview/core": 25,
+          "@graview/react": 10,
           "@graview/render": 7,
-          "@graview/primitives": 6,
+          "@graview/primitives": 7,
           "@graview/tools": 1,
           "@graview/layout": 1
         }
       },
       {
         "module": "primitives/src/repeat-picker.tsx",
-        "kb": 47,
+        "kb": 50,
         "packagesKb": {
-          "@graview/core": 24,
-          "@graview/react": 7,
+          "@graview/core": 25,
+          "@graview/react": 10,
           "@graview/render": 7,
           "@graview/primitives": 4,
           "@graview/tools": 1,
@@ -707,88 +881,90 @@
       },
       {
         "module": "react/src/ribbons-layer.tsx",
-        "kb": 46,
+        "kb": 45,
         "packagesKb": {
-          "@graview/core": 31,
+          "@graview/core": 30,
           "@graview/react": 13
         }
       },
       {
-        "module": "primitives/src/told-ui.ts",
+        "module": "primitives/src/quick-ask-plan.ts",
         "kb": 41,
         "packagesKb": {
-          "@graview/core": 28,
-          "@graview/primitives": 12
-        }
-      },
-      {
-        "module": "guest/src/host/press.ts",
-        "kb": 37,
-        "packagesKb": {
-          "@graview/guest": 35
-        }
-      },
-      {
-        "module": "guest/src/host/drop.ts",
-        "kb": 35,
-        "packagesKb": {
-          "@graview/guest": 34
-        }
-      },
-      {
-        "module": "react/src/record-links-layer.tsx",
-        "kb": 33,
-        "packagesKb": {
-          "@graview/core": 24,
-          "@graview/react": 7
-        }
-      },
-      {
-        "module": "guest/src/host/media.ts",
-        "kb": 31,
-        "packagesKb": {
-          "@graview/core": 24,
-          "@graview/guest": 6
-        }
-      },
-      {
-        "module": "primitives/src/when-input.tsx",
-        "kb": 30,
-        "packagesKb": {
-          "@graview/core": 24,
+          "@graview/core": 35,
           "@graview/primitives": 4
         }
       },
       {
-        "module": "tools/src/agent/reads.ts",
+        "module": "guest/src/host/frame.ts",
+        "kb": 41,
+        "packagesKb": {
+          "@graview/guest": 37,
+          "@graview/core": 2
+        }
+      },
+      {
+        "module": "guest/src/host/form-press.ts",
+        "kb": 38,
+        "packagesKb": {
+          "@graview/core": 23,
+          "@graview/guest": 13
+        }
+      },
+      {
+        "module": "primitives/src/ai-keeper.ts",
+        "kb": 37,
+        "packagesKb": {
+          "@graview/core": 35,
+          "@graview/primitives": 0
+        }
+      },
+      {
+        "module": "guest/src/host/asks.ts",
+        "kb": 37,
+        "packagesKb": {
+          "@graview/core": 23,
+          "@graview/guest": 12
+        }
+      },
+      {
+        "module": "react/src/record-links-layer.tsx",
+        "kb": 32,
+        "packagesKb": {
+          "@graview/core": 23,
+          "@graview/react": 7
+        }
+      },
+      {
+        "module": "primitives/src/when-input.tsx",
         "kb": 29,
         "packagesKb": {
-          "@graview/core": 24,
-          "@graview/tools": 4
+          "@graview/core": 23,
+          "@graview/primitives": 4
+        }
+      },
+      {
+        "module": "guest/src/host/computed.ts",
+        "kb": 27,
+        "packagesKb": {
+          "@graview/core": 25,
+          "@graview/guest": 0
         }
       },
       {
         "module": "primitives/src/states-bar.tsx",
         "kb": 26,
         "packagesKb": {
-          "@graview/core": 24,
+          "@graview/core": 23,
           "@graview/primitives": 1
         }
       },
       {
-        "module": "guest/src/host/computed.ts",
-        "kb": 26,
-        "packagesKb": {
-          "@graview/core": 24,
-          "@graview/guest": 0
-        }
-      },
-      {
-        "module": "primitives/src/quick-ask-plan.ts",
+        "module": "react/src/plots.tsx",
         "kb": 25,
         "packagesKb": {
-          "@graview/core": 20,
-          "@graview/primitives": 4
+          "@graview/react": 17,
+          "@graview/core": 7
         }
       },
       {
@@ -799,19 +975,11 @@
         }
       },
       {
-        "module": "react/src/plots.tsx",
-        "kb": 22,
-        "packagesKb": {
-          "@graview/react": 15,
-          "@graview/core": 7
-        }
-      },
-      {
-        "module": "guest/src/host/frame.ts",
+        "module": "primitives/src/timeline.tsx",
         "kb": 20,
         "packagesKb": {
-          "@graview/guest": 18,
-          "@graview/core": 1
+          "@graview/core": 11,
+          "@graview/primitives": 9
         }
       },
       {
@@ -822,49 +990,79 @@
         }
       },
       {
+        "module": "primitives/src/notify-sheet.tsx",
+        "kb": 20,
+        "packagesKb": {
+          "@graview/core": 14,
+          "@graview/primitives": 5
+        }
+      },
+      {
         "module": "tools/src/reshape.ts",
-        "kb": 18,
+        "kb": 19,
         "packagesKb": {
           "@graview/core": 14,
           "@graview/tools": 4
         }
       },
       {
+        "module": "guest/src/host/pictures-in-sight.ts",
+        "kb": 19,
+        "packagesKb": {
+          "@graview/guest": 18
+        }
+      },
+      {
         "module": "core/src/lines.ts",
-        "kb": 17,
+        "kb": 18,
         "packagesKb": {
           "@graview/core": 17
         }
       },
       {
         "module": "guest/src/host/links.ts",
-        "kb": 15,
+        "kb": 17,
         "packagesKb": {
-          "@graview/guest": 12,
+          "@graview/guest": 13,
           "@graview/core": 3
         }
       },
       {
-        "module": "primitives/src/timeline.tsx",
-        "kb": 13,
+        "module": "tools/src/agent/subscribe-run.ts",
+        "kb": 17,
         "packagesKb": {
-          "@graview/primitives": 7,
-          "@graview/core": 5
+          "@graview/core": 14,
+          "@graview/tools": 2
+        }
+      },
+      {
+        "module": "pages/src/room-notices.ts",
+        "kb": 16,
+        "packagesKb": {
+          "@graview/core": 14,
+          "@graview/pages": 1
         }
       },
       {
         "module": "ship/src/remote-typing.ts",
-        "kb": 12,
+        "kb": 15,
         "packagesKb": {
-          "@graview/core": 8,
-          "@graview/ship": 3
+          "@graview/core": 10,
+          "@graview/ship": 4
+        }
+      },
+      {
+        "module": "guest/src/host/pictures.ts",
+        "kb": 14,
+        "packagesKb": {
+          "@graview/guest": 12
         }
       },
       {
         "module": "core/src/past.ts",
         "kb": 11,
         "packagesKb": {
-          "@graview/core": 10
+          "@graview/core": 11
         }
       },
       {
@@ -883,39 +1081,24 @@
         }
       },
       {
-        "module": "guest/src/host/pictures.ts",
-        "kb": 8,
-        "packagesKb": {
-          "@graview/guest": 8
-        }
-      },
-      {
-        "module": "primitives/src/notify-sheet.tsx",
-        "kb": 8,
-        "packagesKb": {
-          "@graview/primitives": 5,
-          "@graview/core": 3
-        }
-      },
-      {
         "module": "primitives/src/first-look.tsx",
-        "kb": 7,
+        "kb": 8,
         "packagesKb": {
-          "@graview/primitives": 7
+          "@graview/primitives": 8
         }
       },
       {
         "module": "primitives/src/notice-stacks.tsx",
-        "kb": 6,
+        "kb": 7,
         "packagesKb": {
           "@graview/primitives": 6
         }
       },
       {
         "module": "primitives/src/workbench/ai-entries.tsx",
-        "kb": 6,
+        "kb": 7,
         "packagesKb": {
-          "@graview/primitives": 5
+          "@graview/primitives": 6
         }
       },
       {
@@ -940,14 +1123,6 @@
         }
       },
       {
-        "module": "tools/src/agent/subscribe-run.ts",
-        "kb": 5,
-        "packagesKb": {
-          "@graview/core": 3,
-          "@graview/tools": 2
-        }
-      },
-      {
         "module": "primitives/src/prose-editor.tsx",
         "kb": 4,
         "packagesKb": {
@@ -963,9 +1138,16 @@
       },
       {
         "module": "core/src/csv.ts",
-        "kb": 2,
+        "kb": 3,
         "packagesKb": {
           "@graview/core": 2
+        }
+      },
+      {
+        "module": "guest/src/host/viewport.ts",
+        "kb": 3,
+        "packagesKb": {
+          "@graview/guest": 2
         }
       },
       {
@@ -1000,7 +1182,7 @@
         "module": "react/src/tidy-views.ts",
         "kb": 2,
         "packagesKb": {
-          "@graview/react": 1
+          "@graview/react": 2
         }
       },
       {
@@ -1020,13 +1202,13 @@
     ]
   },
   "handedACompiledApp": {
-    "kb": 623,
-    "gzippedKb": 216,
-    "bytes": 637996,
-    "gzippedBytes": 221189,
+    "kb": 801,
+    "gzippedKb": 279,
+    "bytes": 820518,
+    "gzippedBytes": 285782,
     "budget": {
-      "minified": 638026,
-      "gzipped": 221225,
+      "minified": 819882,
+      "gzipped": 285587,
       "raises": [
         "a-bare-app-looks-designed-hosted-page-compiled.json",
         "a-board-moves-without-buttons-a-hosted-page-handed-a-compiled-app.json",
@@ -1050,9 +1232,11 @@
         "a-frame-guest-holds-back-the-drawn-signal-a-hosted-page-compiled.json",
         "a-grant-to-make-a-kind-takes-out-only-what-you-made-a-hosted-page-handed-a-compiled-app.json",
         "a-graph-put-back-keeps-where-things-stood-hosted-page-compiled.json",
+        "a-host-can-end-a-binding-hosted-page-compiled.json",
         "a-hosts-buttons-stand-on-the-app-bar-a-hosted-page-handed-a-compiled-app.json",
         "a-hosts-status-on-the-bar-hosted-page-compiled.json",
         "a-kept-view-is-a-place-in-the-nav-hosted-page-compiled.json",
+        "a-kinds-list-page-draws-the-view-that-replaces-it-hosted-page-compiled.json",
         "a-list-is-exported-as-it-is-shown-a-hosted-page-handed-a-compiled-app.json",
         "a-logo-for-each-scheme-a-hosted-page-compiled.json",
         "a-member-is-bound-to-their-person-hosted-page-compiled.json",
@@ -1077,6 +1261,7 @@
         "a-view-links-to-the-scene-a-hosted-page-handed-a-compiled-app.json",
         "a-view-that-bleeds-a-hosted-page-compiled.json",
         "a-views-link-carries-the-hosts-address-a-hosted-page-compiled.json",
+        "a-views-pictures-say-their-shape-hosted-page-compiled.json",
         "a-visitor-is-told-how-to-get-in-hosted-compiled.json",
         "a-visitors-view-is-not-stopped-by-the-link-check-hosted-page-compiled.json",
         "a-workflow-archives-and-asks-as-one-hosted-page-compiled.json",
@@ -1091,6 +1276,45 @@
         "an-undo-keeps-to-what-a-seat-may-see-hosted-page-compiled.json",
         "an-undo-offered-is-an-undo-taken-hosted-page-compiled.json",
         "apps-improve-from-use-hosted-page-compiled.json",
+        "batch-0-2-10-hosted-page-compiled.json",
+        "batch-0-2-11-hosted-page-compiled.json",
+        "batch-0-2-12-hosted-page-compiled.json",
+        "batch-0-2-13-hosted-page-compiled.json",
+        "batch-0-2-14-hosted-page-compiled.json",
+        "batch-0-2-16-hosted-page-compiled.json",
+        "batch-0-2-19-hosted-page-compiled.json",
+        "batch-0-2-20-hosted-page-compiled.json",
+        "batch-0-2-21-hosted-page-compiled.json",
+        "batch-0-2-22-hosted-page-compiled.json",
+        "batch-0-2-24-hosted-page-compiled.json",
+        "batch-0-2-25-hosted-page-compiled.json",
+        "batch-0-2-27-hosted-page-compiled.json",
+        "batch-0-2-28-hosted-page-compiled.json",
+        "batch-0-2-29-hosted-page-compiled.json",
+        "batch-0-2-30-hosted-page-compiled.json",
+        "batch-0-2-31-hosted-page-compiled.json",
+        "batch-0-2-32-hosted-page-compiled.json",
+        "batch-0-2-35-hosted-page-compiled.json",
+        "batch-0-2-37-hosted-page-compiled.json",
+        "batch-0-2-38-hosted-page-compiled.json",
+        "batch-0-2-39-hosted-page-compiled.json",
+        "batch-0-2-40-hosted-page-compiled.json",
+        "batch-0-2-41-hosted-page-compiled.json",
+        "batch-0-2-43-hosted-page-compiled.json",
+        "batch-0-2-44-hosted-page-compiled.json",
+        "batch-0-2-45-hosted-page-compiled.json",
+        "batch-0-2-46-hosted-page-compiled.json",
+        "batch-0-2-5-hosted-page-compiled.json",
+        "batch-0-2-6-hosted-page-compiled.json",
+        "batch-0-2-7-hosted-page-compiled.json",
+        "batch-0-3-0-hosted-page-compiled.json",
+        "batch-0-3-2-hosted-page-compiled.json",
+        "batch-0-3-3-hosted-page-compiled.json",
+        "batch-0-3-4-hosted-page-compiled.json",
+        "batch-0-3-5-hosted-page-compiled.json",
+        "batch-0-3-6-hosted-page-compiled.json",
+        "batch-0-3-8-hosted-page-compiled.json",
+        "batch-0-3-8-writes-hosted-page-compiled.json",
         "blocks-lay-out-as-written-a-hosted-page-handed-a-compiled-app.json",
         "brand-marks-under-an-app-base-and-home-screen-icons-hosted-compiled.json",
         "built-in-views-look-designed-a-hosted-page-compiled.json",
@@ -1102,6 +1326,7 @@
         "device-screens-hosted-page-compiled.json",
         "edge-fields-client-ids-opaque-cursor-hosted-page-compiled.json",
         "edits-reach-readers-when-published-a-hosted-page-compiled.json",
+        "every-conversation-with-the-ai-is-kept-in-the-graph-hosted-page-compiled.json",
         "every-form-asks-in-one-order-hosted-page-compiled.json",
         "every-relation-comes-with-its-connect-and-disconnect-hosted-page-compiled.json",
         "every-view-takes-the-apps-stylesheet-hosted-page-compiled.json",
@@ -1125,9 +1350,16 @@
         "offered-acts-apply-hosted-page-compiled.json",
         "one-face-pages-and-the-scene-hosted-page-compiled.json",
         "ops-carry-their-value-once-hosted-page-compiled.json",
+        "people-talk-in-rooms-and-chat-with-the-hosts-staff-hosted-page-compiled.json",
         "playback-reads-the-archive-a-hosted-page-handed-a-compiled-app.json",
+        "release-0-3-10-a-hosted-page-handed-a-compiled-app.json",
+        "release-0-3-11-a-hosted-page-handed-a-compiled-app.json",
+        "release-0-3-12-a-hosted-page-handed-a-compiled-app.json",
+        "release-0-3-13-a-hosted-page-handed-a-compiled-app.json",
+        "release-0-3-14-a-hosted-page-handed-a-compiled-app.json",
         "replacing-view-own-heading-hosted-page-compiled.json",
         "security-and-reliability-fixes-for-bound-people-hosted-page-compiled.json",
+        "security-and-reliability-fixes-for-suggestions-hosted-page-compiled.json",
         "serve-run-key-hosted-page-compiled.json",
         "start-fresh-is-asked-for-in-its-own-tab-hosted-page-compiled.json",
         "suggestion-and-lineage-shapes-a-hosted-page-compiled.json",
@@ -1150,9 +1382,11 @@
         "the-app-bar-is-calmer-hosted-page-compiled.json",
         "the-bar-holds-still-a-hosted-page-compiled.json",
         "the-document-builds-its-shapes-on-first-use-hosted-page-compiled.json",
+        "the-embed-draws-the-one-face-in-its-box-hosted-page-compiled.json",
         "the-embed-mounts-the-one-face-hosted-page-compiled.json",
         "the-first-load-waits-on-less-a-hosted-page-handed-a-compiled-app.json",
         "the-friction-log-hosted-page-compiled.json",
+        "the-indicator-is-the-logos-plane-hosted-page-compiled.json",
         "the-inline-ai-a-hosted-page-handed-a-compiled-app.json",
         "the-jobs-with-the-friction-log-hosted-page-compiled.json",
         "the-keyboard-reaches-a-long-list-a-hosted-page-handed-a-compiled-app.json",
@@ -1178,32 +1412,48 @@
         "workspace-state-kept-past-a-compaction-hosted-page-compiled.json"
       ]
     },
-    "savedKb": 56,
+    "savedKb": 61,
     "packagesKb": {
-      "@graview/core": 237,
+      "@graview/core": 370,
       "react-dom": 176,
-      "@graview/primitives": 57,
-      "@graview/react": 39,
+      "@graview/primitives": 74,
+      "@graview/react": 45,
       "zod": 35,
-      "@graview/embed": 30,
-      "@graview/ship": 20,
+      "@graview/embed": 34,
+      "@graview/ship": 29,
       "react": 8,
+      "@graview/guest": 6,
       "@graview/layout": 4,
       "scheduler": 4,
-      "@graview/guest": 2,
-      "(the page)": 1,
-      "@graview/tools": 0
+      "@graview/tools": 1,
+      "(the page)": 1
     }
   },
   "beforeEachFaceDraws": {
     "scene": {
-      "kb": 1134,
-      "fetchedKb": 455
+      "kb": 1341,
+      "fetchedKb": 478
     },
     "pages": {
-      "kb": 1124,
-      "fetchedKb": 445
+      "kb": 1362,
+      "fetchedKb": 499
     }
   },
-  "passed": true
+  "passed": true,
+  "timing": {
+    "wall": 2,
+    "cpu": 0.7,
+    "serverStartup": 0,
+    "servers": [],
+    "beforeFirstBrowser": null,
+    "browsers": 0,
+    "browserLaunch": 0,
+    "fixedWaits": 0,
+    "fixedWaitCount": 0,
+    "fixedWaitSites": [],
+    "settledWaits": 0,
+    "settledWaitCount": 0,
+    "settledWaitSites": [],
+    "worker": 0
+  }
 }

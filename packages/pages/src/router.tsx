@@ -1,4 +1,4 @@
-import { numberAsRead, pluralLabel, type AnySchema, type Principal, type Store } from "@graview/core";
+import { countSeen, holdsBack, numberAsRead, pluralLabel, whenFilled, type AnySchema, type Principal, type SiteDeclaration, type Store } from "@graview/core";
 import { askerOfReader, readsSharedTalk, talkSeenOf } from "./asker-of-reader.js";
 import { BrowserRouter, HashRouter, Link, MemoryRouter, Navigate, Route, Routes } from "react-router";
 import { HOME_SLUG, listSeenBy, openingOf, OVERVIEW_PATH, OVERVIEW_SLUG, roleSeatKey, sayIn, viewsSeenBy } from "@graview/core";
@@ -9,7 +9,7 @@ import { pluralSlug } from "./registry.js";
 import { Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 import { HrefOfContext } from "./href-of.js";
 import { aggregateId } from "@graview/layout/view";
-import { aheadOf, afterFirstDraw, GoToContext, GraviewProvider, lazyPart, hasLanded, HostAssetsContext, HostFilesContext, HostReelContext, HostViewerStateContext, markLanded, useHostViewerState, useKeptDrawings, useHostReel, PlaybackContext, useGraviewIfAny, useOwnPlayback, useTheKeyboardLandsSomewhere, useTheWatchKnowsWhatIsUnseen, type FieldTyping, type GoTo, type GoToAlso, type GoToTarget, type GraviewContextValue, type Playback } from "@graview/react/provider";
+import { aheadOf, afterFirstDraw, GoToContext, GraviewProvider, lazyPart, hasLanded, HostAssetsContext, HostFilesContext, HostFormsContext, HostReelContext, HostViewerStateContext, markLanded, useHostViewerState, useKeptDrawings, useHostForms, useHostReel, PlaybackContext, useGraviewIfAny, useOwnPlayback, useTheKeyboardLandsSomewhere, useTheWatchKnowsWhatIsUnseen, type FieldTyping, type GoTo, type GoToAlso, type GoToTarget, type GraviewContextValue, type Playback } from "@graview/react/provider";
 import { PageQuickAsk } from "./quick-ask.js";
 /* A view the seat drew, as a page: fetched when one is first shown here. */
 const DraftPage = lazyPart(() => import("./page-draft.js").then((module) => ({ default: module.DraftPage })));
@@ -19,6 +19,7 @@ import { DefaultHomePage, DefaultListPage, DefaultMapPage, DefaultPlacePage, Def
 import { pathOfPlace, placesOf } from "./page-places.js";
 import { JobPage } from "./page-jobs.js";
 import { createPageRegistry, kindOfSlug, type PageRegistry } from "./registry.js";
+import { isVisitorRegistry, siteFaceOf, visitorContext, visitorRegistry } from "./site-face.js";
 import { useHref, useLocation, useNavigate, useNavigationType, useParams } from "react-router";
 // The page over the Scene's own city is fetched only on the one face (`onTheOneFace`), after the page's first draw: a face that is the routed face alone draws none of it.
 import { OneFaceComing, OneFaceContext, useOneFace, useOneFaceComing, type OneFace } from "./one-place-control.js";
@@ -64,7 +65,7 @@ function SeeAll<S extends AnySchema>({ list, store }: { readonly list: { readonl
     <p className="graview-spec-text graview-spec-more">
       {/* Its count a figure in the page's locale (the ninth walk, W-198). */}
       <Link to={`/${pluralSlug(store.schema, kind)}`} className="graview-spec-link graview-spec-see-all" data-testid="see-all">
-        {list.total === store.graph.nodesOfKind(kind as never).length ? `See all ${numberAsRead(list.total)} ${plural}` : `${numberAsRead(more)} more · all ${plural}`}
+        {((seen) => seen.exact && list.total === seen.count)(countSeen(store, undefined, { kind })) ? `See all ${numberAsRead(list.total)} ${plural}` : `${numberAsRead(more)} more · all ${plural}`}
       </Link>
     </p>
   );
@@ -187,6 +188,16 @@ export interface PagesAppProps<S extends AnySchema> {
    * a provider's above the pages, else every field is written whole.
    */
   readonly typing?: (node: string, field: string) => Promise<FieldTyping>;
+  /**
+   * A SITE (Graview HQ feature:f-site-starter-and-site-mode): visitors are
+   * drawn the design alone — no bar, Find, way back or trail, the city,
+   * quick ask, seat and studio left out — and members the app as it always
+   * was. Read from the declaration's `pages.site` unless handed here;
+   * `false` draws everybody the app's face whatever it declares. The theme's
+   * stylesheet is the host's to leave off a visitor's page:
+   * `siteFaceFor(app.pages, principal).themed` says whether.
+   */
+  readonly site?: SiteDeclaration | false;
 }
 
 /** What a bar drawn outside the router holds of it: where the face is, and the way to move it. */
@@ -311,7 +322,8 @@ function Reported({ onNavigate, path }: { readonly onNavigate: PagesAppProps<Any
   useEffect(() => {
     if (path === undefined || path === asked.current) return;
     asked.current = path;
-    if (path !== here) navigate(path);
+    // Said as the host's: a box whose own address comes back so knows it as its own (PageFind).
+    if (path !== here) navigate(path, { state: { handedBack: true } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path]);
   return null;
@@ -340,6 +352,11 @@ function KindSwitch<S extends AnySchema>({
   // With Talk offered, every record's page lists the threads that touched it (Graview HQ feature:f-talk-to-the-app).
   const threaded = id !== undefined && kind !== undefined && (threadRoomsFor(rooms, kind).length > 0 || talkOffered(context.store as never) || (talkSeenOf(context.store as never, context.principal) as readonly { readonly about?: string; readonly room?: string; readonly asker?: string; readonly shared?: string }[]).some((one) => one.about === id && (!one.room?.startsWith("~") || readsSharedTalk(one.shared, context.principal) || (one.asker !== undefined && one.asker === askerOfReader(context.principal)))));
   const node = threaded ? context.store.graph.getNode(id) : undefined;
+  // A record's page asks for its own long text first, ahead of the rest (Graview HQ feature:f-page-keeps-its-copy).
+  const shownId = page === "record" ? decodeURIComponent(params["id"] ?? "") : undefined;
+  useEffect(() => {
+    if (shownId !== undefined && holdsBack(context.store, [shownId])) void whenFilled(context.store, [shownId]);
+  }, [context.store, shownId]);
   return (
     <>
       <Component context={context} />
@@ -707,6 +724,9 @@ export function PagesRoutes<S extends AnySchema>({
           return <Route key={path} path={path} element={<Page context={inside} />} />;
         })}
         <Route path="/" element={<Opening context={inside} Home={Home} />} />
+        {/* A site's visitor is routed the design alone (`site-face.tsx`): the home and the app's own routes, and every other address lands home. */}
+        {isVisitorRegistry(registry) ? <Route path="*" element={<Navigate to="/" replace />} /> : null}
+        {isVisitorRegistry(registry) ? null : <>
         <Route path="/problems" element={<Problems context={inside} />} />
         {/* A view the seat drew, before it is kept as a lens or put away. */}
         <Route
@@ -746,6 +766,7 @@ export function PagesRoutes<S extends AnySchema>({
           path="/:slug/:id"
           element={<KindSwitch context={inside} registry={registry} page="record" />}
         />
+        </>}
       </Routes>
     </RecordLinks>
     </>)}
@@ -865,6 +886,7 @@ export function PagesAppWithoutAi<S extends AnySchema>({
   firstLook,
   hrefOf,
   typing: typingProp,
+  site,
 }: PagesAppProps<S>) {
   /*
    * THE SEAT THE READER TOOK, where the app offers seats and no provider
@@ -875,7 +897,18 @@ export function PagesAppWithoutAi<S extends AnySchema>({
    * another principal.
    */
   const [taken, setTaken] = useState<{ readonly from: PageContext<S>["principal"]; readonly seat: NonNullable<PageContext<S>["principal"]> } | undefined>(undefined);
-  const given = taken !== undefined && taken.from === handed.principal ? { ...handed, principal: taken.seat } : handed;
+  const sat = taken !== undefined && taken.from === handed.principal ? { ...handed, principal: taken.seat } : handed;
+  /* A site's visitor is drawn the design alone (`site-face.tsx`): the registry goes without the face's own controls, and the context without what is a member's. */
+  const siteFace = siteFaceOf(sat, site);
+  const given = useMemo(() => (siteFace.visitor ? visitorContext(sat) : sat), [sat, siteFace.visitor]);
+  const markHref = siteFace.mark?.href;
+  const visitorRoutes = useMemo(
+    () => (siteFace.visitor ? visitorRegistry(registry, sat.store.schema, siteFace) : undefined),
+    // By what the face draws, not the object: a host handing the same site anew keeps the same shell.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [siteFace.visitor, markHref, registry, sat.store.schema],
+  );
+  registry = visitorRoutes ?? registry;
   /*
    * WHAT THE SEAT MAY SEE. Every page reads `context.store`; under a policy
    * that says who sees what (`sees`), that store holds only what this seat
@@ -892,6 +925,7 @@ export function PagesAppWithoutAi<S extends AnySchema>({
   const outer = useGraviewIfAny();
   /* The app's reel the provider around these pages was handed, where their context says none. */
   const reelAround = useHostReel();
+  const formsAround = useHostForms();
   const typing = typingProp ?? given.typing;
   // Days, times and numbers in the reader's locale, else the app's (FR-178), and instants on the person's clock, else the app's — whether or not a provider is drawn under the pages.
   sayIn({
@@ -1040,7 +1074,7 @@ export function PagesAppWithoutAi<S extends AnySchema>({
   const filesHeld = context.files ? <HostFilesContext.Provider value={context.files}>{assetsHeld}</HostFilesContext.Provider> : assetsHeld;
   const stateHeld = context.viewerState ? <HostViewerStateContext.Provider value={context.viewerState}>{filesHeld}</HostViewerStateContext.Provider> : filesHeld;
   /* Always held, so a reel handed, changed or taken away moves only the value: the views under it are pushed again, never mounted afresh (HQ f-reel-mount-tests-and-frames). */
-  const hosted = <HostReelContext.Provider value={context.reel ?? reelAround}>{stateHeld}</HostReelContext.Provider>;
+  const hosted = <HostReelContext.Provider value={context.reel ?? reelAround}><HostFormsContext.Provider value={context.forms ?? formsAround}>{stateHeld}</HostFormsContext.Provider></HostReelContext.Provider>;
   const linked = hrefOf === undefined ? hosted : <HrefOfContext.Provider value={hrefOf}>{hosted}</HrefOfContext.Provider>;
   const supported = supportHere ? <SupportHereContext.Provider value={supportHere}>{linked}</SupportHereContext.Provider> : linked;
   /* A view's place in the address is kept around all of it, so a step a host steers (its bar, a path it hands) and the one face's own write what waits first, as the face's links do. */
@@ -1098,11 +1132,11 @@ function RoomNotices({ context, onNotices }: { readonly context: PageContext<Any
   const support = useContext(SupportHereContext);
   const [replies, setReplies] = useState(0);
   useEffect(() => {
-    const said = work ? work.roomNotices(context.store as never, principal, reads) : [];
+    const said = work ? work.roomNotices(context.store as never, principal, reads, context.people) : [];
     const notices: HostNotificationLike[] = said.map((one) => ({ id: one.id, title: one.title, ...(one.body ? { body: one.body } : {}), ...(one.at ? { at: one.at } : {}), read: false, ...(one.needs ? { needs: true } : {}), onSelect: () => navigate(one.path) }));
     if (support && replies > 0) notices.unshift({ id: "support:replies", title: `${supportRowLabel(support.support.title).replace(/^Chat with /, "")} replied`, body: replies === 1 ? "A reply is waiting in your chat." : `${replies} replies are waiting in your chat.`, read: false, needs: true, onSelect: support.open });
     onNotices(notices);
-  }, [work, tick, reads, principal, context.store, replies, support]);
+  }, [work, tick, reads, principal, context.store, context.people, replies, support]);
   return support ? <SupportCount here={support} onCount={setReplies} /> : null;
 }
 

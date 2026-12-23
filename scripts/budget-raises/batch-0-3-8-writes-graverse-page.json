@@ -1,0 +1,6 @@
+{
+  "budget": "the Graverse page, before its drawing",
+  "minified": 1100,
+  "gzipped": 600,
+  "note": "Raised with the 0.3.8 batch (2026-12-19): Chat on the bar beside the indicator, the bar a host's own pages wear, its menu taking a person and notifications (#1014). Measured on the batch: 975 / 297 B over its budget, held to 1,100 / 600. Measured at 54,725 / 20,167 B against 53,750 / 19,870 B."
+}

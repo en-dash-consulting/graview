@@ -48,16 +48,37 @@ describe calls the page makes following `after`, so every app gets its counts; p
 index says how many apps are not counted yet, with Count the rest.
 `words` gives the host's own `loading`, `empty` and `unreachable`, said as
 plain text; `controls` is a node placed in a slot after the find box
-(`.gv-controls`). An app whose host facts carry a `folder`
+(`.gv-controls`). `bar` puts the host's bar in place of the page's own
+head and indicator: it is handed an element as tall as an app's bar and
+draws there, so `bar: (at) => mountHostBar(at, { …, scheme: "dark" })`
+(`@graview/embed/host-bar`) is the bar an app wears, its tabs and its one
+menu, and the page carries none of it. An app whose host facts carry a `folder`
 (`host.kind === "cloud"`) is listed under that folder in its space.
+
+Every space and app is drawn from the first describe answer; the counts,
+how lately each changed and what changed lately fill in as the rest arrive,
+no row moving, and `data-described` on the page turns from `partly` to
+`whole` once describe has been followed to the end. The universe last
+drawn is kept in the browser (`localStorage`, no record in it), drawn
+first on the next visit and reconciled with the host's answer: the hub's
+page keeps it, and a host's page only when `remember` names the seat it is
+kept for, so two people on one browser never see each other's; a seat the
+host refuses forgets it.
 
 Where WebGL is there (`canDrawSpace`), the page fetches its drawing,
 `@graview/graverse/space` (`mountSpace`), which is the only module that
 imports `three`. Spaces are faint grounds; an app far away is one point of
 light, as bright as it is recent; come near and its records gather into
 its kinds where its city map puts them (`cityMap` from
-`@graview/core/city`). At rest one label per space shows; while a search
-is on, every app with matches is labeled with its count.
+`@graview/core/city`). At rest one label per space shows; pointing at an app names
+it with its count and how lately it changed, and at most two apps nearest
+it by name; while a search is on, every app with matches is labeled with
+its count. A line between two apps is drawn only for a reason the
+description gives under the seat's sight: records that look the same, one app's kind
+linking to the other's, or kinds both keep, said with the apps' names
+and only the kinds the seat sees in each. A line shown has its ends ringed
+and named and its reason on it, and chosen it says every reason, with
+each app to open and a find that compares their records.
 
 ## The arithmetic
 

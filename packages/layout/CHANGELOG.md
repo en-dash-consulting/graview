@@ -1,5 +1,116 @@
 # @graview/layout
 
+## 0.4.1
+
+### Patch Changes
+
+- a24913f: At Nearby a hand pans every district out from under the page. The page beside the city stands over the Scene without taking room from it, so the camera reached as if the whole window were the city's: with the camera closer than the city fits, a district under the page, or past the window's edge on the far side of it, could not be panned into the part the page leaves. The one face now tells the Scene that part (beside the page, under the bar and above the level control at a desk; above the sheet on a phone), and the camera reaches every edge of the city into it. A district's name a pan left cut by the window's edge is placed again beside its district, rather than held where it stood. With the page beside it, a city that already fits its side is pushed past it by a little less than before: the way over the edge a hand may take it is a share of the side, not of the window. At the City and on the page, and in a Scene with no page beside it, the camera reaches as it did.
+  
+  Compatibility: `Scene` takes `seenPart`, a function that answers the part of the window a reader sees the scene in (a box in the window's coordinates, or null), asked each time a hand pans; unsaid, nothing changes. `cameraLimit`'s `visible` may say where that part stands (`x`, `y`, from the box's corner); unsaid, the corner, as before.
+- Updated dependencies [261c25c]
+- Updated dependencies [81e8ea4]
+- Updated dependencies [eee467a]
+  - @graview/core@0.4.1
+
+## 0.4.0
+
+### Patch Changes
+
+- Updated dependencies [471e78e]
+- Updated dependencies
+- Updated dependencies [7c23ead]
+- Updated dependencies [953f262]
+  - @graview/core@0.4.0
+
+## 0.3.16
+
+### Patch Changes
+
+- Updated dependencies [14e3676]
+- Updated dependencies [c000c8d]
+- Updated dependencies [2a2c6df]
+- Updated dependencies [d57ccd4]
+  - @graview/core@0.3.16
+
+## 0.3.15
+
+### Patch Changes
+
+- Updated dependencies [97d7658]
+- Updated dependencies [e3d4848]
+- Updated dependencies [9fda420]
+- Updated dependencies [72f3842]
+- Updated dependencies [3c74ab0]
+  - @graview/core@0.3.15
+
+## 0.3.14
+
+### Patch Changes
+
+- Updated dependencies [d5f1e29]
+- Updated dependencies [8a2952e]
+- Updated dependencies [a491d35]
+  - @graview/core@0.3.14
+
+## 0.3.13
+
+### Patch Changes
+
+- Updated dependencies [425ec13]
+- Updated dependencies [f6bc49a]
+- Updated dependencies [03fd217]
+  - @graview/core@0.3.13
+
+## 0.3.12
+
+### Patch Changes
+
+- Updated dependencies [89e027d]
+  - @graview/core@0.3.12
+
+## 0.3.11
+
+### Patch Changes
+
+- Updated dependencies [637ec34]
+- Updated dependencies [958acb3]
+- Updated dependencies [e014673]
+  - @graview/core@0.3.11
+
+## 0.3.10
+
+### Patch Changes
+
+- Updated dependencies [e6b154c]
+- Updated dependencies [04aaa28]
+  - @graview/core@0.3.10
+
+## 0.3.9
+
+### Patch Changes
+
+- Updated dependencies [7825dd6]
+- Updated dependencies [9274d4c]
+  - @graview/core@0.3.9
+
+## 0.3.8
+
+### Patch Changes
+
+- Updated dependencies [79b301b]
+- Updated dependencies [bfc2c2f]
+- Updated dependencies [f9281e1]
+  - @graview/core@0.3.8
+
+## 0.3.7
+
+### Patch Changes
+
+- Updated dependencies [9287f44]
+- Updated dependencies [427c49b]
+- Updated dependencies [9287f44]
+  - @graview/core@0.3.7
+
 ## 0.3.6
 
 ### Patch Changes

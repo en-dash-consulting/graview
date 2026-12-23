@@ -30,6 +30,9 @@ export type { StoredMeta } from "./meta.js";
 export { health } from "./health.js";
 export type { HealthReport } from "./health.js";
 export { openRemote, RemoteRefusedError, seatHeaders } from "./remote.js";
+// Where a page keeps its copy of the app, to open on it and ask only for what changed (Graview HQ feature:f-page-keeps-its-copy).
+export { copiesIn, copyKeyOf, KEPT_COPIES_DB, keptCopies, type KeptCopies } from "./kept-copy.js";
+export { heldDigestOf, type HeldBack } from "./held-digest.js";
 // Notify me (Roadmap f-notify-subscriptions): the asking seat's subscriptions on a served store.
 export { remoteSubscriptions, SUBSCRIPTIONS_PATH } from "./remote-subscriptions.js";
 export type { RemoteSubscriptionsOptions } from "./remote-subscriptions.js";
@@ -40,6 +43,9 @@ export { browserFriction } from "./browser-friction.js";
 // The views a person tidies from the place menu (Roadmap f-place-menu-views): `keptViews` over a served store.
 export { remoteViews, VIEWS_PATH } from "./remote-views.js";
 export type { RemoteViewsOptions, ViewsPost } from "./remote-views.js";
+// A visitor form sent from inside a view, over a served store: a page's `forms` (HQ feature:f-frame-view-window-open-form-file).
+export { FORMS_PATH, remoteForms } from "./remote-forms.js";
+export type { RemoteFormsOptions } from "./remote-forms.js";
 // The host's files at an address, for a page's `files` (FR-163): what the dev door answers.
 export { filesAt } from "./files-at.js";
 // "Register with local hub" (FR-242): a row of the one menu's This app, asking the page's own server's door.

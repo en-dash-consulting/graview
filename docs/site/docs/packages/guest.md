@@ -27,7 +27,7 @@ frame.update();   // the input moved
 frame.dispose();
 ```
 
-`mountGuestView` gives the frame `sandbox="allow-scripts"` and never `allow-same-origin`, so its origin is opaque and no cookie, storage or store of the host's is reachable from it. A `guest-ready` is answered only from that frame's own window and from the opaque origin, with a fresh nonce and a MessageChannel; every request over the port carries the nonce. Acts are rate-limited per frame (30 a minute by default, `limits`), and a flood of messages past 120 a second is dropped unread. `createGuestHost` is the same host without the DOM. Where the frame is served from, and its CSP, are the host's business: a separate registrable domain with `connect-src 'none'` is the shape the protocol assumes. It matters where the host's session rides a cookie: in Firefox and WebKit a guest with no CSP can send a credentialed request to the host that carries a cookie without SameSite. It cannot read the answer, but the request is made. Set the cookie SameSite=Lax or Strict, or serve guests with `connect-src 'none'` (`scripts/guest-sandbox.mjs` checks both in all three engines).
+`mountGuestView` gives the frame `sandbox="allow-scripts"` and never `allow-same-origin`, so its origin is opaque and no cookie, storage or store of the host's is reachable from it. A `guest-ready` is answered only from that frame's own window and from the opaque origin, with a fresh nonce and a MessageChannel; every request over the port carries the nonce. Acts are rate-limited per frame (30 a minute by default, `limits`), their arguments plain values alone (at most 200,000, and 12 million characters), and a flood of messages past 120 a second is dropped unread. `createGuestHost` is the same host without the DOM. Where the frame is served from, and its CSP, are the host's business: a separate registrable domain with `connect-src 'none'` is the shape the protocol assumes. It matters where the host's session rides a cookie: in Firefox and WebKit a guest with no CSP can send a credentialed request to the host that carries a cookie without SameSite. It cannot read the answer, but the request is made. Set the cookie SameSite=Lax or Strict, or serve guests with `connect-src 'none'` (`scripts/guest-sandbox.mjs` checks both in all three engines).
 
 The frame says when the guest has drawn, so a page that says it has drawn (the embed's `data-graview-drawn`) can wait for it: `data-guest-view-drawn` once the guest has said it is ready, been handed what it shows (and the pictures it asked for) and asked for its height — or stayed quiet for a moment after, if it never asks — and `data-guest-view-failed="silent"` when it does not say it is ready in `limits.readyMs` (eight seconds by default). It is `aria-busy` until one or the other; a guest that says it is ready after all is drawn then. A frame that loads its page again — taken out of the page and put back where the browser cannot move it as it is (no `Element.moveBefore`), as the one face does taking in the page it is on — loses its mark and is busy again until the new page has drawn.
 
@@ -39,12 +39,43 @@ import { connectGuest } from "@graview/guest";
 const guest = connectGuest();
 guest.subscribe((props) => render(props.node, props.acts));
 const answer = await guest.act("mark-cooked", { recipeId: props.node.id });
-if (!answer.ok) show(answer.message);   // the policy's own sentence
+if (!answer.ok) show(answer.message);   // the policy's own sentence, or that the person said no
 guest.navigate(id);
 guest.autoSize();
+
+pin.onclick = () => guest.open({ record: stall.id, field: "site" });   // from a press
+send.onclick = async () => say(await guest.submitForm("coming", { label, people }));
+const prices = await guest.file(stall.id, "prices");                   // { ok, name, type, data }
+guest.onViewport(({ top, height, width }) => place(bar, top));
 ```
 
+Where the app's sight is total (`sightIsTotal`), an act applies as it is asked for. Anywhere else the person confirms it first, in the host's own dialog: the act, the record it is done to and every value it would write, in words and whole, with the keyboard on Cancel and Escape for no. Its text is composed (NFC) as it is shown and as it is written. It stands where the host mounts the app, a shadow root too, and while it stands the page's root element carries `data-graview-asking`, and the page's own notices wait. An act the store would refuse is refused unasked. A no answers `declined`, and the view waits before it may ask again, as every view on the page does, of every app on it: longer after each no, and after three, until the person presses in it (a frame's view, while another frame stands on the page, until the page is loaded again, and the person is told so). So ask from a button the person presses, once, with the values they chose, and read the answer. A host that calls `createGuestHost` itself passes `confirm`, or such an act answers `press-only`.
+
 The frame takes each height it asks for, up to `limits.maxHeight` (4,000px by default); a height past it is given that most, and the host's `{ onProblem }` is told once (`taller-than-allowed`). Its place flows with the page, as tall as the frame, as a worker view's does; `guestView({ flows: false })` keeps the place's frame, most of the window tall and scrolling inside itself, for a fixed canvas. A page sized by its own frame (`height: 100vh`) asks for a little more each time the frame grows. A height that tracks the frame's own a few times running is refused for a moment: content that grows asks another meanwhile and is taken; otherwise the height is given after all, and a guest that then asks again by the same step is held, the frame wears `data-guest-view-held`, and the host's `{ onProblem }` is told why. A gallery whose last picture lands just there keeps its whole height. Size the page by its content. `guestView({ onSize })` is told each height the frame takes.
+
+#### Where the browser gives it no WebGL
+
+A browser that pictures a page (a host's pictures, covers and share cards) often has no WebGL, and a frame whose page asks a canvas for `webgl2` or `webgl` there is handed `null`. The frame's client watches its own canvases ask, and says once, over its port, that none was given (`{ type: "not-drawn", asked: ["webgl"] }`; a page that falls back to WebGL 1 in the same turn has drawn, and a canvas that already holds a 2D context is not counted). The page is handed the very context it would have been. The host wears it on the frame (`data-guest-view-not-drawn="webgl"`, and `frame.notDrawn`), tells `{ onProblem }` (`webgl-not-drawn`), and where the view names a still it is drawn as — `poster` in its manifest, or `guestView({ poster })`: an image field of the record a view of one is drawn over, or a picture the app holds (`/graview/assets/<sha256>.png`), read as the viewer and served where `file` or `asset` say — hides the frame and draws the still in its place, said drawn once the still has loaded (a still that does not load stands as its words, the frame still hidden). A host that pictures a place hands what the frame wore to `describePlace` (`asked: frame.notDrawn` on the view, and `poster` where the still drew), so the place is said with "this view asked for WebGL, which pictures can't draw". The client sees what its own document's canvases ask once it has loaded: put it before the page's own scripts, ask for the context before the first height is asked for (a frame said drawn before is drawn again as its still), and a canvas in a worker or a nested frame is not watched. `checkFrameView` refuses a poster that is no image field, and `frameViewCheck` warns of a page that asks for WebGL and names none (`frame-webgl-no-poster`).
+
+#### The window it is seen through
+
+A frame as tall as its content is scrolled by the page, so its own `position: sticky` pins to nothing. `guest.onViewport(fn)` says which part of it a person sees, in the frame's own pixels: `top` (below zero while the frame starts lower than the window), `height` and `width`. It is said as the page scrolls and is resized, once an animation frame at most, and only while some of the frame is in sight. What the page holds stuck over the top, the one bar, is not counted as seen; a bar fixed to the bottom is.
+
+Or the frame is the window's height: a manifest's `height: "window"` (a place or the home, `guestView({ height: "window" })`) stands it at exactly what is seen, follows a resize, and lets it scroll inside itself, where `sticky` pins as on any page. What it asks for by `size` is then left alone.
+
+#### What it asks its host to do
+
+A frame opens no tab, sends no form and loads no file. It names what it wants and the host does it, or answers in a sentence: `{ ok: false, reason, message }`.
+
+- `guest.open({ record, field, index? })` opens what a record it was handed holds there: a `url` (http or https) and a file in a tab of its own, with no opener and no referrer; an email and a phone in the person's own app. The frame never says an address, and the sandbox gains no `allow-popups`.
+- `guest.openForm(form)` opens a visitor form's own page, and `guest.submitForm(form, values)` sends one, as its page does: by the form's own fields, as a visitor made for that answer, under the host's limits. It is answered `{ ok: true, said, next? }`, what the form's page says, and nothing of the record. A form is named in the manifest's `forms`.
+- `guest.file(record, field, index?)` hands a file's bytes, an array buffer of the frame's own. A field is named in the manifest's `files`, as `"stall.prices"`. At most 10 MB a file and 40 MB a minute (`limits.fileBytes`, `limits.filesBytes`), read with the page's session and from its own origin alone; one that could not be read counts toward the minute's. Only a file the app keeps is opened or handed: one at `/graview/files/<name>`, `/graview/assets/<name>` or the dev door's `/__graview/files/<name>`, as the record holds it.
+
+Opening and sending are done from a person's press in the frame, and one press does one thing. With none they answer `no-press`. Where the page cannot tell that the press was this frame's, just now — another frame is drawn on it or has just left it, the view itself was come to in the last five seconds, or the page was pressed a moment ago — the person is shown what would be opened or sent in the host's own dialog first; and so is a member sending a form where not everybody sees every record, since what the view fills in is the view's. An address (a link, an email, a phone) is shown before it is opened unless the app's log says that another person wrote it, and through no view: one the viewer wrote, one a view wrote, one a visitor sent, and one the log does not say, such as a seed's, is shown. What is too long to be read there (200,000 characters) is refused. A record the viewer may not see and one that is not there are refused alike.
+
+The host says what it does in its hello (`asks`), so against an older host each call answers `unsupported` at once. A host that mounts the app hands the forms in: `forms: { href?, submit?, declared? }` (`HostForms`) to `mount`, `<Embed>`, `GraviewProvider` or the pages, which hand them to every view; `mountGuestView` and `mountWorkerView` take `hostForms: () => forms`. `remoteForms({ url })` from `@graview/ship/browser` sends them to a store `serveStore` serves. With none handed in, a form answers `unsupported`.
+
+A worker view sends the same form with `<button data-form="coming">`: the fields beside it, by their names, with `forms: ["coming"]` in its manifest. What came of it is said beside the button, and to the view as `acted`.
 
 In React, `useGuest()` from `@graview/guest/react` is the same connection: `{ props, act, navigate, size }`, re-rendering on every push. The guest entries import nothing of the framework, so a guest bundle carries none of it.
 
@@ -61,6 +92,10 @@ views.home(guestView({ url: frontUrl, name: "front", reads: { kinds: ["package"]
 
 A guest is handed what it is drawn over and the edges among those records. With `reads` it is also handed every record of the kinds it reads and every edge of the edges it reads between the records it holds, as the viewer sees them (`readAcross`, the rule a worker view's manifest uses too). A guest over packages that reads `offer` and `includes` gets each package's offers, and an offer the viewer may not see is in none of it. Drawn as the home (`views.home`), a guest is drawn over nothing and sees what it reads: it is the routed home's body, the page the app opens on (FR-136).
 
+A finished page is put on an app whole with `graview view push page.html
+
+--app <address> --manifest manifest.json`: its manifest is checked first and nothing is sent when that fails, then the file goes to the app's host (`POST /api/apps/{app}/views`), which checks it again and keeps it under its name. The token is read from the environment (`GRAVIEW_TOKEN=…`) or stdin. What a manifest may say is one list, `FRAME_VIEW_OPTIONS` on `@graview/guest/host/views`: each option's name, title, what it does, what it takes, and what is wrong with it, which `checkFrameView` reads in order and a host's settings form can draw itself from.
+
 A relation to another app's kind among the edges it reads (`"to": ["@nick/org/person"]`) hands each record it links as the page's reader says it for the viewer (`linkedReads`, passed by `guestView` and `registerFrameView` from the provider, or `MountGuestViewOptions.linked`): an edge `{ kind: "person", from, to: "@nick/org/person:p1" }` and `props.linked[to]`, the record as its own app tells the viewer, `{ denied: true }` where they may not open that app, or `{ unread: true }` until it is read. `guest.linked(node, "person")` reads them from a record. A record's computed values are handed beside its fields, a link to another app walked through the same reader. A computed value is worked out over everything the viewer may see, so it may count or name records of kinds the frame does not read, as a script view's do.
 
 Its props carry `theme`, a `GuestTheme`: the scheme, the accent, ground, panel, ink, muted ink and edge colors, the body, display and mono fonts and the radius, read off the element the frame is drawn in; and the brand's `name` and `logo` (FR-127). The logo is a `data:` image the host made from the brand's inline SVG, or from an address on the page's own origin it fetched (another origin's logo is not handed), so the guest loads nothing; its policy needs `img-src data:` to show it. The scheme is the app's own (the embed's `data-graview-scheme`), not the system's, and the host pushes again when the app's toggle or brand changes. `mountGuestView` takes `reads`, `theme`, `brand` and `places` too.
@@ -73,7 +108,7 @@ The faces the brand lends its views (`brand.views.fonts`) are lent to a frame as
 
 #### One client, served or inlined
 
-`@graview/guest/client.js` is the frame guest's client as one prebuilt classic script (2.4 kB). It leaves one global, `GraviewGuest`, and `GraviewGuest.connect()` is `connectGuest()`. A host serves it at a path of its own, or inlines its text where a frame's policy allows inline script alone, as Graview Cloud serves an uploaded view (`script-src 'unsafe-inline'`). `GUEST_CLIENT` from `@graview/guest/client` is that text, and `GUEST_CLIENT_SHA256` its hash for a policy that names it.
+`@graview/guest/client.js` is the frame guest's client as one prebuilt classic script (4.0 kB). It leaves one global, `GraviewGuest`, and `GraviewGuest.connect()` is `connectGuest()`. A host serves it at a path of its own, or inlines its text where a frame's policy allows inline script alone, as Graview Cloud serves an uploaded view (`script-src 'unsafe-inline'`). `GUEST_CLIENT` from `@graview/guest/client` is that text, and `GUEST_CLIENT_SHA256` its hash for a policy that names it.
 
 ```html
 <main id="app"></main>
@@ -211,7 +246,7 @@ A view proposed is held to more than that: `checkProposedManifest` also refuses 
 
 #### Writes that cannot leak
 
-A view runs for every member with that member's sight, and its author is not the member, so the danger is a view reading what this viewer may see and writing it where somebody else may. An act must be named in the manifest. Where the app's sight is total — no sight is declared, or every kind is seen whole by everybody (`sightIsTotal`) — an act the view asks for from its code applies with its arguments as given. Otherwise it applies only from a press the host itself saw:
+A view runs for every member with that member's sight, and its author is not the member, so the danger is a view reading what this viewer may see and writing it where somebody else may. An act must be named in the manifest. Where the app's sight is total — no sight is declared, or every kind is seen whole by everybody, no kind links another app's records or is kept by the host, and the view reads no conversation (`sightIsTotal`) — an act the view asks for from its code applies with its arguments as given. Otherwise it applies only from a press the host itself saw:
 
 ```html
 <fieldset>
@@ -221,6 +256,8 @@ A view runs for every member with that member's sight, and its author is not the
 ```
 
 A trusted click on an element with `data-act` is judged and applied in the click's own handler, before the view hears of it (it hears `pressed`). Its arguments come only from the record the element is bound to (`data-record`, one the view was shown), the manifest's constants for the act (`{ act, as, constants }`), and the fields in the press's `fieldset` the host read itself — each one the viewer's: its last change a trusted `input`, and nothing the view wrote in it since. A field the view filled is the view's until the viewer empties it; a `change` a browser raises when such a field loses focus is not typing; a view that says back what a field shows, or empties it, takes nothing away. Either way an act is applied as the viewer, `via: "view:<name>"`, within the view's allowance, and undoable.
+
+A slider, a number and a date in a press's `fieldset` run over the range the act's argument declares, where sight is not total: the host draws `min`, `max` and `step` from the field's own in the declaration, whatever the view drew, and a date keeps none but today. So say the range on the field (`"score": { "type": "integer", "min": 0, "max": 10 }`) and draw the view over the same; `graview view check` says where the two differ. With one end declared, a slider runs on from it. A press that carries a slider shows the person the act and its number in the host's dialog, and applies once they confirm it.
 
 A view cannot fill a field, so to offer a record's own text to change — a three-thousand-character draft — it asks the host to (FR-150):
 
@@ -248,6 +285,19 @@ With `data-save="input"` the viewer's typing (a trusted `input`) saves it once t
 
 A worker view links to a record or a named place of this app, or out to an address it was handed, and nowhere else. `<a data-record="offer:coaching">` and `<a data-place="the-packages">` are made links by the host — focusable, a link to assistive technology — and followed by it on a press or Enter, to a record the viewer may see or a place the app has. `graview.navigate("offer:coaching")` and `graview.navigate({ place: "the-packages" })` are held to the same. A bare string is a record the viewer may see first, then a place by that slug, so `graview.navigate("the-packages")` goes to the place. The Scene and the home are places by name too (FR-235): `data-place="overview"` goes to the Map (the Scene's overview) and `data-place="home"` to the front page, on every face; a kind's list by its slug. What a view may name is one vocabulary, `placeNamesOf` on `@graview/core/navigate`, read alike by the headless check and the page. A destination that is neither goes nowhere and says why — in the view's console, and to the host's problems (the onProblem option on `mountWorkerView` and on a registered view's definition) — naming the places there are. The props list the app's places (`places`, each with its slug and title). On the Scene's own face a record is focused and chosen and a place is drawn; on the routed face each goes to its own address — through `useGoTo` in `@graview/react`, which the routed face provides — and an `<a data-record>` or `<a data-place>` carries that address as its `href` (`GoTo.href`, or the address option on `mountWorkerView`): a plain click, a tap and Enter are followed in the app, and a click with Cmd, Ctrl or Shift, or a middle click, opens it as the browser opens any link. Where there is no address (the scene), the host gives the link the keyboard and a link's role instead. The kit's `gv-link` keeps `links.origins`: it is the kit's one deliberate way out, to the origins a host lists, and an open-kit view has none.
 
+#### A view of many is told the cut, and may ask for more
+
+A worker view is handed at most `limits.records` records at once (its own kind's members and every record of the kinds it reads, in the order it is handed them; 20,000 by default, as many as an app holds by default), and every view's props say how that stands:
+
+```ts
+props.total; // { count: 2340, exact: true }: what the seat's sight holds; exact: false where count is "at least"
+props.cut;   // true: fewer were handed than that
+props.asOf;  // the seq of the app's log what it was handed is as of
+props.more;  // a cursor for the next page, where one is left
+```
+
+`exact` is false where the host holds only the first of a kind's records (a kind its host keeps, whose window was cut): there `cut` is true and no `more` is offered. Where `more` is there, `await graview.more()` (or `graview.more(cursor)`) answers the next page, at most `limits.moreRecords` (500 by default) records, read as the seat sees the app now, through the same sight as the first page: `{ nodes, edges, total, cut, asOf, more?, moved? }`, with the `choices`, `occurrences`, `cites` and `linked` of its records. `moved: true` says the app changed since the cursor was handed, and the page is as of the new `props.asOf` seq: a record that did not change is never repeated or skipped. A cursor is minted by the view's host for that view and its seat, and kept nowhere else; one it did not mint, one too old, or one minted for another seat is refused, the promise rejecting with the sentence. Each page asked for stays handed, so the next push hands them all. A view that never asks draws as it did. A frame guest is told `props.total`, `props.cut` and `props.asOf` of what its face handed it; a headless run hands no page after its props.
+
 #### A view's own place, kept in the address
 
 A view that has tabs, opens a record's detail in itself or searches keeps where it is in one short string of its own, and the host keeps that string in the page's address:
@@ -270,6 +320,8 @@ graview.on("click", "[role=tab]", (event) => graview.here(event.element.id === "
 `graview.here(value)` writes the string as a new entry in the browser's history, and `graview.here(value, { replace: true })` writes it in place, for what changes as a person types; `null` keeps none. The host hands it back as `props.here` on every push: after the call, on first load, after Back and Forward, after a reload and from a link somebody copied. So a view draws from `props.here` and keeps no copy beside it, and Back needs no code of its own.
 
 A new entry follows something a person did in the view: a click, a key, something typed or dropped allows one, so one press is one entry. `graview.here(value)` called with nothing done since the last new entry (a second time in one handler, on a timer, on the first push to choose a default tab) is written in place, so a view cannot fill a person's history and Back is never held on its page by entries nobody made.
+
+A place does not begin with `~`: that is the host's own mark, which it writes before the place of a view read as its seat and takes off before handing it back, so a view in an app where some records are read only by some members finds its place as it wrote it. A host that compares the address word with a place it knows reads past a leading `~`.
 
 On the routed face the string is the address word `view.here` (`VIEW_HERE`, `@graview/pages`): `/?view.here=members`, and `index.html#/?view.here=members` where the route is in the fragment (`PagesApp`'s `hash`, a page shipped as one file). An embed whose host keeps the address (memory routing) is told it in `onNavigate`, as any other step. The rest of the address stays as it was. The view is the same view through all of it: one worker, pushed again, never drawn anew. A jump within the view (`<a href="#eras">`) still scrolls and adds no entry.
 
@@ -321,7 +373,7 @@ The providers are a closed list (`EMBED_PROVIDERS`: YouTube's no-cookie player a
 
 A poster and a play button stand first: the host's own ground with the `title`, or `poster`, a picture the view may draw already, judged as an `<img src>` is. Nothing is asked of the provider until a person presses play. Then the player is a sandboxed frame (its scripts and its own storage) in the box the poster stood in, `data-shape` `16:9` (a Short `9:16`), `4:3`, `1:1` or `9:16`, so nothing moves; it is told the page's origin alone, which YouTube's player needs. It plays on across the view's redraws, and goes back to its poster when another plays, or when it is hidden or off the page. A link out stands below it throughout, and printed it is the poster and the address. In the Scene's card it is the poster and the link.
 
-A host whose page has a policy allows the two frames (`frame-src https://www.youtube-nocookie.com https://player.vimeo.com`, `EMBED_ORIGINS`); where it does not, a pressed video says so and keeps its link, and `onProblem` hears `embed-not-allowed`. `embeds: { providers: ["vimeo"] }` on `mountWorkerView`, a registered view's definition or `runWorkerViewHeadless` plays from that one alone, and `{ providers: [] }` from none: a provider turned off is drawn as its link. A headless run lists each in `videos` with `provider` and `link`. A frame guest has no `<graview-video>`; what its own document frames is its sandbox's and its own policy's to allow.
+A host serves its page with a `frame-src` that lists the origin its frame views come from and the two players' (`frame-src https://views.example https://www.youtube-nocookie.com https://player.vimeo.com`, `EMBED_ORIGINS`), and no wider: it is what says which addresses load in a frame on the page; where it does not, a pressed video says so and keeps its link, and `onProblem` hears `embed-not-allowed`. `embeds: { providers: ["vimeo"] }` on `mountWorkerView`, a registered view's definition or `runWorkerViewHeadless` plays from that one alone, and `{ providers: [] }` from none: a provider turned off is drawn as its link. A headless run lists each in `videos` with `provider` and `link`. A frame guest has no `<graview-video>`; what its own document frames is its sandbox's and its own policy's to allow.
 
 ##### On its own, and several in turn
 
@@ -431,6 +483,8 @@ A face says which view is its page's own (`PageOfItsOwn`, the routed face and th
 guest.onAway((away) => (away ? music.suspend() : music.resume()));
 ```
 
+What a view keeps (`graview.mine`) is kept per viewer, by the view's name, and never reaches another person. A view that names acts, files it accepts or a deck, in an app where every member sees every record, keeps its values there under `<name>:apart`, apart from those it keeps under `<name>` anywhere else: they are one viewer's own like any other. So such a view begins with its defaults the first time it is drawn on this version, as on a first visit. A host's store takes a name of up to 69 characters: lower-case letters, digits, hyphens and that colon.
+
 A host that mounts views by hand has the same in `rest` and `wake` on what `mountWorkerView` and `mountGuestView` answer. A first visit waits for the view's code and for what its host keeps for the viewer (`graview.mine`). Both are fetched ahead where a person comes to a link or a bar place by a pointer, a finger or the keyboard, and the code of the first four places once the page is idle: each view once, at most 24 a page, only what the seat may go to, and nothing where the browser says to save data. Nothing of the view runs ahead of its page.
 
 #### What a view's host says went wrong, by a code
@@ -468,6 +522,7 @@ Every problem a view's host reports is a sentence for a person and, beside it, w
 | `place-not-kept` | The place the view asked to keep in the address (`graview.here`) was refused: no string, or longer than a place may be. |
 | `host-part-not-loaded` | A part of the host the view needs (its player, its drop, its jumps) could not be loaded. |
 | `view-too-large` | The view drew more than `maxNodes` at once: what fits stays drawn, the rest is left out, and a notice above it says so until it fits again. |
+| `webgl-not-drawn` | A frame asked for a WebGL context and the browser gave none: where its manifest names a `poster`, that still is drawn in its place. |
 
 #### A view with no build
 

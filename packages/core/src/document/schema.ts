@@ -3,6 +3,7 @@ import * as z from "../schema/zod.js";
 import { LINKED_TARGET } from "../schema/linked.js";
 import type { AppPurpose } from "../job-shape.js";
 import type { AppDevices } from "../device-shape.js";
+import type { AppFindable } from "../findable-shape.js";
 import type { AppWorkflows } from "../workflow-shape.js";
 
 /*
@@ -68,6 +69,9 @@ export const EDGE_NAME = /^(?:[a-z][a-z0-9]*(?:-[a-z0-9]+)*|[a-z][A-Za-z0-9]*)$/
  */
 export const FIELD_TYPES = ["string", "text", "number", "integer", "boolean", "date", "datetime", "enum", "list", "url", "email", "image", "video", "file", "app-link", "phone", "place", "duration", "time"] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
+
+/** The field types a `unique` holds: those whose value is one text, number or date. */
+export const UNIQUE_TYPES = ["string", "text", "number", "integer", "date", "datetime", "time", "enum", "url", "email", "phone"] as const satisfies readonly FieldType[];
 
 /*
  * THE SHAPES ARE BUILT ON FIRST USE. Some hundred and fifty zod schemas make
@@ -171,6 +175,17 @@ function build() {
        * there is uncited, which the checker and the app's own actor say.
        */
       cites: z.optional(str(1, 80)),
+      /**
+       * No two records of the kind hold the same value (docs/larger-apps.md,
+       * D11): `true` compares text as a name does — case, accents and
+       * spacing aside, digits as written — and `{ "asWritten": true }`
+       * compares it exactly. A number compares by value. Held across every
+       * record of the kind, so a refusal tells the writer the value is
+       * taken; `{ "within": "sight" }` holds it only among the records the
+       * writing seat sees, and `{ "within": "app" }` says it is meant across
+       * the app (`unique.ts`).
+       */
+      unique: z.optional(z.union([z.literal(true), z.strictObject({ asWritten: z.optional(z.literal(true)), within: z.optional(z.enum(["app", "sight"])) })])),
     })
     .check(
       z.superRefine((f, ctx) => {
@@ -183,6 +198,7 @@ function build() {
         if (f.type !== "list" && f.of) ctx.addIssue({ code: "custom", message: '"of" belongs only on a list field', path: ["of"] });
         if (f.places !== undefined && !(f.format === "money" || (!f.format && /^[A-Z]{3}$/.test(f.unit ?? "")))) ctx.addIssue({ code: "custom", message: '"places" belongs only on money: a number field with "format": "money"', path: ["places"] });
         if (f.repeats && f.type !== "date" && f.type !== "datetime") ctx.addIssue({ code: "custom", message: '"repeats" belongs only on a date or datetime field', path: ["repeats"] });
+        if (f.unique !== undefined && (!(UNIQUE_TYPES as readonly string[]).includes(f.type) || f.multiple)) ctx.addIssue({ code: "custom", message: `"unique" belongs only on a field that holds one text, number or date (${UNIQUE_TYPES.join(", ")})`, path: ["unique"] });
       }),
     );
 
@@ -324,6 +340,11 @@ function build() {
      * declaration its host marked as its own may say it (`@graview/core/host`).
      */
     host: z.optional(str(1, 80)),
+    /**
+     * PAGE COPY (Graview HQ feature:f-site-starter-and-site-mode): the roles that may change its records, through the
+     * kind's derived edit, granted to them here so the kind needs no act of its own. `"owner"` or `["owner", "editor"]`.
+     */
+    content: z.optional(z.strictObject({ editableBy: z.union([name("role"), some(name("role"), 1, 20)]) })),
   });
 
 
@@ -459,6 +480,8 @@ function build() {
       self: z.optional(z.boolean()),
       /** Only on the principal's own end of the link the act connects or severs. */
       ownEnd: z.optional(z.boolean()),
+      /** With roles "*": people who came by the app's link, signed in or not, may run these acts too. Unsaid, "*" is the app's members. */
+      visitors: z.optional(z.boolean()),
       /** Acts these roles may propose and may not run (Roadmap f-proposals-for-review): kept as a suggestion somebody who may run them accepts. */
       propose: z.optional(z.union([some(name("act"), 1), z.literal("*")])),
       /** Only where the principal holds a role in the call's subject, or the record its relation `through` names (Graview HQ feature:f-sights-say-a-control-plane). */
@@ -731,6 +754,12 @@ function build() {
      * `graview check` says which word is not one (`nav-style-unknown`, `nav-omit-unknown`).
      */
     nav: z.optional(z.strictObject({ style: z.optional(str(1, 40)), omit: z.optional(some(str(1, 40), undefined, 20)) })),
+    /*
+     * A site (Graview HQ feature:f-site-starter-and-site-mode): visitors get the design alone, members keep the app's
+     * face. `members` are the roles that keep it, `desk` where the members' pages are, `mark` a small corner link there,
+     * `theme` true to keep the theme's stylesheet on a visitor's page too.
+     */
+    site: z.optional(z.strictObject({ members: z.optional(some(name("role"), undefined, 20)), desk: z.optional(z.string().check(z.regex(/^\/[^\s?#]{0,199}$/, "the desk is an address on the app's own site, starting with a slash, like \"/desk\""))), mark: z.optional(z.boolean()), theme: z.optional(z.boolean()) })),
   });
 
   /*
@@ -805,6 +834,13 @@ function build() {
      * strip; its shape (`DevicesSpec`, `./devices-spec.ts`) is the checker's to judge and an edit's to hold.
      */
     devices: z.optional(loose as unknown as z.ZodMiniType<AppDevices>),
+    /**
+     * How the app is found by search and AI (Graview HQ feature:f-app-found-by-search-and-ai): `false`, or
+     * its title, description, whether AI may read it, what is hidden and what each kind is. Read loosely
+     * here, as a page that draws the app writes nothing for search; its shape (`FindableSpec`,
+     * `./findable-spec.ts`) is the checker's to judge, and the JSON schema says it.
+     */
+    findable: z.optional(z.union([z.literal(false), loose]) as unknown as z.ZodMiniType<AppFindable | false>),
     /**
      * What the app does on its own, and when (Roadmap f-jobs-declared, `workflow-shape.ts`): workflows by
      * name, each a title, what starts it and its steps. Read loosely here, as a page that draws the app runs

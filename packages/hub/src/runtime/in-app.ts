@@ -1,5 +1,5 @@
 import "@graview/core/field-sight";
-import { isArchived, isoToday, kindPath, labelOf, listSeenBy, MOST_WALKED, pluralOf, recordPath, roomsOfferedIn, roomsOpenToPrincipal, touchedOf, withTalk, type AnySchema, type GraviewApp, type LinkedViewer, type Principal, type Store, type Why } from "@graview/core";
+import { countSeen, isArchived, isoToday, kindPath, labelOf, listSeenBy, MOST_WALKED, pluralOf, recordPath, roomsOfferedIn, roomsOpenToPrincipal, touchedOf, withTalk, type AnySchema, type GraviewApp, type LinkedViewer, type Principal, type SeenCount, type Store, type Why } from "@graview/core";
 import { mutationToolSchema } from "@graview/core/json-schema";
 import { findLinkedRecords, readLinkedRecord, walkLinkedRecord } from "@graview/core/linked";
 import { conditionWords, fold, fragmentOf, search, squeeze } from "@graview/core/search";
@@ -317,11 +317,14 @@ function mayRunIn(store: Store<AnySchema>, principal: Principal, asks: readonly 
   return { answers, ...(most < asks.length ? { more: { said: `Stopped at its budget: ${asks.length - most} of the acts asked were not judged.` } } : {}) };
 }
 
+/** A kind's sighted count in a cloud's answer: "at least" where it was cut at its budget. */
+const cloudCount = (seen: SeenCount): { readonly count: number; readonly atLeast?: true } => (seen.exact ? { count: seen.count } : { count: seen.count, atLeast: true });
+
 function cloud(store: Store<AnySchema>, app: GraviewApp, principal: Principal, most: number, spent: Spent): AppCloud {
   const view = viewOf(store, principal);
   const kinds = seenKinds(store, principal);
   // A kind's list said for roles this seat holds none of is not handed (Graview HQ feature:f-kind-list-roles-every-door): where its records open is.
-  const counted = kinds.map((kind) => ({ kind, count: view.graph.count(kind), records: kindPath(view.schema, kind), ...(listSeenBy(app.viewItems, kind, principal) ? { path: kindPath(view.schema, kind) } : {}) }));
+  const counted = kinds.map((kind) => ({ kind, ...cloudCount(countSeen(store, principal, { kind })), records: kindPath(view.schema, kind), ...(listSeenBy(app.viewItems, kind, principal) ? { path: kindPath(view.schema, kind) } : {}) }));
   const index = new Map(kinds.map((kind, k) => [kind, k]));
   const all = kinds.flatMap((kind) => view.graph.nodesOfKind(kind as never) as unknown as Node[]);
   const stamp = (node: Node) => touchedOf(node).updatedAt ?? touchedOf(node).createdAt ?? "";

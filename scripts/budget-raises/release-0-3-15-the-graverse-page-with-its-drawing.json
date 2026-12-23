@@ -1,0 +1,6 @@
+{
+  "budget": "the Graverse page with its drawing",
+  "minified": 0,
+  "gzipped": 22,
+  "note": "Raised for 0.3.15: a view's checks kept off the page that draws it, an app's limits read as data a host tiers, a WebGL view naming a still for pictures, and a site started with graview create. Measured at 666_618 / 180_855 B against 666_618 / 180_853 B, 0 / 2 B over, raised 0 / 22 for the few bytes a build and gzip move between runs."
+}

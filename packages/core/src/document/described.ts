@@ -17,14 +17,15 @@ export interface DescribedItem {
 
 export type DescribedPart =
   | { readonly t: "heading"; readonly level: number; readonly text: string }
-  | { readonly t: "text"; readonly text: string; readonly tone?: string }
+  /** `mono`: set in the brand's mono face, as the block said (a path, a version). */
+  | { readonly t: "text"; readonly text: string; readonly tone?: string; readonly mono?: true }
   | { readonly t: "badge"; readonly text: string }
   /**
    * `long`: prose, drawn the record's width with its lines kept (FR-147); `markdown`: written in Markdown, drawn as prose (FR-180);
    * `files`: the pictures, videos or documents the field holds (FR-162), where it holds any. `text` says them by name; a page that
    * draws (`@graview/pages/static`) draws them from these, each `href` a path on the host as the record keeps it.
    */
-  | { readonly t: "field"; readonly label: string; readonly text: string; readonly long?: true; readonly markdown?: true; readonly files?: readonly FileValue[] }
+  | { readonly t: "field"; readonly label: string; readonly text: string; readonly mono?: true; readonly long?: true; readonly markdown?: true; readonly files?: readonly FileValue[] }
   | { readonly t: "figure"; readonly text: string; readonly label?: string }
   | { readonly t: "progress"; readonly label: string; readonly text: string }
   | {
@@ -46,9 +47,26 @@ export type DescribedPart =
    * record's own — or, on a kind's list page (FR-203), no list — is drawn
    * beside it. `flows`: on its own place, whether it
    * flows with the page (`true`) or keeps a frame of its own (`false`), as
-   * the host said; unsaid when the host did not.
+   * the host said; unsaid when the host did not. `asked`: what the view
+   * asked for that a picture of the place could not draw (`"webgl"`), with
+   * `notDrawn`, the sentence that says so, and `poster` where the view
+   * names a still that is drawn in its place (Graview HQ
+   * feature:f-frame-view-poster-for-pictures).
    */
-  | { readonly t: "view"; readonly name: string; readonly title?: string; readonly replaces?: true; readonly flows?: boolean; readonly parts?: readonly DescribedPart[] };
+  | {
+      readonly t: "view";
+      readonly name: string;
+      readonly title?: string;
+      readonly replaces?: true;
+      readonly flows?: boolean;
+      readonly parts?: readonly DescribedPart[];
+      readonly asked?: readonly DescribedNotDrawn[];
+      readonly notDrawn?: string;
+      readonly poster?: true;
+    };
+
+/** What a view may ask for that a picture of its place cannot draw: a WebGL context. */
+export type DescribedNotDrawn = "webgl";
 
 /**
  * A VIEW THE HOST KEEPS, as `describePlace` is told of it: its manifest's
@@ -70,6 +88,15 @@ export interface DescribedHostView {
   /** The roles it is drawn for (its manifest's `roles`): a seat holding none of them is told nothing of it. Everybody where unsaid. */
   readonly roles?: readonly string[];
   readonly parts?: readonly DescribedPart[];
+  /**
+   * What it asked for that the browser picturing it could not draw, as the
+   * host heard it (`["webgl"]`: its frame's `webgl-not-drawn`, Graview HQ
+   * feature:f-frame-view-poster-for-pictures). Its part then says so, and
+   * is not described as drawn.
+   */
+  readonly asked?: readonly DescribedNotDrawn[];
+  /** The still its manifest names (`poster`), where the host drew it in its place (its frame's `img[data-guest-view-poster]` loaded): left out where it named none or drew none. */
+  readonly poster?: string;
 }
 
 export interface DescribedProblem {

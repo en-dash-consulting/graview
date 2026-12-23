@@ -1,9 +1,10 @@
-import { changeInOneLine, counted as countOf, isCurrent, isWithheld, numberAsRead, type AnySchema, type Operation, type Violation } from "@graview/core";
-import { PageOfItsOwn, bleeds, bleedsFull, HomeFallsBack, type ViewProps } from "@graview/react/provider";
+import { changeInOneLine, counted as countOf, isCurrent, isWithheld, numberAsRead, pluralOf as pluralOfKind, type AnySchema, type Operation, type Violation } from "@graview/core";
+import { PageOfItsOwn, bleeds, bleedsFull, HomeFallsBack, HomeWaits, type ViewProps } from "@graview/react/provider";
 import { useCallback, useState, type ComponentType } from "react";
 import { Link, useSearchParams } from "react-router";
 import { HomeLine } from "@graview/primitives/pages";
 import { ViewBoundary } from "@graview/react/drawing";
+import { mayChangeDeclaration } from "@graview/tools/derive";
 import { kindMap } from "./facts.js";
 import { pluralSlug } from "./registry.js";
 import { type PageContext, useStoreTick } from "./page-context.js";
@@ -37,16 +38,67 @@ import { Bleed, PageMain, PageTitle } from "./page-shell.js";
  * quiet ink; a rule that could not be judged at all is an error, said in
  * the warning color (Roadmap f-problems-in-context).
  */
-function ProblemsHere({ violations }: { readonly violations: readonly Violation[] }) {
+function ProblemsHere({ violations, led = false }: { readonly violations: readonly Violation[]; /** The headline already says the rule: the line is the way to the records and their fixes. */ readonly led?: boolean }) {
   const error = violations.some((violation) => violation.status === "could-not-judge" || violation.status === "over-budget");
+  // The rules broken, not the ones that could not be judged: those are the warning's.
+  const rules = new Set(violations.filter((violation) => violation.status === undefined || violation.status === "violated").map((violation) => violation.invariant)).size;
   return (
     <Link to="/problems" data-testid="problems-here" data-graview-problems-tone={error ? "error" : "rule"} style={{ ...link, color: error ? "var(--graview-warn)" : "var(--graview-ink-muted)" }}>
       {/* A warning carries its mark as well as its words, never its hue alone (Roadmap f-better-bare-app-defaults). */}
       {error ? <span aria-hidden="true" data-graview-warning-mark="">⚠ </span> : null}
-      {violations.length === 1 ? "A rule is broken" : "Rules are broken"} — see what, and what would fix it
+      {led ? `${violations.length === 1 ? "See what would fix it" : "See each one and what would fix it"}${rules > 1 ? `, and ${rules - 1 === 1 ? "one more rule" : `${rules - 1 < SMALL_NUMBERS.length ? SMALL_NUMBERS[rules - 1] : numberAsRead(rules - 1)} more rules`} broken` : ""}` : `${violations.length === 1 ? "A rule is broken" : "Rules are broken"} — see what, and what would fix it`}
     </Link>
   );
 }
+
+const SMALL_NUMBERS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+
+/**
+ * THE BROKEN RULE THE HOME LEADS WITH (feature:f-designed-apps-next-pass).
+ * The built-in home's headline counted every kind ("16 modules, 17 docs, 14
+ * decision records and 7 people."): the largest words on the page, saying
+ * nothing anyone checks. A composed home leads with what needs doing, and so
+ * does this one: of the rules broken on what the home draws, the one that
+ * names the most records, said once as a sentence — the rule's own sentence
+ * where it names one record ("No doc covers packages/search."), else how
+ * many break it ("Three modules break “Every module has a doc.”"), counting
+ * only the records `counted` holds where it is given (those the home draws).
+ * Ties go to the rule listed first. Undefined where none is broken.
+ */
+export function brokenRuleSentence(violations: readonly Violation[], schema: { tryDefinition(kind: string): { readonly noun?: string; readonly plural?: string } | undefined }, kindOf: (id: string) => string | undefined, counted?: ReadonlySet<string>): string | undefined {
+  /*
+   * The records a violation is about: its subject, where the subject is one of
+   * the records it names — a task that breaks a rule names the project it is
+   * in too, and the project did not break it — else every record it names,
+   * as a rule over the whole graph (a rule record whose subject is itself)
+   * names the records it found.
+   */
+  const about = (violation: Violation): readonly string[] =>
+    violation.subjectId !== undefined && violation.nodeIds.includes(violation.subjectId) ? [violation.subjectId] : violation.nodeIds;
+  const byRule = new Map<string, Violation[]>();
+  for (const violation of violations) if (violation.status === undefined || violation.status === "violated") byRule.set(violation.invariant, [...(byRule.get(violation.invariant) ?? []), violation]);
+  let lead: Violation[] | undefined;
+  let most = 0;
+  for (const broken of byRule.values()) {
+    const records = new Set(broken.flatMap(about).filter((id) => !counted || counted.has(id))).size;
+    if (records > most) [lead, most] = [broken, records];
+  }
+  if (!lead) return undefined;
+  const sentence = (words: string) => {
+    const said = words.trim();
+    return `${said.charAt(0).toUpperCase()}${said.slice(1)}${/[.!?…”"]$/.test(said) ? "" : "."}`;
+  };
+  if (most <= 1 || lead.length === 1) return sentence(lead[0]!.message);
+  const kinds = new Set(lead.flatMap(about).filter((id) => !counted || counted.has(id)).map(kindOf).filter((kind): kind is string => kind !== undefined));
+  const [kind] = kinds;
+  const records = kinds.size === 1 && kind !== undefined ? (most < SMALL_NUMBERS.length ? `${SMALL_NUMBERS[most]} ${inSentence(pluralOfKind(schema, kind))}` : countOf(schema, kind, most)) : `${most < SMALL_NUMBERS.length ? SMALL_NUMBERS[most] : numberAsRead(most)} records`;
+  // The rule as it is written, quoted, its stop inside the quotes as American English sets it.
+  const rule = lead[0]!.label.trim().replace(/\.$/, "");
+  return sentence(`${records} break “${rule}${/[!?…]$/.test(rule) ? "" : "."}”`);
+}
+
+/** A kind's plural inside a sentence: "Modules" as "modules", but "APIs" and "URLs" as written. */
+const inSentence = (plural: string): string => (/^[A-Z][A-Z]/.test(plural) ? plural : `${plural.charAt(0).toLowerCase()}${plural.slice(1)}`);
 
 /**
  * RECENTLY SAYS ONLY WHAT THE READER MAY SEE (Roadmap f-recently-hides-unseen).
@@ -166,13 +218,23 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
    * there is anything this seat can see. An empty graph keeps the way in
    * below: blocks about records that do not exist yet would be a page of
    * dashes, and the beginning is what an empty installation needs.
+   *
+   * Any other home view — one the host keeps, one the app's code registers —
+   * is drawn whether or not there are records (Graview HQ
+   * feature:f-home-view-draws-on-an-empty-app): a design says its own empty
+   * state, and a view applied to the home that the home then did not draw
+   * read as a change that had not happened.
    */
   const homeName = context.views?.homes?.().at(-1)?.name;
   const hostsHome = homeName !== undefined;
-  const HomeView = (builtIn && hostsHome) || fellBack ? undefined : (given as ComponentType<ViewProps<S>> | undefined);
+  // Where the host's view stopped, the home the app wrote, once it has a record to draw; the built-in one where it wrote none.
+  const body = fellBack ? context.views?.homes?.().filter((one) => one.name === undefined).at(-1)?.view : given;
+  const HomeView = builtIn && hostsHome ? undefined : (body as ComponentType<ViewProps<S>> | undefined);
+  // A home written as blocks says the app's line under its own headline (`HomeLine`), and waits for a record; any other home view, neither.
+  const placesItsLine = (HomeView as unknown as Record<symbol, unknown> | undefined)?.[Symbol.for("graview.home-blocks")] === true;
   // Anything this seat may open, from a list it is drawn: not a kind kept from it, and not its own record alone.
   const anything = liveKinds(store, principal).some((kind) => others(store.graph.nodesOfKind(kind as never)));
-  if (HomeView && anything) {
+  if (HomeView && (anything || !placesItsLine)) {
     /*
      * A HOME OF ITS OWN MARKS ITS OWN RECORDS (Roadmap f-problems-in-context).
      * What it draws is the view's to know, so it is handed the records a
@@ -184,11 +246,9 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
     // Across the whole page at every width and from right under the bar, where the view says `bleed: "full"`: the app's line over it is said to a screen reader only (`BLEED_TOP_FULL_CSS`).
     const full = bleedsFull(HomeView);
     const line = brand?.subtitle && brand.subtitleDrawn !== false ? <p style={{ ...quiet, margin: 0 }} data-testid="app-subtitle" {...(full ? { "data-graview-line-over-view": "" } : {})}>{brand.subtitle}</p> : null;
-    // A home written as blocks says the app's line under its own headline (`HomeLine`); any other home view, over it.
-    const placesItsLine = (HomeView as unknown as Record<symbol, unknown>)[Symbol.for("graview.home-blocks")] === true;
     return (
       <PageMain context={context} style={wide} bleedTop={full ? "full" : bleeds(HomeView)} spans={full}>
-        <div style={{ display: "grid", gap: 12 }} data-testid="home-view">
+        <div style={{ display: "grid", gap: 12 }} data-testid="home-view" {...(fellBack ? { "data-worker-view-fell-back": fellBack.name, "data-worker-view-failed": fellBack.reason } : {})}>
           {placesItsLine ? null : line}
           <HomeLine.Provider value={placesItsLine ? line : null}>
             {/* Edge to edge on a phone, where the view says `bleed` (Bleed); across the page at every width, where it says "full". */}
@@ -196,16 +256,20 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
               {/* A view that throws says so in its own slot, and the slot is the column again: what gives a view the page's width sees it did not draw. */}
               <ViewBoundary kind="home" view="The home's view" said="" reset={[tick, HomeView]}>
                 <HomeFallsBack.Provider value={fallsBack}>
-                  <PageOfItsOwn.Provider value="home">
-                    <HomeView cardinality="many" fidelity="full" mode="fullscreen" selected={false} {...(flagged.length > 0 ? { flagged } : {})} />
-                  </PageOfItsOwn.Provider>
+                  <HomeWaits.Provider value={!anything}>
+                    <PageOfItsOwn.Provider value="home">
+                      <HomeView cardinality="many" fidelity="full" mode="fullscreen" selected={false} {...(flagged.length > 0 ? { flagged } : {})} />
+                    </PageOfItsOwn.Provider>
+                  </HomeWaits.Provider>
                 </HomeFallsBack.Provider>
               </ViewBoundary>
             </Bleed>
           </HomeLine.Provider>
-          {hostsHome ? (
+          {/* The home the app draws by itself, for a seat that may change the app: to anybody else it is a page nobody chose for them. */}
+          {hostsHome && mayChangeDeclaration(store, principal) ? (
             <p style={{ ...quiet, margin: 0 }} data-testid="home-original">
-              <Link to="/?drawn=built-in" style={{ color: "inherit" }} data-testid="built-in-home" aria-label="The original home page">
+              {/* A target 24 pixels tall: on the one face it can stand by the level control at the window's foot (HQ feature:f-preview-draws-the-one-face). */}
+              <Link to="/?drawn=built-in" style={{ color: "inherit", display: "inline-flex", alignItems: "center", minHeight: 24 }} data-testid="built-in-home" aria-label="The original home page">
                 Original
               </Link>
             </p>
@@ -250,6 +314,14 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
   const here = violations.filter((violation) => violation.nodeIds.some((id) => drawn.has(id)));
   // Said under the headline when there is a beginning, a problem here, or nothing broken anywhere and no job leads.
   const standingCard = beginsHere || here.length > 0 || (violations.length === 0 && !leads);
+  /*
+   * ONE SENTENCE, ONE FOCAL POINT (feature:f-designed-apps-next-pass): where
+   * no job leads, a rule broken on what the home draws is the page's title
+   * (`brokenRuleSentence`) and the way to its fixes the line under it; with
+   * nothing broken, what the app holds is said as a quiet line, and the
+   * pictures are what the eye goes to.
+   */
+  const ruleLeads = !beginsHere && !leads ? brokenRuleSentence(here, store.schema, (id) => store.graph.getNode(id)?.kind, drawn) : undefined;
 
   const page = (
     <PageMain context={context} style={wide}>
@@ -257,7 +329,11 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
         {/* The app is named once, on the bar (FR-131); the line under its name is said here, where it is about the app. */}
         {brand?.subtitle && brand.subtitleDrawn !== false ? <p style={{ ...quiet, margin: 0 }} data-testid="app-subtitle">{brand.subtitle}</p> : null}
         {/* THE NUMBERS ARE THE HEADLINE: what is here, said once, as big as the page says anything. */}
-        {leads && !beginsHere ? null : <PageTitle context={context} data-testid="standing">{summary}</PageTitle>}
+        {leads && !beginsHere ? null : ruleLeads !== undefined ? (
+          <PageTitle context={context} data-testid="home-lead">{ruleLeads}</PageTitle>
+        ) : (
+          <PageTitle context={context} data-testid="standing" {...(beginsHere || violations.length > 0 ? {} : { look: "quiet" as const })}>{summary}</PageTitle>
+        )}
         {standingCard ? <p style={{ ...lede, display: "grid", gap: 4 }} data-testid="standing-card">
           {beginsHere && beginning ? (
             <span>
@@ -272,7 +348,7 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
               .
             </span>
           ) : null}
-          {violations.length === 0 ? <span>All rules hold.</span> : here.length > 0 ? <ProblemsHere violations={here} /> : null}
+          {violations.length === 0 ? <span>All rules hold.</span> : here.length > 0 ? <ProblemsHere violations={here} led={ruleLeads !== undefined} /> : null}
         </p> : null}
       </header>
 
@@ -309,25 +385,22 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
             </Link>
           ) : null}
         </div>
-        <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexWrap: "wrap", gap: "8px 10px" }}>
+        <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexWrap: "wrap", gap: "6px 28px" }}>
           {chips.map(({ kind, members }) => (
             <li key={kind} style={{ maxWidth: "100%" }}>
               <Link
                 to={`/${pluralSlug(store.schema, kind)}`}
                 style={{
                   ...plain,
-                  // A long plural and its count wrap inside the card rather than push the page sideways (320 wide, 32px text).
+                  // A long plural and its count wrap rather than push the page sideways (320 wide, 32px text).
                   flexWrap: "wrap",
                   gap: 8,
-                  padding: "6px 14px 6px 10px",
-                  // A way to a kind's list is a small card, not a capsule: capsules are for choices and states (FR-117).
-                  borderRadius: 8,
-                  border: "1px solid var(--graview-edge-bright)",
-                  background: "var(--graview-panel)",
+                  // A way to a kind's list is words and a count, not a card: spacing parts them (feature:f-start-apps-look-designed), and the target stays a hand's size.
+                  minHeight: 32,
                 }}
               >
                 <KindMark kind={kind} brand={brand} schema={store.schema} size={7} />
-                <span style={{ fontWeight: 550, overflowWrap: "anywhere" }}>{pluralOf(store, kind)}</span>
+                <span style={{ fontWeight: 550, overflowWrap: "anywhere", textDecoration: "underline", textDecorationColor: "color-mix(in srgb, currentColor 30%, transparent)", textDecorationThickness: 1, textUnderlineOffset: "0.2em" }}>{pluralOf(store, kind)}</span>
                 <span style={{ ...quiet, fontVariantNumeric: "tabular-nums" }}>{members.length === 0 ? "none yet" : numberAsRead(members.length)}</span>
               </Link>
             </li>

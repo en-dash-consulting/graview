@@ -472,11 +472,12 @@ export const COMPILER_MODULES = [
  * feature:f-hosted-page-leaves-the-checker-out): what the checked compile
  * (`compileDocument`, `@graview/core/check`) and the composer judge a
  * document by beyond what the app it compiles to relies on: its sights,
- * grants and memberships, and every sentence that says to its author what
- * to fix. A code added to any of them, with its words, must cost a hosted
+ * grants and memberships, what a view's blocks say and name
+ * (feature:f-view-checks-off-the-page), and every sentence that says to its
+ * author what to fix. A code added to any of them, with its words, must cost a hosted
  * page nothing up front.
  */
-export const CHECKER_WORDS = ["core/src/document/judge.ts", "core/src/document/sight-conditions.ts", "core/src/document/compile-checked.ts"];
+export const CHECKER_WORDS = ["core/src/document/judge.ts", "core/src/document/sight-conditions.ts", "core/src/document/compile-checked.ts", "core/src/document/view-check.ts"];
 
 /** Each of these modules with a kilobyte of words more, said at its top level: kept in any bundle that reaches the module at all. */
 export function withWordsAdded(repo, modules = CHECKER_WORDS) {
@@ -773,7 +774,13 @@ export const COMPOSER_ENTRY = `${HOSTED_PAGE_COMPILED_ENTRY}\nglobalThis.compose
 // The door raised to 364_000 / 124_000 with the 0.3.0 batch (2026-12-16): one list of views, one menu, a nav each app chooses, personas, the Graverse page's host options and security and reliability fixes, measured against main at 363,642 / 123,609 B, 10,642 / 3,609 over.
 // The door raised to 386_500 / 130_500 with the 0.3.5 batch (2026-12-18): a hosted page that loads the checker only where findings are shown, a role held in a record counted on the page and in the agent's tools, and a record kept here linking a record its host keeps; measured 385_798 / 130_235.
 // The door raised to 389_500 / 131_000 with the 0.3.6 batch (2026-12-18): a change said in one line everywhere, a request named by the credential it came in on, the person's indicator a tile and a dot, and security and reliability fixes; measured 388_862 / 130_983.
-export const COMPOSER_BUDGET = { door: { minified: 389_500, gzipped: 131_000 }, upFront: { minified: 10_000, gzipped: 3_600, zod: 2_048 } };
+// The door raised to 389_500 / 131_300 with the 0.3.7 batch (2026-12-18): a workflow the host starts acting as the seat it declares, and a long board that scrolls on a phone; measured 389_414 / 131_199.
+// The door raised to 391_000 / 132_000 with the 0.3.8 batch (2026-12-19): security and reliability fixes, with the host's own dialog that confirms what a view writes (#1010); measured 390_533 / 131_712.
+// The door raised to 391_500 / 132_100 with the 0.3.11 batch (2026-12-20): a public app found by search and AI, long text arriving after the first draw, and security and reliability fixes for what a view asks of a person; measured 391_253 / 132_039.
+// The door raised to 393_500 / 132_400 with the 0.3.15 batch (2026-12-21): an app's limits read as data a host tiers, a WebGL view naming a still for pictures, and a site started with graview create; measured 393_054 / 132_330, 1_554 / 230 over.
+// The door raised to 393_500 / 132_450 with the 0.3.16 batch (2026-12-21): a live write that costs what it touches and a count that says what a seat sees; measured 393_269 / 132_406, 0 / 6 over.
+// The door raised to 394_500 / 132_800 with the 0.4.1 batch (2026-12-22): a field held `unique` (#1069), the `set-unique` edit and a document's `unique` read and compiled; measured 394_350 / 132_719, 850 / 269 over, 1_081 / 293 more than 0.4.0.
+export const COMPOSER_BUDGET = { door: { minified: 394_500, gzipped: 132_800 }, upFront: { minified: 10_000, gzipped: 3_600, zod: 2_048 } };
 export const COMPOSER_LACKS = ["core/src/cli/check.ts", "core/src/document/compile-checked.ts", "core/src/starting-document.ts", "core/src/traits.ts", "core/src/compose.ts"];
 /** The framework's own checks a page's composer asks: every other file under `cli/check/` stays with the host. */
 export const COMPOSER_CHECKS = ["core/src/cli/check/context-of.ts", "core/src/cli/check/context.ts", "core/src/cli/check/lenses.ts", "core/src/cli/check/routes.ts"];

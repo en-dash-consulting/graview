@@ -2,21 +2,26 @@ import type { ViewProblem, ViewProblemSaid } from "./problems.js";
 import { imageRefusedWords } from "./open-judge.js";
 import { keepClicked } from "./clicked.js";
 import { guestPlacesOf } from "./links-words.js";
-import { listSeenBy, type AnySchema, type AppVideo, type FileValue, type HostFiles, type LinkedReader, type PagesArrangement, type Principal, type ViewItem, type SignIn, type Store, type ViewerState } from "@graview/core";
+import { listSeenBy, whenFilled, type AnySchema, type AppVideo, type FileValue, type HostFiles, type HostForms, type LinkedReader, type PagesArrangement, type Principal, type ViewItem, type SignIn, type Store, type ViewerState } from "@graview/core";
 import { readsOnlyUnseen, unseenOf, viewKinds } from "./unseen.js";
+import { beingAsked } from "./asked.js";
+import { confirmsWith } from "./confirming.js";
 import { createMine, keptForTheVisit, viewerOf, visitOf } from "./mine.js";
 import { storedFilesOf } from "./marks.js";
 import { retryingImport } from "@graview/core/retry";
 import type { GuestDeck, GuestDomEvent, GuestPlace, GuestProps, GuestTheme } from "../protocol.js";
-import { hereRefusal } from "../here.js";
+import { hereRefusal, SEAT_PLACE } from "../here.js";
+import { keepsApart, keptUnder, sightIsTotal, signedOut, kindsRead } from "./total.js";
+import { changeReaches } from "./reaches.js";
 import { PART_SHARE } from "../part.js";
 import { createViewRecords } from "./view-records.js";
-import { checkManifest, checkProposedManifest, edgesReadWithoutTheirKindsProblems, readsComputed, workerViewProps, type ComputedOn, type WorkerViewManifest } from "./manifest.js";
+import { checkManifest, checkProposedManifest, edgesReadWithoutTheirKindsProblems, readsComputed, VIEW_RECORDS_MOST, workerViewPage, workerViewProps, type ComputedOn, type WorkerViewFrom, type WorkerViewManifest, type WorkerViewPage } from "./manifest.js";
+import { createMorePages } from "./more.js";
 import type { OpenDrawing, ViewRefusal } from "./open-draw.js";
 import { createGuestHost, createGuestLimiter, type GuestHost, type GuestLimits, type GuestStats, type GuestViewInput } from "./session.js";
 import { startWorker, type GuestWorkerSource, type StartedWorker } from "./worker-start.js";
 import { mintNonce } from "./nonce.js";
-import { judgeCodeAct, type DropGrant } from "./writes.js";
+import { judgeCodeAct, type DropGrant, type Press } from "./writes.js";
 import { createDrawBudget } from "./draw-budget.js";
 import { PACE_CEILING, fitBudget, keepStart, paceOf } from "./device-pace.js";
 import { checkSharedViewSource, checkViewSource, SHARED_SCRIPT_SAID } from "./view-source.js";
@@ -30,6 +35,8 @@ import type { GuestMedia } from "./media.js";
 import type { GuestDrops } from "./drop.js";
 import type { GuestGestures } from "./gestures.js";
 import type { GuestSections } from "./sections.js";
+import type { FormPresses } from "./form-press.js";
+import { sendsForm } from "./pressable.js";
 import type { RefusalNotes } from "./refused-note.js";
 import { createGuestLogo, readTheme, themeWithBrand, watchTheme, type GuestBrand } from "./theme.js";
 
@@ -62,6 +69,7 @@ const gesturesChunk = retryingImport(() => import("./gestures.js"));
 /* A record's computed values (Roadmap f-computed-in-views), fetched only for a view whose kinds have them, before it starts. */
 const computedChunk = retryingImport(() => import("./computed.js"));
 /* A jump, what is in sight and a record's file (Roadmap f-views-scroll-and-anchors), fetched with the first view that draws one. */
+const formPressChunk = retryingImport(() => import("./form-press.js"));
 const sectionsChunk = retryingImport(() => import("./sections.js"));
 /* Why a press was refused, said beside it (Roadmap f-views-work-end-to-end), fetched with the first refusal no view said itself. */
 const refusedChunk = retryingImport(() => import("./refused-note.js"));
@@ -115,6 +123,17 @@ export interface WorkerViewLimits extends GuestLimits {
    * The sentence a stopped view is given names the budget it was held to.
    */
   readonly pushMs?: number;
+  /**
+   * THE MOST RECORDS A VIEW IS HANDED AT ONCE (Graview HQ
+   * feature:f-guest-views-know-the-cut): of its own kind's members and the
+   * kinds it reads, in the order it is handed them. Past it, the view is
+   * told `cut`, the total, and a cursor it asks `graview.more` with.
+   * `VIEW_RECORDS_MOST` (20 000, as many as an app holds by default) by
+   * default.
+   */
+  readonly records?: number;
+  /** The most records one `graview.more` hands. 500 by default. */
+  readonly moreRecords?: number;
   /**
    * The most of any one second the host's page may spend drawing what the
    * view sent, in milliseconds, on a fast device: past it the batch is left
@@ -244,6 +263,8 @@ export interface MountWorkerViewOptions<S extends AnySchema> {
    * and `onProblem` says why. Read at each push (`update`).
    */
   readonly reel?: () => AppVideo | undefined;
+  /** How the page sends the app's visitor forms, for the buttons the view marks `data-form` (HQ feature:f-frame-view-window-open-form-file). Without it, such a press is refused in a sentence. */
+  readonly hostForms?: () => HostForms | undefined;
   readonly limits?: WorkerViewLimits;
   /** The view is not going to be shown, and why: the reason, and a sentence saying it. */
   readonly onFailure?: (reason: WorkerViewFailure, detail?: string) => void;
@@ -487,6 +508,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
 
   const stats: GuestStats = { applied: 0, refused: 0, dropped: 0 };
   const limiter = createGuestLimiter(options.limits);
+  const confirms = confirmsWith(() => region.parentElement ?? element, { store: options.store, principal: options.principal, view: options.manifest.name, title: options.manifest.title ?? options.manifest.name });
   /*
    * THE LIMITS, AS GIVEN: `pushMs` and `drawMs` are the host's base — its
    * own numbers, else the defaults — and are fitted to the device once the
@@ -525,9 +547,17 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
    * keep is handed back, whatever somebody typed into the address.
    */
   let hereKept: string | undefined;
+  /* Whether what it keeps is its own or its seat's (total.ts). */
+  const apart = keepsApart(options.store, manifest);
+  let forOneSeat = !sightIsTotal(options.store, kindsRead(manifest));
   const hereNow = (): string | undefined => {
     const lent = options.here?.();
-    const said = lent ? lent.value : hereKept;
+    let said = lent ? lent.value : hereKept;
+    if (typeof said === "string" && said.startsWith(SEAT_PLACE)) {
+      if (apart) return undefined;
+      said = said.slice(SEAT_PLACE.length);
+      forOneSeat = true;
+    }
     return typeof said === "string" && said !== "" && hereRefusal(said) === undefined ? said : undefined;
   };
   /* Back on the page with something changed since: a press waits for the push that answers it (`wake`). */
@@ -616,8 +646,12 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
   let notes: RefusalNotes | undefined;
   /* Where the view hears `acted`: a refused press there is its own to say. */
   let actedAt: readonly string[] = [];
+  /* A visitor form a press sends (form-press.ts): what it was waiting on the person for is asked no longer once the view goes or rests. */
+  let formPresses: FormPresses | undefined;
+  let formsStop = new AbortController();
   const stop = () => {
     flushSaves();
+    formsStop.abort();
     flushSaves = () => {};
     letGoOfMine();
     sections?.dispose();
@@ -1263,7 +1297,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
     element.setAttribute("aria-haspopup", "dialog");
     wantMedia(false);
   };
-  void Promise.all([openDrawChunk(), pressChunk()]).then(([{ createOpenDrawing, createPartFallbacks, handedLinks, judgeLink, linkRefusedWords }, { createPressReader, createSaver, fillPrefills, judgePress, markPresses, prefillOf, quietPictures, selectPrefillOf }]) => {
+  void Promise.all([openDrawChunk(), pressChunk()]).then(([{ createOpenDrawing, createPartFallbacks, handedLinks, judgeLink, linkRefusedWords }, { createPressReader, createSaver, fillPrefills, holdBounds, judgePress, markPresses, prefillOf, quietPictures, selectPrefillOf }]) => {
     if (failed) return;
     const reader = createPressReader();
     viewSet = (field) => reader.filled(field);
@@ -1281,28 +1315,78 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
      * The view hears what became of an act a press or a save asked for as `acted` on the element bound to it (FR-191);
      * one refused where the view does not listen is said beside the control by the host (Roadmap f-views-work-end-to-end).
      */
-    const acted = (bound: Element, pressed: NonNullable<GuestDomEvent["pressed"]>) => {
+    const acted = (bound: Element, pressed: NonNullable<GuestDomEvent["pressed"]>, form = false) => {
       const target = drawing?.renderer.idOf(bound);
       if (target !== undefined) send({ type: "dom-event", target, event: "acted", pressed });
-      if (pressed.ok) return notes?.clear(bound);
+      if (pressed.ok && !form) return notes?.clear(bound);
       if (hearsActed(bound)) return;
       void refusedChunk().then(
         ({ createRefusalNotes }) => {
           if (failed || !bound.isConnected) return;
           notes ??= createRefusalNotes(shadow);
-          notes.say(bound, pressed.message ?? "That was not applied.");
+          if (pressed.ok) notes.done(bound, pressed.intent ?? "");
+          else notes.say(bound, pressed.message ?? "That was not applied.");
         },
         () => options.onProblem?.(`A press in the view "${manifest.title ?? manifest.name}" was refused: ${pressed.message ?? pressed.reason ?? "not applied"}`, { code: "press-refused" }),
       );
+    };
+    /*
+     * A PRESS JUDGED, APPLIED: at once, or, where the person is shown its
+     * values first (`Judged.ask`), once they say so. `then` hears what became
+     * of it; whether it has yet is what this answers.
+     */
+    const applies = (press: Press, then: (pressed: NonNullable<GuestDomEvent["pressed"]>) => void): boolean => {
+      const judged = judgePress(options.store, manifest, shown, press);
+      if (!judged.ok || !judged.ask) {
+        const outcome = session!.pressed(judged);
+        tally();
+        then({ as: press.as, ...outcome });
+        return true;
+      }
+      void session!.asked(judged).then((outcome) => {
+        if (failed) return;
+        tally();
+        then({ as: press.as, ...outcome });
+      });
+      return false;
+    };
+    const sendForm = (button: Element, root: Element) => {
+      const form = button.getAttribute("data-form")!;
+      const fields = reader.fields(button, root);
+      const { signal } = formsStop;
+      const told = (pressed: NonNullable<GuestDomEvent["pressed"]>) => {
+        if (failed || signal.aborted) return;
+        tally();
+        acted(button, pressed, true);
+      };
+      notes?.clear(button);
+      void formPressChunk()
+        .then(({ createFormPresses, formValues }) => {
+          formPresses ??= createFormPresses({
+            window,
+            schema: options.store.schema as AnySchema,
+            view: manifest.name,
+            title: manifest.title ?? manifest.name,
+            forms: manifest.forms!,
+            ...(options.hostForms ? { hostForms: options.hostForms } : {}),
+            confirm: (said, signal, pressed) => confirms([], signal, pressed, said),
+            act: limiter.act,
+          });
+          const { values, theirs } = formValues(button, root, fields);
+          /* Where what the view is handed is not what every member reads, a member is shown an answer that holds anything they did not type. */
+          return formPresses.send(form, values, { shown: !theirs && !signedOut(options.principal) && !sightIsTotal(options.store, kindsRead(manifest)), signal });
+        })
+        .then(
+          (answer) => told({ as: form, ...answer }),
+          () => told({ as: form, ok: false, reason: "failed", message: "The form could not be sent. Try again in a moment." }),
+        );
     };
     /* A field saved as the person types (FR-191): judged and applied as a press is. */
     const saver = createSaver({
       reader,
       save: (press, field) => {
         if (!session) return;
-        const outcome = session.pressed(judgePress(options.store, manifest, shown, press));
-        tally();
-        acted(field, { as: press.as, ...outcome });
+        applies(press, (pressed) => acted(field, pressed));
       },
     });
     const leaving = () => saver.flush();
@@ -1313,6 +1397,8 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
       saver.flush();
     };
     const prefilled = new WeakSet<Element>();
+    /* The records whose text still on its way a prefilled field asked for (`fillPrefills`' waiting). */
+    const asking = new Set<string>();
     /* A part that threw or took too long (`graview.part`): the host's note in its place, and why said (parts.ts). */
     const parts = createPartFallbacks(shadow, { view: `"${manifest.title ?? manifest.name}"`, mark: partMark, ...(options.onProblem ? { onProblem: options.onProblem } : {}) });
     refill = () => {
@@ -1321,10 +1407,30 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
       /* A card bound to a record is a link once it is drawn whole: whether it holds a field is known only then (pressable.ts). */
       links.refresh(shadow);
       markPresses(shadow);
+      holdBounds(shadow, options.store, manifest, reader);
       quietPictures(shadow);
       /* A record's picture on an element the view took away is let go. */
       pictures?.refresh?.();
-      fillPrefills(shadow, reader, prefilled, (asked) => prefillOf(options.store, options.principal, manifest, shown, asked), (asked) => selectPrefillOf(options.store, options.principal, manifest, shown, asked));
+      fillPrefills(
+        shadow,
+        reader,
+        prefilled,
+        (asked) => prefillOf(options.store, options.principal, manifest, shown, asked),
+        (asked) => selectPrefillOf(options.store, options.principal, manifest, shown, asked),
+        (asked) => {
+          if (!shown.has(asked.record) || !options.store.isDeferred?.(asked.record, asked.field)) return false;
+          // Asked for once; filled whole, and made writable, once it is here (a fetch that failed leaves it waiting).
+          if (!asking.has(asked.record)) {
+            asking.add(asked.record);
+            void whenFilled(options.store, [asked.record]).then(() => {
+              if (options.store.isDeferred?.(asked.record, asked.field)) return;
+              asking.delete(asked.record);
+              refill();
+            });
+          }
+          return true;
+        },
+      );
       if (media) media.refresh(shadow);
       else if (mediaMissed) wantMedia(false);
       drops?.refresh();
@@ -1415,6 +1521,13 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
           if (sections) sections.jump(at, root);
           else void wantSections().then((loaded) => loaded?.jump(at, root));
         }
+        /* A visitor form's button (`data-form`): the press sends the fields in its scope, and the view hears what became of it as `acted`. */
+        const sends = manifest.forms?.length && event.type === "click" && event.isTrusted && session ? at.closest("[data-form]") : null;
+        if (sends && root.contains(sends) && sendsForm(sends)) {
+          event.preventDefault();
+          event.stopPropagation();
+          return sendForm(sends, root);
+        }
         const press = reader.press(event, at, root);
         if (!press || !session) return;
         event.stopPropagation();
@@ -1429,6 +1542,12 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
          * gone, or asks something else (a row drawn over for another record),
          * the press was for what no longer stands, and does nothing.
          */
+        /* Told later than the click itself: with the press's outcome, then as `acted`. */
+        const told = (pressed: NonNullable<GuestDomEvent["pressed"]>) => {
+          const target = drawing?.renderer.idOf(at);
+          if (target !== undefined) send({ type: "dom-event", target, event: event.type, pressed });
+          acted(bound, pressed);
+        };
         if (refreshing) {
           const meant = JSON.stringify(press);
           heldPresses.push(() => {
@@ -1436,21 +1555,20 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
             const now = reader.press(event, at, root);
             /* Not what was pressed any more: said beside the control, and nothing done. */
             if (!now || JSON.stringify(now) !== meant) return acted(bound, { as: press.as, ok: false, reason: "refused", message: "This changed as you pressed it, so nothing was done." });
-            const outcome = session.pressed(judgePress(options.store, manifest, shown, now));
-            tally();
-            const pressed = { as: now.as, ...outcome };
-            const target = drawing?.renderer.idOf(at);
-            if (target !== undefined) send({ type: "dom-event", target, event: event.type, pressed });
-            acted(bound, pressed);
+            applies(now, told);
           });
           return false;
         }
-        const outcome = session.pressed(judgePress(options.store, manifest, shown, press));
-        tally();
-        const pressed = { as: press.as, ...outcome };
         /* Told with the click, and then as `acted`, the one event a view hears every act's outcome by. */
-        queueMicrotask(() => acted(bound, pressed));
-        return { pressed };
+        let pressed: NonNullable<GuestDomEvent["pressed"]> | undefined;
+        let late = false;
+        const now = applies(press, (one) => {
+          if (late) return told(one);
+          pressed = one;
+          queueMicrotask(() => acted(bound, one));
+        });
+        late = true;
+        return now ? { pressed: pressed! } : false;
       },
     });
     dress();
@@ -1471,7 +1589,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
   const hostState = options.draft ? undefined : options.viewerState?.();
   const viewer = viewerOf(options.principal);
   const mine = createMine({
-    view: manifest.name,
+    view: keptUnder(options.store, manifest),
     viewer,
     /* A draft's is its own, for as long as it is drawn: nothing the view it would replace keeps is its to read or write. */
     state: hostState ?? (options.draft ? keptForTheVisit() : visitOf(options.store, viewer)),
@@ -1482,14 +1600,43 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
     onLate: () => session?.push(),
   });
   letGoOfMine = () => mine.dispose();
+  /*
+   * WHAT IT IS HANDED, A PAGE AT A TIME (Graview HQ
+   * feature:f-guest-views-know-the-cut, more.ts): the first `records`, told
+   * the total and the cut, and the next page by a cursor minted for this
+   * view and its seat, read through the seat's sight as the first was.
+   */
+  const pageNow = (most: number, from?: WorkerViewFrom) =>
+    workerViewPage(options.store, options.principal, { manifest, ...(options.input ? { input: options.input() } : {}), ...(options.linked?.() ? { linked: options.linked()! } : {}), theme: theme(), places: guestPlacesOf(vocabulary()), kept: kept(), ...(computed ? { computed } : {}), records: most, ...(from ? { from } : {}) });
+  /* The records the pages it asked for since its last push handed it. */
+  let paged: GuestProps["nodes"] & object = [];
+  const pages = createMorePages({
+    seat: () => viewerOf(options.principal),
+    inputKey: () => {
+      const given = options.input?.().nodes;
+      return given ? given.map((one) => one.id).join(" ") : "";
+    },
+    seq: () => options.store.servedSeq,
+    records: options.limits?.records ?? VIEW_RECORDS_MOST,
+    ...(options.limits?.moreRecords !== undefined ? { moreRecords: options.limits.moreRecords } : {}),
+    page: (most, from) => {
+      let made: WorkerViewPage | undefined;
+      inOneBatch(() => (made = pageNow(most, from)));
+      return made!;
+    },
+  });
   /* What it is shown now, as its seat sees it: one answer to what the seat is kept from, for its places and what it is told it cannot see (`batch.kept`). */
-  const propsNow = (): GuestProps => {
+  /* `read`: what it would be handed now, for a host that compares, with nothing of its pages moved. */
+  const propsNow = (read = false): GuestProps => {
     let made: GuestProps | undefined;
     inOneBatch(() => {
-      made = workerViewProps(options.store, options.principal, { manifest, ...(options.input ? { input: options.input() } : {}), ...(options.linked?.() ? { linked: options.linked()! } : {}), theme: theme(), places: guestPlacesOf(vocabulary()), kept: kept(), ...(computed ? { computed } : {}) });
+      made = pages.props(read);
     });
     const here = hereNow();
-    return { ...made!, mine: mine.values(), ...(here !== undefined ? { here } : {}) };
+    const its = mine.values();
+    /* Kept under its own name, for this seat: a place it keeps from here on is this seat's too. */
+    if (!apart && Object.keys(its).length > 0) forOneSeat = true;
+    return { ...made!, mine: its, ...(here !== undefined ? { here } : {}) };
   };
   const begin = (source: GuestWorkerSource) => (started = startWorker(window, {
     source,
@@ -1516,10 +1663,13 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
       pace = paceOf(keepStart(window, startMs));
       Object.assign(limits, fitBudget(base, pace));
       startTiming();
+      /* A change that reaches nothing it is handed pushes it nothing (HQ feature:f-hq-feels-laggy). */
+      const reaching = options.draft ? undefined : changeReaches(options.store, manifest, { needed: readsComputed(options.store, manifest), on: computed });
       const live = createGuestHost({
         store: options.store,
         principal: options.principal,
         view: manifest.name,
+        ...(reaching ? { reaches: reaching } : {}),
         nonce,
         send: (message) => {
           if (message.type === "props" && typeof message.push === "number") {
@@ -1530,7 +1680,18 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
           given.postMessage(message.type === "props" ? { ...message, partMs: limits.pushMs / PART_SHARE, partMark } : message);
         },
         mine,
+        more: (cursor) => {
+          const answer = pages.more(cursor);
+          if (!answer.ok) return answer;
+          /* A page's records are handed as its props' are: shown, for its links, presses and files, and its files as its pictures say, beside every record it holds. */
+          paged = [...paged, ...answer.page.nodes];
+          shown = new Set([...shown, ...answer.page.nodes.map((node) => node.id)]);
+          if (!pictures || !lastProps) return answer;
+          const all = pictures.hand({ ...lastProps, nodes: [...(lastProps.nodes ?? []), ...paged] }).nodes ?? [];
+          return { ok: true, page: { ...answer.page, nodes: all.slice(all.length - answer.page.nodes.length) } };
+        },
         props: () => {
+          paged = [];
           const props = propsNow();
           const was = shown;
           shown = new Set([...(props.node ? [props.node.id] : []), ...(props.nodes ?? []).map((node) => node.id)]);
@@ -1540,6 +1701,8 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
           return props;
         },
         ...(pictures ? { hand: pictures.hand } : {}),
+        /* A press whose values the person is shown first. */
+        confirm: (calls, signal, pressed) => confirms(calls, signal, pressed),
         judgeAct: (name, args) => {
           const judged = judgeCodeAct(options.store, manifest, name, args, { shown, file: (href) => handed.get(href)?.file ?? fileOnShown(href), dropped: (href) => handed.get(href)?.drop });
           /* A dropped file goes in one act, once (FR-193): what this act spent the host hands to none again. */
@@ -1592,7 +1755,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
           const how = asked === "push" && personActed ? "push" : "replace";
           if (how === "push") personActed = false;
           const lent = options.here?.();
-          if (lent) return lent.set(value, how);
+          if (lent) return lent.set(value !== undefined && forOneSeat ? `${SEAT_PLACE}${value}` : value, how);
           if (value === hereKept) return;
           hereKept = value;
           push();
@@ -1612,7 +1775,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
         live.receive(data);
         tally();
         /* Where the view asked to go is the links' to judge, so one that goes nowhere says why (FR-93); one that names no string is refused unsaid. */
-        if (!failed && !resting && data?.nonce === nonce && data.type === "navigate") {
+        if (!failed && !resting && !beingAsked() && data?.nonce === nonce && data.type === "navigate") {
           /* Narrowed and to a section, as it asked: the links hold the filter to the kind's fields. */
           const also = { ...(data.where !== undefined ? { where: data.where } : {}), ...(data.section !== undefined ? { section: data.section } : {}) };
           const to: Destination | false = typeof data.place === "string" ? { place: data.place, ...also } : typeof data.to === "string" && { record: data.to, ...also };
@@ -1698,6 +1861,8 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
     };
     letGoOfMedia();
     heldPresses = [];
+    formsStop.abort();
+    formsStop = new AbortController();
     const was = resting;
     session.rest({
       push: false,
@@ -1709,7 +1874,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
          * it was handed one. One not read is judged as it is gone back to
          * (`lost`): a far change has it asked again, and read in a moment.
          */
-        if (keptSaid() === was.kept && [...shown].every(seesNow) && !(lastProps && readsLinked(lastProps) && linkedLost(lastProps, propsNow(), true))) return true;
+        if (keptSaid() === was.kept && [...shown].every(seesNow) && !(lastProps && readsLinked(lastProps) && linkedLost(lastProps, propsNow(true), true))) return true;
         gone();
         return false;
       },
@@ -1726,7 +1891,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
     const was = resting;
     if (failed || !was || !session || !lastProps) return undefined;
     onto.append(region, ...(author ? [author] : []));
-    const now = propsNow();
+    const now = propsNow(true);
     const changed = JSON.stringify(now) !== was.said;
     /* Anything it stands with that its seat is no longer shown, or text of a record's it was given to edit that may have moved: drawn anew. */
     if (changed && (keptSaid() !== was.kept || lost(lastProps, now) || (shadow.querySelector("[data-prefill]") && recordsSaid(lastProps) !== recordsSaid(now)))) {

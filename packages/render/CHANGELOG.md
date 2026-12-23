@@ -1,5 +1,126 @@
 # @graview/render
 
+## 0.4.1
+
+### Patch Changes
+
+- Updated dependencies [261c25c]
+- Updated dependencies [81e8ea4]
+- Updated dependencies [a24913f]
+- Updated dependencies [eee467a]
+  - @graview/core@0.4.1
+  - @graview/layout@0.4.1
+
+## 0.4.0
+
+### Patch Changes
+
+- Updated dependencies [471e78e]
+- Updated dependencies
+- Updated dependencies [7c23ead]
+- Updated dependencies [953f262]
+  - @graview/core@0.4.0
+  - @graview/layout@0.4.0
+
+## 0.3.16
+
+### Patch Changes
+
+- Updated dependencies [14e3676]
+- Updated dependencies [c000c8d]
+- Updated dependencies [2a2c6df]
+- Updated dependencies [d57ccd4]
+  - @graview/core@0.3.16
+  - @graview/layout@0.3.16
+
+## 0.3.15
+
+### Patch Changes
+
+- Updated dependencies [97d7658]
+- Updated dependencies [e3d4848]
+- Updated dependencies [9fda420]
+- Updated dependencies [72f3842]
+- Updated dependencies [3c74ab0]
+  - @graview/core@0.3.15
+  - @graview/layout@0.3.15
+
+## 0.3.14
+
+### Patch Changes
+
+- Updated dependencies [d5f1e29]
+- Updated dependencies [8a2952e]
+- Updated dependencies [a491d35]
+  - @graview/core@0.3.14
+  - @graview/layout@0.3.14
+
+## 0.3.13
+
+### Patch Changes
+
+- Updated dependencies [425ec13]
+- Updated dependencies [f6bc49a]
+- Updated dependencies [03fd217]
+  - @graview/core@0.3.13
+  - @graview/layout@0.3.13
+
+## 0.3.12
+
+### Patch Changes
+
+- Updated dependencies [89e027d]
+  - @graview/core@0.3.12
+  - @graview/layout@0.3.12
+
+## 0.3.11
+
+### Patch Changes
+
+- Updated dependencies [637ec34]
+- Updated dependencies [958acb3]
+- Updated dependencies [e014673]
+  - @graview/core@0.3.11
+  - @graview/layout@0.3.11
+
+## 0.3.10
+
+### Patch Changes
+
+- Updated dependencies [e6b154c]
+- Updated dependencies [04aaa28]
+  - @graview/core@0.3.10
+  - @graview/layout@0.3.10
+
+## 0.3.9
+
+### Patch Changes
+
+- Updated dependencies [7825dd6]
+- Updated dependencies [9274d4c]
+  - @graview/core@0.3.9
+  - @graview/layout@0.3.9
+
+## 0.3.8
+
+### Patch Changes
+
+- Updated dependencies [79b301b]
+- Updated dependencies [bfc2c2f]
+- Updated dependencies [f9281e1]
+  - @graview/core@0.3.8
+  - @graview/layout@0.3.8
+
+## 0.3.7
+
+### Patch Changes
+
+- Updated dependencies [9287f44]
+- Updated dependencies [427c49b]
+- Updated dependencies [9287f44]
+  - @graview/core@0.3.7
+  - @graview/layout@0.3.7
+
 ## 0.3.6
 
 ### Patch Changes

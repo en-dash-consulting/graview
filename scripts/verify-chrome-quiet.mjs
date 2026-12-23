@@ -109,8 +109,12 @@
  * it and goes after it leaves, and it goes with a move to another page. On
  * the scene, at altitude and Down in a district: the act is offered back on
  * the board, Activity is in the bar's inbox and lists the change with its undo,
- * and the change is taken back by the offer's own Take back and by Ctrl+Z;
- * the offer goes on its own, and stands while the pointer is on it.
+ * and the change is taken back by the offer's own Undo and by Ctrl+Z;
+ * the offer goes on its own, and stands while the pointer is on it. And
+ * the offer says what changed, as a statement, with View and Undo (Graview
+ * HQ feature:f-change-toast-view-and-undo): its words do nothing when
+ * pressed, and View, from the keyboard, opens the record's page, changes
+ * nothing and leaves its Undo there, which takes the change back.
  *
  * And THE SCENE HAS ITS PLACES IN THE BAR, AND THE PLACES STAND ON THE ROW
  * WHEN THERE IS ROOM (FR-144, FR-145). Nick on 0.1.17: "is there a way to
@@ -163,6 +167,7 @@ import { ENGINES, launchEngine } from "./lib/engine.mjs";
 import { graviewSources } from "./lib/graview-sources.mjs";
 import { at, portFor } from "./lib/ports.mjs";
 import { vacant } from "./lib/serve.mjs";
+import { askTheHostsSearch, openHostPage, readHostBar, serveHostBar, wearsTheBar } from "./lib/host-bar-page.mjs";
 import { partPath } from "./lib/parts.mjs";
 import { closeAppMenu, closeInbox, faceShown, openAppMenu, pressInTheMenu, toFace } from "./lib/bar.mjs";
 import { arrangeByKeyboard, endClearsTheFoot, FIRST_RECORD_WITHIN, listHead } from "./lib/arranging-line.mjs";
@@ -314,7 +319,7 @@ async function buildHost() {
         const gone = (seed) => new Set(seed.nodes.filter((node) => node.kind === empty).map((node) => node.id));
         const withIds = (seed) => ({ nodes: seed.nodes.filter((node) => !gone(seed).has(node.id)), edges: seed.edges.filter((edge) => !gone(seed).has(edge.from) && !gone(seed).has(edge.to)).map((edge, i) => ({ id: edge.id ?? "e" + i, ...edge })) });
         /* "places=0": a shell with a rail of its own, which keeps the bar and goes without its places; fetched only when asked, so no other page carries the pages up front. */
-        const railed = asked.get("places") === "0" ? { pages: (await import("@graview/pages")).createPageRegistry(compiled.app.schema).surface("shell", ({ children }) => children, { without: ["places"] }) } : {};
+        const railed = asked.get("places") === "0" ? { pages: (await import("@graview/pages")).createPageRegistry(compiled.app.schema).surface("shell", ({ children }) => children, { without: asked.get("find") === "0" ? ["places", "find"] : ["places"] }) } : {};
         /* A brand whose body face is a wide display face: what the place tiles are measured in (FR-118). */
         const wide = asked.get("font") === "wide" ? { brand: { ...(compiled.app.brand ?? {}), name: compiled.app.name, typography: { body: ${JSON.stringify(WIDE_FONT)} } } } : {};
         window.__handle = mount(document.getElementById("app"), {
@@ -493,7 +498,7 @@ function measure() {
 const BAR_HELPERS = `${[barControls, linesOf, theMenuControl, saysOverview, placesSaid].map(String).join("\n")}\nObject.assign(window, { barControls, linesOf, theMenuControl, saysOverview, placesSaid });`;
 const host = await buildHost();
 const errors = [];
-const results = { steady: [], standing: [], standingResized: [], emptyKinds: [], railed: [], standingPresses: [], heldAcross: [], quickPicks: [], boxes: [], boxMenus: [], firstFrames: [], screens: [], tiles: [], skillRows: [], boards: [], marquees: [], problemCounts: [], problemsByKeyboard: [], notices: [], bars: [], switchPresses: [], deskBars: [], twoPresses: [], repeats: [], homes: [], workshopLists: [], wayBack: [] };
+const results = { hostPages: [], hostSearch: [], steady: [], standing: [], standingResized: [], searchResized: [], searchOpened: [], searchless: [], emptyKinds: [], railed: [], standingPresses: [], heldAcross: [], quickPicks: [], boxes: [], boxMenus: [], firstFrames: [], screens: [], tiles: [], skillRows: [], boards: [], marquees: [], problemCounts: [], problemsByKeyboard: [], notices: [], bars: [], switchPresses: [], deskBars: [], twoPresses: [], repeats: [], homes: [], workshopLists: [], wayBack: [] };
 let browser;
 try {
   for (const engine of engines) {
@@ -509,6 +514,28 @@ try {
         await settled(page, { most: 1200 });
         return { page, close: () => context.close() };
       };
+      /*
+       * ---- A HOST'S OWN PAGE WEARS THE APP'S BAR (Graview HQ feature:f-host-pages-wear-the-bar): no app, no store,
+       * at a desk's width and a phone's; its search asked from the keyboard and from the menu.
+       */
+      if (!ONLY_STEADY && !ONLY_NOTICES && !ONLY_BOXES && !ONLY_PICKS && !ONLY_STANDING) {
+        const ownPages = await serveHostBar(repoRoot);
+        try {
+          for (const viewport of [DESK, PHONE]) {
+            const context = await browser.newContext({ viewport, colorScheme: scheme });
+            const page = await openHostPage(context, ownPages, "/", errors);
+            if (SHOTS) (mkdirSync(SHOTS, { recursive: true }), await page.screenshot({ path: join(SHOTS, `host-page-${viewport.width}-${scheme}-${engine}.png`) }));
+            const seen = await readHostBar(page);
+            if (SHOTS) (await page.waitForTimeout(300), await page.screenshot({ path: join(SHOTS, `host-page-menu-${viewport.width}-${scheme}-${engine}.png`) }));
+            await page.keyboard.press("Escape");
+            results.hostPages.push({ engine, scheme, width: viewport.width, ...seen });
+            results.hostSearch.push({ engine, scheme, width: viewport.width, ...(await askTheHostsSearch(page)) });
+            await context.close();
+          }
+        } finally {
+          ownPages.stop();
+        }
+      }
       /** A place's address on the Pages face, read from its own link on the home. */
       const placePath = async (page, title) =>
         page.evaluate((title) => {
@@ -601,6 +628,49 @@ try {
             results.standingResized.push({ engine, scheme, face, seen });
             await close();
           }
+          /*
+           * THE BAR'S SEARCH IN USE AS THE WINDOW NARROWS (Graview HQ feature:f-search-box-beside-the-indicator): the places are weighed
+           * again around it, so the indicator keeps the bar's end, in use and after; and folded to its magnifier mid-word, the box opens
+           * over the row with the keyboard and the words still in it.
+           */
+          if (scheme === SCHEMES[0]) {
+            const { page, close } = await open(query, { width: 1400, height: 800 });
+            const search = page.locator('[data-testid="app-bar"] [data-testid="app-find"] input');
+            await search.click();
+            const inUse = [];
+            for (const width of [1400, 1100, 1000, 920]) {
+              await page.setViewportSize({ width, height: 800 });
+              await settled(page, { most: 400 });
+              inUse.push({ width, ...(await page.evaluate(theSearchInUse)) });
+            }
+            await takeKeyboardOff(page);
+            await settled(page, { most: 400 });
+            const after = await page.evaluate(theSearchInUse);
+            await page.setViewportSize({ width: 950, height: 800 });
+            await settled(page, { most: 400 });
+            await search.click();
+            await page.keyboard.type("em", { delay: 40 });
+            await page.setViewportSize({ width: 850, height: 800 });
+            await settled(page, { most: 400 });
+            const folded = await page.evaluate(theSearchInUse);
+            await page.keyboard.type("a", { delay: 40 });
+            await settled(page, { most: 400 });
+            const typedOn = await page.evaluate(theSearchInUse);
+            results.searchResized.push({ engine, face: face === "pages" ? "pages" : "scene", inUse, after, folded, typedOn });
+            /* A result opened from the keyboard: its page's bar stands whole, the box put away and empty. */
+            if (face === "pages") {
+              const open_ = () => page.evaluate(() => document.querySelector('[data-testid="app-bar"]').hasAttribute("data-finding"));
+              const reading = { open: await open_() };
+              await page.waitForSelector('[data-testid="search-hit"] a[href]');
+              await page.keyboard.press("ArrowDown");
+              reading.onAHit = await page.evaluate(() => document.activeElement?.closest('[data-testid="search-hit"]') !== null);
+              await page.keyboard.press("Enter");
+              await page.waitForFunction(() => !document.querySelector('[data-testid="search-hit"]'), null, { timeout: 10_000 }).catch(() => undefined);
+              await settled(page, { most: 800 });
+              results.searchOpened.push({ engine, reading, ...(await page.evaluate(theSearchInUse)), open: await open_(), name: await page.evaluate(() => (document.querySelector('[data-testid="app-bar"] [data-testid="app-home"]')?.getClientRects().length ?? 0) > 0) });
+            }
+            await close();
+          }
         }
         /*
          * An empty kind folds into More until it has a record: the workshop with no decisions, at 1920, then its first
@@ -636,6 +706,22 @@ try {
               })),
             });
             await railed.close();
+            /* And a shell that goes without Find too leaves the bar none: no room kept, no shortcut, no magnifier; the app's name and the mark as ever. */
+            if (face === "pages") {
+              for (const width of [1280, 800]) {
+                const without = await open(`doc=workshop&face=pages&heading=1&places=0&find=0`, { width, height: 800 });
+                results.searchless.push({
+                  engine,
+                  width,
+                  ...(await without.page.evaluate(() => {
+                    const bar = document.querySelector('[data-testid="app-bar"]');
+                    const drawn = (selector) => [...bar.querySelectorAll(selector)].some((one) => one.getClientRects().length > 0);
+                    return { search: drawn('[data-testid="app-find"], [data-testid="app-find-open"], [data-testid="app-find-keys"]'), mark: drawn('[data-testid="app-menu-open"]'), name: drawn('[data-testid="app-home"]'), end: Math.round(bar.querySelector('[data-testid="app-bar-end"]').getBoundingClientRect().width - bar.querySelector('[data-testid="app-menu-open"]').getBoundingClientRect().width) };
+                  })),
+                });
+                await without.close();
+              }
+            }
           }
         }
       }
@@ -760,6 +846,8 @@ try {
           query += `&path=${encodeURIComponent(path ?? "/")}`;
         }
         const { page, close } = await open(query, screen.viewport);
+        /* On a cold first load (Firefox, a loaded runner) the lens cards draw after open() settles: wait, bounded, for them before measuring. */
+        const cardsDrawn = screen.place === "Skills and levels" ? await skillCardsDrawn(page) : null;
         /* The screen asked for, and not the home it fell back to: the place's name is its heading. */
         const shown = screen.place ? await page.evaluate((title) => [...document.querySelectorAll("h1, h2")].some((heading) => heading.textContent.trim() === title), screen.place) : true;
         const measured = await page.evaluate(measure);
@@ -775,6 +863,7 @@ try {
           scheme,
           screen: screen.name,
           shown,
+          ...(cardsDrawn === null ? {} : { cardsDrawn }),
           pills: measured.pills.length,
           most: screen.pills ?? null,
           cut: measured.cut.length + measured.cutByGeometry.length,
@@ -976,7 +1065,7 @@ try {
   const screen = (name) => results.screens.filter((one) => one.screen === name);
   report.checks.theOrgAppsDeskGraviewFaceHasAtMostEightPills = { seen: screen("org-desk-graview").map(({ engine, scheme, pills, pillsSeen }) => ({ engine, scheme, pills, ...(pillsSeen ? { pillsSeen } : {}) })), ok: screen("org-desk-graview").every((one) => one.pills <= MOST_PILLS) };
   report.checks.theVendorTemplatesPhonePagesHomeHasAtMostEightPills = { seen: screen("vendors-phone-pages-home").map(({ engine, scheme, pills, pillsSeen }) => ({ engine, scheme, pills, ...(pillsSeen ? { pillsSeen } : {}) })), ok: screen("vendors-phone-pages-home").every((one) => one.pills <= MOST_PILLS) };
-  report.checks.noTextIsCutOffOnTheFourScreens = { seen: results.screens.map(({ engine, scheme, screen, shown, pills, cut, cutOff }) => ({ engine, scheme, screen, shown, pills, cut, ...(cutOff ? { cutOff } : {}) })), ok: results.screens.length === engines.length * SCHEMES.length * SCREENS.length && results.screens.every((one) => one.shown && one.cut === 0) };
+  report.checks.noTextIsCutOffOnTheFourScreens = { seen: results.screens.map(({ engine, scheme, screen, shown, cardsDrawn, pills, cut, cutOff }) => ({ engine, scheme, screen, shown, ...(cardsDrawn === undefined ? {} : { cardsDrawn }), pills, cut, ...(cutOff ? { cutOff } : {}) })), ok: results.screens.length === engines.length * SCHEMES.length * SCREENS.length && results.screens.every((one) => one.shown && one.cardsDrawn !== false && one.cut === 0) };
   report.checks.everyPlaceTileInTheOrgScenesSaysItsWholeName = {
     seen: results.tiles,
     ok: results.tiles.length > 0 && results.tiles.every((one) => (one.viewport.startsWith(`${DESK.width}`) ? one.tiles.length >= ORG_PLACES.length : one.tiles.length > 0) && one.tiles.every((tile) => tile.whole)),
@@ -1023,10 +1112,10 @@ try {
     seen: results.bars.map(({ engine, scheme, doc, face, viewport, repeated, findBoxes }) => ({ engine, scheme, doc, face, viewport, repeated, findBoxes })),
     ok: results.bars.length > 0 && results.bars.every((one) => one.repeated.length === 0 && one.findBoxes === 1),
   };
-  // The bar's one tool is the mark that opens the one menu (Graview HQ feature:f-one-menu-as-drawn): a tool's size, and named.
-  report.checks.theBarsOneToolIsTheMarkAToolsSizeAndNamed = {
+  // The bar's tools are search — its box, or its magnifier — and then the mark that opens the one menu (Graview HQ feature:f-search-box-beside-the-indicator): each a tool's size, and named.
+  report.checks.theBarsToolsAreSearchThenTheMarkEachAToolsSizeAndNamed = {
     seen: results.bars.map(({ engine, scheme, doc, face, viewport, tools }) => ({ engine, scheme, doc, face, viewport, tools })),
-    ok: results.bars.length > 0 && results.bars.every((one) => one.tools.length === 1 && one.tools.every((tool) => tool.height >= 28 && tool.height <= 32 && tool.named)),
+    ok: results.bars.length > 0 && results.bars.every((one) => one.tools.length === 2 && one.tools[0].search && one.tools[1].mark && one.tools.every((tool) => tool.height >= 28 && tool.height <= 32 && tool.named)),
   };
   const menuSays = (one) =>
     one.switch !== null &&
@@ -1121,6 +1210,23 @@ try {
       ok:
         results.standingResized.length === engines.length * SCHEMES.length * (QUICK ? 1 : 2) &&
         results.standingResized.every(({ seen }) => seen.every((one) => one.lines === 1 && one.height <= BAR_MOST && one.place.seen) && seen[0].place.standing === seen[3].place.standing && seen[0].place.opener === seen[3].place.opener && seen[1].place.standing <= seen[0].place.standing),
+    },
+    /* The bar's search, the window narrowed while the keyboard is in it (Graview HQ feature:f-search-box-beside-the-indicator). */
+    theIndicatorKeepsTheBarsEndAsTheWindowNarrowsWithTheKeyboardInSearch: {
+      seen: results.searchResized.map(({ engine, face, inUse, after }) => ({ engine, face, inUse, after })),
+      ok: results.searchResized.length === engines.length * 2 && results.searchResized.every(({ inUse, after }) => inUse.every((one) => one.keyboard && one.whole && one.clear) && after.whole && after.clear),
+    },
+    searchFoldedMidWordOpensOverTheRowAndKeepsItsWordsAndTheKeyboard: {
+      seen: results.searchResized.map(({ engine, face, folded, typedOn }) => ({ engine, face, folded, typedOn })),
+      ok: results.searchResized.length === engines.length * 2 && results.searchResized.every(({ folded, typedOn }) => folded.words === "em" && folded.keyboard && folded.whole && folded.box >= 300 && typedOn.words === "ema" && typedOn.keyboard),
+    },
+    aResultOpenedFromTheKeyboardPutsTheNarrowBarsSearchAwayEmpty: {
+      seen: results.searchOpened,
+      ok: results.searchOpened.length === engines.length && results.searchOpened.every((one) => one.reading.open && one.reading.onAHit && !one.open && one.words === "" && one.box === 0 && one.name),
+    },
+    aBarWhoseAppGoesWithoutFindDrawsNoSearchAndKeepsTheRest: {
+      seen: results.searchless,
+      ok: results.searchless.length === engines.length * 2 && results.searchless.every((one) => !one.search && one.mark && one.name && one.end <= 0),
     },
     everyPlaceInTheBarIsTwoPressesAwayOnBothFacesByPointerAndKeyboard: {
       seen: results.standingPresses,
@@ -1234,6 +1340,10 @@ try {
     seen: onPages.map(({ engine, move }) => ({ engine, move })),
     ok: allWayBack && onPages.every((one) => one.move.before && one.move.gone),
   };
+  report.checks.theWayBackOnPagesSaysWhatChangedAndItsViewGoesToTheRecordChangingNothing = {
+    seen: onPages.map(({ engine, view }) => ({ engine, view })),
+    ok: allWayBack && onPages.every((one) => one.view.said && one.view.didNothing && one.view.named && one.view.titled && one.view.changedNothing && one.view.undoStillThere && one.view.undoTookItBack),
+  };
   report.checks.theWayBackOnTheSceneIsOfferedAtAltitudeAndDownInADistrict = {
     seen: onScene.map(({ engine, altitude, down }) => ({ engine, altitude, down })),
     ok: allWayBack && onScene.every((one) => [one.altitude, one.down].every((at) => at.there && at.offered && at.closeNamed)),
@@ -1283,6 +1393,15 @@ try {
       seen: results.boxMenus,
       ok: results.boxMenus.length === engines.length * SCHEMES.length * 4 && results.boxMenus.every((one) => one.control && /(^|— )Menu: |— menu: /.test(one.name ?? "") && one.says.join() === "Scene,Pages" && one.onTheRow.length === 0),
     },
+  };
+  // A host's own page, with no app and no store, wears the bar an app wears (Graview HQ feature:f-host-pages-wear-the-bar).
+  report.checks.aHostsOwnPageWearsTheAppsBarEachControlAToolsSizeAndCoveringNothing = {
+    seen: results.hostPages,
+    ok: results.hostPages.length === engines.length * SCHEMES.length * 2 && results.hostPages.every((one) => wearsTheBar(one, "Workspaces")),
+  };
+  report.checks.aHostPagesSearchIsAskedFromTheKeyboardAndFromTheMenu = {
+    seen: results.hostSearch,
+    ok: results.hostSearch.length === engines.length * SCHEMES.length * 2 && results.hostSearch.every((one) => one.ok),
   };
   if (!ONLY_NOTICES) Object.assign(report.checks, BOX_CHECKS);
   if (ONLY_NOTICES) {
@@ -1384,6 +1503,24 @@ function problemCountSaid() {
   return { count, said, dot };
 }
 
+/** The bar's search in use: its words, whether the keyboard is in it, and whether the box and the indicator stand whole in the bar beside each other. */
+function theSearchInUse() {
+  const bar = document.querySelector('[data-testid="app-bar"]');
+  const input = bar.querySelector('[data-testid="app-find"] input');
+  const at = (element) => element.getBoundingClientRect();
+  const box = at(input);
+  const mark = at(bar.querySelector('[data-testid="app-menu-open"]'));
+  const places = [...bar.querySelectorAll('[data-testid="app-places-standing"] > *')].map(at).filter((one) => one.width > 0);
+  return {
+    words: input.value,
+    keyboard: document.activeElement === input,
+    box: Math.round(box.width),
+    whole: mark.width > 0 && mark.right <= at(bar).right && (box.width === 0 || (box.left >= at(bar).left && box.right <= mark.left + 1)),
+    clear: box.width === 0 || places.every((one) => one.right <= box.left + 1),
+    standing: places.length,
+  };
+}
+
 /**
  * THE ONE BAR, AS A PERSON SEES IT (FR-131): how many rows it stands in —
  * the distinct tops of the app, the places and the tools — and whether the
@@ -1430,9 +1567,9 @@ function theBar() {
     repeated.push({ text, where: element.closest("[data-testid]")?.getAttribute("data-testid") ?? element.tagName.toLowerCase() });
   }
   /* Find boxes of the app's own — a lens may carry a box for its own words, which is the picture's, not the bar's. */
-  /* Find is put away until asked for, one item of the one menu (Graview HQ feature:f-one-menu-as-drawn): counted once, whether its box stands open or Search waits in the menu. */
-  const findBoxes = [...document.querySelectorAll('input[type="search"]')].filter((one) => shown(one) && (header?.contains(one) || /^(Find anything|Narrow this list)$/.test(one.getAttribute("aria-label") ?? ""))).length + (header?.querySelector('[data-testid="app-find"]') && header?.querySelector('[data-testid="app-menu-open"]') && !shown(header?.querySelector('[data-testid="find-box"]')) ? 1 : 0);
-  const tools = header ? [...header.querySelectorAll(".graview-bar-tools > *")].flatMap((one) => (one.matches("button, a, input") ? [one] : [...one.querySelectorAll("button, a, input")])).filter((one) => shown(one) && !one.closest('[data-testid="app-menu"], [hidden]')).map((one) => ({ name: one.getAttribute("aria-label") ?? one.textContent.trim(), height: Math.round(one.getBoundingClientRect().height), named: Boolean((one.getAttribute("aria-label") ?? "").trim()) })) : [];
+  /* Find stands in the bar beside the person's indicator (Graview HQ feature:f-search-box-beside-the-indicator): counted once, whether its box stands or it is folded to its magnifier. */
+  const findBoxes = [...document.querySelectorAll('input[type="search"]')].filter((one) => shown(one) && (header?.contains(one) || /^(Find anything|Narrow this list)$/.test(one.getAttribute("aria-label") ?? ""))).length + (shown(header?.querySelector('[data-testid="app-find-open"]')) ? 1 : 0);
+  const tools = header ? [...header.querySelectorAll(".graview-bar-tools > *")].flatMap((one) => (one.matches("button, a, input") ? [one] : [...one.querySelectorAll("button, a, input")])).filter((one) => shown(one) && !one.closest('[data-testid="app-menu"], [hidden]')).map((one) => ({ name: one.getAttribute("aria-label") ?? one.textContent.trim(), height: Math.round(one.getBoundingClientRect().height), named: Boolean((one.getAttribute("aria-label") ?? "").trim()), search: Boolean(one.closest('[data-testid="app-find"]')) || one.matches('[data-testid="app-find-open"]'), mark: one.matches('[data-testid="app-menu-open"]') })) : [];
   return { rows: lines, placeLineUnderTheBar, bars: header ? 1 + others.length : others.length, contentUnderTheBar, headings, name, repeated, findBoxes, tools, switch: theMenuControl(header), saysOverview: saysOverview(root) };
 }
 
@@ -1757,7 +1894,8 @@ async function findInEveryForm(page, engine) {
       const at = document.activeElement;
       if (!at) return null;
       if (at.matches('input[type="search"]') && /^(Find anything|Narrow this list)$/.test(at.getAttribute("aria-label") ?? "")) return at.getBoundingClientRect().width >= 80 ? "box" : "squeezed";
-      // Find is Search in the one menu (Graview HQ feature:f-one-menu-as-drawn): the mark that opens it is the way there.
+      // Folded on a narrow bar, Find is its magnifier (Graview HQ feature:f-search-box-beside-the-indicator), which opens the box.
+      if (at.matches('[data-testid="app-find-open"]')) return "magnifier";
       if (at.matches('[data-testid="app-menu-open"]')) return "opener";
       return null;
     });
@@ -1770,6 +1908,13 @@ async function findInEveryForm(page, engine) {
     await page.keyboard.press(tab);
     const at = await isFind();
     if (at === "box") byTab = true;
+    if (at === "magnifier") {
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(150);
+      tabbedTo = await page.evaluate(() => `${document.activeElement?.tagName.toLowerCase()}[${document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.getAttribute("aria-label") ?? ""}] ${Math.round(document.activeElement?.getBoundingClientRect().width ?? 0)}`);
+      byTab = (await isFind()) === "box";
+      break;
+    }
     if (at === "opener") {
       await page.keyboard.press("Enter");
       // The menu's items are a lazy part: Tab walks them once they are drawn.
@@ -2288,11 +2433,18 @@ async function noticesFloat(page, face, engine, shot) {
     }
     const toastAct = document.querySelector('[data-testid="notices-toasts"] [data-testid="notice-action"]');
     const polite = document.querySelector('[data-testid="notices-said"]');
-    const wayBackSaid = [...document.querySelectorAll('[role="status"]')].some((one) => one.textContent.includes("Take back"));
+    /* What changed, said as a statement (Graview HQ feature:f-change-toast-view-and-undo): "Added “Could Val lead…”", never an order. */
+    const wayBackSaid = [...document.querySelectorAll('[role="status"]')].some((one) => one.textContent.includes("Added “Could Val lead"));
     const wayBack = dockShown
       ? (() => {
+          const said = dock.querySelector('[data-testid="page-undo-said"]');
           const button = dock.querySelector('[data-testid="page-undo"]');
-          return { fixed: getComputedStyle(dock).position === "fixed", whole: (button?.title ?? "").includes("Take back") && (button?.textContent ?? "").includes("Could Val lead"), text: button?.textContent ?? "" };
+          const view = dock.querySelector('[data-testid="page-undo-view"]');
+          return {
+            fixed: getComputedStyle(dock).position === "fixed",
+            whole: (said?.textContent ?? "").includes("Could Val lead") && button?.textContent === "Undo" && button.getAttribute("aria-keyshortcuts") === "Meta+Z Control+Z" && view?.textContent === "View" && said?.closest("button, a") === null,
+            text: said?.textContent ?? "",
+          };
         })()
       : null;
     return {
@@ -2353,12 +2505,12 @@ function ctrlZ(page) {
   return page.keyboard.press("Control+z");
 }
 
-/** The Pages face's docked way back, as a person sees it: drawn, and what it says. */
+/** The Pages face's docked way back, as a person sees it: its Undo drawn, and what the notice says changed. */
 function dockSays(page) {
   return page.evaluate(() => {
     const button = document.querySelector('[data-testid="face-undo-dock"] [data-testid="page-undo"]');
     const box = button?.getBoundingClientRect();
-    return button && box.height > 1 && box.width > 1 ? button.textContent : null;
+    return button && box.height > 1 && box.width > 1 ? (document.querySelector('[data-testid="face-undo-dock"] [data-testid="page-undo-said"]')?.textContent ?? "") : null;
   });
 }
 
@@ -2376,7 +2528,7 @@ async function theWayBackOnPages(page) {
   await page.locator('[data-testid="face-undo-dock"] [data-testid="page-undo"]').focus();
   await page.keyboard.press("Tab");
   const reached = await page.evaluate(() => document.activeElement?.getAttribute("data-testid") === "page-undo-dismiss" && document.activeElement.tagName === "BUTTON");
-  const named = await page.evaluate(() => /^Dismiss: Take back “.+”$/.test(document.querySelector('[data-testid="page-undo-dismiss"]')?.getAttribute("aria-label") ?? ""));
+  const named = await page.evaluate(() => /^Dismiss: Added “.+”$/.test(document.querySelector('[data-testid="page-undo-dismiss"]')?.getAttribute("aria-label") ?? ""));
   await page.keyboard.press("Enter");
   await settled(page, { most: 300 });
   const close = { reached, named, closed: (await dockSays(page)) === null, kept: !(await takenBack(page, batch)), keyboardOnThePage: await page.evaluate(() => document.activeElement !== null && document.activeElement !== document.body) };
@@ -2404,13 +2556,40 @@ async function theWayBackOnPages(page) {
   await pressPlace(page, '[data-testid="app-place-kind:vendor"]');
   await settled(page, { most: 800 });
   const move = { before, gone: (await dockSays(page)) === null };
-  return { comes, close, leaves, held, move };
+  /*
+   * VIEW GOES TO THE RECORD, AND THE WORDS DO NOTHING (Graview HQ
+   * feature:f-change-toast-view-and-undo): the whole notice was one button,
+   * and a person who pressed it to go to the record took the change back.
+   */
+  batch = await actOnIt(page, "Way back five");
+  const said = page.locator('[data-testid="face-undo-dock"] [data-testid="page-undo-said"]');
+  await said.click().catch(() => undefined);
+  await settled(page, { most: 300 });
+  const words = { said: ((await dockSays(page)) ?? "").startsWith("Added “Way back five”"), didNothing: !(await takenBack(page, batch)) && (await dockSays(page)) !== null };
+  const button = page.locator('[data-testid="face-undo-dock"] [data-testid="page-undo-view"]');
+  const viewNamed = await button.evaluate((one) => one.tagName === "BUTTON" && one.getAttribute("aria-label") === "View Way back five" && one.getAttribute("aria-describedby") !== null).catch(() => false);
+  // From the keyboard: the focus on View, and Enter.
+  await button.focus().catch(() => undefined);
+  await page.keyboard.press("Enter");
+  await settled(page, { most: 1200 });
+  const landed = await page.evaluate((batch) => {
+    const op = window.__handle.store.batches().find((one) => one.id === batch)?.ops?.[0];
+    const id = op?.primitives?.find((one) => one.op === "add-node")?.node?.id;
+    const title = document.querySelector("[data-graview-page-title]") ?? document.querySelector("[data-embed-content] main h1");
+    return { onItsPage: id !== undefined && decodeURIComponent(location.href).includes(id), titled: (title?.textContent ?? "").includes("Way back five") };
+  }, batch);
+  const view = { ...words, named: viewNamed, ...landed, changedNothing: !(await takenBack(page, batch)), undoStillThere: (await dockSays(page)) !== null };
+  /* Its Undo, on the record's page, takes the change back. */
+  await page.locator('[data-testid="face-undo-dock"] [data-testid="page-undo"]').click().catch(() => undefined);
+  await settled(page, { most: 400 });
+  view.undoTookItBack = await takenBack(page, batch);
+  return { comes, close, leaves, held, move, view };
 }
 
-/** The scene's offer on the board: the toast whose act is "Take back", and what it says. */
+/** The scene's offer on the board: the toast whose act is "Undo", and what it says. */
 function offerSays(page) {
   return page.evaluate(() => {
-    const toast = [...document.querySelectorAll('[data-testid="notices-toasts"] [data-testid="notice"]')].find((one) => [...one.querySelectorAll('[data-testid="notice-action"]')].some((act) => act.textContent === "Take back"));
+    const toast = [...document.querySelectorAll('[data-testid="notices-toasts"] [data-testid="notice"]')].find((one) => [...one.querySelectorAll('[data-testid="notice-action"]')].some((act) => act.textContent === "Undo"));
     const box = toast?.getBoundingClientRect();
     return toast && box.height > 1 ? { says: toast.textContent, closeNamed: /^Dismiss: /.test(toast.querySelector('[data-testid="notice-dismiss"]')?.getAttribute("aria-label") ?? "") } : null;
   });
@@ -2436,9 +2615,9 @@ async function activityReaches(page, name) {
   return { inTheBar, ...seen };
 }
 
-/** Takes the scene's offer back by its own control: its "Take back", pressed. */
+/** Takes the scene's offer back by its own control: its "Undo", pressed. */
 async function pressTakeBack(page) {
-  const take = page.locator('[data-testid="notices-toasts"] [data-testid="notice-action"]', { hasText: "Take back" }).first();
+  const take = page.locator('[data-testid="notices-toasts"] [data-testid="notice-action"]', { hasText: "Undo" }).first();
   if (!(await take.isVisible().catch(() => false))) return false;
   await take.click();
   await settled(page, { most: 300 });
@@ -2449,7 +2628,7 @@ async function pressTakeBack(page) {
 /**
  * THE SCENE HAS A WAY BACK (FR-153): at altitude and Down in a district, an
  * act is offered back on the board, Activity is in the bar with the change
- * and its undo, and the change is taken back by the offer's Take back and
+ * and its undo, and the change is taken back by the offer's Undo and
  * by Ctrl+Z; the offer goes after its time and stands while the pointer is
  * on it (FR-152).
  */
@@ -2513,9 +2692,21 @@ async function goToPlace(page, title) {
   await settled(page, { most: 1500 });
 }
 
+/**
+ * Whether the "Skills and levels" lens has drawn its skill cards (a badge reading "Lv …"), waited for
+ * up to 20 s: on a cold first load in Firefox the cards draw after the page settles, and read at once
+ * the row was missing (`badge: null`), which says nothing about whether it is drawn whole.
+ */
+async function skillCardsDrawn(page) {
+  return page
+    .waitForFunction(() => [...document.querySelectorAll(".graview-spec-badge")].some((badge) => /^Lv /.test(badge.textContent.trim())), null, { timeout: 20_000 })
+    .then(() => true, () => false);
+}
+
 /** The first strength row's badge and progress label, and whether each is drawn whole. */
 async function skillRow(page) {
-  return page.evaluate(() => {
+  const cardsDrawn = await skillCardsDrawn(page);
+  const seen = await page.evaluate(() => {
     const whole = (element) => {
       if (!element) return false;
       const box = element.getBoundingClientRect();
@@ -2536,6 +2727,7 @@ async function skillRow(page) {
       progressWhole: whole(progress),
     };
   });
+  return { cardsDrawn, ...seen };
 }
 
 mkdirSync(resolve(repoRoot, "docs"), { recursive: true });

@@ -1,5 +1,231 @@
 # @graview/embed
 
+## 0.4.1
+
+### Patch Changes
+
+- Updated dependencies [261c25c]
+- Updated dependencies [81e8ea4]
+- Updated dependencies [a24913f]
+- Updated dependencies [eee467a]
+  - @graview/core@0.4.1
+  - @graview/layout@0.4.1
+  - @graview/react@0.4.1
+  - @graview/pages@0.4.1
+  - @graview/guest@0.4.1
+  - @graview/primitives@0.4.1
+  - @graview/studio@0.4.1
+  - @graview/tools@0.4.1
+
+## 0.4.0
+
+### Patch Changes
+
+- Updated dependencies [471e78e]
+- Updated dependencies
+- Updated dependencies [7c23ead]
+- Updated dependencies [953f262]
+  - @graview/core@0.4.0
+  - @graview/guest@0.4.0
+  - @graview/layout@0.4.0
+  - @graview/pages@0.4.0
+  - @graview/primitives@0.4.0
+  - @graview/react@0.4.0
+  - @graview/studio@0.4.0
+  - @graview/tools@0.4.0
+
+## 0.3.16
+
+### Patch Changes
+
+- Updated dependencies [14e3676]
+- Updated dependencies [c000c8d]
+- Updated dependencies [37c96bb]
+- Updated dependencies [2a2c6df]
+- Updated dependencies [d57ccd4]
+  - @graview/core@0.3.16
+  - @graview/pages@0.3.16
+  - @graview/tools@0.3.16
+  - @graview/guest@0.3.16
+  - @graview/layout@0.3.16
+  - @graview/primitives@0.3.16
+  - @graview/react@0.3.16
+  - @graview/studio@0.3.16
+
+## 0.3.15
+
+### Patch Changes
+
+- Updated dependencies [97d7658]
+- Updated dependencies [e3d4848]
+- Updated dependencies [9fda420]
+- Updated dependencies [72f3842]
+- Updated dependencies [3c74ab0]
+  - @graview/core@0.3.15
+  - @graview/pages@0.3.15
+  - @graview/guest@0.3.15
+  - @graview/layout@0.3.15
+  - @graview/primitives@0.3.15
+  - @graview/react@0.3.15
+  - @graview/studio@0.3.15
+  - @graview/tools@0.3.15
+
+## 0.3.14
+
+### Patch Changes
+
+- 710ec52: The bar's search keeps to what was typed in its corner cases. Each address the box writes carries a mark of its own, so an address drawn late is known as the box's however many keys came before it, and a link, the bar or Back is never taken for one: the next visit to a list opens it whole, with nothing in the box. A host that keeps the address and hands each path back slower than a person types loses no letter, since a path handed back that the box wrote is its own. The box open over a narrow bar is put away when the place changes on the same path, or the embed changes face, the keyboard elsewhere. An embed whose design goes without Find keeps no room for one while the pages chunk loads, and the pages' and the scene's Find boxes name only `/` in `aria-keyshortcuts` where the quick ask holds Command-K.
+  
+  Compatibility: a host that keeps the address sees the face's own navigation to a path it handed back carry `{ handedBack: true }` in its history state, and the box's own navigations carry a `typed` mark beside `found`; no shape a host calls changes.
+- Updated dependencies [d5f1e29]
+- Updated dependencies [8a2952e]
+- Updated dependencies [a491d35]
+- Updated dependencies [710ec52]
+  - @graview/core@0.3.14
+  - @graview/guest@0.3.14
+  - @graview/tools@0.3.14
+  - @graview/pages@0.3.14
+  - @graview/primitives@0.3.14
+  - @graview/layout@0.3.14
+  - @graview/react@0.3.14
+  - @graview/studio@0.3.14
+
+## 0.3.13
+
+### Patch Changes
+
+- Updated dependencies [425ec13]
+- Updated dependencies [f6bc49a]
+- Updated dependencies [03fd217]
+  - @graview/core@0.3.13
+  - @graview/tools@0.3.13
+  - @graview/guest@0.3.13
+  - @graview/layout@0.3.13
+  - @graview/pages@0.3.13
+  - @graview/primitives@0.3.13
+  - @graview/react@0.3.13
+  - @graview/studio@0.3.13
+
+## 0.3.12
+
+### Patch Changes
+
+- Updated dependencies [89e027d]
+  - @graview/core@0.3.12
+  - @graview/guest@0.3.12
+  - @graview/layout@0.3.12
+  - @graview/pages@0.3.12
+  - @graview/primitives@0.3.12
+  - @graview/react@0.3.12
+  - @graview/studio@0.3.12
+  - @graview/tools@0.3.12
+
+## 0.3.11
+
+### Patch Changes
+
+- Updated dependencies [637ec34]
+- Updated dependencies [958acb3]
+- Updated dependencies [e014673]
+  - @graview/core@0.3.11
+  - @graview/pages@0.3.11
+  - @graview/studio@0.3.11
+  - @graview/react@0.3.11
+  - @graview/primitives@0.3.11
+  - @graview/tools@0.3.11
+  - @graview/guest@0.3.11
+  - @graview/layout@0.3.11
+
+## 0.3.10
+
+### Patch Changes
+
+- e6b154c: A frame view hears the window it is seen through, and asks its host to open a link, send a form and hand it a file (HQ feature:f-frame-view-window-open-form-file). `guest.onViewport(fn)` is told which part of the frame a person sees, once an animation frame at most and only while it is in sight, and a manifest's `height: "window"` makes a place or a home exactly the visible area, scrolling inside itself, so `position: sticky` pins. `guest.open({ record, field })` opens the link, email, phone or file a record holds and `guest.openForm(form)` the app's visitor form, from a person's press; `guest.submitForm(form, values)` sends that form from inside the view as its own page does, as does `<button data-form>` in a worker view; and `guest.file(record, field)` hands a declared file's bytes. The frame never names an address, its sandbox stays `allow-scripts` and its `connect-src 'none'`. `graview view check` makes each call a page makes of its host.
+  
+  A host hands the forms in as `forms: { href?, submit?, declared? }` (`HostForms`) on `mount`, `<Embed>`, `GraviewProvider` and the pages, and `hostForms` on `mountGuestView` and `mountWorkerView`; `remoteForms({ url })` from `@graview/ship/browser` sends them to a served store, which takes them at `POST /graview/forms/<name>` where `createStoreHandler({ forms })` says so: `true`, or a function asked of each form that may also answer `{ retryAfter }`. `graview serve` and `graview preview` do. An answer is sent as `application/json` and counts as whoever sent it: `limit` and `admit` are asked of it with the asking seat, and a host with no `limit` takes 30 a minute from one seat and 120 from everybody signed out together. Too many is a 429 as `/graview/ops` says one, `{ error, busy: true, retryAfter }` in milliseconds beside `Retry-After`. Both servers keep the view a change came through in the log (`view:<name>`).
+  
+  An address is shown to the person, in the host's own dialog, before it is opened, unless the log says another person of the app's wrote it: one the viewer wrote, a view wrote, a visitor sent or a seed holds is shown each time. So is anything a press in a view's first five seconds asks for. What is longer than 200,000 characters is refused rather than shown. A hosted page carries 0.5 KB more up front.
+  
+  Security and reliability fixes.
+  
+  Compatibility: an act from a view takes plain values alone (objects, lists, text, numbers, yes or no, and nothing), at most 200,000 of them and 12 million characters; a date or a list of bytes in its arguments is refused as `malformed`. `createStoreHandler` and `serveStore` record the view a change came through (`via: "view:<name>"`) where `viaClaimed` is unsaid; a host that gives its own should keep `view:` names. The guest protocol stays 1 and the changes to it are additive. The hello may carry `asks`, what the host does; a client answers `unsupported` at once where an older host's does not; an older guest is sent nothing new. A manifest takes `height`, `files` and `forms`, each optional. The wire gains `/graview/forms`, which takes no answer unless the host's `forms` says it does.
+- 04aaa28: Typing `@` in chat always shows who can be named. An app that declares no people kind offers the members its host names: `people`, the directory a page is already handed on `mount` or `PagesApp`'s context. A person there is offered unless the host says `mentionable: false`, an agent only where it says `mentionable: true`, people and agents grouped apart, and two members of one name are one entry that tells both. With nobody to name, one line says so, and tells whoever may change the app how to have somebody. An @ button in the composer opens the same list by mouse, touch and keyboard, and the composer in Talk has the picker and the button too. A name whose mention tells nobody says so beside it, and a list longer than eight scrolls, so many people no longer hide the agents below them.
+  
+  Whoever is offered is told: `createStoreHandler` and `serveStore` take `people` (a list, or a function handed who wrote, for a host that shows each member only some of the others), and `matchSubscriptions` and `watchSubscriptions` take it too, so each member a message names reaches `onSubscriptionMatch` as any mention does.
+  
+  Compatibility: additive. An app with a people kind offers and tells the same people as before. `Person` gains an optional `mentionable`; `mentionSubscriptions` an optional fifth argument; nothing on the wire or stored changes. A host that already hands its page `people` for an app with no people kind sees those people offered at `@` once it takes this version, and hands its server the same list so a mention also reaches the subscription hook. A handler given `people` tells everybody a message names without a subscription, in an app that declares its people as well; one not given it behaves as before.
+- Updated dependencies [e6b154c]
+- Updated dependencies [04aaa28]
+  - @graview/core@0.3.10
+  - @graview/guest@0.3.10
+  - @graview/react@0.3.10
+  - @graview/pages@0.3.10
+  - @graview/layout@0.3.10
+  - @graview/primitives@0.3.10
+  - @graview/studio@0.3.10
+  - @graview/tools@0.3.10
+
+## 0.3.9
+
+### Patch Changes
+
+- Updated dependencies [7825dd6]
+- Updated dependencies [9274d4c]
+  - @graview/core@0.3.9
+  - @graview/primitives@0.3.9
+  - @graview/guest@0.3.9
+  - @graview/layout@0.3.9
+  - @graview/pages@0.3.9
+  - @graview/react@0.3.9
+  - @graview/studio@0.3.9
+  - @graview/tools@0.3.9
+
+## 0.3.8
+
+### Patch Changes
+
+- ab92e1f: A host's own pages, outside any app, can wear the bar an app wears. `mountHostBar(element, options)` from `@graview/embed/host-bar` (or the `HostBar` component, in a React page) draws the same bar with no app and no store under it: the host's mark and the place's name as the page's heading, its tabs where an app's places stand (on the row while they fit, one control on a phone), its search beside the person's indicator, and the indicator opening the one menu, filled by the `BarMenu` the host hands an app. It loads about 79 KB (29 KB gzipped) beside React, a fifth of what mounting `AppBar` alone cost, and fetches the menu's items as they are reached for.
+  
+  `BarMenu` gains two things a page with no app has nobody else to say: `person`, whose initials the indicator holds and whose name it says, and `notifications` (`href` or `onSelect`, and `unread`), one Notifications row with its count and a badge on the indicator, whose name says how many are unread. Inside an app both are the app's own and neither is read, so one menu may be handed to both and nothing is drawn twice.
+  
+  The Graverse page takes `bar`: handed the place at its top, the host draws its bar there in place of the page's own head and indicator. Given none, the page is as it was.
+  
+  Compatibility: additive for a host. `@graview/primitives/host-bar` and `@graview/embed/host-bar` are new entries; `BarNotifications` is exported beside `BarMenu`; `AppBar` takes `placesLabel`, and `BarPlaceGroup` gains `"tabs"`.
+- Updated dependencies [79b301b]
+- Updated dependencies [bfc2c2f]
+- Updated dependencies [dc98013]
+- Updated dependencies [f9281e1]
+- Updated dependencies [3033dea]
+- Updated dependencies [ab92e1f]
+- Updated dependencies [4bdcb6c]
+  - @graview/pages@0.3.8
+  - @graview/core@0.3.8
+  - @graview/tools@0.3.8
+  - @graview/react@0.3.8
+  - @graview/guest@0.3.8
+  - @graview/primitives@0.3.8
+  - @graview/studio@0.3.8
+  - @graview/layout@0.3.8
+
+## 0.3.7
+
+### Patch Changes
+
+- 427c49b: The person's indicator at the bar's top right is the tile alone, and the tile is bigger: the dot under it is gone, and the tile fills the indicator, 26px tall in a control a tool's size, where it stood about 14px tall before. It is the same parallelogram, taller and less tilted than the logo's; the person's picture is cut to it, or both their initials, bold and centered, sit inside it with room, and both grow with it. The control grows wider with the tile, and still answers a press across 44 by 44 around it, in every app's bar and on the Graverse page alike. In the one menu's corner the same tile stands 22px tall, and the Graverse page's head leaves the wider indicator its room.
+  
+  Compatibility: `personIndicator` draws no dot, and its box is the tile and half its stroke (`INDICATOR_VIEWBOX` is `0 0 52 22`, was `0 0 64 44`); it is 26px tall unless told, was 30, and so about 61px wide at that height. A host that sized the indicator by the old box, or looked for its circle, reads the new box; nothing a host passes changes.
+- Updated dependencies [9287f44]
+- Updated dependencies [427c49b]
+- Updated dependencies [9287f44]
+  - @graview/core@0.3.7
+  - @graview/primitives@0.3.7
+  - @graview/tools@0.3.7
+  - @graview/guest@0.3.7
+  - @graview/layout@0.3.7
+  - @graview/pages@0.3.7
+  - @graview/react@0.3.7
+  - @graview/studio@0.3.7
+
 ## 0.3.6
 
 ### Patch Changes

@@ -18,4 +18,7 @@ export type { UndecidableArgument } from "./mutations/decidable.js";
 // A form for a visitor (Roadmap f-public-forms): the declaration's `forms.<name>` resolved, and the visitor a host mints per submission.
 export { formReceived, formVisitor, pickersIn, visitorForm, visitorSeesKind } from "./mutations/visitor-form.js";
 export type { VisitorForm } from "./mutations/visitor-form.js";
+// One answer to it sent from somewhere besides its own page: what its values come to as the act's, and, over a store the page holds, the act run as a visitor made for it.
+export { MOST_FORM_BYTES, runVisitorForm, visitorFormCall } from "./mutations/visitor-form-answer.js";
+export type { HostForms, VisitorFormAnswer } from "./visitor-form-shape.js";
 export { VISITOR_ROLE } from "./visitor-form-shape.js";

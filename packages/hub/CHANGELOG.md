@@ -1,5 +1,146 @@
 # @graview/hub
 
+## 0.4.1
+
+### Patch Changes
+
+- Updated dependencies [261c25c]
+- Updated dependencies [81e8ea4]
+- Updated dependencies [eee467a]
+  - @graview/core@0.4.1
+  - @graview/ship@0.4.1
+  - @graview/tools@0.4.1
+
+## 0.4.0
+
+### Patch Changes
+
+- Updated dependencies [471e78e]
+- Updated dependencies
+- Updated dependencies [7c23ead]
+- Updated dependencies [953f262]
+  - @graview/core@0.4.0
+  - @graview/ship@0.4.0
+  - @graview/tools@0.4.0
+
+## 0.3.16
+
+### Patch Changes
+
+- 14e3676: A count says how many records of a kind a seat sees, whether that is exact, and as of which seq. `countSeen(store, seat, { kind, where?, linkedTo? })` answers `{ count, exact, asOf }`, led by the seat's sight: a kind it sees whole is counted from the kind's own count without reading a record, a `via` sight from the links of the seat's own record, and any other sight from the kind with each record judged as the seat is served it. A filter is held to the record as the seat sees it, so a field kept from the seat matches nothing, and a count around a record the seat may not see is 0. Every count reads at most `COUNT_BUDGET` records (100,000) at every size; one cut there answers what it counted with `exact: false`, which `seenCountSaid` and `countedSeen` say as "at least 2,000" and "at least 2,000 tasks". `readSeen` answers the same with the first records it read.
+  
+  The hub's facts count each kind through it, and name the kinds whose count was cut in `atLeast` (a cloud's kinds say `atLeast: true`); the Graverse says such a count, and every total it is part of, as "at least n". The routed face's district names on the city, its boards, the Connections page and "See all" count through it too, and say "at least" where a count was cut.
+  
+  Compatibility: additive. `AppFacts.atLeast`, a cloud kind's `atLeast` and `KindMap`'s `exact` are new and optional to read; every count is the number it was below the budget. The ops, stored formats, the wire and the declaration are unchanged; `describePlace` answers as before.
+- Updated dependencies [14e3676]
+- Updated dependencies [c000c8d]
+- Updated dependencies [2a2c6df]
+- Updated dependencies [d57ccd4]
+  - @graview/core@0.3.16
+  - @graview/ship@0.3.16
+  - @graview/tools@0.3.16
+
+## 0.3.15
+
+### Patch Changes
+
+- Updated dependencies [97d7658]
+- Updated dependencies [e3d4848]
+- Updated dependencies [9fda420]
+- Updated dependencies [72f3842]
+- Updated dependencies [3c74ab0]
+  - @graview/core@0.3.15
+  - @graview/ship@0.3.15
+  - @graview/tools@0.3.15
+
+## 0.3.14
+
+### Patch Changes
+
+- a096edc: The Graverse page is calmer, says what its lines join, and draws at once. Pointing at an app names it with its count and how lately it changed and at most two of the apps nearest it, by name alone; a space chosen or come into names its apps by name where there is room; counts and ages are the focused app's; a space's name stands where no app's label does, or not at all; and the kinds named inside an app near the camera never stand over one another. A line between two apps is drawn only for a reason the universe's description gives, under the seat's sight (records that look the same, one app's kind linking to the other's, kinds both keep), said with the apps' names and only kinds the seat sees in each: its ends are ringed and named, its reason is written on it where it covers no app's point, no app's name and no space's name (moved along the line to such a place, or else said only when the line is pointed at), pointing at it says every reason, and choosing it (in the drawing, or from an app's new Connected to list) says it whole with each app to open and a find that compares their records. A place to start lights its lines while pointed at or focused. Every space and app is drawn from the host's first describe answer and the counts, recency and what changed lately fill in as they arrive, no row moving; the drawing slides to each new layout. The universe last drawn is kept in the browser for the seat, drawn first on the next visit and reconciled with the host's answer: the local hub's own page keeps it, and a page handed a host's client only under the seat it names with `remember`; no record is kept, and a seat the host refuses forgets it. `describeUniverse`'s near-identical starting point names the two apps, not their addresses.
+  
+  Compatibility: additive for a host. `mountGraverse` takes `remember` (left out, a page handed its own `client` keeps nothing, as before); `Chosen` gains `line`, `SpaceView` gains `lines` and `lit`, and `Space` gains `relayout`, which a host drawing its own space implements. The page is ready on the first describe answer rather than the last, so a host that waited on `ready` for every count reads `data-described="whole"` instead. A near-identical starting point's `said` names apps by name; its `apps` are the addresses, as before. `hubClient` marks a refusal for a hub not reached or failing (5xx) with `passing: true`, through which the page keeps what it drew; a host's own client that never says so has every refusal taken as the seat's.
+- Updated dependencies [d5f1e29]
+- Updated dependencies [8a2952e]
+- Updated dependencies [a491d35]
+  - @graview/core@0.3.14
+  - @graview/tools@0.3.14
+  - @graview/ship@0.3.14
+
+## 0.3.13
+
+### Patch Changes
+
+- Updated dependencies [425ec13]
+- Updated dependencies [f6bc49a]
+- Updated dependencies [03fd217]
+  - @graview/core@0.3.13
+  - @graview/ship@0.3.13
+  - @graview/tools@0.3.13
+
+## 0.3.12
+
+### Patch Changes
+
+- Updated dependencies [89e027d]
+  - @graview/core@0.3.12
+  - @graview/ship@0.3.12
+  - @graview/tools@0.3.12
+
+## 0.3.11
+
+### Patch Changes
+
+- Updated dependencies [637ec34]
+- Updated dependencies [958acb3]
+- Updated dependencies [e014673]
+  - @graview/core@0.3.11
+  - @graview/ship@0.3.11
+  - @graview/tools@0.3.11
+
+## 0.3.10
+
+### Patch Changes
+
+- Updated dependencies [e6b154c]
+- Updated dependencies [04aaa28]
+  - @graview/core@0.3.10
+  - @graview/ship@0.3.10
+  - @graview/tools@0.3.10
+
+## 0.3.9
+
+### Patch Changes
+
+- Updated dependencies [7825dd6]
+- Updated dependencies [9274d4c]
+  - @graview/core@0.3.9
+  - @graview/ship@0.3.9
+  - @graview/tools@0.3.9
+
+## 0.3.8
+
+### Patch Changes
+
+- Updated dependencies [79b301b]
+- Updated dependencies [bfc2c2f]
+- Updated dependencies [f9281e1]
+- Updated dependencies [3033dea]
+  - @graview/core@0.3.8
+  - @graview/tools@0.3.8
+  - @graview/ship@0.3.8
+
+## 0.3.7
+
+### Patch Changes
+
+- Updated dependencies [9287f44]
+- Updated dependencies [427c49b]
+- Updated dependencies [9287f44]
+  - @graview/core@0.3.7
+  - @graview/tools@0.3.7
+  - @graview/ship@0.3.7
+
 ## 0.3.6
 
 ### Patch Changes

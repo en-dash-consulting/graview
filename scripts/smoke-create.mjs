@@ -3,7 +3,7 @@
  * Does `graview create` make a project a stranger can actually run?
  *
  * `smoke-install` proves the tarballs work as an SDK, headless. This proves
- * the ONBOARDING, in four rehearsals:
+ * the ONBOARDING, in five rehearsals:
  *
  *   1. npm.   The scaffolder writes a project; it installs from the packed
  *             tarballs with no workspace and no path mapping; its OWN verify
@@ -20,6 +20,10 @@
  *             from its tarball, makes the same project.
  *   4. link.  A project that consumes the framework from this checkout by
  *             path, through the CLI's own install, with a hyphenated kind.
+ *   5. site.  `graview create --template site` from the tarballs, its own
+ *             verify, its build served: the design at / to a visitor with
+ *             no bar, Find, way back, trail or theme, the desk at /desk to
+ *             the owner with all of them, and one store under both.
  *
  *   node scripts/smoke-create.mjs [--keep] [--no-browser] [--engine=chromium|webkit|firefox]
  *
@@ -41,7 +45,7 @@ const repoRoot = resolve(here, "..");
 const scratch = mkdtempSync(join(tmpdir(), "graview-create-"));
 const cli = resolve(repoRoot, "packages/graview/dist/cli.js");
 const withBrowser = !process.argv.includes("--no-browser");
-const report = { at: new Date().toISOString(), scratch, engine: engineName(), npm: {}, pnpm: {}, door: {}, linked: {}, browser: {} };
+const report = { at: new Date().toISOString(), scratch, engine: engineName(), npm: {}, pnpm: {}, door: {}, linked: {}, browser: {}, site: {} };
 
 const run = (command, args, cwd, env = {}) =>
   execFileSync(command, args, {
@@ -93,6 +97,24 @@ function startVite(cwd, port) {
     child.on("exit", (code) => {
       clearTimeout(timer);
       fail(new Error(`vite exited with ${code}`));
+    });
+  });
+}
+
+/** The project's production build, served as it is (`vite preview`): what a site is once it is built. */
+function startPreview(cwd, port) {
+  const child = spawn("npx", ["vite", "preview", "--port", String(port), "--strictPort"], { cwd, env: process.env, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  return new Promise((ready, fail) => {
+    const timer = setTimeout(() => fail(new Error("vite preview did not start in 60s")), 60_000);
+    child.stdout.on("data", (chunk) => {
+      if (String(chunk).includes(String(port))) {
+        clearTimeout(timer);
+        ready(child);
+      }
+    });
+    child.on("exit", (code) => {
+      clearTimeout(timer);
+      fail(new Error(`vite preview exited with ${code}`));
     });
   });
 }
@@ -571,10 +593,13 @@ try {
 
   /* =============================================================== link */
   const linked = resolve(scratch, "linked-orders");
-  // Through the CLI's own install this time — and a kind with a hyphen in it.
+  // Through the CLI's own install this time — and a kind with a hyphen in it, a
+  // name that starts with a digit (a street address, a year) and a gold
+  // accent that shares a hue with the warning color: each once wrote a
+  // project that did not build (Graview HQ feature:f-create-digit-names-and-any-accent).
   const linkOut = run(
     process.execPath,
-    [cli, "create", linked, "--name", "Linked Orders", "--kind", "work-order", "--plural", "work-orders", "--link", repoRoot, "--pm", "pnpm"],
+    [cli, "create", linked, "--name", "109 Linked Orders", "--accent", "#d9b26f", "--kind", "work-order", "--plural", "work-orders", "--link", repoRoot, "--pm", "pnpm"],
     scratch,
   );
   report.linked.said = linkOut.split("\n").filter((line) => line.startsWith("graview create:"));
@@ -738,6 +763,77 @@ process.stdout.write(JSON.stringify(out));
     report.linked.drift.typechecked = false;
     report.linked.drift.tscSaid = String(error.stdout ?? "").split("\n").filter((line) => line.includes("error TS")).slice(0, 3);
   }
+  /* ================================================================ a site */
+  /*
+   * graview create --template site (Graview HQ
+   * feature:f-site-starter-and-site-mode): from the tarballs, its own verify,
+   * then its production build served as it is — the design at / to a
+   * visitor, with no bar, Find, way back or trail and no theme stylesheet;
+   * the desk at /desk to the owner, bar and all; one store under both, so a
+   * word changed at the desk is on the public page.
+   */
+  const site = resolve(scratch, "harbor");
+  run(process.execPath, [cli, "create", site, "--template", "site", "--space", "smoke", "--pm", "npm", "--no-install", "--no-git"], scratch);
+  const siteManifest = JSON.parse(readFileSync(resolve(site, "package.json"), "utf8"));
+  writeFileSync(resolve(site, "package.json"), `${JSON.stringify(pinToTarballs(siteManifest, tarballs), null, 2)}\n`);
+  report.site.carriesNoThree = !Object.keys({ ...(siteManifest.dependencies ?? {}), ...(siteManifest.devDependencies ?? {}) }).includes("three");
+  run("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], site);
+  run("npm", ["run", "verify"], site);
+  report.site.verified = true;
+  report.site.checkSaid = checkerSentence(run("npm", ["run", "check"], site));
+  report.site.built = existsSync(resolve(site, "build/index.html"));
+  if (withBrowser) {
+    const port = portFor("created-site");
+    const base = `http://localhost:${port}`;
+    await vacant(port);
+    vite = await startPreview(site, port);
+    browser = await launchEngine(engineName(), { headless: true });
+    const errors = [];
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    page.on("pageerror", (error) => errors.push(String(error.message ?? error)));
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    const face = async (path) => {
+      await page.goto(`${base}${path}`, { waitUntil: "networkidle" });
+      await page.waitForFunction(() => "__graviewReady" in window, null, { timeout: 30_000 });
+      // The design is drawn by its worker view: the page has its words once the hero's headline is there.
+      await page.getByText("Homes by the water", { exact: false }).first().waitFor({ timeout: 30_000 }).catch(() => undefined);
+      return page.evaluate(() => ({
+        path: window.location.pathname,
+        bar: document.querySelector('[data-testid="app-bar"]') !== null,
+        find: document.querySelectorAll('input[type="search"]').length,
+        undo: document.querySelector('[data-testid="page-undo"]') !== null,
+        trail: document.querySelector('[data-testid="page-trail"]') !== null,
+        themeSheets: document.adoptedStyleSheets.length,
+        themed: getComputedStyle(document.documentElement).getPropertyValue("--graview-ink").trim() !== "",
+        mark: document.querySelector("[data-graview-site-mark]")?.getAttribute("href") ?? null,
+      }));
+    };
+    const drawn = (words) => page.getByText(words, { exact: false }).count();
+    report.site.visitor = { ...(await face("/?remember=1")), design: (await drawn("3 Lighthouse Lane")) > 0 };
+    report.site.desk = { ...(await face("/desk?remember=1")), design: (await drawn("3 Lighthouse Lane")) > 0 };
+    // A record's page on the desk keeps its trail, and the owner changes the hero's headline there.
+    await page.goto(`${base}/desk/copy/copy-hero?remember=1`, { waitUntil: "networkidle" });
+    await page.waitForFunction(() => "__graviewReady" in window, null, { timeout: 30_000 });
+    await page.waitForSelector('[data-graview-editable][data-graview-field="heading"]', { timeout: 30_000 });
+    report.site.deskRecordTrail = (await page.locator('[data-testid="page-trail"]').count()) > 0;
+    await page.click('[data-graview-editable][data-graview-field="heading"]');
+    await page.fill('input[data-graview-field="heading"]', "Homes by the water, changed at the desk");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(800);
+    report.site.deskUndo = (await page.locator('[data-testid="page-undo"]').count()) > 0;
+    // The same store, read by the public face: the visitor reads the owner's words.
+    await page.goto(`${base}/?remember=1`, { waitUntil: "networkidle" });
+    await page.waitForFunction(() => "__graviewReady" in window, null, { timeout: 30_000 });
+    await page.getByText("changed at the desk", { exact: false }).first().waitFor({ timeout: 30_000 }).catch(() => undefined);
+    report.site.oneStore = (await drawn("Homes by the water, changed at the desk")) > 0;
+    report.site.errors = errors;
+    await browser.close();
+    browser = undefined;
+    stop(vite);
+    vite = undefined;
+  }
 } catch (error) {
   report.error = trimmed(error);
 } finally {
@@ -820,7 +916,7 @@ report.verdict = {
     report.linked.agents?.loop === true && report.linked.agents?.rules === true && report.linked.agents?.skillsListed === true && report.linked.agents?.claude === true,
   // A first commit with everything in it, clean after create and after verify — or, with no git identity, everything staged.
   createMakesTheFirstCommit: report.linked.git?.identity
-    ? report.linked.git?.commit === "Linked Orders, on Graview" && report.linked.git?.statusAfterCreate === "" && report.linked.git?.statusAfterVerify === "" && report.linked.git?.tracksTheAgentDocs === true
+    ? report.linked.git?.commit === "109 Linked Orders, on Graview" && report.linked.git?.statusAfterCreate === "" && report.linked.git?.statusAfterVerify === "" && report.linked.git?.tracksTheAgentDocs === true
     : report.linked.git?.commit === null && (report.linked.git?.staged ?? "").includes("AGENTS.md") && report.linked.said.some((line) => line.includes("user.name")),
   aLinkedProjectIsARepositoryWhoseCiCanBuildTheFramework:
     report.linked.gitInitialized === true && report.linked.ciChecksOutTheFramework === true,
@@ -833,8 +929,21 @@ report.verdict = {
     report.linked.drift?.typechecked === true,
   aLinkedProjectsDevServerResolvesEveryExportFromSource:
     (report.linked.exports?.count ?? 0) > 0 && report.linked.exports?.unresolved?.length === 0 && report.linked.exports?.notFromSource?.length === 0,
+  // graview create --template site: installs from the tarballs, verifies and checks clean, carries no three.js.
+  aSiteFromTheStarterBuildsAndChecks: report.site.verified === true && report.site.built === true && report.site.carriesNoThree === true && (report.site.checkSaid ?? "").includes("0 error(s), 0 warning(s)"),
   ...(withBrowser
     ? {
+        // Built and served: the design at / and the desk at /desk.
+        aSiteServesItsDesignAtTheRootAndTheDeskAtDesk: report.site.visitor?.design === true && report.site.visitor?.path === "/" && report.site.desk?.design === true && report.site.desk?.path === "/desk",
+        // A visitor is drawn no bar, Find, way back or trail and no theme stylesheet, and the one corner mark to the desk.
+        aSiteVisitorSeesNoBarFindUndoOrTrailAndNoTheme:
+          report.site.visitor?.bar === false && report.site.visitor?.find === 0 && report.site.visitor?.undo === false && report.site.visitor?.trail === false && report.site.visitor?.themeSheets === 0 && report.site.visitor?.themed === false && report.site.visitor?.mark === "/desk",
+        // The owner at the desk keeps the bar, Find, the theme, a record's trail and the way back after a change.
+        aSiteMemberKeepsTheirBarFindThemeTrailAndUndo:
+          report.site.desk?.bar === true && report.site.desk?.find > 0 && report.site.desk?.themed === true && report.site.desk?.mark === null && report.site.deskRecordTrail === true && report.site.deskUndo === true,
+        // One store under both faces, in the one browser the scaffold previews in: a word changed at the desk is on the public page.
+        aSiteIsOneStoreUnderBothFaces: report.site.oneStore === true,
+        nothingErroredOnTheSite: Array.isArray(report.site.errors) && report.site.errors.length === 0,
         theLinkedDevServerRunsInABrowser:
           report.linked.browser?.errors?.length === 0 && (report.linked.browser?.listedAfterAdd ?? []).some((name) => name.includes("Replace the pump")),
       }

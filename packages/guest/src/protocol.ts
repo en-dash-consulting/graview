@@ -15,6 +15,7 @@
  *   guest → host     { type: "navigate", nonce, place, where?, section? } (over the port: go to a named place or a kind's list, by its slug, narrowed)
  *   guest → host     { type: "size", nonce, height }                 (over the port: the height it wants)
  *   guest → host     { type: "records", nonce, boxes, shows }        (over the port: the records it marks with `data-record`, and where those in sight are)
+ *   guest → host     { type: "not-drawn", nonce, asked: ["webgl"] } (over the port: a frame asked for a WebGL context and this browser gave none; never answered)
  *   host  → guest    { type: "answer", id, ok, … }                   (over the port: what became of an act)
  *   host  → guest    { type: "away", away }                          (over the port: kept off the page, out of sight, and back on it)
  *
@@ -94,6 +95,8 @@
  *
  *   guest → host     { type: "mine", nonce, id, op: "get", key }        (over the port: a value, by key)
  *   guest → host     { type: "mine", nonce, id, op: "set", key, value } (over the port: keep it, or forget it with `null`)
+ *   guest → host     { type: "more", nonce, id, cursor }                 (over the port: the next page after a cut, by `props.more`)
+ *   host  → guest    { type: "more-answer", id, ok, page | sentence }
  *   host  → guest    { type: "mine-answer", id, ok, value?, sentence? } (over the port: the value, or why it was not kept)
  *
  * A WORKER VIEW KEEPS ITS OWN PLACE IN THE ADDRESS (`graview.here`): which
@@ -124,6 +127,24 @@
  * layout of its own. The host takes a wheel or a pinch from the page — its
  * `preventDefault` — only over an element a view that opted in listens on;
  * everywhere else the page scrolls and zooms as it always did.
+ *
+ * A FRAME ASKS THE HOST TO DO WHAT ITS SANDBOX CANNOT (HQ
+ * feature:f-frame-view-window-open-form-file). The hello says which of
+ * these the host takes (`asks`), so a guest on an older host is answered at
+ * once rather than never. Each names what is the app's — a record and its
+ * field, a form — and never an address; each is answered by `asked`:
+ *
+ *   guest → host     { type: "open", nonce, id, record, field, index? } (over the port: open the url, email, phone or file that field holds, from a person's press)
+ *   guest → host     { type: "open-form", nonce, id, form }          (over the port: open the app's visitor form, from a person's press)
+ *   guest → host     { type: "submit-form", nonce, id, form, values } (over the port: send the visitor form, from a person's press)
+ *   guest → host     { type: "file", nonce, id, record, field, index? } (over the port: the bytes of a file its manifest's `files` names)
+ *   host  → guest    { type: "asked", id, answer }                   (over the port: what became of it; a file's bytes are transferred)
+ *
+ * And a frame that listens (`hears` with "viewport", `guest.onViewport`) is
+ * told the part of the window it is seen through, at most once an animation
+ * frame and only while it is in sight:
+ *
+ *   host  → guest    { type: "viewport", top, height, width }        (over the port, in the frame's own pixels)
  *
  * The host draws a stylesheet only as the open kit allows (host/css.ts),
  * and numbers each props push (`push`) so the runtime can say when it has
@@ -457,6 +478,64 @@ export interface GuestProps {
    * drawn as none.
    */
   readonly here?: string;
+  /**
+   * HOW MANY RECORDS THE VIEW'S SIGHT HOLDS (Graview HQ
+   * feature:f-guest-views-know-the-cut): of what `nodes` is handed from — a
+   * view of many's members, and every record of the kinds it reads — as
+   * its seat sees them. `exact: false` where the host knows only a lower
+   * bound: a kind its host keeps whose window was cut (`count` is then "at
+   * least"). Said only where the host builds the props it reads.
+   */
+  readonly total?: GuestTotal;
+  /**
+   * Whether fewer records were handed than the view's sight holds: `nodes`
+   * is the first of them, in the order the host hands them. A view says
+   * "the first 500 of 2,340" from `nodes.length` and `total`, and asks for
+   * the next with `graview.more()` where `more` is there.
+   */
+  readonly cut?: boolean;
+  /** The seq of the app's log what the view was handed is as of: every record in it as it stood there. */
+  readonly asOf?: number;
+  /**
+   * THE CURSOR FOR THE NEXT PAGE, where the view was cut and the host can
+   * hand more (`graview.more(props.more)`): a string the host minted for
+   * this view and this seat, and no other's. Absent where nothing is left,
+   * and where what was cut is past what the host holds (a host kind's
+   * window: `cut` with `total.exact` false and no `more`).
+   */
+  readonly more?: string;
+}
+
+/** How many records a view's sight holds: `exact` false where `count` is a lower bound ("at least"). */
+export interface GuestTotal {
+  readonly count: number;
+  readonly exact: boolean;
+}
+
+/**
+ * THE NEXT PAGE A VIEW ASKED FOR (`graview.more`), read as its seat sees
+ * the app now: the records after the cursor's, never one its sight hides,
+ * and the links among what it has been handed. `moved`: the app changed
+ * since the cursor was handed, so this page is as of the new `asOf` — a
+ * record that changed meanwhile may come twice or not at all, and one that
+ * did not is never repeated or skipped. A view that wants one consistent
+ * state draws its next push, which hands every page it asked for.
+ */
+export interface GuestMorePage {
+  readonly nodes: readonly GuestNode[];
+  readonly edges: readonly GuestEdge[];
+  readonly total: GuestTotal;
+  /** Whether records are still left after this page. */
+  readonly cut: boolean;
+  readonly asOf: number;
+  /** The cursor for the page after this one, where there is one. */
+  readonly more?: string;
+  readonly moved?: true;
+  readonly choices?: GuestProps["choices"];
+  readonly occurrences?: GuestProps["occurrences"];
+  readonly cites?: GuestProps["cites"];
+  readonly uncited?: GuestProps["uncited"];
+  readonly linked?: GuestProps["linked"];
 }
 
 /** A deck as a view is told it: open or left, the slide it shows (from 0), and how many it has. */
@@ -578,6 +657,11 @@ export type GuestRefusal =
    * viewer's own press on what the view drew (FR-92).
    */
   | "press-only"
+  /**
+   * A frame asked for an act in an app where some members may not see some
+   * records, and the person it was shown to did not confirm it.
+   */
+  | "declined"
   /** A press would have carried a field's value the view filled in, not one the viewer typed (FR-92). */
   | "untyped"
   /** A press was bound (`data-record`) to a record the view was not shown, or to an act that takes none (FR-92). */
@@ -597,6 +681,64 @@ export interface HostHello {
   readonly protocol: number;
   readonly nonce: string;
   readonly view: string;
+  /** What this host does for a frame that asks (`GuestAsk`). Left out by a host older than them: the guest's client answers each itself, `unsupported`. */
+  readonly asks?: readonly GuestAsk[];
+}
+
+/** What a frame may ask its host to do for it (HQ feature:f-frame-view-window-open-form-file). */
+export const GUEST_ASKS = ["open", "open-form", "submit-form", "file", "viewport"] as const;
+export type GuestAsk = (typeof GUEST_ASKS)[number];
+
+/**
+ * THE PART OF THE WINDOW A FRAME IS SEEN THROUGH, in the frame's own CSS
+ * pixels: `top` is where the top of what a person sees falls, from the top
+ * of the frame — under the host's own bar, where one stays put over the
+ * page — and is below zero while the frame starts lower than that; `height`
+ * and `width` are how much is seen at once. What is pinned at `top` stays
+ * in sight as the page scrolls.
+ */
+export interface GuestViewport {
+  readonly top: number;
+  readonly height: number;
+  readonly width: number;
+}
+
+/** Why the host did not do what a frame asked. */
+export type GuestAskRefusal =
+  /** It was asked with no press of a person's in the frame. */
+  | "no-press"
+  /** The record is none the frame was handed and the viewer may see, or the field is none of those that can be. */
+  | "refused"
+  /** The manifest does not name the form or the file field. */
+  | "undeclared"
+  /** The request was not one the protocol knows. */
+  | "malformed"
+  | "rate-limited"
+  /** The file is larger than a frame is handed, or the frame has been handed as much as it may be for now. */
+  | "too-large"
+  /** The person was asked, and said no. */
+  | "declined"
+  /** It was tried and did not happen: the form was not taken, the file did not load, the browser opened nothing. */
+  | "failed"
+  /** This host does not do it. */
+  | "unsupported";
+
+/** An ask the host did not do: the reason, and a sentence a person can read. */
+export interface GuestNotDone {
+  readonly ok: false;
+  readonly reason: GuestAskRefusal;
+  readonly message: string;
+}
+export type GuestOpened = { readonly ok: true } | GuestNotDone;
+/** A form the host sent: what the form's own page says once it is received. */
+export type GuestFormSent = { readonly ok: true; readonly said: string; readonly next?: string } | GuestNotDone;
+/** A file's bytes, the frame's own to keep. */
+export type GuestFileHanded = { readonly ok: true; readonly name: string; readonly type: string; readonly data: ArrayBuffer } | GuestNotDone;
+/** What became of an ask, under its id. */
+export interface GuestAsked {
+  readonly type: "asked";
+  readonly id: string | number;
+  readonly answer: GuestOpened | GuestFormSent | GuestFileHanded;
 }
 
 /**
@@ -777,6 +919,12 @@ export type HostMessage =
   | { readonly type: "present"; readonly on: boolean }
   /** Step the deck a frame presents. */
   | { readonly type: "step"; readonly to: GuestStep }
+  | GuestAsked
+  /** The part of the window the frame is seen through, to a frame that hears it. */
+  | ({ readonly type: "viewport" } & GuestViewport)
+  /** What became of `graview.more`'s ask: the next page, or why there is none, in a sentence. */
+  | { readonly type: "more-answer"; readonly id: string | number; readonly ok: true; readonly page: GuestMorePage }
+  | { readonly type: "more-answer"; readonly id: string | number; readonly ok: false; readonly sentence: string }
   /** What became of `graview.mine`'s ask. */
   | { readonly type: "mine-answer"; readonly id: string | number; readonly ok: boolean; readonly value?: string | null; readonly sentence?: string }
   | HostHeartbeat;
@@ -786,9 +934,11 @@ export type GuestRequest =
   | { readonly type: "act"; readonly nonce: string; readonly id: string | number; readonly name: string; readonly args: Readonly<Record<string, unknown>> | readonly Readonly<Record<string, unknown>>[] }
   /** `graview.mine`: a value by its key, or kept (`value`; `null` forgets it). A view names no view: the host knows which it is. */
   | { readonly type: "mine"; readonly nonce: string; readonly id: string | number; readonly op: "get" | "set"; readonly key: string; readonly value?: string | null }
+  /** `graview.more`: the next page of the records a view was cut at, by the cursor its props handed (`props.more`). */
+  | { readonly type: "more"; readonly nonce: string; readonly id: string | number; readonly cursor: string }
   /** Where a worker view's `graview.on` listens for a wheel, a drag or a pinch, all of it, again whenever it moves (0.1.42). */
   | { readonly type: "gestures"; readonly nonce: string; readonly bound: readonly GuestGestureBinding[] }
-  /** The events a worker view's `graview.on` listens for, each said once (FR-193): a view that hears `drop` is left the drop. */
+  /** The events a worker view's `graview.on` listens for, each said once (FR-193): a view that hears `drop` is left the drop. And a frame that hears "viewport" is told it. */
   | { readonly type: "hears"; readonly nonce: string; readonly events: readonly string[] }
   /** Where a worker view's `graview.on("click", selector, …)` listens, all of it, again whenever it moves (0.1.48): what an audit of the page holds to the keyboard. */
   | { readonly type: "clicks"; readonly nonce: string; readonly selectors: readonly string[]; readonly acted?: readonly string[] }
@@ -818,6 +968,15 @@ export type GuestRequest =
    * their records. It is never answered.
    */
   | { readonly type: "records"; readonly nonce: string; readonly boxes: readonly GuestRecordBox[]; readonly shows?: readonly string[] }
+  /**
+   * WHAT THIS BROWSER COULD NOT DRAW FOR A FRAME (Graview HQ
+   * feature:f-frame-view-poster-for-pictures): its page asked for a WebGL
+   * or WebGL 2 context and was given none, as a browser that pictures a
+   * page has none. Said by the frame's client once a document, and never
+   * answered: the host says so, and draws the still its manifest names
+   * (`poster`) in the frame's place.
+   */
+  | { readonly type: "not-drawn"; readonly nonce: string; readonly asked: readonly GuestNotDrawn[] }
   /** A worker guest's drawing: Remote DOM mutation records, with each listener sent as `{ listener: id }`. */
   /*
    * `heard`: how many `dom-event`s a worker view's runtime had been told
@@ -825,12 +984,23 @@ export type GuestRequest =
    * theirs: the host draws what the field says and leaves what it holds.
    */
   | { readonly type: "render"; readonly nonce: string; readonly records: readonly unknown[]; readonly heard?: number }
+  /** Open what a record's field holds: a url, an email, a phone or a file (`index`, from 0, in a list of them). */
+  | { readonly type: "open"; readonly nonce: string; readonly id: string | number; readonly record: string; readonly field: string; readonly index?: number }
+  /** Open the app's visitor form. */
+  | { readonly type: "open-form"; readonly nonce: string; readonly id: string | number; readonly form: string }
+  /** Send the app's visitor form. */
+  | { readonly type: "submit-form"; readonly nonce: string; readonly id: string | number; readonly form: string; readonly values: Readonly<Record<string, unknown>> }
+  /** The bytes of a file the manifest's `files` names. */
+  | { readonly type: "file"; readonly nonce: string; readonly id: string | number; readonly record: string; readonly field: string; readonly index?: number }
   /** The runtime's answer to a heartbeat, with the beat it was asked. */
   | { readonly type: "heartbeat"; readonly nonce: string; readonly beat: number }
   /** An open-kit view's stylesheets, every one it gave, in order (FR-90): the host draws what the open kit allows of each. */
   | { readonly type: "style"; readonly nonce: string; readonly sheets: readonly string[] }
   /** An open-kit view's runtime has drawn props push `push`, its listeners taking `ms` (FR-94). */
   | { readonly type: "pushed"; readonly nonce: string; readonly push: number; readonly ms: number };
+
+/** What a browser may not draw for a frame that asks for it: a WebGL context, either version. */
+export type GuestNotDrawn = "webgl";
 
 /** One record a frame drew (`data-record`), in the frame's own CSS pixels. */
 export interface GuestRecordBox {

@@ -145,6 +145,21 @@ guest.subscribe((props) => { window.__seen.push(props);
   document.getElementById("cap").textContent = "The two big bikes hang by a wheel on the end wall. The mud kitchen and its sink stand outside the far end.";
   document.getElementById("parts").replaceChildren(...(props.nodes ?? []).concat(props.nodes ?? []).map((node) => Object.assign(document.createElement("button"), { textContent: node.label })));
   draw(); });</script></body></html>`;
+/*
+ * A frame view that draws a globe in WebGL (Graview HQ
+ * feature:f-frame-view-poster-for-pictures), in a browser that gives it
+ * none, as the browser that pictures a place: its page takes WebGL away
+ * from its own canvases before the client loads, then asks for WebGL 2 and
+ * falls back to WebGL, as three does, and gets neither. Its manifest names a
+ * picture the app holds as its poster.
+ */
+const GLOBE = (client) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Globe</title>
+<style>html,body{margin:0}canvas{display:block;width:100%;height:320px}</style></head><body><canvas id="cv"></canvas>
+<script>(function () { var asked = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (type) { return /webgl/i.test(type) ? null : asked.apply(this, arguments); }; })();</script>
+<script>${client.replace(/<\/script/gi, "<\\/script")}</script>
+<script>const guest = GraviewGuest.connect(); guest.autoSize();
+const cv = document.getElementById("cv"); const gl = cv.getContext("webgl2") || cv.getContext("webgl");
+guest.subscribe(() => { if (!gl) document.body.dataset.flat = "no WebGL"; });</script></body></html>`;
 const BRANDS = {
   first: { name: "En Dash", logo: SVG_A, typography: { display: "Georgia, 'Times New Roman', serif" }, shape: { radius: 4 } },
   second: { name: "En Dash Consulting", logo: PNG_PATH, typography: { display: "'Courier New', Courier, monospace" }, shape: { radius: 16 } },
@@ -191,6 +206,7 @@ window.__handle = mount(document.getElementById("app"), {
     registry.register("signal", { cardinality: "many", fidelity: "full" }, guestView({ url: ${JSON.stringify(`${GUEST}/tall.html`)}, name: "tall", title: "The tall page", ...grown("tall") }), { title: "The tall page" });
     registry.register("signal", { cardinality: "many", fidelity: "full" }, guestView({ url: ${JSON.stringify(`${GUEST}/long.html`)}, name: "long", title: "The long list", ...grown("long") }), { title: "The long list" });
     registry.register("signal", { cardinality: "many", fidelity: "full" }, guestView({ url: ${JSON.stringify(`${GUEST}/model.html`)}, name: "model", title: "The model", ...grown("model") }), { title: "The model" });
+    registry.register("signal", { cardinality: "many", fidelity: "full" }, guestView({ url: ${JSON.stringify(`${GUEST}/globe.html`)}, name: "globe", title: "The globe", poster: ${JSON.stringify(PNG_PATH)}, asset: (path) => path, ...grown("globe") }), { title: "The globe" });
     registry.home?.(guestView({ url: ${JSON.stringify(`${GUEST}/front.html`)}, name: "front", title: "The front page", reads: { kinds: ["package"] } }));
     return registry;
   },
@@ -232,12 +248,12 @@ window.__handle.drawn().then(() => { window.__ready = true; });
       }
     }).listen(HOST_PORT, "127.0.0.1"),
     createServer((request, response) => {
-      const body = { "/prices.html": priceSheet(repoRoot, client), "/front.html": FRONT(client), "/masthead.html": MASTHEAD(client), "/lettering.html": LETTERING(client), "/tall.html": TALL(client), "/long.html": LONG(client), "/model.html": MODEL(client) }[request.url ?? ""];
+      const body = { "/prices.html": priceSheet(repoRoot, client), "/front.html": FRONT(client), "/masthead.html": MASTHEAD(client), "/lettering.html": LETTERING(client), "/tall.html": TALL(client), "/long.html": LONG(client), "/model.html": MODEL(client), "/globe.html": GLOBE(client) }[request.url ?? ""];
       if (!body) {
         response.writeHead(404);
         return response.end();
       }
-      response.writeHead(200, { "content-type": "text/html", "content-security-policy": request.url === "/masthead.html" ? MASTHEAD_POLICY : request.url === "/lettering.html" ? LETTERING_POLICY : VIEW_POLICY });
+      response.writeHead(200, { "content-type": "text/html", "content-security-policy": request.url === "/masthead.html" ? MASTHEAD_POLICY : request.url === "/lettering.html" || request.url === "/globe.html" ? LETTERING_POLICY : VIEW_POLICY });
       response.end(body);
     }).listen(GUEST_PORT, "localhost"),
   ];
@@ -315,7 +331,19 @@ window.__handle.drawn().then(() => { window.__ready = true; });
     claim("it resizes: the frame takes the height the guest asked for", dark.height > 160 && height === `${dark.height}px`, { asked: dark.height, height });
 
     // ── it acts ──
+    const opsBefore = await tab.evaluate(() => window.__handle.store.log.all().length);
     await prices.click("button");
+    /* Lin may not see every offer, so she is shown what it writes first, in the app's own look. */
+    const DIALOG = "dialog[data-graview-confirm-act]";
+    await tab.waitForSelector(`${DIALOG}[open]`, { timeout: 10_000 });
+    const asked = await tab.evaluate((selector) => {
+      const dialog = document.querySelector(selector);
+      return { text: dialog.innerText, background: getComputedStyle(dialog).backgroundColor, focus: document.activeElement?.textContent, ops: window.__handle.store.log.all().length };
+    }, DIALOG);
+    await tab.screenshot({ path: resolve(repoRoot, `docs/survey/guest-confirm-in-app-${browser.browserType().name()}.png`) }).catch(() => undefined);
+    claim("a press in it is shown to Lin before it applies, with the words it writes, in the app's own panel", asked.text.includes("Compared the packages on price") && asked.focus === "Cancel" && asked.ops === opsBefore && asked.background !== "rgba(0, 0, 0, 0)", asked);
+    await tab.waitForSelector(`${DIALOG} [data-confirm][aria-disabled=false]`);
+    await tab.click(`${DIALOG} [data-confirm]`);
     await until(prices, () => document.querySelector("button")?.textContent !== "Note that we compared prices");
     const answer = await prices.evaluate(() => document.querySelector("button")?.textContent);
     const last = await tab.evaluate(() => {
@@ -406,6 +434,38 @@ window.__handle.drawn().then(() => { window.__ready = true; });
     );
     claim("and its place flows with the page: nothing between the frame and the page scrolls inside itself, and nothing is said of its height", fits.every((one) => one.boxes.length === 0) && modelSaid.length === 0, { boxes: fits.map((one) => one.boxes), said: modelSaid });
     await tab.setViewportSize({ width: 1280, height: 900 });
+    // ── a frame that asks for WebGL where the browser gives none (Graview HQ feature:f-frame-view-poster-for-pictures) ──
+    await open("/places/the-globe");
+    // On a loaded runner WebKit has taken past 15 s to say the frame drew, and
+    // read at once the still had not finished loading: wait for each, bounded,
+    // and name a wait that ran out rather than read it as `drawn: false`.
+    const globeDrawnWithin = 45_000;
+    const globeDrawn = await tab
+      .waitForFunction(() => document.querySelector('iframe[data-guest-view="globe"]')?.hasAttribute("data-guest-view-drawn"), null, { timeout: globeDrawnWithin })
+      .then(() => true, () => false);
+    claim(`the globe's frame says it drew (data-guest-view-drawn) within ${globeDrawnWithin / 1000} s`, globeDrawn, { waitedMs: globeDrawnWithin });
+    const stillLoaded = await tab
+      .waitForFunction(() => {
+        const still = document.querySelector('img[data-guest-view-poster="globe"]');
+        return Boolean(still && still.complete && still.naturalWidth > 0);
+      }, null, { timeout: 15_000 })
+      .then(() => true, () => false);
+    const globe = await tab.evaluate(() => {
+      const frame = document.querySelector('iframe[data-guest-view="globe"]');
+      const still = document.querySelector('img[data-guest-view-poster="globe"]');
+      return {
+        notDrawn: frame?.getAttribute("data-guest-view-not-drawn") ?? null,
+        drawn: frame?.hasAttribute("data-guest-view-drawn") ?? false,
+        frameShown: frame ? getComputedStyle(frame).display !== "none" : null,
+        still: still ? { src: new URL(still.src).pathname, loaded: still.complete && still.naturalWidth > 0, alt: still.alt, width: Math.round(still.getBoundingClientRect().width), beside: still.nextElementSibling === frame } : null,
+        said: window.__held.filter(([one]) => one === "globe").map(([, said, code]) => ({ said, code })),
+      };
+    });
+    claim(
+      "a frame view that asks for WebGL where the browser gives none is said so once (webgl-not-drawn), worn on its frame, and drawn as the still its manifest names, loaded, in the frame's place",
+      globe.notDrawn === "webgl" && globe.drawn && globe.frameShown === false && globe.still?.src === PNG_PATH && globe.still.loaded && globe.still.beside && globe.still.width > 0 && globe.said.length === 1 && globe.said[0].code === "webgl-not-drawn" && /asked for WebGL, which this browser can't draw/.test(globe.said[0].said),
+      { ...globe, stillLoadedWithin15s: stillLoaded },
+    );
     // ── the brand (FR-127) ──
     await open("/places/the-masthead");
     let masthead;

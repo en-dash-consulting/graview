@@ -22,6 +22,7 @@ graview add-on <name> [--dir <project>] [--document <file>] [--list]
       --dir <project>    the project (default: here)
       --document <file>  merge into this document or template instead, and
                          write no skill
+${DOCUMENT_USAGE}
 ```
 
 Takes one add-on of the starter a project was made from (graview create
@@ -94,6 +95,8 @@ Starts a product on Graview in <dir>: the declaration split into domain and UI, 
 ```text
 graview describe <entry> [--as <role>] [--views <module>] [--place <slug|id>]
 
+    --seed <snapshot.json> also says what that seed holds against the
+    app's limits: records, bytes, the log, one change.
     --place <slug|id> [--seed <snapshot.json>] [--width <px>] [--id <who>] says what one
     place shows that seat instead: headings, figures, lists and problems.
 
@@ -160,7 +163,7 @@ Brings the product in <dir> (default .) up to this release's shapes: runs every 
 graview preview <document.json | app module> [--seed <file>] [--port <n>] [--host <address>]
 ```
 
-[--data <dir> | --sqlite <file>] [--as <id>] [--roles a,b] [--no-sync] [--view <view.js> --manifest <manifest.json>] Serves the store and Graview's own faces over it — the scene and Pages, with the bar — so a document and a snapshot can be looked at with no product. Nothing to build or install: the page ships with graview. An app declared in code is taken as graview check takes it (./dist/domain/app.js), its module bundled for the page with the project's esbuild. The store is in memory unless --data or --sqlite name where to keep it; the page sits as a person holding every role the app declares, unless --as or --roles say who. Its connections run as serve's do, unless --no-sync. --view and --manifest draw a worker view proposed and not kept where it attaches, marked as a draft. Each of the app's forms for visitors is at /forms/<name>, drawn alone and answered as a visitor minted for that page. On 127.0.0.1 each run mints a key, carried by every address it prints: open one of those (the key is traded for a cookie), since nothing but health answers without it. The page's menu offers "Register with local hub", which registers the app with the hub graview hub start runs. A relation to another app's kind is read through that hub, as its person, for a page with no --as or --roles; seated as anyone else, the far app is not open to the page.
+[--data <dir> | --sqlite <file>] [--as <id>] [--roles a,b] [--no-sync] [--view <view.js> --manifest <manifest.json>] Serves the store and Graview's one face over it — each place's page over the app's city, with the bar (?graview-one-face=0 on the address draws the routed face) — so a document and a snapshot can be looked at with no product. Nothing to build or install: the page ships with graview. An app declared in code is taken as graview check takes it (./dist/domain/app.js), its module bundled for the page with the project's esbuild. The store is in memory unless --data or --sqlite name where to keep it; the page sits as a person holding every role the app declares, unless --as or --roles say who. Its connections run as serve's do, unless --no-sync. --view and --manifest draw a worker view proposed and not kept where it attaches, marked as a draft. Each of the app's forms for visitors is at /forms/<name>, drawn alone and answered as a visitor minted for that page. On 127.0.0.1 each run mints a key, carried by every address it prints: open one of those (the key is traded for a cookie), since nothing but health answers without it. The page's menu offers "Register with local hub", which registers the app with the hub graview hub start runs. A relation to another app's kind is read through that hub, as its person, for a page with no --as or --roles; seated as anyone else, the far app is not open to the page. graview view push puts a frame view on it, its home included: checked whole, drawn when the page is loaded again, and kept beside the data where there is some.
 
 ## graview serve
 
@@ -187,10 +190,21 @@ graview serve <entry> [--data <dir>] [--port <n>] [--seed <file>] [--sqlite <fil
     registers the app with the local hub as it starts (graview hub start
     runs one), and the hub reads its store through this server; without
     it, a running hub is told where the app answers once it is registered.
+    A frame view pushed to it (graview view push) is checked whole and
+    kept in frame-views/ beside the data, for graview preview to draw.
+    An app whose policy shows a signed-out visitor its records is found
+    by search and AI, as its findable says: each public page as plain
+    HTML at its address and as Markdown with .md, /sitemap.xml,
+    /robots.txt and /llms.txt, every one read as a signed-out visitor,
+    whatever seat a request names. --site names the address they are
+    said at (https://example.com); unsaid, the one this server listens on.
+    --defer-long-text <chars> opens a page on the first words of every
+    text longer than that, and the page fetches the rest from
+    /graview/fields after it first draws, under the same sight.
 
 ```
 
-[--host <address>] [--trust-seat-headers] [--allow-origin <origin>] [--no-sync] [--no-friction] [--no-told] [--dry-run [--json]] [--hub] Serves the app's store over HTTP, and live over a WebSocket at /graview/live. The op log is the wire: a client sends calls, the store judges them under the caller's own seat, and the ops come back, pushed to every socket as they land. Data lives in <dir> (default ./data) as readable JSON, or in a SQLite file with --sqlite. It listens on 127.0.0.1 and believes the seat a request names in its headers, because only this machine can reach it — from a program, or from a page on its own origin; a page on another origin is refused unless --allow-origin names it (say it once per origin, as http://localhost:5195), and no header names the system's seat. Each run mints a key and prints it in the address it says: only a request carrying it is believed (a page opens that address, a program passes it whole as
+[--host <address>] [--trust-seat-headers] [--allow-origin <origin>] [--no-sync] [--no-friction] [--no-told] [--dry-run [--json]] [--hub] [--site <url>] [--defer-long-text <chars>] Serves the app's store over HTTP, and live over a WebSocket at /graview/live. The op log is the wire: a client sends calls, the store judges them under the caller's own seat, and the ops come back, pushed to every socket as they land. Data lives in <dir> (default ./data) as readable JSON, or in a SQLite file with --sqlite. It listens on 127.0.0.1 and believes the seat a request names in its headers, because only this machine can reach it — from a program, or from a page on its own origin; a page on another origin is refused unless --allow-origin names it (say it once per origin, as http://localhost:5195), and no header names the system's seat. Each run mints a key and prints it in the address it says: only a request carrying it is believed (a page opens that address, a program passes it whole as
 
 ## graview shots
 

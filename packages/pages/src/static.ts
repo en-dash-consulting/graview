@@ -120,6 +120,14 @@ export interface RenderPlaceOptions {
    * record keeps.
    */
   readonly files?: StaticFiles;
+  /**
+   * WHAT THE PAGE'S HEAD SAYS BESIDE ITS LOOK (Graview HQ
+   * feature:f-app-found-by-search-and-ai): its `<title>` in place of the
+   * place's and the app's name, and markup written after it — the tags
+   * `@graview/pages/found` writes for search and AI. The derived document
+   * only; a design's `document` writes its own head.
+   */
+  readonly head?: { readonly title?: string; readonly html?: string };
 }
 
 /** What the static page asks of the host's files: only where it serves each one. */
@@ -211,13 +219,13 @@ export function renderPlace<S extends AnySchema>(
     const { head, lang, scheme, css, masthead, main, found, record, site } = page;
     const html = options.design?.document
       ? options.design.document({ title: head, lang, scheme, css, masthead, main, found, ...(record ? { record } : {}), site })
-      : documentOf({ title: head, lang, scheme, css, body: `${masthead}\n<main>\n${main}\n</main>` });
-    return { html, css, title: head, found };
+      : documentOf({ title: options.head?.title ?? head, lang, scheme, css, body: `${masthead}\n<main>\n${main}\n</main>`, ...(options.head?.html ? { head: options.head.html } : {}) });
+    return { html, css, title: options.head?.title ?? head, found };
   });
 }
 
 /** What `renderSite` is asked: a page's options, with a design's record pages but not its document — the file is one document, the framework's. */
-export interface RenderSiteOptions extends Omit<RenderPlaceOptions, "design"> {
+export interface RenderSiteOptions extends Omit<RenderPlaceOptions, "design" | "head"> {
   readonly design?: Pick<StaticDesign, "records">;
 }
 
@@ -336,10 +344,10 @@ function siteRendered<S extends AnySchema>(store: Store<S>, declaration: Graview
 const baseOf = (base: string | undefined): string => (base ?? "").replace(/\/$/, "");
 
 /** The document around what a page — or a site — says: the look inlined, nothing fetched to draw it, no script. */
-function documentOf({ title, lang, scheme, css, body, site = false }: { title: string; lang: string; scheme: Scheme; css: string; body: string; site?: boolean }): string {
+function documentOf({ title, lang, scheme, css, body, site = false, head = "" }: { title: string; lang: string; scheme: Scheme; css: string; body: string; site?: boolean; head?: string }): string {
   return (
     `<!doctype html>\n<html lang="${esc(lang)}" data-graview-static=""${site ? ' data-graview-site=""' : ""} data-scheme="${scheme}">\n<head>\n<meta charset="utf-8">\n` +
-    `<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${esc(title)}</title>\n<style>\n${css}\n</style>\n</head>\n` +
+    `<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${esc(title)}</title>\n${head ? `${head}\n` : ""}<style>\n${css}\n</style>\n</head>\n` +
     `<body>\n<div class="gv-page">\n${body}\n</div>\n</body>\n</html>\n`
   );
 }
@@ -563,12 +571,12 @@ class Writer {
    * `small`: a card's or a row's, where a field's pictures are drawn as its first, small, as the routed list draws them.
    */
   parts(parts: readonly DescribedPart[], depth: number, small = false): void {
-    let fields: { label: string; text: string; long?: true; markdown?: true; files?: readonly FileValue[] }[] = [];
+    let fields: { label: string; text: string; mono?: true; long?: true; markdown?: true; files?: readonly FileValue[] }[] = [];
     const flush = () => {
       if (fields.length === 0) return;
       // Prose the record's width, its lines kept; Markdown drawn as prose (FR-180), its headings under the page's, no HTML of its own; files drawn (FR-162).
       const value = (field: (typeof fields)[number]) =>
-        field.files ? `<dd class="gv-files">${this.filesShown(field.files, field.label)}</dd>` : field.markdown ? `<dd class="gv-md">${markdownHtml(field.text, { headingsFrom: depth + 1 })}</dd>` : `<dd>${esc(field.text)}</dd>`;
+        field.files ? `<dd class="gv-files">${this.filesShown(field.files, field.label)}</dd>` : field.markdown ? `<dd class="gv-md">${markdownHtml(field.text, { headingsFrom: depth + 1 })}</dd>` : `<dd${field.mono ? ' class="gv-mono"' : ""}>${esc(field.text)}</dd>`;
       this.raw(`<dl class="gv-fields">${fields.map((field) => `<div${field.long || field.markdown || field.files ? ' class="gv-long"' : ""}><dt>${esc(field.label)}</dt>${value(field)}</div>`).join("")}</dl>`);
       fields = [];
     };
@@ -593,7 +601,7 @@ class Writer {
           break;
         }
         case "text":
-          this.raw(`<p class="gv-text"${part.tone ? ` data-tone="${attr(part.tone)}"` : ""}>${esc(part.text)}</p>`);
+          this.raw(`<p class="gv-text${part.mono ? " gv-mono" : ""}"${part.tone ? ` data-tone="${attr(part.tone)}"` : ""}>${esc(part.text)}</p>`);
           break;
         case "badge":
           this.raw(`<p><span class="gv-badge">${esc(part.text)}</span></p>`);
@@ -770,6 +778,7 @@ a { color: var(--graview-accent); text-decoration-thickness: 1px; text-underline
 .gv-lede { font-size: 1rem; color: var(--graview-ink-muted); max-width: 40rem; }
 .gv-quiet { color: var(--graview-ink-muted); }
 .gv-text { margin: 4px 0; }
+.gv-mono { font-family: var(--graview-font-mono); font-size: 0.92em; font-variant-ligatures: none; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .gv-text[data-tone="warn"], .gv-text[data-tone="bad"] { color: var(--graview-bad); }
 .gv-text[data-tone="good"] { color: var(--graview-good); }
 .gv-section, .gv-part { border-top: 1px solid var(--graview-edge); padding-top: 12px; margin-top: 20px; }

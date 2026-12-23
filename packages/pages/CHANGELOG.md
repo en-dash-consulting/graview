@@ -1,5 +1,219 @@
 # @graview/pages
 
+## 0.4.1
+
+### Patch Changes
+
+- a24913f: At Nearby a hand pans every district out from under the page. The page beside the city stands over the Scene without taking room from it, so the camera reached as if the whole window were the city's: with the camera closer than the city fits, a district under the page, or past the window's edge on the far side of it, could not be panned into the part the page leaves. The one face now tells the Scene that part (beside the page, under the bar and above the level control at a desk; above the sheet on a phone), and the camera reaches every edge of the city into it. A district's name a pan left cut by the window's edge is placed again beside its district, rather than held where it stood. With the page beside it, a city that already fits its side is pushed past it by a little less than before: the way over the edge a hand may take it is a share of the side, not of the window. At the City and on the page, and in a Scene with no page beside it, the camera reaches as it did.
+  
+  Compatibility: `Scene` takes `seenPart`, a function that answers the part of the window a reader sees the scene in (a box in the window's coordinates, or null), asked each time a hand pans; unsaid, nothing changes. `cameraLimit`'s `visible` may say where that part stands (`x`, `y`, from the box's corner); unsaid, the corner, as before.
+- eee467a: `graview preview` draws the one face, as every embed has since 0.2.17: each place's page over the app's city, with Page, Nearby and Map. Its page drew the routed face, with the old Scene and Pages in the menu, unless its address said `?graview-one-face=1`, so the first app a stranger met through graview.dev's start prompt (`npx graview preview app.json --seed seed.json`) was the face an embed no longer draws. Now the page asks for the one face unless its address says `?graview-one-face=0`, as a host says `sceneUnderPages: false`; `?graview-one-face-panel` and `?graview-host-top` are read without `=1`. The hub's page for an app nobody else holds is the same page, and draws the same face. `graview shots` photographs the one face: a full-page picture of a place the window scrolls, as the one face's page is, now grows the window to the whole place rather than stitching it, so the level control stands at the picture's foot and not partway down the place. `graview shots --faces scene` pictures each place's stop on the routed face's Scene (`?graview-one-face=0`), since the one face takes the overview's address to its Map and keeps no stop. The home's "Original" link is a target 24 pixels tall, as it can stand by the level control at the window's foot.
+  
+  Compatibility: the pages `graview preview`, `graview shots` and the hub serve draw the one face where they drew the routed face; `?graview-one-face=0` on the address draws the routed face as before, and `?graview-one-face=1` still draws the one face. A harness or script that opened the preview for the routed face's Scene and Pages in the menu passes `?graview-one-face=0`. Shots of a place taller than the window are taken with the window grown to it. The word is taken off the address once read, so a reload of a page opened with `=0` draws the one face. A new project's AGENTS.md and `graview preview --help` say the one face.
+- Updated dependencies [261c25c]
+- Updated dependencies [81e8ea4]
+- Updated dependencies [a24913f]
+- Updated dependencies [eee467a]
+  - @graview/core@0.4.1
+  - @graview/layout@0.4.1
+  - @graview/react@0.4.1
+  - @graview/primitives@0.4.1
+  - @graview/tools@0.4.1
+
+## 0.4.0
+
+### Patch Changes
+
+- Updated dependencies [471e78e]
+- Updated dependencies
+- Updated dependencies [7c23ead]
+- Updated dependencies [953f262]
+  - @graview/core@0.4.0
+  - @graview/layout@0.4.0
+  - @graview/primitives@0.4.0
+  - @graview/react@0.4.0
+  - @graview/tools@0.4.0
+
+## 0.3.16
+
+### Patch Changes
+
+- 14e3676: A count says how many records of a kind a seat sees, whether that is exact, and as of which seq. `countSeen(store, seat, { kind, where?, linkedTo? })` answers `{ count, exact, asOf }`, led by the seat's sight: a kind it sees whole is counted from the kind's own count without reading a record, a `via` sight from the links of the seat's own record, and any other sight from the kind with each record judged as the seat is served it. A filter is held to the record as the seat sees it, so a field kept from the seat matches nothing, and a count around a record the seat may not see is 0. Every count reads at most `COUNT_BUDGET` records (100,000) at every size; one cut there answers what it counted with `exact: false`, which `seenCountSaid` and `countedSeen` say as "at least 2,000" and "at least 2,000 tasks". `readSeen` answers the same with the first records it read.
+  
+  The hub's facts count each kind through it, and name the kinds whose count was cut in `atLeast` (a cloud's kinds say `atLeast: true`); the Graverse says such a count, and every total it is part of, as "at least n". The routed face's district names on the city, its boards, the Connections page and "See all" count through it too, and say "at least" where a count was cut.
+  
+  Compatibility: additive. `AppFacts.atLeast`, a cloud kind's `atLeast` and `KindMap`'s `exact` are new and optional to read; every count is the number it was below the budget. The ops, stored formats, the wire and the declaration are unchanged; `describePlace` answers as before.
+- Updated dependencies [14e3676]
+- Updated dependencies [c000c8d]
+- Updated dependencies [2a2c6df]
+- Updated dependencies [d57ccd4]
+  - @graview/core@0.3.16
+  - @graview/tools@0.3.16
+  - @graview/layout@0.3.16
+  - @graview/primitives@0.3.16
+  - @graview/react@0.3.16
+
+## 0.3.15
+
+### Patch Changes
+
+- 9fda420: A site: an app whose home is a public website (Graview HQ feature:f-site-starter-and-site-mode). `graview create --template site` writes one, a small agency's homes and the words on its page as records: one store, the design at `/` (its worker view, `views/site.js`, the home's view at the page's whole width) and the owner's desk, the derived pages, at `/desk`. The declaration says it once, `pages: { site: { desk, mark, members, theme } }`, and every face reads the same answer for a seat through `siteFaceFor(pages, principal)` (on `@graview/core` and `@graview/pages`): a visitor (nobody signed in, a host's shared seat, a `visitor`, or a seat holding none of `members`) is drawn the design alone, and a member the app as it always was. `PagesApp` draws a visitor no bar, Find, way back or trail, routes them only the home and the app's own routes (any other address lands home), and hands their page only what a design draws with: the store, the seat, the app, its words and look, a visitor's forms and the sign-in, never the AI, the people, who is here, kept views, exports, files, history, the seat or the studio a host may put on the same context. With `mark: true` and a desk it draws one small "Desk" link at the corner. The face is how a page is drawn; what a seat may see and change is still the policy's. The starter, as scaffolded, is a preview in one browser: the address says which face is drawn, and the store is the browser's until a host serves it. A host leaves the theme's stylesheet off a visitor's page where `themed` is false, as the starter's `src/main.tsx` does; `theme: true` keeps it. `PagesApp` takes `site` too, to say it for a code app, or `false` to draw everybody the app's face.
+  
+  Page copy needs no act: a kind marked `content: { editableBy: "owner" }` (a word or a list of roles, in a document or on `defineNode`) has its derived edit, `edit-<kind>`, granted to those roles on that kind (never an act of the app's own by that name), and `graview check` no longer warns that nothing can change its fields (`content-role-unknown` names a role the policy has nowhere). A project marks a JSON file its face rightly reads as an asset in its `package.json`, by path with its reason (`"graview": { "assets": { "src/site/lot.json": "the lot's survey, drawn as the plan" } }`, a folder ending in `/`), and `face-reads-content-beside-the-graph` stands down for it; a mark with no reason silences nothing and says so. `graview document <entry> [--out <file>] [--json]` writes a code app's declaration as a document, compiled first (with `--json` it prints the document and what it left out, and still writes `--out`), and lists what it left out, each at its path, a rule judged in code now naming the repairs it works out.
+  
+  Compatibility: additive. `PagesArrangement` and a document's `pages` take `site`, a kind takes `content`, `PagesAppProps` takes `site`, and `siteFaceFor`, `siteOf`, `isSiteMember` and `SITE_VISITOR_WITHOUT` are new exports; an app that declares neither draws and checks as before. A folded app's policy carries one more framework grant per content kind, which `toDocument` writes back as the kind's `content`. `graview document` is a new command, and `create --template site` a new starter. Ops, stored formats and the wire are unchanged.
+- 3c74ab0: An app's limits are data the framework declares and a host tiers by plan. How much an app may hold, how much one change may carry and how far a read pages were constants scattered through core and ship, and a host's caps lived in its own code. They are one shape now, `AppLimits` on the new entry `@graview/core/limits` — `records`, `graphBytes`, `tailOps`, `tailBytes`, `perOp: { primitives, bytes }`, `seatWindow`, `historyPage`, `copyReach`, `fieldsPage`, `pastCut` — with the framework's `DEFAULT_LIMITS` (20,000 records, 64 MB of records and links, a log of 50,000 ops and 32 MB past its checkpoint, 10,000 primitives and 4 MB an op, a host window of 500, 50 changes a page of history, 300 ops a kept copy is weighed across, 200 records an ask for long text, 200 records past a seat's cut read again at once). A host hands its tier, any part of the shape, as `StoreOptions.limits`, `holdToLimits(store, tier)`, or `limits` on `liveProtocol`, `createStoreHandler` and `serveStore`; what it names stands over the default and the rest keep theirs (`limitsOf`). A store held to limits refuses whole a change over them with a `LimitError { code, limit, at }` — one op over `perOp`, or a write that would take the app past `records` or `graphBytes` — said in a sentence that names the limit ("This app may hold 20,000 records, and this change would make it 20,001. Nothing was changed."), the graph and the log as they stood and nobody told; a write that takes records out is never refused for `records` or `graphBytes`. Acts, undo, a preview, a host's own ops (`append`, an import) and `applyPrimitives` are held alike, before a host's `admit` is asked; ops received from another store (`receive`) were judged where they were made and are not held again. Over the wire it is refused `limit`, 413 over HTTP. A host kind's window, what is read again past a seat's cut, the copy a page keeps and an ask for long text are paged by the tier (`limitsHeldBy`): `HOST_WINDOW_MOST`, `HOST_PAST_CUT_MOST`, `COPY_REACH` and `FIELDS_MOST` keep their names and their values as the defaults. A list of a kind its host keeps says how many its window holds ("Showing the first 40.") where it said the default whatever the tier (`HostWindowState.shown`). `historyPage` is declared for a host's history read; nothing in the framework pages by it yet. `limitsUsage(store)` measures what the app holds against its limits (records, the bytes its records and links take as written, the log past its checkpoint), measured whole once and then moved by each change that lands, and `describeApp(app, { usage })` says it under "Its limits"; `graview describe <entry> --seed <snapshot.json>` says it for a seed. A page carries none of it: the store keeps only hooks the entry fills when it is loaded, and a store handed `limits` without it loaded says to load it.
+  
+  Compatibility: nothing is refused that was kept before unless a host gives limits; a store given none refuses nothing for its size. New: the `@graview/core/limits` entry (`AppLimits`, `AppLimitsTier`, `DEFAULT_LIMITS`, `limitsOf`, `holdToLimits`, `limitsHeldBy`, `isHeldToLimits`, `limitsUsage`, `LimitError`, `LimitCode`, `LimitsUsage`, `jsonBytes`, `bytesWords`, `usageWords`), which a host that hands a store `limits` imports; `StoreOptions.limits`; `limits` on `liveProtocol`, `createStoreHandler` and `serveStore`; `DescribeOptions.usage`; `HostWindowState.shown`; `refusalOf` reads a `LimitError` as `limit`. Ops, stored formats, wire messages, the document format, the compiled format, check finding codes and tool names and schemas are unchanged. What Graview Cloud changes: nothing until it gives `limits`; then its record cap can move from its own `admit` into one tier per plan, and `limitsUsage` says its log past the checkpoint against `tailOps` and `tailBytes`, which are said and never refused.
+- Updated dependencies [97d7658]
+- Updated dependencies [e3d4848]
+- Updated dependencies [9fda420]
+- Updated dependencies [72f3842]
+- Updated dependencies [3c74ab0]
+  - @graview/core@0.3.15
+  - @graview/layout@0.3.15
+  - @graview/primitives@0.3.15
+  - @graview/react@0.3.15
+  - @graview/tools@0.3.15
+
+## 0.3.14
+
+### Patch Changes
+
+- 710ec52: The bar's search keeps to what was typed in its corner cases. Each address the box writes carries a mark of its own, so an address drawn late is known as the box's however many keys came before it, and a link, the bar or Back is never taken for one: the next visit to a list opens it whole, with nothing in the box. A host that keeps the address and hands each path back slower than a person types loses no letter, since a path handed back that the box wrote is its own. The box open over a narrow bar is put away when the place changes on the same path, or the embed changes face, the keyboard elsewhere. An embed whose design goes without Find keeps no room for one while the pages chunk loads, and the pages' and the scene's Find boxes name only `/` in `aria-keyshortcuts` where the quick ask holds Command-K.
+  
+  Compatibility: a host that keeps the address sees the face's own navigation to a path it handed back carry `{ handedBack: true }` in its history state, and the box's own navigations carry a `typed` mark beside `found`; no shape a host calls changes.
+- Updated dependencies [d5f1e29]
+- Updated dependencies [8a2952e]
+- Updated dependencies [a491d35]
+- Updated dependencies [710ec52]
+  - @graview/core@0.3.14
+  - @graview/tools@0.3.14
+  - @graview/primitives@0.3.14
+  - @graview/layout@0.3.14
+  - @graview/react@0.3.14
+
+## 0.3.13
+
+### Patch Changes
+
+- Updated dependencies [425ec13]
+- Updated dependencies [f6bc49a]
+- Updated dependencies [03fd217]
+  - @graview/core@0.3.13
+  - @graview/tools@0.3.13
+  - @graview/layout@0.3.13
+  - @graview/primitives@0.3.13
+  - @graview/react@0.3.13
+
+## 0.3.12
+
+### Patch Changes
+
+- Updated dependencies [89e027d]
+  - @graview/core@0.3.12
+  - @graview/layout@0.3.12
+  - @graview/primitives@0.3.12
+  - @graview/react@0.3.12
+  - @graview/tools@0.3.12
+
+## 0.3.11
+
+### Patch Changes
+
+- 637ec34: A public app is found by search engines, answer engines and AI assistants. Each page says what it is: its title, description, canonical address, share card and schema.org data. A sitemap and robots rules list only what a signed-out visitor may open, `llms.txt` lists the app's public places for an assistant, and each public page is readable as plain HTML or as Markdown (`.md`) without running the page. Everything is read as the seat a signed-out visitor is served, so a record or a field a visitor may not see, or an edit not yet published, is in none of it. One key in the declaration, `findable`, says how: a title and description of the app's own, whether AI crawlers may read it, the kinds, places and records to leave out (hide holds on every page), and what each kind is (`event`, `place`, `product`, `article`, `person` or `faq`) with the field that fills each property; `findable: false` turns it off and every page says noindex. `graview check` names what it points at that the app has not got (`findable-kind`, `findable-place`, `findable-property`, `findable-field`) and warns of a question with no answer and a title or description too long for a result. `@graview/pages/found` answers every route (`answerFound`) and writes a page's head alone (`foundHead`) for a host of its own; `graview serve` answers them for an app whose policy shows signed-out visitors its records, at the address `--site` names. The found pages are answered from a cache until the app changes or publishes. `@graview/core/findable` holds the properties each type fills and the checker's words.
+  
+  Compatibility: additive. `findable` is a new optional key of the declaration and the document (`false` or an object), carried by the studio; an app that says none is found with defaults only where its host serves it signed out. `graview serve` now answers `/robots.txt` for every app, and, for one whose own policy shows the signed-out seat a record, `/sitemap.xml`, `/llms.txt`, a page's Markdown and a page's plain HTML at its address, where it answered 404 before; the store's own routes are unchanged. `renderPlace` takes `head` (a title and markup for its head). New entries `@graview/core/findable` and `@graview/pages/found`.
+- 958acb3: Long text arrives after the first draw. A large app's page was sent every record's every long text on open: on a copy of Graview HQ, most of the bytes and most of a cold open on a phone. A host now says `openDeferAbove: <chars>` (on `liveProtocol`, `createStoreHandler` and `serveStore`, and `graview serve --defer-long-text <chars>`), and `GET /graview/state` and a fresh welcome send each string field longer than that that reads as words (an address or a data URL is sent whole) as its first words (about 240 characters, cut at a word, ending "…"), with `deferred` naming the fields sent so, record by record. The page fetches the rest from the new `GET /graview/fields?ids=…`, which answers the whole values under exactly the sight `/graview/state` answers under, and the cursor they were read at; neither is kept by a cache (`Cache-Control: no-store`). Ops after the open carry whole values as ever, so a write fills what it writes. On 300 briefs of long prose, the open went from 765 KB to 62 KB gzipped. With this release's other changes, a hosted page carries 8.7 KB more up front.
+  
+  The page's store opens on the previews: a read gives the preview, `isDeferred(id, field)` says so, and `fill(values, { seq })` puts the whole values in as no op — no undo entry, no revision, no conflict — taking a value only for a field still held back and read after it last changed. Nothing acts on a preview as if it were the value: a write made on the page over a field still held back waits for the whole text, whatever it writes, and is refused meanwhile ("That text has not finished loading here yet"), as is a call that carries a preview and typing into one; an op from the server that writes it fills it; a splice somebody else typed leaves the preview and has the whole text fetched again, and a save never writes a preview as the whole text, before or after the rest arrives. A rule, a computed value, or an act's condition or a value it works out, that reads text not here yet, on its own record or on any it reaches, is pending ("Still loading.", or the act waits) rather than judged on the first words; one that reads none is judged as ever. The shell asks for the rest after its first draw, a page at a time at idle; a record's page asks for its own record first, an edit form, an inline edit, a change asked in the scene, a view's prefilled field (whatever was put in it first) and the inline AI wait for their record's whole text and start from it, and an ask about a list or a place waits for its records' (and say so where it could not be fetched), the Find box, the search page and a list's words wait for every record's, an export reads the whole text, and an agent's tools wait before they answer. A client with no page (`graview mcp --remote-url`) fetches it all from the start; a page that asks for the state again after a gap asks it whole (`?whole=1`), and a socket's state after a gap is sent whole, so what it holds, and typing in it, never go back to previews.
+  
+  Compatibility: unset, nothing changes for a host or a page. Set, a host that serves its own routes adds `/graview/fields` (`protocol.fields(ids, asked)`, `FIELDS_PATH`, `idsOf`) beside `/graview/state` and passes `?whole=1` on to `state` (`WireAsked.whole`), or a page's previews are never filled and a resync sends them again; a host that reads records out of a page's store reads previews until `whenFilled(store, ids)` resolves. New on `@graview/core`: `deferLongText`, `textPreview`, `defersField`, `whenFilled`, `holdsBack`, `setDeferredFiller`, `DEFERRED_PREVIEW_CHARS`, `DEFERRED_MORE` and the store's `deferred` option, `isDeferred`, `deferredIds`, `deferredFieldsOf` and `fill`; on `@graview/core/csv`, `saveShownListWhole`; on `@graview/ship`, `FIELDS_PATH`, `FIELDS_MOST`, `idsOf`, `idsQuery` and `RemoteStore.fillDeferred`; on `@graview/react`, `useWholeTextFor`.
+- Updated dependencies [637ec34]
+- Updated dependencies [958acb3]
+- Updated dependencies [e014673]
+  - @graview/core@0.3.11
+  - @graview/react@0.3.11
+  - @graview/primitives@0.3.11
+  - @graview/tools@0.3.11
+  - @graview/layout@0.3.11
+
+## 0.3.10
+
+### Patch Changes
+
+- e6b154c: A frame view hears the window it is seen through, and asks its host to open a link, send a form and hand it a file (HQ feature:f-frame-view-window-open-form-file). `guest.onViewport(fn)` is told which part of the frame a person sees, once an animation frame at most and only while it is in sight, and a manifest's `height: "window"` makes a place or a home exactly the visible area, scrolling inside itself, so `position: sticky` pins. `guest.open({ record, field })` opens the link, email, phone or file a record holds and `guest.openForm(form)` the app's visitor form, from a person's press; `guest.submitForm(form, values)` sends that form from inside the view as its own page does, as does `<button data-form>` in a worker view; and `guest.file(record, field)` hands a declared file's bytes. The frame never names an address, its sandbox stays `allow-scripts` and its `connect-src 'none'`. `graview view check` makes each call a page makes of its host.
+  
+  A host hands the forms in as `forms: { href?, submit?, declared? }` (`HostForms`) on `mount`, `<Embed>`, `GraviewProvider` and the pages, and `hostForms` on `mountGuestView` and `mountWorkerView`; `remoteForms({ url })` from `@graview/ship/browser` sends them to a served store, which takes them at `POST /graview/forms/<name>` where `createStoreHandler({ forms })` says so: `true`, or a function asked of each form that may also answer `{ retryAfter }`. `graview serve` and `graview preview` do. An answer is sent as `application/json` and counts as whoever sent it: `limit` and `admit` are asked of it with the asking seat, and a host with no `limit` takes 30 a minute from one seat and 120 from everybody signed out together. Too many is a 429 as `/graview/ops` says one, `{ error, busy: true, retryAfter }` in milliseconds beside `Retry-After`. Both servers keep the view a change came through in the log (`view:<name>`).
+  
+  An address is shown to the person, in the host's own dialog, before it is opened, unless the log says another person of the app's wrote it: one the viewer wrote, a view wrote, a visitor sent or a seed holds is shown each time. So is anything a press in a view's first five seconds asks for. What is longer than 200,000 characters is refused rather than shown. A hosted page carries 0.5 KB more up front.
+  
+  Security and reliability fixes.
+  
+  Compatibility: an act from a view takes plain values alone (objects, lists, text, numbers, yes or no, and nothing), at most 200,000 of them and 12 million characters; a date or a list of bytes in its arguments is refused as `malformed`. `createStoreHandler` and `serveStore` record the view a change came through (`via: "view:<name>"`) where `viaClaimed` is unsaid; a host that gives its own should keep `view:` names. The guest protocol stays 1 and the changes to it are additive. The hello may carry `asks`, what the host does; a client answers `unsupported` at once where an older host's does not; an older guest is sent nothing new. A manifest takes `height`, `files` and `forms`, each optional. The wire gains `/graview/forms`, which takes no answer unless the host's `forms` says it does.
+- 04aaa28: Typing `@` in chat always shows who can be named. An app that declares no people kind offers the members its host names: `people`, the directory a page is already handed on `mount` or `PagesApp`'s context. A person there is offered unless the host says `mentionable: false`, an agent only where it says `mentionable: true`, people and agents grouped apart, and two members of one name are one entry that tells both. With nobody to name, one line says so, and tells whoever may change the app how to have somebody. An @ button in the composer opens the same list by mouse, touch and keyboard, and the composer in Talk has the picker and the button too. A name whose mention tells nobody says so beside it, and a list longer than eight scrolls, so many people no longer hide the agents below them.
+  
+  Whoever is offered is told: `createStoreHandler` and `serveStore` take `people` (a list, or a function handed who wrote, for a host that shows each member only some of the others), and `matchSubscriptions` and `watchSubscriptions` take it too, so each member a message names reaches `onSubscriptionMatch` as any mention does.
+  
+  Compatibility: additive. An app with a people kind offers and tells the same people as before. `Person` gains an optional `mentionable`; `mentionSubscriptions` an optional fifth argument; nothing on the wire or stored changes. A host that already hands its page `people` for an app with no people kind sees those people offered at `@` once it takes this version, and hands its server the same list so a mention also reaches the subscription hook. A handler given `people` tells everybody a message names without a subscription, in an app that declares its people as well; one not given it behaves as before.
+- Updated dependencies [e6b154c]
+- Updated dependencies [04aaa28]
+  - @graview/core@0.3.10
+  - @graview/react@0.3.10
+  - @graview/layout@0.3.10
+  - @graview/primitives@0.3.10
+  - @graview/tools@0.3.10
+
+## 0.3.9
+
+### Patch Changes
+
+- Updated dependencies [7825dd6]
+- Updated dependencies [9274d4c]
+  - @graview/core@0.3.9
+  - @graview/primitives@0.3.9
+  - @graview/layout@0.3.9
+  - @graview/react@0.3.9
+  - @graview/tools@0.3.9
+
+## 0.3.8
+
+### Patch Changes
+
+- 79b301b: A home view draws on an app with no records, and `describe_place` names the view that draws the home. A view the host keeps of the home, or one the app's code registers, was drawn only once there was a record: a view applied to an empty app was answered as applied, while the home still showed "Nothing here yet." and `describe_place` answered `drawnBy: "derived"`, and with records it answered `"blocks"` and listed the declaration's home. Now such a view is the home with records or without, saying its own empty state, and a host that hands `describePlace` its views is answered `drawnBy: "view:<name>"` with the view's part, ahead of the home's blocks, for the last home view the seat is drawn. A home written as blocks still opens on the way in while the app is empty, and so does one whose host's view fails there. What a change touches (`placesTouched`) names the same last home view. The "Original" link under a host's home view is drawn only for a seat that may change the app. `@graview/tools/derive` exports `mayChangeDeclaration` too, and `@graview/react` exports `HomeWaits`, whether the home still waits for a record.
+  
+  Compatibility: a host that hands `describePlace` a view attached to the home now reads `drawnBy: "view:<name>"` for the home where it read `"derived"` or `"blocks"`, and a `{ t: "view" }` part in place of the home's blocks or its derived lines. A page whose host keeps a home view draws it on an empty app where it drew the derived home. A seat that may not change the app is no longer drawn the "Original" link under a home view.
+- dc98013: Chat stands on the bar, between the search box and the person's indicator, at every width: one press opens the Talk panel beside the page, and Escape puts it away and gives the keyboard back to Chat. It is no longer an item of the one menu. An app with no room, or with chat turned off, draws nothing there, and `pages.nav.omit: ["talk"]` leaves it out as before.
+  
+  Compatibility: for a host, nothing to change. Chat's button (`data-testid="talk-open"`) is in the bar's end and not in the menu's card, so a host's own test that opens the menu to press it presses it on the bar instead. `AppBar` takes `chat`, and `BarFind` says where a face puts it (`chat`).
+- 4bdcb6c: The app bar draws its search again, just left of the person's indicator, on every face. Where the bar has room it is a box 30px tall that says its shortcut; on a narrower bar (under 900px) it is a magnifier a tool's size, pressed across 44 by 44, that opens the box over the bar's row. It stands with the indicator and never among the app's pages: at the end of a full bar, outside a pill together with the indicator, and on its own beside a side nav. It keeps one width, so nothing beside it moves as it is used, and a window narrowed mid-word opens it over the row with the words and the keyboard still in it. Its words go as another page is opened. An app whose own shell places Find, or goes without it, has none in the bar. Typing finds what Find finds, and on the pages face goes to the search page as before. Escape empties the box, in every browser, and a second Escape gives the keyboard back to where it came from. Search in the one menu stays, and puts the keyboard in the same box. A hosted page loads 2.9 KB more up front for it.
+  
+  Compatibility: the bar's row ends in one group, `.graview-bar-end` (`data-testid="app-bar-end"`), holding the search and the one menu's control; on a pill nav that group stands outside the pill, where the control alone stood. The magnifier is `data-testid="app-find-open"` again. A first look's hint for Find points at the box, or at the magnifier on a narrow bar. The bar's slot (`BarFind`) gains `none`, by which a face says it puts no box there, and `left`, by which it says its words were left behind. `BAR_FIND_FOLDS` is exported from `@graview/primitives`. A host that styled `.graview-bar-menu-at` as the pill's end reads `.graview-bar-end`; nothing a host passes changes.
+- Updated dependencies [79b301b]
+- Updated dependencies [bfc2c2f]
+- Updated dependencies [dc98013]
+- Updated dependencies [f9281e1]
+- Updated dependencies [ab92e1f]
+- Updated dependencies [4bdcb6c]
+  - @graview/core@0.3.8
+  - @graview/tools@0.3.8
+  - @graview/react@0.3.8
+  - @graview/primitives@0.3.8
+  - @graview/layout@0.3.8
+
+## 0.3.7
+
+### Patch Changes
+
+- Updated dependencies [9287f44]
+- Updated dependencies [427c49b]
+- Updated dependencies [9287f44]
+  - @graview/core@0.3.7
+  - @graview/primitives@0.3.7
+  - @graview/tools@0.3.7
+  - @graview/layout@0.3.7
+  - @graview/react@0.3.7
+
 ## 0.3.6
 
 ### Patch Changes

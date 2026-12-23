@@ -82,6 +82,7 @@ so a host in front of it knows what it must keep answering for `openRemote`, `gr
 |---|---|---|
 | GET | `/graview/state` | the graph, the log, the stored version and the modules on |
 | POST | `/graview/ops` | calls in, the ops they produced out — or `undo`, batches to take back; a `batch` the asking seat already landed is answered with the ops it made, and one that is somebody else's or not `batch:<tag>:<n>` is refused `invalid`; 409 with the policy's sentence and a `reason` when refused, 429 with `Retry-After` when the host is busy |
+| GET | `/graview/fields?ids=<id>,<id>` | the whole long text of these records (at most 200) as the asking seat is served them, and the `cursor` it was read at: what an open sent as first words where the host set `{ openDeferAbove }` on `liveProtocol` |
 | GET | `/graview/since?seq=<cursor>` | the ops after the cursor that the asking seat is served — everyone else's, through the seq it is served (the head, or for a reader of an app that publishes what was published, said as servedThrough) — and the cursor after them; `reset: true` when they cannot catch it up and it takes the state |
 | GET | `/graview/health` | ship's own report, plus where the data is |
 | GET | `/graview/export` | the whole store as one bundle, the way out |
@@ -90,6 +91,7 @@ so a host in front of it knows what it must keep answering for `openRemote`, `gr
 | POST | `/graview/leave` | say you have gone — only ever yourself |
 | GET | `/graview/subscriptions` | the asking seat's own subscriptions (Notify me); POST `{ add: { when, alsoMine? } }` keeps one for the seat's person, `{ remove: id }` takes one of theirs away; 400 with a sentence when it could never be told anything, 403 for a seat with no id |
 | GET | `/graview/friction` | the asking seat's own friction and the counts across people, never who; POST `{ event }` keeps one, its author the session's: 201, 202 for a visitor (never kept), 400, 413 over 2 KB, 429 past the rate, 410 where the host keeps none |
+| GET | `/graview/forms` | the names and titles of the visitor forms whose answers the host takes from inside a view (`createStoreHandler({ forms })`; none unsaid); POST `/graview/forms/<name>` `{ values }` takes one answer sent from inside a view, by the form's own fields and run as a visitor made for it, never as the asking seat, counted as whoever sent it, through the limits a change on `/graview/ops` meets (30 a minute a seat where the host has none): 200 `{ said, next? }`, what the form's page says and nothing of the record; 400 with a sentence for a field the form does not ask for, 404 for a form there is none of or that is not open, 415 for a body not said to be `application/json`, and 409, 429 and 503 as `/graview/ops` answers them |
 | GET | `/graview/live` | the live wire: a WebSocket of hello/welcome, call/undo/ack/refused/conflict/busy, ops and presence, declaration and reload; 426 to a plain request |
 
 Who is asking is the host's to say: `serveStore({ seatOf })` reads its own credential from
@@ -137,6 +139,7 @@ answer is as the asking seat may see and do, and every refusal is `{ error, said
 | GET | `/api/apps/{app}/acts` | the acts the seat may run, each with its arguments as JSON Schema, without one its sight never shows it |
 | GET | `/api/apps/{app}/records` | records by `kind`, words (`text`, as the Find box reads them) and exact values (`where`, JSON), `limit` (up to 200) and `offset`; `total`, and `next` while there are more |
 | POST | `/api/apps/{app}/acts/{act}` | `{ args }`: the act run as the seat, through the wire as a page's call is; the records it touched, or the refusal's sentence |
+| POST | `/api/apps/{app}/views` | a frame view pushed whole (`graview view push`): a multipart form of `html` (the page's file) and `manifest` (its JSON), kept under the manifest's name; `?check=1` keeps nothing. 200 `{ ok, app, view, replaced, bytes, max }`, 422 with `findings`, 413 with `max`; `{app}` is its id or its address |
 | POST | `/api/hooks` | `{ app, url, events }`: a webhook of the seat's own, 201 with its `secret` shown this once; `events` of `HOOK_EVENTS` (`message.created`, `record.created`, `record.changed`); 409 `too_many_here` past `HOOKS_PER_APP` (10) on one app |
 | GET | `/api/hooks`, `/api/hooks/{id}` | the seat's own hooks, never their secrets |
 | DELETE | `/api/hooks/{id}` | 204, or 404 for one that is not the seat's |
@@ -148,6 +151,17 @@ fields it changed and what they held `before`. A delivery is a POST carrying
 (`signatureOf`, keyed with the hook's secret); one not answered 2xx is tried again after 1,
 5 and 30 seconds. On `graview serve` the key it printed is also taken as
 `Authorization: Bearer <key>`, which is how a client that sends one token carries it.
+
+The views route is answered where the host hands `hostApi({ frameViews: { store, check, max? } })`:
+a store (`memoryFrameViews()`, or `fileFrameViews(folder)`) and the check, `frameViewCheck` from
+`@graview/guest/cli`. A view is taken only from a seat that may hide and delete one
+(as the handler's tidying option says, else whoever keeps the app), at most `FRAME_VIEW_MAX_BYTES` (2 MB) unless `max`
+says otherwise, and only when the check finds nothing wrong, whatever the client checked; it is
+refused to a page of another site. `graview serve` keeps them in `frame-views/` beside the data
+and draws none, being the store; `graview preview` keeps them there too (or in memory), draws
+each where its manifest attaches it, and serves its page under `FRAME_VIEW_HEADERS`: sandboxed
+by its own answer, loading nothing from the network. A page that draws them says
+`FRAME_VIEWS_PAGE_POLICY` in its Content-Security-Policy, as the preview's does.
 
 ## Notify me
 
@@ -170,6 +184,10 @@ people's roles change says who each subscriber is now with `subscriberNow(who)` 
 principal, or undefined for one it no longer knows, who is told nothing — and every commit is
 judged as that person is now. Unsaid, a subscription is judged with the person as they
 subscribed: such a host removes a person's subscriptions when it takes a role away.
+
+Hand `people` (`[{ id, name, kind?, mentionable? }]`, or a function that answers it for whoever wrote) and everybody
+a chat message names is told without subscribing (`when.on: "mentioned"`): in an app that declares
+no people kind, these members, whom chat's `@` offers a page handed the same list.
 
 ```ts
 createStoreHandler({
@@ -332,7 +350,7 @@ Every `liveProtocol` option is an option of `createStoreHandler` and `serveStore
 host gets it either way: `limit`, `admit`, `build` (a string, or a function of the socket),
 `minProtocol`, `minHostProtocol`, `refusal` and `withheldKey` by the same names; and, where
 the handler already has a name that reads the request, the protocol's `viaOf` as
-`viaClaimed` and its `seatOf` as `seatOfKey` — with `seatKey(seat)`, handed the seat without
+`viaClaimed` (unsaid, the handler keeps a view's `view:<name>` and no other claim) and its `seatOf` as `seatOfKey` — with `seatKey(seat)`, handed the seat without
 its session (`seatOfTab`), the key a socket the
 handler opens keeps in its state instead of the principal.
 
@@ -561,6 +579,24 @@ admit: (asked, planned) =>
     : planned.nodesAfter > MAX_NODES
       ? { refuse: `This app holds ${MAX_NODES} records, the most an app may hold for now.` }
       : undefined,
+```
+
+**A plan's caps are `limits`, as data.** The caps every app has — how many records it may
+hold, how many bytes its records and links take, how much one op may carry — are `AppLimits`
+on `@graview/core/limits`, with the framework's `DEFAULT_LIMITS`. Hand a plan's numbers, any
+part of the shape, as `limits` on `liveProtocol`, `createStoreHandler` and `serveStore`: what it
+names stands over the default and the rest keep theirs, and the store is held to them
+(`holdToLimits(store, tier)`, or `StoreOptions.limits` on a store of your own, with `@graview/core/limits` imported). A change over them —
+one op over `perOp.primitives` or `perOp.bytes`, or a write that would take the app past
+`records` or `AppLimits.graphBytes` — is refused whole as `limit` (413), in a sentence that names the
+limit, before `admit` is asked; a write that takes records out is never refused for `records` or `AppLimits.graphBytes`. The reads ship pages are
+paged by the same tier: `AppLimits.copyReach` (was `COPY_REACH`), `AppLimits.fieldsPage` (was `FIELDS_MOST`) and a
+host kind's `AppLimits.seatWindow` (was `HOST_WINDOW_MOST`) and `AppLimits.pastCut` (was `HOST_PAST_CUT_MOST`), each still exported at its default. With no
+`limits`, nothing is refused for its size. `limitsUsage(store)` says what the app holds against
+them, and `describeApp(app, { usage })` (`@graview/core/check`) says it in words.
+
+```ts
+createStoreHandler({ app, adapter, seatOf, limits: { records: 100_000, perOp: { bytes: 8 * 1024 * 1024 } } });
 ```
 
 **A preview is judged as its batch would be.** `store.previewAll(calls, { author, via, admit })`

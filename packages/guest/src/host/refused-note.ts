@@ -22,6 +22,8 @@ import { LOCAL_LAYERS } from "@graview/core";
 export interface RefusalNotes {
   /** Say why a press on `control` was refused, beside it. */
   say(control: Element, message: string): void;
+  /** Say that it was done, beside it: a visitor form's own words once it is received. */
+  done(control: Element, message: string): void;
   /** The control was pressed again, or its press landed: what was said beside it goes. */
   clear(control: Element): void;
   /** After each batch the view draws: notes beside controls that went are taken away, the rest placed again. */
@@ -52,6 +54,10 @@ export function createRefusalNotes(shadow: ShadowRoot): RefusalNotes {
     note.style.top = `${Math.round(top)}px`;
   };
   const api = {
+    done(control: Element, message: string) {
+      api.say(control, message);
+      notes.get(control)!.style.borderColor = "var(--graview-edge,GrayText)";
+    },
     say(control: Element, message: string) {
       api.clear(control);
       const note = shadow.ownerDocument!.createElement("p");

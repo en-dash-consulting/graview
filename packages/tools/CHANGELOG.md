@@ -1,5 +1,148 @@
 # @graview/tools
 
+## 0.4.1
+
+### Patch Changes
+
+- Updated dependencies [261c25c]
+- Updated dependencies [81e8ea4]
+- Updated dependencies [eee467a]
+  - @graview/core@0.4.1
+  - @graview/ship@0.4.1
+
+## 0.4.0
+
+### Patch Changes
+
+- Updated dependencies [471e78e]
+- Updated dependencies
+- Updated dependencies [7c23ead]
+- Updated dependencies [953f262]
+  - @graview/core@0.4.0
+  - @graview/ship@0.4.0
+
+## 0.3.16
+
+### Patch Changes
+
+- c000c8d: A live write costs what it touches, not the whole app. A preview is the change made on the live graph and put back from its journal, never a copy of the graph (`Graph.begin`, a trial); an act, an undo, a received op or a rebase that is refused is put back the same way. The store keeps each rule's verdict over each record with what it read, and a change has judged again only the verdicts that read what it wrote: its own records, and the records that depend on them up to the fan-out limit (`StoreOptions.fanOut`, 1,000 by default). Past the limit the rest keep what they said until a sweep judges them or a read judges a limit's worth more, and the store says so in words (`Checking`: `store.checking()`, `ApplyResult.checking`, `Preview.checking`; `store.sweep()`). A rule that does not say what it reads, and a rule over the whole graph, is judged whole at every change, as before. What a change did is said row by row (`GraphTrial.touched`, a subscriber's third argument), and an adapter that can save part of the graph (`PersistenceAdapter.saveTouched`: the memory, SQL, sqlite and file adapters) saves only those rows; the file adapter appends them to `touched.jsonl` and folds them into `snapshot.json` once they outgrow it. At 100,000 records an act drops from about 33 ms to about 2 ms, and a preview from about 900 ms to under 1 ms. With the rest of the 0.3.16 batch, the judgment kept on the write path costs a hosted page more up front: one handed a compiled app carries 13.3 KB more up front (822,052 to 835,682 bytes minified, 4.6 KB more gzipped), and one that compiles its document 13.3 KB more too (870,246 to 883,875 bytes minified), which spends the room 0.3.15 left under its budget and 1.3 KB more up front.
+  
+  Compatibility: a store's subscribers are handed a third argument, `touched`, what the change did row by row, absent where the store cannot say. `PersistenceAdapter` has an optional `saveTouched(scope, change)`; `openStore` calls it for every change after the first and saves the whole graph where it cannot say what changed, and after a save that failed. A held store's `flush` (`liveProtocol`, `createStoreHandler`) is handed a second argument, the rows its ops reached (`TouchedChange`, `rowsTouchedBy`). `StoreOptions.fanOut` sets how many dependents a change has judged again before the rest are still being checked; `ApplyResult.checking`, `Preview.checking`, `store.checking()` and `store.sweep(limit?, ids?)` say and finish that, and `openStore` sweeps after each save until nothing is left. An undo refused part way now keeps none of it, as an act refused part way keeps none. An agent's answer does not say what the store is still checking. A limits hook's `judge` is handed the graph as it stood as a function (`before()`), not a snapshot. The file adapter may hold `touched.jsonl` beside `snapshot.json`; read the graph with `load`, not from `snapshot.json` alone. New exports: `DEFAULT_FAN_OUT`, `Checking`, `GraphTrial`, `GraphReads`, `GraphWrites`, `GraphTouched`, `TouchedChange`, `TouchedRows`, `rowsTouchedBy`.
+- Updated dependencies [14e3676]
+- Updated dependencies [c000c8d]
+- Updated dependencies [2a2c6df]
+- Updated dependencies [d57ccd4]
+  - @graview/core@0.3.16
+  - @graview/ship@0.3.16
+
+## 0.3.15
+
+### Patch Changes
+
+- Updated dependencies [97d7658]
+- Updated dependencies [e3d4848]
+- Updated dependencies [9fda420]
+- Updated dependencies [72f3842]
+- Updated dependencies [3c74ab0]
+  - @graview/core@0.3.15
+  - @graview/ship@0.3.15
+
+## 0.3.14
+
+### Patch Changes
+
+- d5f1e29: A change made elsewhere costs a large app's open page only what it reaches. On a copy of a software factory's headquarters (nearly 2,800 records, leases its workers renew every few minutes, a home and a Roadmap drawn by worker views), every lease renewed by another session made a phone's page spend a quarter to a third of a second: each worker view was handed every record it reads again, twice, whatever changed, and the store judged every rule over every record again. A worker view is now handed records again only for a change that reaches it: one to a record of a kind it is handed or reads, of a kind its records' computed values read (`computedReach`, on `@graview/core/blocks`), or a link from or to one; a change to anything else hands it nothing, and the page drawing again around it for the same change hands it nothing more. Where a seat does not see every record whole, or a computed value reads by a name it does not write out, every change is handed as before. A rule written in the rule language says what it can read (`InvariantDefinition.reads`), and the store carries its judgment past a run of writes none of its rules can read. And an act offered as one press is rehearsed without judging the rules (`Store.preview` with `judged: false`), which a page asked of each such act on each page it opened. On the phone, a lease renewed with the Roadmap open went from a 267 ms task to 60 ms, with the home open from 342 ms to 157 ms. A harness, `verify-large-app`, holds these on that shape at a desk and on a phone. With the rest of the 0.3.14 batch, a hosted page carries 9.0 KB more up front, handed a compiled app or not.
+  
+  Compatibility: a worker view no longer receives a push for a change to records it is not handed and nothing it is handed reads; a view that counted pushes, or relied on one to learn of an unrelated change, sees fewer. `computedReach` is exported from `@graview/core/blocks`; `InvariantDefinition` gains an optional `reads`; `Store.preview` takes `judged: false`, which answers no problem made or mended.
+- Updated dependencies [d5f1e29]
+- Updated dependencies [8a2952e]
+- Updated dependencies [a491d35]
+  - @graview/core@0.3.14
+  - @graview/ship@0.3.14
+
+## 0.3.13
+
+### Patch Changes
+
+- f6bc49a: A link to a record the app's host keeps reads the same whether or not that record is in the seat's first 500. Past the cut, the server also reads the records that the seat's own records link, each by its id as the seat and judged by the declaration's sight, and sends them with the window (`HostWindowPart.outside`). A record the seat is served reads by its name, and one it isn't reads "no access". A link made while a page is open is read the same way. On a server, an agent's `find_linked` reads a link to the host's records through the new `hostLinks` option (`hostLinksAsSeat` from `@graview/core/host`), the host read as the seat, and answers as that seat's page does. A store made with `hostLinksJudgedByServer` is refused where it would judge: when it is also handed `refusesLinkTo`, served by a live protocol or a handler, handed the host's judge in `askLinks`, or handed the host for a workflow run. With typing carried over a compacted log in the same release, a hosted page carries 1.7 KB more up front.
+  
+  Compatibility: a store made with `hostLinksJudgedByServer` now throws when it is served, handed the host or handed `refusesLinkTo`; only a page's own store sets it. `Store.hostLinksJudgedByServer` can now be read. The host's window part may carry `outside`, and a page that doesn't know it reads those links as before. `ToolRuntimeOptions` and `McpHttpOptions` take `hostLinks`; without it, `find_linked` reads every link to the host's records on a server "no access", as before. Nothing changes for an app with no kind its host keeps.
+- Updated dependencies [425ec13]
+- Updated dependencies [f6bc49a]
+- Updated dependencies [03fd217]
+  - @graview/core@0.3.13
+  - @graview/ship@0.3.13
+
+## 0.3.12
+
+### Patch Changes
+
+- Updated dependencies [89e027d]
+  - @graview/core@0.3.12
+  - @graview/ship@0.3.12
+
+## 0.3.11
+
+### Patch Changes
+
+- 958acb3: Long text arrives after the first draw. A large app's page was sent every record's every long text on open: on a copy of Graview HQ, most of the bytes and most of a cold open on a phone. A host now says `openDeferAbove: <chars>` (on `liveProtocol`, `createStoreHandler` and `serveStore`, and `graview serve --defer-long-text <chars>`), and `GET /graview/state` and a fresh welcome send each string field longer than that that reads as words (an address or a data URL is sent whole) as its first words (about 240 characters, cut at a word, ending "…"), with `deferred` naming the fields sent so, record by record. The page fetches the rest from the new `GET /graview/fields?ids=…`, which answers the whole values under exactly the sight `/graview/state` answers under, and the cursor they were read at; neither is kept by a cache (`Cache-Control: no-store`). Ops after the open carry whole values as ever, so a write fills what it writes. On 300 briefs of long prose, the open went from 765 KB to 62 KB gzipped. With this release's other changes, a hosted page carries 8.7 KB more up front.
+  
+  The page's store opens on the previews: a read gives the preview, `isDeferred(id, field)` says so, and `fill(values, { seq })` puts the whole values in as no op — no undo entry, no revision, no conflict — taking a value only for a field still held back and read after it last changed. Nothing acts on a preview as if it were the value: a write made on the page over a field still held back waits for the whole text, whatever it writes, and is refused meanwhile ("That text has not finished loading here yet"), as is a call that carries a preview and typing into one; an op from the server that writes it fills it; a splice somebody else typed leaves the preview and has the whole text fetched again, and a save never writes a preview as the whole text, before or after the rest arrives. A rule, a computed value, or an act's condition or a value it works out, that reads text not here yet, on its own record or on any it reaches, is pending ("Still loading.", or the act waits) rather than judged on the first words; one that reads none is judged as ever. The shell asks for the rest after its first draw, a page at a time at idle; a record's page asks for its own record first, an edit form, an inline edit, a change asked in the scene, a view's prefilled field (whatever was put in it first) and the inline AI wait for their record's whole text and start from it, and an ask about a list or a place waits for its records' (and say so where it could not be fetched), the Find box, the search page and a list's words wait for every record's, an export reads the whole text, and an agent's tools wait before they answer. A client with no page (`graview mcp --remote-url`) fetches it all from the start; a page that asks for the state again after a gap asks it whole (`?whole=1`), and a socket's state after a gap is sent whole, so what it holds, and typing in it, never go back to previews.
+  
+  Compatibility: unset, nothing changes for a host or a page. Set, a host that serves its own routes adds `/graview/fields` (`protocol.fields(ids, asked)`, `FIELDS_PATH`, `idsOf`) beside `/graview/state` and passes `?whole=1` on to `state` (`WireAsked.whole`), or a page's previews are never filled and a resync sends them again; a host that reads records out of a page's store reads previews until `whenFilled(store, ids)` resolves. New on `@graview/core`: `deferLongText`, `textPreview`, `defersField`, `whenFilled`, `holdsBack`, `setDeferredFiller`, `DEFERRED_PREVIEW_CHARS`, `DEFERRED_MORE` and the store's `deferred` option, `isDeferred`, `deferredIds`, `deferredFieldsOf` and `fill`; on `@graview/core/csv`, `saveShownListWhole`; on `@graview/ship`, `FIELDS_PATH`, `FIELDS_MOST`, `idsOf`, `idsQuery` and `RemoteStore.fillDeferred`; on `@graview/react`, `useWholeTextFor`.
+- Updated dependencies [637ec34]
+- Updated dependencies [958acb3]
+- Updated dependencies [e014673]
+  - @graview/core@0.3.11
+  - @graview/ship@0.3.11
+
+## 0.3.10
+
+### Patch Changes
+
+- Updated dependencies [e6b154c]
+- Updated dependencies [04aaa28]
+  - @graview/core@0.3.10
+  - @graview/ship@0.3.10
+
+## 0.3.9
+
+### Patch Changes
+
+- Updated dependencies [7825dd6]
+- Updated dependencies [9274d4c]
+  - @graview/core@0.3.9
+  - @graview/ship@0.3.9
+
+## 0.3.8
+
+### Patch Changes
+
+- 79b301b: A home view draws on an app with no records, and `describe_place` names the view that draws the home. A view the host keeps of the home, or one the app's code registers, was drawn only once there was a record: a view applied to an empty app was answered as applied, while the home still showed "Nothing here yet." and `describe_place` answered `drawnBy: "derived"`, and with records it answered `"blocks"` and listed the declaration's home. Now such a view is the home with records or without, saying its own empty state, and a host that hands `describePlace` its views is answered `drawnBy: "view:<name>"` with the view's part, ahead of the home's blocks, for the last home view the seat is drawn. A home written as blocks still opens on the way in while the app is empty, and so does one whose host's view fails there. What a change touches (`placesTouched`) names the same last home view. The "Original" link under a host's home view is drawn only for a seat that may change the app. `@graview/tools/derive` exports `mayChangeDeclaration` too, and `@graview/react` exports `HomeWaits`, whether the home still waits for a record.
+  
+  Compatibility: a host that hands `describePlace` a view attached to the home now reads `drawnBy: "view:<name>"` for the home where it read `"derived"` or `"blocks"`, and a `{ t: "view" }` part in place of the home's blocks or its derived lines. A page whose host keeps a home view draws it on an empty app where it drew the derived home. A seat that may not change the app is no longer drawn the "Original" link under a home view.
+- Updated dependencies [79b301b]
+- Updated dependencies [bfc2c2f]
+- Updated dependencies [f9281e1]
+- Updated dependencies [3033dea]
+  - @graview/core@0.3.8
+  - @graview/ship@0.3.8
+
+## 0.3.7
+
+### Patch Changes
+
+- 9287f44: A workflow may start when the host says records of a kind it keeps changed, and runs as a seat it declares (Graview HQ feature:f-host-backed-kinds). The trigger `{ "hostChanged": "<kind>" }` starts it on the same change a host hands the room's `hostChanged`, and `"runsAs": "<role>"` says the seat it acts as: an automated agent holding that role alone (`workflowSeat`), judged by sight and grants as any seat, never the app's own actor, which the host would answer as the system. A run the host's change starts reads the records the host named as that seat, served only what the host answers it and its sight admits, runs its act steps over them, and asks the host's own acts as that seat, each under a request id that names the run; a dry run says what it would ask and asks nothing, and a host act is asked only where the step's changes apply. `workflowsOnHostChanged` (`@graview/tools/workflows`) runs every workflow a host's change starts, as `runWorkflow` takes the host's binding as `host`. A change a run's own host act made, said back with that act's request id as `by`, never starts it again, and another workflow's carries the chain, which stops at the limit; said back plainly, the records the workflow's last run changed through the host within `HOST_ECHO_MS` (a minute) start nothing either. Records named of which none can be read start nothing; none named means the kind's whole window. The host act's op is kept under the run's lineage, so Activity says it with the run, and `seatWorkflows` takes the host's binding as `host`. A workflow that reaches a kind the host keeps and says no seat never runs.
+  
+  `graview check` holds it to that: `workflow-runs-as-missing` (a workflow reaching a kind the host keeps with no `runsAs`), `workflow-runs-as-unseeing` (a `runsAs` role no sight lets see it), `workflow-runs-as-unknown` (a `runsAs` that is no role of the app), `workflow-host-trigger` (`made` or `changed` on a kind the host keeps, or `hostChanged` on one kept here, each with the edit that fixes it) and `workflow-host-act-by` (a step running a host act only a person may run); `host-kind-in-workflow` also refuses a host act run over records of a kind other than its own. The `graview-workflows` skill teaches both keys.
+  
+  Compatibility: new document keys, each optional in `graview-document@1` and refused by path by a build before this one: the trigger `workflows.<name>.when[].hostChanged` and `workflows.<name>.runsAs`. A workflow that says `runsAs` now runs as that role's agent seat, and `RunWorkflowOptions.principal` applies only to one that says none; one that says none runs as before. `host-kind-in-workflow` no longer fires on a `made` or `changed` trigger (that is `workflow-host-trigger`) nor on an act step over the records a `hostChanged` trigger names; the new codes fire only on a declaration that keeps a kind in its host, save `workflow-runs-as-unknown`. `WorkflowCommit` may be `{ hostChanged: HostChange }`, `WorkflowRunTrigger` `{ kind: "hostChanged", of, records, by? }`, `WorkflowWorld` gains `hosted` and `ResolvedWorkflow` `runsAs`, and `StepContext` gains `hostRecords` and `changeHost`, which a host that builds its own step context supplies. New exports: `workflowSeat` and the type `HostChange` on `@graview/core/workflows`, and `workflowsOnHostChanged` and `HOST_ECHO_MS` on `@graview/tools/workflows`. Stored formats and the wire are unchanged.
+- Updated dependencies [9287f44]
+- Updated dependencies [427c49b]
+- Updated dependencies [9287f44]
+  - @graview/core@0.3.7
+  - @graview/ship@0.3.7
+
 ## 0.3.6
 
 ### Patch Changes

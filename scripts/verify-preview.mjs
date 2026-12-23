@@ -9,10 +9,13 @@
  * stranger runs it — `graview preview <document> --seed <snapshot>` over
  * Graview Cloud's org document, no product, no vite — and asks a browser:
  *
- *   the routed face draws the home, says the seed's records, and lists a
- *   kind's records at its own address;
- *   the scene draws the graph's districts at the overview's address, and a
- *   reload stays there;
+ *   the one face draws the home, its bar in the one face's slot and no
+ *   switch to a scene, says the seed's records, and lists a kind's records
+ *   at its own address; the overview's address opens its Map over the
+ *   home (HQ feature:f-preview-draws-the-one-face);
+ *   asked for the routed face (`?graview-one-face=0`), the scene draws the
+ *   graph's districts at the overview's address, and opened again there it
+ *   stays;
  *   a change another seat makes on the served store reaches the open page,
  *   live, and the command's store holds it;
  *   `graview shots` writes a PNG for each named place, and refuses a place
@@ -48,16 +51,23 @@
  *   host's act is asked of it once and keeps no record, and a host that does
  *   not answer is said in a line while the rest of the page stays.
  *
+ *   And a finished frame view of 450 KB put on the app's home by `graview
+ *   view push` (HQ feature:f-frame-view-delivered-whole): refused and nothing
+ *   sent where its manifest will not do, then drawn on the home from edge to
+ *   edge of a desk and a phone, handed the app's records, and at its own
+ *   address an opaque origin that reaches nothing of the store.
+ *
  * Writes docs/preview.json.
  */
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { engineName, launchEngine } from "./lib/engine.mjs";
 // The previews this starts answer only with the run's key: sent from here, and traded for each browser's cookie.
-import { admit, keyedFetch as fetch, scrub } from "./lib/serve-key.mjs";
+import { admit, keyed, keyedFetch as fetch, scrub } from "./lib/serve-key.mjs";
 import { at, portFor } from "./lib/ports.mjs";
 import { vacant } from "./lib/serve.mjs";
 import { faceShown } from "./lib/bar.mjs";
@@ -119,27 +129,42 @@ try {
     return page;
   };
 
-  /* ---- the routed face: the home, and a kind's list at its own address */
+  /* ---- the one face, the preview's own (HQ feature:f-preview-draws-the-one-face): the home, and a kind's list at its own address */
   {
     const page = await open("/");
     const home = await page.evaluate(() => ({
       failed: window.__graviewFailed ?? null,
       title: document.title,
-      // The one app bar, whose app menu holds the scene and the pages (Roadmap f-app-bar-calm).
-      bar: document.querySelector('[data-testid="app-menu-open"]')?.hasAttribute("data-scene") === true,
+      oneFace: document.querySelector("[data-graview-one-place]") !== null,
+      // The one app bar, in the one face's slot, with no switch to a scene in its menu.
+      bar: document.querySelector("[data-graview-one-face-bar] [data-graview-app-bar]") !== null,
+      switchToAScene: document.querySelector('[data-testid="app-menu-open"]')?.hasAttribute("data-scene") === true,
       text: document.body.innerText,
     }));
     await page.close();
-    report.checks.thePagesFaceDrawsTheHome = { failed: home.failed, title: home.title, bar: home.bar, ok: !home.failed && home.title === "En Dash Org" && home.bar && home.text.includes(person.name) };
+    report.checks.theOneFaceDrawsTheHome = { failed: home.failed, title: home.title, oneFace: home.oneFace, bar: home.bar, switchToAScene: home.switchToAScene, ok: !home.failed && home.title === "En Dash Org" && home.oneFace && home.bar && !home.switchToAScene && home.text.includes(person.name) };
     const list = await open("/people");
     const listed = await list.evaluate(() => ({ heading: document.querySelector("[data-graview-page-title]")?.textContent?.trim() ?? null, text: document.body.innerText }));
     await list.close();
     report.checks.aKindsRecordsAreListedAtItsAddress = { heading: listed.heading, ok: listed.heading === "People" && listed.text.includes(person.name) };
   }
 
-  /* ---- the scene: the overview's address draws the districts, and a reload stays */
+  /* ---- the one face's Map: the overview's address is the city over the home, the address the home's */
   {
     const page = await open("/places/overview");
+    const map = await page.evaluate(() => ({
+      level: document.querySelector('[data-testid="altitude"]')?.getAttribute("data-graview-one-face-level") ?? null,
+      districts: document.querySelectorAll(".graview-ground *").length,
+      path: location.pathname,
+    }));
+    await page.close();
+    // Level 2 is the Map (`CITY`, one-place-geometry.ts).
+    report.checks.theOverviewsAddressOpensTheOneFacesMap = { ...map, ok: map.level === "2" && map.districts > 10 && map.path === "/" };
+  }
+
+  /* ---- the routed face, asked for with ?graview-one-face=0: the overview's address draws the districts, and opened again it stays */
+  {
+    const page = await open("/places/overview?graview-one-face=0");
     const drawn = async () => ({
       // Scene is the app menu's row drawn checked.
       sceneOn: (await faceShown(page)) === "scene",
@@ -149,12 +174,13 @@ try {
       }))),
     });
     const first = await drawn();
-    await page.reload({ waitUntil: "load" });
+    // Opened again at the same address: the word is taken off the address once read, so a reload alone draws the one face.
+    await page.goto(`${base}/places/overview?graview-one-face=0`, { waitUntil: "load" });
     await page.waitForFunction(() => window.__graviewReady === true, null, { timeout: 60_000 });
     await page.waitForTimeout(800);
     const again = await drawn();
     await page.close();
-    report.checks.theSceneDrawsTheGraphAtTheOverviewsAddress = { first, again, ok: first.sceneOn && first.districts > 10 && again.sceneOn && again.path === "/places/overview" };
+    report.checks.theRoutedFacesSceneDrawsTheGraphAtTheOverviewsAddress = { first, again, ok: first.sceneOn && first.districts > 10 && again.sceneOn && again.path === "/places/overview" };
   }
 
   /* ---- the store is the served one: a change another seat makes on the served store reaches the open page, live */
@@ -189,9 +215,10 @@ try {
 
   /*
    * ---- graview shots of a place taller than the window: the whole place,
-   * not the window's worth. The page scrolls inside the embed's box, which
-   * Playwright's fullPage does not see; Threat Watch's By type (fourteen
-   * threats in four groups) is about 1,400 pixels on a desk.
+   * not the window's worth. On the one face the window scrolls the page,
+   * and shots grows the window to it so the level control stands at the
+   * picture's foot; Threat Watch's By type (fourteen threats in four
+   * groups) is about 1,400 pixels on a desk.
    */
   {
     const out = join(shotsDir, "long");
@@ -217,8 +244,9 @@ try {
         const { data, width, height } = context.getImageData(0, 0, canvas.width, canvas.height);
         const ground = data.slice((200 * width + 8) * 4, (200 * width + 8) * 4 + 3);
         let lowestInk = -1;
+        // Right of the one face's level control (Page, Nearby, Map), which stands at the window's foot, and so at the picture's.
         for (let y = height - 1; y >= 0 && lowestInk < 0; y--) {
-          for (let x = 40; x < width - 40; x++) {
+          for (let x = 320; x < width - 40; x++) {
             const i = (y * width + x) * 4;
             if (Math.abs(data[i] - ground[0]) + Math.abs(data[i + 1] - ground[1]) + Math.abs(data[i + 2] - ground[2]) > 60) {
               lowestInk = y;
@@ -1007,6 +1035,75 @@ try {
   } finally {
     await hosting.close();
   }
+  }
+
+  /* ------- a finished frame view of 450 KB, put on the home by graview view push (HQ feature:f-frame-view-delivered-whole) */
+  {
+    const folder = mkdtempSync(join(tmpdir(), "graview-push-"));
+    try {
+      const client = readFileSync(resolve(repoRoot, "packages/guest/client.js"), "utf8");
+      // What a bundled site is: the client and its script in the page, a part of it run from a blob: address, and the rest of its weight as data in the file.
+      const head = `<!doctype html><html lang="en"><meta charset="utf-8"><title>Front</title><style>html,body{margin:0}main{height:600px;font:20px system-ui;background:#134;color:#fff}</style><main><h1>The whole front</h1><p id="people"></p></main><script>${client}</script><script>
+const guest = GraviewGuest.connect();
+guest.subscribe((props) => { document.getElementById("people").textContent = props.nodes.map((node) => node.label).join(", "); });
+guest.size(600);
+const part = document.createElement("script");
+part.src = URL.createObjectURL(new Blob(["window.partRan = true"], { type: "text/javascript" }));
+document.head.append(part);
+</script><script type="text/plain">`;
+      const html = `${head}${"g".repeat(450_000 - head.length - "</script></html>".length)}</script></html>`;
+      const page = join(folder, "front.html");
+      writeFileSync(page, html);
+      const manifest = (name, said) => {
+        writeFileSync(join(folder, name), JSON.stringify({ name: "front", attach: "home", cardinality: "many", bleed: "full", reads: { kinds: ["person"] }, ...said }));
+        return join(folder, name);
+      };
+      const push = (at) => spawnSync(process.execPath, [CLI, "view", "push", page, "--app", keyed(`${base}/`), "--manifest", at, "--declaration", DOCUMENT], { cwd: repoRoot, encoding: "utf8", timeout: 60_000 });
+      const refused = push(manifest("unsound.json", { reads: { kinds: ["castle"] } }));
+      const afterRefusal = (await (await fetch(`${base}/graview/document`)).json()).frameViews ?? null;
+      report.checks.aPushThatFailsItsCheckSendsNothing = { status: refused.status, said: scrub(refused.stderr).trim().replaceAll(folder, "<folder>"), ok: refused.status === 1 && refused.stderr.includes("castle") && refused.stderr.includes("was not sent") && afterRefusal === null };
+      const pushed = push(manifest("sound.json", {}));
+      const widths = {};
+      for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+        const home = await open("/", viewport);
+        const inside = await home.waitForSelector('iframe[data-guest-view="front"]', { timeout: 20_000 }).then((element) => element.contentFrame(), () => null);
+        const drawn = inside ? await inside.waitForFunction((name) => document.getElementById("people")?.textContent.includes(name) && window.partRan === true, person.name, { timeout: 20_000 }).then(() => true, () => false) : false;
+        const box = inside
+          ? await home.evaluate(() => {
+              const { left, width, height, top } = document.querySelector('iframe[data-guest-view="front"]').getBoundingClientRect();
+              return { left: Math.round(left), width: Math.round(width), height: Math.round(height), top: Math.round(top), window: document.documentElement.clientWidth };
+            })
+          : null;
+        await home.close();
+        widths[viewport.width] = { drawn, box, ok: drawn && box.left === 0 && box.width === box.window && box.height >= 600 };
+      }
+      report.checks.aPushedFrameOf450KBIsTheHomeEdgeToEdge = { bytes: html.length, status: pushed.status, said: scrub(pushed.stdout + pushed.stderr).trim(), widths, ok: html.length === 450_000 && pushed.status === 0 && pushed.stdout.includes("2.00 MB") && Object.values(widths).every((one) => one.ok) };
+      // The page that draws it frames this host and the video players alone.
+      let asked = 0;
+      const elsewhere = createServer((_request, response) => {
+        asked += 1;
+        response.end("elsewhere");
+      });
+      await new Promise((ready) => elsewhere.listen(0, "127.0.0.1", ready));
+      const drawing = await browser.newPage();
+      await drawing.goto(`${base}/`, { waitUntil: "load" });
+      const framed = await drawing.waitForSelector('iframe[data-guest-view="front"]', { timeout: 20_000 }).then((element) => element.contentFrame());
+      await framed.waitForFunction(() => window.partRan === true, null, { timeout: 20_000 });
+      await framed.evaluate((to) => void setTimeout(() => (location.href = to), 0), `http://127.0.0.1:${elsewhere.address().port}/`);
+      await drawing.waitForTimeout(1_500);
+      await drawing.close();
+      elsewhere.closeAllConnections();
+      await new Promise((closed) => elsewhere.close(closed));
+      report.checks.aPageThatDrawsAPushedFrameFramesOnlyItsOwnHost = { asked, ok: asked === 0 };
+      // Opened at its own address, where no frame sandboxes it: its answer does.
+      const alone = await browser.newPage();
+      await alone.goto(`${base}/graview/frames/front`, { waitUntil: "load" });
+      const reach = await alone.evaluate(async (at) => ({ origin: self.origin, cookie: (() => { try { return document.cookie === "" ? "none" : "read"; } catch { return "refused"; } })(), store: await fetch(at).then((answer) => answer.status, () => "refused") }), `${base}/graview/state`);
+      await alone.close();
+      report.checks.aPushedFrameOpenedAloneReachesNothingOfTheStore = { ...reach, ok: reach.origin === "null" && reach.cookie === "refused" && reach.store === "refused" };
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   }
 
   report.checks.noPageThrew = { errors, ok: errors.length === 0 };

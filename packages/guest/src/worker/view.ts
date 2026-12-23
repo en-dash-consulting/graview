@@ -28,6 +28,7 @@
  *   graview.html``           markup, with every value put in it escaped
  *   graview.part(name, draw) one part's markup, which falls back alone where draw throws or takes too long
  *   graview.mine.get(key), graview.mine.set(key, value | null)   what it keeps for whoever is looking: its own strings of at most 4 KB
+ *   graview.more(cursor?)    where props.cut and props.more say records are left, the next page, read as its seat sees them
  *
  * The same global, over a transcript rather than a port, is what a
  * headless run hands a view (headless/runtime.ts, FR-95).

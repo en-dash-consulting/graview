@@ -174,7 +174,13 @@ const readable = (worker: FakeWorker | undefined) => (linkedOf(lastPush(worker))
 async function drawnReadable() {
   await act(async () => {
     await vi.waitFor(() => expect(readable(FakeWorker.made[0])).toBe(true));
-    await new Promise((done) => setTimeout(done, 30));
+    // By turns of the loop and not by the clock: a busy machine spends thirty milliseconds without once hearing the answer.
+    for (let quiet = 0, heard = -1; quiet < 10; ) {
+      await new Promise((done) => setTimeout(done, 3));
+      const pushed = FakeWorker.made[0]!.pushes.length;
+      quiet = pushed === heard ? quiet + 1 : 0;
+      heard = pushed;
+    }
   });
 }
 

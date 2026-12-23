@@ -1,6 +1,6 @@
 {
   "name": "@graview/embed",
-  "version": "0.3.6",
+  "version": "0.4.1",
   "type": "module",
   "description": "Mount a declared Graview app into any element — the scene, the Graview, or the routed pages — without the Shell, sized and themed within the element.",
   "keywords": [
@@ -34,6 +34,10 @@
     "./first-draw": {
       "types": "./dist/first-draw.d.ts",
       "default": "./dist/first-draw.js"
+    },
+    "./host-bar": {
+      "types": "./dist/host-bar.d.ts",
+      "default": "./dist/host-bar.js"
     }
   },
   "scripts": {

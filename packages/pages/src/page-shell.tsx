@@ -1,14 +1,13 @@
 import { supportItemAt, supportItemLabel, useSupportHere } from "./support-door.js";
 import { TalkButton, useTalkDock } from "./talk-door.js";
-import { AppBar, barPlaceAt, barPlaces, focusInto, keysAreWriting, OPEN_FIND_EVENT, SkipLinks, StandingDot, standingWords, toolStyle, useFavicon, useThemeColor } from "@graview/primitives/pages";
+import { AppBar, barPlaceAt, barPlaces, focusInto, keysAreWriting, OPEN_FIND_EVENT, SkipLinks, StandingDot, standingWords, toolStyle, useBarFind, useFavicon, useQuickAskDrawn, useThemeColor, type BarFind } from "@graview/primitives/pages";
 import { PagesInbox } from "./pages-activity.js";
 import { assetSrc, faviconHref, navOf, PAGES_TITLE, pluralLabel, roomsOn, SCENE_TITLE, talkOn } from "@graview/core";
 import { askerOfReader, readsSharedTalk, talkSeenOf } from "./asker-of-reader.js";
 import type { AnySchema } from "@graview/core";
-import { Link, useHref, useLocation, useNavigate, useSearchParams } from "react-router";
+import { Link, useHref, useLocation, useNavigate, useNavigationType, useSearchParams } from "react-router";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useHostAssets } from "@graview/react/provider";
-import type { BarFind } from "@graview/primitives/pages";
+import { useGraviewIfAny, useHostAssets } from "@graview/react/provider";
 import type { ReactNode } from "react";
 import { kindOfSlug } from "./registry.js";
 import { useOneFace, useOneFaceComing } from "./one-place-control.js";
@@ -247,6 +246,8 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
         {...(context.studio !== undefined ? { keeping: context.studio } : {})}
         {...(talk.length > 0 ? { appItems: talk } : {})}
         {...(hostRows.length > 0 ? { hostItems: hostRows } : {})}
+        // Chat: every conversation here, docked beside the face; the face's own controls put it there where a design is under the bar.
+        {...(toldFind || nav.omit.has("talk") ? {} : { chat: <TalkButton /> })}
         tools={
           <>
             {/* The standing, as the problems' own page: a dot and its name, with no count of its own; the bell counts what needs you (Roadmap f-inbox-needs-you-first). */}
@@ -259,8 +260,6 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
               * the bar: one that is is handed the bar's own slot, and its face controls draw the
               * inbox there, so drawing it here too put two side by side on todo's routed face.
               */}
-            {/* Talk: every conversation here, docked beside the face (Graview HQ feature:f-talk-to-the-app). */}
-            {toldFind || nav.omit.has("talk") ? null : <TalkButton />}
             {toldFind || nav.omit.has("inbox") ? null : <PagesInbox context={context} />}
           </>
         }
@@ -390,16 +389,27 @@ const UNSEEN: React.CSSProperties = { position: "absolute", width: 1, height: 1,
  * says as the heading — so a level below it (`titleLevel`, `2` by default),
  * never a second `h1` on a page that is the app's.
  */
+/** A page's title said as a quiet line: the reading face and size, the quiet ink. */
+const QUIET_TITLE: React.CSSProperties = { ...h1, fontFamily: "var(--graview-font-body)", fontSize: "var(--graview-text-body)", fontWeight: 400, letterSpacing: "normal", lineHeight: 1.5, color: "var(--graview-ink-muted)" };
+
 export function PageTitle<S extends AnySchema>({
   context,
   unseen,
+  look,
   children,
   ...rest
-}: { context: PageContext<S>; children?: ReactNode; /** Said to a screen reader and the keyboard only: what is under it draws its own heading. */ unseen?: boolean } & Record<`data-${string}`, string>) {
+}: {
+  context: PageContext<S>;
+  children?: ReactNode;
+  /** Said to a screen reader and the keyboard only: what is under it draws its own heading. */
+  unseen?: boolean;
+  /** `quiet`: a heading said as a line in the page's quiet ink, where something else on the page is what the eye goes to. */
+  look?: "quiet";
+} & Record<`data-${string}`, string>) {
   // Under a shell of the app's own, which says the app however it likes, a page's title is its h1 again.
   const Tag = `h${context.titleLevel ?? (context.framed && !context.barAbove ? 1 : 2)}` as "h2";
   return (
-    <Tag style={unseen ? UNSEEN : h1} data-graview-page-title="" {...rest}>
+    <Tag style={unseen ? UNSEEN : look === "quiet" ? QUIET_TITLE : h1} data-graview-page-title="" {...(look ? { "data-graview-title-look": look } : {})} {...rest}>
       {children}
     </Tag>
   );
@@ -419,6 +429,10 @@ export function PageTitle<S extends AnySchema>({
  * Placed by a shell, it is THE face's Find box: the face's root sees it and
  * draws no second one above the shell (face-controls.tsx).
  */
+/** How many of its own addresses the box knows again when one is drawn late: more keys than come before any address is drawn. */
+const KEPT_MARKS = 64;
+let markCount = 0;
+
 export function PageFind<S extends AnySchema>({
   context,
   narrowsLists = true,
@@ -464,6 +478,8 @@ export function PageFind<S extends AnySchema>({
     return () => watch.disconnect();
   }, [narrowing]);
   const [typed, setTyped] = useState(addressed);
+  // Where the quick ask holds ⌘K, the box names only `/` as its key, as the bar's magnifier does.
+  const asks = useQuickAskDrawn(useGraviewIfAny()?.aiDesk);
   /* ⌘K or Ctrl+K (and `/`), from the keyboard anywhere in the app or on nothing at all: this box (FR-131), unless the quick ask took ⌘K first. The scene's own Find hears its own. */
   const box = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -498,15 +514,45 @@ export function PageFind<S extends AnySchema>({
    * the address. But not its own words coming back: each keystroke writes the
    * address, and an address that caught up after the next key was taken for
    * a change and written over the box — a key typed quickly on a slow phone
-   * was lost ("digital" searched as "dgtl"). Words the box handed over are
-   * its own echo.
+   * was lost ("digital" searched as "dgtl"). Each address the box writes
+   * carries a mark of the keystroke's own (`typed`), so its own address is
+   * known as its own however late it is drawn, and a link, the bar or Back
+   * never is (Graview HQ feature:f-bar-search-corner-cases). A host that
+   * keeps the address hands each one back through `path`, later and once
+   * more: an address the box wrote, handed back so (`handedBack`, router.tsx),
+   * is its own too, once each and in order, until the address goes anywhere else. Anywhere else, the
+   * box follows; on another page, or another place on this one, the words
+   * were left behind and a box open over the row is put away.
    */
-  const handed = useRef(new Set<string>([addressed]));
+  const marks = useRef<string[]>([]);
+  const handed = useRef<string[]>([]);
+  const path = useRef(location.pathname);
+  const barFind = useBarFind();
+  const left = barFind?.left;
+  const leftNow = useRef(left);
+  leftNow.current = left;
+  const navigationType = useNavigationType();
+  const drawn = useRef(false);
   useEffect(() => {
-    if (handed.current.has(addressed)) return;
-    handed.current = new Set([addressed]);
+    const samePage = onSearch || path.current === location.pathname;
+    path.current = location.pathname;
+    const state = location.state as { readonly typed?: unknown; readonly handedBack?: unknown } | null;
+    if (navigationType !== "POP" && samePage && typeof state?.typed === "string" && marks.current.includes(state.typed)) return;
+    // Handed back in the order the box wrote them, each once: one the host hands back again later (its own Back) is followed.
+    const echo = navigationType !== "POP" && samePage && state?.handedBack === true ? handed.current.indexOf(`${location.pathname}${location.search}`) : -1;
+    if (echo >= 0) {
+      handed.current = handed.current.slice(echo + 1);
+      return;
+    }
+    handed.current = [];
     setTyped(addressed);
-  }, [addressed]);
+    // Not as the box is first drawn: nothing was left behind yet.
+    if (drawn.current) left?.();
+    drawn.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read as the address moves, and only then.
+  }, [location.key]);
+  // A face changed (the embed's), or a design drew the box elsewhere: what was open over the row for it is put away.
+  useEffect(() => () => leftNow.current?.(), []);
   /** The address the first key left for the search page: a key before the search page is drawn replaces it. */
   const leftFrom = useRef<string | null>(null);
   const shownKey = useRef(location.key);
@@ -515,14 +561,21 @@ export function PageFind<S extends AnySchema>({
     // Drawn at another address: the next first key leaves that one.
     if (leftFrom.current !== location.key) leftFrom.current = null;
   }, [location.key]);
+  /** A mark of this keystroke's own, for the address it writes; the last few kept, for an address drawn late. */
+  const mark = (address: string): string => {
+    const one = `${Date.now().toString(36)}-${(markCount = (markCount + 1) % 1_000_000)}`;
+    marks.current = [...marks.current.slice(-(KEPT_MARKS - 1)), one];
+    handed.current = [...handed.current.slice(-(KEPT_MARKS - 1)), address];
+    return one;
+  };
   const go = (words: string) => {
     setTyped(words);
-    handed.current.add(words);
     if (onList) {
       const next = new URLSearchParams(params);
       if (words.trim()) next.set("q", words);
       else next.delete("q");
-      setParams(next, { replace: true });
+      const search = next.toString();
+      setParams(next, { replace: true, state: { typed: mark(`${location.pathname}${search ? `?${search}` : ""}`) } });
       return;
     }
     const to = words.trim() ? `/search?${new URLSearchParams({ q: words }).toString()}` : "/search";
@@ -541,7 +594,7 @@ export function PageFind<S extends AnySchema>({
         if (leftFrom.current === from && shownKey.current === from) leftFrom.current = null;
       }, 1000);
     }
-    navigate(to, { replace: searching, state: { found: true } });
+    navigate(to, { replace: searching, state: { found: true, typed: mark(to) } });
   };
   return (
     <form
@@ -562,6 +615,12 @@ export function PageFind<S extends AnySchema>({
         value={typed}
         onChange={(event) => go(event.target.value)}
         onKeyDown={(event) => {
+          // Escape empties the box, in every engine (Firefox's search field keeps its words); pressed again, the bar gives the keyboard back.
+          if (event.key === "Escape" && typed) {
+            event.preventDefault();
+            go("");
+            return;
+          }
           // The arrow down from the box goes onto the first thing the words found; Enter there goes to it.
           if (event.key !== "ArrowDown" || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
           const first = document.querySelector<HTMLAnchorElement>('[data-testid="search-hit"] a[href]');
@@ -570,7 +629,7 @@ export function PageFind<S extends AnySchema>({
           first.focus();
         }}
         placeholder={onList ? (named ? narrowing : "Narrow…") : "Find…"}
-        aria-keyshortcuts="/ Meta+K Control+K"
+        aria-keyshortcuts={asks ? "/" : "/ Meta+K Control+K"}
         aria-label={onList ? "Narrow this list" : "Find anything"}
         className="graview-find-box"
       />

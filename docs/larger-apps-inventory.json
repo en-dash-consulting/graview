@@ -1,0 +1,6370 @@
+{
+  "about": "Every consumer that reads the whole app, and what each does in 0.4: docs/larger-apps.md section 3 (the design's rows) and the census (one row per function that reads the whole app, made from the code). Written by node scripts/larger-apps-inventory.mjs; tests/the-larger-apps-inventory-is-current.test.ts fails while it is behind.",
+  "answerCodes": {
+    "a": "works over the paged graph unchanged",
+    "b": "needs an index the port keeps",
+    "c": "becomes a budgeted read that says it was cut",
+    "d": "comes from a kept counter",
+    "e": "moves to a sweep or a job",
+    "f": "needs a redesign"
+  },
+  "risks": {
+    "S": "a sight or privacy risk",
+    "D": "a determinism risk"
+  },
+  "oracleTest": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts",
+  "counts": {
+    "design": 88,
+    "census": 404,
+    "heldByTheOracle": 9
+  },
+  "rows": [
+    {
+      "id": "core.apply-primitives",
+      "file": "packages/core/src/graph/graph.ts",
+      "function": "Graph.applyPrimitives",
+      "reads": "a snapshot as rollback; preview copies the graph",
+      "surface": "every write, plan previews",
+      "answer": "f",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.write-path",
+      "file": "packages/core/src/store/writes.ts",
+      "function": "applying",
+      "reads": "a rollback snapshot",
+      "surface": "every act and undo",
+      "answer": "f",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.violations",
+      "file": "packages/core/src/invariants/engine.ts",
+      "function": "evaluate",
+      "reads": "every record per rule, cached by revision, which every write changes",
+      "surface": "problem counts, flags, an act's when",
+      "answer": "f",
+      "risk": "D",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.validate-graph",
+      "file": "packages/core/src/validate-graph.ts",
+      "function": "validateGraph",
+      "reads": "hashes the whole snapshot and folds the whole log",
+      "surface": "open with verify, health",
+      "answer": "e",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.integrity-verify",
+      "file": "packages/core/src/integrity.ts",
+      "function": "verifyFold",
+      "reads": "folds the whole log from the last epoch",
+      "surface": "open with verify, a checkpoint",
+      "answer": "e",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.count-past",
+      "file": "packages/core/src/store.ts",
+      "function": "Store.countPastTheLog",
+      "reads": "log.all() at open and on some acts",
+      "surface": "open, binding, declines",
+      "answer": "b",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.seat-count",
+      "file": "packages/core/src/seen.ts",
+      "function": "seenBy",
+      "reads": "the whole kind, filtered by sight",
+      "surface": "every count a restricted seat sees",
+      "answer": "b",
+      "risk": "S",
+      "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › a kind's sighted count",
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.log-seen-by",
+      "file": "packages/core/src/seen.ts",
+      "function": "logSeenBy",
+      "reads": "the whole log, redacted per seat",
+      "surface": "history, the wire's tail, the hub's changedByKind",
+      "answer": "b",
+      "risk": "S",
+      "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › logSeenBy",
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.computed-values",
+      "file": "packages/core/src/document/computed-values.ts",
+      "function": "withComputed",
+      "reads": "kind sweeps for all('k'); in and out built whole",
+      "surface": "computed fields, figures, headlines",
+      "answer": "a, d, c, e",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.label-index",
+      "file": "packages/core/src/labels.ts",
+      "function": "LabelIndex",
+      "reads": "every record, archived included",
+      "surface": "names in acts, route, plans",
+      "answer": "b",
+      "risk": "D",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.uncited-values",
+      "file": "packages/core/src/cited.ts",
+      "function": "uncitedValues",
+      "reads": "every record",
+      "surface": "check",
+      "answer": "e",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.roles-held",
+      "file": "packages/core/src/roles-held.ts",
+      "function": "rolesHeld",
+      "reads": "the membership kind per judgment",
+      "surface": "roles from records, field sight",
+      "answer": "b",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.next-flip",
+      "file": "packages/core/src/permissions/conditions/time.ts",
+      "function": "nextFlipOf",
+      "reads": "whole kinds, to find the next change",
+      "surface": "timed sight",
+      "answer": "b",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.search",
+      "file": "packages/core/src/search.ts",
+      "function": "search",
+      "reads": "each kind under a budget; touch weights from log.all(); violations",
+      "surface": "the Find box, list filters, the hub's find",
+      "answer": "b, c",
+      "risk": "S, D",
+      "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › search",
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.records-linking",
+      "file": "packages/core/src/linked.ts",
+      "function": "recordsLinking",
+      "reads": "every record of each kind with a linked relation",
+      "surface": "far changes in history, link pickers",
+      "answer": "b",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.host-ids-linked",
+      "file": "packages/core/src/host/window.ts",
+      "function": "hostIdsLinkedFor",
+      "reads": "every record of each kind linking a host kind",
+      "surface": "host windows",
+      "answer": "b",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.walk-linked",
+      "file": "packages/core/src/linked.ts",
+      "function": "walkLinkedRecord",
+      "reads": "already capped",
+      "surface": "linked records",
+      "answer": "a",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.host-window",
+      "file": "packages/core/src/host/window.ts",
+      "function": "readHostWindow",
+      "reads": "already windowed",
+      "surface": "host-kept kinds",
+      "answer": "a",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.past",
+      "file": "packages/core/src/past.ts",
+      "function": "pastOf",
+      "reads": "log.all(), folded from an epoch or a mark",
+      "surface": "the past bar",
+      "answer": "b, c",
+      "risk": "D",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.history",
+      "file": "packages/core/src/history.ts",
+      "function": "ticksOf",
+      "reads": "log.all(), every tick and its words",
+      "surface": "history",
+      "answer": "b",
+      "risk": "D",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.catalog",
+      "file": "packages/core/src/catalog.ts",
+      "function": "catalogOf",
+      "reads": "far kinds and every message",
+      "surface": "inline AI, agent context",
+      "answer": "c",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.ai-context",
+      "file": "packages/core/src/catalog.ts",
+      "function": "aiContextOf",
+      "reads": "far kinds and every message",
+      "surface": "inline AI, agent context",
+      "answer": "c",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.tidying-suggest",
+      "file": "packages/core/src/tidying.ts",
+      "function": "suggest",
+      "reads": "whole kinds, compared in pairs",
+      "surface": "tidy suggestions",
+      "answer": "e",
+      "risk": "D",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.jobs",
+      "file": "packages/core/src/jobs.ts",
+      "function": "jobsOf",
+      "reads": "a kind filtered and sorted",
+      "surface": "job lists",
+      "answer": "b, c",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.workflows",
+      "file": "packages/core/src/workflows/resolve.ts",
+      "function": "workflowsOf",
+      "reads": "a kind filtered and sorted",
+      "surface": "workflows",
+      "answer": "b, c",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.subscriptions",
+      "file": "packages/core/src/subscriptions.ts",
+      "function": "matchSubscriptions",
+      "reads": "ops only",
+      "surface": "notifications",
+      "answer": "a",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.rooms-unread",
+      "file": "packages/core/src/rooms/read.ts",
+      "function": "unreadFor",
+      "reads": "every message",
+      "surface": "chat, unread counts",
+      "answer": "b",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.publishing",
+      "file": "packages/core/src/publishing.ts",
+      "function": "publishedSeqOf",
+      "reads": "log.all(), a snapshot at a seq",
+      "surface": "publish, readers served at a seq",
+      "answer": "b",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.csv-import",
+      "file": "packages/core/src/import/rows.ts",
+      "function": "importRows",
+      "reads": "the whole kind, to match rows",
+      "surface": "import",
+      "answer": "b",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.sync",
+      "file": "packages/core/src/sync/engine.ts",
+      "function": "SyncEngine",
+      "reads": "every record, to match external ids",
+      "surface": "Todoist, calendar, Notion",
+      "answer": "b",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.arrangement",
+      "file": "packages/core/src/shown-list.ts",
+      "function": "shownList",
+      "reads": "every link, whole kinds",
+      "surface": "lists, filters through links",
+      "answer": "b",
+      "risk": "S",
+      "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › a list's arrange",
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.describe-place",
+      "file": "packages/core/src/document/describe-place.ts",
+      "function": "describePlace",
+      "reads": "whole kinds per lens",
+      "surface": "agents",
+      "answer": "c",
+      "risk": "S",
+      "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › describePlace",
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.sighted-count",
+      "file": "packages/core/src/count-seen.ts",
+      "function": "readSeen",
+      "reads": "N for a kind seen whole, E from the seat's record for a via sight, else K judged per record under a budget",
+      "surface": "hub facts, page counts, the districts' counts",
+      "answer": "b, c",
+      "risk": "S",
+      "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › countSeen",
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.scene-districts",
+      "file": "packages/core/src/scene-districts.ts",
+      "function": "sceneDistricts",
+      "reads": "counts already",
+      "surface": "app pictures",
+      "answer": "d",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.scene-thumbnail",
+      "file": "packages/core/src/document/thumbnail.ts",
+      "function": "sceneThumbnail",
+      "reads": "counts already",
+      "surface": "cards",
+      "answer": "d",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.city-map",
+      "file": "packages/core/src/city.ts",
+      "function": "cityMap",
+      "reads": "the declaration",
+      "surface": "the map",
+      "answer": "a",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.places",
+      "file": "packages/core/src/app-places.ts",
+      "function": "placesOf",
+      "reads": "the declaration or one list",
+      "surface": "places, exports",
+      "answer": "a, e",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "layout.layout",
+      "file": "packages/layout/src/layout.ts",
+      "function": "layout",
+      "reads": "every record, twice: focus groups, districts' members, retired counts",
+      "surface": "the scene at every level",
+      "answer": "f",
+      "risk": "D, S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "layout.related-nodes",
+      "file": "packages/layout/src/related.ts",
+      "function": "relatedNodes",
+      "reads": "every link, to find one focus's neighbors; a raised kind reads every record",
+      "surface": "Nearby",
+      "answer": "a, c",
+      "risk": "S, D",
+      "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › relatedNodes",
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "layout.connectors",
+      "file": "packages/layout/src/related.ts",
+      "function": "connectorsFor",
+      "reads": "every link, bundled per district pair",
+      "surface": "connectors",
+      "answer": "d",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "primitives.ribbons",
+      "file": "packages/primitives/src/map-panel.tsx",
+      "function": "ribbonsOf",
+      "reads": "every link per selection or draw",
+      "surface": "ribbons, links, emphasis",
+      "answer": "d, a",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "react.plots",
+      "file": "packages/react/src/plots.tsx",
+      "function": "Plots",
+      "reads": "every member's id and value in its cache key; lanes over every member",
+      "surface": "villages and lanes",
+      "answer": "f",
+      "risk": "S, D",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "react.use-graph",
+      "file": "packages/react/src/context.tsx",
+      "function": "useGraph",
+      "reads": "every record on every change",
+      "surface": "everything React draws",
+      "answer": "f",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "react.selected-link",
+      "file": "packages/react/src",
+      "function": "allEdges().find(id)",
+      "reads": "every link, to find one by id",
+      "surface": "menus",
+      "answer": "a",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "layout.view-moves",
+      "file": "packages/layout/src/view-moves.ts",
+      "function": "(module)",
+      "reads": "the schema",
+      "surface": "view moves, rank",
+      "answer": "a",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "render.gpu",
+      "file": "packages/render/src",
+      "function": "(module)",
+      "reads": "layout's output",
+      "surface": "the GPU drawing",
+      "answer": "a",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "primitives.calendar",
+      "file": "packages/primitives/src/lens/calendar.tsx",
+      "function": "(module)",
+      "reads": "whole kinds, then a date filter",
+      "surface": "calendar",
+      "answer": "b",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "primitives.board",
+      "file": "packages/primitives/src/lens/board.tsx",
+      "function": "BoardView",
+      "reads": "whole kinds and every link",
+      "surface": "boards",
+      "answer": "b",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "primitives.coverage",
+      "file": "packages/primitives/src/lens/coverage.tsx",
+      "function": "CoverageView",
+      "reads": "whole rows and columns, every link",
+      "surface": "coverage",
+      "answer": "b, c",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "primitives.plan",
+      "file": "packages/primitives/src/lens/plan-view.tsx",
+      "function": "PlanView",
+      "reads": "every record and link",
+      "surface": "plans, dependencies",
+      "answer": "c",
+      "risk": "D",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "primitives.geo-map",
+      "file": "packages/primitives/src/lens/map.tsx",
+      "function": "(module)",
+      "reads": "whole kinds, every link",
+      "surface": "map",
+      "answer": "f",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "primitives.horizon",
+      "file": "packages/primitives/src/lens/horizon.ts",
+      "function": "(module)",
+      "reads": "every record",
+      "surface": "every lens",
+      "answer": "b",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "primitives.activity",
+      "file": "packages/primitives/src/workbench/activity.tsx",
+      "function": "ActivityFeed",
+      "reads": "log.all()",
+      "surface": "activity",
+      "answer": "b",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "primitives.timeline",
+      "file": "packages/primitives/src/timeline.tsx",
+      "function": "Timeline",
+      "reads": "log.all()",
+      "surface": "timeline",
+      "answer": "b",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "primitives.past-bar",
+      "file": "packages/primitives/src/past-bar.tsx",
+      "function": "PastBar",
+      "reads": "log.all()",
+      "surface": "the past bar",
+      "answer": "b",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "primitives.relation-key",
+      "file": "packages/primitives/src/relation-key.tsx",
+      "function": "RelationKey",
+      "reads": "every link",
+      "surface": "legends",
+      "answer": "d",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "primitives.quick-relations",
+      "file": "packages/primitives/src/quick-relations.tsx",
+      "function": "QuickRelations",
+      "reads": "every link",
+      "surface": "quick relations",
+      "answer": "a",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "primitives.page-better",
+      "file": "packages/primitives/src/page-better.tsx",
+      "function": "(module)",
+      "reads": "whole kinds",
+      "surface": "Make this better, arrange, menus, seeding",
+      "answer": "b",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "primitives.quick-ask",
+      "file": "packages/primitives/src/quick-ask.tsx",
+      "function": "QuickAskCard",
+      "reads": "every record, the snapshot",
+      "surface": "the bar's find and ask",
+      "answer": "b",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "pages.one-face",
+      "file": "packages/pages/src/router.tsx",
+      "function": "OneFacePage",
+      "reads": "a count per district, a focus's neighbors, the first record's name",
+      "surface": "home, list, record, Nearby",
+      "answer": "d, a",
+      "risk": "S, D",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "pages.list",
+      "file": "packages/pages/src/page-list.tsx",
+      "function": "(module)",
+      "reads": "the whole kind, then sort, group and filter",
+      "surface": "lists",
+      "answer": "b",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "pages.home",
+      "file": "packages/pages/src/page-home.tsx",
+      "function": "(module)",
+      "reads": "the log and whole kinds",
+      "surface": "home's Recently, the gallery",
+      "answer": "b",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "tools.record-facts",
+      "file": "packages/tools/src/facts.ts",
+      "function": "factsOf",
+      "reads": "every link, kind sizes",
+      "surface": "relation counts on a page",
+      "answer": "d",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "pages.found",
+      "file": "packages/pages/src/found.ts",
+      "function": "(module)",
+      "reads": "every public record",
+      "surface": "sitemap, llms.txt",
+      "answer": "e",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "pages.static",
+      "file": "packages/pages/src/static.ts",
+      "function": "(module)",
+      "reads": "whole kinds",
+      "surface": "static export",
+      "answer": "e",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "pages.device",
+      "file": "packages/pages/src/device.ts",
+      "function": "(module)",
+      "reads": "whole kinds",
+      "surface": "devices",
+      "answer": "b",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "pages.visitor-form",
+      "file": "packages/pages/src/visitor-form.tsx",
+      "function": "(module)",
+      "reads": "whole kinds",
+      "surface": "forms",
+      "answer": "b",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "tools.derive-edit-plan",
+      "file": "packages/tools/src/derive.ts",
+      "function": "(module)",
+      "reads": "every record and link, to find by name, offer acts, count",
+      "surface": "the several bar, inline AI, agents",
+      "answer": "b, a, d, e",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "tools.several",
+      "file": "packages/tools/src/several.ts",
+      "function": "actOnSeveral",
+      "reads": "every record of the chosen kinds",
+      "surface": "the several bar",
+      "answer": "a",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "tools.agent-reads",
+      "file": "packages/tools/src/agent/reads.ts",
+      "function": "graphRead",
+      "reads": "the whole seat snapshot, then a page of it",
+      "surface": "agent reads",
+      "answer": "b",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "tools.workflow-runs",
+      "file": "packages/tools/src/workflows/run.ts",
+      "function": "runWorkflow",
+      "reads": "log.all() filtered by cursor",
+      "surface": "workflows",
+      "answer": "a",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "guest.many-view",
+      "file": "packages/guest/src/host",
+      "function": "(module)",
+      "reads": "whole declared kinds",
+      "surface": "frame and script views",
+      "answer": "f",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "embed.offline",
+      "file": "packages/embed/src/offline.tsx",
+      "function": "(module)",
+      "reads": "the whole snapshot baked in",
+      "surface": "embeds",
+      "answer": "c",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "ship.save",
+      "file": "packages/ship/src/open-store.ts",
+      "function": "openStore",
+      "reads": "the whole snapshot on every write",
+      "surface": "persistence",
+      "answer": "f",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.persistence-adapter",
+      "file": "packages/core/src/persistence/types.ts",
+      "function": "PersistenceAdapter",
+      "reads": "the whole snapshot",
+      "surface": "every adapter",
+      "answer": "f",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "ship.live-open",
+      "file": "packages/ship/src/live-protocol.ts",
+      "function": "liveProtocol",
+      "reads": "the whole seat graph and tail",
+      "surface": "a page opening",
+      "answer": "f",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "ship.kept-digest",
+      "file": "packages/ship/src/live/copies.ts",
+      "function": "keptOf",
+      "reads": "the rebuilt seat snapshot",
+      "surface": "reconnect",
+      "answer": "f",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "core.field-revisions",
+      "file": "packages/core/src/ops/revisions.ts",
+      "function": "FieldRevisions",
+      "reads": "the whole log",
+      "surface": "typing",
+      "answer": "b",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "ship.presence",
+      "file": "packages/ship/src/live/presence.ts",
+      "function": "presenceSeenBy",
+      "reads": "every record",
+      "surface": "presence",
+      "answer": "b",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "ship.export",
+      "file": "packages/ship/src/export.ts",
+      "function": "exportBundle",
+      "reads": "the whole graph and log",
+      "surface": "export",
+      "answer": "e",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "ship.migrations",
+      "file": "packages/ship/src/migrations.ts",
+      "function": "migrateSnapshot",
+      "reads": "the whole graph",
+      "surface": "migrations",
+      "answer": "e",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "hub.facts",
+      "file": "packages/hub/src/runtime/facts.ts",
+      "function": "factsOf",
+      "reads": "counts, a 2,000-label sketch, neighbors per record, the last 512 ops",
+      "surface": "describeUniverse, the Graverse",
+      "answer": "d, b",
+      "risk": "S, D",
+      "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › the hub's facts",
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "hub.find",
+      "file": "packages/hub/src/runtime/in-app.ts",
+      "function": "find",
+      "reads": "search, then up to 500 hits' neighbors",
+      "surface": "find everywhere",
+      "answer": "b, a",
+      "risk": "S, D",
+      "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › the hub's find",
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "hub.route",
+      "file": "packages/hub/src/runtime/in-app.ts",
+      "function": "routeIn",
+      "reads": "every record, scored by label and date",
+      "surface": "route",
+      "answer": "b",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "hub.cloud",
+      "file": "packages/hub/src/runtime/in-app.ts",
+      "function": "cloud",
+      "reads": "every record of the seen kinds, sorted by updatedAt",
+      "surface": "Graverse points",
+      "answer": "b",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "hub.linked",
+      "file": "packages/hub/src/runtime/in-app.ts",
+      "function": "linked",
+      "reads": "capped at 100",
+      "surface": "far links",
+      "answer": "a",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "hub.shapes",
+      "file": "packages/hub/src/runtime/shape.ts",
+      "function": "shapeOf",
+      "reads": "the declaration and facts",
+      "surface": "the universe page",
+      "answer": "a",
+      "risk": "S",
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "studio.studio",
+      "file": "packages/studio/src/studio.ts",
+      "function": "createStudio",
+      "reads": "the declaration (small); the place preview",
+      "surface": "studio",
+      "answer": "a, c",
+      "risk": null,
+      "oracle": null,
+      "source": "design",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/answer-seen.ts#answerSeenBy",
+      "file": "packages/core/src/answer-seen.ts",
+      "function": "answerSeenBy",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/archived-seen.ts#archivedSeenBy",
+      "file": "packages/core/src/archived-seen.ts",
+      "function": "archivedSeenBy",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/archived-seen.ts#wholeOf",
+      "file": "packages/core/src/archived-seen.ts",
+      "function": "wholeOf",
+      "package": "core",
+      "reads": {
+        "log.all()": 1,
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/arrangement.ts#ArrangeGraph.allNodes",
+      "file": "packages/core/src/arrangement.ts",
+      "function": "ArrangeGraph.allNodes",
+      "package": "core",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/binding-served.ts#allNodes",
+      "file": "packages/core/src/binding-served.ts",
+      "function": "allNodes",
+      "package": "core",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/binding-served.ts#boundAtHorizon",
+      "file": "packages/core/src/binding-served.ts",
+      "function": "boundAtHorizon",
+      "package": "core",
+      "reads": {
+        "allNodes(": 1,
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/binding.ts#allNodes",
+      "file": "packages/core/src/binding.ts",
+      "function": "allNodes",
+      "package": "core",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/binding.ts#edgesAtHorizon",
+      "file": "packages/core/src/binding.ts",
+      "function": "edgesAtHorizon",
+      "package": "core",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/binding.ts#endedIn",
+      "file": "packages/core/src/binding.ts",
+      "function": "endedIn",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/binding.ts#historyOf",
+      "file": "packages/core/src/binding.ts",
+      "function": "historyOf",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/catalog.ts#answersOf",
+      "file": "packages/core/src/catalog.ts",
+      "function": "answersOf",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/catalog.ts#catalogOf",
+      "file": "packages/core/src/catalog.ts",
+      "function": "catalogOf",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": "core.catalog",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/catalog.ts#fillsFor",
+      "file": "packages/core/src/catalog.ts",
+      "function": "fillsFor",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/catalog.ts#lastSeatThread",
+      "file": "packages/core/src/catalog.ts",
+      "function": "lastSeatThread",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/catalog.ts#nodesOfKind",
+      "file": "packages/core/src/catalog.ts",
+      "function": "nodesOfKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 5
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/cited.ts#allNodes",
+      "file": "packages/core/src/cited.ts",
+      "function": "allNodes",
+      "package": "core",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/cited.ts#uncitedIn",
+      "file": "packages/core/src/cited.ts",
+      "function": "uncitedIn",
+      "package": "core",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/cli/check.ts#nodesOfKind",
+      "file": "packages/core/src/cli/check.ts",
+      "function": "nodesOfKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/cli/check/brand.ts#checkPalette",
+      "file": "packages/core/src/cli/check/brand.ts",
+      "function": "checkPalette",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/cli/check/context.ts#nodesOfKind",
+      "file": "packages/core/src/cli/check/context.ts",
+      "function": "nodesOfKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/cli/check/views.ts#checkFrameFaces",
+      "file": "packages/core/src/cli/check/views.ts",
+      "function": "checkFrameFaces",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/cli/check/views.ts#checkViewWrites",
+      "file": "packages/core/src/cli/check/views.ts",
+      "function": "checkViewWrites",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/cli/docs.ts#generateLlmsTxt",
+      "file": "packages/core/src/cli/docs.ts",
+      "function": "generateLlmsTxt",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/conformance/index.ts#fold",
+      "file": "packages/core/src/conformance/index.ts",
+      "function": "fold",
+      "package": "core",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/conformance/plan-host.ts#checkPlanHost",
+      "file": "packages/core/src/conformance/plan-host.ts",
+      "function": "checkPlanHost",
+      "package": "core",
+      "reads": {
+        "allNodes(": 1,
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/count-seen.ts#ofKind",
+      "file": "packages/core/src/count-seen.ts",
+      "function": "ofKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/document/compile.ts#nodesOfKind",
+      "file": "packages/core/src/document/compile.ts",
+      "function": "nodesOfKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/document/computed-values.ts#nodesOfKind",
+      "file": "packages/core/src/document/computed-values.ts",
+      "function": "nodesOfKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/document/computed-values.ts#noteKept",
+      "file": "packages/core/src/document/computed-values.ts",
+      "function": "noteKept",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/document/computed-values.ts#stillReads",
+      "file": "packages/core/src/document/computed-values.ts",
+      "function": "stillReads",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/document/computed-values.ts#swept",
+      "file": "packages/core/src/document/computed-values.ts",
+      "function": "swept",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/document/covers.ts#uncovered",
+      "file": "packages/core/src/document/covers.ts",
+      "function": "uncovered",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/document/describe-coverage.ts#coverageGrid",
+      "file": "packages/core/src/document/describe-coverage.ts",
+      "function": "coverageGrid",
+      "package": "core",
+      "reads": {
+        "allEdges(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/document/describe-coverage.ts#current",
+      "file": "packages/core/src/document/describe-coverage.ts",
+      "function": "current",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/document/describe-place.ts#current",
+      "file": "packages/core/src/document/describe-place.ts",
+      "function": "current",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/document/expr/evaluate.ts#call",
+      "file": "packages/core/src/document/expr/evaluate.ts",
+      "function": "call",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/document/graview-template.ts#allEdges",
+      "file": "packages/core/src/document/graview-template.ts",
+      "function": "allEdges",
+      "package": "core",
+      "reads": {
+        "allEdges(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/document/graview-template.ts#allNodes",
+      "file": "packages/core/src/document/graview-template.ts",
+      "function": "allNodes",
+      "package": "core",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/document/graview-template.ts#edgesOfKind",
+      "file": "packages/core/src/document/graview-template.ts",
+      "function": "edgesOfKind",
+      "package": "core",
+      "reads": {
+        "edgesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/document/graview-template.ts#nodesOfKind",
+      "file": "packages/core/src/document/graview-template.ts",
+      "function": "nodesOfKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/document/template.ts#allEdges",
+      "file": "packages/core/src/document/template.ts",
+      "function": "allEdges",
+      "package": "core",
+      "reads": {
+        "allEdges(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/document/template.ts#allNodes",
+      "file": "packages/core/src/document/template.ts",
+      "function": "allNodes",
+      "package": "core",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/document/template.ts#edgesOfKind",
+      "file": "packages/core/src/document/template.ts",
+      "function": "edgesOfKind",
+      "package": "core",
+      "reads": {
+        "edgesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/document/template.ts#nodesOfKind",
+      "file": "packages/core/src/document/template.ts",
+      "function": "nodesOfKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/field-sight.ts#nodesOfKind",
+      "file": "packages/core/src/field-sight.ts",
+      "function": "nodesOfKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/field-sight.ts#ownServedTo",
+      "file": "packages/core/src/field-sight.ts",
+      "function": "ownServedTo",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/graph/graph.ts#Graph.allEdges",
+      "file": "packages/core/src/graph/graph.ts",
+      "function": "Graph.allEdges",
+      "package": "core",
+      "reads": {
+        "allEdges(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/graph/graph.ts#Graph.allNodes",
+      "file": "packages/core/src/graph/graph.ts",
+      "function": "Graph.allNodes",
+      "package": "core",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/graph/graph.ts#Graph.count",
+      "file": "packages/core/src/graph/graph.ts",
+      "function": "Graph.count",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/graph/graph.ts#Graph.edgesOfKind",
+      "file": "packages/core/src/graph/graph.ts",
+      "function": "Graph.edgesOfKind",
+      "package": "core",
+      "reads": {
+        "edgesOfKind(": 1,
+        "allEdges(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/graph/graph.ts#Graph.hostedOfKind",
+      "file": "packages/core/src/graph/graph.ts",
+      "function": "Graph.hostedOfKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/graph/graph.ts#Graph.load",
+      "file": "packages/core/src/graph/graph.ts",
+      "function": "Graph.load",
+      "package": "core",
+      "reads": {
+        ".snapshot()": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/graph/graph.ts#Graph.nodesOfKind",
+      "file": "packages/core/src/graph/graph.ts",
+      "function": "Graph.nodesOfKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/graph/graph.ts#Graph.preview",
+      "file": "packages/core/src/graph/graph.ts",
+      "function": "Graph.preview",
+      "package": "core",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/graph/host-held.ts#HostHeld.nodesOfKind",
+      "file": "packages/core/src/graph/host-held.ts",
+      "function": "HostHeld.nodesOfKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/graph/tracked.ts#TrackedReader.allEdges",
+      "file": "packages/core/src/graph/tracked.ts",
+      "function": "TrackedReader.allEdges",
+      "package": "core",
+      "reads": {
+        "allEdges(": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/graph/tracked.ts#TrackedReader.allNodes",
+      "file": "packages/core/src/graph/tracked.ts",
+      "function": "TrackedReader.allNodes",
+      "package": "core",
+      "reads": {
+        "allNodes(": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/graph/tracked.ts#TrackedReader.edgesOfKind",
+      "file": "packages/core/src/graph/tracked.ts",
+      "function": "TrackedReader.edgesOfKind",
+      "package": "core",
+      "reads": {
+        "edgesOfKind(": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/graph/tracked.ts#TrackedReader.nodesOfKind",
+      "file": "packages/core/src/graph/tracked.ts",
+      "function": "TrackedReader.nodesOfKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/graph/types.ts#GraphReader.allEdges",
+      "file": "packages/core/src/graph/types.ts",
+      "function": "GraphReader.allEdges",
+      "package": "core",
+      "reads": {
+        "allEdges(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/graph/types.ts#GraphReader.allNodes",
+      "file": "packages/core/src/graph/types.ts",
+      "function": "GraphReader.allNodes",
+      "package": "core",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/graph/types.ts#GraphReader.edgesOfKind",
+      "file": "packages/core/src/graph/types.ts",
+      "function": "GraphReader.edgesOfKind",
+      "package": "core",
+      "reads": {
+        "edgesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/graph/types.ts#GraphReader.nodesOfKind",
+      "file": "packages/core/src/graph/types.ts",
+      "function": "GraphReader.nodesOfKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/history.ts#logged",
+      "file": "packages/core/src/history.ts",
+      "function": "logged",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/history.ts#restoreBatches",
+      "file": "packages/core/src/history.ts",
+      "function": "restoreBatches",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/history.ts#tickDetails",
+      "file": "packages/core/src/history.ts",
+      "function": "tickDetails",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/history.ts#ticksOf",
+      "file": "packages/core/src/history.ts",
+      "function": "ticksOf",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": "core.history",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/history.ts#unpublished",
+      "file": "packages/core/src/history.ts",
+      "function": "unpublished",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/host/held.ts#find",
+      "file": "packages/core/src/host/held.ts",
+      "function": "find",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/host/held.ts#nodesOfKind",
+      "file": "packages/core/src/host/held.ts",
+      "function": "nodesOfKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/host/window.ts#hostIdsLinkedFor",
+      "file": "packages/core/src/host/window.ts",
+      "function": "hostIdsLinkedFor",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": "core.host-ids-linked",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/host/window.ts#nodesOfKind",
+      "file": "packages/core/src/host/window.ts",
+      "function": "nodesOfKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/import/rows.ts#importRows",
+      "file": "packages/core/src/import/rows.ts",
+      "function": "importRows",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": "core.csv-import",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/import/rows.ts#matcher",
+      "file": "packages/core/src/import/rows.ts",
+      "function": "matcher",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/integrity.ts#hashOf",
+      "file": "packages/core/src/integrity.ts",
+      "function": "hashOf",
+      "package": "core",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/invariants/engine.ts#evaluate",
+      "file": "packages/core/src/invariants/engine.ts",
+      "function": "evaluate",
+      "package": "core",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": "core.violations",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/invariants/kept.ts#KeptJudgment.judgeAll",
+      "file": "packages/core/src/invariants/kept.ts",
+      "function": "KeptJudgment.judgeAll",
+      "package": "core",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/invariants/kept.ts#KeptJudgment.judgeWhole",
+      "file": "packages/core/src/invariants/kept.ts",
+      "function": "KeptJudgment.judgeWhole",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/jobs.ts#answerJob",
+      "file": "packages/core/src/jobs.ts",
+      "function": "answerJob",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/jobs.ts#nodesOfKind",
+      "file": "packages/core/src/jobs.ts",
+      "function": "nodesOfKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/labels.ts#LabelIndex",
+      "file": "packages/core/src/labels.ts",
+      "function": "LabelIndex",
+      "package": "core",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": "core.label-index",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/left-out.ts#leftOut",
+      "file": "packages/core/src/left-out.ts",
+      "function": "leftOut",
+      "package": "core",
+      "reads": {
+        "log.all()": 1,
+        ".snapshot()": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/left-out.ts#shape",
+      "file": "packages/core/src/left-out.ts",
+      "function": "shape",
+      "package": "core",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/limits.ts#measured",
+      "file": "packages/core/src/limits.ts",
+      "function": "measured",
+      "package": "core",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/lines.ts#judgedForASeat",
+      "file": "packages/core/src/lines.ts",
+      "function": "judgedForASeat",
+      "package": "core",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/linked.ts#elementWriters",
+      "file": "packages/core/src/linked.ts",
+      "function": "elementWriters",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/linked.ts#findLinkedRecords",
+      "file": "packages/core/src/linked.ts",
+      "function": "findLinkedRecords",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/linked.ts#linkedAppsOf",
+      "file": "packages/core/src/linked.ts",
+      "function": "linkedAppsOf",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/linked.ts#recordsLinking",
+      "file": "packages/core/src/linked.ts",
+      "function": "recordsLinking",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": "core.records-linking",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/made-by.ts#madeByFor",
+      "file": "packages/core/src/made-by.ts",
+      "function": "madeByFor",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/made-by.ts#madeIn",
+      "file": "packages/core/src/made-by.ts",
+      "function": "madeIn",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/mutations/keep-link.ts#apply",
+      "file": "packages/core/src/mutations/keep-link.ts",
+      "function": "apply",
+      "package": "core",
+      "reads": {
+        "edgesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/mutations/type-text.ts#apply",
+      "file": "packages/core/src/mutations/type-text.ts",
+      "function": "apply",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/ops/log.ts#OperationLog.foldThrough",
+      "file": "packages/core/src/ops/log.ts",
+      "function": "OperationLog.foldThrough",
+      "package": "core",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/ops/provenance.ts#linksOf",
+      "file": "packages/core/src/ops/provenance.ts",
+      "function": "linksOf",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/ops/served.ts#serveAlong",
+      "file": "packages/core/src/ops/served.ts",
+      "function": "serveAlong",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/ops/served.ts#servePrimitives",
+      "file": "packages/core/src/ops/served.ts",
+      "function": "servePrimitives",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/ops/undo.ts#checkUndo",
+      "file": "packages/core/src/ops/undo.ts",
+      "function": "checkUndo",
+      "package": "core",
+      "reads": {
+        "log.all()": 5
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/ops/withheld.ts#kept",
+      "file": "packages/core/src/ops/withheld.ts",
+      "function": "kept",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/ops/writers.ts#writersOf",
+      "file": "packages/core/src/ops/writers.ts",
+      "function": "writersOf",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/past.ts#archivedPast",
+      "file": "packages/core/src/past.ts",
+      "function": "archivedPast",
+      "package": "core",
+      "reads": {
+        ".snapshot()": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/past.ts#keep",
+      "file": "packages/core/src/past.ts",
+      "function": "keep",
+      "package": "core",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/past.ts#keptThrough",
+      "file": "packages/core/src/past.ts",
+      "function": "keptThrough",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/past.ts#made",
+      "file": "packages/core/src/past.ts",
+      "function": "made",
+      "package": "core",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/past.ts#pastOf",
+      "file": "packages/core/src/past.ts",
+      "function": "pastOf",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": "core.past",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/past.ts#rewound",
+      "file": "packages/core/src/past.ts",
+      "function": "rewound",
+      "package": "core",
+      "reads": {
+        "log.all()": 1,
+        ".snapshot()": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/past.ts#seqAt",
+      "file": "packages/core/src/past.ts",
+      "function": "seqAt",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/permissions/conditions/time.ts#nextFlipOf",
+      "file": "packages/core/src/permissions/conditions/time.ts",
+      "function": "nextFlipOf",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 2
+      },
+      "design": "core.next-flip",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/permissions/sight.ts#linksJudgedFor",
+      "file": "packages/core/src/permissions/sight.ts",
+      "function": "linksJudgedFor",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/permissions/sight.ts#recordsOf",
+      "file": "packages/core/src/permissions/sight.ts",
+      "function": "recordsOf",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/publishing.ts#(module)",
+      "file": "packages/core/src/publishing.ts",
+      "function": "(module)",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/publishing.ts#all",
+      "file": "packages/core/src/publishing.ts",
+      "function": "all",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/publishing.ts#now",
+      "file": "packages/core/src/publishing.ts",
+      "function": "now",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/publishing.ts#publishedSeqOf",
+      "file": "packages/core/src/publishing.ts",
+      "function": "publishedSeqOf",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": "core.publishing",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/publishing.ts#standingPublishes",
+      "file": "packages/core/src/publishing.ts",
+      "function": "standingPublishes",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/publishing.ts#subscribe",
+      "file": "packages/core/src/publishing.ts",
+      "function": "subscribe",
+      "package": "core",
+      "reads": {
+        ".snapshot()": 2,
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/roles-held.ts#heldServedTo",
+      "file": "packages/core/src/roles-held.ts",
+      "function": "heldServedTo",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/roles-held.ts#nodesOfKind",
+      "file": "packages/core/src/roles-held.ts",
+      "function": "nodesOfKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/rooms/held.ts#keptTalkIn",
+      "file": "packages/core/src/rooms/held.ts",
+      "function": "keptTalkIn",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/rooms/held.ts#nodesOfKind",
+      "file": "packages/core/src/rooms/held.ts",
+      "function": "nodesOfKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/rooms/kind.ts#aiAnswers",
+      "file": "packages/core/src/rooms/kind.ts",
+      "function": "aiAnswers",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/rooms/kind.ts#threadMessages",
+      "file": "packages/core/src/rooms/kind.ts",
+      "function": "threadMessages",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/rooms/mentions.ts#mentionablesOf",
+      "file": "packages/core/src/rooms/mentions.ts",
+      "function": "mentionablesOf",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/rooms/mentions.ts#MentionGraph.nodesOfKind",
+      "file": "packages/core/src/rooms/mentions.ts",
+      "function": "MentionGraph.nodesOfKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/rooms/read.ts#allMessages",
+      "file": "packages/core/src/rooms/read.ts",
+      "function": "allMessages",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/rooms/read.ts#get",
+      "file": "packages/core/src/rooms/read.ts",
+      "function": "get",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 3
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/rooms/read.ts#nodesOfKind",
+      "file": "packages/core/src/rooms/read.ts",
+      "function": "nodesOfKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 6
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/rooms/read.ts#talkAbout",
+      "file": "packages/core/src/rooms/read.ts",
+      "function": "talkAbout",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/rooms/touches.ts#GraphLike.nodesOfKind",
+      "file": "packages/core/src/rooms/touches.ts",
+      "function": "GraphLike.nodesOfKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/rooms/touches.ts#namedIn",
+      "file": "packages/core/src/rooms/touches.ts",
+      "function": "namedIn",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/rooms/touchpoints.ts#batchRecords",
+      "file": "packages/core/src/rooms/touchpoints.ts",
+      "function": "batchRecords",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/rooms/touchpoints.ts#GraphLike.nodesOfKind",
+      "file": "packages/core/src/rooms/touchpoints.ts",
+      "function": "GraphLike.nodesOfKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/rooms/touchpoints.ts#nodesOfKind",
+      "file": "packages/core/src/rooms/touchpoints.ts",
+      "function": "nodesOfKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/search.ts#search",
+      "file": "packages/core/src/search.ts",
+      "function": "search",
+      "package": "core",
+      "reads": {
+        "log.all()": 1,
+        "nodesOfKind(": 1
+      },
+      "design": "core.search",
+      "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › search",
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/seen.ts#get",
+      "file": "packages/core/src/seen.ts",
+      "function": "get",
+      "package": "core",
+      "reads": {
+        "allNodes(": 2,
+        "nodesOfKind(": 3,
+        "allEdges(": 2,
+        "edgesOfKind(": 1,
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/seen.ts#length",
+      "file": "packages/core/src/seen.ts",
+      "function": "length",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/seen.ts#logSeenBy",
+      "file": "packages/core/src/seen.ts",
+      "function": "logSeenBy",
+      "package": "core",
+      "reads": {
+        "log.all()": 2
+      },
+      "design": "core.log-seen-by",
+      "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › logSeenBy",
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/seen.ts#namedAuthors",
+      "file": "packages/core/src/seen.ts",
+      "function": "namedAuthors",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/seen.ts#nodesOfKind",
+      "file": "packages/core/src/seen.ts",
+      "function": "nodesOfKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/seen.ts#talkHeld",
+      "file": "packages/core/src/seen.ts",
+      "function": "talkHeld",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/seen.ts#told",
+      "file": "packages/core/src/seen.ts",
+      "function": "told",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/served-touches.ts#offersTouches",
+      "file": "packages/core/src/served-touches.ts",
+      "function": "offersTouches",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store.ts#ask",
+      "file": "packages/core/src/store.ts",
+      "function": "ask",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store.ts#Store",
+      "file": "packages/core/src/store.ts",
+      "function": "Store",
+      "package": "core",
+      "reads": {
+        "log.all()": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store.ts#Store.countPastTheLog",
+      "file": "packages/core/src/store.ts",
+      "function": "Store.countPastTheLog",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": "core.count-past",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store.ts#Store.modules",
+      "file": "packages/core/src/store.ts",
+      "function": "Store.modules",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store.ts#Store.refuseDeclined",
+      "file": "packages/core/src/store.ts",
+      "function": "Store.refuseDeclined",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store.ts#Store.snapshot",
+      "file": "packages/core/src/store.ts",
+      "function": "Store.snapshot",
+      "package": "core",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/log.ts#checkpoint",
+      "file": "packages/core/src/store/log.ts",
+      "function": "checkpoint",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/log.ts#epochAt",
+      "file": "packages/core/src/store/log.ts",
+      "function": "epochAt",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/log.ts#folded",
+      "file": "packages/core/src/store/log.ts",
+      "function": "folded",
+      "package": "core",
+      "reads": {
+        ".snapshot()": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/log.ts#verify",
+      "file": "packages/core/src/store/log.ts",
+      "function": "verify",
+      "package": "core",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/people.ts#personFor",
+      "file": "packages/core/src/store/people.ts",
+      "function": "personFor",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/preview.ts#rehearsal",
+      "file": "packages/core/src/store/preview.ts",
+      "function": "rehearsal",
+      "package": "core",
+      "reads": {
+        ".snapshot()": 1,
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/rules.ts#findings",
+      "file": "packages/core/src/store/rules.ts",
+      "function": "findings",
+      "package": "core",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/sight.ts#kindsKeptFrom",
+      "file": "packages/core/src/store/sight.ts",
+      "function": "kindsKeptFrom",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/sight.ts#nextSightFlip",
+      "file": "packages/core/src/store/sight.ts",
+      "function": "nextSightFlip",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/sight.ts#nodesOfKind",
+      "file": "packages/core/src/store/sight.ts",
+      "function": "nodesOfKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/sync.ts#adopt",
+      "file": "packages/core/src/store/sync.ts",
+      "function": "adopt",
+      "package": "core",
+      "reads": {
+        "log.all()": 2,
+        ".snapshot()": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/sync.ts#rebase",
+      "file": "packages/core/src/store/sync.ts",
+      "function": "rebase",
+      "package": "core",
+      "reads": {
+        "log.all()": 3
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/sync.ts#receive",
+      "file": "packages/core/src/store/sync.ts",
+      "function": "receive",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/sync.ts#replay",
+      "file": "packages/core/src/store/sync.ts",
+      "function": "replay",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/undo.ts#boundWhen",
+      "file": "packages/core/src/store/undo.ts",
+      "function": "boundWhen",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/undo.ts#previewUndo",
+      "file": "packages/core/src/store/undo.ts",
+      "function": "previewUndo",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/undo.ts#toldCheck",
+      "file": "packages/core/src/store/undo.ts",
+      "function": "toldCheck",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/undo.ts#undoing",
+      "file": "packages/core/src/store/undo.ts",
+      "function": "undoing",
+      "package": "core",
+      "reads": {
+        "log.all()": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/store/writes.ts#append",
+      "file": "packages/core/src/store/writes.ts",
+      "function": "append",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/subscriptions.ts#nodeAfter",
+      "file": "packages/core/src/subscriptions.ts",
+      "function": "nodeAfter",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/subscriptions.ts#publishedBy",
+      "file": "packages/core/src/subscriptions.ts",
+      "function": "publishedBy",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/suggestions-may-wait.ts#suggestionsMayWait",
+      "file": "packages/core/src/suggestions-may-wait.ts",
+      "function": "suggestionsMayWait",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/sync/connection.ts#asideElsewhere",
+      "file": "packages/core/src/sync/connection.ts",
+      "function": "asideElsewhere",
+      "package": "core",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/sync/connection.ts#todoistConnection",
+      "file": "packages/core/src/sync/connection.ts",
+      "function": "todoistConnection",
+      "package": "core",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/sync/connection.ts#wasMade",
+      "file": "packages/core/src/sync/connection.ts",
+      "function": "wasMade",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/sync/engine.ts#SyncEngine.aloneState",
+      "file": "packages/core/src/sync/engine.ts",
+      "function": "SyncEngine.aloneState",
+      "package": "core",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/sync/engine.ts#SyncEngine.keepExisting",
+      "file": "packages/core/src/sync/engine.ts",
+      "function": "SyncEngine.keepExisting",
+      "package": "core",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/sync/engine.ts#SyncEngine.participants",
+      "file": "packages/core/src/sync/engine.ts",
+      "function": "SyncEngine.participants",
+      "package": "core",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/sync/engine.ts#SyncEngine.seededLinks",
+      "file": "packages/core/src/sync/engine.ts",
+      "function": "SyncEngine.seededLinks",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/sync/guests.ts#GuestGraph.allNodes",
+      "file": "packages/core/src/sync/guests.ts",
+      "function": "GuestGraph.allNodes",
+      "package": "core",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/sync/guests.ts#holders",
+      "file": "packages/core/src/sync/guests.ts",
+      "function": "holders",
+      "package": "core",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/tidying.ts#(module)",
+      "file": "packages/core/src/tidying.ts",
+      "function": "(module)",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/tidying.ts#decidesKinds",
+      "file": "packages/core/src/tidying.ts",
+      "function": "decidesKinds",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/tidying.ts#declined",
+      "file": "packages/core/src/tidying.ts",
+      "function": "declined",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/tidying.ts#keptStopOf",
+      "file": "packages/core/src/tidying.ts",
+      "function": "keptStopOf",
+      "package": "core",
+      "reads": {
+        "log.all()": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/tidying.ts#servedStanding",
+      "file": "packages/core/src/tidying.ts",
+      "function": "servedStanding",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/tidying.ts#servedStopsNow",
+      "file": "packages/core/src/tidying.ts",
+      "function": "servedStopsNow",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/tidying.ts#stoppedKind",
+      "file": "packages/core/src/tidying.ts",
+      "function": "stoppedKind",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/tidying.ts#stoppedKindsOf",
+      "file": "packages/core/src/tidying.ts",
+      "function": "stoppedKindsOf",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/tidying.ts#stoppedSuggestions",
+      "file": "packages/core/src/tidying.ts",
+      "function": "stoppedSuggestions",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/tidying.ts#suggestions",
+      "file": "packages/core/src/tidying.ts",
+      "function": "suggestions",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/touches-said.ts#allNodes",
+      "file": "packages/core/src/touches-said.ts",
+      "function": "allNodes",
+      "package": "core",
+      "reads": {
+        "allNodes(": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/touches-said.ts#boundInLog",
+      "file": "packages/core/src/touches-said.ts",
+      "function": "boundInLog",
+      "package": "core",
+      "reads": {
+        "log.all()": 2,
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/touches-said.ts#logLength",
+      "file": "packages/core/src/touches-said.ts",
+      "function": "logLength",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/touches-said.ts#valuesSaid",
+      "file": "packages/core/src/touches-said.ts",
+      "function": "valuesSaid",
+      "package": "core",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/typed.ts#GraphReads.nodesOfKind",
+      "file": "packages/core/src/typed.ts",
+      "function": "GraphReads.nodesOfKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/typed.ts#nodes",
+      "file": "packages/core/src/typed.ts",
+      "function": "nodes",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/typing.ts#asSplices",
+      "file": "packages/core/src/typing.ts",
+      "function": "asSplices",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/views/seen-by-role.ts#all",
+      "file": "packages/core/src/views/seen-by-role.ts",
+      "function": "all",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/views/seen-by-role.ts#kindsWithViews",
+      "file": "packages/core/src/views/seen-by-role.ts",
+      "function": "kindsWithViews",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/workflows/generate.ts#generateWants",
+      "file": "packages/core/src/workflows/generate.ts",
+      "function": "generateWants",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/workflows/policies.ts#nodesOfKind",
+      "file": "packages/core/src/workflows/policies.ts",
+      "function": "nodesOfKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/workflows/policies.ts#policiesOf",
+      "file": "packages/core/src/workflows/policies.ts",
+      "function": "policiesOf",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/guest/src/cli.ts#view",
+      "file": "packages/guest/src/cli.ts",
+      "function": "view",
+      "package": "guest",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/guest/src/headless/form-sample.ts#sample",
+      "file": "packages/guest/src/headless/form-sample.ts",
+      "function": "sample",
+      "package": "guest",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/guest/src/headless/frame-asks.ts#checkFrameAsks",
+      "file": "packages/guest/src/headless/frame-asks.ts",
+      "function": "checkFrameAsks",
+      "package": "guest",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/guest/src/headless/index.ts#runWorkerViewHeadless",
+      "file": "packages/guest/src/headless/index.ts",
+      "function": "runWorkerViewHeadless",
+      "package": "guest",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/guest/src/headless/pressed-here.ts#copyOf",
+      "file": "packages/guest/src/headless/pressed-here.ts",
+      "function": "copyOf",
+      "package": "guest",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/guest/src/headless/pressed-here.ts#landings",
+      "file": "packages/guest/src/headless/pressed-here.ts",
+      "function": "landings",
+      "package": "guest",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/guest/src/headless/seats.ts#runWorkerViewForEachSeat",
+      "file": "packages/guest/src/headless/seats.ts",
+      "function": "runWorkerViewForEachSeat",
+      "package": "guest",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/guest/src/host/confirm-act.ts#one",
+      "file": "packages/guest/src/host/confirm-act.ts",
+      "function": "one",
+      "package": "guest",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/guest/src/host/frame.ts#log",
+      "file": "packages/guest/src/host/frame.ts",
+      "function": "log",
+      "package": "guest",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/guest/src/host/manifest.ts#workerViewPage",
+      "file": "packages/guest/src/host/manifest.ts",
+      "function": "workerViewPage",
+      "package": "guest",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/guest/src/host/press.ts#selectPrefillOf",
+      "file": "packages/guest/src/host/press.ts",
+      "function": "selectPrefillOf",
+      "package": "guest",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/guest/src/host/session.ts#nodesOfKind",
+      "file": "packages/guest/src/host/session.ts",
+      "function": "nodesOfKind",
+      "package": "guest",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/guest/src/host/session.ts#readAcross",
+      "file": "packages/guest/src/host/session.ts",
+      "function": "readAcross",
+      "package": "guest",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/hub/src/runtime/facts.ts#factsOf",
+      "file": "packages/hub/src/runtime/facts.ts",
+      "function": "factsOf",
+      "package": "hub",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": "hub.facts",
+      "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › the hub's facts",
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/hub/src/runtime/far.ts#madeAgain",
+      "file": "packages/hub/src/runtime/far.ts",
+      "function": "madeAgain",
+      "package": "hub",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/hub/src/runtime/in-app.ts#actFor",
+      "file": "packages/hub/src/runtime/in-app.ts",
+      "function": "actFor",
+      "package": "hub",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/hub/src/runtime/in-app.ts#cloud",
+      "file": "packages/hub/src/runtime/in-app.ts",
+      "function": "cloud",
+      "package": "hub",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": "hub.cloud",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/hub/src/runtime/in-app.ts#routeIn",
+      "file": "packages/hub/src/runtime/in-app.ts",
+      "function": "routeIn",
+      "package": "hub",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": "hub.route",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/layout/src/layout.ts#layout",
+      "file": "packages/layout/src/layout.ts",
+      "function": "layout",
+      "package": "layout",
+      "reads": {
+        "allNodes(": 2
+      },
+      "design": "layout.layout",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/layout/src/related.ts#connectorsFor",
+      "file": "packages/layout/src/related.ts",
+      "function": "connectorsFor",
+      "package": "layout",
+      "reads": {
+        "allEdges(": 1
+      },
+      "design": "layout.connectors",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/layout/src/related.ts#relatedNodes",
+      "file": "packages/layout/src/related.ts",
+      "function": "relatedNodes",
+      "package": "layout",
+      "reads": {
+        "allEdges(": 1,
+        "allNodes(": 1
+      },
+      "design": "layout.related-nodes",
+      "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › relatedNodes",
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/pages/src/asker-of-reader.ts#nodesOfKind",
+      "file": "packages/pages/src/asker-of-reader.ts",
+      "function": "nodesOfKind",
+      "package": "pages",
+      "reads": {
+        "nodesOfKind(": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/pages/src/asker-of-reader.ts#talkSeenOf",
+      "file": "packages/pages/src/asker-of-reader.ts",
+      "function": "talkSeenOf",
+      "package": "pages",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/pages/src/device.ts#listRows",
+      "file": "packages/pages/src/device.ts",
+      "function": "listRows",
+      "package": "pages",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": "pages.device",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/pages/src/device.ts#placeRows",
+      "file": "packages/pages/src/device.ts",
+      "function": "placeRows",
+      "package": "pages",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": "pages.device",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/pages/src/facts.ts#kindFacts",
+      "file": "packages/pages/src/facts.ts",
+      "function": "kindFacts",
+      "package": "pages",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/pages/src/facts.ts#kindMap",
+      "file": "packages/pages/src/facts.ts",
+      "function": "kindMap",
+      "package": "pages",
+      "reads": {
+        "allEdges(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/pages/src/facts.ts#recordFacts",
+      "file": "packages/pages/src/facts.ts",
+      "function": "recordFacts",
+      "package": "pages",
+      "reads": {
+        "allEdges(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/pages/src/form.tsx#Control",
+      "file": "packages/pages/src/form.tsx",
+      "function": "Control",
+      "package": "pages",
+      "reads": {
+        "allNodes(": 1,
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/pages/src/found.ts#readSite",
+      "file": "packages/pages/src/found.ts",
+      "function": "readSite",
+      "package": "pages",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": "pages.found",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/pages/src/found.ts#servesSignedOut",
+      "file": "packages/pages/src/found.ts",
+      "function": "servesSignedOut",
+      "package": "pages",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": "pages.found",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/pages/src/found.ts#shownOf",
+      "file": "packages/pages/src/found.ts",
+      "function": "shownOf",
+      "package": "pages",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": "pages.found",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/pages/src/one-place.tsx#firstOf",
+      "file": "packages/pages/src/one-place.tsx",
+      "function": "firstOf",
+      "package": "pages",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/pages/src/page-home.tsx#DefaultHomePage",
+      "file": "packages/pages/src/page-home.tsx",
+      "function": "DefaultHomePage",
+      "package": "pages",
+      "reads": {
+        "log.all()": 1,
+        "nodesOfKind(": 2
+      },
+      "design": "pages.home",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/pages/src/page-list.tsx#ListOfView",
+      "file": "packages/pages/src/page-list.tsx",
+      "function": "ListOfView",
+      "package": "pages",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": "pages.list",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/pages/src/page-list.tsx#ListPage",
+      "file": "packages/pages/src/page-list.tsx",
+      "function": "ListPage",
+      "package": "pages",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": "pages.list",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/pages/src/page-places.tsx#membersOf",
+      "file": "packages/pages/src/page-places.tsx",
+      "function": "membersOf",
+      "package": "pages",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/pages/src/page-record.tsx#ArchivedSaid",
+      "file": "packages/pages/src/page-record.tsx",
+      "function": "ArchivedSaid",
+      "package": "pages",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/pages/src/page-record.tsx#DefaultRecordPage",
+      "file": "packages/pages/src/page-record.tsx",
+      "function": "DefaultRecordPage",
+      "package": "pages",
+      "reads": {
+        "log.all()": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/pages/src/static-read.ts#relationsOf",
+      "file": "packages/pages/src/static-read.ts",
+      "function": "relationsOf",
+      "package": "pages",
+      "reads": {
+        "allEdges(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/pages/src/static.ts#records",
+      "file": "packages/pages/src/static.ts",
+      "function": "records",
+      "package": "pages",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": "pages.static",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/pages/src/static.ts#siteRendered",
+      "file": "packages/pages/src/static.ts",
+      "function": "siteRendered",
+      "package": "pages",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": "pages.static",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/pages/src/static.ts#writeList",
+      "file": "packages/pages/src/static.ts",
+      "function": "writeList",
+      "package": "pages",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": "pages.static",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/pages/src/talk-door.tsx#talkCountsOf",
+      "file": "packages/pages/src/talk-door.tsx",
+      "function": "talkCountsOf",
+      "package": "pages",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/arrange-bar.tsx#farCounts",
+      "file": "packages/primitives/src/arrange-bar.tsx",
+      "function": "farCounts",
+      "package": "primitives",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/arrange-lists.tsx#everyFarEnd",
+      "file": "packages/primitives/src/arrange-lists.tsx",
+      "function": "everyFarEnd",
+      "package": "primitives",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/arrange-lists.tsx#heldValues",
+      "file": "packages/primitives/src/arrange-lists.tsx",
+      "function": "heldValues",
+      "package": "primitives",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/connections.tsx#groupsFor",
+      "file": "packages/primitives/src/connections.tsx",
+      "function": "groupsFor",
+      "package": "primitives",
+      "reads": {
+        "allEdges(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/display-options-switch.tsx#nodesOf",
+      "file": "packages/primitives/src/display-options-switch.tsx",
+      "function": "nodesOf",
+      "package": "primitives",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/display-options-switch.tsx#Stage",
+      "file": "packages/primitives/src/display-options-switch.tsx",
+      "function": "Stage",
+      "package": "primitives",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/draft-frame.tsx#DraftFrame",
+      "file": "packages/primitives/src/draft-frame.tsx",
+      "function": "DraftFrame",
+      "package": "primitives",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/kind-stop.tsx#GoingOn",
+      "file": "packages/primitives/src/kind-stop.tsx",
+      "function": "GoingOn",
+      "package": "primitives",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/lens/arranging.tsx#useArranging",
+      "file": "packages/primitives/src/lens/arranging.tsx",
+      "function": "useArranging",
+      "package": "primitives",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/lens/board.tsx#BoardView",
+      "file": "packages/primitives/src/lens/board.tsx",
+      "function": "BoardView",
+      "package": "primitives",
+      "reads": {
+        "allEdges(": 1
+      },
+      "design": "primitives.board",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/lens/board.tsx#Bound",
+      "file": "packages/primitives/src/lens/board.tsx",
+      "function": "Bound",
+      "package": "primitives",
+      "reads": {
+        "allEdges(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/lens/calendar-view.tsx#bound",
+      "file": "packages/primitives/src/lens/calendar-view.tsx",
+      "function": "bound",
+      "package": "primitives",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/lens/columns.tsx#current",
+      "file": "packages/primitives/src/lens/columns.tsx",
+      "function": "current",
+      "package": "primitives",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/lens/columns.tsx#View",
+      "file": "packages/primitives/src/lens/columns.tsx",
+      "function": "View",
+      "package": "primitives",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/lens/coverage.tsx#CoverageView",
+      "file": "packages/primitives/src/lens/coverage.tsx",
+      "function": "CoverageView",
+      "package": "primitives",
+      "reads": {
+        "allEdges(": 2
+      },
+      "design": "primitives.coverage",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/lens/horizon.ts#onTheHorizon",
+      "file": "packages/primitives/src/lens/horizon.ts",
+      "function": "onTheHorizon",
+      "package": "primitives",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": "primitives.horizon",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/lens/map.tsx#View",
+      "file": "packages/primitives/src/lens/map.tsx",
+      "function": "View",
+      "package": "primitives",
+      "reads": {
+        "nodesOfKind(": 2
+      },
+      "design": "primitives.geo-map",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/lens/plan-view.tsx#PlanView",
+      "file": "packages/primitives/src/lens/plan-view.tsx",
+      "function": "PlanView",
+      "package": "primitives",
+      "reads": {
+        "allEdges(": 1,
+        "allNodes(": 1
+      },
+      "design": "primitives.plan",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/lines-key.tsx#LinesKey",
+      "file": "packages/primitives/src/lines-key.tsx",
+      "function": "LinesKey",
+      "package": "primitives",
+      "reads": {
+        "allEdges(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/live-prose-editor.tsx#LiveEditor",
+      "file": "packages/primitives/src/live-prose-editor.tsx",
+      "function": "LiveEditor",
+      "package": "primitives",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/map-panel.tsx#DistrictPanel",
+      "file": "packages/primitives/src/map-panel.tsx",
+      "function": "DistrictPanel",
+      "package": "primitives",
+      "reads": {
+        "nodesOfKind(": 1,
+        "allEdges(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/map-panel.tsx#LensPanel",
+      "file": "packages/primitives/src/map-panel.tsx",
+      "function": "LensPanel",
+      "package": "primitives",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/map-panel.tsx#RecordPanel",
+      "file": "packages/primitives/src/map-panel.tsx",
+      "function": "RecordPanel",
+      "package": "primitives",
+      "reads": {
+        "allEdges(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/menu-told.ts#reaimed",
+      "file": "packages/primitives/src/menu-told.ts",
+      "function": "reaimed",
+      "package": "primitives",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/notify-sheet.tsx#NotifySheet",
+      "file": "packages/primitives/src/notify-sheet.tsx",
+      "function": "NotifySheet",
+      "package": "primitives",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/page-better.tsx#dataOf",
+      "file": "packages/primitives/src/page-better.tsx",
+      "function": "dataOf",
+      "package": "primitives",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": "primitives.page-better",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/page-better.tsx#groupingOf",
+      "file": "packages/primitives/src/page-better.tsx",
+      "function": "groupingOf",
+      "package": "primitives",
+      "reads": {
+        "allEdges(": 1
+      },
+      "design": "primitives.page-better",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/page-better.tsx#nodesOfPart",
+      "file": "packages/primitives/src/page-better.tsx",
+      "function": "nodesOfPart",
+      "package": "primitives",
+      "reads": {
+        "nodesOfKind(": 2
+      },
+      "design": "primitives.page-better",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/page-parts.ts#nudgesFor",
+      "file": "packages/primitives/src/page-parts.ts",
+      "function": "nudgesFor",
+      "package": "primitives",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/quick-ask-plan.ts#planFor",
+      "file": "packages/primitives/src/quick-ask-plan.ts",
+      "function": "planFor",
+      "package": "primitives",
+      "reads": {
+        "allNodes(": 2,
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/quick-ask.tsx#allNodes",
+      "file": "packages/primitives/src/quick-ask.tsx",
+      "function": "allNodes",
+      "package": "primitives",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/quick-ask.tsx#membersOf",
+      "file": "packages/primitives/src/quick-ask.tsx",
+      "function": "membersOf",
+      "package": "primitives",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/quick-relations.tsx#QuickRelations",
+      "file": "packages/primitives/src/quick-relations.tsx",
+      "function": "QuickRelations",
+      "package": "primitives",
+      "reads": {
+        "allEdges(": 1
+      },
+      "design": "primitives.quick-relations",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/record-interactions-door.tsx#written",
+      "file": "packages/primitives/src/record-interactions-door.tsx",
+      "function": "written",
+      "package": "primitives",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/relation-key.tsx#RelationKey",
+      "file": "packages/primitives/src/relation-key.tsx",
+      "function": "RelationKey",
+      "package": "primitives",
+      "reads": {
+        "allEdges(": 1
+      },
+      "design": "primitives.relation-key",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/section-menu.tsx#displayOptionsSection",
+      "file": "packages/primitives/src/section-menu.tsx",
+      "function": "displayOptionsSection",
+      "package": "primitives",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/seeding.tsx#BeginInside",
+      "file": "packages/primitives/src/seeding.tsx",
+      "function": "BeginInside",
+      "package": "primitives",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/subject.ts#settle",
+      "file": "packages/primitives/src/subject.ts",
+      "function": "settle",
+      "package": "primitives",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/timeline.tsx#archivedTick",
+      "file": "packages/primitives/src/timeline.tsx",
+      "function": "archivedTick",
+      "package": "primitives",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/timeline.tsx#Timeline",
+      "file": "packages/primitives/src/timeline.tsx",
+      "function": "Timeline",
+      "package": "primitives",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": "primitives.timeline",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/workbench/activity.tsx#UndoTurn",
+      "file": "packages/primitives/src/workbench/activity.tsx",
+      "function": "UndoTurn",
+      "package": "primitives",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/primitives/src/workbench/inspector.tsx#graphStamp",
+      "file": "packages/primitives/src/workbench/inspector.tsx",
+      "function": "graphStamp",
+      "package": "primitives",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/react/src/context.tsx#FoundProvider",
+      "file": "packages/react/src/context.tsx",
+      "function": "FoundProvider",
+      "package": "react",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/react/src/context.tsx#GraviewProvider",
+      "file": "packages/react/src/context.tsx",
+      "function": "GraviewProvider",
+      "package": "react",
+      "reads": {
+        "allEdges(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/react/src/context.tsx#useGraph",
+      "file": "packages/react/src/context.tsx",
+      "function": "useGraph",
+      "package": "react",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": "react.use-graph",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/react/src/emphasis.ts#useReached",
+      "file": "packages/react/src/emphasis.ts",
+      "function": "useReached",
+      "package": "react",
+      "reads": {
+        "allEdges(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/react/src/menu-sections.tsx#useSources",
+      "file": "packages/react/src/menu-sections.tsx",
+      "function": "useSources",
+      "package": "react",
+      "reads": {
+        "allEdges(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/react/src/plots.tsx#Plots",
+      "file": "packages/react/src/plots.tsx",
+      "function": "Plots",
+      "package": "react",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": "react.plots",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/react/src/record-links-layer.tsx#allEdges",
+      "file": "packages/react/src/record-links-layer.tsx",
+      "function": "allEdges",
+      "package": "react",
+      "reads": {
+        "allEdges(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/react/src/record-links-layer.tsx#RecordLinks",
+      "file": "packages/react/src/record-links-layer.tsx",
+      "function": "RecordLinks",
+      "package": "react",
+      "reads": {
+        "allEdges(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/react/src/resolved-view.tsx#count",
+      "file": "packages/react/src/resolved-view.tsx",
+      "function": "count",
+      "package": "react",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/react/src/ribbons-layer.tsx#allEdges",
+      "file": "packages/react/src/ribbons-layer.tsx",
+      "function": "allEdges",
+      "package": "react",
+      "reads": {
+        "allEdges(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/react/src/ribbons-layer.tsx#Ribbons",
+      "file": "packages/react/src/ribbons-layer.tsx",
+      "function": "Ribbons",
+      "package": "react",
+      "reads": {
+        "allEdges(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/react/src/scene-lines.tsx#measure",
+      "file": "packages/react/src/scene-lines.tsx",
+      "function": "measure",
+      "package": "react",
+      "reads": {
+        "allEdges(": 3
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/react/src/scene-lines.tsx#SelectionTies",
+      "file": "packages/react/src/scene-lines.tsx",
+      "function": "SelectionTies",
+      "package": "react",
+      "reads": {
+        "allEdges(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/react/src/scene-options.ts#useLayoutOptions",
+      "file": "packages/react/src/scene-options.ts",
+      "function": "useLayoutOptions",
+      "package": "react",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/react/src/tidy-views.ts#all",
+      "file": "packages/react/src/tidy-views.ts",
+      "function": "all",
+      "package": "react",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/cli.ts#preview",
+      "file": "packages/ship/src/cli.ts",
+      "function": "preview",
+      "package": "ship",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/cli.ts#serve",
+      "file": "packages/ship/src/cli.ts",
+      "function": "serve",
+      "package": "ship",
+      "reads": {
+        "allNodes(": 1,
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/cli.ts#syncSeed",
+      "file": "packages/ship/src/cli.ts",
+      "function": "syncSeed",
+      "package": "ship",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/export.ts#bundle",
+      "file": "packages/ship/src/export.ts",
+      "function": "bundle",
+      "package": "ship",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/export.ts#exportBundle",
+      "file": "packages/ship/src/export.ts",
+      "function": "exportBundle",
+      "package": "ship",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": "ship.export",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/health.ts#health",
+      "file": "packages/ship/src/health.ts",
+      "function": "health",
+      "package": "ship",
+      "reads": {
+        "allNodes(": 1,
+        "allEdges(": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/host-api.ts#committed",
+      "file": "packages/ship/src/host-api.ts",
+      "function": "committed",
+      "package": "ship",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/host-api.ts#deliver",
+      "file": "packages/ship/src/host-api.ts",
+      "function": "deliver",
+      "package": "ship",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/host-api.ts#findRecords",
+      "file": "packages/ship/src/host-api.ts",
+      "function": "findRecords",
+      "package": "ship",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/host-api.ts#mine",
+      "file": "packages/ship/src/host-api.ts",
+      "function": "mine",
+      "package": "ship",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/live-protocol.ts#openedGraph",
+      "file": "packages/ship/src/live-protocol.ts",
+      "function": "openedGraph",
+      "package": "ship",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/live-protocol.ts#receive",
+      "file": "packages/ship/src/live-protocol.ts",
+      "function": "receive",
+      "package": "ship",
+      "reads": {
+        ".snapshot()": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/live-protocol.ts#reset",
+      "file": "packages/ship/src/live-protocol.ts",
+      "function": "reset",
+      "package": "ship",
+      "reads": {
+        ".snapshot()": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/live-protocol.ts#settle",
+      "file": "packages/ship/src/live-protocol.ts",
+      "function": "settle",
+      "package": "ship",
+      "reads": {
+        "log.all()": 3
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/live-protocol.ts#state",
+      "file": "packages/ship/src/live-protocol.ts",
+      "function": "state",
+      "package": "ship",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/live/copies.ts#copyHolds",
+      "file": "packages/ship/src/live/copies.ts",
+      "function": "copyHolds",
+      "package": "ship",
+      "reads": {
+        ".snapshot()": 4
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/live/copies.ts#wholeSplices",
+      "file": "packages/ship/src/live/copies.ts",
+      "function": "wholeSplices",
+      "package": "ship",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/live/pages-held.ts#all",
+      "file": "packages/ship/src/live/pages-held.ts",
+      "function": "all",
+      "package": "ship",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/live/pages-held.ts#before",
+      "file": "packages/ship/src/live/pages-held.ts",
+      "function": "before",
+      "package": "ship",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/live/presence.ts#recordNamesOf",
+      "file": "packages/ship/src/live/presence.ts",
+      "function": "recordNamesOf",
+      "package": "ship",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/live/wire.ts#claim",
+      "file": "packages/ship/src/live/wire.ts",
+      "function": "claim",
+      "package": "ship",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/live/wire.ts#current",
+      "file": "packages/ship/src/live/wire.ts",
+      "function": "current",
+      "package": "ship",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/live/wire.ts#seenLog",
+      "file": "packages/ship/src/live/wire.ts",
+      "function": "seenLog",
+      "package": "ship",
+      "reads": {
+        "log.all()": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/open-store.ts#foldsFromEmpty",
+      "file": "packages/ship/src/open-store.ts",
+      "function": "foldsFromEmpty",
+      "package": "ship",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/open-store.ts#openStore",
+      "file": "packages/ship/src/open-store.ts",
+      "function": "openStore",
+      "package": "ship",
+      "reads": {
+        ".snapshot()": 3
+      },
+      "design": "ship.save",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/open-store.ts#replayJournal",
+      "file": "packages/ship/src/open-store.ts",
+      "function": "replayJournal",
+      "package": "ship",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/photos.ts#photosUsed",
+      "file": "packages/ship/src/photos.ts",
+      "function": "photosUsed",
+      "package": "ship",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/remote-typing.ts#ahead",
+      "file": "packages/ship/src/remote-typing.ts",
+      "function": "ahead",
+      "package": "ship",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/remote-typing.ts#runSplice",
+      "file": "packages/ship/src/remote-typing.ts",
+      "function": "runSplice",
+      "package": "ship",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/remote.ts#confirmedSnapshot",
+      "file": "packages/ship/src/remote.ts",
+      "function": "confirmedSnapshot",
+      "package": "ship",
+      "reads": {
+        "log.all()": 1,
+        ".snapshot()": 3
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/remote.ts#opening",
+      "file": "packages/ship/src/remote.ts",
+      "function": "opening",
+      "package": "ship",
+      "reads": {
+        "log.all()": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/remote.ts#unanswered",
+      "file": "packages/ship/src/remote.ts",
+      "function": "unanswered",
+      "package": "ship",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/remote.ts#writeCopy",
+      "file": "packages/ship/src/remote.ts",
+      "function": "writeCopy",
+      "package": "ship",
+      "reads": {
+        ".snapshot()": 1,
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/ship/src/sync-seed.ts#applySteps",
+      "file": "packages/ship/src/sync-seed.ts",
+      "function": "applySteps",
+      "package": "ship",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/studio/src/agent-panel.tsx#Argument",
+      "file": "packages/studio/src/agent-panel.tsx",
+      "function": "Argument",
+      "package": "studio",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/studio/src/agent.ts#all",
+      "file": "packages/studio/src/agent.ts",
+      "function": "all",
+      "package": "studio",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/studio/src/lens.tsx#StudioCheckView",
+      "file": "packages/studio/src/lens.tsx",
+      "function": "StudioCheckView",
+      "package": "studio",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/studio/src/meta.ts#apply",
+      "file": "packages/studio/src/meta.ts",
+      "function": "apply",
+      "package": "studio",
+      "reads": {
+        "nodesOfKind(": 2,
+        "allEdges(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/studio/src/meta.ts#declaredKinds",
+      "file": "packages/studio/src/meta.ts",
+      "function": "declaredKinds",
+      "package": "studio",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/studio/src/meta.ts#nodesOfKind",
+      "file": "packages/studio/src/meta.ts",
+      "function": "nodesOfKind",
+      "package": "studio",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/studio/src/meta.ts#renameComputed",
+      "file": "packages/studio/src/meta.ts",
+      "function": "renameComputed",
+      "package": "studio",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/studio/src/meta.ts#screensOf",
+      "file": "packages/studio/src/meta.ts",
+      "function": "screensOf",
+      "package": "studio",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/studio/src/place.tsx#unnamedRepairs",
+      "file": "packages/studio/src/place.tsx",
+      "function": "unnamedRepairs",
+      "package": "studio",
+      "reads": {
+        "allEdges(": 1,
+        "allNodes(": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/studio/src/studio.ts#held",
+      "file": "packages/studio/src/studio.ts",
+      "function": "held",
+      "package": "studio",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/studio/src/studio.ts#nodesOfKind",
+      "file": "packages/studio/src/studio.ts",
+      "function": "nodesOfKind",
+      "package": "studio",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/studio/src/studio.ts#would",
+      "file": "packages/studio/src/studio.ts",
+      "function": "would",
+      "package": "studio",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/agent/reads.ts#conversationsOf",
+      "file": "packages/tools/src/agent/reads.ts",
+      "function": "conversationsOf",
+      "package": "tools",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/agent/reads.ts#graphRead",
+      "file": "packages/tools/src/agent/reads.ts",
+      "function": "graphRead",
+      "package": "tools",
+      "reads": {
+        "allNodes(": 1,
+        "allEdges(": 1
+      },
+      "design": "tools.agent-reads",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/agent/reads.ts#nodesOfKind",
+      "file": "packages/tools/src/agent/reads.ts",
+      "function": "nodesOfKind",
+      "package": "tools",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/cli.ts#apply",
+      "file": "packages/tools/src/cli.ts",
+      "function": "apply",
+      "package": "tools",
+      "reads": {
+        "log.all()": 4,
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/cli.ts#applyTemplate",
+      "file": "packages/tools/src/cli.ts",
+      "function": "applyTemplate",
+      "package": "tools",
+      "reads": {
+        ".snapshot()": 1,
+        "log.all()": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/cli.ts#finish",
+      "file": "packages/tools/src/cli.ts",
+      "function": "finish",
+      "package": "tools",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/conversation.ts#graphResponder",
+      "file": "packages/tools/src/conversation.ts",
+      "function": "graphResponder",
+      "package": "tools",
+      "reads": {
+        "allNodes(": 1,
+        "allEdges(": 1,
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/conversation.ts#neighborsOf",
+      "file": "packages/tools/src/conversation.ts",
+      "function": "neighborsOf",
+      "package": "tools",
+      "reads": {
+        "allEdges(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/derive.ts#deriveAffordances",
+      "file": "packages/tools/src/derive.ts",
+      "function": "deriveAffordances",
+      "package": "tools",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": "tools.derive-edit-plan",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/edit.ts#editableFields",
+      "file": "packages/tools/src/edit.ts",
+      "function": "editableFields",
+      "package": "tools",
+      "reads": {
+        "allNodes(": 1,
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/go.ts#allNodes",
+      "file": "packages/tools/src/go.ts",
+      "function": "allNodes",
+      "package": "tools",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/go.ts#describePlace",
+      "file": "packages/tools/src/go.ts",
+      "function": "describePlace",
+      "package": "tools",
+      "reads": {
+        "nodesOfKind(": 3
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/go.ts#kindAsk",
+      "file": "packages/tools/src/go.ts",
+      "function": "kindAsk",
+      "package": "tools",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/go.ts#nodesOfKind",
+      "file": "packages/tools/src/go.ts",
+      "function": "nodesOfKind",
+      "package": "tools",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/go.ts#whoAsk",
+      "file": "packages/tools/src/go.ts",
+      "function": "whoAsk",
+      "package": "tools",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/graph-plan.ts#contextPeople",
+      "file": "packages/tools/src/graph-plan.ts",
+      "function": "contextPeople",
+      "package": "tools",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/graph-plan.ts#decideOverTheGraph",
+      "file": "packages/tools/src/graph-plan.ts",
+      "function": "decideOverTheGraph",
+      "package": "tools",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/graph-plan.ts#principalRecord",
+      "file": "packages/tools/src/graph-plan.ts",
+      "function": "principalRecord",
+      "package": "tools",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/graph-plan.ts#sameAs",
+      "file": "packages/tools/src/graph-plan.ts",
+      "function": "sameAs",
+      "package": "tools",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/inline-ai.ts#answerHere",
+      "file": "packages/tools/src/inline-ai.ts",
+      "function": "answerHere",
+      "package": "tools",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/inline-ai.ts#recordsAskedOf",
+      "file": "packages/tools/src/inline-ai.ts",
+      "function": "recordsAskedOf",
+      "package": "tools",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/intelligence.ts#derive",
+      "file": "packages/tools/src/intelligence.ts",
+      "function": "derive",
+      "package": "tools",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/intelligence.ts#propose",
+      "file": "packages/tools/src/intelligence.ts",
+      "function": "propose",
+      "package": "tools",
+      "reads": {
+        "nodesOfKind(": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/intelligence.ts#resolveProposal",
+      "file": "packages/tools/src/intelligence.ts",
+      "function": "resolveProposal",
+      "package": "tools",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/intelligence.ts#stillNeeded",
+      "file": "packages/tools/src/intelligence.ts",
+      "function": "stillNeeded",
+      "package": "tools",
+      "reads": {
+        "allNodes(": 1,
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/learn-cli.ts#learningOf",
+      "file": "packages/tools/src/learn-cli.ts",
+      "function": "learningOf",
+      "package": "tools",
+      "reads": {
+        "log.all()": 1,
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/loop.ts#stateKey",
+      "file": "packages/tools/src/loop.ts",
+      "function": "stateKey",
+      "package": "tools",
+      "reads": {
+        ".snapshot()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/providers/insight.ts#derive",
+      "file": "packages/tools/src/providers/insight.ts",
+      "function": "derive",
+      "package": "tools",
+      "reads": {
+        "allEdges(": 1,
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/providers/invariant.ts#derive",
+      "file": "packages/tools/src/providers/invariant.ts",
+      "function": "derive",
+      "package": "tools",
+      "reads": {
+        "allNodes(": 1,
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/providers/schema.ts#across",
+      "file": "packages/tools/src/providers/schema.ts",
+      "function": "across",
+      "package": "tools",
+      "reads": {
+        "allEdges(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/providers/schema.ts#derive",
+      "file": "packages/tools/src/providers/schema.ts",
+      "function": "derive",
+      "package": "tools",
+      "reads": {
+        "allNodes(": 4,
+        "nodesOfKind(": 4
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/questions.ts#questionFor",
+      "file": "packages/tools/src/questions.ts",
+      "function": "questionFor",
+      "package": "tools",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/run.ts#currentOfKind",
+      "file": "packages/tools/src/run.ts",
+      "function": "currentOfKind",
+      "package": "tools",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/say-change.ts#claimedAbsent",
+      "file": "packages/tools/src/say-change.ts",
+      "function": "claimedAbsent",
+      "package": "tools",
+      "reads": {
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/seat-model.ts#answerWithModel",
+      "file": "packages/tools/src/seat-model.ts",
+      "function": "answerWithModel",
+      "package": "tools",
+      "reads": {
+        "nodesOfKind(": 1,
+        "allEdges(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/suggest.ts#aDrawing",
+      "file": "packages/tools/src/suggest.ts",
+      "function": "aDrawing",
+      "package": "tools",
+      "reads": {
+        "nodesOfKind(": 3
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/suggest.ts#dueThisWeek",
+      "file": "packages/tools/src/suggest.ts",
+      "function": "dueThisWeek",
+      "package": "tools",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/suggest.ts#whereLine",
+      "file": "packages/tools/src/suggest.ts",
+      "function": "whereLine",
+      "package": "tools",
+      "reads": {
+        "nodesOfKind(": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/tidy/away.ts#whileAway",
+      "file": "packages/tools/src/tidy/away.ts",
+      "function": "whileAway",
+      "package": "tools",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/tidy/blocking.ts#pairsOf",
+      "file": "packages/tools/src/tidy/blocking.ts",
+      "function": "pairsOf",
+      "package": "tools",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/tidy/blocking.ts#recordsOf",
+      "file": "packages/tools/src/tidy/blocking.ts",
+      "function": "recordsOf",
+      "package": "tools",
+      "reads": {
+        "nodesOfKind(": 3
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/tidy/dream.ts#madeIn",
+      "file": "packages/tools/src/tidy/dream.ts",
+      "function": "madeIn",
+      "package": "tools",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/tidy/dream.ts#touchedIn",
+      "file": "packages/tools/src/tidy/dream.ts",
+      "function": "touchedIn",
+      "package": "tools",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/tidy/judges.ts#judge",
+      "file": "packages/tools/src/tidy/judges.ts",
+      "function": "judge",
+      "package": "tools",
+      "reads": {
+        "nodesOfKind(": 4
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/workflows/run-act.ts#everMade",
+      "file": "packages/tools/src/workflows/run-act.ts",
+      "function": "everMade",
+      "package": "tools",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/workflows/run-act.ts#lastWrote",
+      "file": "packages/tools/src/workflows/run-act.ts",
+      "function": "lastWrote",
+      "package": "tools",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/workflows/run-act.ts#madeUnderKey",
+      "file": "packages/tools/src/workflows/run-act.ts",
+      "function": "madeUnderKey",
+      "package": "tools",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/workflows/run-agent.ts#nodesOfKind",
+      "file": "packages/tools/src/workflows/run-agent.ts",
+      "function": "nodesOfKind",
+      "package": "tools",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/workflows/run-agent.ts#run",
+      "file": "packages/tools/src/workflows/run-agent.ts",
+      "function": "run",
+      "package": "tools",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/workflows/run-archive.ts#broughtBack",
+      "file": "packages/tools/src/workflows/run-archive.ts",
+      "function": "broughtBack",
+      "package": "tools",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/workflows/run-archive.ts#lastChanged",
+      "file": "packages/tools/src/workflows/run-archive.ts",
+      "function": "lastChanged",
+      "package": "tools",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/workflows/run-archive.ts#run",
+      "file": "packages/tools/src/workflows/run-archive.ts",
+      "function": "run",
+      "package": "tools",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/workflows/run-generate.ts#run",
+      "file": "packages/tools/src/workflows/run-generate.ts",
+      "function": "run",
+      "package": "tools",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/workflows/run-publish.ts#run",
+      "file": "packages/tools/src/workflows/run-publish.ts",
+      "function": "run",
+      "package": "tools",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/workflows/run.ts#headOf",
+      "file": "packages/tools/src/workflows/run.ts",
+      "function": "headOf",
+      "package": "tools",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/tools/src/workflows/run.ts#runWorkflow",
+      "file": "packages/tools/src/workflows/run.ts",
+      "function": "runWorkflow",
+      "package": "tools",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": "tools.workflow-runs",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    }
+  ]
+}

@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { previewPrincipal, servePreview, type Preview } from "../../src/serve-preview.js";
 import { gunzipSync } from "node:zlib";
 import { openRemote, seatHeaders, type RemoteState } from "../../src/remote.js";
+import { memoryFrameViews } from "../../src/frame-views.js";
 import { findPlaywright, NO_PLAYWRIGHT, shotsOf } from "../../src/shots.js";
 
 /**
@@ -50,6 +51,21 @@ describe("a document previewed with no product", () => {
       expect(handed.draftView).toEqual(draftView);
     } finally {
       await drafted.close();
+    }
+  });
+
+  it("draws the frame views pushed to it that the page's seat may see, and frames nobody else's page", async () => {
+    const frameViews = { store: memoryFrameViews(), check: () => ({ problems: [], warnings: [] }) };
+    for (const [name, more] of [["front", {}], ["desk", { roles: ["nobody"] }]] as const) frameViews.store.put({ name, manifest: { name, attach: "home", cardinality: "many", ...more }, bytes: 1, at: "2026-12-19T00:00:00Z" }, name);
+    const drawn = await servePreview({ document: ORG, seed: ORG_SEED, page, frameViews });
+    try {
+      const handed = (await (await fetch(`${drawn.url}/graview/document`)).json()) as { frameViews?: { manifest: { name: string }; url: string }[] };
+      expect(handed.frameViews?.map((one) => one.manifest.name)).toEqual(["front"]);
+      expect((await fetch(`${drawn.url}/graview/frames/desk`)).status).toBe(404);
+      expect((await fetch(drawn.url)).headers.get("content-security-policy")).toMatch(/^frame-src 'self' blob: /);
+      expect((await fetch(preview.url)).headers.get("content-security-policy")).toBeNull();
+    } finally {
+      await drawn.close();
     }
   });
 
@@ -148,7 +164,8 @@ describe("the places graview shots photographs", () => {
     expect(asked.unknown).toEqual([]);
     expect(asked.shots.map((shot) => [shot.name, shot.address])).toEqual([
       ["people", "/people"],
-      ["people-scene", "/places/overview#focus=aggregate:person"],
+      // The stop is the routed face's Scene's: the one face's Map has none.
+      ["people-scene", "/places/overview?graview-one-face=0#focus=aggregate:person"],
       ["people-p1", "/people/p1"],
     ]);
     expect(shotsOf(preview.app, ["nowhere"], ["pages"]).unknown).toEqual(["nowhere"]);

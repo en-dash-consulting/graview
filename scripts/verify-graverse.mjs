@@ -38,6 +38,9 @@
  *   index, the breadcrumb, the detail and "Apps on this machine", from the
  *   keyboard, remembered after a reload, with no address changed (Graview
  *   HQ feature:f-hub-names-by-package-or-folder);
+ *   handed a host's bar, the page wears it in place of its own head, and
+ *   given none it draws the head it drew (Graview HQ
+ *   feature:f-host-pages-wear-the-bar);
  *   "Apps on this machine" (Graview HQ feature:f-hub-manages-its-apps),
  *   from the keyboard at a desk and by pointer on a phone: a folder is
  *   looked at before it is added and lands at the address it said, in the
@@ -65,9 +68,10 @@ import { ENGINES, launchEngine } from "./lib/engine.mjs";
 import { FOUND_IN_EACH, HIDDEN, writeGraverseApps } from "./lib/graverse-fixtures.mjs";
 import { portFor } from "./lib/ports.mjs";
 import { scrub } from "./lib/serve-key.mjs";
+import { openHostPage, readHostBar, serveHostBar, wearsTheBar } from "./lib/host-bar-page.mjs";
 import { vacant } from "./lib/serve.mjs";
 import { takeKeyboardOff } from "./lib/leave.mjs";
-import { indicatorShape, isShapeB } from "./lib/person-indicator.mjs";
+import { indicatorShape, isTheTileAlone } from "./lib/person-indicator.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CLI = resolve(repoRoot, "packages/graview/dist/cli.js");
@@ -203,18 +207,25 @@ const drawn = (page) => page.evaluate(() => document.querySelector(".gv")?.datas
  * of a context before anything of it runs.
  */
 const OPENING_WATCH = () => {
-  const seen = { lists: [], canvases: 0, flats: [] };
+  const seen = { lists: [], orders: [], canvases: 0, flats: [], rowsAt: null, canvasAt: null };
   const canvases = new WeakSet();
   window.__opening = seen;
   new MutationObserver(() => {
     const rows = [...document.querySelectorAll(".gv-listed .gv-row.app")].map((row) => row.textContent).join("|");
     if (rows && rows !== seen.lists.at(-1)) seen.lists.push(rows);
+    // Which app each row is, in order: a count filling in changes the words, never the order.
+    const order = [...document.querySelectorAll(".gv-listed .gv-row.app")].map((row) => row.dataset.key).join("|");
+    if (order && order !== seen.orders.at(-1)) seen.orders.push(order);
+    // When the apps were first drawn, and the drawing, from the page's start.
+    if (rows && seen.rowsAt === null) seen.rowsAt = performance.now();
+    if (seen.canvasAt === null && document.querySelector(".gv-stage canvas")) seen.canvasAt = performance.now();
     for (const canvas of document.querySelectorAll(".gv-stage canvas")) if (!canvases.has(canvas)) (canvases.add(canvas), seen.canvases++);
     const shell = document.querySelector(".gv");
     if (shell && seen.flats.at(-1) !== shell.classList.contains("flat")) seen.flats.push(shell.classList.contains("flat"));
   }).observe(document, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class"] });
 };
-const opening = (page) => page.evaluate(() => ({ lists: window.__opening.lists.length, canvases: window.__opening.canvases, flats: window.__opening.flats, layouts: document.querySelector(".gv")?.dataset.layouts ?? null }));
+const opening = (page) =>
+  page.evaluate(() => ({ lists: window.__opening.lists.length, orders: window.__opening.orders.length, canvases: window.__opening.canvases, flats: window.__opening.flats, layouts: document.querySelector(".gv")?.dataset.layouts ?? null, rowsAt: window.__opening.rowsAt, canvasAt: window.__opening.canvasAt }));
 const settledOnce = (seen, space) => seen.lists === 1 && seen.flats.length === 1 && seen.flats[0] === !space && seen.canvases === (space ? 1 : 0) && seen.layouts === "1";
 
 /** The app labels shown, each with its box and type size, and what the panels cover: legible means whole on the screen, clear of every panel, and 12 pixels or more. */
@@ -230,7 +241,12 @@ const appLabels = (page) =>
     });
   });
 /** The records the index names as changed lately, each with its words, and whether it stands on the screen as it opened. */
-const latelyShown = (page) =>
+const latelyShown = async (page) => {
+  // What changed lately comes into the place held for it once its records have: waited for, a moment at most.
+  await page.waitForFunction(() => document.querySelector("[data-testid=lately]")?.getAttribute("aria-busy") !== "true", null, { timeout: 10_000 }).catch(() => {});
+  return latelyRead(page);
+};
+const latelyRead = (page) =>
   page.evaluate(() =>
     [...document.querySelectorAll("[data-testid=lately] a")].map((link) => {
       const box = link.getBoundingClientRect();
@@ -318,9 +334,9 @@ try {
             const labels = await appLabels(page);
             const inSpace = await page.evaluate((name) => [...document.querySelectorAll(".gv-listed .gv-row.space")].find((row) => row.querySelector(".t")?.textContent === name)?.parentElement?.querySelectorAll(".gv-row.app").length ?? 0, recentSpace);
             const recentApp = await page.evaluate(() => document.querySelector(".gv-listed .gv-row.app")?.dataset.key?.slice(4) ?? null);
-            // The names of the space it came into: each whole on the screen, clear of the panels, 12 pixels or more, saying how lately it changed.
+            // The names of the space it came into: each whole on the screen, clear of the panels, 12 pixels or more (Graview HQ feature:f-graverse-legible: by name alone).
             const ofSpace = labels.filter((one) => one.app?.startsWith(`@${recentSpace}/`));
-            const legible = ofSpace.filter((one) => one.whole && one.clear && one.px >= 12 && one.opacity > 0.9 && AGO.test(one.sub));
+            const legible = ofSpace.filter((one) => one.whole && one.clear && one.px >= 12 && one.opacity > 0.9);
             claim("theFirstViewComesIntoTheSpaceChangedMostLatelyAndNamesItsAppsLegibly", where, {
               recentSpace,
               recentApp,
@@ -337,9 +353,12 @@ try {
                 legible.length === inSpace,
             });
             claim("theFirstViewShowsWhatChangedLatelyWithoutZooming", where, { lately, stirring: first.stirring, ok: lately.length > 0 && lately.some((one) => one.onScreen) && lately.every((one) => AGO.test(one.said ?? "")) && first.stirring.length > 0 });
+            // Counts and ages are the focused app's: nothing is focused as the page opens, so every name stands alone.
+            claim("countsAndAgesShowOnlyOnTheFocusedApp", where, { labels, ok: labels.length > 0 && labels.every((one) => one.sub === "") });
           } else {
             claim("theFirstViewComesIntoTheSpaceChangedMostLatelyAndNamesItsAppsLegibly", where, { said: "This engine drew no WebGL here: the page is the index alone, opening on the space changed most lately.", recentSpace, drawn: false, ok: engine !== "chromium" && recentSpace !== null });
             claim("theFirstViewShowsWhatChangedLatelyWithoutZooming", where, { lately, drawn: false, ok: lately.length > 0 && lately.some((one) => one.onScreen) && lately.every((one) => AGO.test(one.said ?? "")) });
+            claim("countsAndAgesShowOnlyOnTheFocusedApp", where, { said: "This engine drew no WebGL here: no labels to read.", drawn: false, ok: engine !== "chromium" });
           }
           await shoot(page, `${engine}-${width}-first`);
           // Escape, with nothing chosen and nothing found, steps the drawing back to everything: at rest.
@@ -490,18 +509,26 @@ try {
         }
 
         /*
-         * ---- answers arriving apart still settle in once: the hub's answer
-         * handed to the page an app's counts at a time, each a beat after
-         * it was asked, as a host that pages its describe answers does
+         * ---- answers arriving apart draw at once and fill in (Graview HQ
+         * feature:f-graverse-legible): the hub's answer handed to the page an
+         * app's counts at a time, each a beat after it was asked, as a host
+         * that pages its describe answers does. Every app is drawn from the
+         * first answer, before the second has come; the counts fill in; no
+         * row moves; the drawing is mounted once.
          */
         if (width === "desk") {
           const page = await context.newPage();
           page.on("pageerror", (error) => errors.push(`${where} apart: ${error.message}`));
           const asked = [];
+          // Whether the apps were drawn before each later answer was handed over.
+          const drawnBefore = [];
+          // What this browser kept from the pages before is put aside: this page draws from the host alone.
+          await page.addInitScript(() => Object.keys(localStorage).filter((key) => key.startsWith("graverse:universe")).forEach((key) => localStorage.removeItem(key)));
           await page.route("**/universe/describe", async (route) => {
             const after = route.request().postDataJSON()?.after;
             const from = typeof after === "string" && after.startsWith("apart:") ? Number(after.slice(6)) : 0;
             asked.push(after ?? null);
+            if (after) drawnBefore.push(await page.evaluate(() => document.querySelectorAll(".gv-listed .gv-row.app").length).catch(() => 0));
             const answered = await route.fetch({ postData: "{}" });
             const whole = await answered.json();
             const order = whole.apps.map((one) => one.app.address).sort();
@@ -519,11 +546,289 @@ try {
           });
           await page.goto(entry, { waitUntil: "load" });
           await page.waitForFunction(() => document.querySelector(".gv")?.dataset.graverse === "ready", null, { timeout: 30_000 });
+          await page.waitForFunction(() => document.querySelector(".gv")?.dataset.described === "whole", null, { timeout: 30_000 });
           const space = await drawn(page);
           await settle(page);
           const seen = await opening(page);
           const counted = await page.$$eval(".gv-row.app .n", (nodes) => nodes.map((node) => node.textContent));
-          claim("answersArrivingApartStillSettleInOnce", where, { asked, counted, ...seen, drawn: space, ok: asked.length === ADDRESSES.length && counted.length === ADDRESSES.length && counted.every((one) => /^\d+$/.test(one ?? "")) && settledOnce(seen, space) });
+          claim("answersArrivingApartDrawAtOnceAndFillIn", where, {
+            asked,
+            drawnBefore,
+            counted,
+            ...seen,
+            drawn: space,
+            ok:
+              asked.length === ADDRESSES.length &&
+              drawnBefore.length > 0 &&
+              drawnBefore.every((n) => n === ADDRESSES.length) &&
+              counted.length === ADDRESSES.length &&
+              counted.every((one) => /^\d+$/.test(one ?? "")) &&
+              seen.orders === 1 &&
+              seen.flats.length === 1 &&
+              seen.canvases === (space ? 1 : 0),
+          });
+          await page.close();
+        }
+
+        /*
+         * ---- labels stay calm, a line says what it joins and why, and the
+         * universe kept in this browser draws first (Graview HQ
+         * feature:f-graverse-legible). The hub's describe answer has a
+         * relation from the fixtures' matches to the roster's teams put in
+         * it, and two that the page must say nothing of: one to a kind the
+         * seat does not see in the kitchen, and kinds "shared" with the
+         * kitchen that neither app shows. A place to start names the
+         * fixtures and the roster.
+         */
+        {
+          const page = await context.newPage();
+          page.on("pageerror", (error) => errors.push(`${where} lines: ${error.message}`));
+          await page.route("**/universe/describe", async (route) => {
+            const answered = await route.fetch();
+            const whole = await answered.json();
+            await route.fulfill({
+              response: answered,
+              json: {
+                ...whole,
+                apps: whole.apps.map((one) =>
+                  one.app.address === "@club/fixtures" && one.shape
+                    ? { ...one, shape: { ...one.shape, reachesOut: [...one.shape.reachesOut, { kind: "match", field: "side", address: "@club/roster", kinds: ["team"] }, { kind: "match", field: "dish", address: "@home/kitchen", kinds: ["secret"] }] } }
+                    : one,
+                ),
+                overlap: [...whole.overlap, { apps: ["@club/fixtures", "@home/kitchen"], kinds: [{ kind: "ledger", fields: ["a", "b"] }, { kind: "payslip", fields: ["a", "b"] }] }],
+                starts: [{ about: "kind-in-several-spaces", apps: ["@club/fixtures", "@club/roster"], said: "Fixtures and Roster are kept for one club." }, ...whole.starts],
+              },
+            });
+          });
+          await page.goto(entry, { waitUntil: "load" });
+          await page.waitForFunction(() => document.querySelector(".gv")?.dataset.graverse === "ready", null, { timeout: 30_000 });
+          await page.waitForFunction(() => document.querySelector(".gv")?.dataset.described === "whole", null, { timeout: 30_000 });
+          const space = await drawn(page);
+          const LINE = "@club/fixtures @club/roster";
+          // Every word the drawing shows, each with its box: where one stands over another is read from the page itself.
+          const boxes = () =>
+            page.evaluate(() =>
+              [...document.querySelectorAll(".gv-lb")]
+                .filter((node) => Number(getComputedStyle(node).opacity) > 0.05)
+                .map((node) => {
+                  const box = node.getBoundingClientRect();
+                  return { kind: node.dataset.label, app: node.dataset.app ?? null, space: node.dataset.space, line: node.dataset.line ?? null, text: node.firstChild?.textContent ?? "", sub: node.querySelector("small")?.textContent ?? "", left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+                }),
+            );
+          const meets = (p, q) => p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom;
+          /** Where a line's reason covers an app's point (the point and its glow, nine pixels round), an app's label or a space's name. */
+          const reasonsCovering = async (labels) => {
+            const points = await page.evaluate((addresses) => {
+              const box = document.querySelector(".gv-stage canvas").getBoundingClientRect();
+              return addresses.map((address) => ({ address, ...window.__graverse.project(address) })).filter((one) => one.depth > 0).map((one) => ({ address: one.address, x: box.x + one.x, y: box.y + one.y }));
+            }, ADDRESSES);
+            const out = [];
+            for (const why of labels.filter((one) => one.kind === "line")) {
+              for (const point of points) if (meets(why, { left: point.x - 9, right: point.x + 9, top: point.y - 9, bottom: point.y + 9 })) out.push(`"${why.text}" over ${point.address}'s point`);
+              for (const other of labels.filter((one) => one.kind === "app" || one.kind === "space")) if (meets(why, other)) out.push(`"${why.text}" over ${other.text}`);
+            }
+            return out;
+          };
+          /** Where one kind's name stands over another's, or over an app's. */
+          const kindsMeeting = (labels) => {
+            const kinds = labels.filter((one) => one.kind === "kind");
+            const out = [];
+            kinds.forEach((one, i) => {
+              for (const other of kinds.slice(i + 1)) if (meets(one, other)) out.push(`${one.text} over ${other.text}`);
+              for (const app of labels.filter((label) => label.kind === "app")) if (meets(one, app)) out.push(`${one.text} over ${app.text}`);
+            });
+            return out;
+          };
+          const covering = [];
+          const kindsOver = [];
+          let kindsSeen = 0;
+          const overlapping = (labels) => {
+            const out = [];
+            for (const space of labels.filter((one) => one.kind === "space")) for (const app of labels.filter((one) => one.kind === "app")) if (space.left < app.right && app.left < space.right && space.top < app.bottom && app.top < space.bottom) out.push(`${space.text} over ${app.text}`);
+            return out;
+          };
+          /** Points at an app where it stands on the screen; an app off the screen or under a panel is not pointed at (false). */
+          const pointAt = async (address) => {
+            const at = await page.evaluate((one) => {
+              const seen = window.__graverse.project(one);
+              const box = document.querySelector(".gv-stage canvas").getBoundingClientRect();
+              const x = box.x + seen.x;
+              const y = box.y + seen.y;
+              return seen.depth > 0 && document.elementFromPoint(x, y)?.tagName === "CANVAS" ? { x, y } : null;
+            }, address);
+            if (!at) return false;
+            await page.mouse.move(at.x, at.y);
+            await page.waitForTimeout(250);
+            return true;
+          };
+          if (space) {
+            await settle(page);
+            // Pointing at each app, from the first view and from everything: it is named with its count, and at most two others by name alone.
+            const hovers = [];
+            const clashes = [];
+            for (const view of ["first", "everything"]) {
+              if (view === "everything") {
+                await page.keyboard.press("Escape");
+                await settle(page);
+              }
+              clashes.push(...overlapping(await boxes()));
+              for (const address of ADDRESSES) {
+                if (!(await pointAt(address))) continue;
+                const labels = await boxes();
+                const apps = labels.filter((one) => one.kind === "app");
+                hovers.push({ view, address, apps: apps.map((one) => `${one.text}${one.sub ? ` (${one.sub})` : ""}`) });
+                clashes.push(...overlapping(labels));
+                hovers.at(-1).ok = apps.length <= 3 && apps.filter((one) => one.sub).every((one) => one.app === address) && apps.some((one) => one.app === address && /record/.test(one.sub));
+              }
+            }
+            await page.mouse.move(2, viewport.height - 2);
+            // Every app pointed at from everything, where each stands clear: a hover the claim could not make does not pass it.
+            const fromEverything = new Set(hovers.filter((one) => one.view === "everything").map((one) => one.address));
+            claim("aHoverNamesTheAppWithItsCountAndAtMostTwoOthersByName", where, { hovers, ok: fromEverything.size === ADDRESSES.length && hovers.every((one) => one.ok) });
+
+            // Every line drawn has a reason, and only the one with a reason is drawn.
+            const lines = await page.evaluate(() => window.__graverse.lines());
+            claim("everyDrawnLineHasAReasonAndALineWithoutOneIsNotDrawn", where, { lines, ok: lines.length === 1 && lines[0].key === LINE && lines[0].reasons[0] === "Matches in Fixtures link to teams in Roster" });
+
+            // Choosing the fixtures shows its line, both ends marked and named, the reason on it.
+            await page.locator("[data-key='app:@club/fixtures']").click();
+            await settle(page);
+            const showing = await page.evaluate(() => window.__graverse.showing());
+            // Its records come, and their kinds are named.
+            await page.waitForFunction(() => document.querySelector(".gv-lb[data-label='kind']"), null, { timeout: 10_000 }).catch(() => {});
+            const named = await boxes();
+            clashes.push(...overlapping(named));
+            covering.push(...(await reasonsCovering(named)));
+            kindsOver.push(...kindsMeeting(named));
+            kindsSeen += named.filter((one) => one.kind === "kind").length;
+            // Each end named: by its own label where it is on the screen, or where the line leaves the screen toward it.
+            const endsNamed = [
+              ["@club/fixtures", "Fixtures"],
+              ["@club/roster", "Roster"],
+            ].every(([address, name]) => named.some((one) => (one.kind === "app" && one.app === address) || (one.kind === "line" && one.text === `to ${name}`)));
+            const said = named.find((one) => one.kind === "line" && !one.text.startsWith("to "))?.text ?? null;
+            claim("aShownLineHasItsEndsMarkedAndNamedAndSaysWhy", where, { showing, endsNamed, said, ok: showing.length === 1 && showing[0].key === LINE && showing[0].marked && endsNamed && said === "matches → teams" });
+            await shoot(page, `${engine}-${width}-line`);
+
+            // A place to start, pointed at, lights the line between the apps it names.
+            await page.keyboard.press("Escape");
+            await page.keyboard.press("Escape");
+            await settle(page);
+            await page.locator(".gv-note", { hasText: "Fixtures and Roster" }).hover();
+            await page.waitForTimeout(250);
+            const lit = await page.evaluate(() => window.__graverse.showing());
+            covering.push(...(await reasonsCovering(await boxes())));
+            claim("aPlaceToStartLightsItsLinesWhilePointedAt", where, { lit, ok: lit.length === 1 && lit[0].key === LINE && lit[0].asked && lit[0].marked });
+            await page.mouse.move(2, viewport.height - 2);
+            claim("aSpaceNameNeverStandsOverAnAppLabel", where, { clashes, ok: clashes.length === 0 });
+            claim("aLinesReasonNeverCoversAnAppOrItsLabel", where, { covering, ok: covering.length === 0 });
+            claim("theKindsInsideAnAppNeverStandOverEachOther", where, { kindsSeen, kindsOver, ok: kindsSeen > 0 && kindsOver.length === 0 });
+          } else {
+            const said = { said: "This engine drew no WebGL here: the page is the index alone.", drawn: false, ok: engine !== "chromium" };
+            for (const name of [
+              "aHoverNamesTheAppWithItsCountAndAtMostTwoOthersByName",
+              "everyDrawnLineHasAReasonAndALineWithoutOneIsNotDrawn",
+              "aShownLineHasItsEndsMarkedAndNamedAndSaysWhy",
+              "aPlaceToStartLightsItsLinesWhilePointedAt",
+              "aSpaceNameNeverStandsOverAnAppLabel",
+              "aLinesReasonNeverCoversAnAppOrItsLabel",
+              "theKindsInsideAnAppNeverStandOverEachOther",
+            ])
+              claim(name, where, said);
+          }
+
+          // From the keyboard, with or without the drawing: the app's connections are listed, and a line chosen says why and offers each app.
+          if (width === "desk") {
+            await page.keyboard.press("Escape");
+            await page.keyboard.press("Escape");
+            await takeKeyboardOff(page);
+            await tabTo(page, "app:@club/fixtures");
+            await page.keyboard.press("Enter");
+            await page.waitForSelector("[data-testid=connections]");
+            const onLine = await tabTo(page, `line:${LINE}`);
+            await page.keyboard.press("Enter");
+            await page.waitForSelector("[data-testid=line-reasons]");
+            const chosen = await page.evaluate(() => ({
+              heading: document.querySelector(".gv-detail h2")?.textContent,
+              focused: document.activeElement?.dataset?.key ?? null,
+              reasons: [...document.querySelectorAll("[data-testid=line-reasons] li")].map((li) => li.textContent),
+              opens: [...document.querySelectorAll("[data-testid=line-open]")].map((a) => ({ text: a.textContent, href: a.getAttribute("href") })),
+              crumbs: [...document.querySelectorAll(".gv-crumbs button")].map((b) => b.textContent),
+            }));
+            claim("aLineChosenFromTheKeyboardSaysWhyAndOffersEachApp", where, {
+              onLine,
+              ...chosen,
+              ok:
+                onLine !== null &&
+                chosen.heading === "Fixtures and Roster" &&
+                chosen.focused === "detail-heading" &&
+                chosen.reasons.length === 1 &&
+                chosen.reasons[0] === "Matches in Fixtures link to teams in Roster." &&
+                chosen.opens.map((one) => one.text).join("|") === "Open Fixtures|Open Roster" &&
+                chosen.opens.every((one) => one.href.startsWith("/@club/")),
+            });
+            await shoot(page, `${engine}-${width}-line-chosen`);
+          }
+          await page.close();
+        }
+
+        /* ---- the universe kept in this browser draws first, then is reconciled with the hub's slow answer */
+        {
+          const page = await context.newPage();
+          page.on("pageerror", (error) => errors.push(`${where} kept: ${error.message}`));
+          await page.goto(entry, { waitUntil: "load" });
+          await page.waitForFunction(() => document.querySelector(".gv")?.dataset.described === "whole", null, { timeout: 30_000 });
+          const keptBefore = await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("graverse:universe")));
+          // The hub, slow (every describe answer held two seconds), and the kitchen gone from it since the last visit.
+          let answeredAt = null;
+          await page.route("**/universe/describe", async (route) => {
+            await new Promise((done) => setTimeout(done, 2000));
+            const answered = await route.fetch();
+            const whole = await answered.json();
+            await route.fulfill({ response: answered, json: { ...whole, apps: whole.apps.filter((one) => one.app.address !== "@home/kitchen") } });
+            answeredAt ??= Date.now();
+          });
+          const began = Date.now();
+          await page.reload({ waitUntil: "load" });
+          await page.waitForFunction(() => document.querySelectorAll(".gv-listed .gv-row.app").length > 0, null, { timeout: 30_000 });
+          const rowsMs = Date.now() - began;
+          const first = await page.evaluate(() => ({ from: document.querySelector(".gv")?.dataset.drawnFrom ?? null, rows: document.querySelectorAll(".gv-listed .gv-row.app").length, opening: { rowsAt: window.__opening.rowsAt, canvasAt: window.__opening.canvasAt } }));
+          const drewSpace = await page.waitForFunction(() => document.querySelector(".gv")?.dataset.space === "drawn", null, { timeout: 1500 }).then(
+            () => true,
+            () => false,
+          );
+          const beforeTheHub = answeredAt === null;
+          await page.waitForFunction(() => document.querySelector(".gv")?.dataset.described === "whole", null, { timeout: 30_000 });
+          // Reconciled: the kitchen, drawn from what was kept, is taken away, from the index and from the drawing, which slid to the new layout rather than being mounted again.
+          await settle(page).catch(() => {});
+          const after = await page.evaluate(() => ({
+            rows: document.querySelectorAll(".gv-listed .gv-row.app").length,
+            kitchen: !!document.querySelector("[data-key='app:@home/kitchen']"),
+            relayouts: window.__graverse?.relayouts?.() ?? null,
+            canvases: document.querySelectorAll(".gv-stage canvas").length,
+          }));
+          claim("aKeptUniverseIsDrawnFirstThenReconciled", where, {
+            keptBefore,
+            rowsMs,
+            first,
+            drewSpace,
+            beforeTheHub,
+            after,
+            ok:
+              keptBefore.length === 1 &&
+              first.from === "kept" &&
+              first.rows === ADDRESSES.length &&
+              rowsMs < 1500 &&
+              beforeTheHub &&
+              (drewSpace || engine !== "chromium") &&
+              after.rows === ADDRESSES.length - 1 &&
+              !after.kitchen &&
+              (!drewSpace || (after.relayouts >= 1 && after.canvases === 1)),
+          });
+          // The hub as it is again, so what this browser keeps for the pages after is the whole universe.
+          await page.unroute("**/universe/describe");
+          await page.reload({ waitUntil: "load" });
+          await page.waitForFunction(() => document.querySelector(".gv")?.dataset.described === "whole", null, { timeout: 30_000 });
           await page.close();
         }
 
@@ -705,9 +1010,9 @@ try {
             return { symbol: one.querySelector("svg[data-graview-indicator]") !== null, top: Math.round(box.top), fromRight: Math.round(innerWidth - box.right), inALandmark: one.closest("header, nav") !== null, over: overlaps.map((o) => o.className || `${o.tagName.toLowerCase()}${o.id ? `#${o.id}` : ""}`), clearOfTheHead: overlaps.length === 0 };
           });
           claim("thePersonsIndicatorStandsFreeAtTheTopRight", where, { indicator, ok: indicator !== null && indicator.symbol && indicator.top <= 16 && indicator.fromRight <= 24 && indicator.inALandmark && indicator.clearOfTheHead });
-          // Drawn as every app's bar draws it (Graview HQ feature:f-indicator-shape-b): the tile and the dot and nothing else, about 30px tall, pressed across 44 by 44 around it.
+          // Drawn as every app's bar draws it (Graview HQ feature:f-indicator-bigger-tile-no-dot): shape B's tile alone, no dot, about 26px tall in a control a tool's size, pressed across 44 by 44 around it.
           const shape = await page.evaluate(indicatorShape, '[data-testid="person-indicator"]');
-          claim("thePersonsIndicatorIsATileAndADotThirtyPixelsTallInAFortyFourPixelControl", where, { shape, ok: isShapeB(shape) });
+          claim("thePersonsIndicatorIsTheTileAloneAToolsSizeInAFortyFourPixelControl", where, { shape, ok: isTheTileAlone(shape) });
           const three = await page.evaluate(() => window.__THREE__ ?? null);
           const fetchedSpace = requested.filter((url) => /\/graverse\/space\.js/.test(url));
           await page.keyboard.press("Escape");
@@ -906,6 +1211,34 @@ try {
           const canceled = await page.locator("[data-testid='scan-progress']").textContent();
           claim("aScanIsCanceledFromThePage", where, { how, said: canceled, ok: /It was stopped|The scan was stopped/.test(canceled ?? "") });
           await page.close();
+        }
+
+        /*
+         * ---- A HOST'S GRAVERSE PAGE WEARS THE HOST'S BAR (Graview HQ feature:f-host-pages-wear-the-bar): the bar an
+         * app wears in place of the page's own head, with the rest of the page under it; and given none, the page's head.
+         */
+        {
+          const ownPages = await serveHostBar(repoRoot);
+          const context = await browser.newContext({ viewport: width === "desk" ? { width: 1280, height: 800 } : PHONE, colorScheme: "light" });
+          try {
+            const page = await openHostPage(context, ownPages, "/graverse?bar", errors);
+            const own = await page.evaluate(() => ({ heads: document.querySelectorAll(".gv-mark, .gv-you, header.gv-top").length, banners: document.querySelectorAll("header").length }));
+            await shoot(page, `${engine}-${width}-host-bar`);
+            const seen = await readHostBar(page);
+            await shoot(page, `${engine}-${width}-host-bar-menu`);
+            await page.keyboard.press("Escape");
+            const closed = await page.evaluate(() => document.querySelector('[data-testid="app-menu-item"]')?.getClientRects().length ?? 0);
+            await page.addScriptTag({ content: AXE });
+            const faults = await page.evaluate(async () => (await window.axe.run(document, { resultTypes: ["violations"] })).violations.map((one) => ({ rule: one.id, nodes: one.nodes.map((node) => node.target.join(" ")) })));
+            claim("aHostsBarStandsInPlaceOfThePagesHeadAndTheRestOfThePageUnderIt", where, { ...own, ...seen, ok: own.heads === 0 && own.banners === 1 && wearsTheBar(seen, "Graverse") && seen.current === "Graverse" });
+            claim("aHostsBarOnTheGraverseHasNoAccessibilityFaultAndEscapeClosesItsMenu", where, { closed, faults, ok: closed === 0 && faults.length === 0 });
+            const plain = await openHostPage(context, ownPages, "/graverse", errors);
+            const head = await plain.evaluate(() => ({ heading: document.querySelector("header.gv-top h1.gv-mark")?.textContent ?? null, top: Math.round(document.querySelector(".gv-top").getBoundingClientRect().top), indicator: Boolean(document.querySelector('.gv-you [data-testid="person-indicator"]')), bar: document.querySelectorAll('.gv-bar, [data-testid="app-bar"]').length }));
+            claim("givenNoBarThePageDrawsTheHeadItDrew", where, { ...head, ok: head.heading === "Graverse" && head.top < 24 && head.indicator && head.bar === 0 });
+          } finally {
+            await context.close();
+            ownPages.stop();
+          }
         }
 
         /* ---- the bare address, opened without the key: what to run, and nothing else */

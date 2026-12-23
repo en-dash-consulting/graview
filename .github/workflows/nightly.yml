@@ -98,6 +98,8 @@ jobs:
           - { renderer: dom, shard: "one-face, embed-one-face, page-better", run: "node scripts/verify-all.mjs --serial one-face embed-one-face page-better" }
           # drawn and guest joined after 0.2.28 broke three of their claims on main (a view too large is clipped, no longer stopped) and only a hand-dispatched run said so. Each walks its three engines itself, in about four minutes on a runner: a shard of their own, beside the slowest rather than after it.
           - { renderer: dom, shard: "drawn, guest", run: "node scripts/verify-all.mjs --serial drawn guest" }
+          # A busy factory's headquarters timed at a desk and on a phone, about four minutes: a shard of its own, so nothing beside it loads the runner while it times (HQ feature:f-hq-feels-laggy).
+          - { renderer: dom, shard: "large-app, tracer", run: "node scripts/verify-all.mjs --serial large-app tracer" }
           - { renderer: dom, shard: "journeys (gauntlet)", run: "node scripts/verify-journeys.mjs gauntlet" }
           - { renderer: dom, shard: "journeys (todo, seedbed)", run: "node scripts/verify-journeys.mjs todo seedbed" }
           - { renderer: dom, shard: "journeys (rota, discography)", run: "node scripts/verify-journeys.mjs rota discography" }
@@ -211,6 +213,46 @@ jobs:
           pattern: verdicts-dom-*
           path: verdicts
       - run: node scripts/verify-whole.mjs verdicts
+
+  # THE LARGE-APP SUITE (Graview HQ feature:f-large-app-suite): a made-up app
+  # at 100,000 and 1,000,000 records, kept as a host keeps it, timed on what
+  # a host does with it (open, fold, checkpoint, a stepped compaction, an
+  # act, a find, a list, a count, the heap), into docs/large-apps.json.
+  # Nightly only, never per pull request: 1,000,000 records hold about 10 GB
+  # at their peak, and the run took about fifteen minutes on an M2 Max. Each group of
+  # steps runs in a process of its own under a deadline. A number over its
+  # budget (main's own, measured when the suite was written, plus a margin
+  # and the machine's pace) fails the job; D6's 0.4 targets that main does
+  # not meet yet are `known` in the verdict, with their numbers.
+  large-apps:
+    name: The large-app suite (100,000 and 1,000,000 records)
+    runs-on: ubuntu-24.04
+    # 180: the deadlines of every group at both sizes come to 81 minutes on the reference machine, stretched up to twice on a slower one (scripts/large-apps.mjs, GROUPS), and the install before them.
+    timeout-minutes: 180
+    # NOT YET A GATE. A release publishes only after a green Nightly on its tree
+    # (scripts/lib/release.mjs), and this job has run only on a laptop so far:
+    # its numbers on a runner, and whether a million records fit a 16 GB
+    # runner, are not known yet. It reports (its verdict and a red job) without
+    # turning the run red until it has run green on Nightly; then this line goes.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Only core's build: the suite imports @graview/core's dist and nothing else.
+      - run: pnpm exec tsc -b packages/core
+      - run: node scripts/large-apps.mjs
+      - name: The verdict, for reading
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verdicts-large-apps
+          path: docs/large-apps.json
+          if-no-files-found: ignore
 
   engines:
     if: github.event.schedule == '17 9 * * 1' || inputs.engines

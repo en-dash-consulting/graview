@@ -1,5 +1,5 @@
 {
-  "at": "2026-11-10T19:53:14.348Z",
+  "at": "2026-12-19T11:20:11.494Z",
   "transport": "client",
   "engine": "webkit",
   "claims": {
@@ -93,6 +93,15 @@
         "height": "274px"
       }
     },
+    "a press in it is shown to Lin before it applies, with the words it writes, in the app's own panel": {
+      "ok": true,
+      "detail": {
+        "text": "Add a note?\nThe view “The price sheet” asks to make this change as you. Check what it writes first.\nName\nCompared the packages on price\nCancel\nAdd a note\n",
+        "background": "rgba(19, 27, 52, 0.96)",
+        "focus": "Cancel",
+        "ops": 0
+      }
+    },
     "a press in it asks for an act, applied as Lin through the view (via view:prices)": {
       "ok": true,
       "detail": {
@@ -129,7 +138,7 @@
           "loaded"
         ],
         "drawn": true,
-        "lent": 346.9375,
+        "lent": 356.03125,
         "mono": 423.84375,
         "violations": [],
         "policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:"
@@ -158,6 +167,78 @@
         "height": 20000,
         "held": null,
         "sizes": 18,
+        "said": []
+      }
+    },
+    "asked for more than the 20,000px it may be, it is not cut unsaid: the host is told once, as taller-than-allowed": {
+      "ok": true,
+      "detail": [
+        {
+          "said": "The view \"long\" asked to be 20020px tall, more than the 20000px it may be here, so it is 20000px tall and what it drew below that is cut off.",
+          "code": "taller-than-allowed"
+        }
+      ]
+    },
+    "a frame view shaped like Shed Lean-To's 3D model (a canvas sized by the frame's width, overflow-x hidden, drawn again on each push) is as tall as it draws at 1280, 900 and 390 wide and after each resize, its foot inside the frame": {
+      "ok": true,
+      "detail": [
+        {
+          "width": 1280,
+          "document": 987,
+          "foot": 968,
+          "canvas": 640,
+          "frame": 987,
+          "held": null,
+          "boxes": []
+        },
+        {
+          "width": 900,
+          "document": 987,
+          "foot": 968,
+          "canvas": 640,
+          "frame": 987,
+          "held": null,
+          "boxes": []
+        },
+        {
+          "width": 390,
+          "document": 812,
+          "foot": 793,
+          "canvas": 300,
+          "frame": 812,
+          "held": null,
+          "boxes": []
+        },
+        {
+          "width": 1280,
+          "document": 987,
+          "foot": 968,
+          "canvas": 640,
+          "frame": 987,
+          "held": null,
+          "boxes": []
+        },
+        {
+          "width": 900,
+          "document": 987,
+          "foot": 968,
+          "canvas": 640,
+          "frame": 987,
+          "held": null,
+          "boxes": []
+        }
+      ]
+    },
+    "and its place flows with the page: nothing between the frame and the page scrolls inside itself, and nothing is said of its height": {
+      "ok": true,
+      "detail": {
+        "boxes": [
+          [],
+          [],
+          [],
+          [],
+          []
+        ],
         "said": []
       }
     },

@@ -1,13 +1,20 @@
 import type { ViewProblem } from "./problems.js";
-import { choiceWords, madeByFor, citedFieldsOf, dayZoneFor, holdsValue, InvalidArguments, isRepeat, isRoomAct, isSystem, listSeenBy, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, roomsOpenToPrincipal, timeZoneFor, unseated, zoneFor, type AnySchema, type LinkedReader, type Policy, type Principal, type Store, touchesSaid, valuesSaid, type ViewItem } from "@graview/core";
+import { choiceWords, madeByFor, citedFieldsOf, dayZoneFor, holdsValue, InvalidArguments, isRepeat, isRoomAct, isSystem, listSeenBy, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, roomsOpenToPrincipal, timeZoneFor, unseated, zoneFor, type AnySchema, type LinkedReader, type Policy, type Principal, type Store, touchesSaid, valuesSaid, type ViewItem, type GraphDiff } from "@graview/core";
 import type { GuestPictureLimits } from "./pictures.js";
 import type { Arrival, Destination } from "./links.js";
 import type { Mine } from "./mine.js";
 import type { ComputedOn } from "./manifest.js";
+import { anyText, composed, isPlain, MOST_ACT, plainCopy } from "./plain.js";
+import { beingAsked } from "./asked.js";
+import { sightIsTotal } from "./total.js";
 import { unseenOf } from "./unseen.js";
 /* The links' judging — a filter held to the kind's fields — fetched with the first navigate, so a frame's host carries none of it before. */
+/** What a view asks that moves where the page stands: nothing of it while the person is asked about a change. */
+const MOVES_THE_PAGE = new Set(["navigate", "full-screen", "deck", "leave"]);
 const linksChunk = () => import("./links.js");
-import type { GuestAct, GuestAnswer, GuestDeck, GuestEdge, GuestLinked, GuestNode, GuestPlace, GuestProps, GuestRefusal, GuestTheme, HostMessage } from "../protocol.js";
+/** What a frame asks its host to do for it (`onAsk`). */
+const ASKS = new Set(["open", "open-form", "submit-form", "file"]);
+import type { GuestAct, GuestAnswer, GuestDeck, GuestEdge, GuestMorePage, GuestFileHanded, GuestFormSent, GuestLinked, GuestNotDrawn, GuestOpened, GuestNode, GuestPlace, GuestProps, GuestRefusal, GuestTheme, HostMessage } from "../protocol.js";
 import { MOST_SLIDES } from "../protocol.js";
 import { hereRefusal } from "../here.js";
 
@@ -29,8 +36,16 @@ export interface GuestViewInput {
   readonly flagged?: readonly string[];
 }
 
+/** How much of the app's files a frame is handed (`guest.file`, HQ feature:f-frame-view-window-open-form-file). */
+export interface GuestAskLimits {
+  /** The most bytes one file may hold. 10 000 000 by default. */
+  readonly fileBytes?: number;
+  /** The most bytes of files a frame is handed in any one minute. 40 000 000 by default. */
+  readonly filesBytes?: number;
+}
+
 /** How much a frame may ask, per frame. Past either, the host stops listening until the window moves. */
-export interface GuestLimits extends GuestPictureLimits {
+export interface GuestLimits extends GuestPictureLimits, GuestAskLimits {
   /** Acts a frame may ask for in `actWindowMs`. 30 by default. */
   readonly acts?: number;
   /** 60 000 (a minute) by default. */
@@ -95,9 +110,15 @@ export interface GuestHostOptions<S extends AnySchema> {
   /** This frame's nonce. A request without it is dropped. */
   readonly nonce: string;
   /** Where messages to the guest go: the host's end of the frame's port. */
-  send(message: HostMessage): void;
+  send(message: HostMessage, transfer?: readonly ArrayBuffer[]): void;
   /** What is drawn where the guest is, read on every push. */
   readonly input?: () => GuestViewInput;
+  /**
+   * Whether a change to the store reaches what the guest is handed
+   * (`changeReaches`): one that does not pushes it nothing. Absent, every
+   * change is pushed.
+   */
+  readonly reaches?: (diff: GraphDiff<never>) => boolean;
   /**
    * The other kinds and the edges the guest is shown, beyond the records it
    * is drawn over (FR-85): each record of those kinds and each edge of
@@ -132,6 +153,17 @@ export interface GuestHostOptions<S extends AnySchema> {
    * while its evaluator is fetched: the records are handed without them.
    */
   readonly computed?: () => ComputedOn | undefined;
+  /**
+   * WHAT A FRAME ASKS ITS HOST TO DO FOR IT (HQ
+   * feature:f-frame-view-window-open-form-file, asks.ts): open what a
+   * record holds, open or send a visitor form, hand a file. `by.record` is
+   * a record the guest was last handed, as the viewer sees it now, and
+   * undefined for every other. `answer` goes to this session's guest alone.
+   * Without it each is dropped unread.
+   */
+  readonly onAsk?: (ask: { readonly type: string; readonly [key: string]: unknown }, by: { readonly record: (id: string) => Readonly<Record<string, unknown>> | undefined; readonly signal: AbortSignal }) => Promise<GuestOpened | GuestFormSent | GuestFileHanded>;
+  /** Whether the host holds the guest's height itself, so what it asks for is only its word that it has drawn: never judged by the growth guard. */
+  readonly fits?: boolean;
   /** The guest asked to go to a record the viewer may see. */
   readonly onNavigate?: (id: string) => void;
   /** The guest asked for a height, and was not held (`onHeld`). */
@@ -143,6 +175,12 @@ export interface GuestHostOptions<S extends AnySchema> {
    * is dropped unread.
    */
   readonly onRecords?: (boxes: unknown, shows: unknown) => void;
+  /**
+   * The frame asked for what this browser could not draw it (Graview HQ
+   * feature:f-frame-view-poster-for-pictures): a WebGL context, `["webgl"]`.
+   * Told once a session; without it, `not-drawn` is dropped unread.
+   */
+  readonly onNotDrawn?: (asked: readonly GuestNotDrawn[]) => void;
   /**
    * A frame that presents said which slide it shows, from 0, and of how many
    * (`slide`, Graview HQ feature:f-frame-view-present): whole numbers, the
@@ -249,9 +287,25 @@ export interface GuestHostOptions<S extends AnySchema> {
    * Its answer names the act to apply and the arguments, or a refusal.
    */
   readonly judgeAct?: (name: string, args: Readonly<Record<string, unknown>>) => { readonly ok: true; readonly name: string; readonly args: Record<string, unknown> } | { readonly ok: false; readonly reason: GuestRefusal; readonly message: string };
+  /**
+   * ASK THE PERSON WHETHER AN ACT APPLIES, for a guest with no `judgeAct`
+   * (a frame, a kit worker), where the app's sight is not total
+   * (`sightIsTotal`): the host sees no press in a frame, so it shows what
+   * would be written and the act applies once the person says so. Answers
+   * whether they did. Without it, an act there is refused `press-only`.
+   * Where sight is total it is never asked.
+   */
+  readonly confirm?: (calls: readonly { readonly name: string; readonly args: Readonly<Record<string, unknown>> }[], signal: AbortSignal, pressed?: boolean) => Promise<ConfirmAnswer>;
+  /** The kinds of the records this view is drawn from, kept by its host for as long as it is mounted. */
+  readonly kindsHanded?: Set<string>;
   /** What a worker view keeps for its viewer (`graview.mine`, mine.ts). Without it, a `mine` is dropped unread. */
   readonly mine?: Pick<Mine, "get" | "set">;
+  /** The next page of a view of many that was cut (`graview.more`, more.ts), by the cursor its props handed. Without it, a `more` is answered that this view is handed no more. */
+  readonly more?: (cursor: unknown) => { readonly ok: true; readonly page: GuestMorePage } | { readonly ok: false; readonly sentence: string };
 }
+
+/** What the person said of an act a frame asked for: yes, no, or it could not be asked now and why. */
+export type ConfirmAnswer = boolean | { readonly refused: string };
 
 /** How much one frame may still ask: each call spends one, and says whether there was one to spend. */
 export interface GuestLimiter {
@@ -292,6 +346,12 @@ export interface GuestHost {
    * allowance, in the press's own handler.
    */
   pressed(judged: { readonly ok: true; readonly name: string; readonly args: Record<string, unknown> } | { readonly ok: false; readonly reason: GuestRefusal; readonly message: string }): { readonly ok: true; readonly intent: string } | { readonly ok: false; readonly reason: GuestRefusal; readonly message: string };
+  /**
+   * As `pressed`, for a press whose values the person is shown first
+   * (`Judged.ask`): put to them in the host's dialog, and applied once they
+   * say so.
+   */
+  asked(judged: Parameters<GuestHost["pressed"]>[0]): Promise<ReturnType<GuestHost["pressed"]>>;
   /**
    * A change the host itself made of what the viewer did (FR-193: a record
    * per file dropped): applied as the viewer, through the view, under its
@@ -707,6 +767,10 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
       ...(options.placesShown ?{ places: options.placesShown().map(({ as, title, kind }) => ({ as, title, kind })) } : {}),
       ...unseenFor(options.reads?.kinds ?? []),
       ...(Object.keys(far.linked).length > 0 ? { linked: far.linked } : {}),
+      /* What its face handed it is what it is told of, uncut, as of the seq it was read at (Graview HQ feature:f-guest-views-know-the-cut). */
+      total: { count: listed?.length ?? 0, exact: true },
+      cut: false,
+      asOf: options.store.servedSeq,
     };
   };
 
@@ -725,6 +789,9 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
    */
   const unanswered = new Set<number>();
   let handed: ReadonlySet<string> = new Set();
+  /* The kinds of every record it has been handed, beside those it reads: what `sightIsTotal` is asked of. */
+  const kindsHanded = options.kindsHanded ?? new Set<string>();
+  for (const kind of options.reads?.kinds ?? []) kindsHanded.add(kind);
   /* Off the page for now (`rest`). */
   let resting: GuestRest | undefined;
   let restedSize: number | undefined;
@@ -741,13 +808,17 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
     const deck = options.deck?.();
     const now = deck ? { ...given, deck: { presenting: deck.presenting, slide: deck.slide, slides: deck.slides } } : given;
     handed = new Set([...(now.node ? [now.node.id] : []), ...(now.nodes ?? []).map((node) => node.id)]);
+    for (const node of [...(now.node ? [now.node] : []), ...(now.nodes ?? [])]) kindsHanded.add(node.kind);
     options.send({ type: "props", props: options.hand ? options.hand(now) : now, push: pushes, ...(heres > 0 ? { heres } : {}) });
   };
 
-  /* Every change to the store is a push, coalesced: a batch of five ops is one message, not five. */
+  /* A change to a record it was handed, or to one of a kind it has been handed, whatever its manifest says it reads: a face may hand it more. */
+  const namesHanded = (diff: GraphDiff<never>): boolean =>
+    [...(diff.addedNodes as readonly { readonly id: string; readonly kind: string }[]), ...(diff.removedNodes as readonly { readonly id: string; readonly kind: string }[]), ...(diff.changedNodes as readonly { readonly after: { readonly id: string; readonly kind: string } }[]).map((change) => change.after)].some((node) => handed.has(node.id) || kindsHanded.has(node.kind));
+  /* Every change to the store that reaches what it is handed is a push, coalesced: a batch of five ops is one message, not five. */
   let pending = false;
-  const off = options.store.subscribe(() => {
-    if (pending) return;
+  const off = options.store.subscribe((diff) => {
+    if (pending || (options.reaches && !options.reaches(diff as GraphDiff<never>) && !namesHanded(diff as GraphDiff<never>))) return;
     pending = true;
     queueMicrotask(() => {
       pending = false;
@@ -759,7 +830,7 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
 
   /** What became of an act, applied or not: the one place an act is applied, from code or from a press. */
   type Outcome = { readonly ok: true; readonly intent: string } | { readonly ok: false; readonly reason: GuestRefusal; readonly message: string };
-  const refused = (reason: GuestRefusal, message: string): Outcome => {
+  const refused = (reason: GuestRefusal, message: string): Extract<Outcome, { ok: false }> => {
     stats.refused += 1;
     return { ok: false, reason, message };
   };
@@ -767,6 +838,11 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
   const run = (name: string, args: Record<string, unknown>, judged?: Judge): Outcome => runAll([{ name, args }], judged);
   /* Several calls are one change, one undo, and one act of the allowance (FR-193). */
   const runAll = (asked: readonly { readonly name: string; readonly args: Record<string, unknown> }[], judged?: Judge, intent?: string): Outcome => {
+    const calls = judgeAll(asked, judged);
+    return "ok" in calls ? calls : applyCalls(calls, intent);
+  };
+  /* One of the allowance spent, and each call judged before the store is asked. */
+  const judgeAll = (asked: readonly { readonly name: string; readonly args: Record<string, unknown> }[], judged?: Judge): Extract<Outcome, { ok: false }> | { name: string; args: Record<string, unknown> }[] => {
     if (resting) return refused("refused", "The page this view is on has been left.");
     if (!limiter.act()) return refused("rate-limited", "Too many acts asked for at once; this one was not applied.");
     const calls: { name: string; args: Record<string, unknown> }[] = [];
@@ -781,12 +857,17 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
       if (!options.store.allMutations().some((mutation) => mutation.name === name)) return refused("unknown-act", "There is no act by that name here.");
       calls.push({ name, args });
     }
+    return calls;
+  };
+  /* `rehearse`: whether the store would take them, nothing applied. */
+  const applyCalls = (calls: readonly { name: string; args: Record<string, unknown> }[], intent?: string, rehearse = false): Outcome => {
     try {
       /*
        * THE VIEWER'S CLICK, NOT THE GUEST'S: the store judges the viewer's
        * principal, refuses a record they may not see before any grant is
        * read, and the op says it came through this view.
        */
+      if (rehearse) return { ok: true, intent: options.store.previewAll(calls, { author: options.principal, via }).intent };
       const result = options.store.applyAll(calls, { author: options.principal, via, ...(intent ? { intent } : {}) });
       stats.applied += 1;
       return { ok: true, intent: result.intent };
@@ -799,15 +880,54 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
     }
   };
 
-  const act = (id: string | number, name: unknown, args: unknown) => {
+  const act = (id: string | number, name: unknown, sent: unknown) => {
     /* Several of one act, as one change: a list of 1 to 100 argument objects (FR-193). */
-    const several = Array.isArray(args);
-    if (typeof name !== "string" || (several ? args.length === 0 || args.length > 100 || !args.every(isRecord) : !isRecord(args))) {
+    const several = Array.isArray(sent);
+    const copy = typeof name === "string" && (several ? sent.length > 0 && sent.length <= 100 && sent.every(isPlain) : isPlain(sent)) ? plainCopy(sent, MOST_ACT) : undefined;
+    if (typeof name !== "string" || !copy || (several && !(copy.value as unknown[]).every(isPlain))) {
       stats.refused += 1;
-      return options.send({ type: "answer", id, ok: false, reason: "malformed", message: "An act is asked for by name, with its arguments as an object, or a list of 1 to 100 of them for several as one change." } satisfies GuestAnswer);
+      return options.send({ type: "answer", id, ok: false, reason: "malformed", message: "An act is asked for by name, with its arguments as an object of plain values, or a list of 1 to 100 of them for several as one change, and no more of them than a record holds." } satisfies GuestAnswer);
     }
-    const outcome = runAll((several ? (args as Record<string, unknown>[]) : [args as Record<string, unknown>]).map((one) => ({ name, args: one })), options.judgeAct);
-    options.send(outcome.ok ? ({ type: "answer", id, ok: true, intent: outcome.intent } satisfies GuestAnswer) : ({ type: "answer", id, ok: false, reason: outcome.reason, message: outcome.message } satisfies GuestAnswer));
+    const args = copy.value;
+    const asked = (several ? (args as Record<string, unknown>[]) : [args as Record<string, unknown>]).map((one) => ({ name, args: one }));
+    const tell = (outcome: Outcome) => options.send(outcome.ok ? ({ type: "answer", id, ok: true, intent: outcome.intent } satisfies GuestAnswer) : ({ type: "answer", id, ok: false, reason: outcome.reason, message: outcome.message } satisfies GuestAnswer));
+    if (options.judgeAct || sightIsTotal(options.store, [...kindsHanded])) return tell(runAll(asked, options.judgeAct));
+    /* What the store would refuse is refused unasked; its text composed, so what is shown is what is written. */
+    const ids = seen().graph;
+    /* A record's id is written as it is; one that would be shown otherwise than it is written is not put to the person. */
+    if (asked.some((one) => anyText(one.args, (text) => text !== text.normalize("NFC") && ids.has(text)))) return tell(refused("malformed", "This change names a record in a way that would not be shown as it is written, so it was not put to you."));
+    const calls = judgeAll(asked.map((one) => ({ name: one.name, args: composed(one.args) })));
+    if ("ok" in calls) return tell(calls);
+    if (asking) return tell(refused("rate-limited", "Another change this view asked for is waiting for an answer; this one was not applied."));
+    const would = applyCalls(calls, undefined, true);
+    if (!would.ok) return tell(would);
+    if (!options.confirm) return tell(refused("press-only", "In this app some records are read only by some members, so a view's act applies only when you confirm it, and this page has no way to ask."));
+    void confirmed(calls, options.confirm).then((outcome) => {
+      if (!disposed) tell(outcome);
+    });
+  };
+
+  /*
+   * A FRAME'S ACT WHERE THE APP'S SIGHT IS NOT TOTAL is put to the person,
+   * one change at a time, and applied once they say so — judged by the store
+   * again then, since what they may do may have moved while it stood.
+   */
+  let asking = false;
+  /* Whether what the browser could not draw it has been said: once a session. */
+  let notDrawnSaid = false;
+  let leaving = new AbortController();
+  const confirmed = async (calls: readonly { name: string; args: Record<string, unknown> }[], confirm: NonNullable<GuestHostOptions<S>["confirm"]>, pressed?: boolean): Promise<Outcome> => {
+    asking = true;
+    try {
+      const said = await confirm(calls, leaving.signal, pressed);
+      if (disposed || resting) return refused("refused", "The page this view is on has been left.");
+      if (said === true) return applyCalls(calls);
+      return refused("declined", said === false ? "You chose not to make this change." : said.refused);
+    } catch {
+      return refused("failed", "The change could not be put to you, so it was not applied.");
+    } finally {
+      asking = false;
+    }
   };
 
   return {
@@ -835,6 +955,26 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
         options.onProblem?.(`The view "${options.view}" asked to be ${Math.round(data.height)}px tall, more than the ${maxHeight}px it may be here, so it is ${maxHeight}px tall and what it drew below that is cut off.`, { code: "taller-than-allowed" });
       }
       if (data.type === "act" && (typeof data.id === "string" || typeof data.id === "number")) return act(data.id, data.name, data.args);
+      if (ASKS.has(data.type as string) && options.onAsk && (typeof data.id === "string" || typeof data.id === "number")) {
+        const { id, type } = data as { id: string | number; type: string };
+        const tell = (answer: GuestOpened | GuestFormSent | GuestFileHanded) => {
+          if (disposed) return;
+          if (!answer.ok) stats.refused += 1;
+          options.send({ type: "asked", id, answer }, "data" in answer ? [answer.data] : []);
+        };
+        if (resting) tell({ ok: false, reason: "refused", message: "The page this view is on has been left." });
+        else if (type !== "file" && (asking || beingAsked())) tell({ ok: false, reason: "rate-limited", message: "Something is waiting for your answer, so this was not done." });
+        else {
+          const record = (id: string) => (handed.has(id) ? (seen().graph.getNode(id) as Readonly<Record<string, unknown>> | undefined) : undefined);
+          void options.onAsk(data as { type: string }, { record, signal: leaving.signal }).then(tell, () => tell({ ok: false, reason: "failed", message: "This could not be done." }));
+        }
+        return;
+      }
+      /* While the person is asked about a change, no view moves where the page stands. */
+      if (MOVES_THE_PAGE.has(data.type as string) && (asking || beingAsked())) {
+        stats.dropped += 1;
+        return;
+      }
       /* Off the page, it goes nowhere. */
       if (resting && data.type === "navigate") {
         stats.dropped += 1;
@@ -845,7 +985,7 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
         const to: Destination = typeof data.place === "string" ? { place: data.place, ...also } : { record: data.to as string, ...also };
         const arrive = options.onArrive;
         void linksChunk().then(({ judgeDestination, listsOf, placeVocabulary }) => {
-          if (disposed || resting) return;
+          if (disposed || resting || asking || beingAsked()) return;
           const kept = new Set([...options.store.kindsKeptFrom(options.principal), ...options.store.modules.disabledKinds]);
           /* The one vocabulary (FR-235): the Scene, the home, each kind's list and each titled place, as a worker view's host and the headless check read them. */
           /* A kind's list said for roles this seat holds none of is no navigate's end (Graview HQ feature:f-kind-list-roles-last-doors): its records still are. */
@@ -881,6 +1021,15 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
         else told({ ok: true, value: null });
         return;
       }
+      if (data.type === "more" && (typeof data.id === "string" || typeof data.id === "number")) {
+        const id = data.id;
+        const answer = resting ? { ok: false as const, sentence: "The page this view is on has been left, so no more was read." } : (options.more?.(data.cursor) ?? { ok: false as const, sentence: "This view is handed no more than its props." });
+        /* What a page hands is handed: a file or a link on one of its records is the view's to ask for, as on its props'. */
+        if (answer.ok) handed = new Set([...handed, ...answer.page.nodes.map((node) => node.id)]);
+        if (!answer.ok) stats.refused += 1;
+        options.send({ type: "more-answer", id, ...answer });
+        return;
+      }
       if (data.type === "render" && Array.isArray(data.records) && options.onRender) {
         options.onRender(data.records, typeof data.heard === "number" ? data.heard : undefined);
         return;
@@ -904,6 +1053,15 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
       }
       if (data.type === "pushed" && typeof data.push === "number" && typeof data.ms === "number" && options.onPushed) {
         options.onPushed(data.push, data.ms);
+        return;
+      }
+      if (data.type === "not-drawn" && options.onNotDrawn) {
+        const asked = Array.isArray(data.asked) && data.asked.includes("webgl") ? (["webgl"] as const) : [];
+        if (asked.length === 0 || notDrawnSaid) stats.dropped += 1;
+        else {
+          notDrawnSaid = true;
+          options.onNotDrawn(asked);
+        }
         return;
       }
       if (data.type === "slide" && options.onSlide) {
@@ -947,7 +1105,8 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
       if (data.type === "size" && typeof data.height === "number" && Number.isFinite(data.height)) {
         const height = Math.max(0, Math.min(maxHeight, Math.round(data.height)));
         /* Off the page: the height it last asked for is judged as it is back on it. */
-        if (resting) restedSize = height;
+        if (options.fits) options.onSize?.(height);
+        else if (resting) restedSize = height;
         else if (growth.takes(height)) options.onSize?.(height);
         return;
       }
@@ -956,6 +1115,11 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
     push,
     rest(how) {
       resting = how;
+      /* Off the page, what it asked for is asked no longer. */
+      if (how) {
+        leaving.abort();
+        leaving = new AbortController();
+      }
       const height = restedSize;
       if (resting || height === undefined) return;
       restedSize = undefined;
@@ -972,6 +1136,20 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
       }
       return run(judged.name, judged.args);
     },
+    async asked(judged) {
+      if (!judged.ok) {
+        stats.refused += 1;
+        return judged;
+      }
+      if (disposed) return { ok: false, reason: "refused", message: "The view has gone." };
+      const calls = judgeAll([{ name: judged.name, args: judged.args }]);
+      if ("ok" in calls) return calls;
+      if (asking) return refused("rate-limited", "Another change this view asked for is waiting for an answer; this one was not applied.");
+      const would = applyCalls(calls, undefined, true);
+      if (!would.ok) return would;
+      if (!options.confirm) return refused("press-only", "This change is confirmed before it applies, and this page has no way to ask.");
+      return confirmed(calls, options.confirm, true);
+    },
     change(calls, intent) {
       if (disposed) return { ok: false, reason: "refused", message: "The view has gone." };
       return runAll(calls, undefined, intent);
@@ -981,6 +1159,7 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
     },
     dispose() {
       disposed = true;
+      leaving.abort();
       clearTimeout(laterTimer);
       growth.dispose();
       off();

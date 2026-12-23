@@ -1,5 +1,200 @@
 # @graview/primitives
 
+## 0.4.1
+
+### Patch Changes
+
+- Updated dependencies [261c25c]
+- Updated dependencies [81e8ea4]
+- Updated dependencies [a24913f]
+- Updated dependencies [eee467a]
+  - @graview/core@0.4.1
+  - @graview/layout@0.4.1
+  - @graview/react@0.4.1
+  - @graview/render@0.4.1
+  - @graview/tools@0.4.1
+
+## 0.4.0
+
+### Patch Changes
+
+- Updated dependencies [471e78e]
+- Updated dependencies
+- Updated dependencies [7c23ead]
+- Updated dependencies [953f262]
+  - @graview/core@0.4.0
+  - @graview/layout@0.4.0
+  - @graview/react@0.4.0
+  - @graview/render@0.4.0
+  - @graview/tools@0.4.0
+
+## 0.3.16
+
+### Patch Changes
+
+- Updated dependencies [14e3676]
+- Updated dependencies [c000c8d]
+- Updated dependencies [2a2c6df]
+- Updated dependencies [d57ccd4]
+  - @graview/core@0.3.16
+  - @graview/tools@0.3.16
+  - @graview/layout@0.3.16
+  - @graview/react@0.3.16
+  - @graview/render@0.3.16
+
+## 0.3.15
+
+### Patch Changes
+
+- Updated dependencies [97d7658]
+- Updated dependencies [e3d4848]
+- Updated dependencies [9fda420]
+- Updated dependencies [72f3842]
+- Updated dependencies [3c74ab0]
+  - @graview/core@0.3.15
+  - @graview/layout@0.3.15
+  - @graview/react@0.3.15
+  - @graview/render@0.3.15
+  - @graview/tools@0.3.15
+
+## 0.3.14
+
+### Patch Changes
+
+- 710ec52: The bar's search keeps to what was typed in its corner cases. Each address the box writes carries a mark of its own, so an address drawn late is known as the box's however many keys came before it, and a link, the bar or Back is never taken for one: the next visit to a list opens it whole, with nothing in the box. A host that keeps the address and hands each path back slower than a person types loses no letter, since a path handed back that the box wrote is its own. The box open over a narrow bar is put away when the place changes on the same path, or the embed changes face, the keyboard elsewhere. An embed whose design goes without Find keeps no room for one while the pages chunk loads, and the pages' and the scene's Find boxes name only `/` in `aria-keyshortcuts` where the quick ask holds Command-K.
+  
+  Compatibility: a host that keeps the address sees the face's own navigation to a path it handed back carry `{ handedBack: true }` in its history state, and the box's own navigations carry a `typed` mark beside `found`; no shape a host calls changes.
+- Updated dependencies [d5f1e29]
+- Updated dependencies [8a2952e]
+- Updated dependencies [a491d35]
+  - @graview/core@0.3.14
+  - @graview/tools@0.3.14
+  - @graview/layout@0.3.14
+  - @graview/react@0.3.14
+  - @graview/render@0.3.14
+
+## 0.3.13
+
+### Patch Changes
+
+- Updated dependencies [425ec13]
+- Updated dependencies [f6bc49a]
+- Updated dependencies [03fd217]
+  - @graview/core@0.3.13
+  - @graview/tools@0.3.13
+  - @graview/layout@0.3.13
+  - @graview/react@0.3.13
+  - @graview/render@0.3.13
+
+## 0.3.12
+
+### Patch Changes
+
+- Updated dependencies [89e027d]
+  - @graview/core@0.3.12
+  - @graview/layout@0.3.12
+  - @graview/react@0.3.12
+  - @graview/render@0.3.12
+  - @graview/tools@0.3.12
+
+## 0.3.11
+
+### Patch Changes
+
+- 958acb3: Long text arrives after the first draw. A large app's page was sent every record's every long text on open: on a copy of Graview HQ, most of the bytes and most of a cold open on a phone. A host now says `openDeferAbove: <chars>` (on `liveProtocol`, `createStoreHandler` and `serveStore`, and `graview serve --defer-long-text <chars>`), and `GET /graview/state` and a fresh welcome send each string field longer than that that reads as words (an address or a data URL is sent whole) as its first words (about 240 characters, cut at a word, ending "…"), with `deferred` naming the fields sent so, record by record. The page fetches the rest from the new `GET /graview/fields?ids=…`, which answers the whole values under exactly the sight `/graview/state` answers under, and the cursor they were read at; neither is kept by a cache (`Cache-Control: no-store`). Ops after the open carry whole values as ever, so a write fills what it writes. On 300 briefs of long prose, the open went from 765 KB to 62 KB gzipped. With this release's other changes, a hosted page carries 8.7 KB more up front.
+  
+  The page's store opens on the previews: a read gives the preview, `isDeferred(id, field)` says so, and `fill(values, { seq })` puts the whole values in as no op — no undo entry, no revision, no conflict — taking a value only for a field still held back and read after it last changed. Nothing acts on a preview as if it were the value: a write made on the page over a field still held back waits for the whole text, whatever it writes, and is refused meanwhile ("That text has not finished loading here yet"), as is a call that carries a preview and typing into one; an op from the server that writes it fills it; a splice somebody else typed leaves the preview and has the whole text fetched again, and a save never writes a preview as the whole text, before or after the rest arrives. A rule, a computed value, or an act's condition or a value it works out, that reads text not here yet, on its own record or on any it reaches, is pending ("Still loading.", or the act waits) rather than judged on the first words; one that reads none is judged as ever. The shell asks for the rest after its first draw, a page at a time at idle; a record's page asks for its own record first, an edit form, an inline edit, a change asked in the scene, a view's prefilled field (whatever was put in it first) and the inline AI wait for their record's whole text and start from it, and an ask about a list or a place waits for its records' (and say so where it could not be fetched), the Find box, the search page and a list's words wait for every record's, an export reads the whole text, and an agent's tools wait before they answer. A client with no page (`graview mcp --remote-url`) fetches it all from the start; a page that asks for the state again after a gap asks it whole (`?whole=1`), and a socket's state after a gap is sent whole, so what it holds, and typing in it, never go back to previews.
+  
+  Compatibility: unset, nothing changes for a host or a page. Set, a host that serves its own routes adds `/graview/fields` (`protocol.fields(ids, asked)`, `FIELDS_PATH`, `idsOf`) beside `/graview/state` and passes `?whole=1` on to `state` (`WireAsked.whole`), or a page's previews are never filled and a resync sends them again; a host that reads records out of a page's store reads previews until `whenFilled(store, ids)` resolves. New on `@graview/core`: `deferLongText`, `textPreview`, `defersField`, `whenFilled`, `holdsBack`, `setDeferredFiller`, `DEFERRED_PREVIEW_CHARS`, `DEFERRED_MORE` and the store's `deferred` option, `isDeferred`, `deferredIds`, `deferredFieldsOf` and `fill`; on `@graview/core/csv`, `saveShownListWhole`; on `@graview/ship`, `FIELDS_PATH`, `FIELDS_MOST`, `idsOf`, `idsQuery` and `RemoteStore.fillDeferred`; on `@graview/react`, `useWholeTextFor`.
+- e014673: Security and reliability fixes for what a view asks of a person. Where not every member sees every record, those presenting together are told the places a person's own steps reach, a slide a key, and each slide is shown whole. The dialog that puts a view's change to the person shows its text as it is written, wherever the host mounts the app, and the page's own notices wait while it stands, each toast its whole time again once the person has answered and every notice that came meanwhile said. A no holds every view on the page, of every app on it, and a view told no three times says what will let it ask again. The check that says a view asks for acts reads each script as a browser runs it.
+  
+  Compatibility: where a change is put to the person, the text of a view's act and of a form a view sends is composed (NFC) before it is shown and written, and an act that names a record by an id not written composed answers `malformed`. While any such dialog stands, the page's root element carries `data-graview-asking`. Where sight is not total, a deck shows each slide whole (every `data-build` step shown), a key steps a slide, and the place said to those presenting together carries `build: 0`; a slide a frame deck steps to from keys pressed in the frame is not said. Otherwise no surface changes.
+- Updated dependencies [637ec34]
+- Updated dependencies [958acb3]
+- Updated dependencies [e014673]
+  - @graview/core@0.3.11
+  - @graview/react@0.3.11
+  - @graview/tools@0.3.11
+  - @graview/layout@0.3.11
+  - @graview/render@0.3.11
+
+## 0.3.10
+
+### Patch Changes
+
+- Updated dependencies [e6b154c]
+- Updated dependencies [04aaa28]
+  - @graview/core@0.3.10
+  - @graview/react@0.3.10
+  - @graview/layout@0.3.10
+  - @graview/render@0.3.10
+  - @graview/tools@0.3.10
+
+## 0.3.9
+
+### Patch Changes
+
+- 7825dd6: Three fixes from a host taking 0.3.8. `describePlace` and `placesTouched` pass over a view of the home that is `hidden`, as the page does: 0.3.8 named it as what draws the home. A file field that takes bytes of no said kind (`application/octet-stream`, MacBinary) says "BIN files", once, where it said "OCTET files and MACBINARY files". On a phone, an app's name too long for the bar's pill is cut short on one line, where it stood on two against the pill's edges; on a wider bar it still takes two lines before it is cut.
+  
+  Compatibility: a host that took a hidden home view out of the views it hands `describePlace` need not. With one left in, the home answers the view before it, or `"blocks"` or `"derived"`, where 0.3.8 answered `view:<name>`. The declaration, ops, stored formats and the wire are unchanged.
+- 9274d4c: The person's indicator is the logo's own plane. Its tile was an even parallelogram; now it is the upper plane of the Graview symbol, drawn 1.8 times as tall so a face or two initials have room. It is 28px tall on the bar and about 16px narrower than before. The unread badge stands at its bottom right, where it stood at the top right, and its ring is the color it stands on in every nav style.
+  
+  With the two small fixes beside it, it costs a hosted page 0.3 KB more up front, and a page handed a compiled app the same 0.3 KB.
+  
+  Compatibility: `INDICATOR_VIEWBOX` is `0 0 52 32`, was `0 0 52 22`, and `personIndicator` draws 28px tall unless told, was 26, so at one height it is about a third narrower than it was. A host that sized or placed anything by the old box reads the new one. Nothing a host passes changes. The declaration, ops, stored formats and the wire are unchanged.
+- Updated dependencies [7825dd6]
+- Updated dependencies [9274d4c]
+  - @graview/core@0.3.9
+  - @graview/layout@0.3.9
+  - @graview/react@0.3.9
+  - @graview/render@0.3.9
+  - @graview/tools@0.3.9
+
+## 0.3.8
+
+### Patch Changes
+
+- dc98013: Chat stands on the bar, between the search box and the person's indicator, at every width: one press opens the Talk panel beside the page, and Escape puts it away and gives the keyboard back to Chat. It is no longer an item of the one menu. An app with no room, or with chat turned off, draws nothing there, and `pages.nav.omit: ["talk"]` leaves it out as before.
+  
+  Compatibility: for a host, nothing to change. Chat's button (`data-testid="talk-open"`) is in the bar's end and not in the menu's card, so a host's own test that opens the menu to press it presses it on the bar instead. `AppBar` takes `chat`, and `BarFind` says where a face puts it (`chat`).
+- ab92e1f: A host's own pages, outside any app, can wear the bar an app wears. `mountHostBar(element, options)` from `@graview/embed/host-bar` (or the `HostBar` component, in a React page) draws the same bar with no app and no store under it: the host's mark and the place's name as the page's heading, its tabs where an app's places stand (on the row while they fit, one control on a phone), its search beside the person's indicator, and the indicator opening the one menu, filled by the `BarMenu` the host hands an app. It loads about 79 KB (29 KB gzipped) beside React, a fifth of what mounting `AppBar` alone cost, and fetches the menu's items as they are reached for.
+  
+  `BarMenu` gains two things a page with no app has nobody else to say: `person`, whose initials the indicator holds and whose name it says, and `notifications` (`href` or `onSelect`, and `unread`), one Notifications row with its count and a badge on the indicator, whose name says how many are unread. Inside an app both are the app's own and neither is read, so one menu may be handed to both and nothing is drawn twice.
+  
+  The Graverse page takes `bar`: handed the place at its top, the host draws its bar there in place of the page's own head and indicator. Given none, the page is as it was.
+  
+  Compatibility: additive for a host. `@graview/primitives/host-bar` and `@graview/embed/host-bar` are new entries; `BarNotifications` is exported beside `BarMenu`; `AppBar` takes `placesLabel`, and `BarPlaceGroup` gains `"tabs"`.
+- 4bdcb6c: The app bar draws its search again, just left of the person's indicator, on every face. Where the bar has room it is a box 30px tall that says its shortcut; on a narrower bar (under 900px) it is a magnifier a tool's size, pressed across 44 by 44, that opens the box over the bar's row. It stands with the indicator and never among the app's pages: at the end of a full bar, outside a pill together with the indicator, and on its own beside a side nav. It keeps one width, so nothing beside it moves as it is used, and a window narrowed mid-word opens it over the row with the words and the keyboard still in it. Its words go as another page is opened. An app whose own shell places Find, or goes without it, has none in the bar. Typing finds what Find finds, and on the pages face goes to the search page as before. Escape empties the box, in every browser, and a second Escape gives the keyboard back to where it came from. Search in the one menu stays, and puts the keyboard in the same box. A hosted page loads 2.9 KB more up front for it.
+  
+  Compatibility: the bar's row ends in one group, `.graview-bar-end` (`data-testid="app-bar-end"`), holding the search and the one menu's control; on a pill nav that group stands outside the pill, where the control alone stood. The magnifier is `data-testid="app-find-open"` again. A first look's hint for Find points at the box, or at the magnifier on a narrow bar. The bar's slot (`BarFind`) gains `none`, by which a face says it puts no box there, and `left`, by which it says its words were left behind. `BAR_FIND_FOLDS` is exported from `@graview/primitives`. A host that styled `.graview-bar-menu-at` as the pill's end reads `.graview-bar-end`; nothing a host passes changes.
+- Updated dependencies [79b301b]
+- Updated dependencies [bfc2c2f]
+- Updated dependencies [f9281e1]
+  - @graview/core@0.3.8
+  - @graview/tools@0.3.8
+  - @graview/react@0.3.8
+  - @graview/layout@0.3.8
+  - @graview/render@0.3.8
+
+## 0.3.7
+
+### Patch Changes
+
+- 9287f44: A long status board scrolls on a phone with room under a long task's 50 ms. On a phone slowed four times, a board of two thousand cards took about 50 ms for each step of the scroll, and on a slower runner went past it: each step measured every block of every column, drew its next eight cards in the same frame, had each new card build its own size observer and measure itself there and then, and read the list's height back to lay the page out at once under the hold that keeps WebKit's scroll in place. Now a step measures only the blocks near the window (each column's blocks found by halving it, the rows drawn read once), holds the list at the height it has just read without reading it back, and draws its cards as a React transition beside the frame rather than in it, letting the hold go once they are laid out; a column whose blocks read the same is the same column, so a step passes the others by. The height a block never drawn stands at is guessed once, from the first rows measured, rather than again at every step, so a long list whose rows differ in height no longer grows and shrinks under the scroll, and comes to rest with the list ending at its last row. A panel (`Panel`) makes its size observer once and measures itself only when the observer answers, after the browser has laid the page out. A card's moves no longer compile a step whose condition refuses the card: its refusal is read from the act's condition, in the same words, without throwing.
+  
+  Compatibility: a long list's or board's rows near the screen are drawn a frame or two after the scroll that brings them near, rather than in the frame that measured them; a test that read the rows in that frame waits for them. `RowBlockSaid` takes an optional `run`: blocks that stand one under another (a board's column), which `NearRows` measures by halving.
+- 427c49b: The person's indicator at the bar's top right is the tile alone, and the tile is bigger: the dot under it is gone, and the tile fills the indicator, 26px tall in a control a tool's size, where it stood about 14px tall before. It is the same parallelogram, taller and less tilted than the logo's; the person's picture is cut to it, or both their initials, bold and centered, sit inside it with room, and both grow with it. The control grows wider with the tile, and still answers a press across 44 by 44 around it, in every app's bar and on the Graverse page alike. In the one menu's corner the same tile stands 22px tall, and the Graverse page's head leaves the wider indicator its room.
+  
+  Compatibility: `personIndicator` draws no dot, and its box is the tile and half its stroke (`INDICATOR_VIEWBOX` is `0 0 52 22`, was `0 0 64 44`); it is 26px tall unless told, was 30, and so about 61px wide at that height. A host that sized the indicator by the old box, or looked for its circle, reads the new box; nothing a host passes changes.
+- Updated dependencies [9287f44]
+- Updated dependencies [427c49b]
+- Updated dependencies [9287f44]
+  - @graview/core@0.3.7
+  - @graview/tools@0.3.7
+  - @graview/layout@0.3.7
+  - @graview/react@0.3.7
+  - @graview/render@0.3.7
+
 ## 0.3.6
 
 ### Patch Changes

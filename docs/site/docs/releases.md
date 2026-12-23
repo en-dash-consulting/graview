@@ -4,6 +4,17 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.4.1`](https://graview.dev/docs/releases.html#v0-4-1)
+- [`0.4.0`](https://graview.dev/docs/releases.html#v0-4-0)
+- [`0.3.16`](https://graview.dev/docs/releases.html#v0-3-16)
+- [`0.3.15`](https://graview.dev/docs/releases.html#v0-3-15)
+- [`0.3.14`](https://graview.dev/docs/releases.html#v0-3-14)
+- [`0.3.13`](https://graview.dev/docs/releases.html#v0-3-13)
+- [`0.3.12`](https://graview.dev/docs/releases.html#v0-3-12)
+- [`0.3.11`](https://graview.dev/docs/releases.html#v0-3-11)
+- [`0.3.10`](https://graview.dev/docs/releases.html#v0-3-10)
+- [`0.3.9`](https://graview.dev/docs/releases.html#v0-3-9)
+- [`0.3.8`](https://graview.dev/docs/releases.html#v0-3-8)
 - [`0.3.6`](https://graview.dev/docs/releases.html#v0-3-6)
 - [`0.3.5`](https://graview.dev/docs/releases.html#v0-3-5)
 - [`0.3.4`](https://graview.dev/docs/releases.html#v0-3-4)
@@ -130,9 +141,201 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.4.1
+
+Published December 22, 2026 · the current version
+
+A field can be held unique, compared the way names are; Nearby pans every record out from under the page; and `graview preview` draws the one face.
+
+- **A field can be unique.** Declare `unique` on a kind's field and no two live records of the kind can share its value: an act that would give a record a value another already holds is refused, and says which value. Text is compared the way names are compared, so "Acme" and "acme" are one value while "A-01" and "A-1" are two; `asWritten` compares the text exactly instead. Records that already shared a value before the field became unique are kept and reported, and a migration that makes a field unique names them. The store in memory and an app served through its storage port refuse and allow the same acts in the same words.
+- **Nearby pans every record out from under the page.** With the page standing beside the city, a hand can now pan any district out from under it, or in from past the window's far edge, into the part of the window the page leaves; on a phone, into the part above the sheet. A district's name cut by the window's edge is placed again beside its district.
+- **`graview preview` and `graview shots` draw the one face, as every embed does.** The first app a stranger opens from graview.dev's start prompt is now each place's page over the app's city, with Page, Nearby and Map, rather than the routed face an embed no longer draws. A full-page shot of a place taller than the window is taken with the window grown to it.
+- **Tests that failed under load hold.** Tests that timed out on a busy machine are given the time they need.
+- **A hosted page carries 3.9 KB more up front (1.3 KB more gzipped),** the store judging a unique field on every write.
+
+**Before you upgrade:** Breaks for a host: a storage port written by 0.4.0 must be built again from the app's log, since the field index's keys changed (it moves to format 2, and text is folded whole before each character, so "ẞ" folds as "ß" does); `openPortStore` refuses one written before, and refuses one written under a declaration that adds or drops a `unique` field. The page `graview preview`, `graview shots` and the hub serve draws the one face by default: `?graview-one-face=0` on the address keeps the routed face (read once, so a reload draws the one face), and a harness that opened the preview for the routed face's Scene passes it. Nothing else breaks: an app that declares no `unique` is refused no write it was allowed. What a host gains: `unique` on a kind's field, `{ asWritten: true }` to compare its text exactly, the `set-unique` edit (`EDIT_OPS`), the `unique-shared` finding (`GraphFindingCode`), `MigrationPlan.shared`, and the checker's `unique-unknown-field`, `unique-not-one-value` and `unique-shape`; `Scene`'s optional `seenPart` and `cameraLimit`'s `visible.x` and `visible.y`, which change nothing unsaid. A build before 0.4.1 refuses a document's `unique`.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.4.1) · [The full changelog for 0.4.1](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#041)
+
+## 0.4.0
+
+Published December 21, 2026
+
+Larger apps begin: a kind can hold a million records in a storage port on SQLite, and a list page and its count read a page, not the whole kind.
+
+- **A kind at a million records, kept in a storage port on SQLite.** An app its host says is large can be served from a storage port (`openPortStore`, `@graview/core/storage`) instead of being held whole in memory. It is opt-in. Opening it reads a handful of rows, not the app, and what it reads it keeps only while there is room. Measured at a million tasks, an act takes about 3 ms and the store holds under 30 MB.
+- **A list page and a count read a page, not the kind.** Each person's list is read the way their access allows, from the kind's own order, from what they made and what their records link to, or from the field their access turns on, so a page of 50 reads about as many rows as it shows. At a million tasks every person's first page came back in under 4 ms. A count is exact where the kept counts can say it, and says "at least" where it had to stop reading.
+- **Who sees what holds as in memory.** A person is shown through the port exactly what the in-memory store shows them, and a count never includes a record they may not see; a test holds this for every person of the large-app suite.
+- **Writes in groups, and a list that stays live.** Acts are committed in groups, each checked by the store's own rules, and an act can ask to be refused if its records changed since a point (`ifUnchangedSince`). A list left open hears what a change made enter, change or leave it, and one that went away catches up from where it was.
+- **No page loads more.** Every page's bytes are where 0.3.16 left them.
+
+**Before you upgrade:** Breaks for a host: nothing, for a host that does not opt in. The in-memory `Store` stays every app's default and reads and writes as before; ops, the wire and the declaration are unchanged. For a host that opts in: the storage port's format on disk is new in 0.4.0, and `openPortStore` refuses a port written by an earlier build, or under a declaration whose required fields, choices, people kinds or `where` sights differ; build it again from the app's log. On `@graview/core/storage`, `foldBytes` now trims spaces and makes each run of them one, `INDEX_FORMATS.E` is 3, and `layout.E` keys links a second way. What a host gains: `openPortStore`, `PortStore`, `ReadsPastItsWorkingSet`, `ChangedSince`, `KEPT_INDEXES` and the types `PortStoreOptions`, `PortAct`, `PortActAsked`, `PortActResult`, `SeatPage`, `SeatPageAsk`, `PortWindow`, `WindowUpdate`, `Lead` and `CountedRows`.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.4.0) · [The full changelog for 0.4.0](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#040)
+
+## 0.3.16
+
+Published December 21, 2026
+
+A change costs what it touches, so a large app acts and previews in milliseconds; a count says how many a seat sees; and a view of many is told where it was cut.
+
+- **A change costs what it touches, not the whole app.** The store judges its rules again only where a change reached, and tries a change on the live graph and puts it back rather than copying the graph. At 1,000,000 records an act went from about 330 ms to about 6 ms, and a preview from about 10 s to about 7 ms. A server saves only what a change touched, not the whole graph. Where a change reaches more records than one write judges at once, the rest are said as still being checked until they are.
+- **A count says how many records a seat sees, and when it is "at least".** Counts on the city, the boards, the Connections page, "See all", the hub and the Graverse are each the number the person looking may see; past a limit a count says "at least 2,000" instead of reading every record.
+- **A view of many records is told the total and where it was cut, and can ask for more.** A worker view is handed its seat's records up to a limit, told how many there are and whether the count is exact, and asks for the next page with `graview.more()`, so it can say "the first 500 of 2,340".
+- **A storage port a host can implement and test.** `@graview/core/storage` describes the ordered-key store a large app's records, log and indexes will be kept in, with a memory and an SQLite port, and `@graview/core/storage/conformance` is the suite a host runs against its own. Nothing reads through it yet.
+- **The store and the live wire are reorganized for the work ahead.** Their code is split by concern; nothing behaves differently.
+- **A hosted page carries 13.3 KB more up front (4.6 KB more gzipped),** the judgment a live write keeps and the count a seat sees.
+
+**Before you upgrade:** Breaks for a host: a type check compares a `Store` by its public members only, since its declarations no longer name private ones. A store's subscribers are handed a third argument, `touched`, what the change did row by row, absent where the store cannot say. A held store's `flush` (`liveProtocol`, `createStoreHandler`) is handed a second argument, the rows its ops reached. A limits hook's `judge` is handed the graph as it stood as a function (`before()`), not a snapshot. Where a change reaches more dependents than `StoreOptions.fanOut` (1,000 by default), the rest keep what they said until judged, and are said as still being checked (`ApplyResult.checking`, `Preview.checking`, `store.checking()`, `store.sweep()`); `openStore` sweeps after each save. An undo refused part way keeps none of it, as an act refused part way keeps none. The file adapter may hold `touched.jsonl` beside `snapshot.json`: read the graph with `load`, not from `snapshot.json` alone. The worker view's runtime and the frame client are built again, so a host that pins their hashes takes the new ones. What a host gains: `PersistenceAdapter.saveTouched`, optional, which the memory, SQL, sqlite and file adapters implement; `StoreOptions.fanOut`, `DEFAULT_FAN_OUT`, `Checking`, `GraphTrial`, `GraphReads`, `GraphWrites`, `GraphTouched`, `TouchedChange`, `TouchedRows` and `rowsTouchedBy`; `countSeen`, `readSeen`, `COUNT_BUDGET`, `seenCountSaid` and `countedSeen`, with `AppFacts.atLeast`, a cloud kind's `atLeast` and `KindMap`'s `exact`, optional to read; `GuestProps`' `total`, `cut`, `asOf` and `more`, the `more` ask and its answer on the guest protocol, and `WorkerViewLimits`' `records` and `moreRecords`; and the `@graview/core/storage` and `@graview/core/storage/conformance` entries. A view that never asks for more draws as it did, and an app within the default limits hands every view every record. Ops, stored formats, the wire and the declaration are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.16) · [The full changelog for 0.3.16](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0316)
+
+## 0.3.15
+
+Published December 21, 2026
+
+A public site starts with graview create, a hosted page loads 12 KB less up front, and an app's limits are data a host tiers by plan.
+
+- **`graview create --template site` starts a public site with the owner's desk behind it.** Visitors see the design alone at `/`; the owner signs in and edits the page's words and records at `/desk`, with no act to write for it.
+- **A project `graview create` wrote now loads once it is built.** The built page no longer stops at its first line. A project made before this adds one line as the first line of `manualChunks` in its `vite.config.ts`: `if (id.includes("vite/preload-helper")) return "vendor";`.
+- **A hosted page loads 12.0 KB less up front (4.0 KB less gzipped).** What tells an author how to fix a view stays with the checked compile, and the page keeps only the limits it enforces. A page handed an already compiled app carries 2.1 KB more.
+- **An app's limits are data a host tiers by plan.** How many records an app may hold, how big one change may be and how far a read pages are one shape with the framework's defaults; a host hands each plan its own, and a change over one is refused whole and said in a sentence that names the limit, with nothing changed.
+- **A WebGL view names a still that pictures, covers and share cards draw.** Where a picture can't draw 3D, it draws that still in the view's place and says so, instead of a blank frame.
+
+**Before you upgrade:** Breaks for a host: `compileDocumentWithoutCheck` no longer refuses a document for an author's mistake in a view (an unknown block, tone, field or relation, a template or expression that does not parse, a list's sort, limit or group), only for what a page can't draw in time (a view nested more than four deep, more than 40 blocks at its top or 120 in all, words past 300 characters), now also inside a block the checker calls malformed; a host that judged a document with it judges it with `compileDocument`, which says every finding as before, a view's findings but those limits now after the document's other sentences. The frame guest's client text changes, so a host that pins `GUEST_CLIENT_SHA256` in a frame's policy takes the new hash, and the wire gains one guest request, `not-drawn`, which an older host drops unread. `HostWindowState.shown` follows the tier's window rather than the default. A store given `limits` refuses whole a change over them with a `LimitError` (`limit` over the wire, 413 over HTTP); a store given none refuses nothing for its size. A folded app's policy carries one more framework grant per content kind, written back as the kind's `content`. `FRAME_VIEW_OPTIONS` gains a `poster` option with a new `takes.type`, which a host drawing a form from the list draws as a text field until it knows it. A project made by `graview create` before this adds one line to its `vite.config.ts`. What a host gains: the `@graview/core/limits` entry (`AppLimits`, `DEFAULT_LIMITS`, `limitsOf`, `holdToLimits`, `limitsUsage`, `LimitError` and the rest), `StoreOptions.limits`, `limits` on `liveProtocol`, `createStoreHandler` and `serveStore`, `DescribeOptions.usage`; `pages.site`, a kind's `content`, `PagesAppProps.site`, `siteFaceFor`, `siteOf`, `isSiteMember` and `SITE_VISITOR_WITHOUT`; `graview document` and `graview create --template site`; `FrameViewManifest.poster`, `VIEW_PROBLEM_CODES`' `webgl-not-drawn` and `DescribedHostView`'s `asked` and `poster`. Ops, stored formats and the document format are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.15) · [The full changelog for 0.3.15](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0315)
+
+## 0.3.14
+
+Published December 21, 2026
+
+A big app trims its history in a fraction of the time and stays quick while others work in it, and the Graverse says what its lines join and draws at once.
+
+- **A big app trims its history in a fraction of the time.** Saving a checkpoint costs what changed, not the whole app: on an app of 20,000 records, a checkpoint went from 11 seconds to 0.2.
+- **A change someone else makes redraws only what it reaches.** A view on your page is drawn again only when a change touches what it shows, so a big app's page stays quick while other people and agents work in it.
+- **The Graverse is calmer and says why its lines are there.** Apps are labeled without crowding one another, each line between two apps says what it joins and why, and choosing one opens both apps side by side.
+- **The Graverse draws at once, then again from where you left it.** Every app shows on the host's first answer, and the next visit starts from the universe you saw last.
+- **The bar's search keeps what you typed**, however fast you type and wherever the page's address is kept.
+- **A link to a host's record past the first 500 is read again within a bound**, and reads by its name right after a publish.
+- **A hosted page carries 9.0 KB more up front.**
+
+**Before you upgrade:** Breaks for a host: a worker view is now pushed records again only for a change that reaches it (a record of a kind it is handed or reads, of a kind its records' computed values read, or a link from or to one), so a view that counted pushes or relied on one to learn of an unrelated change sees fewer. `hubClient` marks a refusal from a hub not reached or failing with `passing: true`, and the Graverse page keeps what it drew through it; a host's own client that never says so has every refusal taken as the seat's. A host drawing its own Graverse space implements `Space.relayout`, which the page calls to slide to each new layout. The Graverse page is ready on the host's first describe answer, so a host that waited on `ready` for every count reads `data-described="whole"` instead. A host that keeps the address sees the face's own navigation to a path it handed back carry `{ handedBack: true }` in its history state, and the bar's search navigations carry `typed` beside `found`. A seat's window with more than `HOST_PAST_CUT_MOST` (200) links past its cut reads the rest over the next rereads, a page saying those not yet read as not read. What a host gains: `Compaction.changed` names the records a compaction rewrote or dropped, and `OperationLog.foldThrough` is the one fold; `computedReach` on `@graview/core/blocks`; an optional `reads` on `InvariantDefinition`; `Store.preview` takes `judged: false`; `@graview/core/host` adds `pastTheCut`, `touchPastTheCut`, `HOST_PAST_CUT_MOST`, `HOST_PAST_CUT_FRESH_MS`, `PastTheCut` and `readHostWindow`'s `kept`; `mountGraverse` takes `remember`, `Chosen` gains `line`, `SpaceView` gains `lines` and `lit`. A checkpoint and a verify say what they said before, and a diff does, but for a link taken out by its own id, now said with the ends it had. The declaration, ops, stored formats and the wire are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.14) · [The full changelog for 0.3.14](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0314)
+
+## 0.3.13
+
+Published December 21, 2026
+
+Typing that waited on a page lands whole and in place even when the server's history was trimmed while it was away, and a link to a record the host keeps reads the same wherever that record falls.
+
+- **Typing that waited on a page lands whole and in place.** When a page comes back after the server trimmed its history, what it typed meanwhile is carried over what others typed, never into the middle of somebody else's word.
+- **Where it cannot be placed, a conflict keeps your text.** The page says so once, with what it showed as yours, and you can put your text back over theirs.
+- **A link to a record the app's host keeps reads the same everywhere.** It reads by its name, or "no access" where you may not see it, whether or not that record is among the first 500 a page was sent, and a link made while the page is open reads the same way.
+- **An agent on the server reads such links as the page does**, where its host hands it the host's records.
+- **`graview check` warns when access held while a credential lives can never end**: when nothing a credential's sight tests would hide one revoked or run out, it names the test to add.
+- **A hosted page carries 1.7 KB more up front.**
+
+**Before you upgrade:** Breaks for a host: a store made with `hostLinksJudgedByServer` now throws where it would judge — when it is served, handed the host, handed `refusesLinkTo` or handed the host's judge — so only a page's own store may set it. A host's agent runtime and MCP handler (`ToolRuntimeOptions`, `McpHttpOptions`) must pass `hostLinks` (`hostLinksAsSeat` from `@graview/core/host`), or `find_linked` on the server reads every link to the host's records as "no access", as before. `AdoptResult.refused` can now hold a run of typing that could not be placed past the server's horizon, heard by `onConflict` (or, with no conflict listener, `onRefusal`), where before it was applied again at an offset that could be wrong. A declaration that passed `graview check` may now carry the new warning `credential-sight-never-ends`; it still passes. What a host gains, each only where it says so: `TypingConflict` on `@graview/core/typing`; `Store.hostLinksJudgedByServer` can be read; the host's window part may carry `outside`, which a page that doesn't know it reads as before. Nothing changes for an app with no kind its host keeps. The declaration, ops, stored formats and the wire are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.13) · [The full changelog for 0.3.13](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0313)
+
+## 0.3.12
+
+Published December 20, 2026
+
+A page opens on the copy it kept and fetches only what changed since, and a page coming back after a gap is sent only what it missed.
+
+- **A page opens on the copy it kept.** It keeps what it was last shown in the browser, one copy per app and person, and on its next open asks only for the changes since. An app of 400 records with a day's changes reopens with about 5 KB instead of 68 KB gzipped.
+- **It draws from the copy only once the server says the copy holds**, so nobody is shown anything their whole open would not show them.
+- **A page coming back after a gap is sent only what it missed**, where before a seat that sees only some records was sent everything again on every reconnect.
+- **Anything doubtful opens whole, as before**: a role or a sight that changed, a hidden field, a record leaving sight, another person on the same browser, an app that changed, or a copy more than 300 changes behind.
+- **Signing out drops the copy in every tab**, and a tab still open keeps nothing again.
+- **A hosted page carries 3.9 KB more up front.**
+
+**Before you upgrade:** Breaks for a host: a host that routes its own requests must pass `keptOf(url)` on to `protocol.state` as `WireAsked.kept`, or every open on a kept copy is answered whole (which the page takes, so nothing is lost but the saving). Welcomes and state answers carry `sight`, and a page's hello carries `sight`, `held`, `back` and `doc`; a sighted seat's hello that says no `held` is answered with the whole state. A host that implements its own `IndexedEntries` adds `clear(then?)`, and may add `claim(key, value)`. What a host gains, each only where it says so: `sightKeyOf` on `@graview/core/seat`; `keptOf`, `heldDigestOf`, `HeldBack`, `COPY_REACH`, `KeptCopy`, `CopyDropped`, `keptCopies`, `copiesIn`, `copyKeyOf`, `KEPT_COPIES_DB` and `KeptCopies` on `@graview/ship`, and `copy` on `openRemote`'s options, which keeps the page's copy in IndexedDB; `copies.forget()` drops every copy at a sign-out. The declaration, ops and stored formats are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.12) · [The full changelog for 0.3.12](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0312)
+
+## 0.3.11
+
+Published December 20, 2026
+
+A public app can be found by search engines and AI assistants, and a large app's pages can open before every long text has arrived.
+
+- **A public app is found by search engines and AI assistants.** Each page says what it is (its title, description, address and share card), a sitemap and robots rules list only what a signed-out visitor may open, and `llms.txt` lists the app's public places for an assistant.
+- **Each public page reads as plain HTML or as Markdown**, without running the page, and nothing a visitor may not see, or an edit not yet published, is in any of it.
+- **One key, `findable`, says how**: the app's own title and description, whether AI crawlers may read it, what to leave out, and what each kind is (an event, a place, a product, an article, a person or a question and its answer). `findable: false` turns it off, and `graview check` names what it points at that the app has not got.
+- **Long text arrives after the first draw**, where a host turns it on (off by default): a page opens on the first words of each long text and fetches the rest once it has drawn. On 300 briefs of long prose, the open went from 765 KB to 62 KB gzipped.
+- **Nothing acts on the first words as if they were the whole text**: an edit, a rule, a search or an export waits for the rest.
+- **Security and reliability fixes** for custom pages.
+
+**Before you upgrade:** Breaks for a host: `graview serve` now answers `/robots.txt` for every app, and, for an app whose own policy shows a signed-out visitor its records, `/sitemap.xml`, `/llms.txt`, each public page's Markdown and each public page's plain HTML at its address, where it answered 404 before; `--site` names the address they are said at. A host that routes its own requests and turns on `openDeferAbove` must add `GET /graview/fields` beside `/graview/state` and pass `?whole=1` on to `state` first, or a page's previews are never filled; a host that reads records out of a page's store reads previews until `whenFilled(store, ids)` resolves. A deck a view draws where not every member sees every record shows each slide whole, and a key steps a slide. An act from a view that names a record by an id not written in composed form (NFC) is refused as `malformed`, and while the app asks a person about a view's change, the page's root carries `data-graview-asking`. What a host gains, each only where it says so: `findable` in the declaration and the document, carried by the studio; `@graview/core/findable`; `@graview/pages/found` (`answerFound`, `foundHead`) and `head` on `renderPlace`; `openDeferAbove` on `liveProtocol`, `createStoreHandler` and `serveStore`, and `graview serve --defer-long-text <chars>`. Unset, long text is sent whole as before. Ops and stored formats are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.11) · [The full changelog for 0.3.11](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0311)
+
+## 0.3.10
+
+Published December 20, 2026
+
+Type @ in chat and see everyone you can name, and a web page drawn inside an app can open a link, send a form and follow the window.
+
+- **An @ always shows who you can name.** The list opens as you type it, with people and agents apart. An app with no people of its own offers the members its host names, and whoever you name is told.
+- **An @ button stands in the message box**, in a room and in Talk, for a mouse, a finger or the keyboard.
+- **With nobody to name, it says so**, and tells an owner how to have somebody. A name whose mention would tell nobody says that beside it.
+- **A page of somebody's own HTML drawn in an app can follow the window**: it is told which part of it is on screen as a person scrolls.
+- **It can open a link, an email, a phone number or a file a record holds**, from a press.
+- **It can send the app's public form**, and is told what the form's own page would say.
+- **It can read a file a record holds**, such as a map's terrain, where its manifest names the field.
+- **You are shown what such a page asks for**, in the app's own dialog, unless the app can tell you have just pressed for it and another person of the app's wrote the address.
+- **Security and reliability fixes.**
+
+**Before you upgrade:** Breaks for a host: an act from a view takes plain values alone (objects, lists, text, numbers, yes or no, and nothing), at most 200,000 of them and 12 million characters, so one that sends a date or a list of bytes is refused as `malformed`: send the date as text. `createStoreHandler` and `serveStore` record the view a change came through (`via: "view:<name>"`) where `viaClaimed` is unsaid, where they recorded their own channel; a host that gives its own `viaClaimed` or `viaOf` should keep `view:` names. A host that already hands its page `people`, for an app with no people kind, sees them offered at an @; hand its server the same `people` so each is told. What a host gains, each only where it says so: `people` on `createStoreHandler`, `serveStore`, `matchSubscriptions` and `watchSubscriptions`, and `mentionable` on a person; `forms` on `mount`, `<Embed>`, `GraviewProvider` and the pages, `hostForms` on `mountGuestView` and `mountWorkerView`, `remoteForms` from `@graview/ship/browser`, and `forms` on `createStoreHandler`, which opens `/graview/forms`; `height`, `files` and `forms` in a frame view's manifest. With no `limit` of the host's, 30 answers a minute are taken from one seat and 120 from everybody signed out together. The guest protocol stays 1: an older view on this host, and a newer view on an older host, both draw. The declaration, ops and stored formats are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.10) · [The full changelog for 0.3.10](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0310)
+
+## 0.3.9
+
+Published December 19, 2026
+
+Your indicator is the logo's own plane, with unread at its bottom right, and a long app name stays on one line on a phone.
+
+- **The person's indicator is the logo's own plane.** It was an even parallelogram. Now it is the upper plane of the Graview symbol, drawn taller so a face or two initials have room, and narrower on the bar than before.
+- **Unread stands at its bottom right**, where it stood at the top right, clear of the initials.
+- **A long app name stays on one line on a phone.** It is cut short in the bar's pill, where it stood on two lines against the pill's edges.
+- **A hidden home view is no longer named as what draws the home.** `describe_place`, and the places a change is said to touch, pass over it as the page does.
+- **A file field that takes `.bin` files says “BIN files”**, where it said “OCTET files and MACBINARY files”.
+
+**Before you upgrade:** Breaks for a host: `INDICATOR_VIEWBOX` is `0 0 52 32`, was `0 0 52 22`, and `personIndicator` draws 28px tall unless told, was 26, so at one height it is about a third narrower than it was; a host that sized or placed anything by the old box reads the new one. A host that hands `describePlace` a hidden view of the home is answered the view before it, or `"blocks"` or `"derived"`, where 0.3.8 answered `view:<name>`, so it need not take that view out first; `placesTouched` passes over it too. Nothing a host passes changes, and no export moves. The declaration, ops, stored formats and the wire are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.9) · [The full changelog for 0.3.9](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#039)
+
+## 0.3.8
+
+Published December 19, 2026
+
+Search and chat stand on the bar, just left of your indicator, a finished page goes onto an app with one command, and a view's writes are held more closely.
+
+- **Search is back in the bar.** It stands just left of the person's indicator, on every page and in all three nav styles. With room it is a small box that says its shortcut; on a phone it is a magnifier that opens the box over the row. It keeps one width, so nothing beside it moves as you type. Escape empties it, and a second Escape gives the keyboard back. Search in the menu stays, and opens the same box.
+- **Chat is on the bar too, between search and your indicator.** One press opens the Talk panel beside the page, and Escape puts it away and gives the keyboard back to it. It is no longer an item of the menu. An app with no room, or with chat turned off, draws nothing there.
+- **A finished page goes onto an app with one command.** `graview view push page.html --app <address> --manifest manifest.json` checks the page as `graview view check` does, sends nothing when that fails, and otherwise puts it on the app, its home included, so no model has to type its HTML. `graview serve` and `graview preview` take it now; an app on Graview Cloud takes it once Cloud answers the same route.
+- **A home view draws on an app with no records.** A view made for the home was kept but not drawn until the first record was there. Now it draws at once and says its own empty state, and `describe_place` names it as what draws the home.
+- **`graview create` takes a name that starts with a digit, and any accent that can be read.** A name such as “109 Colleton Lane”, or a gold accent close to the warning color, wrote a project that did not build. An accent too dark or too pale for both schemes is refused before any file is written, with the nearest shade that works.
+- **Security and reliability fixes: a view's writes are held more closely.** In an app where some records are read only by some members, a view changes a record by a person's press, or once the person confirms the act and every value it would write in the page's own dialog. Where every member sees every record, views act as they did.
+- **A host's own pages can wear the bar an app wears.** `mountHostBar` from `@graview/embed/host-bar` draws it on a page outside any app: the host's mark and the place's name, its tabs, its search, and the person's indicator opening the one menu. The Graverse page takes one in place of its own head.
+- **On a phone, a short place name no longer clips the end of the app's name.**
+- A hosted page loads about 8.9 KB more up front, for the search, chat on the bar and the dialog that confirms a view's writes.
+
+**Also in it: 0.3.7**, which was versioned and never published, so its changes shipped here. A workflow can start when the host says a kind it keeps changed, and acts as the seat it declares, and a long board scrolls on a phone without a long task. - **A workflow can start when the host changes what it keeps.** A kind kept by the host, not the app, could not start a workflow: nothing here saw its records change. Now a workflow says `hostChanged` with the kind, and starts on the same change the host hands the page. It reads the records the host named and asks the host's own acts over them. - **A workflow acts as the seat it declares.** A workflow that says `runsAs` with a role runs as an agent holding that role alone, judged by its sight and grants like any seat, never as the app's own actor. A run that only says what it would do asks the host nothing, and a change the run's own act made never starts it again. `graview check` says where a workflow reaching a kind the host keeps names no seat, names a seat that cannot see the kind, or uses a trigger that kind cannot fire, each with the edit that fixes it. - **A long board scrolls on a phone without a long task.** On a phone slowed four times, a board of two thousand cards took about 50 ms for each step of the scroll. Now a step measures only the cards near the screen and draws the next ones just after the frame rather than in it, and each panel watches its own size with one observer for good. - The person's indicator at the top right is the tile alone, without the dot under it, and bigger: 26px tall, holding your picture or initials. - The embed's faces carry about 6.6 KB more, and Cloud's worker about 7.1 KB more.
+
+**Before you upgrade:** Breaks for a host: in an app with a kind that links another app's records or that its host keeps, or a view that reads a conversation, a script view's acts each need a press (`data-act`), and `graview.act` from its code answers `press-only`; where not every member sees every record, `guest.act` from a frame view or a kit worker view waits for the person's answer and may be answered `declined`, a new refusal code, and a host calling `createGuestHost` itself passes `confirm`, or such an act answers `press-only`. A view with `acts`, `accepts` or `present`, where every member sees every record, keeps `graview.mine` under `<name>:apart`, so its kept values begin afresh, and a host's `viewerState` takes names of up to 69 characters, with a colon. Chat's button (`data-testid="talk-open"`) is in the bar's end and not in the menu, so a host's test that opened the menu to press it presses it on the bar. A page whose host keeps a home view now draws it on an empty app, where it drew the derived home; a host that hands `describePlace` a view attached to the home reads `drawnBy: "view:<name>"` for the home, where it read `"derived"` or `"blocks"`, and a `{ t: "view" }` part in place of the home's blocks or its derived lines; and a seat that may not change the app is no longer drawn the "Original" link under a home view. The bar's row ends in one group, `.graview-bar-end` (`data-testid="app-bar-end"`), holding the search, Chat and the one menu's control; on a pill nav that group stands outside the pill, so a host that styled `.graview-bar-menu-at` as the pill's end reads `.graview-bar-end`. `checkFrameView` now also refuses a frame view's manifest whose `reads` is not two lists of names, whose `pictures` names what the app has not got, or whose view of one record says a `heading`. New: `graview view push`; the route `POST {host}/api/apps/{app}/views`, answered only where a host passes `frameViews` to `hostApi`, as `graview serve` and `graview preview` do, and `graview preview` answers the rest of the host API with it and keeps what was hidden or deleted in `views.json`, as `graview serve` does; `FRAME_VIEW_OPTIONS` on `@graview/guest/host/views`; `FRAME_VIEW_HEADERS` and `FRAME_VIEWS_PAGE_POLICY` on `@graview/ship`; `BarFind`'s optional `none` and `left`, and `BAR_FIND_FOLDS` on `@graview/primitives`; `HomeWaits` on `@graview/react`; `mayChangeDeclaration` on `@graview/tools/derive`; `mountHostBar` on `@graview/embed/host-bar`, `HostBar` on `@graview/primitives/host-bar`, `person` and `notifications` on `BarMenu`, `bar` on the Graverse page's mount, `placesLabel` and `chat` on `AppBar`, and `chat` on `BarFind`; and the check's warnings `view-acts-from-code` and `frame-acts-confirmed`. A project made before keeps its files. Stored formats, ops and the declaration are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.8) · [The full changelog for 0.3.8](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#038)
+
 ## 0.3.6
 
-Published December 18, 2026 · the current version
+Published December 18, 2026
 
 A change is said in one line everywhere, with what it did behind Details and no ids, and a request is named by the credential it came in on.
 

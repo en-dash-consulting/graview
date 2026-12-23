@@ -2,6 +2,7 @@ import { excerpt, labelOf, recordPath, roomsOfSchema, seatKeyOf, talkOfSchema, t
 import { allMessages, askerSeenAs, talkSeatOf, conversationsOf, editorRolesOf, threadsTouching, type TouchKind, frameworkRoomTitle, talksAsVisitor, mayPostIn, mayReadToOwners, mayReadShared, talkSeenBy, mayReadAiTurn, mayReadRoom, mentionablesOf, messageGist, messagesIn, roomKey, roomsOf, roomWords, threadKey, threadsIn, isResolved, LONGEST_MESSAGE, REOPEN_THREAD, RESOLVE_THREAD, type ResolvedRoom, speakerOf, isThreadArchived, isSetAside, ARCHIVE_THREAD, UNARCHIVE_THREAD } from "@graview/core/rooms";
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CHAT_CSS, NARROW } from "./chat-look.js";
+import { saidByReader } from "./asker-of-reader.js";
 import { authorWords, Avatar, quoted, CloseIcon, continues, dayOf, dayWords, DownIcon, MessageRow, momentWords, nameOf, SendIcon, sends, timeWords, useGrows, type MessageActs } from "./chat-message.js";
 import { Link, useParams } from "./routing.js";
 import { useStoreTick, type PageContext } from "./page-context.js";
@@ -12,7 +13,7 @@ import { threadWanted, wantThread } from "./thread-wanted.js";
 import { TalkMark, useTalkDock } from "./talk-door.js";
 import { supportRowLabel, supportThreadOf, useSupportHere, useSupportThread, type SupportHere } from "./support-door.js";
 import { AttachButton, AttachedPictures, usePictureAttach } from "./chat-pictures.js";
-import { useMentionPicker } from "./mention-picker.js";
+import { MentionButton, useMentionPicker } from "./mention-picker.js";
 import { roomHeightOnThePage } from "./room-fit.js";
 
 /*
@@ -66,7 +67,7 @@ function useRoom(context: PageContext<AnySchema>, room: string, about: string | 
     const reader = { id: me, roles: roleWords === "" ? [] : roleWords.split("\u0000"), ...(seat.visitor ? { visitor: seat.visitor } : {}), ...(seat.linkVisitor ? { linkVisitor: true as const } : {}) };
     return messagesIn(store.graph as never, room, about).filter((one) => mayReadAiTurn(one, asker) && mayReadShared(one, reader, editors) && mayReadToOwners(declared, one, reader, declared?.to === "owners" ? editors : "*"));
   }, [store, tick, room, about, me, asker, roleWords, seat.linkVisitor, context.principal ? seatKeyOf(context.principal) : ""]);
-  const people = useMemo(() => mentionablesOf(store.graph as never, store.schema), [store, tick]);
+  const people = useMemo(() => mentionablesOf(store.graph as never, store.schema, { people: context.people }), [store, tick, context.people]);
   return { messages, people };
 }
 
@@ -185,7 +186,7 @@ export function ChatLog({ context, room, about, label, fill, empty, readOnly }: 
     if (!at) return;
     const was = seen.current;
     seen.current = { roots: threads.length, last: lastRoot?.id };
-    const mine = lastRoot !== undefined && lastRoot.author === me && was !== null && was.last !== lastRoot.id;
+    const mine = lastRoot !== undefined && saidByReader(lastRoot, principal) && was !== null && was.last !== lastRoot.id;
     if (was === null || near.current || mine) {
       pin(at);
       near.current = true;
@@ -257,7 +258,7 @@ export function ChatLog({ context, room, about, label, fill, empty, readOnly }: 
     const tkey = threadKey(room.id, about, root);
     const readTo = marks[tkey];
     // A resolved thread has nothing new to say: it left the unread count.
-    const fresh = isSetAside(thread.root) ? 0 : thread.replies.filter((one) => !one.removed && one.author !== me && (readTo === undefined || one.at > readTo)).length;
+    const fresh = isSetAside(thread.root) ? 0 : thread.replies.filter((one) => !one.removed && !saidByReader(one, principal) && (readTo === undefined || one.at > readTo)).length;
     const repliesId = `${logId}${root}-replies`;
     const day = dayOf(thread.root.at);
     const newDay = previous === undefined || dayOf(previous.message.at) !== day;
@@ -275,7 +276,7 @@ export function ChatLog({ context, room, about, label, fill, empty, readOnly }: 
             room={room}
             {...(about ? { about } : {})}
             replyTo={root}
-            label={`Reply to ${authorWords(thread.root, context.store, me)}`}
+            label={`Reply to ${authorWords(thread.root, context.store, context.principal)}`}
             placeholder="Reply…"
             focus={replying?.root === root ? replying.asked : 0}
             onEscape={() => closeThread(root)}
@@ -318,7 +319,7 @@ export function ChatLog({ context, room, about, label, fill, empty, readOnly }: 
             </button>
           ) : null}
           {isOpen && narrow ? (
-            <ThreadSheet toField={replying?.root === root} title={`Replies to ${authorWords(thread.root, context.store, me)}`} said={excerpt(messageGist(thread.root), 80)} onClose={() => closeThread(root)}>
+            <ThreadSheet toField={replying?.root === root} title={`Replies to ${authorWords(thread.root, context.store, context.principal)}`} said={excerpt(messageGist(thread.root), 80)} onClose={() => closeThread(root)}>
               {replies}
             </ThreadSheet>
           ) : isOpen ? (
@@ -494,7 +495,7 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
   }, [focus]);
   useGrows(area, text);
   // The @ picker (Graview HQ feature:f-mention-any-marked-kind-and-act-as): where the room reads mentions.
-  const picking = useMentionPicker({ store: context.store, field: area, text, setText, on: room.mentions });
+  const picking = useMentionPicker({ context, field: area, text, setText, on: room.mentions, room, ...(about !== undefined ? { about } : {}) });
   // A read-only store takes no message, and says nothing of it (Graview HQ feature:f-embed-read-only-mount).
   if (context.store.readOnly) return null;
   if (!mayPostIn(room, principal.roles, visitorTalk(context))) {
@@ -540,6 +541,7 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
       <AttachedPictures attaching={attaching} field={area} />
       <div className="gv-box">
         <AttachButton attaching={attaching} />
+        <MentionButton picking={picking} />
         <textarea
           ref={area}
           id={id}
@@ -547,7 +549,7 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
           data-testid="composer-field"
           aria-label={label}
           {...(reply ? {} : { "aria-describedby": hint })}
-          {...(picking.open ? { "aria-autocomplete": "list" as const, "aria-controls": picking.listId, ...(picking.activeId ? { "aria-activedescendant": picking.activeId } : {}) } : {})}
+          {...picking.fieldProps}
           value={text}
           maxLength={LONGEST_MESSAGE}
           rows={1}
@@ -558,6 +560,8 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
             picking.follow();
           }}
           onSelect={picking.follow}
+          onFocus={picking.enter}
+          onBlur={picking.leave}
           onKeyDown={(event) => {
             if (picking.onKeyDown(event)) return;
             if (sends(event)) {
@@ -980,7 +984,7 @@ export function ConversationsPage({ context }: { readonly context: PageContext<A
   const support = useSupportHere();
   const store = context.store;
   const rooms = roomsHere(store);
-  const people = useMemo(() => mentionablesOf(store.graph as never, store.schema), [store, tick]);
+  const people = useMemo(() => mentionablesOf(store.graph as never, store.schema, { people: context.people }), [store, tick, context.people]);
   // What the seat is served, the seat bounding it included: a conversation on a record it may not see is never listed.
   const list = conversationsOf(talkSeenBy(typeof store.seenBy === "function" ? store.seenBy(principal).graph : store.graph, roomsOfSchema(store.schema), principal, editorRolesOf(store.policy)) as never, { rooms, ...(principal.id !== undefined ? { person: principal.id } : {}), ...(talkSeatOf(principal).visitor ? { asker: askerSeenAs(talkSeatOf(principal)) } : {}), ...(principal.roles ? { roles: principal.roles } : {}), readUpTo: reads, people, titleOf: frameworkRoomTitle });
   useEffect(() => {
@@ -1005,10 +1009,10 @@ export function ConversationsPage({ context }: { readonly context: PageContext<A
             if (one.about !== undefined && !record) return null;
             const recordName = record ? labelOf(store.schema.tryDefinition(record.kind as string) as never, record as never) : undefined;
             const room = rooms.find((candidate) => candidate.id === one.room);
-            const who = one.last.author === principal.id ? "You" : speakerOf(one.last, people.find((person) => person.id === one.last.author)?.name);
+            const who = saidByReader(one.last, principal) ? "You" : speakerOf(one.last, people.find((person) => person.id === one.last.author)?.name);
             const body = (
               <>
-                <Avatar context={context} person={one.last.author} name={one.last.author === principal.id ? nameOf(one.last, store) : who} mine={one.last.author === principal.id} />
+                <Avatar context={context} person={one.last.author} name={saidByReader(one.last, principal) ? nameOf(one.last, store) : who} mine={saidByReader(one.last, principal)} />
                 <span style={{ display: "grid", minWidth: 0 }}>
                   <span style={{ fontWeight: one.unread > 0 ? 700 : 600, overflowWrap: "anywhere" }}>{recordName ?? one.title}</span>
                   <span style={{ ...quiet, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...(one.unread > 0 ? { color: "var(--graview-ink)" } : {}) }}>

@@ -1,4 +1,4 @@
-import type { GraphSnapshot } from "../graph/types.js";
+import type { AnyGraphNode, GraphEdge, GraphSnapshot } from "../graph/types.js";
 import type { Epoch, LogArchive } from "../ops/log.js";
 import type { Operation } from "../ops/types.js";
 
@@ -58,6 +58,17 @@ export interface PersistenceAdapter<Scope = string> {
    */
   load(scope: Scope): Promise<GraphSnapshot | null>;
   save(scope: Scope, snapshot: GraphSnapshot): Promise<void>;
+  /**
+   * Optional (Graview HQ feature:f-live-write-costs-what-it-touches): saves
+   * what one change did, onto what is saved — each record it wrote, as it
+   * stands; each it took out; each link made and taken out (`TouchedChange`)
+   * — so a write costs the rows it touched, not the whole graph. What
+   * `load` answers after it is what it would answer after `save` of the
+   * whole graph, order and all. `openStore` calls it for each change after
+   * the first, and `save` where it cannot say what changed; an adapter
+   * without it is handed the whole graph each time, as before.
+   */
+  saveTouched?(scope: Scope, change: TouchedChange): Promise<void>;
   delete(scope: Scope): Promise<void>;
   /** Optional: adapters that keep history append the log too. */
   loadLog?(scope: Scope): Promise<Operation[]>;
@@ -98,4 +109,22 @@ export interface PersistenceAdapter<Scope = string> {
   replaceLog?(scope: Scope, ops: readonly Operation[]): Promise<void>;
   /** Optional: replaces what a compaction archived (`loadArchive`) with this, as `replaceLog` replaces the log. */
   replaceArchive?(scope: Scope, archive: LogArchive): Promise<void>;
+}
+
+/**
+ * WHAT ONE CHANGE DID TO WHAT IS SAVED, row by row (`saveTouched`): each
+ * record it wrote — made, changed, stamped, or linked or unlinked at —
+ * as it stands after it, in the graph's order; each record it took out,
+ * by id; each link it made or changed the data of, in the graph's order;
+ * each it took out. A
+ * record or link taken out and put back by the change stands at the end of
+ * the graph now, and is in both lists: take out first, then put in. A
+ * record taken out takes its links with it: an adapter that keeps links as
+ * rows of their own takes out those of each record in `removed` too.
+ */
+export interface TouchedChange {
+  readonly upserted: readonly AnyGraphNode[];
+  readonly removed: readonly string[];
+  readonly linked: readonly GraphEdge[];
+  readonly unlinked: readonly GraphEdge[];
 }

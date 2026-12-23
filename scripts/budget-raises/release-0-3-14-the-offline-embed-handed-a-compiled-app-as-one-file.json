@@ -1,0 +1,6 @@
+{
+  "budget": "the offline embed handed a compiled app, as one file",
+  "minified": 11127,
+  "gzipped": 3809,
+  "note": "Raised for 0.3.14: a fold and a checkpoint cost what they touch, a change elsewhere redraws a large app's page only where it reaches, the Graverse says what its lines join and draws at once, and the bar's search keeps what was typed. Measured at 2_538_529 / 864_433 B against 2_527_434 / 860_724 B, 11095 / 3709 B over, raised 11127 / 3809 for the few bytes a build and gzip move between runs."
+}

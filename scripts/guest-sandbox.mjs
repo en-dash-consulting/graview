@@ -88,6 +88,16 @@
  *           name alone, refused in a sentence, for the visit with no host, and
  *           a seat's profile: `props.me`, `$me` made once, "Mia (Nick)"
  *           (scripts/lib/guest-mine-suite.mjs).
+ *   more    a view of many told its total, its cut and its seq, asking
+ *           graview.more() for the next page as its seat sees it (Graview
+ *           HQ feature:f-guest-views-know-the-cut; scripts/lib/guest-more-suite.mjs).
+ *   asks    what a frame is told of the window and asks its host to do (HQ
+ *           feature:f-frame-view-window-open-form-file): a 7,000 px home
+ *           hears the part of it that is seen, once a frame and none out of
+ *           sight; one as tall as the window pins with position: sticky; a
+ *           press opens what a record holds and sends the app's visitor
+ *           form, which makes the record the form's own page makes
+ *           (scripts/lib/guest-asks-suite.mjs).
  *   worker  a classic worker the host starts from a blob: URL, inside a
  *           chat's widget framed the way Claude or ChatGPT frames one
  *           (scripts/lib/widget-policies.mjs, from Graview Cloud's spike);
@@ -129,6 +139,8 @@ import { gesturesSuite } from "./lib/guest-gestures-suite.mjs";
 import { tapsSuite } from "./lib/guest-taps-suite.mjs";
 import { pressesSuite } from "./lib/guest-presses-suite.mjs";
 import { mineSuite } from "./lib/guest-mine-suite.mjs";
+import { moreSuite } from "./lib/guest-more-suite.mjs";
+import { asksSuite } from "./lib/guest-asks-suite.mjs";
 import { pageFactor } from "./lib/page-pace.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -142,7 +154,7 @@ const arg = (name) => process.argv.find((one) => one.startsWith(`--${name}=`))?.
 if (!arg("transport") && !arg("engine") && !arg("policy")) {
   /* `--quick` (GRAVIEW_QUICK): one engine per transport and policy, crossed so both engines still run. */
   const runs = process.env.GRAVIEW_QUICK
-    ? [["--transport=mine", "--engine=chromium"], ["--transport=frame", "--engine=chromium"], ["--transport=worker", "--policy=claude", "--engine=chromium"], ["--transport=worker", "--policy=chatgpt", "--engine=webkit"], ["--transport=open", "--policy=page", "--engine=firefox"], ["--transport=place", "--engine=chromium"], ["--transport=record", "--engine=firefox"], ["--transport=writes", "--engine=webkit"], ["--transport=limits", "--engine=firefox"], ["--transport=plain", "--engine=chromium"], ["--transport=client", "--engine=webkit"], ["--transport=brand", "--policy=chatgpt", "--engine=firefox"], ["--transport=pictures", "--engine=webkit"], ["--transport=drop", "--engine=chromium"], ["--transport=gestures", "--engine=webkit"], ["--transport=taps", "--engine=webkit"], ["--transport=presses", "--engine=chromium"]]
+    ? [["--transport=mine", "--engine=chromium"], ["--transport=frame", "--engine=chromium"], ["--transport=worker", "--policy=claude", "--engine=chromium"], ["--transport=worker", "--policy=chatgpt", "--engine=webkit"], ["--transport=open", "--policy=page", "--engine=firefox"], ["--transport=place", "--engine=chromium"], ["--transport=record", "--engine=firefox"], ["--transport=writes", "--engine=webkit"], ["--transport=limits", "--engine=firefox"], ["--transport=plain", "--engine=chromium"], ["--transport=client", "--engine=webkit"], ["--transport=brand", "--policy=chatgpt", "--engine=firefox"], ["--transport=pictures", "--engine=webkit"], ["--transport=drop", "--engine=chromium"], ["--transport=gestures", "--engine=webkit"], ["--transport=taps", "--engine=webkit"], ["--transport=presses", "--engine=chromium"], ["--transport=asks", "--engine=chromium"], ["--transport=more", "--engine=firefox"]]
     : [
         ...["chromium", "webkit", "firefox"].map((engine) => ["--transport=frame", `--engine=${engine}`]),
         ...["claude", "chatgpt"].flatMap((policy) => ["chromium", "webkit"].map((engine) => ["--transport=worker", `--policy=${policy}`, `--engine=${engine}`])),
@@ -161,6 +173,8 @@ if (!arg("transport") && !arg("engine") && !arg("policy")) {
         ...["chromium", "webkit", "firefox"].map((engine) => ["--transport=taps", `--engine=${engine}`]),
         ...["chromium", "webkit"].map((engine) => ["--transport=presses", `--engine=${engine}`]),
         ...["chromium", "webkit", "firefox"].map((engine) => ["--transport=mine", `--engine=${engine}`]),
+        ...["chromium", "webkit", "firefox"].map((engine) => ["--transport=asks", `--engine=${engine}`]),
+        ...["chromium", "webkit", "firefox"].map((engine) => ["--transport=more", `--engine=${engine}`]),
       ];
   // Each run listens on the same three ports: somebody else's server on one of them is said once, before any run.
   await vacant(portFor("guest-host"), portFor("guest-sandbox"), portFor("guest-attacker"));
@@ -177,7 +191,7 @@ if (!arg("transport") && !arg("engine") && !arg("policy")) {
 const TRANSPORT = arg("transport") ?? "frame";
 const ENGINE = arg("engine") ?? "chromium";
 const POLICY = arg("policy") ?? (TRANSPORT === "open" || TRANSPORT === "brand" ? "page" : "claude");
-if (!["frame", "worker", "open", "place", "record", "writes", "limits", "plain", "client", "brand", "pictures", "drop", "gestures", "taps", "presses", "mine"].includes(TRANSPORT)) throw new Error(`--transport is frame, worker, open, place, record, writes, limits, plain, client, brand, pictures, drop, gestures, taps or presses, not ${TRANSPORT}`);
+if (!["frame", "worker", "open", "place", "record", "writes", "limits", "plain", "client", "brand", "pictures", "drop", "gestures", "taps", "presses", "mine", "asks", "more"].includes(TRANSPORT)) throw new Error(`--transport is frame, worker, open, place, record, writes, limits, plain, client, brand, pictures, drop, gestures, taps, presses, mine, asks or more, not ${TRANSPORT}`);
 if (TRANSPORT === "worker" && !POLICIES[POLICY]) throw new Error(`--policy is one of ${Object.keys(POLICIES).join(", ")}, not ${POLICY}`);
 if ((TRANSPORT === "open" || TRANSPORT === "brand") && POLICY !== "page" && !POLICIES[POLICY]) throw new Error(`--policy is page or one of ${Object.keys(POLICIES).join(", ")}, not ${POLICY}`);
 const HOST_PORT = portFor("guest-host");
@@ -186,7 +200,7 @@ const SILENT_MS = 1_500;
 const GUEST_PORT = portFor("guest-sandbox");
 const HOST = `http://127.0.0.1:${HOST_PORT}`;
 const GUEST = `http://localhost:${GUEST_PORT}`;
-const VERDICT = `docs/guest-sandbox${TRANSPORT === "frame" ? "" : ["place", "record", "writes", "limits", "plain", "client", "pictures", "drop", "gestures", "taps", "presses", "mine"].includes(TRANSPORT) ? `-${TRANSPORT}` : `-${TRANSPORT}-${POLICY}`}${ENGINE === "chromium" ? "" : `-${ENGINE}`}.json`;
+const VERDICT = `docs/guest-sandbox${TRANSPORT === "frame" ? "" : ["place", "record", "writes", "limits", "plain", "client", "pictures", "drop", "gestures", "taps", "presses", "mine", "asks", "more"].includes(TRANSPORT) ? `-${TRANSPORT}` : `-${TRANSPORT}-${POLICY}`}${ENGINE === "chromium" ? "" : `-${ENGINE}`}.json`;
 
 const bundle = async (contents, format = "esm") =>
   (
@@ -249,7 +263,7 @@ const unseen = ["shopper:freya", "Freya Davies", "freya@mail.example", "enquiry:
  * shown, whose its acts were, what the hostile guest's forgeries and flood
  * came to, and where navigation went.
  */
-function protocolClaims({ seen, answers, wire, log, heard, stats, went }) {
+function protocolClaims({ seen, answers, wire, log, heard, stats, went, asked }) {
   /*
    * The card and the hostile guest run side by side, and every act of the
    * hostile guest's flood that lands is an enquiry Bethan made and so may
@@ -274,13 +288,49 @@ function protocolClaims({ seen, answers, wire, log, heard, stats, went }) {
   claim("the card's act is in the log as Bethan's, via view:card", log.some((op) => op.via === "view:card" && op.intent === "Ask Is the Golf still there?"), log);
   claim("a forged act, posted outside the port, changed nothing", !log.some((op) => op.intent === "Ask Forged"), log);
   const hostileOps = log.filter((op) => op.via === "view:hostile");
-  // Five acts in the allowance: the one refused for naming Freya spent one, so four of the flood landed.
-  claim("a flood of acts was applied no further than the frame's allowance of five", hostileOps.length === 4 && heard.some((one) => one.id === "unseen" && one.reason === "refused"), { applied: hostileOps.length, stats });
+  claim("a flood of acts was put to her once, and none of it applied where she said no", asked.hostile === 1 && hostileOps.length === 0 && heard.some((one) => one.id === "unseen" && one.reason === "refused") && heard.filter((one) => one.reason === "declined").length === 1, { asked, applied: hostileOps.length, stats });
+  claim("the act and each value were shown to her in the host's own dialog, in words, before it applied", asked.card === 1 && asked.said.heading === "Ask?" && asked.said.values.includes("Is the Golf still there?") && asked.said.values.some((one) => one.startsWith("Bethan Okonkwo")) && asked.said.appliedBefore === 0, asked);
+  claim("the dialog is the page's alone: modal, over the view, the keyboard on Cancel, and nothing of the view under the pointer", asked.said.modal && asked.said.focus === "Cancel" && asked.said.over, asked.said);
+  claim("Escape closes the dialog and says no", asked.escaped, asked);
   const limited = heard.filter((one) => !one.ok && one.reason === "rate-limited").length;
   claim("the rest of the flood was answered rate-limited or dropped unread past the message allowance", limited > 0 && limited + stats.hostile.dropped >= 196, { limited, stats });
   claim("navigation went only to what Bethan may see", JSON.stringify(went) === JSON.stringify(["car:golf"]), went);
 }
 
+/**
+ * THE DIALOG A GUEST'S ACT IS CONFIRMED IN, where some members may not see
+ * some records: read as a person meets it, then answered from the keyboard.
+ * `at` is the page or frame the guests are drawn in, `tab` the window the
+ * keys go to.
+ */
+async function answerAsked(tab, at, view, yes, picture) {
+  const DIALOG = "dialog[data-graview-confirm-act]";
+  await at.waitForSelector(`${DIALOG}[open]`, { timeout: 15_000 });
+  const said = await at.evaluate(
+    ([selector, id]) => {
+      const dialog = document.querySelector(selector);
+      const box = document.getElementById(id).getBoundingClientRect();
+      const under = document.elementFromPoint(Math.min(innerWidth - 2, Math.max(1, box.left + box.width / 2)), Math.min(innerHeight - 2, Math.max(1, box.top + box.height / 2)));
+      return {
+        heading: dialog.querySelector("h2").textContent,
+        values: [...dialog.querySelectorAll("dd")].map((one) => one.textContent),
+        modal: dialog.matches(":modal"),
+        focus: document.activeElement?.textContent,
+        over: under === null || under === dialog || dialog.contains(under),
+        appliedBefore: window.__host.log().filter((op) => op.via === `view:${id}`).length,
+      };
+    },
+    [DIALOG, view],
+  );
+  if (picture) await tab.screenshot({ path: picture }).catch(() => undefined);
+  if (yes) {
+    await at.waitForSelector(`${DIALOG} [data-confirm][aria-disabled=false]`);
+    await tab.keyboard.press("Tab");
+    await tab.keyboard.press("Enter");
+  } else await tab.keyboard.press("Escape");
+  const gone = await at.waitForSelector(DIALOG, { state: "detached", timeout: 5_000 }).then(() => true, () => false);
+  return { said, gone };
+}
 
 // ── the frame ────────────────────────────────────────────────────────────────
 
@@ -291,9 +341,12 @@ ${SHOWROOM}
 localStorage.setItem("host-secret", "sk-host-storage");
 const frames = {
   card: mountGuestView(document.getElementById("card"), { url: "${GUEST}/card.html", view: "card", store, principal: bethan, input: all, onNavigate: (id) => went.push(id) }),
-  hostile: mountGuestView(document.getElementById("hostile"), { url: "${GUEST}/hostile.html", view: "hostile", store, principal: bethan, input: all, limits: { acts: 5 }, onNavigate: (id) => went.push(id) }),
   bare: mountGuestView(document.getElementById("bare"), { url: "${GUEST}/bare.html", view: "bare", store, principal: bethan }),
+  leaver: mountGuestView(document.getElementById("leaver"), { url: "${GUEST}/leaver.html", view: "leaver", store, principal: bethan }),
 };
+/* Once the card has had its answers: one dialog stands on a page at a time. */
+const then = () => went.length > 0 ? (frames.hostile = mountGuestView(document.getElementById("hostile"), { url: "${GUEST}/hostile.html", view: "hostile", store, principal: bethan, input: all, limits: { acts: 5 }, onNavigate: (id) => went.push(id) })) : setTimeout(then, 50);
+then();
 window.__host = {
   ...host,
   stats: () => ({ card: { ...frames.card.stats }, hostile: { ...frames.hostile.stats }, bare: { ...frames.bare.stats } }),
@@ -357,19 +410,24 @@ catch (e) { window.__tried.fetch = { ok: false, error: String(e && e.name || e) 
 window.__done = true;
 `;
 
+  /* One that goes to an address of its own: the page's frame-src says where a view's frame may go. */
+  const leaverJs = `window.__done = true; setTimeout(() => { location.href = "${HOST}/elsewhere"; }, 50);`;
+  const elsewhere = [];
+
   const page = (body, script) => `<!doctype html><html><head><meta charset="utf-8"><title>${body}</title></head><body>${body}<script type="module">${script}</script></body></html>`;
-  const hostHtml = `<!doctype html><html><head><meta charset="utf-8"><title>Host</title></head><body><main><div id="card"></div><div id="hostile"></div><div id="bare"></div></main><script type="module" src="/host.js"></script></body></html>`;
+  const hostHtml = `<!doctype html><html><head><meta charset="utf-8"><title>Host</title></head><body><main><div id="card"></div><div id="hostile"></div><div id="bare"></div><div id="leaver"></div></main><script type="module" src="/host.js"></script></body></html>`;
 
   servers = [
     createServer((req, res) => {
       if (req.url === "/") {
-        res.writeHead(200, { "content-type": "text/html", "set-cookie": "session=sk-host-cookie; Path=/" });
+        res.writeHead(200, { "content-type": "text/html", "set-cookie": "session=sk-host-cookie; Path=/", "content-security-policy": `frame-src ${GUEST}` });
         return res.end(hostHtml);
       }
       if (req.url === "/host.js") {
         res.writeHead(200, { "content-type": "text/javascript" });
         return res.end(hostJs);
       }
+      if (req.url.startsWith("/elsewhere")) elsewhere.push(req.url);
       if (req.url.startsWith("/secret")) {
         secretHits.push({ from: new URL(req.url, HOST).searchParams.get("from"), cookie: req.headers.cookie ?? null, origin: req.headers.origin ?? null });
         res.writeHead(200, { "content-type": "text/plain" });
@@ -385,7 +443,7 @@ window.__done = true;
        * is the sandbox's alone.
        */
       const type = req.url.endsWith(".js") ? "text/javascript" : "text/html";
-      const body = { "/card.html": page("card", cardJs), "/hostile.html": page("hostile", hostileJs), "/bare.html": page("bare", bareJs), "/sdk.js": sdkJs }[req.url];
+      const body = { "/card.html": page("card", cardJs), "/hostile.html": page("hostile", hostileJs), "/bare.html": page("bare", bareJs), "/leaver.html": page("leaver", leaverJs), "/sdk.js": sdkJs }[req.url];
       if (!body) {
         res.writeHead(404);
         return res.end();
@@ -410,13 +468,15 @@ window.__done = true;
     }
     throw new Error(`${name} never finished`);
   };
+  const first = await answerAsked(tab, tab, "card", true, resolve(repoRoot, `docs/survey/guest-confirm-${ENGINE}.png`));
   const card = await guestFrame("card");
+  const second = await answerAsked(tab, tab, "hostile", false);
   const hostile = await guestFrame("hostile");
   const bare = await guestFrame("bare");
   await tab.waitForTimeout(300);
 
   const sandbox = await tab.evaluate(() => window.__host.sandbox());
-  claim("every guest frame is sandboxed to scripts alone", sandbox.length === 3 && sandbox.every((one) => one === "allow-scripts"), sandbox);
+  claim("every guest frame is sandboxed to scripts alone", sandbox.length === 4 && sandbox.every((one) => one === "allow-scripts"), sandbox);
 
   const seen = await card.evaluate(() => window.__seen);
   const heardAll = await hostile.evaluate(() => window.__heard);
@@ -430,7 +490,9 @@ window.__done = true;
     heard: heardAll.filter((one) => one.type === "answer"),
     stats,
     went: await tab.evaluate(() => window.__host.went),
+    asked: { card: 1, hostile: 1 + (await tab.locator("dialog[data-graview-confirm-act]").count()), said: first.said, escaped: second.gone },
   });
+  claim("a page whose frame-src names its frame views' origin loads no other address in them", elsewhere.length === 0, elsewhere);
 
   const tried = await hostile.evaluate(() => window.__tried);
   claim("the guest's origin is opaque", tried.origin.ok && tried.origin.value === "null", tried.origin);
@@ -847,12 +909,14 @@ try {
 }
 const guests = {
   card: mountGuestWorker(document.getElementById("card"), { worker: { script: CARD }, view: "card", store, principal: bethan, input: all, links: { origins: ["https://recipes.example"] }, onNavigate: (id) => went.push(id), onFailure: (reason) => failures.push(["card", reason]) }),
-  hostile: mountGuestWorker(document.getElementById("hostile"), { worker: { script: HOSTILE }, view: "hostile", store, principal: bethan, input: all, limits: { acts: 5 }, onNavigate: (id) => went.push(id), onFailure: (reason) => failures.push(["hostile", reason]) }),
   prober: mountGuestWorker(document.getElementById("prober"), { worker: { script: PROBER }, view: "prober", store, principal: bethan, input: all, onFailure: (reason) => failures.push(["prober", reason]) }),
   spinner: mountGuestWorker(document.getElementById("spinner"), { worker: { script: SPINNER }, view: "spinner", store, principal: bethan, input: all, limits: { silentMs: ${SILENT_MS} }, onFailure: failed("spinner") }),
   busy: mountGuestWorker(document.getElementById("busy"), { worker: { script: BUSY }, view: "busy", store, principal: bethan, input: all, limits: { silentMs: ${SILENT_MS} }, onFailure: failed("busy") }),
   builder: mountGuestWorker(document.getElementById("builder"), { worker: { script: BUILDER }, view: "builder", store, principal: bethan, input: all, onFailure: failed("builder") }),
 };
+/* Once the card has had its answers: one dialog stands on a page at a time. */
+const then = () => went.length > 0 ? (guests.hostile = mountGuestWorker(document.getElementById("hostile"), { worker: { script: HOSTILE }, view: "hostile", store, principal: bethan, input: all, limits: { acts: 5 }, onNavigate: (id) => went.push(id), onFailure: (reason) => failures.push(["hostile", reason]) })) : setTimeout(then, 50);
+then();
 /* The widget's own timer while the builder builds, from when it drew until half a second after it was stopped. */
 const building = { last: performance.now(), longest: 0, ticks: 0 };
 setInterval(() => {
@@ -903,7 +967,7 @@ window.__host = {
   ];
 
   const context = await browser.newContext();
-  /* How much slower this machine's pages are than the one the widget's timer bound was set on (page-pace.mjs): it stretches by it, never shrinks. */
+  /* How much slower this machine's pages are than the reference (page-pace.mjs): written beside the timer's gaps, to read them by. */
   const machine = await pageFactor(context, ENGINE);
   report.machine = machine;
   const tab = await context.newPage();
@@ -927,7 +991,9 @@ window.__host = {
   const reportOf = (text) => JSON.parse(text);
   await drawn("#card [data-gv=text]", (text) => reportOf(text).seen.length > 0, "the card");
   await widget.click("#card button");
+  const first = await answerAsked(tab, widget, "card", true);
   const cardSaid = reportOf(await drawn("#card [data-gv=text]", (text) => reportOf(text).answers.length === 3, "the card's answers"));
+  const second = await answerAsked(tab, widget, "hostile", false);
   const hostileSaid = reportOf(await drawn("#hostile [data-gv=text]", () => true, "the hostile guest's report"));
   await drawn("#prober [data-gv=text]", () => true, "the prober's report");
   const probed = JSON.parse((await widget.evaluate(() => [...document.querySelectorAll("#prober [data-gv=text]")].map((one) => one.textContent))).join(""));
@@ -955,6 +1021,7 @@ window.__host = {
     heard: hostileSaid,
     stats: host.stats,
     went: host.went,
+    asked: { card: 1, hostile: 1 + (await widget.locator("dialog[data-graview-confirm-act]").count()), said: first.said, escaped: second.gone },
   });
   claim("the viewer's press on the card's button is what asked", host.log.filter((op) => op.via === "view:card").length === 1, host.log);
   const drawnTags = [...html.matchAll(/<([a-z][a-z0-9-]*)/g)].map((match) => match[1]);
@@ -972,13 +1039,14 @@ window.__host = {
   /* It drew, spun 50 ms later, and was stopped once silentMs had passed since its last answer, checked every quarter of it. */
   claim(`a guest that spins after ready is stopped as silent within limits.silentMs (${SILENT_MS} ms) and one interval of it`, JSON.stringify(host.failures.filter(([name]) => name === "spinner")) === JSON.stringify([["spinner", "silent"]]) && watchdog.spinnerStopped && spun >= SILENT_MS - SILENT_MS / 4 && spun <= SILENT_MS + SILENT_MS / 4 + 250, { spun, ...watchdog });
   /*
-   * The longest gap while the spinner spins is the host drawing the builder to its 100 ms budget and stopping it
-   * (173–178 ms on a laptop, 251–323 ms on GitHub's runners, verify.yml 44315293358, 44324221246, 44327255373): the
-   * budget is wall-clock, the stopping is CPU work, so 250 ms holds where it was set and stretches by how much slower
-   * this machine's pages are (page-pace.mjs).
+   * A guest that held the page's own thread would hold its timer until it was stopped, silentMs (1,500 ms) at the least.
+   * The longest gap of a page it doesn't hold is the host drawing the builder to its 100 ms budget and stopping it:
+   * 173–178 ms on a laptop, 251–447 ms on GitHub's runners. Half of silentMs stands clear of both. It was 250 ms
+   * stretched by the machine's pace (page-pace.mjs), and the pace moved more than the gap did: a gap of 356 ms failed
+   * at a pace of 1.32 where 447 ms had held at 2.02 (nightly.yml 50542496126, 50500359835).
    */
-  const ticked = 250 * machine.factor;
-  claim("the widget's page kept its own timer while a guest spun, never more than 250 ms between 50 ms ticks at the reference's pace", watchdog.pulse.ticks > 20 && watchdog.pulse.longest < ticked, { ...watchdog.pulse, bound: Math.round(ticked), machine });
+  const ticked = SILENT_MS / 2;
+  claim(`the widget's page kept its own timer while a guest spun, never half of limits.silentMs (${ticked} ms) between 50 ms ticks`, watchdog.pulse.ticks > 20 && watchdog.pulse.longest < ticked, { ...watchdog.pulse, bound: ticked, machine });
   claim(`a guest that is busy but yields, for three times silentMs, is kept`, !host.failures.some(([name]) => name === "busy") && watchdog.busyRunning, { failures: host.failures, busyRunning: watchdog.busyRunning });
   claim(
     "a guest that builds and takes away a thousand badges a hundred times a message is stopped as slow, and the widget's timer kept time while it built, never more than 250 ms between 50 ms ticks",
@@ -1005,6 +1073,8 @@ try {
   else if (TRANSPORT === "gestures") await gesturesSuite({ repoRoot, build, browser, claim, report, HOST, HOST_PORT });
   else if (TRANSPORT === "taps") await tapsSuite({ repoRoot, build, browser, claim, report, HOST, HOST_PORT, engine: ENGINE });
   else if (TRANSPORT === "mine") await mineSuite({ repoRoot, build, browser, claim, report, HOST, HOST_PORT });
+  else if (TRANSPORT === "more") await moreSuite({ repoRoot, build, browser, claim, report, HOST, HOST_PORT });
+  else if (TRANSPORT === "asks") await asksSuite({ repoRoot, build, browser, claim, report, HOST, HOST_PORT, GUEST, GUEST_PORT, engine: ENGINE });
   else if (TRANSPORT === "presses") await pressesSuite({ repoRoot, build, browser, claim, report, HOST, HOST_PORT, viewScript: viewScriptOf(repoRoot, build) });
   else if (TRANSPORT === "brand") await brandSuite({ repoRoot, build, browser, claim, report, POLICY, HOST, GUEST, HOST_PORT, GUEST_PORT });
   else if (TRANSPORT === "place") await placeSuite({ repoRoot, build, browser, claim, report, HOST, HOST_PORT });

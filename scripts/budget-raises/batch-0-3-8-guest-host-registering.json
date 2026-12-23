@@ -1,0 +1,6 @@
+{
+  "budget": "the guest host, registering a worker view",
+  "minified": 4200,
+  "gzipped": 1300,
+  "note": "Raised with the 0.3.8 batch (2026-12-19): the list of what a frame view's manifest takes, which the checker and a host's settings form read, and the route that takes a pushed page (#1011). Measured on the batch: 4,118 / 1,191 B over its budget, held to 4,200 / 1,300. Measured at 117,053 / 47,013 B against 112,935 / 45,822 B."
+}

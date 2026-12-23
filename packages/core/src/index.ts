@@ -88,6 +88,7 @@ export type {
 
 // Graph — the reactive in-memory model the framework owns.
 export { Graph, GraphError, MissingRecordError } from "./graph/graph.js";
+export type { GraphReads, GraphTouched, GraphTrial, GraphWrites } from "./graph/graph.js";
 export { ARCHIVED, archivedFrom, isArchived, PERSON_SEAT } from "./graph/archived.js";
 export { CREATED_AT, CREATED_BY, isTouchedField, TOUCHED_FIELD_TAKEN, TOUCHED_FIELDS, touchedOf, toucherOf, untouched, UPDATED_AT, UPDATED_BY } from "./graph/touched.js";
 export type { Touched } from "./graph/touched.js";
@@ -120,6 +121,7 @@ export { capabilities, WIRE_PROTOCOL } from "./capabilities.js";
 export type { Capabilities } from "./capabilities.js";
 export { REFUSAL_REASONS, refusalOf } from "./refusal.js";
 export { ActRefusal } from "./refused.js";
+export { NotUniqueError, sharedValues, uniqueDeclarationOf, uniqueFieldsOf, type SharedValue, type UniqueDeclaration, type UniqueField, type UniqueWithin } from "./unique.js";
 export type { RefusalReason, WireRefusal } from "./refusal.js";
 export { assertReadable, FORMATS, formatStamp, NewerFormatError, PRIMITIVE_OPS, upgradeOp, upgradeSnapshot, VALUE_TYPES } from "./formats.js";
 export { unknownPrimitive } from "./format-error.js";
@@ -258,6 +260,12 @@ export {
   withValidProfile,
   isSystem,
   isBounded,
+  isSharedSeat,
+  isVisitorSeat,
+  isLinkVisitor,
+  sameVisitor,
+  visitorMeOf,
+  grantReaches,
   seatsOf,
   NO_SEAT,
   MOST_BOUNDS,
@@ -371,12 +379,15 @@ export type { Layer } from "./theme/layers.js";
 export type { Brand, BrandLogo, BrandViewFont, BrandViews, FaviconSpec, Scheme, TextPair, ThemeTokens } from "./theme/types.js";
 export type { Grant, HeldIn, Membership, Policy, Principal, Refusal, Sight, SightFollows, SightReachedFrom, SightTest, SightWhileCredential } from "./permissions/types.js";
 export { FIELD_SIGHT, movedElsewhere, ownerBoundKinds, readsSightClock, recordsOf, sees, sightedKinds, sightReaches } from "./permissions/sight.js";
-export { actsFromCode, everyKindSeenWhole } from "./permissions/total-sight.js";
+export { actsFromCode } from "./permissions/acts-from-code.js";
+export { everyKindSeenWhole } from "./permissions/total-sight.js";
 export { writersOf, type Writers } from "./ops/writers.js";
 export type { FieldsKept, RecordedLog, Records, SeesOptions, SightClock } from "./permissions/sight.js";
 // Which records the viewer made, and who made each where the seat may be told (HQ feature:f-views-know-who-made-a-record).
 export { madeByFor, type MadeBy, type MadeByStore } from "./made-by.js";
 export { boundPeopleFor, hidesFrom, seatKeyOf, toldTouches, logSeenBy, namedAuthors, seatLens, seenBy, seesId, servesReaders, type SeenOptions } from "./seen.js";
+// How many records of a kind a seat sees, whether exactly, and as of which seq, led by its sight (HQ feature:f-sighted-count).
+export { COUNT_BUDGET, countedSeen, countSeen, readSeen, seenCountSaid, type CountAsk, type CountOptions, type ReadOptions, type SeenCount, type SeenRead } from "./count-seen.js";
 export { touchesSaid, valuesSaid } from "./touches-said.js";
 // Asked by a page and a guest without the seat's judging (`served-touches.ts`).
 export { markServed, offersTouches, servedLeftOut } from "./served-touches.js";
@@ -385,7 +396,7 @@ export { onPublish, PUBLISH, readsPublished, type Publishing } from "./publish.j
 // Notify me (Roadmap f-notify-subscriptions): what a subscription is, and the store a page keeps them in; the matcher and their words are `@graview/core/subscriptions`.
 export { keptSubscription, memorySubscriptions, subscriberOf, subscriptionId } from "./subscription-shape.js";
 // The one door what somebody could not do is recorded through (Roadmap f-friction-log): kept, counted and said on `@graview/core/friction`.
-export { attachFriction, isVisitorAuthor, recordFriction } from "./friction-record.js";
+export { attachFriction, isSignedOutAuthor, isVisitorAuthor, recordFriction } from "./friction-record.js";
 export type { FrictionDraft, FrictionSink } from "./friction-record.js";
 export type { MatchedRecord, OnSubscriptionMatch, Subscription, SubscriptionDraft, SubscriptionMatch, SubscriptionStore, SubscriptionWhen } from "./subscription-shape.js";
 export { walkKinds } from "./schema/path.js";
@@ -407,7 +418,10 @@ export type {
 } from "./validate-graph.js";
 
 // Store — graph + log + mutations + invariants, one object.
-export { MODULES_AUTHOR, PastError, PREVIEW_BATCH, problemsMoved, ReceiveError, shapedRules, Store, UnknownMutationError, violationKey } from "./store.js";
+// Long text that arrives after the first draw (Graview HQ feature:f-page-keeps-its-copy): previews on open, the whole values filled after.
+export { DEFERRED_MORE, DEFERRED_PREVIEW_CHARS, deferLongText, defersField, holdsBack, setDeferredFiller, textPreview, whenFilled } from "./deferred.js";
+export type { DeferredFields, DeferredFiller, FilledValues } from "./deferred.js";
+export { DEFAULT_FAN_OUT, MODULES_AUTHOR, PastError, PREVIEW_BATCH, problemsMoved, ReceiveError, shapedRules, Store, UnknownMutationError, violationKey } from "./store.js";
 export { actSpelledAs, nearestAct, spellingOf } from "./mutations/act-spelling.js";
 // One order every form asks in, whatever declared the act: what names the record, what it must be given, the rest (Roadmap f-forms-same-order-everywhere).
 export { askedArguments, askedFieldsOf, inAskedOrder } from "./mutations/asked-order.js";
@@ -418,6 +432,7 @@ export type {
   ApplyOptions,
   ApplyResult,
   BatchPreview,
+  Checking,
   CompactOptions,
   LinkAnswers,
   LinkWrite,
@@ -474,6 +489,8 @@ export { appViews, arrangedPagesOf, DRAWS_LIST, DRAWS_VIEW, hiddenListKinds, isH
 export type { AppView, ViewBindings, ViewDraws, ViewItem } from "./view-items.js";
 export { DEFAULT_NAV, NAV_PART_WORDS, NAV_PARTS, NAV_STYLES, navDrawnAs, navOf } from "./nav.js";
 export type { Nav, NavDeclaration, NavPart, NavStyle } from "./nav.js";
+export { isSiteMember, SITE_VISITOR_WITHOUT, siteFaceFor, siteOf } from "./site.js";
+export type { SiteDeclaration, SiteFace, SiteVisitorWithout } from "./site.js";
 // A place's address under a host's base path, and back (FR-106).
 export { addressOf, basePathOf, pathWithin } from "./address.js";
 // Every place an app has (`placesOf`, `placesFrom`) is `@graview/core/seat`'s, and judging the arrangement (`arrangementFindings`) `@graview/core/check`'s (FR-179).
@@ -509,7 +526,8 @@ export { createMemoryAdapter } from "./persistence/memory.js";
 export { createSqlAdapter, createSqliteAdapter, sqlFromDatabase, SQLITE_TABLE_SHAPE } from "./persistence/sqlite.js";
 export type { SqlAdapterOptions, SqlExec } from "./persistence/sql.js";
 export type { SqliteAdapterOptions, SqliteDatabase, SqliteStatement } from "./persistence/sqlite.js";
-export type { AppendOptions, PersistenceAdapter } from "./persistence/types.js";
+export type { AppendOptions, PersistenceAdapter, TouchedChange } from "./persistence/types.js";
+export { rowsTouchedBy, TouchedRows } from "./persistence/touched.js";
 export { assertHead, headOf, LogHeadMovedError } from "./persistence/types.js";
 
 // Extending a schema without rewriting what was written against the base.
@@ -562,12 +580,13 @@ export type {
 export type { Beginning, KindBeginning } from "./beginning.js";
 export { defineApp } from "./app.js";
 export type { EntityBinding, GraviewApp, LensDeclaration } from "./app.js";
-export type { VisitorFormDeclaration } from "./visitor-form-shape.js";
+export type { HostForms, VisitorFormAnswer, VisitorFormDeclaration } from "./visitor-form-shape.js";
 export type { AppPurpose, JobDeclaration, JobSort } from "./job-shape.js";
 // Graview HQ feature:f-declared-job-drawn-somewhere: the jobs the bar offers as places, and the place that answers one, read by the words without the parser.
 export { jobPath, jobsOffered, listAnswersJob, placeAnsweringJob } from "./job-places.js";
 export type { OfferedJob } from "./job-places.js";
 export type { AppDevices, DeviceScreen } from "./device-shape.js";
+export type { AppFindable, FindableHide, FindableKind, FindableType } from "./findable-shape.js";
 // Graview HQ feature:f-chat-rooms: the shape of a room and a message; reading them is `@graview/core/rooms`.
 export type { AppRooms, Intent, MessageRecord, RequestAction, RequestActionResult, RequestAsked, RequestStatus, RoomDeclaration } from "./rooms/shape.js";
 // The one switch a host turns talk on with (Graview HQ feature:f-talk-to-the-app): its shape here, the rooms and the reading on `@graview/core/rooms`.
@@ -595,7 +614,7 @@ export { FRESH_KEY, freshAddress } from "./fresh.js";
 export type { FreshStorage } from "./fresh.js";
 export { suggestionsMayWait } from "./suggestions-may-wait.js";
 // The host's records a page was served, held beside its graph (Graview HQ feature:f-host-backed-kinds): what a page folds the wire's `{ t: "host" }` into.
-export { holdHostRecords, hostLinkedRecords, hostNodeOf, hostWindowStateOf, HOST_WINDOW_MOST, type HostLinkedRecords, type HostRecordsHeld, type HostWindowPart, type HostWindowState } from "./host/held.js";
+export { heldHostRecords, holdHostRecords, hostLinkedRecords, hostNodeOf, hostWindowStateOf, HOST_WINDOW_MOST, type HostLinkedRecords, type HostRecordsHeld, type HostWindowPart, type HostWindowState } from "./host/held.js";
 export type { HostHeld } from "./graph/host-held.js";
 // A change in one line as a page's list first draws it: its own sentence where that fits, else counted by kind (`@graview/core/history` has the fuller words).
 export { changeInOneLine } from "./ops/one-line.js";

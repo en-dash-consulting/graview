@@ -1,7 +1,7 @@
 import type { ServedStops } from "@graview/core/tidying";
 import type { Cursor } from "./cursor.js";
 import type { GraphSnapshot } from "./snapshot.js";
-import { WIRE_PROTOCOL, type FieldConflict, type FieldRevision, type HostWindowPart, type Lineage, type MutationCall, type Operation, type Presence, type Principal, type RefusalReason, type ServedHeld, type TalkOptions } from "@graview/core";
+import { WIRE_PROTOCOL, type FieldConflict, type FieldRevision, type HostWindowPart, type Lineage, type MutationCall, type Operation, type Presence, type Principal, type RefusalReason, type ServedHeld, type TalkOptions, type DeferredFields } from "@graview/core";
 export { REFUSAL_REASONS } from "@graview/core";
 export type { RefusalReason, WireRefusal } from "@graview/core";
 
@@ -91,6 +91,21 @@ export type LiveClientMessage =
        * which every reader of format 2 reads.
        */
       readonly opFormat?: number;
+      /**
+       * The key of what this page's seat was judged under when it was last
+       * served (`sight`, said in every welcome and whole state; Graview HQ
+       * feature:f-reconnect-sends-missed-ops). Said, the welcome carries the
+       * ops after `seq` whenever they bring the page to exactly what its
+       * seat is served now, and the whole state otherwise. Absent, it is
+       * judged as a page before it was.
+       */
+      readonly sight?: string;
+      /** What the page holds (`heldDigestOf`: its records' ids, field names and links), said beside `sight`: the ops are sent only when it is exactly what the seat was served at `seq`. */
+      readonly held?: string;
+      /** The long texts the page holds only the first words of, by record id: read as their first words in `held`, every other value whole. */
+      readonly back?: Readonly<Record<string, readonly string[]>>;
+      /** The version of the app the page holds a copy of (`documentVersion`): another one is sent the whole state. */
+      readonly doc?: number;
     }
   /**
    * Calls, as `POST /graview/ops` takes them. `cid` names the answer.
@@ -148,6 +163,8 @@ export type LiveServerMessage =
       readonly participant?: string;
       /** The host holds the app and takes no changes for now, in its own words (FR-66): absent when it takes them. */
       readonly held?: string;
+      /** The key of what the seat is judged under now (`sightKeyOf`): the page keeps it and says it in its next hello. Absent from a server before it. */
+      readonly sight?: string;
       readonly seq: Cursor;
       readonly ops: readonly Operation[];
       /** Where the seat is served through, in an app that publishes (Roadmap f-publishing-lifecycle): a cursor, as opaque as `seq`, the position after the last op it is served. Absent in a live app. */
@@ -164,7 +181,7 @@ export type LiveServerMessage =
       /** Something this seat alone would see was left out of what it is served, its sight bounded by another's (`Principal.boundBy`, `leftOut`); absent where nothing was. */
       readonly leftOut?: true;
       /** `horizon`: the seq `log` begins at, when the store was compacted (FR-23); absent, 0. */
-      readonly state?: { readonly version: number; readonly snapshot: GraphSnapshot; readonly log: readonly Operation[]; readonly migrated: readonly string[]; readonly enabledModules?: readonly string[]; readonly chat?: false; readonly talk?: TalkOptions; readonly horizon?: number };
+      readonly state?: { readonly version: number; readonly snapshot: GraphSnapshot; readonly log: readonly Operation[]; readonly migrated: readonly string[]; readonly enabledModules?: readonly string[]; readonly chat?: false; readonly talk?: TalkOptions; readonly horizon?: number; readonly deferred?: DeferredFields };
     }
   /** A call or undo landed: the ops it made, in the batch they landed in. Every op before them has already been sent. */
   | { readonly t: "ack"; readonly cid: string; readonly seq: Cursor; readonly batch: string; readonly ops: readonly Operation[] }

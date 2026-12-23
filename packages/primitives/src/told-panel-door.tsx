@@ -1,8 +1,7 @@
 import type { AnySchema, Principal, Store } from "@graview/core";
-import { retryingImport } from "@graview/core/retry";
 import type { ToldStore } from "@graview/core/told";
-import { lazyModule } from "@graview/react/provider";
 import type { ComponentType } from "react";
+import { toldChunk as panel } from "./told-chunk.js";
 
 /**
  * "WHAT GRAVIEW HAS BEEN TOLD" (Roadmap f-menu-learns), the door: the
@@ -16,8 +15,6 @@ export interface ToldPanelProps {
   readonly principal: Principal;
   readonly onClose: () => void;
 }
-
-const panel = /* @__PURE__ */ lazyModule(retryingImport(() => import("./told-ui.js")));
 
 export const ToldPanelDoor: ComponentType<ToldPanelProps> = /* @__PURE__ */ panel.part(
   (module, props: ToldPanelProps) => <module.ToldPanel {...props} />,

@@ -1,5 +1,170 @@
 # @graview/react
 
+## 0.4.1
+
+### Patch Changes
+
+- a24913f: At Nearby a hand pans every district out from under the page. The page beside the city stands over the Scene without taking room from it, so the camera reached as if the whole window were the city's: with the camera closer than the city fits, a district under the page, or past the window's edge on the far side of it, could not be panned into the part the page leaves. The one face now tells the Scene that part (beside the page, under the bar and above the level control at a desk; above the sheet on a phone), and the camera reaches every edge of the city into it. A district's name a pan left cut by the window's edge is placed again beside its district, rather than held where it stood. With the page beside it, a city that already fits its side is pushed past it by a little less than before: the way over the edge a hand may take it is a share of the side, not of the window. At the City and on the page, and in a Scene with no page beside it, the camera reaches as it did.
+  
+  Compatibility: `Scene` takes `seenPart`, a function that answers the part of the window a reader sees the scene in (a box in the window's coordinates, or null), asked each time a hand pans; unsaid, nothing changes. `cameraLimit`'s `visible` may say where that part stands (`x`, `y`, from the box's corner); unsaid, the corner, as before.
+- Updated dependencies [261c25c]
+- Updated dependencies [81e8ea4]
+- Updated dependencies [a24913f]
+- Updated dependencies [eee467a]
+  - @graview/core@0.4.1
+  - @graview/layout@0.4.1
+  - @graview/render@0.4.1
+  - @graview/tools@0.4.1
+
+## 0.4.0
+
+### Patch Changes
+
+- Updated dependencies [471e78e]
+- Updated dependencies
+- Updated dependencies [7c23ead]
+- Updated dependencies [953f262]
+  - @graview/core@0.4.0
+  - @graview/layout@0.4.0
+  - @graview/render@0.4.0
+  - @graview/tools@0.4.0
+
+## 0.3.16
+
+### Patch Changes
+
+- Updated dependencies [14e3676]
+- Updated dependencies [c000c8d]
+- Updated dependencies [2a2c6df]
+- Updated dependencies [d57ccd4]
+  - @graview/core@0.3.16
+  - @graview/tools@0.3.16
+  - @graview/layout@0.3.16
+  - @graview/render@0.3.16
+
+## 0.3.15
+
+### Patch Changes
+
+- Updated dependencies [97d7658]
+- Updated dependencies [e3d4848]
+- Updated dependencies [9fda420]
+- Updated dependencies [72f3842]
+- Updated dependencies [3c74ab0]
+  - @graview/core@0.3.15
+  - @graview/layout@0.3.15
+  - @graview/render@0.3.15
+  - @graview/tools@0.3.15
+
+## 0.3.14
+
+### Patch Changes
+
+- Updated dependencies [d5f1e29]
+- Updated dependencies [8a2952e]
+- Updated dependencies [a491d35]
+  - @graview/core@0.3.14
+  - @graview/tools@0.3.14
+  - @graview/layout@0.3.14
+  - @graview/render@0.3.14
+
+## 0.3.13
+
+### Patch Changes
+
+- Updated dependencies [425ec13]
+- Updated dependencies [f6bc49a]
+- Updated dependencies [03fd217]
+  - @graview/core@0.3.13
+  - @graview/tools@0.3.13
+  - @graview/layout@0.3.13
+  - @graview/render@0.3.13
+
+## 0.3.12
+
+### Patch Changes
+
+- Updated dependencies [89e027d]
+  - @graview/core@0.3.12
+  - @graview/layout@0.3.12
+  - @graview/render@0.3.12
+  - @graview/tools@0.3.12
+
+## 0.3.11
+
+### Patch Changes
+
+- 958acb3: Long text arrives after the first draw. A large app's page was sent every record's every long text on open: on a copy of Graview HQ, most of the bytes and most of a cold open on a phone. A host now says `openDeferAbove: <chars>` (on `liveProtocol`, `createStoreHandler` and `serveStore`, and `graview serve --defer-long-text <chars>`), and `GET /graview/state` and a fresh welcome send each string field longer than that that reads as words (an address or a data URL is sent whole) as its first words (about 240 characters, cut at a word, ending "…"), with `deferred` naming the fields sent so, record by record. The page fetches the rest from the new `GET /graview/fields?ids=…`, which answers the whole values under exactly the sight `/graview/state` answers under, and the cursor they were read at; neither is kept by a cache (`Cache-Control: no-store`). Ops after the open carry whole values as ever, so a write fills what it writes. On 300 briefs of long prose, the open went from 765 KB to 62 KB gzipped. With this release's other changes, a hosted page carries 8.7 KB more up front.
+  
+  The page's store opens on the previews: a read gives the preview, `isDeferred(id, field)` says so, and `fill(values, { seq })` puts the whole values in as no op — no undo entry, no revision, no conflict — taking a value only for a field still held back and read after it last changed. Nothing acts on a preview as if it were the value: a write made on the page over a field still held back waits for the whole text, whatever it writes, and is refused meanwhile ("That text has not finished loading here yet"), as is a call that carries a preview and typing into one; an op from the server that writes it fills it; a splice somebody else typed leaves the preview and has the whole text fetched again, and a save never writes a preview as the whole text, before or after the rest arrives. A rule, a computed value, or an act's condition or a value it works out, that reads text not here yet, on its own record or on any it reaches, is pending ("Still loading.", or the act waits) rather than judged on the first words; one that reads none is judged as ever. The shell asks for the rest after its first draw, a page at a time at idle; a record's page asks for its own record first, an edit form, an inline edit, a change asked in the scene, a view's prefilled field (whatever was put in it first) and the inline AI wait for their record's whole text and start from it, and an ask about a list or a place waits for its records' (and say so where it could not be fetched), the Find box, the search page and a list's words wait for every record's, an export reads the whole text, and an agent's tools wait before they answer. A client with no page (`graview mcp --remote-url`) fetches it all from the start; a page that asks for the state again after a gap asks it whole (`?whole=1`), and a socket's state after a gap is sent whole, so what it holds, and typing in it, never go back to previews.
+  
+  Compatibility: unset, nothing changes for a host or a page. Set, a host that serves its own routes adds `/graview/fields` (`protocol.fields(ids, asked)`, `FIELDS_PATH`, `idsOf`) beside `/graview/state` and passes `?whole=1` on to `state` (`WireAsked.whole`), or a page's previews are never filled and a resync sends them again; a host that reads records out of a page's store reads previews until `whenFilled(store, ids)` resolves. New on `@graview/core`: `deferLongText`, `textPreview`, `defersField`, `whenFilled`, `holdsBack`, `setDeferredFiller`, `DEFERRED_PREVIEW_CHARS`, `DEFERRED_MORE` and the store's `deferred` option, `isDeferred`, `deferredIds`, `deferredFieldsOf` and `fill`; on `@graview/core/csv`, `saveShownListWhole`; on `@graview/ship`, `FIELDS_PATH`, `FIELDS_MOST`, `idsOf`, `idsQuery` and `RemoteStore.fillDeferred`; on `@graview/react`, `useWholeTextFor`.
+- Updated dependencies [637ec34]
+- Updated dependencies [958acb3]
+- Updated dependencies [e014673]
+  - @graview/core@0.3.11
+  - @graview/tools@0.3.11
+  - @graview/layout@0.3.11
+  - @graview/render@0.3.11
+
+## 0.3.10
+
+### Patch Changes
+
+- e6b154c: A frame view hears the window it is seen through, and asks its host to open a link, send a form and hand it a file (HQ feature:f-frame-view-window-open-form-file). `guest.onViewport(fn)` is told which part of the frame a person sees, once an animation frame at most and only while it is in sight, and a manifest's `height: "window"` makes a place or a home exactly the visible area, scrolling inside itself, so `position: sticky` pins. `guest.open({ record, field })` opens the link, email, phone or file a record holds and `guest.openForm(form)` the app's visitor form, from a person's press; `guest.submitForm(form, values)` sends that form from inside the view as its own page does, as does `<button data-form>` in a worker view; and `guest.file(record, field)` hands a declared file's bytes. The frame never names an address, its sandbox stays `allow-scripts` and its `connect-src 'none'`. `graview view check` makes each call a page makes of its host.
+  
+  A host hands the forms in as `forms: { href?, submit?, declared? }` (`HostForms`) on `mount`, `<Embed>`, `GraviewProvider` and the pages, and `hostForms` on `mountGuestView` and `mountWorkerView`; `remoteForms({ url })` from `@graview/ship/browser` sends them to a served store, which takes them at `POST /graview/forms/<name>` where `createStoreHandler({ forms })` says so: `true`, or a function asked of each form that may also answer `{ retryAfter }`. `graview serve` and `graview preview` do. An answer is sent as `application/json` and counts as whoever sent it: `limit` and `admit` are asked of it with the asking seat, and a host with no `limit` takes 30 a minute from one seat and 120 from everybody signed out together. Too many is a 429 as `/graview/ops` says one, `{ error, busy: true, retryAfter }` in milliseconds beside `Retry-After`. Both servers keep the view a change came through in the log (`view:<name>`).
+  
+  An address is shown to the person, in the host's own dialog, before it is opened, unless the log says another person of the app's wrote it: one the viewer wrote, a view wrote, a visitor sent or a seed holds is shown each time. So is anything a press in a view's first five seconds asks for. What is longer than 200,000 characters is refused rather than shown. A hosted page carries 0.5 KB more up front.
+  
+  Security and reliability fixes.
+  
+  Compatibility: an act from a view takes plain values alone (objects, lists, text, numbers, yes or no, and nothing), at most 200,000 of them and 12 million characters; a date or a list of bytes in its arguments is refused as `malformed`. `createStoreHandler` and `serveStore` record the view a change came through (`via: "view:<name>"`) where `viaClaimed` is unsaid; a host that gives its own should keep `view:` names. The guest protocol stays 1 and the changes to it are additive. The hello may carry `asks`, what the host does; a client answers `unsupported` at once where an older host's does not; an older guest is sent nothing new. A manifest takes `height`, `files` and `forms`, each optional. The wire gains `/graview/forms`, which takes no answer unless the host's `forms` says it does.
+- Updated dependencies [e6b154c]
+- Updated dependencies [04aaa28]
+  - @graview/core@0.3.10
+  - @graview/layout@0.3.10
+  - @graview/render@0.3.10
+  - @graview/tools@0.3.10
+
+## 0.3.9
+
+### Patch Changes
+
+- Updated dependencies [7825dd6]
+- Updated dependencies [9274d4c]
+  - @graview/core@0.3.9
+  - @graview/layout@0.3.9
+  - @graview/render@0.3.9
+  - @graview/tools@0.3.9
+
+## 0.3.8
+
+### Patch Changes
+
+- 79b301b: A home view draws on an app with no records, and `describe_place` names the view that draws the home. A view the host keeps of the home, or one the app's code registers, was drawn only once there was a record: a view applied to an empty app was answered as applied, while the home still showed "Nothing here yet." and `describe_place` answered `drawnBy: "derived"`, and with records it answered `"blocks"` and listed the declaration's home. Now such a view is the home with records or without, saying its own empty state, and a host that hands `describePlace` its views is answered `drawnBy: "view:<name>"` with the view's part, ahead of the home's blocks, for the last home view the seat is drawn. A home written as blocks still opens on the way in while the app is empty, and so does one whose host's view fails there. What a change touches (`placesTouched`) names the same last home view. The "Original" link under a host's home view is drawn only for a seat that may change the app. `@graview/tools/derive` exports `mayChangeDeclaration` too, and `@graview/react` exports `HomeWaits`, whether the home still waits for a record.
+  
+  Compatibility: a host that hands `describePlace` a view attached to the home now reads `drawnBy: "view:<name>"` for the home where it read `"derived"` or `"blocks"`, and a `{ t: "view" }` part in place of the home's blocks or its derived lines. A page whose host keeps a home view draws it on an empty app where it drew the derived home. A seat that may not change the app is no longer drawn the "Original" link under a home view.
+- Updated dependencies [79b301b]
+- Updated dependencies [bfc2c2f]
+- Updated dependencies [f9281e1]
+  - @graview/core@0.3.8
+  - @graview/tools@0.3.8
+  - @graview/layout@0.3.8
+  - @graview/render@0.3.8
+
+## 0.3.7
+
+### Patch Changes
+
+- Updated dependencies [9287f44]
+- Updated dependencies [427c49b]
+- Updated dependencies [9287f44]
+  - @graview/core@0.3.7
+  - @graview/tools@0.3.7
+  - @graview/layout@0.3.7
+  - @graview/render@0.3.7
+
 ## 0.3.6
 
 ### Patch Changes

@@ -1,5 +1,194 @@
 # @graview/studio
 
+## 0.4.1
+
+### Patch Changes
+
+- Updated dependencies [261c25c]
+- Updated dependencies [81e8ea4]
+- Updated dependencies [a24913f]
+- Updated dependencies [eee467a]
+  - @graview/core@0.4.1
+  - @graview/ship@0.4.1
+  - @graview/layout@0.4.1
+  - @graview/react@0.4.1
+  - @graview/pages@0.4.1
+  - @graview/primitives@0.4.1
+  - @graview/tools@0.4.1
+
+## 0.4.0
+
+### Patch Changes
+
+- Updated dependencies [471e78e]
+- Updated dependencies
+- Updated dependencies [7c23ead]
+- Updated dependencies [953f262]
+  - @graview/core@0.4.0
+  - @graview/layout@0.4.0
+  - @graview/pages@0.4.0
+  - @graview/primitives@0.4.0
+  - @graview/react@0.4.0
+  - @graview/ship@0.4.0
+  - @graview/tools@0.4.0
+
+## 0.3.16
+
+### Patch Changes
+
+- Updated dependencies [14e3676]
+- Updated dependencies [c000c8d]
+- Updated dependencies [2a2c6df]
+- Updated dependencies [d57ccd4]
+  - @graview/core@0.3.16
+  - @graview/pages@0.3.16
+  - @graview/ship@0.3.16
+  - @graview/tools@0.3.16
+  - @graview/layout@0.3.16
+  - @graview/primitives@0.3.16
+  - @graview/react@0.3.16
+
+## 0.3.15
+
+### Patch Changes
+
+- Updated dependencies [97d7658]
+- Updated dependencies [e3d4848]
+- Updated dependencies [9fda420]
+- Updated dependencies [72f3842]
+- Updated dependencies [3c74ab0]
+  - @graview/core@0.3.15
+  - @graview/pages@0.3.15
+  - @graview/ship@0.3.15
+  - @graview/layout@0.3.15
+  - @graview/primitives@0.3.15
+  - @graview/react@0.3.15
+  - @graview/tools@0.3.15
+
+## 0.3.14
+
+### Patch Changes
+
+- Updated dependencies [d5f1e29]
+- Updated dependencies [8a2952e]
+- Updated dependencies [a491d35]
+- Updated dependencies [710ec52]
+  - @graview/core@0.3.14
+  - @graview/tools@0.3.14
+  - @graview/ship@0.3.14
+  - @graview/pages@0.3.14
+  - @graview/primitives@0.3.14
+  - @graview/layout@0.3.14
+  - @graview/react@0.3.14
+
+## 0.3.13
+
+### Patch Changes
+
+- Updated dependencies [425ec13]
+- Updated dependencies [f6bc49a]
+- Updated dependencies [03fd217]
+  - @graview/core@0.3.13
+  - @graview/ship@0.3.13
+  - @graview/tools@0.3.13
+  - @graview/layout@0.3.13
+  - @graview/pages@0.3.13
+  - @graview/primitives@0.3.13
+  - @graview/react@0.3.13
+
+## 0.3.12
+
+### Patch Changes
+
+- Updated dependencies [89e027d]
+  - @graview/core@0.3.12
+  - @graview/ship@0.3.12
+  - @graview/layout@0.3.12
+  - @graview/pages@0.3.12
+  - @graview/primitives@0.3.12
+  - @graview/react@0.3.12
+  - @graview/tools@0.3.12
+
+## 0.3.11
+
+### Patch Changes
+
+- 637ec34: A public app is found by search engines, answer engines and AI assistants. Each page says what it is: its title, description, canonical address, share card and schema.org data. A sitemap and robots rules list only what a signed-out visitor may open, `llms.txt` lists the app's public places for an assistant, and each public page is readable as plain HTML or as Markdown (`.md`) without running the page. Everything is read as the seat a signed-out visitor is served, so a record or a field a visitor may not see, or an edit not yet published, is in none of it. One key in the declaration, `findable`, says how: a title and description of the app's own, whether AI crawlers may read it, the kinds, places and records to leave out (hide holds on every page), and what each kind is (`event`, `place`, `product`, `article`, `person` or `faq`) with the field that fills each property; `findable: false` turns it off and every page says noindex. `graview check` names what it points at that the app has not got (`findable-kind`, `findable-place`, `findable-property`, `findable-field`) and warns of a question with no answer and a title or description too long for a result. `@graview/pages/found` answers every route (`answerFound`) and writes a page's head alone (`foundHead`) for a host of its own; `graview serve` answers them for an app whose policy shows signed-out visitors its records, at the address `--site` names. The found pages are answered from a cache until the app changes or publishes. `@graview/core/findable` holds the properties each type fills and the checker's words.
+  
+  Compatibility: additive. `findable` is a new optional key of the declaration and the document (`false` or an object), carried by the studio; an app that says none is found with defaults only where its host serves it signed out. `graview serve` now answers `/robots.txt` for every app, and, for one whose own policy shows the signed-out seat a record, `/sitemap.xml`, `/llms.txt`, a page's Markdown and a page's plain HTML at its address, where it answered 404 before; the store's own routes are unchanged. `renderPlace` takes `head` (a title and markup for its head). New entries `@graview/core/findable` and `@graview/pages/found`.
+- Updated dependencies [637ec34]
+- Updated dependencies [958acb3]
+- Updated dependencies [e014673]
+  - @graview/core@0.3.11
+  - @graview/pages@0.3.11
+  - @graview/ship@0.3.11
+  - @graview/react@0.3.11
+  - @graview/primitives@0.3.11
+  - @graview/tools@0.3.11
+  - @graview/layout@0.3.11
+
+## 0.3.10
+
+### Patch Changes
+
+- Updated dependencies [e6b154c]
+- Updated dependencies [04aaa28]
+  - @graview/core@0.3.10
+  - @graview/react@0.3.10
+  - @graview/pages@0.3.10
+  - @graview/ship@0.3.10
+  - @graview/layout@0.3.10
+  - @graview/primitives@0.3.10
+  - @graview/tools@0.3.10
+
+## 0.3.9
+
+### Patch Changes
+
+- Updated dependencies [7825dd6]
+- Updated dependencies [9274d4c]
+  - @graview/core@0.3.9
+  - @graview/primitives@0.3.9
+  - @graview/layout@0.3.9
+  - @graview/pages@0.3.9
+  - @graview/react@0.3.9
+  - @graview/ship@0.3.9
+  - @graview/tools@0.3.9
+
+## 0.3.8
+
+### Patch Changes
+
+- Updated dependencies [79b301b]
+- Updated dependencies [bfc2c2f]
+- Updated dependencies [dc98013]
+- Updated dependencies [f9281e1]
+- Updated dependencies [3033dea]
+- Updated dependencies [ab92e1f]
+- Updated dependencies [4bdcb6c]
+  - @graview/pages@0.3.8
+  - @graview/core@0.3.8
+  - @graview/tools@0.3.8
+  - @graview/react@0.3.8
+  - @graview/primitives@0.3.8
+  - @graview/ship@0.3.8
+  - @graview/layout@0.3.8
+
+## 0.3.7
+
+### Patch Changes
+
+- Updated dependencies [9287f44]
+- Updated dependencies [427c49b]
+- Updated dependencies [9287f44]
+  - @graview/core@0.3.7
+  - @graview/primitives@0.3.7
+  - @graview/tools@0.3.7
+  - @graview/layout@0.3.7
+  - @graview/pages@0.3.7
+  - @graview/react@0.3.7
+  - @graview/ship@0.3.7
+
 ## 0.3.6
 
 ### Patch Changes

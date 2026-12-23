@@ -24,7 +24,7 @@ import { PERSONA_ACTS, PERSONAS, personaKindsOf, personaSaidAs } from "./persona
 const SAID_AS = "Said for whom, and as whom, it was said.";
 
 /** Who a message is by: the acting seat as itself (`seatIdOf`). */
-const authorOf = (ctx: MutationContext<AnySchema>): string => seatIdOf(ctx.by, ctx.me);
+const authorOf = (ctx: MutationContext<AnySchema>): string => seatIdOf(ctx.by, () => ctx.me);
 import type { TalkSettings } from "./talk-shape.js";
 
 /*
@@ -763,6 +763,8 @@ function threadOpener(ctx: MutationContext<AnySchema>, message: MessageRecord): 
 /** The grant that lets the acts be run: each room says who it admits, and the acts hold to it. */
 export const ROOMS_GRANT: Grant = {
   roles: "*",
+  // Each room says whether a signed-out visitor is let in (`talk.visitors`, `room.post`): the acts hold to it, so the grant reaches them too.
+  visitors: true,
   mutations: [...ROOM_ACTS, ...AI_ROOM_ACTS],
   kinds: "*",
   describe: "Whoever a room lets in may post in it, and change or take out what they said; everybody may keep and share their own conversations with the AI.",
@@ -848,6 +850,28 @@ export function ownerRolesOfFolded(policy: Policy | undefined): readonly string[
  * their roles) or by everybody. Nobody else sees it — an owner included —
  * unless it is shared.
  */
+/**
+ * PAGE COPY'S EDIT, GRANTED TO THE ROLES IT NAMES (Graview HQ
+ * feature:f-site-starter-and-site-mode): a kind marked `content` has its
+ * derived edit (`edit-<kind>`) granted to `content.editableBy`, on that kind
+ * alone, so it needs no act of its own. Folded in as the framework's, so the
+ * declaration written back (`toDocument`) says `content`, not the grant.
+ */
+const capitalized = (said: string): string => said.charAt(0).toUpperCase() + said.slice(1);
+
+export function withContentGrants(policy: Policy | undefined, schema: AnySchema, taken: ReadonlySet<string> = new Set()): Policy | undefined {
+  if (!policy) return policy;
+  const marked = schema.definitions.flatMap((definition) => {
+    const roles = (definition as { readonly content?: { readonly editableBy?: readonly string[] } }).content?.editableBy ?? [];
+    // Only the edit the framework derives: an app's own act by that name (or a kind the host keeps) is not widened by the mark.
+    if (taken.has(`edit-${definition.kind}`) || definition.host !== undefined) return [];
+    return roles.length > 0 ? [{ kind: definition.kind, roles, noun: (definition as { readonly noun?: string }).noun ?? definition.kind }] : [];
+  });
+  if (marked.length === 0) return policy;
+  const grants = marked.map((one) => framework({ roles: [...one.roles], mutations: [`edit-${one.kind}`], kinds: [one.kind], describe: `${capitalized(rolesSaid([...one.roles]))} may change the words of ${withArticle(one.noun)}.` } as Grant));
+  return { ...policy, grants: [...policy.grants, ...grants] };
+}
+
 export function frameworkRoomSights(policy: Policy | undefined): Sight[] {
   const editors = editorRolesOf(policy);
   return [
@@ -864,7 +888,7 @@ export function frameworkRoomSights(policy: Policy | undefined): Sight[] {
  * AI to whoever asked it.
  */
 export function roomsPolicy(policy: Policy | undefined, rooms: AppRooms, kinds: readonly string[], taken: ReadonlySet<string> = new Set(), personas = false): Policy | undefined {
-  const base: Policy = policy ?? { grants: [framework({ roles: "*", mutations: "*", describe: "Everybody may do everything here." } as Grant)] };
+  const base: Policy = policy ?? { grants: [framework({ roles: "*", visitors: true, mutations: "*", describe: "Everybody may do everything here." } as Grant)] };
   // A persona's two acts (Graview HQ feature:f-mention-any-marked-kind-and-act-as): open to every seat, each refusing whoever is not the persona's owner or their agent.
   const acts = [...(Object.keys(rooms).length > 0 ? ROOM_ACTS : []), ...AI_ROOM_ACTS, ...(personas ? PERSONA_ACTS : [])];
   const grant = taken.size === 0 && acts.length === ROOMS_GRANT.mutations.length ? ROOMS_GRANT : framework({ ...ROOMS_GRANT, mutations: acts.filter((act) => !taken.has(act)) } as Grant);
@@ -916,7 +940,7 @@ export function foldRooms<A extends GraviewApp<AnySchema>>(app: A, rooms: AppRoo
   for (const act of personas) FRAMEWORK.add(act);
   const acts = [...(Object.keys(rooms).length > 0 ? roomActs(rooms, schema as AnySchema, { acts: () => own, editors, ...(talk ? { talk } : {}) }) : []), ...aiRoomActs(schema as AnySchema, rooms, () => own, editors, ownerRolesOf(app.policy)), ...personas].filter((act) => !taken.has(act.name));
   // An act of the app's own by one of these names (`room-act-taken`) is not widened by the rooms' grant.
-  const policy = roomsPolicy(app.policy, rooms, schema.kinds as readonly string[], taken, personas.length > 0);
+  const policy = withContentGrants(roomsPolicy(app.policy, rooms, schema.kinds as readonly string[], taken, personas.length > 0), schema as AnySchema, taken);
   const folded = { ...app, schema, mutations: [...(app.mutations ?? []), ...acts], ...(policy ? { policy } : {}) } as A;
   UNFOLDED.set(folded, app);
   FOLDED_OF_SCHEMA.set(schema, folded);

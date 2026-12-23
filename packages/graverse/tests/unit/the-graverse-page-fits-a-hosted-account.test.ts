@@ -111,6 +111,8 @@ afterEach(() => {
   mounted?.destroy();
   mounted = null;
   document.body.innerHTML = "";
+  // The universe the local hub's page keeps for next time (Graview HQ feature:f-graverse-legible) is each test's own.
+  window.localStorage.clear();
 });
 
 describe("the Graverse page mounted with no hosted options is the local hub's", () => {
@@ -143,7 +145,8 @@ describe("the Graverse page mounted with no hosted options is the local hub's", 
     const unreached = hubClient("", async () => {
       throw new TypeError("down");
     });
-    expect(await unreached.describe()).toEqual({ refused: HUB_UNREACHED });
+    // Said as one that may pass: the page keeps what it drew through it.
+    expect(await unreached.describe()).toEqual({ refused: HUB_UNREACHED, passing: true });
     expect(HUB_UNREACHED).toContain("graview hub status");
   });
 });
@@ -300,7 +303,7 @@ describe("a hosted account's Graverse page", () => {
     } finally {
       globalThis.fetch = realFetch;
     }
-    expect(await hubClient("", async () => Promise.reject(new TypeError("down")), { unreachable: words.unreachable }).describe()).toEqual({ refused: words.unreachable });
+    expect(await hubClient("", async () => Promise.reject(new TypeError("down")), { unreachable: words.unreachable }).describe()).toEqual({ refused: words.unreachable, passing: true });
   });
 
   it("puts the host's controls in their slot after the find box, kept across every drawing of the index", async () => {
@@ -337,7 +340,7 @@ describe("the Graverse page's outline", () => {
 
 /*
  * THE PERSON'S INDICATOR, FREE-STANDING AT THE TOP RIGHT (Graview HQ
- * feature:f-one-menu-as-drawn): the same indicator (a tile and a dot, shape B) every
+ * feature:f-one-menu-as-drawn): the same indicator (shape B's tile alone) every
  * app's bar opens its menu with, its tile holding the person the host names,
  * pressed as the host says; with no host, the tile empty.
  */
@@ -369,5 +372,74 @@ describe("the Graverse page stands the person's indicator at its top right", () 
     expect(link.querySelector("svg image")?.getAttribute("href")).toBe("/me.png");
     // The initials under the picture: where it loads it covers them, where it is refused they still say the person.
     expect(link.querySelector("svg text")?.textContent).toBe("N");
+  });
+});
+
+describe("the Graverse page under a host's bar (Graview HQ feature:f-host-pages-wear-the-bar)", () => {
+  it("hands the host the place at its top and draws no head or indicator of its own, the breadcrumb under it", async () => {
+    const { client } = fakeHost([app(1), app(2)]);
+    const taken = vi.fn();
+    const root = await mount({
+      client,
+      person: { name: "Ada Lovelace" },
+      bar: (at) => {
+        at.innerHTML = `<header><h1>Graverse</h1></header>`;
+        return { destroy: taken };
+      },
+    });
+    const bar = root.querySelector<HTMLElement>(".gv-bar")!;
+    expect(root.querySelectorAll("h1")).toHaveLength(1);
+    expect(bar.querySelector("h1")!.textContent).toBe("Graverse");
+    expect(root.querySelector(".gv-mark")).toBeNull();
+    expect(root.querySelector("[data-testid=person-indicator]")).toBeNull();
+    expect(root.querySelectorAll("header")).toHaveLength(1);
+    expect(root.querySelector(".gv-crumbs li")).not.toBeNull();
+    // Before the page's own controls, so the keyboard reaches it first.
+    expect(bar.compareDocumentPosition(root.querySelector("#gv-q")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    mounted!.destroy();
+    mounted = null;
+    await Promise.resolve();
+    expect(taken).toHaveBeenCalledOnce();
+  });
+
+  it("leaves Escape pressed in the bar to the bar, and answers it anywhere else", async () => {
+    const { client } = fakeHost([app(1)]);
+    const root = await mount({ client, bar: (at) => ((at.innerHTML = `<button>Menu</button>`), { destroy: () => undefined }) });
+    root.querySelector<HTMLElement>("[data-key^='app:']")!.click();
+    const steps = () => root.querySelectorAll(".gv-crumbs li").length;
+    const atTheApp = steps();
+    const escape = (at: Element) => at.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    escape(root.querySelector(".gv-bar button")!);
+    expect(steps()).toBe(atTheApp);
+    escape(document.body);
+    expect(steps()).toBe(atTheApp - 1);
+  });
+
+  it("finds on / pressed in a bar that left it unanswered", async () => {
+    const { client } = fakeHost([app(1)]);
+    const root = await mount({ client, bar: (at) => ((at.innerHTML = `<button>Menu</button>`), { destroy: () => undefined }) });
+    root.querySelector(".gv-bar button")!.dispatchEvent(new KeyboardEvent("keydown", { key: "/", bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(root.querySelector("#gv-q"));
+  });
+
+  it.each([
+    ["could not be fetched", () => Promise.reject(new Error("offline"))],
+    ["threw as it was asked for", () => { throw new Error("no"); }],
+  ])("stands whole, under its own head, where the bar %s", async (_, bar) => {
+    const { client } = fakeHost([app(1)]);
+    const root = await mount({ client, bar });
+    expect([...root.querySelectorAll("h1")].map((one) => one.textContent)).toEqual(["Graverse"]);
+    expect(root.querySelectorAll("[data-testid=person-indicator]")).toHaveLength(1);
+    expect(root.querySelector(".gv")!.getAttribute("data-graverse")).toBe("ready");
+    expect(root.querySelector("[data-key^='app:']")).not.toBeNull();
+  });
+
+  it("given none, draws the head and the indicator it drew", async () => {
+    const { client } = fakeHost([app(1)]);
+    const root = await mount({ client });
+    expect(root.querySelector("header.gv-top h1.gv-mark")!.textContent).toBe("Graverse");
+    expect(root.querySelector(".gv-you [data-testid=person-indicator]")).not.toBeNull();
+    expect(root.querySelector(".gv-bar")).toBeNull();
+    expect(root.querySelector(".gv")!.classList.contains("barred")).toBe(false);
   });
 });

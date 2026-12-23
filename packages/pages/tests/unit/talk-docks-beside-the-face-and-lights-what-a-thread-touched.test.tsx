@@ -108,8 +108,21 @@ describe("whether Talk is offered", () => {
   });
 });
 
+describe("where Chat stands", () => {
+  it("is on the bar between the search and the person's indicator, and no item of the one menu", async () => {
+    const face = await draw(said(open(roomy)), "/tasks");
+    const end = face.querySelector('[data-testid="app-bar-end"]')!;
+    const chat = face.querySelectorAll('[data-testid="talk-open"]');
+    expect(chat).toHaveLength(1);
+    expect(chat[0]!.closest('[data-testid="app-menu"]')).toBeNull();
+    const order = [...end.querySelectorAll('[data-testid="app-find"], [data-testid="talk-open"], [data-testid="app-menu-open"]')].map((one) => one.getAttribute("data-testid"));
+    expect(order).toEqual(["app-find", "talk-open", "app-menu-open"]);
+    expect(chat[0]!.getAttribute("aria-label")).toBe("Chat");
+  });
+});
+
 describe("the panel", () => {
-  it("is a complementary landmark that lists what the seat may read, and Escape closes it back to the one menu's control Chat is in", async () => {
+  it("is a complementary landmark that lists what the seat may read, and Escape closes it back to Chat on the bar", async () => {
     const face = await draw(said(open(roomy)), "/tasks");
     await press(face.querySelector('[data-testid="talk-open"]'));
     const panel = document.querySelector('[data-testid="talk-panel"]')!;
@@ -122,8 +135,7 @@ describe("the panel", () => {
     await act(async () => panel.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
     await settle();
     expect(document.querySelector('[data-testid="talk-panel"]')).toBeNull();
-    // Chat is an item of the one menu, closed now: the keyboard goes to the menu's control (Graview HQ feature:f-one-menu-as-drawn).
-    expect(document.activeElement?.getAttribute("data-testid")).toBe("app-menu-open");
+    expect(document.activeElement?.getAttribute("data-testid")).toBe("talk-open");
   });
 
   it("lights what a chosen conversation touched, and only that", async () => {

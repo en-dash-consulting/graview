@@ -1,6 +1,6 @@
 import type { ViewProblemSaid } from "./problems.js";
 import type { AnySchema, KindOfSchema, LinkedReader, LinkedViewer, PagesArrangement, Principal, SignIn, Store, ViewItem } from "@graview/core";
-import { DefaultDrawnElsewhere, HomeFallsBack, isDefaultView, markAhead, markPreviews, markViewPlace, markReplacesPage, PageOfItsOwn, useGoTo, useGraviewIfAny, useKeptDrawings, useHostAssets, useHostFiles, useHostReel, useHostViewerState, usePlayback, ViewContentHeight, ViewHereContext, type GoTo, type KeptDrawing, type ReactViewRegistry, type ViewComponent, type ViewHere, type ViewProps } from "@graview/react/provider";
+import { DefaultDrawnElsewhere, HomeFallsBack, HomeWaits, isDefaultView, markAhead, markPreviews, markViewPlace, markReplacesPage, PageOfItsOwn, useGoTo, useGraviewIfAny, useKeptDrawings, useHostAssets, useHostFiles, useHostForms, useHostReel, useHostViewerState, usePlayback, ViewContentHeight, ViewHereContext, type GoTo, type KeptDrawing, type ReactViewRegistry, type ViewComponent, type ViewHere, type ViewProps } from "@graview/react/provider";
 import { setViewPlace } from "@graview/react/drawing";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ContextType, type ReactNode } from "react";
 import type { EmbedHost } from "./embeds.js";
@@ -129,8 +129,6 @@ interface MountProps {
   readonly onFailure: (reason: WorkerViewFailure, detail?: string) => void;
   /** The host draws nothing in a failed view's place: the component draws the kind's own face instead. */
   readonly drawsItsOwn?: boolean;
-  /** Changes when what the view is drawn over does. */
-  readonly tick?: unknown;
   /** Where it is drawn, when that is a page of its own to be gone back to: its drawing is kept as the page is left, and stands at once when it is returned to. */
   readonly keptAs?: string | undefined;
 }
@@ -145,6 +143,7 @@ interface Reads {
   onFailure: MountProps["onFailure"];
   brand: GuestBrand | undefined;
   reel: ReturnType<typeof useHostReel>;
+  forms: ReturnType<typeof useHostForms>;
   hostFiles: ReturnType<typeof useHostFiles>;
   hostAssets: ReturnType<typeof useHostAssets>;
   viewerState: ReturnType<typeof useHostViewerState>;
@@ -203,7 +202,7 @@ function drawInstead(definition: WorkerViewDefinition, source: string | undefine
 }
 
 /** The region a worker view is drawn in, mounted when it is drawn; the host's half is fetched then. */
-function WorkerViewMount({ definition: given, store, principal, input, goTo, places, arrangement, items, scheme, brand, onFailure, drawsItsOwn, tick, keptAs }: MountProps) {
+function WorkerViewMount({ definition: given, store, principal, input, goTo, places, arrangement, items, scheme, brand, onFailure, drawsItsOwn, keptAs }: MountProps) {
   /* A revision kept in this page is drawn in the view's own place, from its code. */
   const instead = useSyncExternalStore(hearDrawnInstead, () => DRAWN_INSTEAD.get(given), () => undefined);
   const definition = useMemo<WorkerViewDefinition>(() => (instead === undefined ? given : { ...given, worker: { source: instead } }), [given, instead]);
@@ -219,9 +218,12 @@ function WorkerViewMount({ definition: given, store, principal, input, goTo, pla
   const told = useContext(ViewContentHeight);
   // The logo a view is handed is fetched from the page's origin: a path under /graview/assets/ is fetched where the host serves it.
   const served = useMemo(() => brandUnder(brand, hostAssets), [brand, hostAssets]);
+  /* How the page sends the app's visitor forms, beside the forms the app declares (HQ feature:f-frame-view-window-open-form-file). */
+  const formsAround = useHostForms();
   /* The host's way in for a visitor (FR-183): drawn in the view's place where everything it reads is kept from the seat. */
   const graviewHere = useGraviewIfAny<AnySchema>();
   const signIn = graviewHere?.signIn;
+  const forms = formsAround && { ...(graviewHere?.app?.forms ? { declared: graviewHere.app.forms } : {}), ...formsAround };
   /* The page's reader of other apps' records, as this seat: only where the view is drawn for the seat the provider reads as. */
   // Compared with whom the reader was made for, never the provider's seat now: the reader follows a change of seat a render late.
   const linked = graviewHere?.linkedReads && sameSeat(graviewHere.linkedReads.viewer, principal) ? graviewHere.linkedReads.read : undefined;
@@ -236,8 +238,8 @@ function WorkerViewMount({ definition: given, store, principal, input, goTo, pla
    */
   const lent = useContext(ViewHereContext);
   const here = keptAs !== undefined && !given.draft && !given.keepsNothing ? lent : null;
-  const latest = useRef<Reads>({ input, goTo, places, arrangement, items, onFailure, brand: served, reel, hostFiles, hostAssets, viewerState, told, signIn, linked, deck, here });
-  latest.current = { input, goTo, places, arrangement, items, onFailure, brand: served, reel, hostFiles, hostAssets, viewerState, told, signIn, linked, deck, here };
+  const latest = useRef<Reads>({ input, goTo, places, arrangement, items, onFailure, brand: served, reel, forms, hostFiles, hostAssets, viewerState, told, signIn, linked, deck, here });
+  latest.current = { input, goTo, places, arrangement, items, onFailure, brand: served, reel, forms, hostFiles, hostAssets, viewerState, told, signIn, linked, deck, here };
   /*
    * THE PAGE IS LEFT, AND GONE BACK TO (Graview HQ
    * f-custom-pages-do-not-flash). The view is put by as it stands when the
@@ -330,6 +332,7 @@ function WorkerViewMount({ definition: given, store, principal, input, goTo, pla
         items: () => box.reads.current.items?.() ?? [],
         brand: () => box.reads.current.brand,
         reel: () => box.reads.current.reel,
+        hostForms: () => box.reads.current.forms,
         /* Off its page, a view that fails is let go, and judged afresh where its page is gone back to. */
         onFailure: (reason, detail) => (box.away ? box.gone() : box.reads.current.onFailure(reason, detail)),
         ...(drawsItsOwn ? { fallback: false as const } : {}),
@@ -377,7 +380,15 @@ function WorkerViewMount({ definition: given, store, principal, input, goTo, pla
   const deckSaid = deck ? `${deck.state.presenting} ${deck.state.slide} ${deck.state.slides}` : "";
   /* Where the address says it is, by what it says: pushed again after Back, Forward and its own write. */
   const hereSaid = here ? `in the address: ${here.value ?? ""}` : "";
-  useEffect(() => mounted.current?.update(), [scheme, served, reelSaid, tick, deckSaid, hereSaid]);
+  /*
+   * What the face hands it, by what it says (HQ feature:f-hq-feels-laggy):
+   * the records it is drawn over, by id, and how, and the places, the
+   * arrangement and the lists its links are judged by. A change to the
+   * store reaches the view through its own subscription; the face drawn
+   * again for the same change, handing the same, pushes nothing more.
+   */
+  const handedSaid = JSON.stringify([input?.(), places?.(), arrangement?.(), items?.()]);
+  useEffect(() => mounted.current?.update(), [scheme, served, reelSaid, handedSaid, deckSaid, hereSaid]);
   /* Never wider than what holds it (Roadmap f-view-place-min-width): a grid item at its content's min-content width took a phone's page past its edge. */
   const place = <div ref={holder} data-worker-view-place={definition.manifest.name} style={{ minWidth: 0 }} />;
   if (!definition.draft) return place;
@@ -438,7 +449,8 @@ function FellBack({ name, reason, children }: { readonly name: string; readonly 
  * its limits — `fallback` is drawn in its place.
  */
 export function workerView(definition: WorkerViewDefinition, options: { readonly fallback?: ViewComponent<AnySchema>; readonly beside?: ViewComponent<AnySchema>; readonly home?: boolean } = {}): ViewComponent<AnySchema> {
-  const Fallback = options.fallback;
+  /* The app's home written as blocks waits for a record: until there is one, it stands in for no view that fails. */
+  const blocks = (options.fallback as unknown as Record<symbol, unknown> | undefined)?.[Symbol.for("graview.home-blocks")] === true;
   /* A view that replaces the record's page took the page's facts with it: where it fails, the record's own face is all that is left to say them. */
   const replaces = definition.manifest.replaces === "page";
   function WorkerViewOfKind(props: ViewProps<AnySchema>) {
@@ -449,8 +461,14 @@ export function workerView(definition: WorkerViewDefinition, options: { readonly
     const page = useContext(PageOfItsOwn);
     /* The home's view with no home of the app's to stand in for it: the face that draws the home draws its built-in one instead, where it offers to (Roadmap f-view-budget-fair-to-visitors). */
     const homeFallsBack = useContext(HomeFallsBack);
-    const fallsBack = options.home && !Fallback ? homeFallsBack : null;
+    const waits = useContext(HomeWaits) && blocks;
+    const Fallback = waits ? undefined : options.fallback;
+    const fallsBack = (options.home || waits) && !Fallback ? homeFallsBack : null;
     const [failed, setFailed] = useState<WorkerViewFailure | null>(null);
+    /* Told once both hold, whichever came last: the blocks that stood in for a failed view wait again when the last record goes. */
+    useEffect(() => {
+      if (failed) fallsBack?.(definition.manifest.name, failed);
+    }, [failed, fallsBack]);
     const latest = useRef(props);
     latest.current = props;
     const then = useDefinitionThen(definition);
@@ -479,12 +497,10 @@ export function workerView(definition: WorkerViewDefinition, options: { readonly
         items={() => graview.views.items?.() ?? []}
         scheme={graview.scheme}
         brand={graview.brand}
-        tick={props}
         keptAs={page !== null && props.mode === "fullscreen" && props.fidelity === "full" ? `${page} ${definition.manifest.name} ${props.node?.id ?? ""}` : undefined}
         drawsItsOwn={Fallback !== undefined || fallsBack !== null}
         onFailure={(reason, detail) => {
           setFailed(reason);
-          fallsBack?.(definition.manifest.name, reason);
           definition.onFailure?.(reason, detail);
         }}
       />
@@ -492,7 +508,7 @@ export function workerView(definition: WorkerViewDefinition, options: { readonly
     /* A deck (`present: true`) on its own place opens full screen, a slide at a time (Graview HQ feature:f-places-and-views-by-role). */
     if (definition.manifest.present === true && !definition.draft && page !== null && props.mode === "fullscreen" && props.fidelity === "full" && props.cardinality === "many")
       return (
-        <Presenting title={definition.manifest.title ?? definition.manifest.name} name={definition.manifest.name}>
+        <Presenting title={definition.manifest.title ?? definition.manifest.name} name={definition.manifest.name} drawn={definition.manifest}>
           {mount}
         </Presenting>
       );
@@ -515,6 +531,8 @@ export function workerView(definition: WorkerViewDefinition, options: { readonly
     );
   }
   WorkerViewOfKind.displayName = `WorkerView(${definition.manifest.name})`;
+  /* Its script, where it was handed here and not fetched: `graview check` says whether it asks for acts from its code where those need a press (`checkViewWrites`). */
+  if (typeof definition.worker === "object" && "source" in definition.worker) (WorkerViewOfKind as { script?: unknown }).script = { name: definition.manifest.name, attach: definition.manifest.attach, ...(definition.manifest.title ? { title: definition.manifest.title } : {}), ...(definition.manifest.accepts ? { accepts: definition.manifest.accepts } : {}), ...(definition.manifest.reads ? { reads: definition.manifest.reads } : {}), source: definition.worker.source };
   /* Fetched ahead of its page by a face that knows a person is on their way; a draft is drawn where it is proposed. */
   if (!definition.draft && !definition.keepsNothing) markAhead(WorkerViewOfKind, (asked) =>
     void workerChunk().then(

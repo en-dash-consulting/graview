@@ -95,7 +95,9 @@ a sentence, where that system owns it. Storing and serving the app is
    ["app"] } }`: the record keeps only the far id (`app:a1`), linked only
    where your `read` answers it for the seat linking it (one sentence
    refuses another seat's record and one that never was), and a page reads
-   it from that seat's own records. Your kind linking the app's
+   it from that seat's own records, past its first 500 too. An agent on
+   your server reads one with `find_linked` once its runtime is handed
+   `hostLinks: (seat) => hostLinksAsSeat(binding, store, seat)`. Your kind linking the app's
    (`host-kind-points-at-stored`), a relation to both (`host-kind-mixed`),
    and a rule or a sight that reads the link stay refused.
 

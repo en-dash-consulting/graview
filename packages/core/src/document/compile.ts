@@ -27,7 +27,8 @@ import { hostedKindsOf, linkedEdges, localEdges, reachesAnotherApp } from "../sc
 import type { TemplatePart } from "./template.js";
 import { parseTemplate, TemplateError } from "./template-parse.js";
 import { upgradeDocument } from "./upgrade.js";
-import { homeOf, validateViews, viewsOf } from "./views.js";
+import { homeOf, viewsOf } from "./views.js";
+import { viewLimits } from "./view-limits.js";
 import { farEnd } from "./far-end.js";
 import { lossesOf } from "./loses.js";
 import { resolveCovers } from "./covers.js";
@@ -97,6 +98,8 @@ export interface CompileOptions {
    * names is a note, drawn once the host registers it.
    */
   readonly views?: readonly HostView[];
+  /** Whether the app's link lets people in signed out, as its host says: read by the checked compile (`CheckOptions.visitors`). */
+  readonly visitors?: boolean;
   /**
    * What the host knows of another app a workflow's step names
    * (`@<address>/<kind or act>`, `FarAppResolver` on `@graview/core/workflows`):
@@ -490,7 +493,8 @@ function validate(document: GraviewDocument): Finding[] {
       for (const m of named) if (isBindingAct(m)) findings.push(error("grant-gives-binding", `policy.grants.${i}.${key}`, bindingUngranted(m), `remove "${m}" from the grant`));
     }
   });
-  findings.push(...validateViews(document));
+  // The limits a view is drawn within, refused here; what else its blocks say is the checker's (`view-check.ts`, `judge.ts`).
+  findings.push(...viewLimits(document));
   // The shape of the app's views, and the format-1 shapes format 2 refuses (`views.items`), are the checker's: `compileDocument` refuses them before a host keeps the document (compile-checked.ts), and a page reads the views it is handed defensively (`itemsOfDocument`).
   // A kind's computed fields are judged with the checker (`computedFindings`): one a page cannot work out is refused where it is read, not built wrong.
   return findings;

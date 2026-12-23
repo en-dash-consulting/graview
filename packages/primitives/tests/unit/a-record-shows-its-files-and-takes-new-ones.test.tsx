@@ -111,6 +111,9 @@ describe("a record's files, drawn", () => {
     expect([sizeWords(820), sizeWords(40_210), sizeWords(3_400_000)]).toEqual(["820 bytes", "40 KB", "3.4 MB"]);
     expect([typeWords(quote), typeWords({ type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", name: "brief.docx" }), typeWords({ type: "image/heic" })]).toEqual(["PDF", "DOCX", "HEIC"]);
     expect(kindsWords(["image/*", "application/pdf"])).toBe("pictures and PDF files");
+    // Bytes of no said kind are said by the ending they are kept under, once, never "OCTET" or "MACBINARY".
+    expect(kindsWords(["application/pdf", "application/octet-stream", "application/macbinary", "application/x-macbinary"])).toBe("PDF files and BIN files");
+    expect(typeWords({ type: "application/octet-stream", name: "terrain.bin" })).toBe("BIN");
     expect([takes(["image/*"], "image/png"), takes(["image/*"], "application/pdf"), takes([], "text/plain")]).toEqual([true, false, true]);
   });
 });

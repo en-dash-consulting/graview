@@ -1,0 +1,7 @@
+schema: "rex/v2"
+items:
+  "0028a3ec-2abe-465d-ae6a-281004aea43e":
+    status: "completed"
+    completedAt: "2026-12-20T05:00:00Z"
+    resolutionDetail: "#1023 with two independent security reviews' fixes, released in 0.3.10 (#1024)"
+    lastModified: "2026-12-20T05:00:00Z"

@@ -79,6 +79,7 @@ const NOT_ON_THE_RUNTIME: Readonly<Record<string, string>> = {
   backendFrom: "the CLI",
   subscriptionsFileOf: "the CLI",
   fileViews: "node:fs",
+  fileFrameViews: "node:fs",
   syncSeed: "the CLI",
   StoreBackend: "the CLI",
   holdBackend: "the CLI",
@@ -132,6 +133,12 @@ const NOT_ON_THE_RUNTIME: Readonly<Record<string, string>> = {
   LocalHubActionOptions: "a page's menu",
   REGISTER_WITH_LOCAL_HUB: "a page's menu",
   REMOVE_FROM_LOCAL_HUB: "a page's menu",
+  // Where a page keeps its copy of the app: the browser's IndexedDB, a page's alone (Graview HQ feature:f-page-keeps-its-copy).
+  keptCopies: "a page's IndexedDB",
+  copiesIn: "a page's IndexedDB",
+  copyKeyOf: "a page's IndexedDB",
+  KEPT_COPIES_DB: "a page's IndexedDB",
+  KeptCopies: "a page's IndexedDB",
 };
 
 describe("the runtime entry, beside the main and browser entries", () => {

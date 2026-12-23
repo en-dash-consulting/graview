@@ -1,0 +1,388 @@
+{
+  "format": "graview-document",
+  "formatVersion": 2,
+  "name": "A large app",
+  "description": "A software factory's headquarters at the size a busy one reaches: about a thousand features, three hundred briefs, requests, releases and runs, and nearly four hundred leases its workers renew every few minutes. Its records are synthetic; its shape is what matters.",
+  "brand": {
+    "accent": "#b45309",
+    "accents": { "area": 215, "feature": 168, "person": 290, "release": 232, "request": 28 },
+    "ground": { "dark": "#0e1116", "light": "#f3f4f6" },
+    "shape": { "radius": 8 },
+    "subtitle": false,
+    "timeZone": "America/New_York"
+  },
+  "roles": ["owner", "editor", "voter", "viewer"],
+  "policy": {
+    "grants": [
+      { "describe": "Owners and editors may do anything the app offers.", "mutations": "*", "roles": ["owner", "editor"] },
+      { "describe": "Voters may ask for things and vote.", "mutations": ["raise-request", "vote", "withdraw-vote", "credit-request", "about-area", "add-person"], "roles": ["voter"] }
+    ]
+  },
+  "pages": {
+    "first": "home",
+    "hide": ["person", "rule", "job", "job-run", "lease"],
+    "order": ["brief", "view:changelog", "view:roadmap", "view:feedback", "release", "feature", "request", "area"]
+  },
+  "kinds": {
+    "area": {
+      "noun": "area", "plural": "areas", "label": "{name}", "describe": "{package}",
+      "fields": {
+        "name": { "type": "string", "required": true },
+        "package": { "type": "string" },
+        "product": { "type": "enum", "options": ["framework", "cloud", "ios"], "optionLabels": { "ios": "iOS app" }, "default": "framework", "required": true },
+        "summary": { "type": "text", "format": "markdown" }
+      },
+      "computed": {
+        "asks": { "expr": "count(in('about'))", "label": "Requests" },
+        "shipped": { "expr": "count(in('partOf') where stage == 'shipped')", "label": "Shipped" },
+        "upcoming": { "expr": "count(in('partOf') where stage != 'shipped')", "label": "On the way" }
+      }
+    },
+    "brief": {
+      "noun": "brief", "plural": "briefs", "label": "{name}", "describe": "from {from} · {date|date} · {state}", "glance": ["from", "date", "state"],
+      "fields": {
+        "body": { "type": "text", "format": "markdown", "label": "The brief", "required": true },
+        "date": { "type": "date", "required": true },
+        "from": { "type": "enum", "options": ["framework", "cloud", "ios"], "optionLabels": { "ios": "iOS app" }, "label": "From", "required": true },
+        "frs": { "type": "string", "label": "FR ids" },
+        "name": { "type": "string", "required": true },
+        "state": { "type": "enum", "options": ["sent", "taken"], "default": "sent", "label": "State", "required": true },
+        "to": { "type": "enum", "options": ["framework", "cloud", "ios"], "label": "To" }
+      },
+      "edges": {
+        "about": { "to": ["feature"], "inverse": "the briefs about it" },
+        "after": { "to": ["release"], "cardinality": "one", "inverse": "the briefs written after it" },
+        "answers": { "to": ["brief"], "cardinality": "one", "inverse": "the briefs that answer it" }
+      }
+    },
+    "feature": {
+      "noun": "feature", "plural": "features", "label": "{name}", "describe": "{stage}", "glance": ["priority", "stage", "layer", "target"],
+      "fields": {
+        "decidedAt": { "type": "datetime", "label": "Decided at" },
+        "disposition": { "type": "enum", "options": ["go", "later", "drop"], "label": "Decided" },
+        "dispositionNote": { "type": "text", "format": "markdown", "label": "What they said" },
+        "layer": { "type": "enum", "options": ["framework", "cloud", "both", "ios"], "optionLabels": { "ios": "iOS app" }, "label": "Layer" },
+        "layerWhy": { "type": "string", "label": "Why this layer" },
+        "name": { "type": "string", "required": true },
+        "priority": { "type": "enum", "options": ["now", "next", "later"], "label": "Priority" },
+        "publicId": { "type": "string", "label": "Public id" },
+        "revisitBy": { "type": "date", "label": "Look again by" },
+        "screenshots": { "type": "list", "of": "image", "label": "Screenshots" },
+        "stage": { "type": "enum", "options": ["considering", "planned", "building", "shipped", "waiting", "deploying"], "optionLabels": { "deploying": "Pending deployment", "waiting": "Waiting on a person" }, "default": "considering", "required": true },
+        "summary": { "type": "text", "format": "markdown" },
+        "target": { "type": "string" },
+        "waitingFor": { "type": "text", "format": "markdown", "label": "Waiting on a person for" }
+      },
+      "edges": {
+        "dependsOn": { "to": ["feature"], "inverse": "what is waiting on this" },
+        "pairsWith": { "to": ["feature"], "inverse": "its other half in the other layer" },
+        "partOf": { "to": ["area"], "cardinality": "one", "inverse": "what this part does" }
+      },
+      "computed": {
+        "asks": { "expr": "count(in('became'))", "label": "Requests behind it" },
+        "demand": { "expr": "sum(in('became'), votes)", "label": "Votes behind it" },
+        "halves": { "expr": "count(out('pairsWith')) + count(in('pairsWith'))", "label": "Paired halves" },
+        "product": { "expr": "partOf.product", "label": "Ships in" },
+        "rank": { "expr": "if(stage == 'shipped', 9000, if(priority == 'now', 0, if(priority == 'next', 1000, if(priority == 'later', 2000, 3000)))) - demand", "label": "Docket order" }
+      }
+    },
+    "job": {
+      "noun": "job", "plural": "jobs", "label": "{name}", "describe": "{schedule} · {status}", "glance": ["schedule", "status", "lastRun", "lastResult"],
+      "fields": {
+        "lastResult": { "type": "string", "label": "Last result" },
+        "lastRun": { "type": "datetime", "label": "Last run" },
+        "name": { "type": "string", "required": true },
+        "purpose": { "type": "text", "label": "Purpose" },
+        "schedule": { "type": "string", "label": "Schedule" },
+        "sourceApp": { "type": "url", "label": "Source app" },
+        "status": { "type": "enum", "options": ["active", "paused"], "default": "active", "label": "Status", "required": true },
+        "steps": { "type": "text", "format": "markdown", "label": "Steps" },
+        "targetApp": { "type": "url", "label": "Target app" }
+      },
+      "edges": { "usesRules": { "to": ["rule"], "inverse": "the jobs that follow it" } }
+    },
+    "job-run": {
+      "noun": "job run", "plural": "job runs", "label": "{name}", "describe": "{outcome} · {ran|relative}", "glance": ["ran", "outcome", "added", "updated", "heldBack"],
+      "fields": {
+        "added": { "type": "integer", "label": "Added" },
+        "heldBack": { "type": "integer", "label": "Held back" },
+        "name": { "type": "string", "required": true },
+        "notes": { "type": "text", "format": "markdown", "label": "Notes" },
+        "outcome": { "type": "enum", "options": ["ok", "nothing-new", "partial", "held", "failed"], "optionLabels": { "failed": "Failed", "held": "Held", "nothing-new": "Nothing new", "ok": "OK", "partial": "Partial" }, "default": "ok", "label": "Outcome", "required": true },
+        "ran": { "type": "datetime", "label": "Ran", "required": true },
+        "through": { "type": "datetime", "label": "Read through" },
+        "updated": { "type": "integer", "label": "Updated" }
+      },
+      "edges": { "runOf": { "to": ["job"], "cardinality": "one", "inverse": "its runs" } }
+    },
+    "lease": {
+      "noun": "lease", "plural": "leases", "label": "{resource}", "describe": "{holder} · until {expiresAt|datetime} · {purpose}",
+      "fields": {
+        "acquiredAt": { "type": "datetime" },
+        "doing": { "type": "string", "label": "Doing now" },
+        "expiresAt": { "type": "datetime" },
+        "heardAt": { "type": "datetime", "label": "Last heard" },
+        "holder": { "type": "string" },
+        "purpose": { "type": "string" },
+        "resource": { "type": "string", "required": true },
+        "runsOn": { "type": "string", "label": "Runs on" }
+      }
+    },
+    "lesson": {
+      "noun": "lesson", "label": "{name}", "describe": "{layer} · {status} · {cost}", "glance": ["layer", "status", "cost", "where"],
+      "fields": {
+        "appliedIn": { "type": "string", "label": "Applied in" },
+        "cost": { "type": "enum", "options": ["minor", "hour", "blocked"], "default": "minor", "label": "Cost" },
+        "declinedWhy": { "type": "string", "label": "Why declined" },
+        "fix": { "type": "text", "format": "markdown", "label": "The fix" },
+        "happened": { "type": "text", "format": "markdown", "label": "What happened", "required": true },
+        "layer": { "type": "enum", "options": ["framework", "cloud", "ios", "all"], "optionLabels": { "ios": "iOS app" }, "default": "all", "label": "Whose loop", "required": true },
+        "name": { "type": "string", "required": true },
+        "status": { "type": "enum", "options": ["open", "applied", "declined"], "default": "open", "required": true },
+        "where": { "type": "enum", "options": ["skill", "hq-schema", "hq-rule", "script", "harness", "workflow", "docs", "product"], "label": "Where it is fixed" }
+      },
+      "edges": {
+        "foundIn": { "to": ["job-run"], "cardinality": "one", "inverse": "the lessons it found" },
+        "foundWhile": { "to": ["feature"], "cardinality": "one", "inverse": "lessons found while building it" },
+        "lessonFor": { "to": ["job"], "inverse": "its lessons" },
+        "needs": { "to": ["feature"], "inverse": "the lessons waiting on it" }
+      }
+    },
+    "person": {
+      "noun": "person", "plural": "people", "label": "{name}", "people": true,
+      "fields": { "name": { "type": "string", "required": true } },
+      "computed": {
+        "asked": { "expr": "count(in('raisedBy'))", "label": "Asked for" },
+        "voted": { "expr": "count(in('votedBy'))", "label": "Votes cast" }
+      }
+    },
+    "persona": {
+      "noun": "agent", "plural": "Agents", "label": "{name}", "persona": true, "glance": ["name", "heldByName", "rules"],
+      "fields": {
+        "heldBy": { "type": "string" },
+        "heldByName": { "type": "string", "label": "Acting as it now" },
+        "heldFor": { "type": "string" },
+        "heldUntil": { "type": "string", "label": "Until" },
+        "name": { "type": "string", "required": true },
+        "rules": { "type": "text", "label": "What it is for" }
+      },
+      "edges": { "owner": { "to": ["person"], "cardinality": "one", "inverse": "the agents they own" } }
+    },
+    "release": {
+      "noun": "release", "plural": "releases", "label": "{name}", "describe": "{product} · {date|date} · {state}", "glance": ["product", "date", "state", "productionUrl", "stagingUrl", "notesUrl"],
+      "fields": {
+        "date": { "type": "date", "required": true },
+        "headline": { "type": "string" },
+        "name": { "type": "string", "required": true },
+        "notes": { "type": "text", "format": "markdown" },
+        "notesUrl": { "type": "url", "label": "Notes URL" },
+        "product": { "type": "enum", "options": ["framework", "cloud", "ios"], "optionLabels": { "ios": "iOS app" }, "default": "framework", "label": "Product", "required": true },
+        "productionUrl": { "type": "url", "label": "Production URL" },
+        "publicId": { "type": "string", "label": "Public id" },
+        "stagingUrl": { "type": "url", "label": "Staging URL" },
+        "state": { "type": "enum", "options": ["draft", "published"], "default": "draft", "required": true }
+      },
+      "edges": {
+        "follows": { "to": ["release"], "cardinality": "one", "inverse": "the release after it" },
+        "runs": { "to": ["release"], "cardinality": "one", "inverse": "the releases that run it" },
+        "ships": { "to": ["feature"], "inverse": "the release it shipped in" }
+      },
+      "computed": {
+        "answered": { "expr": "count(in(out('ships'), 'became'))", "label": "Requests answered" },
+        "shippedCount": { "expr": "count(out('ships'))", "label": "Features" },
+        "testPlanCount": { "expr": "count(in('tests'))", "label": "Test plans" }
+      }
+    },
+    "request": {
+      "noun": "request", "plural": "requests", "label": "{name}", "describe": "{status}", "glance": ["priority", "status"],
+      "fields": {
+        "attachments": { "type": "list", "of": "file", "label": "Attachments" },
+        "detail": { "type": "text", "format": "markdown" },
+        "layer": { "type": "enum", "options": ["framework", "cloud", "unsure", "ios"], "optionLabels": { "ios": "iOS app" }, "label": "Layer" },
+        "name": { "type": "string", "required": true },
+        "priority": { "type": "enum", "options": ["now", "next", "later"], "label": "Priority" },
+        "status": { "type": "enum", "options": ["open", "accepted", "declined", "done"], "default": "open", "required": true },
+        "type": { "type": "enum", "options": ["request", "bug"], "default": "request", "label": "Type" }
+      },
+      "edges": {
+        "about": { "to": ["area"], "cardinality": "one", "inverse": "what people have asked of it" },
+        "became": { "to": ["feature"], "cardinality": "one", "inverse": "the requests behind it" },
+        "raisedBy": { "to": ["person"], "cardinality": "one", "inverse": "what they asked for" },
+        "votedBy": { "to": ["person"], "inverse": "what they voted for" }
+      },
+      "computed": {
+        "rank": { "expr": "if(status == 'done' or status == 'declined', 9000, if(priority == 'now', 0, if(priority == 'next', 1000, if(priority == 'later', 2000, 3000)))) - votes", "label": "Docket order" },
+        "votes": { "expr": "count(out('votedBy'))", "label": "Votes" }
+      }
+    },
+    "rule": {
+      "noun": "public rule", "plural": "public rules", "label": "{name}", "describe": "{appliesTo} · {action} · {status}", "glance": ["appliesTo", "action", "order", "status"],
+      "fields": {
+        "action": { "type": "enum", "options": ["bring-over", "keep-private", "redact", "ask-owner"], "optionLabels": { "ask-owner": "Ask the owner", "bring-over": "Bring over", "keep-private": "Keep private", "redact": "Redact" }, "default": "ask-owner", "label": "Action", "required": true },
+        "appliesTo": { "type": "enum", "options": ["release", "feature", "brief", "feedback", "any"], "optionLabels": { "any": "Everything", "brief": "Briefs", "feature": "Features", "feedback": "Feedback", "release": "Releases" }, "default": "any", "label": "Applies to", "required": true },
+        "name": { "type": "string", "required": true },
+        "order": { "type": "integer", "label": "Order" },
+        "status": { "type": "enum", "options": ["active", "retired"], "default": "active", "label": "Status", "required": true },
+        "text": { "type": "text", "format": "markdown", "label": "The rule", "required": true },
+        "why": { "type": "text", "label": "Why" }
+      }
+    },
+    "test-plan": {
+      "noun": "test plan", "plural": "test plans", "label": "{name}", "describe": "{status}", "glance": ["status", "testUrl"],
+      "fields": {
+        "expectedResults": { "type": "text", "format": "markdown", "label": "Expected results" },
+        "name": { "type": "string", "required": true },
+        "status": { "type": "enum", "options": ["draft", "ready", "in-progress", "passed", "failed"], "optionLabels": { "in-progress": "In progress" }, "default": "draft", "required": true },
+        "steps": { "type": "text", "format": "markdown" },
+        "testUrl": { "type": "url", "label": "Test URL" }
+      },
+      "edges": { "tests": { "to": ["release"], "cardinality": "one", "inverse": "test plans for it" } }
+    }
+  },
+  "rules": {
+    "accepted-has-a-feature": { "over": "request", "when": "status == 'accepted'", "require": "count(out('became')) > 0", "says": "{name} was accepted, but nothing on the roadmap answers it", "title": "Accepted means on the roadmap", "repairs": [{ "act": "fold-into" }] },
+    "accepted-has-an-area": { "over": "request", "when": "status == 'accepted'", "require": "count(out('about')) > 0", "says": "{name} was accepted, but doesn't say which part it's about", "title": "Accepted requests say where they land", "repairs": [{ "act": "about-area" }] },
+    "answers-the-other-side": { "over": "brief", "when": "count(out('answers')) > 0", "require": "answers.from != from", "says": "{name} answers {answers.name}, which its own side wrote", "title": "A brief answers the other side", "repairs": [{ "act": "brief-answers" }] },
+    "applied-says-where": { "over": "lesson", "when": "status == 'applied'", "require": "present(appliedIn)", "says": "{name} is applied, but doesn't say where", "title": "An applied lesson says where", "repairs": [{ "act": "reopen-lesson" }] },
+    "cloud-release-ships-cloud": { "over": "release", "when": "product == 'cloud'", "require": "count(out('ships') where layer == 'framework') == 0", "says": "{name} is a cloud release but lists framework work", "title": "A cloud release lists cloud work", "repairs": [{ "act": "pull-from-release" }] },
+    "delivered-when-shipped": { "over": "request", "when": "status == 'accepted'", "require": "count(out('became') where stage == 'shipped') == 0", "says": "{became.name} has shipped, but {name} is still waiting", "title": "Requests close when they ship", "repairs": [{ "act": "mark-delivered" }] },
+    "feature-has-an-area": { "over": "feature", "require": "count(out('partOf')) > 0", "says": "{name} isn't filed under any part", "title": "Every feature has a home", "repairs": [{ "act": "file-under" }] },
+    "feature-premise-revisited": { "over": "feature", "when": "stage != 'shipped' and present(revisitBy)", "require": "revisitBy >= today()", "says": "{name} was to be looked at again by {revisitBy|date}", "title": "Open features are looked at again", "repairs": [{ "act": "set-revisit" }] },
+    "follows-its-own-product": { "over": "release", "when": "count(out('follows')) > 0", "require": "follows.product == product", "says": "{name} follows {follows.name}, a release of the other product", "title": "A release follows one of its own product", "repairs": [{ "act": "follows-release" }, { "act": "unfollow-release" }] },
+    "framework-release-ships-framework": { "over": "release", "when": "product == 'framework'", "require": "count(out('ships') where layer == 'cloud') == 0", "says": "{name} is a framework release but lists cloud work", "title": "A framework release lists framework work", "repairs": [{ "act": "pull-from-release" }] },
+    "notes-tell-the-truth": { "over": "release", "when": "state == 'published'", "require": "count(out('ships') where stage == 'considering' or stage == 'planned') == 0", "says": "{name} is published but lists a feature nobody has built yet", "title": "Published notes are true", "repairs": [{ "act": "pull-from-release" }, { "act": "unpublish" }] },
+    "open-request-has-an-area": { "over": "request", "when": "status == 'open'", "require": "count(out('about')) > 0", "says": "{name} doesn't say which part it is about", "title": "Open requests say which part they are about", "repairs": [{ "act": "about-area" }] },
+    "product-lesson-names-its-feature": { "over": "lesson", "when": "where == 'product' and status == 'open'", "require": "count(out('needs')) > 0", "says": "{name} needs a change to the product, but names no feature", "title": "A product lesson names its feature", "repairs": [{ "act": "lesson-needs" }] },
+    "reopen-shipped-on-fold": { "over": "feature", "when": "stage == 'shipped' and count(in('became') where status == 'open' or status == 'accepted') > 0", "require": "false", "says": "{name} shipped, but a request folded in since is still open", "title": "A shipped feature with a new request goes back to building", "repairs": [{ "act": "start-building" }] },
+    "runs-is-cloud-to-framework": { "over": "release", "when": "count(out('runs')) > 0", "require": "product == 'cloud' and runs.product == 'framework'", "says": "{name} says it runs {runs.name}, but only a cloud release runs a framework release", "title": "A cloud release runs a framework release", "repairs": [{ "act": "runs-framework" }] },
+    "shipped-has-notes": { "over": "feature", "when": "stage == 'shipped'", "require": "count(in('ships')) > 0", "says": "{name} is shipped, but no release lists it", "title": "Shipped means noted", "repairs": [{ "act": "ship-in-release" }] },
+    "ships-in-order": { "over": "feature", "when": "stage == 'shipped'", "require": "count(out('dependsOn') where stage != 'shipped') == 0", "says": "{name} is shipped, but something it needs has not", "title": "Ships in order", "repairs": [{ "act": "drop-dependency" }] }
+  },
+  "acts": {
+    "about-area": { "on": "request", "connects": "about", "replaces": true, "fromTheOtherEnd": "File a request here", "title": "Say which part it's about" },
+    "accept": { "on": "request", "allowedWhen": "status == 'open'", "refusal": "{name} is not open", "sets": { "status": "accepted" }, "title": "Accept" },
+    "add-area": { "creates": "area", "title": "Add an area" },
+    "add-brief": { "creates": "brief", "title": "Add a brief" },
+    "add-feature": { "creates": "feature", "title": "Add a feature" },
+    "add-job": { "creates": "job", "title": "Add a job" },
+    "add-job-run": { "creates": "job-run", "title": "Add a job run" },
+    "add-lease": { "args": { "expiresAt": { "type": "string" }, "resource": { "type": "string", "required": true } }, "effects": [{ "as": "new", "create": "lease", "set": { "expiresAt": "1970-01-01T00:00:00Z", "resource": "$resource" } }], "title": "Add a lease" },
+    "add-lesson": { "creates": "lesson", "title": "Add a lesson" },
+    "add-person": { "creates": "person", "title": "Add a person" },
+    "add-persona": { "creates": "persona", "title": "Add an agent" },
+    "add-rule": { "creates": "rule", "title": "Add a public rule" },
+    "add-test-plan": { "creates": "test-plan", "title": "Add a test plan" },
+    "apply-lesson": { "on": "lesson", "allowedWhen": "status == 'open'", "args": { "appliedIn": { "type": "string", "required": true } }, "effects": [{ "set": { "appliedIn": "$appliedIn", "status": "applied" } }], "refusal": "{name} is not open", "title": "Lesson applied" },
+    "await-deployment": { "on": "feature", "sets": { "stage": "deploying" }, "title": "Built, pending deployment" },
+    "brief-about": { "on": "brief", "connects": "about", "fromTheOtherEnd": "Attach a brief about it", "title": "About a feature" },
+    "brief-after": { "on": "brief", "connects": "after", "replaces": true, "fromTheOtherEnd": "Attach a brief written after it", "title": "Written after a release" },
+    "brief-answers": { "on": "brief", "connects": "answers", "replaces": true, "fromTheOtherEnd": "Answered by", "title": "Answers a brief" },
+    "consider": { "on": "feature", "allowedWhen": "stage != 'considering'", "refusal": "{name} is already being considered", "sets": { "stage": "considering" }, "title": "Back to considering" },
+    "credit-request": { "on": "request", "connects": "raisedBy", "replaces": true, "fromTheOtherEnd": "Asked for this", "title": "Say who asked" },
+    "decline": { "on": "request", "allowedWhen": "status == 'open'", "refusal": "{name} is not open", "sets": { "status": "declined" }, "title": "Decline" },
+    "decline-lesson": { "on": "lesson", "allowedWhen": "status == 'open'", "args": { "why": { "type": "string", "required": true } }, "effects": [{ "set": { "declinedWhy": "$why", "status": "declined" } }], "refusal": "{name} is not open", "title": "Decline the lesson" },
+    "draft-release": { "creates": "release", "title": "Draft a release" },
+    "drop-dependency": { "on": "feature", "severs": "dependsOn", "fromTheOtherEnd": "Nothing waits on this any more", "title": "No longer needs it first" },
+    "drop-it": { "on": "feature", "allowedWhen": "stage == 'waiting'", "args": { "note": { "type": "text", "required": false } }, "effects": [{ "set": { "decidedAt": "$now", "disposition": "drop", "dispositionNote": "$note", "stage": "considering" } }], "refusal": "{name} isn't waiting on anyone", "title": "Drop it" },
+    "edit-lease": { "on": "lease", "allowedWhen": "expiresAt == null or expiresAt < now()", "refusal": "{$subject.resource} is held by {holder} until {expiresAt|datetime}", "title": "Say what it holds", "writes": ["resource"] },
+    "file-under": { "on": "feature", "connects": "partOf", "replaces": true, "fromTheOtherEnd": "Add a feature to this area", "title": "File under an area" },
+    "flag-next": { "on": "feature", "sets": { "priority": "next" }, "title": "Flag as next" },
+    "flag-request-next": { "on": "request", "sets": { "priority": "next" }, "title": "Flag as next" },
+    "fold-into": { "on": "request", "allowedWhen": "status == 'open' or status == 'accepted'", "connects": "became", "replaces": true, "fromTheOtherEnd": "Answer a request with this", "refusal": "{name} is closed; reopen it first", "sets": { "status": "accepted" }, "setsOther": { "stage": { "expr": "if(stage == 'shipped', 'building', stage)" } }, "title": "Fold into a feature" },
+    "follows-release": { "on": "release", "connects": "follows", "replaces": true, "fromTheOtherEnd": "Comes before", "title": "Comes after" },
+    "go-ahead": { "on": "feature", "allowedWhen": "stage == 'waiting'", "args": { "note": { "type": "text", "required": false } }, "effects": [{ "set": { "decidedAt": "$now", "disposition": "go", "dispositionNote": "$note", "priority": "now", "stage": "planned" } }], "refusal": "{name} isn't waiting on anyone", "title": "Go ahead" },
+    "lesson-for": { "on": "lesson", "connects": "lessonFor", "fromTheOtherEnd": "Add a lesson for this loop", "title": "Improves a loop" },
+    "lesson-found-in": { "on": "lesson", "connects": "foundIn", "replaces": true, "fromTheOtherEnd": "File a lesson it found", "title": "Found in a run" },
+    "lesson-found-while": { "on": "lesson", "connects": "foundWhile", "replaces": true, "fromTheOtherEnd": "File a lesson found while building this", "title": "Found while building" },
+    "lesson-needs": { "on": "lesson", "connects": "needs", "fromTheOtherEnd": "A lesson waits on this", "title": "Needs a feature" },
+    "log-ios-feedback": { "args": { "detail": { "type": "text", "format": "markdown" }, "name": { "type": "string", "required": true }, "type": { "type": "enum", "options": ["request", "bug"] } }, "effects": [{ "as": "new", "create": "request", "set": { "detail": "$detail", "layer": "ios", "name": "$name", "status": "open", "type": "$type" } }], "title": "Log iOS feedback" },
+    "mark-delivered": { "on": "request", "allowedWhen": "status == 'accepted'", "refusal": "{name} has not been accepted", "sets": { "status": "done" }, "title": "Mark delivered" },
+    "mark-shipped": { "on": "feature", "allowedWhen": "stage != 'shipped'", "refusal": "{name} has already shipped", "sets": { "stage": "shipped" }, "title": "Mark shipped" },
+    "needs-first": { "on": "feature", "connects": "dependsOn", "fromTheOtherEnd": "Something waits on this", "title": "Needs another feature first" },
+    "not-about": { "on": "brief", "severs": "about", "fromTheOtherEnd": "Not in this brief", "title": "Not about this feature" },
+    "not-about-area": { "on": "request", "severs": "about", "fromTheOtherEnd": "Not about this area", "title": "Not about this area" },
+    "not-now": { "on": "feature", "allowedWhen": "stage == 'waiting'", "args": { "note": { "type": "text", "required": false } }, "effects": [{ "set": { "decidedAt": "$now", "disposition": "later", "dispositionNote": "$note", "priority": "later", "stage": "planned" } }], "refusal": "{name} isn't waiting on anyone", "title": "Not now" },
+    "pair-with": { "on": "feature", "connects": "pairsWith", "title": "Pair with its other half" },
+    "plan": { "on": "feature", "allowedWhen": "stage != 'planned'", "refusal": "{name} is already planned", "sets": { "stage": "planned" }, "title": "Plan it" },
+    "publish": { "on": "release", "allowedWhen": "state == 'draft'", "refusal": "{name} is already published", "sets": { "state": "published" }, "title": "Publish" },
+    "pull-from-release": { "on": "release", "severs": "ships", "fromTheOtherEnd": "Take out of its release", "title": "Take a feature out of these notes" },
+    "raise-request": { "creates": "request", "title": "Ask for something" },
+    "release-lease": { "on": "lease", "allowedWhen": "holder == by", "args": { "by": { "type": "string", "required": true } }, "effects": [{ "set": { "doing": "released", "expiresAt": "1970-01-01T00:00:00Z", "heardAt": "$now" } }], "refusal": "{resource} was last taken by {holder}, not {by}", "title": "Release" },
+    "renew-lease": { "on": "lease", "allowedWhen": "holder == by and expiresAt >= now() and until > now()", "args": { "by": { "type": "string", "required": true }, "doing": { "type": "string" }, "runsOn": { "type": "string" }, "until": { "type": "datetime", "required": true } }, "effects": [{ "set": { "doing": { "expr": "if(present($arg.doing), $arg.doing, $subject.doing)" }, "expiresAt": "$until", "heardAt": "$now", "runsOn": { "expr": "if(present($arg.runsOn), $arg.runsOn, $subject.runsOn)" } } }], "refusal": "{resource} is not held by {by} now, or until {until} is already past", "title": "Renew" },
+    "reopen": { "on": "request", "allowedWhen": "status == 'declined' or status == 'done'", "refusal": "{name} is already open", "sets": { "status": "open" }, "title": "Reopen" },
+    "reopen-lesson": { "on": "lesson", "allowedWhen": "status != 'open'", "refusal": "{name} is already open", "sets": { "status": "open" }, "title": "It happened again" },
+    "runs-framework": { "on": "release", "connects": "runs", "replaces": true, "fromTheOtherEnd": "Run in a cloud release", "title": "Runs framework release" },
+    "set-layer": { "on": "feature", "title": "Set layer", "writes": ["layer", "layerWhy"] },
+    "set-priority": { "on": "feature", "sets": { "priority": "$priority" }, "title": "Set priority" },
+    "set-release-test-urls": { "on": "release", "title": "Set test URLs", "writes": ["productionUrl", "stagingUrl", "notesUrl"] },
+    "set-request-priority": { "on": "request", "sets": { "priority": "$priority" }, "title": "Set priority" },
+    "set-revisit": { "on": "feature", "title": "Look again by", "writes": ["revisitBy"] },
+    "set-test-plan-status": { "on": "test-plan", "title": "Set status", "writes": ["status"] },
+    "ship-in-release": { "on": "release", "connects": "ships", "fromTheOtherEnd": "Put in a release", "title": "Add a feature to these notes" },
+    "start-building": { "on": "feature", "allowedWhen": "stage != 'building'", "refusal": "{name} is already being built", "sets": { "stage": "building" }, "title": "Start building" },
+    "take-brief": { "on": "brief", "allowedWhen": "state == 'sent'", "refusal": "{name} is already taken", "sets": { "state": "taken" }, "title": "Taken" },
+    "take-lease": { "on": "lease", "allowedWhen": "count(all('lease') where resource == $subject.resource and expiresAt != null and expiresAt >= now()) == 0 and until > now()", "args": { "by": { "type": "string", "required": true }, "doing": { "type": "string" }, "runsOn": { "type": "string" }, "until": { "type": "datetime", "required": true }, "why": { "type": "string" } }, "effects": [{ "set": { "acquiredAt": "$now", "doing": "$doing", "expiresAt": "$until", "heardAt": "$now", "holder": "$by", "purpose": "$why", "runsOn": "$runsOn" } }], "refusal": "{resource} is held now, or until {until} is already past", "title": "Take" },
+    "tests-release": { "on": "test-plan", "connects": "tests", "replaces": true, "fromTheOtherEnd": "Add a test plan for this release", "title": "Tests a release" },
+    "uncredit-request": { "on": "request", "severs": "raisedBy", "fromTheOtherEnd": "Did not ask for this", "title": "Forget who asked" },
+    "unfile": { "on": "feature", "severs": "partOf", "fromTheOtherEnd": "Take a feature out of this area", "title": "Take out of its area" },
+    "unfold": { "on": "request", "sets": { "status": "open" }, "severs": "became", "fromTheOtherEnd": "No longer answers this request", "title": "Separate from its feature" },
+    "unfollow-release": { "on": "release", "severs": "follows", "fromTheOtherEnd": "Does not come before", "title": "Does not come after" },
+    "unpair": { "on": "feature", "severs": "pairsWith", "title": "Unpair" },
+    "unpublish": { "on": "release", "allowedWhen": "state == 'published'", "refusal": "{name} is still a draft", "sets": { "state": "draft" }, "title": "Back to draft" },
+    "vote": { "on": "request", "allowedWhen": "status == 'open' or status == 'accepted'", "connects": "votedBy", "fromTheOtherEnd": "Vote for a request", "refusal": "{name} is closed, so it takes no more votes", "title": "Vote for it" },
+    "wait-on-human": { "on": "feature", "effects": [{ "set": { "decidedAt": null, "disposition": null, "dispositionNote": null, "stage": "waiting" } }], "title": "Wait on a person", "writes": ["waitingFor"] },
+    "withdraw-vote": { "on": "request", "severs": "votedBy", "fromTheOtherEnd": "Take back a vote", "title": "Take back a vote" }
+  },
+  "views": {
+    "area": {
+      "card": [{ "title": "{name}" }, { "direction": "row", "group": [{ "text": "{package}", "tone": "neutral" }, { "show": [{ "badge": "Cloud", "tone": "warn" }], "when": "product == 'cloud'" }] }, { "label": "{shipped} shipped, {upcoming} on the way", "progress": { "max": "shipped + upcoming", "value": "shipped" } }],
+      "page": [{ "text": "{summary}" }, { "direction": "row", "group": [{ "as": "number", "figure": "shipped", "label": "Shipped" }, { "as": "number", "figure": "upcoming", "label": "On the way" }, { "as": "number", "figure": "asks", "label": "Requests" }] }, { "show": [{ "text": "On the way" }, { "as": "card", "list": "in('partOf') where stage != 'shipped'", "sort": { "by": "stage", "direction": "choices" } }], "when": "upcoming > 0" }, { "text": "What it does" }, { "as": "row", "empty": "Nothing shipped here yet.", "list": "in('partOf') where stage == 'shipped'" }, { "show": [{ "text": "What people have asked of it" }, { "as": "row", "list": "in('about')", "sort": { "by": "votes", "direction": "desc" } }], "when": "asks > 0" }, { "show": [{ "text": "Releases that touched it" }, { "as": "row", "list": "sort(in(in('partOf'), 'ships'), [date, name], 'desc')" }], "when": "count(in(in('partOf'), 'ships')) > 0" }],
+      "row": [{ "title": "{name}" }, { "text": "{shipped} shipped, {upcoming} on the way" }, { "show": [{ "badge": "Cloud", "tone": "warn" }], "when": "product == 'cloud'" }]
+    },
+    "brief": {
+      "card": [{ "title": "{name}" }, { "direction": "row", "group": [{ "badge": "from {from}", "tone": { "expr": "if(from == 'cloud', 'warn', 'accent')" } }, { "badge": "{state}", "tone": { "expr": "if(state == 'taken', 'good', 'neutral')" } }] }, { "as": "date", "field": "date" }, { "show": [{ "text": "{frs}", "tone": "neutral" }], "when": "present(frs)" }],
+      "page": [{ "direction": "row", "group": [{ "badge": "from {from}", "tone": { "expr": "if(from == 'cloud', 'warn', 'accent')" } }, { "badge": "{state}", "tone": { "expr": "if(state == 'taken', 'good', 'neutral')" } }, { "show": [{ "text": "after {after.name}" }], "when": "count(out('after')) > 0" }] }, { "show": [{ "text": "{frs}", "tone": "neutral" }], "when": "present(frs)" }, { "show": [{ "text": "Answers" }, { "as": "row", "list": "out('answers')" }], "when": "count(out('answers')) > 0" }, { "text": "{body}" }, { "show": [{ "text": "About" }, { "as": "row", "list": "out('about')" }], "when": "count(out('about')) > 0" }, { "show": [{ "text": "Answered by" }, { "as": "row", "list": "in('answers')" }], "when": "count(in('answers')) > 0" }],
+      "row": [{ "title": "{name}" }, { "badge": "from {from}", "tone": { "expr": "if(from == 'cloud', 'warn', 'accent')" } }, { "as": "date", "field": "date" }]
+    },
+    "feature": {
+      "card": [{ "title": "{name}" }, { "direction": "row", "group": [{ "show": [{ "badge": "{priority}", "tone": { "expr": "if(priority == 'now', 'bad', if(priority == 'next', 'warn', 'neutral'))" } }], "when": "present(priority) and stage != 'shipped'" }, { "badge": "{stage}", "tone": { "expr": "if(stage == 'shipped', 'good', if(stage == 'building', 'accent', 'neutral'))" } }, { "show": [{ "badge": "{demand} {demand|plural: 'vote'}", "tone": "accent" }], "when": "demand > 0" }, { "show": [{ "text": "{partOf.name}", "tone": "neutral" }], "when": "count(out('partOf')) > 0" }, { "show": [{ "text": "· {target}", "tone": "neutral" }], "when": "present(target)" }] }],
+      "page": [{ "direction": "row", "group": [{ "badge": "{stage}", "tone": { "expr": "if(stage == 'shipped', 'good', if(stage == 'building', 'accent', 'neutral'))" } }, { "text": "in {partOf.name}" }, { "show": [{ "text": "· aimed at {target}", "tone": "neutral" }], "when": "present(target)" }] }, { "show": [{ "text": "Released in" }, { "as": "row", "list": "in('ships')" }], "when": "count(in('ships')) > 0" }, { "show": [{ "text": "Needs first" }, { "as": "row", "list": "out('dependsOn')" }], "when": "count(out('dependsOn')) > 0" }, { "show": [{ "text": "Waiting on this" }, { "as": "row", "list": "in('dependsOn')" }], "when": "count(in('dependsOn')) > 0" }, { "text": "{summary}" }, { "show": [{ "text": "Its other half" }, { "as": "row", "list": "out('pairsWith')" }, { "as": "row", "list": "in('pairsWith')" }], "when": "halves > 0" }, { "show": [{ "as": "number", "figure": "demand", "label": "Votes behind it" }, { "text": "The requests it answers" }, { "as": "row", "list": "in('became')", "sort": { "by": "votes", "direction": "desc" } }], "when": "asks > 0" }, { "show": [{ "text": "Briefs about it" }, { "as": "row", "list": "sort(in('about'), [date, name], 'desc')" }], "when": "count(in('about')) > 0" }],
+      "row": [{ "title": "{name}" }, { "badge": "{stage}", "tone": { "expr": "if(stage == 'shipped', 'good', if(stage == 'building', 'accent', 'neutral'))" } }, { "text": "{partOf.name}", "tone": "neutral" }]
+    },
+    "person": {
+      "card": [{ "title": "{name}" }, { "text": "Asked for {asked}, voted on {voted}" }],
+      "page": [{ "direction": "row", "group": [{ "as": "number", "figure": "asked", "label": "Asked for" }, { "as": "number", "figure": "voted", "label": "Votes cast" }] }, { "text": "What they asked for" }, { "as": "row", "empty": "Nothing yet.", "list": "in('raisedBy')" }, { "text": "What they voted for" }, { "as": "row", "empty": "No votes yet.", "list": "in('votedBy')", "sort": { "by": "votes", "direction": "desc" } }]
+    },
+    "release": {
+      "card": [{ "direction": "row", "group": [{ "title": "{name}" }, { "badge": "{state}", "tone": { "expr": "if(state == 'published', 'good', 'warn')" } }, { "show": [{ "badge": "Cloud", "tone": "warn" }], "when": "product == 'cloud'" }] }, { "as": "date", "field": "date" }, { "text": "{headline}" }, { "text": "{shippedCount} {shippedCount|plural: 'feature'}, {answered} {answered|plural: 'request'} answered", "tone": "neutral" }],
+      "page": [{ "headline": "{headline}" }, { "direction": "row", "group": [{ "as": "number", "figure": "shippedCount", "label": "Features shipped" }, { "as": "number", "figure": "answered", "label": "Requests answered" }] }, { "show": [{ "text": "Runs {runs.name}" }], "when": "count(out('runs')) > 0" }, { "text": "What it shipped" }, { "as": "row", "empty": "Nothing listed yet.", "list": "out('ships')" }, { "show": [{ "text": "Requests it answered" }, { "as": "row", "list": "in(out('ships'), 'became')" }], "when": "answered > 0" }, { "show": [{ "text": "Briefs written after it" }, { "as": "row", "list": "sort(in('after'), [date, name], 'asc')" }], "when": "count(in('after')) > 0" }, { "show": [{ "text": "Cloud releases that run it" }, { "as": "row", "list": "in('runs')" }], "when": "count(in('runs')) > 0" }, { "divider": true }, { "show": [{ "text": "Before it" }, { "as": "row", "list": "out('follows')" }], "when": "count(out('follows')) > 0" }, { "show": [{ "text": "After it" }, { "as": "row", "list": "in('follows')" }], "when": "count(in('follows')) > 0" }],
+      "row": [{ "title": "{name}" }, { "text": "{product} · {date|date} · {state}" }, { "field": "productionUrl" }, { "field": "stagingUrl" }, { "field": "notesUrl" }]
+    },
+    "request": {
+      "card": [{ "title": "{name}" }, { "direction": "row", "group": [{ "badge": "{votes} {votes|plural: 'vote'}", "tone": "accent" }, { "badge": "{status}", "tone": { "expr": "if(status == 'done', 'good', if(status == 'declined', 'bad', 'neutral'))" } }] }, { "show": [{ "text": "{about.name}" }], "when": "count(out('about')) > 0" }, { "show": [{ "text": "Became {became.name}" }], "when": "count(out('became')) > 0" }],
+      "page": [{ "direction": "row", "group": [{ "as": "number", "figure": "votes", "label": "Votes" }, { "badge": "{status}", "tone": { "expr": "if(status == 'done', 'good', if(status == 'declined', 'bad', 'neutral'))" } }] }, { "show": [{ "text": "Asked by {raisedBy.name}" }], "when": "count(out('raisedBy')) > 0" }, { "show": [{ "text": "What it became" }, { "as": "card", "list": "out('became')" }, { "as": "row", "empty": "Not in a release yet.", "list": "in(out('became'), 'ships')" }], "when": "count(out('became')) > 0" }, { "show": [{ "text": "Who voted for it" }, { "as": "row", "list": "out('votedBy')" }], "when": "votes > 0" }],
+      "row": [{ "title": "{name}" }, { "badge": "{votes} {votes|plural: 'vote'}", "tone": "accent" }, { "badge": "{status}" }]
+    },
+    "home": [
+      { "headline": "{count(all('feature') where stage == 'building')|words} building, {count(all('feature') where stage == 'planned')|words} planned, {count(all('feature') where stage == 'shipped')|words} shipped" },
+      { "direction": "row", "group": [{ "as": "number", "figure": "count(all('feature') where stage == 'building')", "label": "Building" }, { "as": "number", "figure": "count(all('feature') where stage == 'planned')", "label": "Planned" }, { "as": "number", "figure": "count(all('feature') where stage == 'considering')", "label": "Considering" }, { "as": "number", "figure": "count(all('feature') where stage == 'shipped')", "label": "Shipped" }] },
+      { "text": "Building now" },
+      { "as": "card", "empty": "Nothing is being built right now.", "limit": 8, "list": "all('feature') where stage == 'building'", "sort": { "by": "demand", "direction": "desc" } },
+      { "text": "Open requests, most votes first" },
+      { "as": "row", "limit": 5, "list": "all('request') where status == 'open'", "sort": { "by": "votes", "direction": "desc" } }
+    ],
+    "items": [
+      { "draws": "list", "id": "briefs", "of": "brief", "options": { "sort": { "by": "date", "direction": "desc", "then": "label" } } },
+      { "draws": "list", "id": "releases", "of": "release", "options": { "sort": { "by": "date", "direction": "desc", "then": "label" } } },
+      { "draws": "list", "id": "features", "of": "feature", "options": { "group": { "by": "stage", "closed": ["shipped"], "order": ["building", "planned", "considering", "shipped"] }, "sort": { "by": "rank", "direction": "asc", "then": "label" } } },
+      { "draws": "list", "id": "requests", "of": "request", "options": { "group": { "by": "status", "closed": ["done", "declined"], "order": ["open", "accepted", "done", "declined"] }, "sort": { "by": "rank", "direction": "asc", "then": "label" } } },
+      { "draws": "list", "id": "job-runs", "of": "job-run", "options": { "sort": { "by": "ran", "direction": "desc", "then": "label" } } },
+      { "draws": "blocks", "id": "awaiting-decision", "of": "feature", "title": "Awaiting decision", "options": { "blocks": [{ "headline": "{count(all('feature') where stage == 'waiting')|words} waiting on you" }, { "as": "row", "empty": "Nothing is waiting on you.", "list": "all('feature') where stage == 'waiting'" }] } },
+      { "draws": "blocks", "id": "docket", "of": "feature", "title": "Docket", "options": { "blocks": [{ "headline": "{count(all('feature') where stage != 'shipped' and priority == null) + count(all('request') where (status == 'open' or status == 'accepted') and priority == null)} open items need a priority" }, { "text": "Needs a priority" }, { "as": "card", "empty": "Every open item has a priority.", "list": "(all('feature') where stage != 'shipped' and priority == null) | (all('request') where (status == 'open' or status == 'accepted') and priority == null)", "sort": { "by": "rank", "direction": "asc" } }, { "divider": true }, { "text": "Now" }, { "as": "row", "empty": "Nothing flagged for now.", "list": "(all('feature') where stage != 'shipped' and priority == 'now') | (all('request') where (status == 'open' or status == 'accepted') and priority == 'now')", "sort": { "by": "rank", "direction": "asc" } }, { "text": "Next" }, { "as": "row", "empty": "Nothing flagged as next.", "list": "(all('feature') where stage != 'shipped' and priority == 'next') | (all('request') where (status == 'open' or status == 'accepted') and priority == 'next')", "sort": { "by": "rank", "direction": "asc" } }] } },
+      { "draws": "columns", "id": "stage-board", "of": "feature", "title": "Stage board", "bindings": { "feature": { "column": "stage" } } },
+      { "draws": "blocks", "id": "release-notes", "of": "release", "title": "Release notes", "options": { "blocks": [{ "headline": "{count(all('release') where state == 'published' and product == 'framework')} framework releases, {count(all('release') where state == 'published' and product == 'cloud')} cloud releases" }, { "text": "The framework" }, { "as": "card", "empty": "No framework release yet.", "list": "sort(all('release') where state == 'published' and product == 'framework', [date, name], 'desc')" }] } },
+      { "draws": "blocks", "id": "agent-briefs", "of": "brief", "title": "Agent briefs", "options": { "blocks": [{ "headline": "{count(all('brief') where state == 'sent')|words} not yet taken, of {count(all('brief'))}" }, { "text": "Not yet taken" }, { "as": "card", "empty": "Every brief has been taken.", "list": "sort(all('brief') where state == 'sent', [date, name], 'desc')" }, { "divider": true }, { "text": "Taken" }, { "as": "row", "empty": "No briefs taken yet.", "list": "sort(all('brief') where state == 'taken', [date, name], 'desc')" }] } },
+      { "draws": "blocks", "id": "by-area", "of": "area", "title": "By area", "options": { "blocks": [{ "headline": "Part by part" }, { "as": "card", "list": "sort(all('area'), shipped + upcoming, 'desc')" }] } }
+    ]
+  }
+}

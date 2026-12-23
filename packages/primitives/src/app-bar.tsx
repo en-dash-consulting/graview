@@ -1,17 +1,11 @@
-import { allLabel, appViews, LOCAL_LAYERS, arrangedEntries, hueFor, navDrawnAs, navOf, ofKinds, type AppView, type Nav, type NavPart, jobPath, jobsOffered, kindPath, listItemTitle, listSeenBy, MOST_STANDING, offeredPlaces, onePerPicture, OVERVIEW_SLUG, placeLabel, placePath, pluralLabel, primaryOf, samePicture, sharesItsName, supportingKinds, type AnySchema, type Brand, type GraviewApp, type PagesArrangement, type Place, type Principal, type Store, type ViewItem } from "@graview/core";
+import { allLabel, appViews, LOCAL_LAYERS, arrangedEntries, hueFor, navDrawnAs, navOf, ofKinds, type AppView, type Nav, type NavPart, jobPath, jobsOffered, kindPath, listItemTitle, listSeenBy, MOST_STANDING, offeredPlaces, onePerPicture, OVERVIEW_SLUG, placeLabel, placePath, pluralLabel, primaryOf, roomsOn, samePicture, sharesItsName, supportingKinds, type AnySchema, type Brand, type GraviewApp, type PagesArrangement, type Place, type Principal, type Store, type ViewItem } from "@graview/core";
 import { POPOVER_STYLE, useGraviewIfAny, usePopover } from "@graview/react/provider";
 import { useQuickAskDrawn } from "./quick-ask-desk.js";
 import { createContext, Suspense, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { AppMark } from "./app-title.js";
 import { OneMenu } from "./one-menu.js";
-import { barPanes } from "./bar-panes-door.js";
+import { useBarParts } from "./bar-parts.js";
 import { useHistoryOffered } from "./history-offered.js";
-/* The places' foot, Hidden and Recently deleted (Roadmap f-place-menu-views): fetched with the panes, and the tidying with it, once there is something to list and the list is open. */
-const TidyFoot = barPanes.part((panes, props: { readonly id: string; readonly scene: boolean; readonly reach: BarGo; readonly done: () => void }) => <panes.TidyFoot {...props} />, { quiet: true });
-
-
-/* Who else is here (FR-155): drawn once somebody is, so a reader alone never fetches it. */
-const Here = barPanes.part((panes, props: { readonly scene: boolean; readonly compact: boolean }) => <panes.Here {...props} />, { quiet: true });
 /**
  * A CHANGE MADE AWAY FROM THIS KEYBOARD IS SAID ALOUD, whether or not anybody
  * is shown here (Roadmap f-changes-heard-without-presence). It was said
@@ -24,6 +18,7 @@ const Here = barPanes.part((panes, props: { readonly scene: boolean; readonly co
  */
 function TheirChanges() {
   const graview = useGraviewIfAny();
+  const panes = useBarParts().app?.panes;
   const [said, setSaid] = useState("");
   // Said a beat after it lands, so the bar may be gone by then: say nothing into a bar that went.
   const here = useRef(true);
@@ -38,9 +33,9 @@ function TheirChanges() {
       if (here.current) setSaid(words);
     };
     return graview?.store.subscribe((_diff, ops) => {
-      if (ops.some((op) => op.author.id !== graview.principal.id)) void barPanes.load().then((panes) => panes.sayTheirChange(ops, graview, say), String);
+      if (ops.some((op) => op.author.id !== graview.principal.id)) void panes?.load().then((here) => here.sayTheirChange(ops, graview, say), String);
     });
-  }, [graview]);
+  }, [graview, panes]);
   return (
     <span role="status" className="graview-bar-said">
       {said}
@@ -89,8 +84,8 @@ function TheirChanges() {
  * has room and is the magnifier sooner, below `BAR_FIND_FOLDS`.
  */
 
-/** Which of the places a place is: the home, a kind's list, or a picture. */
-export type BarPlaceGroup = "home" | "lists" | "pictures";
+/** Which of the places a place is: the home, a kind's list, or a picture; on a host's own page, one of its tabs. */
+export type BarPlaceGroup = "home" | "lists" | "pictures" | "tabs";
 
 /** One of the app's places, as the bar's place control lists it: what it is called, and where it is on the routed face. */
 export interface BarPlace {
@@ -281,6 +276,12 @@ export interface BarFind {
    */
   readonly own: HTMLElement | null;
   /**
+   * Where the face puts Chat: on the bar, between the search and the
+   * person's indicator, never in the one menu (Graview HQ
+   * feature:f-chat-beside-the-indicator). Nothing there, and it takes no room.
+   */
+  readonly chat?: HTMLElement | null;
+  /**
    * The one menu's control, the mark (Graview HQ feature:f-one-menu-as-drawn):
    * `own` is among the menu's items, so a tool drawn there opens its pane
    * from the mark, and the keyboard goes back to the mark (`useFromTheMark`).
@@ -288,6 +289,10 @@ export interface BarFind {
   readonly opener?: HTMLElement | null;
   /** The parts the app's nav leaves out (`pages.nav.omit`): the inbox and Talk are not drawn in `own` where it names them. */
   readonly omit?: ReadonlySet<NavPart> | undefined;
+  /** Says whether this face puts no box in the slot (its shell placed Find itself, or goes without): the bar then draws no search. */
+  readonly none?: (none: boolean) => void;
+  /** Says the words were left behind — another page was gone to: a box open over the row is put away, unless the keyboard is in it. */
+  readonly left?: () => void;
 }
 export const BarFindContext = createContext<BarFind | null>(null);
 /** The bar's place for a Find box, when a bar above this face has one. */
@@ -365,11 +370,12 @@ export interface BarMenuItem {
  * THE FRAMEWORK'S OWN ITEMS OF THE APP'S PART, named so a host can place or
  * leave them out (`BarMenu.app`, `BarMenu.omit`): Sharing, the face's
  * conversations and the host's support where it stands there, the face's
- * tools (Chat, Notifications, the standing), the scene and the pages,
- * History, Search where it stands in the app's part, the host's buttons
- * where it has no part of its own, Display, and the keeper's ways in.
+ * tools (Notifications, the standing), the scene and the pages,
+ * History, Activity (right after History unless the host places it),
+ * Search where it stands in the app's part, the host's buttons where it
+ * has no part of its own, Display, and the keeper's ways in.
  */
-export type BarBuiltIn = "share" | "conversations" | "tools" | "faces" | "history" | "search" | "buttons" | "display" | "keeping";
+export type BarBuiltIn = "share" | "conversations" | "tools" | "faces" | "history" | "activity" | "search" | "buttons" | "display" | "keeping";
 
 /** One of the framework's own items, placed among the host's in `BarMenu.app`. */
 export interface BarMenuBuiltIn {
@@ -433,7 +439,7 @@ export interface BarMenuSearch {
  * drawn whole as given, at its own width, at the head of the host's part of
  * the menu, and the host's name, which a reader hears for it. The menu itself opens from the person's
  * indicator at the bar's top right — a tile holding the person (`avatar`,
- * else their initials) and a dot under it — the same on
+ * else their initials), and nothing else — the same on
  * every page whatever the host.
  */
 export interface BarMark {
@@ -446,7 +452,7 @@ export interface BarMark {
  * a card opened from the mark at the bar's top right, in two parts. The
  * app's — headed by its mark and its name, the person's avatar in the
  * corner — a grid of short items: the framework's own (the scene and the
- * pages, History, Chat, Notifications, Display, the keeper's ways in) and
+ * pages, History, Notifications, Display, the keeper's ways in) and
  * then the host's (`app`: Sharing, Settings, Rename). A rule, then the
  * workspace's card (`host.card`) as a section of its own; a rule, then the
  * host's (`host`), headed by its logo: its items. Search stands where
@@ -454,6 +460,29 @@ export interface BarMark {
  */
 export interface BarMenu {
   readonly mark?: BarMark;
+  /**
+   * A FEW WORDS ABOVE EVERY PART OF THE MENU (Graview HQ
+   * feature:f-menu-how-to-use-banner): a host's "How to use", its title,
+   * one line and a link, drawn at the card's top, above a search box placed
+   * first too. It opens expanded; once a person folds it, it stays folded
+   * for them on every page and every visit (kept in this browser under
+   * `rememberAs`).
+   */
+  readonly banner?: BarMenuBanner;
+  /**
+   * Who is at this page, by name, where there is no app to say (Graview HQ
+   * feature:f-host-pages-wear-the-bar): their initials in the indicator's
+   * tile, and the indicator's name. Inside an app the person is the one who
+   * sits at it, and this is not read.
+   */
+  readonly person?: string;
+  /**
+   * The host's own notifications, on a page with no app: one row in the menu
+   * and a badge on the indicator, as an app's inbox has. Inside an app the
+   * row is the app's (`notifications` on the embed, the frame or the Shell),
+   * and this one is not drawn, so one menu may be handed to both.
+   */
+  readonly notifications?: BarNotifications;
   /** The person's picture, in the indicator's tile at the bar's top right and in the app part's corner: an image's address or an inline `<svg>`. Unsaid, their initials. */
   readonly avatar?: string;
   /**
@@ -467,6 +496,36 @@ export interface BarMenu {
   readonly omit?: readonly BarBuiltIn[];
   readonly host?: BarMenuHost;
   readonly search?: BarMenuSearch;
+}
+
+/** The words a host puts above every part of the one menu (`BarMenu.banner`). */
+export interface BarMenuBanner {
+  readonly title: string;
+  /** One line under the title. */
+  readonly body: string;
+  /** Where to read more: opened in place, unless `target` says where. */
+  readonly link?: BarMenuBannerLink;
+  /** Whether a person may fold it to its title. Unsaid, they may. */
+  readonly collapsible?: boolean;
+  /** The name it is remembered folded under in this browser, so two hosts' banners are folded apart. Unsaid, one name for every banner. */
+  readonly rememberAs?: string;
+}
+
+/** The banner's link: its words, where it goes, and where it opens. */
+export interface BarMenuBannerLink {
+  readonly label: string;
+  readonly href: string;
+  readonly target?: string;
+}
+
+/** A host's notifications, as one row of the menu: where they are read, and how many are unread. */
+export interface BarNotifications {
+  /** The host's page of them; without one, a press (`onSelect`). */
+  readonly href?: string;
+  readonly target?: string;
+  readonly onSelect?: () => void;
+  /** How many are unread: the badge, and the count said in the indicator's name. None at 0. */
+  readonly unread?: number;
 }
 
 /** The menu's parts in the order they are drawn: a search box first only where the host asks for one there. */
@@ -504,14 +563,16 @@ export const isBuiltIn = (entry: BarMenuItem | BarMenuBuiltIn): entry is BarMenu
 
 /* The framework's own items of the app's part where the host names none: Sharing before the host's, the rest after them. */
 const BUILT_IN_BEFORE: readonly BarBuiltIn[] = ["share"];
+// Activity is not among them: it follows History, wherever History stands (`appOrder`).
 const BUILT_IN_AFTER: readonly BarBuiltIn[] = ["conversations", "tools", "faces", "history", "search", "buttons", "display", "keeping"];
 
 /**
  * THE APP'S PART IN ORDER (Graview HQ feature:f-one-menu-as-drawn): the
  * host's `app` entries where it puts them, a `{ builtIn }` among them placing
  * one of the framework's own there; the framework's items it names nowhere
- * keep their places — Sharing first, the rest after the host's — and those
- * in `omit` are not drawn.
+ * keep their places — Sharing first, the rest after the host's, Activity
+ * right after History (Graview HQ feature:f-menu-activity-flyout) — and
+ * those in `omit` are not drawn.
  */
 export function appOrder(menu: BarMenu | undefined): readonly BarAppSegment[] {
   const entries = menu?.app ?? [];
@@ -521,6 +582,8 @@ export function appOrder(menu: BarMenu | undefined): readonly BarAppSegment[] {
   const add = (entry: BarMenuItem | BarMenuBuiltIn) => {
     if (isBuiltIn(entry)) {
       if (!omit.has(entry.builtIn)) out.push({ builtIn: entry.builtIn });
+      // Where History stands, Activity after it, unless the host placed Activity itself; History left out, Activity still where it would have been.
+      if (entry.builtIn === "history" && !named.has("activity") && !omit.has("activity")) out.push({ builtIn: "activity" });
       return;
     }
     const last = out.at(-1);
@@ -736,20 +799,41 @@ const BAR_CSS = `
 .graview-bar-mark{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:14px;height:1.3em;color:var(--graview-ink-muted)}
 .graview-bar :focus-visible{outline:2px solid var(--graview-accent);outline-offset:1px}
 .graview-bar-tools{display:contents}
-.graview-bar-tools>.graview-bar-menu-at{margin-left:auto;margin-right:-6px}
+.graview-bar-end{display:flex;align-items:center;gap:8px;flex:0 0 auto;margin-left:auto}
+.graview-bar-end>.graview-bar-menu-at{margin-right:-6px}
+.graview-bar-chat{display:contents}
+.graview-bar-chat>button{position:relative}
+.graview-bar-chat>button::before{content:"";position:absolute;inset:-7px -4px}
+.graview-bar-chat>button:hover{background:color-mix(in srgb,var(--graview-ink) 7%,transparent)!important;color:var(--graview-ink)!important}
+.graview-bar-end:not(:has(>.graview-bar-find input))>.graview-bar-chat[data-awaited]:empty{display:block;width:${TOOL}px}
 .graview-bar-host-mark{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:16px;height:16px;font-size:.9375rem;line-height:1}
 .graview-bar-host-mark svg{width:16px;height:16px}
-.graview-bar-find{position:relative;display:none;min-width:0;flex:1 1 auto;--graview-bar-find-end:3.25em}
+.graview-bar-find{position:relative;display:flex;box-sizing:border-box;width:12rem;flex:0 0 auto;--graview-bar-find-end:3.25em}
+.graview-bar-find[hidden]{display:none}
+.graview-bar-end:not(:has(>.graview-bar-find input))>:is(.graview-bar-find,.graview-bar-find-open){visibility:hidden}
 .graview-bar-find-slot{display:flex;flex:1;min-width:0}
 .graview-bar-find-keys{position:absolute;right:10px;line-height:30px;pointer-events:none;font-size:.75rem;color:var(--graview-ink-faint)}
 .graview-bar-find:is(:focus-within,:has(input:not(:placeholder-shown))){--graview-bar-find-end:10px}
 :is(:focus-within,:has(input:not(:placeholder-shown)))>.graview-bar-find-keys{display:none}
+.graview-bar-find-open{display:none;position:relative}
+.graview-bar-find-open::before{content:"";position:absolute;inset:-7px}
+.graview-bar-find-open:hover{background:color-mix(in srgb,var(--graview-ink) 7%,transparent)!important;color:var(--graview-ink)!important}
 .graview-bar[data-finding] :is(.graview-bar-app,.graview-bar-mid,.graview-bar-views,.graview-nav-side){display:none}
-.graview-bar[data-finding] .graview-bar-find{display:flex}
 @media (pointer:coarse){.graview-bar-find-keys{display:none}}
+.graview-bar:is([data-nav-drawn=pill],[data-nav-drawn=side]){--graview-badge-ring:var(--graview-ground)}
 .graview-bar[data-nav-drawn=pill]{background:var(--graview-ground);border-bottom-color:transparent}
 .graview-bar[data-nav-drawn=pill]>.graview-bar-row{box-sizing:border-box;height:${BAR_HEIGHT - 12}px;margin:6px var(--graview-nav-pill-end,${PILL_INSET}px) 5px ${PILL_INSET}px;padding:0 6px 0 12px;border:1px solid var(--graview-edge);border-radius:999px;background:var(--graview-bar)}
-.graview-bar[data-nav-drawn=pill] .graview-bar-menu-at{position:absolute!important;top:0;bottom:1px;right:${PILL_INSET}px;display:flex;align-items:center;margin:0}
+.graview-bar[data-nav-drawn=pill] .graview-bar-end{position:absolute!important;top:0;bottom:1px;right:${PILL_INSET}px;margin:0}
+.graview-bar[data-nav-drawn=pill] .graview-bar-end>.graview-bar-menu-at{margin:0}
+@container graview-bar (max-width: ${BAR_FIND_FOLDS - 0.02}px){
+.graview-bar-find:not(:focus-within){display:none}
+.graview-bar-find-open{display:inline-flex}
+.graview-bar[data-finding] .graview-bar-find-open{display:none}
+.graview-bar[data-finding] .graview-bar-end{flex:1 1 auto;min-width:0}
+.graview-bar[data-finding] .graview-bar-find{display:flex;flex:1 1 auto;width:auto;min-width:0}
+.graview-bar[data-nav-drawn=pill][data-finding] .graview-bar-end{left:${PILL_INSET}px}
+.graview-bar[data-nav-drawn=pill][data-finding]>.graview-bar-row{border-color:transparent;background:none}
+}
 .graview-nav-side{position:absolute;left:0;top:100%;box-sizing:border-box;width:${SIDE_NAV_WIDTH}px;height:var(--graview-nav-side-height,auto);overflow:auto;margin:0;padding:12px 8px;background:var(--graview-bar);border-right:1px solid var(--graview-edge);font-size:.875rem}
 .graview-nav-side ul{display:grid;gap:2px;margin:0;padding:0;list-style:none}
 .graview-nav-side li{display:grid}
@@ -769,11 +853,14 @@ const BAR_CSS = `
 .graview-bar-mid{display:none}
 }
 @container graview-bar (max-width: ${BAR_PHONE - 1}px){
-.graview-bar[data-nav-drawn=pill]>.graview-bar-row{width:fit-content;max-width:calc(100% - var(--graview-nav-pill-end,${PILL_INSET_PHONE}px) - ${PILL_INSET_PHONE}px);margin-left:${PILL_INSET_PHONE}px;padding:0 4px 0 12px;gap:6px}
-.graview-bar[data-nav-drawn=pill][data-finding]>.graview-bar-row{width:auto;max-width:none}
+.graview-bar[data-nav-drawn=pill]>.graview-bar-row{width:fit-content;max-width:calc(100% - var(--graview-nav-pill-end,${PILL_INSET_PHONE}px) - ${PILL_INSET_PHONE}px);margin-left:${PILL_INSET_PHONE}px;padding:0 4px 0 10px;gap:4px}
 .graview-bar[data-nav-drawn=pill] .graview-bar-app{flex:0 1 auto}
-.graview-bar[data-nav-drawn=pill] .graview-bar-views .graview-bar-place{height:28px;padding:0 6px;font-weight:500;color:var(--graview-ink-muted)}
-.graview-bar[data-nav-drawn=pill] .graview-bar-menu-at{right:${PILL_INSET_PHONE}px}
+.graview-bar[data-nav-drawn=pill] .graview-bar-home{min-width:0}
+.graview-bar[data-nav-drawn=pill] .graview-bar-app-name{display:block;white-space:nowrap}
+.graview-bar[data-nav-drawn=pill] .graview-bar-views{flex-shrink:100;font-size:.875rem;min-width:min(100%,calc(var(--graview-place-least,0px) + 26px))}
+.graview-bar[data-nav-drawn=pill] .graview-bar-views .graview-bar-place{height:28px;padding:0 4px;font-weight:500;color:var(--graview-ink-muted)}
+.graview-bar[data-nav-drawn=pill] .graview-bar-end{right:${PILL_INSET_PHONE}px}
+.graview-bar[data-nav-drawn=pill][data-finding] .graview-bar-end{left:${PILL_INSET_PHONE}px}
 }
 @container graview-bar (max-width: 300px){
 .graview-bar-row{gap:4px;padding:0 10px}
@@ -818,6 +905,7 @@ export function AppBar({
   current,
   reach,
   tools,
+  chat,
   find = true,
   description,
   findBox,
@@ -838,6 +926,7 @@ export function AppBar({
   share,
   status,
   nav: navGiven,
+  placesLabel,
 }: {
   readonly brand: Brand | undefined;
   readonly name: string;
@@ -862,6 +951,8 @@ export function AppBar({
   readonly reach: BarGo;
   /** The standing and the person, after Find. */
   readonly tools: ReactNode;
+  /** Chat's button, for a face drawn inside the bar's own tree; otherwise the face puts its own there (`BarFind.chat`). */
+  readonly chat?: ReactNode;
   /** Whether a face puts a Find box in the bar. */
   readonly find?: boolean;
   /** The line under the app's name (the brand's `subtitle`): said on the home, and as the name's hover here. */
@@ -915,9 +1006,12 @@ export function AppBar({
    * nav listing the app's views; every style the pill on a phone.
    */
   readonly nav?: Nav | undefined;
+  /** What the places are called to a reader: "The app’s places" unless told (a host's own page names its tabs). */
+  readonly placesLabel?: string | undefined;
 }) {
   const bar = useRef<HTMLElement>(null);
   const graview = useGraviewIfAny();
+  const Here = useBarParts().app?.Here;
   // Anybody else here, by the provider's presence (FR-155); none where no provider is.
   const company = graview?.who.size;
   // One nav for as long as the declaration says the same of it: what reads it (the face's Find, the inbox) is told again only when it changes.
@@ -925,19 +1019,44 @@ export function AppBar({
   const navWords = JSON.stringify(declaredNav ?? null);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const nav = useMemo(() => navGiven ?? navOf({ nav: declaredNav }), [navGiven, navWords]);
+  // Whether a face will offer Chat here, as `talkOffered` judges it: its room is kept while the face is fetched.
+  const chatStore = graview?.store;
+  const awaitsChat = Boolean(chatStore && !chatStore.readOnly && !nav.omit.has("talk") && Object.keys(roomsOn(chatStore) ?? {}).length > 0);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [own, setOwn] = useState<HTMLElement | null>(null);
+  const [chatAt, setChatAt] = useState<HTMLElement | null>(null);
   const [compact, setCompact] = useState(false);
-  /*
-   * FIND IS AN ITEM OF THE ONE MENU (Graview HQ feature:f-one-menu-as-drawn):
-   * the bar holds the app, its pages and the mark, and Find's box opens
-   * over the row when it is asked for — by Search in the menu, ⌘K or `/` —
-   * and is put away again as the keyboard leaves it with nothing typed.
-   */
-  const folded = true;
   // How Find draws what it finds: a sheet as wide as the bar below `BAR_FIND_FOLDS`, the wide strip and its panel above.
   const [narrow, setNarrow] = useState(false);
+  /*
+   * THE SEARCH BOX STANDS IN THE BAR, JUST LEFT OF THE PERSON'S INDICATOR
+   * (Graview HQ feature:f-search-box-beside-the-indicator): a box where the
+   * bar has room for one, and below `BAR_FIND_FOLDS` a magnifier a tool's
+   * size that opens the box over the row — as Search in the one menu, ⌘K
+   * and `/` do — put away again as the keyboard leaves it with nothing
+   * typed. It stands with the indicator, never among the app's places: at
+   * the end of a full bar, outside a pill with the indicator, and beside a
+   * side nav on its own.
+   */
+  const folded = narrow;
   const [finding, setFinding] = useState(false);
+  /*
+   * THE BAR DRAWS A SEARCH ONLY WHERE A FACE PUTS ONE: its room is kept,
+   * unseen, until the face's box is in it, so nothing moves as it comes; a
+   * face whose shell placed Find itself, or goes without, says so (`none`).
+   */
+  const [none, setNone] = useState(false);
+  const finds = find && !none;
+  // Opened over the row only where the box is folded: wide again, the box stands on its own.
+  useEffect(() => {
+    if (!narrow) {
+      setFinding(false);
+      return;
+    }
+    // Folded while the keyboard is in the box (a window narrowed, a tablet turned): it stays, opened over the row. The rule that folds it leaves a box in use drawn (`:focus-within`): undrawn for one frame, it would lose the keyboard mid-word.
+    const active = document.activeElement;
+    if (active instanceof Node && findAt.current?.contains(active)) setFinding(true);
+  }, [narrow]);
   // The one menu's control, the mark: what a pane opened from the menu hangs from, and where Find gives the keyboard back.
   const [menuOpener, setMenuOpener] = useState<HTMLElement | null>(null);
   // Which places stand on the row, by their place in the list ("0,1,2"); null, the one control (FR-145).
@@ -1003,38 +1122,68 @@ export function AppBar({
       fonts?.removeEventListener?.("loadingdone", weigh);
     };
   }, [weigh]);
+  const findAt = useRef<HTMLDivElement>(null);
+  const leftBehind = useCallback(() => {
+    if (!findAt.current?.contains(document.activeElement)) setFinding(false);
+  }, []);
   const told = useRef(onFind);
   told.current = onFind;
-  useLayoutEffect(() => {
-    told.current?.(find && slot ? { slot, compact: narrow, own, opener: menuOpener, ...(nav.omit.size > 0 ? { omit: nav.omit } : {}) } : null);
-  }, [find, slot, narrow, own, menuOpener, nav.omit]);
+  const barFind = useMemo<BarFind | null>(
+    () => (find && slot ? { slot, compact: narrow, own, chat: chatAt, opener: menuOpener, none: setNone, left: leftBehind, ...(nav.omit.size > 0 ? { omit: nav.omit } : {}) } : null),
+    [find, slot, narrow, own, chatAt, menuOpener, nav.omit, leftBehind],
+  );
+  useLayoutEffect(() => void told.current?.(barFind), [barFind]);
   useLayoutEffect(() => () => told.current?.(null), []);
-  const openFind = useCallback(() => {
-    setFinding(true);
+  /*
+   * WHERE THE KEYBOARD GOES BACK TO, Escape pressed in an empty box: the
+   * control it came from (the magnifier, a field, a link), else the mark.
+   */
+  const cameFrom = useRef<HTMLElement | null>(null);
+  // Whether the box is being given the keyboard by `openFind`, which has said already where it came from.
+  const opening = useRef(false);
+  const narrowNow = useRef(narrow);
+  narrowNow.current = narrow;
+  const openFind = useCallback((from?: HTMLElement | null) => {
+    const active = typeof document === "undefined" ? null : document.activeElement;
+    const inBox = active instanceof Node && Boolean(findAt.current?.contains(active));
+    if (!inBox) {
+      cameFrom.current = from ?? (active instanceof HTMLElement && active !== document.body ? active : null);
+      opening.current = true;
+    }
+    if (narrowNow.current) setFinding(true);
     /*
      * Shown and given the keyboard at once, not a frame later: chosen from the
      * menu, the menu has just given the keyboard back to its control, and a
      * box drawn a frame later left it there.
      */
     const box = slot?.querySelector<HTMLInputElement>("input");
-    slot?.closest<HTMLElement>("[data-graview-app-bar]")?.setAttribute("data-finding", "");
+    if (narrowNow.current) slot?.closest<HTMLElement>("[data-graview-app-bar]")?.setAttribute("data-finding", "");
     box?.focus({ preventScroll: true });
     if (box && document.activeElement === box) return;
     requestAnimationFrame(() => slot?.querySelector<HTMLInputElement>("input")?.focus());
   }, [slot]);
   /*
-   * Put away by Escape, the box gives the keyboard back to the mark, the
-   * menu's control it was opened from — never to the page's body.
+   * Put away by Escape, the box gives the keyboard back to where it came
+   * from — the magnifier, a field — or else to the mark, never to the
+   * page's body. A control in the one menu, put away by now, is the mark.
    */
   const opener = useRef<HTMLElement | null>(null);
   opener.current = menuOpener;
   const escaping = useRef(false);
+  const giveBack = useCallback(() => {
+    const back = cameFrom.current;
+    cameFrom.current = null;
+    requestAnimationFrame(() => {
+      const shown = back && back.isConnected && (back.checkVisibility?.() ?? true) && !back.closest('[data-testid="app-menu"], [hidden]');
+      (shown ? back : opener.current)?.focus();
+    });
+  }, []);
   const putAway = useCallback(() => {
     setFinding(false);
     if (!escaping.current) return;
     escaping.current = false;
-    requestAnimationFrame(() => opener.current?.focus());
-  }, []);
+    giveBack();
+  }, [giveBack]);
   /* A press away from Find while it is open over the row puts it away, its words with it, as any pane of the bar's is. */
   useEffect(() => {
     if (!finding) return;
@@ -1049,50 +1198,71 @@ export function AppBar({
     document.addEventListener("pointerdown", away, true);
     return () => document.removeEventListener("pointerdown", away, true);
   }, [finding, slot]);
+  // Search in the one menu: the box, opened over the row where it is folded.
+  const menuFind = useCallback(() => openFind(), [openFind]);
   /* Asked for from elsewhere — ⌘K or `/` while the box is put away (find.tsx) — it opens over the row. */
   useEffect(() => {
     const element = bar.current;
     if (!element) return;
-    element.addEventListener(OPEN_FIND_EVENT, openFind);
-    return () => element.removeEventListener(OPEN_FIND_EVENT, openFind);
+    const asked = () => openFind();
+    element.addEventListener(OPEN_FIND_EVENT, asked);
+    return () => element.removeEventListener(OPEN_FIND_EVENT, asked);
   }, [openFind]);
   /*
    * HEARD ON THE ELEMENT ITSELF, not through React: the face's box is a
    * portal from the face drawn under the bar, so its keys and its blur
    * bubble through the face's tree and never reach a handler written here.
-   * Put away when folded (`BAR_FIND_FOLDS`) as the keyboard leaves it with
-   * nothing typed, or by Escape once its words are gone.
+   * Escape empties the box first (the box's own handler); pressed again in
+   * an empty box, it gives the keyboard back — and, folded
+   * (`BAR_FIND_FOLDS`), puts the box away, as the keyboard leaving it with
+   * nothing typed does.
    */
-  const findAt = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const at = findAt.current;
-    if (!at || !folded) return;
+    if (!at) return;
     const typed = () => Boolean(at.querySelector<HTMLInputElement>("input")?.value);
+    // Whether the box held words as Escape was pressed: then the key empties it, and goes no further.
+    let held = false;
+    // Each time the keyboard comes into the box from outside it: from a control, or from nowhere (a press on the box), unless `openFind` said.
+    const came = (event: FocusEvent) => {
+      const from = event.relatedTarget;
+      if (from instanceof Node && at.contains(from)) return;
+      if (opening.current) opening.current = false;
+      else cameFrom.current = from instanceof HTMLElement ? from : null;
+    };
     const left = (event: FocusEvent) => {
+      if (!folded) return;
       const next = event.relatedTarget;
       if (next instanceof Node && at.contains(next)) return;
       if (!typed()) putAway();
     };
     const marked = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") escaping.current = true;
+      if (event.key !== "Escape") return;
+      held = typed();
+      if (!held) escaping.current = true;
     };
     const escaped = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      // The scene's Find takes Escape for its words first; an empty box is put away. Weighed once the face's own handler (React's, at its root, after this one) has had the key.
+      if (event.key !== "Escape" || held) return;
+      // Weighed once the face's own handler (React's, at its root, after this one) has had the key.
       queueMicrotask(() => {
-        if (!event.defaultPrevented || !typed()) putAway();
-        else escaping.current = false;
+        if (folded) putAway();
+        else {
+          escaping.current = false;
+          giveBack();
+        }
       });
     };
+    at.addEventListener("focusin", came);
     at.addEventListener("focusout", left);
     at.addEventListener("keydown", marked, true);
     at.addEventListener("keydown", escaped);
     return () => {
+      at.removeEventListener("focusin", came);
       at.removeEventListener("focusout", left);
       at.removeEventListener("keydown", marked, true);
       at.removeEventListener("keydown", escaped);
     };
-  }, [folded, putAway]);
+  }, [folded, putAway, giveBack]);
   const Heading = heading === false ? "span" : (`h${heading}` as const);
   const Home = (home.href !== undefined ? "a" : "button") as "a";
   const press = (go: (() => void) | undefined) => (event: MouseEvent) => {
@@ -1110,10 +1280,10 @@ export function AppBar({
   const drawnAs = navDrawnAs(nav, compact);
   // A side nav's places are its rail on a desk, and one control in the pill on a phone, its list a sheet: none stand on the row.
   const stands = list && !compact && !side && standing !== null && !(currentAt < 0 && list.here) ? standing.split(",").map(Number).filter((at) => at < list.places.length) : null;
-  const placeControl = list && !side ? <Places places={list.places} current={list.current} here={list.here} reach={list.reach} scene={scene} stands={stands} /> : null;
+  const placeControl = list && !side ? <Places places={list.places} current={list.current} here={list.here} reach={list.reach} scene={scene} stands={stands} label={placesLabel} /> : null;
   const rail = list && side && !compact ? list : null;
   // On a phone every style is the pill (`navDrawnAs`): the place you are on stands in it after the app's name, its list a sheet.
-  const sheet = list && compact ? <Places places={list.places} current={list.current} here={list.here} reach={list.reach} scene={scene} stands={null} sheet /> : null;
+  const sheet = list && compact ? <Places places={list.places} current={list.current} here={list.here} reach={list.reach} scene={scene} stands={null} label={placesLabel} sheet /> : null;
   const said = list ? list.places.map((place) => place.label).join("\n") : "";
   // What the row holds changed — the name, the places, the face, the brand — so the places and the words may fit now, or no longer.
   useLayoutEffect(weigh, [weigh, name, brand, said, list?.current, onPages, compact, folded, find]);
@@ -1177,7 +1347,8 @@ export function AppBar({
             </Heading>
           </div> : null}
           {/* On a phone: the place you are on, in the pill, every place a sheet from it. */}
-          {sheet ? <div className="graview-bar-views">{sheet}</div> : null}
+          {/* The place gives its room before the app's name does, down to its first ten letters (`--graview-place-least`). */}
+          {sheet ? <div className="graview-bar-views" style={{ ["--graview-place-least" as string]: `${Math.min([...(list?.here ?? "Places")].length, 10)}ch` }}>{sheet}</div> : null}
           {/* A side nav on a desk: the app's views down the page's left, under the bar. */}
           {rail ? <SideNav places={rail.places} current={rail.current} reach={rail.reach} /> : null}
           <div className="graview-bar-mid" {...(stands ? { "data-places": "standing" } : !compact && placeControl ? { "data-place": "" } : {})}>
@@ -1204,20 +1375,34 @@ export function AppBar({
             </span>
           ) : null}
           <div className="graview-bar-tools">
-            {find ? (
-              <div ref={findAt} className="graview-bar-find" data-testid="app-find">
-                {/* The face's box goes here, put away until it is asked for. */}
-                <div ref={setSlot} className="graview-bar-find-slot">
-                  {findBox}
-                </div>
-                <FindKeys />
-              </div>
-            ) : null}
             <TheirChanges />
+            {/* Search and the person's indicator, together at the row's end and never among the app's places: outside a pill, beside a side nav. */}
+            <div className="graview-bar-end" data-testid="app-bar-end">
+            {find ? (
+              <>
+                {finds ? <FindOpen open={openFind} /> : null}
+                <div ref={findAt} className="graview-bar-find" data-testid="app-find" hidden={!finds}>
+                  {/* The face's box goes here; the shortcut is said over its end until it is used. */}
+                  <div ref={setSlot} className="graview-bar-find-slot">
+                    <BarFindContext.Provider value={barFind}>{findBox}</BarFindContext.Provider>
+                  </div>
+                  {finds ? <FindKeys /> : null}
+                </div>
+              </>
+            ) : null}
+            {/*
+              * CHAT, on the bar between the search and the indicator (Graview HQ
+              * feature:f-chat-beside-the-indicator): the face's own button, put
+              * here by the face. Its room is kept until the face's search is in,
+              * so nothing moves as the two come.
+              */}
+            <div ref={setChatAt} className="graview-bar-chat" data-graview-bar-chat="" {...(awaitsChat ? { "data-awaited": "" } : {})}>
+              {chat}
+            </div>
             {/*
               * THE ONE MENU, at the bar's right end (Graview HQ feature:f-one-menu-as-drawn):
               * the mark opens a card that holds everything the bar does not —
-              * Search, Chat and Notifications (the face's own tools, drawn into
+              * Search and Notifications (the face's own tool, drawn into
               * `own`), the host's buttons, its Share and status, who else is
               * here, the standing and the person.
               */}
@@ -1235,14 +1420,14 @@ export function AppBar({
               profileHref={profileHref}
               signature={signature}
               person={person}
-              openFind={find ? openFind : undefined}
-              findWith={find ? findWith : undefined}
+              openFind={finds ? menuFind : undefined}
+              findWith={finds ? findWith : undefined}
               setOwn={setOwn}
               actions={actions}
               status={status}
               share={share}
               here={
-                company && !nav.omit.has("people") ? (
+                company && Here && !nav.omit.has("people") ? (
                   <Suspense fallback={null}>
                     <Here scene={!onPages} compact />
                   </Suspense>
@@ -1251,6 +1436,7 @@ export function AppBar({
               tools={tools}
               onOpener={setMenuOpener}
             />
+            </div>
           </div>
         </div>
       </header>
@@ -1346,11 +1532,30 @@ function findKeys(): string {
 
 /** Find's shortcut said over its box's end: `/` where the quick ask holds ⌘K (Roadmap f-quick-ask-framework), else ⌘K. */
 function FindKeys() {
-  const asks = useQuickAskDrawn(useGraviewIfAny()?.aiDesk);
   return (
     <span className="graview-bar-find-keys" data-testid="app-find-keys" aria-hidden="true">
-      {asks ? "/" : findKeys()}
+      {useFindKeys()}
     </span>
+  );
+}
+const useFindKeys = (): string => (useQuickAskDrawn(useGraviewIfAny()?.aiDesk) ? "/" : findKeys());
+
+/** The magnifier Find folds to on a narrow bar: the same shortcut in its title. */
+function FindOpen({ open }: { readonly open: (from: HTMLElement) => void }) {
+  const keys = useFindKeys();
+  return (
+    <button
+      type="button"
+      className="graview-bar-find-open"
+      data-testid="app-find-open"
+      aria-label="Find"
+      title={`Find (${keys})`}
+      aria-keyshortcuts={keys === "/" ? "/" : "/ Meta+K Control+K"}
+      onClick={(event) => open(event.currentTarget)}
+      style={{ ...toolStyle, display: undefined }}
+    >
+      <FindMark />
+    </button>
   );
 }
 
@@ -1369,6 +1574,16 @@ function SceneMark() {
     <Mark size={14}>
       <path d="M7 1.5 L12.5 4.5 L7 7.5 L1.5 4.5 Z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
       <path d="M1.5 7.5 L7 10.5 L12.5 7.5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round" />
+    </Mark>
+  );
+}
+
+/** A magnifier: the mark for Find where there is no room for its box. */
+function FindMark() {
+  return (
+    <Mark size={16}>
+      <circle cx="7" cy="7" r="4.75" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M10.5 10.5 L14 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
     </Mark>
   );
 }
@@ -1410,7 +1625,7 @@ function PlaceMark({ place }: { readonly place: BarPlace }) {
   );
 }
 
-const GROUPS: readonly { readonly group: BarPlaceGroup; readonly heading?: string }[] = [{ group: "home" }, { group: "lists", heading: "Lists" }, { group: "pictures", heading: "Pictures" }];
+const GROUPS: readonly { readonly group: BarPlaceGroup; readonly heading?: string }[] = [{ group: "tabs" }, { group: "home" }, { group: "lists", heading: "Lists" }, { group: "pictures", heading: "Pictures" }];
 
 /** The word the places that do not stand on the row fold under (FR-145). */
 const MORE = "More";
@@ -1442,7 +1657,8 @@ function PlaceEntry({ place, current, reach, standing, done }: { readonly place:
         reach.go(place);
       }}
     >
-      {standing ? null : (
+      {/* A host's tab has no mark: a kind's plot says nothing of it. */}
+      {standing || place.group === "tabs" ? null : (
         <span className="graview-bar-mark">
           <PlaceMark place={place} />
         </span>
@@ -1462,7 +1678,7 @@ function PlaceGroups({ places, current, reach, id, done }: { readonly places: re
         if (listed.length === 0) return null;
         const named = `${id}-${group}`;
         return (
-          <div key={group} role="group" {...(heading ? { "aria-labelledby": named } : { "aria-label": listed[0]!.label })} data-place-group={group}>
+          <div key={group} role="group" {...(heading ? { "aria-labelledby": named } : group === "tabs" ? { role: undefined } : { "aria-label": listed[0]!.label })} data-place-group={group}>
             {heading ? <p id={named}>{heading}</p> : null}
             <ul>
               {listed.map((place) => (
@@ -1493,7 +1709,7 @@ function PlaceGroups({ places, current, reach, id, done }: { readonly places: re
  * `app-places`, as the one control and its list are, so a place that does
  * not stand is reached by the same two presses either way.
  */
-function Places({ places, current, here: named, reach, scene, stands: weighed, sheet = false }: { readonly places: readonly BarPlace[]; readonly current: string | null; readonly here?: string | undefined; readonly reach: BarGo; readonly scene: boolean; readonly stands: readonly number[] | null; readonly sheet?: boolean }) {
+function Places({ places, current, here: named, reach, scene, stands: weighed, label, sheet = false }: { readonly places: readonly BarPlace[]; readonly current: string | null; readonly here?: string | undefined; readonly reach: BarGo; readonly scene: boolean; readonly stands: readonly number[] | null; readonly label?: string | undefined; readonly sheet?: boolean }) {
   const popover = usePopover("places");
   /*
    * THE LIST RENDERS ONCE AS IT OPENS (FR-158). The row is weighed again
@@ -1520,10 +1736,11 @@ function Places({ places, current, here: named, reach, scene, stands: weighed, s
    * the host lists changes the registry the provider hands down.
    */
   const graview = useGraviewIfAny();
+  const TidyFoot = useBarParts().app?.TidyFoot;
   const tidied = graview?.keptViews?.current();
   const tidies = Boolean(tidied && (tidied.removed.length > 0 || graview!.views.places().some((place) => place.hidden) || (tidied.may.declared && (graview!.views.arrangement?.()?.hide?.length ?? 0) > 0)));
   return (
-    <nav className={stands ? "graview-bar-places" : "graview-bar-place-at"} aria-label={scene ? "What the scene shows" : "The app’s places"} {...(stands ? { "data-testid": "app-places-standing" } : {})} {...gestures}>
+    <nav className={stands ? "graview-bar-places" : "graview-bar-place-at"} aria-label={label ?? (scene ? "What the scene shows" : "The app’s places")} {...(stands ? { "data-testid": "app-places-standing" } : {})} {...gestures}>
       {stands?.map((at) => <PlaceEntry key={places[at]!.key} place={places[at]!} current={current} reach={reach} standing done={() => undefined} />)}
       {rest.length > 0 || tidies ? (
         <>
@@ -1539,7 +1756,8 @@ function Places({ places, current, here: named, reach, scene, stands: weighed, s
             {stands ? (
               MORE
             ) : (
-              <span className="graview-bar-place-words" data-testid="app-place-current">
+              // In a phone's pill the place gives its room before the app's name does, down to its first ten letters.
+              <span className="graview-bar-place-words" data-testid="app-place-current" {...(sheet ? { style: { minWidth: `${Math.min([...said].length, 10)}ch` } } : {})}>
                 {said}
               </span>
             )}
@@ -1547,7 +1765,7 @@ function Places({ places, current, here: named, reach, scene, stands: weighed, s
           </button>
           <div {...popover.pane} data-testid="app-places" hidden={!popover.open} className="graview-bar-list" {...(sheet ? { "data-sheet": "" } : {})} style={POPOVER_STYLE}>
             <PlaceGroups places={rest} current={current} reach={reach} id={popover.pane.id} done={() => popover.setOpen(false)} />
-            {tidies && popover.open ? (
+            {tidies && TidyFoot && popover.open ? (
               <Suspense fallback={null}>
                 <TidyFoot id={popover.pane.id} scene={scene} reach={reach} done={() => popover.setOpen(false)} />
               </Suspense>
@@ -1617,8 +1835,9 @@ function SideNav({ places, current, reach }: { readonly places: readonly BarPlac
  * (`--graview-nav-pill-end`).
  */
 function pillEnds(header: HTMLElement): void {
-  if (header.getAttribute("data-nav-drawn") !== "pill") return;
-  const menu = header.querySelector<HTMLElement>(".graview-bar-menu-at");
+  // Opened over the row, the search is as wide as the bar: the pill keeps the end it had.
+  if (header.getAttribute("data-nav-drawn") !== "pill" || header.hasAttribute("data-finding")) return;
+  const menu = header.querySelector<HTMLElement>(".graview-bar-end");
   const wide = menu?.getBoundingClientRect().width ?? 0;
   const inset = header.getBoundingClientRect().width < BAR_PHONE ? PILL_INSET_PHONE : PILL_INSET;
   header.style.setProperty("--graview-nav-pill-end", `${Math.round(wide > 0 ? wide + 2 * inset : inset)}px`);
@@ -1667,15 +1886,16 @@ function useSideNavRoom(bar: { readonly current: HTMLElement | null }, drawn: bo
  */
 function usePlaceGestures(places: readonly BarPlace[], current: string | null, scene: boolean) {
   const setMenuAt = useGraviewIfAny()?.setMenuAt;
+  const panes = useBarParts().app?.panes;
   const heard = (event: MouseEvent | KeyboardEvent | PointerEvent) => {
     const element = (event.target as Element).closest?.<HTMLElement>("[data-place-path],[data-testid=app-places-open]");
-    if (!element || !setMenuAt) return;
+    if (!element || !setMenuAt || !panes) return;
     // A finger resting is only a finger until it has rested: when it lifted, for `placeGesture` to tell.
     const lifted = { at: 0 };
     if (event.type === "pointerdown") document.addEventListener("pointerup", () => (lifted.at ||= Date.now()), { once: true });
     else event.preventDefault();
     const native = event.nativeEvent;
-    void barPanes.load().then((panes) => panes.placeGesture(native, element, places, current, scene, setMenuAt, lifted), String);
+    void panes?.load().then((here) => here.placeGesture(native, element, places, current, scene, setMenuAt, lifted), String);
   };
   return {
     onContextMenu: (event: MouseEvent) => event.shiftKey || heard(event),
@@ -1688,45 +1908,29 @@ function usePlaceGestures(places: readonly BarPlace[], current: string | null, s
  * WHICH PLACES STAND ON THE ROW, WEIGHED FROM THE ROW AS DRAWN (FR-145):
  * the places' widths read off the ruler (each at its weight as the place
  * you are on, so marking one never moves the others), and the room from
- * where the places begin to where Find ends, less Find at its least — or,
- * with Find put away, to the one menu's mark. The same answer whichever way
- * the places are drawn, so the row never flips between the two at one
- * width. The places begin where they would with the app's name on one
- * line (`nameGiven`), so they stand only where they leave it there, and the
- * name they would squeeze onto two lines never folds them back. Not weighed
- * while Find is in use (`undefined`); none on a phone's bar, when the app's
- * name is wider on one line than its room, or where nothing is laid out
- * (null).
+ * where the places begin to the search and the one menu's mark at the row's
+ * end. The same answer whichever way the places are drawn, so the row
+ * never flips between the two at one width. The places begin where they
+ * would with the app's name on one line (`nameGiven`), so they stand only
+ * where they leave it there, and the name they would squeeze onto two lines
+ * never folds them back. Not weighed while Find is open over the row, the
+ * places put away (`undefined`); none on a phone's bar, when the app's name
+ * is wider on one line than its room, or where nothing is laid out (null).
  */
 function standsIn(header: HTMLElement, current: number, ranks: string): string | null | undefined {
   const ruler = header.querySelector<HTMLElement>("[data-graview-bar-ruler]");
   const mid = header.querySelector<HTMLElement>(".graview-bar-mid");
   if (!ruler || !mid) return null;
-  const find = header.querySelector<HTMLElement>(".graview-bar-find");
-  if (find?.matches(":focus-within")) return undefined;
+  if (header.hasAttribute("data-finding")) return undefined;
   if (header.getBoundingClientRect().width < BAR_PHONE) return null;
   const given = nameGiven(header);
   if (given === null) return null;
   const widths = [...ruler.children].map((one) => one.getBoundingClientRect().width);
   const more = widths.pop() ?? 0;
   const from = mid.getBoundingClientRect().left + given;
-  const end = find && getComputedStyle(find).display !== "none" ? find.getBoundingClientRect() : undefined;
-  /*
-   * To Find's end, less Find at its least and the room between them — the
-   * row's whole gap: Find stands at `margin-left:auto`, which is nothing
-   * once the row is full, not the tools' pull of 8 px, which would weigh
-   * the places 8 px roomier than the row and squeeze the app's name by it.
-   * With no Find, the middle's own room.
-   */
-  // Find put away until it is asked for (Graview HQ feature:f-one-menu-as-drawn): to the one menu's mark, less the row's gap.
-  const menu = header.querySelector<HTMLElement>(".graview-bar-menu-at");
-  const mark = menu ? menu.getBoundingClientRect() : undefined;
-  const room =
-    (end && end.width > 0
-      ? end.right - from - (parseFloat(getComputedStyle(find!).minWidth) || 0) - 16
-      : mark && mark.width > 0
-        ? mark.left - from - 16
-        : mid.getBoundingClientRect().width - given) - overrun(header);
+  // To the search and the one menu's mark, which keep one width together, less the row's gap; with neither, the middle's own room.
+  const mark = header.querySelector<HTMLElement>(".graview-bar-end")?.getBoundingClientRect();
+  const room = (mark && mark.width > 0 ? mark.left - from - 16 : mid.getBoundingClientRect().width - given) - overrun(header);
   const primary = [...ranks].map((rank) => rank !== "0");
   return placesThatStand({ widths, current, room: Math.floor(room), more, primary })?.join(",") ?? null;
 }

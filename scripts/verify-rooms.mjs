@@ -51,6 +51,12 @@
  * "@" offers the people and the app's agents (its personas), grouped, each
  * with a badge of its own, and the keyboard names one.
  *
+ * And (Graview HQ feature:f-at-offers-an-apps-members): in an app that
+ * declares no people, "@" lists the members its host names, and the one
+ * named finds it on their bell; with nobody to name it says so, and how to
+ * have somebody only to an owner; and an @ button opens the same list by
+ * mouse, touch and keyboard, in a room and in Talk, down to 320 pixels.
+ *
  * And (Graview HQ feature:f-room-keyboard-jump-on-phone): on a phone whose
  * keyboard shrinks only what is seen, and whose browser scrolls the page to
  * bring the field into sight (WebKit's way, stood in for here in every
@@ -70,8 +76,9 @@ import { engineName, launchEngine } from "./lib/engine.mjs";
 import { serving, vacant } from "./lib/serve.mjs";
 import { at, portFor } from "./lib/ports.mjs";
 import { deadline } from "./lib/deadline.mjs";
-import { pressInTheMenu } from "./lib/bar.mjs";
+import { barOrder, openTalk, pressInTheMenu } from "./lib/bar.mjs";
 import { takeKeyboardOff } from "./lib/leave.mjs";
+import { serveMembersHost } from "./lib/members-host.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE = engineName();
@@ -86,6 +93,7 @@ const DATA = mkdtempSync(join(tmpdir(), "graview-rooms-"));
 const report = { at: new Date().toISOString(), engine: ENGINE, checks: {} };
 let todo;
 let gauntlet;
+let membersHost;
 let server;
 let browser;
 const stopServer = () => {
@@ -103,6 +111,7 @@ const reach = deadline({
     await browser?.close();
     todo?.stop();
     gauntlet?.stop();
+    membersHost?.stop();
     stopServer();
   },
 });
@@ -450,31 +459,32 @@ try {
   }
 
   /* -------------------------- every conversation, one list, from the person's menu */
-  // One item, Chat, opens the docked Talk panel beside the page: the rooms and the threads are in it, not items of the menu (Graview HQ feature:f-one-menu-top-right, feature:f-one-menu-as-drawn).
-  reach("conversationsFromThePersonsMenu");
+  // Chat, on the bar between the search and the person's indicator, opens the docked Talk panel beside the page: no item of the menu opens it, nor the rooms and threads in it (Graview HQ feature:f-chat-beside-the-indicator).
+  reach("everyConversationFromChatOnTheBar");
   await nora.goto(`${at("todo")}/lists?${DAY}&server=${printed}&as=user-nora`, { waitUntil: "load" });
   await ready(nora);
   await nora.click('[data-testid="app-menu-open"]');
-  const menuRow = nora.locator('[data-testid="app-menu"] [data-testid="talk-open"]');
-  const inMenu = await menuRow.first().waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);
+  await nora.locator('[data-testid="app-menu"] [data-testid="inbox-button"]').waitFor({ state: "visible", timeout: 10_000 });
   const menuRows = await nora.evaluate(() => [...document.querySelectorAll('[data-testid="app-menu"] [data-testid="app-menu-item"], [data-testid="app-menu"] [data-testid="talk-open"]')].map((one) => one.textContent?.replace(/\s+/g, " ").trim() ?? ""));
   // The host's support chat is a row of its own at the foot of the host's part, not a way into Talk.
-  const oneTalkRow = menuRows.filter((one) => /^Chat$|^Conversations$|^Talk in /.test(one)).length === 1;
-  if (inMenu) await menuRow.first().click();
+  const noTalkRow = menuRows.filter((one) => /^Chat$|^Conversations$|^Talk in /.test(one)).length === 0;
+  await nora.keyboard.press("Escape");
+  const order = await barOrder(nora);
+  await openTalk(nora);
   const panelOpened = await nora.waitForSelector('[data-testid="talk-panel"] [data-testid="talk-conversation"]', { timeout: 20_000 }).then(() => true, () => false);
   const listed = await nora.$$eval('[data-testid="talk-panel"] [data-testid="talk-conversation"]', (rows) => rows.map((row) => ({ key: row.getAttribute("data-key"), unread: row.getAttribute("data-unread"), at: row.querySelector("time")?.getAttribute("datetime") ?? null, text: row.textContent?.replace(/\s+/g, " ").trim() ?? "" })));
   const newestFirst = listed.every((one, i) => i === 0 || (listed[i - 1].at ?? "") >= (one.at ?? ""));
   await shot(nora, "conversations-desk");
   await nora.keyboard.press("Escape");
-  report.checks.conversationsFromThePersonsMenu = {
-    inMenu,
+  report.checks.everyConversationFromChatOnTheBar = {
+    order,
     menuRows,
-    oneTalkRow,
+    noTalkRow,
     panelOpened,
     url: new URL(nora.url()).pathname,
     listed,
     newestFirst,
-    ok: inMenu && oneTalkRow && panelOpened && new URL(nora.url()).pathname === "/lists" && listed.some((one) => one.key === "household") && listed.some((one) => one.key === "task-talk@t-book") && newestFirst,
+    ok: order.ok && noTalkRow && panelOpened && new URL(nora.url()).pathname === "/lists" && listed.some((one) => one.key === "household") && listed.some((one) => one.key === "task-talk@t-book") && newestFirst,
   };
 
   /* ----------------------- what is said about a record, on its building at Nearby and the Map */
@@ -764,13 +774,21 @@ try {
   const theirsId = await reader.$$eval(THEIRS, (all) => all.at(-1)?.getAttribute("data-message-id"));
   await reader.hover(`${LOG} [data-message-id="${theirsId}"]`);
   await reader.click(`${LOG} [data-message-id="${theirsId}"] > .gv-tools [data-testid="message-more"]`);
-  const theirRows = await reader.$$eval(`${LOG} [data-message-id="${theirsId}"] [data-testid="message-menu"] [role="menuitem"]`, (all) => all.map((row) => row.textContent.trim()));
+  // The menu takes the keyboard a frame after it opens: wait, bounded, for it to stand open with the keyboard in it.
+  // Pressed before then, End and the arrows went nowhere, the late focus put the keyboard on Reply, and Enter replied.
+  const THEIR_MENU = `${LOG} [data-message-id="${theirsId}"] [data-testid="message-menu"]`;
+  const inTheirMenu = (selector) => reader.waitForFunction((selector) => !!document.activeElement?.closest(selector), selector, { timeout: 5_000 }).then(() => true, () => false);
+  const theirMenuHasTheKeyboard = await inTheirMenu(THEIR_MENU);
+  const theirRows = await reader.$$eval(`${THEIR_MENU} [role="menuitem"]`, (all) => all.map((row) => row.textContent.trim()));
   // A row that leaves nothing behind to press (Copy text) gives the keyboard back to "⋯", never the page's body.
   await reader.keyboard.press("End");
   for (let press = 0; press < 4 && (await keyboard(reader)).on !== "message-copy"; press++) await reader.keyboard.press("ArrowUp");
-  await reader.keyboard.press("Enter");
-  await reader.waitForTimeout(200);
-  const afterCopy = await keyboard(reader);
+  // Enter only on Copy text: on any other row it would judge that row, not Copy.
+  const onCopy = (await keyboard(reader)).on === "message-copy";
+  if (onCopy) await reader.keyboard.press("Enter");
+  // The keyboard goes back to "⋯" a frame after the row: wait for it, bounded, rather than read at a fixed 200 ms.
+  if (onCopy) await reader.waitForFunction(() => document.activeElement?.getAttribute("data-testid") === "message-more", null, { timeout: 3_000 }).catch(() => {});
+  const afterCopy = { ...(await keyboard(reader)), theirMenuHasTheKeyboard, onCopy };
   report.checks.theMessageMenuIsQuietUntilAsked = {
     quietly,
     onHover,
@@ -780,7 +798,7 @@ try {
     menuBack,
     theirRows,
     afterCopy,
-    ok: quietly.tools === "0" && !/\b(Reply|Edit|Remove)\b/.test(quietly.says) && quietly.menus === 0 && quietly.wordsOnButtons === 0 && onHover === "1" && menu.role === "menu" && ["Reply", "Edit", "Remove"].every((row) => menu.rows.includes(row)) && menu.inSight && menuKeyboard === "message-menu-reply" && menuClosed && menuBack === "message-more" && theirRows.includes("Reply") && !theirRows.includes("Edit") && !theirRows.includes("Remove") && !afterCopy.body && afterCopy.on === "message-more",
+    ok: quietly.tools === "0" && !/\b(Reply|Edit|Remove)\b/.test(quietly.says) && quietly.menus === 0 && quietly.wordsOnButtons === 0 && onHover === "1" && menu.role === "menu" && ["Reply", "Edit", "Remove"].every((row) => menu.rows.includes(row)) && menu.inSight && menuKeyboard === "message-menu-reply" && menuClosed && menuBack === "message-more" && theirRows.includes("Reply") && !theirRows.includes("Edit") && !theirRows.includes("Remove") && afterCopy.theirMenuHasTheKeyboard && afterCopy.onCopy && !afterCopy.body && afterCopy.on === "message-more",
   };
 
   reach("aMentionOfMeStandsOut");
@@ -923,10 +941,8 @@ try {
     await page.addInitScript(SUPPORT);
     await page.goto(`${at("todo")}/tasks/t-book?${DAY}&fresh=1&as=user-sam`, { waitUntil: "load", timeout: 90_000 });
     await ready(page);
-    // From the keyboard: the one menu's control, then Chat (where Talk docks it is the menu's one item for it), then the support chat first in the Talk panel, then Enter.
-    await page.focus('[data-testid="app-menu-open"]');
-    await page.keyboard.press("Enter");
-    const conversations = page.locator('[data-testid="app-menu"]').getByRole("button", { name: /^(Chat|Conversations)$/ });
+    // From the keyboard: Chat on the bar, then the support chat first in the Talk panel, then Enter.
+    const conversations = page.locator('[data-testid="app-bar-end"]').getByRole("button", { name: "Chat", exact: true });
     await conversations.first().waitFor({ state: "visible", timeout: 10_000 });
     await conversations.first().focus();
     await page.keyboard.press("Enter");
@@ -1083,10 +1099,10 @@ try {
       page.on("pageerror", (error) => errors.push(`talk ${name}: ${error.message}`));
       await page.goto(talkAt("/tasks/t-book"), { waitUntil: "load", timeout: 90_000 });
       await ready(page);
-      // Chat is an item of the one menu, opened from the mark at the bar's top right (Graview HQ feature:f-one-menu-as-drawn).
-      const door = page.locator('[data-testid="app-menu"] [data-testid="talk-open"]');
-      const offered = (await door.count()) === 1 && (await door.getAttribute("aria-label")) === "Chat";
-      await pressInTheMenu(page, '[data-testid="talk-open"]');
+      // Chat stands on the bar, between the search and the person's indicator, at a desk and on a phone (Graview HQ feature:f-chat-beside-the-indicator).
+      const door = page.locator('[data-testid="app-bar-end"] [data-testid="talk-open"]');
+      const offered = (await door.count()) === 1 && (await door.getAttribute("aria-label")) === "Chat" && (await barOrder(page)).ok;
+      await openTalk(page);
       await page.waitForSelector('[data-testid="talk-panel"]', { timeout: 15_000 });
       await page.waitForTimeout(500);
       const opened = { box: await panelBox(page), focus: await focusIn(page) };
@@ -1109,7 +1125,7 @@ try {
       }
       // A way this seat cannot use is not drawn, nor said under the field: no AI is lent here.
       const unusable = await page.evaluate(() => ({ ai: document.querySelector('[data-testid="talk-way-ai"]') !== null, why: document.querySelector('[data-testid="talk-why"]') !== null, said: /Not here/.test(document.querySelector('[data-testid="talk-composer"]')?.textContent ?? "") }));
-      // Escape closes it, and the keyboard goes back to where it came from: the mark that opened the menu Chat was pressed in, the menu being put away.
+      // Escape closes it, and the keyboard goes back to where it came from: Chat on the bar.
       await page.locator('[data-testid="talk-field"]').focus();
       await page.keyboard.press("Escape");
       await page.waitForTimeout(400);
@@ -1125,7 +1141,7 @@ try {
     const keys = (face) => ["talk-filter-all", "talk-filter-requests", "talk-field"].every((one) => face.reached.includes(one));
     report.checks.talkDocksBesideEveryFace = {
       ...faces,
-      ok: [desk, phone].every((face) => face.offered && face.opened.focus.inPanel && everyFace(face) && keys(face) && !face.unusable.ai && !face.unusable.why && !face.unusable.said && face.closed.gone && face.closed.focus.on === "app-menu-open" && face.closed.given === "0px") && sideOk && sheetOk,
+      ok: [desk, phone].every((face) => face.offered && face.opened.focus.inPanel && everyFace(face) && keys(face) && !face.unusable.ai && !face.unusable.why && !face.unusable.said && face.closed.gone && face.closed.focus.on === "talk-open" && face.closed.given === "0px") && sideOk && sheetOk,
     };
   }
 
@@ -1140,7 +1156,7 @@ try {
     await write(page, THREAD, "Booked for Saturday. Then @Pay the deposit and @Hand back the keys.");
     await said(page, "Booked for Saturday.", THREAD);
     await toLevel(page, 2);
-    await pressInTheMenu(page, '[data-testid="talk-open"]');
+    await openTalk(page);
     await page.waitForSelector('[data-testid="talk-conversation"][data-about="t-book"]', { timeout: 15_000 });
     // The face laid out beside the panel stays at the Map.
     await page.waitForTimeout(1200);
@@ -1208,7 +1224,7 @@ try {
       await page.evaluate(() => {
         for (const key of Object.keys(localStorage)) if (key.startsWith("graview:talk-way:")) localStorage.removeItem(key);
       });
-      await pressInTheMenu(page, '[data-testid="talk-open"]');
+      await openTalk(page);
       await page.waitForSelector('[data-testid="talk-field"]', { timeout: 15_000 });
       const pressed = () => page.$eval('[data-testid="talk-ways"]', (group) => group.querySelector('[aria-pressed="true"]')?.getAttribute("data-testid")?.replace("talk-way-", "") ?? null).catch(() => null);
       const suggested = () => page.evaluate(() => {
@@ -1240,7 +1256,7 @@ try {
       // Opened again: on the way this person last sent by in this app.
       await page.reload({ waitUntil: "load" });
       await ready(page);
-      await pressInTheMenu(page, '[data-testid="talk-open"]');
+      await openTalk(page);
       await page.waitForSelector('[data-testid="talk-field"]', { timeout: 15_000 });
       const reopened = await pressed();
       kept[name] = { opened, read, taken, sent, reopened };
@@ -1489,6 +1505,175 @@ try {
   };
   await shared.close();
 
+  /* --------------- an app with no people: its host's members, nobody, and the @ button (Graview HQ feature:f-at-offers-an-apps-members) */
+  reach("anAtListsTheMembersAHostNames");
+  membersHost = await serveMembersHost(repoRoot);
+  const JOBS_FIELD = '[data-testid="room-page"] [data-testid="composer-field"]';
+  const jobs = async (asked, { width = 1280, height = 800, touch = false, path = "/~rooms/everyone" } = {}) => {
+    const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch });
+    const page = await context.newPage();
+    page.on("pageerror", (error) => errors.push(`members ${path}: ${error.message}`));
+    await page.goto(membersHost.url(path, asked), { waitUntil: "load", timeout: 90_000 });
+    await page.waitForFunction(() => window.__ready === true, undefined, { timeout: 60_000 });
+    return page;
+  };
+  const offeredAtTheAt = async (page) => {
+    await page.waitForSelector('[data-testid="mention-picker"]', { timeout: 10_000 }).catch(() => undefined);
+    return page.$$eval('[data-testid="mention-option"]', (all) => all.map((one) => `${one.closest('[data-testid="mention-group"]')?.getAttribute("aria-label")}: ${one.firstElementChild?.textContent}`));
+  };
+  /* The list whole on the screen, the row's parts apart, and room left to write in. */
+  const laidOut = (page, field) =>
+    page.evaluate((selector) => {
+      const box = (one) => one?.getBoundingClientRect();
+      const area = document.querySelector(selector);
+      const row = area.closest(".gv-box");
+      const parts = [...row.querySelectorAll(":scope > button, :scope > textarea, :scope > span > button")].map(box).filter((one) => one.width > 0).sort((a, b) => a.left - b.left);
+      const list = box(document.querySelector('[data-testid="mention-picker"]'));
+      return {
+        field: Math.round(box(area).width),
+        button: { width: Math.round(box(row.querySelector('[data-testid="composer-mention"]')).width), height: Math.round(box(row.querySelector('[data-testid="composer-mention"]')).height) },
+        apart: parts.every((one, at) => at === 0 || parts[at - 1].right <= one.left + 0.5),
+        inside: parts[0].left >= 0 && parts.at(-1).right <= innerWidth,
+        list: list ? list.left >= 0 && list.right <= innerWidth && list.top >= 0 && list.bottom <= innerHeight : null,
+        sideways: document.documentElement.scrollWidth > innerWidth + 1,
+      };
+    }, field);
+  {
+    const page = await jobs({ people: "members" });
+    await page.locator(JOBS_FIELD).click();
+    await page.keyboard.type("@");
+    const both = await offeredAtTheAt(page);
+    await page.keyboard.type("no");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(200);
+    const written = await page.locator(JOBS_FIELD).inputValue();
+    await page.keyboard.type("the gate is fixed");
+    await page.keyboard.press("Enter");
+    await said(page, "the gate is fixed");
+    // Away from the room, which would read it; then the member named sits down: what their bell says.
+    await page.locator('[data-testid="app-bar"] a, nav a').filter({ hasText: /^Jobs$/ }).locator("visible=true").last().click();
+    await page.waitForSelector('[data-testid="room-page"]', { state: "detached", timeout: 10_000 });
+    await page.evaluate(() => window.__handle.setSeat(window.__seats.nora));
+    let heard = [];
+    for (let tries = 0; tries < 10 && !heard.some((one) => /mentioned you/.test(one)); tries++) {
+      await page.waitForTimeout(500);
+      heard = await notices(page);
+    }
+    await page.context().close();
+    report.checks.anAtListsTheMembersAHostNames = { both, written, heard, ok: both.join() === "People: Sam,People: Nora Park" && written === "@Nora Park " && heard.some((one) => /Sam mentioned you in Everyone/.test(one)) };
+  }
+
+  reach("anAtWithNobodyToNameSaysSo");
+  {
+    const nobody = async (seat) => {
+      const page = await jobs({ seat });
+      await page.locator(JOBS_FIELD).click();
+      await page.keyboard.type("@");
+      const says = await page.locator('[data-testid="mention-nobody"]').textContent({ timeout: 10_000 });
+      await shot(page, `mention-nobody-${seat}`);
+      // Ordinary text goes on: nothing more is said, and Enter sends.
+      await page.keyboard.type("5pm");
+      const after = await page.locator('[data-testid="mention-picker"]').count();
+      await page.keyboard.press("Enter");
+      const sent = await said(page, "@5pm");
+      await page.context().close();
+      return { says, after, sent };
+    };
+    const member = await nobody("nora");
+    const owner = await nobody("sam");
+    report.checks.anAtWithNobodyToNameSaysSo = { member, owner, ok: member.says === "Nobody to name here yet." && /^Nobody to name here yet\. Give this app a list of its people or its agents/.test(owner.says) && [member, owner].every((one) => one.after === 0 && one.sent) };
+  }
+
+  reach("askingTheAiSaysNobodyNamedIsTold");
+  {
+    const page = await jobs({ people: "members", ai: "on" }, { path: "/jobs" });
+    await openTalk(page);
+    const field = page.locator('[data-testid="talk-field"]');
+    const note = async () => ({ seen: await page.locator('[data-testid="mention-note"]').allTextContents(), heard: await page.locator('[data-testid="talk-composer"] [data-testid="mention-says"]').textContent() });
+    await field.click();
+    await page.keyboard.type("@");
+    await offeredAtTheAt(page);
+    const toPeople = await note();
+    await page.locator('[data-testid="talk-way-ai"]').click();
+    await offeredAtTheAt(page);
+    const toAi = await note();
+    // Back to people, named and sent from Talk: told there as from a room.
+    await page.locator('[data-testid="talk-way-people"]').click();
+    await page.keyboard.type("no");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("is the gate done?");
+    await page.keyboard.press("Enter");
+    const marked = await page.waitForSelector('[data-testid="talk-panel"] [data-testid="mention"]', { timeout: 10_000 }).then((one) => one.textContent(), () => null);
+    await page.context().close();
+    const words = "You are asking the AI, so nobody you name is told.";
+    report.checks.askingTheAiSaysNobodyNamedIsTold = { toPeople, toAi, marked, ok: toPeople.seen.length === 0 && toPeople.heard === "" && toAi.seen.join() === words && toAi.heard === words && marked === "@Nora Park" };
+  }
+
+  reach("theAtButtonOpensTheListByMouseTouchAndKeyboard");
+  {
+    const WHO = "People: Sam,People: Nora Park,Agents: Desk";
+    const ways = {};
+    const pressed = async (way, where, field, press) => {
+      const page = await jobs({ people: "team", ...(where.pictures ? { files: "on" } : {}) }, { ...where, touch: way === "touch" });
+      if (where.talk) await openTalk(page);
+      await page.waitForSelector(field, { timeout: 30_000 });
+      const button = page.locator('[data-testid="composer-mention"]').first();
+      // A host that takes pictures puts one more button in the row: there before the row is measured.
+      if (where.pictures) await page.waitForSelector(".gv-attach", { timeout: 10_000 });
+      const name = await button.getAttribute("aria-label");
+      await press(page, button, field);
+      const who = await offeredAtTheAt(page);
+      const on = await page.evaluate((selector) => document.activeElement === document.querySelector(selector), field);
+      const laid = await laidOut(page, field);
+      if (way === "touch") await page.locator('[data-testid="mention-option"]').nth(1).tap();
+      else if (way === "mouse") await page.locator('[data-testid="mention-option"]').nth(1).click();
+      else {
+        await page.keyboard.press("ArrowDown");
+        await page.keyboard.press("Enter");
+      }
+      await page.waitForTimeout(200);
+      const written = await page.locator(field).inputValue();
+      await page.context().close();
+      const ok = name === "Mention somebody" && who.join() === WHO && on && written === "@Nora Park " && laid.apart && laid.inside && laid.list === true && !laid.sideways && laid.field >= 110;
+      ways[`${way}${where.talk ? ", in Talk" : ""}${where.pictures ? ", beside a picture button" : ""} at ${where.width}`] = { name, who, on, laid, written, ok };
+    };
+    const TALK = '[data-testid="talk-field"]';
+    const byKeyboard = async (page, button) => {
+      await button.focus();
+      await page.keyboard.press("Enter");
+    };
+    for (const width of [1280, 390, 320]) {
+      const height = width === 1280 ? 800 : 700;
+      const room = { width, height };
+      const talk = { width, height, path: "/jobs", talk: true };
+      if (width === 1280) {
+        await pressed("mouse", room, JOBS_FIELD, (_page, button) => button.click());
+        await pressed("keyboard", room, JOBS_FIELD, byKeyboard);
+        await pressed("mouse", talk, TALK, (_page, button) => button.click());
+        await pressed("keyboard", talk, TALK, byKeyboard);
+      } else {
+        await pressed("touch", room, JOBS_FIELD, (_page, button) => button.tap());
+        await pressed("touch", talk, TALK, (_page, button) => button.tap());
+        await pressed("touch", { ...room, pictures: true }, JOBS_FIELD, (_page, button) => button.tap());
+        await pressed("touch", { ...talk, pictures: true }, TALK, (_page, button) => button.tap());
+      }
+    }
+    report.checks.theAtButtonOpensTheListByMouseTouchAndKeyboard = { ways, ok: Object.values(ways).every((one) => one.ok) };
+  }
+  // Photographs, where asked for: the list and the line, a desk and a phone, light and dark, in a room and in Talk.
+  if (SHOTS)
+    for (const theme of ["light", "dark"])
+      for (const width of [1280, 390, 320])
+        for (const people of ["team", "none"])
+          for (const talk of [false, true]) {
+            const page = await jobs({ people, theme }, { width, height: 800, ...(talk ? { path: "/jobs" } : {}) });
+            if (talk) await openTalk(page);
+            await page.locator('[data-testid="composer-mention"]').first().click();
+            await page.waitForTimeout(400);
+            await shot(page, `at-${people}-${talk ? "talk" : "room"}-${width}-${theme}`);
+            await page.context().close();
+          }
+
   reach.done();
   report.pageErrors = errors;
   report.passed = Object.values(report.checks).every((check) => check.ok) && errors.length === 0;
@@ -1503,6 +1688,7 @@ try {
   await browser?.close();
   todo?.stop();
   gauntlet?.stop();
+  membersHost?.stop();
   stopServer();
   rmSync(DATA, { recursive: true, force: true });
 }

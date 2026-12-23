@@ -89,11 +89,13 @@ export interface ZodUses {
   placeGeoField?: boolean;
   /** A relation to another app's kind (FR-171), kept in a field (`linkedRecordField(…)`). */
   linkedRecordField?: boolean;
+  /** A field that says what cites it (`markCites(…)`, Roadmap f-field-cites-marker). */
+  markCites?: boolean;
 }
 
 /** The framework helpers a printed schema calls beside `z`, as an import list's leading names. */
 export const helpersUsed = (uses: ZodUses): string =>
-  (["appLinkField", "durationField", "fileField", "imageField", "linkedRecordField", "markdownField", "phoneField", "placeField", "placeGeoField", "repeatField", "timeField", "videoField"] as const)
+  (["appLinkField", "durationField", "fileField", "imageField", "linkedRecordField", "markCites", "markdownField", "phoneField", "placeField", "placeGeoField", "repeatField", "timeField", "videoField"] as const)
     .filter((name) => uses[name])
     .map((name) => `${name}, `)
     .join("");

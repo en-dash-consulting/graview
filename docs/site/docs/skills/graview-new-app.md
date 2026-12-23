@@ -13,11 +13,11 @@ Graview ships as packages that share one version. A product built on it lives in
 ### Start with the scaffolder
 
 ```sh
-# from a framework checkout (the packages are not published yet):
+# from anywhere: the packages are on npm
+npm create graview@latest my-app        # or: pnpm create graview my-app
+# or from a framework checkout, consuming it by path:
 pnpm install && pnpm build
 pnpm graview create ../my-app --link . --name "My App" --kind thing
-# once published, from anywhere:
-npm create graview@latest my-app        # or: pnpm create graview my-app
 ```
 
 Put the product BESIDE the framework, never inside its git tree; `--link` names it relative to where you run the command. `--workspace` writes the layout every real product ends up with (a root, the app under `app/`, the harnesses beside it); `--merge` starts in a repository that already has a README, naming collisions rather than writing over them.
@@ -25,6 +25,8 @@ Put the product BESIDE the framework, never inside its git tree; `--link` names 
 It claims an address, `address: "@<space>/<app>"` (`--space`, else the git remote's owner): two checkouts claiming one are one app; a host of many apps may give it another.
 
 It writes exactly the shape below — one kind with `creates`, `connects`, `writes` and a `lifecycle`, one rule with its repair, the one routed face at `/`, a headless test, a CI workflow — installs it, installs these skills into it, and makes the first commit ("My App, on Graview"; staged instead when git has no identity). `AGENTS.md` at the root says the loop, the rules and the skills, and `CLAUDE.md` imports it; `verify` rewrites `docs/agents.md` and `docs/llms.txt`, which are committed. Run its `verify`, then replace the first kind with the product's own. The rest of this skill is what each part is for.
+
+A public website kept as an app starts from `--template site`: the design at `/` for visitors, the owner's desk at `/desk`, one store, every word a record (`graview-pages`, "A site"). Built in TypeScript and moving to a host that takes documents, `graview document src/domain/app.ts --out app.json` writes the declaration and lists what it cannot say (code acts, rules judged in code and their repairs). A JSON file the face rightly reads as an asset (survey geometry, map data) is marked in package.json with its reason, `"graview": { "assets": { "src/site/lot.json": "why" } }`, and `graview check` stops calling it content beside the graph.
 
 ### The shape
 

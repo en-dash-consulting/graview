@@ -146,7 +146,7 @@ export type ${ids.SchemaType} = typeof ${ids.schemaVar};
 }
 
 export function documentBrandTs(ids: Ids): string {
-  return `import { brandFromAccent, DARK, LIGHT, type Brand } from "@graview/core";
+  return `import { documentSchemes, type Brand } from "@graview/core";
 import { ${ids.appVar} } from "./app.js";
 
 /**
@@ -155,7 +155,7 @@ import { ${ids.appVar} } from "./app.js";
  */
 function brandOf(): Brand {
   if (${ids.appVar}.brand) return ${ids.appVar}.brand;
-  const derived = brandFromAccent({ accent: "${ids.accent}", base: { dark: DARK, light: LIGHT } });
+  const derived = documentSchemes("${ids.accent}");
   if (!derived.ok) throw new Error(\`${escapeTemplate(ids.name)} cannot be derived from ${ids.accent}: \${derived.why}\`);
   return { name: ${ids.appVar}.name, schemes: derived.schemes };
 }

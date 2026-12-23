@@ -138,6 +138,9 @@ export function emptyRecordsLeftOut(input: unknown, given: unknown): unknown {
  */
 const validId = (id: unknown): id is string => typeof id === "string" && id.length <= 200 && /^[^\s\p{Cc}]+$/u.test(id);
 
+/** What an act done as somebody says to the seat every signed-out visitor shares. */
+export const signInToDo = (title: string): string => `"${title}" is done as you: sign in to do it`;
+
 /** A `~` is the mark between an account and its profile in a seat (`seatPersonOf`), and no record's id. */
 function refuseProfileId(id: string, hostsOwn: boolean | undefined): void {
   if (!hostsOwn && id.includes("~")) throw new GraphError("An id cannot hold a ~", "Leave id out and let the act mint one, or ask for one without it.");
@@ -243,6 +246,8 @@ function unguessable(base: string, held: (id: string) => boolean): string {
  * primitives it would emit plus the causal read set. Applying is the op
  * log's job — keeping the two apart is what makes preview-as-diff free.
  */
+const HELD_BACK = Symbol.for("@graview/core:held-back");
+
 export function compileMutation<S extends AnySchema>(
   graph: Graph<S>,
   definition: AnyMutationDefinition<S>,
@@ -305,6 +310,13 @@ export function compileMutation<S extends AnySchema>(
     readonly noRecord?: boolean;
     /** The seat's sight keeps its own person from it: an act done as its author (`doneAsMe`) that reads `ctx.me` is refused, in words. */
     readonly selfUnseen?: boolean;
+    /**
+     * THE SEAT EVERY SIGNED-OUT VISITOR SHARES, asked to sign in: `"always"`
+     * where it names no visitor, so an act that reads `ctx.me` is refused;
+     * `"asMe"` where it names one, so only an act done as its author's own
+     * record (`doneAsMe`) is.
+     */
+    readonly signIn?: "always" | "asMe";
     /** A system author, the host's own: it may name an id a seat may not (`refuseProfileId`). */
     readonly hostsOwn?: boolean;
     /**
@@ -366,6 +378,9 @@ export function compileMutation<S extends AnySchema>(
   const args = parsed.data as Record<string, unknown>;
 
   const reader = new TrackedReader<NodeOfSchema<S>>(options.seen ?? graph);
+  // What the store holds back of the graph's text reads through to the act, so its condition and its values wait for it (`HELD_BACK`, `deferred.ts`; Graview HQ feature:f-page-keeps-its-copy).
+  const holdsBack = ((options.seen ?? graph) as unknown as Record<symbol, unknown>)[HELD_BACK];
+  if (holdsBack) Object.defineProperty(reader, HELD_BACK, { value: holdsBack, configurable: true });
   const primitives: Primitive[] = [];
   const minted = new Set<string>();
   /*
@@ -395,6 +410,7 @@ export function compileMutation<S extends AnySchema>(
     schema: graph.schema,
     // An act that reads who it is done as, for a seat that can be nobody here, is refused in words before it names a record that is not there.
     get me() {
+      if (options.signIn === "always" || (options.signIn === "asMe" && definition.doneAsMe)) throw new ActRefusal(signInToDo(definition.title ?? definition.name), "forbidden");
       if (options.noRecord || (options.selfUnseen && definition.doneAsMe)) throw new ActRefusal(`"${definition.title ?? definition.name}" is done as you, and you have no record here`);
       return options.me;
     },

@@ -12,8 +12,8 @@ import { createStoreHandler, openRemote, seatHeaders, type LiveClientMessage, ty
  * no `via`, so the server could not even be asked to believe it. Now a
  * `call` and an `undo` carry the claim — on the socket and in the body of
  * `POST /graview/ops` — and what the server makes of it is the server's:
- * by default it records its own channel, as FR-52 says, and a host that
- * accepts a claim says so itself.
+ * `createStoreHandler` keeps a view's name and no other claim, and a host
+ * that judges claims says so itself (`viaClaimed`).
  */
 const task = defineNode("task", { fields: z.object({ label: z.string().min(1) }), plural: "Tasks", label: (node) => node.label });
 const rename = defineMutation("rename", {
@@ -73,7 +73,7 @@ afterEach(() => {
 
 describe("a view claims its channel on the wire", () => {
   for (const live of [true, false]) {
-    it(`sends a call's and an undo's via claim, and the server records its own channel by default (${live ? "socket" : "HTTP"})`, async () => {
+    it(`sends a call's and an undo's via claim, and the server keeps the view it names by default (${live ? "socket" : "HTTP"})`, async () => {
       const handler = await createStoreHandler({ app, adapter: createMemoryAdapter(), seed: seed as never, trustSeatHeaders: true });
       const wire = wired(handler);
       const remote = await openRemote({ app, url: "http://room.example", principal: sam, live, pollMs: 0, fetch: wire.fetch, socket: wire.socket });
@@ -96,8 +96,8 @@ describe("a view claims its channel on the wire", () => {
         { t: "undo", via: "view:board" },
         { t: "call", via: undefined },
       ]);
-      // FR-52 stands: a claim the host was not asked to believe is not recorded.
-      expect(handler.store.log.all().map((op) => op.via)).toEqual(["web", "web", "web"]);
+      // The view's name is kept; an act with no claim is the server's own channel.
+      expect(handler.store.log.all().map((op) => op.via)).toEqual(["view:board", "view:board", "web"]);
       await handler.close();
     });
   }

@@ -32,6 +32,8 @@ export interface WorkflowWorld extends JobWorld {
   noun(kind: string): string;
   /** The app publishes (`publishing: { mode: "on-publish" }`): readers are served what was last published, so there is something to publish. */
   readonly publishes: boolean;
+  /** The kinds the app's host keeps (`host`, Graview HQ feature:f-host-backed-kinds): what a `hostChanged` trigger names. */
+  readonly hosted: ReadonlySet<string>;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -63,6 +65,7 @@ export function workflowWorldOfDocument(document: GraviewDocument): WorkflowWorl
     connections: connectionsOf(document.connections),
     noun: (kind) => nounOf(document.kinds[kind] as { noun?: string } | undefined, kind),
     publishes: onPublish(document.publishing as Publishing | undefined),
+    hosted: new Set(Object.entries(document.kinds ?? {}).flatMap(([kind, spec]) => ((spec as { host?: string }).host !== undefined ? [kind] : []))),
   };
 }
 
@@ -81,5 +84,6 @@ export function workflowWorldOfApp<S extends AnySchema>(app: GraviewApp<S>): Wor
     connections: connectionsOf(app.connections as Readonly<Record<string, unknown>> | undefined),
     noun: (kind) => nounOf(app.schema.tryDefinition(kind) as { noun?: string } | undefined, kind),
     publishes: onPublish(app.publishing),
+    hosted: new Set(app.schema.definitions.flatMap((definition) => ((definition as { host?: string }).host !== undefined ? [definition.kind as string] : []))),
   };
 }

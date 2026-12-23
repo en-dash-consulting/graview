@@ -20,6 +20,7 @@ import type { VisitorFormDeclaration } from "./visitor-form-shape.js";
 import type { AppPurpose } from "./job-shape.js";
 import type { AppWorkflows } from "./workflow-shape.js";
 import type { AppDevices } from "./device-shape.js";
+import type { AppFindable } from "./findable-shape.js";
 
 /**
  * Everything one application declares, in one object. `graview check` and
@@ -342,6 +343,18 @@ export interface GraviewApp<S extends AnySchema = AnySchema> {
    *   devices: { screens: [{ place: "home", label: "Today" }, { place: "tasks", label: "Tasks" }] }
    */
   readonly devices?: AppDevices;
+  /**
+   * HOW THE APP IS FOUND BY SEARCH AND AI (Graview HQ
+   * feature:f-app-found-by-search-and-ai): on for an app its host serves to
+   * people signed out — each page's title, description, canonical address,
+   * share card and schema.org data, a sitemap and robots rules, an
+   * `llms.txt` and each page as Markdown, all read as a signed-out visitor
+   * is served (`@graview/pages/found`). `false` turns it off and every page
+   * says `noindex`. `graview check` holds what it names (`findable-*`).
+   *
+   *   findable: { ai: false, hide: { kinds: ["note"] }, kinds: { game: { is: "event", fields: { startDate: "kickoff" } } } }
+   */
+  readonly findable?: AppFindable | false;
 }
 
 /**

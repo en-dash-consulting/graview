@@ -23,6 +23,7 @@ import {
   checkAccents,
   checkJobs,
   checkDevices,
+  checkFindable,
   checkWorkflows,
   checkRooms,
   checkAliases,
@@ -32,6 +33,7 @@ import {
   checkLosesNothing,
   checkBlankInstallation,
   checkEditableFields,
+  checkUniqueFields,
   checkFigures,
   checkLensBindings,
   checkDeclaredLenses,
@@ -50,7 +52,7 @@ import {
   checkShippedLenses,
   checkArrangement,
   checkViewSpecs,
-  checkFrameFaces,
+  checkFrameFaces, checkViewWrites,
   checkComputed,
   checkHiddenReads,
   checkTypingAsks,
@@ -59,6 +61,7 @@ import {
   checkFieldSight,
   checkCodeDescribes,
   checkForms,
+  checkVisitorGrants,
   checkPublishing,
   checkTidying,
   checkAddress,
@@ -114,6 +117,13 @@ export interface CheckOptions {
    * registry; unsaid, nothing is judged of it.
    */
   readonly places?: AppPlaces;
+  /**
+   * WHETHER THE APP'S LINK LETS PEOPLE IN SIGNED OUT, as its host says: a
+   * grant to everyone that does not say whether it reaches them is then a
+   * warning (`everyone-grant-visitors-unsaid`). Unsaid, the declaration is
+   * asked (a site, or `findable` said outright).
+   */
+  readonly visitors?: boolean;
 }
 
 /**
@@ -159,10 +169,12 @@ export function checkApp<S extends AnySchema>(given: GraviewApp<S>, options: Che
   checkActsFromEnds(ctx, writtenByAModel);
   checkLosesNothing(ctx);
   checkEditableFields(ctx);
+  checkUniqueFields(ctx);
   checkPolicy(ctx);
   checkPeople(ctx);
   checkFieldSight(ctx);
   checkForms(ctx);
+  checkVisitorGrants(ctx, options.visitors);
   checkPublishing(ctx);
   checkTidying(ctx);
   checkPalette(ctx);
@@ -172,6 +184,7 @@ export function checkApp<S extends AnySchema>(given: GraviewApp<S>, options: Che
   checkPagesArrangement(ctx);
   checkViewSpecs(ctx);
   checkFrameFaces(ctx);
+  checkViewWrites(ctx);
   checkCodeDescribes(ctx);
   checkComputed(ctx);
   checkHiddenReads(ctx);
@@ -180,6 +193,7 @@ export function checkApp<S extends AnySchema>(given: GraviewApp<S>, options: Che
   checkClockRules(ctx);
   checkJobs(ctx);
   checkDevices(ctx);
+  checkFindable(ctx);
   checkWorkflows(ctx);
   checkRooms(ctx);
   checkAliases(ctx);

@@ -1,7 +1,7 @@
 import { seatFromHeaders, type UniverseAnswerer } from "./handler.js";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize, resolve, sep } from "node:path";
-import { ANY_APP, createMemoryAdapter, isBounded, lensViewsOfDocument, linkedRelations, viewsOfDocument, memoryViews, placeSlug, type AnySchema, type GraviewApp, type DeclaredViewEdit, type PersistenceAdapter, type Principal, type RemovedView, type Store, type StoreOptions } from "@graview/core";
+import { ANY_APP, createMemoryAdapter, isBounded, seesByRole, lensViewsOfDocument, linkedRelations, viewsOfDocument, memoryViews, placeSlug, type AnySchema, type GraviewApp, type DeclaredViewEdit, type PersistenceAdapter, type Principal, type RemovedView, type Store, type StoreOptions } from "@graview/core";
 import { editDocument, upgradeDocument } from "@graview/core/document";
 import { formVisitor } from "@graview/core/forms";
 import { randomUUID } from "node:crypto";
@@ -12,7 +12,10 @@ import { runConnections, type RunConnectionsOptions, type RunningConnections } f
 import { readEnvFile } from "./connections-file.js";
 import { seatHeaders } from "./remote.js";
 import { VIEWS_PATH } from "./remote-views.js";
-import { serveStore, type ServedStore } from "./serve.js";
+import { drawnFrameViews, FRAME_VIEW_HEADERS, FRAME_VIEWS_PAGE_POLICY, followRemovals, type FrameViewDoor, type KeptFrameView } from "./frame-views.js";
+import { hostApi } from "./host-api.js";
+import { fileViews } from "./file-views.js";
+import { serveStore, viewClaimed, type ServedStore } from "./serve.js";
 import { SERVE_KEY } from "./seat-headers.js";
 
 /** Where the store answers a seat its state. */
@@ -25,13 +28,17 @@ import { LINKED_DOOR_PATH, linkedQuestionOf, type LinkedQuestion } from "./linke
 /** Where a preview's page asks to register its app with the local hub (FR-242). */
 export const PREVIEW_HUB_PATH = "/graview/hub";
 
+/** Where a preview serves the page of each frame view pushed to it, by its name. */
+export const FRAME_VIEWS_PATH = "/graview/frames/";
+
 /**
  * THE DEFAULT FACES OVER A DOCUMENT, WITH NO PRODUCT (`graview preview`).
  *
  * `graview serve` is the store and draws nothing, so a stranger holding a
  * JSON document and a snapshot had to build a product to look at it. This
  * serves the same store and, beside it, a page that is Graview's own faces
- * — the scene and Pages, with the bar and the address bar — built once at
+ * — the one face, each place's page over the app's city, with the bar and
+ * the address bar (`?graview-one-face=0`: the routed face) — built once at
  * the framework's build and shipped in the `graview` package
  * (`dist/preview/`). The page asks `/graview/document` for the document,
  * the app compiled from it here, and the seat it sits in; everything else
@@ -92,6 +99,15 @@ export interface PreviewOptions {
    * embed's `draftView`, marked as a draft. It is written nowhere.
    */
   readonly draftView?: { readonly manifest: unknown; readonly source: string };
+  /**
+   * FRAME VIEWS PUSHED TO IT (HQ feature:f-frame-view-delivered-whole):
+   * given, the preview answers the host API (`/api/…`), takes a view at
+   * `POST /api/apps/{app}/views`, and draws each it keeps where its manifest
+   * attaches it, as the page's seat may see it.
+   */
+  readonly frameViews?: FrameViewDoor;
+  /** Where the views a person hid or deleted are kept: the file `graview serve` keeps beside the same store, so the two agree on what is deleted. In memory unless said. */
+  readonly viewsFile?: string;
   /** What an open carries of the log: at most this many of the latest ops (`serveStore`'s `openTail`). The whole log by default. */
   readonly openTail?: number;
   /**
@@ -314,6 +330,17 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
     return answered.ok ? answered.text() : undefined;
   };
 
+  /* The frame views pushed here that the page draws: not one whose kind the app has no more, nor one kept from the page's role. */
+  const pushed = options.frameViews;
+  // The declaration's lenses among them, which this preview writes into its document; an app in code is not written, so its lenses stay.
+  const tidies = { may: { views: true, declared: !code }, ...(code ? {} : { declaration }) };
+  const keeper = options.viewsFile !== undefined ? fileViews(options.viewsFile, { ...tidies, lenses: false }) : memoryViews(tidies);
+  const standing = pushed ? followRemovals(pushed.store, keeper) : () => [];
+  const framesNow = (): readonly KeptFrameView[] => {
+    if (!pushed || !opened) return [];
+    return drawnFrameViews(pushed, standing(), opened.store).filter((view) => seesByRole(view.manifest["roles"] as readonly string[] | undefined, principal));
+  };
+
   /*
    * A FORM FOR A VISITOR (Roadmap f-public-forms), at `/forms/<name>`: the
    * page asks for the document with `?form=<name>` and is handed a visitor
@@ -377,15 +404,22 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
     if (path === "/graview/document" && form !== null) return formHanded(form);
     if (path === "/graview/document") {
       const [state, views] = await Promise.all([stateNow(), viewsNow()]);
-      const more = `${state === undefined ? "" : `,"state":${state}`}${views === undefined ? "" : `,"views":${views}`}`;
+      const frames = framesNow().map((view) => ({ manifest: view.manifest, url: `${FRAME_VIEWS_PATH}${view.name}` }));
+      const more = `${state === undefined ? "" : `,"state":${state}`}${views === undefined ? "" : `,"views":${views}`}${frames.length === 0 ? "" : `,"frameViews":${JSON.stringify(frames)}`}`;
       return new Response(more === "" ? handed : `${handed.slice(0, -1)}${more}}`, { headers: { "content-type": "application/json", "cache-control": "no-store" } });
     }
     if (code && path === PREVIEW_APP_PATH) return new Response(code.bundle, { headers: { "content-type": TYPES[".js"]!, "cache-control": "no-store" } });
+    if (pushed && path.startsWith(FRAME_VIEWS_PATH)) {
+      const name = path.slice(FRAME_VIEWS_PATH.length);
+      const html = framesNow().some((view) => view.name === name) ? pushed.store.html(name) : undefined;
+      return html === undefined ? new Response("There is no frame view of that name here.\n", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } }) : new Response(html, { headers: FRAME_VIEW_HEADERS });
+    }
     if (path === OPENING_SCREEN_PATH) {
       const screen = openingScreen();
       return screen ? new Response(screen, { headers: { "content-type": TYPES[".html"]!, "cache-control": "no-store" } }) : new Response(`${app.name} has no opening screen: its document's brand says no splash.\n`, { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
     }
-    if (path.startsWith("/graview/")) return undefined;
+    // The host API's, where this preview answers it: never the page's.
+    if (path.startsWith("/graview/") || (pushed && path.startsWith("/api/"))) return undefined;
     const file = normalize(join(root, path));
     const served = file.startsWith(root + sep) && extname(file) !== "" && existsSync(file) && statSync(file).isFile() ? file : index;
     // A visitor's form fetches no document as the preview's own seat: its head's preload of it, which the whole face reads, would hand the page every record.
@@ -394,7 +428,7 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
       return new Response(page, { headers: { "content-type": TYPES[".html"]!, "cache-control": "no-store" } });
     }
     return new Response(served === index ? pageHtml() : readFileSync(served), {
-      headers: { "content-type": TYPES[extname(served)] ?? "application/octet-stream", "cache-control": served === index ? "no-store" : "max-age=31536000, immutable" },
+      headers: { "content-type": TYPES[extname(served)] ?? "application/octet-stream", "cache-control": served === index ? "no-store" : "max-age=31536000, immutable", ...(served === index && framesNow().length > 0 ? { "content-security-policy": FRAME_VIEWS_PAGE_POLICY } : {}) },
     });
   };
 
@@ -410,11 +444,15 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
     host,
     // On loopback only this machine reaches it; any other host is refused above unless the network is said to be trusted.
     trustSeatHeaders: true,
+    // A form a view opens or sends is taken as its own page's is.
+    forms: true,
+    viaClaimed: viewClaimed,
     // And only its own page: a page on another site, or one rebinding its own name to this machine, may not sit in that seat.
     ownOrigin: true,
     where: options.where ?? "memory (gone when the preview stops)",
-    // The page's seat may tidy every view, the declaration's lenses among them, which this preview writes into its document; an app in code is not written, so its lenses stay.
-    views: code ? memoryViews({ may: { views: true, declared: false } }) : memoryViews({ may: { views: true, declared: true }, declaration }),
+    // The page's seat may tidy every view.
+    views: keeper,
+    ...(pushed ? { hostApi: hostApi({ frameViews: pushed }) } : {}),
     mayTidyViews: () => ({ views: true, declared: !code }),
     answer,
     ...(options.key !== undefined ? { key: options.key } : {}),

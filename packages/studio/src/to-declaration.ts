@@ -1,5 +1,7 @@
 import {
   appLinkField,
+  citedFieldsOf,
+  markCites,
   markdownField,
   bindsOf,
   fileField,
@@ -20,6 +22,7 @@ import {
   geoKey,
   placeGeoField,
   type AnyMutationDefinition,
+  type UniqueDeclaration,
   kindPath,
   type AnySchema,
   type EdgeDeclaration,
@@ -44,6 +47,9 @@ import * as z from "zod";
 import { DECLARED_KIND, type FieldType } from "./meta.js";
 import { heldInOf, membershipOf, sightHeld } from "./sight-held.js";
 import { fieldTypeOf, lensNodeId, studioLenses } from "./from-declaration.js";
+
+/** Where a field the graph holds unique says it is held: across the app, among what its writer sees, or unsaid. */
+export const uniqueWithinOf = (field: { readonly [key: string]: unknown }): "app" | "sight" | undefined => (field["uniqueWithin"] === "app" || field["uniqueWithin"] === "sight" ? field["uniqueWithin"] : undefined);
 
 /*
  * THE GRAPH READ BACK AS A DECLARATION. Kinds become `defineNode`, fields
@@ -304,6 +310,10 @@ export function graphToDeclaration(snapshot: GraphSnapshot | Reading, options: D
       multiple: bool(field, "multiple"),
       repeats: bool(field, "repeats"),
       markdown: bool(field, "markdown"),
+      unique: bool(field, "unique"),
+      asWritten: bool(field, "asWritten"),
+      within: uniqueWithinOf(field),
+      cites: str(field, "cites"),
     }));
 
   const definitions = read.ofKind("kind").map((kind) => {
@@ -316,7 +326,11 @@ export function graphToDeclaration(snapshot: GraphSnapshot | Reading, options: D
      * it opened on, and the checker said `label-unbounded` of every kind.
      */
     const baseShape = ((base?.schema.tryDefinition(name(kind))?.fields as { shape?: Record<string, z.ZodType> } | undefined)?.shape ?? {}) as Record<string, z.ZodType>;
+    const baseCited = base?.schema.tryDefinition(name(kind)) ? citedFieldsOf(base.schema, name(kind)) : {};
+    // No two records share these (`unique`), as the graph says each compares.
+    const unique: Record<string, UniqueDeclaration> = {};
     for (const field of fieldsOf(kind)) {
+      if (field.unique) unique[field.name] = !field.asWritten && field.within === undefined ? true : { ...(field.asWritten ? { asWritten: true as const } : {}), ...(field.within !== undefined ? { within: field.within } : {}) };
       const own = baseShape[field.name];
       const was = own ? fieldTypeOf(own) : undefined;
       const same =
@@ -325,8 +339,10 @@ export function graphToDeclaration(snapshot: GraphSnapshot | Reading, options: D
         was.required === field.required &&
         (was.options ?? []).join("|") === (field.options ?? []).join("|") &&
         (was.multiple === true) === field.multiple &&
-        isMarkdownField(own) === field.markdown;
-      shape[field.name] = same ? own! : zodFor(field.type, field.required, field.options, field.markdown, field.multiple);
+        isMarkdownField(own) === field.markdown &&
+        baseCited[field.name] === field.cites;
+      // What cites it is marked on a schema of its own, never on the checkout's.
+      shape[field.name] = same ? own! : field.cites !== undefined ? markCites(zodFor(field.type, field.required, field.options, field.markdown, field.multiple), field.cites) : zodFor(field.type, field.required, field.options, field.markdown, field.multiple);
       // A date that repeats keeps how beside it, as the framework's own field.
       if (field.repeats && (field.type === "date" || field.type === "datetime")) shape[repeatKey(field.name)] = repeatField();
       // A place keeps where the host found it beside it, as the framework's own field.
@@ -365,6 +381,7 @@ export function graphToDeclaration(snapshot: GraphSnapshot | Reading, options: D
       ...(bool(kind, "people") ? { people: true } : {}),
       ...(bool(kind, "neverArchived") ? { archives: false } : {}),
       ...(computed ? { computed } : {}),
+      ...(Object.keys(unique).length > 0 ? { unique } : {}),
       // What the studio has no act for is CARRIED, not dropped — a glance may say a computed field too.
       ...kept(base, name(kind), shape, new Set(Object.keys(computed ?? {}))),
     } as never);
@@ -471,6 +488,7 @@ export function graphToDeclaration(snapshot: GraphSnapshot | Reading, options: D
       ...(str(g, "describe") ? { describe: str(g, "describe")! } : {}),
       ...(bool(g, "self") ? { self: true } : {}),
       ...(bool(g, "ownEnd") ? { ownEnd: true } : {}),
+      ...(typeof g["visitors"] === "boolean" ? { visitors: g["visitors"] } : {}),
       ...(list(g, "propose")?.length ? { propose: list(g, "propose")!.includes("*") ? ("*" as const) : list(g, "propose")! } : {}),
       // Held in a record as written; JSON the studio cannot read is held by nobody, never by everybody (Graview HQ feature:f-sights-say-a-control-plane).
       ...(str(g, "heldIn") !== undefined ? { heldIn: heldInOf(str(g, "heldIn")) } : {}),
@@ -634,6 +652,19 @@ export function graphToDeclaration(snapshot: GraphSnapshot | Reading, options: D
       : {}),
     // The workflows are carried, not edited here yet (Roadmap f-jobs-declared): `graview check` says what a renamed or removed kind leaves them naming.
     ...(base?.workflows ? { workflows: base.workflows } : {}),
+    // How it is found by search and AI is carried, not edited here yet (Graview HQ feature:f-app-found-by-search-and-ai): a renamed kind's say follows it, and `graview check` names what a removed one leaves.
+    ...(base?.findable !== undefined
+      ? {
+          findable:
+            base.findable === false
+              ? false
+              : {
+                  ...base.findable,
+                  ...(base.findable.hide ? { hide: { ...base.findable.hide, ...(base.findable.hide.kinds ? { kinds: base.findable.hide.kinds.map(follow) } : {}) } } : {}),
+                  ...(base.findable.kinds ? { kinds: Object.fromEntries(Object.entries(base.findable.kinds).map(([kind, said]) => [follow(kind), said])) } : {}),
+                },
+        }
+      : {}),
     // The connections are carried, not edited here yet: a renamed kind's calendar follows it.
     ...(base?.connections
       ? {

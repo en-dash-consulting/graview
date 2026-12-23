@@ -1,6 +1,7 @@
 import { labelOf } from "../schema/define-node.js";
 import type { AnySchema } from "../schema/schema.js";
 import type { AnyNodeDefinition } from "../schema/types.js";
+import type { Person } from "../who.js";
 import { foldedAppOfSchema, unfoldedApp } from "./kind.js";
 import { holderOf, isPersonaKind, ownersOf, type PersonaRecord } from "./persona.js";
 import { MESSAGE_KIND } from "./shape.js";
@@ -17,6 +18,12 @@ import { MESSAGE_KIND } from "./shape.js";
  * person reaches that person; a persona whoever acts as it now, else its
  * owner; any other record the people it is linked to (a role its holders,
  * a team its members). Naming a record grants nothing: a mention only tells.
+ *
+ * AN APP THAT DECLARES NO PEOPLE (Graview HQ
+ * feature:f-at-offers-an-apps-members): the members its host knows are
+ * offered in their place, from the directory a page is handed (`people` on
+ * the mount) and a server is (`people` on the store handler), read the same
+ * way in both, so whoever is offered is whoever is told.
  */
 
 /** Whom a mention reaches: a person, by their record's id, or an agent's seat acting as a persona, and whom it acts for. */
@@ -32,7 +39,7 @@ export interface MentionReach {
 export interface Mentionable {
   readonly id: string;
   readonly name: string;
-  /** The record's kind. */
+  /** The record's kind; none for a member the host named, who is no record of the app. */
   readonly kind?: string;
   /** What it is, in a word: "Person", "Agent", or its kind's noun ("Vendor", "Role"). */
   readonly badge?: string;
@@ -169,6 +176,36 @@ export function whomMentionReaches(record: MentionedRecord, graph: MentionGraph,
   return ask(0).filter((one) => typeof one?.id === "string" && one.id !== "" && !seen.has(one.id) && seen.add(one.id));
 }
 
+/** What `mentionablesOf` reads beside the graph. */
+export interface MentionablesOptions extends ReachOptions {
+  /** The host's directory of people, offered where the app declares no people kind; ignored where it does. */
+  readonly people?: readonly Person[] | undefined;
+}
+
+/** Whether the app declares who its people are: a kind marked `people`. */
+export const declaresPeople = (schema: AnySchema): boolean => schema.definitions.some((one) => isPeople(one as AnyNodeDefinition));
+
+/**
+ * THE MEMBERS A HOST NAMES, AS `@` OFFERS THEM: a person unless the host
+ * says not, an agent where it says so (`Person.mentionable`). Two of one
+ * name are one entry that reaches both, as nothing typed tells them apart.
+ */
+function membersNamed(people: readonly Person[]): Mentionable[] {
+  const byName = new Map<string, Mentionable>();
+  const ids = new Set<string>();
+  // The people first, so a name a person and an agent share stands with the people.
+  for (const agent of [false, true])
+    for (const one of people) {
+      const name = one.name.trim();
+      if ((one.kind === "agent") !== agent || (one.kind !== undefined && one.kind !== "human" && !agent) || !(one.mentionable ?? !agent) || !name || ids.has(one.id)) continue;
+      ids.add(one.id);
+      const reach: MentionReach = { id: one.id, name, ...(agent ? { agent: {} } : {}) };
+      const held = byName.get(name.toLowerCase());
+      byName.set(name.toLowerCase(), held ? { ...held, reaches: [...held.reaches!, reach] } : { id: one.id, name, badge: agent ? "Agent" : "Person", group: agent ? "agents" : "people", reaches: [reach] });
+    }
+  return [...byName.values()];
+}
+
 const PLURAL_ORDER = (group: string): number => (group === "people" ? 0 : group === "agents" ? 1 : 2);
 
 /**
@@ -176,11 +213,12 @@ const PLURAL_ORDER = (group: string): number => (group === "people" ? 0 : group 
  * of a kind marked `mentionable`, by its name, badged, grouped (the people,
  * the agents, then each kind) and with whom naming it reaches. A person
  * removed, a record with no name of its own, and the framework's messages
- * are never offered.
+ * are never offered. Where no kind is the people, the members the host names
+ * (`options.people`) stand in their place.
  */
-export function mentionablesOf(graph: MentionGraph, schema: AnySchema, options: ReachOptions = {}): readonly Mentionable[] {
+export function mentionablesOf(graph: MentionGraph, schema: AnySchema, { people: members, ...options }: MentionablesOptions = {}): readonly Mentionable[] {
   const now = options.now ?? new Date().toISOString();
-  const out: Mentionable[] = [];
+  const out: Mentionable[] = members && !declaresPeople(schema) ? membersNamed(members) : [];
   for (const definition of schema.definitions) {
     if (definition.kind === MESSAGE_KIND) continue;
     const people = isPeople(definition);

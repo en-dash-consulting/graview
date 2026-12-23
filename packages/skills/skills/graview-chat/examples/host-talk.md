@@ -47,6 +47,31 @@ answered `{ said }` or `{ refused }` in place. The framework names an act it add
 `graview:<name>`, which no app's act can take, so an app's own act
 named set-request-status stays its own.
 
+## Members `@` can name, where the app declares no people
+
+Hand the page the members the host knows, as `people` on `mount` or
+`PagesApp`'s context (`setPeople` as they change):
+
+```ts
+people: [
+  { id: "acct-nora", name: "Nora Park" },                            // the id her principal carries
+  { id: "agent-desk", name: "Desk", kind: "agent", mentionable: true }, // an agent you deliver mentions to
+  { id: "acct-gone", name: "Gary", mentionable: false },             // only names who did what
+]
+```
+
+An app with a kind marked `people` offers its own records and ignores
+these. A person is offered unless `mentionable: false`; an agent only with
+`mentionable: true`, since it has no bell. Hand only whom this reader may
+know of, the reader among them. Hand the server the same list, so whoever
+is named is told: `people` (a list, or where members see only some of each
+other, a function handed who wrote) on `createStoreHandler`, `serveStore`,
+`watchSubscriptions` or `matchSubscriptions` (with `mentionSubscriptions(store, ops, listed, app,
+people)`). Each one named reaches `onSubscriptionMatch` with `when: { on:
+"mentioned" }`, judged as `subscriberNow` says they are now: without it
+they hold no role, and hear only of what anybody may read. `graview
+serve` knows no members, so there only the bell tells.
+
 ## Chat with the host's staff
 
 A host — Graview Cloud, your own product — offers its people a way to ask

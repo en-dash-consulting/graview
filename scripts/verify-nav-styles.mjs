@@ -203,6 +203,7 @@ const drawn = (page) =>
       row: box(row),
       rowRadius: row ? parseFloat(getComputedStyle(row).borderTopLeftRadius) : 0,
       menu: box(header?.querySelector('[data-testid="app-menu-open"]')),
+      search: box([...(header?.querySelectorAll('[data-testid="app-find"] input, [data-testid="app-find-open"]') ?? [])].find((one) => one.getClientRects().length > 0)),
       rail: side ? { box: box(side), label: side.getAttribute("aria-label"), names: names(rail), current: (side.querySelector('[aria-current="page"]')?.getAttribute("data-testid") ?? "").replace(/^app-place-/, "") || null } : null,
       main: box(main),
       foot: box(document.querySelector('[data-testid="altitude"] button')),
@@ -243,8 +244,9 @@ const inTheAppsOrder = (keys, views) => {
   return listed.length >= 2 && listed.every((index, n) => n === 0 || index > listed[n - 1]) && others.every((key) => key === "connections" || key.startsWith("job:"));
 };
 
-/** Whether what can be pressed on the bar is the app (its mark and name, home), its pages, and the mark that opens the one menu: nothing else. */
-const barHoldsOnly = (onTheBar) => onTheBar.includes("app-home") && onTheBar.includes("app-menu-open") && onTheBar.every((id) => id === "app-home" || id === "app-menu-open" || id === "app-places-open" || id === "app-places-standing" || id.startsWith("app-place-"));
+const isSearch = (id) => id === "nav-find" || id === "find-box" || id === "app-find-open";
+/** Whether what can be pressed on the bar is the app (its mark and name, home), its pages, search (its box, or the magnifier it folds to on a narrow bar), Chat beside it (feature:f-chat-beside-the-indicator), and the mark that opens the one menu, the last three in that order: nothing else. */
+const barHoldsOnly = (onTheBar) => onTheBar.includes("app-home") && onTheBar.includes("app-menu-open") && onTheBar.filter(isSearch).length === 1 && isSearch(onTheBar.at(-3) ?? "") && onTheBar.at(-2) === "talk-open" && onTheBar.at(-1) === "app-menu-open" && onTheBar.every((id) => isSearch(id) || id === "talk-open" || id === "app-home" || id === "app-menu-open" || id === "app-places-open" || id === "app-places-standing" || id.startsWith("app-place-"));
 
 const shot = async (page, name) => {
   if (!SHOTS) return;
@@ -283,8 +285,8 @@ try {
       if (style === "bar") {
         check(name, at.drawnAs === "bar" && at.header.width === at.window.width && at.header.height === 48 && at.placesOnTheRow && !at.rail, at);
       } else if (style === "pill") {
-        // The row is the pill: rounded, in from the bar's left, and ending before the one menu's control, which stands whole at the bar's right end.
-        check(name, at.drawnAs === "pill" && at.header.height === 48 && at.rowRadius >= 16 && at.row.left > 0 && at.row.right < at.menu.left && at.menu.right <= at.window.width && at.placesOnTheRow && !at.rail, at);
+        // The row is the pill: rounded, in from the bar's left, and ending before search and the one menu's control, which stand whole at the bar's right end.
+        check(name, at.drawnAs === "pill" && at.header.height === 48 && at.rowRadius >= 16 && at.row.left > 0 && at.row.right < at.search.left && at.search.right <= at.menu.left && at.menu.right <= at.window.width && at.placesOnTheRow && !at.rail, at);
       } else {
         const rail = at.rail;
         // Home, then the app's views in the order appViews says them; Connections may follow.
@@ -294,7 +296,7 @@ try {
         check(`theSideNavKeepsThePageClearOfIt.${scheme}`, rail && at.main && at.main.left >= rail.box.right + 8 && (!at.foot || at.foot.left >= rail.box.right), { rail: rail?.box, main: at.main, foot: at.foot });
       }
       check(`axeFindsNothingInThe${style[0].toUpperCase()}${style.slice(1)}.${scheme}`, axe.length === 0, axe);
-      check(`theBarHoldsOnlyTheAppItsPagesAndTheMark.desk.${style}.${scheme}`, barHoldsOnly(at.onTheBar), at.onTheBar);
+      check(`theBarHoldsOnlyTheAppItsPagesSearchChatAndTheMark.desk.${style}.${scheme}`, barHoldsOnly(at.onTheBar), at.onTheBar);
       await context.close();
     }
 
@@ -307,9 +309,27 @@ try {
       await open(page, `?nav=${style}&company=1`);
       const at = await drawn(page);
       await shot(page, `${style}-phone-${scheme}`);
-      const pill = at.drawnAs === "pill" && at.style === style && at.header.height === 48 && at.row.right < at.menu.left && at.menu.right <= at.window.width && !at.rail;
-      // A phone's pill is as small as the app's name and the place you are on, the mark opposite, and nothing else on the bar.
-      check(`theBarHoldsOnlyTheAppItsPagesAndTheMark.phone.${style}.${scheme}`, barHoldsOnly(at.onTheBar) && at.row.width < at.window.width - at.menu.width - 16, { onTheBar: at.onTheBar, row: at.row });
+      const pill = at.drawnAs === "pill" && at.style === style && at.header.height === 48 && at.row.right < at.search.left && at.search.right <= at.menu.left && at.menu.right <= at.window.width && !at.rail;
+      // A phone's pill is as small as the app's name and the place you are on, search and the mark opposite, and nothing else on the bar.
+      check(`theBarHoldsOnlyTheAppItsPagesSearchChatAndTheMark.phone.${style}.${scheme}`, barHoldsOnly(at.onTheBar) && at.row.right < at.search.left, { onTheBar: at.onTheBar, row: at.row });
+      // A name too long for the pill is cut short on its one line, at 390 and 320, never two lines against the pill's edges (feature:f-after-0-3-8-small-fixes).
+      const long = [];
+      for (const width of [320, PHONE.width]) {
+        await page.setViewportSize({ width, height: PHONE.height });
+        long.push(
+          await page.evaluate(() => {
+            const name = document.querySelector('[data-testid="app-name"]');
+            const was = name.textContent;
+            name.textContent = "Farm Bureau POM Workshop";
+            const box = name.getBoundingClientRect();
+            const line = parseFloat(getComputedStyle(name).lineHeight);
+            const seen = { width: innerWidth, lines: Math.round(box.height / line), cut: name.scrollWidth > name.clientWidth, shown: Math.round(box.width), across: document.documentElement.scrollWidth };
+            name.textContent = was;
+            return seen;
+          }),
+        );
+      }
+      check(`aLongAppNameStaysOnOneLineInThePill.${style}.${scheme}`, long.every((one) => one.lines === 1 && one.cut && one.shown >= 40 && one.across <= one.width), long);
       if (style !== "side") {
         check(`${style}DrawsAsThePillOnAPhone.${scheme}`, pill && !at.placeLine && at.viewsInThePill, at);
       } else {

@@ -3,6 +3,7 @@ import { DECLARED_ADDRESS } from "../app-address.js";
 import { ConnectionSpec } from "../document/connection-spec.js";
 import { PurposeSpec } from "../document/purpose-spec.js";
 import { DevicesSpec } from "../document/devices-spec.js";
+import { FindableObjectSpec } from "../document/findable-spec.js";
 import { WorkflowSpec } from "../document/workflow-spec.js";
 import { ActSpec, DocumentSpec, FieldSpec, KindSpec, RecordArgSpec, RuleSpec } from "../document/schema.js";
 import { BLOCK_KEYS, FIGURE_EMPHASES, FIGURE_FORMATS, LIST_AS, MAX_LIST_LIMIT, MAX_TEXT_LINES, VIEW_FIELD_FORMATS, VIEW_SLOTS, VIEW_TONES } from "../document/views.js";
@@ -127,6 +128,13 @@ export function documentJsonSchema(version: string): Json {
     ...devices,
     description: "The screens a device offers along the strip at its foot, in order, beside Refresh: each a place (`place`: `home`, a kind's plural, a lens's `as`, an address, or `job:<name>`) and the word under its press (`label`, at most 12 characters). At most 4. Unsaid, the home and the app's jobs, else the places its bar stands.",
   };
+  // How the app is found by search and AI (Graview HQ feature:f-app-found-by-search-and-ai, `findable-spec.ts`): read loosely by the compiler, judged by the checker, said here whole.
+  const { $schema: _findable, ...findable } = z.toJSONSchema(built(FindableObjectSpec) as z.ZodMiniType, { io: "input", unrepresentable: "any" }) as Json;
+  properties["findable"] = {
+    description:
+      "How the app is found by search engines and AI assistants, when its host serves it to people signed out: `false` turns it off (every page says noindex); else its title and description in a search result, whether AI crawlers may read it (`ai`), the kinds, places and records kept out (`hide`), and what each kind is in schema.org's words (`kinds.<kind>.is`: event, place, product, article, person or faq) with the field that fills each property (`fields`). Nothing a signed-out visitor may not see is ever in it.",
+    anyOf: [{ const: false }, findable],
+  };
   // Workflows likewise (Roadmap f-jobs-declared, `workflow-spec.ts`): read loosely by the compiler, judged by the checker, said here whole.
   const { $schema: _workflow, ...workflow } = z.toJSONSchema(built(WorkflowSpec) as z.ZodMiniType, { io: "input", unrepresentable: "any" }) as Json;
   properties["workflows"] = {
@@ -232,6 +240,9 @@ const BLOCK_VALUE: Readonly<Record<string, Json>> = {
   divider: { const: true },
 };
 
+/** A text's or a field's face: the brand's mono (`brand.typography.mono`), for a path, a version or code. */
+const mono: Json = { type: "boolean", description: "Set in the brand's mono face (brand.typography.mono), every figure one width: a path, a version, code." };
+
 /** What each block may say besides, by block: `BLOCK_KEYS` names them, this says what each holds. */
 const BLOCK_OPTIONS: Readonly<Record<string, Readonly<Record<string, Json>>>> = {
   title: {},
@@ -249,9 +260,9 @@ const BLOCK_OPTIONS: Readonly<Record<string, Readonly<Record<string, Json>>>> = 
     empty: words,
     as: { enum: [...LIST_AS] },
   },
-  text: { tone, lines: { type: "integer", minimum: 0, maximum: MAX_TEXT_LINES, description: "How many lines a card or a row shows before the text is cut short; 0 shows it whole." } },
+  text: { tone, lines: { type: "integer", minimum: 0, maximum: MAX_TEXT_LINES, description: "How many lines a card or a row shows before the text is cut short; 0 shows it whole." }, mono },
   badge: { tone },
-  field: { as: { enum: [...VIEW_FIELD_FORMATS] }, currency: words, label: words },
+  field: { as: { enum: [...VIEW_FIELD_FORMATS] }, currency: words, label: { ...words, description: "The words said before the value. A row says them only where the block writes them: a list's rows say one field in one column." }, mono },
   image: { as: { enum: ["thumb", "gallery"] }, label: words },
   progress: { label: words },
   group: { direction: { enum: ["row", "column"] } },

@@ -1,4 +1,6 @@
 import { navFindings } from "../../nav-findings.js";
+import { siteOf } from "../../site.js";
+import { rolesOf } from "../../permissions/policy.js";
 import { walkKinds } from "../../schema/path.js";
 import type { AnySchema } from "../../schema/schema.js";
 
@@ -437,6 +439,20 @@ export function checkPagesArrangement<S extends AnySchema>(ctx: CheckContext<S>)
   }
   // How the nav is drawn, and what it leaves out (Graview HQ feature:f-nav-styles-declared).
   for (const finding of navFindings((ctx.app.pages as { nav?: unknown } | undefined)?.nav)) ctx.add({ severity: finding.severity, code: finding.code, where: finding.path, message: finding.message, fix: finding.fix });
+  // The roles a site says keep the app's face (Graview HQ feature:f-site-starter-and-site-mode): one nobody holds keeps it for nobody.
+  const site = siteOf(ctx.app.pages);
+  if (site?.members !== undefined && ctx.app.policy) {
+    const known = rolesOf(ctx.app.policy);
+    for (const role of site.members.filter((one) => !known.includes(one))) {
+      ctx.add({
+        severity: "warning",
+        code: "site-member-role-unknown",
+        where: "pages.site.members",
+        message: `pages.site says members hold the role "${role}", which the policy names nowhere, so nobody holding it keeps the app's face.`,
+        fix: `Name one of ${known.map((one) => `"${one}"`).join(", ") || "the policy's roles"}, or grant "${role}" something first.`,
+      });
+    }
+  }
   const kinds = ctx.app.schema.kinds as readonly string[];
   for (const [index, item] of itemsOf(ctx.app).entries()) {
     const kind = isListItem(item) ? ofKinds(item)[0] : undefined;

@@ -1,0 +1,7 @@
+{
+  "budget": "a hosted page",
+  "minified": 3975,
+  "gzipped": 1418,
+  "changeset": "a-page-opens-on-its-copy-and-the-changes-since.md",
+  "note": "Raised for 0.3.12: a page opens on the copy it kept and fetches only the changes since, and a page coming back after a gap is sent only the ops it missed (the seat's sight key, the digest of what a copy holds, and keeping the copy in IndexedDB). Measured at 871_534 / 303_677 B against 867_559 / 302_259 B."
+}

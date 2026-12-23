@@ -1,4 +1,5 @@
 import { HTML_NAMESPACE, NAMED_ROLES, OPEN_MAX_TEXT, openAttribute, REFERENCE_ATTRIBUTES, SVG_NAMESPACE } from "../open-kit.js";
+import { isPlain } from "./plain.js";
 import { isEmptyElement, judgeAttribute, judgeElement, type JudgeContext, type OpenNamespace, type OpenRefusal } from "./open-judge.js";
 
 /*
@@ -98,7 +99,15 @@ interface Drawn {
   parent?: Drawn;
 }
 
+/** The types of input that hold words as they were typed. */
+const WORDS = new Set(["text", "password", "search", "email", "tel", "url"]);
+
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+/** The most children and names one batch may bring. */
+const MOST_VISITS = 100_000;
+const STOPPED = {};
+/** A word the view sent: a list or an object is none. */
+const said = (value: unknown): string => (typeof value === "string" ? value : typeof value === "number" || typeof value === "boolean" ? String(value) : "");
 const FIELDS = new Set(["input", "select", "textarea", "option"]);
 const FIELD_ATTRIBUTES = new Set(["value", "checked", "selected"]);
 /* What names an element, for a role drawn only while it has a name (`NAMED_ROLES`). */
@@ -108,6 +117,7 @@ const named = (element: Element) => NAMING.some((name) => (element.getAttribute(
 export function createOpenRenderer(into: Node, options: OpenRendererOptions): OpenRenderer {
   const document = (into.ownerDocument ?? into) as Document;
   const maxNodes = options.maxNodes ?? 25_000;
+  const maxVisits = Math.max(MOST_VISITS, maxNodes * 16);
   const refused: OpenRefusal[] = [];
   const byId = new Map<string, Drawn>();
   const ids = new WeakMap<Node, string>();
@@ -230,11 +240,14 @@ export function createOpenRenderer(into: Node, options: OpenRendererOptions): Op
       if (given.size > 0) references.set(drawn, given);
       else references.delete(drawn);
     }
+    /* A type that changes what a field is counts as a value the view sets; one it already has, or another box for the same words (a password shown), does not. */
+    const typeWas = judged.name === "type" && drawn.namespace === "html" && drawn.name === "input" && (field.value !== "" || element.hasAttribute("value")) ? field.type : undefined;
     if (judged.value === null) element.removeAttribute(judged.name);
     else element.setAttribute(judged.name, judged.value);
     picture?.(element, judged.name, judged.value === null ? null : (value as string));
     if (settle && (judged.name === "role" || NAMING.includes(judged.name))) settleRole(drawn, judged.name === "role");
     options.onAttribute?.(element, judged.name);
+    if (typeWas !== undefined && typeWas !== field.type && !(WORDS.has(typeWas) && WORDS.has(field.type))) options.onFieldSet?.(element);
     if (!isField) return;
     /* What a field holds live, as well as what it says. */
     if (judged.name === "value" && "value" in field) {
@@ -260,7 +273,22 @@ export function createOpenRenderer(into: Node, options: OpenRendererOptions): Op
     for (const child of drawn.children) forget(child);
   };
 
+  /* Every child and every name a batch brings is counted. */
+  let visits = 0;
+  let asks: (() => boolean) | undefined;
+  const visit = () => {
+    visits += 1;
+    if (visits > maxVisits || (visits % 32 === 0 && asks?.())) throw STOPPED;
+  };
+  const entries = (of: unknown): [string, unknown][] => {
+    if (!isPlain(of)) return [];
+    const all = Object.keys(of);
+    for (let at = 0; at < all.length; at += 1) visit();
+    return all.map((key) => [key, of[key]]);
+  };
+
   const build = (raw: unknown, parent: Drawn): Drawn => {
+    visit();
     if (!isRecord(raw) || typeof raw["id"] !== "string" || byId.has(raw["id"])) {
       refuse({ reason: "record" });
       return placeholder();
@@ -281,7 +309,7 @@ export function createOpenRenderer(into: Node, options: OpenRendererOptions): Op
         refuse({ reason: "child", element: parent.name! });
         return placeholder();
       }
-      const text = document.createTextNode(String(raw["data"] ?? "").slice(0, OPEN_MAX_TEXT));
+      const text = document.createTextNode(said(raw["data"]).slice(0, OPEN_MAX_TEXT));
       const drawn: Drawn = { dom: text, children: [], text: true, id, parent };
       byId.set(id, drawn);
       ids.set(text, id);
@@ -292,7 +320,7 @@ export function createOpenRenderer(into: Node, options: OpenRendererOptions): Op
       refuse({ reason: "record" });
       return placeholder();
     }
-    const asked = String(raw["element"]);
+    const asked = said(raw["element"]);
     if (isEmptyElement(parent.namespace!, parent.name!)) {
       refuse({ reason: "child", element: asked });
       return placeholder();
@@ -318,13 +346,13 @@ export function createOpenRenderer(into: Node, options: OpenRendererOptions): Op
     ids.set(element, id);
     size += 1;
     if (isRecord(raw["attributes"])) {
-      for (const [key, value] of Object.entries(raw["attributes"])) setAttribute(drawn, key, value, false);
+      for (const [key, value] of entries(raw["attributes"])) setAttribute(drawn, key, value, false);
       settleRole(drawn, true);
     }
     options.decorate?.(element, judged.name, judged.namespace);
     /* A native element has attributes, never Remote DOM properties or listeners: those are a kit component's. */
-    if (isRecord(raw["properties"])) for (const key of Object.keys(raw["properties"])) refuse({ reason: "attribute", element: judged.name, name: key });
-    if (isRecord(raw["eventListeners"])) for (const key of Object.keys(raw["eventListeners"])) if (raw["eventListeners"][key] != null) refuse({ reason: "attribute", element: judged.name, name: `on${key}` });
+    for (const [key] of entries(raw["properties"])) refuse({ reason: "attribute", element: judged.name, name: key });
+    for (const [key, value] of entries(raw["eventListeners"])) if (value != null) refuse({ reason: "attribute", element: judged.name, name: `on${key}` });
     if (Array.isArray(raw["children"])) {
       for (const child of raw["children"]) {
         const built = build(child, drawn);
@@ -382,14 +410,14 @@ export function createOpenRenderer(into: Node, options: OpenRendererOptions): Op
       }
       case UPDATE_TEXT: {
         if (!target.text) return refuse({ reason: "record" });
-        (target.dom as Text).data = String(record[2] ?? "").slice(0, OPEN_MAX_TEXT);
+        (target.dom as Text).data = said(record[2]).slice(0, OPEN_MAX_TEXT);
         const field = fieldOf(target, target.parent);
         if (field) options.onFieldSet?.(field);
         return;
       }
       case UPDATE_PROPERTY: {
         if (target === root || target.text) return refuse({ reason: "record" });
-        const name = String(record[2]);
+        const name = said(record[2]);
         const kind = record[4] ?? PROPERTY;
         if (kind === ATTRIBUTE) return setAttribute(target, name, record[3]);
         if (kind === PROPERTY || kind === EVENT_LISTENER) return refuse({ reason: "attribute", element: target.name!, name: kind === EVENT_LISTENER ? `on${name}` : name });
@@ -406,6 +434,8 @@ export function createOpenRenderer(into: Node, options: OpenRendererOptions): Op
         refuse({ reason: "record" });
         return true;
       }
+      visits = 0;
+      asks = spent;
       try {
         for (let index = 0; index < records.length; index += 1) {
           /* Asked every 32 records: often enough that no batch holds the page past its budget by much. */
@@ -413,6 +443,9 @@ export function createOpenRenderer(into: Node, options: OpenRendererOptions): Op
           one(records[index]);
         }
         return true;
+      } catch (error) {
+        if (error !== STOPPED) throw error;
+        return false;
       } finally {
         /* What was taken out and not put back in this batch is gone. */
         for (const gone of detached.values()) forget(gone);

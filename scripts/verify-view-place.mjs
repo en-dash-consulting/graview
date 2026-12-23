@@ -37,7 +37,11 @@
  *   · a string somebody typed into the address that is longer than a
  *     place may be is handed to the view as none;
  *   · where the route is in the fragment, the server is asked for the one
- *     page and its scripts, and never for a place.
+ *     page and its scripts, and never for a place;
+ *   · on an app with no records, the home's view draws all the same, and
+ *     the derived home's "Nothing here yet." is not drawn in its place: the
+ *     view says its own empty state (Graview HQ
+ *     feature:f-home-view-draws-on-an-empty-app).
  *
  *   node scripts/verify-view-place.mjs [--engine=chromium|webkit|firefox] [--quick]
  *
@@ -106,6 +110,8 @@ const HOST_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><m
 
 /** The one page an app shipped as one file is: the only page the server has when the route is in the fragment. */
 const ONE_FILE = "/app.html";
+/** The same one file, over an app with no records yet. */
+const EMPTY_FILE = "/empty.html";
 
 async function buildHost() {
   const require = createRequire(import.meta.url);
@@ -126,11 +132,12 @@ async function buildHost() {
         const compiled = compileDocumentWithoutCheck(roadmap, { today: () => "2026-11-12" });
         if (!compiled.ok) throw new Error(compiled.findings.map((finding) => finding.message).join("; "));
         const app = compiled.app;
-        const store = new Store({ schema: app.schema, mutations: app.mutations ?? [], invariants: app.invariants ?? [], snapshot: ${JSON.stringify(SEED)}, policy: app.policy });
+        const empty = location.pathname === ${JSON.stringify(EMPTY_FILE)};
+        const store = new Store({ schema: app.schema, mutations: app.mutations ?? [], invariants: app.invariants ?? [], snapshot: empty ? { nodes: [], edges: [] } : ${JSON.stringify(SEED)}, policy: app.policy });
         const seat = { kind: "human", id: "u:owner", roles: ["owner"] };
         const views = registerWorkerView(registerDefaultViews(app.schema, createViews(app.schema)), { manifest: ${JSON.stringify(MANIFEST)}, worker: { source: ${JSON.stringify(SOURCE)} } });
         /* The route in the fragment where the page is the one file, on the face PagesApp draws when it is told nothing else (the one face); in the address bar elsewhere, on the routed face alone. */
-        const hash = location.pathname === ${JSON.stringify(ONE_FILE)};
+        const hash = location.pathname === ${JSON.stringify(ONE_FILE)} || empty;
         createRoot(document.getElementById("app")).render(createElement(PagesApp, { context: { store, app, principal: seat, views, ...(hash ? {} : { sceneUnderPages: false }) }, ...(hash ? { hash: true } : {}) }));`,
       resolveDir: resolve(repoRoot, "packages/pages"),
       loader: "js",
@@ -202,6 +209,7 @@ const seen = {
   threeEntriesAskedForOnOnePressAreOne: [],
   aStringInTheAddressLongerThanAPlaceMayBeIsHandedAsNone: [],
   whereTheRouteIsInTheFragmentTheServerIsAskedForNoPlace: [],
+  aHomeViewDrawsOnAnAppWithNoRecords: [],
 };
 
 const root = `document.querySelector('[data-worker-view]')?.shadowRoot`;
@@ -423,6 +431,15 @@ try {
       }
       await context.close();
     }
+    /* An app with no records: the home's view draws, and the way in is not drawn in its place. */
+    const bare = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const blank = await bare.newPage();
+    blank.on("pageerror", (error) => errors.push(`${EMPTY_FILE}: ${error.message}`));
+    await blank.goto(`${at("view-place-host")}${EMPTY_FILE}`, { waitUntil: "load" });
+    const drew = await blank.waitForFunction(`${root}?.querySelector('#lead') != null`, undefined, { timeout: 20000 * SLOW }).then(() => true, () => false);
+    const onTheHome = await blank.evaluate(() => ({ inBody: document.querySelector('[data-testid="home-view"] [data-worker-view]') !== null, wayIn: document.body.textContent?.includes("Nothing here yet.") ?? false }));
+    seen.aHomeViewDrawsOnAnAppWithNoRecords.push({ engine, drew, ...onTheHome, lead: drew ? await inView(blank, "root.querySelector('#lead').textContent") : null, ok: drew && onTheHome.inBody && !onTheHome.wayIn });
+    await bare.close();
     await browser.close();
     browser = undefined;
   }

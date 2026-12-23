@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { entryArg, loadApp } from "@graview/core/cli";
 import { readSnapshot } from "@graview/core/snapshot";
-import { unseatedSnapshot, type AnySchema, type GraviewApp, type PersistenceAdapter, type StoreOptions } from "@graview/core";
+import { unseatedSnapshot, type AnySchema, type GraviewApp, type PersistenceAdapter, type Store, type StoreOptions } from "@graview/core";
 import { createFileAdapter, scopeDirectory } from "./file-adapter.js";
 import { fileSubscriptions } from "./file-subscriptions.js";
 import { fileFriction } from "./file-friction.js";
@@ -12,11 +12,13 @@ import { fileHooks } from "./file-hooks.js";
 import { hostApi } from "./host-api.js";
 import { fileTold } from "./file-told.js";
 import { fileViews } from "./file-views.js";
+import { fileFrameViews } from "./file-frame-views.js";
+import { followRemovals, type FrameViewDoor, memoryFrameViews } from "./frame-views.js";
 import { LIVE_PATH } from "./live.js";
 import { openStore } from "./open-store.js";
 import { pendingMigrations } from "./migrations.js";
 import { profilePeopleCount } from "./profile-people.js";
-import { serveStore } from "./serve.js";
+import { serveStore, viewClaimed } from "./serve.js";
 import { SERVE_KEY } from "./seat-headers.js";
 import type { GraphSnapshot } from "./snapshot.js";
 import { sayStep } from "./steps.js";
@@ -48,6 +50,8 @@ loadPersonas();
 export const SERVE_USAGE = `  graview serve <entry> [--data <dir>] [--port <n>] [--seed <file>] [--sqlite <file>]
                        [--host <address>] [--trust-seat-headers] [--allow-origin <origin>]
                        [--no-sync] [--no-friction] [--no-told] [--dry-run [--json]] [--hub]
+                       [--site <url>]
+                       [--defer-long-text <chars>]
       Serves the app's store over HTTP, and live over a WebSocket at
       /graview/live. The op log is the wire: a client sends calls, the
       store judges them under the caller's own seat, and the ops come back,
@@ -80,6 +84,17 @@ export const SERVE_USAGE = `  graview serve <entry> [--data <dir>] [--port <n>] 
       registers the app with the local hub as it starts (graview hub start
       runs one), and the hub reads its store through this server; without
       it, a running hub is told where the app answers once it is registered.
+      A frame view pushed to it (graview view push) is checked whole and
+      kept in frame-views/ beside the data, for graview preview to draw.
+      An app whose policy shows a signed-out visitor its records is found
+      by search and AI, as its findable says: each public page as plain
+      HTML at its address and as Markdown with .md, /sitemap.xml,
+      /robots.txt and /llms.txt, every one read as a signed-out visitor,
+      whatever seat a request names. --site names the address they are
+      said at (https://example.com); unsaid, the one this server listens on.
+      --defer-long-text <chars> opens a page on the first words of every
+      text longer than that, and the page fetches the rest from
+      /graview/fields after it first draws, under the same sight.
 
   graview sync-seed <entry> --seed <file> [--data <dir> | --sqlite <file>]
                             [--apply] [--prune] [--json]
@@ -94,8 +109,9 @@ export const SERVE_USAGE = `  graview serve <entry> [--data <dir>] [--port <n>] 
   graview preview <document.json | app module> [--seed <file>] [--port <n>] [--host <address>]
                   [--data <dir> | --sqlite <file>] [--as <id>] [--roles a,b] [--no-sync]
                   [--view <view.js> --manifest <manifest.json>]
-      Serves the store and Graview's own faces over it — the scene and
-      Pages, with the bar — so a document and a snapshot can be looked at
+      Serves the store and Graview's one face over it — each place's page
+      over the app's city, with the bar (?graview-one-face=0 on the address
+      draws the routed face) — so a document and a snapshot can be looked at
       with no product. Nothing to build or install: the page ships with
       graview. An app declared in code is taken as graview check takes it
       (./dist/domain/app.js), its module bundled for the page with the
@@ -112,7 +128,9 @@ export const SERVE_USAGE = `  graview serve <entry> [--data <dir>] [--port <n>] 
       registers the app with the hub graview hub start runs. A relation to
       another app's kind is read through that hub, as its person, for a
       page with no --as or --roles; seated as anyone else, the far app is
-      not open to the page.
+      not open to the page. graview view push puts a frame view on it, its
+      home included: checked whole, drawn when the page is loaded again, and
+      kept beside the data where there is some.
 
   graview shots <document.json | app module> [--seed <file>] [--places a,b] [--out <dir>]
                 [--scheme light|dark|both] [--width <px>[,<px>]] [--faces pages,scene]
@@ -236,6 +254,12 @@ export function viewsFileOf(backend: Pick<StoreBackend, "adapter" | "where">, sc
   return root !== undefined ? join(scopeDirectory(root, scope), "views.json") : `${backend.where}.views.json`;
 }
 
+/** Where `graview serve` and `graview preview --data` keep the frame views pushed to them (HQ feature:f-frame-view-delivered-whole): a folder beside the store. */
+export function frameViewsFolderOf(backend: Pick<StoreBackend, "adapter" | "where">, scope: string): string {
+  const root = (backend.adapter as { root?: string }).root;
+  return root !== undefined ? join(scopeDirectory(root, scope), "frame-views") : `${backend.where}.frame-views`;
+}
+
 /** A seed file in either snapshot format: the line format with its header, or an old `{ nodes, edges }`. */
 function readSeed(file: string): GraphSnapshot {
   try {
@@ -343,9 +367,46 @@ export function serveKey(): string {
 
 /** What the tool hands `serve` beside its words: the universe's in-app end, so a local hub reads the store it holds through it. */
 export interface ServeWith {
+  /** A frame view's whole check (`@graview/guest/cli`'s `frameViewCheck`), so the server takes one pushed with `graview view push`. Unsaid, it takes none. */
+  readonly frameViewCheck?: FrameViewDoor["check"];
   readonly universe?: UniverseAnswerer;
   /** Which records of other apps the app at an entry may link, as the local hub's registry says (Graview HQ feature:f-any-record-reference); undefined for every one. */
   readonly linkRefusalFor?: LinkRefusalFor;
+  /** What answers search and AI (`answerFound`, `@graview/pages/found`), which `graview` hands in: ship writes no page. Unsaid, nothing is answered for them. */
+  readonly found?: FoundAnswerer;
+}
+
+/** A request for search and AI answered (`@graview/pages/found`'s `answerFound`), as plain data, read as the signed-out seat. */
+export type FoundAnswerer = (
+  store: Store<AnySchema>,
+  app: GraviewApp,
+  path: string,
+  options: { readonly site: string; readonly pages: true },
+) => { readonly status: number; readonly type: string; readonly body: string; readonly headers: Readonly<Record<string, string>> } | undefined;
+
+/**
+ * SEARCH AND AI ANSWERED (Graview HQ feature:f-app-found-by-search-and-ai):
+ * a GET for `/robots.txt`, `/sitemap.xml`, `/llms.txt`, a page's Markdown
+ * or a page's address, outside `/graview/` and `/api/`, handed to `found`
+ * with the address the outputs are said at. The seat the request names is
+ * never handed on: every answer is read as the signed-out visitor.
+ */
+export function foundAnswer(found: FoundAnswerer, app: GraviewApp, storeOf: () => Store<AnySchema>, siteOf: () => string): (request: Request) => Response | undefined {
+  return (request) => {
+    if (request.method !== "GET" && request.method !== "HEAD") return undefined;
+    const path = new URL(request.url).pathname;
+    // Judged decoded, so no spelling of `/graview/` passes for another; handed on as it arrived, for the page to decode once.
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(path);
+    } catch {
+      return undefined;
+    }
+    if (decoded.startsWith("/graview/") || decoded.startsWith("/api/")) return undefined;
+    const said = found(storeOf(), app, path, { site: siteOf().replace(/\/+$/, ""), pages: true });
+    if (!said) return undefined;
+    return new Response(request.method === "HEAD" ? null : said.body, { status: said.status, headers: { "content-type": said.type, ...said.headers } });
+  };
 }
 
 /** Which records of other apps the app at `entry` may link (`HandlerOptions.refusesLinkTo`), or undefined where every one may. */
@@ -357,9 +418,20 @@ const linkRefusalOf = (argv: readonly string[], given: LinkRefusalFor | undefine
   return refuses ? { refusesLinkTo: refuses } : {};
 };
 
+/** `--defer-long-text <chars>`: the store handler's `openDeferAbove`, where it names a number of characters. */
+export function deferLongTextOf(argv: readonly string[]): { readonly openDeferAbove?: number } {
+  const joined = argv.find((one) => one.startsWith("--defer-long-text="));
+  const said = Number(joined !== undefined ? joined.slice("--defer-long-text=".length) : flag(argv, "--defer-long-text"));
+  return Number.isInteger(said) && said > 0 ? { openDeferAbove: said } : {};
+}
+
 export async function serve(argv: readonly string[], given: ServeWith = {}): Promise<number> {
   const app = await entryOf(argv, "serve", SERVE_USAGE);
   if (typeof app === "number") return app;
+  if (argv.some((one) => one === "--defer-long-text" || one.startsWith("--defer-long-text=")) && deferLongTextOf(argv).openDeferAbove === undefined) {
+    process.stderr.write("--defer-long-text takes a number of characters: --defer-long-text 280.\n");
+    return 1;
+  }
   const port = Number(flag(argv, "--port") ?? 5196);
   const host = flag(argv, "--host") ?? "127.0.0.1";
   const trust = seatTrust(host, argv.includes("--trust-seat-headers"));
@@ -369,15 +441,32 @@ export async function serve(argv: readonly string[], given: ServeWith = {}): Pro
   }
   const backend = await backendFrom(argv);
   if (argv.includes("--dry-run")) return dryRun(app, backend, argv.includes("--json"));
+  // The address search and AI are told the app is at: --site, else where this server listens.
+  const site = flag(argv, "--site");
+  if (site !== undefined && !/^https?:\/\/[^/?#\s"<>]+(\/[^?#\s"<>]*)?$/.test(site)) {
+    process.stderr.write(`graview serve: --site ${site} is not an address search can link to: say it as https://example.com, or with the path the app is under.\n`);
+    return 2;
+  }
   const hold = holdBackend(backend, "serve", "Serving it a second time");
   if (!hold) return 1;
   const key = trust.keyed ? serveKey() : undefined;
+  // The views a person hid or deleted from the place menu, kept beside the store, thirty days for a deleted one.
+  const views = fileViews(viewsFileOf(backend, app.name));
+  // The frame views pushed to it, kept beside them: a deleted one's page goes when its thirty days do.
+  const frames = fileFrameViews(frameViewsFolderOf(backend, app.name));
+  followRemovals(frames, views)();
+  // Search and AI, read from the store as it stands when asked (Graview HQ feature:f-app-found-by-search-and-ai).
+  let storeNow: (() => Store<AnySchema>) | undefined;
+  const homeScreen = homeScreenAnswer(app.brand, { name: app.name }).answer;
+  let listening = "";
+  const findable = given.found ? foundAnswer(given.found, app, () => storeNow!(), () => site ?? listening) : undefined;
   const served = await serveStore({
     app: app as never,
     adapter: backend.adapter,
     ...(given.universe ? { universe: given.universe } : {}),
     ...linkRefusalOf(argv, given.linkRefusalFor),
     ...(backend.seed ? { seed: backend.seed } : {}),
+    ...deferLongTextOf(argv),
     port,
     host,
     trustSeatHeaders: trust.trust,
@@ -387,21 +476,30 @@ export async function serve(argv: readonly string[], given: ServeWith = {}): Pro
     allowOrigins: flags(argv, "--allow-origin"),
     where: backend.where,
     // The app on a home screen: its manifest and its SVG mark, for a page that links them (Roadmap f-app-icons-home-screen).
-    answer: homeScreenAnswer(app.brand, { name: app.name }).answer,
+    answer: (request) => homeScreen(request) ?? (storeNow ? findable?.(request) : undefined),
     // Notify me: kept beside the store, and each match said here, where a host would deliver it.
     subscriptions: fileSubscriptions(subscriptionsFileOf(backend, app.name)),
-    // The views a person hid or deleted from the place menu, kept beside the store, thirty days for a deleted one.
-    views: fileViews(viewsFileOf(backend, app.name)),
+    views,
+    // A visitor's answer sent from inside a view is taken as its form's page's is.
+    forms: true,
+    viaClaimed: viewClaimed,
     // What people could not do, kept beside the store for ninety days, or not at all.
     friction: argv.includes("--no-friction") ? false : fileFriction(frictionFileOf(backend, app.name)),
     // What people told Graview, kept beside the store for a year, or not at all.
     told: argv.includes("--no-told") ? false : fileTold(toldFileOf(backend, app.name)),
     // The host API: acts, records and the webhooks a client such as n8n makes for itself, kept beside the store.
-    hostApi: hostApi({ hooks: fileHooks(hooksFileOf(backend, app.name)) }),
+    hostApi: hostApi({
+      hooks: fileHooks(hooksFileOf(backend, app.name)),
+      ...(given.frameViewCheck
+        ? { frameViews: { store: frames, check: given.frameViewCheck, said: `It is kept beside the data. graview serve draws no page: graview preview <declaration> ${flag(argv, "--sqlite") ? "--sqlite" : "--data"} ${backend.where} draws it, once this stops.` } }
+        : {}),
+    }),
     onSubscriptionMatch: (match) => {
       process.stdout.write(`graview serve: notify ${match.subscription.who.name ?? match.subscription.who.id}: ${match.said}\n`);
     },
   });
+  storeNow = () => served.store as unknown as Store<AnySchema>;
+  listening = served.url;
   hold.serving(served.url);
   /*
    * The local hub (FR-242): told where this app answers, so it reads the store through this server and never takes its hold.
@@ -596,6 +694,8 @@ export async function syncSeed(argv: readonly string[]): Promise<number> {
 /** Where the page `graview preview` serves lives: the `graview` package hands it in, since the page ships there. */
 export interface PreviewPage {
   readonly page: string;
+  /** A frame view's whole check, so the preview takes one pushed with `graview view push` and draws it (`ServeWith.frameViewCheck`). */
+  readonly frameViewCheck?: FrameViewDoor["check"];
   /** The universe's in-app end, which `graview` hands in: a local hub reads the store this preview holds through it. */
   readonly universe?: UniverseAnswerer;
   /** Which records of other apps the app at an entry may link, as the local hub's registry says (`ServeWith.linkRefusalFor`). */
@@ -674,7 +774,7 @@ async function said<T>(command: string, step: () => Promise<T>): Promise<T | und
  * `graview preview` — the store and Graview's own faces over a document,
  * for somebody with no product (`./serve-preview.ts`).
  */
-export async function preview(argv: readonly string[], { page, splash, splashPage, universe, linkRefusalFor }: PreviewPage): Promise<number> {
+export async function preview(argv: readonly string[], { page, splash, splashPage, universe, linkRefusalFor, frameViewCheck }: PreviewPage): Promise<number> {
   const input = await previewInput(argv, "preview");
   if (typeof input === "number") return input;
   const draft = draftOf(argv, "preview");
@@ -693,11 +793,18 @@ export async function preview(argv: readonly string[], { page, splash, splashPag
   // A preview that keeps its data holds the store while it runs: nothing else may write it behind the pages it serves.
   const hold = keeps ? holdBackend(backend, "preview", "Previewing it a second time") : undefined;
   if (keeps && !hold) return 1;
+  const named = input.code?.app.name ?? (input.document as { name?: string }).name ?? "app";
   let opened;
   try {
     opened = await servePreview({
       ...previewed(input),
       page,
+      // What was hidden or deleted, as serve keeps it beside the same store.
+      ...(keeps ? { viewsFile: viewsFileOf(backend, named) } : {}),
+      // The frame views pushed to it, beside the data when it is kept, as serve keeps them.
+      ...(frameViewCheck
+        ? { frameViews: { store: keeps ? fileFrameViews(frameViewsFolderOf(backend, named)) : memoryFrameViews(), check: frameViewCheck, said: `An open page shows it once it is loaded again.${keeps ? "" : " It is kept in memory, and gone when the preview stops."}` } }
+        : {}),
       ...(splash ? { splash } : {}),
       ...(splashPage ? { splashPage } : {}),
       ...(universe ? { universe } : {}),
@@ -726,7 +833,7 @@ export async function preview(argv: readonly string[], { page, splash, splashPag
       hub: { ...checkoutOf(argv[0]!), ...(keeps && (backend.adapter as { root?: string }).root !== undefined ? { data: backend.where } : {}), holds: keeps },
       // The document's connections: credentials from the environment, cursors beside the data when it is kept, else in memory.
       connections: {
-        ...(keeps ? { state: fileConnectionState(connectionsFileOf(backend, input.code?.app.name ?? (input.document as { name?: string }).name ?? "app")) } : {}),
+        ...(keeps ? { state: fileConnectionState(connectionsFileOf(backend, named)) } : {}),
         paused: argv.includes("--no-sync"),
         say: (line) => process.stdout.write(`graview preview: connection ${line}\n`),
       },

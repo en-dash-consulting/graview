@@ -36,6 +36,9 @@ export type { StoredMeta } from "./meta.js";
 export { health } from "./health.js";
 export type { HealthReport } from "./health.js";
 export { openRemote, RemoteRefusedError, seatHeaders } from "./remote.js";
+// Where a page keeps its copy of the app, to open on it and ask only for what changed (Graview HQ feature:f-page-keeps-its-copy).
+export { copiesIn, copyKeyOf, KEPT_COPIES_DB, keptCopies, type KeptCopies } from "./kept-copy.js";
+export { heldDigestOf, type HeldBack } from "./held-digest.js";
 export { filesAt } from "./files-at.js";
 export { homeScreenAnswer } from "./home-screen.js";
 export { createBroadcastPresence, presenceChannelName } from "./presence.js";
@@ -61,6 +64,8 @@ export { fileFriction } from "./file-friction.js";
 // The host API (Graview HQ feature:f-n8n-node): acts, records and webhooks for an automation client, and the file `graview serve` keeps hooks in.
 export { actsFor, DELIVERY_RETRIES_MS, DELIVERY_TIMEOUT_MS, eventsOf, findRecords, HOOK_EVENTS, HOOKS_PER_APP, HOOKS_PER_SEAT, hostApi, memoryHooks, payloadOf, signatureOf } from "./host-api.js";
 export type { ApiRecord, CommitEvent, HookEvent, HookStore, HostApi, HostApiContext, HostApiOptions, StoredHook } from "./host-api.js";
+export { drawnFrameViews, FRAME_VIEW_HEADERS, FRAME_VIEW_MAX_BYTES, FRAME_VIEWS_PAGE_POLICY, followRemovals, memoryFrameViews } from "./frame-views.js";
+export type { FrameViewDoor, FrameViewSaid, FrameViewStore, KeptFrameView } from "./frame-views.js";
 export { fileHooks } from "./file-hooks.js";
 // What people tell Graview (Roadmap f-menu-learns): the wire's door and `told.json` beside the store.
 export { TOLD_MAX_BYTES, TOLD_PATH, TOLD_PER_MINUTE, toldDoor } from "./told.js";
@@ -74,13 +79,18 @@ export { answerViews, keepsTheApp, VIEWS_PATH } from "./views.js";
 export type { ViewsAnswer, ViewsPost } from "./views.js";
 export { remoteViews } from "./remote-views.js";
 export type { RemoteViewsOptions } from "./remote-views.js";
+export { FORMS_PATH, remoteForms } from "./remote-forms.js";
+export type { RemoteFormsOptions } from "./remote-forms.js";
 export { fileViews } from "./file-views.js";
+export { fileFrameViews } from "./file-frame-views.js";
 export { GOOGLE_TOKEN_URL, runConnections, sayReport } from "./connections.js";
 export type { ConnectionStates, ConnectionStateStore, ConnectionTokenRequest, RunConnectionsOptions, RunningConnections } from "./connections.js";
 export { fileConnectionState, readEnvFile } from "./connections-file.js";
-export type { AdapterStoreHandlerOptions, DeclarationChange, HeldStoreHandlerOptions, StoreHandler, StoreHandlerOptions } from "./handler.js";
-export { announcePresence, authoredBy, isClientBatch, liveProtocol, opFormatOf, opsFor, presenceFrom, seatOfTab, serverBatchIds, visitorPresence, whoFor, wireRefusalOf } from "./live-protocol.js";
-export type { BatchClaim, LivePeer, LiveProtocol, LiveProtocolOptions, LiveReceived, LiveSocketState, ServedSocket, WireAnswer, WireAsked } from "./live-protocol.js";
+export type { AdapterStoreHandlerOptions, DeclarationChange, FormTaken, HeldStoreHandlerOptions, StoreHandler, StoreHandlerOptions } from "./handler.js";
+// Long text that arrives after the first draw (Graview HQ feature:f-page-keeps-its-copy): the route a page fetches it from, and how its ids are said.
+export { FIELDS_PATH, idsOf, idsQuery } from "./fields-path.js";
+export { announcePresence, authoredBy, COPY_REACH, FIELDS_MOST, isClientBatch, keptOf, liveProtocol, opFormatOf, opsFor, presenceFrom, seatOfTab, serverBatchIds, visitorPresence, whoFor, wireRefusalOf } from "./live-protocol.js";
+export type { BatchClaim, CopyDropped, KeptCopy, LivePeer, LiveProtocol, LiveProtocolOptions, LiveReceived, LiveSocketState, ServedSocket, WireAnswer, WireAsked } from "./live-protocol.js";
 export { MAX_BODY_BYTES, SEAT_HEADERS, seatFromHeaders, serveStore, WIRE } from "./serve.js";
 export { SERVE_KEY, servedAddress } from "./seat-headers.js";
 export { visitorKeyOf } from "./visitor-key.js";

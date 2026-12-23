@@ -13,6 +13,7 @@ import { renderTemplate } from "./template.js";
 import { isoToday } from "../days.js";
 import { parseTemplate } from "./template-parse.js";
 import { parsedComputed } from "./computed.js";
+import { ruleReach } from "./computed-reach.js";
 import { linkedRelations, type LinkedReader } from "../schema/linked.js";
 import { resolveCovers, uncovered, type CoverPlan, type CoverSpec } from "./covers.js";
 
@@ -106,12 +107,17 @@ export function expressionRule(
     const unread: UnreadLink[] = [];
     let touched = false;
     const onTouched = () => void (touched = true);
-    const ctx = { graph, subject, kinds: shapes, today: day, ...(timeZone ? { timeZone } : {}), ...(linked ? { linked } : {}), onUnread: (u: UnreadLink) => unread.push(u), onTouched };
+    // A rule that read text whose whole has not arrived is pending, never judged on its first words (Graview HQ feature:f-page-keeps-its-copy).
+    let pending = false;
+    const onHeld = () => void (pending = true);
+    const ctx = { graph, subject, kinds: shapes, today: day, ...(timeZone ? { timeZone } : {}), ...(linked ? { linked } : {}), onUnread: (u: UnreadLink) => unread.push(u), onTouched, onHeld };
     try {
       if (when && evaluateExpr(when, ctx) !== true) return [];
       if (evaluateExpr(require, ctx) === true) return [];
+      if (pending) return [];
       if (unread.length > 0) throw new ExprEvalError(`it reads ${unreadSaid(unread[0]!)}`, 0);
     } catch (error) {
+      if (pending) return [];
       if (error instanceof ExprBudgetError) throw new RuleBudgetError(error.sentence);
       if (error instanceof ExprEvalError) throw new Error(error.sentence);
       throw error;
@@ -139,6 +145,8 @@ export function expressionRule(
     ...(spec.description ? { description: spec.description } : {}),
     ...(spec.repairs && spec.repairs.length > 0 ? { repairs: [...spec.repairs] } : {}),
     ...(spec.judgesPast ? { judgesPast: true } : {}),
+    // What it can read, so a store judges it again only for a change that reaches it (HQ feature:f-hq-feels-laggy).
+    ...(spec.over === "graph" ? {} : { reads: (schema: AnySchema) => ruleReach(schema, kinds ?? heldShapesOf(schema), spec.over, [require, when, says]) }),
   };
   return (
     spec.over === "graph"
@@ -199,10 +207,15 @@ export function coverageRule(name: string, spec: CoverageRuleSpec, options: { re
     const shapes = shapesOf(graph);
     let touched = false;
     const onTouched = () => void (touched = true);
-    const ctx = { graph, subject, kinds: shapes, today: day, ...(timeZone ? { timeZone } : {}), onTouched };
+    let pending = false;
+    const onHeld = () => void (pending = true);
+    const ctx = { graph, subject, kinds: shapes, today: day, ...(timeZone ? { timeZone } : {}), onTouched, onHeld };
     try {
       if (when && evaluateExpr(when, ctx) !== true) return [];
+      // Pending while what it reads has not arrived (Graview HQ feature:f-page-keeps-its-copy).
+      if (pending) return [];
     } catch (error) {
+      if (pending) return [];
       if (error instanceof ExprBudgetError) throw new RuleBudgetError(error.sentence);
       if (error instanceof ExprEvalError) throw new Error(error.sentence);
       throw error;

@@ -12,7 +12,8 @@ import { createNoticeBoard, frameworkVoice, NoticeBoardContext, Notices, sceneRe
 import { DraftDoor } from "./draft-door.js";
 import { appKeyOf } from "./reader-lenses.js";
 import { registerReaderLenses } from "./declared-lens-doors.js";
-import { AppBar, type BarAction, type BarMenu, type BarFind, type BarShare, type BarStatus } from "./app-bar.js";
+import { AppBar } from "./whole-bar.js";
+import { type BarAction, type BarMenu, type BarFind, type BarShare, type BarStatus } from "./app-bar.js";
 import { SceneSkips } from "./scene-skips.js";
 import { useScenePlaces } from "./scene-places.js";
 import { SceneBarTools, SceneTrail } from "./scene-bar.js";
@@ -227,7 +228,7 @@ function ShellFace<S extends AnySchema>({
   const { view, go } = useNavigation();
   /* The lenses this reader kept from the seat, beside the app's own places, before anything draws them. */
   useState(() => registerReaderLenses(views, store.schema, appKeyOf(brand, store.schema)));
-  /* The board the app speaks on: the host's, else the shell's own — a kept lens is said there, with Take back. */
+  /* The board the app speaks on: the host's, else the shell's own — a kept lens is said there, with Undo. */
   const [ownBoard] = useState(() => createNoticeBoard());
   const board = notices ?? ownBoard;
   // What the app's own surfaces say on it is the framework's, which a host's Report this may answer (FR-237).

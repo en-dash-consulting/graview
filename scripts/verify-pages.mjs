@@ -549,6 +549,7 @@ async function everyRouteOfTheOwnFaceIsReachable(axeSource) {
    */
   const routes = ["/", "/tasks", "/tasks/t-deposit", "/lists", "/problems", "/nowhere"];
   const faceFindings = {};
+  const drawnLate = [];
   for (const width of [390, 1280]) {
     for (const theme of ["light", "dark"]) {
       const seen = await browser.newPage({ viewport: { width, height: 900 } });
@@ -556,6 +557,16 @@ async function everyRouteOfTheOwnFaceIsReachable(axeSource) {
         await seen.goto(`${at("todo")}${route}?today=2026-09-01&theme=${theme}`, {
           waitUntil: "networkidle",
         });
+        /*
+         * Read once it is drawn. The network's quiet is not the page's: on a
+         * slow machine Firefox says it before the page has drawn its main
+         * part, and the machine then reads an empty window. One never drawn
+         * is read as it stands, and fails.
+         */
+        const from = Date.now();
+        const drawnAlready = await seen.evaluate(() => Boolean(document.querySelector("main")));
+        await seen.waitForSelector("main", { timeout: 20_000 }).catch(() => undefined);
+        if (!drawnAlready) drawnLate.push({ route: `${width}-${theme}${route}`, ms: Date.now() - from });
         await seen.waitForTimeout(400);
         await seen.addScriptTag({ content: axeSource });
         const found = await seen.evaluate(async () => {
@@ -569,6 +580,7 @@ async function everyRouteOfTheOwnFaceIsReachable(axeSource) {
   }
   report.checks.everyRouteOfTheOwnFaceIsReachable = {
     ...faceFindings,
+    ...(drawnLate.length > 0 ? { drawnLate } : {}),
     ok: Object.keys(faceFindings).length === 0,
   };
 }
@@ -925,6 +937,33 @@ async function aLargeListHasAWayThrough() {
   };
 }
 
+/**
+ * Where a long list scrolled to its end comes to rest: its height and its
+ * last row the same for twenty frames, looked for over ten seconds at most.
+ * Two frames after the scroll is before its steps are done: the gauntlet's
+ * Talks read clear of the foot there, and then went on to rest 12,000
+ * pixels short of its last row, or in WebKit never to rest at all.
+ */
+const endAtRest = (page) =>
+  page.evaluate(async () => {
+    const read = () => {
+      const last = [...document.querySelectorAll('[data-testid="records"] li')].at(-1);
+      return { end: last ? Math.round(last.getBoundingClientRect().bottom) : null, drawn: last ? !last.hasAttribute("data-graview-far") : false,
+        // What the list stands taller than its last row: nothing, once no step holds it.
+        past: last ? Math.round(last.closest(".graview-list").getBoundingClientRect().bottom - last.getBoundingClientRect().bottom) : null, page: document.documentElement.scrollHeight };
+    };
+    const from = performance.now();
+    let was = read();
+    let still = 0;
+    while (still < 20 && performance.now() - from < 10_000) {
+      await new Promise((done) => requestAnimationFrame(done));
+      const now = read();
+      still = now.end === was.end && now.drawn === was.drawn && now.past === was.past && now.page === was.page ? still + 1 : 0;
+      was = now;
+    }
+    return { ...was, atRest: still >= 20 };
+  });
+
 async function aListReadsOnOneScale() {
   /*
    * A LIST READS WELL BY DEFAULT (the gauntlet's Program, the derived face
@@ -978,7 +1017,7 @@ async function aListReadsOnOneScale() {
           scrolls: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
         };
       }, root);
-      seen.push({ path, width, root, ...read, ...(await hygiene(page)), end: await endClearsTheFoot(page) });
+      seen.push({ path, width, root, ...read, ...(await hygiene(page)), end: await endClearsTheFoot(page), rest: await endAtRest(page) });
     }
     await page.close();
   }
@@ -1004,11 +1043,12 @@ async function aListReadsOnOneScale() {
    * Scrolled to the end, the last row is clear of the foot and within a
    * screen of the window's foot: the last blocks are drawn as the scroll
    * reaches them, and a block's rows taller than the rows measured so far
-   * may carry it a little past the screen, never a page past it.
+   * may carry it a little past the screen, never a page past it. And so
+   * once the list has come to rest (`endAtRest`), which it does.
    */
   report.checks.theLastRowScrollsClearOfTheFoot = {
-    seen: seen.map(({ path, width, root, end }) => ({ path, width, root, ...end })),
-    ok: seen.length === 6 && seen.every((one) => one.end.ok && one.end.end <= 2 * one.end.window),
+    seen: seen.map(({ path, width, root, end, rest }) => ({ path, width, root, ...end, rest })),
+    ok: seen.length === 6 && seen.every((one) => one.end.ok && one.end.end <= 2 * one.end.window && one.rest.atRest && one.rest.drawn && Math.abs(one.rest.past) <= 2 && one.rest.end <= 2 * one.end.window),
   };
   report.checks.aListsTypeComesFromTheScale = {
     seen: seen.map(({ path, width, root, sizes, offScale, nameWeight, scrolls, bigEnoughToHit }) => ({ path, width, root, sizes, offScale, nameWeight, scrolls, bigEnoughToHit })),
@@ -1421,14 +1461,15 @@ async function severalTasksAreOneChange() {
   const done = {
     rows: await rowsDrawn(desk),
     bar: await desk.locator('[data-testid="several-bar"]').count(),
-    offer: (await desk.locator('[data-testid="page-undo"]').allTextContents()).join(" "),
+    // What the change's notice says it did, as a statement (Graview HQ feature:f-change-toast-view-and-undo): "Changed status on 3 tasks".
+    offer: (await desk.locator('[data-testid="page-undo-said"]').allTextContents()).join(" "),
     focus: await desk.evaluate(() => (document.activeElement && document.activeElement !== document.body ? document.activeElement.className || document.activeElement.tagName : "body")),
   };
   await desk.click('[data-testid="page-undo"]');
   await desk.waitForTimeout(600);
   const back = await rowsDrawn(desk);
   report.checks.severalTasksAreChosenAndSaidByCount = { ...chosen, ok: chosen.said === "3 tasks chosen" && chosen.heard === "status" && chosen.acts[0] === "Mark it done" && chosen.names.every((name) => /^Choose /.test(name ?? "")) };
-  report.checks.threeTasksAreMarkedDoneAsOneChangeWithOneUndo = { before, done, back, ok: done.rows === before - 3 && done.bar === 0 && /Mark it done — 3 tasks/.test(done.offer) && back === before && done.focus !== "body" };
+  report.checks.threeTasksAreMarkedDoneAsOneChangeWithOneUndo = { before, done, back, ok: done.rows === before - 3 && done.bar === 0 && /\b3 tasks\b/.test(done.offer) && back === before && done.focus !== "body" };
 
   // The keyboard alone: Space on a box, Cmd/Ctrl-A for the list, Escape to put it down.
   await boxes.nth(1).focus();
@@ -1500,13 +1541,13 @@ async function severalTasksAreOneChange() {
   const tapped = { said: await barSays(phone), path: await phone.evaluate(() => location.pathname) };
   await phone.locator('[data-testid="several-act"][data-mutation="finish"]').tap();
   await phone.waitForTimeout(800);
-  const after = { rows: await rowsDrawn(phone), offer: (await phone.locator('[data-testid="page-undo"]').allTextContents()).join(" ") };
+  const after = { rows: await rowsDrawn(phone), offer: (await phone.locator('[data-testid="page-undo-said"]').allTextContents()).join(" ") };
   report.checks.onAPhoneALongPressChoosesAndOneActDoesThree = {
     atRest,
     pressed,
     tapped,
     after,
-    ok: atRest === 0 && pressed.said === "1 task chosen" && pressed.path === "/tasks" && tapped.said === "3 tasks chosen" && tapped.path === "/tasks" && after.rows === phoneBefore - 3 && /Mark it done — 3 tasks/.test(after.offer),
+    ok: atRest === 0 && pressed.said === "1 task chosen" && pressed.path === "/tasks" && tapped.said === "3 tasks chosen" && tapped.path === "/tasks" && after.rows === phoneBefore - 3 && /\b3 tasks\b/.test(after.offer),
   };
   report.checks.phoneChoosing = await hygiene(phone);
   await phone.close();

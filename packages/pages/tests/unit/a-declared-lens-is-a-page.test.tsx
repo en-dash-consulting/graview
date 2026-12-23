@@ -87,16 +87,25 @@ describe("a document's declared lenses, on the routed face", { timeout: 30_000 }
     }
   });
 
-  it("keeps a picture's frame for a calendar, a board and the columns, and lets a place of blocks flow with the page", async () => {
+  it("keeps a picture's frame for a calendar, a board and the columns, and lets a place of blocks and a coverage stand in the page", async () => {
     const framed: Record<string, { flows: boolean; height: string; overflow: string }> = {};
+    const titles: Record<string, number> = {};
+    const panels: Record<string, string[]> = {};
     for (const place of declaredViews(app).places()) {
       const { host, done } = await rendered(`/places/${place.as}`);
       const lens = host.querySelector<HTMLElement>('[data-testid="place-lens"]')!;
       framed[place.title] = { flows: lens.hasAttribute("data-flows"), height: lens.style.height, overflow: lens.style.overflow };
+      // One title and one frame (feature:f-designed-apps-next-pass): the page names the place, and the lens's panel is the page here.
+      titles[place.title] = [...host.querySelectorAll("h1, h2, h3, strong")].filter((element) => element.textContent?.trim() === place.title).length;
+      panels[place.title] = [...lens.querySelectorAll('[data-graview-primitive="panel"]')].slice(0, 1).map((panel) => panel.getAttribute("data-graview-variant") ?? "");
       await done();
     }
     for (const title of ["The month", "The floor", "By day"]) expect(framed[title], title).toEqual({ flows: false, height: "min(72vh, 760px)", overflow: "auto" });
     expect(framed["Who keeps the hall"]).toEqual({ flows: true, height: "", overflow: "" });
+    // A coverage is a table, and a table scrolls with the page: no frame of its own.
+    expect(framed["Who covers what"]).toEqual({ flows: false, height: "", overflow: "" });
+    expect(titles["Who covers what"]).toBe(1);
+    expect(panels["Who covers what"]).toEqual(["page"]);
   });
 
   it("opens on the place pages.first names, and the app's name on the bar still goes home", async () => {

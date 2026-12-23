@@ -3,7 +3,7 @@ import { declaredWorkflows } from "@graview/core/workflows";
 import type { HostAi } from "../ai.js";
 import type { WorkflowTools } from "../agent/workflow-tools.js";
 import { runWorkflow } from "./run.js";
-import type { FarApps, WorkflowLog } from "./types.js";
+import type { FarApps, RunWorkflowOptions, WorkflowLog } from "./types.js";
 
 /**
  * WHAT A HOST HANDS AN OWNER'S SEAT (Roadmap f-jobs-declared): a way to run
@@ -20,6 +20,8 @@ export function seatWorkflows<S extends AnySchema>(options: {
   readonly ai?: HostAi;
   /** The host's way into other apps, for a step that names another app's kind or act. */
   readonly farApps?: FarApps;
+  /** The host's binding, for a workflow that reaches a kind it keeps (`RunWorkflowOptions.host`). */
+  readonly host?: RunWorkflowOptions["host"];
   readonly edit?: WorkflowTools["edit"];
 }): WorkflowTools {
   return {
@@ -35,6 +37,7 @@ export function seatWorkflows<S extends AnySchema>(options: {
         ...(dryRun ? { dryRun: true } : {}),
         ...(options.ai ? { ai: options.ai } : {}),
         ...(options.farApps ? { farApps: options.farApps } : {}),
+        ...(options.host ? { host: options.host } : {}),
       }),
     ...(options.edit ? { edit: options.edit } : {}),
   };

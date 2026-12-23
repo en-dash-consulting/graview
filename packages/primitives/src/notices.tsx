@@ -1,6 +1,7 @@
 import { retryingImport } from "@graview/core/retry";
 import { lazyModule } from "@graview/react/provider";
 import { createContext, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { askedNow, useAsked } from "./asking.js";
 import { VISUALLY_HIDDEN } from "./primitives/measure.js";
 
 /**
@@ -24,8 +25,15 @@ export type NoticeTone = "info" | "good" | "warn" | "bad";
 
 export interface NoticeAction {
   readonly label: string;
-  /** A press: told, and the notice closes. */
+  /** Its name to a screen reader where the label alone says too little ("View Ron's adjustable seat"); the label when unsaid. */
+  readonly name?: string;
+  /** A press: told, and the notice closes — unless it `stays`. */
   readonly onSelect?: () => void;
+  /**
+   * The notice stands once it is pressed: a View that goes to the record a
+   * change was to leaves the change's Undo in reach there.
+   */
+  readonly stays?: boolean;
   /** A link: followed (`target` where it opens elsewhere), and the notice closes. */
   readonly href?: string;
   readonly target?: string;
@@ -114,6 +122,8 @@ export interface NoticeBoard {
 
 /** The time a toast with nothing to answer stays. */
 export const TOAST_MS = 6000;
+/** How often a toast whose time came while the person was asked looks again. */
+const ASKED_LOOK_MS = 250;
 
 /**
  * THE BOARD AS THE APP'S OWN SURFACES SPEAK ON IT: what they say is the
@@ -132,6 +142,9 @@ export const sceneReportWhere = (focusId: string | null | undefined): Pick<Notic
 });
 
 /** One board of notices: what `notify` writes and `Notices` draws. */
+/* What each board does once a person who was asked has answered (Notices, below). */
+const answered = new WeakMap<NoticeBoard, () => void>();
+
 export function createNoticeBoard(): NoticeBoard {
   let held: readonly HeldNotice[] = [];
   let sequence = 0;
@@ -148,7 +161,11 @@ export function createNoticeBoard(): NoticeBoard {
     const acts = (notice.actions?.length ?? 0) + (notice.action ? 1 : 0);
     const after = notice.timeout ?? (acts > 0 ? false : TOAST_MS);
     if (after === false) return;
-    timers.set(notice.id, setTimeout(() => (holding?.() ? time(notice) : dismiss(notice.id)), after));
+    timers.set(notice.id, setTimeout(() => (askedNow() ? waitAsked(notice) : holding?.() ? time(notice) : dismiss(notice.id)), after));
+  };
+  /* Its whole time again from when the person has answered, so it is seen once they have. */
+  const waitAsked = (notice: HeldNotice) => {
+    timers.set(notice.id, setTimeout(() => (askedNow() ? waitAsked(notice) : time(notice)), ASKED_LOOK_MS));
   };
   const dismiss = (id: string) => {
     clearTimeout(timers.get(id));
@@ -162,7 +179,7 @@ export function createNoticeBoard(): NoticeBoard {
     time(notice);
     tell();
   };
-  return {
+  const board: NoticeBoard = {
     notify(notice) {
       const id = notice.id ?? `notice-${++sequence}`;
       put({ ...notice, id, said: ++sequence });
@@ -185,6 +202,11 @@ export function createNoticeBoard(): NoticeBoard {
       return () => listeners.delete(listener);
     },
   };
+  /* Once the person has answered, every toast its whole time again from then. */
+  answered.set(board, () => {
+    for (const notice of held) time(notice);
+  });
+  return board;
 }
 
 /**
@@ -194,18 +216,29 @@ export function createNoticeBoard(): NoticeBoard {
  * before each sentence so the same words said twice are said twice.
  */
 function Spoken({ notices }: { readonly notices: readonly HeldNotice[] }) {
-  const latest = notices.reduce<HeldNotice | undefined>((last, one) => (!last || one.said > last.said ? one : last), undefined);
   const [polite, setPolite] = useState("");
   const [alarm, setAlarm] = useState("");
   const heard = useRef(0);
+  /* Every notice not yet said, in the order they came: those that came while the person was asked are said together once they have answered. */
+  const unsaid = notices.filter((one) => one.said > heard.current).sort((one, other) => one.said - other.said);
+  const said = unsaid.at(-1)?.said ?? 0;
+  const waiting = useRef<{ bad: string[]; good: string[]; soon?: ReturnType<typeof setTimeout> }>({ bad: [], good: [] });
   useEffect(() => {
-    if (!latest || latest.said === heard.current) return;
-    heard.current = latest.said;
-    const bad = latest.tone === "bad";
-    (bad ? setAlarm : setPolite)("");
-    const soon = setTimeout(() => (bad ? setAlarm : setPolite)(latest.sentence), 50);
-    return () => clearTimeout(soon);
-  }, [latest]);
+    if (unsaid.length === 0) return;
+    heard.current = said;
+    const now = waiting.current;
+    for (const one of unsaid) (one.tone === "bad" ? now.bad : now.good).push(one.sentence);
+    if (now.bad.length > 0) setAlarm("");
+    if (now.good.length > 0) setPolite("");
+    clearTimeout(now.soon);
+    now.soon = setTimeout(() => {
+      if (now.bad.length > 0) setAlarm(now.bad.join(" "));
+      if (now.good.length > 0) setPolite(now.good.join(" "));
+      waiting.current = { bad: [], good: [] };
+    }, 50);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- said moves whenever what is unsaid does
+  }, [said]);
+  useEffect(() => () => clearTimeout(waiting.current.soon), []);
   return (
     <>
       <div role="status" aria-live="polite" data-testid="notices-said" style={VISUALLY_HIDDEN}>
@@ -220,7 +253,7 @@ function Spoken({ notices }: { readonly notices: readonly HeldNotice[] }) {
 
 /**
  * THE BOARD THE APP SPEAKS ON, for what is drawn under it: the seat says
- * "Kept “X” as a lens" there, with Take back. Set by the Shell and the
+ * "Kept “X” as a lens" there, with Undo. Set by the Shell and the
  * embed; absent, a surface says it where it is instead.
  */
 export const NoticeBoardContext = createContext<NoticeBoard | null>(null);
@@ -231,17 +264,24 @@ export const NoticeBoardContext = createContext<NoticeBoard | null>(null);
  */
 export function Notices({ board, anchor, report }: { readonly board: NoticeBoard; readonly anchor: () => HTMLElement | null; readonly report?: NoticeReporting | undefined }) {
   const notices = useSyncExternalStore(board.subscribe, board.list, board.list);
+  /* While the person is asked, none stands over what they are asked, and none goes unseen meanwhile (asking.ts). */
+  const asked = useAsked();
+  const wasAsked = useRef(asked);
+  useEffect(() => {
+    if (wasAsked.current && !asked) answered.get(board)?.();
+    wasAsked.current = asked;
+  }, [asked, board]);
   // Fetched once the page is idle, so the first notice is drawn as it is said.
   useEffect(() => whenIdle(stacks.prefetch), []);
   return (
     <>
       {/* Its own boundary: a notice still arriving holds back nothing else on the page. */}
-      {notices.length > 0 ? (
+      {notices.length > 0 && !asked ? (
         <Suspense fallback={null}>
           <Stacks notices={notices} anchor={anchor} board={board} {...(report ? { report } : {})} />
         </Suspense>
       ) : null}
-      <Spoken notices={notices} />
+      <Spoken notices={asked ? [] : notices} />
     </>
   );
 }

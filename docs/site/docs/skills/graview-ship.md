@@ -44,9 +44,13 @@ A migration answers in the op log's own five words, so running one appends ordin
 
 1. **Health is coherence, not liveness.** `health(store)` reports sizes, standing and dangling edges — poll it per deployment, curl it self-hosted.
 
+**Limits are data.** How much an app may hold and one change may carry, and how far a read pages, is `AppLimits` on `@graview/core/limits`, with `DEFAULT_LIMITS` (20,000 records, 10,000 primitives and 4 MB an op, a seat's host window of 500). Hand your plan's numbers, any part of the shape, as `limits` to `serveStore` or `createStoreHandler` (or `StoreOptions.limits`): a change over them is refused whole, `limit` (413), in a sentence naming the limit. With none, nothing is refused for its size. `limitsUsage(store)` measures what the app holds; `describeApp(app, { usage })` says it.
+
 **Files are yours to store.** An `image`/`file` field keeps a `FileValue`; its `href` is your path; a document's `preview: { src }`, a picture of it. Hand `mount` `files: { upload, maxBytes, kinds }` (dev: `devFiles()`; under a base, `filesAt(base + "/graview/files")`). Serve each as its bytes' type, `nosniff`, a `sandbox` CSP on all but a PDF (an SVG runs script otherwise), only to a seat that `seesId` a record holding it. A page with a CSP allows the files route in `object-src`, or a PDF is its one line, Open / Download, and no box.
 
 1. **Serve it, and let an agent in** — over HTTP, off Node, or as a document app a host compiles once — is `examples/serve.md`. Edits that reach readers only when published are `examples/publishing.md`. A host that runs its own sockets (`liveProtocol`) keeps one `LivePeer` per socket for the socket's whole life, the same object to `receive` and `publish`: one built afresh per publish is a page the protocol knows nothing of, sent (where a sight follows another record or reads the clock) its whole state on every write. After hibernation, rebuild it once from the socket's attachment and keep it.
+
+1. **A public app is found by search and AI.** Served signed out, each page gets its title, description, canonical address, share card and schema.org data, with a sitemap, robots rules, `llms.txt` and each page as Markdown — all read as the signed-out seat, so nothing kept from a visitor is in any of it. Say how in one key, `findable` (`false` turns it off: every page `noindex`); `graview check` holds it (`findable-*`). The declaration, the outputs and the call a host makes (`answerFound`) are `examples/found.md`.
 
 ### Then find out whether it worked
 
@@ -61,6 +65,28 @@ Write, close, reopen, and read: the graph must survive the round trip and the pe
 ### The boundary
 
 Anything ONE deployment needs belongs in ship: the op log, the snapshot, migrating on open, the wire, a principal on every apply, the seed at first install, content steps, the agent's door on the dev server (`localIntelligence`, taught in `graview-desk`), connections (`graview-sync`). Tenancy, provisioning, billing, quotas and fleet upgrades belong to the operator of many — a service consuming ship like any customer, with its own `seatOf` mapping people and keys to principals. The concern table is in `@graview/ship`'s README; a third party can stand up their own host from it without forking anything.
+
+### A public app is found by search and AI
+
+An app its host serves to people signed out can be found by search engines, answer engines and AI assistants. Everything they are told is read as the seat a signed-out visitor is served — its sights, its hidden fields, and in an app that publishes only the last publish — so a record or a field a visitor may not see is in none of it. Serving the app is `graview-ship` and `examples/serve.md`; who sees what is `graview-sight`.
+
+#### Do this
+
+1. **Say how, in one key.** Absent, a public app is found with defaults.
+
+```ts findable: { title: "Lions under-tens", // a search result's name; else the brand's, else the app's description: "Saturday games and what parents ask.", // else purpose.for ai: false, // AI crawlers kept out, no llms.txt or Markdown hide: { kinds: ["note"], places: ["the-week"], records: ["game:called-off"] }, kinds: { game: { is: "event", fields: { startDate: "kickoff", location: "pitch" } }, question: { is: "faq", fields: { answer: "answer" } }, }, } ```
+
+`findable: false` turns it off: every page says `noindex`, no sitemap, no structured data, no `llms.txt`. A hidden kind, place or record is still opened by a visitor who may; it is left out of the sitemap and `llms.txt`, and its page says `noindex`.
+
+1. **What each kind is.** `is` is one of `event`, `place`, `product`, `article`, `person` and `faq`; `fields` names the field that fills each property (`startDate`, `endDate`, `location`, `organizer` for an event; `address`, `geo`, `telephone`, `openingHours` for a place; `price`, `sku`, `brand` for a product; `datePublished`, `author`, `articleBody` for an article; `jobTitle`, `email`, `telephone`, `worksFor` for a person; `answer` for a question), and `name`, `description` and `image` for any. A property left out is guessed — the kind's date, a place field, its first picture, a field named for it — never a phone or an email, which only a declaration fills. A relation fills `location`, `organizer`, `author`, `worksFor` and `brand` with the name of the record it reaches. A kind that says no type is a web page with its name, its describe line and its picture.
+
+1. **What a host serves.** `@graview/pages/found` (no React, Node or a Worker): `answerFound(store, app, path, { site, public?, seat?, files?, pages? })` answers `/robots.txt`, `/sitemap.xml`, `/llms.txt`, a page's Markdown (`/games/game-1.md`, the home's `/index.md`) and, with `pages: true`, a page's plain HTML at its address, as `{ status, type, body, headers }`; undefined for anything else. `foundHead(store, app, address, options)` is a page's head alone — `html` to write after a host's own `<title>`, with `title`, `index` and `jsonLd`. `site` is the absolute address the app is at (`https://example.com/a/lions`); `public` defaults to whether the app's own policy shows the signed-out seat (`SIGNED_OUT`, or the `seat` a host serves visitors as) any record — an app with no policy is not public. `graview serve` answers them all (`--site` names the address; unsaid, the one it listens on), whatever seat a request's headers name. A page a visitor may not open is left to the host.
+
+#### Then find out whether it worked
+
+`graview check` says a malformed `findable` (`findable-shape`; one that reaches a host is read as off), and names a kind, place, property or field it names that the app has not got (`findable-kind`, `findable-place`, `findable-property`, `findable-field`), and warns of a question with no answer (`findable-answer`) and a title or description longer than a result shows (`findable-long`). Then fetch the sitemap and open every address in it as a visitor, and grep every output for a value you keep from visitors: it must be in none.
+
+*From `examples/found.md`.*
 
 ### Edits reach readers when somebody publishes them
 
@@ -100,7 +126,7 @@ Then try it: edit as a working role, open the app as a visitor and read that the
 
 1. **A host serving document apps compiles once, on the server.** Send `serializeCompiled(compileDocument(document))` beside the document, and build the app in the page with `appFromOrCompile({ compiled, document })` from `@graview/core/compiled` — never `@graview/core/document`, which brings the compiler back into the first chunk. A compiled app of another format (`graview-compiled@1` today), or made from another document than the one beside it, is not built and the document is compiled instead; `pnpm verify hosted` says what the page carries.
 
-1. **Look at a document with no product.** `graview preview <document.json> --seed <snapshot.json>` is `serve` with Graview's own faces over the store — the scene and Pages, in memory unless `--data` says where, which it then holds: `sync-seed --apply` and `apply` refuse until it stops (Ctrl-C or `kill` stops it within seconds, open pages or not; a hold whose process died is taken over, and says so) — and `graview shots … --places home,overview --out shots` photographs named places headless (Playwright is yours to install). Like `serve`, each preview run mints a key and every address it prints carries it: open one of those, since nothing but health answers without it. Prove a change to an emitted document with these, not hand-written screenshots. In a test, `compileDocumentFiles(path, { seed })` from `@graview/core/testing` reads the document where it lives — no fixture copy to drift.
+1. **Look at a document with no product.** `graview preview <document.json> --seed <snapshot.json>` is `serve` with Graview's own faces over the store — the one face (Page, Nearby, Map), in memory unless `--data` says where, which it then holds: `sync-seed --apply` and `apply` refuse until it stops (Ctrl-C or `kill` stops it within seconds, open pages or not; a hold whose process died is taken over, and says so) — and `graview shots … --places home,overview --out shots` photographs named places headless (Playwright is yours to install). Like `serve`, each preview run mints a key and every address it prints carries it: open one of those, since nothing but health answers without it. Prove a change to an emitted document with these, not hand-written screenshots. In a test, `compileDocumentFiles(path, { seed })` from `@graview/core/testing` reads the document where it lives — no fixture copy to drift.
 
 1. **Let an automation tool in.** `graview serve` answers the host API Graview Cloud answers too: the acts a seat may run with their arguments' JSON Schema (`/api/apps/{app}/acts`), its records (`/records`), an act run (`POST …/acts/{act}` with `{ args }`), and webhooks a client makes for itself (`POST /api/hooks` with `{ app, url, events }`), each judged as the seat that made it sees the app, signed with the secret it was shown once. The n8n node `n8n-nodes-graview` is that client: its Graview API credential takes the address `serve` printed and its key as the token (set `GRAVIEW_SERVE_KEY` so a restart keeps it), and its trigger fires on a new message, a record added or changed, or a field reaching a value. Off Node, hand `createStoreHandler` `hostApi: hostApi()`.
 

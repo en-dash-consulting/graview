@@ -1,5 +1,5 @@
 import "@graview/core/field-sight";
-import { labelOf, type AnySchema, type Principal, type Store } from "@graview/core";
+import { COUNT_BUDGET, labelOf, readSeen, type AnySchema, type Principal, type Store } from "@graview/core";
 import { fold } from "@graview/core/search";
 import { held, seenKinds, Spent, viewOf } from "./budget.js";
 import type { AppFacts, AppQuestion, More } from "./types.js";
@@ -30,6 +30,8 @@ export interface FactsOptions {
   readonly recordsPerKind?: number;
   /** Fewer labels in a sketch than `FACTS_MOST` allows; never more. */
   readonly labelsPerSketch?: number;
+  /** Fewer records counted per kind than the sighted count's budget (`COUNT_BUDGET`); never more. A count cut there is "at least" (`AppFacts.atLeast`). */
+  readonly countBudget?: number;
 }
 
 type Node = { readonly id: string; readonly kind: string } & Record<string, unknown>;
@@ -101,14 +103,16 @@ export function sketchAgreement(a: readonly number[], b: readonly number[]): num
 const kindsSaid = (n: number): string => `${n} ${n === 1 ? "kind" : "kinds"}`;
 
 /** What a facts answer did not get to, in words: the kinds not looked through, and those read only in part. */
-function shortOf(left: readonly string[], partly: readonly string[], halted: boolean, perKind: number): More {
+function shortOf(left: readonly string[], partly: readonly string[], halted: boolean, perKind: number, atLeast: readonly string[] = []): More {
   const parts: string[] = [];
   if (left.length > 0) parts.push(`${kindsSaid(left.length)} of records not looked through`);
-  if (partly.length > 0) parts.push(`${partly.join(", ")} read only in part (${partly.length === 1 ? "its count is" : "their counts are"} whole; labels and links are from the records read)`);
+  const whole = partly.filter((kind) => !atLeast.includes(kind));
+  if (whole.length > 0) parts.push(`${whole.join(", ")} read only in part (${whole.length === 1 ? "its count is" : "their counts are"} whole; labels and links are from the records read)`);
+  if (atLeast.length > 0) parts.push(`${atLeast.join(", ")} counted to ${atLeast.length === 1 ? "its" : "their"} budget (at least the number given; labels and links are from the records read)`);
   return {
     ...(left.length > 0 ? { kinds: left } : {}),
     ...(partly.length > 0 ? { partly } : {}),
-    said: `${halted ? "Stopped short at its budget" : `Stopped short at ${perKind.toLocaleString("en-US")} records of a kind`}: ${parts.join("; ")}.`,
+    said: `${halted ? "Stopped short at its budget" : whole.length > 0 ? `Stopped short at ${perKind.toLocaleString("en-US")} records of a kind` : "Stopped short at its count's budget"}: ${parts.join("; ")}.`,
   };
 }
 
@@ -125,6 +129,7 @@ export function factsOf(store: Store<AnySchema>, principal: Principal, spent: Sp
   let halted = false;
   const left: string[] = [];
   const partly: string[] = [];
+  const atLeast: string[] = [];
   kinds.forEach((kind, at) => {
     // Past its budget, a kind is not opened at all; the first is always counted.
     if (halted || (at > 0 && spent.over)) {
@@ -132,10 +137,13 @@ export function factsOf(store: Store<AnySchema>, principal: Principal, spent: Sp
       left.push(kind);
       return;
     }
-    const nodes = view.graph.nodesOfKind(kind as never) as unknown as Node[];
-    counts[kind] = nodes.length;
+    // The sighted count (`readSeen`), led by the seat's sight, and the first records it read: a count cut at its budget is "at least" (`atLeast`).
+    const seen = readSeen<Node>(store, principal, { kind }, { limit: perKind, budget: capped(options.countBudget, COUNT_BUDGET) });
+    const nodes = seen.records;
+    counts[kind] = seen.count;
+    if (!seen.exact) atLeast.push(kind);
     const definition = view.schema.tryDefinition(kind);
-    const reading = Math.min(nodes.length, perKind);
+    const reading = nodes.length;
     let read = 0;
     for (; read < reading; read++) {
       if (spent.over) {
@@ -148,7 +156,7 @@ export function factsOf(store: Store<AnySchema>, principal: Principal, spent: Sp
       labels.push(labelOf(definition, node));
       if (view.graph.neighbors(node.id).length === 0) alone++;
     }
-    if (read < nodes.length) partly.push(kind);
+    if (read < seen.count || !seen.exact) partly.push(kind);
   });
   // What changed last, of what this seat is told: its own log, newest first, as far back as one window.
   const changedByKind = Object.create(null) as Record<string, string>;
@@ -167,12 +175,13 @@ export function factsOf(store: Store<AnySchema>, principal: Principal, spent: Sp
     seen: kinds,
     // Counted by name, handed out as plain data: an app room's answer crosses a Workers RPC call (Graview HQ feature:f-public-values-cross-workerd-rpc).
     counts: Object.fromEntries(Object.entries(counts)),
+    ...(atLeast.length > 0 ? { atLeast } : {}),
     ...(changed ? { changed } : {}),
     changedByKind: Object.fromEntries(Object.entries(changedByKind)),
     unlinked: records === 0 ? 0 : Math.round((alone / records) * 100) / 100,
     store: options.store ?? "live",
     sketch: sketchOf(labels, options.labelsPerSketch),
-    ...(left.length > 0 || partly.length > 0 ? { more: shortOf(left, partly, halted, perKind) } : {}),
+    ...(left.length > 0 || partly.length > 0 ? { more: shortOf(left, partly, halted, perKind, atLeast) } : {}),
   };
 }
 

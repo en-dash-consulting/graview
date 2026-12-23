@@ -1,0 +1,270 @@
+# Writing a storage port
+
+From 0.4 a Graview app's records, its log and every index live in its host's
+storage, reached through a **storage port** (`docs/larger-apps.md`, D1, D2
+and section 2). In 0.3.x the port, the key codec, the index layouts and the
+conformance suite are published as code, `@graview/core/storage` and
+`@graview/core/storage/conformance`, so a host can write and prove its port
+before the store reads through one. Today's `Store` holds an app in memory
+and stays every app's default; an app a host says is large can be served
+through a port by `openPortStore` (0.4.0's tracer bullet, below).
+
+## What a port is
+
+```ts
+import type { StoragePort } from "@graview/core/storage";
+
+interface StoragePort {
+  get(keys: readonly Key[]): (Bytes | undefined)[];
+  scan(range: { from: Key; to: Key; reverse?: boolean; limit: number }): Iterable<readonly [Key, Bytes]>;
+  batch(writes: readonly Write[], expect?: { head: number }): void;
+  formats(): Record<string, number>;
+}
+```
+
+- **Synchronous.** A server's store reads the port inside a step and never
+  waits (D1). Durable Object SQLite, `node:sqlite` and better-sqlite3 are
+  synchronous; IndexedDB is not, and a page never holds a port.
+- **One app per port.** Deleting an app is one range delete over
+  `EVERY_KEY`.
+- **Keys are bytes, ordered byte by byte**, shorter first where one begins
+  the other (`compareKeys`). Core writes every key with its codec
+  (`encodeKey`), so an index's order is core's on every host. Store keys as
+  BLOBs, never as text, and let the store compare them as bytes: SQLite's
+  BLOB order is already this one.
+- **Values are bytes** the port stores and gives back unread. An empty value
+  is a value, not an absence. Give back copies: a caller that changes what it
+  got must not change what is kept.
+- **`scan`** answers keys in `[from, to)`, ascending or descending with
+  `reverse`, at most `limit` (a whole number; 0 answers none). A range whose
+  `from` is at or past its `to` answers none.
+- **`batch`** applies its writes in order, all or none: a put, a delete, or
+  a `deleteRange` over `[from, to)`. A write that is not one (a key or a
+  value that is not a `Uint8Array`, an empty key) refuses the whole batch.
+  With `expect`, the batch is refused as `StorageHeadMovedError` unless the
+  head kept at `HEAD_KEY` is `expect.head`; read it with `keptHead(port)`
+  inside the batch's transaction, or call `holdExpect(port, expect)` there.
+  Core writes the next head in the same batch, as an ordinary put.
+- **A scan may answer a lazy cursor.** Core reads a scan's answer whole
+  before its next `batch`.
+- **The head is checked inside the batch's transaction**, before any write,
+  so no other writer commits between the check and the writes; a failure of
+  the store's own part way through keeps nothing of the batch.
+- **`formats()`** answers the version of each index core wrote, kept at
+  `formatKey(index)`; `formatsOf(port)` reads them through your `scan`.
+
+Core owns every index (K, E, EP, F, C, T, R, X, V, N: `layout` in
+`@graview/core/storage`). Do not hand an index to a native feature of your
+store, such as a full-text index: its tokenizer and order are not core's, and
+the answers would stop being the same on every host.
+
+## The two ports core ships
+
+- `memoryPort()`: keys kept sorted in memory. For tests, and a page with no
+  server.
+- `sqlitePort({ database, table? })`: one `WITHOUT ROWID` table of
+  `(k BLOB PRIMARY KEY, v BLOB)` over any synchronous client with `exec` and
+  `prepare` (`node:sqlite`'s `DatabaseSync`, better-sqlite3). A batch is a
+  savepoint, so it holds inside a host's own transaction too.
+
+## A Durable Object's port
+
+`sqlitePort` needs `prepare` and a savepoint, and a Durable Object's
+`ctx.storage.sql` has neither, so a Durable Object host writes its own port
+over `ctx.storage.sql.exec`, with the same one table of BLOB keys and
+values. Its `batch` runs inside `ctx.storage.transactionSync(() => …)`:
+`checkedWrites(writes)` first, then `holdExpect(port, expect)`, then the
+writes; a throw inside rolls the whole batch back. Run `checkStoragePort`
+inside the object (for example within `runInDurableObject` in a Workers
+test) and fail the test on any claim it reports broken.
+
+## Proving a port
+
+Run the conformance suite in your own tests. It takes a function that makes
+a fresh, empty port, and your runner's `it`:
+
+```ts
+import { it } from "vitest";
+import { conformanceSuite } from "@graview/core/storage/conformance";
+
+conformanceSuite(() => myPort(), it);
+```
+
+Each claim is a sentence: the byte order (0x00 and 0xFF, a key and its
+extensions, core's tuples), scan bounds, reverse and limit, empty ranges,
+puts over kept keys, deletes and range deletes, writes applied in order, a
+batch with a bad write keeping nothing, `expect.head` committing and
+refusing, `formats()`, a megabyte value and an empty one, ten thousand keys
+read back whole and in pages, every byte round-tripping in a key, and copies
+on the way in and out. Without a test runner, `checkStoragePort(makePort)`
+answers which claims held and which broke, with why.
+
+## An app served through its port
+
+`openPortStore({ port, app })` serves an app through a port. It is opt-in:
+nothing changes for an app opened as a `Store`. It reads the head and the
+formats when it opens and nothing whole, and holds what it reads in a working
+set it lets go of, least recently used first, by bytes (`workingSetBytes`,
+16 MB unless said).
+
+```ts
+import { DatabaseSync } from "node:sqlite";
+import { openPortStore, sqlitePort } from "@graview/core/storage";
+
+const store = openPortStore({ port: sqlitePort({ database: new DatabaseSync("app.sqlite") }), app });
+const page = store.listPage(seat, { kind: "task", limit: 50 }); // { items, cursor, count: { count, exact, asOf }, asOf, moved, partly }
+const next = store.listPage(seat, { kind: "task", limit: 50, after: page.cursor });
+store.apply({ name: "set-status", args: { id, status: "done" } }, { author: seat });
+```
+
+What it keeps in the port, as core's key layouts: each record (with its
+rank, and the seq that last changed it), who made it, the log, the head and
+the formats, and the indexes K, C, E and F with their counts, and N's count
+of a kind and the seq that last changed it. E is kept a second way at a
+people kind's records (format 3): each link in the order of the record at its
+far end, by that record's kind and rank, with a count of the live records of
+each kind the links reach (each once, however many links join them), of
+those each seat made, and of those each relation joins. F holds every field a
+sight's `where` tests with `is`, on the kinds the sight names (D10), and
+every field a kind declares `unique` (D11), on that kind: each live
+record under its value, then its rank, with a count per value. A text is
+kept by its fold, then as written, so `"File"` and `"file"` are two values
+read one at a time and side by side in the fold's order (the fold folds
+case and marks, trims spaces and makes each run of them one, so two names
+`nameKey` calls equal fold alike and a `unique` check is one read of the
+fold's range); a number by value, a
+boolean, and null as themselves; a list, an object, or a text past 512
+characters is not kept. EP, T, R, X and V keep their layouts, and this
+version does not write them.
+
+Beside them it keeps what a count needs to leave out what a seat is not
+served, so a count does not read the kind: the strings in each record's
+required fields that can name a record, which records those name, how many
+such records each kind holds, and the kind of a record taken out.
+
+- **A string can name a record only where it could be one's id**: 1 to 200
+  characters with no space or control character (as an act asks for an id,
+  and as every id core mints is), and not one of the choices its field is
+  held to. A title or a note in words, a state, a region: none is kept, so
+  an act that sets a state or renames a record in words writes four rows (the
+  record, the log entry, the head, and the kind's last change).
+- **A record whose id a string that is not kept may hold** (an id with a
+  space, from an import; an id that is one of a required choice's options)
+  is kept as such. A count of a kind that may hold that string judges each
+  record as the page does, under the budget, and says "at least" where it
+  is cut.
+- **A port is read only under the declaration it was written under.** What
+  is kept as naming a record turns on which fields are required, their
+  choices, the people kinds, and the fields F keeps (a `where` sight's and
+  a `unique` field's), so the port keeps them,
+  and `openPortStore` refuses a port written under others: build it again
+  from the log (D10). Where only the fields F keeps differ, or F is kept in
+  an earlier format, `rebuildFieldIndex` writes F alone again from the live
+  records of each kind it keeps a field of, read through the kind's seam, in
+  one batch held to the head; it refuses, writing nothing, a declaration
+  that differs in more.
+- **What a count leaves out is read no further than its budget.** The
+  records past it are left out unjudged, as many as the kept count says, and
+  the count is not exact.
+
+- **A seat's list page leads with its sight** (D3). A seat that sees a kind
+  whole reads K and is counted by N, exactly. A seat whose sights of the kind
+  are only `own` and `via` reads what it made (C) and what its own record's
+  links reach (E), merged in rank order, each read from the cursor: C by
+  rank, and E at the seat's record by its far ends' rank. The rows a page
+  reads are held to the budget, and a page cut there says `partly` and goes
+  on from the last record read. The count of an `own` sight is three kept
+  counts (what the seat made, the records its links reach, and the part of
+  those it made) less what is withheld; a `via` sight of one relation is that
+  relation's kept count less what is withheld. A seat with two records of its
+  own is counted so where at most one of them reaches the kind; where both
+  do, or a seat's sights name two relations, what they share is an
+  intersection no count holds (D3), and it counts by reading what its streams
+  reach, under the budget. A seat whose own record is not a people kind's
+  reads every link of it, as before. A seat whose every sight of the kind
+  carries a `where` with an `is` test F keeps reads F: the entries of each
+  value its sights may show, merged in rank order from the cursor, each
+  record judged by the seat's whole sight. Where each of its sights is one
+  `where` test on one field and nothing else, its count is F's count of each
+  value less what is withheld, exact at any size; otherwise it counts by
+  reading those entries under the budget. Any other sight (an `empty` or a
+  time test alone, `follows`, `reachedFrom`, sights of several shapes) reads
+  the kind, each record judged by `sees`, under the budget, and answers "at
+  least" (`exact: false`) and `partly` when it was cut. A count never holds a record the seat is not served; where
+  judging that would read past the budget, it leaves the rest out and says
+  it is not exact. Every record is served as the seat is served it: no field its
+  sight keeps, and when and by whom it was touched only where nothing is
+  kept from the seat, through the same steps as the memory store's seat
+  lens. One difference is on the safe side: a field a seat wrote itself is
+  judged like any other, since the port does not keep who wrote each field.
+- **Every answer says its seq** (D5). A cursor is the record's K key and
+  that seq; a later page says `moved` when an op touched the kind after it.
+- **Acts commit in groups** (D4). `commit(acts)` applies acts in order, seats
+  taking turns, and writes every op of the group in one `batch` held to the
+  head; a refused act refuses only itself. `ifUnchangedSince: seq` refuses an
+  act whose records changed after that seq (`ChangedSince`). Each act runs
+  on a working set of its own (the records it names, their links and the
+  records at their ends, and the seat's own record), judged by the store's own
+  code, so the op it writes is the op a `Store` writes. An act that reads a
+  record or walks links outside its working set is run again with those
+  loaded, at most twice. An act that lists a kind the working set does not
+  hold whole is refused (`ReadsPastItsWorkingSet`). It is never judged on
+  part of the app.
+- **A `unique` field is held by F** (D11). F learns which fields from the
+  declaration: every field a kind declares `unique` is kept beside the
+  fields `where` sights lead with, so declaring one changes what the port
+  keeps, and a port written before is built again from the log. An act that
+  makes a record with a value, changes it, or brings back or moves a record
+  holding one is judged by the store's own code on its working set, and
+  past the working set by one read of F: for a text compared as a name,
+  the entries whose fold is the text's fold (`layout.F.alike`), since two
+  names `nameKey` calls equal fold alike (the fold lower-cases a text
+  whole first, as `nameKey` does, F's format 2); for `{ asWritten: true }`, the
+  entries of the text as written; for a number, its entries. Each entry
+  found is compared as the memory store compares it, so both refuse and
+  allow the same acts. The group's earlier acts are read through what it
+  has written so far. A `unique` text is at most 512 characters, the
+  longest F keeps, and an act that writes a longer one is refused. The
+  refusal (`NotUniqueError`) names the value the act wrote, never the
+  record that holds it. A field held `within: "sight"` is held among the
+  records the writer sees, with the field in sight, judged by the same
+  sight a seat's pages are served by, as in memory.
+- **Windows** (D7). `openWindow(seat, { kind, limit })` reads a page and keeps
+  the key ranges it read it from, and the keys its count came from. A
+  commit's index writes are matched against them: a window they reach reads
+  its page again, one whose count alone they reach (a value's count, a
+  kind's) is counted again without reading its page, and one whose drawn
+  records alone were written serves those records again. A window also
+  reads its page again when a commit writes a record its drawn records name,
+  and, where its seat's sight turns on other records, when one they name is
+  seen otherwise than it was. A window whose page was read from K, or from
+  F where a `where` leads and F's counts are its count, is not read again
+  when a commit moves only its own entries: each written record is placed
+  from what it is now, kept where its value moved between values the seat
+  sees, taken out where it left them (the records past the page's end read
+  on from there), and put in at its place where it came in (the last record
+  going past the end). Windows of one seat and kind read on from one cursor
+  read one list, each to its own limit, so where a commit moves the longest
+  one's page, each shorter one is its first records. A commit that binds a
+  seat to a person, or lets one go, reads every window again; where the
+  app's sights read the clock, a window is read again, on the next commit
+  or when the host calls `followClock()` between commits, once the clock
+  has passed the first instant at which a time test of a record its reads
+  loaded can flip (or moved back). `onWindow` hears what entered, changed and
+  left, and the count, and nothing when a read again moved none of them. `catchUp(seat, ask, { from, held })` answers the same for a
+  page that held `held` at seq `from`.
+  Windows that hold the same state (a seat's windows of one ask, opened at
+  one head or read again by one commit) share it, and a commit judges that
+  state once and tells each of them under its own id; each seat's binding
+  is read once until a commit binds a seat, and a commit judges each
+  written record once for each seat and reads a page again once for each
+  seat and ask.
+- **The seams** (`scanKind`, `countKind`, `edgesOf`, `logPage`) are counted
+  by the reason each call names (`store.census`), as are the reads a list
+  page makes.
+
+`tests/the-tracer-bullet-answers-as-the-memory-store-does.test.ts` holds
+each of these to the memory store's answer for every seat of the large-app
+suite's sight variants. `scripts/tracer-bullet.mjs` measures them with a
+million tasks (`docs/tracer-bullet.json`), and `pnpm verify tracer` drives a
+list window in a browser.

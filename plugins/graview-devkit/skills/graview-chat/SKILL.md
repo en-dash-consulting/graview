@@ -54,8 +54,8 @@ removes it. `mentions: false` reads `@Name` as plain words. Every key is in
   see, newest first, what is new marked (`conversationsOf`). A record
   something is said about has a count on its building at Nearby and on the
   Map that opens its thread (`talkAbout`).
-- **Talk, beside every face.** Talk on the bar opens one panel docked
-  beside the Page, Nearby or the Map (a sheet on a phone): every
+- **Talk, beside every face.** Chat on the bar, between the search and the
+  person's indicator, opens one panel docked beside the Page, Nearby or the Map (a sheet on a phone): every
   conversation the reader may see, narrowed to theirs, the AI's, people's
   or requests, and to the record they are on. Its one composer sends
   where the person put it (the conversation's way, else the way they last
@@ -68,6 +68,11 @@ removes it. `mentions: false` reads `@Name` as plain words. Every key is in
   ("2 new in Household"; "Sam mentioned you" needs them), from a read-up-to
   marker kept like any per-viewer value (`viewerState`, view
   `graview:rooms`).
+- **An `@` always answers.** Typing `@`, or the @ button in the composer,
+  lists who can be named, people and agents apart. An app with no people
+  kind offers the members its host names (`examples/host-talk.md`); with
+  nobody to name it says so, and tells an owner how to add somebody. A
+  name whose mention tells nobody says that beside it.
 - **More than people.** `@` offers the people, an agent's personas
   (`personaKind()`: a name, an `owner`, `rules`) and any kind marked
   `mentionable: true` (it needs a label), grouped and badged. A persona

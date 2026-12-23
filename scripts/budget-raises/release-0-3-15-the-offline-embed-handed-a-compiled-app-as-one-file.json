@@ -1,0 +1,6 @@
+{
+  "budget": "the offline embed handed a compiled app, as one file",
+  "minified": 6613,
+  "gzipped": 2183,
+  "note": "Raised for 0.3.15: a view's checks kept off the page that draws it, an app's limits read as data a host tiers, a WebGL view naming a still for pictures, and a site started with graview create. Measured at 2_545_110 / 866_696 B against 2_538_536 / 864_358 B, 6549 / 2163 B over, raised 6613 / 2183 for the few bytes a build and gzip move between runs (a second build measured 13 B more minified)."
+}

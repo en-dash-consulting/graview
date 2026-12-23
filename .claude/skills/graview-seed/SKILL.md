@@ -104,7 +104,7 @@ npx graview describe ./dist/domain/app.js
 
 A document (`app.json`, a graview-document) needs no build: `npx graview
 describe --document app.json` reads the same chain out, and `npx graview
-preview app.json --seed seed.json` serves the scene and Pages over a
+preview app.json --seed seed.json` serves the one face (Page, Nearby and Map) over a
 snapshot (`{ "nodes": [{ "id", "kind", …fields }], "edges": [{ "kind",
 "from", "to" }] }`) so you can walk in as a person would.
 

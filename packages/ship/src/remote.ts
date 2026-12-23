@@ -33,13 +33,21 @@ import {
   holdHostRecords,
   markServed,
   type TalkOptions,
+  setDeferredFiller,
+  type DeferredFields,
+  type FilledValues,
+  type Graph,
+  inverseOf,
 } from "@graview/core";
+import { FIELDS_PATH, idsQuery } from "./fields-path.js";
 import type { ServedStops } from "@graview/core/tidying";
 import type { StorageLike } from "./browser-adapter.js";
-import { cursorAt } from "./cursor.js";
+import { cursorAt, seqAt } from "./cursor.js";
 import { FRICTION_PATH } from "./remote-friction.js";
+import { copyKeyOf, type KeptCopies } from "./kept-copy.js";
+import { heldDigestOf } from "./held-digest.js";
 import { LIVE_PATH, LIVE_SUBPROTOCOL, LIVE_WIRE, type LiveClientMessage, type LiveServerMessage } from "./live.js";
-import type { RemoteTyping, TypingInsides } from "./remote-typing.js";
+import type { RemoteTyping, TypingInsides, Unplaced, UnplacedInsides } from "./remote-typing.js";
 import { boundSaid, SEAT_HEADERS, SERVE_KEY, servedAddress } from "./seat-headers.js";
 import type { GraphSnapshot } from "./snapshot.js";
 
@@ -118,6 +126,50 @@ export interface RemoteState {
   readonly mark?: string;
   /** Something this seat alone would see was left out of what it is served, its sight bounded by another's (`Principal.boundBy`); absent where nothing was. Read on the page as `servedLeftOut`. */
   readonly leftOut?: true;
+  /** The fields of `snapshot` sent as previews, by record id (the host's `openDeferAbove`); absent where none were. Fetched whole by `fillDeferred`. */
+  readonly deferred?: DeferredFields;
+  /** The key of what this seat is judged under (`sightKeyOf`), kept beside a page's copy and said back when it opens on it or comes back; absent from a server before it. */
+  readonly sight?: string;
+  /** Why the copy a page opened on was dropped (`CopyDropped`): this state is served in its place. Absent where it opened on none, or its copy held. */
+  readonly dropped?: string;
+}
+
+/** The longest list of held-back long texts a page names when it opens on its copy: past it, it asks for the whole state. */
+const COPY_BACK_MOST = 6000;
+
+/** A long text a page holds back is held as its first words already: said as it stands. */
+const asHeld = (text: string): string => text;
+
+/** How long the store stays still before its copy is written again: a burst of changes is one write. */
+const COPY_QUIET_MS = 1500;
+
+/** A kept copy read back, or undefined where it is none this page wrote (another format, or not JSON). */
+function keptStateOf(text: string | null): KeptState | undefined {
+  if (text === null) return undefined;
+  try {
+    const kept = JSON.parse(text) as Partial<KeptState>;
+    const state = kept.state;
+    if (kept.v !== 1 || typeof kept.doc !== "number" || typeof kept.sight !== "string" || typeof kept.through !== "number" || typeof kept.held !== "string") return undefined;
+    if (!state || !state.snapshot || !Array.isArray(state.snapshot.nodes) || !Array.isArray(state.snapshot.edges) || !Array.isArray(state.log)) return undefined;
+    return kept as KeptState;
+  } catch {
+    return undefined;
+  }
+}
+
+/** What `/graview/state` answers a page that opened on a copy that still holds: the ops since it, and where they end, beside what the host says about itself. */
+type DeltaAnswer = Omit<RemoteState, "snapshot" | "log" | "deferred" | "horizon" | "dropped"> & { readonly since: readonly Operation[]; readonly through: string };
+
+/** A page's copy as it is kept (`KeptCopies`): what it is of, and the state it opens on. */
+interface KeptState {
+  readonly v: 1;
+  readonly doc: number;
+  readonly sight: string;
+  readonly through: number;
+  readonly last?: string;
+  /** What the copy holds (`heldDigestOf`), said when it opens on it. */
+  readonly held: string;
+  readonly state: Pick<RemoteState, "snapshot" | "log" | "horizon" | "deferred">;
 }
 
 export interface RemoteOptions<S extends AnySchema> {
@@ -272,6 +324,17 @@ export interface RemoteOptions<S extends AnySchema> {
    * said; where there is no document, always true.
    */
   readonly visible?: () => boolean;
+  /**
+   * THE PAGE KEEPS ITS COPY (Graview HQ feature:f-page-keeps-its-copy):
+   * where (`keptCopies()` in a page) and under what key (the app's, say;
+   * the seat is joined to it, so a copy is one person's). Given, and with no
+   * `state` handed, the store opens on the copy by asking only for the ops
+   * since — drawn only once the server's answer says the copy still holds,
+   * else from the whole state that answer brings — and keeps the copy
+   * current as it goes. Nothing is kept for a visitor or a seat with no id.
+   * Drop every copy on sign-out (`copies.forget()`).
+   */
+  readonly copy?: { readonly copies: KeptCopies; readonly key: string };
 }
 
 /**
@@ -434,6 +497,16 @@ export interface RemoteStore<S extends AnySchema> {
    * again, the same one.
    */
   typing(node: string, field: string): Promise<RemoteTyping>;
+  /**
+   * LONG TEXT SENT AS PREVIEWS, FETCHED WHOLE (Graview HQ
+   * feature:f-page-keeps-its-copy): the records named, at once, in pages
+   * side by side; with none named, every record still held back, a page at
+   * a time at idle. Resolves once each page has been put in the store
+   * (`Store.fill`) or could not be. A page's shell asks after its first
+   * draw; a runtime with no page begins at open. `whenFilled(store, ids)`
+   * asks the same.
+   */
+  fillDeferred(ids?: readonly string[]): Promise<void>;
   close(): void;
 }
 
@@ -685,12 +758,43 @@ async function opening<S extends AnySchema>(
   };
 
   const fetchState = async (first = false): Promise<RemoteState> => {
-    const url = `${options.url}/graview/state?opFormat=${FORMATS.op}`;
+    // Asked again after a gap, whole: what this page holds of its long text, and typing in it, never goes back to previews (`openDeferAbove`).
+    const url = `${options.url}/graview/state?opFormat=${FORMATS.op}${first ? "" : "&whole=1"}`;
     const reached = first ? await call(url, { headers }) : await reach(url, { headers });
     if (!reached.ok) throw new Error(((await reached.json().catch(() => ({}))) as { error?: string }).error ?? `The server refused (${reached.status})`);
     return (await reached.json()) as RemoteState;
   };
-  const state = options.state ?? (await fetchState(true));
+  /*
+   * OPENED ON THE COPY THIS PAGE KEPT (Graview HQ feature:f-page-keeps-its-copy):
+   * the server is told what the copy is of and answers the ops since, when
+   * they bring it to exactly what the seat is served now — or the whole
+   * state, which is what opens then. Nothing of the copy is read into a
+   * store before that answer: a copy from a wider sight is never drawn.
+   */
+  const keeping = options.copy && options.principal?.id !== undefined && options.principal.kind !== "visitor" ? { copies: options.copy.copies, key: copyKeyOf(options.copy.key, options.principal), generation: options.copy.copies.generation?.().catch(() => undefined) } : undefined;
+  let delta: DeltaAnswer | undefined;
+  const openState = async (): Promise<RemoteState> => {
+    const read = keeping ? await keeping.copies.read(keeping.key).catch(() => null) : null;
+    const kept = keptStateOf(read);
+    // One that cannot be read is dropped now, not left on the disk until it is written over.
+    if (keeping && read !== null && !kept) void keeping.copies.write(keeping.key, null).catch(() => {});
+    if (!kept) return fetchState(true);
+    const back = kept.state.deferred && Object.keys(kept.state.deferred).length > 0 ? JSON.stringify(kept.state.deferred) : undefined;
+    // So many long texts held back that naming them would not fit an address: the whole state.
+    if (back !== undefined && back.length > COPY_BACK_MOST) return fetchState(true);
+    const asked = new URLSearchParams({ opFormat: String(FORMATS.op), since: cursorAt(kept.through), doc: String(kept.doc), sight: kept.sight, held: kept.held, ...(back !== undefined ? { back } : {}), ...(kept.last ? { last: kept.last } : {}) });
+    const reached = await call(`${options.url}/graview/state?${asked}`, { headers });
+    if (!reached.ok) throw new Error(((await reached.json().catch(() => ({}))) as { error?: string }).error ?? `The server refused (${reached.status})`);
+    const answer = (await reached.json()) as RemoteState | DeltaAnswer;
+    if (!("since" in answer) || !Array.isArray(answer.since)) {
+      // Dropped: gone from the disk at once, and kept again from the whole state this answer brings.
+      void keeping!.copies.write(keeping!.key, null).catch(() => {});
+      return answer as RemoteState;
+    }
+    delta = answer;
+    return { ...answer, ...kept.state, version: answer.version } as RemoteState;
+  };
+  const state = options.state ?? (await openState());
   // A polling client has its first answer; a live one is connecting until its socket is welcomed.
   if (!live) status = "online";
   // Opened during a hold — or on a new declaration after one ended: known from the first answer (FR-66).
@@ -724,6 +828,8 @@ async function opening<S extends AnySchema>(
      * server was seeded with, which was never an operation.
      */
     snapshot: state.snapshot,
+    // Long text the host sent as its first words: held back until it is fetched (`fillDeferred`).
+    ...(state.deferred ? { deferred: state.deferred } : {}),
     log: state.log,
     // A compacted server hands over its tail: this log begins where that one does (FR-23).
     ...(state.horizon !== undefined ? { horizon: state.horizon } : {}),
@@ -772,6 +878,8 @@ async function opening<S extends AnySchema>(
   };
 
   let seen = state.log.at(-1)?.seq ?? (state.horizon ?? 0) - 1;
+  /** The key of what this seat was last judged under, as the server said it: said back in every hello, and kept beside the copy. */
+  let sight = typeof state.sight === "string" ? state.sight : undefined;
   /** Every field's revision as the server's ops this client has say it (FR-05). */
   let revisions = FieldRevisions.of(state.log, { horizon: state.horizon ?? 0 });
 
@@ -876,9 +984,14 @@ async function opening<S extends AnySchema>(
     if (ops.length > 0) {
       seen = Math.max(seen, ...ops.map((op) => op.seq));
       revisions.note(ops);
+      caughtUp();
+      keepCopy();
     }
     for (const batch of dropping) provisional.delete(batch);
     for (const batch of echoed) tellAnswered(batch, ops);
+    // Typed elsewhere into text still held back here: the splice left the preview, and the whole text is fetched again now.
+    const stale = ops.flatMap((op) => op.primitives.flatMap((one) => (one.op === "splice-text" && store.isDeferred(one.id, one.field) ? [one.id] : [])));
+    if (stale.length > 0) void fillDeferred([...new Set(stale)]);
     /*
      * A STOP LIFTED, on this page or another, as ops: what the host said of the
      * stops this log does not hold no longer stands, so it is asked again. An
@@ -911,6 +1024,8 @@ async function opening<S extends AnySchema>(
   if (state.stops || state.stoppedKinds) store.stopsServed = { stops: state.stops ?? [], kinds: state.stoppedKinds ?? [] };
   const resync = (): void => {
     if (resyncing) return;
+    // What an earlier state offered and was never answered stands in the way of no conflict from here on.
+    offeredYours.clear();
     resyncing = track(
       fetchState()
         .then((next) => {
@@ -920,23 +1035,39 @@ async function opening<S extends AnySchema>(
             return;
           }
           hearStops(next);
+          heardSight(next.sight);
           const held = new Set(next.log.map((op) => op.batch));
           const answered = pending.filter((batch) => held.has(batch));
           for (const batch of answered) settle(batch);
           const adopted = store.adopt({
             snapshot: next.snapshot as never,
+            ...(next.deferred ? { deferred: next.deferred } : {}),
             log: next.log,
             ...(next.horizon !== undefined ? { horizon: next.horizon } : {}),
             pending: [...pending],
             drop: [...provisional].filter((batch) => !pending.includes(batch)),
           });
+          // Typing that could not be placed for sure in what the state holds: said, not lost (Graview HQ feature:f-typing-carried-over-a-compacted-log).
           // The only provisional ops in the log now are the ones applied again.
           provisional.clear();
           for (const op of adopted.pending) provisional.add(op.batch);
           seen = next.log.at(-1)?.seq ?? (next.horizon ?? 0) - 1;
           revisions = FieldRevisions.of(next.log, { horizon: next.horizon ?? 0 });
           tally.resyncs++;
+          caughtUp();
+          // What the state sent as previews again is fetched again, once fetching has begun.
+          if (fillBegun && store.deferredIds().length > 0) void fillDeferred();
+          keepCopy();
           for (const batch of answered) tellAnswered(batch, next.log);
+          /*
+           * Typing that could not be placed for sure in what the state holds: said, not lost (Graview HQ
+           * feature:f-typing-carried-over-a-compacted-log), through the typing door, fetched now if no field opened it.
+           * Within the resync, so the server's own conflict for a run on its way is told after it, and not twice.
+           */
+          if (adopted.refused.some(({ error }) => error instanceof Error && error.name === "TypingConflict")) {
+            return (typingLoaded ? Promise.resolve(typingLoaded) : import("./remote-typing.js")).then((loaded) => loaded.tellUnplaced(unplacedInsides(), adopted.refused));
+          }
+          return undefined;
         })
         .then(
           () => {
@@ -1014,6 +1145,15 @@ async function opening<S extends AnySchema>(
   const answers = new Map<string, Promise<unknown>>();
   /** Provisional batches let go of without ever being sent — a run of typing that came to change nothing — so an undo of one is let go of too. */
   const letGo = new Set<string>();
+  /** Typing batches sent and not yet answered: what the server says of one decides it, not this page. */
+  const transmitted = new Set<string>();
+  /** A run on its way that the whole state left unplaced here: what this page showed, for the conflict the server's answer may raise. */
+  const unplaced = new Map<string, Unplaced>();
+  /** A typed field's conflict told and not yet chosen: the text it offers as yours, so the same text is not offered twice. */
+  const offeredYours = new Map<string, unknown>();
+  /** Runs the whole state left unplaced and said: nothing of them is in the log, so a reload or a new declaration carries none of them. */
+  const leftUnplaced = new Set<string>();
+  const fieldKey = (node: string, field: string) => `${node}\u0000${field}`;
   /** What each provisional batch asked for, so a conflict's `useMine` can ask again. */
   const asked = new Map<string, { calls: readonly MutationCall[]; intent?: string; via?: Via; lineage?: Lineage }>();
   /** Every post not yet answered, so `settled` can wait for the verdicts. */
@@ -1251,6 +1391,7 @@ async function opening<S extends AnySchema>(
         }
         welcomed = true;
         attempts = 0;
+        heardSight(message.sight);
         if (typeof message.participant === "string") self = message.participant;
         // Held, or not, as of this welcome: a hold released while this socket was away ends here (FR-66).
         hearHeld(message.held);
@@ -1367,6 +1508,8 @@ async function opening<S extends AnySchema>(
     const carried: Carried[] = [];
     let undos = 0;
     for (const batch of pending) {
+      // Said already as a conflict, and nothing of it is in the log: not carried, nor counted as an undo.
+      if (leftUnplaced.has(batch) && !store.log.all().some((op) => op.batch === batch)) continue;
       const made = asked.get(batch);
       if (made) carried.push({ calls: made.calls, ...(made.intent ? { intent: made.intent } : {}), ...(made.via ? { via: made.via } : {}), ...lined(made), batch });
       else undos++;
@@ -1480,7 +1623,7 @@ async function opening<S extends AnySchema>(
       if (socket !== made) return;
       // From the last op this client has: the welcome brings exactly the ones after it.
       // Which codec, which protocol and which build this page speaks (FR-44).
-      made.send(JSON.stringify({ t: "hello", seq: cursorAt(seen), protocol: WIRE_PROTOCOL, wire: LIVE_WIRE, opFormat: FORMATS.op, ...(options.build ? { build: options.build.slice(0, 64) } : {}), ...(options.hostProtocol !== undefined ? { hostProtocol: options.hostProtocol } : {}) } satisfies LiveClientMessage));
+      made.send(JSON.stringify({ t: "hello", seq: cursorAt(seen), ...(sight !== undefined ? { sight } : {}), ...(sight !== undefined && !resyncing ? heldNow() : {}), doc: state.version, protocol: WIRE_PROTOCOL, wire: LIVE_WIRE, opFormat: FORMATS.op, ...(options.build ? { build: options.build.slice(0, 64) } : {}), ...(options.hostProtocol !== undefined ? { hostProtocol: options.hostProtocol } : {}) } satisfies LiveClientMessage));
     };
     made.onmessage = (event) => {
       if (socket !== made) return;
@@ -1606,7 +1749,11 @@ async function opening<S extends AnySchema>(
     const refusal = error instanceof RemoteRefusedError ? error.refusal : refusalOf(error);
     const reason = refusal.sentence;
     // A run of typing that conflicts: what this page showed is "yours" (Roadmap f-collab-text).
-    const typed = error instanceof StaleWrite ? typingLoaded?.yoursOf(store as unknown as Store<AnySchema>, asked.get(batch)?.calls ?? []) : undefined;
+    const kept = unplaced.get(batch);
+    unplaced.delete(batch);
+    const typed = error instanceof StaleWrite ? typingLoaded?.yoursOf(store as unknown as Store<AnySchema>, asked.get(batch)?.calls ?? [], kept?.yours) : undefined;
+    // Refused for another reason: the runs the whole state left unplaced behind it are said now.
+    if (!(error instanceof StaleWrite)) kept?.later?.();
     settle(batch);
     try {
       land([], [batch]);
@@ -1633,16 +1780,22 @@ async function opening<S extends AnySchema>(
     // Taking the server's whole state: the person chooses once theirs is what stands here.
     if (error instanceof StaleWrite && resyncing) await resyncing;
     if (error instanceof StaleWrite && conflictListeners.size > 0) {
+      // The same text offered already, by the conflict the whole state raised for the runs behind this one: not again.
+      if (typed && offeredYours.has(fieldKey(typed.node, typed.field)) && offeredYours.get(fieldKey(typed.node, typed.field)) === typed.yours) return;
       let chosen = false;
+      if (typed) offeredYours.set(fieldKey(typed.node, typed.field), typed.yours);
+      const answered = () => typed && offeredYours.get(fieldKey(typed.node, typed.field)) === typed.yours && offeredYours.delete(fieldKey(typed.node, typed.field));
       const conflict: RemoteConflict = {
         sentence: reason,
         conflicts: typed ? error.conflicts.map((one) => (one.node === typed.node && one.field === typed.field ? { ...one, yours: typed.yours } : one)) : error.conflicts,
         keepTheirs() {
           chosen = true;
+          answered();
         },
         useMine() {
           if (chosen || !made) return;
           chosen = true;
+          answered();
           overriding = true;
           try {
             store.applyAll(typed ? [typed.over(seen)] : made.calls, { ...(made.intent ? { intent: made.intent } : {}), ...(made.via ? { via: made.via } : {}), ...lined(made) });
@@ -1656,6 +1809,29 @@ async function opening<S extends AnySchema>(
     }
     for (const told of refusals) told(reason, refusal);
   };
+  /** What `./remote-typing.js` tells typing the whole state left unplaced with (`tellUnplaced`). */
+  const unplacedInsides = (): UnplacedInsides => ({
+    store: store as unknown as Store<AnySchema>,
+    transmitted,
+    unplaced,
+    offered: offeredYours,
+    left: leftUnplaced,
+    seen: () => seen,
+    tell(sentence, conflict) {
+      tally.conflicts++;
+      if (conflictListeners.size > 0) return void conflictListeners.forEach((listener) => listener(conflict));
+      conflict.keepTheirs();
+      for (const listener of refusals) listener(sentence, refused(sentence));
+    },
+    over(calls) {
+      overriding = true;
+      try {
+        store.applyAll(calls as never);
+      } finally {
+        overriding = false;
+      }
+    },
+  });
   /*
    * EVERY WAY THE GRAPH CHANGES GOES DOWN THE WIRE. `apply` is one call;
    * `applyAll` is a whole gesture — a seat's plan lands as one batch — and
@@ -1865,6 +2041,173 @@ async function opening<S extends AnySchema>(
         }, every)
       : null;
 
+  /*
+   * LONG TEXT SENT AS PREVIEWS, FETCHED WHOLE (Graview HQ
+   * feature:f-page-keeps-its-copy). `/graview/fields` answers the values
+   * as they stood at a cursor. They go into the store only once this
+   * client has landed every op up to it — an op between that the store
+   * had not had would otherwise be laid over text that already holds it —
+   * and the store takes a value only for a field still held back and not
+   * changed since it was read (`Store.fill`).
+   */
+  const fillWaiters: { readonly seq: number; readonly go: () => void }[] = [];
+  /*
+   * KEEPING THE COPY CURRENT: written a moment after the store last moved,
+   * and only while it holds nothing but what the server confirmed — no
+   * provisional op, no state on its way. The host's own records are never
+   * kept: they are sent again whole on every hello.
+   */
+  let copyTimer: ReturnType<typeof setTimeout> | undefined;
+  function keepCopy(): void {
+    if (!keeping || sight === undefined || retiring) return;
+    if (copyTimer) clearTimeout(copyTimer);
+    copyTimer = setTimeout(writeCopy, COPY_QUIET_MS);
+  }
+  function writeCopy(): void {
+    copyTimer = undefined;
+    if (!keeping || sight === undefined || retiring || closed) return;
+    if (!confirmedOnly()) return keepCopy();
+    const whole = store.snapshot() as GraphSnapshot;
+    const nodes = hostKinds.length > 0 ? whole.nodes.filter((node) => !hostKinds.includes(node.kind)) : whole.nodes;
+    const ids = new Set(nodes.map((node) => node.id));
+    const snapshot: GraphSnapshot = { nodes, edges: whole.edges.filter((edge) => ids.has(edge.from) && ids.has(edge.to)) };
+    const deferred: Record<string, readonly string[]> = {};
+    for (const id of store.deferredIds()) deferred[id] = store.deferredFieldsOf(id);
+    const log = store.log.all();
+    const kept: KeptState = {
+      v: 1,
+      doc: state.version,
+      sight,
+      through: seen,
+      ...(log.at(-1)?.seq === seen ? { last: log.at(-1)!.id } : {}),
+      held: heldDigestOf(snapshot, undefined, (id, field) => store.isDeferred(id, field), asHeld),
+      state: {
+        snapshot,
+        // No history is kept: a page opening on its copy holds only the ops it is sent since.
+        log: [],
+        horizon: seen + 1,
+        ...(Object.keys(deferred).length > 0 ? { deferred } : {}),
+      },
+    };
+    const text = JSON.stringify(kept);
+    const { copies, key, generation } = keeping;
+    void (async () => {
+      // Signed out since this store opened, in this tab or another: nothing is kept again, and what slipped in as it happened is dropped.
+      const opened = await generation;
+      if ((await copies.generation?.()) !== opened) return;
+      await copies.write(key, text);
+      if ((await copies.generation?.()) !== opened) await copies.write(key, null);
+    })().catch(() => {});
+  }
+  /** Whether the store holds only what the server confirmed: no change of this page's unanswered, no state on its way. */
+  function confirmedOnly(): boolean {
+    return pending.length === 0 && provisional.size === 0 && !resyncing;
+  }
+  /** What this page holds now, as the server reads it (`heldDigestOf`), its host's records left out: said in a hello. */
+  function heldNow(): { readonly held: string; readonly back?: Record<string, readonly string[]> } {
+    const back: Record<string, readonly string[]> = {};
+    for (const id of store.deferredIds()) back[id] = store.deferredFieldsOf(id);
+    const held = heldDigestOf(confirmedSnapshot(), (kind) => hostKinds.includes(kind), (id, field) => store.isDeferred(id, field), asHeld);
+    return { held, ...(Object.keys(back).length > 0 ? { back } : {}) };
+  }
+  /**
+   * What the server confirmed, which is what it can weigh: this page's own
+   * changes still unanswered are taken back off what it holds, last first.
+   * Should one not come off cleanly, what is left differs from anything the
+   * server served, and the page is sent the whole state — never ops alone.
+   */
+  function confirmedSnapshot(): GraphSnapshot {
+    const own = store.log.all().filter((op) => provisional.has(op.batch));
+    if (own.length === 0) return store.snapshot() as GraphSnapshot;
+    const Graphs = store.graph.constructor as typeof Graph;
+    const graph = Graphs.from(store.schema, store.snapshot() as never, { validate: false });
+    for (const op of [...own].reverse()) {
+      try {
+        graph.applyPrimitives(inverseOf(op), { restoring: true } as never);
+      } catch {
+        // Left as it is: the digest then matches nothing the server holds.
+      }
+    }
+    return graph.snapshot() as GraphSnapshot;
+  }
+  /** The server said what the seat is judged under now: a copy kept under anything else is dropped at once, and kept again from what is served. */
+  function heardSight(said: unknown): void {
+    if (typeof said !== "string" || said === sight) return;
+    const was = sight;
+    sight = said;
+    if (keeping && was !== undefined) void keeping.copies.write(keeping.key, null).catch(() => {});
+  }
+
+  function caughtUp(): void {
+    for (const waiter of [...fillWaiters]) {
+      if (waiter.seq > seen) continue;
+      fillWaiters.splice(fillWaiters.indexOf(waiter), 1);
+      waiter.go();
+    }
+  }
+  const fetching = new Map<string, Promise<void>>();
+  let fillBegun = false;
+  const fetchFields = async (ids: readonly string[]): Promise<void> => {
+    const response = await reach(`${options.url}${FIELDS_PATH}?${idsQuery(ids)}`, { headers });
+    if (!response.ok) return;
+    const answer = (await response.json()) as { values?: FilledValues; cursor?: unknown; version?: number; build?: string };
+    if (moved(answer)) return;
+    const at = seqAt(answer.cursor as never);
+    if (at !== undefined && at > seen) {
+      const reached = await new Promise<boolean>((go) => {
+        const timer = setTimeout(() => go(false), FILL_WAIT_MS);
+        fillWaiters.push({ seq: at, go: () => (clearTimeout(timer), go(true)) });
+      });
+      // Never caught up to where they were read: left held back, and asked again.
+      if (!reached) return;
+    }
+    if (resyncing) await resyncing;
+    if (closed) return;
+    store.fill(answer.values ?? {}, at !== undefined ? { seq: at } : {});
+  };
+  const fillDeferred = async (ids?: readonly string[], again = true): Promise<void> => {
+    if (ids === undefined) fillBegun = true;
+    const held = new Set(store.deferredIds());
+    const wanted = [...new Set(ids ?? held)].filter((id) => held.has(id));
+    const jobs: Promise<void>[] = [];
+    const fresh: string[] = [];
+    for (const id of wanted) {
+      const on = fetching.get(id);
+      if (on) jobs.push(on);
+      else fresh.push(id);
+    }
+    for (let from = 0; from < fresh.length; from += FILL_PAGE) {
+      const page = fresh.slice(from, from + FILL_PAGE);
+      // Asked for by name: at once. Every record: at idle, a page at a time, so it never stands in front of what the person is doing.
+      const job: Promise<void> = (ids === undefined ? idle() : Promise.resolve())
+        .then(() => fetchFields(page))
+        .catch(() => {})
+        .finally(() => {
+          for (const id of page) if (fetching.get(id) === job) fetching.delete(id);
+        });
+      for (const id of page) fetching.set(id, job);
+      jobs.push(job);
+      if (ids === undefined) await job;
+    }
+    await Promise.all(jobs);
+    // Asked by name, and still held back: a fetch already on its way was read before a change, or never caught up. Asked once more, now.
+    const left = ids === undefined || !again ? [] : wanted.filter((id) => store.deferredFieldsOf(id).length > 0);
+    if (left.length > 0) await fillDeferred(left, false);
+  };
+  setDeferredFiller(store, fillDeferred);
+  // With no page to draw first (an agent's or a script's client), the whole text is fetched from the start.
+  if (typeof (globalThis as { document?: unknown }).document === "undefined" && store.deferredIds().length > 0) void fillDeferred();
+
+  /*
+   * THE OPS SINCE THE COPY, landed on it before anything draws or the socket
+   * says where this page stands; then the copy is kept again from here.
+   */
+  if (delta) {
+    land(delta.since);
+    delta = undefined;
+  }
+  keepCopy();
+
   if (live) {
     connect();
     let waited: ReturnType<typeof setTimeout> | undefined;
@@ -1879,6 +2222,18 @@ async function opening<S extends AnySchema>(
    * and is not made twice; one that no longer fits is named, in words.
    */
   if (offered.length > 0 && !retiring) {
+    // What they write over may have opened as its first words: the records they name are filled first, so they land over the whole text.
+    const held = new Set(store.deferredIds());
+    if (held.size > 0) {
+      const naming = new Set<string>();
+      const walk = (value: unknown, depth = 0): void => {
+        if (typeof value === "string") {
+          if (held.has(value)) naming.add(value);
+        } else if (value && typeof value === "object" && depth < 6) for (const one of Object.values(value)) walk(one, depth + 1);
+      };
+      for (const one of offered) walk(one.calls.map((call) => call.args));
+      if (naming.size > 0) await fillDeferred([...naming]);
+    }
     const lost: string[] = [];
     const landed = new Set(store.log.all().map((op) => op.batch));
     for (const one of offered) {
@@ -1910,7 +2265,27 @@ async function opening<S extends AnySchema>(
     asked,
     answers,
     letGo,
-    sent: (batch, calls) => track(transmit({ calls, batch }, batch).catch((error: unknown) => takeBack(batch, error))),
+    sent: (batch, calls) => {
+      transmitted.add(batch);
+      return track(
+        transmit({ calls, batch }, batch).then(
+          (answer) => {
+            transmitted.delete(batch);
+            // Landed by the server after all: the runs the whole state left unplaced behind it are said now.
+            const kept = unplaced.get(batch);
+            unplaced.delete(batch);
+            kept?.later?.();
+            return answer;
+          },
+          (error: unknown) => {
+            // On its way until its answer is taken back, so a whole state taken in between keeps what this page showed of it.
+            const back = takeBack(batch, error);
+            transmitted.delete(batch);
+            return back;
+          },
+        ),
+      );
+    },
     settle,
     land,
     seen: () => seen,
@@ -1918,8 +2293,10 @@ async function opening<S extends AnySchema>(
     gone: () => closed || retiring,
   });
 
+
   const remote: RemoteStore<S> = {
     store,
+    fillDeferred,
     typing(node, field) {
       const key = `${node}\u0000${field}`;
       let one = typings.get(key);
@@ -2026,6 +2403,16 @@ async function opening<S extends AnySchema>(
     if (key !== undefined) withSeat.searchParams.set(SERVE_KEY.param, key);
     return protocols.length > 0 ? new Socket(withSeat.toString(), protocols) : new Socket(withSeat.toString());
   }
+}
+
+/** How many records one `/graview/fields` asks for. */
+const FILL_PAGE = 50;
+/** How long a page of long text waits for the ops it was read after, before it is asked again later. */
+const FILL_WAIT_MS = 10_000;
+/** Once the page is idle, or at the next turn where nothing says so. */
+function idle(): Promise<void> {
+  const on = globalThis as { requestIdleCallback?: (run: () => void, options?: { timeout: number }) => unknown };
+  return new Promise((go) => (on.requestIdleCallback ? on.requestIdleCallback(() => go(), { timeout: 2000 }) : setTimeout(go, 0)));
 }
 
 /**

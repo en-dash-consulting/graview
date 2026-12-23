@@ -1145,6 +1145,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
 <li><code>acts</code> lists the acts it may ask for, by name. An entry with <code>as</code> and <code>constants</code> is another name for the same act with arguments the view cannot change.</li>
 <li>A view of one record (<code>cardinality: "one"</code>) is drawn above the kind's page blocks and the record's own fields, which stay editable. <code>replaces: "page"</code> draws it alone, and the page blocks never (<code>graview-view-specs</code>). On a view of many, it is its kind's list page (<code>/&lt;plural&gt;</code>).</li>
 <li><code>gestures: true</code> hears wheels, drags and pinches (<code>examples/gestures.md</code>). How tall and wide it draws — <code>flows</code>, <code>scene</code>, <code>bleed</code>, <code>heading</code>, <code>create</code> — is <code>graview-view-drawing</code>'s.</li>
+<li><code>forms: ["rsvp"]</code> names the app's visitor forms it sends, each from a <code>&lt;button data-form="rsvp"&gt;</code> (<code>graview-visitor-forms</code>).</li>
 <li><code>pictures: true</code> hands each picture on a record at an address the host made from its bytes, never its path, and lets the view place a record's video (<code>graview-view-drawing</code>'s <code>examples/</code>).</li>
 </ul>
 <p>A manifest that names a kind, an edge or an act the app does not declare is refused before the view starts.</p>
@@ -1164,7 +1165,7 @@ graview.here("members")         // its own place (a tab, an open record) in the 
 <h3>Drawing</h3>
 <p>HTML, SVG and stylesheets, drawn with the app's <code>--graview-*</code> tokens so light and dark follow the app's toggle; nothing that loads or escapes. What the host keeps, the tokens and faces are <code>graview-view-drawing</code>; images, a video and files dropped on it are its <code>examples/</code> (<code>images.md</code>, <code>video.md</code>, <code>drop.md</code>). What the host leaves out it lists in <code>refused</code>.</p>
 <h3>Links, buttons and writes</h3>
-<p>Go somewhere with <code>&lt;a data-record="offer:7"&gt;</code>, <code>&lt;a data-place="the-packages"&gt;</code> or a card with <code>data-record</code> (<code>graview-view-links</code>); do something with a <code>&lt;button&gt;</code>, never a <code>&lt;div&gt;</code> heard only by <code>graview.on("click")</code>, which no keyboard reaches (<code>examples/accessibility.md</code>). An act must be in the manifest. Where every member sees every record, <code>graview.act</code> applies it as given; anywhere else <strong>only a press applies an act</strong>: a person's click on a <code>data-act</code>, or a field of theirs that saves. How those are written and heard is <code>graview-view-forms</code>.</p>
+<p>Go somewhere with <code>&lt;a data-record="offer:7"&gt;</code>, <code>&lt;a data-place="the-packages"&gt;</code> or a card with <code>data-record</code> (<code>graview-view-links</code>); do something with a <code>&lt;button&gt;</code>, never a <code>&lt;div&gt;</code> heard only by <code>graview.on("click")</code>, which no keyboard reaches (<code>examples/accessibility.md</code>). An act must be in the manifest. Where every member sees every record, <code>graview.act</code> applies it as given; anywhere else, an app that links another app's records included, <strong>only a press applies an act</strong>: a person's click on a <code>data-act</code>, or a field of theirs that saves. How those are written and heard is <code>graview-view-forms</code>.</p>
 <h3>Limits</h3>
 <p>256 kB of source, 120 messages a second, 1 000 ms a push, 100 ms a second of drawing (fitted to a slow device). Past any, the view stops and its records' plain face is drawn, with why; past 25 000 nodes, what fits. Draw summaries, and divide a big view into parts that fail alone (<code>graview.part</code>): <code>examples/limits.md</code>. A long list of rows is <code>&lt;ol data-window&gt;</code>, which the host fills only near the screen (<code>graview-view-drawing</code>).</p>
 <h3>Shared code</h3>
@@ -1174,7 +1175,7 @@ graview.here("members")         // its own place (a tab, an open record) in the 
 <h3>Registering it</h3>
 <div class="code" data-scroller><pre><code class="language-ts">import { registerWorkerView } from "@graview/guest/host/views";
 views: (schema, registry) =&gt; registerWorkerView(registry, { manifest, worker: { source } }),</code></pre></div>
-<p>A view with <code>attach: "home"</code> is the home's own view, the page the app opens on. The home, code fetched when first drawn, and what a definition opens to a view (origins, assets, faces, limits) are <code>examples/host.md</code>.</p>
+<p>A view with <code>attach: "home"</code> is the home's own view, the page the app opens on. The home, code fetched when first drawn, and what a definition opens to a view (origins, assets, faces, limits) are <code>examples/host.md</code>. A whole HTML page (a frame view) is put on an app with <code>graview view push</code>, never typed: <code>graview-embed/examples/frame-view.md</code>.</p>
 <h3>Then find out whether it worked</h3>
 <ol>
 <li><code>graview check</code> the app the view names. <code>checkManifest(manifest, store)</code> and <code>checkViewSource(source)</code> from <code>@graview/guest/host/views</code> must both say nothing.</li>
@@ -1255,7 +1256,7 @@ pages.surface("home", workerHome({ manifest: front, worker: { source: frontSourc
 <li><strong><code>onFailure</code></strong> and <strong><code>onProblem</code></strong>: hear a view stop, and each thing it was refused, to say them where the host keeps its problems.</li>
 </ul>
 <h4>The page's own policy</h4>
-<p>A view runs in a worker the page starts from a <code>blob:</code> address. A page with a Content-Security-Policy says <code>worker-src blob:</code>, and <code>frame-src</code> for the video providers it allows; without them the view never starts, and the note under its plain face names what the policy lacks.</p>
+<p>A view runs in a worker the page starts from a <code>blob:</code> address. A page with a Content-Security-Policy says <code>worker-src blob:</code>, and <code>frame-src</code> for the origin its frame views are served from and the video providers it allows, and nothing wider; without them the view never starts, and the note under its plain face names what the policy lacks.</p>
 <h4>Then find out whether it worked</h4>
 <ol>
 <li><code>graview check</code> the app, and <code>checkManifest(manifest, store)</code> and <code>checkViewSource(source)</code> from <code>@graview/guest/host/views</code> for each view: all must say nothing.</li>

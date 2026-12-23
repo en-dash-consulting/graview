@@ -6,7 +6,6 @@ import { documentOf } from "@graview/core/document";
 import type { AppWorkflows } from "@graview/core/workflows";
 import {
   aggregateId,
-  cameraLimit,
   panForZoom,
   kindOfCard,
   kindsOf,
@@ -62,6 +61,7 @@ import { Occupants } from "./occupants.js";
 import { EdgeSigns, hungOn, useHungShowings, useTrailBox } from "./edge-signs.js";
 import { useCameraFlights } from "./scene-camera.js";
 import { useKeyboardKeepsToWhatIsSeen } from "./scene-covered.js";
+import { reachInto, seenInBox, zoomPoint } from "./scene-seen-part.js";
 import { useDock, useHeldDistrict, useSceneDrag, useWheelAndPinch, useWorldShift, type Held } from "./scene-hand.js";
 import { useAimedPress } from "./scene-aim.js";
 import { whereIsIn } from "./where-drawn.js";
@@ -152,6 +152,16 @@ export interface SceneProps {
    * building) moves the one camera rather than a second one over the box.
    */
   readonly camera?: { current: SceneCamera | null };
+  /**
+   * THE PART OF THE SCENE A READER SEES, where a host stands something over
+   * the rest of it without taking room from the city (the one face's page
+   * beside the city at Nearby, under its bar and above its control): asked
+   * for a box in the window's coordinates each time a hand pans. The camera reaches
+   * every edge of the city into it, so nothing is stranded under what the
+   * host stands there. Null, or unsaid, the scene's own box less a docked
+   * panel (`--graview-dock`), as before.
+   */
+  readonly seenPart?: () => { readonly x: number; readonly y: number; readonly width: number; readonly height: number } | null;
 }
 
 /** The Scene's camera from altitude, as `camera` hands it out. */
@@ -961,6 +971,7 @@ export function Scene<S extends AnySchema>({
   animate = true,
   children,
   camera,
+  seenPart,
 }: SceneProps) {
   const context = useGraview<S>();
   /* The app's workflows, its own or its document's: a compiled app carries them only there (`declaredWorkflows`). */
@@ -1089,10 +1100,21 @@ export function Scene<S extends AnySchema>({
 
   // Wired here, where the shift exists; see the ref's own note in `useSteering`.
   settleLive.current = shift.settle;
+  /*
+   * HOW FAR A HAND MAY TAKE THE CAMERA: into the part a reader sees, where a
+   * host has said which part that is (`seenPart`), in the scene's own box's
+   * terms; otherwise as the layout says (`visible`, a docked panel).
+   */
+  /** The part a reader sees, as the host says it (`seenPart`), in the scene's own box's terms; null where it says none (scene-seen-part.ts). */
+  const seenNow = () => {
+    const part = seenPart?.();
+    return seenInBox(part, part ? wrapperRef.current?.getBoundingClientRect() : null);
+  };
+  const reach = () => reachInto(result, seenNow());
   const { onGroundDown, onCardDown, onDragMove, onDragUp, onDragCancel, swallow } = useSceneDrag({
     view,
     panned,
-    limit: () => cameraLimit(result),
+    limit: reach,
     panWithin,
     // Both paths: on the GPU the canvas is one of the layers the hand moves, its pixels with it.
     moveByTransform: true,
@@ -1124,10 +1146,17 @@ export function Scene<S extends AnySchema>({
     steer();
     setZoom(next);
     const box = wrapperRef.current?.getBoundingClientRect();
-    // The middle of what the reader sees: a panel over the scene is not part of it.
+    // The middle the layout zooms the city about: a panel docked over the scene is not part of it.
     const seenBox = result.visible ?? result;
     const center = { x: seenBox.width / 2, y: seenBox.height / 2 };
-    const pointer = box && clientX !== undefined && clientY !== undefined ? { x: clientX - box.left, y: clientY - box.top } : center;
+    /*
+     * A ZOOM WITH NO POINTER (the zoom's own buttons) IS ABOUT THE MIDDLE OF
+     * WHAT IS SEEN: where a host says a page stands over part of the scene
+     * (`seenPart`, the one face at Nearby), the middle of the part it leaves,
+     * never the window's, which stood under the page (Graview HQ
+     * feature:f-nearby-names-every-district-in-view).
+     */
+    const pointer = zoomPoint(box && clientX !== undefined && clientY !== undefined ? { x: clientX - box.left, y: clientY - box.top } : null, seenNow(), center);
     const ratio = next / current;
     setView((current) => withPan(current, panForZoom(current.pan ?? { x: 0, y: 0 }, cameraLive.current, pointer, center, ratio)));
     noteMoved();
@@ -1166,7 +1195,7 @@ export function Scene<S extends AnySchema>({
     setView((now) => withPan(now, panForZoom(now.pan ?? { x: 0, y: 0 }, cameraLive.current, about, center, next / current)));
   };
   /** The view's own pan moved by so much, held within the camera's reach. */
-  const nudge = (dx: number, dy: number, limit = cameraLimit(result)) =>
+  const nudge = (dx: number, dy: number, limit = reach()) =>
     setView((current) => withPan(current, panWithin(limit, { x: (current.pan?.x ?? 0) + dx, y: (current.pan?.y ?? 0) + dy }, current.pan ?? { x: 0, y: 0 })));
   // Tab passes over a card the panel covers, and the camera brings the one it lands on into the part that is seen.
   useKeyboardKeepsToWhatIsSeen(wrapperRef, dock, (dx, dy) => nudge(dx, dy));
@@ -1197,7 +1226,7 @@ export function Scene<S extends AnySchema>({
   }
   panBy.current = (dx, dy) => {
     steer();
-    const limit = cameraLimit(result);
+    const limit = reach();
     const pan = view.pan ?? { x: 0, y: 0 };
     /*
      * THE WHEEL IS A HAND TOO — so it moves the picture, and only the
@@ -1290,7 +1319,7 @@ export function Scene<S extends AnySchema>({
        * finds a district past the edge can tell "pannable to" from "lost":
        * a city wider than a phone is reached by dragging the ground.
        */
-      data-graview-reach={frame.city ? reachOf(cameraLimit(result)) : undefined}
+      data-graview-reach={frame.city ? reachOf(reach()) : undefined}
       // Nothing in motion: no tween running and no camera glide pending. A harness can wait on this rather than on a timer.
       data-graview-settled={frame.t >= 1 && !flights.gliding() ? "" : undefined}
       // The box the scene laid itself out for, so a harness can tell a box followed from one kept (FR-165).

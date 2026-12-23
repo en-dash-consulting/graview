@@ -31,6 +31,7 @@ Every view comes with a manifest the host enforces:
 - `acts` lists the acts it may ask for, by name. An entry with `as` and `constants` is another name for the same act with arguments the view cannot change.
 - A view of one record (`cardinality: "one"`) is drawn above the kind's page blocks and the record's own fields, which stay editable. `replaces: "page"` draws it alone, and the page blocks never (`graview-view-specs`). On a view of many, it is its kind's list page (`/<plural>`).
 - `gestures: true` hears wheels, drags and pinches (`examples/gestures.md`). How tall and wide it draws — `flows`, `scene`, `bleed`, `heading`, `create` — is `graview-view-drawing`'s.
+- `forms: ["rsvp"]` names the app's visitor forms it sends, each from a `<button data-form="rsvp">` (`graview-visitor-forms`).
 - `pictures: true` hands each picture on a record at an address the host made from its bytes, never its path, and lets the view place a record's video (`graview-view-drawing`'s `examples/`).
 
 A manifest that names a kind, an edge or an act the app does not declare is
@@ -96,7 +97,8 @@ or a card with `data-record` (`graview-view-links`); do something with a
 `<button>`, never a `<div>` heard only by `graview.on("click")`, which no
 keyboard reaches (`examples/accessibility.md`). An act must be in the
 manifest. Where every member sees every record, `graview.act` applies it
-as given; anywhere else **only a press applies an act**: a person's click
+as given; anywhere else, an app that links another app's records
+included, **only a press applies an act**: a person's click
 on a `data-act`, or a field of theirs that saves. How those are written
 and heard is `graview-view-forms`.
 
@@ -136,6 +138,8 @@ views: (schema, registry) => registerWorkerView(registry, { manifest, worker: { 
 A view with `attach: "home"` is the home's own view, the page the app
 opens on. The home, code fetched when first drawn, and what a definition
 opens to a view (origins, assets, faces, limits) are `examples/host.md`.
+A whole HTML page (a frame view) is put on an app with `graview view push`,
+never typed: `graview-embed/examples/frame-view.md`.
 
 ## Then find out whether it worked
 

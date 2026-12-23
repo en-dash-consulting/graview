@@ -17,7 +17,7 @@ import { RemoteRootElement, remoteId, updateRemoteElementAttribute } from "@remo
 import type { Unsent } from "../channel.js";
 import { HTML_ELEMENTS, UNNAMED_ELEMENTS, openAttribute, svgElementName } from "../open-kit.js";
 import { PART_NAME, PART_REST_PUSHES, PART_SHARE } from "../part.js";
-import { GUEST_GESTURES, navigateRequest, type GuestAnswer, type GuestDomEvent, type GuestDroppedFile, type GuestGesture, type GuestLinked, type GuestNavigateTo, type GuestNode, type GuestPressed, type GuestProps, type HostMessage } from "../protocol.js";
+import { GUEST_GESTURES, navigateRequest, type GuestAnswer, type GuestDomEvent, type GuestDroppedFile, type GuestGesture, type GuestLinked, type GuestMorePage, type GuestNavigateTo, type GuestNode, type GuestPressed, type GuestProps, type HostMessage } from "../protocol.js";
 import { dayIn, fromToday } from "../from-today.js";
 import type { Hardening } from "./harden.js";
 import { createListenerLedger } from "./listeners.js";
@@ -199,6 +199,17 @@ export interface GraviewView {
    * the sentence saying why.
    */
   readonly mine: { get(key: string): Promise<string | null>; set(key: string, value: string | null): Promise<void> };
+  /**
+   * THE NEXT PAGE OF A VIEW THAT WAS CUT (Graview HQ
+   * feature:f-guest-views-know-the-cut): where `props.cut` and `props.more`
+   * say records are left, the records after those handed, read as its seat
+   * sees the app now, with their links, `total`, `asOf`, the cursor after
+   * them (`more`) and `moved` where the app changed since. The cursor is
+   * the latest props' unless one is given. Rejects, with the sentence
+   * saying why, where there is no more. The next push hands every page
+   * asked for.
+   */
+  more(cursor?: string): Promise<GuestMorePage>;
   /** What the host will not draw of the last render, as the open kit says it: an author's early word, not the host's judgment. */
   readonly refused: readonly string[];
   readonly hardening: Hardening;
@@ -326,6 +337,16 @@ export function createViewRuntime(io: ViewIo): ViewRuntime {
     answer.catch(() => undefined);
     return answer;
   };
+  /* What `graview.more` has asked and not yet heard. */
+  const pagesAsked = new Map<number, (answer: Extract<HostMessage, { type: "more-answer" }>) => void>();
+  const more = (cursor?: string) =>
+    said(
+      new Promise<GuestMorePage>((resolve, reject) => {
+        const id = ++askedLast;
+        pagesAsked.set(id, (answer) => (answer.ok ? resolve(answer.page) : reject(new Refused(answer.sentence))));
+        io.send({ type: "more", id, cursor: (cursor ?? current?.more) as string });
+      }),
+    );
   const mine = Object.freeze({
     get(key: string) {
       return said(ask("get", key).then((answer) => (typeof answer.value === "string" ? answer.value : null)));
@@ -359,6 +380,11 @@ export function createViewRuntime(io: ViewIo): ViewRuntime {
   };
 
   const hear = (message: HostMessage) => {
+    if (message.type === "more-answer") {
+      const resolve = pagesAsked.get(message.id as number);
+      pagesAsked.delete(message.id as number);
+      return resolve?.(message);
+    }
     if (message.type === "mine-answer") {
       const resolve = asked.get(message.id as number);
       asked.delete(message.id as number);
@@ -726,6 +752,7 @@ export function createViewRuntime(io: ViewIo): ViewRuntime {
     },
     act: (name: string, args: ActArgs = {}) => io.act(name, args),
     mine,
+    more,
     navigate(to: GuestNavigateTo) {
       if (typeof to === "string") return io.navigate(to);
       const request = navigateRequest(to);

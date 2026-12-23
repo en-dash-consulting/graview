@@ -6,6 +6,7 @@ import { evaluateExpr, ExprEvalError, GRAPH_FACTS, NodeSet, unreadSaid, type Kin
 import { linkedReaderOf, type LinkedReader } from "../schema/linked.js";
 import { appLocaleFor, dayZoneFor, isoToday, localeFor, zoneFor } from "../days.js";
 import { shapesOfSchema } from "./rules.js";
+import { computedReachOver, type ComputedReach } from "./computed-reach.js";
 
 /*
  * A RECORD'S COMPUTED VALUES, READ (FR-83).
@@ -56,6 +57,18 @@ export function computedValues(
   node: AnyGraphNode | null,
   options: ComputedOptions = {},
 ): ComputedValues {
+  // A value that reads text whose whole has not arrived, on this record or any it reaches, is pending, never worked out from its first words (Graview HQ feature:f-page-keeps-its-copy).
+  // What the store holds back (`HELD_BACK`, `deferred.ts`), read without importing it.
+  const held = (graph as { [HELD]?: { holds(id: string, field: string): boolean } })[HELD];
+  return computedOver(schema, graph, node, held ? { ...options, heldText: held } : options);
+}
+
+/** What a computed value read from long text that has not arrived says. */
+export const STILL_LOADING = "Still loading.";
+
+const HELD = Symbol.for("@graview/core:held-back");
+
+function computedOver(schema: AnySchema, graph: GraphReader, node: AnyGraphNode | null, options: ComputedOptions): ComputedValues {
   const kinds = shapesFor(schema);
   const own = kinds.get(node ? node.kind : GRAPH_FACTS)?.computed;
   if (!own || own.size === 0) return { values: {}, refused: {} };
@@ -83,7 +96,7 @@ export function computedValues(
   // The graph's revision: a number on the store's own graph, a string on a seat's (its graph's and the store's), absent on a graph that keeps none.
   const given = (graph as { readonly revision?: unknown }).revision;
   const revision = typeof given === "number" || typeof given === "string" ? given : undefined;
-  if (had && had.node === node && had.key === key && had.linked === linked && (had.revision !== undefined && had.revision === revision ? true : stillReads(graph, had.reads))) {
+  if (had && had.node === node && had.key === key && had.linked === linked && (had.revision !== undefined && had.revision === revision ? (noteKept(graph, had.reads), true) : stillReads(graph, had.reads))) {
     had.revision = revision;
     return { values: { ...had.values }, refused: { ...had.refused } };
   }
@@ -115,6 +128,8 @@ export interface ComputedOptions {
   readonly locale?: string | undefined;
   /** How far records are read, as the viewer (FR-171); else the reader registered for the graph. */
   readonly linked?: LinkedReader;
+  /** What says which text has not arrived (`computedValues` hands it on from the graph). */
+  readonly heldText?: { holds(id: string, field: string): boolean };
 }
 
 /** A walk or a sweep one evaluation made, and the records it answered. */
@@ -142,6 +157,22 @@ const keptFor = (schema: AnySchema, graph: GraphReader): Map<string, Kept> => {
   return kept;
 };
 
+/** What a graph that watches its reads (`Graph.noteReads`) is told a kept answer read: each walk walked again, as the graph tells it, and each sweep's kind. */
+interface ReadsNoted {
+  readonly readsWatched?: boolean;
+  noteReads?(ids: Iterable<string>, kinds?: Iterable<string>): void;
+}
+function noteKept(graph: GraphReader, reads: readonly Read[]): void {
+  const noted = graph as unknown as ReadsNoted;
+  if (!noted.readsWatched || !noted.noteReads) return;
+  const kinds: string[] = [];
+  for (const read of reads) {
+    if (read.by === "nodesOfKind") kinds.push(read.kind);
+    else graph[read.by](read.id, read.kind, read.options as never);
+  }
+  noted.noteReads([], kinds);
+}
+
 /** Whether each walk and sweep answers now what it answered then: the same records, in the same order. */
 const stillReads = (graph: GraphReader, reads: readonly Read[]): boolean =>
   reads.every((read) => {
@@ -166,6 +197,7 @@ function swept(graph: GraphReader, kind: string, options: unknown): readonly Any
   const key = `${kind}\u0000${options === undefined ? "" : JSON.stringify(options)}`;
   let got = held.kinds.get(key);
   if (!got) held.kinds.set(key, (got = graph.nodesOfKind(kind as never, options as never)));
+  else (graph as unknown as ReadsNoted).noteReads?.([], [kind]);
   return got;
 }
 
@@ -249,7 +281,12 @@ function workOut(schema: AnySchema, kinds: Map<string, KindShape>, graph: GraphR
   for (const [name, expr] of kinds.get(node ? node.kind : GRAPH_FACTS)?.computed ?? []) {
     try {
       const unread: UnreadLink[] = [];
-      const value = evaluateExpr(expr, { graph, subject: node, kinds, ...(options.today ? { today: options.today } : {}), ...(options.timeZone ? { timeZone: options.timeZone } : {}), ...(options.locale ? { locale: options.locale } : {}), ...(options.budget ? { budget: options.budget } : {}), ...(options.linked ? { linked: options.linked } : {}), onUnread: (u) => unread.push(u) });
+      let pending = false;
+      const value = evaluateExpr(expr, { graph, subject: node, kinds, ...(options.today ? { today: options.today } : {}), ...(options.timeZone ? { timeZone: options.timeZone } : {}), ...(options.locale ? { locale: options.locale } : {}), ...(options.budget ? { budget: options.budget } : {}), ...(options.linked ? { linked: options.linked } : {}), onUnread: (u) => unread.push(u), ...(options.heldText ? { heldText: options.heldText, onHeld: () => void (pending = true) } : {}) });
+      if (pending) {
+        refused[name] = STILL_LOADING;
+        continue;
+      }
       /*
        * A VALUE READ THROUGH A LINK THAT COULD NOT BE READ (FR-171) is said,
        * not guessed: nothing it could have been is shown, and why — the
@@ -281,3 +318,6 @@ export function withComputed(schema: AnySchema, graph: GraphReader, node: AnyGra
 export function computedNames(schema: AnySchema, kind: string): readonly string[] {
   return [...computedOf(schema.tryDefinition(kind) as Parameters<typeof computedOf>[0]).keys()];
 }
+
+/** What the computed values of `kinds` may read, through every kind they reach (`computedReachOver`), over the schema's own shapes; `undefined` where that cannot be told (HQ feature:f-hq-feels-laggy). */
+export const computedReach = (schema: AnySchema, kinds: Iterable<string>): ComputedReach | undefined => computedReachOver(schema, shapesFor(schema), kinds);

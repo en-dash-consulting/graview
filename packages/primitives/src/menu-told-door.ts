@@ -3,6 +3,7 @@ import type { Telling } from "@graview/core/told";
 import type { HostAi } from "@graview/tools";
 import { useEffect, useMemo, useState } from "react";
 import type { ToldSuggestion } from "./menu-told.js";
+import { toldChunk } from "./told-chunk.js";
 
 export type { ToldSuggestion } from "./menu-told.js";
 
@@ -19,8 +20,8 @@ export type { ToldSuggestion } from "./menu-told.js";
 export const TOLD_SUGGESTED_MOST = 2;
 
 type MenuTold = typeof import("./told-ui.js");
-let fetched: Promise<MenuTold> | undefined;
-const fetchMenuTold = (): Promise<MenuTold> => (fetched ??= import("./told-ui.js").catch((error: unknown) => ((fetched = undefined), Promise.reject(error))));
+/* Through every door's one handle (`told-chunk.ts`), so the quick ask a suggestion opens holds at once what the menu fetched. */
+const fetchMenuTold = (): Promise<MenuTold> => toldChunk.load();
 
 type Read = { readonly tellings: readonly Telling[]; readonly module: MenuTold };
 

@@ -8,7 +8,7 @@ export type { HostMenuAt, HostMenuItem, MenuColumn, MenuItem, MenuMode, MenuPage
 export { alsoWhenSectionsArrive, outOfViews, partsWanted, recordBoxesOnPage, recordInView, sectionsArrive, sectionsWanted, sectionUnderNow, setViewPlace, viewPlaceOf } from "./view-places.js";
 export type { BoxOnPage, MenuViewSection, RecordInView, ViewPlaceDraft, ViewPlaceDrawing, ViewPlaceHandle, ViewPresses } from "./view-places.js";
 export { BesideTheMap } from "./beside-the-map.js";
-export { HostAssetsContext, HostFilesContext, HostReelContext, HostViewerStateContext, useHostAssets, useHostFiles, useHostReel, useHostViewerState } from "./files.js";
+export { HostAssetsContext, HostFilesContext, HostFormsContext, HostReelContext, HostViewerStateContext, useHostAssets, useHostFiles, useHostForms, useHostReel, useHostViewerState } from "./files.js";
 export type { GoTo, GoToAlso, GoToTarget, ViewHere } from "./go.js";
 export { Figure, Occupants, PersonFigure } from "./occupants.js";
 export { TypingContext } from "./typing.js";
@@ -33,7 +33,7 @@ export { BLEEDS, bleeds, bleedsFull, DEFAULT_VIEW, isDefaultView, markBleeds, ma
 // Which view a kind's list page draws (FR-238).
 export { listPageViewOf } from "./list-page-view.js";
 export { DefaultDrawnElsewhere } from "./default-elsewhere.js";
-export { HomeFallsBack } from "./home-falls-back.js";
+export { HomeFallsBack, HomeWaits } from "./home-falls-back.js";
 export { PageDoorContext, ViewContentHeight, type PageDoor } from "./content-height.js";
 export { ErrorReportContext } from "./error-report.js";
 export type { ErrorReport } from "./error-report.js";
@@ -98,6 +98,7 @@ export type { MotionStore } from "./motion.js";
 export { landingIn, useTheKeyboardLandsSomewhere } from "./keyboard.js";
 export { inTopLayer, placePane, POPOVER_STYLE, POPOVERS, raiseOverPopovers, usePopover, useTopLayer } from "./popover.js";
 export type { PlaceOptions, Popover, PopoverAnchor, PopoverName, PopoverOptions } from "./popover.js";
+export { useWholeTextFor } from "./whole-text.js";
 export { afterFirstDraw, createPartsWatch, firstDrawn, lazyModule, lazyPart, partArriving, partsArriving, partsWaiting, partsWatchMoved, PartsWatchContext, placeDrawn, placeWatched, retryLazyParts } from "./lazy-part.js";
 // The conversation with the seat, held by the app so a face switch keeps it.
 export { createSeatTalk, seatTalkKey, useSeatTalkState } from "./seat-talk.js";

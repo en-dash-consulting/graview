@@ -1,5 +1,83 @@
 # create-graview
 
+## 0.4.1
+
+### Patch Changes
+
+- Updated dependencies [eee467a]
+  - graview@0.4.1
+
+## 0.4.0
+
+### Patch Changes
+
+- graview@0.4.0
+
+## 0.3.16
+
+### Patch Changes
+
+- graview@0.3.16
+
+## 0.3.15
+
+### Patch Changes
+
+- Updated dependencies [9fda420]
+  - graview@0.3.15
+
+## 0.3.14
+
+### Patch Changes
+
+- graview@0.3.14
+
+## 0.3.13
+
+### Patch Changes
+
+- graview@0.3.13
+
+## 0.3.12
+
+### Patch Changes
+
+- graview@0.3.12
+
+## 0.3.11
+
+### Patch Changes
+
+- Updated dependencies [637ec34]
+  - graview@0.3.11
+
+## 0.3.10
+
+### Patch Changes
+
+- Updated dependencies [e6b154c]
+  - graview@0.3.10
+
+## 0.3.9
+
+### Patch Changes
+
+- graview@0.3.9
+
+## 0.3.8
+
+### Patch Changes
+
+- Updated dependencies [bfc2c2f]
+- Updated dependencies [3033dea]
+  - graview@0.3.8
+
+## 0.3.7
+
+### Patch Changes
+
+- graview@0.3.7
+
 ## 0.3.6
 
 ### Patch Changes

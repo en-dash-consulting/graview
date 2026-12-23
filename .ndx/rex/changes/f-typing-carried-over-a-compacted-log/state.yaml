@@ -1,0 +1,8 @@
+schema: "rex/v2"
+items:
+  "6f4f0d2c-ee0c-4e0c-81a4-e1e3934772ee":
+    status: "completed"
+    startedAt: "2026-12-20T19:30:00Z"
+    completedAt: "2026-12-21T06:00:00Z"
+    resolutionDetail: "#1036, released in 0.3.13 (#1038)"
+    lastModified: "2026-12-21T06:00:00Z"

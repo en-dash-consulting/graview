@@ -17,7 +17,7 @@ export { homeScreenAnswer } from "./home-screen.js";
 // Records of another app, asked of an app's own server for its page (HQ feature:f-linked-records-in-views): the door's question, read from a sender, and the page's end.
 export { HUB_LINKED_PATH, LINKED_DOOR_PATH, linkedQuestionOf, linkedRecordsAt } from "./linked-door.js";
 export type { LinkedQuestion } from "./linked-door.js";
-export type { AdapterStoreHandlerOptions, DeclarationChange, HeldStoreHandlerOptions, StoreHandler, StoreHandlerOptions } from "./handler.js";
+export type { AdapterStoreHandlerOptions, DeclarationChange, FormTaken, HeldStoreHandlerOptions, StoreHandler, StoreHandlerOptions } from "./handler.js";
 // Notify me (Roadmap f-notify-subscriptions): the wire's route, and its client.
 export { answerSubscriptions } from "./subscriptions.js";
 export { remoteSubscriptions, SUBSCRIPTIONS_PATH } from "./remote-subscriptions.js";
@@ -29,6 +29,8 @@ export type { FrictionAnswer, FrictionDoorOptions } from "./friction.js";
 // The host API (Graview HQ feature:f-n8n-node): acts, records and webhooks for an automation client, on any runtime.
 export { actsFor, DELIVERY_RETRIES_MS, DELIVERY_TIMEOUT_MS, eventsOf, findRecords, HOOK_EVENTS, HOOKS_PER_APP, HOOKS_PER_SEAT, hostApi, memoryHooks, payloadOf, signatureOf } from "./host-api.js";
 export type { ApiRecord, CommitEvent, HookEvent, HookStore, HostApi, HostApiContext, HostApiOptions, StoredHook } from "./host-api.js";
+export { drawnFrameViews, FRAME_VIEW_HEADERS, FRAME_VIEW_MAX_BYTES, FRAME_VIEWS_PAGE_POLICY, followRemovals, memoryFrameViews } from "./frame-views.js";
+export type { FrameViewDoor, FrameViewSaid, FrameViewStore, KeptFrameView } from "./frame-views.js";
 // What people tell Graview (Roadmap f-menu-learns): the wire's door.
 export { TOLD_MAX_BYTES, TOLD_PATH, TOLD_PER_MINUTE, toldDoor } from "./told.js";
 export type { ToldAnswer, ToldDoorOptions } from "./told.js";
@@ -39,8 +41,13 @@ export { answerViews, keepsTheApp, VIEWS_PATH } from "./views.js";
 export type { ViewsAnswer, ViewsPost } from "./views.js";
 export { remoteViews } from "./remote-views.js";
 export type { RemoteViewsOptions } from "./remote-views.js";
-export { announcePresence, authoredBy, isClientBatch, liveProtocol, opFormatOf, opsFor, presenceFrom, seatOfTab, serverBatchIds, visitorPresence, whoFor, wireRefusalOf } from "./live-protocol.js";
-export type { BatchClaim, LivePeer, LiveProtocol, LiveProtocolOptions, LiveReceived, LiveSocketState, ServedSocket, WireAnswer, WireAsked } from "./live-protocol.js";
+export { FORMS_PATH, remoteForms } from "./remote-forms.js";
+export type { RemoteFormsOptions } from "./remote-forms.js";
+export { FIELDS_PATH, idsOf, idsQuery } from "./fields-path.js";
+// What a page holds, as the digest it says when it asks only for the ops since (Graview HQ feature:f-page-keeps-its-copy).
+export { heldDigestOf, type HeldBack } from "./held-digest.js";
+export { announcePresence, authoredBy, COPY_REACH, FIELDS_MOST, isClientBatch, keptOf, liveProtocol, opFormatOf, opsFor, presenceFrom, seatOfTab, serverBatchIds, visitorPresence, whoFor, wireRefusalOf } from "./live-protocol.js";
+export type { BatchClaim, CopyDropped, KeptCopy, LivePeer, LiveProtocol, LiveProtocolOptions, LiveReceived, LiveSocketState, ServedSocket, WireAnswer, WireAsked } from "./live-protocol.js";
 export { GOOGLE_TOKEN_URL, runConnections, sayReport } from "./connections.js";
 export type { ConnectionStates, ConnectionStateStore, ConnectionTokenRequest, RunConnectionsOptions, RunningConnections } from "./connections.js";
 export { openStore } from "./open-store.js";

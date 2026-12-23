@@ -1,3 +1,4 @@
+import { readSeen } from "../count-seen.js";
 import { mapPointOf } from "../map-point.js";
 import { lowerFirst } from "../capital.js";
 import type { GraviewApp } from "../app.js";
@@ -69,6 +70,15 @@ export interface DescribePlaceOptions<S extends AnySchema> {
   readonly views?: readonly DescribedHostView[];
 }
 
+/** The sentence a view that asked for WebGL is said with where a picture of its place could not draw it (Graview HQ feature:f-frame-view-poster-for-pictures). */
+const WEBGL_NOT_DRAWN = "this view asked for WebGL, which pictures can't draw";
+
+/** What a view the host keeps asked for that its picture could not draw, as its part says it: never described as drawn. */
+function notDrawnOf(view: Pick<DescribedHostView, "asked" | "poster"> | undefined): { readonly asked?: readonly "webgl"[]; readonly notDrawn?: string; readonly poster?: true } {
+  if (!view?.asked?.includes("webgl")) return {};
+  return { asked: ["webgl"], notDrawn: WEBGL_NOT_DRAWN, ...(typeof view.poster === "string" && view.poster !== "" ? { poster: true as const } : {}) };
+}
+
 /**
  * A PAGE SLOT A VIEW SHADOWS: a kind whose page blocks (`views.<kind>.page`)
  * are never drawn, because the host keeps a view of one of its records that
@@ -111,6 +121,8 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
   const seen = store.seenBy(principal);
   const schema = seen.schema as AnySchema;
   const graph = seen.graph as unknown as GraphReader;
+  // A kind's current records, as every list this place draws reads them.
+  const current = (kind: string) => graph.nodesOfKind(kind).filter((node) => isCurrent(schema.tryDefinition(kind), node));
   /* Only the host's views this seat is drawn (Graview HQ feature:f-places-and-views-by-role): one said for roles it holds none of is told of nowhere here. */
   const hostViews = options.views?.filter((view) => seesByRole(view.roles, principal));
   // A titled view of many the host keeps is a place of the app's, by the slug the router gives it; only the places this seat is drawn.
@@ -171,13 +183,13 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
         case "text":
           // A Markdown field drawn as prose is said as its words (FR-180).
           // A line of facts with a choice in it is said as it is drawn (`runs`): each choice as it reads, a chip a space from what is beside it, two runs of words a dot apart.
-          out.push({ t: "text", text: block.markdown ? markdownWords(block.text) : block.runs ? runsSaid(block.runs) : block.text, ...(block.tone ? { tone: block.tone } : {}) });
+          out.push({ t: "text", text: block.markdown ? markdownWords(block.text) : block.runs ? runsSaid(block.runs) : block.text, ...(block.tone ? { tone: block.tone } : {}), ...(block.mono ? { mono: true as const } : {}) });
           return;
         case "badge":
           out.push({ t: "badge", text: block.text });
           return;
         case "field":
-          out.push({ t: "field", label: block.label, text: block.text });
+          out.push({ t: "field", label: block.label, text: block.text, ...(block.mono ? { mono: true as const } : {}) });
           return;
         case "image":
           // What it holds, beside its words: a page that draws the place draws the pictures themselves.
@@ -239,7 +251,7 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
     const page = views[record.kind]?.page;
     /* A view the host keeps of one of its records: at the head, the slot under it; or, replacing the page, alone (Roadmap feature:page-slot-blocks-…). */
     const view = hostViews?.find((one) => one.attach === record.kind && one.cardinality === "one");
-    if (view) parts.push({ t: "view", name: view.name, ...(view.title ? { title: view.title } : {}), ...(view.replaces === "page" ? { replaces: true as const } : {}), ...(view.parts ? { parts: view.parts } : {}) });
+    if (view) parts.push({ t: "view", name: view.name, ...(view.title ? { title: view.title } : {}), ...(view.replaces === "page" ? { replaces: true as const } : {}), ...(view.parts ? { parts: view.parts } : {}), ...notDrawnOf(view) });
     if (view?.replaces === "page") {
       drawnBy = `view:${view.name}`;
       problems.push(...shadowedPageSlots(app as never, [view]));
@@ -269,7 +281,7 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
        */
       const view = hostViews?.find((one) => one.name === at.view);
       drawnBy = `view:${at.view}`;
-      parts.push({ t: "view", name: at.view, title: view?.title ?? at.title, ...(typeof view?.flows === "boolean" ? { flows: view.flows } : {}), ...(view?.parts ? { parts: view.parts } : {}) });
+      parts.push({ t: "view", name: at.view, title: view?.title ?? at.title, ...(typeof view?.flows === "boolean" ? { flows: view.flows } : {}), ...(view?.parts ? { parts: view.parts } : {}), ...notDrawnOf(view) });
     } else if (at.kind === null) {
       const brand = app.brand;
       const name = brand?.name ?? app.name;
@@ -299,15 +311,25 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
       // Nor a kind whose own list is said for roles this seat holds none of (Graview HQ feature:f-kind-list-roles), as the routed home leaves it off.
       const shown = orderKinds(schema.kinds as readonly string[], arranged?.order).filter((kind) => !hidden.has(kind) && listSeenBy(itemsOf(app), kind, principal));
       const me = store.personOf(principal);
-      const current = (kind: string) => graph.nodesOfKind(kind).filter((node) => isCurrent(schema.tryDefinition(kind), node));
       // Where to begin, in the act's own words: one this seat may take, as the face's home names it.
       const begins = shown
         .map((kind) => ({ kind, act: store.allMutations().find((mutation) => (mutation.creates ?? []).includes(kind as never) && store.permits({ name: mutation.name, args: {} }, principal).ok) }))
         .find((one) => one.act !== undefined);
       // Nothing the home lists but the seat's own record, and somewhere it may begin: the way in.
       const beginsHere = begins !== undefined && !shown.some((kind) => current(kind).some((node) => node.id !== me));
-      const anything = (schema.kinds as readonly string[]).some((kind) => !kept.has(kind) && graph.nodesOfKind(kind).some((node) => node.id !== me));
-      if (app.home && anything) {
+      // Read as the sighted count reads (`readSeen`), led by the seat's sight: two records it sees are enough to say one is not its own, and a count cut at its budget held more than that. A cut says only that the kind holds more records than the budget, as every "at least" does (docs/larger-apps.md, D3).
+      const anything = (schema.kinds as readonly string[]).some((kind) => !kept.has(kind) && ((read) => !read.exact || read.records.some((node) => node.id !== me))(readSeen(seen as never, undefined, { kind }, { limit: 2 })));
+      /*
+       * A VIEW THE HOST KEEPS OF THE HOME IS THE HOME (Graview HQ
+       * feature:f-home-view-draws-on-an-empty-app), as the routed face draws
+       * it: the last one this seat is drawn and nobody hid, with records or without — a
+       * design says its own empty state — ahead of the home's blocks.
+       */
+      const homeView = hostViews?.filter((one) => one.attach === "home" && !one.hidden).at(-1);
+      if (homeView) {
+        drawnBy = `view:${homeView.name}`;
+        parts.push({ t: "view", name: homeView.name, ...(homeView.title ? { title: homeView.title } : {}), ...(homeView.parts ? { parts: homeView.parts } : {}), ...notDrawnOf(homeView) });
+      } else if (app.home && anything) {
         drawnBy = "blocks";
         // On the routed face the home is the page: its first headline is the page's own h1.
         parts = say(resolved(null, {}), 0, "views.home");
@@ -344,7 +366,7 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
         if (!field) continue;
         const columns = statusColumns(schema, kind, field);
         // In the order the lens draws its cards (`options.sort`), as they were written where it says none.
-        const members = sortForGrid(graph.nodesOfKind(kind).filter((node) => isCurrent(schema.tryDefinition(kind), node)), lens.options["sort"], (node, key) => (key === "label" ? labelOf(schema.tryDefinition(node.kind), node) : (node as Record<string, unknown>)[key]));
+        const members = sortForGrid(current(kind), lens.options["sort"], (node, key) => (key === "label" ? labelOf(schema.tryDefinition(node.kind), node) : (node as Record<string, unknown>)[key]));
         if (Object.keys(bindings).length > 1) parts.push({ t: "heading", level: 2, text: kindWord(schema, kind, 2).replace(/^./, (c) => c.toUpperCase()) });
         parts.push({ t: "text", text: `${members.length} ${kindWord(schema, kind, members.length)} in columns by ${fieldWords(schema.tryDefinition(kind), field).toLowerCase()}.` });
         const groups = columns
@@ -364,7 +386,7 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
       drawnBy = "lens:map";
       const bindings = (lens.options["bindings"] ?? {}) as Readonly<Record<string, Parameters<typeof mapPointOf>[1]>>;
       for (const kind of Object.keys(bindings)) {
-        const members = graph.nodesOfKind(kind).filter((node) => isCurrent(schema.tryDefinition(kind), node));
+        const members = current(kind);
         const pinned = members.filter((node) => mapPointOf(node, bindings[kind]) !== undefined);
         const missing = members.length - pinned.length;
         parts.push({ t: "text", text: `A map of ${pinned.length} ${kindWord(schema, kind, pinned.length)}${missing > 0 ? `; ${missing} ${kindWord(schema, kind, missing)} ${missing === 1 ? "has" : "have"} no place yet` : ""}.` });
@@ -377,17 +399,17 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
     } else if (lens) {
       // A picture's geometry is not words: say what it is over, and the records it draws.
       drawnBy = `lens:${lens.lens}`;
-      const members = lens.kinds.flatMap((kind) => graph.nodesOfKind(kind).filter((node) => isCurrent(schema.tryDefinition(kind), node)));
+      const members = lens.kinds.flatMap((kind) => current(kind));
       parts.push({ t: "text", text: `A ${lens.lens} of ${members.length} ${lens.kinds.map((kind) => kindWord(schema, kind, members.length)).join(" and ")}.` });
       parts.push({ t: "list", as: "name", columns: 1, groups: [{ items: members.map((node) => item(node, "name", 1)) }] });
     } else if (listView) {
       drawnBy = `view:${listView.name}`;
       parts.push({ t: "heading", level: 1, text: at.title });
-      parts.push({ t: "view", name: listView.name, ...(listView.title ? { title: listView.title } : {}), replaces: true, ...(listView.parts ? { parts: listView.parts } : {}) });
+      parts.push({ t: "view", name: listView.name, ...(listView.title ? { title: listView.title } : {}), replaces: true, ...(listView.parts ? { parts: listView.parts } : {}), ...notDrawnOf(listView) });
     } else {
       // A kind's list page: each current record by its row.
       drawnBy = "derived";
-      const members = graph.nodesOfKind(at.kind).filter((node) => isCurrent(schema.tryDefinition(at.kind!), node));
+      const members = current(at.kind);
       parts.push({ t: "heading", level: 1, text: at.title });
       if (members.length === 0) parts.push({ t: "list", as: "row", columns: 1, groups: [], empty: `No ${kindWord(schema, at.kind, 0)} yet.` });
       else parts.push({ t: "list", as: "row", columns: 1, groups: [{ items: members.map((node) => item(node, "row", 1)) }] });
@@ -480,6 +502,8 @@ export function placeText(description: Omit<PlaceDescription, "text">): string {
           break;
         case "view":
           lines.push(`${indent}[the view "${part.title ?? part.name}"${part.replaces ? ", in place of the page" : ""}${part.flows === true ? ", flowing with the page" : part.flows === false ? ", in a frame of its own" : ""}]`);
+          /* What a picture of it could not draw, and the still drawn in its place, before anything it is said to have drawn. */
+          if (part.notDrawn) lines.push(`${indent}  (${part.notDrawn}${part.poster ? "; its poster is drawn in its place" : ""})`);
           if (part.parts) walk(part.parts, `${indent}  `);
           break;
       }

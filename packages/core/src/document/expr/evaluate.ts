@@ -138,6 +138,15 @@ export interface EvalContext {
    */
   readonly onTouched?: () => void;
   /**
+   * Told whenever the evaluation reads text whose whole has not arrived
+   * (Graview HQ feature:f-page-keeps-its-copy), on any record by any route,
+   * so a judgment that read it is pending rather than made on its first
+   * words. Unasked, the text is read as it stands, as a view draws it.
+   */
+  readonly onHeld?: () => void;
+  /** What says which text has not arrived, where `graph` is a wrapper of the store's graph that does not carry it. */
+  readonly heldText?: { holds(id: string, field: string): boolean };
+  /**
    * Told of each value read as who made or touched a record — the person
    * a seat is bound to, else the seat — so what renders the evaluation can
    * say it as the person when it shows it. The evaluation itself compares
@@ -179,6 +188,8 @@ function spansOf(a: string, b: string): readonly [{ readonly from: string; reado
 }
 
 /** Evaluate an expression. Throws `ExprEvalError` (with a sentence) on a type mistake or an exhausted budget. */
+const HELD = Symbol.for("@graview/core:held-back");
+
 export function evaluateExpr(expr: Expr, ctx: EvalContext): Value {
   let steps = ctx.budget ?? DEFAULT_BUDGET;
   const spend = (n: number, at: number) => {
@@ -198,6 +209,8 @@ export function evaluateExpr(expr: Expr, ctx: EvalContext): Value {
    */
   const worked = new Map<string, Value>();
   const working = new Set<string>();
+  // What the graph's store holds back (`HELD_BACK`, `deferred.ts`), asked only by a judgment that says it would hear of it.
+  const held = ctx.onHeld ? (ctx.heldText ?? (ctx.graph as { [HELD]?: { holds(id: string, field: string): boolean } } | undefined)?.[HELD]) : undefined;
   let bindings = ctx.bindings;
   /** The call's arguments, `$arg`: an act's alone, and none in a computed value it reads. */
   let args = ctx.args;
@@ -241,6 +254,7 @@ export function evaluateExpr(expr: Expr, ctx: EvalContext): Value {
   const field = (node: AnyGraphNode, name: string, at: number): Value => {
     spend(1, at);
     if (name === "createdAt" || name === "createdBy" || name === "updatedAt" || name === "updatedBy") ctx.onTouched?.();
+    if (held?.holds(node.id, name)) ctx.onHeld!();
     const shape = ctx.kinds.get(node.kind);
     const worksOut = shape?.computed?.get(name);
     if (worksOut) return computed(node, name, worksOut, at);

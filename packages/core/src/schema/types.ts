@@ -1,9 +1,15 @@
+import type { UniqueDeclaration } from "../unique.js";
 import type { z } from "zod";
 import type { Figure } from "./figures.js";
 import type { DerivesDeclaration } from "../keep-linked.js";
 
 /** What an automated author may do to a kind's records on its own: nothing (`never`), or everything but link and unlink them (`no-links`). */
 export type KindTidying = "never" | "no-links";
+
+/** What makes a kind page copy: the roles that may change its records through its derived edit. */
+export interface ContentMark {
+  readonly editableBy: readonly string[];
+}
 
 /** How many edges of a kind may leave one node. */
 export type EdgeCardinality = "one" | "many";
@@ -174,6 +180,22 @@ export interface NodeDefinitionSpec<
    */
   readonly fixed?: Readonly<Record<string, string>>;
   /**
+   * FIELDS NO TWO OF ITS RECORDS SHARE: `{ code: true }`. An act that would
+   * give a live record a value another live record of the kind holds is
+   * refused (`NotUniqueError`), by the store in memory and through a storage
+   * port alike. Text compares as a name does — case, accents and spacing
+   * aside, digits as written, so "Acme" and "acme" are one value and "A-01"
+   * and "A-1" two — unless the field says `{ asWritten: true }`, which
+   * compares the text exactly. A number compares by value; a blank text
+   * holds nothing, and a `unique` text is at most 512 characters. Records
+   * that shared a value before are a finding (`unique-shared`), not refused
+   * until one of them changes it. Held across the app, a refusal tells the
+   * writer the value is taken; `{ within: "sight" }` holds it only among
+   * the records the writing seat sees, and `{ within: "app" }` says it is
+   * meant across the app (`unique-beside-a-narrow-sight`).
+   */
+  readonly unique?: Readonly<Record<string, UniqueDeclaration>>;
+  /**
    * FIELDS ANOTHER SYSTEM KEEPS IN STEP: those a declared connection maps
    * (a Notion database's properties, a calendar event's parts). The other
    * system changes them freely, and its changes land through the derived
@@ -279,6 +301,17 @@ export interface NodeDefinitionSpec<
    */
   readonly host?: string;
   /**
+   * PAGE COPY, CHANGED BY A ROLE (Graview HQ
+   * feature:f-site-starter-and-site-mode): a site's headline, an about, a
+   * contact line — records the app's own design draws and nobody makes
+   * from a form. The kind's derived edit (`edit-<kind>`) is granted to the
+   * roles named here, so it needs no act of its own and `graview check`
+   * warns of no field nothing writes.
+   *
+   *   defineNode("copy", { fields, content: { editableBy: ["owner"] } })
+   */
+  readonly content?: { readonly editableBy: string | readonly string[] };
+  /**
    * VALUES WORKED OUT, NOT WRITTEN (FR-83): a name and an expression of the
    * rule language (`@graview/core/document`), read like a stored field by
    * every template, view spec, rule, sum and sort — `net: "sum(out('includes'),
@@ -347,6 +380,8 @@ export interface NodeDefinition<
 > extends NodeDefinitionSpec<F, E> {
   readonly kind: K;
   readonly edges: E;
+  /** Its page copy's roles, always a list once defined (`defineNode` keeps one role said alone as one). */
+  readonly content?: ContentMark;
 }
 
 export type AnyNodeDefinition = NodeDefinition<

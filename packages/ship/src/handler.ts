@@ -22,6 +22,7 @@ import {
   type MutationCall,
   type WireRefusal,
   type OnSubscriptionMatch,
+  type Person,
   type Subscription,
   type SubscriptionMatch,
   type SubscriptionStore,
@@ -32,10 +33,13 @@ import {
   type TalkSwitch,
   type StoreOptions,
   isBounded,
+  rowsTouchedBy,
+  type TouchedChange,
 } from "@graview/core";
 import { bindKindHost, HOST_REREAD_MS, type HostBinding, type KindHost } from "@graview/core/host";
 import { judgeWithLines } from "@graview/core/lines";
-import { holdTypingRuns, matchSubscriptions } from "@graview/core/subscriptions";
+import type { AppLimitsTier } from "@graview/core/limits";
+import { holdTypingRuns, matchSubscriptions, mentionSubscriptions } from "@graview/core/subscriptions";
 import { memoryFriction, type FrictionStore } from "@graview/core/friction";
 import { exportBundle } from "./export.js";
 import { health } from "./health.js";
@@ -49,6 +53,7 @@ import {
   seatOfTab,
   serverBatchIds,
   visitorPresence,
+  keptOf,
   opFormatOf,
   opsFor,
   wireOf,
@@ -69,11 +74,15 @@ import { TOLD_PATH, toldDoor } from "./told.js";
 import { memoryTold, type ToldStore } from "@graview/core/told";
 import { SUBSCRIPTIONS_PATH } from "./remote-subscriptions.js";
 import { VIEWS_PATH } from "./remote-views.js";
+import { FORMS_PATH } from "./remote-forms.js";
+import { viewClaimed } from "./view-claimed.js";
 import { answerViews, keepsTheApp } from "./views.js";
 import type { GraphSnapshot } from "./snapshot.js";
+import { FIELDS_PATH, idsOf } from "./fields-path.js";
 import { cursorAt, seqAt } from "./cursor.js";
 // Acting as a persona, loaded before any app is (Graview HQ feature:f-mention-any-marked-kind-and-act-as): a persona kind is given its acts here with no import of the app's own.
 import { loadPersonas } from "@graview/core/rooms";
+import { formReceived, formVisitor, MOST_FORM_BYTES, visitorFormCall } from "@graview/core/forms";
 loadPersonas();
 
 /**
@@ -133,8 +142,9 @@ export const HOST_DOOR_PATH = "/graview/host";
 export const UNIVERSE_PATH = "/graview/universe";
 
 export const WIRE = [
-  { method: "GET", path: "/graview/state", says: "the graph, the log, the stored version and the modules on" },
+  { method: "GET", path: "/graview/state", says: "the graph, the log, the stored version and the modules on, and `sight`, the key of what the asking seat is judged under; with ?since=<cursor>&doc=<version>&sight=<key>&held=<digest> (and &back=<held back>, &last=<op id>), a page opening on the copy it kept: `since`, the ops after it, and `through`, when they bring it to exactly what the seat is served now, else the whole state and `dropped` (horizon, doc, sight or published)" },
   { method: "POST", path: "/graview/ops", says: "calls in, the ops they produced out — or `undo`, batches to take back; a `batch` the asking seat already landed is answered with the ops it made, and one that is somebody else's or not `batch:<tag>:<n>` is refused `invalid`; 409 with the policy's sentence and a `reason` when refused, 429 with `Retry-After` when the host is busy, 503 with the reason `unavailable` when it takes no changes for a while" },
+  { method: "GET", path: "/graview/fields", says: "the whole long text of ?ids=<id>,<id> (and ?id=<id> for one holding a comma; at most 200) as the asking seat is served them: `values` by record and field, and the `cursor` they were read at; a record it may not see is left out as one that is not there, a field it may not see is never said" },
   { method: "GET", path: "/graview/since", says: "the ops after ?seq=<cursor> that the asking seat is served — everyone else's, through the seq it is served (the head, or for a reader of an app that publishes what was published, said as servedThrough), and the cursor after them; `reset: true` when they cannot catch it up and it takes the state" },
   { method: "GET", path: "/graview/health", says: "ship's own report, plus where the data is" },
   { method: "GET", path: "/graview/export", says: "the whole store as one bundle, the way out" },
@@ -145,12 +155,20 @@ export const WIRE = [
   { method: "GET", path: TOLD_PATH, says: "what people told Graview (`Telling`, `@graview/core/told`) the asking seat may read: whoever keeps the app every one, anybody else their own and the others' that worked where two people agree, only those about records the seat sees; POST `{ telling }` keeps one, its author the session's (201, 202 for a visitor); PATCH /<id> `{ change }` its outcome, rating and what it should have done (its teller), pinned or excluded (an owner); DELETE /<id> (its teller or an owner, 204); 410 where the host keeps none" },
   { method: "GET", path: FRICTION_PATH, says: "the asking seat's own friction (what it searched for and found nothing, asked and was not answered, pressed and was refused) and the counts across people, never who; POST `{ event }` keeps one, its author the session's, never the body's: 201, 202 for a visitor (never kept), 400 for what is not one of the four, 413 over 2 KB, 429 with `Retry-After` past the rate, 410 where the host keeps none" },
   { method: "GET", path: VIEWS_PATH, says: "the views the asking seat may tidy from the place menu: what is hidden, what was deleted in the last thirty days, and `may`; POST `{ hide | show | remove | restore: name }` for a script view the host keeps, `{ declared: set-view-hidden | set-view-export | remove-view }` for a declared view (set-view-hidden and set-view-export on a kind for its list) where the host writes the declaration; answered with the state after it, 403 with a sentence where the seat may not" },
+  { method: "GET", path: FORMS_PATH, says: "the names and titles of the visitor forms whose answers the host takes from inside a view (`createStoreHandler({ forms })`; none unsaid); POST `/graview/forms/<name>` `{ values }` takes one answer sent from inside a view, by the form's own fields and run as a visitor made for it, never as the asking seat, counted as whoever sent it, through the limits a change on `/graview/ops` meets (30 a minute a seat where the host has none): 200 `{ said, next? }`, what the form's page says and nothing of the record; 400 with a sentence for a field the form does not ask for, 404 for a form there is none of or that is not open, 415 for a body not said to be `application/json`, and 409, 429 and 503 as `/graview/ops` answers them" },
   { method: "POST", path: UNIVERSE_PATH, says: "one question of the universe (`@graview/hub/runtime`'s AppQuestion: facts, find, route, may-run, cloud or linked) answered as the asking seat, inside the question's own budget; 410 where the host answers none, 400 with a sentence for a question it cannot read, 403 for the system seat" },
   { method: "GET", path: HOST_DOOR_PATH, says: "the records of each kind the app's host keeps, as the asking seat is served them (`HostWindowPart[]`): read from the host as that seat, judged by the declaration's sight; empty where the host keeps none" },
   { method: "GET", path: LIVE_PATH, says: "the live wire: a WebSocket of hello/welcome, call/undo/ack/refused/conflict/busy, ops and presence, declaration and reload; 426 to a plain request" },
 ] as const;
 
 export { presenceSeenBy, SEAT_HEADERS };
+
+/** The most answers one seat may send from inside views in a minute, and everybody with no seat of their own together, where the host has no `limit`. */
+const FORMS_PER_MINUTE = 30;
+const FORMS_PER_MINUTE_TOGETHER = 120;
+
+/** Whether a host takes an answer to a form sent from inside a view: yes, no, or too many for now. */
+export type FormTaken = boolean | { readonly retryAfter: number };
 
 /** What every handler takes, whoever holds the store. */
 interface HandlerOptions<S extends AnySchema> {
@@ -243,7 +261,9 @@ interface HandlerOptions<S extends AnySchema> {
    * `liveProtocol`'s `viaOf`, for the socket and every post. `viaOf` above
    * reads the request; this reads a call's own `via` claim — a guest
    * view's `view:<name>` — and answers the via to record, or nothing to
-   * keep the host's. Absent, a claim is never read.
+   * keep the host's. Absent, a view's name is kept and no other claim is
+   * read; a host that judges claims itself keeps `view:` names too, since a
+   * page is warier of what a view wrote.
    */
   readonly viaClaimed?: (peer: ServedSocket, claimed: string | undefined) => string | undefined;
   /**
@@ -285,6 +305,21 @@ interface HandlerOptions<S extends AnySchema> {
    */
   readonly openTail?: number;
   /**
+   * THE HOST'S TIER (Graview HQ feature:f-limits-as-data): `liveProtocol`'s
+   * `limits`, any part of `AppLimits` (`@graview/core/limits`) over
+   * `DEFAULT_LIMITS` — a plan's numbers. The store is held to it: a change
+   * over it is refused whole, `limit` (413 over HTTP), before `admit` is
+   * asked.
+   */
+  readonly limits?: AppLimitsTier;
+  /**
+   * LONG TEXT AFTER THE FIRST DRAW: `liveProtocol`'s `openDeferAbove`. A
+   * string field longer than this many characters goes in
+   * `/graview/state` and a fresh welcome as its first words, named in
+   * `deferred`, and the page fetches it whole from `/graview/fields`.
+   */
+  readonly openDeferAbove?: number;
+  /**
    * WHERE "NOTIFY ME" IS KEPT (Roadmap f-notify-subscriptions): the host's
    * `SubscriptionStore`, served to each seat at `/graview/subscriptions`
    * and judged against every commit. Unsaid, the handler keeps them in
@@ -325,6 +360,19 @@ interface HandlerOptions<S extends AnySchema> {
    */
   readonly subscriberNow?: (who: Principal) => Principal | undefined | Promise<Principal | undefined>;
   /**
+   * THE MEMBERS THE HOST KNOWS (Graview HQ
+   * feature:f-at-offers-an-apps-members): the directory its pages are handed
+   * as `people`, ids as `seatOf` answers them. Given, everybody a message
+   * names is told through `onSubscriptionMatch` without subscribing (`when.on:
+   * "mentioned"`), each as `subscriberNow` says they are: in an app that
+   * declares no people kind these members, in one that does its people. A
+   * function is asked of each change that says or edits a message, with who
+   * made it, for a host that shows each member only some of the others.
+   * Unsaid, a mention is told only to
+   * whoever subscribed to theirs.
+   */
+  readonly people?: readonly Person[] | ((by: Operation["author"]) => readonly Person[] | Promise<readonly Person[]>);
+  /**
    * WHERE THE FRICTION LOG IS KEPT (Roadmap f-friction-log): the host's
    * `FrictionStore`, posted to and read at `/graview/friction`. Unsaid,
    * the handler keeps it in memory for as long as it runs; `graview serve`
@@ -332,6 +380,25 @@ interface HandlerOptions<S extends AnySchema> {
    * none: the route answers 410, and a client stops sending.
    */
   readonly friction?: FrictionStore | false;
+  /**
+   * WHETHER A VISITOR'S ANSWER IS TAKEN FROM INSIDE A VIEW (HQ
+   * feature:f-frame-view-window-open-form-file) at `POST
+   * /graview/forms/<name>`: `true` for every form the app declares, or the
+   * host's word on each, asked with the form's name and whoever is asking —
+   * a host that opens and closes its forms says so here. Unsaid, none is:
+   * the form's own page takes its answers as it always did. `graview serve`
+   * and `graview preview` take them.
+   *
+   * Every answer is a visitor made for it, and is counted as whoever sent
+   * it: `limit` and `admit` are asked of it with the seat that asked, never
+   * the visitor's. A host with no `limit` takes 30 a minute from one seat,
+   * and 120 from everybody signed out together, so one busy visitor can
+   * make the others wait a minute. A host that counts by
+   * where an answer came from does so here, and answers `{ retryAfter }`
+   * (seconds) for too many: a 429, said as `/graview/ops` says one. The
+   * list of forms asks it too, with GET.
+   */
+  readonly forms?: true | ((form: string, asker: Principal, request: Request) => FormTaken | Promise<FormTaken>);
   /** How long friction is kept and read back, in days: 90 unsaid. */
   readonly frictionRetentionDays?: number;
   /**
@@ -380,7 +447,7 @@ export type UniverseAnswerer = (store: Store<AnySchema>, app: GraviewApp<AnySche
 export interface DeclarationChange {
   readonly app: GraviewApp<AnySchema>;
   readonly store?: Store<AnySchema>;
-  readonly flush?: (landed: readonly Operation[]) => Promise<void>;
+  readonly flush?: (landed: readonly Operation[], touched: TouchedChange) => Promise<void>;
   readonly migrated?: readonly string[];
 }
 
@@ -454,9 +521,11 @@ export interface HeldStoreHandlerOptions<S extends AnySchema> extends HandlerOpt
    * Resolves once what landed is durable: a call's answer waits for it.
    * Handed the ops not yet durable, in seq order (`liveProtocol`'s
    * `flush`); one that rejects refuses the call `unavailable`, and the
-   * change is kept and sent again. Absent, the answer goes at once.
+   * change is kept and sent again. Absent, the answer goes at once. Handed
+   * too the rows those ops reached (`TouchedChange`): a host that keeps the
+   * graph as rows writes those, not the whole graph.
    */
-  readonly flush?: (landed: readonly Operation[]) => Promise<void>;
+  readonly flush?: (landed: readonly Operation[], touched: TouchedChange) => Promise<void>;
   /** What opening the store migrated, in the migrations' own words: said in the state, as `openStore`'s would be. */
   readonly migrated?: readonly string[];
 }
@@ -735,19 +804,19 @@ export async function createStoreHandler<S extends AnySchema>(options: StoreHand
 interface Serving {
   readonly app: GraviewApp<AnySchema>;
   readonly store: Store<AnySchema>;
-  readonly flush: ((landed: readonly Operation[]) => Promise<void>) | undefined;
+  readonly flush: ((landed: readonly Operation[], touched: TouchedChange) => Promise<void>) | undefined;
   readonly migrated: string[];
   readonly wire: Wire<AnySchema>;
   readonly protocol: LiveProtocol<AnySchema>;
 }
 
-type Swap = (app: GraviewApp<AnySchema>, open: () => Promise<{ store: Store<AnySchema>; flush?: (landed: readonly Operation[]) => Promise<void>; migrated: readonly string[] }>) => Promise<void>;
+type Swap = (app: GraviewApp<AnySchema>, open: () => Promise<{ store: Store<AnySchema>; flush?: (landed: readonly Operation[], touched: TouchedChange) => Promise<void>; migrated: readonly string[] }>) => Promise<void>;
 
 function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, adapterName = "held by the host"): { handler: Omit<StoreHandler<S>, "declarationChanged">; swap: Swap } {
   const system = options.trustSystemSeat === true;
   const seatOf = options.seatOf ?? (options.trustSeatHeaders ? (request: Request) => seatFromHeaders(request, { system }) : undefined);
   const flush = async (landed: readonly Operation[] = []): Promise<void> => {
-    await serving.flush?.(landed);
+    await serving.flush?.(landed, rowsTouchedBy(serving.store.graph, landed));
   };
   /*
    * THE HOST OF THE KINDS AN APP KEEPS THERE, bound to the app served: one
@@ -762,7 +831,7 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
     if (!definitions.some((definition) => definition.host !== undefined)) return undefined;
     return bindKindHost(app, options.kindHost, options.kindHostName !== undefined ? { name: options.kindHostName } : {});
   };
-  const serve = (app: GraviewApp<AnySchema>, store: Store<AnySchema>, flushing: ((landed: readonly Operation[]) => Promise<void>) | undefined, migrated: readonly string[], kindHost: HostBinding | undefined = kindHostFor(app)): Serving => ({
+  const serve = (app: GraviewApp<AnySchema>, store: Store<AnySchema>, flushing: ((landed: readonly Operation[], touched: TouchedChange) => Promise<void>) | undefined, migrated: readonly string[], kindHost: HostBinding | undefined = kindHostFor(app)): Serving => ({
     app,
     store,
     flush: flushing,
@@ -773,21 +842,39 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       version: app.version ?? 1,
       migrated,
       // Only a flush the host has: one without pushes every op the moment it lands.
-      ...(flushing ? { flush: (landed: readonly Operation[]) => flushing(landed) } : {}),
+      ...(flushing ? { flush: (landed: readonly Operation[], touched: TouchedChange) => flushing(landed, touched) } : {}),
       ...(options.build ? { build: options.build } : {}),
       ...(options.minProtocol !== undefined ? { minProtocol: options.minProtocol } : {}),
       ...(options.minHostProtocol !== undefined ? { minHostProtocol: options.minHostProtocol } : {}),
-      ...(options.viaClaimed ? { viaOf: options.viaClaimed } : {}),
+      viaOf: options.viaClaimed ?? viewClaimed,
       ...(options.seatOfKey ? { seatOf: options.seatOfKey } : {}),
       ...(options.refusal ? { refusal: options.refusal } : {}),
       ...(options.withheldKey !== undefined ? { withheldKey: options.withheldKey } : {}),
-      ...(options.limit ? { limit: options.limit } : {}),
-      ...(options.admit ? { admit: options.admit } : {}),
+      ...(options.limit ? { limit: (asked) => options.limit!(sentBy(asked)) } : {}),
+      ...(options.admit ? { admit: (asked, planned) => options.admit!(sentBy(asked), planned) } : {}),
       ...(options.openTail !== undefined ? { openTail: options.openTail } : {}),
+      ...(options.limits ? { limits: options.limits } : {}),
+      ...(options.openDeferAbove !== undefined ? { openDeferAbove: options.openDeferAbove } : {}),
       ...(kindHost ? { kindHost } : {}),
       held: () => holding,
     }),
   });
+  /** Who sent each answer to a form, by the visitor made for it: whose limit it spends. */
+  const senders = new WeakMap<Principal, Principal>();
+  const sentBy = (asked: LimitAsked): LimitAsked => (senders.has(asked.seat) ? { ...asked, seat: senders.get(asked.seat)! } : asked);
+  /* Where the host counts nothing, the answers of this minute, by who sent them. */
+  let answers = { since: 0, counts: new Map<string, number>() };
+  const tooMany = (asker: Principal): number | undefined => {
+    if (options.limit) return undefined;
+    const now = Date.now();
+    if (now - answers.since >= 60_000) answers = { since: now, counts: new Map() };
+    const together = asker.visitorKey === undefined && (asker.shared === true || asker.kind === "visitor" || !asker.id);
+    const one = asker.visitorKey ?? asker.id ?? "";
+    const used = answers.counts.get(one) ?? 0;
+    if (used >= (together ? FORMS_PER_MINUTE_TOGETHER : FORMS_PER_MINUTE)) return Math.max(1, answers.since + 60_000 - now);
+    answers.counts.set(one, used + 1);
+    return undefined;
+  };
   /** The sentence the app is held in (FR-66), or nothing: it takes changes. Read by every protocol made over it. */
   let holding: string | undefined;
   /** Where "Notify me" is kept: the host's, else this handler's memory for as long as it runs. */
@@ -865,6 +952,9 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
     (visitorsGo as { unref?: () => void }).unref?.();
   }
 
+  /** Whether a form's answers are taken from inside a view (`HandlerOptions.forms`). */
+  const takesForm = async (form: string, asker: Principal, request: Request): Promise<FormTaken> => (typeof options.forms === "function" ? options.forms(form, asker, request) : options.forms === true);
+
   async function route(request: Request): Promise<Response> {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     const url = new URL(request.url, "http://localhost");
@@ -905,11 +995,17 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       const via = await viaFor(request, author, otherwise);
       const build = buildOf(author, via);
       const opFormat = opFormatOf(url);
-      return { seat: author, via, ...(build ? { build } : {}), ...(opFormat !== undefined ? { opFormat } : {}) };
+      return { seat: author, via, ...(build ? { build } : {}), ...(opFormat !== undefined ? { opFormat } : {}), ...(url.searchParams.get("whole") === "1" ? { whole: true } : {}) };
     };
+    // A page opening on the copy it kept says what the copy is of (Graview HQ feature:f-page-keeps-its-copy).
+    const kept = url.pathname === "/graview/state" ? keptOf(url) : undefined;
     const answered = (answer: WireAnswer) => send(answer.status, answer.body, answer.headers);
 
-    if (url.pathname === "/graview/state") return answered(serving.protocol.state(await asked("api")));
+    if (url.pathname === "/graview/state") return answered(serving.protocol.state({ ...(await asked("api")), ...(kept ? { kept } : {}) }));
+
+    // The whole long text of some records, as the asking seat is served them (`openDeferAbove`).
+    if (url.pathname === FIELDS_PATH && request.method !== "GET" && request.method !== "HEAD") return send(405, { error: "/graview/fields is read with GET." });
+    if (url.pathname === FIELDS_PATH) return answered(serving.protocol.fields(idsOf(url), await asked("api")));
 
     if (url.pathname === "/graview/since") {
       // A cursor this server gave (or, for one minor more, an old page's number): opaque on the wire, a seq here.
@@ -1024,10 +1120,7 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
     }
 
     if (url.pathname === VIEWS_PATH) {
-      const asking = await seat();
-      const keeps = keepsTheApp(store as never, asking);
-      // A seat bounded by another's sight tidies nothing, whatever its host says of the member.
-      const may = isBounded(asking) ? { views: false, declared: false } : (options.mayTidyViews?.(asking) ?? { views: keeps, declared: keeps });
+      const may = mayTidy(await seat());
       const answer = await answerViews(request.method, request.method === "POST" ? await read(request) : undefined, may, keptViews);
       return send(answer.status, answer.body);
     }
@@ -1035,6 +1128,51 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
     if (options.hostApi && url.pathname.startsWith("/api/")) {
       const answer = await options.hostApi.answer(request, seat, hostContext());
       if (answer) return answer;
+    }
+
+    /*
+     * A VISITOR'S ANSWER FROM INSIDE A VIEW (HQ
+     * feature:f-frame-view-window-open-form-file): the form's own page posts
+     * its act as the visitor it was minted; a view has no such visitor, so
+     * one is minted here, and the act goes the same way.
+     */
+    if (url.pathname === FORMS_PATH && request.method === "GET") {
+      const asker = await seat();
+      const taken: { name: string; title: string }[] = [];
+      for (const [name, form] of Object.entries(app.forms ?? {})) if ((await takesForm(name, asker, request)) === true) taken.push({ name, title: form.title ?? name });
+      return send(200, { forms: taken });
+    }
+    if (url.pathname.startsWith(`${FORMS_PATH}/`)) {
+      if (request.method !== "POST") return send(405, { error: "An answer to a form is POSTed, as JSON: { values }.", reason: "invalid" });
+      // As JSON, said so: a browser asks before another site's page sends that, and sends plain text unasked.
+      if (!/^application\/json\s*(;|$)/i.test(request.headers.get("content-type") ?? "")) return send(415, { error: "An answer to a form is sent as application/json: { values }.", refused: true, reason: "invalid" });
+      // Whoever may ask anything here may answer a form; a seat that only looks sends nothing.
+      const asker = await seat();
+      if (isBounded(asker)) return send(403, { error: "This seat only looks: it sends no form.", refused: true, reason: "forbidden" });
+      const text = await request.text();
+      let name = "";
+      let body: { readonly values?: unknown; readonly via?: unknown } | null | undefined;
+      try {
+        name = decodeURIComponent(url.pathname.slice(FORMS_PATH.length + 1));
+        body = text.length > MOST_FORM_BYTES * 2 ? undefined : (JSON.parse(text) as { values?: unknown; via?: unknown } | null);
+      } catch {
+        // Said below.
+      }
+      if (!body || typeof body !== "object") return send(400, { error: "An answer to a form is JSON, { values }, at most 64 KB of them.", refused: true, reason: "invalid" });
+      // Said as `/graview/ops` says it: milliseconds in the body, seconds in the header.
+      const tooSoon = (ms: number) => send(429, { error: "Too many answers at once. Try again in a moment.", busy: true, retryAfter: Math.max(0, Math.ceil(ms)) }, { "retry-after": String(Math.max(0, Math.ceil(ms / 1_000))) });
+      const takes = Object.hasOwn(app.forms ?? {}, name) && (await takesForm(name, asker, request));
+      if (typeof takes === "object" && takes !== null) return tooSoon(takes.retryAfter * 1_000);
+      if (takes !== true) return send(404, { error: "This form is not open here.", refused: true, reason: "missing" });
+      const call = visitorFormCall(app, name, body.values, store.allMutations() as never);
+      if (!call.ok) return send(400, { error: call.sentence, refused: true, reason: "invalid" });
+      const wait = tooMany(asker);
+      if (wait !== undefined) return tooSoon(wait);
+      const visitor = formVisitor(app, name, `form:${crypto.randomUUID()}`);
+      senders.set(visitor, asker);
+      const answer = await serving.protocol.post(JSON.stringify({ calls: [call.call], ...(typeof body.via === "string" ? { via: body.via } : {}) }), { seat: visitor, via: await viaFor(request, visitor, "web") });
+      if (answer.landed) heldBackDurable();
+      return answer.status === 200 ? send(200, formReceived(call.form)) : answered(answer);
     }
 
     if (url.pathname === "/graview/ops" && request.method === "POST") {
@@ -1103,6 +1241,12 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       if (options.hostApi && ops.length > 0) options.hostApi.committed(ops, hostContext());
     });
   /** What the host API reads and runs through: the store served now, as each seat sees it, and the wire a page's calls land through. */
+  /** What a seat may tidy, and whether it may add a view: one rule for both. */
+  const mayTidy = (asking: Principal): KeptViewsMay => {
+    const keeps = keepsTheApp(serving.store as never, asking);
+    // A seat bounded by another's sight tidies nothing, whatever its host says of the member.
+    return isBounded(asking) ? { views: false, declared: false } : (options.mayTidyViews?.(asking) ?? { views: keeps, declared: keeps });
+  };
   const hostContext = (): HostApiContext => {
     const { app, store, wire, protocol } = serving;
     return {
@@ -1110,6 +1254,8 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       store,
       seenFor: (seat) => wire.seenFor(seat),
       shown: (seat, ops) => wire.shown(seat, ops),
+      mayAddViews: (seat) => mayTidy(seat).views,
+      views: keptViews,
       post: async (seat, body) => {
         const answer = await protocol.post(body, { seat, via: "api" });
         if (answer.landed) heldBackDurable();
@@ -1135,10 +1281,10 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
   );
   function notify(store: Store<AnySchema>, ops: readonly Operation[]): void {
     const app = serving.app.name;
-    const match = (all: readonly Subscription[]) => {
+    const match = (all: readonly Subscription[], members: readonly Person[] | undefined) => {
       let matches: SubscriptionMatch[];
       try {
-        matches = matchSubscriptions(store, ops, all, { app });
+        matches = matchSubscriptions(store, ops, all, { app, ...(members ? { people: members } : {}) });
       } catch (error) {
         report(error);
         return;
@@ -1146,19 +1292,38 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       for (const match of matches) told.tell(match);
     };
     /* Each subscriber as the host says they are now, when it says: at once where it answers at once. */
-    const tell = (all: readonly Subscription[]) => {
+    const tellAs = (listed: readonly Subscription[], members: readonly Person[] | undefined) => {
+      // Everybody a message names is told unasked, where the host says who its members are.
+      const all = members ? [...listed, ...mentionSubscriptions(store, ops, listed.filter((one) => one.app === app), app, members)] : listed;
       const now = options.subscriberNow;
-      if (!now) return match(all);
+      if (!now) return match(all, members);
       const mine = all.filter((one) => one.app === app);
       const answers = mine.map((one) => now(one.who));
       const judged = (whos: readonly (Principal | undefined)[]) => mine.flatMap((one, at) => (whos[at] === undefined ? [] : [{ ...one, who: whos[at]! }]));
-      if (answers.every((answer) => !(answer instanceof Promise))) return match(judged(answers as readonly (Principal | undefined)[]));
-      void Promise.all(answers).then((whos) => match(judged(whos)), report);
+      if (answers.every((answer) => !(answer instanceof Promise))) return match(judged(answers as readonly (Principal | undefined)[]), members);
+      void Promise.all(answers).then((whos) => match(judged(whos), members), report);
+    };
+    const tell = (all: readonly Subscription[]) => {
+      // Asked only where a message was said; a directory that fails keeps nobody from what they subscribed to.
+      const talk = ops.some((op) => op.primitives.some((one) => (one.op === "add-node" ? one.node.kind === "message" : one.op === "patch-node" && "body" in one.after)));
+      if (!talk || options.people === undefined) return tellAs(all, undefined);
+      const without = (error: unknown) => {
+        report(error);
+        return undefined;
+      };
+      let asked: readonly Person[] | undefined | Promise<readonly Person[]>;
+      try {
+        asked = typeof options.people === "function" ? options.people(ops[0]!.author) : options.people;
+      } catch (error) {
+        asked = without(error);
+      }
+      if (asked instanceof Promise) void asked.catch(without).then((members) => tellAs(all, members)).catch(report);
+      else tellAs(all, asked);
     };
     try {
       const listed = subscriptions.list();
       if (Array.isArray(listed)) tell(listed as readonly Subscription[]);
-      else void (listed as Promise<readonly Subscription[]>).then(tell, report);
+      else void (listed as Promise<readonly Subscription[]>).then(tell).catch(report);
     } catch (error) {
       report(error);
     }

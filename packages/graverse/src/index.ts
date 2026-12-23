@@ -1,9 +1,11 @@
 import type { AppAddress, AppCloud, DescribedApp, EverywhereAnswer, EverywhereGroup, Refused, UniverseDescription, UniverseHit } from "@graview/hub/runtime";
 import { personIndicator } from "@graview/core";
-import { hubClient, type GraverseClient } from "./client.js";
+import { hubClient, isPassing, type GraverseClient } from "./client.js";
 import type { Manage } from "./manage.js";
 import type { ChosenHit, KeptPanel } from "./kept.js";
-import { universeLayout, type UniverseLayout } from "./layout.js";
+import { samePlaces, universeLayout, type UniverseLayout } from "./layout.js";
+import { connectionsLitBy, connectionsOf, connectionsOfApp, type Connection } from "./lines.js";
+import { forgetUniverse, rememberedUniverse, rememberUniverse } from "./remembered.js";
 import { STYLE } from "./style.js";
 import { agoWords, counted, nounOf, pluralOf, sentence, termsOf, withoutTerm } from "./words.js";
 import type { Space, SpaceHost, Chosen } from "./space-host.js";
@@ -32,6 +34,8 @@ export type { GraverseClient, HubClientWords, HubSaid } from "./client.js";
 export type { Manage, ManageOptions } from "./manage.js";
 export type { ChosenHit, KeptOptions, KeptPanel } from "./kept.js";
 export { HUB_UNREACHED, hubClient } from "./client.js";
+export { REMEMBERED_KEY } from "./remembered.js";
+export type { Connection, LineReason } from "./lines.js";
 export type { Chosen, Space, SpaceHost, SpaceView } from "./space-host.js";
 
 export interface GraverseOptions {
@@ -68,7 +72,8 @@ export interface GraverseOptions {
   readonly controls?: Node;
   /**
    * THE PERSON'S INDICATOR AT THE TOP RIGHT (Graview HQ
-   * feature:f-one-menu-as-drawn): a tile and a dot under it, the tile
+   * feature:f-one-menu-as-drawn, the tile alone by
+   * feature:f-indicator-bigger-tile-no-dot): a tile and nothing else, the tile
    * holding the person — the same one every app's bar draws, here
    * free-standing, since the page has no bar. The host gives who it is and
    * what pressing it does (`onOpen`, handed the indicator to hang a menu
@@ -76,6 +81,34 @@ export interface GraverseOptions {
    * nothing, as on the local hub.
    */
   readonly person?: GraversePerson;
+  /**
+   * THE HOST'S BAR IN PLACE OF THE PAGE'S OWN HEAD (Graview HQ
+   * feature:f-host-pages-wear-the-bar): handed a place at the page's top as
+   * tall as an app's bar, the host draws the bar its other pages wear there
+   * — `mountHostBar` from `@graview/embed/host-bar`, in the `"dark"` scheme
+   * this page is in, whose name is then the page's heading. With it the page
+   * draws no mark and no indicator of its own (`person` is the bar's menu's);
+   * the breadcrumb and what is found stand under it. It may be fetched as it
+   * is asked for: the room is kept from the first paint, and nothing moves.
+   * The page carries none of the bar itself.
+   */
+  readonly bar?: (at: HTMLElement) => GraverseBar | Promise<GraverseBar>;
+  /**
+   * WHOSE UNIVERSE THIS BROWSER KEEPS (Graview HQ feature:f-graverse-legible):
+   * the page keeps the universe it last drew (each app, its counts and what
+   * apps share; never a record) under this name, draws it first on the next
+   * visit, then reconciles it with the host's answer, and forgets it when
+   * the host refuses the seat. The local hub's own page (no `client`
+   * handed in, `manage` left on) keeps it as `"hub"`; a host that hands its
+   * own `client` keeps nothing unless it names the seat here, so two people
+   * signed in to one browser never see each other's. `false` keeps nothing.
+   */
+  readonly remember?: string | false;
+}
+
+/** A host's bar as drawn, taken away with the page. */
+export interface GraverseBar {
+  destroy(): void;
 }
 
 /** Who the indicator holds, and what pressing it does. */
@@ -172,7 +205,7 @@ function initialsOf(name: string): string {
 
 /** The person's indicator, free-standing at the page's top right: a button, a link, or — with nothing to open — the symbol alone. */
 function indicatorOf(person: GraversePerson | undefined): HTMLElement {
-  const drawn = personIndicator({ size: 30, id: "gv-indicator", ...(person?.picture ? { picture: person.picture } : {}), initials: initialsOf(person?.name ?? "") });
+  const drawn = personIndicator({ size: 28, id: "gv-indicator", ...(person?.picture ? { picture: person.picture } : {}), initials: initialsOf(person?.name ?? "") });
   const label = person?.label ?? (person?.name ? `${person.name} — menu` : "Graview");
   if (person?.href !== undefined) return el("a", { class: "gv-person", href: person.href, "aria-label": label, title: label, "data-testid": "person-indicator" }, drawn);
   if (person?.onOpen) {
@@ -195,6 +228,11 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
   const withManage = options.manage !== false;
   const withKept = options.kept !== false;
   const describeCalls = Math.max(0, options.describeCalls ?? DESCRIBE_CALLS);
+  /**
+   * Whose universe this browser keeps: the local hub's own page (its own
+   * client, managing the hub) keeps it; a host's, only under the seat it names.
+   */
+  const remember = options.remember === false ? null : (options.remember ?? (withManage && !options.client ? "hub" : null));
   const go = options.go ?? ((url: string) => window.location.assign(url));
   const today = () => options.today ?? new Date().toISOString();
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)");
@@ -208,14 +246,17 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
 
   if (!document.getElementById("gv-style")) document.head.append(el("style", { id: "gv-style" }, STYLE));
   const shell = el("div", { class: drawsSpace ? "gv" : "gv flat", "data-graverse": "loading" });
+  // Under a host's bar the breadcrumb's row is no header of its own: the bar is the page's.
+  const top = options.bar ? "div" : "header";
   shell.innerHTML = `
     <div class="gv-stage" aria-hidden="true"></div>
     <div class="gv-veil"></div>
-    <header class="gv-top">
-      <h1 class="gv-mark">Graverse</h1>
+    ${options.bar ? `<div class="gv-bar" data-testid="host-bar"></div>` : ""}
+    <${top} class="gv-top">
+      ${options.bar ? "" : `<h1 class="gv-mark">Graverse</h1>`}
       <nav class="gv-crumbs" aria-label="Where you are"></nav>
       <div class="gv-pill" role="status" hidden></div>
-    </header>
+    </${top}>
     <div class="gv-body">
       <section class="gv-index" aria-labelledby="gv-index-h">
         <h2 id="gv-index-h" class="sr-only">Every app</h2>
@@ -237,9 +278,13 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     shell.querySelector(".gv-find")!.after(slot);
   }
   // A landmark of its own at the page's top right, so a reader finds it as they find the rest.
-  const you = el("nav", { class: "gv-you", "aria-label": "You" });
-  you.append(indicatorOf(options.person));
-  shell.append(you);
+  const you = () => {
+    const nav = el("nav", { class: "gv-you", "aria-label": "You" });
+    nav.append(indicatorOf(options.person));
+    return nav;
+  };
+  if (options.bar) shell.classList.add("barred");
+  else shell.append(you());
   root.append(shell);
   const $ = <T extends Element>(selector: string) => shell.querySelector(selector) as T;
   const stage = $<HTMLElement>(".gv-stage");
@@ -262,17 +307,43 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
   let space: Space | null = null;
   let mountSpace: ((stage: HTMLElement, host: SpaceHost) => Space | null) | null = null;
   let destroyed = false;
+  // Drawn once its place is on the page; where it could not be, the page's own head stands there.
+  const drawBar = async (draw: NonNullable<GraverseOptions["bar"]>) => {
+    const at = $<HTMLElement>(".gv-bar");
+    try {
+      return await draw(at);
+    } catch {
+      const head = el("header", {});
+      head.append(el("h1", { class: "gv-mark" }, "Graverse"), you());
+      at.replaceChildren(head);
+      return null;
+    }
+  };
+  const bar = options.bar ? drawBar(options.bar) : null;
   /*
-   * THE PAGE SETTLES IN ONCE. Until the universe is described whole and the
-   * records changed lately have come (or stopped being waited for), the
-   * index says it is asking and nothing is drawn; then the index and the
-   * drawing are drawn together, one time, however many answers that took.
+   * THE PAGE DRAWS AT ONCE, THEN FILLS IN (Graview HQ
+   * feature:f-graverse-legible). The universe this browser kept for the seat
+   * is drawn before anything is asked; otherwise every space and app is
+   * drawn from the host's first answer. The counts and recency of the rest,
+   * and what changed lately, come into the drawn page as they arrive, and no
+   * row of the index moves to make room for them (`orderAt`). Until the first
+   * of these the index says it is asking.
    */
   let gathering = true;
-  /** How many times the universe was laid out: once on opening, again only when its apps change. */
+  /** How many times the universe was laid out: once on opening, again as more of it is described and its apps change. */
   let layouts = 0;
+  /** Where the first drawing came from: what this browser kept, or the host's first answer. */
+  let drawnFrom: "kept" | "hub" | null = null;
+  /** Whether every app's facts have come: the page then keeps the universe for next time. */
+  let whole = false;
+  /** Each app's place in the index, fixed the first time it is listed, so a count or a date that arrives later moves no row. */
+  const orderAt = new Map<AppAddress, string>();
   /** The records changed most lately, as the first view found them: kept as they were, so nothing reflows when more arrives. */
   let lately: readonly { readonly app: DescribedApp; readonly label: string; readonly kind: string; readonly at: string; readonly url: string }[] = [];
+  /** Whether what changed lately is still being asked: its place in the index is held meanwhile. */
+  let latelyAsked = false;
+  /** The apps the index lights while a person points at or focuses a place to start or a line. */
+  let lit: readonly AppAddress[] | null = null;
   /** Every app shown by its project's folder rather than its name: only what is shown, never an address. */
   let byFolder = rememberedByFolder();
   /*
@@ -351,6 +422,39 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     return namesMade.names;
   };
 
+  /** Every line the universe has a reason for, said by the names the page shows: made once for each description and switch. */
+  let linesMade: { readonly of: UniverseDescription | null; readonly names: ReadonlyMap<AppAddress, string> | null; readonly lines: readonly Connection[] } | null = null;
+  const lines = (): readonly Connection[] => {
+    const named = names();
+    if (linesMade?.of !== description || linesMade.names !== named) linesMade = { of: description, names: named, lines: description ? connectionsOf(description, named) : [] };
+    return linesMade.lines;
+  };
+  /** A line named by its two apps, as the page names them. */
+  const lineName = (line: Connection): string => `${nameAt(line.a, appOf(line.a)?.app.name ?? line.a)} and ${nameAt(line.b, appOf(line.b)?.app.name ?? line.b)}`;
+  const lineOf = (key: string | undefined): Connection | undefined => (key ? lines().find((one) => one.key === key) : undefined);
+  /** Lights the lines between these apps in the drawing, or none. */
+  const light = (apps: readonly AppAddress[] | null) => {
+    if ((lit ?? []).join(" ") === (apps ?? []).join(" ")) return;
+    lit = apps;
+    space?.changed();
+  };
+  /** What lit the lines, so a row drawn again under the pointer does not leave them lit. */
+  let litFrom: HTMLElement | null = null;
+  const lights = (node: HTMLElement, apps: readonly AppAddress[]) => {
+    const on = () => {
+      litFrom = node;
+      light(apps);
+    };
+    const off = () => {
+      if (litFrom === node) litFrom = null;
+      light(null);
+    };
+    node.addEventListener("pointerenter", on);
+    node.addEventListener("focus", on);
+    node.addEventListener("pointerleave", off);
+    node.addEventListener("blur", off);
+  };
+
   function showByFolder(): void {
     byFolderSwitch.setAttribute("aria-checked", String(byFolder));
     shell.dataset["names"] = byFolder ? "folder" : "name";
@@ -365,6 +469,11 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
   });
   const readable = (app: DescribedApp) => app.state === "ready" || app.state === "seed-only";
   const recordsIn = (app: DescribedApp) => Object.values(app.facts?.counts ?? {}).reduce((sum, n) => sum + n, 0);
+  /** Whether an app's count of records is a floor: a kind's count was cut at its budget (`AppFacts.atLeast`). */
+  const cutIn = (app: DescribedApp) => (app.facts?.atLeast?.length ?? 0) > 0;
+  /** A count in words: "1,204", or "at least 2,000" where it was cut. */
+  const countWords = (n: number, cut: boolean) => `${cut ? "at least " : ""}${n.toLocaleString("en-US")}`;
+  const recordsSaid = (app: DescribedApp) => countWords(recordsIn(app), cutIn(app));
   const changedOf = (app: DescribedApp) => app.facts?.changed ?? app.changed;
   const terms = () => (search ? termsOf(search.query).filter((term) => !/^[a-z][\w-]*(?:>=|<=|[:=<>])/i.test(term)) : []);
   const highlight = (text: string) => {
@@ -447,102 +556,216 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
   let describing = 0;
   /** Whether describe calls are out: "Count the rest" is offered only once none are. */
   let following = false;
+  /** What this visit's answers said the apps share, and where to start: what was kept from before is said only until they have. */
+  let freshOverlap: UniverseDescription["overlap"] = [];
+  let freshStarts: UniverseDescription["starts"] = [];
+  /** The apps this visit's answers have counted: a page that counts none of the others adds nothing. */
+  const countedNow = new Set<AppAddress>();
 
   /** Two descriptions' overlaps and starting points, each said once: every page says those of the apps it asked. */
   const unionBy = <T>(a: readonly T[], b: readonly T[], key: (one: T) => string): T[] => {
     const seen = new Set(a.map(key));
     return [...a, ...b.filter((one) => !seen.has(key(one)))];
   };
+  const overlapKey = (one: UniverseDescription["overlap"][number]) => one.apps.join(" ");
+  const startKey = (one: UniverseDescription["starts"][number]) => `${one.about} ${one.apps.join(" ")}`;
+
+  /**
+   * THE HOST'S ANSWER OVER WHAT WAS DRAWN: its apps are the apps (one gone
+   * is taken away, a new one added), each with its own shape; an app it has
+   * not counted yet keeps the counts drawn before until its own come; and
+   * what apps share is the answer's, with what was drawn before for the
+   * apps still here, until the whole universe is described.
+   */
+  function reconcile(answer: UniverseDescription, before: UniverseDescription | null): UniverseDescription {
+    const had = new Map((before?.apps ?? []).map((one) => [one.app.address, one]));
+    const here = new Set(answer.apps.map((one) => one.app.address));
+    const still = <T extends { readonly apps: readonly AppAddress[] }>(one: T) => one.apps.every((address) => here.has(address));
+    return {
+      ...answer,
+      apps: answer.apps.map((one) => {
+        if (one.facts || one.refused) return one;
+        const kept = had.get(one.app.address)?.facts;
+        if (!kept) return one;
+        // Facts kept from before only of kinds the seat still sees there: a kind hidden since is said nothing of, nor lights the app.
+        const seen = new Set((one.shape?.kinds ?? []).map((kind) => kind.kind));
+        const changedByKind = Object.fromEntries(Object.entries(kept.changedByKind ?? {}).filter(([kind]) => seen.has(kind)));
+        const changed = Object.values(changedByKind).filter((at): at is string => typeof at === "string").sort().at(-1);
+        const { changed: _was, atLeast: _cut, ...rest } = kept;
+        const atLeast = (kept.atLeast ?? []).filter((kind) => seen.has(kind));
+        return {
+          ...one,
+          facts: {
+            ...rest,
+            seen: (kept.seen ?? []).filter((kind) => seen.has(kind)),
+            counts: Object.fromEntries(Object.entries(kept.counts ?? {}).filter(([kind]) => seen.has(kind))),
+            changedByKind,
+            ...(changed ? { changed } : {}),
+            ...(atLeast.length > 0 ? { atLeast } : {}),
+          },
+        };
+      }),
+      overlap: unionBy(answer.overlap, (before?.overlap ?? []).filter(still), overlapKey),
+      starts: unionBy(answer.starts, (before?.starts ?? []).filter(still), startKey),
+    };
+  }
+
+  /**
+   * The universe laid out for what is described now. The drawing is handed
+   * a new layout only when something moved, and slides what it drew to it.
+   */
+  function arrange(): void {
+    if (!description) return;
+    const next = universeLayout(description, { today: today() });
+    if (layout && samePlaces(layout, next)) {
+      layout = next;
+      return;
+    }
+    const first = layout === null;
+    layout = next;
+    layouts++;
+    if (!first) space?.relayout(next);
+  }
 
   /**
    * The apps whose facts were not asked yet are asked next, following
-   * `after` to the end, at most `calls` more calls: each answer's facts are
-   * folded into what was had. It stops early when a page adds no facts (a
-   * host that keeps answering with its slow apps) or a later describe
-   * supersedes this one (`null`). Nothing is drawn per answer: the page
-   * settles once, on the whole.
+   * `after`, at most `calls` more calls: each answer's facts are folded into
+   * the drawn page as it arrives (a count fills in its row; no row moves).
+   * It stops early when a page adds no facts (a host that keeps answering
+   * with its slow apps) or a later describe supersedes this one. Once it
+   * stops the universe is laid out again, once, and kept for next time.
    */
-  async function follow(mine: number, answer: UniverseDescription, calls: number): Promise<{ readonly answer: UniverseDescription; readonly next?: string } | null> {
-    let next = answer.next;
+  async function follow(mine: number, from: string | undefined, calls: number): Promise<void> {
+    let next = from;
+    following = true;
     for (let more = 0; next && more < calls; more++) {
       const page: UniverseDescription | Refused = await client.describe({ after: next });
-      if (destroyed || mine !== describing) return null;
-      if ("refused" in page) break;
+      if (destroyed || mine !== describing || !description) return;
+      if ("refused" in page) {
+        // The hub not reached or failing: what is drawn stays, and the rest is asked another time.
+        if (isPassing(page)) break;
+        refuse(page.refused);
+        return;
+      }
       const facts = new Map(page.apps.filter((one) => one.facts).map((one) => [one.app.address, one.facts!]));
-      const added = answer.apps.some((one) => !one.facts && facts.has(one.app.address));
-      answer = {
-        ...page,
-        apps: answer.apps.map((one) => (facts.has(one.app.address) ? { ...one, facts: facts.get(one.app.address)! } : one)),
-        overlap: unionBy(answer.overlap, page.overlap, (one) => one.apps.join(" ")),
-        starts: unionBy(answer.starts, page.starts, (one) => `${one.about} ${one.apps.join(" ")}`),
+      const added = [...facts.keys()].some((address) => !countedNow.has(address));
+      for (const address of facts.keys()) countedNow.add(address);
+      freshOverlap = unionBy(freshOverlap, page.overlap, overlapKey);
+      freshStarts = unionBy(freshStarts, page.starts, startKey);
+      description = {
+        ...description,
+        apps: description.apps.map((one) => (facts.has(one.app.address) ? { ...one, facts: facts.get(one.app.address)! } : one)),
+        overlap: unionBy(freshOverlap, description.overlap, overlapKey),
+        starts: unionBy(freshStarts, description.starts, startKey),
       };
       next = page.next;
+      render();
       // A page that counted nothing new would be asked again for nothing: what is left is said, with a press to ask on.
       if (!added) break;
     }
-    return { answer, ...(next ? { next } : {}) };
+    following = false;
+    describeNext = next;
+    whole = !next;
+    // Described whole: what was kept from before gives way to what this visit's answers said.
+    if (whole && description) description = { ...description, overlap: freshOverlap, starts: freshStarts };
+    arrange();
+    render();
+    space?.changed();
+    /*
+     * Kept for next time: only what this visit's answers said, so a fact,
+     * a kind or a relation the host no longer says is never kept again.
+     */
+    if (remember && description) {
+      const counted = description.apps.map((one) => (one.facts && !countedNow.has(one.app.address) ? { ...one, facts: undefined } : one));
+      rememberUniverse(remember, { ...description, apps: counted, overlap: freshOverlap, starts: freshStarts }, today());
+    }
   }
 
+  /** A seat the host refuses is shown nothing of what was kept for it, and nothing is kept. */
+  function refuse(why: string): void {
+    refused = why;
+    following = false;
+    if (remember) forgetUniverse(remember);
+    description = null;
+    layout = null;
+    chosen = {};
+    finding?.abort();
+    finding = null;
+    search = null;
+    clouds.clear();
+    lately = [];
+    lit = null;
+    litFrom = null;
+    space?.destroy();
+    space = null;
+    stage.setAttribute("aria-hidden", "true");
+    delete shell.dataset["space"];
+    render();
+  }
+
+  /** The first describe: drawn at once over what was drawn before, and the rest followed without holding anything. */
   async function describe(): Promise<void> {
     const mine = ++describing;
-    const answer = await client.describe();
+    whole = false;
+    // Held from the first ask: Count the rest waits for this describe's own follow.
+    following = true;
+    let answer: UniverseDescription | Refused;
+    try {
+      answer = await client.describe();
+    } catch (error) {
+      if (mine === describing) following = false;
+      throw error;
+    }
     if (destroyed || mine !== describing) return;
     if ("refused" in answer) {
-      refused = answer.refused;
-      following = false;
+      // The hub not reached or failing, with a universe drawn from what was kept: it stays drawn, kept, and said to be partly described.
+      if (isPassing(answer) && description) {
+        following = false;
+        render();
+        return;
+      }
+      refuse(answer.refused);
       return;
     }
     refused = null;
-    following = true;
-    const whole = await follow(mine, answer, describeCalls);
-    if (!whole) return;
-    following = false;
-    description = whole.answer;
-    describeNext = whole.next;
-    layout = universeLayout(whole.answer, { today: today() });
-    layouts++;
+    freshOverlap = [...answer.overlap];
+    freshStarts = [...answer.starts];
+    countedNow.clear();
+    for (const one of answer.apps) if (one.facts) countedNow.add(one.app.address);
+    description = reconcile(answer, description);
+    // What is left to count is said once following stops, not while it goes on.
+    describeNext = undefined;
+    arrange();
+    following = !!answer.next;
+    void follow(mine, answer.next, describeCalls);
   }
 
   /** "Count the rest": describing goes on from where it stopped, as many calls again; a reload meanwhile supersedes it. */
   async function countTheRest(): Promise<void> {
     if (!description || !describeNext || following) return;
-    const mine = describing;
     following = true;
     render();
-    const whole = await follow(mine, { ...description, next: describeNext }, Math.max(1, describeCalls));
-    if (!whole) return;
-    following = false;
-    description = whole.answer;
-    describeNext = whole.next;
-    layout = universeLayout(whole.answer, { today: today() });
-    layouts++;
-    render();
-    space?.changed();
+    await follow(describing, describeNext, Math.max(1, describeCalls));
   }
 
   /**
    * The apps registered changed (added, removed, another checkout made
-   * current): the universe is described again, and the drawing made again
-   * when the apps in it are not the ones it was drawn with.
+   * current): the universe is described again, and the drawing slides what
+   * it drew to the new layout, adding and taking away apps in place.
    */
   async function reload(): Promise<void> {
-    const before = (description?.apps ?? []).map((one) => one.app.address).join(" ");
     await describe();
     if (destroyed) return;
     for (const [address, cloud] of clouds) if (cloud !== "asking") clouds.delete(address);
     if (chosen.app && !appOf(chosen.app)) chosen = {};
     else if (chosen.space && !(description?.apps ?? []).some((one) => one.app.space === chosen.space)) chosen = {};
-    render();
-    const after = (description?.apps ?? []).map((one) => one.app.address).join(" ");
-    if (space && mountSpace && after !== before) {
-      space.destroy();
-      space = mountSpace(stage, host);
-      // Made again for other apps, the drawing goes where the person is, not where the page opened.
-      space?.frame(chosen);
-    }
+    else if (chosen.line && !lineOf(chosen.line)) chosen = {};
     // What changed lately names only apps still here.
     lately = lately.filter((one) => appOf(one.app.app.address));
+    render();
     space?.changed();
+    // Drawn again after a refusal, the drawing comes back too.
+    if (!space && description) await mountDrawing();
   }
 
   function find(query: string, cursor?: string): void {
@@ -591,6 +814,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
 
   function choose(next: Chosen, how: { readonly move?: boolean; readonly focus?: "detail" | "keep" } = {}): void {
     chosen = next;
+    lit = null;
     if (next.app) void askCloud(next.app);
     update(how.focus === "detail" ? "detail" : undefined);
     if (how.move !== false) space?.frame(chosen);
@@ -598,7 +822,9 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
 
   /** One step back along the breadcrumb: a record to its app, an app to its space, a space to everything. */
   function back(): boolean {
-    if (chosen.record) choose({ space: chosen.space!, app: chosen.app! });
+    // A line chosen from an app steps back to that app; one chosen in the drawing, to everything.
+    if (chosen.line) choose(chosen.app ? { space: chosen.space!, app: chosen.app } : {});
+    else if (chosen.record) choose({ space: chosen.space!, app: chosen.app! });
     else if (chosen.app) choose({ space: chosen.space! });
     else if (chosen.space) choose({});
     else return false;
@@ -626,10 +852,12 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     const active = document.activeElement as HTMLElement | null;
     const key = active && shell.contains(active) ? active.dataset["key"] : undefined;
     shell.classList.toggle("searching", search !== null);
-    shell.classList.toggle("chosen", chosen.app !== undefined || chosen.space !== undefined);
+    shell.classList.toggle("chosen", chosen.app !== undefined || chosen.space !== undefined || chosen.line !== undefined);
     // Ready once the universe is described whole and the first view gathered: the page settles in once.
     shell.dataset["graverse"] = description && layout && !gathering ? "ready" : refused ? "refused" : "loading";
     shell.dataset["layouts"] = String(layouts);
+    if (drawnFrom) shell.dataset["drawnFrom"] = drawnFrom;
+    shell.dataset["described"] = whole ? "whole" : "partly";
     manageAt.hidden = search !== null || description === null;
     keptAt.classList.toggle("gv-away", search !== null);
     // Offered only when some app has a folder to be shown by: a switch that would change nothing is not shown.
@@ -646,6 +874,11 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
       if (target) target.focus();
       else if (active && !active.isConnected) input.focus();
     } else if (active && !active.isConnected) (find(key) ?? input).focus();
+    // A row that lit lines and is gone (drawn again, so never left) leaves them dark; one given the keyboard again above has lit them itself.
+    if (litFrom && !litFrom.isConnected) {
+      litFrom = null;
+      light(null);
+    }
   }
 
   function renderCrumbs(): void {
@@ -654,6 +887,8 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     if (chosen.space) parts.push({ label: chosen.space, to: { space: chosen.space } });
     if (app) parts.push({ label: nameOf(app), to: { space: app.app.space, app: app.app.address } });
     if (chosen.record) parts.push({ label: chosen.record.label, to: null });
+    const line = lineOf(chosen.line);
+    if (line) parts.push({ label: lineName(line), to: null });
     crumbs.innerHTML = "";
     const ol = el("ol");
     parts.forEach((part, i) => {
@@ -711,7 +946,13 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
       return;
     }
     // What changed lately, first: the newest records of the apps changed most lately, each opening where it is.
-    if (!chosen.space && lately.length > 0) {
+    // While they are asked their place is held, so the spaces below do not move when they come.
+    if (!chosen.space && latelyAsked) {
+      list.append(heading("Changed lately"));
+      const held = el("ul", { "data-testid": "lately", "aria-busy": "true", class: "gv-held" });
+      for (let i = 0; i < LATELY_RECORDS; i++) held.append(el("li", { "aria-hidden": "true" }));
+      list.append(held);
+    } else if (!chosen.space && lately.length > 0) {
       list.append(heading("Changed lately"));
       const ul = el("ul", { "data-testid": "lately" });
       for (const one of lately) {
@@ -735,7 +976,11 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
         const li = el("li");
         const button = el("button", { type: "button", class: "gv-note", "data-key": `start:${i}` }, esc(start.said));
         const first = appOf(start.apps[0]);
-        button.addEventListener("click", () => first && choose({ space: first.app.space, app: first.app.address }, { focus: "detail" }));
+        // Pointed at or focused, it lights the lines between the apps it names; two apps that hold the same records open as their line.
+        const between = connectionsLitBy(lines(), start.apps);
+        if (between.length > 0) lights(button, start.apps);
+        const line = start.apps.length === 2 && between.length === 1 ? between[0] : undefined;
+        button.addEventListener("click", () => (line ? choose({ line: line.key }, { focus: "detail" }) : first && choose({ space: first.app.space, app: first.app.address }, { focus: "detail" })));
         li.append(button);
         ul.append(li);
       });
@@ -744,12 +989,16 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     list.append(heading("Spaces, most recent first"));
     const ul = el("ul");
     const spaces = [...new Set(description.apps.map((one) => one.app.space))];
-    const latest = (space: string) => description!.apps.filter((one) => one.app.space === space).reduce((most, one) => ((changedOf(one) ?? "") > most ? (changedOf(one) ?? "") : most), "");
+    // Each app's place is fixed the first time it is listed: a count or a date that comes later moves no row.
+    for (const one of description.apps) if (!orderAt.has(one.app.address)) orderAt.set(one.app.address, changedOf(one) ?? "");
+    const orderOf = (one: DescribedApp) => orderAt.get(one.app.address) ?? "";
+    const latest = (space: string) => description!.apps.filter((one) => one.app.space === space).reduce((most, one) => (orderOf(one) > most ? orderOf(one) : most), "");
+    const latestSaid = (space: string) => description!.apps.filter((one) => one.app.space === space).reduce((most, one) => ((changedOf(one) ?? "") > most ? (changedOf(one) ?? "") : most), "");
     spaces.sort((a, b) => latest(b).localeCompare(latest(a)) || a.localeCompare(b));
     for (const name of spaces) {
-      const apps = description.apps.filter((one) => one.app.space === name).sort((a, b) => (changedOf(b) ?? "").localeCompare(changedOf(a) ?? "") || nameOf(a).localeCompare(nameOf(b)));
+      const apps = description.apps.filter((one) => one.app.space === name).sort((a, b) => orderOf(b).localeCompare(orderOf(a)) || nameOf(a).localeCompare(nameOf(b)) || a.app.address.localeCompare(b.app.address));
       const li = el("li");
-      const when = latest(name);
+      const when = latestSaid(name);
       li.append(row(`space:${name}`, `<span class="t">${esc(name)}</span><span class="n">${when ? esc(agoWords(when, today())) : ""}</span>`, () => choose({ space: name }, { focus: "detail" }), `space${chosen.space === name && !chosen.app ? " on" : ""}`));
       const inner = el("ul");
       // A host's folders group its apps under their space: the apps in none first, then each folder by its name.
@@ -760,7 +1009,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
       }
       const appItem = (app: DescribedApp) => {
         const item = el("li");
-        const sub = readable(app) ? (app.facts ? recordsIn(app).toLocaleString("en-US") : "") : "cannot be read";
+        const sub = readable(app) ? (app.facts ? recordsSaid(app) : "") : "cannot be read";
         item.append(
           row(
             `app:${app.app.address}`,
@@ -786,7 +1035,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     }
     list.append(ul);
     // Describing stopped before every app had its counts: said, with a press that asks on.
-    const uncounted = layout && describeNext ? description.apps.filter((one) => readable(one) && !one.facts && !one.refused).length : 0;
+    const uncounted = layout && describeNext ? description.apps.filter((one) => readable(one) && !countedNow.has(one.app.address) && !one.refused).length : 0;
     if (uncounted > 0) {
       list.append(el("p", { class: "gv-said", "data-testid": "uncounted" }, `${esc(counted(uncounted, "app"))} not counted yet.`));
       // While counts are asked the press stays where it is, saying so, so the keyboard is not thrown off it.
@@ -884,12 +1133,45 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
 
   function renderDetail(): void {
     const app = appOf(chosen.app);
-    detail.hidden = !chosen.space && !app;
+    const line = lineOf(chosen.line);
+    detail.hidden = !chosen.space && !app && !line;
     if (detail.hidden) {
       detail.innerHTML = "";
       return;
     }
     const h2 = (text: string) => `<h2 tabindex="-1" data-key="detail-heading">${esc(text)}</h2>`;
+    /*
+     * A LINE CHOSEN (Graview HQ feature:f-graverse-legible): what it joins,
+     * every reason it is drawn, each app to open, and a find that lays their
+     * records of a kind both keep side by side.
+     */
+    if (line) {
+      detail.innerHTML = `<div class="gv-over">Connection</div>${h2(lineName(line))}`;
+      const why = el("ul", { class: "gv-reasons", "data-testid": "line-reasons" });
+      for (const reason of line.reasons) why.append(el("li", {}, `${esc(reason.said)}.`));
+      detail.append(why);
+      const acts = el("div", { class: "gv-line-acts" });
+      for (const end of [line.a, line.b]) {
+        const one = appOf(end);
+        if (!one || !readable(one) || one.refused) continue;
+        const open = el("a", { class: "gv-open", href: one.app.url, "data-key": `open:${end}`, "data-testid": "line-open" });
+        open.textContent = `Open ${nameOf(one)}`;
+        acts.append(open);
+      }
+      if (line.compare) {
+        const compare = el("button", { type: "button", class: "gv-act", "data-key": "compare", "data-testid": "line-compare" });
+        compare.textContent = line.compare.said;
+        const query = line.compare.query;
+        compare.addEventListener("click", () => {
+          input.value = query;
+          focusAfter = "find";
+          find(query);
+        });
+        acts.append(compare);
+      }
+      detail.append(acts);
+      return;
+    }
     if (chosen.record && app) {
       const cloud = clouds.get(app.app.address);
       const record = chosen.record;
@@ -917,7 +1199,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     if (app) {
       const host = app.host;
       const facts: string[] = [];
-      if (app.facts) facts.push(`<dt>Records</dt><dd>${recordsIn(app).toLocaleString("en-US")}</dd>`);
+      if (app.facts) facts.push(`<dt>Records</dt><dd>${recordsSaid(app)}</dd>`);
       const changed = changedOf(app);
       if (changed) facts.push(`<dt>Changed</dt><dd>${esc(agoWords(changed, today()))}</dd>`);
       if (host.kind === "local") {
@@ -933,11 +1215,28 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
         open.textContent = `Open ${nameOf(app)}`;
         detail.append(open);
       }
+      // What it is joined to, and why: each a line to choose, lit in the drawing while pointed at or focused.
+      const joined = connectionsOfApp(lines(), app.app.address);
+      if (joined.length > 0) {
+        detail.append(heading("Connected to"));
+        const ul = el("ul", { "data-testid": "connections" });
+        for (const one of joined) {
+          const other = appOf(one.a === app.app.address ? one.b : one.a);
+          if (!other) continue;
+          const li = el("li");
+          const button = row(`line:${one.key}`, `<span class="t">${esc(nameOf(other))}</span><span class="n">${esc(one.reasons[0]!.short)}</span>`, () => choose({ space: app.app.space, app: app.app.address, line: one.key }, { focus: "detail" }), "line");
+          button.title = one.said;
+          lights(button, [one.a, one.b]);
+          li.append(button);
+          ul.append(li);
+        }
+        detail.append(ul);
+      }
       const counts = Object.entries(app.facts?.counts ?? {}).filter(([, n]) => n > 0);
       if (counts.length > 0) {
         detail.append(heading("Kinds"));
         const ul = el("ul");
-        for (const [kind, n] of counts.sort((a, b) => b[1] - a[1])) ul.append(el("li", { class: "gv-row" }, `<span class="t">${esc(pluralOf(app.shape, kind))}</span><span class="n">${n.toLocaleString("en-US")}</span>`));
+        for (const [kind, n] of counts.sort((a, b) => b[1] - a[1])) ul.append(el("li", { class: "gv-row" }, `<span class="t">${esc(pluralOf(app.shape, kind))}</span><span class="n">${countWords(n, app.facts?.atLeast?.includes(kind) === true)}</span>`));
         detail.append(ul);
       }
       const cloud = clouds.get(app.app.address);
@@ -960,11 +1259,12 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     // A space: its apps.
     const apps = (description?.apps ?? []).filter((one) => one.app.space === chosen.space);
     const total = apps.reduce((sum, one) => sum + recordsIn(one), 0);
-    detail.innerHTML = `<div class="gv-over">Space</div>${h2(chosen.space!)}<p>${esc(counted(apps.length, "app"))}, ${esc(counted(total, "record"))} in all.</p>`;
+    const cut = apps.some(cutIn);
+    detail.innerHTML = `<div class="gv-over">Space</div>${h2(chosen.space!)}<p>${esc(counted(apps.length, "app"))}, ${cut ? "at least " : ""}${esc(counted(total, "record"))} in all.</p>`;
     const ul = el("ul");
     for (const one of apps) {
       const li = el("li");
-      li.append(row(`detail-app:${one.app.address}`, `<span class="t">${esc(nameOf(one))}</span><span class="n">${readable(one) ? recordsIn(one).toLocaleString("en-US") : "cannot be read"}</span>`, () => choose({ space: one.app.space, app: one.app.address }, { focus: "detail" })));
+      li.append(row(`detail-app:${one.app.address}`, `<span class="t">${esc(nameOf(one))}</span><span class="n">${readable(one) ? recordsSaid(one) : "cannot be read"}</span>`, () => choose({ space: one.app.space, app: one.app.address }, { focus: "detail" })));
       ul.append(li);
     }
     detail.append(heading("Apps"), ul);
@@ -997,7 +1297,8 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
       input.focus();
       return;
     }
-    if (event.key !== "Escape") return;
+    // Escape pressed in the host's bar is the bar's: it closes its menu, and steps nowhere back.
+    if (event.key !== "Escape" || (event.target instanceof Element && event.target.closest(".gv-bar"))) return;
     // Escape steps back along the breadcrumb; once nothing is chosen, it clears the search.
     const was = chosen;
     if (back()) {
@@ -1025,7 +1326,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
   /* ── the space, when it can be drawn ──────────────────────────────── */
 
   const host: SpaceHost = {
-    view: () => ({ layout: layout!, description: description!, chosen, matches: matches(), hits: new Map((search?.groups ?? []).map((group) => [group.app.address, group.hits])), clouds, names: names(), today: today() }),
+    view: () => ({ layout: layout!, description: description!, chosen, matches: matches(), hits: new Map((search?.groups ?? []).map((group) => [group.app.address, group.hits])), clouds, names: names(), today: today(), lines: lines(), lit }),
     choose: (next) => choose(next, { focus: "keep" }),
     open: (url) => go(url),
     ask: (address) => void askCloud(address),
@@ -1048,28 +1349,11 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     },
   };
 
-  const ready = (async () => {
-    render();
-    await describe();
-    if (destroyed) return;
-    // The first view's records changed lately, and the drawing, are gathered before anything is drawn.
-    await gatherLately();
-    // The drawing, fetched while the hub was asked, is waited for a moment at most: past it the index is drawn alone, the panels already where they stay, and the drawing comes in when it arrives.
-    let waited: ReturnType<typeof setTimeout> | undefined;
-    const late = Symbol("late");
-    const chunk = description && spaceChunk ? await Promise.race([spaceChunk, new Promise<typeof late>((done) => (waited = setTimeout(() => done(late), LATELY_WAIT_MS)))]) : null;
-    clearTimeout(waited);
-    if (destroyed) return;
-    gathering = false;
-    // With no app registered yet, the way to add one is open.
-    if (withManage && (description as UniverseDescription | null)?.apps.length === 0) void openManage(true, false);
-    // One draw: the index, then the drawing measured beside it, in the same task, so the first paint is the settled page.
-    render();
-    // What is kept across apps, drawn once the page is up, at the index's foot.
-    void keptPanel().then((panel) => panel?.refresh());
-    const drawn = chunk === late ? await spaceChunk : chunk;
-    if (destroyed) return;
-    if (!description || !drawn) {
+  /** The drawing, mounted once the universe is drawn and its chunk has come; where it cannot be, the index stands alone. */
+  async function mountDrawing(): Promise<void> {
+    const drawn = spaceChunk ? await spaceChunk : null;
+    if (destroyed || space || !description || !layout) return;
+    if (!drawn) {
       shell.classList.add("flat");
       return;
     }
@@ -1087,6 +1371,43 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     hint.hidden = window.innerWidth <= 720;
     shell.dataset["space"] = "drawn";
     space.changed();
+  }
+
+  /** The first view drawn: the index, then the drawing beside it; what changed lately comes into its held place when it has. */
+  function drawFirst(from: "kept" | "hub"): void {
+    drawnFrom = from;
+    gathering = false;
+    latelyAsked = true;
+    render();
+    void gatherLately().then(() => {
+      latelyAsked = false;
+      if (!destroyed) render();
+    });
+  }
+
+  const ready = (async () => {
+    render();
+    // What this browser kept for the seat is drawn before anything is asked.
+    const kept = remember ? rememberedUniverse(remember) : null;
+    if (kept && kept.apps.length > 0) {
+      description = { ...kept, spaces: [], noFactsYet: [], slow: [], said: "" };
+      arrange();
+      drawFirst("kept");
+      // The drawing too, as soon as its chunk is here: it is not held for the host's answer.
+      void mountDrawing();
+      await describe();
+    } else {
+      await describe();
+      if (destroyed) return;
+      if (description) drawFirst("hub");
+    }
+    if (destroyed) return;
+    // With no app registered yet, the way to add one is open.
+    if (withManage && (description as UniverseDescription | null)?.apps.length === 0) void openManage(true, false);
+    render();
+    // What is kept across apps, drawn once the page is up, at the index's foot.
+    void keptPanel().then((panel) => panel?.refresh());
+    await mountDrawing();
   })();
 
   return {
@@ -1099,6 +1420,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
       space?.destroy();
       void manage?.then((body) => body?.destroy());
       void kept?.then((panel) => panel?.destroy());
+      void bar?.then((one) => one?.destroy());
       shell.remove();
     },
   };

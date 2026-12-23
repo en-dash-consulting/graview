@@ -3,7 +3,8 @@
  * f-app-bar-calm, Graview HQ feature:f-one-menu-as-drawn).
  *
  * The bar's row holds the app, its pages and the mark (`app-menu-open`),
- * which opens the one menu, a card. The scene and the pages, Search, Chat
+ * which opens the one menu, a card; just left of the mark stand the search
+ * and Chat (`openTalk`). The scene and the pages, Search
  * and Notifications are items of that card, drawn only while it is open.
  * What waits for a person and what has happened are one inbox, its item
  * Notifications (`inbox-button`), whose pane opens from the mark as the
@@ -15,15 +16,48 @@
 
 const at = (page, within, selector) => (within ? page.locator(within).locator(selector) : page.locator(selector)).locator("visible=true").first();
 
+/**
+ * Open the one menu from the mark, unless it stands open or is opening.
+ * The pane is always drawn, hidden while the menu is closed. A press that only
+ * put away what stood open before it (a record's acts, a context menu) leaves
+ * the mark unexpanded, and is pressed again, as a person would. A press that
+ * took (the mark says `aria-expanded="true"`) is never pressed again, however
+ * late the pane shows on a loaded runner: a second press closed a menu that
+ * was opening, and the press after it found nothing.
+ */
+async function openFromTheMark(page, { within, timeout }) {
+  const menu = at(page, within, '[data-testid="app-menu"]');
+  const mark = at(page, within, '[data-testid="app-menu-open"]');
+  const expanded = async () => (await mark.getAttribute("aria-expanded", { timeout: 1_000 }).catch(() => null)) === "true";
+  for (let press = 0; press < 2 && !(await menu.isVisible().catch(() => false)); press++) {
+    if (!(await expanded())) {
+      await mark.click({ timeout });
+      // The mark says it took the press, or the pane shows; a press that took neither within 2 s was eaten.
+      await page
+        .waitForFunction(
+          (within) => {
+            const root = within ? document.querySelector(within) : document;
+            const shown = (one) => one && one.getClientRects().length > 0 && getComputedStyle(one).visibility !== "hidden";
+            const marks = [...(root?.querySelectorAll('[data-testid="app-menu-open"]') ?? [])].filter(shown);
+            const panes = [...(root?.querySelectorAll('[data-testid="app-menu"]') ?? [])].filter(shown);
+            return panes.length > 0 || marks.some((one) => one.getAttribute("aria-expanded") === "true");
+          },
+          within ?? null,
+          { timeout: 2_000 },
+        )
+        .catch(() => {});
+    }
+    if (await expanded()) {
+      // Opening: wait for the pane, and press no more.
+      await menu.waitFor({ state: "visible", timeout });
+      return;
+    }
+  }
+}
+
 /** Open the one menu (if it is not open already) and wait for its rows. */
 export async function openAppMenu(page, { within, timeout = 10_000 } = {}) {
-  const menu = at(page, within, '[data-testid="app-menu"]');
-  // The pane is always drawn, hidden while the menu is closed: opened from the mark unless it stands open.
-  // A press that only put away what stood open before it (a record's acts, a context menu) is pressed again, as a person would.
-  for (let press = 0; press < 2 && !(await menu.isVisible().catch(() => false)); press++) {
-    await at(page, within, '[data-testid="app-menu-open"]').click({ timeout });
-    await menu.waitFor({ state: "visible", timeout: 2_000 }).catch(() => {});
-  }
+  await openFromTheMark(page, { within, timeout });
   await at(page, within, '[data-testid="app-menu"] [data-testid="app-faces"] button, [data-testid="app-menu"] [data-testid="app-menu-item"], [data-testid="app-menu"] [data-testid="app-menu-display"], [data-testid="app-menu"] [data-testid="profile-open"], [data-testid="app-menu"] [data-testid="profile-signed-out"]').waitFor({ state: "visible", timeout });
 }
 
@@ -101,22 +135,32 @@ export async function closeInbox(page, { within } = {}) {
 }
 
 /**
- * PRESS ONE OF THE ONE MENU'S ITEMS — Notifications (`inbox-button`), Chat
- * (`talk-open`), Search (`app-menu-search-open`), who else is here
+ * PRESS ONE OF THE ONE MENU'S ITEMS — Notifications (`inbox-button`), Search (`app-menu-search-open`), who else is here
  * (`here-open`) — as a person does: open the menu from the mark, wait for
  * the item, press it. The menu puts itself away.
  */
 export async function pressInTheMenu(page, selector, { within, timeout = 10_000 } = {}) {
-  const menu = at(page, within, '[data-testid="app-menu"]');
-  // The pane is always drawn, hidden while the menu is closed: opened from the mark unless it stands open.
-  // A press that only put away what stood open before it (a record's acts, a context menu) is pressed again, as a person would.
-  for (let press = 0; press < 2 && !(await menu.isVisible().catch(() => false)); press++) {
-    await at(page, within, '[data-testid="app-menu-open"]').click({ timeout });
-    await menu.waitFor({ state: "visible", timeout: 2_000 }).catch(() => {});
-  }
+  await openFromTheMark(page, { within, timeout });
   const item = at(page, within, `[data-testid="app-menu"] ${selector}`);
   await item.waitFor({ state: "visible", timeout });
   await item.click({ timeout });
+}
+
+/** Press Chat on the bar, between the search and the person's indicator (Graview HQ feature:f-chat-beside-the-indicator): it opens the Talk panel, or puts it away. */
+export async function openTalk(page, { within, timeout = 10_000 } = {}) {
+  await at(page, within, '[data-testid="app-bar-end"] [data-testid="talk-open"]').click({ timeout });
+}
+
+/** The bar's end as it is read across: the search (its box, or its magnifier), Chat, the person's indicator; `ok` where they stand in that order and none covers another. */
+export async function barOrder(page) {
+  return page.evaluate(() => {
+    const end = document.querySelector('[data-testid="app-bar-end"]');
+    const stands = ["app-find", "app-find-open", "talk-open", "app-menu-open"].flatMap((id) => {
+      const box = end?.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
+      return box && box.width > 0 ? [{ id, left: Math.round(box.left), right: Math.round(box.right) }] : [];
+    });
+    return { stands, ok: stands.length === 3 && stands[1].id === "talk-open" && stands[2].id === "app-menu-open" && stands.every((one, i) => i === 0 || stands[i - 1].right <= one.left) && stands[2].right <= innerWidth };
+  });
 }
 
 /** Open this app's Find over the bar's row, from the one menu's Search, and wait for its box. */

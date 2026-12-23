@@ -13,6 +13,8 @@ import { grantHeldInProblems, membershipProblems, sightConditionProblems } from 
 import { pageFieldFindings } from "./page-fields.js";
 import { workedOutAlone } from "./computed.js";
 import type { GraviewDocument } from "./schema.js";
+import { validateViews } from "./view-check.js";
+import { saidByTheLimits, viewLimits } from "./view-limits.js";
 
 /*
  * WHAT A DOCUMENT'S AUTHOR IS TOLD, BEYOND WHAT THE APP IT COMPILES TO
@@ -56,6 +58,9 @@ export function judgeDocument(document: GraviewDocument): Finding[] {
   };
 
   findings.push(...touchedReadsKept(document));
+  // What a view's blocks say, name and are shaped as (Graview HQ feature:f-view-checks-off-the-page); the limits a view is drawn within (its depth, its size, a template's length) the compile says itself (`view-limits.ts`), once.
+  const saidOnThePage = saidByTheLimits(viewLimits(document));
+  findings.push(...validateViews(document).filter((finding) => !saidOnThePage(finding)));
 
   for (const [kind, spec] of Object.entries(document.kinds)) {
     const at = `kinds.${kind}`;

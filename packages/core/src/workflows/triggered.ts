@@ -3,12 +3,11 @@ import { evaluateExpr, ExprEvalError } from "../document/expr/evaluate.js";
 import { parseExpr } from "../document/expr/parse.js";
 import type { AnyGraphNode } from "../graph/types.js";
 import type { Operation } from "../ops/types.js";
-import type { Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
 import type { Store } from "../store.js";
 import { matchSubscriptions, type Subscription } from "../subscriptions.js";
 import type { WorkflowTrigger } from "../workflow-shape.js";
-import { workflowAuthor } from "./resolve.js";
+import { workflowSeat } from "./resolve.js";
 
 /*
  * WHAT A COMMIT STARTS (Roadmap f-jobs-declared): which of a workflow's
@@ -21,8 +20,25 @@ import { workflowAuthor } from "./resolve.js";
  * it starts carries the chain and a loop stops at the runner's limit.
  */
 
-/** What a commit is, to a workflow: the ops it landed, or a connection's pass. */
-export type WorkflowCommit = { readonly ops: readonly Operation[] } | { readonly synced: string };
+/**
+ * What a commit is, to a workflow: the ops it landed, a connection's pass,
+ * or the host saying records of a kind it keeps changed — what it hands the
+ * room's `hostChanged`, the ids when it said them (Graview HQ
+ * feature:f-host-backed-kinds).
+ */
+export type WorkflowCommit = { readonly ops: readonly Operation[] } | { readonly synced: string } | { readonly hostChanged: HostChange };
+
+/**
+ * WHAT THE HOST SAYS CHANGED: a kind it keeps, the records when it names
+ * them, and — when one of its acts a workflow's run asked made the change —
+ * that act's `requestId` (`workflow:<name>:<started>:…`) as `by`, so a run
+ * it starts carries the chain and two workflows waking each other stop.
+ */
+export interface HostChange {
+  readonly kind: string;
+  readonly ids?: readonly string[];
+  readonly by?: string;
+}
 
 /** The workflow whose run made an op: its name, and the run (`lineage.run`) when the op says it. */
 export interface WorkflowOrigin {
@@ -51,6 +67,9 @@ export function workflowOrigin(op: Operation): WorkflowOrigin | undefined {
   return fromAuthor ? { workflow: fromAuthor[1]! } : undefined;
 }
 
+/** The run a workflow's request to the host was made in: its id is `workflow:<name>:<started>`, and the request adds `:<step>:<n>`. */
+const runOfRequest = (request: string): string => request.split(":").slice(0, -2).join(":");
+
 /** The ids an op made or changed. */
 const touched = (op: Operation): string[] => op.primitives.flatMap((primitive) => (primitive.op === "add-node" ? [primitive.node.id] : "id" in primitive && typeof primitive.id === "string" ? [primitive.id] : []));
 
@@ -68,10 +87,23 @@ const holds = (where: string | undefined, node: AnyGraphNode | undefined, store:
 };
 
 /** The triggers of a workflow a commit fires, in the order declared. */
-export function triggeredBy<S extends AnySchema>(workflow: { readonly name: string; readonly title: string; readonly when: readonly WorkflowTrigger[] }, commit: WorkflowCommit, given: Store<S>): FiredTrigger[] {
+export function triggeredBy<S extends AnySchema>(workflow: { readonly name: string; readonly title: string; readonly when: readonly WorkflowTrigger[]; readonly runsAs?: string; readonly status?: string }, commit: WorkflowCommit, given: Store<S>): FiredTrigger[] {
   const store = given as unknown as Store<AnySchema>;
   if ("synced" in commit) return workflow.when.filter((trigger) => "synced" in trigger && trigger.synced === commit.synced).map((trigger) => ({ trigger, records: [] }));
-  const who = { ...workflowAuthor(workflow) } as Principal;
+  if ("hostChanged" in commit) {
+    // Only a kind the host keeps, and only a workflow that says the seat it reads them as: never the app's own actor, which would read them as the system.
+    const kept = (store.schema.tryDefinition(commit.hostChanged.kind) as { readonly host?: string } | undefined)?.host !== undefined;
+    if (!kept || workflow.runsAs === undefined) return [];
+    const ids = [...new Set((commit.hostChanged.ids ?? []).filter((id): id is string => typeof id === "string" && id.length > 0))];
+    // Records named, none of them readable: nothing changed to run over. Named none at all, the kind's whole window did.
+    if (commit.hostChanged.ids !== undefined && ids.length === 0) return [];
+    const asked = typeof commit.hostChanged.by === "string" ? /^workflow:([^:]+):(.+)$/.exec(commit.hostChanged.by) : null;
+    // A run of its own asked the act: the host's change never starts it again. Another's carries the chain.
+    if (asked?.[1] === workflow.name) return [];
+    const by = asked ? { workflow: asked[1]!, run: runOfRequest(commit.hostChanged.by!) } : undefined;
+    return workflow.when.filter((trigger) => "hostChanged" in trigger && trigger.hostChanged === commit.hostChanged.kind).map((trigger) => ({ trigger, records: ids, ...(by ? { by } : {}) }));
+  }
+  const who = workflowSeat(workflow);
   const fired: FiredTrigger[] = [];
   workflow.when.forEach((trigger, at) => {
     if (!("made" in trigger) && !("changed" in trigger)) return;

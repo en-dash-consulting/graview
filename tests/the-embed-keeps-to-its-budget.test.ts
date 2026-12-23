@@ -88,7 +88,14 @@ describe("the embed's bundle budget", () => {
     // A byte ceiling like the budget's own: a pull request that is not a batch warns of it (`GRAVIEW_BUDGET=warn`), and the batch, main and Nightly fail on it.
     // 434_000 with the 0.3.4 batch (2026-12-17): kinds a host keeps, read live as the person asking, a role held in one record, follows naming the sights that count, a record seen through one that names it, and security and reliability fixes, measured at 432_558, over the 427_000 line before it.
     // 436_500 with the 0.3.6 batch (2026-12-18): a change said in one line everywhere, a request named by the credential it came in on, the person's indicator a tile and a dot, and security and reliability fixes, measured at 435_796, over the 434_000 line before it.
-    if (budgetMode() === "fail") expect(form.minified).toBeLessThan(436_500);
+    // 444_500 with the 0.3.11 batch (2026-12-20): a public app found by search and AI, long text arriving after the first draw where a host turns it on, and security and reliability fixes for what a view asks of a person, measured at 444_005, 8_191 more than main and 7_505 over the 436_500 line before it.
+    // 448_500 with the 0.3.12 batch (2026-12-20): a page opening on the copy it kept and fetching only the changes since, and a page coming back sent only the ops it missed, measured at 447_929, 3_924 more than main and 3_429 over the 444_500 line before it.
+    // 450_000 with the 0.3.13 batch (2026-12-20): typing carried over a compacted log, and a link to a host's record read the same in and out of the seat's window, measured at 449_593, 1_664 more than main and 1_093 over the 448_500 line before it.
+    // 459_000 with the 0.3.14 batch (2026-12-21): a change elsewhere redrawing a large app's page only where it reaches, and the bar's search keeping what was typed, measured at 458_797, 9_204 more than main and 8_797 over the 450_000 line before it.
+    // 460_500 with the 0.3.15 batch (2026-12-21): an app's limits read as data a host tiers, a WebGL view naming a still for pictures, and a site started with graview create, measured at 460_058, 1_261 more than main and 1_058 over the 459_000 line before it.
+    // 471_500 with the 0.3.16 batch (2026-12-21): a live write that costs what it touches and a count that says what a seat sees, measured at 471_157, 11_099 more than main and 10_657 over the 460_500 line before it.
+    // 475_500 with the 0.4.1 batch (2026-12-22): a field held `unique` in the page's store (#1069), measured at 474_822, 3_666 more than 0.4.0 and 3_322 over the 471_500 line before it.
+    if (budgetMode() === "fail") expect(form.minified).toBeLessThan(475_500);
     expect(form.minified).toBeLessThan(pages.minified * 0.6);
   }, 60_000);
 

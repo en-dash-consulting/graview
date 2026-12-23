@@ -34,7 +34,10 @@ export function defineNode<
     ...(spec.fieldAliases ? { fieldAliases: asNameTable(spec.fieldAliases) } : {}),
     ...(spec.fieldRoles ? { fieldRoles: asNameTable(spec.fieldRoles as Readonly<Record<string, string>>) } : {}),
     ...(spec.fixed ? { fixed: asNameTable(spec.fixed) } : {}),
+    ...(spec.unique ? { unique: asNameTable(spec.unique) } : {}),
     ...(spec.defaults ? { defaults: asNameTable(spec.defaults) } : {}),
+    // One role or several, as a document says it: kept as a list.
+    ...(spec.content ? { content: { editableBy: [spec.content.editableBy as string | readonly string[]].flat() } } : {}),
     ...(display ? { display: { ...display, ...(display.labels ? { labels: asNameTable(display.labels) } : {}), ...(display.format ? { format: asNameTable(display.format) } : {}) } } : {}),
   } as NodeDefinition<K, F, E>;
 }

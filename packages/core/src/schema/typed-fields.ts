@@ -35,4 +35,4 @@ export const markTyped = <T extends object>(schema: T, type: string): T => (/^(p
  * `.`, `/` and parentheses people write them with, and an extension
  * (`ext. 12`, `x12`). What it is entered as is what it keeps.
  */
-export const PHONE = /^(?=(?:\D*\d){3})\+?[\d ()./-]+(?: *(?:ext\.?|x|#) *\d+)?$/i;
+export const PHONE = /^(?=(?:\D*\d){3})\+?[\d ()./-]+(?:(?:ext\.?|x|#) *\d+)?$/i;

@@ -1,0 +1,5 @@
+{
+  "budget": "Cloud's worker",
+  "bytes": 22100,
+  "note": "Raised with the 0.3.8 batch (2026-12-19): security and reliability fixes, with the host's own dialog that confirms what a view writes (#1010). Measured on the batch: 21,991 B over its budget, held to 22,100. Measured at 3,464,998 B against 3,443,007 B."
+}

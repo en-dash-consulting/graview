@@ -412,7 +412,19 @@ try {
   reach("aSimilarTellingThatWorkedIsSuggestedAndStillPreviewed");
   {
     const { context, page } = await fresh({ told: [seed("tl-mine", "user-nora")] });
+    /*
+     * The telling's chunk fetched by the menu, and nothing else: the card a
+     * suggestion opens holds it through the one handle every door shares
+     * (told-chunk.ts), so its examples are here at once — no quick ask
+     * opened first to warm a handle of its own, which on a loaded runner
+     * (GRAVIEW_SLOW=4) lost its 50 ms race and gave the model none.
+     */
+    /* Heard as it arrives: a dev server's page fetches more modules than the browser's resource timings keep (250). */
+    const chunkArrives = page.waitForEvent("requestfinished", { predicate: (request) => /told-ui/.test(request.url()), timeout: 20_000 }).then(() => true, () => false);
+    const keptBefore = (await toldNow(page)).length;
     const menu = await typed(page, "week", "mark the");
+    /* The menu offers a suggestion only once it read the tellings with the chunk: here by now. */
+    const chunkHere = await chunkArrives;
     const row = menu.suggested[0];
     const weekTasks = await page.evaluate(() => {
       const store = (window.__toldStores ?? []).find((one) => one.schema.kinds.includes("task"));
@@ -431,8 +443,12 @@ try {
       card,
       nothingAppliedYet: done.join() === before.join(),
       newest: { id: newest?.id, examples: newest?.examples },
+      keptBefore,
+      chunkHere,
       examplesGiven: examples.length,
       ok:
+        keptBefore === 1 &&
+        chunkHere &&
         menu.suggested.length === 1 &&
         // The row's words are only the act on what the menu is on: nothing of where it came from.
         row.text === `Mark the ${weekTasks.length} tasks in This week done` &&

@@ -13,7 +13,8 @@
  */
 import { appFromOrCompile, sayFindings } from "@graview/core/compiled";
 import { mount, preload } from "@graview/embed";
-import { linkedRecordsAt, localHubAction, openRemote, remoteViews, seatHeaders } from "@graview/ship/browser";
+import { linkedRecordsAt, localHubAction, openRemote, remoteForms, remoteViews, seatHeaders } from "@graview/ship/browser";
+import { FACE_PARAMS, faceAsked } from "./face.js";
 
 const root = document.getElementById("graview-app");
 /*
@@ -96,19 +97,23 @@ async function whole() {
   await Promise.all([facing, keptViews.ready]);
   // Read once and taken off the address, so no list reads it as a narrowing of its own.
   const opening = new URL(location.href);
-  const oneFace = opening.searchParams.get("graview-one-face") === "1";
-  // The share of a desk's window the one face's panel opens at, as a host hands it (`panel`): `?graview-one-face-panel=0.6`.
-  const panel = Number(opening.searchParams.get("graview-one-face-panel") || NaN);
-  // The room a host keeps above the bar for a strip of its own (`hostTop`): `?graview-host-top=48`.
-  const hostTop = Number(opening.searchParams.get("graview-host-top") || NaN);
-  if (["graview-one-face", "graview-one-face-panel", "graview-host-top"].some((name) => opening.searchParams.has(name))) {
-    opening.searchParams.delete("graview-one-face");
-    opening.searchParams.delete("graview-one-face-panel");
-    opening.searchParams.delete("graview-host-top");
+  // The one face unless `?graview-one-face=0` asks for the routed face, with a desk's panel and a host's strip as the address says them (`face.js`).
+  const face = faceAsked(opening.searchParams);
+  if (FACE_PARAMS.some((name) => opening.searchParams.has(name))) {
+    for (const name of FACE_PARAMS) opening.searchParams.delete(name);
     history.replaceState(history.state, "", `${opening.pathname}${opening.search}${opening.hash}`);
   }
+  /*
+   * THE FRAME VIEWS PUSHED HERE (`graview view push`, HQ
+   * feature:f-frame-view-delivered-whole): each registered where its
+   * manifest attaches it, its page at the address the server gave; what
+   * draws a frame is fetched only when there is one.
+   */
+  const frames = handed.frameViews ?? [];
+  const { registerFrameView } = frames.length > 0 ? await import("@graview/guest/host") : {};
   handle = mount(root, {
     app,
+    ...(frames.length > 0 ? { views: (_schema, registry) => frames.reduce((views, { manifest, url }) => registerFrameView(views, { manifest, url }), registry) } : {}),
     remote,
     principal,
     studio: false,
@@ -119,10 +124,12 @@ async function whole() {
     label: app.name,
     heading: 1,
     keptViews,
+    // A visitor form a view opens or sends (HQ feature:f-frame-view-window-open-form-file): its page is this server's, and an answer is run there as a visitor.
+    forms: remoteForms({ url: location.origin, headers: seatHeaders(principal), href: (form) => `/forms/${encodeURIComponent(form)}` }),
     // Records of another app a relation links, asked of this server as the page's seat, which reads them through the local hub (HQ feature:f-linked-records-in-views).
     linkedRecords: linkedRecordsAt(location.origin, { headers: seatHeaders(principal) }),
-    // Pages and the Scene as one face (FR-239), as Graview Cloud draws an app that has moved: `?graview-one-face=1` on the address it opens at. Without it the routed face, as an app Cloud has not moved: the embed's own default is the one face.
-    ...(oneFace ? { sceneUnderPages: true, ...(Number.isFinite(panel) ? { panel } : {}), ...(Number.isFinite(hostTop) ? { hostTop } : {}) } : { sceneUnderPages: false }),
+    // Pages and the Scene as one face (FR-239), as every embed draws an app; `?graview-one-face=0` on the address it opens at draws the routed face, as `sceneUnderPages: false` does.
+    ...face,
     // A view proposed and not kept (`--view` and `--manifest`, FR-187), drawn where it attaches and marked as a draft.
     ...(handed.draftView ? { draftView: handed.draftView } : {}),
   });

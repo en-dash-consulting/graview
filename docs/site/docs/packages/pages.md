@@ -6,7 +6,7 @@
 pnpm add @graview/pages
 ```
 
-Entry points: `@graview/pages`, `@graview/pages/static`, `@graview/pages/device`, `@graview/pages/visitor-form`, `@graview/pages/splash`
+Entry points: `@graview/pages`, `@graview/pages/static`, `@graview/pages/device`, `@graview/pages/found`, `@graview/pages/visitor-form`, `@graview/pages/splash`
 
 ## What it is
 
@@ -37,11 +37,11 @@ The traditional face: a routed webapp derived from the same declaration that dri
 
 The host applies `themeCss` from `@graview/primitives` (or supplies its own `--graview-*` tokens); the default pages render entirely from those tokens.
 
-## What it exports (69)
+## What it exports (70)
 
 Read off the package's own barrel, so this is what is there today.
 
-`actsBeyondFacts`, `ARRANGE_FROM`, `beginningsFor`, `beginningsFrom`, `blankWritable`, `createPageRegistry`, `DefaultHomePage`, `DefaultListPage`, `DefaultMapPage`, `DefaultPlacePage`, `DefaultPlacesPage`, `DefaultProblemsPage`, `DefaultRecordPage`, `DefaultSearchPage`, `DefaultShell`, `DerivedForm`, `FactSheet`, `foldedActs`, `Gallery`, `GalleryCard`, `galleryOf`, `kindFacts`, `kindMap`, `KindMapSection`, `kindOfSlug`, `LARGE_LIST`, `lastChangeOf`, `Link`, `ListPage`, `listPageViewOf`, `MemoryRouter`, `NavLink`, `ONE_FACE_ARRIVING`, `onTheOneFace`, `PageFind`, `PageMain`, `PageQuickAsk`, `PagesApp`, `PagesAppWithoutAi`, `PagesRoutes`, `pageStyles`, `PageTrail`, `PageUndo`, `pathOfPlace`, `PlaceCard`, `placeHere`, `placeHref`, `placePath`, `PlacePicture`, `pluralSlug`, `rankedRepairs`, `recordFacts`, `RecordField`, `recordPath`, `relationFacts`, `Repairs`, `SceneLink`, `SearchToCreate`, `spatialHref`, `StartFreshLink`, `titleFieldOf`, `useLocation`, `useNavigate`, `useParams`, `usePlaceHere`, `useSearchParams`, `useStoreTick`, `VIEW_HERE`, `WhyLine`
+`actsBeyondFacts`, `ARRANGE_FROM`, `beginningsFor`, `beginningsFrom`, `blankWritable`, `createPageRegistry`, `DefaultHomePage`, `DefaultListPage`, `DefaultMapPage`, `DefaultPlacePage`, `DefaultPlacesPage`, `DefaultProblemsPage`, `DefaultRecordPage`, `DefaultSearchPage`, `DefaultShell`, `DerivedForm`, `FactSheet`, `foldedActs`, `Gallery`, `GalleryCard`, `galleryOf`, `kindFacts`, `kindMap`, `KindMapSection`, `kindOfSlug`, `LARGE_LIST`, `lastChangeOf`, `Link`, `ListPage`, `listPageViewOf`, `MemoryRouter`, `NavLink`, `ONE_FACE_ARRIVING`, `onTheOneFace`, `PageFind`, `PageMain`, `PageQuickAsk`, `PagesApp`, `PagesAppWithoutAi`, `PagesRoutes`, `pageStyles`, `PageTrail`, `PageUndo`, `pathOfPlace`, `PlaceCard`, `placeHere`, `placeHref`, `placePath`, `PlacePicture`, `pluralSlug`, `rankedRepairs`, `recordFacts`, `RecordField`, `recordPath`, `relationFacts`, `Repairs`, `SceneLink`, `SearchToCreate`, `siteFaceFor`, `spatialHref`, `StartFreshLink`, `titleFieldOf`, `useLocation`, `useNavigate`, `useParams`, `usePlaceHere`, `useSearchParams`, `useStoreTick`, `VIEW_HERE`, `WhyLine`
 
 ---
 

@@ -37,6 +37,14 @@ export type WorkflowTrigger =
   | { readonly changed: string; readonly fields?: readonly string[]; readonly where?: string }
   /** The named connection finished a pass. */
   | { readonly synced: string }
+  /**
+   * THE HOST SAID RECORDS OF THIS KIND CHANGED (Graview HQ
+   * feature:f-host-backed-kinds): a kind the host keeps, told the room by
+   * the host's `hostChanged`. The run reads the records it named as the
+   * workflow's `runsAs` seat, never as the system; a workflow on one says
+   * `runsAs`.
+   */
+  | { readonly hostChanged: string }
   /** Run now, only. */
   | { readonly byHand: true };
 
@@ -211,6 +219,15 @@ export interface WorkflowDeclaration {
   readonly steps: readonly WorkflowStep[];
   /** A kind of policy records the run reads and its model steps are told (Roadmap f-job-rule-inputs). */
   readonly follows?: string;
+  /**
+   * THE SEAT IT ACTS AS (Graview HQ feature:f-host-backed-kinds): a role of
+   * the app. The run is an automated agent seat holding that role alone,
+   * judged by sight and grants as any seat is, so it reads and changes only
+   * what that role may. Unsaid, the run is the app's own actor, which the
+   * policy does not judge; a workflow that names a kind the host keeps
+   * must say it, and `graview check` refuses one whose role cannot see it.
+   */
+  readonly runsAs?: string;
 }
 
 /** An app's workflows, by slug name. */

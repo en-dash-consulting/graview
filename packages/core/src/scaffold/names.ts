@@ -1,4 +1,5 @@
 import { isDeclaredAddress, normalizeAppAddress } from "../app-address.js";
+import { accentProblem, documentSchemes } from "../theme/accent.js";
 /*
  * WHAT A NEW PROJECT IS CALLED, and every way that name is spelled: a slug
  * for paths, a title for people, camel and pascal for code, and the escapes
@@ -29,6 +30,19 @@ export function camel(slug: string): string {
 export function pascal(slug: string): string {
   const c = camel(slug);
   return c.charAt(0).toUpperCase() + c.slice(1);
+}
+
+/**
+ * The stem of the identifiers a project's name is written into (its app,
+ * brand and schema): camel case, starting with a letter. "109 Colleton
+ * Lane" is a street address and a fine name, but `109ColletonLaneApp` is
+ * not JavaScript, so a stem that would start with a digit (or be empty, for
+ * a name with no Latin letter or digit) is led by "app": `app109ColletonLane`.
+ * The name people read is not touched.
+ */
+export function codeStem(name: string): string {
+  const stem = camel(slugify(name));
+  return /^[a-z]/.test(stem) ? stem : `app${stem.charAt(0).toUpperCase()}${stem.slice(1)}`;
 }
 
 /**
@@ -74,6 +88,9 @@ export function validateScaffoldOptions(options: {
   }
   if (options.accent !== undefined && !/^#[0-9a-fA-F]{6}$/.test(options.accent)) {
     problems.push(`the accent "${options.accent}" must be a six-digit hex color like #2e7d32`);
+  } else if (options.accent !== undefined && !documentSchemes(options.accent).ok) {
+    // The brand the project writes would throw on it: said here, with a shade that works.
+    problems.push(`the accent cannot be used: ${accentProblem(options.accent)?.sentence ?? "no scheme derives from it, so pick another color."}`);
   }
   if (options.address !== undefined && !isDeclaredAddress(options.address)) {
     const better = normalizeAppAddress(options.address);
@@ -120,6 +137,12 @@ export type Ids = {
   sharedViewScript?: boolean;
   /** The address the app claims (FR-243), or none. */
   address: string | undefined;
+  /**
+   * A site (Graview HQ feature:f-site-starter-and-site-mode): the template's
+   * document says `pages.site`, so the design is drawn at `/` to a visitor
+   * and the derived pages at `desk` to the role that keeps it, over one store.
+   */
+  site?: { readonly desk: string; readonly keeper: string };
 };
 
 /* -------------------------------------------------------------- escapes */

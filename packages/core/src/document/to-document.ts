@@ -11,6 +11,7 @@ import { ANY_RECORD_TARGET, isAnyRecordRelation, linkedRelationOf } from "../sch
 import { isRepeatField, repeatedBy, repeatKey } from "../repeat.js";
 import { isPlacePoint } from "../geo.js";
 import { plainData } from "../own.js";
+import { uniqueDeclarationOf, uniqueFieldsOf } from "../unique.js";
 import { FORMAT, FORMAT_VERSION, type ComputedSpec, type FieldSpec, type GraviewDocument, type KindSpec, type RuleSpec } from "./schema.js";
 
 /**
@@ -70,6 +71,7 @@ export function toDocument<S extends AnySchema>(folded: GraviewApp<S>): ToDocume
       lifecycle?: { field: string; retired: readonly (string | number | boolean)[] };
       display?: { glance?: readonly string[]; page?: { fields?: readonly string[]; groups?: readonly { title: string; fields: readonly string[] }[] } };
       defaults?: Readonly<Record<string, unknown>>;
+      unique?: Readonly<Record<string, unknown>>;
       computed?: KindSpec["computed"];
       fieldRoles?: Readonly<Record<string, string>>;
       people?: boolean;
@@ -78,6 +80,7 @@ export function toDocument<S extends AnySchema>(folded: GraviewApp<S>): ToDocume
       archives?: false;
       tidying?: "never" | "no-links";
       host?: string;
+      content?: { readonly editableBy: readonly string[] };
     };
     const at = `kinds.${kind}`;
     const fields: Record<string, FieldSpec> = {};
@@ -99,7 +102,8 @@ export function toDocument<S extends AnySchema>(folded: GraviewApp<S>): ToDocume
       if ("spec" in read && isRepeatField(definition?.fields?.shape?.[repeatKey(name)]) && (read.spec.type === "date" || read.spec.type === "datetime")) (read.spec as { repeats?: boolean }).repeats = true;
       const beside = definition?.defaults?.[name];
       const aliases = definition?.fieldAliases?.[name];
-      if ("spec" in read) fields[name] = { ...(beside !== undefined && read.spec.default === undefined ? { ...read.spec, default: beside } : read.spec), ...(aliases && aliases.length > 0 ? { aliases: [...aliases] } : {}) } as FieldSpec;
+      const unique = uniqueFieldsOf(definition).find((one) => one.field === name);
+      if ("spec" in read) fields[name] = { ...(beside !== undefined && read.spec.default === undefined ? { ...read.spec, default: beside } : read.spec), ...(aliases && aliases.length > 0 ? { aliases: [...aliases] } : {}), ...(unique ? { unique: uniqueDeclarationOf(unique) } : {}) } as FieldSpec;
       else findings.push(error("field-is-code", `${at}.fields.${name}`, `the field "${name}" cannot be written in a document: ${read.why}`));
     }
     if (typeof definition?.label === "function") findings.push(warning("label-is-code", `${at}.label`, `${kind}'s label is a function; the document names it by its first required word field instead`, 'write it as a template, like "{name}"'));
@@ -145,6 +149,8 @@ export function toDocument<S extends AnySchema>(folded: GraviewApp<S>): ToDocume
       ...(definition?.tidying ? { tidying: definition.tidying } : {}),
       // Kept by the host (Graview HQ feature:f-host-backed-kinds): said back as it was, and judged again at compile, where only its host's mark lets it stand.
       ...(definition?.host !== undefined ? { host: definition.host } : {}),
+      // Page copy (Graview HQ feature:f-site-starter-and-site-mode): one role said as a word, several as a list.
+      ...(definition?.content ? { content: { editableBy: definition.content.editableBy.length === 1 ? definition.content.editableBy[0]! : [...definition.content.editableBy] } } : {}),
     } as KindSpec;
   }
 
@@ -169,7 +175,9 @@ export function toDocument<S extends AnySchema>(folded: GraviewApp<S>): ToDocume
   const rules: Record<string, RuleSpec> = {};
   for (const rule of (app.invariants ?? []) as readonly InvariantDefinition[]) {
     if (!rule.judgment) {
-      findings.push(error("rule-is-code", `rules.${rule.name}`, `the rule "${rule.name}" is judged by a function, which a document cannot carry`, "say what must hold in the rule language (expressionRule)"));
+      // And the repairs it works out as it judges (their arguments are the function's too): said by name, so a host knows what it loses.
+      const repairs = rule.repairs && rule.repairs.length > 0 ? `, nor the repairs it works out (${rule.repairs.join(", ")})` : "";
+      findings.push(error("rule-is-code", `rules.${rule.name}`, `the rule "${rule.name}" is judged by a function, which a document cannot carry${repairs}`, "say what must hold in the rule language (expressionRule)"));
       continue;
     }
     rules[rule.name] = {
@@ -222,6 +230,8 @@ export function toDocument<S extends AnySchema>(folded: GraviewApp<S>): ToDocume
     ...(app.purpose ? { purpose: { ...structuredClone(app.purpose), ...(app.purpose.jobs ? { jobs: app.purpose.jobs.map((job) => (job.act !== undefined && unwritten.has(job.act) ? (({ act: _act, ...rest }) => structuredClone(rest))(job) : structuredClone(job))) } : {}) } as GraviewDocument["purpose"] } : {}),
     // The screens a device offers are data (Roadmap f-device-nav-bar).
     ...(app.devices ? { devices: structuredClone(app.devices) as GraviewDocument["devices"] } : {}),
+    // How it is found by search and AI is data (Graview HQ feature:f-app-found-by-search-and-ai).
+    ...(app.findable !== undefined ? { findable: structuredClone(app.findable) as GraviewDocument["findable"] } : {}),
     ...(app.rooms ? { rooms: structuredClone(app.rooms) as GraviewDocument["rooms"] } : {}),
     // View specs are already data: they are the document's views (FR-03).
     // …and the app's views are the list they are said in (format 2): a view offers "Export CSV" unless it says not to, so `export: true` is not written.

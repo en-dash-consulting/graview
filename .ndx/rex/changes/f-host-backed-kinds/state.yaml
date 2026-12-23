@@ -1,6 +1,9 @@
 schema: "rex/v2"
 items:
   "2c7d6585-1810-4b1c-b3b7-fed31a030a74":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-12-16T15:00:00.000Z"
-    lastModified: "2026-12-16T15:00:00.000Z"
+    completedAt: "2026-12-19T17:10:46Z"
+    resolutionType: "code-change"
+    resolutionDetail: "The last of it, workflows on hostChanged, in batch #1004, shipped in 0.3.8."
+    lastModified: "2026-12-19T17:10:46Z"

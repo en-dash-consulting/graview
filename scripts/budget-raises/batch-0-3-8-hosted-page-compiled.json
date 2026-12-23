@@ -1,0 +1,7 @@
+{
+  "budget": "a hosted page handed a compiled app",
+  "minified": 3000,
+  "gzipped": 900,
+  "changeset": "the-search-box-is-back-beside-the-indicator.md",
+  "note": "Raised with the 0.3.8 batch (2026-12-19): the bar's search, standing beside the person's indicator with its phone form and its keyboard (#1008), and a home view drawn on an app with no records (#1009). Measured on the batch: 2,965 / 598 B over its budget, held to 3,000 / 900. Measured at 789,062 / 274,900 B against 786,097 / 274,302 B."
+}

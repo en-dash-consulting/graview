@@ -18,7 +18,9 @@ export interface HealthReport {
   readonly danglingEdges: readonly string[];
   /**
    * What no longer fits the declaration (`store.findings()`, FR-21): records
-   * and links a repair could fix, and the rules that could not be judged.
+   * and links a repair could fix, and the rules that could not be judged;
+   * records that share a `unique` value only for a seat the store keeps
+   * nothing from.
    */
   readonly findings: number;
   readonly at: string;
@@ -52,7 +54,8 @@ export function health<S extends AnySchema>(
     couldNotJudge: all.filter((violation) => violation.status === "could-not-judge").length,
     overBudget: all.filter((violation) => violation.status === "over-budget").length,
     danglingEdges: dangling,
-    findings: store.findings().length,
+    // Records that share a value their kind holds unique are counted for a seat the store keeps nothing from, as `findings()` through a seat says none of them.
+    findings: store.findings().filter((finding) => finding.code !== "unique-shared" || !options.seat || !hidesFrom(store, options.seat)).length,
     at: (options.now ?? (() => new Date().toISOString()))(),
   };
 }

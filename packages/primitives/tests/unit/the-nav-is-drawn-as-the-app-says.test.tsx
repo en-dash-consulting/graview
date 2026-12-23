@@ -52,6 +52,8 @@ function barAs(width: number) {
     const box = (left: number, w: number) => ({ x: left, y: 0, left, top: 0, right: left + w, bottom: 48, width: w, height: 48, toJSON: () => ({}) }) as DOMRect;
     if (this.classList.contains("graview-bar") || this.classList.contains("graview-bar-row")) return box(0, width);
     if (this.classList.contains("graview-bar-menu-at")) return box(width - 46, 30);
+    // Search and the menu's control, together at the row's end: a 192 px box, 8 px, the 30 px control.
+    if (this.classList.contains("graview-bar-end")) return box(width - 238, 230);
     if (this.classList.contains("graview-nav-side")) return box(0, 232);
     return box(0, 0);
   };
@@ -87,14 +89,18 @@ describe("the nav an app declares (Graview HQ feature:f-nav-styles-declared)", (
     expect($('[data-testid="app-places-open"], [data-testid="app-places-standing"]')).not.toBeNull();
   });
 
-  it("is a pill on a desk that ends before the one menu's control", () => {
+  it("is a pill on a desk that ends before search and the one menu's control, which stand outside it together", () => {
     barAs(1440);
-    draw({ style: "pill" });
+    draw({ style: "pill" }, { onFind: () => undefined });
     const header = $('[data-testid="app-bar"]')!;
     expect(header.dataset).toMatchObject({ nav: "pill", navDrawn: "pill" });
-    // The row is the pill, and keeps clear of the control (30 px) by a gap either side: the control stands outside it.
-    expect(header.style.getPropertyValue("--graview-nav-pill-end")).toBe("46px");
-    expect(header.querySelector(".graview-bar-row")!.contains(header.querySelector('[data-testid="app-menu-open"]'))).toBe(true);
+    // The row is the pill, and keeps clear of search and the control (230 px) by a gap either side: they stand outside it, cut out of the nav (Graview HQ feature:f-search-box-beside-the-indicator).
+    expect(header.style.getPropertyValue("--graview-nav-pill-end")).toBe("246px");
+    const end = header.querySelector(".graview-bar-end")!;
+    expect(end.contains(header.querySelector('[data-testid="app-menu-open"]'))).toBe(true);
+    expect(end.contains(header.querySelector('[data-testid="app-find"]'))).toBe(true);
+    const css = [...document.querySelectorAll("style")].map((one) => one.textContent).join("\n");
+    expect(css).toMatch(/\.graview-bar\[data-nav-drawn=pill\] \.graview-bar-end\{position:absolute!important/);
   });
 
   it("is a side nav on a desk: a rail of Home and the app's views in the order it says them, the current one marked, none on the row", async () => {

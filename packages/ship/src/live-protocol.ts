@@ -1,70 +1,34 @@
-import { askLinks, checksLinks, linksTheHost } from "@graview/core/linked";
-import { lowerFirst } from "@graview/core/words";
-import {
-  FieldRevisions,
-  InvalidArguments,
-  UnknownMutationError,
-  hidesFrom,
-  hueFor,
-  isUnset,
-  namedAuthors,
-  namesUnseen,
-  participantKey,
-  parseParticipant,
-  boundPeopleFor,
-  readsPublished,
-  recordsOf,
-  redact,
-  seatLens,
-  sha256Hex,
-  seenBy,
-  seesId,
-  refusalOf,
-  applySplice,
-  TYPE_TEXT,
-  UNSET,
-  VISITOR_PRESENCE_TTL_MS,
-  deckOf,
-  labelOf,
-  mayLeadDeck,
-  nameKey,
-  WIRE_PROTOCOL,
-  withInverse,
-  type AnySchema,
-  type Primitive,
-  type Author,
-  type FieldConflict,
-  type HostWindowPart,
-  type FieldRevision,
-  type MutationCall,
-  type Operation,
-  type PlannedChange,
-  type Presence,
-  type PresenceCaret,
-  type Principal,
-  type Store,
-  type WireRefusal,
-  type Lineage,
-  type LinkAnswers,
-  type SeatLens,
-  profileOf,
-  toldTouches,
-  isBounded,
-  movedElsewhere,
-  readsSightClock,
-} from "@graview/core";
-import { pastOf } from "@graview/core/past";
+import { askLinks, checksLinks, linksTheHost, refuseHostLinksJudgedElsewhere } from "@graview/core/linked";
+import { participantKey, readsPublished, mayLeadDeck, WIRE_PROTOCOL, type AnySchema, type FieldRevision, type MutationCall, type Operation, type PlannedChange, type Presence, type Principal, type Store, type Lineage, type LinkAnswers, toldTouches, rowsTouchedBy, isBounded, movedElsewhere, readsSightClock, deferLongText, defersField, DEFERRED_PREVIEW_CHARS, type DeferredFields } from "@graview/core";
+import type { GraphSnapshot } from "./snapshot.js";
+import { holdToLimits, LimitError, limitsHeldBy } from "@graview/core/limits";
 import { actOnHost, hostLinkJudge, HostBusy, HostUnreached, isHostAct, readHostWindow, type HostBinding } from "@graview/core/host";
 // Whether a seat bounded by another's sight was served less than the seat alone (Graview HQ feature:f-seat-bounded-by-another-seat), said beside what it is served.
-import { heldServedTo, leftOut, type ServedHeld } from "@graview/core/seat";
+import { sightKeyOf } from "@graview/core/seat";
 // What a seat is served keeps the fields its sight keeps (Roadmap f-field-sight): the protocol judges them.
-import { ownServedTo } from "@graview/core/field-sight";
 import "@graview/core/publishing";
 // And a vote on a suggestion (Roadmap f-suggestion-votes): the op a vote keeps is made where the log is.
-import { servedStops, type ServedStops } from "@graview/core/tidying";
-import { argumentWords } from "@graview/core/words";
-import { cursorAt, seqAt, type Cursor } from "./cursor.js";
-import { bytesOf, conflictSentence, LIVE_WIRE, type Limit, type LimitAnswer, type LimitAsked, type LiveClientMessage, type LiveServerMessage } from "./live.js";
+import { cursorAt, seqAt } from "./cursor.js";
+import { heldBackOf } from "./held-digest.js";
+import { bytesOf, conflictSentence, LIVE_WIRE, type LimitAnswer, type LiveClientMessage, type LiveServerMessage } from "./live.js";
+export { FIELDS_MOST } from "./live/shape.js";
+export { COPY_REACH, keptOf, opsFor, opFormatOf } from "./live/copies.js";
+export { presenceFrom, ownsParticipant, visitorPresence, announcePresence, presenceSeenBy, whoFor } from "./live/presence.js";
+export { isClientBatch, serverBatchIds, authoredBy } from "./live/batches.js";
+export { wireOf, wireRefusalOf } from "./live/wire.js";
+export { seatOfTab } from "./live/sockets.js";
+export type { LiveSocketState, ServedSocket, LivePeer, LiveReceived, LiveProtocolOptions, LiveProtocol, WireAsked, WireAnswer } from "./live/shape.js";
+export type { KeptCopy, CopyDropped } from "./live/copies.js";
+export type { BatchClaim } from "./live/batches.js";
+export type { Wire } from "./live/wire.js";
+import { type LiveSocketState, type ServedSocket, MAX_CID, type LivePeer, type LiveReceived, type LiveProtocolOptions, NOT_KEPT, NotAdmitted, type LiveProtocol, type WireAsked, type WireAnswer, type Change, type Landing, claimOfVia } from "./live/shape.js";
+import { opsFor, copiesOf } from "./live/copies.js";
+import { presenceFrom, heldBySockets, mintSession, sessionOf } from "./live/presence.js";
+import { serverBatchIds } from "./live/batches.js";
+import { wireOf, wireRefusalOf, markOf } from "./live/wire.js";
+import { sayTo, sayText, type Sight, aSight, leftOutOf, seatKeyOf, lost } from "./live/sockets.js";
+import { pagesHeldOf } from "./live/pages-held.js";
+import { hostWindowsOf } from "./live/host-windows.js";
 
 /**
  * THE LIVE WIRE AS FUNCTIONS OVER STATE THE HOST HOLDS (FR-41, FR-42).
@@ -87,1280 +51,7 @@ import { bytesOf, conflictSentence, LIVE_WIRE, type Limit, type LimitAnswer, typ
  * implementation, two ways to hold it.
  */
 
-/**
- * ONE SOCKET, AS A HOST KEEPS IT BETWEEN MESSAGES. Plain JSON on purpose:
- * it survives `JSON.stringify` and `JSON.parse` unchanged, which is all a
- * hibernating host can promise.
- */
-export interface LiveSocketState {
-  /**
-   * Who this socket is: read once, from its upgrade, by the host's `seatOf`
-   * — the principal itself, or a host's key for it (a string), which the
-   * protocol's `seatOf` resolves on every message. A key keeps the state
-   * small: a seat with fifty roles is most of a Durable Object's 2,048-byte
-   * attachment on its own.
-   */
-  readonly seat: Principal | string;
-  /** What its calls come through, recorded on every op they make: the host's word, never the client's (FR-52). */
-  readonly via: string;
-  /** The last seq this socket has been sent. Absent until it says hello: a call before that is refused. */
-  cursor?: number;
-  /**
-   * Its presence key: built from the seat at hello (or at its first `here`),
-   * said back in the welcome, and the key every later `here` on this
-   * socket is held under — never taken from the client (FR-47).
-   */
-  participant?: string;
-  /** The build its hello said it runs (FR-44): the client's word, kept for the host to count, never judged. */
-  build?: string;
-  /**
-   * THE HOST'S BUILD THIS SOCKET IS SERVED BY (FR-44), said at `open` —
-   * for a host that learns it per upgrade, as a worker carrying the socket
-   * says which shell it serves. Said in the welcome over the protocol's
-   * own `build`.
-   */
-  readonly hostBuild?: string;
-  /**
-   * The call this socket was told is busy (FR-45), and when (epoch ms) it
-   * may come again. Every other call is busy too until it does, so nothing
-   * made after it overtakes it.
-   */
-  held?: { readonly cid: string; readonly until: number };
-  /**
-   * THE OP FORMAT ITS HELLO SAID IT READS (op format 2, 0.1.43): 2 is sent
-   * ops bare, as the store keeps them; absent — a client before 0.1.43,
-   * which says nothing and reads an op's inverse off it — is sent every op
-   * with its inverse written out, as format 1 had it.
-   */
-  opFormat?: number;
-}
 
-/**
- * A SOCKET AS A HOST'S JUDGMENT IS HANDED IT (`build`, `viaOf`): its
- * seat resolved to the principal, its channel, and the host's build it
- * was opened under.
- */
-export interface ServedSocket {
-  readonly seat: Principal;
-  readonly via: string;
-  readonly hostBuild?: string;
-}
-
-/** The longest `cid` a socket's call or undo may name: it is kept in `held` while the call is busy. */
-const MAX_CID = 64;
-
-/**
- * A socket as the protocol is handed it: its state, a way to send it text,
- * and — when the host can — a way to close it.
- *
- * ONE PEER OBJECT PER SOCKET, FOR THE SOCKET'S WHOLE LIFE. The protocol
- * remembers what each page holds by this object (since 0.3.2), so a push
- * can be weighed against what the page was sent. Hand `receive` and
- * `publish` the same object every time, and `declared` too, which clears
- * the cursor on the object it is handed; keep the cursor on it. A host that
- * builds a fresh peer for each call hands the protocol a page it knows
- * nothing of: for a seat kept from some records, in an app where any sight
- * follows another record or reads the clock, every write then sends that
- * page a whole `welcome` with `state` after its ops. A host that sleeps (a
- * Durable Object's hibernation) rebuilds the peer once when it wakes, from
- * what it kept on the socket (its attachment: seat, channel, cursor,
- * participant, op format), and keeps that object from then on: in such an
- * app its first push (a publish, or the ack of its own call) sends that
- * page a whole `welcome` once, and ops after.
- */
-export interface LivePeer extends LiveSocketState {
-  send(text: string): void;
-  /**
-   * Closes the socket. Called only when the socket's seat key is one the
-   * host no longer resolves, after it is told so (`{ t: "error", reopen:
-   * true }`), with code 4000: a client of any release then opens a new one.
-   */
-  close?(code?: number, reason?: string): void;
-}
-
-/** What one message did, for the host to keep and pass on. */
-export interface LiveReceived {
-  /** The socket's cursor now; the protocol has also set it on the peer it was handed. Absent before hello. */
-  readonly cursor?: number;
-  /**
-   * The socket said where it is (`here`): its presence as the server built
-   * it, for the host to hold and tell the others; or `null` — it said
-   * `bye`, and the host forgets it. Absent: nothing changed.
-   */
-  readonly presence?: Presence | null;
-  /** The ops this message landed in the store, unredacted, for the host to `publish` to every other socket. */
-  readonly landed?: readonly Operation[];
-}
-
-export interface LiveProtocolOptions<S extends AnySchema> {
-  /**
-   * THE HOST THE APP KEEPS KINDS IN (Graview HQ feature:f-host-backed-kinds),
-   * bound to it (`bindKindHost`, `@graview/core/host`): each socket is sent
-   * its seat's window after its welcome, and a call to one of the host's acts
-   * is asked of the host as the seat. Absent, such a kind reads empty and its
-   * acts are refused.
-   */
-  readonly kindHost?: HostBinding;
-  /** The store the wire serves: the host's own (FR-42). */
-  readonly store: Store<S>;
-  /**
-   * THE DECLARATION'S VERSION (FR-43): the host's own monotonic number for
-   * the declaration it serves — `app.version`, or a host's document version
-   * (Graview Cloud's `documentVersion`) — said in every welcome, in the
-   * state, on every route's answer, and in the `declaration` push. A client
-   * hands it to its `resolveApp(version)` to get the app at that version,
-   * so it names one declaration and only ever grows. A `declaration` push,
-   * or a welcome, with the number the client already serves is ignored:
-   * nothing reopens. 1 when unsaid.
-   */
-  readonly version?: number;
-  /** What opening the store migrated, said in a welcome's state. */
-  readonly migrated?: readonly string[];
-  /**
-   * MAKES WHAT LANDED DURABLE: an ack, and a post's answer, wait for it.
-   * Handed every op the protocol landed that is not durable yet, in seq
-   * order — the ones that just landed, after any a failed flush left — so
-   * a host that writes ops (a ledger) writes exactly these. Flushes run one
-   * at a time. One that rejects is not silence: the client is refused
-   * `unavailable` in words and keeps the change, the socket's cursor does
-   * not move, and the ops stay in the store but are held back from every
-   * socket until a later flush holds them — the change sent again, or the
-   * next one, which is handed them first. So a change sent again after a
-   * failed flush is never made twice, and never acked before it is durable.
-   * A flush may be handed an op again after it rejected: one it already
-   * holds, it skips.
-   */
-  readonly flush?: (landed: readonly Operation[]) => Promise<void>;
-  /**
-   * The host's build, an opaque string said in every welcome (FR-44): a
-   * client on another one is told once and keeps working. One string for
-   * every socket, or a function of the socket for a host whose build
-   * differs per upgrade; a socket opened with its own (`open(seat, via,
-   * { build })`) is welcomed with that. A route answers with its request's
-   * `build`, else this.
-   */
-  readonly build?: string | ((peer: ServedSocket) => string | undefined);
-  /**
-   * THE KEY A WITHHELD OP'S OPAQUE BATCH IS MINTED UNDER. A withheld op is
-   * served under `withheld:<16 hex>`, a keyed hash of its batch, so a seat
-   * cannot tell which session made a change it may not see. Without one,
-   * a key is drawn once per store held — the same opaque batch on every
-   * route and socket over that store, until a host that wakes holds a new
-   * one; a host that wants it the same across wakes gives a secret of its
-   * own, never sent to a client.
-   */
-  readonly withheldKey?: string;
-  /**
-   * THE LOWEST HOST PROTOCOL SERVED (FR-44): the host's own number for its
-   * half of the wire — its routing, its auth, its shell — beside ship's
-   * `WIRE_PROTOCOL`, which a host does not move. A hello whose
-   * `hostProtocol` is below it (absent is 0) is answered `reload` with
-   * `hostProtocol` and nothing else, so the page reloads onto a build that
-   * speaks it, carrying its unsent calls (`openRemote({ hostProtocol })`).
-   */
-  readonly minHostProtocol?: number;
-  /**
-   * WHAT A CHANGE CAME THROUGH, WHEN THE CLIENT CLAIMS IT (FR-52). A call
-   * or an undo may carry `via` — `openRemote` sends the one a call was
-   * applied with, as a guest view's `view:<name>` — and this judges it:
-   * handed the socket (or the route's `WireAsked`) and the claim, it
-   * answers the via to record. Asked of every change, with `claimed`
-   * undefined when there is none; answering nothing records the host's
-   * own. Absent, a claim is never read: what a change came through is the
-   * host's word, and a browser could otherwise record its edit as Claude's.
-   */
-  readonly viaOf?: (peer: ServedSocket, claimed: string | undefined) => string | undefined;
-  /**
-   * THE SEAT A HOST'S KEY NAMES. A socket opened with a key —
-   * `open("user:6b3f…", "web")` — keeps only the key in its state, and is
-   * judged on every message as the principal this answers. Keep what it
-   * reads somewhere a wake does not empty (a Durable Object's storage, not
-   * a map in memory), and make the key from the seat, never its session:
-   * every tab of one seat holds one key, and `publish` makes one view of
-   * it. Answering nothing, the host has lost the seat: the socket is told
-   * to open again (`{ t: "error", reopen: true }`), closed when the peer
-   * can be, and served nothing more; `openRemote` opens a new socket, whose
-   * upgrade the host reads the seat from again. Called at most once per
-   * key in one `publish` or `tell`.
-   */
-  readonly seatOf?: (key: string) => Principal | undefined;
-  /**
-   * A REFUSAL IN THE HOST'S WORDS (FR-46). Handed what the store threw, the
-   * calls that were refused and the socket (or the route's asker), it
-   * answers the refusal to send — reason, sentence, `wouldNeed` — or
-   * nothing for ship's own: invalid arguments said field by field in the
-   * form's words, an act the app does not have named as the seat named it
-   * and no other, and the policy's sentence as the policy said it.
-   */
-  readonly refusal?: (error: unknown, calls: readonly MutationCall[], peer: ServedSocket) => WireRefusal | undefined;
-  /**
-   * THE LOWEST PROTOCOL SERVED (FR-44). A hello on an older one is answered
-   * `reload` and nothing else: its calls are refused until it says hello
-   * on one served. Absent, every protocol is served.
-   */
-  readonly minProtocol?: number;
-  /**
-   * THE HOST'S LIMITS (FR-45, FR-46), asked of every call and undo before
-   * it is judged: busy (`{ retryAfter }`, try again), refused at a hard cap
-   * (`{ refuse }`, reason `limit`), or nothing.
-   */
-  readonly limit?: Limit;
-  /**
-   * THE HOST'S CAPS ON WHAT A CHANGE WOULD DO. `limit` is asked before a
-   * change is compiled, so it cannot count what the change would do; this
-   * is asked after — the calls (or the undo) compiled and applied by the
-   * store, nothing kept yet — with `limit`'s `asked` and the store's own
-   * plan (`PlannedChange`: the ops and primitives, the records and links
-   * added, removed and changed, how many records the store would hold).
-   * Its answers mean what `limit`'s do: `{ refuse }` is refused `limit`
-   * (413 over HTTP), `{ retryAfter }` busy (429), `{ unavailable }`
-   * refused `unavailable` (503); and a change it answers is not kept,
-   * flushed or sent to anybody. Answering nothing keeps it. Synchronous:
-   * the store waits on it with the change applied.
-   */
-  readonly admit?: (asked: LimitAsked, planned: PlannedChange) => LimitAnswer | undefined;
-  /**
-   * THE APP IS HELD (FR-66): the host takes no changes for now — a room
-   * read-only while a repair is checked — and this answers why, in a
-   * sentence for the person; nothing while it takes them. Read as it is
-   * asked, so a host keeps the hold where a wake does not empty it. While
-   * it answers, every call and undo that has not already landed is refused
-   * `unavailable` in that sentence (503 over HTTP) before `limit` is asked,
-   * every welcome says `held`, and so does every answer a poll reads —
-   * the state, since, a post's — so a page opened during a hold knows.
-   * When it starts or ends, the host calls `heldChanged` with its sockets.
-   */
-  readonly held?: () => string | undefined;
-  /**
-   * WHAT AN OPEN CARRIES OF THE LOG (Roadmap f-heavy-apps-fast): at most
-   * this many of the latest ops, said with the `horizon` they begin at, in
-   * `GET /graview/state` and in the welcome of a socket that has nothing.
-   * The host keeps its whole log — its undo, its export, its history —
-   * and the page's store opens as on a compacted one (FR-23): it draws the
-   * snapshot, undoes back to the horizon and says so past it, and reads a
-   * field written before the tail as written before it, which this wire
-   * takes as seen (no false conflict). `/graview/since` and a socket's
-   * catching up are unchanged. Absent, an open carries the whole log.
-   */
-  readonly openTail?: number;
-}
-
-/** A change the host's `admit` answered: thrown through the store, which puts the change back. */
-class NotAdmitted extends Error {
-  constructor(readonly answer: LimitAnswer) {
-    super("Not admitted by the host.");
-  }
-}
-
-export interface LiveProtocol<S extends AnySchema> {
-  /**
-   * READ THE HOST'S RECORDS AGAIN FOR OPEN SOCKETS (Graview HQ
-   * feature:f-host-backed-kinds), each as its own seat, and send each what
-   * changed by version: those of one kind, or the records `ids` of it, or
-   * every kind's window; only the sockets of `seat` when it is given.
-   * Nothing without a host.
-   */
-  hostRead(peers: Iterable<LivePeer>, asked?: { readonly kind?: string; readonly ids?: readonly string[]; readonly seat?: Principal }): Promise<void>;
-  /** The seat's window of every kind its host keeps, for a client that polls (`HOST_DOOR_PATH`): none without a host. */
-  hostWindow(seat: Principal): Promise<readonly HostWindowPart[]>;
-  readonly store: Store<S>;
-  /**
-   * The state a socket starts with: its seat and its channel, and no
-   * cursor until it says hello — and the host's `build` for this socket,
-   * when the host learns it per upgrade.
-   */
-  open(seat: Principal | string, via: string, options?: { readonly build?: string }): LiveSocketState;
-  /**
-   * Hand it one message the client sent. It answers down `peer.send`,
-   * moves `peer.cursor` (and `peer.participant`) as it goes, and says what
-   * the host should keep and pass on. `who` is everybody the host has
-   * here, for the presence a welcome is followed by.
-   *
-   * Messages on one socket are handed in the order they came, each after
-   * the one before has resolved. A host that publishes while a receive
-   * awaits its flush reads the cursor off the same peer object, or
-   * leaves the receiving socket out: its ops reach it in the ack.
-   *
-   * `peer` is the socket's one object, the same one `publish` is handed
-   * (`LivePeer`): never a copy made for this message.
-   *
-   * `landed` is what became durable: the call's ops, and any a failed
-   * flush had held back before them. When the flush fails, nothing has:
-   * `landed` is absent, the cursor is where it was, and the client was
-   * refused `unavailable`.
-   *
-   * `peers` is every socket the host holds, for the same presence: one a
-   * socket holds is said `held: "socket"` whatever the host built (as in
-   * `tell`). Unsaid, only this socket's own is known to be held.
-   */
-  receive(peer: LivePeer, text: string, who?: readonly Presence[], peers?: Iterable<LiveSocketState>): Promise<LiveReceived>;
-  /**
-   * Ops that landed, down every socket that has said hello and has not had
-   * them, each as its own seat may see them (FR-02, FR-16): in seq order,
-   * none skipped, caught up from the peer's own cursor. Sets each peer's
-   * cursor; the host keeps it. Each seat's view is made once however many
-   * sockets it holds: its key resolved once, each run of ops redacted and
-   * written once.
-   *
-   * Each of `peers` is its socket's one object, kept for the socket's life
-   * (`LivePeer`). A peer built afresh for this call is a page the protocol
-   * knows nothing of: for a seat kept from some records, in an app where
-   * any sight follows another record or reads the clock, it is sent the
-   * whole state after the ops, on every write. After a host wakes, rebuild
-   * each peer once from its socket's attachment and keep it: in such an app
-   * its first push sends a whole `welcome` once.
-   */
-  publish(ops: readonly Operation[], peers: Iterable<LivePeer>): void;
-  /**
-   * Who is here, told to every socket that has said hello: as its seat may
-   * be told it, and without itself. A presence whose participant one of
-   * `peers` holds is said `held: "socket"` — it stands while that socket
-   * does, with no heartbeat — whatever the host built it with, so a host
-   * that rebuilds presences from its own records cannot drop the stamp; a
-   * visitor's `until` is said as the host gave it.
-   */
-  tell(who: readonly Presence[], peers: Iterable<LivePeer>): void;
-  /**
-   * `POST /graview/ops`, FOR A HOST THAT ROUTES ITS OWN REQUESTS. Hand it
-   * the request's body as text and who is asking; it answers the status,
-   * the JSON body and the headers to send, exactly as `createStoreHandler`
-   * answers the route — which is this — and `landed`, the ops it put in
-   * the store, unredacted, for the host to `publish` to its sockets:
-   *
-   * - a batch the asking seat already landed: 200 with the ops it made;
-   *   somebody else's, or not a client's shape: 409, `invalid`;
-   * - the host's `limit`: 429 with `Retry-After` (busy), 413 `limit`,
-   *   503 `unavailable`;
-   * - a field that moved since the call's `base`: 409 with `conflict`;
-   * - refused by the store: 409 with its sentence and `reason`;
-   * - landed: 200 with the ops as the seat may see them, once `flush`
-   *   says they are durable.
-   *
-   * Every answer but busy says the declaration `version` and the `build`.
-   */
-  post(body: string, asked: WireAsked): Promise<WireAnswer & { readonly landed?: readonly Operation[] }>;
-  /** `GET /graview/state`: the store as the asking seat sees it — snapshot, log, migrations, modules, horizon. */
-  state(asked: WireAsked): WireAnswer;
-  /** `GET /graview/since?seq=`: the ops after `seq` (the cursor said, read as a seq) the asking seat is served, as it sees them — through the seq it is served, the head today — and the cursor after them. */
-  since(seq: number, asked: WireAsked): WireAnswer;
-  /**
-   * THE DECLARATION CHANGED (FR-43), and this protocol is the one over the
-   * store migrated to it. Every socket that has said hello is told
-   * `{ t: "declaration", version }` and its cursor is forgotten: a seq of
-   * the old store means nothing on the new one, so nothing is pushed and
-   * no call is served until it says hello again. The host keeps the
-   * cursors as it keeps them after `receive`.
-   */
-  declared(peers: Iterable<LivePeer>): void;
-  /**
-   * THE HOLD STARTED OR ENDED (FR-66): every socket that has said hello is
-   * told `{ t: "held", sentence }` — the host's `held` now, or `null` once
-   * it answers nothing. A socket that has not said hello is told in its
-   * welcome. `openRemote` says it (`status()` is `held`, `onHeld`), and
-   * sends what it kept on release.
-   */
-  heldChanged(peers: Iterable<LivePeer>): void;
-  /**
-   * HOW FAR A COMPACTION MAY GO WITH THESE SOCKETS OPEN (Roadmap
-   * f-collab-text): one past the lowest seq any of them has been sent, or
-   * nothing when none has said hello. Passed as one of `CompactOptions.pins`,
-   * it keeps the horizon behind the text every open page types against, so
-   * a keystroke is carried over what others typed rather than refused as
-   * typed against history nobody holds.
-   */
-  floor(peers: Iterable<LiveSocketState>): number | undefined;
-}
-
-/**
- * WHO ASKS A ROUTE, as the host's own routing says it: the seat its
- * credential names, what the request came through (FR-52), and — for a
- * host whose build differs per request — the build that answers it (FR-44).
- */
-export interface WireAsked {
-  readonly seat: Principal;
-  readonly via: string;
-  /** The host's build answering this request; the protocol's `build` when absent. */
-  readonly build?: string;
-  /**
-   * The op format the asker reads, as its request said (`?opFormat=2`,
-   * `opFormatOf`): 2 is answered ops bare; absent, a client before 0.1.43,
-   * is answered every op with its inverse written out (format 1).
-   */
-  readonly opFormat?: number;
-}
-
-/**
- * THE OPS AS A READER OF THIS FORMAT READS THEM. Format 2 (0.1.43) keeps no
- * inverse, and a reader that says it reads format 2 is sent ops as they
- * are kept. A reader that says nothing predates it and reads each op's
- * inverse off the op, so it is sent the inverse written out — the bytes
- * format 1 cost, and nothing it would misread.
- */
-export function opsFor(opFormat: number | undefined, ops: readonly Operation[], store?: Store<AnySchema>): readonly Operation[] {
-  const read = store && (opFormat ?? 1) < 3 ? wholeSplices(store, ops) : ops;
-  return opFormat !== undefined && opFormat >= 2 ? read : read.map(withInverse);
-}
-
-/**
- * A SPLICE AS A READER BEFORE OP FORMAT 3 READS IT (Roadmap f-collab-text,
- * phase 3): a `patch-node` of the field's whole text before and after it,
- * as every op before typing together wrote one. A reader that did not say
- * it reads format 3 has never met a `splice-text` and would refuse it; it
- * is sent the same change whole and its copy folds to the same text. The
- * text each splice stood on is read by walking back from the field's value
- * now over the log's ops since — at a broadcast that is the op just
- * landed, in a catch-up as far as the oldest op asked about. An op that is
- * not in the store's log at its seq is sent as it is.
- */
-function wholeSplices(store: Store<AnySchema>, ops: readonly Operation[]): readonly Operation[] {
-  const spliced = ops.filter((op) => op.primitives.some((one) => one.op === "splice-text"));
-  if (spliced.length === 0) return ops;
-  const key = (id: string, field: string) => `${id}\u0000${field}`;
-  const texts = new Map<string, unknown>();
-  for (const op of spliced) for (const one of op.primitives) if (one.op === "splice-text") texts.set(key(one.id, one.field), (store.graph.getNode(one.id) as Record<string, unknown> | undefined)?.[one.field]);
-  const wanted = new Set(spliced.map((op) => op.seq));
-  const first = Math.max(store.log.horizon, Math.min(...wanted));
-  const log = store.log.all();
-  /** Each wanted op's splices, by field, in order: the text before and after each. */
-  const whole = new Map<number, Map<string, { before: unknown; after: unknown }[]>>();
-  for (let seq = store.log.length - 1; seq >= first; seq--) {
-    const op = log[seq - store.log.horizon]!;
-    for (let at = op.primitives.length - 1; at >= 0; at--) {
-      const one = op.primitives[at]!;
-      if (one.op === "splice-text") {
-        const field = key(one.id, one.field);
-        if (!texts.has(field)) continue;
-        const after = texts.get(field);
-        let before: unknown;
-        try {
-          before = typeof after === "string" ? applySplice(after, { at: one.at, removed: one.inserted, inserted: one.removed }) : undefined;
-        } catch {
-          before = undefined;
-        }
-        texts.set(field, before);
-        if (!wanted.has(seq)) continue;
-        let byField = whole.get(seq);
-        if (!byField) whole.set(seq, (byField = new Map()));
-        byField.set(field, [{ before, after }, ...(byField.get(field) ?? [])]);
-      } else if (one.op === "patch-node") {
-        for (const field of Object.keys(one.after)) if (texts.has(key(one.id, field))) texts.set(key(one.id, field), one.before[field]);
-      } else if (one.op === "add-node" || one.op === "remove-node") {
-        for (const [field] of texts) if (field.startsWith(`${one.node.id}\u0000`)) texts.set(field, one.op === "add-node" ? undefined : (one.node as Record<string, unknown>)[field.slice(one.node.id.length + 1)]);
-      }
-    }
-  }
-  return ops.map((op) => {
-    const byField = whole.get(op.seq);
-    if (!byField || log[op.seq - store.log.horizon]?.id !== op.id) return op;
-    const taken = new Map<string, number>();
-    const primitives = op.primitives.map((one): Primitive => {
-      if (one.op !== "splice-text") return one;
-      const field = key(one.id, one.field);
-      const at = taken.get(field) ?? 0;
-      taken.set(field, at + 1);
-      const said = byField.get(field)?.[at];
-      if (!said || typeof said.after !== "string") return one;
-      return { op: "patch-node", id: one.id, before: { [one.field]: typeof said.before === "string" ? said.before : UNSET }, after: { [one.field]: said.after } };
-    });
-    return { ...op, primitives };
-  });
-}
-
-/** The op format a request says it reads: `?opFormat=<n>` on its URL; nothing when it says none. */
-export function opFormatOf(url: URL | string): number | undefined {
-  const said = Number((typeof url === "string" ? new URL(url, "http://graview.invalid") : url).searchParams.get("opFormat"));
-  return Number.isInteger(said) && said > 0 ? said : undefined;
-}
-
-/** A live message as a socket of this op format reads it: its ops, and a welcome's log, bare or with their inverses, and its splices whole before format 3. */
-function readableBy(opFormat: number | undefined, message: LiveServerMessage, store?: Store<AnySchema>): LiveServerMessage {
-  if (opFormat !== undefined && opFormat >= 3) return message;
-  if (message.t === "welcome") {
-    const state = message.state ? { state: { ...message.state, log: opsFor(opFormat, message.state.log, store) } } : {};
-    return { ...message, ops: opsFor(opFormat, message.ops, store), ...state } as LiveServerMessage;
-  }
-  if (message.t === "ops" || message.t === "ack") return { ...message, ops: opsFor(opFormat, message.ops, store) } as LiveServerMessage;
-  return message;
-}
-
-/** A route's answer, for the host to send: a status, a JSON body, and the headers that carry meaning (`Retry-After`). */
-export interface WireAnswer {
-  readonly status: number;
-  readonly body: Readonly<Record<string, unknown>>;
-  readonly headers: Readonly<Record<string, string>>;
-}
-
-/** A change as both the socket and `POST /graview/ops` ask for one. */
-interface Change {
-  readonly t: "call" | "undo";
-  readonly calls: readonly MutationCall[];
-  readonly batches: readonly string[];
-  readonly intent: string | undefined;
-  readonly batch: unknown;
-  readonly base: unknown;
-  /** The via the client claimed, for the host's `viaOf` to judge; never read without one. */
-  readonly claimed: string | undefined;
-  /** What the client said the change was based on (FR-172); the store checks it, and refuses one that is not a lineage. */
-  readonly lineage: unknown;
-}
-
-/** What judging a change came to: a stale write, a refusal, the host's word on what it would do, or the ops it landed in the store. */
-type Landing =
-  | { readonly conflicts: readonly FieldConflict[]; readonly refusal?: undefined; readonly limited?: undefined; readonly result?: undefined }
-  | { readonly refusal: WireRefusal; readonly conflicts?: undefined; readonly limited?: undefined; readonly result?: undefined }
-  | { readonly limited: LimitAnswer; readonly conflicts?: undefined; readonly refusal?: undefined; readonly result?: undefined }
-  | {
-      readonly result: { readonly ops: readonly Operation[]; readonly batch: string };
-      /** What one of the host's acts said changed, read again for the acting seat before its ack. */
-      readonly hostChanged?: readonly { readonly kind: string; readonly ids?: readonly string[] }[];
-      /** What the flush made durable — these ops, and any a failed flush left — or nothing: it failed, and they are held back. */
-      readonly saved: readonly Operation[] | undefined;
-      readonly conflicts?: undefined;
-      readonly refusal?: undefined;
-      readonly limited?: undefined;
-    };
-
-/** A client's claim of what its change came through: a short string, or none. */
-const claimOfVia = (via: unknown): string | undefined => (typeof via === "string" && via.length > 0 ? via.slice(0, 64) : undefined);
-
-/**
- * A STORE'S REFUSAL, SAID TO A PERSON (FR-46). The store's own sentences
- * were written for a developer: `Invalid arguments for mutation "add"
- * label: Too small…`, and an unknown act listed every act the app has.
- * Arguments are said field by field in the words the form asked in, and
- * an unknown act by the name the call gave; anything else is the
- * refusal's own sentence, the policy's among them.
- */
-export function wireRefusalOf(store: Store<AnySchema>, error: unknown): WireRefusal {
-  const refusal = refusalOf(error);
-  if (error instanceof UnknownMutationError) return { ...refusal, sentence: `This app has no act called “${error.mutation}”.` };
-  if (error instanceof InvalidArguments) {
-    const mutation = store.allMutations().find((one) => one.name === error.mutation);
-    const said = error.issues.map((issue) => {
-      const message = lowerFirst(issue.message);
-      return issue.path.length > 0 ? `${argumentWords(store.schema, mutation, String(issue.path[0])).label} — ${message}` : message;
-    });
-    return { ...refusal, sentence: `“${mutation?.title ?? error.mutation}” was not made: ${said.join("; ")}.` };
-  }
-  return refusal;
-}
-
-/** For whom an author acts, as a presence says it: the person's id and name, or nothing. */
-const forWhom = (author: Author): Pick<Presence, "onBehalfOf" | "onBehalfOfName"> =>
-  author.onBehalfOf?.id ? { onBehalfOf: author.onBehalfOf.id, ...(author.onBehalfOf.name ? { onBehalfOfName: author.onBehalfOf.name } : {}) } : {};
-
-/** Who at the screen, as history says it: "Mia (Nick)", where the seat carries a profile. A name a client claimed that already says so is the account's it claimed, and not said twice. */
-function nameAtTheScreen(author: Author, account: string | undefined): string | undefined {
-  const profile = profileOf(author);
-  if (!profile) return account;
-  return !account || account.startsWith(`${profile.name} (`) ? (account ?? profile.name) : `${profile.name} (${account})`;
-}
-
-/**
- * A PRESENCE AS THE SERVER BUILDS IT. Keyed by the seat — a client cannot
- * claim to be somebody else — with only the session taken from what it
- * said, and stamped with the server's clock. What it is, and for whom it
- * acts, are the seat's (FR-47): a claimed `kind`, `onBehalfOf`, `until` or
- * `held` is dropped, and the seat's name stands over a claimed one. `participant`
- * is the key the server already gave this socket (its welcome said it):
- * given, the claimed key is not read at all. A deck is kept only as one
- * (`deckOf`), and its claim to lead only when `mayLead` says the seat has
- * edit access (Graview HQ feature:f-present-lead-and-follow).
- */
-export function presenceFrom(told: Presence, seat: Principal, now: Date = new Date(), participant?: string, mayLead = false): Presence {
-  const { participant: claimed, kind: _kind, name: claimedName, onBehalfOf: _for, onBehalfOfName: _forName, until: _until, held: _held, at: _at, caret: claimedCaret, deck: claimedDeck, ...said } = told;
-  const caret = caretOf(claimedCaret);
-  const deck = deckOf(claimedDeck, mayLead, now.getTime());
-  // The session is what follows the seat's own `kind:id:` — an id may hold a colon (`shopper:bethan`).
-  const own = `${seat.kind}:${seat.id ?? ""}:`;
-  const after = claimed.startsWith(own) ? claimed.slice(own.length) : (claimed.split(":").at(-1) ?? "");
-  // A seat with no id has a session with no colon, or `kind::odd:s` would be the key of an id that begins with one.
-  const session = seat.id ? after : (after.split(":").at(-1) ?? "");
-  // Always the seat's own namespace: one with no id is `kind::session`, where no identified person stands.
-  const key = participant ?? participantKey({ kind: seat.kind, ...(seat.id ? { id: seat.id } : {}), session });
-  const name = nameAtTheScreen(seat, seat.name ?? claimedName);
-  return { ...said, participant: key, kind: seat.kind, ...(name ? { name } : {}), ...forWhom(seat), ...(caret ? { caret } : {}), ...(deck ? { deck } : {}), at: now.toISOString() };
-}
-
-/**
- * WHETHER A PARTICIPANT KEY IS THIS SEAT'S OWN, to say it has gone: under
- * its `kind:id:`, or — for a seat with no id — `kind::session` and nothing
- * more, so an id that begins with a colon is not reached through it.
- */
-export function ownsParticipant(seat: Principal, key: string): boolean {
-  const own = `${seat.kind}:${seat.id ?? ""}:`;
-  if (!key.startsWith(own)) return false;
-  return seat.id ? true : !key.slice(own.length).includes(":");
-}
-
-/** A caret as a client said it (Roadmap f-collab-text), kept only when it is one: a record, a field, and three counts. */
-function caretOf(said: unknown): PresenceCaret | undefined {
-  if (typeof said !== "object" || said === null) return undefined;
-  const { node, field, anchor, head, rev } = said as Record<string, unknown>;
-  const count = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
-  if (typeof node !== "string" || typeof field !== "string" || node.length > 512 || field.length > 512 || !count(anchor) || !count(head) || !count(rev)) return undefined;
-  return { node, field, anchor, head, rev };
-}
-
-/**
- * A VISITOR WITHOUT A SOCKET, as a host announces it (FR-47): an agent
- * acting over MCP or an RPC, a polling tab. Built from the author the host
- * already trusts — what it is, what it is called, for whom — keyed
- * `kind:id:visit` unless a session is given, so every call by one agent
- * refreshes one figure rather than adding another.
- */
-export function visitorPresence(
-  author: Author,
-  options: { readonly session?: string; readonly stop?: string; readonly over?: string | null; readonly hue?: number; readonly now?: Date } = {},
-): Presence {
-  const name = nameAtTheScreen(author, author.name ?? author.id);
-  return {
-    participant: participantKey({ kind: author.kind, ...(author.id ? { id: author.id } : {}), session: options.session ?? author.session ?? "visit" }),
-    kind: author.kind,
-    ...(name ? { name } : {}),
-    ...forWhom(author),
-    hue: options.hue ?? hueFor(author.id ?? author.kind),
-    stop: options.stop ?? "",
-    ...(options.over !== undefined ? { over: options.over } : {}),
-    at: (options.now ?? new Date()).toISOString(),
-  };
-}
-
-/**
- * WHO IS HERE, WITH ONE MORE (FR-47) — for a host that holds `who` itself,
- * as a hibernating one does. The visitor is stamped now and stands until
- * `ttlMs` from now; the same participant announced again replaces it, and
- * anybody whose announced time has passed is dropped. Pure: keep what it
- * answers, and hand it to `receive` and `tell`.
- */
-export function announcePresence(who: readonly Presence[], presence: Presence, ttlMs: number = VISITOR_PRESENCE_TTL_MS, now: number = Date.now()): Presence[] {
-  const stamped: Presence = { ...presence, at: new Date(now).toISOString(), until: new Date(now + ttlMs).toISOString() };
-  return [...who.filter((one) => one.participant !== presence.participant && (one.until === undefined || now < Date.parse(one.until))), stamped];
-}
-
-/**
- * WHO IS HERE, AS THE SOCKETS SAY IT: a presence whose participant one of
- * the host's sockets holds is held by that socket (`held: "socket"`, and no
- * `until` — it stands while the socket does); everybody else, a visitor
- * with its `until` among them, as the host built them. A new list: the
- * host's own is not changed.
- */
-function heldBySockets(who: readonly Presence[], peers: Iterable<Pick<LiveSocketState, "participant">>): Presence[] {
-  const held = new Set<string>();
-  for (const peer of peers) if (peer.participant) held.add(peer.participant);
-  if (held.size === 0) return [...who];
-  return who.map((presence) => {
-    if (!held.has(presence.participant)) return presence;
-    const { until: _until, ...standing } = presence;
-    return { ...standing, held: "socket" };
-  });
-}
-
-/** A key for a socket that has not said one, minted by the server: the welcome tells the client what it is. */
-const mintSession = (): string => globalThis.crypto.randomUUID().slice(0, 8);
-
-/**
- * WHO IS HERE, AS ONE SEAT MAY BE TOLD (FR-02). Somebody whose own record
- * the seat may not see is not shown to it at all; anybody else is, without
- * where they stand or what they hover when that names a record the seat
- * may not see. A participant whose id is no record is shown as they are.
- * `namesHidden` says whether a slide's name names a record the seat may
- * not see however it is written; unsaid, only a name that is exactly such
- * a record's id is said by no name. `whoFor` says it from the store.
- */
-export function presenceSeenBy(
-  who: readonly Presence[],
-  sees: (id: string) => boolean,
-  seesField?: (node: string, field: string) => boolean,
-  namesHidden?: (key: string) => boolean,
-): Presence[] {
-  const names = (value: string): boolean => value.split(/[/?#=&,;]/).every((part) => part === "" || sees(decodeURIComponent(part)));
-  return who
-    .filter((presence) => {
-      // `kind:id:session`, and an id may hold a colon of its own: every reading of it must be one the seat sees.
-      const parts = presence.participant.split(":");
-      return parts.slice(2).every((_, at) => sees(parts.slice(1, at + 2).join(":")));
-    })
-    .map((presence) => {
-      // An agent is shown; for whom it acts is not, to a seat that may not see that person (FR-47).
-      const { onBehalfOf, onBehalfOfName, caret, deck, ...rest } = presence;
-      const forWhom = onBehalfOf !== undefined && sees(onBehalfOf) ? { onBehalfOf, ...(onBehalfOfName !== undefined ? { onBehalfOfName } : {}) } : {};
-      return {
-        ...rest,
-        ...forWhom,
-        stop: names(presence.stop) ? presence.stop : "",
-        ...(typeof presence.over === "string" && !sees(presence.over) ? { over: null } : {}),
-        ...(presence.robot?.at && !sees(presence.robot.at) ? { robot: { ...presence.robot, at: null } } : {}),
-        // A caret in a field the seat may not see is not said at all: where somebody types says what is there (Roadmap f-collab-text).
-        ...(caret && sees(caret.node) && (seesField?.(caret.node, caret.field) ?? true) ? { caret } : {}),
-        // A slide named for a record the seat may not see, however its name is written, is said by no name: the follower holds where it is (Graview HQ feature:f-present-lead-and-follow).
-        ...(deck ? { deck: deck.key !== undefined && deck.key !== "" && (!sees(deck.key) || namesHidden?.(deck.key) === true) ? { ...deck, key: "" } : deck } : {}),
-      };
-    });
-}
-
-/**
- * THE SHAPE OF A BATCH A CLIENT NAMES: what a `Store` mints by default,
- * `batch:<tag>:<n>` for a change and `undo:<tag>:<n>` for a take-back,
- * the tag 1–24 lowercase letters and digits and `n` up to 12 digits. A
- * client names the batch its call lands in, so a call sent twice is
- * answered once (FR-49) — and anything else a client names is refused
- * `invalid`, so it cannot claim a batch the host mints for itself
- * (`setup`, `migration:v2`) before the host does.
- */
-const CLIENT_BATCH = /^(?:batch|undo):[0-9a-z]{1,24}:[0-9]{1,12}$/;
-
-/** Whether a client may name this batch: `batch:<tag>:<n>` or `undo:<tag>:<n>`, as a `Store` mints them. */
-export function isClientBatch(batch: unknown): batch is string {
-  return typeof batch === "string" && CLIENT_BATCH.test(batch);
-}
-
-/** A tag for one minter, from the platform's random source. */
-const mintTag = (): string => globalThis.crypto.randomUUID().replace(/-/g, "").slice(0, 12);
-
-/**
- * BATCH IDS NO CLIENT CAN NAME FIRST: `served:<kind>:<tag>:<n>`, outside
- * the shape `isClientBatch` accepts. Hand it to the host's own store —
- * `new Store({ batchIds: serverBatchIds() })`, or `openStore`'s
- * `storeOptions` — so what the host lands itself (an agent's RPC, a
- * migration, a seed) is in a batch no client could have claimed.
- * `createStoreHandler` mints its own this way, and `liveProtocol` mints
- * one for a call that names none.
- */
-export function serverBatchIds(): (kind: "batch" | "undo") => string {
-  const tag = mintTag();
-  let count = 0;
-  return (kind) => `served:${kind}:${tag}:${++count}`;
-}
-
-/**
- * THE SAME SEAT. An op is the asking seat's own when its author is the
- * same kind and id — and, for an agent, acts for the same person: Claude
- * for Ada is not Claude for Bo.
- */
-export function authoredBy(author: Author, seat: Principal): boolean {
-  // A seat bounded by another's sight authors nothing, and is told no change as its own (Graview HQ feature:f-seat-bounded-by-another-seat).
-  if (isBounded(seat)) return false;
-  if (author.kind !== seat.kind || (author.id ?? "") !== (seat.id ?? "")) return false;
-  return seat.kind !== "agent" || (author.onBehalfOf?.id ?? "") === (seat.onBehalfOf?.id ?? "");
-}
-
-/**
- * WHAT A BATCH A CHANGE NAMES IS: answered already (`answered`, the ops it
- * made), refused (`refusal`), or free to land in (neither).
- */
-export type BatchClaim =
-  | { readonly answered: readonly Operation[]; readonly refusal?: undefined }
-  | { readonly refusal: WireRefusal; readonly answered?: undefined }
-  | { readonly answered?: undefined; readonly refusal?: undefined };
-
-/**
- * THE STORE AS EACH SEAT SEES IT, on the wire — shared by the HTTP routes
- * and the socket, so the two can never disagree. Internal: everything in
- * it is derived from the store, and kept only to save reading the log
- * again; a field's revisions are caught up from the log as it grew, so a
- * wake that made this again reads the same revisions the sleeper had.
- */
-export interface Wire<S extends AnySchema> {
-  readonly store: Store<S>;
-  lastSeq(): number;
-  /** Kept from a seat: what its sight does not reach (FR-02), and the kinds of a module that is off (FR-12). */
-  sighted(principal: Principal): boolean;
-  /** Ops as the seat may see them, withheld in place (FR-16). */
-  shown(principal: Principal, ops: readonly Operation[]): Operation[];
-  /**
-   * Where the seat is served through (`servedSeq`): the head, or — a reader
-   * of an app that publishes (Roadmap f-publishing-lifecycle) — what was
-   * published. The last seq it is served is one before.
-   */
-  servedSeq(principal: Principal): number;
-  /** The ops after `seq` the seat is served, as it sees them: through its served seq. */
-  since(principal: Principal, seq: number): Operation[];
-  /**
-   * Whether a client that has every op through `seq` must take the whole
-   * state instead of the ops after it: when the ops between it and the
-   * horizon were compacted away (FR-23), or when it holds ops past where
-   * the seat is now served (a publish taken back).
-   */
-  behind(principal: Principal, seq: number): boolean;
-  /** `{ servedThrough }` for a seat of an app that publishes, as a cursor (the position after the last op it is served); nothing otherwise. */
-  servedOf(principal: Principal, stops?: boolean): { servedThrough?: Cursor; stops?: ServedStops["stops"]; stoppedKinds?: ServedStops["kinds"]; toldTouches: boolean; own?: readonly string[]; heldRoles?: readonly ServedHeld[] };
-  /** The records served that are the seat's own, where its page cannot read its links to them (`ownServedTo`), and the roles it holds in them, where its page cannot read the memberships (`heldServedTo`); nothing where nothing is said. */
-  ownOf(principal: Principal): { own?: readonly string[]; heldRoles?: readonly ServedHeld[] };
-  /** The store as the seat sees it. */
-  seenFor(principal: Principal): Store<S>;
-  /** The store's log as the seat sees it: every op in place, withheld ones under an opaque batch. */
-  seenLog(principal: Principal): Operation[];
-  whoFor(principal: Principal, who: readonly Presence[]): Presence[];
-  /** The fields a call would write that moved since the caller's base: a stale write (FR-05). Judged as the call would be, by its seat and channel (FR-56). */
-  conflictsOf(author: Principal, calls: readonly MutationCall[], base: unknown, via?: string): FieldConflict[];
-  /**
-   * SENT TWICE, ANSWERED ONCE: what the batch a call or an undo names is,
-   * for the seat that names it. A client that never heard the answer sends
-   * again under the same batch — down the socket or over HTTP — and is
-   * answered with what it made the first time (FR-49): only ever its own
-   * ops. A batch that holds somebody else's, or one a client may not name
-   * (`isClientBatch`), is refused `invalid`.
-   */
-  claim(batch: unknown, seat: Principal): BatchClaim;
-  /** `{ horizon }` when the log was compacted (FR-23); nothing otherwise. */
-  horizonOf(): { horizon?: number };
-  enabledModules(): string[];
-}
-
-/**
- * THE KEY A STORE'S WITHHELD BATCHES ARE MINTED UNDER, when the host gives
- * none: drawn once per store held, so every route and socket over one
- * store says the same opaque batch for one batch.
- */
-const WITHHELD_KEYS = new WeakMap<object, string>();
-
-/**
- * EACH STORE'S OPAQUE BATCHES, BY KEY: a keyed hash per batch, made once
- * for every route and socket over the store rather than once per protocol
- * made over it — a protocol is made again on every wake.
- */
-const OPAQUE_BATCHES = new WeakMap<object, Map<string, Map<string, string>>>();
-
-/**
- * WHO IS HERE, AS A SEAT IS SERVED THE APP (FR-211; exported, FR-215): the
- * presences `who` as `principal` may be told of them. A visitor whose
- * announced time has passed is dropped; a stop, hover or caret on a record
- * or field the seat's sight withholds is said as nowhere; and a reader of an
- * app that publishes is told nothing of a record, or a caret in text, it is
- * not yet served. It is what `/graview/who`, `/graview/here` and a socket's
- * `presence` answer, for a host that answers those routes itself.
- */
-export function whoFor<S extends AnySchema>(store: Store<S>, principal: Principal, who: readonly Presence[]): Presence[] {
-  // A visitor whose announced time has passed is never told of, though a host may still hold it.
-  const now = Date.now();
-  const standing = who.filter((presence) => presence.until === undefined || now < Date.parse(presence.until));
-  const behind = readsPublished(store.publishing, principal);
-  if (!hidesFrom(store, principal) && !behind) return standing;
-  return seenPresence(store, principal, boundPresence(store, principal, standing), behind);
-}
-
-/**
- * SOMEBODY BOUND TO A PERSON IS HERE AS THAT PERSON (Roadmap
- * f-invite-binds-existing-person): to anybody but themselves and the host,
- * their figure is keyed, named and acted for as the record they were bound
- * to — and, where the reader may not see that record, not shown at all —
- * never as their account.
- */
-function boundPresence<S extends AnySchema>(store: Store<S>, principal: Principal, who: readonly Presence[]): Presence[] {
-  const bound = boundPeopleFor(store, principal);
-  return who.map((presence) => {
-    let out = presence;
-    const key = parseParticipant(presence.participant);
-    const as = key?.kind === "human" && key.id !== undefined ? bound(key.id) : undefined;
-    if (as && !as.shown) return undefined;
-    if (as) out = { ...out, participant: participantKey({ kind: "human", id: as.id, session: key!.session }), ...(as.name !== undefined ? { name: as.name } : {}) };
-    const forWhom = out.onBehalfOf === undefined ? undefined : bound(out.onBehalfOf);
-    if (forWhom) {
-      const { onBehalfOf: _for, onBehalfOfName: _forName, ...rest } = out;
-      out = { ...rest, ...(forWhom.shown ? { onBehalfOf: forWhom.id, ...(forWhom.name !== undefined ? { onBehalfOfName: forWhom.name } : {}) } : {}) };
-    }
-    return out;
-  }).flatMap((one) => (one ? [one] : []));
-}
-
-/**
- * EVERY RECORD BY THE NAMES IT MAY BE CALLED: its id, label, title and
- * name, case and accents aside, each to the ids it names. Kept per graph
- * and built again only after the graph changed, so every seat told who is
- * here reads the same index. A name of fewer than three letters, or of
- * digits alone, is left out: it says next to nothing of a record.
- */
-const recordNames = new WeakMap<object, Map<string, string[]>>();
-const followed = new WeakSet<object>();
-function recordNamesOf<S extends AnySchema>(store: Store<S>): Map<string, string[]> {
-  const graph = store.graph;
-  const kept = recordNames.get(graph);
-  if (kept) return kept;
-  if (!followed.has(graph)) {
-    followed.add(graph);
-    graph.subscribe(() => void recordNames.delete(graph));
-  }
-  const names = new Map<string, string[]>();
-  for (const node of graph.allNodes({ archived: "all" }) as unknown as ({ id: string; kind: string } & Record<string, unknown>)[]) {
-    for (const said of new Set([node.id, labelOf(graph.schema.tryDefinition(node.kind), node), node["title"], node["name"]])) {
-      const name = typeof said === "string" ? nameKey(said) : "";
-      if (name.length < 3 || /^[\p{N}\s]+$/u.test(name)) continue;
-      const ids = names.get(name);
-      if (!ids) names.set(name, [node.id]);
-      else if (!ids.includes(node.id)) ids.push(node.id);
-    }
-  }
-  recordNames.set(graph, names);
-  return names;
-}
-
-/**
- * WHETHER A SLIDE'S NAME NAMES A RECORD THE SEAT MAY NOT SEE, written any
- * way: the record's id, or its label, title or name, standing as words of
- * the slide's name (`vendor:kitchen-intro`, `Kitchen remodel`). A name that
- * is a record the seat sees is its own. Each run of whole words in the
- * slide's name is looked up, so the cost is the name's, not the graph's.
- */
-function hiddenNamesFor<S extends AnySchema>(store: Store<S>, sees: (id: string) => boolean, standing: readonly Presence[]): ((key: string) => boolean) | undefined {
-  if (!standing.some((presence) => presence.deck?.key)) return undefined;
-  return (key) => {
-    if (store.graph.getNode(key) !== undefined && sees(key)) return false;
-    const names = recordNamesOf(store);
-    const said = nameKey(key);
-    const word = /[\p{L}\p{N}]/u;
-    const starts: number[] = [];
-    const ends: number[] = [];
-    for (let at = 0; at <= said.length; at++) {
-      if (at < said.length && (at === 0 || !word.test(said[at - 1]!))) starts.push(at);
-      if (at > 0 && (at === said.length || !word.test(said[at]!))) ends.push(at);
-    }
-    for (const from of starts) {
-      for (const to of ends) {
-        if (to <= from) continue;
-        const ids = names.get(said.slice(from, to));
-        if (ids?.some((id) => !sees(id))) return true;
-      }
-    }
-    return false;
-  };
-}
-
-function seenPresence<S extends AnySchema>(store: Store<S>, principal: Principal, standing: readonly Presence[], behind: boolean): Presence[] {
-  const lens = seatLens(store, principal);
-  const seen = seesId(store, principal);
-  const kept = (node: string, field: string) => keptField(lens, node, field);
-  if (!behind) return presenceSeenBy(standing, seen, (node, field) => !kept(node, field), hiddenNamesFor(store, seen, standing));
-  /*
-   * WHERE SOMEBODY STANDS, AS A READER IS SERVED THE APP (FR-211): a
-   * record not yet published is one the reader may not be told of — an
-   * id the log knows that its view does not hold — and a caret is told
-   * only in text the reader is served as it now reads, since where
-   * somebody types in words not yet published says what they are.
-   */
-  const served = seenBy(store, principal).graph;
-  const records = recordsOf(store.log);
-  const sees = (id: string) => seen(id) && (served.getNode(id) !== undefined || (store.graph.getNode(id) === undefined && records.kindOf(id) === undefined));
-  const read = (node: string, field: string) => (served.getNode(node) as Record<string, unknown> | undefined)?.[field] === (store.graph.getNode(node) as Record<string, unknown> | undefined)?.[field];
-  return presenceSeenBy(standing, sees, (node, field) => !kept(node, field) && read(node, field), hiddenNamesFor(store, sees, standing));
-}
-
-export function wireOf<S extends AnySchema>(store: Store<S>, withheldKey?: string): Wire<S> {
-  const sighted = (principal: Principal): boolean => hidesFrom(store, principal);
-  /*
-   * A WITHHELD OP SAYS NOBODY'S SESSION. Its batch is the one its author's
-   * client minted — `batch:<that browser's tag>:<n>` — which would tell a
-   * seat that may not see the change which session made it, and link it to
-   * the changes it may see. So it is served under `withheld:<16 hex>`, a
-   * keyed SHA-256 of the batch: the same for every op of one batch, and not
-   * one a seat can work back from, the key never leaving the server. The
-   * seat that made it is served its own.
-   */
-  let key = withheldKey;
-  if (key === undefined) {
-    key = WITHHELD_KEYS.get(store) ?? mintTag() + mintTag();
-    WITHHELD_KEYS.set(store, key);
-  }
-  let byKey = OPAQUE_BATCHES.get(store);
-  if (!byKey) OPAQUE_BATCHES.set(store, (byKey = new Map()));
-  let opaque = byKey.get(key);
-  if (!opaque) byKey.set(key, (opaque = new Map()));
-  const opaqueBatch = (batch: string): string => {
-    let said = opaque.get(batch);
-    if (said === undefined) {
-      said = `withheld:${sha256Hex(`${key}\u0000${batch}`).slice(0, 16)}`;
-      opaque.set(batch, said);
-    }
-    return said;
-  };
-  const unattributed = (principal: Principal, served: readonly Operation[], authorOf: (op: Operation, at: number) => Author | undefined): Operation[] =>
-    served.map((op, at) => {
-      if (!op.withheld) return op;
-      const author = authorOf(op, at);
-      return author && authoredBy(author, principal) ? op : { ...op, batch: opaqueBatch(op.batch) };
-    });
-  /*
-   * Withheld in place (FR-16), no id the seat may not see in any of them (FR-55), and no session it may not see —
-   * and an author bound to a person said as that record, never as the account (Roadmap f-invite-binds-existing-person).
-   */
-  const shown = (principal: Principal, ops: readonly Operation[]): Operation[] => {
-    if (!sighted(principal)) return [...ops];
-    const lens = seatLens(store, principal);
-    return [...namedAuthors(store, lens, unattributed(principal, redact(ops, lens), (_op, at) => ops[at]?.author))];
-  };
-  /** Who wrote one op, as this seat is told it: by name, else by id as it is served, else "Someone". */
-  const writerOf = (lens: SeatLens | undefined, wrote: Operation | undefined): string => {
-    const seen = wrote && lens ? namedAuthors(store, lens, redact([wrote], lens))[0] : wrote;
-    return seen?.author.name ?? seen?.author.id ?? "Someone";
-  };
-  /*
-   * EVERY FIELD'S REVISION (FR-05): the seq of the op that last wrote it,
-   * read off the log once and caught up from wherever the log has grown
-   * to since — no subscription, so nothing here goes stale while a host
-   * sleeps, and a host that made this again reads the same revisions.
-   */
-  /*
-   * WHO EACH CLIENT TAG IS: the author of the first op landed under it,
-   * read off the log once and caught up as it grows — derived, so a host
-   * that wakes reads the same owners the sleeper had.
-   */
-  /*
-   * Both read on first asking, not when the protocol is made: a host makes
-   * it again on every wake, and most wakes are a message that names no
-   * batch and carries no base.
-   */
-  const owners = new Map<string, Author>();
-  const own = (ops: readonly Operation[]): void => {
-    for (const op of ops) {
-      if (!isClientBatch(op.batch)) continue;
-      const tag = op.batch.split(":")[1]!;
-      if (!owners.has(tag)) owners.set(tag, op.author);
-    }
-  };
-  let owned = store.log.horizon;
-  const tagOwner = (tag: string): Author | undefined => {
-    if (store.log.length > owned) {
-      own(store.log.opsFrom(owned));
-      owned = store.log.length;
-    }
-    return owners.get(tag);
-  };
-  let revisions: FieldRevisions | undefined;
-  let noted = 0;
-  const current = (): FieldRevisions => {
-    if (!revisions) {
-      revisions = FieldRevisions.of(store.log.all());
-      noted = store.log.length;
-    } else if (store.log.length > noted) {
-      revisions.note(store.log.opsFrom(noted));
-      noted = store.log.length;
-    }
-    return revisions;
-  };
-  /*
-   * A KEYSTROKE TYPED AGAINST TEXT BEHIND THE HORIZON (Roadmap f-collab-text,
-   * phase 3): the log no longer holds what was typed between the text its
-   * sender read and now, so it cannot be carried over it. A conflict, not a
-   * refusal: the person keeps theirs, or puts the text they had over it
-   * whole. A compaction keeps the horizon behind every open socket
-   * (`floor`), so only a client that was away meets this.
-   */
-  const typedBehind = (author: Principal, calls: readonly MutationCall[]): FieldConflict[] => {
-    const floor = store.log.horizon - 1;
-    const out: FieldConflict[] = [];
-    for (const call of calls) {
-      if (call?.name !== TYPE_TEXT || !call.args) continue;
-      const { node, field, rev } = call.args as { node?: unknown; field?: unknown; rev?: unknown };
-      if (typeof node !== "string" || typeof field !== "string" || typeof rev !== "number" || rev >= floor) continue;
-      const lens = sighted(author) ? seatLens(store, author) : undefined;
-      if (lens && (!lens.shows(node) || keptField(lens, node, field))) continue;
-      const at = current().of(node, field);
-      const wrote = at >= store.log.horizon ? store.log.opsFrom(at)[0] : undefined;
-      out.push({
-        node,
-        field,
-        theirs: ((lens ? seenBy(store, author) : store).graph.getNode(node) as Record<string, unknown> | undefined)?.[field],
-        yours: undefined,
-        by: writerOf(lens, wrote),
-        rev: at,
-        saw: rev,
-      });
-    }
-    return out;
-  };
-  /** The records served that are this seat's own, where its page cannot read its links to them (`ownServedTo`): only when asked, and never where nothing is said. */
-  const ownOf = (principal: Principal, asked = true): { own?: readonly string[]; heldRoles?: readonly ServedHeld[] } => {
-    const own = asked ? ownServedTo(store as never, principal) : undefined;
-    // And the roles the seat holds in the records it is served, where its page cannot read the memberships (Graview HQ feature:f-held-in-everywhere-it-is-judged).
-    const heldRoles = asked ? heldServedTo(store as never, principal) : undefined;
-    return { ...(own !== undefined ? { own } : {}), ...(heldRoles !== undefined ? { heldRoles } : {}) };
-  };
-  // Where a seat is served through: the head in a live app, without judging its sight; what was published, for a reader of one that publishes.
-  const servedTo = (principal: Principal): number => (store.publishing?.mode === "on-publish" ? seenBy(store, principal).servedSeq : store.log.length);
-  return {
-    store,
-    lastSeq: () => store.log.length - 1,
-    sighted,
-    shown,
-    servedSeq: servedTo,
-    since: (principal, seq) => {
-      const served = servedTo(principal);
-      return shown(principal, store.log.opsFrom(Math.max(0, Math.floor(seq) + 1)).filter((op) => op.seq < served));
-    },
-    behind: (principal, seq) => Number.isFinite(seq) && (Math.floor(seq) + 1 < store.log.horizon || (Math.floor(seq) >= servedTo(principal) && servedTo(principal) < store.log.length)),
-    ownOf: (principal) => ownOf(principal),
-    servedOf: (principal, stops = true) => {
-      // What this seat may be told of the stops standing, which the log it is sent may not hold (`servedStops`).
-      const stopped = stops ? servedStops(store, principal) : undefined;
-      return {
-        ...(store.publishing?.mode === "on-publish" ? { servedThrough: cursorAt(servedTo(principal) - 1) } : {}),
-        ...(stopped?.stops.length ? { stops: stopped.stops } : {}),
-        ...(stopped?.kinds.length ? { stoppedKinds: stopped.kinds } : {}),
-        // Whether this seat is told when each record was made and touched (`toldTouches`): its page answers by this, not by its own reading of the policy.
-        toldTouches: toldTouches(store as never, principal),
-        // Whether something the seat alone would see was left out (`Principal.boundBy`): yes, or nothing said.
-        ...leftOutOf(store, principal),
-        // Which records served are the seat's own, where its page cannot read its links to them (`ownServedTo`): worked out with what is new, as the stops are.
-        ...ownOf(principal, stops),
-      };
-    },
-    seenFor: (principal) => seenBy(store, principal),
-    seenLog(principal) {
-      const log = seenBy(store, principal).log.all();
-      if (!sighted(principal)) return [...log];
-      // The seat's log holds every op in its place: who made one is the store's op at the same place.
-      const all = store.log.all();
-      return unattributed(principal, log, (op, at) => (all[at]?.id === op.id ? all[at]!.author : all.find((one) => one.id === op.id)?.author));
-    },
-    whoFor: (principal, who) => whoFor(store, principal, who),
-    claim(batch, seat) {
-      if (batch === undefined || batch === null || batch === "") return {};
-      if (!isClientBatch(batch)) {
-        const said = typeof batch === "string" ? `“${batch.length > 40 ? `${batch.slice(0, 37)}…` : batch}”` : "a batch that is not a string";
-        return {
-          refusal: {
-            reason: "invalid",
-            sentence: `A client names its batch batch:<tag>:<n> or undo:<tag>:<n>, as a Store mints it; ${said} is not one. Send the change without a batch, or under one this client minted.`,
-          },
-        };
-      }
-      /*
-       * A TAG IS THE FIRST SEAT'S. A client's tag is in every op it lands,
-       * so a batch it has not sent yet — `batch:<tag>:<n+1>` — could be
-       * named first by anybody who saw one. The store's own minting tag is
-       * nobody's to name: what the host lands later would join it.
-       */
-      const tag = batch.split(":")[1]!;
-      if (tag === store.batchTag) {
-        return { refusal: { reason: "invalid", sentence: "That batch is under the server's own tag: send the change under a batch this client minted." } };
-      }
-      const owner = tagOwner(tag);
-      if (owner && !authoredBy(owner, seat)) {
-        return { refusal: { reason: "invalid", sentence: "That batch is under somebody else's tag: send the change under a batch this client minted." } };
-      }
-      const ops = store.log.all().filter((op) => op.batch === batch);
-      if (ops.some((op) => !authoredBy(op.author, seat))) {
-        return { refusal: { reason: "invalid", sentence: "That batch is somebody else's: send the change under a batch this client minted." } };
-      }
-      return ops.length > 0 ? { answered: ops } : {};
-    },
-    horizonOf: () => (store.log.horizon > 0 ? { horizon: store.log.horizon } : {}),
-    enabledModules: () => [...store.modules.enabled].sort(),
-    conflictsOf(author, calls, base, via) {
-      const behind = typedBehind(author, calls);
-      if (behind.length > 0) return behind;
-      if (!Array.isArray(base) || base.length === 0) return [];
-      const lens = sighted(author) ? seatLens(store, author) : undefined;
-      /*
-       * A record the seat is not served is not there to have moved: the call itself is refused for naming it.
-       * A field typed together is never stale: a whole write over it is merged with what was typed since (`ApplyOptions.base`).
-       */
-      const claimed = (base as FieldRevision[]).filter(
-        (entry) =>
-          entry &&
-          typeof entry.node === "string" &&
-          typeof entry.field === "string" &&
-          typeof entry.rev === "number" &&
-          !store.collaborative(entry.node, entry.field) &&
-          (!lens || (lens.shows(entry.node) && !keptField(lens, entry.node, entry.field))),
-      );
-      const revs = current();
-      const stale = revs.stale(claimed);
-      if (stale.length === 0) return [];
-      /*
-       * A conflict is a choice — keep theirs, or put yours over it — and only
-       * a call that could still land offers one. A call the policy refuses,
-       * one naming a record that is not there for this seat (a hidden record
-       * and an absent one alike, FR-55), or one that no longer runs on the
-       * graph as it is (somebody finished it first), is refused for that, in
-       * its own sentence. The preview is judged as the apply would be, by the
-       * seat and the channel (FR-56), so it refuses exactly those.
-       */
-      const yours = new Map<string, unknown>();
-      try {
-        for (const primitive of store.previewAll(calls, { author, ...(via !== undefined ? { via } : {}) }).primitives) {
-          if (primitive.op === "patch-node") for (const [field, value] of Object.entries(primitive.after)) yours.set(`${primitive.id}\u0000${field}`, isUnset(value) ? undefined : value);
-        }
-      } catch {
-        return [];
-      }
-      return stale.map((entry) => {
-        const rev = revs.of(entry.node, entry.field);
-        const wrote = rev >= store.log.horizon ? store.log.opsFrom(rev)[0] : undefined;
-        // Theirs as the seat's view serves the record: a field naming what it may not see is cleared there too (FR-55).
-        const theirs = ((lens ? seenBy(store, author) : store).graph.getNode(entry.node) as Record<string, unknown> | undefined)?.[entry.field];
-        const mine = yours.get(`${entry.node}\u0000${entry.field}`);
-        return {
-          node: entry.node,
-          field: entry.field,
-          theirs,
-          yours: lens && namesUnseen(mine, lens.sees) ? undefined : mine,
-          by: writerOf(lens, wrote),
-          rev,
-          saw: entry.rev,
-        };
-      });
-    },
-  };
-}
-
-const sayTo = (peer: LivePeer, message: LiveServerMessage, store?: Store<AnySchema>): void => sayText(peer, JSON.stringify(readableBy(peer.opFormat, message, store)));
-const sayText = (peer: LivePeer, text: string): void => {
-  try {
-    peer.send(text);
-  } catch {
-    // A socket that cannot be written to is closing; its close is what forgets it.
-  }
-};
-
-/**
- * ONE PUBLISH, SEEN ONCE PER SEAT. Fifty sockets of five seats are five
- * views, not fifty: each seat's key is resolved once and each run of ops
- * is redacted and written once per seat, then sent down every socket that
- * seat holds. Made for one `publish` or `tell` and thrown away after it.
- */
-/** What a page holds: each record's id, with the names of the fields it came with where a sight keeps fields (else ""). */
-type Held = ReadonlyMap<string, string>;
-interface Sight {
-  readonly seats: Map<string, Principal | undefined>;
-  readonly texts: Map<string, string>;
-  /** What weighing each seat's pages after a push read, once a seat (`settle`). */
-  readonly weighs: Map<string, unknown>;
-}
-const aSight = (): Sight => ({ seats: new Map(), texts: new Map(), weighs: new Map() });
-/**
- * A SEAT, NOT ITS TAB: the principal without its session — and without the
- * session of the person an agent acts for. What a seat is served never
- * depends on which tab asks, so its key never does either: the key a
- * handler asks a host for (`seatKey`), and the one a sight is kept under.
- */
-export function seatOfTab(seat: Principal): Principal {
-  const { session: _session, onBehalfOf, boundBy, ...rest } = seat;
-  return { ...rest, ...(onBehalfOf ? { onBehalfOf: seatOfTab(onBehalfOf) } : {}), ...(boundBy ? { boundBy: seatOfTab(boundBy) } : {}) };
-}
-
-/** Whether something a seat bounded by another's sight would see alone was left out of what it is served (`leftOut`): `{ leftOut: true }`, or nothing. */
-function leftOutOf(store: object, principal: Principal): { leftOut?: true } {
-  return isBounded(principal) && leftOut(store as never, principal) ? { leftOut: true } : {};
-}
-
-/** What a socket's seat is, as a key a sight is kept under: a host's key, or the seat written out — one per seat, however many tabs hold it. */
-const seatKeyOf = (peer: Pick<LiveSocketState, "seat">): string => (typeof peer.seat === "string" ? `key:${peer.seat}` : `seat:${JSON.stringify(seatOfTab(peer.seat))}`);
-
-/** What a socket whose seat the host lost is told, and the code it is closed with. */
-const SEAT_LOST = "The host no longer knows who this socket is: open it again, and it reads who you are from the new one.";
-const SEAT_LOST_CODE = 4000;
-
-/** The host lost this socket's seat: told to open again, closed when it can be, and served nothing more. */
-const lost = (peer: LivePeer): void => {
-  delete peer.cursor;
-  sayTo(peer, { t: "error", reopen: true, sentence: SEAT_LOST });
-  try {
-    peer.close?.(SEAT_LOST_CODE, "Seat no longer known: open it again.");
-  } catch {
-    // Already closing.
-  }
-};
 
 /**
  * THE PROTOCOL OVER A STORE. Cheap to make, and safe to make again on
@@ -1368,6 +59,10 @@ const lost = (peer: LivePeer): void => {
  */
 export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S>): LiveProtocol<S> {
   const { store } = options;
+  // What it serves, it judges: a page's store, which leaves links to the host's records to its server, serves nobody (Graview HQ feature:f-host-links-after-0-3-5).
+  refuseHostLinksJudgedElsewhere(store, "A store served to others");
+  // The host's tier, which every change the store keeps is held to from here on (Graview HQ feature:f-limits-as-data).
+  if (options.limits) holdToLimits(store, options.limits);
   const wire = wireOf(store, options.withheldKey);
   /** The store, as what a reader before op format 3 is sent is read from: each splice whole (`opsFor`). */
   const served = store as unknown as Store<AnySchema>;
@@ -1383,6 +78,8 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
     const tail = log.slice(log.length - Math.floor(kept));
     return { log: tail, horizon: tail[0]?.seq ?? store.log.length };
   };
+  /** The graph an open carries for this seat: its long text as previews, and which (`openDeferAbove`). */
+  const openedGraph = (seen: Store<S>): { snapshot: GraphSnapshot; deferred?: DeferredFields } => deferLongText(seen.snapshot() as GraphSnapshot, options.openDeferAbove) as { snapshot: GraphSnapshot; deferred?: DeferredFields };
   /** A call that names no batch lands in one minted here, outside the shape a client may name. */
   const mintServed = serverBatchIds();
 
@@ -1419,7 +116,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
       const handing = [...unsaved, ...ops.filter((op) => !ids.has(op.id))].sort((a, b) => a.seq - b.seq);
       const handed = new Set(handing.map((op) => op.id));
       try {
-        await options.flush?.(handing);
+        if (options.flush) await options.flush(handing, rowsTouchedBy(options.store.graph, handing));
       } catch {
         unsaved = handing;
         flying = flying.filter((op) => !handed.has(op.id));
@@ -1466,137 +163,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
     if (key !== undefined) sight!.texts.set(key, text);
     if (text.length > 0) sayText(peer, text);
   };
-  /*
-   * WHAT EACH PAGE HOLDS (Graview HQ feature:f-sights-say-a-control-plane):
-   * the ids of the records its socket was last served, and the sight
-   * clock's epoch then. A record leaves a seat's sight by an op on another
-   * record (one it follows), by an op on itself that its served log says
-   * nothing of, or by the sight clock alone, and no op served takes it off
-   * the page. So after every push the page's records are weighed against
-   * what the seat is served now, and a page that holds one it may no
-   * longer see — or lacks one it now may — is sent the whole state again
-   * (`reset`), never left holding it until it reloads. Kept in memory with
-   * the socket; a socket this protocol has not served since it was made
-   * (a host that wakes) is weighed against the app as it stood before the
-   * ops (`pastOf`), and reset whenever that cannot be read.
-   */
-  const holds = new WeakMap<LivePeer, { ids: Held; epoch: number }>();
-  const clockEpoch = (): number => (store as { sightClock?(): { readonly epoch: number } }).sightClock?.().epoch ?? 0;
-  /*
-   * Where a sight keeps fields, which fields each record came with, too: a
-   * clock that moves a record from a sight that shows a field to one that
-   * keeps it (or back) takes the field off the page with nothing written,
-   * as it takes a record (Graview HQ feature:f-sights-say-a-control-plane).
-   */
-  const weighed = new WeakMap<object, boolean>();
-  const weighsFields = (): boolean => {
-    const policy = store.policy;
-    if (!policy) return false;
-    let weighs = weighed.get(policy);
-    if (weighs === undefined) weighed.set(policy, (weighs = policy.sees?.some((one) => one.fields !== undefined || (one.hide?.length ?? 0) > 0) === true));
-    return weighs;
-  };
-  const fieldsOf = (node: object): string => (weighsFields() ? Object.keys(node).sort().join("\u0000") : "");
-  const heldOf = (nodes: readonly { readonly id: string }[]): Held => new Map(nodes.map((node) => [node.id, fieldsOf(node)]));
-  const holding = (peer: LivePeer, nodes: readonly { readonly id: string }[]): void => {
-    holds.set(peer, { ids: heldOf(nodes), epoch: clockEpoch() });
-  };
-  /** Whether a page holds exactly these records, each with the fields it is served. */
-  const same = (held: Held, served: Held): boolean => held.size === served.size && [...served].every(([id, fields]) => held.get(id) === fields);
-  /** The ids these ops touch: records added, removed, written, and both ends of a link. */
-  const touchedBy = (ops: readonly Operation[]): Set<string> => {
-    const ids = new Set<string>();
-    for (const op of ops) {
-      for (const primitive of op.primitives) {
-        if (primitive.op === "add-node" || primitive.op === "remove-node") ids.add(primitive.node.id);
-        else if (primitive.op === "patch-node" || primitive.op === "splice-text") ids.add(primitive.id);
-        else {
-          ids.add(primitive.edge.from);
-          ids.add(primitive.edge.to);
-        }
-      }
-    }
-    return ids;
-  };
-  /** A page that held `before`, with what it was served of the ops folded on: the records it holds now, and their fields. */
-  const folded = (before: Held, served: readonly Operation[]): Held => {
-    const ids = new Map(before);
-    const fields = weighsFields();
-    for (const op of served) {
-      for (const primitive of op.primitives) {
-        if (primitive.op === "add-node") ids.set(primitive.node.id, fieldsOf(primitive.node));
-        else if (primitive.op === "remove-node") ids.delete(primitive.node.id);
-        else if (fields && (primitive.op === "patch-node" || primitive.op === "splice-text")) {
-          const was = ids.get(primitive.id);
-          if (was === undefined) continue;
-          const now = new Set(was === "" ? [] : was.split("\u0000"));
-          if (primitive.op === "splice-text") now.add(primitive.field);
-          else
-            for (const [field, value] of Object.entries(primitive.after)) {
-              if (isUnset(value)) now.delete(field);
-              else now.add(field);
-            }
-          ids.set(primitive.id, [...now].sort().join("\u0000"));
-        }
-      }
-    }
-    return ids;
-  };
-  /** What weighing one seat's pages after one push reads: worked out once a seat, however many tabs it has open. */
-  interface Weighing {
-    readonly sighted: boolean;
-    readonly epoch: number;
-    /** The fields the seat is served of a record now, or undefined when it is not served it. */
-    readonly now: (id: string) => string | undefined;
-    readonly all: () => Held;
-    readonly served: () => readonly Operation[];
-    /** What the seat was served just before the ops, read from the app as it stood then; undefined where that cannot be read. */
-    readonly before: () => Held | undefined;
-  }
-  const weighingOf = (seat: Principal, ops: readonly Operation[], key: string | undefined, sight: Sight | undefined): Weighing => {
-    const kept = key !== undefined ? (sight?.weighs.get(key) as Weighing | undefined) : undefined;
-    if (kept) return kept;
-    const sighted = wire.sighted(seat) && wire.servedSeq(seat) === store.log.length;
-    const seen = sighted ? wire.seenFor(seat) : undefined;
-    let all: Held | undefined;
-    let served: readonly Operation[] | undefined;
-    let before: { value: Held | undefined } | undefined;
-    const made: Weighing = {
-      sighted,
-      epoch: clockEpoch(),
-      now: (id) => {
-        const node = seen?.graph.getNode(id);
-        return node === undefined ? undefined : fieldsOf(node);
-      },
-      all: () => (all ??= seen ? heldOf(seen.snapshot().nodes) : new Map()),
-      served: () => (served ??= ops.length > 0 ? wire.shown(seat, ops) : []),
-      before: () => {
-        if (!before) {
-          try {
-            before = { value: heldOf(pastOf(store as never, ops[0]!.seq).seenBy(seat).snapshot().nodes) };
-          } catch {
-            before = { value: undefined };
-          }
-        }
-        return before.value;
-      },
-    };
-    if (key !== undefined) sight?.weighs.set(key, made);
-    return made;
-  };
-  /** Whether an op on these records can move the sight of records it never touched, or the clock moved sight: asked once a push. */
-  const movesUntouched = (ops: readonly Operation[], sight: Sight | undefined): { readonly touched: ReadonlySet<string>; readonly elsewhere: boolean; readonly clocked: boolean; readonly farMoves: boolean } => {
-    const kept = sight?.weighs.get("\u0000push") as ReturnType<typeof movesUntouched> | undefined;
-    if (kept) return kept;
-    const touched = touchedBy(ops);
-    const records = recordsOf(store.log);
-    const touchedKinds = new Set([...touched].flatMap((id) => store.graph.getNode(id)?.kind ?? records.kindOf(id) ?? []));
-    const moving = movedElsewhere(store.policy);
-    const elsewhere = moving.some(({ by }) => (by === "any" ? touched.size > 0 : by.some((kind) => touchedKinds.has(kind))));
-    const made = { touched, elsewhere, clocked: readsSightClock(store.policy), farMoves: moving.length > 0 };
-    sight?.weighs.set("\u0000push", made);
-    return made;
-  };
+  const { holds, holding, same, folded, weighingOf, movesUntouched } = pagesHeldOf({ store, wire });
   /**
    * AFTER A PUSH: whether this socket's page still holds what its seat is
    * served, and if not, the whole state sent (`reset`). Only for a seat
@@ -1676,12 +243,16 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
       version: options.version ?? 1,
       ...said,
       ...(peer.participant ? { participant: peer.participant } : {}),
+      // What the seat is judged under now: a page keeps it beside what it holds, and says it back when it comes again.
+      sight: sightKeyOf(store, seat),
       seq: cursorAt(peer.cursor),
       ops: [],
       ...wire.servedOf(seat),
+      // Whole: this page holds the app already, and its long text and any typing in it stay whole (`openDeferAbove`).
       state: { version: options.version ?? 1, snapshot: seen.snapshot(), ...openedLog(seat), migrated: [...(options.migrated ?? [])], enabledModules: wire.enabledModules(), ...(store.chat ? {} : { chat: false as const }), ...(store.talk ? { talk: store.talk } : {}) },
     } as LiveServerMessage);
   };
+  const { copyHolds, copyDropped } = copiesOf({ options, store, wire });
 
   /** The host's hold, in its sentence, or nothing: the app takes changes (FR-66). */
   const heldNow = (): string | undefined => {
@@ -1778,6 +349,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
       if (error instanceof HostBusy) return { limited: { retryAfter: error.retryAfterMs, sentence: error.sentence } };
       // Whether the host did it is not known: kept and sent again under the same batch, never refused for a second press.
       if (error instanceof HostUnreached) return { limited: { unavailable: error.sentence } };
+      if (error instanceof LimitError) return { limited: { refuse: error.message } };
       const worded = options.refusal?.(error, change.calls, { seat, via });
       return { refusal: worded ?? wireRefusalOf(served, error) };
     }
@@ -1786,72 +358,12 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
     const flushed = await durable(done.ops);
     return { result: { ops: done.ops, batch: done.batch }, saved: "saved" in flushed ? flushed.saved : undefined, hostChanged: done.changed };
   };
-
-  /*
-   * THE HOST'S RECORDS, AS EACH SOCKET'S SEAT IS SERVED THEM (Graview HQ
-   * feature:f-host-backed-kinds): what each socket was last sent of each
-   * kind, by version, so a read again sends only what changed. Kept while
-   * the socket is, never across seats.
-   */
-  const hostSent = new WeakMap<object, { readonly seat: string; readonly kinds: Map<string, { readonly versions: Map<string, string>; readonly cut: boolean }> }>();
-  /*
-   * ONE READ AT A TIME FOR EACH SOCKET: the welcome's, the timer's, a
-   * change the host told and the read again before an act's ack each wait
-   * for the one before, so a read begun earlier never lands after a newer
-   * one and puts back what a press had just changed.
-   */
-  const hostReading = new WeakMap<object, Promise<void>>();
-  const sendHost = (peer: LivePeer, seat: Principal, asked: { readonly kind?: string; readonly ids?: readonly string[] } = {}, afresh = false): Promise<void> => {
-    const next = (hostReading.get(peer) ?? Promise.resolve())
-      .then(() => {
-        if (afresh) hostSent.delete(peer);
-        return sendHostNow(peer, seat, asked);
-      })
-      .catch(() => undefined);
-    hostReading.set(peer, next);
-    return next;
-  };
-  const sendHostNow = async (peer: LivePeer, seat: Principal, asked: { readonly kind?: string; readonly ids?: readonly string[] }): Promise<void> => {
-    const binding = options.kindHost;
-    if (!binding) return;
-    const parts = await readHostWindow(binding, served, seat, asked).catch(() => [] as HostWindowPart[]);
-    // What was sent is the seat's: a socket whose seat changed is sent its window whole again.
-    const seatKey = JSON.stringify(seat);
-    let sent = hostSent.get(peer);
-    if (!sent || sent.seat !== seatKey) hostSent.set(peer, (sent = { seat: seatKey, kinds: new Map() }));
-    const kinds = sent.kinds;
-    for (const part of parts) {
-      // A socket that is gone, or not yet welcomed, is sent nothing.
-      if (peer.cursor === undefined) return;
-      if (part.unreached !== undefined) {
-        // The next read that reaches the host is sent whole, which is what says it was reached again.
-        kinds.delete(part.kind);
-        say(peer, { t: "host", ...part });
-        continue;
-      }
-      const had = kinds.get(part.kind);
-      if (part.whole) {
-        const versions = new Map(part.records.map((record) => [record.id, record.version]));
-        const cut = part.cut === true;
-        if (!had || had.cut !== cut) {
-          kinds.set(part.kind, { versions, cut });
-          say(peer, { t: "host", ...part });
-          continue;
-        }
-        const records = part.records.filter((record) => had.versions.get(record.id) !== record.version);
-        const gone = [...had.versions.keys()].filter((id) => !versions.has(id));
-        kinds.set(part.kind, { versions, cut });
-        if (records.length > 0 || gone.length > 0) say(peer, { t: "host", kind: part.kind, records, ...(gone.length > 0 ? { gone } : {}) });
-        continue;
-      }
-      const versions = had?.versions ?? new Map<string, string>();
-      const records = part.records.filter((record) => versions.get(record.id) !== record.version);
-      const gone = (part.gone ?? []).filter((id) => versions.has(id));
-      for (const record of records) versions.set(record.id, record.version);
-      for (const id of gone) versions.delete(id);
-      kinds.set(part.kind, { versions, cut: had?.cut ?? false });
-      if (records.length > 0 || gone.length > 0) say(peer, { t: "host", kind: part.kind, records, ...(gone.length > 0 ? { gone } : {}) });
-    }
+  const { sendHost, readLinkedPastTheCut } = hostWindowsOf({ options, served, say, store });
+  /** The ops of the log after `from` through `to` that are not among `ops`: what a catch-up sent beyond the change at hand, none from behind the horizon. */
+  const newlySent = (from: number | undefined, to: number | undefined, ops: readonly Operation[]): readonly Operation[] => {
+    if (from === undefined || to === undefined || to <= from || from + 1 < store.log.horizon) return [];
+    const already = new Set(ops.map((op) => op.seq));
+    return store.log.opsFrom(from + 1).filter((op) => op.seq <= to && !already.has(op.seq));
   };
   /** Whether a socket's seat is the one a host's change names: the same kind of author with the same id. */
   const sameSeat = (one: Principal, other: Principal): boolean => one.kind === other.kind && one.id === other.id;
@@ -1893,6 +405,8 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
     } catch (error) {
       taking = undefined;
       if (error instanceof NotAdmitted) return { limited: error.answer };
+      // Over the app's own limits: refused `limit` as a host's cap is, in the sentence that names the limit.
+      if (error instanceof LimitError) return { limited: { refuse: error.message } };
       const worded = options.refusal?.(error, change.calls, { seat, via });
       return { refusal: worded ?? wireRefusalOf(store as unknown as Store<AnySchema>, error) };
     }
@@ -1998,6 +512,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
     const ops = wire.shown(seat, own);
     say(peer, { t: "ack", cid, seq: cursorAt(ops.at(-1)?.seq ?? peer.cursor!), batch, ops });
     settle(peer, seat, own);
+    readLinkedPastTheCut(peer, seat, own);
     return { cursor: peer.cursor!, ...(saved && saved.length > 0 ? { landed: saved } : {}) };
   };
 
@@ -2079,14 +594,35 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
            * with no op the seat is served, so it is sent the state again.
            */
           const movesUnseen = wire.sighted(seat) && (readsSightClock(store.policy) || movedElsewhere(store.policy).length > 0);
-          const seq = asked !== undefined && (wire.behind(seat, asked) || movesUnseen) ? undefined : asked;
+          /*
+           * A PAGE THAT SAYS WHAT ITS SEAT WAS JUDGED UNDER (`sight`, Graview
+           * HQ feature:f-reconnect-sends-missed-ops) is sent the ops it missed
+           * whenever they bring it to exactly what it is served now, and the
+           * whole state when its seat is judged under anything else now or a
+           * record left its sight while it was away (`copyHolds`). A page that
+           * says nothing is judged as before: where anything can move sight
+           * unseen, the whole state.
+           */
+          const sightSaid = typeof message.sight === "string" ? message.sight : undefined;
+          const heldSaid = typeof message.held === "string" ? message.held : undefined;
+          const backSaid = message.back === undefined ? undefined : heldBackOf(message.back);
+          const reader = store.publishing?.mode === "on-publish" && readsPublished(store.publishing, seat);
+          const caughtUpBy = (from: number): boolean => {
+            if (wire.behind(seat, from)) return false;
+            // Made for another version of the app: a migration moves records with no op the seat is served.
+            if (typeof message.doc === "number" && message.doc !== (options.version ?? 1)) return false;
+            // A sighted seat's page that does not say what it holds may hold a record that left its sight unseen: the whole state.
+            if (sightSaid === undefined || heldSaid === undefined || reader) return !wire.sighted(seat) && !movesUnseen;
+            return sightSaid === sightKeyOf(store, seat) && copyHolds(seat, from, heldSaid, backSaid) && (message.back === undefined || backSaid !== undefined);
+          };
+          const seq = asked !== undefined && caughtUpBy(asked) ? asked : undefined;
           peer.cursor = wire.servedSeq(seat) - 1;
           // Its own key, built from the seat, so the client can leave itself out of who is here (FR-47).
-          peer.participant ??= participantKey({ kind: seat.kind, ...(seat.id ? { id: seat.id } : {}), session: mintSession() });
+          peer.participant ??= participantKey({ kind: seat.kind, ...(seat.id ? { id: seat.id } : {}), session: sessionOf(seat, mintSession()) });
           const participant = peer.participant;
           const build = buildFor(served);
           const held = heldNow();
-          const said = { protocol: WIRE_PROTOCOL, wire: LIVE_WIRE, version: options.version ?? 1, participant, ...(build ? { build } : {}), ...(held ? { held } : {}) };
+          const said = { protocol: WIRE_PROTOCOL, wire: LIVE_WIRE, version: options.version ?? 1, participant, ...(build ? { build } : {}), ...(held ? { held } : {}), sight: sightKeyOf(store, seat) };
           if (seq === undefined) {
             const seen = wire.seenFor(seat);
             holding(peer, seen.snapshot().nodes);
@@ -2098,7 +634,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
               ...wire.servedOf(seat),
               state: {
                 version: options.version ?? 1,
-                snapshot: seen.snapshot(),
+                ...openedGraph(seen),
                 ...openedLog(seat),
                 migrated: [...(options.migrated ?? [])],
                 enabledModules: wire.enabledModules(),
@@ -2230,7 +766,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
       await Promise.all(reading);
     },
     async hostWindow(seat) {
-      return options.kindHost ? readHostWindow(options.kindHost, served, seat) : [];
+      return options.kindHost ? readHostWindow(options.kindHost, served, seat, { linked: true }) : [];
     },
     publish(ops, peers) {
       const sight = aSight();
@@ -2239,8 +775,17 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
         const seat = principalOf(peer, sight);
         if (!seat) lost(peer);
         else {
+          const from = peer.cursor;
           catchUp(peer, ops, seat, sight);
           settle(peer, seat, ops, sight);
+          /*
+           * A reader of an app that publishes is sent at a publish the ops
+           * it was not served before: the links they made are read now, not
+           * at the next read of the window (Graview HQ
+           * feature:f-host-window-rereads-bounded). Which of them it is
+           * served is judged by `hostIdsWrittenFor`, as the seat.
+           */
+          readLinkedPastTheCut(peer, seat, [...ops, ...newlySent(from, peer.cursor, ops)]);
         }
       }
     },
@@ -2320,11 +865,36 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
       return { ...reply(200, { ops: opsFor(reads, wire.shown(asked.seat, landing.result.ops), served), batch: landing.result.batch, ...said }), landed: landing.saved };
     },
     state(asked) {
+      const sight = sightKeyOf(store, asked.seat);
+      /*
+       * OPENED ON A COPY THE PAGE KEPT (`kept`, Graview HQ
+       * feature:f-page-keeps-its-copy): the ops since it, and where they end,
+       * when they bring it to exactly what the seat is served now; else the
+       * whole state below, with why the copy was dropped.
+       */
+      const dropped = asked.kept ? copyDropped(asked.seat, asked.kept) : undefined;
+      if (asked.kept && dropped === undefined) {
+        const ops = wire.since(asked.seat, asked.kept.since);
+        return reply(200, {
+          ...answering(asked),
+          sight,
+          since: opsFor(asked.opFormat, ops, served),
+          through: cursorAt(ops.at(-1)?.seq ?? asked.kept.since),
+          ...wire.servedOf(asked.seat),
+          ...markOf(store, asked.seat),
+          migrated: [...(options.migrated ?? [])],
+          enabledModules: wire.enabledModules(),
+          ...(store.chat ? {} : { chat: false as const }),
+          ...(store.talk ? { talk: store.talk } : {}),
+        }, { ...NOT_KEPT });
+      }
       const seen = wire.seenFor(asked.seat);
       const opened = openedLog(asked.seat);
       return reply(200, {
         ...answering(asked),
-        snapshot: seen.snapshot(),
+        sight,
+        ...(dropped ? { dropped } : {}),
+        ...(asked.whole ? { snapshot: seen.snapshot() } : openedGraph(seen)),
         ...opened,
         log: opsFor(asked.opFormat, opened.log, served),
         cursor: cursorAt(opened.log.at(-1)?.seq ?? (opened.horizon ?? 0) - 1),
@@ -2337,7 +907,23 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
         ...(store.chat ? {} : { chat: false as const }),
         // The host's rooms (Graview HQ feature:f-talk-to-the-app): the page folds the same ones in.
         ...(store.talk ? { talk: store.talk } : {}),
-      });
+      }, { ...NOT_KEPT });
+    },
+    fields(ids, asked) {
+      const fieldsPage = limitsHeldBy(store).fieldsPage;
+      if (!Array.isArray(ids) || ids.length > fieldsPage) return reply(400, { error: `Ask for at most ${fieldsPage} records at once.`, refused: true, reason: "invalid", ...answering(asked) });
+      // The seat's own view, exactly as `state` serves it: a record it may not see is not in it, a field it may not see is not on the record.
+      const seen = wire.seenFor(asked.seat);
+      const above = options.openDeferAbove !== undefined && options.openDeferAbove > 0 ? options.openDeferAbove : DEFERRED_PREVIEW_CHARS;
+      const values: Record<string, Record<string, string>> = {};
+      for (const id of new Set(ids)) {
+        if (typeof id !== "string") continue;
+        const node = seen.graph.getNode(id) as Record<string, unknown> | undefined;
+        if (!node) continue;
+        for (const [field, value] of Object.entries(node)) if (defersField(field, value, above)) (values[id] ??= {})[field] = value;
+      }
+      const at = wire.servedSeq(asked.seat) - 1;
+      return reply(200, { values, cursor: cursorAt(at), ...answering(asked) }, { ...NOT_KEPT });
     },
     since(seq, asked) {
       const ops = wire.since(asked.seat, seq);
@@ -2366,16 +952,4 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
       return lowest === undefined ? undefined : lowest + 1;
     },
   };
-}
-
-/** Whether a field of a record is one the seat's sight keeps from it (Roadmap f-field-sight): when it was last written is not the seat's to learn either. */
-function keptField(lens: SeatLens, id: string, field: string): boolean {
-  const kind = lens.kindOf(id);
-  return kind !== undefined && lens.kept?.({ id, kind })?.(field) === true;
-}
-
-/** `{ mark }`, the seat's own mark on the ids it mints (`Store.seatMarkOf`); nothing for a seat that is nobody. */
-function markOf(store: { seatMarkOf(seat: Principal): string | undefined }, seat: Principal): { mark?: string } {
-  const mark = store.seatMarkOf(seat);
-  return mark === undefined ? {} : { mark };
 }

@@ -1,6 +1,6 @@
 {
   "name": "@graview/core",
-  "version": "0.3.6",
+  "version": "0.4.1",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -65,6 +65,10 @@
       "types": "./dist/app-address.d.ts",
       "default": "./dist/app-address.js"
     },
+    "./limits": {
+      "types": "./dist/limits.d.ts",
+      "default": "./dist/limits.js"
+    },
     "./head": {
       "types": "./dist/head.d.ts",
       "default": "./dist/head.js"
@@ -112,6 +116,10 @@
     "./devices": {
       "types": "./dist/devices.d.ts",
       "default": "./dist/devices.js"
+    },
+    "./findable": {
+      "types": "./dist/findable.d.ts",
+      "default": "./dist/findable.js"
     },
     "./rooms": {
       "types": "./dist/rooms.d.ts",
@@ -217,6 +225,14 @@
       "types": "./dist/conformance/index.d.ts",
       "default": "./dist/conformance/index.js"
     },
+    "./storage": {
+      "types": "./dist/storage/index.d.ts",
+      "default": "./dist/storage/index.js"
+    },
+    "./storage/conformance": {
+      "types": "./dist/storage/conformance.d.ts",
+      "default": "./dist/storage/conformance.js"
+    },
     "./sqlite": {
       "types": "./dist/persistence/sqlite.d.ts",
       "default": "./dist/persistence/sqlite.js"
@@ -275,6 +291,8 @@
   "sideEffects": [
     "./dist/field-sight.js",
     "./src/field-sight.ts",
+    "./dist/limits.js",
+    "./src/limits.ts",
     "./dist/publishing.js",
     "./dist/rooms/persona.js",
     "./src/rooms/persona.ts",

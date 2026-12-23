@@ -31,3 +31,5 @@ export { mayRun, mayRunEach, type MayRunAnswer, type MayRunAsk, type MayRunRule 
 // The roles a seat holds in one record, read from the app's memberships as a sight held in a record reads them (Graview HQ feature:f-sights-say-a-control-plane).
 export { heldServedTo, rolesHeld } from "./roles-held.js";
 export type { ServedHeld } from "./served-touches.js";
+// What a seat is judged under, as one short key the server and a page's kept copy agree on (Graview HQ feature:f-page-keeps-its-copy).
+export { sightKeyOf, type SightKeyed } from "./sight-key.js";

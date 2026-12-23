@@ -1,0 +1,6 @@
+{
+  "budget": "a guest view in a frame",
+  "minified": 739,
+  "gzipped": 323,
+  "note": "Raised for 0.3.15: a view's checks kept off the page that draws it, an app's limits read as data a host tiers, a WebGL view naming a still for pictures, and a site started with graview create. Measured at 9_287 / 4_060 B against 8_448 / 3_697 B, 739 / 303 B over, raised 739 / 323 for the few bytes a build and gzip move between runs."
+}

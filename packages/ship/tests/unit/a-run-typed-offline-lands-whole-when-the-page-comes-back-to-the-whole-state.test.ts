@@ -10,9 +10,10 @@ import { createStoreHandler, openRemote, type LiveConnection, type LiveSocketLik
  *
  * A page whose seat a sight bounds, in an app where a record can leave that
  * sight with no op on it (a sight that `follows` another record), is sent
- * the whole state when it comes back, not the ops it missed. Ben types a
- * run that never reaches the server, goes offline, types three more runs,
- * and comes back while Ana's typing landed above his caret meanwhile. The
+ * the whole state when it comes back after one did, not the ops it missed.
+ * Ben types a run that never reaches the server, goes offline, types three
+ * more runs, and comes back while Ana's typing landed above his caret
+ * meanwhile, and a comment left his sight with the note it follows. The
  * page takes the server's state, and every run it held goes after it,
  * claiming the revision the page holds once the state is taken and placed
  * where its text says the run is: the server ends up with his words whole,
@@ -30,7 +31,7 @@ const policy: Policy = {
   ],
 };
 const BODY = `${"The quick brown fox jumps over the lazy dog. ".repeat(20)}End.`;
-const SEED = { nodes: [{ id: "n1", kind: "note", title: "Plan", body: BODY }], edges: [] };
+const SEED = { nodes: [{ id: "n1", kind: "note", title: "Plan", body: BODY }, { id: "n2", kind: "note", title: "Aside" }, { id: "c2", kind: "comment", title: "On the aside", note: "n2" }], edges: [] };
 const ANA: Principal = { kind: "human", id: "ana", name: "Ana", roles: ["writer"] };
 const BEN: Principal = { kind: "human", id: "ben", name: "Ben", roles: ["writer"] };
 
@@ -146,6 +147,8 @@ describe("a run typed offline lands whole when the page comes back to the whole 
     ana.typing.splice(10, 0, HERE);
     ana.typing.flush();
     await until(() => bodyOf(store).includes(HERE), "Ana's words on the server");
+    // And the aside goes, taking the comment that follows it from Ben's sight with no op he is served.
+    store.applyPrimitives([{ op: "remove-node", node: { id: "n2", kind: "note", title: "Aside" } as never }], { author: { kind: "system", id: "host" } });
     expect(bodyOf(ben.remote.store)).toContain(AWAY);
     expect(bodyOf(store)).not.toContain(AWAY.slice(0, 3) + "ent");
 

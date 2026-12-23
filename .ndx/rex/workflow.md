@@ -151,3 +151,16 @@ in is [`docs/process.md`](../../docs/process.md); the project itself is
     holds the logic; the claim that a press in one component or frame
     reaches another is a harness's (`pnpm verify <name> --quick` locally,
     `pnpm verify:github <name>` for the whole verdict).
+23. **Stop only what you started, by its own process id.** Never `pkill`,
+    `killall`, or a kill by parent or by name: a build that stopped its
+    harness with `pkill -P 1` closed every desktop app on the machine. Keep
+    the id a server printed or the shell gave (`$!`), and stop that one.
+24. **Commit and push as you go.** Commit each working step on your branch
+    and push it at least once an hour, finished or not. Four builds once
+    held hours of finished work uncommitted when their session stopped.
+    The freeze (rule 4) is about the last push, not the first.
+25. **A change to what stands on the bar runs every harness that reads the
+    bar, before its Nightly.** `grep -rln "lib/bar.mjs" scripts/verify-*.mjs`
+    names many, not all: `chrome`, `nav-styles`, `quiet`, `rooms` and `viewport` each
+    hold its order or what may stand on it. A batch that ran only two of
+    them lost a Nightly to the other two.

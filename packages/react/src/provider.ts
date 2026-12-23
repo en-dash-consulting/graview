@@ -26,7 +26,7 @@ export type { MenuViewSection, ViewPlaceDraft, ViewPlaceDrawing, ViewPlaceHandle
 // Whether a panel beside the map lists a district opened from altitude.
 export { BesideTheMap } from "./beside-the-map.js";
 // The host's files (FR-163), where a file field's editor finds them.
-export { HostAssetsContext, HostFilesContext, HostReelContext, HostViewerStateContext, useHostAssets, useHostFiles, useHostReel, useHostViewerState } from "./files.js";
+export { HostAssetsContext, HostFilesContext, HostFormsContext, HostReelContext, HostViewerStateContext, useHostAssets, useHostFiles, useHostForms, useHostReel, useHostViewerState } from "./files.js";
 // What a view drew on a page left, kept for the visit so the page stands at once when it is gone back to.
 export { PageOfItsOwn, useKeptDrawings } from "./kept-drawings.js";
 export type { KeptDrawing, KeptDrawings } from "./kept-drawings.js";
@@ -52,7 +52,7 @@ export { BLEEDS, bleeds, bleedsFull, DEFAULT_VIEW, isDefaultView, markBleeds, ma
 // Which view a kind's list page draws (FR-238).
 export { listPageViewOf } from "./list-page-view.js";
 export { DefaultDrawnElsewhere } from "./default-elsewhere.js";
-export { HomeFallsBack } from "./home-falls-back.js";
+export { HomeFallsBack, HomeWaits } from "./home-falls-back.js";
 export { PageDoorContext, ViewContentHeight, type PageDoor } from "./content-height.js";
 export type { Cardinality, Fidelity, ReactViewRegistry, ViewCell, ViewComponent, ViewProps } from "./view-registry.js";
 export { ErrorReportContext } from "./error-report.js";
@@ -68,6 +68,7 @@ export { landingIn, useTheKeyboardLandsSomewhere } from "./keyboard.js";
 export { inTopLayer, placePane, POPOVER_STYLE, POPOVERS, raiseOverPopovers, usePopover, useTopLayer } from "./popover.js";
 export type { PlaceOptions, Popover, PopoverAnchor, PopoverName, PopoverOptions } from "./popover.js";
 // A part fetched when it is first drawn: the line and "Try again" in its place until it arrives (FR-139).
+export { useWholeTextFor } from "./whole-text.js";
 export { afterFirstDraw, createPartsWatch, firstDrawn, lazyModule, lazyPart, partArriving, partsArriving, partsWaiting, partsWatchMoved, PartsWatchContext, placeDrawn, placeWatched, retryLazyParts } from "./lazy-part.js";
 // The conversation with the seat, held by the app so a face switch keeps it.
 export { createSeatTalk, seatTalkKey, useSeatTalkState } from "./seat-talk.js";

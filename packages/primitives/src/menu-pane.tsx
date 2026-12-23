@@ -1,7 +1,5 @@
 import {
   humanizeField,
-  isInlineSvg,
-  type AnyGraphNode,
   type AnySchema,
 } from "@graview/core";
 import { retryingImport } from "@graview/core/retry";
@@ -10,6 +8,7 @@ import {
   useGraview,
   useGraviewIfAny,
   usePlayback,
+  usePopover,
 } from "@graview/react/provider";
 import { hoverChipsOn } from "@graview/tools/frame";
 import {
@@ -22,19 +21,28 @@ import {
 } from "react";
 import { aiChunk } from "./ai-chunks.js";
 import type {
-  BarAction,
   BarFaces,
-  BarMenu,
   BarScheme,
   BarShare,
   BarShareLink,
   BarMenuItem,
-  BarMenuSearchAt,
-  BarAppSegment,
   SchemeChoice,
 } from "./app-bar.js";
 import { choiceStyle } from "./choice.js";
-import { useMarkup } from "./markup.js";
+import {
+  BannerPart,
+  CardPart,
+  HostButtons,
+  HostPart,
+  Items,
+  MENU_ITEMS_CSS,
+  NotificationsItem,
+  SearchBox,
+  SearchItems,
+  type MenuPartProps,
+} from "./menu-items.js";
+import { ActivityFlyout, askForActivity } from "./activity-flyout.js";
+import { useFromTheMark, useMenuOpener } from "./menu-opener.js";
 import { prefetchTimeline } from "./past-bar.js";
 import { Seats } from "./seats.js";
 import { SIGN_IN_ROW } from "./sign-in-row.js";
@@ -65,27 +73,6 @@ import "./frame.js"; // A door: tied to what the page drew first (TIED DOORS, pa
  *   foot       — "Built with Graview", where the host asks for it.
  */
 
-/* The menu's own rules, fetched with its items. */
-const MENU_CSS = `
-.graview-one-menu-contents{display:contents}
-.graview-one-menu-item[data-has-items]{grid-column:1/-1}
-.graview-one-menu-sub{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:-2px 0 4px 12px;padding-left:6px;border-left:1px solid var(--graview-edge)}
-.graview-one-menu-sub[hidden]{display:none}
-.graview-one-menu-chevron{display:inline-flex;margin-left:6px;color:var(--graview-ink-muted);transition:transform .15s}
-.graview-one-menu-item[aria-expanded=true] .graview-one-menu-chevron{transform:rotate(180deg)}
-.graview-one-menu-who{display:grid;gap:3px}
-.graview-one-menu-who+.graview-one-menu-who{margin-top:8px}
-.graview-one-menu-search{display:grid;gap:2px}
-.graview-one-menu-search input{box-sizing:border-box;width:100%;height:34px;margin:0;padding:0 10px;border:1px solid var(--graview-edge);border-radius:8px;background:var(--graview-ground);color:var(--graview-ink);font:inherit;font-size:.875rem}
-.graview-one-menu-settings{display:grid;gap:10px;margin:2px 8px 8px}
-.graview-one-menu-settings[hidden]{display:none}
-.graview-one-menu-eyebrow{margin:0;font-size:.6875rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--graview-ink-muted)}
-.graview-one-menu-share{display:grid;gap:8px;margin:2px 8px 8px;font-size:.875rem;line-height:1.45}
-.graview-one-menu-share[hidden]{display:none}
-.graview-one-menu-share p{margin:0;color:var(--graview-ink-muted)}
-.graview-one-menu-share-links{display:flex;flex-wrap:wrap;gap:4px 16px}
-.graview-one-menu-share-links :is(a,button){display:inline-flex;align-items:center;min-height:28px;padding:0;border:0;background:none;box-shadow:none;font:inherit;font-weight:600;color:var(--graview-accent);text-decoration:none;cursor:pointer}`;
-
 const SCHEME_WORDS: Record<SchemeChoice, string> = {
   system: "System",
   light: "Light",
@@ -107,39 +94,14 @@ const ChipsSwitch = /* @__PURE__ */ lazyModule(
   { quiet: true },
 );
 
-export interface MenuPartProps {
-  readonly which: "search" | "app" | "app-after" | "segment" | "card" | "host" | "person" | "foot";
-  /** For `segment`: one run of the app's part, the host's items or one of the framework's own (`appOrder`). */
-  readonly segment?: BarAppSegment | undefined;
-  readonly appName: string;
-  readonly menu?: BarMenu | undefined;
-  readonly faces?: BarFaces | undefined;
-  readonly scheme?: BarScheme | undefined;
-  readonly history: boolean;
-  readonly appItems: readonly BarMenuItem[];
-  /** The face's own rows for the host's part, drawn last in it. */
-  readonly hostItems?: readonly BarMenuItem[] | undefined;
-  /** Opens this app's Find over the bar's row; none where the bar has no Find. */
-  readonly openFind?: (() => void) | undefined;
-  /** Hands what is typed in a `"first"` box to this app's Find. */
-  readonly findWith?: ((words: string) => void) | undefined;
-  /** Where Search stands, or null where there is none. */
-  readonly searchIn: BarMenuSearchAt | null;
-  /** The host's buttons drawn in this part. */
-  readonly actions: readonly BarAction[];
-  readonly share?: BarShare | undefined;
-  readonly me: AnyGraphNode | undefined;
-  readonly who: string;
-  readonly profileHref?: ((userId: string) => string) | undefined;
-  readonly close: () => void;
-}
-
 export function MenuPart(props: MenuPartProps) {
   const { which } = props;
   return (
     <>
-      <style>{MENU_CSS}</style>
-      {which === "search" ? (
+      <style>{MENU_ITEMS_CSS}</style>
+      {which === "banner" ? (
+        <BannerPart {...props} />
+      ) : which === "search" ? (
         <SearchBox {...props} />
       ) : which === "app" ? (
         <AppPart {...props} />
@@ -156,84 +118,6 @@ export function MenuPart(props: MenuPartProps) {
       ) : (
         <Signature />
       )}
-    </>
-  );
-}
-
-/**
- * SEARCH AT THE CARD'S TOP, where the host asks for it there (`"first"`): a
- * box whose first keystroke closes the menu and goes on in this app's Find
- * on the bar, the words and the keyboard with it — and, where the host
- * reaches further, its search, handed the words typed (the box then keeps
- * them until Enter takes them to Find, or the host's item is pressed).
- */
-function SearchBox({ appName, menu, findWith, close }: MenuPartProps) {
-  const [words, setWords] = useState("");
-  const beyond = menu?.search?.onSearch ? menu.search : undefined;
-  return (
-    <div className="graview-one-menu-search">
-      {findWith ? (
-        <input
-          type="search"
-          data-testid="app-menu-search-box"
-          aria-label={`Search ${appName}`}
-          placeholder={`Search ${appName}…`}
-          autoComplete="off"
-          value={words}
-          onChange={(event) => {
-            const typed = event.currentTarget.value;
-            if (!beyond) {
-              close();
-              findWith(typed);
-              return;
-            }
-            setWords(typed);
-          }}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter") return;
-            event.preventDefault();
-            close();
-            findWith(words);
-          }}
-        />
-      ) : null}
-      {beyond ? (
-        <Item
-          testId="app-menu-search-beyond"
-          label={
-            words
-              ? `${beyond.label ?? "Search everywhere"}: “${words}”`
-              : (beyond.label ?? "Search everywhere")
-          }
-          close={close}
-          onSelect={() => beyond.onSearch?.(words)}
-        />
-      ) : null}
-    </div>
-  );
-}
-
-/** Search as an item — this app's Find, over the bar's row — and the host's search beyond it. */
-function SearchItems({ menu, openFind, close }: MenuPartProps) {
-  const beyond = menu?.search?.onSearch ? menu.search : undefined;
-  return (
-    <>
-      {openFind ? (
-        <Item
-          testId="app-menu-search-open"
-          label="Search"
-          close={close}
-          onSelect={openFind}
-        />
-      ) : null}
-      {beyond ? (
-        <Item
-          testId="app-menu-search-beyond"
-          label={beyond.label ?? "Search everywhere"}
-          close={close}
-          onSelect={() => beyond.onSearch?.("")}
-        />
-      ) : null}
     </>
   );
 }
@@ -265,8 +149,13 @@ function Segment(props: MenuPartProps) {
       return <Items items={appItems} close={close} testId="app-menu-face-items" />;
     case "faces":
       return faces ? <Faces faces={faces} close={close} /> : null;
+    case "tools":
+      // The face's own tools are drawn by the card itself: they outlive the menu. A host's notifications, where there is no app, are drawn here.
+      return <NotificationsItem {...props} />;
     case "history":
       return history ? <HistoryItem close={close} /> : null;
+    case "activity":
+      return <ActivityItem />;
     case "search":
       return searchIn === "app" ? <SearchItems {...props} /> : null;
     case "buttons":
@@ -274,7 +163,7 @@ function Segment(props: MenuPartProps) {
     case "display":
       return <Display scheme={scheme} />;
     default:
-      // The face's tools and the keeper's ways in are drawn by the card itself: they outlive the menu.
+      // The keeper's ways in are drawn by the card itself: they outlive the menu.
       return null;
   }
 }
@@ -364,79 +253,6 @@ function AppAfter(props: MenuPartProps) {
   );
 }
 
-/** The workspace's card, a section of its own: its name (and its mark where given), then its items. */
-function CardPart(props: MenuPartProps) {
-  const { menu, close } = props;
-  const card = menu?.host?.card;
-  if (!card || card.items.length === 0) return null;
-  return (
-    <div className="graview-one-menu-card">
-      <div className="graview-one-menu-head" aria-hidden="true">
-        {card.icon ? <ItemMark icon={card.icon} /> : null}
-        <span>{card.label}</span>
-      </div>
-      <div className="graview-one-menu-grid">
-        <Items items={card.items} close={close} testId="app-menu-card-items" />
-      </div>
-    </div>
-  );
-}
-
-/** The host's part: Search where it stands here, its items, its buttons, and last the face's rows for it (the support chat). */
-function HostPart(props: MenuPartProps) {
-  const { menu, searchIn, actions, hostItems, close } = props;
-  const asked = menu?.search?.index;
-  const searchIndex = asked === undefined ? undefined : Math.max(0, Math.min(Math.trunc(asked), menu?.host?.items?.length ?? 0));
-  return (
-    <>
-      <div
-        className="graview-one-menu-grid"
-        data-testid="app-menu-host-part-items"
-      >
-        {/* Search where the host says among its items (`search.index`), else last, after its items and buttons — the support row stays the foot. */}
-        <Items
-          items={(menu?.host?.items ?? []).slice(0, searchIndex)}
-          close={close}
-          testId="app-menu-host-part"
-        />
-        {searchIn === "host" && searchIndex !== undefined ? <SearchItems {...props} /> : null}
-        <Items
-          items={(menu?.host?.items ?? []).slice(searchIndex ?? Infinity)}
-          close={close}
-          testId="app-menu-host-part"
-        />
-        <HostButtons actions={actions} close={close} />
-        {searchIn === "host" && searchIndex === undefined ? <SearchItems {...props} /> : null}
-        <Items items={hostItems ?? []} close={close} testId="app-menu-host-foot" />
-      </div>
-    </>
-  );
-}
-
-/** The host's buttons (FR-227), as items: each named by its label, its mark beside it. */
-function HostButtons({
-  actions,
-  close,
-}: {
-  readonly actions: readonly BarAction[];
-  readonly close: () => void;
-}) {
-  return (
-    <>
-      {actions.map((action) => (
-        <Item
-          key={action.label}
-          testId="host-bar-action"
-          label={action.label}
-          {...(action.icon ? { icon: action.icon } : {})}
-          close={close}
-          onSelect={action.onSelect}
-        />
-      ))}
-    </>
-  );
-}
-
 /**
  * HISTORY, WHERE PEOPLE LOOK FOR IT (Roadmap f-host-opens-history): one
  * item of the app's part, wherever the face keeps a playback, opens the
@@ -463,155 +279,36 @@ function HistoryItem({ close }: { readonly close: () => void }) {
   );
 }
 
-/** Items, each a cell of the grid they stand in. Nothing where there are none. */
-function Items({
-  items,
-  close,
-  testId,
-}: {
-  readonly items: readonly BarMenuItem[];
-  readonly close: () => void;
-  readonly testId: string;
-}) {
-  if (items.length === 0) return null;
-  return (
-    <div
-      role="group"
-      data-testid={testId}
-      className="graview-one-menu-contents"
-    >
-      {items.map((item) => (
-        <Item
-          key={item.label}
-          label={item.label}
-          {...(item.icon ? { icon: item.icon } : {})}
-          {...(item.href !== undefined ? { href: item.href } : {})}
-          {...(item.target ? { target: item.target } : {})}
-          {...(item.onSelect ? { onSelect: item.onSelect } : {})}
-          {...(item.items && item.items.length > 0 ? { items: item.items } : {})}
-          close={close}
-        />
-      ))}
-    </div>
-  );
-}
-
-/** One item: a link where it has an address, else a press; its mark beside its label where it gives one. Pressed, the menu is put away. */
-function Item({
-  label,
-  icon,
-  href,
-  target,
-  onSelect,
-  items,
-  close,
-  testId = "app-menu-item",
-}: {
-  readonly label: string;
-  readonly icon?: string;
-  readonly href?: string;
-  readonly target?: string;
-  readonly onSelect?: () => void;
-  readonly items?: readonly BarMenuItem[];
-  readonly close: () => void;
-  readonly testId?: string;
-}) {
-  if (items && items.length > 0) return <ItemWithItems label={label} icon={icon} items={items} close={close} testId={testId} />;
-  const Entry = (href !== undefined ? "a" : "button") as "a";
-  return (
-    <Entry
-      className="graview-one-menu-item"
-      data-testid={testId}
-      {...(href !== undefined
-        ? { href, ...(target ? { target, rel: "noopener" } : {}) }
-        : { type: "button" as const })}
-      onClick={() => {
-        close();
-        onSelect?.();
-      }}
-    >
-      {icon ? <ItemMark icon={icon} /> : null}
-      <span>{label}</span>
-    </Entry>
-  );
-}
+const NO_CALLS: readonly never[] = [];
 
 /**
- * AN ITEM WITH ITEMS UNDER IT (Graview HQ feature:f-one-menu-as-drawn):
- * App settings, Rename and Move under it. The item opens and closes them —
- * a disclosure the keyboard presses, `aria-expanded` saying which — and
- * once open they are the next stops of the keyboard, a group named for it,
- * drawn across the card under the item; each closes the menu as any item does.
+ * ACTIVITY, RIGHT AFTER HISTORY (Graview HQ feature:f-menu-activity-flyout):
+ * an item of the app's part on every face. Pressed, it asks the face to open
+ * Activity from the mark, with the seat and the calls the face holds
+ * (`askForActivity`); a face that keeps no inbox here does not hear it, and
+ * Activity opens from here, the menu put away as any pane from it puts it.
+ * Nothing on a page with no app.
  */
-function ItemWithItems({
-  label,
-  icon,
-  items,
-  close,
-  testId,
-}: {
-  readonly label: string;
-  readonly icon?: string | undefined;
-  readonly items: readonly BarMenuItem[];
-  readonly close: () => void;
-  readonly testId: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const id = `graview-menu-items-${useId().replace(/:/g, "")}`;
+function ActivityItem() {
+  const graview = useGraviewIfAny();
+  const mark = useMenuOpener();
+  const popover = usePopover("menu-activity", useFromTheMark(mark));
+  if (!graview) return null;
   return (
     <>
       <button
         type="button"
         className="graview-one-menu-item"
-        data-testid={testId}
-        data-has-items=""
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => setOpen((was) => !was)}
+        data-testid="app-menu-activity"
+        {...popover.trigger}
+        onClick={() => {
+          if (!askForActivity(mark)) popover.setOpen(true);
+        }}
       >
-        {icon ? <ItemMark icon={icon} /> : null}
-        <span>{label}</span>
-        <span aria-hidden="true" className="graview-one-menu-chevron">
-          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" focusable="false"><path d="M3 4.5 6 7.5 9 4.5" /></svg>
-        </span>
+        Activity
       </button>
-      <div
-        id={id}
-        role="group"
-        aria-label={label}
-        className="graview-one-menu-sub"
-        data-testid="app-menu-sub-items"
-        hidden={!open}
-      >
-        {items.map((item) => (
-          <Item
-            key={item.label}
-            label={item.label}
-            {...(item.icon ? { icon: item.icon } : {})}
-            {...(item.href !== undefined ? { href: item.href } : {})}
-            {...(item.target ? { target: item.target } : {})}
-            {...(item.onSelect ? { onSelect: item.onSelect } : {})}
-            {...(item.items && item.items.length > 0 ? { items: item.items } : {})}
-            close={close}
-          />
-        ))}
-      </div>
+      <ActivityFlyout popover={popover} mark={mark} calls={NO_CALLS} />
     </>
-  );
-}
-
-function ItemMark({ icon }: { readonly icon: string }) {
-  const markup = useMarkup(isInlineSvg(icon) ? icon : undefined);
-  return markup ? (
-    <span
-      className="graview-bar-host-mark"
-      aria-hidden="true"
-      dangerouslySetInnerHTML={markup}
-    />
-  ) : (
-    <span className="graview-bar-host-mark" aria-hidden="true">
-      {icon}
-    </span>
   );
 }
 

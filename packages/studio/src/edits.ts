@@ -45,6 +45,13 @@ const printed = (text: string | undefined): string | undefined => {
     return text;
   }
 };
+/** A field's `unique` as a document says it: `true`, `{ asWritten: true }`, `{ within: "sight" }` and the like, or null where two may share it. */
+const uniqueOf = (field: Node): true | { readonly asWritten?: true; readonly within?: "app" | "sight" } | null => {
+  if (field["unique"] !== true) return null;
+  const asWritten = field["asWritten"] === true;
+  const within = field["uniqueWithin"] === "app" || field["uniqueWithin"] === "sight" ? field["uniqueWithin"] : undefined;
+  return !asWritten && within === undefined ? true : { ...(asWritten ? { asWritten: true as const } : {}), ...(within !== undefined ? { within } : {}) };
+};
 const unsaid = (path: string, message: string): Finding => error("studio-unsaid", path, message, "make this change in the document itself, or take it back in the studio");
 
 const KIND_PROPERTIES = ["plural", "noun", "description", "lifecycleField", "retired", "figure"] as const;
@@ -204,8 +211,11 @@ export function documentEdits(document: GraviewDocument, before: Reading, after:
         findings.push(unsaid(`kinds.${at.kind}.fields.${at.field}`, `${at.kind}'s ${at.field} is ${kept}, which the studio does not edit, so it cannot say what making it a ${type} does to that; retype it in the document, where that is decided with it`));
         continue;
       }
+      // A field no longer unique is said so first: a retype to what holds no one value leaves no `unique` behind it.
+      if (uniqueOf(old) !== null && uniqueOf(field) === null) edits.push({ op: "set-unique", ...at, unique: null });
       edits.push({ op: "retype-field", ...at, type, ...(type === "enum" && options ? { options } : {}), ...(type === "enum" && field["multiple"] === true ? { multiple: true } : {}), ...(type === "text" && field["markdown"] === true ? { format: "markdown" } : {}) });
     } else if (type === "enum" && (field["multiple"] === true) !== (old["multiple"] === true)) {
+      if (uniqueOf(old) !== null && uniqueOf(field) === null) edits.push({ op: "set-unique", ...at, unique: null });
       // A choice that comes to take several of its options, or one again (FR-233): the same type, said again with `multiple`; its options go with it.
       edits.push({ op: "retype-field", ...at, type, ...(options ? { options } : {}), ...(field["multiple"] === true ? { multiple: true } : {}) });
     } else if (type === "text" && (field["markdown"] === true) !== (old["markdown"] === true)) {
@@ -224,6 +234,8 @@ export function documentEdits(document: GraviewDocument, before: Reading, after:
     // A date that repeats, or no longer does; a retype away from a date already let it go.
     if ((field["repeats"] === true) !== (old["repeats"] === true) && (field["repeats"] === true || type === str(old, "type"))) edits.push({ op: "set-repeats", ...at, repeats: field["repeats"] === true });
     if (str(field, "description") !== str(old, "description")) edits.push({ op: "set-label", ...at, label: str(field, "description") ?? null });
+    // No two records share it, or they may again (`unique`); one let go by a retype was said before it.
+    if (!same(uniqueOf(old), uniqueOf(field)) && !(uniqueOf(field) === null && edits.some((edit) => edit.op === "set-unique" && edit["kind"] === at.kind && edit["field"] === at.field))) edits.push({ op: "set-unique", ...at, unique: uniqueOf(field) });
   }
 
   // ── what arrives: kinds with their fields, fields, relations ──
@@ -238,6 +250,7 @@ export function documentEdits(document: GraviewDocument, before: Reading, after:
       ...(field["repeats"] === true ? { repeats: true } : {}),
       ...(str(field, "description") ? { label: str(field, "description") } : {}),
       ...(type === "text" && field["markdown"] === true ? { format: "markdown" } : {}),
+      ...(uniqueOf(field) !== null ? { unique: uniqueOf(field) } : {}),
     };
   };
   for (const [id, kind] of kindsAfter) {
@@ -275,6 +288,22 @@ export function documentEdits(document: GraviewDocument, before: Reading, after:
       ...(str(edge, "inverse") ? { inverse: str(edge, "inverse") } : {}),
       ...(edge["appendOnly"] === true ? { appendOnly: true } : {}),
     });
+  }
+  // What cites a field (`cites`), once every field and relation it may name has arrived; a field or relation renamed or taken out took its citations with it.
+  for (const [id, field] of fieldsAfter) {
+    const kind = ownerOf(now, field);
+    const old = fieldsBefore.get(id);
+    const cites = str(field, "cites");
+    const citedBefore = old ? str(old, "cites") : undefined;
+    if (!kind || cites === citedBefore) continue;
+    // A citation that only followed the field or relation it names, renamed or taken out: `editDocument` follows it there itself.
+    if (old && citedBefore !== undefined) {
+      const home = ownerOf(was, old)?.id;
+      const named = [...fieldsBefore.values()].find((one) => label(one) === citedBefore && ownerOf(was, one)?.id === home) ?? [...edgesBefore.values()].find((one) => label(one) === citedBefore && declaredOn(was, one)?.id === home);
+      const after = named ? (fieldsAfter.get(named.id) ?? edgesAfter.get(named.id)) : undefined;
+      if (named && (after ? label(after) === cites : cites === undefined)) continue;
+    }
+    edits.push({ op: "set-cites", kind: label(kind), field: label(field), cites: cites ?? null });
   }
 
   // ── what no op says about a kind or a relation that stays ──
@@ -584,6 +613,7 @@ export function documentEdits(document: GraviewDocument, before: Reading, after:
     ...(str(g, "describe") ? { describe: str(g, "describe") } : {}),
     ...(g["self"] === true ? { self: true } : {}),
     ...(g["ownEnd"] === true ? { ownEnd: true } : {}),
+    ...(typeof g["visitors"] === "boolean" ? { visitors: g["visitors"] } : {}),
     ...(Array.isArray(g["propose"]) && g["propose"].length > 0 ? { propose: (g["propose"] as string[]).includes("*") ? "*" : sorted((g["propose"] as string[]).map(String)) } : {}),
     ...(str(g, "heldIn") !== undefined ? { heldIn: heldInOf(str(g, "heldIn")) } : {}),
   });
@@ -616,7 +646,7 @@ export function documentEdits(document: GraviewDocument, before: Reading, after:
   for (const [sort, op] of [["grants", "grant"], ["sees", "sight"]] as const) {
     // A removal names what the one removed leaves unsaid too — every kind, not only their own — so it never means a narrower twin as well.
     for (const part of less(had[sort], has[sort]) as Record<string, unknown>[]) {
-      edits.push({ op: `remove-${op}`, ...part, ...(op === "grant" ? { kinds: part["kinds"] ?? "*", self: part["self"] ?? false, ownEnd: part["ownEnd"] ?? false } : { own: part["own"] ?? false }) });
+      edits.push({ op: `remove-${op}`, ...part, ...(op === "grant" ? { kinds: part["kinds"] ?? "*", self: part["self"] ?? false, ownEnd: part["ownEnd"] ?? false, visitors: part["visitors"] ?? false } : { own: part["own"] ?? false }) });
     }
     for (const part of less(has[sort], had[sort])) edits.push({ op: `add-${op}`, ...part });
   }

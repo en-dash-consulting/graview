@@ -385,7 +385,11 @@ function isDateField(definition: AnyNodeDefinition | undefined, key: string): bo
   return at?.type === "string" && (at.checks ?? []).some((check) => check._zod?.def?.pattern?.source === DATE_VALUE.source);
 }
 
-/** The kind's declared fields that hold a day or a moment, with which. */
+/** The kind's declared fields that hold a day or a moment, with which (`@graview/core/findable` reads it too). */
+export function datedFieldsOf(definition: AnyNodeDefinition | undefined): DatedField[] {
+  return datedFields(definition);
+}
+
 function datedFields(definition: AnyNodeDefinition | undefined): DatedField[] {
   const shape = (definition?.fields as { shape?: Record<string, unknown> } | undefined)?.shape ?? {};
   return Object.keys(shape).flatMap((name) => (isMomentField(definition, name) ? [{ name, type: "datetime" }] : isDateField(definition, name) ? [{ name, type: "date" }] : []));

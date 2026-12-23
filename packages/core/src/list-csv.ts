@@ -176,6 +176,18 @@ interface Downloading {
  * host's `onExport` where it saves files itself, else downloaded by the
  * browser through a link made for the click and never put in the page.
  */
+/** A shown list saved whole: where its long text arrived as first words, read again once the rest is here (Graview HQ feature:f-page-keeps-its-copy). */
+export async function saveShownListWhole(said: Pick<ShownListSaid, "read">): Promise<void> {
+  // What its store holds back (`HELD_BACK`, `deferred.ts`), asked without importing it.
+  const first = said.read();
+  const held = (first.graph as { [HELD]?: { whenFilled(): Promise<void> } })[HELD];
+  if (!held) return saveShownList(first);
+  await held.whenFilled();
+  return saveShownList(said.read());
+}
+
+const HELD = Symbol.for("@graview/core:held-back");
+
 export async function saveShownList(list: ShownListToExport): Promise<void> {
   const csv = listCsv(list);
   const name = csvFileName(list.title);

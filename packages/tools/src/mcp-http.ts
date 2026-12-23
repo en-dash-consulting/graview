@@ -44,6 +44,8 @@ export interface McpHttpOptions<S extends AnySchema> {
   readonly app?: ToolRuntimeOptions<S>["app"];
   /** Where the host keeps "Notify me" (Roadmap f-notify-subscriptions): given, a chat can `subscribe`, `unsubscribe` and `list_subscriptions` for its person. */
   readonly subscriptions?: ToolRuntimeOptions<S>["subscriptions"];
+  /** How `find_linked` reads a link to the host's records as the caller (`hostLinksAsSeat`, `@graview/core/host`): unsaid, every one reads "no access". */
+  readonly hostLinks?: ToolRuntimeOptions<S>["hostLinks"];
   /** What a refused request's `WWW-Authenticate` says, e.g. `Bearer resource_metadata="…"`. `Bearer` when unsaid. */
   readonly challenge?: string;
   /**
@@ -156,6 +158,7 @@ export function createMcpHttpHandler<S extends AnySchema>(options: McpHttpOption
         ...(options.near ? { near: options.near } : {}),
         ...(options.app ? { app: options.app } : {}),
         ...(options.subscriptions ? { subscriptions: options.subscriptions } : {}),
+        ...(options.hostLinks ? { hostLinks: options.hostLinks } : {}),
       });
       const adapter = createMcpAdapter(runtime);
       const onCall = options.onCall;

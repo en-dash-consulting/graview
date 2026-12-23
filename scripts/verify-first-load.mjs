@@ -8,7 +8,9 @@
  * holds how long it takes. It serves Graview Cloud's shell as `graview
  * preview` builds it — the page bundled as Cloud bundles it, handed the
  * compiled app, the store opened over the wire, the embed mounted as the
- * whole page — gzipped and over HTTP/2 as a host serves it
+ * whole page on the routed face (`?graview-one-face=0`: the switch it times
+ * is the routed face's, and its budgets were set on it) — gzipped and over
+ * HTTP/2 as a host serves it
  * (`lib/secure-front.mjs`), over two apps:
  *
  *   the roadmap: `scripts/fixtures/roadmap/roadmap.gdd.json`, its seed grown
@@ -325,7 +327,8 @@ async function measure(browser, app, profile, errors) {
     // Cold: the home, from nothing.
     {
       const { context, page } = await contextFor(browser, profile);
-      cold.push(await openCold(page, `${base}/`, errors));
+      // The routed face, whose Scene the app menu's switch times against budgets set on it: the preview draws the one face unless told (`?graview-one-face=0`, HQ feature:f-preview-draws-the-one-face).
+      cold.push(await openCold(page, `${base}/?graview-one-face=0`, errors));
       for (const one of cold.at(-1).late) late.add(`/ ${one}`);
       // Pages → Scene, from the home just opened: the app menu opened, then its Scene timed from the press.
       await openAppMenu(page);
@@ -338,7 +341,7 @@ async function measure(browser, app, profile, errors) {
     // List → record: the list opened, then its first row pressed.
     {
       const { context, page } = await contextFor(browser, profile);
-      const list = await openCold(page, `${base}${app.list}`, errors);
+      const list = await openCold(page, `${base}${app.list}?graview-one-face=0`, errors);
       for (const one of list.late) late.add(`${app.list} ${one}`);
       const pressed = await pressUntil(page, '[data-testid="records"] li:not([data-graview-far]) a', { selector: '[data-testid="record-fields"]' });
       const settled = await settledAfter(page, pressed.painted);

@@ -1,5 +1,221 @@
 # graview
 
+## 0.4.1
+
+### Patch Changes
+
+- eee467a: `graview preview` draws the one face, as every embed has since 0.2.17: each place's page over the app's city, with Page, Nearby and Map. Its page drew the routed face, with the old Scene and Pages in the menu, unless its address said `?graview-one-face=1`, so the first app a stranger met through graview.dev's start prompt (`npx graview preview app.json --seed seed.json`) was the face an embed no longer draws. Now the page asks for the one face unless its address says `?graview-one-face=0`, as a host says `sceneUnderPages: false`; `?graview-one-face-panel` and `?graview-host-top` are read without `=1`. The hub's page for an app nobody else holds is the same page, and draws the same face. `graview shots` photographs the one face: a full-page picture of a place the window scrolls, as the one face's page is, now grows the window to the whole place rather than stitching it, so the level control stands at the picture's foot and not partway down the place. `graview shots --faces scene` pictures each place's stop on the routed face's Scene (`?graview-one-face=0`), since the one face takes the overview's address to its Map and keeps no stop. The home's "Original" link is a target 24 pixels tall, as it can stand by the level control at the window's foot.
+  
+  Compatibility: the pages `graview preview`, `graview shots` and the hub serve draw the one face where they drew the routed face; `?graview-one-face=0` on the address draws the routed face as before, and `?graview-one-face=1` still draws the one face. A harness or script that opened the preview for the routed face's Scene and Pages in the menu passes `?graview-one-face=0`. Shots of a place taller than the window are taken with the window grown to it. The word is taken off the address once read, so a reload of a page opened with `=0` draws the one face. A new project's AGENTS.md and `graview preview --help` say the one face.
+- Updated dependencies [261c25c]
+- Updated dependencies [81e8ea4]
+- Updated dependencies [eee467a]
+  - @graview/core@0.4.1
+  - @graview/ship@0.4.1
+  - @graview/skills@0.4.1
+  - @graview/guest@0.4.1
+  - @graview/hub@0.4.1
+  - @graview/tools@0.4.1
+
+## 0.4.0
+
+### Patch Changes
+
+- Updated dependencies [471e78e]
+- Updated dependencies
+- Updated dependencies [7c23ead]
+- Updated dependencies [953f262]
+  - @graview/core@0.4.0
+  - @graview/guest@0.4.0
+  - @graview/hub@0.4.0
+  - @graview/ship@0.4.0
+  - @graview/tools@0.4.0
+  - @graview/skills@0.4.0
+
+## 0.3.16
+
+### Patch Changes
+
+- Updated dependencies [14e3676]
+- Updated dependencies [c000c8d]
+- Updated dependencies [37c96bb]
+- Updated dependencies [2a2c6df]
+- Updated dependencies [d57ccd4]
+  - @graview/core@0.3.16
+  - @graview/hub@0.3.16
+  - @graview/ship@0.3.16
+  - @graview/tools@0.3.16
+  - @graview/guest@0.3.16
+  - @graview/skills@0.3.16
+
+## 0.3.15
+
+### Patch Changes
+
+- 9fda420: A site: an app whose home is a public website (Graview HQ feature:f-site-starter-and-site-mode). `graview create --template site` writes one, a small agency's homes and the words on its page as records: one store, the design at `/` (its worker view, `views/site.js`, the home's view at the page's whole width) and the owner's desk, the derived pages, at `/desk`. The declaration says it once, `pages: { site: { desk, mark, members, theme } }`, and every face reads the same answer for a seat through `siteFaceFor(pages, principal)` (on `@graview/core` and `@graview/pages`): a visitor (nobody signed in, a host's shared seat, a `visitor`, or a seat holding none of `members`) is drawn the design alone, and a member the app as it always was. `PagesApp` draws a visitor no bar, Find, way back or trail, routes them only the home and the app's own routes (any other address lands home), and hands their page only what a design draws with: the store, the seat, the app, its words and look, a visitor's forms and the sign-in, never the AI, the people, who is here, kept views, exports, files, history, the seat or the studio a host may put on the same context. With `mark: true` and a desk it draws one small "Desk" link at the corner. The face is how a page is drawn; what a seat may see and change is still the policy's. The starter, as scaffolded, is a preview in one browser: the address says which face is drawn, and the store is the browser's until a host serves it. A host leaves the theme's stylesheet off a visitor's page where `themed` is false, as the starter's `src/main.tsx` does; `theme: true` keeps it. `PagesApp` takes `site` too, to say it for a code app, or `false` to draw everybody the app's face.
+  
+  Page copy needs no act: a kind marked `content: { editableBy: "owner" }` (a word or a list of roles, in a document or on `defineNode`) has its derived edit, `edit-<kind>`, granted to those roles on that kind (never an act of the app's own by that name), and `graview check` no longer warns that nothing can change its fields (`content-role-unknown` names a role the policy has nowhere). A project marks a JSON file its face rightly reads as an asset in its `package.json`, by path with its reason (`"graview": { "assets": { "src/site/lot.json": "the lot's survey, drawn as the plan" } }`, a folder ending in `/`), and `face-reads-content-beside-the-graph` stands down for it; a mark with no reason silences nothing and says so. `graview document <entry> [--out <file>] [--json]` writes a code app's declaration as a document, compiled first (with `--json` it prints the document and what it left out, and still writes `--out`), and lists what it left out, each at its path, a rule judged in code now naming the repairs it works out.
+  
+  Compatibility: additive. `PagesArrangement` and a document's `pages` take `site`, a kind takes `content`, `PagesAppProps` takes `site`, and `siteFaceFor`, `siteOf`, `isSiteMember` and `SITE_VISITOR_WITHOUT` are new exports; an app that declares neither draws and checks as before. A folded app's policy carries one more framework grant per content kind, which `toDocument` writes back as the kind's `content`. `graview document` is a new command, and `create --template site` a new starter. Ops, stored formats and the wire are unchanged.
+- Updated dependencies [97d7658]
+- Updated dependencies [e3d4848]
+- Updated dependencies [9fda420]
+- Updated dependencies [72f3842]
+- Updated dependencies [3c74ab0]
+  - @graview/core@0.3.15
+  - @graview/guest@0.3.15
+  - @graview/skills@0.3.15
+  - @graview/ship@0.3.15
+  - @graview/hub@0.3.15
+  - @graview/tools@0.3.15
+
+## 0.3.14
+
+### Patch Changes
+
+- Updated dependencies [d5f1e29]
+- Updated dependencies [8a2952e]
+- Updated dependencies [a491d35]
+- Updated dependencies [a096edc]
+  - @graview/core@0.3.14
+  - @graview/guest@0.3.14
+  - @graview/tools@0.3.14
+  - @graview/ship@0.3.14
+  - @graview/hub@0.3.14
+  - @graview/skills@0.3.14
+
+## 0.3.13
+
+### Patch Changes
+
+- Updated dependencies [425ec13]
+- Updated dependencies [f6bc49a]
+- Updated dependencies [03fd217]
+  - @graview/core@0.3.13
+  - @graview/skills@0.3.13
+  - @graview/ship@0.3.13
+  - @graview/tools@0.3.13
+  - @graview/guest@0.3.13
+  - @graview/hub@0.3.13
+
+## 0.3.12
+
+### Patch Changes
+
+- Updated dependencies [89e027d]
+  - @graview/core@0.3.12
+  - @graview/ship@0.3.12
+  - @graview/guest@0.3.12
+  - @graview/hub@0.3.12
+  - @graview/tools@0.3.12
+  - @graview/skills@0.3.12
+
+## 0.3.11
+
+### Patch Changes
+
+- 637ec34: A public app is found by search engines, answer engines and AI assistants. Each page says what it is: its title, description, canonical address, share card and schema.org data. A sitemap and robots rules list only what a signed-out visitor may open, `llms.txt` lists the app's public places for an assistant, and each public page is readable as plain HTML or as Markdown (`.md`) without running the page. Everything is read as the seat a signed-out visitor is served, so a record or a field a visitor may not see, or an edit not yet published, is in none of it. One key in the declaration, `findable`, says how: a title and description of the app's own, whether AI crawlers may read it, the kinds, places and records to leave out (hide holds on every page), and what each kind is (`event`, `place`, `product`, `article`, `person` or `faq`) with the field that fills each property; `findable: false` turns it off and every page says noindex. `graview check` names what it points at that the app has not got (`findable-kind`, `findable-place`, `findable-property`, `findable-field`) and warns of a question with no answer and a title or description too long for a result. `@graview/pages/found` answers every route (`answerFound`) and writes a page's head alone (`foundHead`) for a host of its own; `graview serve` answers them for an app whose policy shows signed-out visitors its records, at the address `--site` names. The found pages are answered from a cache until the app changes or publishes. `@graview/core/findable` holds the properties each type fills and the checker's words.
+  
+  Compatibility: additive. `findable` is a new optional key of the declaration and the document (`false` or an object), carried by the studio; an app that says none is found with defaults only where its host serves it signed out. `graview serve` now answers `/robots.txt` for every app, and, for one whose own policy shows the signed-out seat a record, `/sitemap.xml`, `/llms.txt`, a page's Markdown and a page's plain HTML at its address, where it answered 404 before; the store's own routes are unchanged. `renderPlace` takes `head` (a title and markup for its head). New entries `@graview/core/findable` and `@graview/pages/found`.
+- Updated dependencies [637ec34]
+- Updated dependencies [958acb3]
+- Updated dependencies [e014673]
+  - @graview/core@0.3.11
+  - @graview/ship@0.3.11
+  - @graview/tools@0.3.11
+  - @graview/guest@0.3.11
+  - @graview/hub@0.3.11
+  - @graview/skills@0.3.11
+
+## 0.3.10
+
+### Patch Changes
+
+- e6b154c: A frame view hears the window it is seen through, and asks its host to open a link, send a form and hand it a file (HQ feature:f-frame-view-window-open-form-file). `guest.onViewport(fn)` is told which part of the frame a person sees, once an animation frame at most and only while it is in sight, and a manifest's `height: "window"` makes a place or a home exactly the visible area, scrolling inside itself, so `position: sticky` pins. `guest.open({ record, field })` opens the link, email, phone or file a record holds and `guest.openForm(form)` the app's visitor form, from a person's press; `guest.submitForm(form, values)` sends that form from inside the view as its own page does, as does `<button data-form>` in a worker view; and `guest.file(record, field)` hands a declared file's bytes. The frame never names an address, its sandbox stays `allow-scripts` and its `connect-src 'none'`. `graview view check` makes each call a page makes of its host.
+  
+  A host hands the forms in as `forms: { href?, submit?, declared? }` (`HostForms`) on `mount`, `<Embed>`, `GraviewProvider` and the pages, and `hostForms` on `mountGuestView` and `mountWorkerView`; `remoteForms({ url })` from `@graview/ship/browser` sends them to a served store, which takes them at `POST /graview/forms/<name>` where `createStoreHandler({ forms })` says so: `true`, or a function asked of each form that may also answer `{ retryAfter }`. `graview serve` and `graview preview` do. An answer is sent as `application/json` and counts as whoever sent it: `limit` and `admit` are asked of it with the asking seat, and a host with no `limit` takes 30 a minute from one seat and 120 from everybody signed out together. Too many is a 429 as `/graview/ops` says one, `{ error, busy: true, retryAfter }` in milliseconds beside `Retry-After`. Both servers keep the view a change came through in the log (`view:<name>`).
+  
+  An address is shown to the person, in the host's own dialog, before it is opened, unless the log says another person of the app's wrote it: one the viewer wrote, a view wrote, a visitor sent or a seed holds is shown each time. So is anything a press in a view's first five seconds asks for. What is longer than 200,000 characters is refused rather than shown. A hosted page carries 0.5 KB more up front.
+  
+  Security and reliability fixes.
+  
+  Compatibility: an act from a view takes plain values alone (objects, lists, text, numbers, yes or no, and nothing), at most 200,000 of them and 12 million characters; a date or a list of bytes in its arguments is refused as `malformed`. `createStoreHandler` and `serveStore` record the view a change came through (`via: "view:<name>"`) where `viaClaimed` is unsaid; a host that gives its own should keep `view:` names. The guest protocol stays 1 and the changes to it are additive. The hello may carry `asks`, what the host does; a client answers `unsupported` at once where an older host's does not; an older guest is sent nothing new. A manifest takes `height`, `files` and `forms`, each optional. The wire gains `/graview/forms`, which takes no answer unless the host's `forms` says it does.
+- Updated dependencies [e6b154c]
+- Updated dependencies [04aaa28]
+  - @graview/core@0.3.10
+  - @graview/guest@0.3.10
+  - @graview/ship@0.3.10
+  - @graview/skills@0.3.10
+  - @graview/hub@0.3.10
+  - @graview/tools@0.3.10
+
+## 0.3.9
+
+### Patch Changes
+
+- Updated dependencies [7825dd6]
+- Updated dependencies [9274d4c]
+  - @graview/core@0.3.9
+  - @graview/guest@0.3.9
+  - @graview/hub@0.3.9
+  - @graview/ship@0.3.9
+  - @graview/tools@0.3.9
+  - @graview/skills@0.3.9
+
+## 0.3.8
+
+### Patch Changes
+
+- bfc2c2f: Security and reliability fixes: a view's writes are held more closely.
+  
+  In an app where some records are read only by some members, a view changes a record by a person's press or by their confirmation. What a view's author does:
+  
+  - **A script view** binds each act to a button (`data-act`). `graview.act` from its own code applies only where every member sees every record, no kind links another app's records or is kept by the host, and the view reads no conversation.
+  - **A frame view** calls `guest.act` as before. Where not every member sees every record, the host shows the person the act and every value it would write in its own dialog, and the act applies once they confirm it. A no answers `declined`, and every view on the page waits before it may ask again; after three noes a view asks again once the person presses in it. Ask from a button the person presses, once, and read the answer.
+  - **A slider, a number or a date** in a press's form runs over the range the act's argument declares. Say `min`, `max` and `step` on the field in the declaration, and draw the view over the same. With one end declared, a slider runs on from it. Where some records are read only by some members, a press that carries a slider shows the person the act and its number first, and applies once they confirm it. A slider saved as it moves (`data-save`) is confirmed too, so its last move is not saved where the person leaves the page before they answer.
+  - **A view that presents** lists its slides' names in its manifest (`slides: ["intro", "close"]`). A slide is followed by a listed name or by a record's id, and any other by its number. Where a deck stands is said as the person steps it from the keys or the buttons the host draws.
+  - **What a view keeps** (`graview.mine`) is kept per viewer and never reaches another person. A view that names acts, in an app where every member sees every record, keeps its values and its place there apart from those it keeps anywhere else, and begins with its defaults on this version. A place does not begin with `~`, the host's mark.
+  - **While a person is asked** about a change, the page stays where it is: a view's `navigate`, `present` and full screen are for after they answer.
+  
+  A host's page says `frame-src` with the one origin its frame views are served from, and the video players' it allows.
+  
+  `graview check` says which views need a press (`view-acts-from-code`) and which the person confirms (`frame-acts-confirmed`), for the views a pictures module registers as well as a host's; `graview view check` says them too, with a field drawn over another range and a slide its manifest does not list. Both read a script's code alone, not its comments or its words, and know a frame's guest by the names it is commonly given, for a view of any size; `graview check` counts a view that reads a conversation. A password shown and hidden again keeps what was typed. A hosted page loads 6.0 KB more up front, with this, Chat on the bar and the bar a host's own pages wear.
+  
+  Compatibility: **a script view in an app with a kind that links another app's records, or a kind its host keeps, or one that reads a conversation, needs a press (`data-act`) for each of its acts: `graview.act` from its code answers `press-only` there.** Where not every member sees every record, `guest.act` from a frame view or a kit worker view waits for the person's answer and may be answered `declined`, a refusal code new in this version; a host calling `createGuestHost` itself passes `confirm`, or such an act answers `press-only`. In those same apps a slider, a number and a date are drawn over the argument's declared range, and a slide its view's manifest does not list is followed by its number. **A view with `acts`, `accepts` or `present`, where every member sees every record, keeps `graview.mine` under `<name>:apart`**, per viewer like any other value, so its kept values begin afresh; a host's `viewerState` takes names of up to 69 characters, with a colon; where some records are read only by some members, the address word `view.here` begins with `~`, which the host takes off before the view reads it. Everything else works as it did where every member sees every record. The stored formats, the declaration, ops and tool schemas are unchanged; `view-acts-from-code` is now also a finding of `graview check`, and `frame-acts-confirmed` is a new warning.
+- 3033dea: `graview view push <page.html> --app <address> --manifest <manifest.json>` puts a finished frame view on an app, its home included, as the file it is, so no model has to type its HTML. It is checked as `graview view check` checks it and nothing is sent when that fails (`--declaration <app>` judges the kinds, relations and roles it names here too); then the page and its manifest go to `POST {host}/api/apps/{app}/views`, the route Graview Cloud and `graview serve` both answer, and the command says the page's size against the most the host takes, what the host answered, and where to look. The same name replaces a view and a new one adds it; `--check` keeps nothing. The token is read from `GRAVIEW_TOKEN` or stdin, never a flag, and is never printed; the address `graview serve` printed carries that run's own key.
+  
+  `graview serve` and `graview preview` answer the route: who may add a view is who may hide and delete one, a page is at most 2 MB, and the whole check is run there whatever the client checked. Both keep what was pushed beside the data, and `graview preview --data` now keeps what was hidden or deleted from the place menu in the same `views.json` `graview serve` does, and `graview preview` draws it where its manifest attaches it. A host of its own turns it on with `hostApi({ frameViews: { store, check, max } })`.
+  
+  `FRAME_VIEW_OPTIONS` (`@graview/guest/host/views`) is the one list of what a frame view's manifest takes — the home among what it attaches to, the width, heading, height, add forms, roles, slides, what it reads and its pictures — with the words and values a settings form needs, and `checkFrameView` is that list read in order. A frame view's manifest may now say `pictures`, as a worker view's does, and `graview view check` warns of a key nothing reads.
+  
+  Compatibility: additive on the wire; `/api/apps/{app}/views` answers only where a host passes `frameViews`, which `graview serve` and `graview preview` now do, and `graview preview` answers the rest of the host API with it. `checkFrameView` now also refuses a frame view's manifest whose `reads` is not two lists of names or whose `pictures` names what the app has not got; neither was read before; and `heading` on a frame view of one record is refused whatever else the manifest says. Stored formats, ops and the declaration are unchanged.
+- Updated dependencies [79b301b]
+- Updated dependencies [bfc2c2f]
+- Updated dependencies [dc98013]
+- Updated dependencies [f9281e1]
+- Updated dependencies [3033dea]
+- Updated dependencies [ab92e1f]
+  - @graview/core@0.3.8
+  - @graview/tools@0.3.8
+  - @graview/guest@0.3.8
+  - @graview/skills@0.3.8
+  - @graview/ship@0.3.8
+  - @graview/hub@0.3.8
+
+## 0.3.7
+
+### Patch Changes
+
+- Updated dependencies [9287f44]
+- Updated dependencies [427c49b]
+- Updated dependencies [9287f44]
+  - @graview/core@0.3.7
+  - @graview/skills@0.3.7
+  - @graview/tools@0.3.7
+  - @graview/guest@0.3.7
+  - @graview/hub@0.3.7
+  - @graview/ship@0.3.7
+
 ## 0.3.6
 
 ### Patch Changes

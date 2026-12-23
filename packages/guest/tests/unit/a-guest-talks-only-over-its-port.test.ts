@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { connectGuest } from "../../src/index.js";
 import { createGuestHost } from "../../src/host/frame.js";
 import { GUEST_PROTOCOL, type HostHello } from "../../src/protocol.js";
-import { showroom, staff } from "./showroom.js";
+import { agrees, showroom, staff } from "./showroom.js";
 
 /**
  * THE GUEST'S HALF (FR-04): it says it is ready, takes the first hello from
@@ -28,7 +28,7 @@ function guestWindow() {
 function joined(_at: ReturnType<typeof guestWindow>, nonce = "f00d") {
   const store = showroom();
   const channel = new MessageChannel();
-  const host = createGuestHost({ store, principal: staff, view: "card", nonce, send: (message) => channel.port1.postMessage(message), input: () => ({ node: { id: "car:golf" } }) });
+  const host = createGuestHost({ store, principal: staff, view: "card", nonce, send: (message) => channel.port1.postMessage(message), input: () => ({ node: { id: "car:golf" } }), ...agrees });
   channel.port1.onmessage = (event) => host.receive(event.data);
   const hello: HostHello = { graview: "host-hello", protocol: GUEST_PROTOCOL, nonce, view: "card" };
   return { store, host, channel, hello };

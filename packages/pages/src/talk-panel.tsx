@@ -76,6 +76,8 @@ import {
   SupportConversation,
 } from "./chat.js";
 import { useSupportHere } from "./support-door.js";
+import { saidByReader } from "./asker-of-reader.js";
+import { MentionButton, useMentionPicker } from "./mention-picker.js";
 import { useStoreTick, type PageContext } from "./page-context.js";
 import { SMALL, quiet } from "./page-typography.js";
 import { kindOfSlug } from "./registry.js";
@@ -337,8 +339,11 @@ export function TalkPanel({
   );
   const reads = useRoomReads(roomReadsFor(context.viewerState, me));
   const people = useMemo(
-    () => mentionablesOf(store.graph as never, store.schema),
-    [store, tick],
+    () =>
+      mentionablesOf(store.graph as never, store.schema, {
+        people: context.people,
+      }),
+    [store, tick, context.people],
   );
 
   /* THE PANEL TAKES ITS ROOM AT THE RIGHT on a desk, and gives it back when it closes. */
@@ -370,7 +375,7 @@ export function TalkPanel({
   useEffect(
     () => () => {
       const back = cameFrom.current;
-      // Back where it came from, else Talk on the bar, else the one menu's control Chat was pressed in — whichever takes it.
+      // Back where it came from, else Talk on the bar, else the one menu's control — whichever takes it.
       for (const one of [
         back?.isConnected ? back : null,
         document.querySelector<HTMLElement>('[data-testid="talk-open"]'),
@@ -866,7 +871,7 @@ function ConversationRow({
         record as never,
       )
     : undefined;
-  const mine = one.last.author === me;
+  const mine = me !== undefined && saidByReader(one.last, context.principal);
   const who = mine
     ? "You"
     : speakerOf(
@@ -1245,6 +1250,23 @@ function TalkComposer({
     attaching.busy === null &&
     target !== null &&
     target.why === undefined;
+  // The @ picker, as a room's composer has it (Graview HQ feature:f-at-offers-an-apps-members); asking the AI, it says that tells nobody.
+  const picking = useMentionPicker({
+    context,
+    field,
+    text,
+    setText,
+    on:
+      target !== null && (target.way === "ai" || target.room?.mentions === true),
+    ...(target?.way === "ai"
+      ? { note: "You are asking the AI, so nobody you name is told." }
+      : target?.room
+        ? {
+            room: target.room,
+            ...(target.about !== undefined ? { about: target.about } : {}),
+          }
+        : {}),
+  });
   const send = () => {
     const body = text.trim();
     if (
@@ -1340,6 +1362,10 @@ function TalkComposer({
         field.current?.focus({ preventScroll: true });
       }}
     >
+      {/* Above where the words go, which stays in sight and in reach while somebody is named. */}
+      <div style={{ position: "absolute", insetInline: 16, top: 6 }}>
+        {picking.picker}
+      </div>
       {usable.length > 0 ? (
         <div
           className="gv-talk-ways"
@@ -1368,6 +1394,7 @@ function TalkComposer({
       <AttachedPictures attaching={attaching} field={field} />
       <div className="gv-box">
         <AttachButton attaching={attaching} />
+        <MentionButton picking={picking} />
         <textarea
           ref={field}
           className="gv-field"
@@ -1376,6 +1403,7 @@ function TalkComposer({
             target ? `Say something — ${target.label}` : "Say something"
           }
           aria-describedby={hint}
+          {...picking.fieldProps}
           value={text}
           maxLength={LONGEST_MESSAGE}
           rows={1}
@@ -1390,8 +1418,13 @@ function TalkComposer({
           onChange={(event) => {
             setText(event.target.value);
             if (said) setSaid(null);
+            picking.follow();
           }}
+          onSelect={picking.follow}
+          onFocus={picking.enter}
+          onBlur={picking.leave}
           onKeyDown={(event) => {
+            if (picking.onKeyDown(event)) return;
             if (sends(event)) {
               event.preventDefault();
               send();

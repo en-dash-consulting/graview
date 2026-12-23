@@ -4,7 +4,8 @@ import { Store, type AnySchema, type Principal } from "@graview/core";
 import { loadApp } from "@graview/core/cli";
 import { readSnapshot } from "@graview/core/snapshot";
 import type { FrameViewManifest, WorkerViewManifest } from "./host/manifest.js";
-import { frameViewCheck } from "./frame-check.js";
+import { frameCheckText, frameViewCheck } from "./frame-check.js";
+import { PUSH_USAGE, pushView } from "./push.js";
 import { HEADLESS_THEME, runWorkerViewHeadless } from "./headless/index.js";
 import { nodeIsolate } from "./headless/node.js";
 import { plainNode } from "./host/session.js";
@@ -70,9 +71,12 @@ export const VIEW_USAGE = `  graview view check <view.js> --app <app> --manifest
       said as KEPT, among the problems, and fails nothing
   graview view check <page.html> --app <app> --manifest <manifest.json> [--json]
       a frame view's page is not run: its manifest is judged as a host
-      judges it, and each face the app lends its views by family alone is
-      warned of, since a frame is handed only a face's file
-`;
+      judges it, each call the page makes of its host (open, openForm,
+      submitForm, file, onViewport) is made once on the seed's records and
+      fails the check where the host would refuse it, and each face the app
+      lends its views by family alone is warned of, since a frame is handed
+      only a face's file
+${PUSH_USAGE}`;
 
 function flag(argv: readonly string[], name: string): string | undefined {
   const at = argv.indexOf(name);
@@ -81,10 +85,14 @@ function flag(argv: readonly string[], name: string): string | undefined {
 
 const readJson = (file: string): unknown => JSON.parse(readFileSync(resolve(process.cwd(), file), "utf8"));
 
+/** The whole check of a frame view, for a host that keeps one pushed to it: what `graview` hands `serve` and `preview` (`@graview/ship`'s `FrameViewDoor.check`). */
+export { frameViewCheck } from "./frame-check.js";
+
 export async function view(argv: readonly string[]): Promise<number> {
   const [command, file] = argv;
+  if (command === "push" && argv.length > 1 && !argv.includes("--help")) return pushView(argv.slice(1));
   if (command !== "check" || !file || file.startsWith("--")) {
-    process.stdout.write(`graview view — a worker view, run where it can reach nothing\n\n${VIEW_USAGE}`);
+    process.stdout.write(`graview view — a view of your own, checked where it can reach nothing and put on an app\n\n${VIEW_USAGE}`);
     return command === undefined || command === "help" || command === "--help" ? 0 : 1;
   }
   const appAt = flag(argv, "--app");
@@ -121,10 +129,15 @@ export async function view(argv: readonly string[]): Promise<number> {
   const typed = Object.fromEntries(argv.flatMap((one, at) => (one === "--type" && argv[at + 1]?.includes("=") ? [[argv[at + 1]!.slice(0, argv[at + 1]!.indexOf("=")), argv[at + 1]!.slice(argv[at + 1]!.indexOf("=") + 1)]] : [])));
   /* A frame view's page (HQ f-view-served-font-weights-and-frames): not run here, its manifest judged and the faces it will not be lent said. */
   if (/\.html?$/i.test(file)) {
-    const said = frameViewCheck(readJson(manifestAt) as FrameViewManifest, store, app.brand?.views?.fonts);
-    if (argv.includes("--json")) process.stdout.write(`${JSON.stringify(said, null, 2)}\n`);
-    else process.stdout.write(`${file} is a frame view's page: its manifest is judged, and it is not run here.\n${said.problems.map((one) => `  ERROR ${one}\n`).join("")}${said.warnings.map((one) => `  warn  ${one.message}\n        fix: ${one.fix}\n`).join("")}`);
-    return said.problems.length === 0 ? 0 : 1;
+    const page = readFileSync(resolve(process.cwd(), file), "utf8");
+    const frame = readJson(manifestAt) as FrameViewManifest;
+    const said = frameViewCheck(frame, { schema: store.schema, ...(app.policy ? { policy: app.policy } : {}), forms: app.forms ?? {} }, app.brand?.views?.fonts, page);
+    /* What its page asks its host to do (HQ feature:f-frame-view-window-open-form-file): each call made once here, on the seed's records. */
+    const { checkFrameAsks, frameAsksText } = await import("./headless/frame-asks.js");
+    const asks = said.problems.length === 0 ? await checkFrameAsks({ app: app as never, store, principal, manifest: frame, page }) : [];
+    if (argv.includes("--json")) process.stdout.write(`${JSON.stringify({ ...said, asks }, null, 2)}\n`);
+    else process.stdout.write(`${file} is a frame view's page: its manifest is judged, and it is not run here${asks.length > 0 ? ", but for what it asks its host to do" : ""}.\n${frameCheckText(said)}${frameAsksText(asks)}`);
+    return said.problems.length === 0 && asks.every((one) => one.ok) ? 0 : 1;
   }
   const manifest = readJson(manifestAt) as WorkerViewManifest;
   /* The app's shared view script (HQ feature:f-views-share-derived-logic): run first, as the page runs it. */
@@ -147,6 +160,7 @@ export async function view(argv: readonly string[]): Promise<number> {
     }
     const checked = await runWorkerViewForEachSeat({
       store,
+      app: app as never,
       ...(argv.includes("--standing") ? { standing: true } : {}),
       manifest,
       owner: principal,
@@ -184,6 +198,7 @@ export async function view(argv: readonly string[]): Promise<number> {
   }
   const result = await runWorkerViewHeadless({
     store,
+    app: app as never,
     /* A view already kept (HQ f-view-check-refuses-unread-relation-kind): a relation it reads without its far kind is said, not refused. */
     ...(argv.includes("--standing") ? { standing: true } : {}),
     principal,

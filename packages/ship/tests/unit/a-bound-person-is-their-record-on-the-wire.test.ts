@@ -32,7 +32,8 @@ function bound(): Store<AnySchema> {
 }
 
 const tells = (value: unknown) => JSON.stringify(value ?? null).includes("acct-bud");
-const opsIn = (messages: readonly LiveServerMessage[]): Operation[] => messages.flatMap((message) => ((message as { ops?: Operation[] }).ops ?? []));
+// The ops a frame carries, and the log a whole state does: a sighted seat whose page says nothing of what it holds is welcomed with the whole state.
+const opsIn = (messages: readonly LiveServerMessage[]): Operation[] => messages.flatMap((message) => [...((message as { ops?: Operation[] }).ops ?? []), ...((message as { state?: { log?: Operation[] } }).state?.log ?? [])]);
 
 async function peerOf(live: ReturnType<typeof liveProtocol>, seat: Principal) {
   const heard: LiveServerMessage[] = [];

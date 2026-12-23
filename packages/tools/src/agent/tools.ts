@@ -60,6 +60,9 @@ import {
   type SubscriptionStore,
   type Violation,
   type HostView,
+  holdsBack,
+  whenFilled,
+  isSharedSeat,
 } from "@graview/core";
 // A reader of an app that publishes is served the last publish (Roadmap f-publishing-lifecycle).
 import { publishMutation, publishRefusal } from "@graview/core/publishing";
@@ -239,6 +242,16 @@ export interface ToolRuntimeOptions<S extends AnySchema> {
    */
   readonly linked?: LinkedRecords;
   /**
+   * A LINK TO THE HOST'S RECORDS, READ AS THIS SEAT ON A SERVER (Graview HQ
+   * feature:f-host-links-after-0-3-5): where the store holds no page's
+   * window of the host's records, what `find_linked` reads a link to one
+   * through — `hostLinksAsSeat(binding, store, seat)` from
+   * `@graview/core/host`, the host read as the seat and judged by the
+   * declaration's sight, answered as the page answers it. Unsaid there,
+   * every such link reads "no access". A page's own window is read first.
+   */
+  readonly hostLinks?: (seat: Principal) => LinkedRecords;
+  /**
    * WHERE "NOTIFY ME" IS KEPT (Roadmap f-notify-subscriptions): given, the
    * seat lists `subscribe`, `unsubscribe` and `list_subscriptions`, which
    * keep its person's subscriptions here — the same store the menu's sheet
@@ -303,7 +316,7 @@ const linkedAnswer = (record: LinkedRecord, relation: LinkedRelation) => ({
 });
 
 /** `find_linked`: another app's records, found or read through the host, as this seat (FR-171). */
-async function findLinked(seen: Store<AnySchema>, principal: Principal, args: Record<string, unknown>, outer: LinkedRecords | undefined): Promise<ToolResult<AnySchema>> {
+async function findLinked(seen: Store<AnySchema>, principal: Principal, args: Record<string, unknown>, outer: LinkedRecords | undefined, hostLinks?: (seat: Principal) => LinkedRecords): Promise<ToolResult<AnySchema>> {
   const asked = String(args["relation"] ?? "");
   const [kindAsked, nameAsked] = asked.includes(".") ? (asked.split(".", 2) as [string, string]) : [undefined, asked];
   const every = seen.schema.definitions.flatMap((definition) => [...linkedRelations(definition)].map(([name, relation]) => ({ kind: definition.kind, name, relation })));
@@ -315,10 +328,12 @@ async function findLinked(seen: Store<AnySchema>, principal: Principal, args: Re
   const { kind, name, relation } = found[0]!;
   const any = isAnyRecordRelation(relation);
   // A link to a record the app's host keeps is read from what this seat was served of it, and never asked of the reader of other apps (Graview HQ feature:f-host-backed-kinds).
-  const host = isHostRelation(relation) ? hostLinkedRecords(seen as never, undefined) : outer;
+  // On a server, where no page holds the seat's window, the host is read as the seat by the host's own reader (Graview HQ feature:f-host-links-after-0-3-5).
+  const windowHeld = (seen.graph as { readonly heldFromHost?: unknown }).heldFromHost !== undefined;
+  const host = isHostRelation(relation) ? (!windowHeld && hostLinks ? hostLinks(principal) : hostLinkedRecords(seen as never, undefined)) : outer;
   if (!host) return { ok: false, error: `This seat cannot read ${any ? "other apps" : relation.address}: its host reads no other app's records. Nothing was changed.` };
   // Who the seat acts for goes with it: the far app judges an agent as the person it sits with, as this one does.
-  const viewer = { kind: principal.kind, ...(principal.id === undefined ? {} : { id: principal.id }), ...(principal.roles ? { roles: principal.roles } : {}), ...(principal.onBehalfOf ? { onBehalfOf: principal.onBehalfOf } : {}), ...(principal.boundBy ? { boundBy: principal.boundBy } : {}), ...(principal.credential !== undefined ? { credential: principal.credential } : {}) };
+  const viewer = { kind: principal.kind, ...(principal.id === undefined ? {} : { id: principal.id }), ...(principal.roles ? { roles: principal.roles } : {}), ...(principal.onBehalfOf ? { onBehalfOf: principal.onBehalfOf } : {}), ...(principal.boundBy ? { boundBy: principal.boundBy } : {}), ...(principal.credential !== undefined ? { credential: principal.credential } : {}), ...(principal.shared === true ? { shared: true as const } : {}), ...(principal.linkVisitor === true ? { linkVisitor: true as const } : {}), ...(principal.visitorKey !== undefined ? { visitorKey: principal.visitorKey } : {}) };
   const of = typeof args["of"] === "string" ? args["of"] : undefined;
   if (of !== undefined) {
     const node = seen.graph.getNode(of) as (Record<string, unknown> & { kind: string }) | undefined;
@@ -782,10 +797,16 @@ function withoutLine<V extends { readonly line?: unknown }>(violation: V): Omit<
   return rest;
 }
 
-/** An answer's problems — what it introduces, resolves and leaves — each as a tool answers it (`withoutLine`). */
+/**
+ * An answer's problems — what it introduces, resolves and leaves — each as a
+ * tool answers it (`withoutLine`). What the store is still checking
+ * (`checking`) counts judgments over the whole app, records a seat may not
+ * see among them: a seat is not told it.
+ */
 function spokenProblems<A extends { readonly introduces?: readonly Violation[]; readonly resolves?: readonly Violation[]; readonly violationsAfter?: readonly Violation[] }>(answer: A): A {
+  const { checking: _checking, ...rest } = answer as A & { readonly checking?: unknown };
   return {
-    ...answer,
+    ...(rest as A),
     ...(answer.introduces ? { introduces: answer.introduces.map(withoutLine) } : {}),
     ...(answer.resolves ? { resolves: answer.resolves.map(withoutLine) } : {}),
     ...(answer.violationsAfter ? { violationsAfter: answer.violationsAfter.map(withoutLine) } : {}),
@@ -962,7 +983,8 @@ export function toolDefinitions<S extends AnySchema>(
   const publishes = onPublish(app.publishing) && !declared.some((act) => act.name === PUBLISH);
   const every = [...declared, ...deriveMutations(app.schema as AnySchema, declared as never), ...(publishes ? [publishMutation() as unknown as AnyMutationDefinition] : [])] as AnyMutationDefinition[];
   const modules = resolveModules(app.modules, options.enabledModules);
-  const nobody = keptFromEveryPerson(app.schema as AnySchema, app.policy as never, principal, modules.disabledKinds);
+  // And the seat every signed-out visitor shares, which has no record of its own here (as `store.permittedMutations`).
+  const nobody = isSharedSeat(principal) || keptFromEveryPerson(app.schema as AnySchema, app.policy as never, principal, modules.disabledKinds);
   const acts = every.filter(
     (act) => !modules.disabledMutations.has(act.name) && !(act.derived !== undefined && modules.disabledKinds.has(act.derived.kind)) && (options.chat !== false || !isRoomAct(act)),
   );
@@ -1150,6 +1172,12 @@ export function createToolRuntime<S extends AnySchema>(
       }
 
       // Reads go through the app as this seat is served it, and other people's words come back as data; a write goes to the store, judged at the head.
+      /*
+       * AN AGENT NEVER READS A PREVIEW AS THE VALUE (Graview HQ
+       * feature:f-page-keeps-its-copy): where the host sent long text as its
+       * first words, every tool waits for the rest before it reads or writes.
+       */
+      if (holdsBack(store)) await whenFilled(store);
       const seen = store.seenBy(principal);
       switch (definition.name) {
         case "search_graph": {
@@ -1225,7 +1253,7 @@ export function createToolRuntime<S extends AnySchema>(
         }
 
         case "find_linked":
-          return findLinked(seen as unknown as Store<AnySchema>, principal, args, options.linked) as Promise<ToolResult<S>>;
+          return findLinked(seen as unknown as Store<AnySchema>, principal, args, options.linked, options.hostLinks) as Promise<ToolResult<S>>;
 
         case "draft_view":
         case "keep_lens": {
