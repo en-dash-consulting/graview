@@ -1,5 +1,12 @@
 # create-graview
 
+## 0.4.1
+
+### Patch Changes
+
+- Updated dependencies [eee467a]
+  - graview@0.4.1
+
 ## 0.4.0
 
 ### Patch Changes

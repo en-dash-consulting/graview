@@ -1,0 +1,7 @@
+{
+  "budget": "a hosted page",
+  "minified": 4010,
+  "gzipped": 1380,
+  "changeset": "a-hosted-page-carries-the-unique-check.md",
+  "note": "Raised for 0.4.1: #1069 (a field held `unique`: the page's store judging it on every write, the text fold names are compared by, and the `unique-shared` finding) adds 4_001 / 1_357 B up front; #1071 and #1072 add 4 and 1 B gzipped. Measured at 887_875 / 309_038 B against 0.4.0's 883_874 / 307_676 B, raised 4010 / 1380 for the few bytes a build and gzip move between runs."
+}
