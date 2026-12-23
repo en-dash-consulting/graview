@@ -192,15 +192,20 @@ describe("a view's first drawing", () => {
   let id = 0;
   const rows = (many: number) => ({ id: `list-${(id += 1)}`, type: 1, element: "ul", attributes: {}, children: Array.from({ length: many }, () => ({ id: `row-${(id += 1)}`, type: 1, element: "li", attributes: { "data-heavy": "" }, children: [] })) });
 
+  /*
+   * The two drawings that must pass take about twice drawMs, and the ceiling
+   * allows four times it: room for a loaded runner, whose page draws slower
+   * than the 1 ms each row asks.
+   */
   it("may take longer than drawMs, up to the ceiling's budget, and is drawn whole", async () => {
     const spy = heavy();
     try {
-      const { view, failures, say } = await started({ drawMs: 15 });
+      const { view, failures, say } = await started({ drawMs: 40 });
       expect(view.pace).toBe(1);
-      say({ type: "render", records: [[0, "~", rows(30), 0]] });
-      await until(() => view.shadow.querySelectorAll("li").length === 30 || failures.length > 0);
+      say({ type: "render", records: [[0, "~", rows(80), 0]] });
+      await until(() => view.shadow.querySelectorAll("li").length === 80 || failures.length > 0);
       expect(failures).toEqual([]);
-      expect(view.shadow.querySelectorAll("li")).toHaveLength(30);
+      expect(view.shadow.querySelectorAll("li")).toHaveLength(80);
     } finally {
       spy.mockRestore();
     }
@@ -209,8 +214,8 @@ describe("a view's first drawing", () => {
   it("is not charged to what the view draws next: a small batch right after a first drawing past drawMs is drawn", async () => {
     const spy = heavy();
     try {
-      const { view, failures, say } = await started({ drawMs: 15 });
-      say({ type: "render", records: [[0, "~", rows(30), 0]] });
+      const { view, failures, say } = await started({ drawMs: 40 });
+      say({ type: "render", records: [[0, "~", rows(80), 0]] });
       await until(() => view.element.hasAttribute("data-worker-view-drawn") || failures.length > 0);
       say({ type: "render", records: [[0, "~", { id: "after", type: 1, element: "p", attributes: {}, children: [] }, 1]] });
       await until(() => view.shadow.querySelector("p") !== null || failures.length > 0);
