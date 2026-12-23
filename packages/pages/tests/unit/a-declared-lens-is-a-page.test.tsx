@@ -91,6 +91,8 @@ describe("a document's declared lenses, on the routed face", { timeout: 30_000 }
     const framed: Record<string, { flows: boolean; height: string; overflow: string }> = {};
     const titles: Record<string, number> = {};
     const panels: Record<string, string[]> = {};
+    const grounds: Record<string, string[]> = {};
+    const under: Record<string, string> = {};
     for (const place of declaredViews(app).places()) {
       const { host, done } = await rendered(`/places/${place.as}`);
       const lens = host.querySelector<HTMLElement>('[data-testid="place-lens"]')!;
@@ -98,6 +100,9 @@ describe("a document's declared lenses, on the routed face", { timeout: 30_000 }
       // One title and one frame (feature:f-designed-apps-next-pass): the page names the place, and the lens's panel is the page here.
       titles[place.title] = [...host.querySelectorAll("h1, h2, h3, strong")].filter((element) => element.textContent?.trim() === place.title).length;
       panels[place.title] = [...lens.querySelectorAll('[data-graview-primitive="panel"]')].slice(0, 1).map((panel) => panel.getAttribute("data-graview-variant") ?? "");
+      // What stands still over a coverage's grid is painted in the ground of the page it stands on, not a panel's tint behind the matrix.
+      grounds[place.title] = [...new Set([...lens.querySelectorAll<HTMLElement>('[style*="sticky"]')].map((element) => element.style.background))];
+      under[place.title] = lens.querySelector('[data-graview-primitive="panel"]')?.getAttribute("style") ?? "";
       await done();
     }
     for (const title of ["The month", "The floor", "By day"]) expect(framed[title], title).toEqual({ flows: false, height: "min(72vh, 760px)", overflow: "auto" });
@@ -106,6 +111,8 @@ describe("a document's declared lenses, on the routed face", { timeout: 30_000 }
     expect(framed["Who covers what"]).toEqual({ flows: false, height: "", overflow: "" });
     expect(titles["Who covers what"]).toBe(1);
     expect(panels["Who covers what"]).toEqual(["page"]);
+    expect(grounds["Who covers what"]).toEqual(["var(--graview-under, var(--graview-panel))"]);
+    expect(under["Who covers what"]).toContain("--graview-under: var(--graview-ground)");
   });
 
   it("opens on the place pages.first names, and the app's name on the bar still goes home", async () => {

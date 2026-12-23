@@ -63,7 +63,7 @@ async function mounted(options: Partial<EmbedOptions<S>>, run: (host: HTMLElemen
 describe("views reach every face", () => {
   it("draws a view registered through mount({ views }) on the pages face's gallery", async () => {
     await mounted({ face: "pages", views: hostViews }, (host) => {
-      expect(host.querySelector('[data-testid="kind-sheet"] [data-testid="host-card"]')?.textContent).toBe("Bloom & Co");
+      expect(host.querySelector('[data-testid="kind-rows"] [data-testid="host-card"]')?.textContent).toBe("Bloom & Co");
     });
   });
 
@@ -79,11 +79,11 @@ describe("views reach every face", () => {
 
   it("keeps every default mount({ views }) does not override", async () => {
     await mounted({ face: "pages", views: hostViews }, (host) => {
-      // Categories were not touched: their sheet says each record with its glance, as the framework's own summary does, not bare names.
-      const card = [...host.querySelectorAll('[data-testid="kind-card"]')].find((one) => one.textContent?.includes("Categories"));
-      const sheet = card?.querySelector('[data-testid="kind-sheet"]');
-      expect(sheet).toBeTruthy();
-      expect(sheet!.querySelector('[data-testid="sheet-entry"]')).not.toBeNull();
+      // Categories were not touched: their records are the rows a list draws, each its name and glance, not a card.
+      const section = [...host.querySelectorAll('[data-testid="kind-section"]')].find((one) => one.textContent?.includes("Categories"));
+      const rows = section?.querySelector('[data-testid="kind-rows"]');
+      expect(rows).toBeTruthy();
+      expect(rows!.querySelector('.graview-spec-list[data-as="row"] [data-graview-listed]')).not.toBeNull();
     });
   });
 
@@ -123,7 +123,7 @@ describe("views reach every face", () => {
       await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
     }
     try {
-      expect(host.querySelector('[data-testid="kind-sheet"] [data-testid="host-card"]')?.textContent).toBe("Bloom & Co");
+      expect(host.querySelector('[data-testid="kind-rows"] [data-testid="host-card"]')?.textContent).toBe("Bloom & Co");
     } finally {
       await act(async () => handle!.unmount());
       host.remove();

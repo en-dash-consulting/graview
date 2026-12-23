@@ -714,9 +714,10 @@ async function thePicturesOnPages(desk) {
   await desk.goto(`${at("todo")}/places?today=2026-09-01`, { waitUntil: "networkidle" });
   await desk.waitForTimeout(500);
   const index = await desk.evaluate(() => ({
-    cards: [...document.querySelectorAll('[data-testid="place-card"]')].map((a) => a.getAttribute("href")),
+    cards: [...document.querySelectorAll('[data-testid="place-section"] > h2 > a')].map((a) => a.getAttribute("href")),
+    // The picture is the way to its page for a hand alone: hidden from a reader, out of the Tab order, and nothing in it takes a press.
     inert: [...document.querySelectorAll('[data-testid="place-picture"]')].every(
-      (el) => el.hasAttribute("inert") && el.getAttribute("aria-hidden") === "true",
+      (el) => el.querySelector(":scope > [inert]") !== null && el.getAttribute("aria-hidden") === "true" && el.getAttribute("tabindex") === "-1",
     ),
     // Each picture is the lens itself, drawn: something is in the frame.
     drawn: [...document.querySelectorAll('[data-testid="place-picture"]')].every((el) => el.querySelector("*") !== null),
@@ -1138,10 +1139,11 @@ async function theMapOnAPhone() {
  * between them. On the framework's default face — seedbed's finished
  * garden, which registers no shell of its own — the gallery has to be the
  * first thing after the header (chapter sixteen, the garden with every
- * lens it ever grew), two across at a desk and one on a phone,
- * every card wide enough to see into and every frame with something drawn
- * in it. Chapter nine has no titled lens at all, so it proves the other
- * half: a kind with no picture is drawn anyway.
+ * lens it ever grew). Since feature:f-derived-home-gallery-unframed each
+ * is a section of the page, no card: a picture across the whole measure
+ * with something drawn in it, and a kind's rows two across at a desk and
+ * one on a phone. Chapter nine has no titled lens at all, so it proves the
+ * other half: a kind with no picture is set anyway, its records as rows.
  */
 async function readGallery(page, path) {
   await page.goto(`${at("seedbed")}${path}`, { waitUntil: "networkidle" });
@@ -1151,9 +1153,9 @@ async function readGallery(page, path) {
    * each card is scrolled to, so every frame has had its chance to draw,
    * and the page is read from its top again.
    */
-  const cardCount = await page.locator('[data-testid="place-card"], [data-testid="kind-card"]').count();
+  const cardCount = await page.locator('[data-testid="place-section"], [data-testid="kind-section"]').count();
   for (let at = 0; at < cardCount; at++) {
-    await page.locator('[data-testid="place-card"], [data-testid="kind-card"]').nth(at).scrollIntoViewIfNeeded();
+    await page.locator('[data-testid="place-section"], [data-testid="kind-section"]').nth(at).scrollIntoViewIfNeeded();
     await page.waitForTimeout(150);
   }
   await page.evaluate(() => {
@@ -1165,7 +1167,9 @@ async function readGallery(page, path) {
     const main = document.querySelector("main");
     const sections = [...(main?.children ?? [])];
     const gallery = document.querySelector('[data-testid="gallery"]');
-    const cards = [...document.querySelectorAll('[data-testid="place-card"], [data-testid="kind-card"]')];
+    const cards = [...document.querySelectorAll('[data-testid="place-section"], [data-testid="kind-section"]')];
+    const kinds = [...document.querySelectorAll('[data-testid="kind-section"]')];
+    const measure = gallery ? gallery.getBoundingClientRect().width : 0;
     const tops = cards.map((card) => Math.round(card.getBoundingClientRect().top));
     /* The bar's row, control by control (FR-138): the lines their middles stand on, and its height. */
     const bar = document.querySelector("[data-graview-app-bar]");
@@ -1177,14 +1181,19 @@ async function readGallery(page, path) {
     return {
       headerThenGallery: sections[0]?.tagName === "HEADER" && sections[1] === gallery,
       cards: cards.length,
-      placeCards: document.querySelectorAll('[data-testid="place-card"]').length,
-      kindCards: document.querySelectorAll('[data-testid="kind-card"]').length,
+      placeCards: document.querySelectorAll('[data-testid="place-section"]').length,
+      kindCards: kinds.length,
+      // A picture takes the whole measure; kinds side by side are as many rows as there are tops among them.
+      picturesSpan: [...document.querySelectorAll('[data-testid="place-section"]')].every((one) => one.getBoundingClientRect().width >= measure - 1),
+      kindRows: new Set(kinds.map((card) => Math.round(card.getBoundingClientRect().top))).size,
+      // No frame and nothing scaled down: a section draws no border, a picture no transform.
+      unframed: cards.every((card) => getComputedStyle(card).borderTopWidth === "0px") && !document.querySelector('[data-testid="gallery"] [style*="scale("]'),
       narrowest: Math.min(...cards.map((card) => Math.round(card.getBoundingClientRect().width))),
       // Two cards sharing a top are two cards in one row.
       rows: new Set(tops).size,
       barLines,
       barHeight: bar ? Math.round(bar.getBoundingClientRect().height) : null,
-      drawn: cards.every((card) => card.querySelector('[data-testid$="-picture"] > span > *') !== null),
+      drawn: cards.every((card) => card.querySelector('[data-testid$="-picture"] > span > *, [data-testid="kind-rows"] [data-graview-listed], [data-testid="picture-empty"]') !== null),
       noSideScroll: document.documentElement.scrollWidth <= window.innerWidth + 1,
       readmeGone: !document.querySelector('main [data-testid="kind-map"]') && !/none yet<\/span><\/div><p/.test(main?.innerHTML ?? ""),
     };
@@ -1208,7 +1217,8 @@ async function theLandingIsAGallery() {
       deskGallery.headerThenGallery &&
       deskGallery.placeCards >= 4 &&
       deskGallery.narrowest >= 420 &&
-      deskGallery.rows < deskGallery.cards &&
+      deskGallery.picturesSpan &&
+      deskGallery.unframed &&
       deskGallery.drawn &&
       deskGallery.readmeGone &&
       phoneGallery.headerThenGallery &&
@@ -1216,6 +1226,8 @@ async function theLandingIsAGallery() {
       phoneGallery.noSideScroll &&
       deskNine.placeCards === 0 &&
       deskNine.kindCards >= 4 &&
+      deskNine.kindRows < deskNine.kindCards &&
+      deskNine.unframed &&
       deskNine.drawn,
   };
   return { deskGallery, phoneGallery };

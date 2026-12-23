@@ -111,6 +111,8 @@ ${/* A HOME WRITTEN AS BLOCKS READS AS A PAGE, not a stack of equal parts
    reading size and held to it, what follows a step further off, and each
    section's title at the heading step with room above it, so the space
    says which list a title is over rather than a rule or a box. */ ""}
+${/* A home's column keeps to a measure on a desk: across its whole width a row's fact stood a thousand pixels from the name it belongs to. */ ""}
+[data-graview-page-main] .graview-spec-home{max-width:56rem}
 [data-graview-page-main] .graview-spec-home>.graview-spec-text{font-size:var(--graview-text-body);line-height:1.5;max-width:65ch}
 [data-graview-page-main] .graview-spec-home>.graview-spec-headline[data-level="1"]+:is(.graview-spec-text,[data-testid="app-subtitle"]){margin-top:calc(-1 * var(--graview-space-2,8px))}
 [data-graview-page-main] .graview-spec-home>.graview-spec-headline[data-level="1"]+.graview-spec-text:not([data-graview-tone]){color:var(--graview-ink-muted)}
@@ -147,6 +149,8 @@ ${/* ROWS SHARE THEIR LIST'S COLUMNS (feature:f-designed-apps-next-pass).
    a literal value, said in the ink; words and figures after the name are
    the quiet ink. */ ""}
 .graview-spec-listing-room{container-type:inline-size;min-width:0;position:relative;z-index:${LOCAL_LAYERS.raised}}
+${/* Rows that say a name and one fact keep to a short measure — whichever blocks the row declares, it is the cells a row fills that count: across a desk's whole width the fact stood a thousand pixels from its name. */ ""}
+.graview-spec-listing-room:not(:has(.graview-spec-row>.graview-spec-cell:nth-child(n+3):not(:empty))){max-width:40rem}
 .graview-spec-row[data-graview-subgrid]{flex-wrap:wrap;align-items:baseline;column-gap:var(--graview-space-4,16px)}
 ${/* FLOWING, a row is its name with its last figure (a date, a count)
    beside it, then its other facts on the line under, each as wide as it
@@ -210,7 +214,7 @@ ${/* A GROUP'S HEADING IS A LABEL AND ITS COUNT, as a kind's list says one:
    alone; the rows' own hairline is the only line now. */ ""}
 .graview-spec-list-heading{display:flex;gap:.5em;align-items:baseline;margin:0;font-family:var(--graview-font-body);font-size:.8125rem;font-weight:var(--graview-weight-label,600);letter-spacing:.02em;line-height:1.3}
 [data-graview-page-main] .graview-spec-list-heading{font-size:var(--graview-text-small)}
-.graview-spec-list-count{color:var(--graview-ink-muted);font-weight:var(--graview-weight-body,400)}
+.graview-spec-list-count{color:var(--graview-ink-muted);font-weight:var(--graview-weight-body,400);font-variant-numeric:tabular-nums}
 .graview-spec-list-group:has(>.graview-spec-list[data-as="row"])>.graview-spec-list-heading{margin-bottom:calc(-1 * var(--graview-space-1,4px))}
 .graview-spec-list{list-style:none;margin:0;padding:0;display:grid;gap:6px;min-width:0}
 .graview-spec-list[data-as="row"]{gap:0;border-top:1px solid var(--graview-edge)}

@@ -1,841 +1,2479 @@
 {
-  "at": "2026-10-16T03:33:31.502Z",
-  "engine": "chromium",
-  "viewports": [
-    {
-      "page": "index.html",
-      "scheme": "light",
-      "width": 320,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 3,
-      "wanted": 3,
-      "errors": []
-    },
-    {
-      "page": "index.html",
-      "scheme": "light",
-      "width": 768,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 3,
-      "wanted": 3,
-      "errors": []
-    },
-    {
-      "page": "index.html",
-      "scheme": "light",
-      "width": 1440,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 3,
-      "wanted": 3,
-      "errors": []
-    },
-    {
-      "page": "index.html",
-      "scheme": "dark",
-      "width": 320,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 3,
-      "wanted": 3,
-      "errors": []
-    },
-    {
-      "page": "index.html",
-      "scheme": "dark",
-      "width": 768,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 3,
-      "wanted": 3,
-      "errors": []
-    },
-    {
-      "page": "index.html",
-      "scheme": "dark",
-      "width": 1440,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 3,
-      "wanted": 3,
-      "errors": []
-    },
-    {
-      "page": "tour.html",
-      "scheme": "light",
-      "width": 320,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 9,
-      "wanted": 9,
-      "errors": []
-    },
-    {
-      "page": "tour.html",
-      "scheme": "light",
-      "width": 768,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 9,
-      "wanted": 9,
-      "errors": []
-    },
-    {
-      "page": "tour.html",
-      "scheme": "light",
-      "width": 1440,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 9,
-      "wanted": 9,
-      "errors": []
-    },
-    {
-      "page": "tour.html",
-      "scheme": "dark",
-      "width": 320,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 9,
-      "wanted": 9,
-      "errors": []
-    },
-    {
-      "page": "tour.html",
-      "scheme": "dark",
-      "width": 768,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 9,
-      "wanted": 9,
-      "errors": []
-    },
-    {
-      "page": "tour.html",
-      "scheme": "dark",
-      "width": 1440,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 9,
-      "wanted": 9,
-      "errors": []
-    },
-    {
-      "page": "progression.html",
-      "scheme": "light",
-      "width": 320,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 17,
-      "wanted": 17,
-      "errors": []
-    },
-    {
-      "page": "progression.html",
-      "scheme": "light",
-      "width": 768,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 17,
-      "wanted": 17,
-      "errors": []
-    },
-    {
-      "page": "progression.html",
-      "scheme": "light",
-      "width": 1440,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 17,
-      "wanted": 17,
-      "errors": []
-    },
-    {
-      "page": "progression.html",
-      "scheme": "dark",
-      "width": 320,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 17,
-      "wanted": 17,
-      "errors": []
-    },
-    {
-      "page": "progression.html",
-      "scheme": "dark",
-      "width": 768,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 17,
-      "wanted": 17,
-      "errors": []
-    },
-    {
-      "page": "progression.html",
-      "scheme": "dark",
-      "width": 1440,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 17,
-      "wanted": 17,
-      "errors": []
-    },
-    {
-      "page": "docs/index.html",
-      "scheme": "light",
-      "width": 320,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 0,
-      "wanted": 0,
-      "errors": []
-    },
-    {
-      "page": "docs/index.html",
-      "scheme": "light",
-      "width": 768,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 0,
-      "wanted": 0,
-      "errors": []
-    },
-    {
-      "page": "docs/index.html",
-      "scheme": "light",
-      "width": 1280,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 0,
-      "wanted": 0,
-      "errors": []
-    },
-    {
-      "page": "docs/concepts.html",
-      "scheme": "light",
-      "width": 320,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 0,
-      "wanted": 0,
-      "errors": []
-    },
-    {
-      "page": "docs/concepts.html",
-      "scheme": "light",
-      "width": 768,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 0,
-      "wanted": 0,
-      "errors": []
-    },
-    {
-      "page": "docs/concepts.html",
-      "scheme": "light",
-      "width": 1280,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 0,
-      "wanted": 0,
-      "errors": []
-    },
-    {
-      "page": "docs/packages/core.html",
-      "scheme": "light",
-      "width": 320,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 0,
-      "wanted": 0,
-      "errors": []
-    },
-    {
-      "page": "docs/packages/core.html",
-      "scheme": "light",
-      "width": 768,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 0,
-      "wanted": 0,
-      "errors": []
-    },
-    {
-      "page": "docs/packages/core.html",
-      "scheme": "light",
-      "width": 1280,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 0,
-      "wanted": 0,
-      "errors": []
-    },
-    {
-      "page": "docs/skills/graview-lens.html",
-      "scheme": "light",
-      "width": 320,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 0,
-      "wanted": 0,
-      "errors": []
-    },
-    {
-      "page": "docs/skills/graview-lens.html",
-      "scheme": "light",
-      "width": 768,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 0,
-      "wanted": 0,
-      "errors": []
-    },
-    {
-      "page": "docs/skills/graview-lens.html",
-      "scheme": "light",
-      "width": 1280,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 0,
-      "wanted": 0,
-      "errors": []
-    },
-    {
-      "page": "docs/checks.html",
-      "scheme": "light",
-      "width": 320,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 0,
-      "wanted": 0,
-      "errors": []
-    },
-    {
-      "page": "docs/checks.html",
-      "scheme": "light",
-      "width": 768,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 0,
-      "wanted": 0,
-      "errors": []
-    },
-    {
-      "page": "docs/checks.html",
-      "scheme": "light",
-      "width": 1280,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 0,
-      "wanted": 0,
-      "errors": []
-    },
-    {
-      "page": "docs/getting-started.html",
-      "scheme": "light",
-      "width": 320,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 0,
-      "wanted": 0,
-      "errors": []
-    },
-    {
-      "page": "docs/getting-started.html",
-      "scheme": "light",
-      "width": 768,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 0,
-      "wanted": 0,
-      "errors": []
-    },
-    {
-      "page": "docs/getting-started.html",
-      "scheme": "light",
-      "width": 1280,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 0,
-      "wanted": 0,
-      "errors": []
-    },
-    {
-      "page": "docs/agents.html",
-      "scheme": "light",
-      "width": 320,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 0,
-      "wanted": 0,
-      "errors": []
-    },
-    {
-      "page": "docs/agents.html",
-      "scheme": "light",
-      "width": 768,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 0,
-      "wanted": 0,
-      "errors": []
-    },
-    {
-      "page": "docs/agents.html",
-      "scheme": "light",
-      "width": 1280,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 0,
-      "wanted": 0,
-      "errors": []
-    },
-    {
-      "page": "docs/demos.html",
-      "scheme": "light",
-      "width": 320,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 4,
-      "wanted": 4,
-      "errors": []
-    },
-    {
-      "page": "docs/demos.html",
-      "scheme": "light",
-      "width": 768,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 4,
-      "wanted": 4,
-      "errors": []
-    },
-    {
-      "page": "docs/demos.html",
-      "scheme": "light",
-      "width": 1280,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 4,
-      "wanted": 4,
-      "errors": []
-    },
-    {
-      "page": "docs/demos.html",
-      "scheme": "dark",
-      "width": 320,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 4,
-      "wanted": 4,
-      "errors": []
-    },
-    {
-      "page": "docs/demos.html",
-      "scheme": "dark",
-      "width": 768,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 4,
-      "wanted": 4,
-      "errors": []
-    },
-    {
-      "page": "docs/demos.html",
-      "scheme": "dark",
-      "width": 1280,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 4,
-      "wanted": 4,
-      "errors": []
-    },
-    {
-      "page": "docs/recipes/docs.html",
-      "scheme": "light",
-      "width": 320,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 1,
-      "wanted": 1,
-      "errors": []
-    },
-    {
-      "page": "docs/recipes/docs.html",
-      "scheme": "light",
-      "width": 768,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 1,
-      "wanted": 1,
-      "errors": []
-    },
-    {
-      "page": "docs/recipes/docs.html",
-      "scheme": "light",
-      "width": 1280,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 1,
-      "wanted": 1,
-      "errors": []
-    },
-    {
-      "page": "docs/recipes/docs.html",
-      "scheme": "dark",
-      "width": 320,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 1,
-      "wanted": 1,
-      "errors": []
-    },
-    {
-      "page": "docs/recipes/docs.html",
-      "scheme": "dark",
-      "width": 768,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 1,
-      "wanted": 1,
-      "errors": []
-    },
-    {
-      "page": "docs/recipes/docs.html",
-      "scheme": "dark",
-      "width": 1280,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 1,
-      "wanted": 1,
-      "errors": []
-    },
-    {
-      "page": "docs/site.html",
-      "scheme": "light",
-      "width": 320,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 1,
-      "wanted": 1,
-      "errors": []
-    },
-    {
-      "page": "docs/site.html",
-      "scheme": "light",
-      "width": 768,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 1,
-      "wanted": 1,
-      "errors": []
-    },
-    {
-      "page": "docs/site.html",
-      "scheme": "light",
-      "width": 1280,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 1,
-      "wanted": 1,
-      "errors": []
-    },
-    {
-      "page": "docs/site.html",
-      "scheme": "dark",
-      "width": 320,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 1,
-      "wanted": 1,
-      "errors": []
-    },
-    {
-      "page": "docs/site.html",
-      "scheme": "dark",
-      "width": 768,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 1,
-      "wanted": 1,
-      "errors": []
-    },
-    {
-      "page": "docs/site.html",
-      "scheme": "dark",
-      "width": 1280,
-      "violations": [],
-      "sideways": false,
-      "small": [],
-      "cut": [],
-      "overlaps": [],
-      "live": 1,
-      "wanted": 1,
-      "errors": []
-    }
+  "at": "2026-12-23T07:45:39.069Z",
+  "parts": [
+    "page",
+    "tour",
+    "progression-light",
+    "progression-dark",
+    "rest"
   ],
   "criteria": {
-    "theFirstStopIsTheWayPastTheNavigationOn_index.html": true,
-    "theSkipLinkReachesTheContentOn_index.html": true,
-    "focusIsVisibleOn_index.html": true,
-    "textZoomToTwoHundredDoesNotScrollSidewaysOn_index.html": true,
-    "theFirstStopIsTheWayPastTheNavigationOn_tour.html": true,
-    "theSkipLinkReachesTheContentOn_tour.html": true,
-    "focusIsVisibleOn_tour.html": true,
-    "textZoomToTwoHundredDoesNotScrollSidewaysOn_tour.html": true,
-    "theFirstStopIsTheWayPastTheNavigationOn_progression.html": true,
-    "theSkipLinkReachesTheContentOn_progression.html": true,
-    "focusIsVisibleOn_progression.html": true,
-    "textZoomToTwoHundredDoesNotScrollSidewaysOn_progression.html": true,
-    "theFirstStopIsTheWayPastTheNavigationOn_docs/index.html": true,
-    "theSkipLinkReachesTheContentOn_docs/index.html": true,
-    "focusIsVisibleOn_docs/index.html": true,
-    "textZoomToTwoHundredDoesNotScrollSidewaysOn_docs/index.html": true,
-    "theFirstStopIsTheWayPastTheNavigationOn_docs/concepts.html": true,
-    "theSkipLinkReachesTheContentOn_docs/concepts.html": true,
-    "focusIsVisibleOn_docs/concepts.html": true,
-    "textZoomToTwoHundredDoesNotScrollSidewaysOn_docs/concepts.html": true,
-    "theFirstStopIsTheWayPastTheNavigationOn_docs/packages/core.html": true,
-    "theSkipLinkReachesTheContentOn_docs/packages/core.html": true,
-    "focusIsVisibleOn_docs/packages/core.html": true,
-    "textZoomToTwoHundredDoesNotScrollSidewaysOn_docs/packages/core.html": true,
-    "theFirstStopIsTheWayPastTheNavigationOn_docs/skills/graview-lens.html": true,
-    "theSkipLinkReachesTheContentOn_docs/skills/graview-lens.html": true,
-    "focusIsVisibleOn_docs/skills/graview-lens.html": true,
-    "textZoomToTwoHundredDoesNotScrollSidewaysOn_docs/skills/graview-lens.html": true,
-    "theFirstStopIsTheWayPastTheNavigationOn_docs/checks.html": true,
-    "theSkipLinkReachesTheContentOn_docs/checks.html": true,
-    "focusIsVisibleOn_docs/checks.html": true,
-    "textZoomToTwoHundredDoesNotScrollSidewaysOn_docs/checks.html": true,
-    "theFirstStopIsTheWayPastTheNavigationOn_docs/getting-started.html": true,
-    "theSkipLinkReachesTheContentOn_docs/getting-started.html": true,
-    "focusIsVisibleOn_docs/getting-started.html": true,
-    "textZoomToTwoHundredDoesNotScrollSidewaysOn_docs/getting-started.html": true,
-    "theFirstStopIsTheWayPastTheNavigationOn_docs/agents.html": true,
-    "theSkipLinkReachesTheContentOn_docs/agents.html": true,
-    "focusIsVisibleOn_docs/agents.html": true,
-    "textZoomToTwoHundredDoesNotScrollSidewaysOn_docs/agents.html": true,
-    "theFirstStopIsTheWayPastTheNavigationOn_docs/demos.html": true,
-    "theSkipLinkReachesTheContentOn_docs/demos.html": true,
-    "focusIsVisibleOn_docs/demos.html": true,
-    "textZoomToTwoHundredDoesNotScrollSidewaysOn_docs/demos.html": true,
-    "theFirstStopIsTheWayPastTheNavigationOn_docs/recipes/docs.html": true,
-    "theSkipLinkReachesTheContentOn_docs/recipes/docs.html": true,
-    "focusIsVisibleOn_docs/recipes/docs.html": true,
-    "textZoomToTwoHundredDoesNotScrollSidewaysOn_docs/recipes/docs.html": true,
-    "theFirstStopIsTheWayPastTheNavigationOn_docs/site.html": true,
-    "theSkipLinkReachesTheContentOn_docs/site.html": true,
-    "focusIsVisibleOn_docs/site.html": true,
-    "textZoomToTwoHundredDoesNotScrollSidewaysOn_docs/site.html": true,
-    "aStepMountsTheApplicationAtThatStep": true,
-    "theStepsAreReachableFromTheKeyboard": true,
-    "aHeroTabMountsThatApp": true,
-    "theTabSaysItsTaskInThePrompt": true,
-    "theHeroTabsAreReachableFromTheKeyboard": true,
-    "theGardenOpensOnItsOwnPages": true,
-    "theFirstFrameIsFinishedWithoutScript": true,
-    "theSiteOpensAsItsOwnAppFromTheLandingPage": true,
-    "aChapterSwitchesFaceOnThePage": true,
-    "theKitRedressesTheLiveGarden": true,
-    "theKitsVerdictIsTheCheckers": true,
-    "reducedMotionIsHonored": true,
-    "forcedColorsKeepTheMeaningfulMarks": true,
-    "everyViewportIsClean": true,
-    "everyGraviewIsLiveAtEveryWidth": true
+    "everyViewportIsClean": {
+      "ok": true,
+      "byPart": {
+        "page": true,
+        "tour": true,
+        "progression-light": true,
+        "progression-dark": true,
+        "rest": true
+      }
+    },
+    "everyGraviewIsLiveAtEveryWidth": {
+      "ok": true,
+      "byPart": {
+        "page": true,
+        "tour": true,
+        "progression-light": true,
+        "progression-dark": true,
+        "rest": true
+      }
+    },
+    "theFirstStopIsTheWayPastTheNavigationOn_index.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theSkipLinkReachesTheContentOn_index.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "focusIsVisibleOn_index.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "textZoomToTwoHundredDoesNotScrollSidewaysOn_index.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theFirstStopIsTheWayPastTheNavigationOn_tour.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theSkipLinkReachesTheContentOn_tour.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "focusIsVisibleOn_tour.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "textZoomToTwoHundredDoesNotScrollSidewaysOn_tour.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theFirstStopIsTheWayPastTheNavigationOn_progression.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theSkipLinkReachesTheContentOn_progression.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "focusIsVisibleOn_progression.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "textZoomToTwoHundredDoesNotScrollSidewaysOn_progression.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theFirstStopIsTheWayPastTheNavigationOn_docs/index.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theSkipLinkReachesTheContentOn_docs/index.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "focusIsVisibleOn_docs/index.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "textZoomToTwoHundredDoesNotScrollSidewaysOn_docs/index.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theFirstStopIsTheWayPastTheNavigationOn_docs/concepts.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theSkipLinkReachesTheContentOn_docs/concepts.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "focusIsVisibleOn_docs/concepts.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "textZoomToTwoHundredDoesNotScrollSidewaysOn_docs/concepts.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theFirstStopIsTheWayPastTheNavigationOn_docs/packages/core.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theSkipLinkReachesTheContentOn_docs/packages/core.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "focusIsVisibleOn_docs/packages/core.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "textZoomToTwoHundredDoesNotScrollSidewaysOn_docs/packages/core.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theFirstStopIsTheWayPastTheNavigationOn_docs/skills/graview-lens.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theSkipLinkReachesTheContentOn_docs/skills/graview-lens.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "focusIsVisibleOn_docs/skills/graview-lens.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "textZoomToTwoHundredDoesNotScrollSidewaysOn_docs/skills/graview-lens.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theFirstStopIsTheWayPastTheNavigationOn_docs/checks.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theSkipLinkReachesTheContentOn_docs/checks.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "focusIsVisibleOn_docs/checks.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "textZoomToTwoHundredDoesNotScrollSidewaysOn_docs/checks.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theFirstStopIsTheWayPastTheNavigationOn_docs/getting-started.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theSkipLinkReachesTheContentOn_docs/getting-started.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "focusIsVisibleOn_docs/getting-started.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "textZoomToTwoHundredDoesNotScrollSidewaysOn_docs/getting-started.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theFirstStopIsTheWayPastTheNavigationOn_docs/agents.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theSkipLinkReachesTheContentOn_docs/agents.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "focusIsVisibleOn_docs/agents.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "textZoomToTwoHundredDoesNotScrollSidewaysOn_docs/agents.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theFirstStopIsTheWayPastTheNavigationOn_docs/demos.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theSkipLinkReachesTheContentOn_docs/demos.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "focusIsVisibleOn_docs/demos.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "textZoomToTwoHundredDoesNotScrollSidewaysOn_docs/demos.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theFirstStopIsTheWayPastTheNavigationOn_docs/recipes/docs.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theSkipLinkReachesTheContentOn_docs/recipes/docs.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "focusIsVisibleOn_docs/recipes/docs.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "textZoomToTwoHundredDoesNotScrollSidewaysOn_docs/recipes/docs.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theFirstStopIsTheWayPastTheNavigationOn_docs/site.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theSkipLinkReachesTheContentOn_docs/site.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "focusIsVisibleOn_docs/site.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "textZoomToTwoHundredDoesNotScrollSidewaysOn_docs/site.html": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "aStepMountsTheApplicationAtThatStep": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theStepsAreReachableFromTheKeyboard": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theSiteOpensAsItsOwnAppFromTheLandingPage": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "aChapterRisesFromItsHomeToItsMapOnThePage": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theKitRedressesTheLiveGarden": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theKitsVerdictIsTheCheckers": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "everyLiveAppOnTheSiteIsTheOneFaceInItsBox": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theHomeTellsItsStoryInThreeEnginesAtPhoneAndDeskWidths": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theOpeningHoleIsTwoThirdsOfThePrototypes": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theStoryFollowsTheScrollExactly": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "aPressThroughTheHoleTakesTheReaderToTheSceneThatFits": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "aRecordIsHoveredAndPressedOnTheMap": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theKeyboardSelectsARecordFromTheList": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theMapStopsDrawingWhenNothingChanges": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theStoryReadsWholeWithoutWebGL": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theStoryReadsWholeWithoutScript": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "forcedColorsReadTheStoryAsAPage": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "reducedMotionIsCalmAndComplete": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "noPageReachesAnotherSite": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theFloorIsFetchedOnlyNearItsSection": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "atADeskTheWholeFloorIsInViewUnderItsHeading": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "everyRecordOnTheFloorIsALinkTheKeyboardReaches": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "theFloorReplaysTheStartersActsAndHoldsStillWhenAskedTo": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "aRecordOnTheFloorOpensItsCardFromTheKeyboard": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "onAPhoneTheFloorShowsTheTruckFirstWithoutScrollingSideways": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "reducedMotionHoldsTheFloorStill": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    },
+    "frameTimesAreRecordedOnADeskAndAThrottledPhone": {
+      "ok": true,
+      "byPart": {
+        "rest": true
+      }
+    }
   },
-  "siteApp": {
-    "districts": [
-      "kind:chapter",
-      "kind:check",
-      "kind:command",
-      "kind:concept",
-      "kind:entry",
-      "kind:example",
-      "kind:package",
-      "kind:page",
-      "kind:question",
-      "kind:recipe",
-      "kind:release",
-      "kind:scaffold",
-      "kind:skill"
-    ]
+  "checks": {
+    "everyPartWroteAVerdict": {
+      "ok": true
+    }
   },
-  "kit": {
-    "connectorFound": true,
-    "curvedAtFirst": true,
-    "elbowedAfter": true,
-    "goneWhenQuiet": true,
-    "declarationSaysSo": true
-  },
-  "passed": true
+  "passed": true,
+  "byPart": {
+    "page": {
+      "engine": "chromium",
+      "viewports": [
+        {
+          "page": "index.html",
+          "scheme": "light",
+          "width": 320,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "index.html",
+          "scheme": "light",
+          "width": 360,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "index.html",
+          "scheme": "light",
+          "width": 414,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "index.html",
+          "scheme": "light",
+          "width": 600,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "index.html",
+          "scheme": "light",
+          "width": 768,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "index.html",
+          "scheme": "light",
+          "width": 900,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "index.html",
+          "scheme": "light",
+          "width": 1024,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "index.html",
+          "scheme": "light",
+          "width": 1280,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "index.html",
+          "scheme": "light",
+          "width": 1440,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "index.html",
+          "scheme": "light",
+          "width": 1920,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "index.html",
+          "scheme": "dark",
+          "width": 320,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "index.html",
+          "scheme": "dark",
+          "width": 360,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "index.html",
+          "scheme": "dark",
+          "width": 414,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "index.html",
+          "scheme": "dark",
+          "width": 600,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "index.html",
+          "scheme": "dark",
+          "width": 768,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "index.html",
+          "scheme": "dark",
+          "width": 900,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "index.html",
+          "scheme": "dark",
+          "width": 1024,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "index.html",
+          "scheme": "dark",
+          "width": 1280,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "index.html",
+          "scheme": "dark",
+          "width": 1440,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "index.html",
+          "scheme": "dark",
+          "width": 1920,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        }
+      ]
+    },
+    "tour": {
+      "engine": "chromium",
+      "viewports": [
+        {
+          "page": "tour.html",
+          "scheme": "light",
+          "width": 320,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 9,
+          "wanted": 9,
+          "errors": []
+        },
+        {
+          "page": "tour.html",
+          "scheme": "light",
+          "width": 360,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 9,
+          "wanted": 9,
+          "errors": []
+        },
+        {
+          "page": "tour.html",
+          "scheme": "light",
+          "width": 414,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 9,
+          "wanted": 9,
+          "errors": []
+        },
+        {
+          "page": "tour.html",
+          "scheme": "light",
+          "width": 600,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 9,
+          "wanted": 9,
+          "errors": []
+        },
+        {
+          "page": "tour.html",
+          "scheme": "light",
+          "width": 768,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 9,
+          "wanted": 9,
+          "errors": []
+        },
+        {
+          "page": "tour.html",
+          "scheme": "light",
+          "width": 900,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 9,
+          "wanted": 9,
+          "errors": []
+        },
+        {
+          "page": "tour.html",
+          "scheme": "light",
+          "width": 1024,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 9,
+          "wanted": 9,
+          "errors": []
+        },
+        {
+          "page": "tour.html",
+          "scheme": "light",
+          "width": 1280,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 9,
+          "wanted": 9,
+          "errors": []
+        },
+        {
+          "page": "tour.html",
+          "scheme": "light",
+          "width": 1440,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 9,
+          "wanted": 9,
+          "errors": []
+        },
+        {
+          "page": "tour.html",
+          "scheme": "light",
+          "width": 1920,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 9,
+          "wanted": 9,
+          "errors": []
+        },
+        {
+          "page": "tour.html",
+          "scheme": "dark",
+          "width": 320,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 9,
+          "wanted": 9,
+          "errors": []
+        },
+        {
+          "page": "tour.html",
+          "scheme": "dark",
+          "width": 360,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 9,
+          "wanted": 9,
+          "errors": []
+        },
+        {
+          "page": "tour.html",
+          "scheme": "dark",
+          "width": 414,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 9,
+          "wanted": 9,
+          "errors": []
+        },
+        {
+          "page": "tour.html",
+          "scheme": "dark",
+          "width": 600,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 9,
+          "wanted": 9,
+          "errors": []
+        },
+        {
+          "page": "tour.html",
+          "scheme": "dark",
+          "width": 768,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 9,
+          "wanted": 9,
+          "errors": []
+        },
+        {
+          "page": "tour.html",
+          "scheme": "dark",
+          "width": 900,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 9,
+          "wanted": 9,
+          "errors": []
+        },
+        {
+          "page": "tour.html",
+          "scheme": "dark",
+          "width": 1024,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 9,
+          "wanted": 9,
+          "errors": []
+        },
+        {
+          "page": "tour.html",
+          "scheme": "dark",
+          "width": 1280,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 9,
+          "wanted": 9,
+          "errors": []
+        },
+        {
+          "page": "tour.html",
+          "scheme": "dark",
+          "width": 1440,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 9,
+          "wanted": 9,
+          "errors": []
+        },
+        {
+          "page": "tour.html",
+          "scheme": "dark",
+          "width": 1920,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 9,
+          "wanted": 9,
+          "errors": []
+        }
+      ]
+    },
+    "progression-light": {
+      "engine": "chromium",
+      "viewports": [
+        {
+          "page": "progression.html",
+          "scheme": "light",
+          "width": 320,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 17,
+          "wanted": 17,
+          "errors": []
+        },
+        {
+          "page": "progression.html",
+          "scheme": "light",
+          "width": 360,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 17,
+          "wanted": 17,
+          "errors": []
+        },
+        {
+          "page": "progression.html",
+          "scheme": "light",
+          "width": 414,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 17,
+          "wanted": 17,
+          "errors": []
+        },
+        {
+          "page": "progression.html",
+          "scheme": "light",
+          "width": 600,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 17,
+          "wanted": 17,
+          "errors": []
+        },
+        {
+          "page": "progression.html",
+          "scheme": "light",
+          "width": 768,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 17,
+          "wanted": 17,
+          "errors": []
+        },
+        {
+          "page": "progression.html",
+          "scheme": "light",
+          "width": 900,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 17,
+          "wanted": 17,
+          "errors": []
+        },
+        {
+          "page": "progression.html",
+          "scheme": "light",
+          "width": 1024,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 17,
+          "wanted": 17,
+          "errors": []
+        },
+        {
+          "page": "progression.html",
+          "scheme": "light",
+          "width": 1280,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 17,
+          "wanted": 17,
+          "errors": []
+        },
+        {
+          "page": "progression.html",
+          "scheme": "light",
+          "width": 1440,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 17,
+          "wanted": 17,
+          "errors": []
+        },
+        {
+          "page": "progression.html",
+          "scheme": "light",
+          "width": 1920,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 17,
+          "wanted": 17,
+          "errors": []
+        }
+      ]
+    },
+    "progression-dark": {
+      "engine": "chromium",
+      "viewports": [
+        {
+          "page": "progression.html",
+          "scheme": "dark",
+          "width": 320,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 17,
+          "wanted": 17,
+          "errors": []
+        },
+        {
+          "page": "progression.html",
+          "scheme": "dark",
+          "width": 360,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 17,
+          "wanted": 17,
+          "errors": []
+        },
+        {
+          "page": "progression.html",
+          "scheme": "dark",
+          "width": 414,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 17,
+          "wanted": 17,
+          "errors": []
+        },
+        {
+          "page": "progression.html",
+          "scheme": "dark",
+          "width": 600,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 17,
+          "wanted": 17,
+          "errors": []
+        },
+        {
+          "page": "progression.html",
+          "scheme": "dark",
+          "width": 768,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 17,
+          "wanted": 17,
+          "errors": []
+        },
+        {
+          "page": "progression.html",
+          "scheme": "dark",
+          "width": 900,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 17,
+          "wanted": 17,
+          "errors": []
+        },
+        {
+          "page": "progression.html",
+          "scheme": "dark",
+          "width": 1024,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 17,
+          "wanted": 17,
+          "errors": []
+        },
+        {
+          "page": "progression.html",
+          "scheme": "dark",
+          "width": 1280,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 17,
+          "wanted": 17,
+          "errors": []
+        },
+        {
+          "page": "progression.html",
+          "scheme": "dark",
+          "width": 1440,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 17,
+          "wanted": 17,
+          "errors": []
+        },
+        {
+          "page": "progression.html",
+          "scheme": "dark",
+          "width": 1920,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 17,
+          "wanted": 17,
+          "errors": []
+        }
+      ]
+    },
+    "rest": {
+      "engine": "chromium",
+      "viewports": [
+        {
+          "page": "docs/index.html",
+          "scheme": "light",
+          "width": 320,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/index.html",
+          "scheme": "light",
+          "width": 768,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/index.html",
+          "scheme": "light",
+          "width": 1280,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/index.html",
+          "scheme": "dark",
+          "width": 320,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/index.html",
+          "scheme": "dark",
+          "width": 768,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/index.html",
+          "scheme": "dark",
+          "width": 1280,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/concepts.html",
+          "scheme": "light",
+          "width": 320,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/concepts.html",
+          "scheme": "light",
+          "width": 768,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/concepts.html",
+          "scheme": "light",
+          "width": 1280,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/concepts.html",
+          "scheme": "dark",
+          "width": 320,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/concepts.html",
+          "scheme": "dark",
+          "width": 768,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/concepts.html",
+          "scheme": "dark",
+          "width": 1280,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/packages/core.html",
+          "scheme": "light",
+          "width": 320,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/packages/core.html",
+          "scheme": "light",
+          "width": 768,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/packages/core.html",
+          "scheme": "light",
+          "width": 1280,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/packages/core.html",
+          "scheme": "dark",
+          "width": 320,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/packages/core.html",
+          "scheme": "dark",
+          "width": 768,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/packages/core.html",
+          "scheme": "dark",
+          "width": 1280,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/skills/graview-lens.html",
+          "scheme": "light",
+          "width": 320,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/skills/graview-lens.html",
+          "scheme": "light",
+          "width": 768,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/skills/graview-lens.html",
+          "scheme": "light",
+          "width": 1280,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/skills/graview-lens.html",
+          "scheme": "dark",
+          "width": 320,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/skills/graview-lens.html",
+          "scheme": "dark",
+          "width": 768,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/skills/graview-lens.html",
+          "scheme": "dark",
+          "width": 1280,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/checks.html",
+          "scheme": "light",
+          "width": 320,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/checks.html",
+          "scheme": "light",
+          "width": 768,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/checks.html",
+          "scheme": "light",
+          "width": 1280,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/checks.html",
+          "scheme": "dark",
+          "width": 320,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/checks.html",
+          "scheme": "dark",
+          "width": 768,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/checks.html",
+          "scheme": "dark",
+          "width": 1280,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/getting-started.html",
+          "scheme": "light",
+          "width": 320,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/getting-started.html",
+          "scheme": "light",
+          "width": 768,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/getting-started.html",
+          "scheme": "light",
+          "width": 1280,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/getting-started.html",
+          "scheme": "dark",
+          "width": 320,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/getting-started.html",
+          "scheme": "dark",
+          "width": 768,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/getting-started.html",
+          "scheme": "dark",
+          "width": 1280,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/agents.html",
+          "scheme": "light",
+          "width": 320,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/agents.html",
+          "scheme": "light",
+          "width": 768,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/agents.html",
+          "scheme": "light",
+          "width": 1280,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/agents.html",
+          "scheme": "dark",
+          "width": 320,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/agents.html",
+          "scheme": "dark",
+          "width": 768,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/agents.html",
+          "scheme": "dark",
+          "width": 1280,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 0,
+          "wanted": 0,
+          "errors": []
+        },
+        {
+          "page": "docs/demos.html",
+          "scheme": "light",
+          "width": 320,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 4,
+          "wanted": 4,
+          "errors": []
+        },
+        {
+          "page": "docs/demos.html",
+          "scheme": "light",
+          "width": 768,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 4,
+          "wanted": 4,
+          "errors": []
+        },
+        {
+          "page": "docs/demos.html",
+          "scheme": "light",
+          "width": 1280,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 4,
+          "wanted": 4,
+          "errors": []
+        },
+        {
+          "page": "docs/demos.html",
+          "scheme": "dark",
+          "width": 320,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 4,
+          "wanted": 4,
+          "errors": []
+        },
+        {
+          "page": "docs/demos.html",
+          "scheme": "dark",
+          "width": 768,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 4,
+          "wanted": 4,
+          "errors": []
+        },
+        {
+          "page": "docs/demos.html",
+          "scheme": "dark",
+          "width": 1280,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 4,
+          "wanted": 4,
+          "errors": []
+        },
+        {
+          "page": "docs/recipes/docs.html",
+          "scheme": "light",
+          "width": 320,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 1,
+          "wanted": 1,
+          "errors": []
+        },
+        {
+          "page": "docs/recipes/docs.html",
+          "scheme": "light",
+          "width": 768,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 1,
+          "wanted": 1,
+          "errors": []
+        },
+        {
+          "page": "docs/recipes/docs.html",
+          "scheme": "light",
+          "width": 1280,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 1,
+          "wanted": 1,
+          "errors": []
+        },
+        {
+          "page": "docs/recipes/docs.html",
+          "scheme": "dark",
+          "width": 320,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 1,
+          "wanted": 1,
+          "errors": []
+        },
+        {
+          "page": "docs/recipes/docs.html",
+          "scheme": "dark",
+          "width": 768,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 1,
+          "wanted": 1,
+          "errors": []
+        },
+        {
+          "page": "docs/recipes/docs.html",
+          "scheme": "dark",
+          "width": 1280,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 1,
+          "wanted": 1,
+          "errors": []
+        },
+        {
+          "page": "docs/site.html",
+          "scheme": "light",
+          "width": 320,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 1,
+          "wanted": 1,
+          "errors": []
+        },
+        {
+          "page": "docs/site.html",
+          "scheme": "light",
+          "width": 768,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 1,
+          "wanted": 1,
+          "errors": []
+        },
+        {
+          "page": "docs/site.html",
+          "scheme": "light",
+          "width": 1280,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 1,
+          "wanted": 1,
+          "errors": []
+        },
+        {
+          "page": "docs/site.html",
+          "scheme": "dark",
+          "width": 320,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 1,
+          "wanted": 1,
+          "errors": []
+        },
+        {
+          "page": "docs/site.html",
+          "scheme": "dark",
+          "width": 768,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 1,
+          "wanted": 1,
+          "errors": []
+        },
+        {
+          "page": "docs/site.html",
+          "scheme": "dark",
+          "width": 1280,
+          "violations": [],
+          "sideways": false,
+          "small": [],
+          "cut": [],
+          "overlaps": [],
+          "live": 1,
+          "wanted": 1,
+          "errors": []
+        }
+      ],
+      "siteApp": {
+        "districts": [
+          "kind:chapter",
+          "kind:check",
+          "kind:command",
+          "kind:concept",
+          "kind:entry",
+          "kind:example",
+          "kind:package",
+          "kind:page",
+          "kind:question",
+          "kind:recipe",
+          "kind:release",
+          "kind:scaffold",
+          "kind:skill",
+          "kind:starter"
+        ]
+      },
+      "kit": {
+        "before": {
+          "font": "Fraunces, ui-serif, Georgia, serif",
+          "accent": "rgba(46, 125, 50, 1)",
+          "radius": "12px",
+          "pad": "15px"
+        },
+        "after": {
+          "font": "Georgia, \"Times New Roman\", serif",
+          "accent": "rgba(122, 62, 157, 1)",
+          "radius": "0px",
+          "pad": "21px"
+        },
+        "typefaceTaken": true,
+        "accentTaken": true,
+        "cornersTaken": true,
+        "roomTaken": true,
+        "roadDrawnAtTheMap": true,
+        "roadGoneWhenQuiet": true,
+        "declarationSaysSo": true
+      },
+      "oneFace": [
+        {
+          "file": "docs/demos.html",
+          "device": "desk",
+          "embeds": 4,
+          "notOne": [],
+          "switches": 0,
+          "controls": []
+        },
+        {
+          "file": "docs/recipes/architecture.html",
+          "device": "desk",
+          "embeds": 1,
+          "notOne": [],
+          "switches": 0,
+          "controls": []
+        },
+        {
+          "file": "docs/recipes/decisions.html",
+          "device": "desk",
+          "embeds": 1,
+          "notOne": [],
+          "switches": 0,
+          "controls": []
+        },
+        {
+          "file": "docs/recipes/dependencies.html",
+          "device": "desk",
+          "embeds": 1,
+          "notOne": [],
+          "switches": 0,
+          "controls": []
+        },
+        {
+          "file": "docs/recipes/docs.html",
+          "device": "desk",
+          "embeds": 1,
+          "notOne": [],
+          "switches": 0,
+          "controls": []
+        },
+        {
+          "file": "docs/site.html",
+          "device": "desk",
+          "embeds": 1,
+          "notOne": [],
+          "switches": 0,
+          "controls": []
+        },
+        {
+          "file": "progression.html",
+          "device": "desk",
+          "embeds": 17,
+          "notOne": [],
+          "switches": 0,
+          "controls": []
+        },
+        {
+          "file": "tour.html",
+          "device": "desk",
+          "embeds": 13,
+          "notOne": [],
+          "switches": 0,
+          "controls": []
+        },
+        {
+          "file": "docs/demos.html",
+          "device": "phone",
+          "embeds": 4,
+          "notOne": [],
+          "switches": 0,
+          "controls": []
+        },
+        {
+          "file": "docs/recipes/architecture.html",
+          "device": "phone",
+          "embeds": 1,
+          "notOne": [],
+          "switches": 0,
+          "controls": []
+        },
+        {
+          "file": "docs/recipes/decisions.html",
+          "device": "phone",
+          "embeds": 1,
+          "notOne": [],
+          "switches": 0,
+          "controls": []
+        },
+        {
+          "file": "docs/recipes/dependencies.html",
+          "device": "phone",
+          "embeds": 1,
+          "notOne": [],
+          "switches": 0,
+          "controls": []
+        },
+        {
+          "file": "docs/recipes/docs.html",
+          "device": "phone",
+          "embeds": 1,
+          "notOne": [],
+          "switches": 0,
+          "controls": []
+        },
+        {
+          "file": "docs/site.html",
+          "device": "phone",
+          "embeds": 1,
+          "notOne": [],
+          "switches": 0,
+          "controls": []
+        },
+        {
+          "file": "progression.html",
+          "device": "phone",
+          "embeds": 17,
+          "notOne": [],
+          "switches": 0,
+          "controls": []
+        },
+        {
+          "file": "tour.html",
+          "device": "phone",
+          "embeds": 13,
+          "notOne": [],
+          "switches": 0,
+          "controls": []
+        }
+      ],
+      "home": {
+        "engines": {
+          "chromium/390": {
+            "drawn": true,
+            "seen": [
+              "sheet",
+              "1",
+              "2",
+              "3",
+              "4",
+              "5",
+              "6"
+            ],
+            "errors": [],
+            "ok": true
+          },
+          "chromium/1440": {
+            "drawn": true,
+            "seen": [
+              "sheet",
+              "1",
+              "2",
+              "3",
+              "4",
+              "5",
+              "6"
+            ],
+            "errors": [],
+            "ok": true
+          },
+          "firefox/390": {
+            "drawn": false,
+            "seen": [],
+            "errors": [],
+            "ok": true
+          },
+          "firefox/1440": {
+            "drawn": false,
+            "seen": [],
+            "errors": [],
+            "ok": true
+          },
+          "webkit/390": {
+            "drawn": true,
+            "seen": [
+              "sheet",
+              "1",
+              "2",
+              "3",
+              "4",
+              "5",
+              "6"
+            ],
+            "errors": [],
+            "ok": true
+          },
+          "webkit/1440": {
+            "drawn": true,
+            "seen": [
+              "sheet",
+              "1",
+              "2",
+              "3",
+              "4",
+              "5",
+              "6"
+            ],
+            "errors": [],
+            "ok": true
+          }
+        },
+        "map": {
+          "hole": {
+            "desk": 0.13,
+            "phone": 0.135
+          },
+          "follow": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "peek": {
+            "t": 2,
+            "picked": "modules:0"
+          },
+          "select": {
+            "hover": {
+              "t": 4,
+              "scrolled": 4,
+              "running": true,
+              "dpr": 1,
+              "webgl2": true,
+              "derivatives": true,
+              "hole": 1.9811360377318867,
+              "drew": {
+                "t": 4,
+                "scrollY": 4320,
+                "span": 6480
+              },
+              "picked": null,
+              "hovered": "modules:5",
+              "cursor": "pointer"
+            },
+            "card": {
+              "picked": "modules:5",
+              "name": "telemetry",
+              "ties": 2,
+              "said": "Module telemetry selected. Owner: Jonas. Docs: 0. Decisions: 1. No doc covers it. The rule every module has a doc offers the act that fixes it: write its guide."
+            },
+            "tie": {
+              "picked": "people:1",
+              "focus": "card-name"
+            },
+            "gone": {
+              "picked": null,
+              "hidden": true,
+              "focus": "records-toggle"
+            }
+          },
+          "keyboard": {
+            "picked": "modules:0",
+            "focus": "card-name",
+            "said": "Module packages/search selected. Owner: Priya. Docs: 0. Decisions: 2. No doc covers it. The rule every module has a doc offers the act that fixes it: write its guide.",
+            "live": "polite"
+          }
+        },
+        "hosts": {
+          "index.html": [],
+          "tour.html": [],
+          "progression.html": [],
+          "docs/demos.html": [],
+          "docs/recipes/docs.html": []
+        },
+        "floor": {
+          "fetchedBeforeNear": 0,
+          "links": {
+            "count": 58,
+            "keyed": 58
+          },
+          "desk": {
+            "svgBottom": 616,
+            "height": 800,
+            "truck": true,
+            "sideways": false
+          },
+          "replay": {
+            "first": "The floor moves as the starter’s acts are pressed, one every few seconds.",
+            "moved": "Fold into a feature · Undo for a deleted note",
+            "hovered": "Fold into a feature · Undo for a deleted note",
+            "stillHovered": "Fold into a feature · Undo for a deleted note",
+            "paused": "Fold into a feature · Undo for a deleted note",
+            "stillPaused": "Fold into a feature · Undo for a deleted note",
+            "animationsHeld": true
+          },
+          "card": {
+            "shown": true,
+            "focus": "factory-card-name",
+            "name": "Triage",
+            "hidden": true,
+            "inFloor": true
+          },
+          "reduced": {
+            "drew": true,
+            "first": "The starter’s example records, standing still.",
+            "line": "The starter’s example records, standing still.",
+            "pause": false,
+            "sideways": false
+          },
+          "phone": {
+            "svgBottom": 252,
+            "height": 844,
+            "truck": true,
+            "sideways": false
+          }
+        },
+        "frames": {
+          "desk": {
+            "frames": 348,
+            "p50": 83.4,
+            "p95": 116.7,
+            "max": 183.4,
+            "work": {
+              "frames": 350,
+              "p50": 1.4,
+              "p95": 2.4,
+              "max": 21.4
+            },
+            "over50ms": 340,
+            "longTasks": 351,
+            "longestTask": 171,
+            "dpr": 1
+          },
+          "phone-cpu-4x": {
+            "frames": 335,
+            "p50": 50,
+            "p95": 100,
+            "max": 383.3,
+            "work": {
+              "frames": 337,
+              "p50": 5.7,
+              "p95": 9.1,
+              "max": 74.7
+            },
+            "over50ms": 94,
+            "longTasks": 62,
+            "longestTask": 326,
+            "dpr": 1
+          }
+        }
+      }
+    }
+  }
 }

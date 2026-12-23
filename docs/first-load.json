@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-22T18:13:34.025Z",
+  "at": "2026-12-23T07:41:26.109Z",
   "engine": "chromium",
   "runs": 3,
   "profiles": [
@@ -35,80 +35,159 @@
   "measured": {
     "roadmap": {
       "desk": {
-        "useful": 455,
-        "drawn": 1040,
-        "interactive": 826,
-        "record": 34,
-        "recordSettled": 34,
-        "scene": 54,
-        "sceneSettled": 54,
+        "useful": 572,
+        "drawn": 1239,
+        "interactive": 977,
+        "record": 60,
+        "recordSettled": 60,
+        "scene": 100,
+        "sceneSettled": 100,
         "requests": 115,
-        "bytes": 778391,
+        "bytes": 782656,
         "requestsBeforeDrawn": 105,
-        "bytesBeforeDrawn": 707977,
+        "bytesBeforeDrawn": 712251,
         "askedAfterTheFace": [],
         "runs": {
           "cold": [
             {
-              "useful": 454.69999998807907,
-              "drawn": 1040.199999988079,
-              "interactive": 826.4000000357628,
+              "useful": 646.4000000000233,
+              "drawn": 1316.5,
+              "interactive": 1054.4000000000233,
               "late": [],
               "requests": 115,
               "scripts": 112,
-              "bytes": 778391,
+              "bytes": 782656,
               "requestsBeforeDrawn": 105,
-              "bytesBeforeDrawn": 707977
+              "bytesBeforeDrawn": 712251
             },
             {
-              "useful": 497.5,
-              "drawn": 1078.6000000238419,
-              "interactive": 861.5,
+              "useful": 559.4000000000233,
+              "drawn": 1221,
+              "interactive": 959.9000000000233,
               "late": [],
               "requests": 115,
               "scripts": 112,
-              "bytes": 778391,
+              "bytes": 782656,
               "requestsBeforeDrawn": 105,
-              "bytesBeforeDrawn": 707977
+              "bytesBeforeDrawn": 712251
             },
             {
-              "useful": 447.5999999642372,
-              "drawn": 1033.199999988079,
-              "interactive": 817.8999999761581,
+              "useful": 571.6000000000058,
+              "drawn": 1239.1000000000058,
+              "interactive": 976.7000000000116,
               "late": [],
               "requests": 115,
               "scripts": 112,
-              "bytes": 778391,
+              "bytes": 782656,
               "requestsBeforeDrawn": 105,
-              "bytesBeforeDrawn": 707977
+              "bytesBeforeDrawn": 712251
             }
           ],
           "record": [
             {
-              "painted": 34.19999998807907,
-              "settled": 34.19999998807907
+              "painted": 66.10000000000582,
+              "settled": 66.10000000000582
             },
             {
-              "painted": 32,
-              "settled": 32
+              "painted": 59.5,
+              "settled": 59.5
             },
             {
-              "painted": 34.89999997615814,
-              "settled": 34.89999997615814
+              "painted": 56.60000000000582,
+              "settled": 56.60000000000582
             }
           ],
           "scene": [
             {
-              "painted": 50.90000003576279,
-              "settled": 50.90000003576279
+              "painted": 103.79999999998836,
+              "settled": 103.79999999998836
             },
             {
-              "painted": 54.39999997615814,
-              "settled": 54.39999997615814
+              "painted": 97.29999999998836,
+              "settled": 97.29999999998836
             },
             {
-              "painted": 81.19999998807907,
-              "settled": 81.19999998807907
+              "painted": 99.60000000000582,
+              "settled": 99.60000000000582
+            }
+          ]
+        }
+      },
+      "phone": {
+        "useful": 5223,
+        "drawn": 6957,
+        "interactive": 6716,
+        "record": 249,
+        "recordSettled": 249,
+        "scene": 1063,
+        "sceneSettled": 1063,
+        "requests": 113,
+        "bytes": 763621,
+        "requestsBeforeDrawn": 105,
+        "bytesBeforeDrawn": 712251,
+        "askedAfterTheFace": [],
+        "runs": {
+          "cold": [
+            {
+              "useful": 5316.899999999994,
+              "drawn": 7082.600000000006,
+              "interactive": 6837.700000000012,
+              "late": [],
+              "requests": 113,
+              "scripts": 110,
+              "bytes": 763621,
+              "requestsBeforeDrawn": 105,
+              "bytesBeforeDrawn": 712251
+            },
+            {
+              "useful": 5223.3000000000175,
+              "drawn": 6940,
+              "interactive": 6697.600000000006,
+              "late": [],
+              "requests": 113,
+              "scripts": 110,
+              "bytes": 763621,
+              "requestsBeforeDrawn": 105,
+              "bytesBeforeDrawn": 712251
+            },
+            {
+              "useful": 5217.5,
+              "drawn": 6956.899999999965,
+              "interactive": 6715.899999999965,
+              "late": [],
+              "requests": 113,
+              "scripts": 110,
+              "bytes": 763621,
+              "requestsBeforeDrawn": 105,
+              "bytesBeforeDrawn": 712251
+            }
+          ],
+          "record": [
+            {
+              "painted": 249.10000000000582,
+              "settled": 249.10000000000582
+            },
+            {
+              "painted": 249.19999999995343,
+              "settled": 249.19999999995343
+            },
+            {
+              "painted": 240.5,
+              "settled": 240.5
+            }
+          ],
+          "scene": [
+            {
+              "painted": 1094.2000000000116,
+              "settled": 1094.2000000000116
+            },
+            {
+              "painted": 1045.8999999999942,
+              "settled": 1045.8999999999942
+            },
+            {
+              "painted": 1062.7999999999884,
+              "settled": 1062.7999999999884
             }
           ]
         }
@@ -116,80 +195,159 @@
     },
     "tasks": {
       "desk": {
-        "useful": 429,
-        "drawn": 957,
-        "interactive": 429,
-        "record": 22,
-        "recordSettled": 22,
-        "scene": 76,
-        "sceneSettled": 76,
+        "useful": 543,
+        "drawn": 1122,
+        "interactive": 543,
+        "record": 48,
+        "recordSettled": 48,
+        "scene": 83,
+        "sceneSettled": 83,
         "requests": 115,
-        "bytes": 769619,
+        "bytes": 773884,
         "requestsBeforeDrawn": 105,
-        "bytesBeforeDrawn": 699205,
+        "bytesBeforeDrawn": 703479,
         "askedAfterTheFace": [],
         "runs": {
           "cold": [
             {
-              "useful": 429.10000002384186,
-              "drawn": 956.8000000119209,
-              "interactive": 429.10000002384186,
+              "useful": 545.6999999999534,
+              "drawn": 1126.7999999999884,
+              "interactive": 545.6999999999534,
               "late": [],
               "requests": 115,
               "scripts": 112,
-              "bytes": 769619,
+              "bytes": 773884,
               "requestsBeforeDrawn": 105,
-              "bytesBeforeDrawn": 699205
+              "bytesBeforeDrawn": 703479
             },
             {
-              "useful": 413.9000000357628,
-              "drawn": 949.6000000238419,
-              "interactive": 413.9000000357628,
+              "useful": 542.6000000000349,
+              "drawn": 1122.2000000000116,
+              "interactive": 542.6000000000349,
               "late": [],
               "requests": 115,
               "scripts": 112,
-              "bytes": 769619,
+              "bytes": 773884,
               "requestsBeforeDrawn": 105,
-              "bytesBeforeDrawn": 699205
+              "bytesBeforeDrawn": 703479
             },
             {
-              "useful": 435.4000000357628,
-              "drawn": 967.6999999880791,
-              "interactive": 435.4000000357628,
+              "useful": 528.7999999999884,
+              "drawn": 1109.5999999999767,
+              "interactive": 528.7999999999884,
               "late": [],
               "requests": 115,
               "scripts": 112,
-              "bytes": 769619,
+              "bytes": 773884,
               "requestsBeforeDrawn": 105,
-              "bytesBeforeDrawn": 699205
+              "bytesBeforeDrawn": 703479
             }
           ],
           "record": [
             {
-              "painted": 24.80000001192093,
-              "settled": 24.80000001192093
+              "painted": 46.09999999997672,
+              "settled": 46.09999999997672
             },
             {
-              "painted": 21.899999976158142,
-              "settled": 21.899999976158142
+              "painted": 48.29999999998836,
+              "settled": 48.29999999998836
             },
             {
-              "painted": 22.400000035762787,
-              "settled": 22.400000035762787
+              "painted": 48,
+              "settled": 48
             }
           ],
           "scene": [
             {
-              "painted": 73.19999998807907,
-              "settled": 73.19999998807907
+              "painted": 83.79999999998836,
+              "settled": 83.79999999998836
             },
             {
-              "painted": 76.19999998807907,
-              "settled": 76.19999998807907
+              "painted": 83.30000000004657,
+              "settled": 83.30000000004657
             },
             {
-              "painted": 78.70000004768372,
-              "settled": 78.70000004768372
+              "painted": 81.90000000002328,
+              "settled": 81.90000000002328
+            }
+          ]
+        }
+      },
+      "phone": {
+        "useful": 4990,
+        "drawn": 6091,
+        "interactive": 5150,
+        "record": 195,
+        "recordSettled": 195,
+        "scene": 1025,
+        "sceneSettled": 1025,
+        "requests": 113,
+        "bytes": 754849,
+        "requestsBeforeDrawn": 105,
+        "bytesBeforeDrawn": 703479,
+        "askedAfterTheFace": [],
+        "runs": {
+          "cold": [
+            {
+              "useful": 4961.5,
+              "drawn": 6091.100000000035,
+              "interactive": 5103.200000000012,
+              "late": [],
+              "requests": 113,
+              "scripts": 110,
+              "bytes": 754849,
+              "requestsBeforeDrawn": 105,
+              "bytesBeforeDrawn": 703479
+            },
+            {
+              "useful": 4989.599999999977,
+              "drawn": 6089.399999999965,
+              "interactive": 5149.899999999965,
+              "late": [],
+              "requests": 113,
+              "scripts": 110,
+              "bytes": 754849,
+              "requestsBeforeDrawn": 105,
+              "bytesBeforeDrawn": 703479
+            },
+            {
+              "useful": 4991,
+              "drawn": 6095.899999999965,
+              "interactive": 5158,
+              "late": [],
+              "requests": 113,
+              "scripts": 110,
+              "bytes": 754849,
+              "requestsBeforeDrawn": 105,
+              "bytesBeforeDrawn": 703479
+            }
+          ],
+          "record": [
+            {
+              "painted": 194.60000000003492,
+              "settled": 194.60000000003492
+            },
+            {
+              "painted": 192.39999999996508,
+              "settled": 192.39999999996508
+            },
+            {
+              "painted": 207.90000000002328,
+              "settled": 207.90000000002328
+            }
+          ],
+          "scene": [
+            {
+              "painted": 1018.1000000000349,
+              "settled": 1018.1000000000349
+            },
+            {
+              "painted": 1025.2999999999884,
+              "settled": 1025.2999999999884
+            },
+            {
+              "painted": 1031,
+              "settled": 1031
             }
           ]
         }
@@ -198,22 +356,22 @@
   },
   "checks": {
     "roadmapOnDeskIsUsefulWithin2000Ms": {
-      "measured": 455,
+      "measured": 572,
       "budget": 2000,
       "ok": true
     },
     "roadmapOnDeskIsInteractiveWithin2000Ms": {
-      "measured": 826,
+      "measured": 977,
       "budget": 2000,
       "ok": true
     },
     "roadmapOnDeskGoesFromAListToARecordWithin300Ms": {
-      "measured": 34,
+      "measured": 60,
       "budget": 300,
       "ok": true
     },
     "roadmapOnDeskGoesFromPagesToTheSceneWithin300Ms": {
-      "measured": 54,
+      "measured": 100,
       "budget": 300,
       "ok": true
     },
@@ -221,27 +379,75 @@
       "late": [],
       "ok": true
     },
+    "roadmapOnPhoneIsUsefulWithin5500Ms": {
+      "measured": 5223,
+      "budget": 5500,
+      "ok": true
+    },
+    "roadmapOnPhoneIsInteractiveWithin7750Ms": {
+      "measured": 6716,
+      "budget": 7750,
+      "ok": true
+    },
+    "roadmapOnPhoneGoesFromAListToARecordWithin500Ms": {
+      "measured": 249,
+      "budget": 500,
+      "ok": true
+    },
+    "roadmapOnPhoneGoesFromPagesToTheSceneWithin2000Ms": {
+      "measured": 1063,
+      "budget": 2000,
+      "ok": true
+    },
+    "roadmapOnPhoneDrawsPagesWithNoChunkAskedForAfterTheFace": {
+      "late": [],
+      "ok": true
+    },
     "tasksOnDeskIsUsefulWithin2000Ms": {
-      "measured": 429,
+      "measured": 543,
       "budget": 2000,
       "ok": true
     },
     "tasksOnDeskIsInteractiveWithin2000Ms": {
-      "measured": 429,
+      "measured": 543,
       "budget": 2000,
       "ok": true
     },
     "tasksOnDeskGoesFromAListToARecordWithin300Ms": {
-      "measured": 22,
+      "measured": 48,
       "budget": 300,
       "ok": true
     },
     "tasksOnDeskGoesFromPagesToTheSceneWithin300Ms": {
-      "measured": 76,
+      "measured": 83,
       "budget": 300,
       "ok": true
     },
     "tasksOnDeskDrawsPagesWithNoChunkAskedForAfterTheFace": {
+      "late": [],
+      "ok": true
+    },
+    "tasksOnPhoneIsUsefulWithin5500Ms": {
+      "measured": 4990,
+      "budget": 5500,
+      "ok": true
+    },
+    "tasksOnPhoneIsInteractiveWithin5500Ms": {
+      "measured": 5150,
+      "budget": 5500,
+      "ok": true
+    },
+    "tasksOnPhoneGoesFromAListToARecordWithin500Ms": {
+      "measured": 195,
+      "budget": 500,
+      "ok": true
+    },
+    "tasksOnPhoneGoesFromPagesToTheSceneWithin2000Ms": {
+      "measured": 1025,
+      "budget": 2000,
+      "ok": true
+    },
+    "tasksOnPhoneDrawsPagesWithNoChunkAskedForAfterTheFace": {
       "late": [],
       "ok": true
     },
@@ -252,8 +458,8 @@
   },
   "passed": true,
   "timing": {
-    "wall": 59,
-    "cpu": 13.8,
+    "wall": 185,
+    "cpu": 21.9,
     "serverStartup": 0,
     "servers": [],
     "beforeFirstBrowser": null,
@@ -265,6 +471,6 @@
     "settledWaits": 0,
     "settledWaitCount": 0,
     "settledWaitSites": [],
-    "worker": 2
+    "worker": 0
   }
 }

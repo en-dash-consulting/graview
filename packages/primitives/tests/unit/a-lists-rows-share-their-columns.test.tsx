@@ -5,7 +5,7 @@ import { compileBlocks, declaredViews, SpecPlace } from "@graview/primitives";
 import { GraviewProvider, type ViewComponent } from "@graview/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { rowColumnsOf } from "../../src/spec-views.js";
+import { rowColumnsOf, rowTracks } from "../../src/spec-views.js";
 
 /**
  * A LIST'S ROWS SHARE THEIR COLUMNS (feature:f-designed-apps-next-pass).
@@ -71,11 +71,20 @@ const drawn = (doc: typeof document | Record<string, unknown> = document, nodes?
 };
 
 describe("a list's rows", () => {
-  it("say the columns they share: the name the room left, the rest as wide as they need, a trailing figure on the edge", () => {
+  it("say the columns they share: the name the room left where a path and figures follow it, a trailing figure on the edge", () => {
     const html = drawn();
     // Four columns stand on the grid from 42rem: the name never under 12rem (or 40%), a path up to half the row, a figure never over 10rem.
     expect(html).toMatch(/class="graview-spec-listing" data-graview-columns="42" style="--graview-row-columns:minmax\(min\(12rem,40%\),1.5fr\) fit-content\(min\(50%,26rem\)\) fit-content\(min\(30%,10rem\)\) fit-content\(min\(30%,10rem\)\)"/);
     expect(html).toContain('class="graview-spec-listing-room"');
+  });
+
+  it("size the name to its words where words follow it, and give it the room where only figures do (feature:f-derived-home-gallery-unframed)", () => {
+    expect(rowTracks([{ sort: "name" }, { sort: "words", fill: true }])).toBe("fit-content(45%) minmax(0,1fr)");
+    expect(rowTracks([{ sort: "name" }, { sort: "figure", end: true }])).toBe("minmax(min(12rem,40%),1.5fr) fit-content(min(30%,10rem))");
+    expect(rowTracks([{ sort: "name" }, { sort: "mark" }, { sort: "figure", end: true }])).toBe("minmax(min(12rem,40%),1.5fr) fit-content(min(30%,10rem)) fit-content(min(30%,10rem))");
+    // Words in the middle (an assignee most rows leave empty) take no room from the name; a version after the name stands at the edge.
+    expect(rowTracks([{ sort: "name" }, { sort: "mono" }, { sort: "words" }, { sort: "mark" }])).toBe("minmax(min(12rem,40%),1.5fr) fit-content(min(50%,26rem)) fit-content(min(40%,14rem)) fit-content(min(30%,10rem))");
+    expect(rowTracks([{ sort: "name" }, { sort: "mono" }])).toBe("minmax(min(12rem,40%),1.5fr) fit-content(min(50%,26rem))");
   });
 
   it("draw each block in a cell of its own, an unmet condition as an empty cell, so every row has as many", () => {
