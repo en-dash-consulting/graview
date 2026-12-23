@@ -6,7 +6,6 @@ import { documentOf } from "@graview/core/document";
 import type { AppWorkflows } from "@graview/core/workflows";
 import {
   aggregateId,
-  cameraLimit,
   panForZoom,
   kindOfCard,
   kindsOf,
@@ -62,6 +61,7 @@ import { Occupants } from "./occupants.js";
 import { EdgeSigns, hungOn, useHungShowings, useTrailBox } from "./edge-signs.js";
 import { useCameraFlights } from "./scene-camera.js";
 import { useKeyboardKeepsToWhatIsSeen } from "./scene-covered.js";
+import { reachInto, seenInBox, zoomPoint } from "./scene-seen-part.js";
 import { useDock, useHeldDistrict, useSceneDrag, useWheelAndPinch, useWorldShift, type Held } from "./scene-hand.js";
 import { useAimedPress } from "./scene-aim.js";
 import { whereIsIn } from "./where-drawn.js";
@@ -1105,12 +1105,12 @@ export function Scene<S extends AnySchema>({
    * host has said which part that is (`seenPart`), in the scene's own box's
    * terms; otherwise as the layout says (`visible`, a docked panel).
    */
-  const reach = () => {
+  /** The part a reader sees, as the host says it (`seenPart`), in the scene's own box's terms; null where it says none (scene-seen-part.ts). */
+  const seenNow = () => {
     const part = seenPart?.();
-    const box = part ? wrapperRef.current?.getBoundingClientRect() : undefined;
-    if (!part || !box || part.width <= 0 || part.height <= 0) return cameraLimit(result);
-    return cameraLimit({ ...result, visible: { x: part.x - box.left, y: part.y - box.top, width: part.width, height: part.height } });
+    return seenInBox(part, part ? wrapperRef.current?.getBoundingClientRect() : null);
   };
+  const reach = () => reachInto(result, seenNow());
   const { onGroundDown, onCardDown, onDragMove, onDragUp, onDragCancel, swallow } = useSceneDrag({
     view,
     panned,
@@ -1146,10 +1146,17 @@ export function Scene<S extends AnySchema>({
     steer();
     setZoom(next);
     const box = wrapperRef.current?.getBoundingClientRect();
-    // The middle of what the reader sees: a panel over the scene is not part of it.
+    // The middle the layout zooms the city about: a panel docked over the scene is not part of it.
     const seenBox = result.visible ?? result;
     const center = { x: seenBox.width / 2, y: seenBox.height / 2 };
-    const pointer = box && clientX !== undefined && clientY !== undefined ? { x: clientX - box.left, y: clientY - box.top } : center;
+    /*
+     * A ZOOM WITH NO POINTER (the zoom's own buttons) IS ABOUT THE MIDDLE OF
+     * WHAT IS SEEN: where a host says a page stands over part of the scene
+     * (`seenPart`, the one face at Nearby), the middle of the part it leaves,
+     * never the window's, which stood under the page (Graview HQ
+     * feature:f-nearby-names-every-district-in-view).
+     */
+    const pointer = zoomPoint(box && clientX !== undefined && clientY !== undefined ? { x: clientX - box.left, y: clientY - box.top } : null, seenNow(), center);
     const ratio = next / current;
     setView((current) => withPan(current, panForZoom(current.pan ?? { x: 0, y: 0 }, cameraLive.current, pointer, center, ratio)));
     noteMoved();
@@ -1312,7 +1319,7 @@ export function Scene<S extends AnySchema>({
        * finds a district past the edge can tell "pannable to" from "lost":
        * a city wider than a phone is reached by dragging the ground.
        */
-      data-graview-reach={frame.city ? reachOf(cameraLimit(result)) : undefined}
+      data-graview-reach={frame.city ? reachOf(reach()) : undefined}
       // Nothing in motion: no tween running and no camera glide pending. A harness can wait on this rather than on a timer.
       data-graview-settled={frame.t >= 1 && !flights.gliding() ? "" : undefined}
       // The box the scene laid itself out for, so a harness can tell a box followed from one kept (FR-165).

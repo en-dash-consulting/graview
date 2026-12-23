@@ -94,7 +94,8 @@ describe("the embed's bundle budget", () => {
     // 459_000 with the 0.3.14 batch (2026-12-21): a change elsewhere redrawing a large app's page only where it reaches, and the bar's search keeping what was typed, measured at 458_797, 9_204 more than main and 8_797 over the 450_000 line before it.
     // 460_500 with the 0.3.15 batch (2026-12-21): an app's limits read as data a host tiers, a WebGL view naming a still for pictures, and a site started with graview create, measured at 460_058, 1_261 more than main and 1_058 over the 459_000 line before it.
     // 471_500 with the 0.3.16 batch (2026-12-21): a live write that costs what it touches and a count that says what a seat sees, measured at 471_157, 11_099 more than main and 10_657 over the 460_500 line before it.
-    if (budgetMode() === "fail") expect(form.minified).toBeLessThan(471_500);
+    // 475_500 with the 0.4.1 batch (2026-12-22): a field held `unique` in the page's store (#1069), measured at 474_822, 3_666 more than 0.4.0 and 3_322 over the 471_500 line before it.
+    if (budgetMode() === "fail") expect(form.minified).toBeLessThan(475_500);
     expect(form.minified).toBeLessThan(pages.minified * 0.6);
   }, 60_000);
 

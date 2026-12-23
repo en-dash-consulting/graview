@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { Store, type AnySchema, type GraviewApp, type Operation, type Principal } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
-import { encodeNumber, formatKey, memoryPort, openPortStore, sqlitePort, type Cursor, type PortStore, type StoragePort, type WindowUpdate } from "@graview/core/storage";
+import { encodeNumber, formatKey, memoryPort, openPortStore, sqlitePort, type Cursor, type PortStore, type PortWindow, type StoragePort, type WindowUpdate } from "@graview/core/storage";
 import { largeAppDocument, largeAppLog } from "../scripts/lib/large-app.mjs";
 import { compare, NOW, seats, TODAY } from "./large-apps/oracle.js";
 
@@ -37,8 +37,11 @@ function bent({
   port = memoryPort(),
   workingSetBytes,
   records = RECORDS,
+  clock = () => Date.parse(NOW),
 }: {
   readonly records?: number;
+  /** The sight clock both stores judge by. */
+  readonly clock?: () => number;
   readonly document?: (doc: ReturnType<typeof largeAppDocument>) => void;
   readonly ops?: (log: readonly Operation[]) => readonly Partial<Operation>[];
   readonly port?: StoragePort;
@@ -56,7 +59,7 @@ function bent({
   }
   const options = (first: number) => {
     let n = first;
-    return { now: () => NOW, sightClock: () => Date.parse(NOW), ids: () => `op${++n}`, invariantOptions: { today: TODAY } };
+    return { now: () => NOW, sightClock: clock, ids: () => `op${++n}`, invariantOptions: { today: TODAY } };
   };
   const memory = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations ?? [], invariants: app.invariants ?? [], ...(app.policy ? { policy: app.policy } : {}), ...options(1e6), log: structuredClone(log) });
   const kept = openPortStore<AnySchema>({ port, app, ...options(1e6), ...(workingSetBytes ? { workingSetBytes } : {}) });
@@ -735,5 +738,419 @@ describe("the port store counts a `via` seat, and a seat with two records of its
     const cut = both.port.countSeen(seat, "task");
     expect(cut.exact).toBe(false);
     expect(cut.count).toBeLessThanOrEqual(served(both, seat, "task"));
+  });
+});
+
+describe("the port store's windows, judged once for every window that holds the same, each kept as a fresh read serves it", () => {
+  const reader = SEATS["reader"]!;
+  /** A window's page and count as a fresh read of its seat and ask serves them. */
+  const fresh = (port: PortStore<AnySchema>, window: { readonly seat: Principal; readonly ask: { readonly kind: string; readonly limit: number }; readonly page: { readonly items: readonly unknown[]; readonly count: unknown } }) => {
+    const page = port.listPage(window.seat, window.ask);
+    expect(window.page.items).toEqual(page.items);
+    expect({ ...(window.page.count as object), asOf: 0 }).toEqual({ ...page.count, asOf: 0 });
+  };
+  const committing = (stores: Bent) => (primitives: readonly unknown[], writes: readonly string[]) => {
+    const seq = stores.port.head;
+    stores.port.commitOps([{ id: `w${seq}`, seq, batch: `batch:w${seq}`, mutation: null, reads: [], at: "2026-06-02T00:00:00.000Z", intent: "w", author: SYSTEM, primitives, writes } as unknown as Operation]);
+  };
+
+  it("keeps a seat's windows of one ask, opened at different heads, as a fresh read serves each, tells each under its own id, and tells a closed one nothing", () => {
+    const stores = bent();
+    const told: WindowUpdate[] = [];
+    stores.port.onWindow((update) => told.push(update));
+    const first = stores.port.openWindow(reader, { kind: "task", limit: 20 });
+    const twin = stores.port.openWindow(reader, { kind: "task", limit: 20 });
+    const staff = stores.port.openWindow(SEATS["staffB"]!, { kind: "task", limit: 20 });
+    const drawn = first.page.items.map((node) => node.id);
+    // Out of the reader's sight, then a title written in place: the first moves the page, the second is served again where it is.
+    expect(stores.port.apply({ name: "set-status", args: { id: drawn[0]!, status: "done" } }, { author: SEATS["admin"]! }).ok).toBe(true);
+    const later = stores.port.openWindow(reader, { kind: "task", limit: 20 });
+    expect(stores.port.apply({ name: "rename-task", args: { id: drawn[1]!, title: "Written in place" } }, { author: SEATS["admin"]! }).ok).toBe(true);
+    for (const window of [first, twin, later, staff]) fresh(stores.port, window);
+    expect(told.filter((update) => update.left.includes(drawn[0]!)).map((update) => update.window).sort()).toEqual([first.id, twin.id].sort());
+    expect(told.filter((update) => update.changed.some((node) => node.id === drawn[1]!)).map((update) => update.window).sort()).toEqual([first.id, twin.id, later.id].sort());
+    stores.port.closeWindow(first.id);
+    told.length = 0;
+    expect(stores.port.apply({ name: "set-status", args: { id: drawn[1]!, status: "done" } }, { author: SEATS["admin"]! }).ok).toBe(true);
+    expect(told.map((update) => update.window).sort()).toEqual([twin.id, later.id].sort());
+    for (const window of [twin, later, staff]) fresh(stores.port, window);
+  });
+
+  it("keeps every window as a fresh read serves it, and tells each in the order of the commits, when a listener commits while windows are told", () => {
+    const stores = bent();
+    const first = stores.port.openWindow(reader, { kind: "task", limit: 20 });
+    const twin = stores.port.openWindow(reader, { kind: "task", limit: 20 });
+    const id = first.page.items[0]!.id;
+    const heard: { window: string; title: unknown }[] = [];
+    let again = true;
+    stores.port.onWindow((update) => {
+      for (const node of update.changed) if (node.id === id) heard.push({ window: update.window, title: node["title" as never] });
+      if (again) {
+        again = false;
+        expect(stores.port.apply({ name: "rename-task", args: { id, title: "Two" } }, { author: SEATS["admin"]! }).ok).toBe(true);
+      }
+    });
+    expect(stores.port.apply({ name: "rename-task", args: { id, title: "One" } }, { author: SEATS["admin"]! }).ok).toBe(true);
+    for (const window of [first, twin]) fresh(stores.port, window);
+    for (const window of [first, twin]) expect(heard.filter((one) => one.window === window.id).map((one) => one.title)).toEqual(["One", "Two"]);
+  });
+
+  it("matches a commit a listener made even when another listener throws, and tells a window a listener closed nothing more", () => {
+    const stores = bent();
+    const first = stores.port.openWindow(reader, { kind: "task", limit: 20 });
+    const twin = stores.port.openWindow(reader, { kind: "task", limit: 20 });
+    const [x, y] = first.page.items.map((node) => node.id) as [string, string];
+    const heard: string[] = [];
+    let commits = true;
+    let throws = true;
+    stores.port.onWindow((update) => {
+      heard.push(update.window);
+      if (commits) {
+        commits = false;
+        expect(stores.port.apply({ name: "rename-task", args: { id: x, title: "Two" } }, { author: SEATS["admin"]! }).ok).toBe(true);
+      }
+    });
+    stores.port.onWindow(() => {
+      if (throws) {
+        throws = false;
+        throw new Error("a listener that fails");
+      }
+    });
+    expect(() => stores.port.apply({ name: "rename-task", args: { id: x, title: "One" } }, { author: SEATS["admin"]! })).toThrow(/fails/);
+    // The commit the first listener made is matched all the same, with no later commit.
+    for (const window of [first, twin]) fresh(stores.port, window);
+    expect(first.page.items.find((node) => node.id === x)?.["title" as never]).toBe("Two");
+    heard.length = 0;
+    stores.port.onWindow((update) => {
+      if (update.window === first.id) stores.port.closeWindow(twin.id);
+    });
+    expect(stores.port.apply({ name: "rename-task", args: { id: y, title: "Three" } }, { author: SEATS["admin"]! }).ok).toBe(true);
+    expect(heard).toEqual([first.id]);
+  });
+
+  it("serves who made a record as the person its seat is bound to now, in a window open while the seat is bound, rebound and let go", () => {
+    const stores = bent();
+    const maker = { kind: "human", id: "acct-y", roles: ["admin"] } as Principal;
+    const made = stores.port.apply({ name: "add-task", args: { title: "Made before a binding", status: "todo" } }, { author: maker });
+    expect(made.ok).toBe(true);
+    const admin = stores.port.openWindow(SEATS["admin"]!, { kind: "task", limit: 1_000 });
+    const bound = stores.port.openWindow(maker, { kind: "task", limit: 1_000 });
+    const commit = committing(stores);
+    commit([{ op: "patch-node", id: "m_5", before: {}, after: { $seat: "acct-y" } }], ["m_5"]);
+    for (const window of [admin, bound]) fresh(stores.port, window);
+    commit(
+      [
+        { op: "patch-node", id: "m_5", before: { $seat: "acct-y" }, after: { $seat: "\u0000graview:unset" } },
+        { op: "patch-node", id: "m_6", before: {}, after: { $seat: "acct-y" } },
+      ],
+      ["m_5", "m_6"],
+    );
+    for (const window of [admin, bound]) fresh(stores.port, window);
+    commit([{ op: "patch-node", id: "m_6", before: { $seat: "acct-y" }, after: { $seat: "\u0000graview:unset" } }], ["m_6"]);
+    for (const window of [admin, bound]) fresh(stores.port, window);
+  });
+
+  it("keeps a staff seat's window as a fresh read serves it when its seat is rebound from one person to another", () => {
+    const stores = bent({ ops: () => [patch("m_5", { $seat: "acct-x" }, SYSTEM)] });
+    const seat = { kind: "human", id: "acct-x", roles: ["staff"] } as Principal;
+    const window = stores.port.openWindow(seat, { kind: "task", limit: 50 });
+    expect(window.page.items.length).toBeGreaterThan(0);
+    committing(stores)(
+      [
+        { op: "patch-node", id: "m_5", before: { $seat: "acct-x" }, after: { $seat: "\u0000graview:unset" } },
+        { op: "patch-node", id: "m_6", before: {}, after: { $seat: "acct-x" } },
+      ],
+      ["m_5", "m_6"],
+    );
+    fresh(stores.port, window);
+    expect(compare(window.page.items, stores.port.listPage(seat, { kind: "task", limit: 50 }).items)).toBeUndefined();
+  });
+
+  it("follows the sight clock: a window whose seat sees by a time is read again once the clock moved, on the next commit or when the host asks", () => {
+    let at = Date.parse("2026-01-01T00:00:00.000Z");
+    const stores = bent({ clock: () => at, document: (doc) => sightsSay(doc, "reader", "task", { where: { field: "due", after: "today" } }) });
+    const window = stores.port.openWindow(reader, { kind: "task", limit: 500 });
+    const dues = window.page.items.map((node) => String(node["due" as never])).sort();
+    expect(dues.length).toBeGreaterThan(10);
+    // Past the middle of what it shows: about half of it is no longer after today. A commit that writes nothing the window holds reads it again.
+    at = Date.parse(`${dues[Math.floor(dues.length / 2)]}T12:00:00.000Z`);
+    const unrelated = publishedIn(stores.log);
+    committing(stores)([{ op: "patch-node", id: unrelated, before: {}, after: { notes: "A word" } }], [unrelated]);
+    fresh(stores.port, window);
+    expect(window.page.items.length).toBeLessThan(dues.length);
+    // With no commit, the host asks.
+    at += 30 * 86_400_000;
+    const shown = window.page.items.length;
+    stores.port.followClock();
+    expect(window.page.items.length).toBeLessThan(shown);
+    fresh(stores.port, window);
+  });
+});
+
+describe("the port store's windows of different asks, each placed from what a commit wrote or taken from a longer one, kept as a fresh read serves it", () => {
+  const reader = SEATS["reader"]!;
+  const admin = SEATS["admin"]!;
+  /** A small generator that says the same numbers every run. */
+  const numbers = (seed: number) => () => {
+    seed = (seed * 1_103_515_245 + 12_345) % 2 ** 31;
+    return seed / 2 ** 31;
+  };
+  /** Where a window parts from a fresh read of its seat and ask: its records, its count and where it ends; undefined when they agree. */
+  const parts = (port: PortStore<AnySchema>, window: { readonly id: string; readonly seat: Principal; readonly ask: { readonly kind: string; readonly limit: number; readonly after?: Cursor }; readonly page: ReturnType<PortStore<AnySchema>["listPage"]> }): string | undefined => {
+    const page = port.listPage(window.seat, window.ask);
+    const said = compare(window.page.items, page.items);
+    if (said) return `${window.id} (${window.seat.id}, ${window.ask.limit}${window.ask.after ? ", after a cursor" : ""}): ${said}`;
+    if (window.page.count.count !== page.count.count || window.page.count.exact !== page.count.exact) return `${window.id}: counted ${JSON.stringify(window.page.count)}, a fresh read ${JSON.stringify(page.count)}`;
+    if (window.page.cursor?.after !== page.cursor?.after) return `${window.id}: ends after ${window.page.cursor?.after}, a fresh read after ${page.cursor?.after}`;
+    if (Boolean(window.page.partly) !== Boolean(page.partly)) return `${window.id}: partly ${window.page.partly}, a fresh read ${page.partly}`;
+    if (Boolean(window.page.moved) !== Boolean(page.moved)) return `${window.id}: moved ${window.page.moved}, a fresh read ${page.moved}`;
+    return undefined;
+  };
+  const committing = (stores: Bent) => (primitives: readonly unknown[], writes: readonly string[]) => {
+    const seq = stores.port.head;
+    stores.port.commitOps([{ id: `d${seq}`, seq, batch: `batch:d${seq}`, mutation: null, reads: [], at: "2026-06-02T00:00:00.000Z", intent: "d", author: SYSTEM, primitives, writes } as unknown as Operation]);
+  };
+
+  it("keeps windows of many page sizes, cursors and seats as a fresh read serves each, as tasks move within, into and out of the reader's `where`, are set aside, taken out, added again, made and renamed", () => {
+    const stores = bent();
+    const port = stores.port;
+    const commit = committing(stores);
+    const random = numbers(7);
+    const seats = [reader, admin, SEATS["staffB"]!, SEATS["agentA"]!, SEATS["guest"]!, reader, admin];
+    const windows: PortWindow[] = [];
+    const told: WindowUpdate[] = [];
+    port.onWindow((update) => told.push(update));
+    for (let i = 0; i < 70; i++) {
+      const seat = seats[i % seats.length]!;
+      const limit = [0, 1, 2, 3, 5, 8, 13, 21, 34, 4, 7, 11][i % 12]! + Math.floor(i / 12);
+      const after = i % 5 === 4 ? port.listPage(seat, { kind: "task", limit: 1 + (i % 7) }).cursor : undefined;
+      windows.push(port.openWindow(seat, { kind: "task", limit, ...(after ? { after } : {}) }));
+    }
+    // The tasks the windows begin with, whatever their state: so most commits land inside a page, at its edges, or just past them.
+    const early = port.listPage(admin, { kind: "task", limit: 90 }).items.map((node) => node.id);
+    const set: Record<string, unknown>[] = [];
+    let made = 0;
+    for (let step = 0; step < 160; step++) {
+      const id = early[Math.floor(random() * early.length)]!;
+      const node = port.node(id);
+      const choice = random();
+      if (!node) {
+        // Taken out before: added again, at a new rank.
+        const was = set.find((one) => one["id"] === id);
+        if (was) commit([{ op: "add-node", node: was }], [id]);
+      } else if (choice < 0.45) {
+        const status = ["todo", "doing", "done"][Math.floor(random() * 3)]!;
+        expect(port.apply({ name: "set-status", args: { id, status } }, { author: admin }).ok).toBe(true);
+      } else if (choice < 0.55) expect(port.apply({ name: "rename-task", args: { id, title: `Renamed ${step}` } }, { author: admin }).ok).toBe(true);
+      else if (choice < 0.65) commit([{ op: "patch-node", id, before: {}, after: { $archived: !node["$archived" as never] } }], [id]);
+      else if (choice < 0.72) {
+        set.push({ ...node });
+        commit([{ op: "remove-node", id, node }], [id]);
+      } else if (choice < 0.8) {
+        // Taken out and added again in one commit: the same record at a new rank.
+        commit(
+          [
+            { op: "remove-node", id, node },
+            { op: "add-node", node },
+          ],
+          [id],
+        );
+      } else if (choice < 0.88) expect(port.apply({ name: "add-task", args: { title: `Made ${made++}`, status: random() < 0.5 ? "todo" : "doing" } }, { author: admin }).ok).toBe(true);
+      else {
+        // Two tasks in one commit, one moving each way.
+        const other = early[Math.floor(random() * early.length)]!;
+        const [a, b] = [port.node(id), port.node(other)];
+        if (a && b && id !== other)
+          commit(
+            [
+              { op: "patch-node", id, before: { status: a["status" as never] }, after: { status: a["status" as never] === "done" ? "todo" : "done" } },
+              { op: "patch-node", id: other, before: { status: b["status" as never] }, after: { status: b["status" as never] === "doing" ? "todo" : "doing" } },
+            ],
+            [id, other],
+          );
+      }
+      for (const window of windows) expect(parts(port, window), `after step ${step}`).toBeUndefined();
+    }
+    expect(told.length).toBeGreaterThan(100);
+    // A fresh read of every window after every one of 160 commits: a minute, for a loaded runner.
+  }, 60_000);
+
+  it("reads no window again for a sight clock that moves every instant, until the first instant a judgment it holds can flip, and then as a fresh read serves it", () => {
+    let at = Date.parse("2026-01-01T00:00:00.000Z");
+    const guest = SEATS["guest"]!;
+    // One sight in the app reads the clock: the guest sees the projects due after today. The reader's tasks turn on no clock.
+    const stores = bent({ records: 1_000, clock: () => at, document: (doc) => (doc as unknown as { policy: { sees: Record<string, unknown>[] } }).policy.sees.push({ roles: ["guest"], kinds: ["project"], where: { field: "due", after: "today" } }) });
+    const port = stores.port;
+    const readers = Array.from({ length: 12 }, (_, i) => port.openWindow(reader, { kind: "task", limit: 5 + i * 4 }));
+    const dues = (port.listPage(admin, { kind: "project", limit: 1_000 }).items.map((node) => Date.parse(String(node["due" as never]))) as number[]).filter((due) => due > at).sort((a, b) => a - b);
+    expect(dues.length).toBeGreaterThan(5);
+    const drawn = readers[0]!.page.items.map((node) => node.id);
+    // A commit an instant later, each time: what the windows hold is matched, none is read again.
+    for (const [step, id] of drawn.slice(0, 4).entries()) {
+      at += 1;
+      const before = port.rows.read;
+      committing(stores)([{ op: "patch-node", id, before: {}, after: { title: `At an instant ${step}` } }], [id]);
+      expect(port.rows.read - before, `step ${step}`).toBeLessThan(30);
+    }
+    // The guest's windows judge every project by the clock, and read again on any commit, as a count judged record by record does. The host's timer, an instant later: nothing to read.
+    const guests = Array.from({ length: 4 }, (_, i) => port.openWindow(guest, { kind: "project", limit: 3 + i * 5 }));
+    at += 1;
+    let before = port.rows.read;
+    port.followClock();
+    expect(port.rows.read - before).toBe(0);
+    for (const window of [...readers, ...guests]) expect(compare(window.page.items, port.listPage(window.seat, window.ask).items)).toBeUndefined();
+    // Past the first project due: the guest's windows are read again, and say what the guest sees now, count and all.
+    at = dues[0]! + 1;
+    before = port.rows.read;
+    port.followClock();
+    expect(port.rows.read - before).toBeGreaterThan(0);
+    for (const window of [...readers, ...guests]) {
+      const page = port.listPage(window.seat, window.ask);
+      expect(compare(window.page.items, page.items)).toBeUndefined();
+      expect(window.page.count).toEqual({ ...page.count, asOf: window.page.count.asOf });
+    }
+    // Back in time: read again, whatever it holds.
+    at = Date.parse("2025-06-01T00:00:00.000Z");
+    port.followClock();
+    for (const window of guests) expect(compare(window.page.items, port.listPage(window.seat, window.ask).items)).toBeUndefined();
+  });
+
+  it("moves a task between values the reader sees, out of them and back without reading any window's page again: windows of twenty page sizes cost a few rows, not a page each", () => {
+    const stores = bent({ records: 2_000 });
+    const port = stores.port;
+    const windows = Array.from({ length: 20 }, (_, i) => port.openWindow(reader, { kind: "task", limit: 10 + i * 3 }));
+    const drawn = windows[0]!.page.items.map((node) => node.id);
+    const acted = (id: string, status: string): number => {
+      const before = port.rows.read;
+      expect(port.apply({ name: "set-status", args: { id, status } }, { author: admin }).ok).toBe(true);
+      return port.rows.read - before;
+    };
+    // The same act's rows with no window open, to tell the act's own reads from the windows'.
+    const alone = bent({ records: 2_000 });
+    const aloneDrawn = alone.port.listPage(reader, { kind: "task", limit: 10 }).items.map((node) => node.id);
+    const aloneRows = (id: string, status: string): number => {
+      const before = alone.port.rows.read;
+      expect(alone.port.apply({ name: "set-status", args: { id, status } }, { author: admin }).ok).toBe(true);
+      return alone.port.rows.read - before;
+    };
+    const within = port.node(drawn[2]!)!["status" as never] === "todo" ? "doing" : "todo";
+    const moves: [string, string][] = [
+      [drawn[2]!, within],
+      [drawn[3]!, "done"],
+      [drawn[3]!, "todo"],
+    ];
+    for (const [id, status] of moves) {
+      const rows = acted(id, status);
+      const own = aloneRows(aloneDrawn[moves.findIndex((one) => one[0] === id)]!, status);
+      // A page read again for each window would read at least each window's page; placed, they read what a few windows' counts and one page's end hold.
+      expect(rows - own, `${id} to ${status}`).toBeLessThan(40);
+      for (const window of windows) {
+        const page = port.listPage(window.seat, window.ask);
+        expect(compare(window.page.items, page.items)).toBeUndefined();
+        expect(window.page.count.count).toBe(page.count.count);
+      }
+    }
+  });
+
+  it("says there is nothing past a page's end once the one record there leaves, alone or as the commit moves a record on the page, read from the start or on from a cursor", () => {
+    for (const [onThePage, onFrom] of [[false, false], [true, false], [false, true], [true, true]] as const) {
+      const stores = bent();
+      const commit = committing(stores);
+      const every = stores.port.listPage(reader, { kind: "task", limit: 10_000 }).items;
+      const after = onFrom ? stores.port.listPage(reader, { kind: "task", limit: 3 }).cursor! : undefined;
+      const window = stores.port.openWindow(reader, { kind: "task", limit: every.length - (onFrom ? 4 : 1), ...(after ? { after } : {}) });
+      expect(window.page.cursor).toBeDefined();
+      const last = every.at(-1)!;
+      const first = every[onFrom ? 3 : 0]!;
+      commit(
+        [
+          { op: "patch-node", id: last.id, before: {}, after: { status: "done" } },
+          ...(onThePage ? [{ op: "patch-node", id: first.id, before: {}, after: { status: first["status" as never] === "todo" ? "doing" : "todo" } }] : []),
+        ],
+        onThePage ? [last.id, first.id] : [last.id],
+      );
+      expect(parts(stores.port, window), `${onThePage ? "with a record on the page moved" : "alone"}${onFrom ? ", on from a cursor" : ""}`).toBeUndefined();
+      expect(window.page.cursor).toBeUndefined();
+    }
+  });
+
+  it("says there is nothing past the end of a page read on from a cursor once the one record there leaves, though a record before the cursor comes in by the same commit", () => {
+    // Led by F: the last task the reader sees moves out of its values, and a done task before the cursor moves into them.
+    {
+      const stores = bent();
+      const commit = committing(stores);
+      const every = stores.port.listPage(reader, { kind: "task", limit: 10_000 }).items;
+      const after = stores.port.listPage(reader, { kind: "task", limit: 5 }).cursor!;
+      const window = stores.port.openWindow(reader, { kind: "task", limit: every.length - 6, after });
+      expect(window.page.cursor).toBeDefined();
+      const last = every.at(-1)!;
+      const first = new Set(every.slice(0, 5).map((node) => node.id));
+      const whole = stores.port.listPage(admin, { kind: "task", limit: 10_000 }).items;
+      const before = whole.slice(0, whole.findIndex((node) => node.id === every[4]!.id)).find((node) => node["status" as never] === "done" && !first.has(node.id) && !node["$archived" as never])!;
+      expect(before).toBeDefined();
+      commit(
+        [
+          { op: "patch-node", id: last.id, before: {}, after: { status: "done" } },
+          { op: "patch-node", id: before.id, before: {}, after: { status: "todo" } },
+        ],
+        [last.id, before.id],
+      );
+      expect(parts(stores.port, window), "led by F").toBeUndefined();
+    }
+    // Led by K: the last task is set aside, and one before the cursor brought back.
+    {
+      const stores = bent();
+      const commit = committing(stores);
+      const aside = stores.port.listPage(admin, { kind: "task", limit: 2 }).items[1]!;
+      commit([{ op: "patch-node", id: aside.id, before: {}, after: { $archived: true } }], [aside.id]);
+      const every = stores.port.listPage(admin, { kind: "task", limit: 10_000 }).items;
+      const after = stores.port.listPage(admin, { kind: "task", limit: 5 }).cursor!;
+      const window = stores.port.openWindow(admin, { kind: "task", limit: every.length - 6, after });
+      expect(window.page.cursor).toBeDefined();
+      const last = every.at(-1)!;
+      commit(
+        [
+          { op: "patch-node", id: last.id, before: {}, after: { $archived: true } },
+          { op: "patch-node", id: aside.id, before: {}, after: { $archived: false } },
+        ],
+        [last.id, aside.id],
+      );
+      expect(parts(stores.port, window), "led by K").toBeUndefined();
+    }
+  });
+
+  it("says a window read on from a cursor moved once its kind changed, whether its record was served in place or placed", () => {
+    const stores = bent();
+    const commit = committing(stores);
+    const fromReader = stores.port.openWindow(reader, { kind: "task", limit: 5, after: stores.port.listPage(reader, { kind: "task", limit: 3 }).cursor! });
+    const fromAdmin = stores.port.openWindow(admin, { kind: "task", limit: 5, after: stores.port.listPage(admin, { kind: "task", limit: 3 }).cursor! });
+    const moved = fromReader.page.items[1]!;
+    commit([{ op: "patch-node", id: moved.id, before: {}, after: { status: moved["status" as never] === "todo" ? "doing" : "todo" } }], [moved.id]);
+    const renamed = fromAdmin.page.items[0]!;
+    commit([{ op: "patch-node", id: renamed.id, before: {}, after: { title: "Renamed" } }], [renamed.id]);
+    for (const window of [fromReader, fromAdmin]) {
+      expect(parts(stores.port, window)).toBeUndefined();
+      expect(window.page.moved).toBe(true);
+    }
+  });
+
+  it("reads a window again when the sight clock goes back to before an instant a commit judged its records at", () => {
+    for (const side of ["after", "before"] as const) {
+      let at = Date.parse("2026-01-01T00:00:00.000Z");
+      const stores = bent({ clock: () => at, document: (doc) => doc.policy!.sees!.push({ roles: ["reader"], kinds: ["project"], where: { field: "due", [side]: "today" } } as never) });
+      const commit = committing(stores);
+      const window = stores.port.openWindow(reader, { kind: "task", limit: 10 });
+      const task = window.page.items[0]!;
+      const project = stores.port.listPage(admin, { kind: "project", limit: 1_000 }).items.find((one) => one["published" as never] !== true)!;
+      commit([{ op: "patch-node", id: project.id, before: {}, after: { due: "2026-03-01" } }], [project.id]);
+      // Judged past the project's due, the task's note naming it is served as the seat sees it then.
+      at = Date.parse("2026-04-01T00:00:00.000Z");
+      commit([{ op: "patch-node", id: task.id, before: {}, after: { notes: project.id } }], [task.id]);
+      expect(parts(stores.port, window), `${side}, at April`).toBeUndefined();
+      // And back before it, though after the window was first read.
+      at = Date.parse("2026-02-01T00:00:00.000Z");
+      stores.port.followClock();
+      expect(parts(stores.port, window), `${side}, back at February`).toBeUndefined();
+    }
   });
 });

@@ -6,7 +6,7 @@
 - Start a product: `npm create graview@latest my-app` (Node 22.22 or later; Node 24 from March 2027)
 - License: Elastic License 2.0 — source-available, free to build with and to ship products on
 - Source: https://github.com/en-dash-consulting/graview
-- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.4.0)
+- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.4.1)
 - Hosted: Graview Cloud, https://graview.cloud (private alpha, invite-only)
 
 ## Questions, answered plainly
@@ -674,23 +674,23 @@ Source: https://graview.dev/docs/checks.html
 
 # What `graview check` says
 
-`graview check` reads a Graview app's declaration without a browser and reports what is wrong with it, in words. It can say 165 things, read here out of the checker's own source. An **error** should fail your build. A **warning** is a judgment call. A **note** is a question worth answering once.
+`graview check` reads a Graview app's declaration without a browser and reports what is wrong with it, in words. It can say 167 things, read here out of the checker's own source. An **error** should fail your build. A **warning** is a judgment call. A **note** is a question worth answering once.
 
 ## 104 errors
 
 `binding-act-taken`, `brand-accent-not-a-hue`, `brand-accent-unknown-kind`, `brand-currency`, `brand-emoji`, `brand-locale`, `brand-logo`, `brand-mark`, `brand-time-zone`, `creates-unknown-kind`, `credential-kind-unknown`, `edge-claim-unknown-kind`, `edge-target-undeclared`, `field-cites`, `field-role-ill-typed`, `field-role-missing-field`, `figure-undrawable`, `figure-unknown-kind`, `findable-shape`, `fixed-unknown-field`, `form-act-not-granted`, `form-act-on-a-record`, `form-field-unfillable`, `form-field-unknown`, `form-omits-required`, `form-unknown-act`, `form-without-sight`, `glance-unknown-field`, `grant-gives-binding`, `grant-held-in-no-membership`, `grant-own-end-without-link`, `grant-unknown-kind`, `grant-unknown-mutation`, `host-kind-not-system`, `inherited-name`, `intelligence-decision-cannot-call`, `intelligence-reach-unknown`, `intelligence-unknown-mutation`, `invariant-scope-undeclared`, `kit-contrast-below-aa`, `lens-binding-empty`, `lens-binding-empty-path`, `lens-binding-fieldless-owner`, `lens-binding-missing-field`, `lens-binding-not-a-field`, `lens-binding-path-misses`, `lens-binding-undeclared-edge`, `lens-binding-undeclared-kind`, `lens-role-unbound`, `lifecycle-missing-field`, `lifecycle-never-retires`, `linked-personal`, `membership-of-not-one`, `membership-person-misses-people`, `migration-gap`, `migration-not-single-step`, `migration-without-version`, `module-unknown-invariant`, `module-unknown-kind`, `module-unknown-mutation`, `module-unknown-requirement`, `mutation-subject-arg-missing`, `mutation-subject-undeclared`, `mutation-unreachable-by-any-role`, `mutation-untitled`, `node-ref-undeclared`, `page-field-twice`, `page-too-large`, `page-unknown-field`, `pages-list-arrangement`, `people-ambiguous`, `people-unsaid`, `plot-overlap`, `plural-slug-collision`, `proto-name`, `publishing-act-taken`, `publishing-nobody-working`, `publishing-unknown-role`, `repair-unknown-mutation`, `repair-wrong-kind`, `setting-name-taken`, `setting-name-unusable`, `setting-not-a-length`, `setting-not-honorable`, `setting-starts-nowhere`, `setting-without-a-choice`, `sight-credential-not-a-credential`, `sight-held-in-no-membership`, `sight-hides-a-required-field-an-act-needs`, `sight-name-taken`, `sight-names-an-unknown-field`, `sight-seen-by-unknown`, `sight-test-unreadable`, `sight-time-bad-offset`, `sight-unknown-kind`, `sight-via-misses-people`, `sight-via-unknown-edge`, `theme-contrast-below-aa`, `touched-field-taken`, `unique-not-one-value`, `unique-shape`, `unique-unknown-field`, `view-for-undeclared-kind`, `writes-unknown-field`
 
-## 48 warnings
+## 49 warnings
 
-`act-loses-nothing`, `act-reads-hidden-kind`, `act-without-far-end-reading`, `brand-unnamed`, `content-role-unknown`, `credential-self-granted`, `credential-sight-never-ends`, `describe-template-in-code`, `edge-without-inverse`, `face-reads-content-beside-the-graph`, `field-without-writer`, `fixed-but-written`, `form-visitor-may-more`, `form-visitor-sees`, `frame-face-not-lent`, `grant-names-ungranted-act`, `intelligence-decision-prose-door`, `intelligence-key-without-storage`, `intelligence-local-without-bridge`, `intelligence-reach-on-graph`, `kind-without-view`, `kit-color-unreadable`, `lens-column-written-unsaid`, `lens-option`, `lens-title-repeated`, `membership-kept-by-host`, `membership-self-granted`, `module-edge-leak`, `mutation-title-ambiguous`, `mutation-title-is-an-identifier`, `mutation-undescribed`, `order-role-unknown`, `pages-filter-unknown`, `pages-history-not-a-boolean`, `pages-list-export-not-a-boolean`, `publishing-publisher-not-working`, `reached-from-self-granted`, `required-invariant-unregistered`, `role-may-do-nothing`, `rule-says-hidden-fact`, `sight-hides-a-labeled-field`, `sight-hides-required-ref`, `sight-skips-a-bound-owner`, `sight-unnamed-kind`, `site-member-role-unknown`, `theme-token-unreadable`, `tidying-votes-unreachable`, `typing-act-without-allowed-on`
+`act-loses-nothing`, `act-reads-hidden-kind`, `act-without-far-end-reading`, `brand-unnamed`, `content-role-unknown`, `credential-self-granted`, `credential-sight-never-ends`, `describe-template-in-code`, `edge-without-inverse`, `face-reads-content-beside-the-graph`, `field-without-writer`, `fixed-but-written`, `form-visitor-may-more`, `form-visitor-sees`, `frame-face-not-lent`, `grant-names-ungranted-act`, `intelligence-decision-prose-door`, `intelligence-key-without-storage`, `intelligence-local-without-bridge`, `intelligence-reach-on-graph`, `kind-without-view`, `kit-color-unreadable`, `lens-column-written-unsaid`, `lens-option`, `lens-title-repeated`, `membership-kept-by-host`, `membership-self-granted`, `module-edge-leak`, `mutation-title-ambiguous`, `mutation-title-is-an-identifier`, `mutation-undescribed`, `order-role-unknown`, `pages-filter-unknown`, `pages-history-not-a-boolean`, `pages-list-export-not-a-boolean`, `publishing-publisher-not-working`, `reached-from-self-granted`, `required-invariant-unregistered`, `role-may-do-nothing`, `rule-says-hidden-fact`, `sight-hides-a-labeled-field`, `sight-hides-required-ref`, `sight-skips-a-bound-owner`, `sight-unnamed-kind`, `site-member-role-unknown`, `theme-token-unreadable`, `tidying-votes-unreachable`, `typing-act-without-allowed-on`, `unique-beside-a-narrow-sight`
 
-## 13 notes
+## 14 notes
 
-`blank-graph-has-no-door`, `blank-graph-unreachable`, `brand-hues-crowded`, `glance-unchosen`, `label-unbounded`, `lens-arrangement-unknown`, `lens-authored-here`, `lens-binding-disagrees-with-field-role`, `lens-column-unreached`, `rules-read-the-clock`, `sight-binds-the-owner`, `sight-owner-exempt`, `sights-read-the-clock`
+`blank-graph-has-no-door`, `blank-graph-unreachable`, `brand-hues-crowded`, `glance-unchosen`, `label-unbounded`, `lens-arrangement-unknown`, `lens-authored-here`, `lens-binding-disagrees-with-field-role`, `lens-column-unreached`, `rules-read-the-clock`, `sight-binds-the-owner`, `sight-owner-exempt`, `sights-read-the-clock`, `unique-within-sight-seen-whole`
 
 ---
 
-Every one of the 165 things graview check can tell you, and how loudly.
+Every one of the 167 things graview check can tell you, and how loudly.
 
 The page: https://graview.dev/docs/checks.html · Every Graview docs page, for a model: https://graview.dev/llms.txt
 
@@ -1130,6 +1130,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.4.1`](https://graview.dev/docs/releases.html#v0-4-1)
 - [`0.4.0`](https://graview.dev/docs/releases.html#v0-4-0)
 - [`0.3.16`](https://graview.dev/docs/releases.html#v0-3-16)
 - [`0.3.15`](https://graview.dev/docs/releases.html#v0-3-15)
@@ -1266,9 +1267,25 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.4.1
+
+Published December 22, 2026 · the current version
+
+A field can be held unique, compared the way names are; Nearby pans every record out from under the page; and `graview preview` draws the one face.
+
+- **A field can be unique.** Declare `unique` on a kind's field and no two live records of the kind can share its value: an act that would give a record a value another already holds is refused, and says which value. Text is compared the way names are compared, so "Acme" and "acme" are one value while "A-01" and "A-1" are two; `asWritten` compares the text exactly instead. Records that already shared a value before the field became unique are kept and reported, and a migration that makes a field unique names them. The store in memory and an app served through its storage port refuse and allow the same acts in the same words.
+- **Nearby pans every record out from under the page.** With the page standing beside the city, a hand can now pan any district out from under it, or in from past the window's far edge, into the part of the window the page leaves; on a phone, into the part above the sheet. A district's name cut by the window's edge is placed again beside its district.
+- **`graview preview` and `graview shots` draw the one face, as every embed does.** The first app a stranger opens from graview.dev's start prompt is now each place's page over the app's city, with Page, Nearby and Map, rather than the routed face an embed no longer draws. A full-page shot of a place taller than the window is taken with the window grown to it.
+- **Tests that failed under load hold.** Tests that timed out on a busy machine are given the time they need.
+- **A hosted page carries 3.9 KB more up front (1.3 KB more gzipped),** the store judging a unique field on every write.
+
+**Before you upgrade:** Breaks for a host: a storage port written by 0.4.0 must be built again from the app's log, since the field index's keys changed (it moves to format 2, and text is folded whole before each character, so "ẞ" folds as "ß" does); `openPortStore` refuses one written before, and refuses one written under a declaration that adds or drops a `unique` field. The page `graview preview`, `graview shots` and the hub serve draws the one face by default: `?graview-one-face=0` on the address keeps the routed face (read once, so a reload draws the one face), and a harness that opened the preview for the routed face's Scene passes it. Nothing else breaks: an app that declares no `unique` is refused no write it was allowed. What a host gains: `unique` on a kind's field, `{ asWritten: true }` to compare its text exactly, the `set-unique` edit (`EDIT_OPS`), the `unique-shared` finding (`GraphFindingCode`), `MigrationPlan.shared`, and the checker's `unique-unknown-field`, `unique-not-one-value` and `unique-shape`; `Scene`'s optional `seenPart` and `cameraLimit`'s `visible.x` and `visible.y`, which change nothing unsaid. A build before 0.4.1 refuses a document's `unique`.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.4.1) · [The full changelog for 0.4.1](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#041)
+
 ## 0.4.0
 
-Published December 21, 2026 · the current version
+Published December 21, 2026
 
 Larger apps begin: a kind can hold a million records in a storage port on SQLite, and a list page and its count read a page, not the whole kind.
 
@@ -3420,7 +3437,7 @@ New here? [Getting started](https://graview.dev/docs/getting-started.html) is th
 - [Packages (16)](https://graview.dev/docs/packages.html): What each ships and what each exports.
 - [Skills (34)](https://graview.dev/docs/skills.html): What your assistant reads before it writes.
 - [The CLI](https://graview.dev/docs/cli.html): create, check, types, docs, describe, lens, figure, serve, skills.
-- [What check says (165)](https://graview.dev/docs/checks.html): Every finding, and how loudly.
+- [What check says (167)](https://graview.dev/docs/checks.html): Every finding, and how loudly.
 - [Stability](https://graview.dev/docs/stability.html): What a version may change, and what a host can hold it to.
 - [Releases](https://graview.dev/docs/releases.html): What came in each version, and what to know before upgrading.
 - [The garden, grown](https://graview.dev/progression.html): Sixteen live chapters, from one kind to a product.
@@ -3517,11 +3534,11 @@ npx graview docs ./dist/domain/app.js
 
 `create` writes the declaration split into domain and UI, a shell, a headless test and a CI workflow, initializes a repository, installs, and says what to do next. `--link <path>` consumes the framework from a sibling checkout by path instead of a registry — the only way that works until the packages are published — and refuses a framework that is not built. The generator behind it is `@graview/core/scaffold`, a pure function from a name and a first kind to a list of files, for a host that provisions apps.
 
-## What it exports (608)
+## What it exports (610)
 
 Read off the package's own barrel, so this is what is there today.
 
-`accentProblem`, `actingAs`, `ActRefusal`, `actsFromCode`, `actSpelledAs`, `actTitle`, `addressOf`, `AI_BRIDGE_PATH`, `allLabel`, `ANY_APP`, `ANY_RECORD_TARGET`, `appLinkField`, `applySplice`, `AppTidying`, `appViews`, `ARCHIVED`, `archivedFrom`, `argumentsTaken`, `arrangedEntries`, `arrangedPagesOf`, `article`, `asBoundTo`, `askedArguments`, `askedFieldsOf`, `assertHead`, `assertReadable`, `assetSrc`, `attachFriction`, `AUTHOR_KINDS`, `authorKindOf`, `bareOp`, `basePathOf`, `BIND_OWN_RECORD`, `BIND_PERSON`, `bindSchema`, `bindsOf`, `boundPeopleFor`, `brandFromAccent`, `brokenWords`, `capabilities`, `capabilitiesOf`, `changeInOneLine`, `chatOn`, `checkBrandContrast`, `checkContrast`, `checkKitContrast`, `checkpoint`, `checkpointOn`, `checkpointsBetween`, `checkUndo`, `choiceWords`, `citedFieldsOf`, `colorsIn`, `compileMutation`, `composite`, `connectorHueColor`, `connectorKitFor`, `contrast`, `COUNT_BUDGET`, `CountAsk`, `counted`, `countedSeen`, `CountOptions`, `countSeen`, `coverageUnlinkedWords`, `CREATED_AT`, `CREATED_BY`, `createMemoryAdapter`, `createSchema`, `createSqlAdapter`, `createSqliteAdapter`, `createViewRegistry`, `DARK`, `darkGroundFor`, `DATE_VALUE`, `dateOn`, `dayAsRead`, `dayOf`, `dayOfMoment`, `dayOfMonthAsRead`, `daysAsRead`, `daySpanOf`, `dayZoneFor`, `DECISION_BRIDGE_PATH`, `deckLead`, `deckOf`, `declaredLenses`, `declaredRolesOf`, `declareInstallation`, `DEFAULT_FAN_OUT`, `DEFAULT_KIT`, `DEFAULT_LOCALE`, `DEFAULT_NAV`, `deferLongText`, `DEFERRED_MORE`, `DEFERRED_PREVIEW_CHARS`, `defersField`, `defineApp`, `defineInvariant`, `defineMutation`, `defineNode`, `defOf`, `deriveArchiveMutations`, `derivedVia`, `deriveEditMutations`, `deriveMutations`, `deriveRemoveMutations`, `describeCapability`, `descriptionOf`, `diffSnapshots`, `DISPLAY_TRACKING`, `DOCUMENT_FONTS`, `documentSchemes`, `DRAWS_LIST`, `DRAWS_VIEW`, `durationField`, `EDGE_FIELDS`, `edgeId`, `editMutationName`, `editVia`, `effectivity`, `emojiMark`, `emojiOf`, `emojiProblem`, `emojiSvg`, `EMPTY_DIFF`, `evaluate`, `everyKindSeenWhole`, `excerpt`, `extendInvariants`, `extendMutations`, `familiesIn`, `farKindKey`, `farKindsRefused`, `faviconHref`, `FIDELITIES`, `FIELD_SIGHT`, `fieldInPassing`, `FieldRevisions`, `fieldsWritten`, `fieldsWrittenBy`, `fieldWords`, `fieldWriters`, `fileAt`, `fileField`, `fileKindOf`, `filesOf`, `fileSrc`, `foldPresence`, `fontProblem`, `FORMATS`, `formatStamp`, `FRAMEWORK_VERSION`, `FRESH_KEY`, `freshAddress`, `geoKey`, `geoOfField`, `Graph`, `GRAPH_FINDING_CODES`, `GraphError`, `GRAVIEW_COLORS`, `GRAVIEW_FACE`, `graviewSymbol`, `GridSort`, `gridSortOf`, `gridSortProblem`, `groundProblem`, `groundReads`, `groundSchemes`, `headOf`, `heldHostRecords`, `hiddenListKinds`, `hidesFrom`, `holdHostRecords`, `holdsBack`, `holdsValue`, `HOME_SLUG`, `HOST_ADDRESS`, `HOST_ASSETS`, `HOST_WINDOW_MOST`, `hostLinkedRecords`, `HostLinkedRecords`, `hostNodeOf`, `HostRecordsHeld`, `HostWindowPart`, `HostWindowState`, `hostWindowStateOf`, `hueFor`, `humanizeField`, `humanizeValue`, `imageField`, `inAskedOrder`, `INDICATOR_VIEWBOX`, `INSTALLATION_MODULE`, `InvalidArguments`, `inverseOf`, `invert`, `inverted`, `isAiRoomAct`, `isAnyRecordRelation`, `isAppAddress`, `isAppLinkField`, `isArchived`, `isAutomated`, `isBindingAct`, `isBounded`, `isCurrent`, `isEffectiveBetween`, `isEffectiveOn`, `isEmptyDiff`, `isFilePreview`, `isFileValue`, `isFocus`, `isFrameworkKind`, `isHostRef`, `isHostRelation`, `isHostViewItem`, `isImage`, `isInlineSvg`, `isLeftAlone`, `isLensItem`, `isLinkedTarget`, `isListItem`, `isMadeRef`, `isoDate`, `isoShade`, `isoToday`, `isPictured`, `isPlacePoint`, `isRepeat`, `isRepeatField`, `isRoomAct`, `isShippedLens`, `isSiteMember`, `isSystem`, `isSystemFamily`, `isTouchedField`, `isUnset`, `isVideo`, `isVisitorAuthor`, `isWithheld`, `itemNamed`, `itemsOf`, `jobPath`, `jobsOffered`, `KEEP_LINK`, `keepRecentFriction`, `KeepsSeat`, `keptArguments`, `keptSubscription`, `kindListOf`, `kindListsOf`, `kindPath`, `kitVariables`, `labelOf`, `layer`, `layerProperty`, `LAYERS`, `layerVariables`, `LEAD_AHEAD_MS`, `lensViewsOfDocument`, `LIGHT`, `Lineage`, `LINEAGE_BASIS_LIMIT`, `LINEAGE_EVIDENCE_LIMIT`, `LINEAGE_LIMIT`, `LINEAGE_MODEL_LIMIT`, `lineageOf`, `linkedKeyOf`, `linkedReads`, `linkedRecordField`, `linkedRefOf`, `linkedRefsOf`, `linkedRelationOf`, `linkedRelations`, `linkedTargetOf`, `linkedValue`, `linkedValueIn`, `linksInto`, `listAnswersJob`, `listItemOf`, `listItemTitle`, `listRolesOf`, `listSeenBy`, `LOCAL_BRIDGE_PATH`, `LOCAL_LAYERS`, `localeFor`, `LogHeadMovedError`, `LOGO_RULES`, `logoFor`, `logoOf`, `logoScheme`, `logSeenBy`, `luminance`, `made`, `MadeBy`, `madeByFor`, `MadeByStore`, `markCites`, `markCollaborative`, `markdownField`, `markHref`, `markProblem`, `markServed`, `MAX_INLINE_SVG`, `mayLeadDeck`, `meIn`, `memorySubscriptions`, `memoryViews`, `meOf`, `mintPersonId`, `minutesAsRead`, `MissingRecordError`, `MODULES_AUTHOR`, `momentAsRead`, `momentAtAGlance`, `monthAsRead`, `MOST_BOUNDS`, `MOST_STANDING`, `MOST_WALKED`, `motion`, `movedElsewhere`, `namedAuthors`, `nameInPassing`, `nameKey`, `nameOfAuthor`, `namesUnseen`, `NAV_PART_WORDS`, `NAV_PARTS`, `NAV_STYLES`, `navDrawnAs`, `navOf`, `nearestAct`, `NEVER_WRITTEN`, `NewerFormatError`, `nextExpiry`, `nextOccurrence`, `NO_KEPT_VIEWS`, `NO_SEAT`, `nodeRef`, `nodeRefArgs`, `nodeRefKinds`, `normalize`, `NotUniqueError`, `nounOf`, `numberAsRead`, `numbersSpelled`, `occurrences`, `OFFERED`, `offeredPlaces`, `offersTouches`, `ofKinds`, `ONE_FACE_LAYERS`, `onePerPicture`, `onPublish`, `openingOf`, `openSupport`, `OperationLog`, `orderKinds`, `OVERVIEW_PATH`, `OVERVIEW_SLUG`, `ownerBoundKinds`, `PAGES_TITLE`, `parseLinkedKey`, `parseLinkedTarget`, `parseParticipant`, `PARTIAL_DAY`, `participantKey`, `passingShade`, `PastError`, `pathWithin`, `PermissionDeniedError`, `permits`, `permittedMutations`, `PERSON_SEAT`, `personaKind`, `personIndicator`, `phoneField`, `placeAnsweringJob`, `placeField`, `placeGeoField`, `placeLabel`, `placePath`, `placeSlug`, `placeTidying`, `PLAIN_WEIGHTS`, `pluralLabel`, `pluralOf`, `PRESENCE_TTL_MS`, `presenceName`, `presenceStands`, `PREVIEW_BATCH`, `previewOf`, `primaryOf`, `PRIMITIVE_OPS`, `problemsMoved`, `profileOf`, `PROPOSE_CHANGES`, `ProposeChangesArgs`, `proposes`, `providerCan`, `PUBLISH`, `Publishing`, `readerSettings`, `readLinkedThrough`, `ReadOptions`, `readSeen`, `readsPublished`, `readsSightClock`, `REBIND_PERSON`, `ReceiveError`, `recordFriction`, `recordPath`, `recordsOf`, `redact`, `REFUSAL_REASONS`, `refusalOf`, `rememberUpload`, `REMOTE_PRESENCE_TTL_MS`, `REMOVED_VIEW_DAYS`, `removedLensName`, `removeMutationName`, `removeVia`, `repairPlan`, `repeatedBy`, `repeatField`, `repeatKey`, `requiredRolesOf`, `resolveKit`, `resolveModules`, `roleSeatKey`, `rolesListFindings`, `rolesOf`, `rolesWhoCould`, `roomsOfferedIn`, `roomsOfSchema`, `roomsOn`, `roomsOpenToPrincipal`, `rowsTouchedBy`, `RuleBudgetError`, `safeFileHref`, `samePicture`, `samePresence`, `sayIn`, `sayingIn`, `SCENE_LAYERS`, `SCENE_TITLE`, `SchemaError`, `SCHEMES`, `SEARCH_UNASKED`, `seatKeyOf`, `seatLens`, `SeatLens`, `seatMark`, `seatPersonOf`, `seatsKept`, `seatsOf`, `seenBy`, `SeenCount`, `seenCountSaid`, `SeenOptions`, `SeenRead`, `sees`, `seesByRole`, `seesId`, `servedLeftOut`, `servesReaders`, `setDeferredFiller`, `settableFields`, `sha256Hex`, `SHAPE`, `shapedRules`, `shapeOf`, `SharedValue`, `sharedValues`, `sharesItsName`, `SHIPPED_LENS_NAMES`, `SHIPPED_LENSES`, `sightedKinds`, `sightMayKeep`, `sightReaches`, `SignIn`, `signInInstead`, `SITE_VISITOR_WITHOUT`, `siteFaceFor`, `siteOf`, `snapshotHash`, `sortForGrid`, `spellingOf`, `sqlFromDatabase`, `SQLITE_TABLE_SHAPE`, `stackOf`, `Store`, `STUDIO_DOOR_PATH`, `subjectKindsOf`, `subscriberOf`, `subscriptionId`, `suggestionsMayWait`, `SuggestionVote`, `summarize`, `supportingKinds`, `supportItemAt`, `supportItemLabel`, `supportRowLabel`, `svgProblem`, `symbolCut`, `SYSTEM_FONTS`, `SYSTEM_STACKS`, `takesAnId`, `takesPictures`, `talkedParts`, `talkOfSchema`, `talkOn`, `tellTheWatchOfAPressRefusedByItsInput`, `tellTheWatchWhatIsUnseen`, `TEXT_PAIRS`, `textPreview`, `textSize`, `threadRoomsFor`, `tickEachDay`, `tickEachSightFlip`, `TIME_OF_DAY`, `timeAsRead`, `timeField`, `timeZoneFor`, `timeZoneProblem`, `toldTouches`, `TOUCHED_FIELD_TAKEN`, `TOUCHED_FIELDS`, `touchedBy`, `touchedOf`, `TouchedRows`, `toucherOf`, `touchesSaid`, `touchesUnseen`, `TrackedReader`, `transformCaret`, `TYPE_TEXT`, `TYPOGRAPHY`, `typographyOf`, `unbounded`, `UndoBlockedError`, `undoPrimitives`, `unhandedEdgeProblems`, `unhandedEdges`, `UniqueDeclaration`, `UniqueField`, `uniqueFieldsOf`, `UnknownMutationError`, `unknownPrimitive`, `UnregisteredInvariantError`, `unseated`, `unseatedOp`, `unseatedSnapshot`, `UNSET`, `untilTheDayTurns`, `untouched`, `unwrittenFields`, `UPDATED_AT`, `UPDATED_BY`, `upgradeOp`, `upgradeSnapshot`, `uploadedHere`, `validateGraph`, `validGeo`, `validRepeat`, `VALUE_TYPES`, `valuesSaid`, `videoField`, `videoWords`, `VIEW_ID`, `viewReference`, `viewsOfDocument`, `viewsSeenBy`, `violationKey`, `violationsTouching`, `VISITOR_PRESENCE_TTL_MS`, `VISITOR_SEAT`, `visitorAskerOf`, `Vote`, `VOTE_SUGGESTION`, `VotesOptions`, `walkKinds`, `weekdayAsRead`, `weekdayName`, `WEEKDAYS`, `WEIGHTS`, `whenAsRead`, `whenFilled`, `whenSupportOpened`, `whyNot`, `WIRE_PROTOCOL`, `withArticle`, `WITHHELD_AUTHOR`, `WITHHELD_INTENT`, `withhold`, `withInverse`, `withMemoryRevisions`, `withPlacePoints`, `withTalk`, `withValidProfile`, `wouldRun`, `Writers`, `writersOf`, `writesOf`, `writtenBy`, `z`, `zoneFor`
+`accentProblem`, `actingAs`, `ActRefusal`, `actsFromCode`, `actSpelledAs`, `actTitle`, `addressOf`, `AI_BRIDGE_PATH`, `allLabel`, `ANY_APP`, `ANY_RECORD_TARGET`, `appLinkField`, `applySplice`, `AppTidying`, `appViews`, `ARCHIVED`, `archivedFrom`, `argumentsTaken`, `arrangedEntries`, `arrangedPagesOf`, `article`, `asBoundTo`, `askedArguments`, `askedFieldsOf`, `assertHead`, `assertReadable`, `assetSrc`, `attachFriction`, `AUTHOR_KINDS`, `authorKindOf`, `bareOp`, `basePathOf`, `BIND_OWN_RECORD`, `BIND_PERSON`, `bindSchema`, `bindsOf`, `boundPeopleFor`, `brandFromAccent`, `brokenWords`, `capabilities`, `capabilitiesOf`, `changeInOneLine`, `chatOn`, `checkBrandContrast`, `checkContrast`, `checkKitContrast`, `checkpoint`, `checkpointOn`, `checkpointsBetween`, `checkUndo`, `choiceWords`, `citedFieldsOf`, `colorsIn`, `compileMutation`, `composite`, `connectorHueColor`, `connectorKitFor`, `contrast`, `COUNT_BUDGET`, `CountAsk`, `counted`, `countedSeen`, `CountOptions`, `countSeen`, `coverageUnlinkedWords`, `CREATED_AT`, `CREATED_BY`, `createMemoryAdapter`, `createSchema`, `createSqlAdapter`, `createSqliteAdapter`, `createViewRegistry`, `DARK`, `darkGroundFor`, `DATE_VALUE`, `dateOn`, `dayAsRead`, `dayOf`, `dayOfMoment`, `dayOfMonthAsRead`, `daysAsRead`, `daySpanOf`, `dayZoneFor`, `DECISION_BRIDGE_PATH`, `deckLead`, `deckOf`, `declaredLenses`, `declaredRolesOf`, `declareInstallation`, `DEFAULT_FAN_OUT`, `DEFAULT_KIT`, `DEFAULT_LOCALE`, `DEFAULT_NAV`, `deferLongText`, `DEFERRED_MORE`, `DEFERRED_PREVIEW_CHARS`, `defersField`, `defineApp`, `defineInvariant`, `defineMutation`, `defineNode`, `defOf`, `deriveArchiveMutations`, `derivedVia`, `deriveEditMutations`, `deriveMutations`, `deriveRemoveMutations`, `describeCapability`, `descriptionOf`, `diffSnapshots`, `DISPLAY_TRACKING`, `DOCUMENT_FONTS`, `documentSchemes`, `DRAWS_LIST`, `DRAWS_VIEW`, `durationField`, `EDGE_FIELDS`, `edgeId`, `editMutationName`, `editVia`, `effectivity`, `emojiMark`, `emojiOf`, `emojiProblem`, `emojiSvg`, `EMPTY_DIFF`, `evaluate`, `everyKindSeenWhole`, `excerpt`, `extendInvariants`, `extendMutations`, `familiesIn`, `farKindKey`, `farKindsRefused`, `faviconHref`, `FIDELITIES`, `FIELD_SIGHT`, `fieldInPassing`, `FieldRevisions`, `fieldsWritten`, `fieldsWrittenBy`, `fieldWords`, `fieldWriters`, `fileAt`, `fileField`, `fileKindOf`, `filesOf`, `fileSrc`, `foldPresence`, `fontProblem`, `FORMATS`, `formatStamp`, `FRAMEWORK_VERSION`, `FRESH_KEY`, `freshAddress`, `geoKey`, `geoOfField`, `Graph`, `GRAPH_FINDING_CODES`, `GraphError`, `GRAVIEW_COLORS`, `GRAVIEW_FACE`, `graviewSymbol`, `GridSort`, `gridSortOf`, `gridSortProblem`, `groundProblem`, `groundReads`, `groundSchemes`, `headOf`, `heldHostRecords`, `hiddenListKinds`, `hidesFrom`, `holdHostRecords`, `holdsBack`, `holdsValue`, `HOME_SLUG`, `HOST_ADDRESS`, `HOST_ASSETS`, `HOST_WINDOW_MOST`, `hostLinkedRecords`, `HostLinkedRecords`, `hostNodeOf`, `HostRecordsHeld`, `HostWindowPart`, `HostWindowState`, `hostWindowStateOf`, `hueFor`, `humanizeField`, `humanizeValue`, `imageField`, `inAskedOrder`, `INDICATOR_VIEWBOX`, `INSTALLATION_MODULE`, `InvalidArguments`, `inverseOf`, `invert`, `inverted`, `isAiRoomAct`, `isAnyRecordRelation`, `isAppAddress`, `isAppLinkField`, `isArchived`, `isAutomated`, `isBindingAct`, `isBounded`, `isCurrent`, `isEffectiveBetween`, `isEffectiveOn`, `isEmptyDiff`, `isFilePreview`, `isFileValue`, `isFocus`, `isFrameworkKind`, `isHostRef`, `isHostRelation`, `isHostViewItem`, `isImage`, `isInlineSvg`, `isLeftAlone`, `isLensItem`, `isLinkedTarget`, `isListItem`, `isMadeRef`, `isoDate`, `isoShade`, `isoToday`, `isPictured`, `isPlacePoint`, `isRepeat`, `isRepeatField`, `isRoomAct`, `isShippedLens`, `isSiteMember`, `isSystem`, `isSystemFamily`, `isTouchedField`, `isUnset`, `isVideo`, `isVisitorAuthor`, `isWithheld`, `itemNamed`, `itemsOf`, `jobPath`, `jobsOffered`, `KEEP_LINK`, `keepRecentFriction`, `KeepsSeat`, `keptArguments`, `keptSubscription`, `kindListOf`, `kindListsOf`, `kindPath`, `kitVariables`, `labelOf`, `layer`, `layerProperty`, `LAYERS`, `layerVariables`, `LEAD_AHEAD_MS`, `lensViewsOfDocument`, `LIGHT`, `Lineage`, `LINEAGE_BASIS_LIMIT`, `LINEAGE_EVIDENCE_LIMIT`, `LINEAGE_LIMIT`, `LINEAGE_MODEL_LIMIT`, `lineageOf`, `linkedKeyOf`, `linkedReads`, `linkedRecordField`, `linkedRefOf`, `linkedRefsOf`, `linkedRelationOf`, `linkedRelations`, `linkedTargetOf`, `linkedValue`, `linkedValueIn`, `linksInto`, `listAnswersJob`, `listItemOf`, `listItemTitle`, `listRolesOf`, `listSeenBy`, `LOCAL_BRIDGE_PATH`, `LOCAL_LAYERS`, `localeFor`, `LogHeadMovedError`, `LOGO_RULES`, `logoFor`, `logoOf`, `logoScheme`, `logSeenBy`, `luminance`, `made`, `MadeBy`, `madeByFor`, `MadeByStore`, `markCites`, `markCollaborative`, `markdownField`, `markHref`, `markProblem`, `markServed`, `MAX_INLINE_SVG`, `mayLeadDeck`, `meIn`, `memorySubscriptions`, `memoryViews`, `meOf`, `mintPersonId`, `minutesAsRead`, `MissingRecordError`, `MODULES_AUTHOR`, `momentAsRead`, `momentAtAGlance`, `monthAsRead`, `MOST_BOUNDS`, `MOST_STANDING`, `MOST_WALKED`, `motion`, `movedElsewhere`, `namedAuthors`, `nameInPassing`, `nameKey`, `nameOfAuthor`, `namesUnseen`, `NAV_PART_WORDS`, `NAV_PARTS`, `NAV_STYLES`, `navDrawnAs`, `navOf`, `nearestAct`, `NEVER_WRITTEN`, `NewerFormatError`, `nextExpiry`, `nextOccurrence`, `NO_KEPT_VIEWS`, `NO_SEAT`, `nodeRef`, `nodeRefArgs`, `nodeRefKinds`, `normalize`, `NotUniqueError`, `nounOf`, `numberAsRead`, `numbersSpelled`, `occurrences`, `OFFERED`, `offeredPlaces`, `offersTouches`, `ofKinds`, `ONE_FACE_LAYERS`, `onePerPicture`, `onPublish`, `openingOf`, `openSupport`, `OperationLog`, `orderKinds`, `OVERVIEW_PATH`, `OVERVIEW_SLUG`, `ownerBoundKinds`, `PAGES_TITLE`, `parseLinkedKey`, `parseLinkedTarget`, `parseParticipant`, `PARTIAL_DAY`, `participantKey`, `passingShade`, `PastError`, `pathWithin`, `PermissionDeniedError`, `permits`, `permittedMutations`, `PERSON_SEAT`, `personaKind`, `personIndicator`, `phoneField`, `placeAnsweringJob`, `placeField`, `placeGeoField`, `placeLabel`, `placePath`, `placeSlug`, `placeTidying`, `PLAIN_WEIGHTS`, `pluralLabel`, `pluralOf`, `PRESENCE_TTL_MS`, `presenceName`, `presenceStands`, `PREVIEW_BATCH`, `previewOf`, `primaryOf`, `PRIMITIVE_OPS`, `problemsMoved`, `profileOf`, `PROPOSE_CHANGES`, `ProposeChangesArgs`, `proposes`, `providerCan`, `PUBLISH`, `Publishing`, `readerSettings`, `readLinkedThrough`, `ReadOptions`, `readSeen`, `readsPublished`, `readsSightClock`, `REBIND_PERSON`, `ReceiveError`, `recordFriction`, `recordPath`, `recordsOf`, `redact`, `REFUSAL_REASONS`, `refusalOf`, `rememberUpload`, `REMOTE_PRESENCE_TTL_MS`, `REMOVED_VIEW_DAYS`, `removedLensName`, `removeMutationName`, `removeVia`, `repairPlan`, `repeatedBy`, `repeatField`, `repeatKey`, `requiredRolesOf`, `resolveKit`, `resolveModules`, `roleSeatKey`, `rolesListFindings`, `rolesOf`, `rolesWhoCould`, `roomsOfferedIn`, `roomsOfSchema`, `roomsOn`, `roomsOpenToPrincipal`, `rowsTouchedBy`, `RuleBudgetError`, `safeFileHref`, `samePicture`, `samePresence`, `sayIn`, `sayingIn`, `SCENE_LAYERS`, `SCENE_TITLE`, `SchemaError`, `SCHEMES`, `SEARCH_UNASKED`, `seatKeyOf`, `seatLens`, `SeatLens`, `seatMark`, `seatPersonOf`, `seatsKept`, `seatsOf`, `seenBy`, `SeenCount`, `seenCountSaid`, `SeenOptions`, `SeenRead`, `sees`, `seesByRole`, `seesId`, `servedLeftOut`, `servesReaders`, `setDeferredFiller`, `settableFields`, `sha256Hex`, `SHAPE`, `shapedRules`, `shapeOf`, `SharedValue`, `sharedValues`, `sharesItsName`, `SHIPPED_LENS_NAMES`, `SHIPPED_LENSES`, `sightedKinds`, `sightMayKeep`, `sightReaches`, `SignIn`, `signInInstead`, `SITE_VISITOR_WITHOUT`, `siteFaceFor`, `siteOf`, `snapshotHash`, `sortForGrid`, `spellingOf`, `sqlFromDatabase`, `SQLITE_TABLE_SHAPE`, `stackOf`, `Store`, `STUDIO_DOOR_PATH`, `subjectKindsOf`, `subscriberOf`, `subscriptionId`, `suggestionsMayWait`, `SuggestionVote`, `summarize`, `supportingKinds`, `supportItemAt`, `supportItemLabel`, `supportRowLabel`, `svgProblem`, `symbolCut`, `SYSTEM_FONTS`, `SYSTEM_STACKS`, `takesAnId`, `takesPictures`, `talkedParts`, `talkOfSchema`, `talkOn`, `tellTheWatchOfAPressRefusedByItsInput`, `tellTheWatchWhatIsUnseen`, `TEXT_PAIRS`, `textPreview`, `textSize`, `threadRoomsFor`, `tickEachDay`, `tickEachSightFlip`, `TIME_OF_DAY`, `timeAsRead`, `timeField`, `timeZoneFor`, `timeZoneProblem`, `toldTouches`, `TOUCHED_FIELD_TAKEN`, `TOUCHED_FIELDS`, `touchedBy`, `touchedOf`, `TouchedRows`, `toucherOf`, `touchesSaid`, `touchesUnseen`, `TrackedReader`, `transformCaret`, `TYPE_TEXT`, `TYPOGRAPHY`, `typographyOf`, `unbounded`, `UndoBlockedError`, `undoPrimitives`, `unhandedEdgeProblems`, `unhandedEdges`, `UniqueDeclaration`, `uniqueDeclarationOf`, `UniqueField`, `uniqueFieldsOf`, `UniqueWithin`, `UnknownMutationError`, `unknownPrimitive`, `UnregisteredInvariantError`, `unseated`, `unseatedOp`, `unseatedSnapshot`, `UNSET`, `untilTheDayTurns`, `untouched`, `unwrittenFields`, `UPDATED_AT`, `UPDATED_BY`, `upgradeOp`, `upgradeSnapshot`, `uploadedHere`, `validateGraph`, `validGeo`, `validRepeat`, `VALUE_TYPES`, `valuesSaid`, `videoField`, `videoWords`, `VIEW_ID`, `viewReference`, `viewsOfDocument`, `viewsSeenBy`, `violationKey`, `violationsTouching`, `VISITOR_PRESENCE_TTL_MS`, `VISITOR_SEAT`, `visitorAskerOf`, `Vote`, `VOTE_SUGGESTION`, `VotesOptions`, `walkKinds`, `weekdayAsRead`, `weekdayName`, `WEEKDAYS`, `WEIGHTS`, `whenAsRead`, `whenFilled`, `whenSupportOpened`, `whyNot`, `WIRE_PROTOCOL`, `withArticle`, `WITHHELD_AUTHOR`, `WITHHELD_INTENT`, `withhold`, `withInverse`, `withMemoryRevisions`, `withPlacePoints`, `withTalk`, `withValidProfile`, `wouldRun`, `Writers`, `writersOf`, `writesOf`, `writtenBy`, `z`, `zoneFor`
 
 ---
 
@@ -4989,11 +5006,11 @@ How the scene reads against any district's color: a kind's hue is the brand's (`
 
 The words are set in Montserrat when the host has it, and in the reader's system sans otherwise: the framework names the face and never fetches it. A host that wants it imports the optional copy once — `import "@graview/primitives/montserrat.css"`, 32 KB of woff2, weights 400–700, Latin, under the SIL Open Font License (beside it in the package). `GraviewMark` is the symbol for a host drawing Graview's own identity — a signature, a hosting service's chrome — inline in the ink it stands in, the point in `--graview-mark-point` when set, decorative unless given a `title`, and the optical micro cut under 28 px.
 
-## What it exports (344)
+## What it exports (346)
 
 Read off the package's own barrel, so this is what is there today.
 
-`activeWindow`, `ActivityRail`, `actThatMoves`, `addDays`, `addMonths`, `AgentSeat`, `Aggregate`, `aiChunksLent`, `AnswerArgs`, `AppBar`, `appKeyOf`, `AppLink`, `AppMark`, `appOrder`, `AppTitle`, `ARRANGE_NARROW`, `ArrangeBar`, `arrangementCaption`, `arrangementOf`, `askToNotify`, `assignLanes`, `Axis`, `BackOut`, `badgeCount`, `BAR_FIND_FOLDS`, `BAR_HEIGHT`, `BAR_PHONE`, `BarFindContext`, `BarInbox`, `barPlaceAt`, `barPlaces`, `Begin`, `BlockSlots`, `BOARD_REQUIRED_ROLES`, `BoardBindingError`, `BoardMoveSections`, `BoardView`, `buildBoard`, `buildCoverage`, `buildPlanLens`, `buildReach`, `CALENDAR_RANGES`, `CALENDAR_REQUIRED_ROLES`, `CalendarBindingError`, `capCoverage`, `ChatPanel`, `Chip`, `CHIP_FIELDS`, `chipOffers`, `CHOOSING_CSS`, `compileBlocks`, `Connections`, `Connector`, `COVERAGE_MAX_COLUMNS`, `COVERAGE_MAX_ROWS`, `COVERAGE_REQUIRED_ROLES`, `CoverageBindingError`, `CoverageView`, `createBoardLens`, `createCalendarLens`, `createCoverageLens`, `createMapLens`, `createNoticeBoard`, `createPlanLens`, `createTimelineLens`, `DARK`, `dayOf`, `daysBetween`, `daysCovered`, `daysFrom`, `declaredViews`, `DefaultView`, `DefaultViewElsewhere`, `defaultViewsOf`, `descentTarget`, `directionWords`, `Door`, `downscale`, `DraftDoor`, `DRAWN_AT_ONCE`, `EditableTitle`, `EditableValue`, `endOfMonth`, `entriesIn`, `entriesOn`, `EVERY_AI_CHUNK`, `ExportPress`, `exportShownList`, `FACE_EVENT`, `FAINT_TEXT`, `fanOut`, `FAR_STYLE`, `farCount`, `farCounts`, `fetchDeclaredLenses`, `fetchFrameworkViews`, `fetchHomeView`, `fetchInspector`, `fetchNotices`, `FEWEST_STANDING`, `FieldLink`, `Fields`, `Files`, `FindBox`, `finerThan`, `FIRST_LOOK_ANCHORS`, `FIRST_SCREEN`, `FirstLookDoor`, `firstLookKey`, `focusInto`, `FOOT_MOVED`, `FOOT_OBSTACLES`, `frameOf`, `frameworkViewDoors`, `frameworkVoice`, `freshChangeOf`, `GhostDoor`, `graticuleOf`, `GRAVIEW_BRAND`, `GraviewMark`, `Grid`, `handles`, `hasFigure`, `hasShape`, `HeadingsUnder`, `holdBoard`, `HOME_KEY`, `HOME_PATH`, `HomeLine`, `hueFor`, `humanize`, `Inbox`, `InboxProps`, `InboxTab`, `inboxWords`, `inFrame`, `InlineAiSections`, `Inspector`, `Intake`, `isBuiltIn`, `isTakeBackKey`, `keepTalk`, `KeptLens`, `keyMovesTo`, `keysAreWriting`, `KindFigure`, `knowsOnlyItsYear`, `lastChangeOf`, `lendAiChunks`, `LIGHT`, `LinesKey`, `LinkedPicker`, `LinkedRecordView`, `listExportKey`, `LONG_PRESS_MS`, `LongValue`, `MANY_AT_THE_FAR_END`, `MapPanel`, `mapPanelShows`, `MapTilesContext`, `MAX_LIST_DEPTH`, `menuParts`, `mercator`, `minutesOf`, `MUTED_TEXT`, `nameOf`, `NARROW_PICTURE`, `NearRows`, `NoticeBoardContext`, `Notices`, `NotifiedDoor`, `NotifyButton`, `NotifyDoor`, `NotifySections`, `offeredFilters`, `OneMenu`, `OPEN_FIND_EVENT`, `openPlaceMenu`, `openQuickAsk`, `OverviewButton`, `pageSays`, `Panel`, `PastBar`, `PHOTO_MAX_EDGE`, `PHOTO_QUALITY`, `pinsOf`, `PLACE_GAP`, `PLACE_MENU_EVENT`, `placeAfter`, `placeAim`, `placeAtTheFoot`, `placeAtTheTop`, `PlaceExportContext`, `placeExportKey`, `placeGesture`, `placeOnCalendar`, `placeOnTimeline`, `PlacePageHead`, `Places`, `placesThatStand`, `PLAN_REQUIRED_ROLES`, `PlanBindingError`, `PlanReview`, `PlanView`, `pointOf`, `prefetchSeveral`, `prefetchTimeline`, `prefetchWhenInput`, `preloadArrangeLists`, `problemLine`, `problemTitle`, `proposalKey`, `Prose`, `QuickAskDoor`, `quickAskOf`, `QuickRelations`, `rangesOf`, `reachLens`, `ReachView`, `readerLenses`, `readerLensesKey`, `RecordHeadContext`, `RecordInteractionsDoor`, `registerDeclaredLenses`, `registerDefaultViews`, `registerFrameworkViews`, `registerLensPlaces`, `registerReaderLenses`, `registerViewSpecs`, `RelationKey`, `RelationMark`, `relationWords`, `RepeatEditor`, `RepeatPicker`, `Roster`, `rosterOf`, `ROVING`, `ROVING_ITEM`, `rovingItems`, `RuleLineView`, `RuleParts`, `safeHref`, `sayCondition`, `sayNumber`, `SceneBarTools`, `sceneCss`, `sceneMove`, `SceneMove`, `ScenePlaces`, `scenePlacesOf`, `SceneSkips`, `SceneTrail`, `SceneWayBack`, `SCHEMES`, `searchAt`, `SeatComposer`, `SeatHeader`, `Seats`, `SeatThread`, `SectionBetterDoor`, `SectionBetterSections`, `Settled`, `SeveralBarDoor`, `Shell`, `ShowInstallation`, `shownListSaid`, `SkipLinks`, `spanOf`, `SPEC_VIEW_CSS`, `SpecBlocks`, `SpecLinks`, `SpecPlace`, `SpecView`, `splitAside`, `Standing`, `StartFresh`, `startOfMonth`, `startOfQuarter`, `startOfWeek`, `takeBackLast`, `takeBackWords`, `TextBlock`, `textBlocks`, `TextBody`, `themeBaseCss`, `themeCss`, `themeVariables`, `TidyGroups`, `tilesFor`, `TIMELINE_REQUIRED_ROLES`, `TimelineBindingError`, `TimelineView`, `titleOf`, `TOAST_MS`, `ToldPanelDoor`, `TOOL`, `toolStyle`, `Trail`, `TYPED_FROM`, `UndoTurn`, `unplacedWords`, `useArranging`, `useBarFind`, `useBoardMoveSection`, `useCallLog`, `useChoosing`, `useDefaultElsewhere`, `useDisplayOptionsSection`, `useEndsAboveItsList`, `useFavicon`, `useInboxWanted`, `useInlineAiSection`, `useKeptViewsState`, `useLined`, `useMarkup`, `useNotifiedCount`, `useNotifySection`, `useQuickAskDrawn`, `useRecentChanges`, `useRoving`, `useRuleLines`, `useSceneGo`, `useScenePlaces`, `useSeatConversation`, `useSectionBetterSection`, `useShownListExport`, `useSpecContext`, `useSubject`, `useThemeColor`, `useTidied`, `useViewportHeight`, `useViewTidyingSection`, `useWidth`, `viewsCss`, `ViewTidyingSections`, `VISUALLY_HIDDEN`, `WAY_BACK_MS`, `weekdayOf`, `WhenInput`, `WHOLE_KEY`, `WHOLE_LABEL`, `withArrangement`, `withMore`, `withNaturalTime`
+`activeWindow`, `ActivityRail`, `actThatMoves`, `addDays`, `addMonths`, `AgentSeat`, `Aggregate`, `aiChunksLent`, `AnswerArgs`, `AppBar`, `appKeyOf`, `AppLink`, `AppMark`, `appOrder`, `AppTitle`, `ARRANGE_NARROW`, `ArrangeBar`, `arrangementCaption`, `arrangementOf`, `askToNotify`, `assignLanes`, `Axis`, `BackOut`, `badgeCount`, `BAR_FIND_FOLDS`, `BAR_HEIGHT`, `BAR_PHONE`, `BarFindContext`, `BarInbox`, `barPlaceAt`, `barPlaces`, `Begin`, `BlockSlots`, `BOARD_REQUIRED_ROLES`, `BoardBindingError`, `BoardMoveSections`, `BoardView`, `buildBoard`, `buildCoverage`, `buildPlanLens`, `buildReach`, `CALENDAR_RANGES`, `CALENDAR_REQUIRED_ROLES`, `CalendarBindingError`, `capCoverage`, `ChatPanel`, `Chip`, `CHIP_FIELDS`, `chipOffers`, `CHOOSING_CSS`, `compileBlocks`, `Connections`, `Connector`, `COVERAGE_MAX_COLUMNS`, `COVERAGE_MAX_ROWS`, `COVERAGE_REQUIRED_ROLES`, `CoverageBindingError`, `CoverageView`, `createBoardLens`, `createCalendarLens`, `createCoverageLens`, `createMapLens`, `createNoticeBoard`, `createPlanLens`, `createTimelineLens`, `DARK`, `dayOf`, `daysBetween`, `daysCovered`, `daysFrom`, `declaredViews`, `DefaultView`, `DefaultViewElsewhere`, `defaultViewsOf`, `descentTarget`, `directionWords`, `Door`, `downscale`, `DraftDoor`, `DRAWN_AT_ONCE`, `EditableTitle`, `EditableValue`, `endOfMonth`, `entriesIn`, `entriesOn`, `EVERY_AI_CHUNK`, `ExportPress`, `exportShownList`, `FACE_EVENT`, `FAINT_TEXT`, `fanOut`, `FAR_STYLE`, `farCount`, `farCounts`, `fetchDeclaredLenses`, `fetchFrameworkViews`, `fetchHomeView`, `fetchInspector`, `fetchNotices`, `FEWEST_STANDING`, `FieldLink`, `Fields`, `Files`, `FindBox`, `finerThan`, `FIRST_LOOK_ANCHORS`, `FIRST_SCREEN`, `FirstLookDoor`, `firstLookKey`, `focusInto`, `FOOT_MOVED`, `FOOT_OBSTACLES`, `frameOf`, `frameworkViewDoors`, `frameworkVoice`, `freshChangeOf`, `GhostDoor`, `graticuleOf`, `GRAVIEW_BRAND`, `GraviewMark`, `Grid`, `handles`, `hasFigure`, `hasShape`, `HeadingsUnder`, `holdBoard`, `HOME_KEY`, `HOME_PATH`, `HomeLine`, `hueFor`, `humanize`, `Inbox`, `InboxProps`, `InboxTab`, `inboxWords`, `inFrame`, `InlineAiSections`, `Inspector`, `Intake`, `isBuiltIn`, `isTakeBackKey`, `keepTalk`, `KeptLens`, `keyMovesTo`, `keysAreWriting`, `KindFigure`, `knowsOnlyItsYear`, `lastChangeOf`, `lendAiChunks`, `LIGHT`, `LinesKey`, `LinkedPicker`, `LinkedRecordView`, `listExportKey`, `LONG_PRESS_MS`, `LongValue`, `MANY_AT_THE_FAR_END`, `MapPanel`, `mapPanelShows`, `MapTilesContext`, `MAX_LIST_DEPTH`, `menuParts`, `mercator`, `minutesOf`, `MUTED_TEXT`, `nameOf`, `NARROW_PICTURE`, `NearRows`, `NoticeBoardContext`, `Notices`, `NotifiedDoor`, `NotifyButton`, `NotifyDoor`, `NotifySections`, `offeredFilters`, `OneMenu`, `OPEN_FIND_EVENT`, `openPlaceMenu`, `openQuickAsk`, `OverviewButton`, `pageSays`, `Panel`, `PastBar`, `PHOTO_MAX_EDGE`, `PHOTO_QUALITY`, `pinsOf`, `PLACE_GAP`, `PLACE_MENU_EVENT`, `placeAfter`, `placeAim`, `placeAtTheFoot`, `placeAtTheTop`, `PlaceExportContext`, `placeExportKey`, `placeGesture`, `placeOnCalendar`, `placeOnTimeline`, `PlacePageHead`, `Places`, `placesThatStand`, `PLAN_REQUIRED_ROLES`, `PlanBindingError`, `PlanReview`, `PlanView`, `pointOf`, `prefetchSeveral`, `prefetchTimeline`, `prefetchWhenInput`, `preloadArrangeLists`, `problemLine`, `problemTitle`, `proposalKey`, `Prose`, `QuickAskDoor`, `quickAskOf`, `QuickRelations`, `rangesOf`, `reachLens`, `ReachView`, `readerLenses`, `readerLensesKey`, `RecordHeadContext`, `RecordInteractionsDoor`, `registerDeclaredLenses`, `registerDefaultViews`, `registerFrameworkViews`, `registerLensPlaces`, `registerReaderLenses`, `registerViewSpecs`, `RelationKey`, `RelationMark`, `relationWords`, `RepeatEditor`, `RepeatPicker`, `Roster`, `rosterOf`, `ROVING`, `ROVING_ITEM`, `rovingItems`, `RuleLineView`, `RuleParts`, `safeHref`, `sayCondition`, `sayNumber`, `SceneBarTools`, `sceneCss`, `sceneMove`, `SceneMove`, `ScenePlaces`, `scenePlacesOf`, `SceneSkips`, `SceneTrail`, `SceneWayBack`, `SCHEMES`, `searchAt`, `SeatComposer`, `SeatHeader`, `Seats`, `SeatThread`, `SectionBetterDoor`, `SectionBetterSections`, `Settled`, `SeveralBarDoor`, `Shell`, `ShowInstallation`, `shownListSaid`, `SkipLinks`, `spanOf`, `SPEC_VIEW_CSS`, `SpecBlocks`, `SpecLinks`, `SpecPlace`, `SpecView`, `splitAside`, `Standing`, `StartFresh`, `startOfMonth`, `startOfQuarter`, `startOfWeek`, `takeBackLast`, `takeBackWords`, `TextBlock`, `textBlocks`, `TextBody`, `themeBaseCss`, `themeCss`, `themeVariables`, `TidyGroups`, `tilesFor`, `TIMELINE_REQUIRED_ROLES`, `TimelineBindingError`, `TimelineView`, `titleOf`, `TOAST_MS`, `ToldPanelDoor`, `TOOL`, `toolStyle`, `Trail`, `TYPED_FROM`, `UNDO_KEYS`, `undoneWords`, `UndoTurn`, `unplacedWords`, `useArranging`, `useBarFind`, `useBoardMoveSection`, `useCallLog`, `useChoosing`, `useDefaultElsewhere`, `useDisplayOptionsSection`, `useEndsAboveItsList`, `useFavicon`, `useInboxWanted`, `useInlineAiSection`, `useKeptViewsState`, `useLined`, `useMarkup`, `useNotifiedCount`, `useNotifySection`, `useQuickAskDrawn`, `useRecentChanges`, `useRoving`, `useRuleLines`, `useSceneGo`, `useScenePlaces`, `useSeatConversation`, `useSectionBetterSection`, `useShownListExport`, `useSpecContext`, `useSubject`, `useThemeColor`, `useTidied`, `useViewportHeight`, `useViewTidyingSection`, `useWidth`, `viewsCss`, `ViewTidyingSections`, `VISUALLY_HIDDEN`, `WAY_BACK_MS`, `weekdayOf`, `WhenInput`, `WHOLE_KEY`, `WHOLE_LABEL`, `withArrangement`, `withMore`, `withNaturalTime`
 
 ---
 
@@ -7302,7 +7319,7 @@ How its card, row and page read as data, and the values worked out from others t
 ### The declarations that keep paying
 
 - **`creates`** on the act that adds this kind, so the empty kind card offers "Add a fixture" and a blank graph onboards itself from the root of the chain (`examples/acts.md`).
-- **`unique`** when no two records may share a value: `unique: { code: true }` on the kind (`"unique": true` on a document's field) compares text as a name does, so "Acme" and "acme" are one and "A-01" and "A-1" two; `{ asWritten: true }` compares it exactly. An act that would make a second is refused; records that shared it before are a `unique-shared` finding.
+- **`unique`** when no two records may share a value: `unique: { code: true }` on the kind (`"unique": true` on a document's field) compares text as a name does, so "Acme" and "acme" are one and "A-01" and "A-1" two; `{ asWritten: true }` compares it exactly. An act that would make a second is refused; records that shared it before are a `unique-shared` finding. It is held across the app, so a refusal tells the writer the value is taken. Where a seat that sees only some records may write it, say where: `{ within: "app" }` for an id, a number, a slug or a username; `{ within: "sight" }` only for a per-person or per-team label. "sight" is a label, not a key: when someone writes it, no record they see holds it. Records they can't see may, a seat that sees more will see duplicates, and nothing reports them. Don't use it for anything looked up, linked or imported by this value (`graview-sight/examples/unique-and-sight.md`).
 - **`display.page`** when a record should not read in declared order: `page: { fields: ["subject", "draft"], groups: [{ title: "Schedule", fields: ["due"] }] }` puts those first, the rest under "Details" (a document's `kinds.<kind>.page`; `{ op: "set-page-fields" }`). A string allowed past 500 characters (`.max(5000)`, a `text`) is prose: full width, paragraphs and lists kept, edited in a text area.
 - **`lifecycle`** when members expire — `{ field: "status", retired: ["played"] }` or `{ field: "until", retired: "date" }`. Every count then aggregates over the horizon ("4, +12 past") instead of drowning, and `graview check` refuses a lifecycle reading a missing field.
 - **A figure**, line art of the THING at the city's three-quarter angle — a person, a plot of ground, a gutter — drawn wherever the kind is drawn. Nine ship; any domain that is not an abstract tracker runs out of them at once, so draw the rest: `graview figure ./dist/domain/app.js --kind gutter --from "a gutter along a roof edge"` prints the brief (the rules, the angle, a shipped figure as the style), and `--judge <file>` reads the answer back, holds it to the rules `graview check` holds a figure to, and prints the line to paste. Then look at it at twenty pixels, which is the size a chip gives it.
@@ -8465,6 +8482,7 @@ pnpm build && npx graview check ./dist/domain/app.js
 
 - `sight-unnamed-kind`: a kind no sight names, seen by nobody but the system. The field findings are `examples/field-sight.md`'s.
 - `act-reads-hidden-kind` (a warning): an act a role may run reads a kind that role may not see — its condition, its refusal, a value it sets, or what a TypeScript act declares it `reads`. Let the role see the kind, keep the act from it, or read only what it sees.
+- `unique-beside-a-narrow-sight` (a warning) and `unique-within-sight-seen-whole` (a note): `examples/unique-and-sight.md`.
 - `sight-binds-the-owner`, `sight-owner-exempt` and `sight-skips-a-bound-owner`: whether the owner is held to a sight.
 - `membership-*` and `sight-held-in-*`, `membership-self-granted` (a warning: a role the sight is for could write its own membership) and `membership-kept-by-host` (a warning: the host keeps the membership kind, so nothing is held in it): `graview-permissions/examples/team-membership.md`.
 - `rule-says-hidden-fact` (a warning): a rule's message says a fact over a kind some role told of it may not see in full. A seat's problems are judged over what it sees.
@@ -8678,6 +8696,46 @@ A grant to open the hall is shown to staff until it runs out or somebody revokes
 Prove it: open a store with `sightClock: () => wall`, read the grant as staff, move `wall` past `expiresAt`, and read again — the seat's graph, its log (`logSeenBy`) and `store.sees` say it is gone, with nothing written (`packages/core/tests/unit/a-sight-shows-a-grant-only-until-it-ends.test.ts`).
 
 *From `examples/time-and-names.md`.*
+
+### A unique field beside a narrow sight
+
+A field a kind holds `unique` (`graview-node-kind`) is held across every record of the kind. An act that would make a second holder is refused, and the refusal tells whoever wrote the value that it is taken. Where a seat that sees only part of the kind, or not the field, may write it, the checker asks the author to say where the value must be unique.
+
+#### What the checker says
+
+`unique-beside-a-narrow-sight` (a warning) names each role that may make a record of the kind, bring one back, set one aside or remove it (its undo brings it back), or set the field, while seeing only some of the kind's records or not the field. It is said once per field.
+
+`unique-within-sight-seen-whole` (a note) says a field held `within: "sight"` that every seat that may write it sees whole: it is held as `within: "app"` holds it, except that records that come to share a value are not reported.
+
+#### Which to choose
+
+An id, a number, a slug or a username: `within: "app"`. A per-person or per-team label: `within: "sight"`.
+
+#### The three answers
+
+1. **Unique across the app, on purpose.** An invoice number, a username, a slug in an address: two records must never share it, whoever made them. Say so, and the warning is answered.
+
+```ts unique: { number: { within: "app" } } // a document: "unique": { "within": "app" } ```
+
+1. **Unique among what each writer sees.** A label, not a key: when someone writes it, no record they see holds it. Records they can't see may, a seat that sees more will see duplicates, and nothing reports them. Don't use it for anything looked up, linked or imported by this value.
+
+```ts unique: { code: { within: "sight" } } // a document: "unique": { "within": "sight" } unique: { code: { asWritten: true, within: "sight" } } ```
+
+1. **Narrow who writes it.** Let only roles that see every record of the kind, and the field, make or change it (`graview-permissions`).
+
+#### What `within: "sight"` does not promise
+
+- Duplicates become visible when records come into someone's view (a record moved, a seat given more sight), and nothing reports them: records that share a value are no `unique-shared` finding.
+- A seat that sees more is held to what it sees. Bringing a record back, or renaming one, can be refused because of a value a narrower seat wrote where it could not see the first.
+- An import, a link or a lookup by such a field must refuse, or resolve within what the seat sees, when more than one record holds the value.
+- Changing the field to `within: "app"` later is a migration that says the records then sharing a value, as making a field unique does.
+- The refusal's words name the value the act wrote, never the record that holds it, in both modes.
+
+#### Then find out whether it worked
+
+`npx graview check` no longer says `unique-beside-a-narrow-sight` for the field.
+
+*From `examples/unique-and-sight.md`.*
 
 ---
 
@@ -11177,6 +11235,34 @@ The files: [`app.json`](https://graview.dev/recipes/decisions/app.json) and [`se
       "says": "ADR {number} is accepted but names no module it affects",
       "repairs": [{ "act": "affect-module", "label": "Name a module it affects" }]
     }
+  },
+"brand": {
+    "accent": "#8c2f39",
+    "typography": { "display": "EB Garamond", "body": "IBM Plex Sans", "mono": "IBM Plex Mono" },
+    "shape": { "radius": 2 },
+    "logo": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"><circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M8 12.5l2.6 2.6L16 9.5\"/></svg>",
+    "favicon": { "emoji": "⚖️" },
+    "subtitle": false
+  },
+  "views": {
+    "home": [
+      { "headline": "{count(all('decision') where status == 'accepted')|words|capital} decisions stand, and {count(all('decision') where status == 'proposed')|words} wait for a ruling." },
+      { "text": "Larkspur's architecture decision records, from docs/adr: what was decided, what replaced it, and the modules each one binds." },
+      { "list": "all('decision')", "as": "row", "group": { "by": "status", "headings": { "proposed": "Waiting for a ruling", "accepted": "In force", "rejected": "Turned down", "superseded": "Replaced" } }, "sort": { "by": "number", "direction": "desc" } }
+    ],
+    "decision": {
+      "row": [
+        { "title": "{number} · {title}" },
+        { "when": "present(supersededBy)", "show": [{ "text": "{date | date}, replaced by {supersededBy.number}", "lines": 2 }] },
+        { "when": "!present(supersededBy)", "show": [{ "text": "{date | date}", "lines": 1 }] }
+      ]
+    },
+    "module": {
+      "row": [
+        { "title": "{path}" },
+        { "text": "{description}", "lines": 1 }
+      ]
+    }
   }
 }
 ```
@@ -11678,8 +11764,113 @@ The files: [`app.json`](https://graview.dev/recipes/dependencies/app.json) and [
     }
   },
   "brand": {
+    "accent": "#2b59c3",
+    "ground": "#eef1f5",
     "accents": {
       "decision": 175
+    },
+    "typography": {
+      "display": "Space Grotesk",
+      "body": "IBM Plex Sans",
+      "mono": "JetBrains Mono"
+    },
+    "shape": {
+      "radius": 2,
+      "density": 0.9
+    },
+    "logo": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"><path d=\"M12 3l7.5 4.3v9.4L12 21l-7.5-4.3V7.3z\"/><path d=\"M4.5 7.3L12 11.6l7.5-4.3M12 11.6V21\"/></svg>",
+    "favicon": {
+      "emoji": "📦"
+    },
+    "subtitle": false
+  },
+  "views": {
+    "home": [
+      {
+        "headline": "{count(all('package') where upgrade == 'major')|words|capital} of {count(all('package'))|words} packages are a major version behind."
+      },
+      {
+        "text": "{count(all('package') where upgrade == 'major' && !present(assignedTo))|words|capital} of them have nobody doing the upgrade. Each row is a package the repository pins, against the latest on npm; the fix is on its page."
+      },
+      {
+        "group": [
+          {
+            "figure": "count(all('package') where upgrade == 'minor')",
+            "as": "number",
+            "label": "A minor version behind"
+          },
+          {
+            "figure": "count(all('package') where upgrade == 'patch')",
+            "as": "number",
+            "label": "A patch behind"
+          },
+          {
+            "figure": "count(all('module'))",
+            "as": "number",
+            "label": "Modules that pin them"
+          },
+          {
+            "figure": "count(all('dependency'))",
+            "as": "number",
+            "label": "Lines in a package.json"
+          }
+        ],
+        "direction": "row"
+      },
+      {
+        "title": "Major upgrades"
+      },
+      {
+        "list": "all('package') where upgrade == 'major'",
+        "as": "row",
+        "sort": "name",
+        "empty": "Nothing is a major version behind."
+      },
+      {
+        "title": "Minor and patch"
+      },
+      {
+        "list": "all('package') where upgrade == 'minor' || upgrade == 'patch'",
+        "as": "row",
+        "group": {
+          "by": "upgrade",
+          "headings": {
+            "minor": "Minor",
+            "patch": "Patch"
+          }
+        },
+        "sort": "name",
+        "empty": "Nothing else is behind."
+      }
+    ],
+    "package": {
+      "row": [
+        {
+          "title": "{name}"
+        },
+        {
+          "text": "{pinned} → {latest}",
+          "lines": 1
+        },
+        {
+          "when": "present(assignedTo)",
+          "show": [
+            {
+              "text": "{assignedTo.handle}",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "when": "plan == 'drop'",
+          "show": [
+            {
+              "badge": "drop",
+              "tone": "warn"
+            }
+          ]
+        }
+      ]
     }
   }
 }
@@ -11887,6 +12078,48 @@ The files: [`app.json`](https://graview.dev/recipes/docs/app.json) and [`seed.js
       "says": "{title} is marked superseded but no record supersedes it",
       "repairs": [{ "act": "supersede", "label": "Say which record supersedes it" }]
     }
+  },
+"brand": {
+    "accent": "#1f5f5b",
+    "ground": "#f7f4ee",
+    "typography": { "display": "Literata", "body": "Source Sans 3", "mono": "Source Code Pro" },
+    "shape": { "radius": 4 },
+    "logo": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"><path d=\"M6 3h8l4 4v14H6z\"/><path d=\"M14 3v4h4M9 12h6M9 15.5h6\"/></svg>",
+    "favicon": { "emoji": "📖" },
+    "subtitle": false
+  },
+  "views": {
+    "items": [
+      { "id": "coverage", "title": "Which doc covers which module", "of": "module", "draws": "coverage", "create": false, "bindings": { "rows": { "kind": "module" }, "columns": { "kind": "doc" }, "link": { "edge": "documentedIn" } } }
+    ],
+    "home": [
+      { "headline": "{count(all('module') where !exists(out('documentedIn')))|words|capital} of {count(all('module'))|words} modules have no doc." },
+      { "text": "Larkspur's docs, the modules they cover and who owns each. Start with the modules nobody has written up; every row opens the module, and the fix is on its page.", "tone": "neutral" },
+      { "list": "all('module') where !exists(out('documentedIn'))", "as": "row", "sort": "path", "empty": "Every module has a doc." },
+      { "title": "The docs" },
+      { "list": "all('doc')", "as": "row", "group": { "by": "section", "headings": { "overview": "Start here", "guide": "Guides", "runbook": "Runbooks", "api": "API reference", "index": "Indexes" } }, "sort": "title" },
+      { "title": "Decisions on record" },
+      { "list": "all('decision') where status == 'accepted'", "as": "row", "sort": { "by": "number", "direction": "desc" }, "limit": 5, "empty": "No accepted decisions yet." }
+    ],
+    "module": {
+      "row": [
+        { "title": "{path}" },
+        { "text": "{summary}", "lines": 1 }
+      ]
+    },
+    "doc": {
+      "row": [
+        { "title": "{title}" },
+        { "text": "{path}", "lines": 1 },
+        { "when": "present(lastReviewed)", "show": [{ "field": "lastReviewed", "as": "relative", "label": "Reviewed" }] }
+      ]
+    },
+    "decision": {
+      "row": [
+        { "title": "ADR {number} · {title}" },
+        { "text": "{decided | date}", "lines": 1 }
+      ]
+    }
   }
 }
 ```
@@ -11951,7 +12184,7 @@ Source: https://graview.dev/docs/site.html
 
 # This site is a Graview app
 
-graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 643 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
+graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 646 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
 
 ## The site, running
 
@@ -11969,14 +12202,14 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | `package` | An npm package Graview ships, read off its package.json, its README.md and its barrel. | 16 |
 | `entry` | One subpath a package exports, as a product imports it. | 149 |
 | `skill` | An authoring skill an assistant reads before it changes a Graview app, read off its SKILL.md. | 34 |
-| `check` | A thing graview check can say, read out of the checker's source. | 165 |
+| `check` | A thing graview check can say, read out of the checker's source. | 167 |
 | `command` | A graview subcommand, read off the help the CLI prints. | 16 |
 | `concept` | One of the ideas a Graview declaration is made of: not in the repository, the reason it is shaped the way it is. | 9 |
 | `recipe` | The prompt on the front page with a different task, and the declaration and seed an agent made of it, under docs/site/recipes/. | 4 |
 | `chapter` | A step of the garden, grown: a declaration that passes its own check, opened in a browser on every push. | 16 |
 | `example` | An example app in the repository, described by its own package.json. | 5 |
 | `question` | A question the front page answers plainly, read off its FAQ. | 8 |
-| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 141 |
+| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 142 |
 | `scaffold` | What graview create writes, read from the generator itself. | 1 |
 | `starter` | A starter the CLI carries by name for graview create --template, and the add-ons graview add-on takes into a project made from it, read from packages/core/starters/. | 2 |
 
