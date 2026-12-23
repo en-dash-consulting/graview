@@ -320,7 +320,7 @@ const HOME_KINDS_CSS = `
 .graview-home-kind>h2>a:hover{text-decoration:underline 1px color-mix(in srgb,currentColor 40%,transparent);text-underline-offset:.18em}
 .graview-home-kind>h2>span{font-family:var(--graview-font-body);font-size:var(--graview-text-small);font-weight:var(--graview-weight-body);color:var(--graview-ink-muted);font-variant-numeric:tabular-nums}
 .graview-home-kind-more{justify-self:start}
-.graview-home-picture{display:grid;grid-template-rows:minmax(0,1fr);max-height:22rem;overflow:hidden;color:inherit;text-decoration:none}
+.graview-home-picture{display:grid;grid-template-rows:minmax(0,1fr);max-height:22rem;overflow:hidden;color:inherit;text-decoration:none}.graview-home-picture[data-graview-waiting]{height:22rem}
 .graview-home-kind[data-graview-wide]>[data-testid="kind-rows"]{max-width:56rem}
 .graview-home-picture .graview-arrange{display:none}
 `;
@@ -441,7 +441,12 @@ function HomePicture<S extends AnySchema>({ context, entry }: { context: PageCon
   const cut = useCutAtAWholeLine(ref, near);
   return (
     // The heading is the way in for a keyboard and a reader; the picture is the same way for a hand, said once.
-    <Link ref={ref} to={entry.to} tabIndex={-1} aria-hidden="true" aria-label={entry.title} className="graview-home-picture" data-testid={entry.place ? "place-picture" : "kind-picture"} {...(cut === null ? {} : { style: { height: cut } })}>
+    /*
+     * A picture not drawn yet keeps the window's room (`data-graview-waiting`):
+     * an empty one stood no height at all, so a home left at its foot came
+     * back by Back in WebKit to a page too short to hold the place it was left.
+     */
+    <Link ref={ref} to={entry.to} tabIndex={-1} aria-hidden="true" aria-label={entry.title} className="graview-home-picture" data-testid={entry.place ? "place-picture" : "kind-picture"} {...(near ? {} : { "data-graview-waiting": "" })} {...(cut === null ? {} : { style: { height: cut } })}>
       <span inert style={{ display: "grid", gridTemplateRows: "minmax(0,1fr)", minWidth: 0, pointerEvents: "none" }}>
         {near ? (
           // Named by the section's heading, and drawn as its own page draws it: no frame, no title again, no tools a picture cannot use.

@@ -965,7 +965,14 @@ export function CoverageView<S extends AnySchema>({
                               data-graview-joins={JSON.stringify(joinsOf(crossing))}
                               title={`${column.label} answers ${row.ref || row.label}`}
                               className="graview-coverage-word"
-                              style={{ cursor: "pointer", color: lit.size === 0 || related ? "var(--graview-ink)" : "var(--graview-ink-faint)", fontWeight: related && lit.size > 0 ? 600 : undefined }}
+                              /*
+                               * A NAME IS ONE TARGET: it breaks only at the
+                               * commas between names, never inside itself. A
+                               * name wrapped over two lines is a box as wide
+                               * as both, laid over its neighbors, and a press
+                               * on one lands on the other.
+                               */
+                              style={{ display: "inline-block", maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", verticalAlign: "bottom", cursor: "pointer", color: lit.size === 0 || related ? "var(--graview-ink)" : "var(--graview-ink-faint)", fontWeight: related && lit.size > 0 ? 600 : undefined }}
                             >
                               {column.label}
                             </span>,
