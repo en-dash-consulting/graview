@@ -1,0 +1,6 @@
+{
+  "budget": "the offline embed handed a compiled app, as one file",
+  "minified": 4900,
+  "gzipped": 1600,
+  "note": "Raised for 0.4.1: #1069 (a field held `unique`: the page's store judging it on every write, the text fold names are compared by, and the `unique-shared` finding) adds 4_114 / 1_353 B, #1071 (Nearby's pan past the page) 733 / 131 B, and #1072 (the home's \"Original\" link target) 81 / 12 B. Measured at 2_568_435 / 874_644 B against 0.4.0's 2_563_507 / 873_148 B, raised 4900 / 1600 for the few bytes a build and gzip move between runs (a later measure gzipped 874_694 B)."
+}

@@ -274,7 +274,8 @@ describe("a hosted page", () => {
     // 1352 KB with the 0.3.13 batch (2026-12-20): typing carried over a compacted log, and a link to a host's record read the same in and out of the seat's window: the pages face measured 1_384_070 B, 1_776 more than main and 1_671 over 1350 KB, 1_776 of it up front.
     // 1362 KB with the 0.3.14 batch (2026-12-21): a change elsewhere redrawing a large app's page only where it reaches, the Graverse saying what its lines join, and the bar's search keeping what was typed: the pages face measured 1_393_985 B, 9_915 more than main and 9_538 over 1352 KB, 9_260 of it up front.
     // 1366 KB with the 0.3.16 batch (2026-12-21): a live write that costs what it touches and a count that says what a seat sees: the pages face measured 1_398_362 B, 13_901 more than main and 3_675 over 1362 KB, 13_629 of it up front.
-    for (const [face, one] of Object.entries(measured.beforeDrawn)) expect(holdBytes({ name: `a hosted page before its ${face} face draws`, minified: one.minified, budget: { minified: 1366 * 1024 - 1 } })).toEqual([]);
+    // 1370 KB with the 0.4.1 batch (2026-12-22): a field held `unique` in the page's store (#1069), Nearby panning every district out from under the page (#1071) and the home's "Original" link a 24-pixel target (#1072): the pages face measured 1_402_417 B, 4_056 more than 0.4.0 and 3_634 over 1366 KB, 4_001 of it up front.
+    for (const [face, one] of Object.entries(measured.beforeDrawn)) expect(holdBytes({ name: `a hosted page before its ${face} face draws`, minified: one.minified, budget: { minified: 1370 * 1024 - 1 } })).toEqual([]);
   });
 
   it("fetches the inspector's pane, and the seat's tools behind it, when an act is first wanted or the page is idle, not with the scene", () => {
