@@ -157,6 +157,34 @@ The files: [`app.json`](https://graview.dev/recipes/decisions/app.json) and [`se
       "says": "ADR {number} is accepted but names no module it affects",
       "repairs": [{ "act": "affect-module", "label": "Name a module it affects" }]
     }
+  },
+"brand": {
+    "accent": "#8c2f39",
+    "typography": { "display": "EB Garamond", "body": "IBM Plex Sans", "mono": "IBM Plex Mono" },
+    "shape": { "radius": 2 },
+    "logo": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"><circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M8 12.5l2.6 2.6L16 9.5\"/></svg>",
+    "favicon": { "emoji": "⚖️" },
+    "subtitle": false
+  },
+  "views": {
+    "home": [
+      { "headline": "{count(all('decision') where status == 'accepted')|words|capital} decisions stand, and {count(all('decision') where status == 'proposed')|words} wait for a ruling." },
+      { "text": "Larkspur's architecture decision records, from docs/adr: what was decided, what replaced it, and the modules each one binds." },
+      { "list": "all('decision')", "as": "row", "group": { "by": "status", "headings": { "proposed": "Waiting for a ruling", "accepted": "In force", "rejected": "Turned down", "superseded": "Replaced" } }, "sort": { "by": "number", "direction": "desc" } }
+    ],
+    "decision": {
+      "row": [
+        { "title": "{number} · {title}" },
+        { "when": "present(supersededBy)", "show": [{ "text": "{date | date}, replaced by {supersededBy.number}", "lines": 2 }] },
+        { "when": "!present(supersededBy)", "show": [{ "text": "{date | date}", "lines": 1 }] }
+      ]
+    },
+    "module": {
+      "row": [
+        { "title": "{path}" },
+        { "text": "{description}", "lines": 1 }
+      ]
+    }
   }
 }
 ```

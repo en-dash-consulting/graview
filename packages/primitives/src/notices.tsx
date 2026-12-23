@@ -25,8 +25,15 @@ export type NoticeTone = "info" | "good" | "warn" | "bad";
 
 export interface NoticeAction {
   readonly label: string;
-  /** A press: told, and the notice closes. */
+  /** Its name to a screen reader where the label alone says too little ("View Ron's adjustable seat"); the label when unsaid. */
+  readonly name?: string;
+  /** A press: told, and the notice closes — unless it `stays`. */
   readonly onSelect?: () => void;
+  /**
+   * The notice stands once it is pressed: a View that goes to the record a
+   * change was to leaves the change's Undo in reach there.
+   */
+  readonly stays?: boolean;
   /** A link: followed (`target` where it opens elsewhere), and the notice closes. */
   readonly href?: string;
   readonly target?: string;
@@ -246,7 +253,7 @@ function Spoken({ notices }: { readonly notices: readonly HeldNotice[] }) {
 
 /**
  * THE BOARD THE APP SPEAKS ON, for what is drawn under it: the seat says
- * "Kept “X” as a lens" there, with Take back. Set by the Shell and the
+ * "Kept “X” as a lens" there, with Undo. Set by the Shell and the
  * embed; absent, a surface says it where it is instead.
  */
 export const NoticeBoardContext = createContext<NoticeBoard | null>(null);
