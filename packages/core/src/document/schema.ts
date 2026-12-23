@@ -179,9 +179,13 @@ function build() {
        * No two records of the kind hold the same value (docs/larger-apps.md,
        * D11): `true` compares text as a name does — case, accents and
        * spacing aside, digits as written — and `{ "asWritten": true }`
-       * compares it exactly. A number compares by value.
+       * compares it exactly. A number compares by value. Held across every
+       * record of the kind, so a refusal tells the writer the value is
+       * taken; `{ "within": "sight" }` holds it only among the records the
+       * writing seat sees, and `{ "within": "app" }` says it is meant across
+       * the app (`unique.ts`).
        */
-      unique: z.optional(z.union([z.literal(true), z.strictObject({ asWritten: z.literal(true) })])),
+      unique: z.optional(z.union([z.literal(true), z.strictObject({ asWritten: z.optional(z.literal(true)), within: z.optional(z.enum(["app", "sight"])) })])),
     })
     .check(
       z.superRefine((f, ctx) => {

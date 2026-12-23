@@ -22,6 +22,7 @@ import {
   geoKey,
   placeGeoField,
   type AnyMutationDefinition,
+  type UniqueDeclaration,
   kindPath,
   type AnySchema,
   type EdgeDeclaration,
@@ -46,6 +47,9 @@ import * as z from "zod";
 import { DECLARED_KIND, type FieldType } from "./meta.js";
 import { heldInOf, membershipOf, sightHeld } from "./sight-held.js";
 import { fieldTypeOf, lensNodeId, studioLenses } from "./from-declaration.js";
+
+/** Where a field the graph holds unique says it is held: across the app, among what its writer sees, or unsaid. */
+export const uniqueWithinOf = (field: { readonly [key: string]: unknown }): "app" | "sight" | undefined => (field["uniqueWithin"] === "app" || field["uniqueWithin"] === "sight" ? field["uniqueWithin"] : undefined);
 
 /*
  * THE GRAPH READ BACK AS A DECLARATION. Kinds become `defineNode`, fields
@@ -308,6 +312,7 @@ export function graphToDeclaration(snapshot: GraphSnapshot | Reading, options: D
       markdown: bool(field, "markdown"),
       unique: bool(field, "unique"),
       asWritten: bool(field, "asWritten"),
+      within: uniqueWithinOf(field),
       cites: str(field, "cites"),
     }));
 
@@ -323,9 +328,9 @@ export function graphToDeclaration(snapshot: GraphSnapshot | Reading, options: D
     const baseShape = ((base?.schema.tryDefinition(name(kind))?.fields as { shape?: Record<string, z.ZodType> } | undefined)?.shape ?? {}) as Record<string, z.ZodType>;
     const baseCited = base?.schema.tryDefinition(name(kind)) ? citedFieldsOf(base.schema, name(kind)) : {};
     // No two records share these (`unique`), as the graph says each compares.
-    const unique: Record<string, true | { asWritten: true }> = {};
+    const unique: Record<string, UniqueDeclaration> = {};
     for (const field of fieldsOf(kind)) {
-      if (field.unique) unique[field.name] = field.asWritten ? { asWritten: true } : true;
+      if (field.unique) unique[field.name] = !field.asWritten && field.within === undefined ? true : { ...(field.asWritten ? { asWritten: true as const } : {}), ...(field.within !== undefined ? { within: field.within } : {}) };
       const own = baseShape[field.name];
       const was = own ? fieldTypeOf(own) : undefined;
       const same =

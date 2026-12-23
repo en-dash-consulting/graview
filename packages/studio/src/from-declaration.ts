@@ -1,6 +1,6 @@
 import { unfoldedApp } from "@graview/core/rooms";
 import { membershipFields, sightHeldFields } from "./sight-held.js";
-import { ANY_RECORD_TARGET, bindsOf, citedFieldsOf, isAnyRecordRelation, isLensItem, isPlacePoint, isRepeatField, linkedRelationOf, nodeRefArgs, ofKinds, placeSlug, repeatedBy, repeatKey, requiredRolesOf, type LensDeclaration, type ViewItem } from "@graview/core";
+import { ANY_RECORD_TARGET, uniqueFieldsOf, type UniqueField, bindsOf, citedFieldsOf, isAnyRecordRelation, isLensItem, isPlacePoint, isRepeatField, linkedRelationOf, nodeRefArgs, ofKinds, placeSlug, repeatedBy, repeatKey, requiredRolesOf, type LensDeclaration, type ViewItem } from "@graview/core";
 import { computedOf, documentOf } from "@graview/core/document";
 import { fieldSpecOf } from "@graview/core/blocks";
 import { isMarkdownField } from "@graview/core/words";
@@ -44,6 +44,9 @@ const defOf = (type: unknown): ZodDef =>
  */
 const READ_FROM_ZOD: ReadonlySet<string> = new Set(["string", "text", "number", "integer", "boolean", "date", "datetime", "enum", "list", "url", "email"]);
 const isFieldType = (type: string): type is FieldType => (FIELD_TYPES as readonly string[]).includes(type);
+
+/** A field held unique, as the studio's field node says it: none where it is not held. */
+const uniqueNode = (held: UniqueField | undefined): Record<string, unknown> => (held ? { unique: true, ...(held.asWritten ? { asWritten: true } : {}), ...(held.within !== undefined ? { uniqueWithin: held.within } : {}) } : {});
 
 /** A zod field's type, as the studio names types. */
 export function fieldTypeOf(type: unknown): { readonly type: FieldType; readonly required: boolean; readonly options?: readonly string[]; readonly multiple?: true } {
@@ -160,8 +163,8 @@ export function declarationToGraph<S extends AnySchema>(folded: GraviewApp<S>): 
         ...(def.display?.labels?.[name] ? { description: def.display.labels[name] } : {}),
         // Written in Markdown (FR-180): the declaration's mark, or the document's format.
         ...(typed.type === "text" && (isMarkdownField(type) || document?.kinds[def.kind]?.fields[name]?.format === "markdown") ? { markdown: true } : {}),
-        // No two records share it (`unique`): as a name compares, or as written.
-        ...(unique[name] === true ? { unique: true } : unique[name] !== null && typeof unique[name] === "object" && (unique[name] as { asWritten?: unknown }).asWritten === true ? { unique: true, asWritten: true } : {}),
+        // No two records share it (`unique`): as a name compares, or as written; across the app, or among what its writer sees, where it says.
+        ...uniqueNode(uniqueFieldsOf({ unique }).find((one) => one.field === name)),
         ...(cited[name] !== undefined ? { cites: cited[name] } : {}),
       });
       edges.push({ kind: "of", from: id, to: kindId(def.kind) });

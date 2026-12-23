@@ -40,7 +40,7 @@ import { actingAs, grantReaches, isSharedSeat, meOf, permits, seatedIn, withVali
 import { PROPOSE_CHANGES, proposeChangesMutation } from "./mutations/propose-changes.js";
 import { nounOf } from "./schema/define-node.js";
 import { FIELD_SIGHT, mayKeepField, readsSightClock, servedToSeat, type SightClock } from "./permissions/sight.js";
-import type { UniqueReader } from "./unique.js";
+import type { UniqueAsk, UniqueReader } from "./unique.js";
 import { PermissionDeniedError, type HeldIn, type Policy, type Principal, type Refusal } from "./permissions/types.js";
 import { checkUndo, type UndoCheck } from "./ops/undo.js";
 import type { AnySchema, NodeOfSchema } from "./schema/schema.js";
@@ -1908,7 +1908,8 @@ export interface Store<S extends AnySchema> {
 
   /** @internal */ personToMake(author: Author | Principal, batch: string, options: ApplyOptions): Operation | undefined;
 
-  /** @internal */ limited(ops: readonly Operation[], diff: GraphDiff<NodeOfSchema<S>>, trial: GraphTrial<NodeOfSchema<S>>, kept: number): void;
+  /** @internal */ limited(ops: readonly Operation[], diff: GraphDiff<NodeOfSchema<S>>, trial: GraphTrial<NodeOfSchema<S>>, kept: number, acting?: Principal): void;
+  /** @internal */ seenByWriters(ops: readonly Operation[], acting?: Principal): (ask: UniqueAsk, id: string) => boolean;
 
   /** @internal */ putBack(trial: GraphTrial<NodeOfSchema<S>>, kept: number): void;
 

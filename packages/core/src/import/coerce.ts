@@ -83,6 +83,33 @@ function serialDay(serial: number): string | undefined {
   return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
 }
 
+/**
+ * The time a cell ends with, and the day before it: "14:30", "2:30 PM" or
+ * "2pm" after a space, a comma or a T. Read from the end of the cell
+ * backward, one look at each character; a bare hour with no minutes and no
+ * AM or PM is no time.
+ */
+function timeAtTheEnd(text: string): { day: string; hour: number; minute?: number; half?: string } | undefined {
+  let end = text.length;
+  const half = /[AaPp]\.?[Mm]\.?$/.exec(text.slice(-4))?.[0];
+  if (half) {
+    end -= half.length;
+    while (end > 0 && /\s/.test(text[end - 1]!)) end--;
+  }
+  const minutes = /^:(\d{2})$/.exec(text.slice(Math.max(0, end - 3), end))?.[1];
+  if (minutes !== undefined) end -= 3;
+  if (minutes === undefined && half === undefined) return undefined;
+  const digit = (at: number) => at >= 0 && text[at]! >= "0" && text[at]! <= "9";
+  const hourFrom = digit(end - 2) ? end - 2 : end - 1;
+  if (!digit(end - 1) || digit(hourFrom - 1)) return undefined;
+  let dayEnd = hourFrom;
+  while (dayEnd > 0 && " T,".includes(text[dayEnd - 1]!)) dayEnd--;
+  if (dayEnd === hourFrom) return undefined;
+  const day = text.slice(0, dayEnd);
+  if (/[\n\r\u2028\u2029]/.test(day)) return undefined;
+  return { day, hour: Number(text.slice(hourFrom, end)), ...(minutes !== undefined ? { minute: Number(minutes) } : {}), ...(half !== undefined ? { half } : {}) };
+}
+
 /** A day and a time, as `YYYY-MM-DDTHH:MM`: the day as `readDay` reads it, then "14:30", "2:30 PM" or "2pm". */
 export function readDateTime(input: unknown, options: CoerceOptions = {}): string | undefined {
   if (input instanceof Date) {
@@ -98,12 +125,12 @@ export function readDateTime(input: unknown, options: CoerceOptions = {}): strin
     const [hour, minute] = [Number(iso[2]), Number(iso[3])];
     return readDay(iso[1]) && hour < 24 && minute < 60 ? `${iso[1]}T${pad(hour)}:${pad(minute)}` : undefined;
   }
-  const timed = /^(.*?)[ T,]+(\d{1,2})(?::(\d{2}))?\s*([AaPp]\.?[Mm]\.?)?$/.exec(text);
-  if (timed && (timed[3] !== undefined || timed[4] !== undefined)) {
-    const day = readDay(timed[1], options);
-    let hour = Number(timed[2]);
-    const minute = Number(timed[3] ?? 0);
-    const half = timed[4]?.toLowerCase().replace(/\./g, "");
+  const timed = timeAtTheEnd(text);
+  if (timed) {
+    const day = readDay(timed.day, options);
+    let hour = timed.hour;
+    const minute = timed.minute ?? 0;
+    const half = timed.half?.toLowerCase().replace(/\./g, "");
     if (half) {
       if (hour < 1 || hour > 12) return undefined;
       hour = (hour % 12) + (half === "pm" ? 12 : 0);
@@ -131,15 +158,30 @@ export function readNumber(input: unknown): number | undefined {
     sign = -1;
     text = parenthesized[1]!.trim();
   }
-  const match = /^([^\d.+-]*?)\s*([+\-−]?)\s*([^\d.+-]*?)\s*(\d[\d,]*(?:\.\d+)?|\.\d+)\s*(%?)\s*([^\d]*)$/.exec(text);
-  if (!match) return undefined;
-  const [, before, minus, between, digits, percent, after] = match;
+  // Read in one pass, left to right: what stands before the number, the number, what stands after it.
+  const at = text.search(/[\d.]/);
+  if (at < 0) return undefined;
+  const lead = text.slice(0, at);
+  const digits = /^(?:\d[\d,]*(?:\.\d+)?|\.\d+)/.exec(text.slice(at))?.[0];
+  if (digits === undefined) return undefined;
+  const after = text.slice(at + digits.length).trimStart();
   // What stands around a number is a currency or a unit, a word or a symbol; never a stray number or another sign.
-  if (/[+-]/.test(after!) || (before && between)) return undefined;
-  if (/,/.test(digits!) && !/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(digits!)) return undefined;
-  const value = Number(digits!.replace(/,/g, ""));
+  if (/[\d+-]/.test(after)) return undefined;
+  const signs = lead.match(/[+-]/g)?.length ?? 0;
+  if (signs > 1) return undefined;
+  let minus = false;
+  if (signs === 1) {
+    const signAt = lead.search(/[+-]/);
+    if (lead.slice(0, signAt).trim() && lead.slice(signAt + 1).trim()) return undefined;
+    minus = lead[signAt] === "-";
+  } else {
+    minus = lead.startsWith("−");
+  }
+  const percent = after.startsWith("%");
+  if (/,/.test(digits) && !/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(digits)) return undefined;
+  const value = Number(digits.replace(/,/g, ""));
   if (!Number.isFinite(value)) return undefined;
-  const signed = value * sign * (minus === "-" || minus === "−" ? -1 : 1);
+  const signed = value * sign * (minus ? -1 : 1);
   return percent ? signed / 100 : signed;
 }
 
@@ -174,6 +216,14 @@ export function splitCell(text: string): string[] {
   return parts.map((part) => part.trim()).filter((part) => part.length > 0);
 }
 
+/** Whether a cell reads as a host with something after a dot, like "bloomandco.com" or "example.org/menu": no space in it, and the dot before any slash. */
+function namesAHost(text: string): boolean {
+  if (/\s/.test(text)) return false;
+  const slash = text.indexOf("/");
+  const dot = (slash < 0 ? text : text.slice(0, slash)).indexOf(".", 1);
+  return dot >= 1 && dot + 1 < text.length;
+}
+
 /** A cell read as a field of this spec. Blank cells are not handed here. */
 export function coerceCell(spec: FieldSpec, input: unknown, said: string, options: CoerceOptions = {}): Coerced {
   const quoted = `“${input instanceof Date ? input.toISOString().slice(0, 10) : String(input).trim()}”`;
@@ -186,7 +236,7 @@ export function coerceCell(spec: FieldSpec, input: unknown, said: string, option
     case "url": {
       const text = String(input).trim();
       // "bloomandco.com" is an address a person would write; the field holds one a browser follows.
-      return { ok: true, value: /^[a-z][a-z0-9+.-]*:/i.test(text) || !/^[^\s/]+\.[^\s]+$/.test(text) ? text : `https://${text}` };
+      return { ok: true, value: /^[a-z][a-z0-9+.-]*:/i.test(text) || !namesAHost(text) ? text : `https://${text}` };
     }
     case "number":
     case "integer": {
