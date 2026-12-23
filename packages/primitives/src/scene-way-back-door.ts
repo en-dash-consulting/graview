@@ -1,6 +1,7 @@
 import type { AnySchema, Principal, Store } from "@graview/core";
+import { changeStatement } from "@graview/core/history";
 import type { NoticeBoard } from "./notices.js";
-import { freshChangeOf, isTakeBackKey, lastChangeOf, takeBackLast, WAY_BACK_MS } from "./way-back.js";
+import { freshChangeOf, isTakeBackKey, lastChangeOf, takeBackLast, UNDO_KEYS, undoneWords, WAY_BACK_MS } from "./way-back.js";
 import "./frame.js"; // A door: tied to what the page drew first (TIED DOORS, packages/primitives/src/frame.ts).
 
 /** The one offer on the board: an act's own replaces the one before. */
@@ -31,7 +32,7 @@ function landOnTheApp(app: Element | null | undefined) {
  * is no act to offer back. Returns what stops it — and, told the scene is
  * gone, takes its offer off the board.
  */
-export function sceneWay<S extends AnySchema>(store: Store<S>, principal: Principal | undefined, board: NoticeBoard | null, seen: number, mark: Element | null): (gone?: boolean) => void {
+export function sceneWay<S extends AnySchema>(store: Store<S>, principal: Principal | undefined, board: NoticeBoard | null, seen: number, mark: Element | null, view?: (id: string) => void): (gone?: boolean) => void {
   /*
    * THE APP AS IT WAS OFFERS NOTHING BACK (Roadmap f-playback): an offer
    * standing from an act made just before is taken off the board while the
@@ -48,8 +49,10 @@ export function sceneWay<S extends AnySchema>(store: Store<S>, principal: Princi
     // The toast's Take back is its own act's: once another came after it, there is nothing for it to take.
     if (only !== undefined && lastChangeOf(store, principal)?.batch !== only) return false;
     try {
+      const said = lastChangeOf(store, principal);
+      const statement = said ? changeStatement(store, said.batch) : undefined;
       const taken = takeBackLast(store, principal);
-      if (taken) board?.notify({ kind: "toast", id: OFFER, sentence: `Took back “${taken.intent}”` });
+      if (taken) board?.notify({ kind: "toast", id: OFFER, sentence: undoneWords(taken, statement) });
       return taken !== undefined;
     } catch (error) {
       board?.notify({ kind: "toast", id: OFFER, tone: "warn", sentence: error instanceof Error ? error.message : String(error) });
@@ -61,7 +64,25 @@ export function sceneWay<S extends AnySchema>(store: Store<S>, principal: Princi
     seen = store.batches().length;
     if (fresh) {
       const batch = (offered = fresh.batch);
-      board?.notify({ kind: "toast", id: OFFER, sentence: fresh.intent, timeout: WAY_BACK_MS, action: { label: "Take back", keys: "Meta+Z Control+Z", onSelect: () => (landOnTheApp(app), take(batch)) } });
+      /*
+       * WHAT CHANGED, AND TWO WAYS ON (Graview HQ
+       * feature:f-change-toast-view-and-undo): the change said as a
+       * statement about its record, View to go to that record — the notice
+       * stays, its Undo still in reach there — and Undo to take it back. The
+       * words themselves do nothing.
+       */
+      const statement = changeStatement(store, batch);
+      const record = statement.record;
+      board?.notify({
+        kind: "toast",
+        id: OFFER,
+        sentence: statement.sentence,
+        timeout: WAY_BACK_MS,
+        actions: [
+          ...(record && view ? [{ label: "View", name: `View ${record.name}`, stays: true, onSelect: () => view(record.id) }] : []),
+          { label: "Undo", keys: UNDO_KEYS, onSelect: () => (landOnTheApp(app), take(batch)) },
+        ],
+      });
     } else if (offered && lastChangeOf(store, principal)?.batch !== offered) {
       // Taken back, by the key or from Activity: the offer goes with it.
       offered = undefined;

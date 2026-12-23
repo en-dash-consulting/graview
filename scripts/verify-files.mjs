@@ -345,7 +345,7 @@ try {
             await shot(page, "refused");
 
             /* Taken back: the last act, the PDF's, by the way back the face offers after it. */
-            const takeBack = page.getByRole("button", { name: /^Take back/ }).first();
+            const takeBack = page.getByRole("button", { name: /^(Undo$|Take back)/ }).first();
             let undone = false;
             if ((await takeBack.count()) > 0) {
               await takeBack.click();
