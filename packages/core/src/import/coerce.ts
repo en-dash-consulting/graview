@@ -131,15 +131,30 @@ export function readNumber(input: unknown): number | undefined {
     sign = -1;
     text = parenthesized[1]!.trim();
   }
-  const match = /^([^\d.+-]*?)\s*([+\-−]?)\s*([^\d.+-]*?)\s*(\d[\d,]*(?:\.\d+)?|\.\d+)\s*(%?)\s*([^\d]*)$/.exec(text);
-  if (!match) return undefined;
-  const [, before, minus, between, digits, percent, after] = match;
+  // Read in one pass, left to right: what stands before the number, the number, what stands after it.
+  const at = text.search(/[\d.]/);
+  if (at < 0) return undefined;
+  const lead = text.slice(0, at);
+  const digits = /^(?:\d[\d,]*(?:\.\d+)?|\.\d+)/.exec(text.slice(at))?.[0];
+  if (digits === undefined) return undefined;
+  const after = text.slice(at + digits.length).trimStart();
   // What stands around a number is a currency or a unit, a word or a symbol; never a stray number or another sign.
-  if (/[+-]/.test(after!) || (before && between)) return undefined;
-  if (/,/.test(digits!) && !/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(digits!)) return undefined;
-  const value = Number(digits!.replace(/,/g, ""));
+  if (/[\d+-]/.test(after)) return undefined;
+  const signs = lead.match(/[+-]/g)?.length ?? 0;
+  if (signs > 1) return undefined;
+  let minus = false;
+  if (signs === 1) {
+    const signAt = lead.search(/[+-]/);
+    if (lead.slice(0, signAt).trim() && lead.slice(signAt + 1).trim()) return undefined;
+    minus = lead[signAt] === "-";
+  } else {
+    minus = lead.startsWith("−");
+  }
+  const percent = after.startsWith("%");
+  if (/,/.test(digits) && !/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(digits)) return undefined;
+  const value = Number(digits.replace(/,/g, ""));
   if (!Number.isFinite(value)) return undefined;
-  const signed = value * sign * (minus === "-" || minus === "−" ? -1 : 1);
+  const signed = value * sign * (minus ? -1 : 1);
   return percent ? signed / 100 : signed;
 }
 
