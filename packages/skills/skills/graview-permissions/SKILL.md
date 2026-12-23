@@ -55,7 +55,10 @@ yesterday and now the button is gone.
    It reaches the app's members; people who came by its link, signed in
    or not, run its acts only where it says `visitors: true` — a visitor
    signed out as the one visitor the host names, owning nothing
-   (`graview check`: `everyone-grant-visitors-unsaid`). A relation's derived `connect-<kind>-<relation>` and
+   (`graview check`: `everyone-grant-visitors-unsaid`). An app with no
+   policy lets its members do everything and its link visitors only read;
+   `{ roles: "*", mutations: "*", visitors: true }` lets them act
+   (`no-policy-visitors-read`). A relation's derived `connect-<kind>-<relation>` and
    `disconnect-<kind>-<relation>` ride the edit's reading, on the kind the
    relation leaves. A refusal names who could, so a seat told no learns what
    it lacks rather than concluding the capability is missing.

@@ -182,7 +182,7 @@ const findableOf = (app: GraviewApp<AnySchema>): AppFindable | false => findable
  * meant for strangers, and it is not counted public.
  */
 export function servesSignedOut<S extends AnySchema>(store: Store<S>, app: GraviewApp<S>, seat: Principal = SIGNED_OUT): boolean {
-  // The policy the app declared, not the one the framework folds in beside its rooms (which lets everybody do everything where none was declared).
+  // The policy the app declared, not the one the framework folds in beside its rooms (which lets the app's members do everything where none was declared).
   if (!unfoldedApp(app).policy) return false;
   const { seen, kept } = sightOf(store, seat);
   for (const kind of seen.schema.kinds as readonly string[]) {
