@@ -1,0 +1,6 @@
+{
+  "budget": "the pages face alone",
+  "minified": 21000,
+  "gzipped": 6900,
+  "note": "Raised for 0.4.2: the gallery home and its designed lists (#1073, #1077, #1086: a home written as blocks set as a page, rows that share their list's columns, a mono face sized to its text, a count said once) add about 13.7 KB, a unique field's index and limits (#1079, #1080) 2.1 KB, the shared visitor seat and link visitors read-only (#1089, #1098) 1.6 KB, and Activity's sentences and the toast (#1076, #1085, #1094) 0.7 KB. Measured at 1_050_152 / 381_687 B against 0.4.1's 1_030_648 / 375_329 B, 19_491 / 6_316 over, raised 21000 / 6900 with room for the batch's last build, a seat that reads the declaration it may see."
+}

@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.4.2`](https://graview.dev/docs/releases.html#v0-4-2)
 - [`0.4.1`](https://graview.dev/docs/releases.html#v0-4-1)
 - [`0.4.0`](https://graview.dev/docs/releases.html#v0-4-0)
 - [`0.3.16`](https://graview.dev/docs/releases.html#v0-3-16)
@@ -141,9 +142,29 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.4.2
+
+Published December 23, 2026 · the current version
+
+People who reach an app by its link read until the app lets them act; Activity and the notice after an act say each change as a sentence; the built-in home reads as a page; and a workflow can nudge the person a record names.
+
+- **Link visitors read until the app lets them in.** Anyone who reaches an app only by its link, signed out or signed in without being a member, can read it and not act. That holds whether or not the app declares permissions. A grant that says `visitors: true` lets them act. Talk, votes and visitor forms keep their own doors. Each signed-out visitor is judged as themselves, not as one shared person. `graview check` says when an app's link visitors can only read, and offers the edit that lets them act.
+- **Each change said as a sentence.** The notice after an act says what changed, names a record by its name and never its id, and offers View and Undo. Activity says each change the same way: "Redirect the post: marked done", with the record's name as the link to it, and "As it was" and Undo after it as quiet words.
+- **The built-in home reads as a page.** Each kind is a section of the page rather than a framed thumbnail. Rows on a home written as blocks read as a table set by hand, and an app that has not been designed yet draws fewer boxes.
+- **A workflow can nudge a person.** A `nudge` step asks the host to tell the person a record names (an owner, an assignee) about it. It respects what that person may see, tells each person once a day per record, and says how many were told.
+- **`unique` holds everywhere.** A unique field is checked in one lookup in memory, held beside a narrow sight, carried by the studio and by migrations, and rebuilt alone by a storage port. A field held `unique` says where it is held.
+- **The menu.** A host can put a title, a line and a "How to use" link above every part of the one menu (`BarMenu.banner`). A suggestion pressed there reaches the model with examples that worked, even on a slow page.
+- **Nearby and the Map.** Every district at Nearby says its name beside its own district, and the keyboard stays on the level control through a move to the Map.
+- **Faster at scale.** An app served through its storage port matches a commit against a hundred open windows in under a millisecond, however different their asks. Long values are refused as quickly as short ones.
+- **Security and reliability fixes.**
+
+**Before you upgrade:** Breaks, for a host that lets people into an app by its link (signed out as the shared seat, `Principal.shared`, or signed in without being a member, `Principal.linkVisitor`): those people now only read unless a grant says `visitors: true`. A grant to everyone (`roles: "*"`) reaches members only, and an app that declares no permissions lets its members do everything and its link visitors read. An app whose link visitors should act declares a grant such as `{ roles: "*", mutations: "*", visitors: true }`; pass `visitors` to `checkApp` or `compileDocument` so its owner is told. The shared seat's `me` is now each visitor's own, from the key the host names. Gains: `isLinkVisitor`, `visitorMeOf`, the `nudge` workflow step with `RunWorkflowOptions.tell` and `member`, `BarMenu.banner`, and `unique` beside a narrow sight. A hosted page carries about 6.8 KB more up front.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.4.2) · [The full changelog for 0.4.2](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#042)
+
 ## 0.4.1
 
-Published December 22, 2026 · the current version
+Published December 22, 2026
 
 A field can be held unique, compared the way names are; Nearby pans every record out from under the page; and `graview preview` draws the one face.
 

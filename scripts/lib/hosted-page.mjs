@@ -780,7 +780,8 @@ export const COMPOSER_ENTRY = `${HOSTED_PAGE_COMPILED_ENTRY}\nglobalThis.compose
 // The door raised to 393_500 / 132_400 with the 0.3.15 batch (2026-12-21): an app's limits read as data a host tiers, a WebGL view naming a still for pictures, and a site started with graview create; measured 393_054 / 132_330, 1_554 / 230 over.
 // The door raised to 393_500 / 132_450 with the 0.3.16 batch (2026-12-21): a live write that costs what it touches and a count that says what a seat sees; measured 393_269 / 132_406, 0 / 6 over.
 // The door raised to 394_500 / 132_800 with the 0.4.1 batch (2026-12-22): a field held `unique` (#1069), the `set-unique` edit and a document's `unique` read and compiled; measured 394_350 / 132_719, 850 / 269 over, 1_081 / 293 more than 0.4.0.
-export const COMPOSER_BUDGET = { door: { minified: 394_500, gzipped: 132_800 }, upFront: { minified: 10_000, gzipped: 3_600, zod: 2_048 } };
+// The door raised to 397_000 / 133_600 with the 0.4.2 batch (2026-12-23): the document's edits for a unique field and the shared visitor seat (#1079, #1080, #1089, #1098), the view check of the designed lists (#1077) and the visitor seat's policy words; measured 395_310 / 133_115, 810 / 315 over, 960 / 396 more than 0.4.1, with room for the batch's last build.
+export const COMPOSER_BUDGET = { door: { minified: 397_000, gzipped: 133_600 }, upFront: { minified: 10_000, gzipped: 3_600, zod: 2_048 } };
 export const COMPOSER_LACKS = ["core/src/cli/check.ts", "core/src/document/compile-checked.ts", "core/src/starting-document.ts", "core/src/traits.ts", "core/src/compose.ts"];
 /** The framework's own checks a page's composer asks: every other file under `cli/check/` stays with the host. */
 export const COMPOSER_CHECKS = ["core/src/cli/check/context-of.ts", "core/src/cli/check/context.ts", "core/src/cli/check/lenses.ts", "core/src/cli/check/routes.ts"];

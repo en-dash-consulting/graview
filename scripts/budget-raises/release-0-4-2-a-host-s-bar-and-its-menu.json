@@ -1,0 +1,6 @@
+{
+  "budget": "a host's bar and its menu",
+  "minified": 3300,
+  "gzipped": 450,
+  "note": "Raised for 0.4.2: the menu's banner, folded and kept folded in this browser, and Activity opened from the menu (#1083) add 3.3 KB. Measured at 104_953 / 38_156 B, 2_953 / 356 over, raised 3300 / 450 with room for the batch's last build, a seat that reads the declaration it may see."
+}

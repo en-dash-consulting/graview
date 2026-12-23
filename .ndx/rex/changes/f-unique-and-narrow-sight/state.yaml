@@ -1,6 +1,10 @@
 schema: "rex/v2"
 items:
   "fd2ac2aa-e55e-4922-b4f1-c03dd7eb0166":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-12-22T22:35:00Z"
-    lastModified: "2026-12-22T23:30:00Z"
+    completedAt: "2026-12-23T07:46:38.000Z"
+    endedAt: "2026-12-23T07:46:38.000Z"
+    resolutionType: "code-change"
+    resolutionDetail: "Merged in #1080, in the 0.4.2 batch."
+    lastModified: "2026-12-23T18:35:25.000Z"

@@ -1,0 +1,6 @@
+{
+  "budget": "a host's bar alone",
+  "minified": 400,
+  "gzipped": 0,
+  "note": "Raised for 0.4.2: the menu's banner and Activity in the menu (#1083: the bar's popover and the menu's first part) add 247 B; the gzipped ceiling had room. Measured at 81_369 / 29_463 B, 247 / 0 over, raised 400 / 0 with room for the batch's last build, a seat that reads the declaration it may see."
+}
