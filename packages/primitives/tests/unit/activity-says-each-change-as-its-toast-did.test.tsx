@@ -18,7 +18,7 @@ beforeAll(() => fetchInspector());
  * own order — Finish "Redirect the post" — beside a bordered chip for the
  * record and bordered "As it was" and "Undo" buttons. It says the change as
  * the toast after it did (`changeStatement`): one sentence, the record's
- * name in it the way to the record, and View and Undo as words, no box
+ * name in it the way to the record, and "As it was" and Undo as words, no box
  * drawn round any of them. A merge is still one row that names it.
  */
 const post = defineNode("post", { fields: z.object({ label: z.string(), done: z.optional(z.boolean()) }), plural: "Posts" });
@@ -92,7 +92,7 @@ async function rows(store: Store<typeof schema>): Promise<HTMLElement[]> {
 const boxless = (element: HTMLElement) => ["none", "medium"].includes(element.style.border) && ["none", "transparent"].includes(element.style.background) && ["", "none"].includes(element.style.boxShadow);
 
 describe("a row of Activity", () => {
-  it("says the change as its toast did, the record's name the way to it, View and Undo as words", async () => {
+  it("says the change as its toast did, the record's name the way to it, As it was and Undo as words", async () => {
     const store = storeOf();
     store.apply({ name: "finish", args: { id: "p1" } }, { author: nora });
     const toast = changeStatement(store, store.batches().at(-1)!.id);
@@ -106,16 +106,16 @@ describe("a row of Activity", () => {
     expect(named.map((one) => one.textContent)).toEqual(["Redirect the post"]);
     expect(named[0]!.getAttribute("data-record")).toBe("p1");
     expect(row!.querySelector('[data-graview-primitive="chip"]')).toBeNull();
-    // View and Undo, as words: no box round either, both reached from the keyboard.
+    // As it was and Undo, as words: no box round either, both reached from the keyboard; never "View", which on the toast goes to the record.
     const view = row!.querySelector<HTMLButtonElement>('[data-testid="show-past"]')!;
     const undo = row!.querySelector<HTMLButtonElement>('[data-testid="undo-turn"]')!;
-    expect(view.textContent).toBe("View");
+    expect(view.textContent).toBe("As it was");
     expect(undo.textContent).toBe("Undo");
     for (const control of [view, undo, named[0]!]) {
       expect(boxless(control), control.outerHTML).toBe(true);
       expect(control.tabIndex).toBe(0);
     }
-    expect(view.getAttribute("aria-label")).toBe(`View the app as it was after “${toast.sentence}”`);
+    expect(view.getAttribute("aria-label")).toBe(`Show the app as it was after “${toast.sentence}”`);
   });
 
   it("names a merge as one change, and goes to the record that stays", async () => {

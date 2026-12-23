@@ -1442,7 +1442,7 @@ try {
         /Stopped suggesting /.test(said.stopped.listed ?? "") &&
         /Stopped suggesting /.test(said.stopped.row ?? "") &&
         said.stopped.undo === "Undo" &&
-        said.stopped.asItWas === "View" &&
+        said.stopped.asItWas === "As it was" &&
         said.stopped.back === 3 &&
         !said.stopped.heldAfter;
       needs[face] = { said, counted, opens, split, words, stops };
@@ -1651,7 +1651,7 @@ try {
   }
   /*
    * ---- Activity never scrolls sideways (FR-226, f-activity-panel-no-sideways-scroll), on both faces at 320 px: the same crowded
-   * page's rename of a task to 120 characters with no space is a row whose sentence wraps, whose View and Undo stay inside
+   * page's rename of a task to 120 characters with no space is a row whose sentence wraps, whose As it was and Undo stay inside
    * the panel, and whose record's name, words in the sentence since f-activity-reads-as-sentences, breaks with it and has its
    * whole name in its title — the panel and every row no wider than they are drawn, and the panel inside the page.
    */
@@ -1683,7 +1683,7 @@ try {
           rows: rows.length,
           panel: { scrollWidth: panel.scrollWidth, clientWidth: panel.clientWidth, left: Math.round(box.left), right: Math.round(box.right), page: innerWidth },
           wideRows: rows.filter(wide).map((row) => ({ scrollWidth: row.scrollWidth, clientWidth: row.clientWidth })),
-          // The long row's words to press, each inside the panel: View and Undo (the record's name, a link in its sentence, is read as chip below).
+          // The long row's words to press, each inside the panel: As it was and Undo (the record's name, a link in its sentence, is read as chip below).
           buttons: long ? [...long.querySelectorAll("button")].map((one) => ({ name: one.getAttribute("data-testid") ?? one.textContent, inside: inside(one) })) : [],
           chip: chip ? { title: chip.getAttribute("title"), whole: chip.textContent, width: Math.round(chip.getBoundingClientRect().width), inside: inside(chip) } : null,
           chips: long ? long.querySelectorAll('[data-graview-primitive="chip"]').length : null,

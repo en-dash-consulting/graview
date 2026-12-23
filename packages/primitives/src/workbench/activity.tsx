@@ -448,10 +448,10 @@ export function UndoTurn({ batch, label = "Undo" }: { readonly batch: string | r
 /**
  * "SHOW THE APP AS IT WAS HERE" (Roadmap f-playback): the face draws the
  * app as it stood just after this change, with the timeline to scrub on
- * from there. The timeline is fetched as a pointer comes near. Its word is
- * View (Graview HQ feature:f-activity-reads-as-sentences): the record's
- * name in the sentence goes to the record as it is now, and View to the
- * change itself.
+ * from there. The timeline is fetched as a pointer comes near. A word, not
+ * a box (Graview HQ feature:f-activity-reads-as-sentences), and never
+ * "View": on the toast View goes to the record, which here the record's
+ * name in the sentence does; this shows the app as the change left it.
  */
 export function ShowAsItWas({ seq, intent }: { readonly seq: number; readonly intent: string }) {
   const playback = usePlayback();
@@ -463,7 +463,7 @@ export function ShowAsItWas({ seq, intent }: { readonly seq: number; readonly in
     <button
       type="button"
       data-testid="show-past"
-      aria-label={`View the app as it was after “${intent}”`}
+      aria-label={`Show the app as it was after “${intent}”`}
       title="Show the app as it was here"
       aria-pressed={here}
       onPointerEnter={prefetchTimeline}
@@ -472,7 +472,7 @@ export function ShowAsItWas({ seq, intent }: { readonly seq: number; readonly in
       className="graview-activity-word"
       style={{ ...ACTIVITY_WORD, marginLeft: "auto" }}
     >
-      View
+      As it was
     </button>
   );
 }
