@@ -226,7 +226,9 @@ such records each kind holds, and the kind of a record taken out.
   has written so far. A `unique` text is at most 512 characters, the
   longest F keeps, and an act that writes a longer one is refused. The
   refusal (`NotUniqueError`) names the value the act wrote, never the
-  record that holds it.
+  record that holds it. A field held `within: "sight"` is held among the
+  records the writer sees, with the field in sight, judged by the same
+  sight a seat's pages are served by, as in memory.
 - **Windows** (D7). `openWindow(seat, { kind, limit })` reads a page and keeps
   the key ranges it read it from, and the keys its count came from. A
   commit's index writes are matched against them: a window they reach reads
@@ -235,17 +237,28 @@ such records each kind holds, and the kind of a record taken out.
   records alone were written serves those records again. A window also
   reads its page again when a commit writes a record its drawn records name,
   and, where its seat's sight turns on other records, when one they name is
-  seen otherwise than it was. A commit that binds a seat to a person, or
-  lets one go, reads every window again; where the app's sights read the
-  clock, a window read at another instant is read again on the next
-  commit, or when the host calls `followClock()` between commits. `onWindow` hears what entered, changed and
+  seen otherwise than it was. A window whose page was read from K, or from
+  F where a `where` leads and F's counts are its count, is not read again
+  when a commit moves only its own entries: each written record is placed
+  from what it is now, kept where its value moved between values the seat
+  sees, taken out where it left them (the records past the page's end read
+  on from there), and put in at its place where it came in (the last record
+  going past the end). Windows of one seat and kind read on from one cursor
+  read one list, each to its own limit, so where a commit moves the longest
+  one's page, each shorter one is its first records. A commit that binds a
+  seat to a person, or lets one go, reads every window again; where the
+  app's sights read the clock, a window is read again, on the next commit
+  or when the host calls `followClock()` between commits, once the clock
+  has passed the first instant at which a time test of a record its reads
+  loaded can flip (or moved back). `onWindow` hears what entered, changed and
   left, and the count, and nothing when a read again moved none of them. `catchUp(seat, ask, { from, held })` answers the same for a
   page that held `held` at seq `from`.
   Windows that hold the same state (a seat's windows of one ask, opened at
   one head or read again by one commit) share it, and a commit judges that
-  state once and tells each of them under its own id; a commit reads each
-  seat's binding once, judges each written record once for each seat, and
-  reads a page again once for each seat and ask.
+  state once and tells each of them under its own id; each seat's binding
+  is read once until a commit binds a seat, and a commit judges each
+  written record once for each seat and reads a page again once for each
+  seat and ask.
 - **The seams** (`scanKind`, `countKind`, `edgesOf`, `logPage`) are counted
   by the reason each call names (`store.census`), as are the reads a list
   page makes.

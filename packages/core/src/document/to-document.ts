@@ -11,7 +11,7 @@ import { ANY_RECORD_TARGET, isAnyRecordRelation, linkedRelationOf } from "../sch
 import { isRepeatField, repeatedBy, repeatKey } from "../repeat.js";
 import { isPlacePoint } from "../geo.js";
 import { plainData } from "../own.js";
-import { uniqueFieldsOf } from "../unique.js";
+import { uniqueDeclarationOf, uniqueFieldsOf } from "../unique.js";
 import { FORMAT, FORMAT_VERSION, type ComputedSpec, type FieldSpec, type GraviewDocument, type KindSpec, type RuleSpec } from "./schema.js";
 
 /**
@@ -103,7 +103,7 @@ export function toDocument<S extends AnySchema>(folded: GraviewApp<S>): ToDocume
       const beside = definition?.defaults?.[name];
       const aliases = definition?.fieldAliases?.[name];
       const unique = uniqueFieldsOf(definition).find((one) => one.field === name);
-      if ("spec" in read) fields[name] = { ...(beside !== undefined && read.spec.default === undefined ? { ...read.spec, default: beside } : read.spec), ...(aliases && aliases.length > 0 ? { aliases: [...aliases] } : {}), ...(unique ? { unique: unique.asWritten ? { asWritten: true } : true } : {}) } as FieldSpec;
+      if ("spec" in read) fields[name] = { ...(beside !== undefined && read.spec.default === undefined ? { ...read.spec, default: beside } : read.spec), ...(aliases && aliases.length > 0 ? { aliases: [...aliases] } : {}), ...(unique ? { unique: uniqueDeclarationOf(unique) } : {}) } as FieldSpec;
       else findings.push(error("field-is-code", `${at}.fields.${name}`, `the field "${name}" cannot be written in a document: ${read.why}`));
     }
     if (typeof definition?.label === "function") findings.push(warning("label-is-code", `${at}.label`, `${kind}'s label is a function; the document names it by its first required word field instead`, 'write it as a template, like "{name}"'));

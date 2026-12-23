@@ -97,6 +97,17 @@ ${/* A PLACE ON ITS PAGE IS THE PAGE'S COLUMN, on the page's scale: its words
    never above the page's own title. */ ""}
 [data-graview-page-main] .graview-spec-place>.graview-spec-text{font-size:var(--graview-text-body);line-height:1.5;max-width:65ch}
 [data-graview-page-main] .graview-spec-place>:is(.graview-spec-title,.graview-spec-headline){font-family:var(--graview-font-display,inherit);font-size:var(--graview-text-heading);line-height:1.3;margin-top:var(--graview-space-4,16px)}
+${/* A HOME WRITTEN AS BLOCKS READS AS A PAGE, not a stack of equal parts
+   (feature:f-start-apps-look-designed): its line under the headline at the
+   reading size and held to it, what follows a step further off, and each
+   section's title at the heading step with room above it, so the space
+   says which list a title is over rather than a rule or a box. */ ""}
+[data-graview-page-main] .graview-spec-home>.graview-spec-text{font-size:var(--graview-text-body);line-height:1.5;max-width:65ch}
+.graview-spec-home>.graview-spec-headline[data-level="1"]+:is(.graview-spec-text,[data-testid="app-subtitle"]){margin-top:calc(-1 * var(--graview-space-2,8px))}
+.graview-spec-home>.graview-spec-headline[data-level="1"]+.graview-spec-text:not([data-graview-tone]){color:var(--graview-ink-muted)}
+.graview-spec-home>.graview-spec-headline[data-level="1"]+:is(.graview-spec-text,[data-testid="app-subtitle"])+*,.graview-spec-home>.graview-spec-headline[data-level="1"]+:not(.graview-spec-text,[data-testid="app-subtitle"]){margin-top:var(--graview-space-3,12px)}
+[data-graview-page-main] .graview-spec-home>.graview-spec-title{font-family:var(--graview-font-display,inherit);font-size:var(--graview-text-heading);font-weight:var(--graview-weight-display,600);line-height:1.3}
+.graview-spec-home>.graview-spec-title:not(:first-child){margin-top:var(--graview-space-4,16px)}
 .graview-spec-headline{margin:0;font-family:var(--graview-font-display,inherit);font-weight:600;letter-spacing:-0.01em;line-height:1.15;overflow-wrap:anywhere;font-size:1.125rem}
 .graview-spec-headline[data-level="1"]{font-size:clamp(1.75rem,5vw,2.75rem);line-height:1.05;text-wrap:balance}
 .graview-spec-headline[data-level="2"]{font-size:clamp(1.25rem,3vw,1.625rem);margin-top:8px}

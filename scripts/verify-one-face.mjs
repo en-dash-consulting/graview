@@ -3620,7 +3620,7 @@ async function nearbyReach(browser, device, closer) {
   const context = await browser.newContext({ viewport: device, colorScheme: "dark" });
   const page = await context.newPage();
   page.on("pageerror", (error) => errors.push(`nearbyReach ${where.device}: ${error.message}`));
-  const result = { where, stranded: [], cut: [], kinds: 0 };
+  const result = { where, stranded: [], cut: [], kinds: 0, unnamed: [], named: 0, zoom: null };
   try {
     await page.goto(`${richHost.url}/formations/formation-3?theme=dark`, { waitUntil: "load" });
     await ready(page);
@@ -3655,6 +3655,57 @@ async function nearbyReach(browser, device, closer) {
     const mid = { x: (side.x + side.right) / 2, y: (side.y + side.bottom) / 2 };
     const kinds = Object.keys(await read());
     result.kinds = kinds.length;
+    /*
+     * EVERY DISTRICT IN THE CITY'S SIDE SAYS ITS NAME THERE (Graview HQ
+     * feature:f-nearby-names-every-district-in-view). As Nearby frames it and
+     * closer, before any pan: each district with half its plate or more in
+     * the part the page, the bar and the control leave has its name drawn,
+     * whole inside that part. And a wheel's zoom over a district in that part
+     * keeps the point under the pointer where it was.
+     */
+    await page.keyboard.press("2");
+    await restAt(page, 1, 15_000);
+    for (let turn = 0; turn < closer; turn++) {
+      await page.mouse.move(mid.x, mid.y);
+      await page.keyboard.down("Control");
+      await page.mouse.wheel(0, -60);
+      await page.keyboard.up("Control");
+      await page.waitForTimeout(60);
+    }
+    await page.waitForTimeout(700);
+    await settled(page, { most: 600 });
+    const share = (t) => (Math.max(0, Math.min(t.right, side.right) - Math.max(t.x, side.x)) * Math.max(0, Math.min(t.bottom, side.bottom) - Math.max(t.y, side.y))) / Math.max(1, (t.right - t.x) * (t.bottom - t.y));
+    const framed = await read();
+    for (const [kind, one] of Object.entries(framed)) {
+      if (!one.tile || share(one.tile) < 0.5) continue;
+      if (one.drawn && inside(one.name)) result.named++;
+      else result.unnamed.push({ kind, tile: one.tile, name: one.drawn ? one.name : null });
+    }
+    // The wheel's zoom about the pointer: over the district nearest the side's middle, closer as framed and back out where already closer, and the same point of it under the pointer after.
+    const aim = Object.entries(framed)
+      .filter(([, one]) => one.tile && share(one.tile) >= 0.5)
+      .map(([kind, one]) => ({ kind, at: { x: (one.tile.x + one.tile.right) / 2, y: (one.tile.y + one.tile.bottom) / 2 }, tile: one.tile }))
+      .sort((a, b) => Math.hypot(a.at.x - mid.x, a.at.y - mid.y) - Math.hypot(b.at.x - mid.x, b.at.y - mid.y))[0];
+    if (aim) {
+      const clampIn = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      const pointer = { x: clampIn(aim.at.x + (aim.tile.right - aim.tile.x) / 5, side.x + 40, side.right - 40), y: clampIn(aim.at.y, side.y + 40, side.bottom - 40) };
+      const fraction = (t) => ({ x: (pointer.x - t.x) / (t.right - t.x), y: (pointer.y - t.y) / (t.bottom - t.y) });
+      const before = fraction(aim.tile);
+      await page.mouse.move(pointer.x, pointer.y);
+      await page.keyboard.down("Control");
+      for (let notch = 0; notch < 3; notch++) {
+        await page.mouse.wheel(0, closer > 0 ? 60 : -60);
+        await page.waitForTimeout(40);
+      }
+      await page.keyboard.up("Control");
+      await page.waitForTimeout(700);
+      await settled(page, { most: 600 });
+      const now = (await read())[aim.kind]?.tile;
+      const grew = now ? (now.right - now.x) / (aim.tile.right - aim.tile.x) : 0;
+      // Where the point that was under the pointer is now, in pixels.
+      const drift = now ? Math.hypot(now.x + before.x * (now.right - now.x) - pointer.x, now.y + before.y * (now.bottom - now.y) - pointer.y) : Infinity;
+      result.zoom = { kind: aim.kind, pointer, grew: Number(grew.toFixed(3)), drift: Number(drift.toFixed(1)), ok: Math.abs(Math.log(grew)) > 0.05 && drift <= 4 };
+    }
     for (const kind of kinds) {
       // Back to Nearby's framing, and closer by a pinch where the claim asks it.
       await page.keyboard.press("2");
@@ -3688,6 +3739,8 @@ async function nearbyReach(browser, device, closer) {
   await context.close().catch(() => {});
   return { ...result, phone, ok: Boolean(!result.error && result.kinds > 0 && result.stranded.length === 0 && result.cut.length === 0) };
 }
+/** What `nearbyReach` read before any pan: every district in the city's side named whole there, and the wheel's zoom about the pointer. */
+const namedInTheSide = (one) => ({ where: one.where, named: one.named, unnamed: one.unnamed, zoom: one.zoom, error: one.error, ok: Boolean(!one.error && one.named > 0 && one.unnamed?.length === 0 && one.zoom?.ok) });
 const onDesk = (name, list, run) => gesture(`desk/${name}`, list, () => ({ viewport: DESK }), "desk 1440×900", run);
 const onPhone = (name, list, run, more = {}) => ({ ...gesture(`phone/${name}`, list, (engine) => ({ ...devices[PHONE], ...(engine === "chromium" ? {} : { isMobile: false }) }), PHONE, run), ...more });
 const CHROMIUM = { engines: ["chromium"] };
@@ -3885,6 +3938,7 @@ try {
   report.checks.atNearbyAPinchOverTheCityZoomsItAndThePanelAndTheLevelStay = { held: seen.nearbyZoom, ok: every(seen.nearbyZoom) };
   report.checks.atNearbyADragOrAScrollOverTheCityPansIt = { held: seen.nearbyPan, ok: every(seen.nearbyPan) };
   report.checks.atNearbyEveryDistrictPansWholeIntoWhatThePageLeaves = { held: seen.nearbyReach, ok: every(seen.nearbyReach) };
+  report.checks.atNearbyEveryDistrictInTheCitysSideSaysItsNameThereAndAWheelZoomsAboutThePointer = { held: seen.nearbyReach.map(namedInTheSide), ok: seen.nearbyReach.length > 0 && seen.nearbyReach.every((one) => namedInTheSide(one).ok) };
   report.checks.atNearbyTheLevelControlAndItsKeyBringTheCameraBackToNearby = { held: seen.nearbyBack, ok: every(seen.nearbyBack) };
   report.checks.atNearbyAPinchOverThePanelStepsTheLevelAndAScrollScrollsThePage = { held: seen.panelPinch, ok: every(seen.panelPinch) };
   report.checks.onAPhoneTheCityAboveTheSheetTakesAPinchAndADrag = { held: seen.phoneCity, ok: every(seen.phoneCity) };
