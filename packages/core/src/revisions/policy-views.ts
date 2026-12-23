@@ -26,7 +26,7 @@ import type { GraviewApp } from "../app.js";
 import { isBindingAct } from "../binding-served.js";
 import { deriveMutations, derivedVia } from "../mutations/derive-edits.js";
 import type { AnyMutationDefinition } from "../mutations/types.js";
-import { actingAs, isSystem, permits, permittedMutations } from "../permissions/policy.js";
+import { actingAs, isSharedSeat, isSystem, permits, permittedMutations } from "../permissions/policy.js";
 import { FIELD_SIGHT, partialSight, sightReaches } from "../permissions/sight.js";
 import type { Principal } from "../permissions/types.js";
 import { isPlaceless } from "../rooms/kind.js";
@@ -56,8 +56,8 @@ export interface ViewPolicyBreaks {
 
 type Judged = Pick<GraviewApp<AnySchema>, "schema" | "mutations" | "policy" | "forms">;
 
-/** A seat holding one role, as the policy judges it; a visitor as a seat nobody joined with. */
-const seatOf = (role: string): Principal => (role === VISITOR_SEAT ? { kind: "visitor", id: "visitor~judged", roles: [VISITOR_SEAT] } : { kind: "human", id: `role~${role}`, roles: [role] });
+/** A seat holding one role, as the policy judges it; a visitor as the seat a host serves every signed-out visitor as (`Principal.shared`). */
+const seatOf = (role: string): Principal => (role === VISITOR_SEAT ? { kind: "human", id: "visitor~judged", roles: [VISITOR_SEAT], shared: true } : { kind: "human", id: `role~${role}`, roles: [role] });
 
 /** The roles a view is drawn for, as seats: its own list, else every role the app declares. */
 const rolesOfView = (app: Judged, view: HostView): readonly string[] => view.roles ?? declaredRolesOf(app);
@@ -86,12 +86,12 @@ export function seatJudgment(app: Judged): {
   const all = [...registered.values()];
   // What keeps a conversation with the AI is the page's AI desk's, offered as no act of the app's.
   const acts = all.filter((mutation) => !isAiRoomAct(mutation.name));
-  // An act done as `$me` is not a seat's that has no record of its own, where a kind is the people: a seat judged by its role has none.
+  // An act done as `$me` is not a seat's that has no record of its own, where a kind is the people: a seat judged by its role has none; nor, anywhere, the seat signed-out visitors share.
   const people = app.schema.definitions.some((definition) => definition.people);
   const offered = (seat: Principal) => {
     const policy = app.policy;
     const derived = acts.filter((mutation) => mutation.derived !== undefined && permits(policy, seat, mutation.name, mutation.derived.kind, derivedVia(app.schema, all, mutation), actingAs(seat).id).ok);
-    return [...permittedMutations(policy, seat, acts.filter((mutation) => !mutation.derived)), ...derived].filter((mutation) => !(mutation.doneAsMe && people));
+    return [...permittedMutations(policy, seat, acts.filter((mutation) => !mutation.derived)), ...derived].filter((mutation) => !(mutation.doneAsMe && (people || isSharedSeat(seat))));
   };
   const kept = (seat: Principal) => {
     const out = new Set<string>();

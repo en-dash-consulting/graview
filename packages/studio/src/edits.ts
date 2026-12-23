@@ -584,7 +584,7 @@ export function documentEdits(document: GraviewDocument, before: Reading, after:
     ...(str(g, "describe") ? { describe: str(g, "describe") } : {}),
     ...(g["self"] === true ? { self: true } : {}),
     ...(g["ownEnd"] === true ? { ownEnd: true } : {}),
-    ...(g["visitors"] === true ? { visitors: true } : {}),
+    ...(typeof g["visitors"] === "boolean" ? { visitors: g["visitors"] } : {}),
     ...(Array.isArray(g["propose"]) && g["propose"].length > 0 ? { propose: (g["propose"] as string[]).includes("*") ? "*" : sorted((g["propose"] as string[]).map(String)) } : {}),
     ...(str(g, "heldIn") !== undefined ? { heldIn: heldInOf(str(g, "heldIn")) } : {}),
   });

@@ -1,4 +1,5 @@
 import { excerpt, labelOf, recordPath, roomsOn, type AnySchema, type Person, type Principal, type Store } from "@graview/core";
+import { saidByReader } from "./asker-of-reader.js";
 import { editorRolesOf, isSetAside, threadRootOf, mentionablesOf, mentionsIn, reaches, messageGist, messagesIn, roomsOf, speakerOf, talkSeenBy, unreadFor, mayReadRoom } from "@graview/core/rooms";
 
 /*
@@ -42,7 +43,7 @@ export function roomNotices(store: Store<AnySchema>, principal: Principal, readU
     // What a resolved thread holds is folded away, as the count it is not in (Graview HQ feature:f-resolve-a-chat-thread).
     const messages = every.filter((one) => !one.removed && !isSetAside(byId.get(threadRootOf(one, byId)) ?? one));
     const last = messages.at(-1);
-    const fresh = messages.filter((one) => one.author !== principal.id && (readUpTo[key] === undefined || one.at > readUpTo[key]!));
+    const fresh = messages.filter((one) => !saidByReader(one, principal) && (readUpTo[key] === undefined || one.at > readUpTo[key]!));
     // Named, or reached by what was named: a persona they own while nobody acts as it, a role they hold (Graview HQ feature:f-mention-any-marked-kind-and-act-as).
     const namesThem = (body: string) => reaches(mentionsIn(body, people), people, principal.id);
     const named = principal.id !== undefined && fresh.some((one) => namesThem(one.body));

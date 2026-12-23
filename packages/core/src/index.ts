@@ -262,6 +262,7 @@ export {
   isBounded,
   isSharedSeat,
   isVisitorSeat,
+  sameVisitor,
   grantReaches,
   seatsOf,
   NO_SEAT,

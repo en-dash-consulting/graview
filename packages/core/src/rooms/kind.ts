@@ -24,7 +24,7 @@ import { PERSONA_ACTS, PERSONAS, personaKindsOf, personaSaidAs } from "./persona
 const SAID_AS = "Said for whom, and as whom, it was said.";
 
 /** Who a message is by: the acting seat as itself (`seatIdOf`). */
-const authorOf = (ctx: MutationContext<AnySchema>): string => seatIdOf(ctx.by, ctx.me);
+const authorOf = (ctx: MutationContext<AnySchema>): string => seatIdOf(ctx.by, () => ctx.me);
 import type { TalkSettings } from "./talk-shape.js";
 
 /*

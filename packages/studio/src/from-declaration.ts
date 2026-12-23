@@ -275,7 +275,7 @@ export function declarationToGraph<S extends AnySchema>(folded: GraviewApp<S>): 
       label: g.describe ?? `${who} may ${what}`,
       self: g.self ?? false,
       ...(g.ownEnd ? { ownEnd: true } : {}),
-      ...(g.visitors ? { visitors: true } : {}),
+      ...(g.visitors !== undefined ? { visitors: g.visitors } : {}),
       ...(g.propose ? { propose: g.propose === "*" ? ["*"] : [...g.propose] } : {}),
       ...(g.heldIn ? { heldIn: JSON.stringify(g.heldIn) } : {}),
       everyone: g.roles === "*",

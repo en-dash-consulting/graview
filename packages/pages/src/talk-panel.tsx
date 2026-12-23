@@ -76,6 +76,7 @@ import {
   SupportConversation,
 } from "./chat.js";
 import { useSupportHere } from "./support-door.js";
+import { saidByReader } from "./asker-of-reader.js";
 import { MentionButton, useMentionPicker } from "./mention-picker.js";
 import { useStoreTick, type PageContext } from "./page-context.js";
 import { SMALL, quiet } from "./page-typography.js";
@@ -870,7 +871,7 @@ function ConversationRow({
         record as never,
       )
     : undefined;
-  const mine = one.last.author === me;
+  const mine = me !== undefined && saidByReader(one.last, context.principal);
   const who = mine
     ? "You"
     : speakerOf(

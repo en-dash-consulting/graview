@@ -121,6 +121,18 @@ export function visitorAskerOf(principal: Principal | undefined): string | undef
  */
 export const isSharedSeat = (principal: Author | undefined): boolean => (principal as Principal | undefined)?.shared === true || (principal?.onBehalfOf as Principal | undefined)?.shared === true;
 
+/**
+ * WHETHER AN AUTHOR IS THE READER, on the seat every signed-out visitor
+ * shares: the same visitor its host names on both (`visitorAskerOf`), never
+ * the seat's id alone, which is every visitor's. Undefined where neither is
+ * that seat, for the caller to judge as it does anybody else.
+ */
+export function sameVisitor(author: Author, reader: Principal): boolean | undefined {
+  if (!isSharedSeat(author) && !isSharedSeat(reader)) return undefined;
+  const visitor = visitorAskerOf(reader);
+  return visitor !== undefined && isSharedSeat(author) && isSharedSeat(reader) && visitorAskerOf(author as Principal) === visitor;
+}
+
 /** Whether a principal is somebody who never joined the app: shared, a `visitor`, or an agent acting for either. */
 export const isVisitorSeat = (principal: Principal | undefined): boolean => visitorSeatOf(principal) !== undefined;
 
@@ -190,6 +202,8 @@ export function withValidProfile<A extends Author>(seat: A): A {
  * is nobody.
  */
 export function meOf(principal: Author): string | undefined {
+  // The seat every signed-out visitor shares is the one visitor its host names (`visitorAskerOf`), never the seat's id; naming none, nobody.
+  if (isSharedSeat(principal)) return visitorAskerOf(principal as Principal);
   return boundPersonOf(principal) ?? (profileOf(principal) ? undefined : seatPersonOf(principal));
 }
 
@@ -263,8 +277,11 @@ export function seatedIn<P extends Author>(graph: PersonBindings | undefined, pr
  * WHO AN ACT IS DONE AS, IN THIS APP: `meOf`, where a kind is the people. Where
  * none is there is no person to be: an act's `ctx.me` is the account's, with a
  * profile or without, since a profile never changes what its account may do.
+ * The seat every signed-out visitor shares is the one visitor its host names
+ * (`visitorAskerOf`), and nobody where it names none.
  */
 export function meIn(schema: { readonly definitions: readonly unknown[] }, principal: Author): string | undefined {
+  if (isSharedSeat(principal)) return visitorAskerOf(principal as Principal);
   return schema.definitions.some((definition) => (definition as { readonly people?: boolean }).people) ? meOf(principal) : actingAs(principal as Principal).id;
 }
 

@@ -23,7 +23,7 @@ import type {
   InvariantDefinition,
   Violation,
 } from "./invariants/types.js";
-import { compileMutation } from "./mutations/define-mutation.js";
+import { compileMutation, signInToDo } from "./mutations/define-mutation.js";
 import { deriveMutations } from "./mutations/derive-edits.js";
 import type { ActingSeat, AnyMutationDefinition, MutationCall } from "./mutations/types.js";
 import { OperationLog, type Epoch, type LogArchive } from "./ops/log.js";
@@ -1351,6 +1351,7 @@ export class Store<S extends AnySchema> {
    */
   /** @internal */ noOneToBe(mutation: AnyMutationDefinition<S>, principal: Principal): Refusal | undefined {
     if (!mutation.doneAsMe || !this.hasNoRecord(principal)) return undefined;
+    if (isSharedSeat(principal)) return { mutation: mutation.name, wouldNeed: [], message: signInToDo(mutation.title ?? mutation.name) };
     return { mutation: mutation.name, wouldNeed: [], message: `"${mutation.title ?? mutation.name}" is done as you, and you have no record here` };
   }
 

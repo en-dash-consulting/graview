@@ -1,4 +1,4 @@
-import { type AnySchema, type Author, type Presence, type PresenceCaret, type Principal, type Store, VISITOR_PRESENCE_TTL_MS, boundPeopleFor, deckOf, hidesFrom, hueFor, labelOf, nameKey, parseParticipant, participantKey, profileOf, readsPublished, recordsOf, seatLens, seenBy, seesId } from "@graview/core";
+import { type AnySchema, type Author, type Presence, type PresenceCaret, type Principal, type Store, VISITOR_PRESENCE_TTL_MS, boundPeopleFor, deckOf, hidesFrom, hueFor, isSharedSeat, labelOf, nameKey, parseParticipant, participantKey, profileOf, readsPublished, recordsOf, seatLens, seenBy, seesId, sha256Hex, visitorAskerOf } from "@graview/core";
 import type { LiveSocketState } from "./shape.js";
 import { keptField } from "./wire.js";
 
@@ -30,6 +30,25 @@ export function nameAtTheScreen(author: Author, account: string | undefined): st
  * (`deckOf`), and its claim to lead only when `mayLead` says the seat has
  * edit access (Graview HQ feature:f-present-lead-and-follow).
  */
+/**
+ * THE ONE VISITOR A SESSION IS, on the seat every signed-out visitor shares:
+ * a digest of the visitor its host names, never the host's key, at the
+ * front of the session, so one visitor's presence is never another's to
+ * say has gone. `n.` where the seat names no visitor, which nobody owns.
+ * Undefined for every other seat.
+ */
+export function visitorSessionPart(seat: Principal): string | undefined {
+  if (!isSharedSeat(seat)) return undefined;
+  const visitor = visitorAskerOf(seat);
+  return visitor === undefined ? "n." : `v${sha256Hex(visitor).slice(0, 12)}.`;
+}
+
+/** A session held under the visitor it is (`visitorSessionPart`), once. */
+export const sessionOf = (seat: Principal, session: string): string => {
+  const part = visitorSessionPart(seat);
+  return part === undefined || session.startsWith(part) ? session : `${part}${session}`;
+};
+
 export function presenceFrom(told: Presence, seat: Principal, now: Date = new Date(), participant?: string, mayLead = false): Presence {
   const { participant: claimed, kind: _kind, name: claimedName, onBehalfOf: _for, onBehalfOfName: _forName, until: _until, held: _held, at: _at, caret: claimedCaret, deck: claimedDeck, ...said } = told;
   const caret = caretOf(claimedCaret);
@@ -40,7 +59,7 @@ export function presenceFrom(told: Presence, seat: Principal, now: Date = new Da
   // A seat with no id has a session with no colon, or `kind::odd:s` would be the key of an id that begins with one.
   const session = seat.id ? after : (after.split(":").at(-1) ?? "");
   // Always the seat's own namespace: one with no id is `kind::session`, where no identified person stands.
-  const key = participant ?? participantKey({ kind: seat.kind, ...(seat.id ? { id: seat.id } : {}), session });
+  const key = participant ?? participantKey({ kind: seat.kind, ...(seat.id ? { id: seat.id } : {}), session: sessionOf(seat, session) });
   const name = nameAtTheScreen(seat, seat.name ?? claimedName);
   return { ...said, participant: key, kind: seat.kind, ...(name ? { name } : {}), ...forWhom(seat), ...(caret ? { caret } : {}), ...(deck ? { deck } : {}), at: now.toISOString() };
 }
@@ -48,11 +67,15 @@ export function presenceFrom(told: Presence, seat: Principal, now: Date = new Da
 /**
  * WHETHER A PARTICIPANT KEY IS THIS SEAT'S OWN, to say it has gone: under
  * its `kind:id:`, or — for a seat with no id — `kind::session` and nothing
- * more, so an id that begins with a colon is not reached through it.
+ * more, so an id that begins with a colon is not reached through it. On
+ * the seat signed-out visitors share, only the same visitor's session.
  */
 export function ownsParticipant(seat: Principal, key: string): boolean {
   const own = `${seat.kind}:${seat.id ?? ""}:`;
   if (!key.startsWith(own)) return false;
+  // On the seat signed-out visitors share, only the same visitor's, and nothing for one that names no visitor.
+  const part = visitorSessionPart(seat);
+  if (part !== undefined && (part === "n." || !key.slice(own.length).startsWith(part))) return false;
   return seat.id ? true : !key.slice(own.length).includes(":");
 }
 
