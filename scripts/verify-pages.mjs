@@ -1461,14 +1461,15 @@ async function severalTasksAreOneChange() {
   const done = {
     rows: await rowsDrawn(desk),
     bar: await desk.locator('[data-testid="several-bar"]').count(),
-    offer: (await desk.locator('[data-testid="page-undo"]').allTextContents()).join(" "),
+    // What the change's notice says it did, as a statement (Graview HQ feature:f-change-toast-view-and-undo): "Changed status on 3 tasks".
+    offer: (await desk.locator('[data-testid="page-undo-said"]').allTextContents()).join(" "),
     focus: await desk.evaluate(() => (document.activeElement && document.activeElement !== document.body ? document.activeElement.className || document.activeElement.tagName : "body")),
   };
   await desk.click('[data-testid="page-undo"]');
   await desk.waitForTimeout(600);
   const back = await rowsDrawn(desk);
   report.checks.severalTasksAreChosenAndSaidByCount = { ...chosen, ok: chosen.said === "3 tasks chosen" && chosen.heard === "status" && chosen.acts[0] === "Mark it done" && chosen.names.every((name) => /^Choose /.test(name ?? "")) };
-  report.checks.threeTasksAreMarkedDoneAsOneChangeWithOneUndo = { before, done, back, ok: done.rows === before - 3 && done.bar === 0 && /Mark it done — 3 tasks/.test(done.offer) && back === before && done.focus !== "body" };
+  report.checks.threeTasksAreMarkedDoneAsOneChangeWithOneUndo = { before, done, back, ok: done.rows === before - 3 && done.bar === 0 && /\b3 tasks\b/.test(done.offer) && back === before && done.focus !== "body" };
 
   // The keyboard alone: Space on a box, Cmd/Ctrl-A for the list, Escape to put it down.
   await boxes.nth(1).focus();
@@ -1540,13 +1541,13 @@ async function severalTasksAreOneChange() {
   const tapped = { said: await barSays(phone), path: await phone.evaluate(() => location.pathname) };
   await phone.locator('[data-testid="several-act"][data-mutation="finish"]').tap();
   await phone.waitForTimeout(800);
-  const after = { rows: await rowsDrawn(phone), offer: (await phone.locator('[data-testid="page-undo"]').allTextContents()).join(" ") };
+  const after = { rows: await rowsDrawn(phone), offer: (await phone.locator('[data-testid="page-undo-said"]').allTextContents()).join(" ") };
   report.checks.onAPhoneALongPressChoosesAndOneActDoesThree = {
     atRest,
     pressed,
     tapped,
     after,
-    ok: atRest === 0 && pressed.said === "1 task chosen" && pressed.path === "/tasks" && tapped.said === "3 tasks chosen" && tapped.path === "/tasks" && after.rows === phoneBefore - 3 && /Mark it done — 3 tasks/.test(after.offer),
+    ok: atRest === 0 && pressed.said === "1 task chosen" && pressed.path === "/tasks" && tapped.said === "3 tasks chosen" && tapped.path === "/tasks" && after.rows === phoneBefore - 3 && /\b3 tasks\b/.test(after.offer),
   };
   report.checks.phoneChoosing = await hygiene(phone);
   await phone.close();

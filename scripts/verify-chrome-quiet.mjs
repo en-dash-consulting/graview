@@ -109,8 +109,12 @@
  * it and goes after it leaves, and it goes with a move to another page. On
  * the scene, at altitude and Down in a district: the act is offered back on
  * the board, Activity is in the bar's inbox and lists the change with its undo,
- * and the change is taken back by the offer's own Take back and by Ctrl+Z;
- * the offer goes on its own, and stands while the pointer is on it.
+ * and the change is taken back by the offer's own Undo and by Ctrl+Z;
+ * the offer goes on its own, and stands while the pointer is on it. And
+ * the offer says what changed, as a statement, with View and Undo (Graview
+ * HQ feature:f-change-toast-view-and-undo): its words do nothing when
+ * pressed, and View, from the keyboard, opens the record's page, changes
+ * nothing and leaves its Undo there, which takes the change back.
  *
  * And THE SCENE HAS ITS PLACES IN THE BAR, AND THE PLACES STAND ON THE ROW
  * WHEN THERE IS ROOM (FR-144, FR-145). Nick on 0.1.17: "is there a way to
@@ -1333,6 +1337,10 @@ try {
     seen: onPages.map(({ engine, move }) => ({ engine, move })),
     ok: allWayBack && onPages.every((one) => one.move.before && one.move.gone),
   };
+  report.checks.theWayBackOnPagesSaysWhatChangedAndItsViewGoesToTheRecordChangingNothing = {
+    seen: onPages.map(({ engine, view }) => ({ engine, view })),
+    ok: allWayBack && onPages.every((one) => one.view.said && one.view.didNothing && one.view.named && one.view.titled && one.view.changedNothing && one.view.undoStillThere && one.view.undoTookItBack),
+  };
   report.checks.theWayBackOnTheSceneIsOfferedAtAltitudeAndDownInADistrict = {
     seen: onScene.map(({ engine, altitude, down }) => ({ engine, altitude, down })),
     ok: allWayBack && onScene.every((one) => [one.altitude, one.down].every((at) => at.there && at.offered && at.closeNamed)),
@@ -2422,11 +2430,18 @@ async function noticesFloat(page, face, engine, shot) {
     }
     const toastAct = document.querySelector('[data-testid="notices-toasts"] [data-testid="notice-action"]');
     const polite = document.querySelector('[data-testid="notices-said"]');
-    const wayBackSaid = [...document.querySelectorAll('[role="status"]')].some((one) => one.textContent.includes("Take back"));
+    /* What changed, said as a statement (Graview HQ feature:f-change-toast-view-and-undo): "Added “Could Val lead…”", never an order. */
+    const wayBackSaid = [...document.querySelectorAll('[role="status"]')].some((one) => one.textContent.includes("Added “Could Val lead"));
     const wayBack = dockShown
       ? (() => {
+          const said = dock.querySelector('[data-testid="page-undo-said"]');
           const button = dock.querySelector('[data-testid="page-undo"]');
-          return { fixed: getComputedStyle(dock).position === "fixed", whole: (button?.title ?? "").includes("Take back") && (button?.textContent ?? "").includes("Could Val lead"), text: button?.textContent ?? "" };
+          const view = dock.querySelector('[data-testid="page-undo-view"]');
+          return {
+            fixed: getComputedStyle(dock).position === "fixed",
+            whole: (said?.textContent ?? "").includes("Could Val lead") && button?.textContent === "Undo" && button.getAttribute("aria-keyshortcuts") === "Meta+Z Control+Z" && view?.textContent === "View" && said?.closest("button, a") === null,
+            text: said?.textContent ?? "",
+          };
         })()
       : null;
     return {
@@ -2487,12 +2502,12 @@ function ctrlZ(page) {
   return page.keyboard.press("Control+z");
 }
 
-/** The Pages face's docked way back, as a person sees it: drawn, and what it says. */
+/** The Pages face's docked way back, as a person sees it: its Undo drawn, and what the notice says changed. */
 function dockSays(page) {
   return page.evaluate(() => {
     const button = document.querySelector('[data-testid="face-undo-dock"] [data-testid="page-undo"]');
     const box = button?.getBoundingClientRect();
-    return button && box.height > 1 && box.width > 1 ? button.textContent : null;
+    return button && box.height > 1 && box.width > 1 ? (document.querySelector('[data-testid="face-undo-dock"] [data-testid="page-undo-said"]')?.textContent ?? "") : null;
   });
 }
 
@@ -2510,7 +2525,7 @@ async function theWayBackOnPages(page) {
   await page.locator('[data-testid="face-undo-dock"] [data-testid="page-undo"]').focus();
   await page.keyboard.press("Tab");
   const reached = await page.evaluate(() => document.activeElement?.getAttribute("data-testid") === "page-undo-dismiss" && document.activeElement.tagName === "BUTTON");
-  const named = await page.evaluate(() => /^Dismiss: Take back “.+”$/.test(document.querySelector('[data-testid="page-undo-dismiss"]')?.getAttribute("aria-label") ?? ""));
+  const named = await page.evaluate(() => /^Dismiss: Added “.+”$/.test(document.querySelector('[data-testid="page-undo-dismiss"]')?.getAttribute("aria-label") ?? ""));
   await page.keyboard.press("Enter");
   await settled(page, { most: 300 });
   const close = { reached, named, closed: (await dockSays(page)) === null, kept: !(await takenBack(page, batch)), keyboardOnThePage: await page.evaluate(() => document.activeElement !== null && document.activeElement !== document.body) };
@@ -2538,13 +2553,40 @@ async function theWayBackOnPages(page) {
   await pressPlace(page, '[data-testid="app-place-kind:vendor"]');
   await settled(page, { most: 800 });
   const move = { before, gone: (await dockSays(page)) === null };
-  return { comes, close, leaves, held, move };
+  /*
+   * VIEW GOES TO THE RECORD, AND THE WORDS DO NOTHING (Graview HQ
+   * feature:f-change-toast-view-and-undo): the whole notice was one button,
+   * and a person who pressed it to go to the record took the change back.
+   */
+  batch = await actOnIt(page, "Way back five");
+  const said = page.locator('[data-testid="face-undo-dock"] [data-testid="page-undo-said"]');
+  await said.click().catch(() => undefined);
+  await settled(page, { most: 300 });
+  const words = { said: ((await dockSays(page)) ?? "").startsWith("Added “Way back five”"), didNothing: !(await takenBack(page, batch)) && (await dockSays(page)) !== null };
+  const button = page.locator('[data-testid="face-undo-dock"] [data-testid="page-undo-view"]');
+  const viewNamed = await button.evaluate((one) => one.tagName === "BUTTON" && one.getAttribute("aria-label") === "View Way back five" && one.getAttribute("aria-describedby") !== null).catch(() => false);
+  // From the keyboard: the focus on View, and Enter.
+  await button.focus().catch(() => undefined);
+  await page.keyboard.press("Enter");
+  await settled(page, { most: 1200 });
+  const landed = await page.evaluate((batch) => {
+    const op = window.__handle.store.batches().find((one) => one.id === batch)?.ops?.[0];
+    const id = op?.primitives?.find((one) => one.op === "add-node")?.node?.id;
+    const title = document.querySelector("[data-graview-page-title]") ?? document.querySelector("[data-embed-content] main h1");
+    return { onItsPage: id !== undefined && decodeURIComponent(location.href).includes(id), titled: (title?.textContent ?? "").includes("Way back five") };
+  }, batch);
+  const view = { ...words, named: viewNamed, ...landed, changedNothing: !(await takenBack(page, batch)), undoStillThere: (await dockSays(page)) !== null };
+  /* Its Undo, on the record's page, takes the change back. */
+  await page.locator('[data-testid="face-undo-dock"] [data-testid="page-undo"]').click().catch(() => undefined);
+  await settled(page, { most: 400 });
+  view.undoTookItBack = await takenBack(page, batch);
+  return { comes, close, leaves, held, move, view };
 }
 
-/** The scene's offer on the board: the toast whose act is "Take back", and what it says. */
+/** The scene's offer on the board: the toast whose act is "Undo", and what it says. */
 function offerSays(page) {
   return page.evaluate(() => {
-    const toast = [...document.querySelectorAll('[data-testid="notices-toasts"] [data-testid="notice"]')].find((one) => [...one.querySelectorAll('[data-testid="notice-action"]')].some((act) => act.textContent === "Take back"));
+    const toast = [...document.querySelectorAll('[data-testid="notices-toasts"] [data-testid="notice"]')].find((one) => [...one.querySelectorAll('[data-testid="notice-action"]')].some((act) => act.textContent === "Undo"));
     const box = toast?.getBoundingClientRect();
     return toast && box.height > 1 ? { says: toast.textContent, closeNamed: /^Dismiss: /.test(toast.querySelector('[data-testid="notice-dismiss"]')?.getAttribute("aria-label") ?? "") } : null;
   });
@@ -2570,9 +2612,9 @@ async function activityReaches(page, name) {
   return { inTheBar, ...seen };
 }
 
-/** Takes the scene's offer back by its own control: its "Take back", pressed. */
+/** Takes the scene's offer back by its own control: its "Undo", pressed. */
 async function pressTakeBack(page) {
-  const take = page.locator('[data-testid="notices-toasts"] [data-testid="notice-action"]', { hasText: "Take back" }).first();
+  const take = page.locator('[data-testid="notices-toasts"] [data-testid="notice-action"]', { hasText: "Undo" }).first();
   if (!(await take.isVisible().catch(() => false))) return false;
   await take.click();
   await settled(page, { most: 300 });
@@ -2583,7 +2625,7 @@ async function pressTakeBack(page) {
 /**
  * THE SCENE HAS A WAY BACK (FR-153): at altitude and Down in a district, an
  * act is offered back on the board, Activity is in the bar with the change
- * and its undo, and the change is taken back by the offer's Take back and
+ * and its undo, and the change is taken back by the offer's Undo and
  * by Ctrl+Z; the offer goes after its time and stands while the pointer is
  * on it (FR-152).
  */
