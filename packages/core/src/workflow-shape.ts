@@ -14,8 +14,9 @@
  * time zone), when a record of a kind is made or changed, when a connection
  * finishes a pass, or by hand. Each step is one of a closed set of kinds
  * (`STEP_KINDS`, `@graview/core/workflows`): run an act once or over the
- * records a rule picks, or let a model propose acts from a list. What it
- * makes is applied, suggested or asked about (`approve`).
+ * records a rule picks, or let a model propose acts from a list, or tell
+ * the person a record names (`nudge`). What it makes is applied, suggested
+ * or asked about (`approve`).
  *
  * The same shape in a document (`workflows`) and in `defineApp({ workflows })`.
  * `graview check` holds each to the declaration (`workflow-*`);
@@ -202,8 +203,29 @@ export interface PublishStep {
   readonly approve?: WorkflowApproval;
 }
 
+/**
+ * TELL A PERSON (Graview HQ feature:f-workflow-nudge-step): for each record
+ * of `nudge` that `where` holds of, as the workflow's seat sees it, the
+ * person it names — `to`, a relation to the people kind, a field holding a
+ * person's id, or `"id"` where the kind is the people — is told `says`
+ * through the host's `tell` (`@graview/tools/workflows`). It changes no
+ * record. A record that stops matching is not picked again, so a nudge
+ * stops by itself. `says` is the owner's words, plain text at most
+ * `MOST_NUDGE_SAYS` characters, never markup: a host escapes it.
+ */
+export interface NudgeStep {
+  readonly nudge: string;
+  readonly where?: string;
+  readonly to: string;
+  readonly says: string;
+  readonly approve?: WorkflowApproval;
+}
+
+/** The most characters a nudge's words (`says`) hold. */
+export const MOST_NUDGE_SAYS = 280;
+
 /** One step of a workflow: one of `STEP_KINDS`, told apart by its one discriminating key. */
-export type WorkflowStep = ActStep | AgentStep | GenerateStep | ArchiveStep | ClassifyStep | PublishStep;
+export type WorkflowStep = ActStep | AgentStep | GenerateStep | ArchiveStep | ClassifyStep | PublishStep | NudgeStep;
 
 /** A workflow as it is declared. */
 export interface WorkflowDeclaration {

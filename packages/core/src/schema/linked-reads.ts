@@ -6,7 +6,7 @@ import { MOST_WALKED, type LinkedRead, type LinkedReader, type LinkedRecord, typ
  * `linkedRecords`: small, and nothing of zod or of the record's words.
  */
 
-const viewerKey = (viewer: LinkedViewer): string => `${viewer.kind}\u0000${viewer.id ?? ""}${viewer.boundBy ? `\u0000within\u0000${viewerKey(viewer.boundBy)}` : ""}`;
+const viewerKey = (viewer: LinkedViewer): string => `${viewer.kind}\u0000${viewer.id ?? ""}${viewer.shared ? "\u0000shared" : ""}${viewer.linkVisitor ? "\u0000link" : ""}${viewer.boundBy ? `\u0000within\u0000${viewerKey(viewer.boundBy)}` : ""}`;
 const keyOf = (ref: LinkedRecordRef, viewer: LinkedViewer) => `${viewerKey(viewer)}\u0000${ref.address}\u0000${ref.kind}\u0000${ref.id}`;
 const walkKeyOf = (walk: LinkedWalk, viewer: LinkedViewer) => `${keyOf(walk.from, viewer)}\u0000${walk.direction}\u0000${walk.relation}`;
 

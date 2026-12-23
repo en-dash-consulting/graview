@@ -1,5 +1,5 @@
 import { argumentWords, lowerFirst } from "@graview/core/words";
-import { type AnySchema, type Author, type FieldConflict, type FieldRevision, FieldRevisions, InvalidArguments, type MutationCall, type Operation, type Presence, type Principal, type SeatLens, type Store, TYPE_TEXT, UnknownMutationError, type WireRefusal, hidesFrom, isUnset, namedAuthors, namesUnseen, redact, refusalOf, seatLens, seenBy, sha256Hex, toldTouches } from "@graview/core";
+import { type AnySchema, type Author, type FieldConflict, type FieldRevision, FieldRevisions, InvalidArguments, type MutationCall, type Operation, type Presence, type Principal, type SeatLens, type Store, TYPE_TEXT, UnknownMutationError, type WireRefusal, hidesFrom, isSystem, isUnset, namedAuthors, namesUnseen, redact, refusalOf, seatLens, seenBy, sha256Hex, toldTouches, visitorAskerOf } from "@graview/core";
 import { type ServedHeld, heldServedTo } from "@graview/core/seat";
 import { ownServedTo } from "@graview/core/field-sight";
 import { type ServedStops, servedStops } from "@graview/core/tidying";
@@ -118,13 +118,32 @@ export function wireOf<S extends AnySchema>(store: Store<S>, withheldKey?: strin
       return author && authoredBy(author, principal) ? op : { ...op, batch: opaqueBatch(op.batch) };
     });
   /*
+   * WHICH VISITOR MADE AN OP IS THE HOST'S AND THAT VISITOR'S: the key the host
+   * names a signed-out visitor by (`visitorKey`) is served on an op's author
+   * only to the host's own seat and to the same visitor, never to anybody else.
+   */
+  const keyless = (author: Author): Author => {
+    const { visitorKey: _key, ...rest } = author as Author & { readonly visitorKey?: string };
+    const person = rest.onBehalfOf && keyless(rest.onBehalfOf);
+    return (person === rest.onBehalfOf ? rest : { ...rest, onBehalfOf: person }) as Author;
+  };
+  const visitorsKept = (principal: Principal, ops: readonly Operation[]): Operation[] => {
+    if (isSystem(principal)) return [...ops];
+    const me = visitorAskerOf(principal);
+    return ops.map((op) => {
+      const visitor = visitorAskerOf(op.author as Principal);
+      const keyed = (op.author as { readonly visitorKey?: unknown }).visitorKey !== undefined || (op.author.onBehalfOf as { readonly visitorKey?: unknown } | undefined)?.visitorKey !== undefined;
+      return !keyed || (visitor !== undefined && visitor === me) ? op : { ...op, author: keyless(op.author) };
+    });
+  };
+  /*
    * Withheld in place (FR-16), no id the seat may not see in any of them (FR-55), and no session it may not see —
    * and an author bound to a person said as that record, never as the account (Roadmap f-invite-binds-existing-person).
    */
   const shown = (principal: Principal, ops: readonly Operation[]): Operation[] => {
-    if (!sighted(principal)) return [...ops];
+    if (!sighted(principal)) return visitorsKept(principal, ops);
     const lens = seatLens(store, principal);
-    return [...namedAuthors(store, lens, unattributed(principal, redact(ops, lens), (_op, at) => ops[at]?.author))];
+    return visitorsKept(principal, [...namedAuthors(store, lens, unattributed(principal, redact(ops, lens), (_op, at) => ops[at]?.author))]);
   };
   /** Who wrote one op, as this seat is told it: by name, else by id as it is served, else "Someone". */
   const writerOf = (lens: SeatLens | undefined, wrote: Operation | undefined): string => {
@@ -245,10 +264,10 @@ export function wireOf<S extends AnySchema>(store: Store<S>, withheldKey?: strin
     seenFor: (principal) => seenBy(store, principal),
     seenLog(principal) {
       const log = seenBy(store, principal).log.all();
-      if (!sighted(principal)) return [...log];
+      if (!sighted(principal)) return visitorsKept(principal, log);
       // The seat's log holds every op in its place: who made one is the store's op at the same place.
       const all = store.log.all();
-      return unattributed(principal, log, (op, at) => (all[at]?.id === op.id ? all[at]!.author : all.find((one) => one.id === op.id)?.author));
+      return visitorsKept(principal, unattributed(principal, log, (op, at) => (all[at]?.id === op.id ? all[at]!.author : all.find((one) => one.id === op.id)?.author)));
     },
     whoFor: (principal, who) => whoFor(store, principal, who),
     claim(batch, seat) {

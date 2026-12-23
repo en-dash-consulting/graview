@@ -846,6 +846,8 @@ try {
           query += `&path=${encodeURIComponent(path ?? "/")}`;
         }
         const { page, close } = await open(query, screen.viewport);
+        /* On a cold first load (Firefox, a loaded runner) the lens cards draw after open() settles: wait, bounded, for them before measuring. */
+        const cardsDrawn = screen.place === "Skills and levels" ? await skillCardsDrawn(page) : null;
         /* The screen asked for, and not the home it fell back to: the place's name is its heading. */
         const shown = screen.place ? await page.evaluate((title) => [...document.querySelectorAll("h1, h2")].some((heading) => heading.textContent.trim() === title), screen.place) : true;
         const measured = await page.evaluate(measure);
@@ -861,6 +863,7 @@ try {
           scheme,
           screen: screen.name,
           shown,
+          ...(cardsDrawn === null ? {} : { cardsDrawn }),
           pills: measured.pills.length,
           most: screen.pills ?? null,
           cut: measured.cut.length + measured.cutByGeometry.length,
@@ -1062,7 +1065,7 @@ try {
   const screen = (name) => results.screens.filter((one) => one.screen === name);
   report.checks.theOrgAppsDeskGraviewFaceHasAtMostEightPills = { seen: screen("org-desk-graview").map(({ engine, scheme, pills, pillsSeen }) => ({ engine, scheme, pills, ...(pillsSeen ? { pillsSeen } : {}) })), ok: screen("org-desk-graview").every((one) => one.pills <= MOST_PILLS) };
   report.checks.theVendorTemplatesPhonePagesHomeHasAtMostEightPills = { seen: screen("vendors-phone-pages-home").map(({ engine, scheme, pills, pillsSeen }) => ({ engine, scheme, pills, ...(pillsSeen ? { pillsSeen } : {}) })), ok: screen("vendors-phone-pages-home").every((one) => one.pills <= MOST_PILLS) };
-  report.checks.noTextIsCutOffOnTheFourScreens = { seen: results.screens.map(({ engine, scheme, screen, shown, pills, cut, cutOff }) => ({ engine, scheme, screen, shown, pills, cut, ...(cutOff ? { cutOff } : {}) })), ok: results.screens.length === engines.length * SCHEMES.length * SCREENS.length && results.screens.every((one) => one.shown && one.cut === 0) };
+  report.checks.noTextIsCutOffOnTheFourScreens = { seen: results.screens.map(({ engine, scheme, screen, shown, cardsDrawn, pills, cut, cutOff }) => ({ engine, scheme, screen, shown, ...(cardsDrawn === undefined ? {} : { cardsDrawn }), pills, cut, ...(cutOff ? { cutOff } : {}) })), ok: results.screens.length === engines.length * SCHEMES.length * SCREENS.length && results.screens.every((one) => one.shown && one.cardsDrawn !== false && one.cut === 0) };
   report.checks.everyPlaceTileInTheOrgScenesSaysItsWholeName = {
     seen: results.tiles,
     ok: results.tiles.length > 0 && results.tiles.every((one) => (one.viewport.startsWith(`${DESK.width}`) ? one.tiles.length >= ORG_PLACES.length : one.tiles.length > 0) && one.tiles.every((tile) => tile.whole)),
@@ -2689,9 +2692,21 @@ async function goToPlace(page, title) {
   await settled(page, { most: 1500 });
 }
 
+/**
+ * Whether the "Skills and levels" lens has drawn its skill cards (a badge reading "Lv …"), waited for
+ * up to 20 s: on a cold first load in Firefox the cards draw after the page settles, and read at once
+ * the row was missing (`badge: null`), which says nothing about whether it is drawn whole.
+ */
+async function skillCardsDrawn(page) {
+  return page
+    .waitForFunction(() => [...document.querySelectorAll(".graview-spec-badge")].some((badge) => /^Lv /.test(badge.textContent.trim())), null, { timeout: 20_000 })
+    .then(() => true, () => false);
+}
+
 /** The first strength row's badge and progress label, and whether each is drawn whole. */
 async function skillRow(page) {
-  return page.evaluate(() => {
+  const cardsDrawn = await skillCardsDrawn(page);
+  const seen = await page.evaluate(() => {
     const whole = (element) => {
       if (!element) return false;
       const box = element.getBoundingClientRect();
@@ -2712,6 +2727,7 @@ async function skillRow(page) {
       progressWhole: whole(progress),
     };
   });
+  return { cardsDrawn, ...seen };
 }
 
 mkdirSync(resolve(repoRoot, "docs"), { recursive: true });

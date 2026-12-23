@@ -1,4 +1,4 @@
-import type { AnyGraphNode, AnySchema, Author, GraviewApp, Lineage, LinkedRecord, MutationCall, Operation, Store, Via } from "@graview/core";
+import type { AnyGraphNode, AnySchema, Author, GraviewApp, Lineage, LinkedRecord, MutationCall, Operation, Principal, Store, Via } from "@graview/core";
 import type { HostBinding } from "@graview/core/host";
 import type { FarAppShape, WorkflowApproval, WorkflowOrigin, WorkflowPolicy, WorkflowStep } from "@graview/core/workflows";
 import type { HostAi } from "../ai.js";
@@ -108,7 +108,69 @@ export interface WorkflowRun {
    * to a person. Absent when no step published.
    */
   readonly published?: readonly WorkflowPublished[];
+  /**
+   * WHOM ITS NUDGES TOLD, OR WOULD TELL (Graview HQ
+   * feature:f-workflow-nudge-step), counted over every nudge step: told
+   * by the host, told already (the host had the key), refused by the host,
+   * previewed (a dry run, or a step that does not apply), and passed by — a
+   * person who may not see the record, whom the run's seat may not see, or
+   * whom the host says is no member. Absent when no nudge step picked a record.
+   */
+  readonly told?: WorkflowTold;
 }
+
+/** What a run's nudges came to, person by person. */
+export interface WorkflowTold {
+  readonly told: number;
+  readonly already: number;
+  readonly refused: number;
+  readonly previewed: number;
+  readonly passedBy: number;
+}
+
+/** A person a nudge would tell: their record of the people kind, the seat they are judged as, and whether an account is bound to the record. */
+export interface NudgePerson {
+  /** The record of the people kind. */
+  readonly record: string;
+  /**
+   * The seat the person is: the account bound to the record (`bindPerson`)
+   * — with its profile, for a profile under an account — or, where none is
+   * bound, the record's own id. Handed to `member` with no roles; in an ask,
+   * as `member` answered it.
+   */
+  readonly principal: Principal;
+  /** An account is bound to the record. */
+  readonly bound: boolean;
+}
+
+/**
+ * ONE NUDGE, AS THE RUN ASKS THE HOST TO TELL IT (Graview HQ
+ * feature:f-workflow-nudge-step): which workflow, run and step, the record
+ * it is about, the person, the owner's words, the run's day on the app's
+ * clock, and a key that is the same for that workflow, step, record,
+ * person and day — `{workflow}:{step}:{record}:{person}:{today}`, each part
+ * URI-encoded so an id's colons never run two parts together. A host that
+ * has told a key answers "already". `says` is the owner's plain text,
+ * trimmed and at most `MOST_NUDGE_SAYS` characters: a host escapes it
+ * wherever it is drawn, and never reads it as markup.
+ */
+export interface NudgeAsk {
+  readonly workflow: string;
+  readonly title: string;
+  /** The run's id, `workflow:<name>:<started>`. */
+  readonly run: string;
+  readonly step: number;
+  /** The record it is about, and its kind. */
+  readonly kind: string;
+  readonly record: string;
+  readonly person: NudgePerson;
+  readonly says: string;
+  readonly today: string;
+  readonly key: string;
+}
+
+/** What a host says became of a nudge: told now, told already under its key, or refused (not a member, turned off, undeliverable). */
+export type NudgeAnswer = "told" | "already" | "refused";
 
 /** One publish a run made, or would make: which step, how many changes and the seqs they span, through what, and what became of it. */
 export interface WorkflowPublished {
@@ -291,6 +353,23 @@ export interface RunWorkflowOptions<S extends AnySchema = AnySchema> {
   readonly chainLimit?: number;
   /** The host's way into other apps, for a step that names another app's kind or act (`@<address>/<name>`). Without it such a step is refused, in words. */
   readonly farApps?: FarApps;
+  /**
+   * THE HOST TELLS A PERSON (Graview HQ feature:f-workflow-nudge-step): a
+   * nudge step's door. The run asks it only for a person who may see the
+   * record, never in a dry run, and only where the step's changes apply; a
+   * throw, or an answer that is none of the three, is taken as refused.
+   * Without it a nudge step is skipped and the run says so.
+   */
+  readonly tell?: (ask: NudgeAsk) => Promise<NudgeAnswer> | NudgeAnswer;
+  /**
+   * WHO A PERSON A NUDGE WOULD TELL IS NOW: the member the host knows for
+   * their seat, with their roles, or undefined for one who is not a member,
+   * who is told nothing. The run judges whether they may see the record as
+   * this seat. Unsaid, a person is judged as their seat holding no roles,
+   * so in an app whose sights go by role nobody is told: a host that tells
+   * says this.
+   */
+  readonly member?: (person: NudgePerson) => Principal | undefined | Promise<Principal | undefined>;
 }
 
 /** One change a step would make, before what `approve` makes of it. */
@@ -394,6 +473,18 @@ export interface StepContext<S extends AnySchema = AnySchema> {
    * kept on the run's `far`.
    */
   changeFar(change: FarStepChange): Promise<FarActAnswer | { readonly as: "dropped" }>;
+  /** The host tells people (`RunWorkflowOptions.tell`). */
+  readonly tells: boolean;
+  /**
+   * THE DOOR TO A PERSON: the host's `tell`, its answer read as one of its
+   * three (a throw, or anything else, refused, with the error said once a
+   * step). Never asked in a dry run: a runner previews then.
+   */
+  tell(ask: NudgeAsk): Promise<NudgeAnswer>;
+  /** Who a person is now, as the host's `member` says; the person's own seat, with no roles, where it says nothing. */
+  member(person: NudgePerson): Promise<Principal | undefined>;
+  /** What this step's nudges came to, counted on the run's `told`. */
+  told(counts: Partial<WorkflowTold>): void;
 }
 
 /** One kind of step, run: keyed as `STEP_KINDS` is. */

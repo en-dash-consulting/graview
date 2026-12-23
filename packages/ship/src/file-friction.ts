@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { isVisitorAuthor } from "@graview/core";
+import { isSignedOutAuthor } from "@graview/core";
 import { keptFriction, type FrictionEvent, type HeldFriction } from "@graview/core/friction";
 
 /**
@@ -37,7 +37,7 @@ export function fileFriction(path: string, options: { readonly retentionDays?: n
   };
   return {
     add(event) {
-      if (isVisitorAuthor(event.by)) return;
+      if (isSignedOutAuthor(event.by)) return;
       const next = keptFriction([...fresh(), event], options);
       mkdirSync(dirname(path), { recursive: true });
       writeFileSync(`${path}.tmp`, `${JSON.stringify({ events: next })}\n`);

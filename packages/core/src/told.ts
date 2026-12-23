@@ -156,8 +156,8 @@ function whoOf(author: Author): Author {
   return { kind: author.kind, ...(id !== undefined ? { id } : {}), ...(author.onBehalfOf ? { onBehalfOf: whoOf(author.onBehalfOf) } : {}) };
 }
 
-/** A visitor — who never joined, answering a form — or an agent acting for one. */
-const isVisitor = (author: Author | undefined): boolean => author?.kind === "visitor" || author?.onBehalfOf?.kind === "visitor";
+/** A visitor — who never joined, answering a form, or the seat a host serves signed-out visitors as — or an agent acting for one. */
+const isVisitor = (author: Author | undefined): boolean => author?.kind === "visitor" || author?.onBehalfOf?.kind === "visitor" || (author as Principal | undefined)?.shared === true || (author?.onBehalfOf as Principal | undefined)?.shared === true;
 
 /** A fresh telling id. */
 export const tellingId = (): string => `tl-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;

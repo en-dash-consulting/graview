@@ -8,6 +8,7 @@ import {
   useGraview,
   useGraviewIfAny,
   usePlayback,
+  usePopover,
 } from "@graview/react/provider";
 import { hoverChipsOn } from "@graview/tools/frame";
 import {
@@ -29,6 +30,7 @@ import type {
 } from "./app-bar.js";
 import { choiceStyle } from "./choice.js";
 import {
+  BannerPart,
   CardPart,
   HostButtons,
   HostPart,
@@ -39,6 +41,8 @@ import {
   SearchItems,
   type MenuPartProps,
 } from "./menu-items.js";
+import { ActivityFlyout, askForActivity } from "./activity-flyout.js";
+import { useFromTheMark, useMenuOpener } from "./menu-opener.js";
 import { prefetchTimeline } from "./past-bar.js";
 import { Seats } from "./seats.js";
 import { SIGN_IN_ROW } from "./sign-in-row.js";
@@ -95,7 +99,9 @@ export function MenuPart(props: MenuPartProps) {
   return (
     <>
       <style>{MENU_ITEMS_CSS}</style>
-      {which === "search" ? (
+      {which === "banner" ? (
+        <BannerPart {...props} />
+      ) : which === "search" ? (
         <SearchBox {...props} />
       ) : which === "app" ? (
         <AppPart {...props} />
@@ -148,6 +154,8 @@ function Segment(props: MenuPartProps) {
       return <NotificationsItem {...props} />;
     case "history":
       return history ? <HistoryItem close={close} /> : null;
+    case "activity":
+      return <ActivityItem />;
     case "search":
       return searchIn === "app" ? <SearchItems {...props} /> : null;
     case "buttons":
@@ -268,6 +276,39 @@ function HistoryItem({ close }: { readonly close: () => void }) {
     >
       History
     </button>
+  );
+}
+
+const NO_CALLS: readonly never[] = [];
+
+/**
+ * ACTIVITY, RIGHT AFTER HISTORY (Graview HQ feature:f-menu-activity-flyout):
+ * an item of the app's part on every face. Pressed, it asks the face to open
+ * Activity from the mark, with the seat and the calls the face holds
+ * (`askForActivity`); a face that keeps no inbox here does not hear it, and
+ * Activity opens from here, the menu put away as any pane from it puts it.
+ * Nothing on a page with no app.
+ */
+function ActivityItem() {
+  const graview = useGraviewIfAny();
+  const mark = useMenuOpener();
+  const popover = usePopover("menu-activity", useFromTheMark(mark));
+  if (!graview) return null;
+  return (
+    <>
+      <button
+        type="button"
+        className="graview-one-menu-item"
+        data-testid="app-menu-activity"
+        {...popover.trigger}
+        onClick={() => {
+          if (!askForActivity(mark)) popover.setOpen(true);
+        }}
+      >
+        Activity
+      </button>
+      <ActivityFlyout popover={popover} mark={mark} calls={NO_CALLS} />
+    </>
   );
 }
 

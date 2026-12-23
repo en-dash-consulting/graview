@@ -5,6 +5,7 @@ import { runGenerateStep } from "./run-generate.js";
 import { runArchiveStep } from "./run-archive.js";
 import { runClassifyStep } from "./run-classify.js";
 import { runPublishStep } from "./run-publish.js";
+import { runNudgeStep } from "./run-nudge.js";
 import type { StepRunner } from "./types.js";
 
 /** Every kind of step, run, by the key `STEP_KINDS` tells it apart by. A new kind: its file, and one line here. */
@@ -15,6 +16,7 @@ export const STEP_RUNNERS: Readonly<Record<string, StepRunner<never>>> = {
   archive: runArchiveStep,
   classify: runClassifyStep,
   publish: runPublishStep,
+  nudge: runNudgeStep,
 };
 
 /** The runner for a step, by the one key of `STEP_RUNNERS` it holds. */

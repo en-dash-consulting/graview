@@ -1,4 +1,4 @@
-import { listSeenBy, LOCAL_LAYERS, pluralLabel } from "@graview/core";
+import { listSeenBy, LOCAL_LAYERS, pluralLabel, sameVisitor } from "@graview/core";
 import { KindFigure } from "@graview/primitives/pages";
 import {
   humanizeField,
@@ -225,7 +225,7 @@ export function whoDid(
   principal?: Principal,
   where?: Parameters<typeof nameOfAuthor>[1],
 ): string {
-  if (op.author.kind === "human" && (op.author.id === undefined || principal?.id === undefined || op.author.id === principal.id)) return "you";
+  if (op.author.kind === "human" && ((principal && sameVisitor(op.author, principal)) ?? (op.author.id === undefined || principal?.id === undefined || op.author.id === principal.id))) return "you";
   // By name where the graph or the seats have one — never an id a person was not offered.
   if (where) return nameOfAuthor(op.author, where);
   if (op.author.kind === "agent") return op.author.id ?? "an agent";

@@ -23,7 +23,7 @@ export type { BatchClaim } from "./live/batches.js";
 export type { Wire } from "./live/wire.js";
 import { type LiveSocketState, type ServedSocket, MAX_CID, type LivePeer, type LiveReceived, type LiveProtocolOptions, NOT_KEPT, NotAdmitted, type LiveProtocol, type WireAsked, type WireAnswer, type Change, type Landing, claimOfVia } from "./live/shape.js";
 import { opsFor, copiesOf } from "./live/copies.js";
-import { presenceFrom, heldBySockets, mintSession } from "./live/presence.js";
+import { presenceFrom, heldBySockets, mintSession, sessionOf } from "./live/presence.js";
 import { serverBatchIds } from "./live/batches.js";
 import { wireOf, wireRefusalOf, markOf } from "./live/wire.js";
 import { sayTo, sayText, type Sight, aSight, leftOutOf, seatKeyOf, lost } from "./live/sockets.js";
@@ -618,7 +618,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
           const seq = asked !== undefined && caughtUpBy(asked) ? asked : undefined;
           peer.cursor = wire.servedSeq(seat) - 1;
           // Its own key, built from the seat, so the client can leave itself out of who is here (FR-47).
-          peer.participant ??= participantKey({ kind: seat.kind, ...(seat.id ? { id: seat.id } : {}), session: mintSession() });
+          peer.participant ??= participantKey({ kind: seat.kind, ...(seat.id ? { id: seat.id } : {}), session: sessionOf(seat, mintSession()) });
           const participant = peer.participant;
           const build = buildFor(served);
           const held = heldNow();

@@ -22,6 +22,9 @@ export function seatWorkflows<S extends AnySchema>(options: {
   readonly farApps?: FarApps;
   /** The host's binding, for a workflow that reaches a kind it keeps (`RunWorkflowOptions.host`). */
   readonly host?: RunWorkflowOptions["host"];
+  /** The host's way to tell a person, and who a person is now, for a nudge step (`RunWorkflowOptions.tell`, `member`). */
+  readonly tell?: RunWorkflowOptions["tell"];
+  readonly member?: RunWorkflowOptions["member"];
   readonly edit?: WorkflowTools["edit"];
 }): WorkflowTools {
   return {
@@ -38,6 +41,8 @@ export function seatWorkflows<S extends AnySchema>(options: {
         ...(options.ai ? { ai: options.ai } : {}),
         ...(options.farApps ? { farApps: options.farApps } : {}),
         ...(options.host ? { host: options.host } : {}),
+        ...(options.tell ? { tell: options.tell } : {}),
+        ...(options.member ? { member: options.member } : {}),
       }),
     ...(options.edit ? { edit: options.edit } : {}),
   };

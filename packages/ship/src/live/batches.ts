@@ -1,4 +1,4 @@
-import { type Author, type Operation, type Principal, type WireRefusal, isBounded } from "@graview/core";
+import { type Author, type Operation, type Principal, type WireRefusal, isBounded, isSharedSeat, visitorAskerOf } from "@graview/core";
 
 /*
  * BATCHES: the ids a client may name and the ones the server mints, and
@@ -43,12 +43,17 @@ export function serverBatchIds(): (kind: "batch" | "undo") => string {
 /**
  * THE SAME SEAT. An op is the asking seat's own when its author is the
  * same kind and id — and, for an agent, acts for the same person: Claude
- * for Ada is not Claude for Bo.
+ * for Ada is not Claude for Bo. On the seat signed-out visitors share, the
+ * same visitor too.
  */
 export function authoredBy(author: Author, seat: Principal): boolean {
   // A seat bounded by another's sight authors nothing, and is told no change as its own (Graview HQ feature:f-seat-bounded-by-another-seat).
   if (isBounded(seat)) return false;
   if (author.kind !== seat.kind || (author.id ?? "") !== (seat.id ?? "")) return false;
+  // The seat every signed-out visitor shares is the same seat only for the same visitor its host names (`visitorKey`), or where neither names one.
+  if (isSharedSeat(seat) || isSharedSeat(author)) {
+    if (!isSharedSeat(seat) || !isSharedSeat(author) || visitorAskerOf(author as Principal) !== visitorAskerOf(seat)) return false;
+  }
   return seat.kind !== "agent" || (author.onBehalfOf?.id ?? "") === (seat.onBehalfOf?.id ?? "");
 }
 

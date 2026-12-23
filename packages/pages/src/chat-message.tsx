@@ -1,4 +1,5 @@
-import { fileSrc, isFileValue, isImage, labelOf, localeFor, momentAsRead, safeFileHref, timeAsRead, timeZoneFor, weekdayAsRead, type AnySchema, type MessageRecord, type RequestAction, type RequestActionResult, type RequestAsked, type Store } from "@graview/core";
+import { fileSrc, isFileValue, isImage, labelOf, localeFor, momentAsRead, safeFileHref, timeAsRead, timeZoneFor, weekdayAsRead, type AnySchema, type MessageRecord, type RequestAction, type RequestActionResult, type Principal, type RequestAsked, type Store } from "@graview/core";
+import { saidByReader } from "./asker-of-reader.js";
 import { answersRequests, mayEdit, mayRemove, mayResolve, mentionsIn, reaches, speakerOf, talkSeatOf, LONGEST_MESSAGE, REQUEST_STATUS_LABELS, type Mentionable, type ResolvedRoom } from "@graview/core/rooms";
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Files } from "@graview/primitives/pages";
@@ -24,8 +25,8 @@ export function nameOf(message: MessageRecord, store: Store<AnySchema>): string 
 }
 
 /** Who said it, as this reader knows them: "You", or their name. */
-export function authorWords(message: MessageRecord, store: Store<AnySchema>, me: string | undefined): string {
-  return me !== undefined && message.author === me ? "You" : nameOf(message, store);
+export function authorWords(message: MessageRecord, store: Store<AnySchema>, reader: Principal | undefined): string {
+  return saidByReader(message, reader) ? "You" : nameOf(message, store);
 }
 
 /** The time a message was said, as the app says a time: "8:02 AM", "08:02". */
@@ -276,7 +277,7 @@ const backTo = (id: string) =>
  */
 export function MessageRow({ context, message, acts, reply, first }: { readonly context: PageContext<AnySchema>; readonly message: MessageRecord; readonly acts: MessageActs; readonly reply?: boolean; readonly first: boolean }) {
   const { me, people, editing, setEditing, act, onReply, room, roles, onSettle, onArchive } = acts;
-  const mine = me !== undefined && message.author === me;
+  const mine = me !== undefined && saidByReader(message, context.principal);
   // Said as a persona: under its name, its agent and whose it is said beside it.
   const name = message.personaName ?? nameOf(message, context.store);
   const who = mine && !message.personaName ? "You" : name;

@@ -140,7 +140,9 @@ describe("$me on a seat that carries a profile", () => {
   it("is no profile on a visitor or a shared seat", () => {
     expect(meOf({ kind: "visitor", id: "form:1", profile: { id: "prf_x", name: "X" } })).toBe("form:1");
     const shared: Principal = { kind: "human", id: "anon", shared: true, profile: { id: "prf_x", name: "X" } };
-    expect(meOf(shared)).toBe("anon");
+    // The seat every signed-out visitor shares is the one visitor its host names, and nobody where it names none.
+    expect(meOf(shared)).toBeUndefined();
+    expect(meOf({ ...shared, visitorKey: "k" } as Principal)).toMatch(/^visitor~[0-9a-f]{24}$/);
   });
 });
 

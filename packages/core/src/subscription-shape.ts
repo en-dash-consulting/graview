@@ -145,6 +145,10 @@ export function subscriberOf(principal: Principal): Principal {
     ...(person.id !== undefined ? { id: person.id } : {}),
     ...(person.name !== undefined ? { name: person.name } : {}),
     ...(person.roles !== undefined ? { roles: person.roles } : {}),
+    // A signed-out visitor, or one on a link, stays one where its subscription is judged.
+    ...(person.shared === true ? { shared: true as const } : {}),
+    ...(person.linkVisitor === true ? { linkVisitor: true as const } : {}),
+    ...(person.visitorKey !== undefined ? { visitorKey: person.visitorKey } : {}),
   };
 }
 

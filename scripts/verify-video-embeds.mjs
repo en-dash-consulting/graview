@@ -41,6 +41,7 @@ import { ENGINES, launchEngine } from "./lib/engine.mjs";
 import { graviewSources } from "./lib/graview-sources.mjs";
 import { portFor } from "./lib/ports.mjs";
 import { vacant } from "./lib/serve.mjs";
+import { frames, settled } from "./lib/settled.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const asked = process.argv.find((arg) => arg.startsWith("--engine="))?.slice("--engine=".length);
@@ -244,6 +245,20 @@ try {
       };
       return { context, page, off, until, shot };
     };
+    /* The page settled, and the video's box and what is below it where they stood across two frames: what a press is held against. */
+    const standing = async (page, on) => {
+      await settled(page, { most: 3_000 });
+      let was = await seen(page);
+      for (let i = 0; i < 40; i += 1) {
+        await frames(page, 2);
+        await page.waitForTimeout(100);
+        const now = await seen(page);
+        if (JSON.stringify(now.youtube.box) === JSON.stringify(was.youtube.box) && now.after === was.after) return now;
+        was = now;
+      }
+      say(`reached: the boxes standing still ${on}`, false, was);
+      return was;
+    };
     const button = (page, at) => page.locator(`[data-worker-view="films"] ${at} button[data-graview-embed-play]`);
     const load = async (page, host) => {
       for (let i = 0; i < 100; i += 1) {
@@ -258,8 +273,15 @@ try {
     for (const face of ["pages", "one"]) {
       const on = face === "pages" ? "on the routed pages" : "on the one face";
       const { context, page, off, until, shot } = await open(face === "one" ? "?face=one" : "");
-      const ready = await until((now) => now.youtube.button !== null && now.vimeo.button !== null, `the two play buttons ${on}`);
-      await page.waitForTimeout(400);
+      await until((now) => now.youtube.button !== null && now.vimeo.button !== null, `the two play buttons ${on}`);
+      /*
+       * Where the boxes stand once the page has settled, not when the play
+       * buttons first appear: on a loaded runner the one face was still
+       * laying out above the view then, and the whole view came down 48
+       * pixels together before the press — counted as the press moving it.
+       * Read again until two readings two frames apart agree.
+       */
+      const ready = await standing(page, on);
       await shot(`${face}-poster`);
       say(`${on}, a video is a poster and a play button, with its link, and nothing is asked of a provider before the press`, off.length === 0 && ready.youtube.frame === null && ready.youtube.button === "Play: The keynote" && ready.youtube.link?.href === `https://www.youtube.com/watch?v=${ID}&t=90s` && ready.vimeo.link?.href === "https://vimeo.com/76979871/8272103f6e", { off, ready });
       say(`${on}, an address outside the list is refused, said with its code, and drawn as nothing`, ready.bad.empty && ready.problems.length === 1 && ready.problems[0].code === "embed-refused" && /video\.example/.test(ready.problems[0].said) && ready.failures.length === 0, { bad: ready.bad, problems: ready.problems, failures: ready.failures });

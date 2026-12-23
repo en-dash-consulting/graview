@@ -42,8 +42,8 @@ in is [`docs/process.md`](../../docs/process.md); the project itself is
 7. **Write no budget raise files on a PR; the batch writes them.** On a PR
    into main whose head is not `batch/*`, CI sets `GRAVIEW_BUDGET=warn`: a
    byte budget that is over is a warning in the job's summary and an
-   annotation, and the `batch/*` branch, main, Nightly and the release fail
-   while it is over. A `verify.yml` run dispatched on a branch takes the
+   annotation (on a push to main too), and the `batch/*` branch, Nightly
+   and the release fail while it is over. A `verify.yml` run dispatched on a branch takes the
    same mode as CI there (`budgetModeOnBranch`, `scripts/lib/budget-mode.mjs`),
    so the `hosted` harness keeps an over as `warned` in its verdict on a
    build's branch. What guards a mistake a PR can fix itself (a package a

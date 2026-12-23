@@ -10,6 +10,7 @@ import {
   type Presence,
   type Principal,
   type Store,
+  sameVisitor,
 } from "@graview/core";
 import { fromUrl, kindsOfAggregate } from "@graview/layout/view";
 import { POPOVER_STYLE, useGraview, usePopover } from "@graview/react/provider";
@@ -169,9 +170,10 @@ export function changeSaid(
   },
 ): string | null {
   const mine = (author: Operation["author"]) =>
-    author.id !== undefined &&
-    (author.id === input.principal.id ||
-      author.onBehalfOf?.id === input.principal.id);
+    sameVisitor(author, input.principal) ??
+    (author.id !== undefined &&
+      (author.id === input.principal.id ||
+        author.onBehalfOf?.id === input.principal.id));
   const theirs = ops.filter(
     (op) =>
       !isWithheld(op) &&
