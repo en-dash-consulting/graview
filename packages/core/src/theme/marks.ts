@@ -28,7 +28,7 @@ export const MAX_INLINE_SVG = 64 * 1024;
 
 /** Whether a mark is an SVG written inline, rather than a path to one. */
 export function isInlineSvg(mark: string): boolean {
-  return /^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE svg[^>]*>\s*)?<svg[\s>/]/i.test(mark);
+  return /^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)?(<!DOCTYPE svg[^>]*>\s*)?<svg[\s>/]/i.test(mark);
 }
 
 const SVG_NS = "http://www.w3.org/2000/svg";
