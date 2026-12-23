@@ -2,7 +2,7 @@ import { ARCHIVED, isArchived, LEFT_ALONE, PERSON_SEAT, personSeatOf } from "../
 import { UNSET, type Primitive } from "../graph/primitives.js";
 import { touchedOf } from "../graph/touched.js";
 import type { AnyGraphNode, GraphEdge } from "../graph/types.js";
-import { sharedValues, type SharedValue } from "../unique.js";
+import { sharedValues, uniqueFieldsOf, type SharedValue } from "../unique.js";
 import { canonicalize } from "./canonical.js";
 import { hasRange, outsideRange, rangeWords } from "./range.js";
 import type { FieldSpec, FieldType, GraviewDocument } from "./schema.js";
@@ -593,8 +593,9 @@ function sharedOnceUnique(before: GraviewDocument, after: GraviewDocument, kindA
     for (const [field, spec] of Object.entries(after.kinds[to]?.fields ?? {})) {
       const src = sourceField(beforeFields, field, spec as FieldSpec & { renamedFrom?: string });
       if (src) fieldAfter.set(`${from}\u0000${src}`, `${to}.${field}`);
-      const held = src ? beforeFields![src]!.unique : undefined;
-      if (held !== undefined) was.set(`${to}.${field}`, held !== true);
+      // Held across the app before, and whether as written: a field held within each seat's sight was held across nothing the stored records say.
+      const held = src && beforeFields![src]!.unique !== undefined ? uniqueFieldsOf({ unique: { [src]: beforeFields![src]!.unique } })[0] : undefined;
+      if (held !== undefined && held.within !== "sight") was.set(`${to}.${field}`, held.asWritten);
     }
   }
   // Newly held, or held more closely: by name where it was held as written.
