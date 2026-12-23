@@ -10,7 +10,9 @@ import { placePath, pluralSlug, recordPath } from "./registry.js";
 import { type PageContext, useStoreTick } from "./page-context.js";
 import {
   DISPLAY,
+  Glance,
   KindMark,
+  glanceRuns,
   Onward,
   onward,
   eyebrow,
@@ -214,19 +216,33 @@ function KindOnPage<S extends AnySchema>({ context, kind }: { context: PageConte
     );
   }
   const Summary = views?.resolve(kind, { cardinality: "one", fidelity: "summary" })?.view as ComponentType<ViewProps<S>> | undefined;
-  const SHEET = 8;
+  /*
+   * THE FRAMEWORK'S OWN CARD IS NOT DRAWN HERE (feature:f-start-apps-look-designed). Its
+   * summary is the scene's: a bordered panel with a chip per fact, each chip
+   * a border and a dot of its own — so a kind's picture on the home was a
+   * box of boxes of boxes, the facts cut mid-word. The sheet says each record
+   * as the list page does: its name, and its glance under it in quiet words,
+   * spacing between them and no frame but the picture's. A card the app
+   * wrote (a spec's, a host's view) is the app's picture, and is drawn.
+   */
+  const ownCard = Summary !== undefined && !isDefaultView(Summary);
+  // A typeset entry is a third of a card's height, so the frame holds half as many again.
+  const SHEET = ownCard ? 8 : 12;
   const shown = members.slice(0, SHEET);
   return (
     <div
       data-testid="kind-sheet"
       style={
-        Summary
-          ? { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gridAutoRows: "max-content", alignContent: "center", gap: 12, padding: 24 }
-          : { display: "flex", flexWrap: "wrap", alignContent: "center", justifyContent: "center", gap: 10, padding: 24 }
+        // From the top, as a page is read: a sheet longer than the frame runs off its foot, never off its head.
+        ownCard
+          ? { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gridAutoRows: "max-content", alignContent: "start", gap: 12, padding: 24 }
+          : Summary
+            ? { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gridAutoRows: "max-content", alignContent: "start", gap: "18px 28px", padding: "24px 28px" }
+            : { display: "flex", flexWrap: "wrap", alignContent: "start", gap: "10px 24px", padding: "24px 28px" }
       }
     >
       {shown.map((node) =>
-        Summary ? (
+        ownCard ? (
           <Summary
             key={node.id}
             node={node}
@@ -236,18 +252,10 @@ function KindOnPage<S extends AnySchema>({ context, kind }: { context: PageConte
             selected={false}
             {...(flagged.includes(node.id) ? { flagged: [node.id] } : {})}
           />
+        ) : Summary ? (
+          <SheetEntry key={node.id} node={node} definition={definition} flagged={flagged.includes(node.id)} />
         ) : (
-          <span
-            key={node.id}
-            style={{
-              padding: "8px 14px",
-              // A record is a card (FR-117).
-              borderRadius: 8,
-              border: "1px solid var(--graview-edge-bright)",
-              background: "var(--graview-ground)",
-              color: "var(--graview-ink)",
-            }}
-          >
+          <span key={node.id} style={{ fontWeight: 500, color: "var(--graview-ink)" }}>
             {labelOf(definition, node)}
           </span>
         ),
@@ -258,6 +266,25 @@ function KindOnPage<S extends AnySchema>({ context, kind }: { context: PageConte
         </span>
       ) : null}
     </div>
+  );
+}
+
+/** One record on a kind's sheet: its name, a broken rule's mark beside it, and its glance in quiet words under it. */
+function SheetEntry({ node, definition, flagged }: { readonly node: { id: string; kind: string } & Record<string, unknown>; readonly definition: Parameters<typeof labelOf>[0]; readonly flagged: boolean }) {
+  const name = labelOf(definition, node);
+  const runs = glanceRuns(node, definition as Parameters<typeof glanceRuns>[1], name);
+  return (
+    <span data-testid="sheet-entry" style={{ display: "grid", gap: 3, minWidth: 0, alignContent: "start" }}>
+      <span style={{ fontWeight: 600, lineHeight: 1.3, overflowWrap: "anywhere", color: flagged ? "var(--graview-warn)" : "var(--graview-ink)" }}>
+        {name}
+        {flagged ? <span aria-label="a rule is broken here"> ⚠</span> : null}
+      </span>
+      {runs.length > 0 ? (
+        <span style={{ fontSize: "0.8125rem", lineHeight: 1.45, color: "var(--graview-ink-muted)", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+          <Glance runs={runs} />
+        </span>
+      ) : null}
+    </span>
   );
 }
 
