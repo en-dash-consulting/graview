@@ -1,4 +1,4 @@
-import { CardPart, HostButtons, HostPart, Items, MENU_ITEMS_CSS, NotificationsItem, SearchBox, SearchItems, type MenuPartProps } from "./menu-items.js";
+import { BannerPart, CardPart, HostButtons, HostPart, Items, MENU_ITEMS_CSS, NotificationsItem, SearchBox, SearchItems, type MenuPartProps } from "./menu-items.js";
 
 /*
  * WHAT THE ONE MENU HOLDS ON A PAGE WITH NO APP (Graview HQ
@@ -11,7 +11,9 @@ export function MenuPart(props: MenuPartProps) {
   return (
     <>
       <style>{MENU_ITEMS_CSS}</style>
-      {props.which === "search" ? (
+      {props.which === "banner" ? (
+        <BannerPart {...props} />
+      ) : props.which === "search" ? (
         <SearchBox {...props} />
       ) : props.which === "card" ? (
         <CardPart {...props} />

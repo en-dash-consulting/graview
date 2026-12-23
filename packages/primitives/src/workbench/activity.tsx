@@ -1,4 +1,4 @@
-import { ARCHIVED, freshAddress, humanizeField, isWithheld, labelOf, nameOfAuthor, sameVisitor, type AnySchema, type Author, type Batch, type Operation } from "@graview/core";
+import { ARCHIVED, WITHHELD_AUTHOR, freshAddress, humanizeField, isWithheld, labelOf, nameOfAuthor, sameVisitor, type AnySchema, type Author, type Batch, type Operation } from "@graview/core";
 import { viaSaid } from "@graview/core/words";
 import { lineageWords } from "@graview/core/provenance";
 import { changeLine, digestWords, foldDigests, typedRowWords } from "@graview/core/history";
@@ -100,15 +100,28 @@ const isExamples = (batch: Pick<Batch, "id">): boolean => batch.id === "examples
 /** What a template's example content is called in Activity, and what taking it back is called. */
 const EXAMPLES_WORDS = "Example records from the template";
 
+/**
+ * A BATCH PART OF WHICH IS KEPT FROM THIS SEAT, as it may be told it: its
+ * caller's words and its maker's name came with its first op, and may name
+ * what the rest touched, so it is said by the ops it is served alone, by
+ * nobody it may be told of, and on no basis — as a subscription tells it.
+ */
+function servedWhole(batch: Batch): Batch {
+  if (!batch.ops.some(isWithheld) || batch.ops.every(isWithheld)) return batch;
+  return { id: batch.id, author: WITHHELD_AUTHOR, intent: [...new Set(batch.ops.filter((op) => !isWithheld(op)).map((op) => op.intent))].join("; "), at: batch.at, ops: batch.ops, undone: batch.undone };
+}
+
 /** One batch as a row of Activity. */
-const changeOf = (store: { readonly schema: AnySchema }, batch: Batch, carried: ReadonlyMap<string, string> = carriedNames(store, [batch])): Change => ({
+const changeOf = (store: { readonly schema: AnySchema }, given: Batch, carried: ReadonlyMap<string, string> = carriedNames(store, [given])): Change => changeServed(store, servedWhole(given), carried, given.ops.some(isWithheld));
+
+const changeServed = (store: { readonly schema: AnySchema }, batch: Batch, carried: ReadonlyMap<string, string>, partly: boolean): Change => ({
   // A sync's or a migration's intent that named every record it touched is said in one line, as the timeline says it (`changeLine`).
   intent: isExamples(batch) ? EXAMPLES_WORDS : "graph" in store ? changeLine(store as never, batchWords(batch), batch.ops.filter((op) => !isWithheld(op))) : batchWords(batch),
   ...(isExamples(batch) ? { examples: true as const } : {}),
   author: batch.author.kind,
   ...(batch.author.id ? { authorId: batch.author.id } : {}),
   by: batch.author,
-  ...(batch.ops[0]?.via ? { via: batch.ops[0].via } : {}),
+  ...(batch.ops[0]?.via && !partly ? { via: batch.ops[0].via } : {}),
   // A kind of thing stopped says it in its own words: its basis would say it again.
   ...(batch.lineage && batch.lineage.stopsKind !== true ? { basis: lineageWords(batch.lineage) } : {}),
   // What a withheld op touched is not said, even the part this seat may see.
@@ -135,7 +148,7 @@ const changeOf = (store: { readonly schema: AnySchema }, batch: Batch, carried: 
  * A human edit and an agent edit render the same way, because the log cannot
  * tell them apart.
  */
-export function useRecentChanges(limit = 4): readonly Change[] {
+export function useRecentChanges(limit = 4, { seenOnly = false }: { /** Leaves out a change every part of which was kept from this seat, rather than saying one happened. */ readonly seenOnly?: boolean } = {}): readonly Change[] {
   const { store: shown, principal } = useGraview<AnySchema>();
   /* What has happened is now's, whichever moment the face draws (Roadmap f-playback). */
   const store = useLiveStore(shown, principal);
@@ -146,7 +159,8 @@ export function useRecentChanges(limit = 4): readonly Change[] {
    * (`foldDigests`).
    */
   return useMemo(() => {
-      const batches = store.batches();
+      // Each as this seat may be told it before any is folded: a batch kept from it in part is nobody's it may name, and folds into no digest.
+      const batches = (seenOnly ? store.batches().filter((batch) => !batch.ops.every(isWithheld)) : store.batches()).map(servedWhole);
       const carried = carriedNames(store, batches);
       return foldDigests(batches, (id) => store.log.get(id), (name) => store.declaredAct(name))
         .reverse()
@@ -174,7 +188,7 @@ export function useRecentChanges(limit = 4): readonly Change[] {
     },
     // The log only grows at its end, an undo too: its length says when to read it again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [store, length, limit],
+    [store, length, limit, seenOnly],
   );
 }
 
@@ -467,6 +481,8 @@ export function ActivityFeed({
   remembers = false,
   close,
   headed = true,
+  limit = 4,
+  seenOnly = false,
 }: {
   readonly calls: readonly ToolCall[];
   /**
@@ -488,8 +504,12 @@ export function ActivityFeed({
   readonly close: () => void;
   /** Whether it says its own heading: the inbox's tab says it there. */
   readonly headed?: boolean;
+  /** How many of the latest changes it lists. */
+  readonly limit?: number;
+  /** Whether it lists only what this seat may see, leaving out a change kept from it whole (Graview HQ feature:f-menu-activity-flyout). */
+  readonly seenOnly?: boolean;
 }) {
-  const recent = useRecentChanges();
+  const recent = useRecentChanges(limit, { seenOnly });
   const { store: shown, principal, seats, people } = useGraview<AnySchema>();
   /*
    * AI INTERACTIONS ARE ENTRIES OF THE SAME FEED (Roadmap f-activity-ai-

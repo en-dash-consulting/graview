@@ -128,9 +128,9 @@ const partsOf = (menu: HTMLElement) => [...menu.querySelectorAll<HTMLElement>("[
 describe("which of the one menu's parts are drawn, and where search stands (menuParts, searchAt)", () => {
   it("orders the app's part as the host names it, the framework's own unnamed keeping their places, the omitted left out (appOrder)", () => {
     const said = (menu?: BarMenu) => appOrder(menu).map((one) => ("builtIn" in one ? one.builtIn : one.items.map((item) => item.label).join("+")));
-    expect(said(undefined)).toEqual(["share", "conversations", "tools", "faces", "history", "search", "buttons", "display", "keeping"]);
-    expect(said({ app: [{ label: "Sharing" }, { label: "Settings" }] })).toEqual(["share", "Sharing+Settings", "conversations", "tools", "faces", "history", "search", "buttons", "display", "keeping"]);
-    expect(said({ app: [{ label: "Settings" }, { builtIn: "tools" }, { label: "Rename" }], omit: ["display", "history"] })).toEqual(["share", "Settings", "tools", "Rename", "conversations", "faces", "search", "buttons", "keeping"]);
+    expect(said(undefined)).toEqual(["share", "conversations", "tools", "faces", "history", "activity", "search", "buttons", "display", "keeping"]);
+    expect(said({ app: [{ label: "Sharing" }, { label: "Settings" }] })).toEqual(["share", "Sharing+Settings", "conversations", "tools", "faces", "history", "activity", "search", "buttons", "display", "keeping"]);
+    expect(said({ app: [{ label: "Settings" }, { builtIn: "tools" }, { label: "Rename" }], omit: ["display", "history"] })).toEqual(["share", "Settings", "tools", "Rename", "conversations", "faces", "activity", "search", "buttons", "keeping"]);
   });
 
   it("does not put search first unless the host says so", () => {
@@ -477,7 +477,7 @@ describe("the one menu's card", () => {
     const menu = $('[data-testid="app-menu"]')!;
     const grid = menu.querySelector('[data-menu-part="app"] [data-testid="app-menu-items"]')!;
     const said = words(grid, ":scope > button, :scope > a, :scope > * > button, :scope > * > a").filter((one) => one !== "");
-    expect(said.slice(0, 5)).toEqual(["Scene", "Pages", "Sharing", "History", "App settings"]);
+    expect(said.slice(0, 6)).toEqual(["Scene", "Pages", "Sharing", "History", "Activity", "App settings"]);
     expect(menu.querySelector('[data-testid="app-menu-display"]')).toBeNull();
   });
 

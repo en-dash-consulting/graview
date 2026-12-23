@@ -183,13 +183,13 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
         case "text":
           // A Markdown field drawn as prose is said as its words (FR-180).
           // A line of facts with a choice in it is said as it is drawn (`runs`): each choice as it reads, a chip a space from what is beside it, two runs of words a dot apart.
-          out.push({ t: "text", text: block.markdown ? markdownWords(block.text) : block.runs ? runsSaid(block.runs) : block.text, ...(block.tone ? { tone: block.tone } : {}) });
+          out.push({ t: "text", text: block.markdown ? markdownWords(block.text) : block.runs ? runsSaid(block.runs) : block.text, ...(block.tone ? { tone: block.tone } : {}), ...(block.mono ? { mono: true as const } : {}) });
           return;
         case "badge":
           out.push({ t: "badge", text: block.text });
           return;
         case "field":
-          out.push({ t: "field", label: block.label, text: block.text });
+          out.push({ t: "field", label: block.label, text: block.text, ...(block.mono ? { mono: true as const } : {}) });
           return;
         case "image":
           // What it holds, beside its words: a page that draws the place draws the pictures themselves.

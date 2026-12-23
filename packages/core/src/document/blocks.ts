@@ -54,8 +54,8 @@ type Tone = ViewTone | { readonly expr: Parsed<Expr> };
 export type SpecBlock = UnkeyedSpec & { readonly key: string };
 type UnkeyedSpec =
   | { readonly t: "title"; readonly parts: Parsed<readonly TemplatePart[]> }
-  | { readonly t: "text" | "badge"; readonly parts: Parsed<readonly TemplatePart[]>; readonly tone?: Tone; /** A text's lines on a card or a row (FR-218); 0, whole. */ readonly lines?: number }
-  | { readonly t: "field"; readonly field: string; readonly as?: (typeof VIEW_FIELD_FORMATS)[number]; readonly currency?: string; readonly label?: string }
+  | { readonly t: "text" | "badge"; readonly parts: Parsed<readonly TemplatePart[]>; readonly tone?: Tone; /** A text's lines on a card or a row (FR-218); 0, whole. */ readonly lines?: number; /** Set in the brand's mono face. */ readonly mono?: true }
+  | { readonly t: "field"; readonly field: string; readonly as?: (typeof VIEW_FIELD_FORMATS)[number]; readonly currency?: string; readonly label?: string; readonly mono?: true }
   /** A record's pictures or documents (FR-162): the first, small, or each of them. */
   | { readonly t: "image"; readonly field: string; readonly as: "thumb" | "gallery"; readonly label?: string }
   /** A figure's and a meter's label is a template, read like a headline (FR-99). */
@@ -172,13 +172,13 @@ export function compileBlocks(blocks: readonly ViewBlock[] | readonly unknown[],
           return { t, parts: template(block[t]) };
         case "text": {
           const lines = block["lines"];
-          return { t, parts: template(block[t]), ...(tone ? { tone } : {}), ...(typeof lines === "number" && Number.isInteger(lines) && lines >= 0 ? { lines } : {}) };
+          return { t, parts: template(block[t]), ...(tone ? { tone } : {}), ...(typeof lines === "number" && Number.isInteger(lines) && lines >= 0 ? { lines } : {}), ...(block["mono"] === true ? { mono: true as const } : {}) };
         }
         case "badge":
           return { t, parts: template(block[t]), ...(tone ? { tone } : {}) };
         case "field": {
           const as = (VIEW_FIELD_FORMATS as readonly unknown[]).includes(block["as"]) ? (block["as"] as (typeof VIEW_FIELD_FORMATS)[number]) : undefined;
-          return { t, field: String(block["field"]), ...(as ? { as } : {}), ...(currency ? { currency } : {}), ...(label ? { label } : {}) };
+          return { t, field: String(block["field"]), ...(as ? { as } : {}), ...(currency ? { currency } : {}), ...(label ? { label } : {}), ...(block["mono"] === true ? { mono: true as const } : {}) };
         }
         case "image":
           return { t, field: String(block["image"]), as: block["as"] === "gallery" ? "gallery" : "thumb", ...(label ? { label } : {}) };
@@ -233,10 +233,11 @@ export type ResolvedBlock = (Unkeyed | ResolvedList) & { readonly key: string };
 type Unkeyed =
   | { readonly t: "title"; readonly text: string; readonly problem?: string }
   /** `markdown`: the text is a Markdown field as written (FR-180), drawn as prose; said by a describer as its words. */
-  | { readonly t: "text"; readonly text: string; readonly tone?: ViewTone; /** How many lines a card or a row shows (FR-218); 0, the text whole. */ readonly lines?: number; readonly markdown?: true; readonly runs?: readonly MetaRun[]; readonly problem?: string }
+  | { readonly t: "text"; readonly text: string; readonly tone?: ViewTone; /** How many lines a card or a row shows (FR-218); 0, the text whole. */ readonly lines?: number; /** Set in the brand's mono face. */ readonly mono?: true; readonly markdown?: true; readonly runs?: readonly MetaRun[]; readonly problem?: string }
   | { readonly t: "badge"; readonly text: string; readonly tone: ViewTone; readonly problem?: string }
   /** `app`: another app's address (FR-171), drawn as the app the host's `resolveApp` names. */
-  | { readonly t: "field"; readonly field: string; readonly label: string; readonly text: string; readonly href?: string; readonly app?: string; readonly linked?: { readonly relation: LinkedRelation; readonly refs: readonly LinkedRecordRef[] }; readonly problem?: string }
+  /** `labeled`: the block wrote its label, which a row says; a label of the field's own name a row leaves to its column. `mono`: set in the brand's mono face. */
+  | { readonly t: "field"; readonly field: string; readonly label: string; readonly labeled?: true; readonly mono?: true; readonly text: string; readonly href?: string; readonly app?: string; readonly linked?: { readonly relation: LinkedRelation; readonly refs: readonly LinkedRecordRef[] }; readonly problem?: string }
   /** A record's files, as the block shows them: `text` names them, for whoever cannot see them. */
   | { readonly t: "image"; readonly field: string; readonly label: string; readonly as: "thumb" | "gallery"; readonly files: readonly FileValue[]; readonly text: string; readonly problem?: string }
   | { readonly t: "progress"; readonly label: string; readonly value?: number; readonly max?: number; readonly text: string; readonly problem?: string }
@@ -505,7 +506,7 @@ function resolveOne(block: SpecBlock, ctx: BlockContext, first: boolean): Unkeye
       const said = say(block.parts, ctx, true);
       const tone = toneWord(block.tone, ctx);
       const runs = ctx.glance && !said.problem ? metaRuns(block.parts, ctx) : undefined;
-      return withProblem({ t: "text", text: said.text, ...(tone ? { tone } : {}), ...(block.lines !== undefined ? { lines: block.lines } : {}), ...(said.markdown ? { markdown: said.markdown } : {}), ...(runs ? { runs } : {}) }, said.problem);
+      return withProblem({ t: "text", text: said.text, ...(tone ? { tone } : {}), ...(block.lines !== undefined ? { lines: block.lines } : {}), ...(block.mono ? { mono: true as const } : {}), ...(said.markdown ? { markdown: said.markdown } : {}), ...(runs ? { runs } : {}) }, said.problem);
     }
     case "badge": {
       const said = say(block.parts, ctx);
@@ -513,14 +514,16 @@ function resolveOne(block: SpecBlock, ctx: BlockContext, first: boolean): Unkeye
     }
     case "field": {
       const label = block.label ?? fieldWords(ctx.definition, block.field);
+      // Whether the block wrote its label, which a row says (a row leaves a field's own name to its column), and its face.
+      const own = { ...(block.label !== undefined ? { labeled: true as const } : {}), ...(block.mono ? { mono: true as const } : {}) };
       // About no one record, there is no field to show (the check says so).
-      if (!ctx.node) return { t: "field", field: block.field, label, text: NOTHING, problem: `"${block.field}" names a field, and these blocks are about no one record` };
+      if (!ctx.node) return { t: "field", field: block.field, label, ...own, text: NOTHING, problem: `"${block.field}" names a field, and these blocks are about no one record` };
       // A computed field is worked out like any expression, under the same budget (FR-83); else an OWN field only: a name on the prototype is not a field of the record.
       // A record in another app (FR-171): drawn with its own card, read as the viewer — never what the link keeps.
       const relation = block.as === undefined ? ctx.kinds.get(ctx.node.kind)?.linked?.get(block.field) : undefined;
       if (relation) {
         const refs = linkedRefsOf(Object.hasOwn(ctx.node, block.field) ? ctx.node[block.field] : undefined, relation);
-        return { t: "field", field: block.field, label, text: refs.length > 0 ? "linked record" : NOTHING, ...(refs.length > 0 ? { linked: { relation, refs } } : {}) };
+        return { t: "field", field: block.field, label, ...own, text: refs.length > 0 ? "linked record" : NOTHING, ...(refs.length > 0 ? { linked: { relation, refs } } : {}) };
       }
       const worked = ctx.kinds.get(ctx.node.kind)?.computed?.has(block.field);
       let raw: unknown;
@@ -534,7 +537,7 @@ function resolveOne(block: SpecBlock, ctx: BlockContext, first: boolean): Unkeye
       const href = block.as !== undefined ? undefined : ctx.fields[block.field]?.type === "url" ? safeHref(raw) : typedHref(typedOf(ctx, block.field), raw);
       const text = safely(() => fieldText(block.field, raw, ctx, block.as, block.currency)) ?? NOTHING;
       const app = ctx.fields[block.field]?.type === "app-link" && block.as === undefined && typeof raw === "string" ? raw : undefined;
-      return withProblem({ t: "field", field: block.field, label, text, ...(href ? { href } : {}), ...(app ? { app } : {}) }, problem);
+      return withProblem({ t: "field", field: block.field, label, ...own, text, ...(href ? { href } : {}), ...(app ? { app } : {}) }, problem);
     }
     case "image": {
       // About no one record there are no files: the check says so of the home's blocks.

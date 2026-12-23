@@ -384,7 +384,10 @@ function Home({ context }: { context: Ctx }) {
     .filter((task) => task.due !== undefined && task.due > now)
     .sort((a, b) => (a.due ?? "").localeCompare(b.due ?? ""))
     .slice(0, 6);
-  const flagged = flaggedIds(store.violations(context.invariantContext));
+  const violations = store.violations(context.invariantContext);
+  const flagged = flaggedIds(violations);
+  /* Under "Late", the heading and the date's color already say a row is overdue: a row there is marked only for another rule it breaks. */
+  const flaggedBeyondLate = flaggedIds(violations.filter((violation) => violation.invariant !== "nothing-overdue"));
 
   return (
     <>
@@ -406,7 +409,7 @@ function Home({ context }: { context: Ctx }) {
 
       {late.length > 0 ? (
         <Section title="Late" count={late.length}>
-          <Rows tasks={late} context={context} flagged={flagged} now={now} />
+          <Rows tasks={late} context={context} flagged={flaggedBeyondLate} now={now} />
         </Section>
       ) : null}
       <Section title="Today" count={due.length}>

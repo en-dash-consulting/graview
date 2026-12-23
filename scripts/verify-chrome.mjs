@@ -174,6 +174,13 @@ async function buildHost() {
               }
             : {}),
         };
+        /*
+         * A host's few words above every part of the one menu, when the page asks (Graview HQ feature:f-menu-how-to-use-banner):
+         * its "How to use", a line and a link, opened in place unless the page asks for another window; and Activity left out
+         * of the app's part, when the page asks (feature:f-menu-activity-flyout).
+         */
+        if (asked.get("banner")) options.menu = { ...options.menu, banner: { title: "How to use Graview", body: "Use your AI to build whatever app you want, and to keep its data up to date", link: { label: "Read how", href: "#how-to-use", ...(asked.get("bannerTarget") ? { target: "_blank" } : {}) }, rememberAs: "chrome-how-to" } };
+        if (asked.get("omitActivity")) options.menu = { ...options.menu, omit: ["activity"] };
         window.__handle = mount(document.getElementById("app"), options);
         /*
          * The one inbox (f-app-bar-calm), opened on a tab as a person opens it: the bell, then the tab where it did not land on it.
@@ -741,6 +748,236 @@ async function theHostsNotices(page) {
   await page.waitForTimeout(150);
   said.cleared = await page.evaluate(() => document.querySelector('[data-testid="notices-banners"]') === null);
   return said;
+}
+
+/** Whether every entry of a claim's record holds. */
+const all = (said) => Object.keys(said).length > 0 && Object.values(said).every((one) => one.ok);
+
+/** Waits for the one menu's items, opened from the mark as a person opens it. */
+async function menuOpen(page) {
+  await openAppMenu(page, { timeout: 20_000 });
+  await page.waitForSelector('[data-testid="app-menu"]:not([hidden]) [data-testid="app-menu-activity"], [data-testid="app-menu"]:not([hidden]) [data-testid="app-menu-display"]', { timeout: 20_000 });
+}
+
+/** The banner as it stands in the open menu: where it is, what it says, its disclosure and its link. */
+const bannerSaid = (page) =>
+  page.evaluate(() => {
+    const menu = document.querySelector('[data-testid="app-menu"]');
+    const banner = menu?.querySelector('[data-testid="app-menu-banner"]');
+    if (!banner) return null;
+    const toggle = banner.querySelector('[data-testid="app-menu-banner-toggle"]');
+    const said = banner.querySelector('[data-testid="app-menu-banner-said"]');
+    const link = banner.querySelector('[data-testid="app-menu-banner-link"]');
+    const parts = [...menu.querySelectorAll("[data-menu-part]")];
+    const channel = (value) => {
+      const c = value / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    };
+    const luminance = (rgb) => {
+      const [r, g, b] = rgb.match(/[\d.]+/g).map(Number);
+      return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+    };
+    const style = getComputedStyle(menu);
+    const painted = /rgba?\([^)]*\)/.exec(style.backgroundImage)?.[0];
+    const ground = luminance(style.backgroundColor === "rgba(0, 0, 0, 0)" && painted ? painted : style.backgroundColor);
+    const contrast = (element) => {
+      const ink = luminance(getComputedStyle(element).color);
+      const [light, dark] = ink > ground ? [ink, ground] : [ground, ink];
+      return Math.round(((light + 0.05) / (dark + 0.05)) * 100) / 100;
+    };
+    const box = banner.getBoundingClientRect();
+    const own = getComputedStyle(banner);
+    return {
+      first: parts.every((part) => banner.compareDocumentPosition(part) & Node.DOCUMENT_POSITION_FOLLOWING),
+      title: toggle?.textContent?.trim() ?? null,
+      expanded: toggle?.getAttribute("aria-expanded") ?? null,
+      controls: toggle ? document.getElementById(toggle.getAttribute("aria-controls") ?? "") === said : false,
+      saidShown: said ? !said.hidden && said.getBoundingClientRect().height > 0 : false,
+      link: link ? { href: link.getAttribute("href"), target: link.getAttribute("target") } : null,
+      // Type over the card, not a box: no fill of its own and no frame but the rule under it.
+      boxed: own.backgroundColor !== "rgba(0, 0, 0, 0)" || own.borderTopWidth !== "0px" || own.borderLeftWidth !== "0px",
+      inside: box.left >= menu.getBoundingClientRect().left - 1 && box.right <= menu.getBoundingClientRect().right + 1,
+      contrast: { title: toggle ? contrast(toggle) : 0, body: said?.querySelector("p") ? contrast(said.querySelector("p")) : 0 },
+    };
+  });
+
+/** The app part's items, by test id, in the order they are drawn. */
+const itemOrder = (page) => page.evaluate(() => [...document.querySelectorAll('[data-testid="app-menu"] [data-testid="app-menu-items"] .graview-one-menu-item')].map((one) => one.getAttribute("data-testid")));
+
+/**
+ * THE HOST'S BANNER AND ACTIVITY IN THE ONE MENU (Graview HQ feature:f-menu-how-to-use-banner,
+ * feature:f-menu-activity-flyout): the banner above every part, expanded first, folded by the keyboard and kept so across a
+ * reload, its link opened in place unless the host names a target; Activity right after History on the embed's scene and
+ * pages, the one face and the Shell, opening from the mark, an entry going to its record, what it holds fetched only once
+ * pressed, and left out where the host omits it.
+ */
+async function bannerAndActivity(errors) {
+  const first = {};
+  const kept = {};
+  const links = {};
+  const order = {};
+  const opens = {};
+  const fetched = {};
+  const omitted = {};
+  const embed = (face, more = "") => `${at("chrome-host")}/?face=${face}&banner=1${more}`;
+  const ready = (page) => page.waitForFunction(() => window.__ready === true, null, { timeout: 60_000 });
+  for (const size of SIZES) {
+    for (const colorScheme of ["light", "dark"]) {
+      for (const face of ["graview", "pages"]) {
+        const where = `the embed's ${face === "graview" ? "scene" : "pages"} ${size.width}×${size.height} ${colorScheme}`;
+        const page = await browser.newPage({ viewport: size, colorScheme });
+        page.on("pageerror", (error) => errors.push(error.message));
+        await page.goto(embed(face), { waitUntil: "load" });
+        await ready(page);
+        await settled(page, { most: 900 });
+        await page.evaluate(() => localStorage.removeItem("graview:menu-banner:chrome-how-to"));
+        await menuOpen(page);
+        const before = await bannerSaid(page);
+        // By the keyboard: the title is a button, Space folds it, and the menu stays open.
+        await page.locator('[data-testid="app-menu-banner-toggle"]').focus();
+        await page.keyboard.press("Space");
+        await page.waitForTimeout(120);
+        const folded = await bannerSaid(page);
+        const stillOpen = await page.evaluate(() => document.querySelector('[data-testid="app-menu"]')?.hidden === false);
+        first[where] = {
+          before,
+          folded: folded && { expanded: folded.expanded, saidShown: folded.saidShown },
+          stillOpen,
+          ok:
+            before !== null &&
+            before.first &&
+            before.title === "How to use Graview" &&
+            before.expanded === "true" &&
+            before.controls &&
+            before.saidShown &&
+            !before.boxed &&
+            before.inside &&
+            before.contrast.title >= 4.5 &&
+            before.contrast.body >= 4.5 &&
+            folded?.expanded === "false" &&
+            folded?.saidShown === false &&
+            stillOpen,
+        };
+        // Another visit: the page loaded again, the banner as it was left.
+        await page.reload({ waitUntil: "load" });
+        await ready(page);
+        await settled(page, { most: 900 });
+        await menuOpen(page);
+        const after = await bannerSaid(page);
+        kept[where] = { expanded: after?.expanded ?? null, kept: await page.evaluate(() => localStorage.getItem("graview:menu-banner:chrome-how-to")), ok: after?.expanded === "false" };
+        // Unfolded again by the keyboard (Enter), it forgets it was folded.
+        await page.locator('[data-testid="app-menu-banner-toggle"]').focus();
+        await page.keyboard.press("Enter");
+        await page.waitForTimeout(120);
+        const unfolded = await bannerSaid(page);
+        kept[where].unfolded = { expanded: unfolded?.expanded ?? null, kept: await page.evaluate(() => localStorage.getItem("graview:menu-banner:chrome-how-to")) };
+        kept[where].ok = kept[where].ok && unfolded?.expanded === "true" && kept[where].unfolded.kept === null;
+        if (colorScheme === "light") {
+          links[`${where} in place`] = { link: unfolded?.link ?? null, ok: unfolded?.link?.href === "#how-to-use" && unfolded.link.target === null };
+          // The link pressed: it goes in place, the menu put away.
+          await page.locator('[data-testid="app-menu-banner-link"]').click();
+          await page.waitForTimeout(200);
+          const went = await page.evaluate(() => ({ hash: location.hash, menuHidden: document.querySelector('[data-testid="app-menu"]')?.hidden }));
+          links[`${where} in place`].went = went;
+          links[`${where} in place`].ok = links[`${where} in place`].ok && went.hash === "#how-to-use" && went.menuHidden === true && page.context().pages().length === 1;
+        }
+        await page.close();
+      }
+    }
+    // Where the host names a target, the link opens there.
+    {
+      const page = await browser.newPage({ viewport: size });
+      page.on("pageerror", (error) => errors.push(error.message));
+      await page.goto(embed("pages", "&bannerTarget=1"), { waitUntil: "load" });
+      await ready(page);
+      await settled(page, { most: 900 });
+      await menuOpen(page);
+      const said = await bannerSaid(page);
+      links[`the embed's pages ${size.width}×${size.height} with a target`] = { link: said?.link ?? null, ok: said?.link?.target === "_blank" };
+      await page.close();
+    }
+    /* Activity right after History, on the embed's scene and pages, the one face and the Shell; and left out where the host omits it. */
+    const faces = [
+      { where: "the embed's scene", url: embed("graview"), ready },
+      { where: "the embed's pages", url: embed("pages"), ready },
+      { where: "the one face", url: `${at("todo")}/tasks?today=2026-09-01&fresh=1`, ready: (page) => page.waitForFunction(() => !document.documentElement.hasAttribute("data-graview-one-face-arriving") && document.querySelector("[data-graview-one-place]") !== null, null, { timeout: 60_000 }) },
+      { where: "the Shell", url: `${at("todo")}/scene/?today=2026-09-01&fresh=1`, ready: (page) => page.waitForFunction(() => "__todoReady" in window, null, { timeout: 60_000 }) },
+    ];
+    for (const one of faces) {
+      const where = `${one.where} ${size.width}×${size.height}`;
+      const page = await browser.newPage({ viewport: size });
+      page.on("pageerror", (error) => errors.push(error.message));
+      const asked = [];
+      page.on("request", (request) => asked.push(request.url()));
+      await page.goto(one.url, { waitUntil: "load" });
+      await one.ready(page);
+      await settled(page, { most: 900 });
+      const embedded = one.url.startsWith(at("chrome-host"));
+      // A change of the reader's own, for Activity to list: a task renamed.
+      if (embedded) await page.evaluate(() => window.__handle.store.apply({ name: "rename", args: { id: "t-keys", label: "Hand the keys back" } }, { author: { kind: "human", id: "user-nora", roles: ["keeper"] } }));
+      await menuOpen(page);
+      const items = await itemOrder(page);
+      const history = items.indexOf("app-menu-history");
+      order[where] = { items, ok: history >= 0 && items[history + 1] === "app-menu-activity" };
+      // The dev server serves each module by its own address, so what Activity holds is seen arriving: not before the press.
+      const fetchedBefore = asked.filter((url) => /activity-pane/.test(url)).length;
+      await pressInTheMenu(page, '[data-testid="app-menu-activity"]', { timeout: 20_000 });
+      await page.waitForSelector('[data-testid="menu-activity"] h2', { timeout: 20_000 }).catch(() => undefined);
+      const pane = await page.evaluate(() => {
+        const pane = document.querySelector('[data-testid="menu-activity"]');
+        if (!pane) return null;
+        const box = pane.getBoundingClientRect();
+        return {
+          label: pane.getAttribute("aria-label"),
+          menuHidden: document.querySelector('[data-testid="app-menu"]')?.hidden === true,
+          inside: box.left >= -1 && box.right <= innerWidth + 1 && box.top >= -1,
+          keyboardIn: pane.contains(document.activeElement),
+          records: [...pane.querySelectorAll('[data-testid="activity-record"]')].map((chip) => chip.textContent?.trim()),
+          history: pane.querySelector('[data-testid="menu-activity-history"]') !== null,
+        };
+      });
+      if (!embedded) fetched[where] = { before: fetchedBefore, after: asked.filter((url) => /activity-pane/.test(url)).length, ok: fetchedBefore === 0 && asked.filter((url) => /activity-pane/.test(url)).length > 0 };
+      const entry = { pane, ok: pane !== null && /(^|· )Activity$/.test(pane.label ?? "") && pane.menuHidden && pane.inside && pane.keyboardIn && pane.history };
+      // An entry pressed goes to its record, Activity put away behind the reader.
+      if (embedded && pane) {
+        const before = await page.evaluate(() => location.href);
+        const chip = page.locator('[data-testid="menu-activity"] [data-testid="activity-record"]', { hasText: "Hand the keys back" }).first();
+        const there = (await chip.count()) > 0;
+        if (there) await chip.click();
+        await page.waitForTimeout(400);
+        const went = await page.evaluate((before) => ({
+          moved: location.href !== before,
+          href: location.href,
+          paneGone: document.querySelector('[data-testid="menu-activity"]') === null,
+          // The record named where the reader now is: its page's heading, or the scene's selection.
+          named: [...document.querySelectorAll('h1, [aria-selected="true"], [data-selected="true"], [aria-current="page"]')].some((one) => /Hand the keys back/.test(one.textContent ?? "")),
+        }), before);
+        entry.went = { there, ...went };
+        entry.ok = entry.ok && there && pane.records.includes("Hand the keys back") && went.paneGone && (went.moved || went.named);
+      }
+      // Escape puts it away, the keyboard back on the mark.
+      if (!embedded && pane) {
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(150);
+        entry.escaped = await page.evaluate(() => ({ gone: document.querySelector('[data-testid="menu-activity"]') === null, onTheMark: document.activeElement?.getAttribute("data-testid") === "app-menu-open" }));
+        entry.ok = entry.ok && entry.escaped.gone && entry.escaped.onTheMark;
+      }
+      opens[where] = entry;
+      await page.close();
+    }
+    {
+      const page = await browser.newPage({ viewport: size });
+      page.on("pageerror", (error) => errors.push(error.message));
+      await page.goto(embed("pages", "&omitActivity=1"), { waitUntil: "load" });
+      await ready(page);
+      await settled(page, { most: 900 });
+      await menuOpen(page);
+      const items = await itemOrder(page);
+      omitted[`the embed's pages ${size.width}×${size.height}`] = { items, ok: items.includes("app-menu-history") && !items.includes("app-menu-activity") };
+      await page.close();
+    }
+  }
+  return { first, kept, links, order, opens, fetched, omitted };
 }
 
 let browser;
@@ -2176,6 +2413,17 @@ try {
     .filter(([, said]) => JSON.stringify(said.reached) !== JSON.stringify(wanted) || said.scheme !== said.colorScheme || said.contrast < 4.5 || said.overTheScene.length > 0)
     .map(([where, said]) => `${where}: ${JSON.stringify(said)}`);
   report.checks.aHostsItemsAreInTheOneMenuInPartOrderByKeyboardInBothSchemes = { hosts, astray, ok: Object.keys(hosts).length > 0 && astray.length === 0 };
+  /* ---- Graview HQ feature:f-menu-how-to-use-banner and feature:f-menu-activity-flyout: the host's banner, and Activity after History */
+  {
+    const said = await bannerAndActivity(errors);
+    report.checks.aHostsBannerStandsAboveTheMenuExpandedFirstAndFoldsByKeyboard = { ...said.first, ok: all(said.first) };
+    report.checks.aFoldedBannerStaysFoldedAfterAReload = { ...said.kept, ok: all(said.kept) };
+    report.checks.theBannersLinkOpensInPlaceUnlessTheHostNamesATarget = { ...said.links, ok: all(said.links) };
+    report.checks.activityStandsRightAfterHistoryOnEveryFace = { ...said.order, ok: all(said.order) };
+    report.checks.activityOpensFromTheMenuAndAnEntryOpensItsRecord = { ...said.opens, ok: all(said.opens) };
+    report.checks.whatActivityHoldsIsFetchedOnlyWhenItIsPressed = { ...said.fetched, ok: all(said.fetched) };
+    report.checks.aHostLeavesActivityOutWithOmit = { ...said.omitted, ok: all(said.omitted) };
+  }
   report.checks.noPageThrew = { errors, ok: errors.length === 0 };
   report.passed = Object.values(report.checks).every((check) => check.ok);
 } catch (error) {

@@ -43,7 +43,7 @@ export { BarInbox, useInboxWanted } from "./bar-activity.js";
 export { useCallLog } from "./call-log.js";
 export { AppBar } from "./whole-bar.js";
 export { BarFindContext, barPlaceAt, barPlaces, BAR_HEIGHT, BAR_PHONE, HOME_KEY, HOME_PATH, menuParts, OPEN_FIND_EVENT, searchAt, TOOL, toolStyle, useBarFind } from "./app-bar.js";
-export type { BarMark, BarMenu, BarMenuItem, BarMenuBuiltIn, BarBuiltIn, BarMenuCard, BarMenuHost, BarNotifications, BarMenuSearch, BarMenuSearchAt, BarMenuPart, BarFace, BarFaces, BarFind, BarGo, BarPlace, BarPlaceGroup, BarScheme, BarShare, BarStatus, SchemeChoice } from "./app-bar.js";
+export type { BarMark, BarMenu, BarMenuItem, BarMenuBuiltIn, BarBuiltIn, BarMenuBanner, BarMenuBannerLink, BarMenuCard, BarMenuHost, BarNotifications, BarMenuSearch, BarMenuSearchAt, BarMenuPart, BarFace, BarFaces, BarFind, BarGo, BarPlace, BarPlaceGroup, BarScheme, BarShare, BarStatus, SchemeChoice } from "./app-bar.js";
 // The ways past what stands before the work (WCAG 2.4.1), and the groups that are one Tab stop.
 export { focusInto, SkipLinks } from "./skip-links.js";
 export type { SkipTo } from "./skip-links.js";
@@ -53,6 +53,8 @@ export { RelationMark } from "./relation-key.js";
 // The framework's own views and the declaration's specs, for a routed face that registers them outright (`@graview/embed/pages`) without reaching every lens through the package's main entry.
 export { registerDefaultViews } from "./default-views.js";
 export { HeadingsUnder, HomeLine, pageSays, PlacePageHead, registerViewSpecs, SpecLinks } from "./spec-views.js";
+// What a page's own heading already names: a lens's panel under it does not say it again.
+export { NamedAbove } from "./primitives/index.js";
 export { useEndsAboveItsList } from "./stretched-link.js";
 export { StandingDot, standingWords } from "./workbench/standing.js";
 export { useViewportHeight } from "./primitives/measure.js";
