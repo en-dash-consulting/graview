@@ -53,6 +53,8 @@ export { RelationMark } from "./relation-key.js";
 // The framework's own views and the declaration's specs, for a routed face that registers them outright (`@graview/embed/pages`) without reaching every lens through the package's main entry.
 export { registerDefaultViews } from "./default-views.js";
 export { HeadingsUnder, HomeLine, pageSays, PlacePageHead, registerViewSpecs, SpecLinks } from "./spec-views.js";
+// What a page's own heading already names: a lens's panel under it does not say it again.
+export { NamedAbove } from "./primitives/index.js";
 export { useEndsAboveItsList } from "./stretched-link.js";
 export { StandingDot, standingWords } from "./workbench/standing.js";
 export { useViewportHeight } from "./primitives/measure.js";
@@ -60,7 +62,7 @@ export { viewsCss } from "./views-css.js";
 // Where a notice stands over a picture, clear of what stands at its foot (FR-133): the routed face's way back is one.
 export { FOOT_MOVED, FOOT_OBSTACLES, NARROW_PICTURE, placeAtTheFoot, placeAtTheTop } from "./notice-place.js";
 // The way back after an act, judged and timed alike on both faces (FR-152).
-export { freshChangeOf, isTakeBackKey, lastChangeOf, takeBackLast, takeBackWords, WAY_BACK_MS } from "./way-back.js";
+export { freshChangeOf, isTakeBackKey, lastChangeOf, takeBackLast, takeBackWords, UNDO_KEYS, undoneWords, WAY_BACK_MS } from "./way-back.js";
 export type { LastChange } from "./way-back.js";
 // The quick ask (Roadmap f-quick-ask-framework): ⌘K's bar beside what the page is about, and its answer cards, fetched when first opened.
 export { QuickAskDoor } from "./quick-ask-door.js";

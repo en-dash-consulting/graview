@@ -1301,6 +1301,49 @@ cd larkspur &amp;&amp; git init -q &amp;&amp; git add -A &amp;&amp; git commit -
       "says": "{title} is marked superseded but no record supersedes it",
       "repairs": [{ "act": "supersede", "label": "Say which record supersedes it" }]
     }
+  },
+"brand": {
+    "accent": "#1f5f5b",
+    "ground": "#f7f4ee",
+    "typography": { "display": "Literata", "body": "Source Sans 3", "mono": "Source Code Pro" },
+    "shape": { "radius": 4 },
+    "logo": "&lt;svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"&gt;&lt;path d=\"M6 3h8l4 4v14H6z\"/&gt;&lt;path d=\"M14 3v4h4M9 12h6M9 15.5h6\"/&gt;&lt;/svg&gt;",
+    "favicon": { "emoji": "📖" },
+    "subtitle": false
+  },
+  "views": {
+    "items": [
+      { "id": "coverage", "title": "Which doc covers which module", "of": "module", "draws": "coverage", "create": false, "bindings": { "rows": { "kind": "module" }, "columns": { "kind": "doc" }, "link": { "edge": "documentedIn" } } }
+    ],
+    "home": [
+      { "headline": "{count(all('module') where !exists(out('documentedIn')))|words|capital} of {count(all('module'))|words} modules have no doc." },
+      { "text": "Larkspur's docs, the modules they cover, and who owns each.", "tone": "neutral" },
+      { "list": "all('module') where !exists(out('documentedIn'))", "as": "row", "sort": "path", "empty": "Every module has a doc." },
+      { "title": "The docs" },
+      { "list": "all('doc')", "as": "row", "group": { "by": "section", "headings": { "overview": "Start here", "guide": "Guides", "runbook": "Runbooks", "api": "API reference", "index": "Indexes" } }, "sort": "title" },
+      { "title": "Decisions on record" },
+      { "list": "all('decision') where status == 'accepted'", "as": "row", "sort": { "by": "number", "direction": "desc" }, "limit": 5, "empty": "No accepted decisions yet." }
+    ],
+    "module": {
+      "row": [
+        { "title": "{path}" },
+        { "text": "{summary}", "lines": 1 }
+      ]
+    },
+    "doc": {
+      "row": [
+        { "title": "{title}" },
+        { "text": "{path}", "lines": 1, "mono": true },
+        { "when": "present(lastReviewed)", "show": [{ "field": "lastReviewed", "as": "relative" }] }
+      ]
+    },
+    "decision": {
+      "row": [
+        { "field": "number" },
+        { "title": "{title}" },
+        { "field": "decided" }
+      ]
+    }
   }
 }</code></pre></div>
     </section>

@@ -790,6 +790,8 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
           plaza: lvl !== PANEL,
           // Beside a page (and under it, so a move to Nearby carries each name from a place found the same way) each district's name stands right after the views, before the kinds' lists, and beside its own district or nowhere.
           ...(lvl !== CITY ? { namesFirst: true, nameReach: NAME_REACH } : {}),
+          // A name placed again for a district with none keeps every view's board where one is owed (a desk), and comes before them where none is (a small window).
+          ...(lvl !== CITY ? { viewsOwed: !cramped() } : {}),
         };
         placed = holding ? placeSigns({ ...asked, held: { feet: heldFeet, posts: new Map([...posts].map(([one, length]) => [one, length * cam.s] as const)), scales: held.scales, names: heldNames } }) : placeSigns(asked);
         /*

@@ -91,10 +91,14 @@ type OneBlock =
       readonly empty?: string;
       readonly as?: (typeof LIST_AS)[number];
     }
-  /** `lines`: how many lines a card or a row shows before it cuts the text short (FR-218); `0` shows it whole. */
-  | { readonly text: string; readonly tone?: ToneSpec; readonly lines?: number }
+  /**
+   * `lines`: how many lines a card or a row shows before it cuts the text short (FR-218); `0` shows it whole.
+   * `mono`: set in the brand's mono face (`brand.typography.mono`), every figure one width: a path, a version, code.
+   */
+  | { readonly text: string; readonly tone?: ToneSpec; readonly lines?: number; readonly mono?: boolean }
   | { readonly badge: string; readonly tone?: ToneSpec }
-  | { readonly field: string; readonly as?: ViewFieldFormat; readonly currency?: string; readonly label?: string }
+  /** `label`: the words said before the value — on a row only where the block writes them, since a list's rows say one field in one column. `mono`: as a text block's. */
+  | { readonly field: string; readonly as?: ViewFieldFormat; readonly currency?: string; readonly label?: string; readonly mono?: boolean }
   /** A record's pictures (FR-162): the first, small (`thumb`), or every one, each opening full size (`gallery`). */
   | { readonly image: string; readonly as?: "thumb" | "gallery"; readonly label?: string }
   | { readonly progress: { readonly value: string; readonly max: string }; readonly label?: string }
@@ -121,9 +125,9 @@ export const BLOCK_KEYS: Readonly<Record<string, readonly string[]>> = {
   title: [],
   headline: [],
   list: ["sort", "limit", "group", "empty", "as"],
-  text: ["tone", "lines"],
+  text: ["tone", "lines", "mono"],
   badge: ["tone"],
-  field: ["as", "currency", "label"],
+  field: ["as", "currency", "label", "mono"],
   image: ["as", "label"],
   progress: ["label"],
   group: ["direction"],

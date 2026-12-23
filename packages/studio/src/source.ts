@@ -1,7 +1,7 @@
 import type { AnyMutationDefinition, GraphEdge, GraphSnapshot, AnySchema, GraviewApp, PageFields } from "@graview/core";
 import { isMarkdownField } from "@graview/core/words";
 import { fieldTypeOf } from "./from-declaration.js";
-import { computedFor, pageWhile } from "./to-declaration.js";
+import { computedFor, pageWhile, uniqueWithinOf } from "./to-declaration.js";
 import type { FieldType } from "./meta.js";
 import { helpersUsed, printZod, type ZodUses } from "./zod-source.js";
 import { heldInOf, membershipOf, sightHeld } from "./sight-held.js";
@@ -202,7 +202,7 @@ function carried(
 }
 
 /** A kind's fields, as the graph holds them. */
-export function fieldsOf(read: Read, kind: Node): { name: string; type: FieldType; required: boolean; options: string[] | undefined; multiple: boolean; markdown: boolean; repeats: boolean }[] {
+export function fieldsOf(read: Read, kind: Node): { name: string; type: FieldType; required: boolean; options: string[] | undefined; multiple: boolean; markdown: boolean; repeats: boolean; unique: boolean; asWritten: boolean; within: "app" | "sight" | undefined; cites: string | undefined }[] {
   return read.in(kind.id, "of").map((field) => ({
     name: label(field),
     type: (str(field, "type") ?? "string") as FieldType,
@@ -213,7 +213,21 @@ export function fieldsOf(read: Read, kind: Node): { name: string; type: FieldTyp
     repeats: bool(field, "repeats"),
     // Written in Markdown (FR-180).
     markdown: str(field, "type") === "text" && bool(field, "markdown"),
+    // No two records share it (`unique`), compared as a name or as written.
+    unique: bool(field, "unique"),
+    asWritten: bool(field, "unique") && bool(field, "asWritten"),
+    // Across the app, or among the records its writer sees, where it says.
+    within: bool(field, "unique") ? uniqueWithinOf(field) : undefined,
+    // What cites it (`markCites`).
+    cites: str(field, "cites"),
   }));
+}
+
+/** A kind's `unique`, as TypeScript: `{ code: true, sku: { asWritten: true }, name: { within: "sight" } }`; null where no field is held unique. */
+export function uniqueSource(fields: readonly { readonly name: string; readonly unique: boolean; readonly asWritten: boolean; readonly within?: "app" | "sight" | undefined }[]): string | null {
+  const held = fields.filter((field) => field.unique);
+  const said = (field: (typeof held)[number]) => (!field.asWritten && field.within === undefined ? "true" : `{ ${[...(field.asWritten ? ["asWritten: true"] : []), ...(field.within !== undefined ? [`within: "${field.within}"`] : [])].join(", ")} }`);
+  return held.length === 0 ? null : `{ ${held.map((field) => `${key(field.name)}: ${said(field)}`).join(", ")} }`;
 }
 
 /** An edge's declaration, one property per entry: `to: ["gardener"]`, `cardinality: "one"`, … */
@@ -238,7 +252,14 @@ export function kindLines(
   const fields = fieldsOf(read, kind);
   // The checkout's own schema for a field the studio still reads the same way.
   const baseShape = ((base?.schema.tryDefinition(label(kind))?.fields as { shape?: Record<string, unknown> } | undefined)?.shape ?? {}) as Record<string, unknown>;
+  // What cites a field is marked around its schema: `markCites(z.number().optional(), "source")`.
   const fieldSource = (field: (typeof fields)[number]): string => {
+    const printed = schemaSource(field);
+    if (field.cites === undefined) return printed;
+    uses.markCites = true;
+    return `markCites(${printed}, ${q(field.cites)})`;
+  };
+  const schemaSource = (field: (typeof fields)[number]): string => {
     const own = baseShape[field.name];
     if (own !== undefined) {
       const was = fieldTypeOf(own);
@@ -308,6 +329,8 @@ export function kindLines(
   if (str(kind, "figure")) lines.push(`  figure: ${q(str(kind, "figure")!)},`);
   if (bool(kind, "people")) lines.push(`  people: true,`);
   if (bool(kind, "neverArchived")) lines.push(`  archives: false,`);
+  const unique = uniqueSource(fields);
+  if (unique !== null) lines.push(`  unique: ${unique},`);
   // What the kind works out (FR-83), as an app writes it: the expression, or the expression with its words.
   const computed = computedFor(read, kind);
   if (computed) {

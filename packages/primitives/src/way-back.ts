@@ -66,8 +66,18 @@ export function freshChangeOf<S extends AnySchema>(store: Store<S>, principal: P
   return last && store.batches().slice(seen).some((batch) => batch.id === last.batch) ? last : undefined;
 }
 
-/** "Take back “Rename to …”" — the words on the control and in the announcement. */
+/** "Take back “Rename to …”" — the words on a shell's own control, which names what it takes back. */
 export const takeBackWords = (change: LastChange) => `Take back “${change.intent}”`;
+
+/** The keys that take the last change back, as `aria-keyshortcuts` names them. */
+export const UNDO_KEYS = "Meta+Z Control+Z";
+
+/**
+ * What a notice says once a change is taken back: the record it was to by
+ * name, "Undid the change to Ron's adjustable seat", else the act's words.
+ */
+export const undoneWords = (change: LastChange, statement?: { readonly record?: { readonly name: string } }): string =>
+  statement?.record ? `Undid the change to ${statement.record.name}` : `Undid “${change.intent}”`;
 
 /** Takes the last change back as `principal`; what it took back, or nothing when there was none. A refusal throws. */
 export function takeBackLast<S extends AnySchema>(store: Store<S>, principal?: Principal): LastChange | undefined {

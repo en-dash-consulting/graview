@@ -232,7 +232,106 @@ The answer is a page of twenty: the JSON inside `result.content[0].text`
 holds `data.violations`, and says how many more there are. Ask again with
 `"arguments":{"offset":20}` (then 40, and so on) until you have them all.
 
-## 6. Report back
+## 6. Design
+
+Until you say otherwise, Graview draws every app the same way: the same
+face, the same navy, and a home that counts every kind. An app looks made
+when its look comes from its subject. Read the `graview-brand`,
+`graview-logo` and `graview-view-specs` skills, then add `brand` and
+`views` to `app.json`. The three finished examples above each do it
+differently.
+
+- **`brand`, from the subject.**
+  - `typography`: a `display` face for the headline and titles, a `body`
+    face for everything else, and a `mono` face if the records hold paths,
+    versions or code. Display and body are two different faces. The body is
+    one made for reading on a screen at 14px: Inter, Source Sans 3, IBM
+    Plex Sans, DM Sans, Work Sans, Manrope, Source Serif 4 or Literata. The
+    display may be any face `graview check` accepts. Choose both from the
+    subject, not from an example: the examples' pairings are theirs, and
+    Space Grotesk, IBM Plex and Inter together are what every startup's
+    dashboard wears. A serif reads as something written; a mono as a
+    ledger of code. If `check` refuses a face, it lists the faces it takes.
+  - `accent`: one color, `"#rrggbb"`, that belongs to the subject. It is the
+    only color you choose: links and the current place wear it.
+    `check` says when it can't be read on the page, and names a shade that
+    can. `ground` is optional: a page color near white, each pair of
+    hex digits `e8` or more (`"#f7f4ee"`, paper).
+  - `logo`: inline SVG with a 24 by 24 `viewBox`, drawn in strokes of
+    `stroke="currentColor"` so it reads in both schemes, with two to four
+    shapes and no text. A page, a seal, a box:
+    something that stands for the subject. `favicon`: `{ "emoji": "📖" }`.
+  - `shape.radius`: 2 to 4 for a precise subject (code, money, records),
+    8 to 12 for a soft one. Add `"subtitle": false` when the home's own
+    line says what the app is.
+- **`views.home`: one thing to read first.** Begin with exactly one
+  `headline`. It is a sentence about the thing that most needs doing, with
+  its count in words, for example
+  `"{count(all('module') where !exists(out('documentedIn')))|words|capital} of {count(all('module'))|words} modules have no doc."`.
+  It is never a count of every kind, and stays under 90 characters. Follow
+  it with one `text` sentence that says what the app is, never how to use
+it ("every row opens…"). Then add the
+  `list` that answers the headline (`"as": "row"`, with an `empty`
+  sentence for when nothing is left). Then the rest of the home: a `title`
+  block over each list, with a list grouped by a choice field
+  (`"group": { "by": "status", "headings": { … } }`) where it has one,
+  each heading in the subject's own words. Add `figure` blocks only where
+  the subject is numbers, put them in one `group` with
+  `"direction": "row"`. A count the page shows is said once: never again
+  in a figure, the line under the headline or a heading. `check`
+  warns of a second headline (`design-home-unfocused`).
+- **`views.<kind>.row`: the record at a glance**, for each kind the home
+  lists (`"views": { "module": { "row": [ … ] } }`). Begin with a `title` that names the record the way people
+  say it; a number it is known by is a `field` of its own before it
+  (`{ "field": "number" }, { "title": "{title}" }`), never joined into the
+  title's words. Then one or two facts, each a block of its own. In a list
+  of one kind's rows on the home, at a desk's width, each block is a
+  column the whole list shares, so the facts line up down the page; on a
+  phone they go under the name. A date or a number is a `field`
+  (`{ "field": "date" }`), drawn without the field's name and on the right
+  edge. Words are `text` with `"lines": 1`. Add `"mono": true` to a path,
+  a version or code, one value to a block (`{ "text": "{pinned}", "mono": true }`):
+  it is set in the `mono` face, shown whole, and a column of versions
+  stands on the right like a number. A
+  `badge` is for a state a person acts on, at most one to a row, and
+  never for a fact. Leave out `divider`: space and titles separate things.
+- **A lens where a list can't say it** (`graview-shipped-lens`), in
+  `views.items`: `coverage` for which records of one kind link to which of
+  another (`{ "id": "coverage", "title": "Which doc covers which module", "of": "module", "draws": "coverage", "create": false, "bindings": { "rows": { "kind": "module" }, "columns": { "kind": "doc" }, "link": { "edge": "documentedIn" } } }`),
+  `calendar` or `timeline` for dated records, `columns` for a stage.
+  Otherwise the list is right.
+
+Run `npx graview check --document app.json` until it is clean again. Stop
+the preview, delete `data/`, start it again, and take the photographs at a
+phone's width and a desk's, in both schemes:
+
+```sh
+npx graview shots app.json --seed seed.json --out shots --width 390,1280 --scheme both
+```
+
+Open every `home-*.png` and check each of these. Fix what fails, and
+photograph again.
+
+- The headline is the largest thing on the page, it is in the display
+  face, and nothing else on the first screen competes with it.
+- The first screen at 390 shows the headline and the start of the list
+  that answers it.
+- Under the bar, nothing you declared draws a box: no border around a
+  record or a fact, only the hairlines between rows.
+- At 1280, each fact starts at the same x down a list, and dates and
+  numbers end on the right edge.
+- Only the accent, the ink and a badge's tone carry color. A row has at
+  most one badge.
+- No text is cut mid-word, unless `lines` cuts it at the end of a line.
+  A path or a name is never cut where it differs from the rows beside it:
+  `lines` does not cut a `mono` text, so set paths and names in mono.
+- The dark photographs show the same page, with the accent still easy to
+  read.
+- Cover the app's name and logo: you can still tell what the app is about
+  from its typefaces, color and headline. If it could be any app, change
+  the faces or the accent, not more boxes.
+
+## 7. Report back
 
 Show the person the app first: give them the preview's address to open,
 or, if they can't open it, the photographs `graview shots` took. Then tell
@@ -240,6 +339,8 @@ them, briefly:
 
 - which part of the repository you mapped and why you chose it, if the
   choice was yours;
+- the identity you gave it, and why it fits the subject: the faces, the
+  accent, the mark and what the headline leads with;
 - what you declared: the kinds, and each rule in one sentence;
 - how many records the seed holds, and where in the repository each kind
   came from (or that they are made-up examples);

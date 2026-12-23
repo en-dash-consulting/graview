@@ -1,0 +1,6 @@
+{
+  "budget": "the pages face alone",
+  "minified": 3560,
+  "gzipped": 1280,
+  "note": "Raised for 0.4.1: #1069 (a field held `unique`: the page's store judging it on every write, the text fold names are compared by, and the `unique-shared` finding) adds 3_493 / 1_318 B up front, and #1072 (the home's \"Original\" link a 24-pixel target) 55 / 4 B. Measured at 1_030_648 / 375_329 B against 0.4.0's 1_027_100 / 374_007 B, raised 3560 / 1280 for the few bytes a build and gzip move between runs."
+}

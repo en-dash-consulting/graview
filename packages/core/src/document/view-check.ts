@@ -22,7 +22,7 @@ import { BLOCK_KEYS, FIGURE_EMPHASES, FIGURE_FORMATS, groupRelationOf, holdsFile
  */
 const BLOCK_TYPES = Object.keys(BLOCK_KEYS);
 const SHAPES =
-  '{"title": "{name}"}, {"headline": "{count(all(\'offer\'))} offers"}, {"figure": expr, "as"?: "number"|"money"|"percent", "currency"?, "label"?, "emphasis"?: "large"}, {"list": expr, "sort"?, "limit"?, "group"?, "empty"?, "as"?: "card"|"row"}, {"text": "…", "tone"?, "lines"?: 0-12}, {"badge": "{status}", "tone"?}, {"field": "quote", "as"?, "currency"?, "label"?}, {"image": "photos", "as"?: "thumb"|"gallery"}, {"progress": {"value": expr, "max": expr}, "label"?}, {"group": [blocks], "direction"?: "row"|"column"}, {"when": expr, "show": [blocks]}, {"divider": true}, {"figure": true}';
+  '{"title": "{name}"}, {"headline": "{count(all(\'offer\'))} offers"}, {"figure": expr, "as"?: "number"|"money"|"percent", "currency"?, "label"?, "emphasis"?: "large"}, {"list": expr, "sort"?, "limit"?, "group"?, "empty"?, "as"?: "card"|"row"}, {"text": "…", "tone"?, "lines"?: 0-12, "mono"?: true}, {"badge": "{status}", "tone"?}, {"field": "quote", "as"?, "currency"?, "label"?, "mono"?: true}, {"image": "photos", "as"?: "thumb"|"gallery"}, {"progress": {"value": expr, "max": expr}, "label"?}, {"group": [blocks], "direction"?: "row"|"column"}, {"when": expr, "show": [blocks]}, {"divider": true}, {"figure": true}';
 
 /**
  * What a view may name on one kind: its fields, its relations, whether it
@@ -160,6 +160,12 @@ function lines(value: unknown, path: string, scope: Scope): void {
   scope.findings.push(error("view-lines", path, `lines is ${JSON.stringify(value)}, and a text block's lines is a whole number from 1 to ${MAX_TEXT_LINES}, or 0 to show it whole`, '{"text": "{awards}", "lines": 6}, or "lines": 0 for no cut at all'));
 }
 
+/** A text's or a field's `mono`: set in the brand's mono face, or not. */
+function mono(value: unknown, path: string, scope: Scope): void {
+  if (typeof value === "boolean") return;
+  scope.findings.push(error("view-mono", path, `mono is ${JSON.stringify(value)}, and a block is set in the mono face or not: true or false`, '{"text": "{path}", "mono": true}'));
+}
+
 function tone(value: unknown, path: string, scope: Scope): void {
   if (typeof value === "string") {
     if (!(VIEW_TONES as readonly string[]).includes(value)) scope.findings.push(error("view-tone", path, `"${value}" is not a tone`, `use one of ${VIEW_TONES.join(", ")}, or {"expr": "if(status == 'booked', 'good', 'neutral')"}`));
@@ -214,6 +220,7 @@ function oneBlock(raw: unknown, path: string, depth: number, scope: Scope): void
       template(value, `${path}.${type}`, scope, type === "text" || type === "headline" ? type : undefined, type === "text" && "lines" in raw);
       if ("tone" in raw) tone(raw["tone"], `${path}.tone`, scope);
       if (type === "text" && "lines" in raw) lines(raw["lines"], `${path}.lines`, scope);
+      if (type === "text" && "mono" in raw) mono(raw["mono"], `${path}.mono`, scope);
       return;
     // A field, or a field's pictures and documents (FR-162).
     case "image":
@@ -227,6 +234,7 @@ function oneBlock(raw: unknown, path: string, depth: number, scope: Scope): void
       if ("as" in raw && !ways.includes(raw["as"])) scope.findings.push(error("view-format", `${path}.as`, `"${String(raw["as"])}" is not a way to show ${image ? "pictures" : "a field"}`, `use one of ${ways.join(", ")}`));
       if (!image) currency(raw, path, scope, "field");
       if ("label" in raw) label(raw["label"], `${path}.label`, scope);
+      if (!image && "mono" in raw) mono(raw["mono"], `${path}.mono`, scope);
       return;
     }
     case "progress": {

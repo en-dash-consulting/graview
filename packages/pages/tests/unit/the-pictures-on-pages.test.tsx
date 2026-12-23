@@ -82,6 +82,16 @@ describe("the pictures on pages", () => {
     expect(html).toContain("1 note · Something written down.");
   });
 
+  it("sets the framework's own sheet as words, each record's name over its glance, with no panel or chip of its own inside the picture's frame (feature:f-start-apps-look-designed)", () => {
+    const html = draw("/", true, ["Milk", "Eggs"]);
+    const sheet = html.slice(html.indexOf('data-testid="kind-sheet"'), html.indexOf('data-testid="kind-sheet"') + 4000);
+    expect(sheet.match(/data-testid="sheet-entry"/g)).toHaveLength(2);
+    expect(sheet).not.toContain('data-graview-primitive="panel"');
+    expect(sheet).not.toContain('data-graview-primitive="chip"');
+    // Read from the top: a sheet longer than its frame runs off the foot, never the head.
+    expect(sheet).toContain("align-content:start");
+  });
+
   it("says on an empty picture what would fill it, rather than showing a blank frame, where the pictures are listed", () => {
     const html = draw("/places", true, []);
     expect(html).toContain('data-testid="picture-empty"');

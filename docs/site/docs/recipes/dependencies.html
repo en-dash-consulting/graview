@@ -1596,8 +1596,83 @@ cd larkspur &amp;&amp; git init -q &amp;&amp; git add -A &amp;&amp; git commit -
     }
   },
   "brand": {
+    "accent": "#2b59c3",
+    "ground": "#eef1f5",
     "accents": {
       "decision": 175
+    },
+    "typography": {
+      "display": "JetBrains Mono",
+      "body": "Work Sans",
+      "mono": "JetBrains Mono"
+    },
+    "shape": {
+      "radius": 2,
+      "density": 0.9
+    },
+    "logo": "&lt;svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"&gt;&lt;path d=\"M12 3l7.5 4.3v9.4L12 21l-7.5-4.3V7.3z\"/&gt;&lt;path d=\"M4.5 7.3L12 11.6l7.5-4.3M12 11.6V21\"/&gt;&lt;/svg&gt;",
+    "favicon": {
+      "emoji": "📦"
+    },
+    "subtitle": false
+  },
+  "views": {
+    "home": [
+      {
+        "headline": "{count(all('package') where upgrade == 'major')|words|capital} of {count(all('package'))|words} packages are a major version behind."
+      },
+      {
+        "text": "Larkspur's third-party packages, each one's pinned version against the latest on npm, and who is doing its upgrade."
+      },
+      {
+        "list": "all('package') where upgrade != 'none'",
+        "as": "row",
+        "group": {
+          "by": "upgrade",
+          "headings": {
+            "major": "Major, a breaking change",
+            "minor": "Minor",
+            "patch": "Patch"
+          }
+        },
+        "sort": "name",
+        "empty": "Every package is at its latest version."
+      }
+    ],
+    "package": {
+      "row": [
+        {
+          "title": "{name}"
+        },
+        {
+          "text": "{pinned}",
+          "lines": 1,
+          "mono": true
+        },
+        {
+          "text": "→ {latest}",
+          "lines": 1,
+          "mono": true
+        },
+        {
+          "when": "present(assignedTo)",
+          "show": [
+            {
+              "text": "{assignedTo.handle}",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "when": "plan == 'drop'",
+          "show": [
+            {
+              "badge": "drop",
+              "tone": "warn"
+            }
+          ]
+        }
+      ]
     }
   }
 }</code></pre></div>
