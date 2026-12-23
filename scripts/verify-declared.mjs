@@ -377,6 +377,13 @@ try {
     for (const title of TITLES) {
       const as = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
       const page = await open(`face=pages&path=${encodeURIComponent(`/places/${as}`)}`, { width: 1280, height: 900 });
+      /*
+       * A lens draws when it is ready, not when the page has settled: a board
+       * draws its cards as a transition beside the frame, which a loaded
+       * runner reached after the read ("By day", twice in one Nightly). Wait
+       * for it as long as a person would; one that never draws still fails.
+       */
+      await page.waitForFunction(() => (document.querySelector('[data-testid="place-lens"]')?.querySelectorAll("*").length ?? 0) > 3, null, { timeout: 15_000 }).catch(() => {});
       pages[title] = await page.evaluate(() => ({
         heading: document.querySelector("[data-graview-page-title]")?.textContent?.trim() ?? null,
         lens: document.querySelector('[data-testid="place-lens"]') !== null,
@@ -412,7 +419,7 @@ try {
       kinds: [...document.querySelectorAll('[data-testid="kinds"] li a')].map((link) => link.getAttribute("href")),
       /* Every place the bar offers, standing or in the list (FR-145): on the home, the first stand and the rest follow in the order. */
       nav: [...document.querySelectorAll("[data-graview-embed] [data-place-path]")].map((tab) => tab.getAttribute("data-place-path")),
-      gallery: [...document.querySelectorAll(".graview-gallery-card")].map((card) => card.getAttribute("href")),
+      gallery: [...document.querySelectorAll(".graview-home-kind > h2 > a")].map((heading) => heading.getAttribute("href")),
     }));
     report.checks.theHomeFollowsTheDeclaredOrderLessTheHiddenKind = {
       ...home,

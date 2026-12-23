@@ -62,17 +62,18 @@ describe("the home", () => {
     await act(async () => root.unmount());
   });
 
-  it("draws a picture in a card that is a link without a link inside it", async () => {
+  it("draws a picture on the home that is a link without a link inside it", async () => {
     const host = document.createElement("div");
     document.body.appendChild(host);
     const root = createRoot(host);
     await act(async () => root.render(<PagesApp context={contextOf(6)} initialPath="/" />));
-    const picture = () => host.querySelector('[data-testid="place-card"] [data-testid="place-picture"]');
+    const picture = () => host.querySelector('[data-testid="place-section"] [data-testid="place-picture"]');
     for (let tick = 0; tick < 100 && !picture()?.textContent?.includes("Meadow 1"); tick += 1) {
       await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
     }
     expect(picture()?.textContent).toContain("Meadow 1");
-    expect(host.querySelectorAll('[data-testid="place-card"] a')).toHaveLength(0);
+    expect(picture()?.tagName).toBe("A");
+    expect(picture()?.querySelectorAll("a")).toHaveLength(0);
     await act(async () => root.unmount());
   });
 });

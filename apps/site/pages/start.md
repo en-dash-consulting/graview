@@ -320,6 +320,7 @@ photograph again.
   record or a fact, only the hairlines between rows.
 - At 1280, each fact starts at the same x down a list, and dates and
   numbers end on the right edge.
+- At 1280, a row's facts sit within a hand's reach of its title.
 - Only the accent, the ink and a badge's tone carry color. A row has at
   most one badge.
 - No text is cut mid-word, unless `lines` cuts it at the end of a line.

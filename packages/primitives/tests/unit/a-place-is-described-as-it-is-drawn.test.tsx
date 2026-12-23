@@ -155,7 +155,8 @@ describe("FR-89: each LifeLogics place says, at a phone's width, the words its f
       "$21,000 — The package we recommend, after the discount",
       "- The small start",
     ]);
-    expect(text).toMatch(/^The way in \(\d+\):$/m);
+    // The headline says "three ways in": its group heading leaves the count off (`saysCount`).
+    expect(text).toMatch(/^The way in:$/m);
     expect(text).toMatch(/^For afterwards \(\d+\):$/m);
   });
 

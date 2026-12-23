@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-04T18:17:37.131Z",
+  "at": "2026-12-23T07:17:10.832Z",
   "engine": "chromium",
   "document": "packages/core/tests/document/fixtures/tasks.gdd.json",
   "checks": {
@@ -9,8 +9,13 @@
       "control": 1,
       "menu": {
         "opened": true,
-        "rows": 1,
-        "scene": 0
+        "rows": 12,
+        "scene": 0,
+        "holds": {
+          "find": true,
+          "notices": true,
+          "share": true
+        }
       },
       "ok": true
     },
@@ -49,27 +54,6 @@
           "inSlot": true,
           "ok": true
         },
-        "find": {
-          "drawn": true,
-          "inside": true,
-          "lands": true,
-          "inSlot": true,
-          "ok": true
-        },
-        "notices": {
-          "drawn": true,
-          "inside": true,
-          "lands": true,
-          "inSlot": true,
-          "ok": true
-        },
-        "share": {
-          "drawn": true,
-          "inside": true,
-          "lands": true,
-          "inSlot": true,
-          "ok": true
-        },
         "person": {
           "drawn": true,
           "inside": true,
@@ -97,27 +81,6 @@
           "inSlot": true,
           "ok": true
         },
-        "find": {
-          "drawn": true,
-          "inside": true,
-          "lands": true,
-          "inSlot": true,
-          "ok": true
-        },
-        "notices": {
-          "drawn": true,
-          "inside": true,
-          "lands": true,
-          "inSlot": true,
-          "ok": true
-        },
-        "share": {
-          "drawn": true,
-          "inside": true,
-          "lands": true,
-          "inSlot": true,
-          "ok": true
-        },
         "person": {
           "drawn": true,
           "inside": true,
@@ -139,27 +102,6 @@
           "ok": true
         },
         "places": {
-          "drawn": true,
-          "inside": true,
-          "lands": true,
-          "inSlot": true,
-          "ok": true
-        },
-        "find": {
-          "drawn": true,
-          "inside": true,
-          "lands": true,
-          "inSlot": true,
-          "ok": true
-        },
-        "notices": {
-          "drawn": true,
-          "inside": true,
-          "lands": true,
-          "inSlot": true,
-          "ok": true
-        },
-        "share": {
           "drawn": true,
           "inside": true,
           "lands": true,
@@ -219,8 +161,13 @@
       "control": 1,
       "menu": {
         "opened": true,
-        "rows": 1,
-        "scene": 0
+        "rows": 12,
+        "scene": 0,
+        "holds": {
+          "find": true,
+          "notices": true,
+          "share": true
+        }
       },
       "ok": true
     },
@@ -231,13 +178,13 @@
       "ok": true
     },
     "pageKeepsItsRoomUnderTheBarOnPhone": {
-      "barBottom": 93,
-      "titleTop": 133,
+      "barBottom": 48,
+      "titleTop": 88,
       "ok": true
     },
     "theWindowScrollsThePageOnPhone": {
       "overflow": "visible",
-      "tall": 1863,
+      "tall": 1818,
       "window": 844,
       "scrolled": 400,
       "barTop": 0,
@@ -253,27 +200,6 @@
           "ok": true
         },
         "places": {
-          "drawn": true,
-          "inside": true,
-          "lands": true,
-          "inSlot": true,
-          "ok": true
-        },
-        "find": {
-          "drawn": true,
-          "inside": true,
-          "lands": true,
-          "inSlot": true,
-          "ok": true
-        },
-        "notices": {
-          "drawn": true,
-          "inside": true,
-          "lands": true,
-          "inSlot": true,
-          "ok": true
-        },
-        "share": {
           "drawn": true,
           "inside": true,
           "lands": true,
@@ -307,27 +233,6 @@
           "inSlot": true,
           "ok": true
         },
-        "find": {
-          "drawn": true,
-          "inside": true,
-          "lands": true,
-          "inSlot": true,
-          "ok": true
-        },
-        "notices": {
-          "drawn": true,
-          "inside": true,
-          "lands": true,
-          "inSlot": true,
-          "ok": true
-        },
-        "share": {
-          "drawn": true,
-          "inside": true,
-          "lands": true,
-          "inSlot": true,
-          "ok": true
-        },
         "person": {
           "drawn": true,
           "inside": true,
@@ -349,27 +254,6 @@
           "ok": true
         },
         "places": {
-          "drawn": true,
-          "inside": true,
-          "lands": true,
-          "inSlot": true,
-          "ok": true
-        },
-        "find": {
-          "drawn": true,
-          "inside": true,
-          "lands": true,
-          "inSlot": true,
-          "ok": true
-        },
-        "notices": {
-          "drawn": true,
-          "inside": true,
-          "lands": true,
-          "inSlot": true,
-          "ok": true
-        },
-        "share": {
           "drawn": true,
           "inside": true,
           "lands": true,
@@ -567,8 +451,8 @@
           "uncut": [],
           "barTop": 0,
           "barBottom": 48,
-          "titleTop": 185,
-          "pageTop": 182.8,
+          "titleTop": 184.4,
+          "pageTop": 182.2,
           "cityClip": "none",
           "above": [],
           "landed": [
@@ -659,8 +543,8 @@
           "uncut": [],
           "barTop": 48,
           "barBottom": 96,
-          "titleTop": 209.5,
-          "pageTop": 207.3,
+          "titleTop": 209,
+          "pageTop": 206.8,
           "cityClip": "inset(48px 0px 0px)",
           "above": [],
           "landed": [],
@@ -700,21 +584,6 @@
               "inSlot": true,
               "ok": true
             },
-            "find": {
-              "drawn": true,
-              "inside": true,
-              "lands": true,
-              "inSlot": true,
-              "ok": true
-            },
-            "notices": {
-              "drawn": false,
-              "ok": false
-            },
-            "share": {
-              "drawn": false,
-              "ok": false
-            },
             "person": {
               "drawn": true,
               "inside": true,
@@ -747,21 +616,6 @@
               "inSlot": true,
               "ok": true
             },
-            "find": {
-              "drawn": true,
-              "inside": true,
-              "lands": true,
-              "inSlot": true,
-              "ok": true
-            },
-            "notices": {
-              "drawn": false,
-              "ok": false
-            },
-            "share": {
-              "drawn": false,
-              "ok": false
-            },
             "person": {
               "drawn": true,
               "inside": true,
@@ -793,21 +647,6 @@
               "lands": true,
               "inSlot": true,
               "ok": true
-            },
-            "find": {
-              "drawn": true,
-              "inside": true,
-              "lands": true,
-              "inSlot": true,
-              "ok": true
-            },
-            "notices": {
-              "drawn": false,
-              "ok": false
-            },
-            "share": {
-              "drawn": false,
-              "ok": false
             },
             "person": {
               "drawn": true,
@@ -841,21 +680,6 @@
               "inSlot": true,
               "ok": true
             },
-            "find": {
-              "drawn": true,
-              "inside": true,
-              "lands": true,
-              "inSlot": true,
-              "ok": true
-            },
-            "notices": {
-              "drawn": false,
-              "ok": false
-            },
-            "share": {
-              "drawn": false,
-              "ok": false
-            },
             "person": {
               "drawn": true,
               "inside": true,
@@ -875,8 +699,8 @@
           "level": 0,
           "uncut": [],
           "barTop": 0,
-          "barBottom": 93,
-          "titleTop": 133,
+          "barBottom": 48,
+          "titleTop": 88,
           "pageTop": null,
           "cityClip": "none",
           "above": [],
@@ -937,9 +761,9 @@
           "level": 1,
           "uncut": [],
           "barTop": 0,
-          "barBottom": 93,
-          "titleTop": 409,
-          "pageTop": 393,
+          "barBottom": 48,
+          "titleTop": 382,
+          "pageTop": 366,
           "cityClip": "none",
           "above": [],
           "landed": [
@@ -999,9 +823,9 @@
           "level": 2,
           "uncut": [],
           "barTop": 0,
-          "barBottom": 93,
-          "titleTop": 457.4,
-          "pageTop": 454.5,
+          "barBottom": 48,
+          "titleTop": 434.9,
+          "pageTop": 432,
           "cityClip": "none",
           "above": [],
           "landed": [
@@ -1067,8 +891,8 @@
           "level": 0,
           "uncut": [],
           "barTop": 48,
-          "barBottom": 141,
-          "titleTop": 181,
+          "barBottom": 96,
+          "titleTop": 136,
           "pageTop": null,
           "cityClip": "inset(48px 0px 0px)",
           "above": [],
@@ -1079,9 +903,9 @@
           "level": 1,
           "uncut": [],
           "barTop": 48,
-          "barBottom": 141,
-          "titleTop": 438,
-          "pageTop": 422,
+          "barBottom": 96,
+          "titleTop": 411,
+          "pageTop": 395,
           "cityClip": "inset(48px 0px 0px)",
           "above": [],
           "landed": [],
@@ -1091,9 +915,9 @@
           "level": 2,
           "uncut": [],
           "barTop": 48,
-          "barBottom": 141,
-          "titleTop": 481.4,
-          "pageTop": 478.5,
+          "barBottom": 96,
+          "titleTop": 458.9,
+          "pageTop": 456,
           "cityClip": "inset(48px 0px 0px)",
           "above": [],
           "landed": [],
@@ -1101,10 +925,10 @@
         }
       ],
       "panel": {
-        "without": 393,
-        "barFootWithout": 93,
-        "with": 422,
-        "barFootWith": 141,
+        "without": 366,
+        "barFootWithout": 48,
+        "with": 395,
+        "barFootWith": 96,
         "laidOutInTheHeightLeft": true
       },
       "ok": true
@@ -1115,9 +939,9 @@
           "strip": 0,
           "level": 0,
           "barTop": 0,
-          "barBottom": 93,
-          "bannerTop": 101,
-          "bannerBottom": 160,
+          "barBottom": 48,
+          "bannerTop": 56,
+          "bannerBottom": 115,
           "controls": {
             "name": {
               "drawn": true,
@@ -1132,21 +956,6 @@
               "lands": true,
               "inSlot": true,
               "ok": true
-            },
-            "find": {
-              "drawn": true,
-              "inside": true,
-              "lands": true,
-              "inSlot": true,
-              "ok": true
-            },
-            "notices": {
-              "drawn": false,
-              "ok": false
-            },
-            "share": {
-              "drawn": false,
-              "ok": false
             },
             "person": {
               "drawn": true,
@@ -1162,9 +971,9 @@
           "strip": 0,
           "level": 1,
           "barTop": 0,
-          "barBottom": 93,
-          "bannerTop": 101,
-          "bannerBottom": 160,
+          "barBottom": 48,
+          "bannerTop": 56,
+          "bannerBottom": 115,
           "controls": {
             "name": {
               "drawn": true,
@@ -1179,21 +988,6 @@
               "lands": true,
               "inSlot": true,
               "ok": true
-            },
-            "find": {
-              "drawn": true,
-              "inside": true,
-              "lands": true,
-              "inSlot": true,
-              "ok": true
-            },
-            "notices": {
-              "drawn": false,
-              "ok": false
-            },
-            "share": {
-              "drawn": false,
-              "ok": false
             },
             "person": {
               "drawn": true,
@@ -1209,9 +1003,9 @@
           "strip": 48,
           "level": 0,
           "barTop": 48,
-          "barBottom": 141,
-          "bannerTop": 149,
-          "bannerBottom": 208,
+          "barBottom": 96,
+          "bannerTop": 104,
+          "bannerBottom": 163,
           "controls": {
             "name": {
               "drawn": true,
@@ -1226,21 +1020,6 @@
               "lands": true,
               "inSlot": true,
               "ok": true
-            },
-            "find": {
-              "drawn": true,
-              "inside": true,
-              "lands": true,
-              "inSlot": true,
-              "ok": true
-            },
-            "notices": {
-              "drawn": false,
-              "ok": false
-            },
-            "share": {
-              "drawn": false,
-              "ok": false
             },
             "person": {
               "drawn": true,
@@ -1256,9 +1035,9 @@
           "strip": 48,
           "level": 1,
           "barTop": 48,
-          "barBottom": 141,
-          "bannerTop": 149,
-          "bannerBottom": 208,
+          "barBottom": 96,
+          "bannerTop": 104,
+          "bannerBottom": 163,
           "controls": {
             "name": {
               "drawn": true,
@@ -1273,21 +1052,6 @@
               "lands": true,
               "inSlot": true,
               "ok": true
-            },
-            "find": {
-              "drawn": true,
-              "inside": true,
-              "lands": true,
-              "inSlot": true,
-              "ok": true
-            },
-            "notices": {
-              "drawn": false,
-              "ok": false
-            },
-            "share": {
-              "drawn": false,
-              "ok": false
             },
             "person": {
               "drawn": true,
@@ -1533,10 +1297,10 @@
     },
     "mapWorksInTheBoxOnPhone": {
       "sheet": {
-        "left": 121,
-        "top": 146,
-        "right": 189,
-        "bottom": 191,
+        "left": 114,
+        "top": 152,
+        "right": 182,
+        "bottom": 197,
         "width": 68,
         "inside": false
       },
@@ -1941,73 +1705,73 @@
   },
   "passed": true,
   "timing": {
-    "wall": 85,
-    "cpu": 9.2,
+    "wall": 100,
+    "cpu": 12.3,
     "serverStartup": 0,
     "servers": [],
-    "beforeFirstBrowser": 427,
+    "beforeFirstBrowser": 800,
     "browsers": 1,
-    "browserLaunch": 158,
+    "browserLaunch": 97,
     "fixedWaits": 35500,
     "fixedWaitCount": 100,
     "fixedWaitSites": [
       {
-        "at": "verify-embed-one-face.mjs:188",
+        "at": "verify-embed-one-face.mjs:199",
         "ms": 14400,
         "count": 48
       },
       {
-        "at": "verify-embed-one-face.mjs:393",
+        "at": "verify-embed-one-face.mjs:410",
         "ms": 4800,
         "count": 8
       },
       {
-        "at": "verify-embed-one-face.mjs:961",
+        "at": "verify-embed-one-face.mjs:978",
         "ms": 3000,
         "count": 5
       },
       {
-        "at": "verify-embed-one-face.mjs:710",
+        "at": "verify-embed-one-face.mjs:727",
         "ms": 2400,
         "count": 8
       },
       {
-        "at": "verify-embed-one-face.mjs:328",
+        "at": "verify-embed-one-face.mjs:345",
         "ms": 1800,
         "count": 2
       },
       {
-        "at": "verify-embed-one-face.mjs:528",
+        "at": "verify-embed-one-face.mjs:545",
         "ms": 1600,
         "count": 8
       },
       {
-        "at": "verify-embed-one-face.mjs:219",
+        "at": "verify-embed-one-face.mjs:230",
         "ms": 1500,
         "count": 6
       },
       {
-        "at": "verify-embed-one-face.mjs:243",
+        "at": "verify-embed-one-face.mjs:259",
         "ms": 1200,
         "count": 2
       },
       {
-        "at": "verify-embed-one-face.mjs:848",
+        "at": "verify-embed-one-face.mjs:865",
         "ms": 1000,
         "count": 2
       },
       {
-        "at": "verify-embed-one-face.mjs:859",
+        "at": "verify-embed-one-face.mjs:876",
         "ms": 1000,
         "count": 2
       },
       {
-        "at": "verify-embed-one-face.mjs:970",
+        "at": "verify-embed-one-face.mjs:987",
         "ms": 600,
         "count": 1
       },
       {
-        "at": "verify-embed-one-face.mjs:652",
+        "at": "verify-embed-one-face.mjs:669",
         "ms": 600,
         "count": 4
       }

@@ -1,5 +1,5 @@
 import { labelOf, resolveKit, type AnyGraphNode, type AnySchema, type GraphReader } from "@graview/core";
-import { blockContextFor, blocksName, compileBlocks, isTallBlock, resolveBlocks, whatBlocksSay, withComputed, homeSaysTheLine, type BlockContext, type BlocksSaid, type ResolvedBlock, type ResolvedList, type SpecBlock } from "@graview/core/blocks";
+import { blockContextFor, blocksName, compileBlocks, isTallBlock, resolveBlocks, whatBlocksSay, withComputed, homeSaysTheLine, openingSaid, saysCount, type BlockContext, type BlocksSaid, type ResolvedBlock, type ResolvedList, type SpecBlock } from "@graview/core/blocks";
 import type { ViewSlot, ViewSpecsByKind } from "@graview/core/document";
 import { excerptOf, readableFields, whoIn } from "@graview/core/words";
 import { isDefaultView, useGraph, useGraview, ViewModeProvider, type ReactViewRegistry, type ViewComponent, type ViewProps } from "@graview/react/provider";
@@ -41,7 +41,7 @@ import { LinkedRecordView } from "./linked-record-door.js";
  */
 export { SPEC_VIEW_CSS } from "./spec-css.js";
 import { columnsNeed } from "./spec-css.js";
-export { compileBlocks, safeHref, sayNumber, type SpecBlock } from "@graview/core/blocks";
+export { compileBlocks, safeHref, sayNumber, saysCount, type SpecBlock } from "@graview/core/blocks";
 
 /** Everything a spec reads to draw one record: what core resolves from, and the kind's picture. */
 export interface SpecContext extends BlockContext {
@@ -223,8 +223,23 @@ function monoFiguresAtTheirEnd(columns: readonly RowColumn[], lead: boolean, blo
 /** A row drawn without a row of its own: its name, and its glance in a column beside it. */
 const NAME_AND_GLANCE: readonly RowColumn[] = [{ sort: "name" }, { sort: "words", fill: true }];
 
-/** The grid a list of rows shares, as a track list: `--graview-row-columns`. */
-export const rowTracks = (columns: readonly RowColumn[]): string => columns.map((column) => (column.fill ? "minmax(0,1fr)" : TRACKS[column.sort])).join(" ");
+/**
+ * The grid a list of rows shares, as a track list: `--graview-row-columns`.
+ * ONE COLUMN TAKES THE ROOM LEFT, AND IT IS NOT THE NAME WHERE WORDS FOLLOW
+ * IT (feature:f-derived-home-gallery-unframed): a name holding three fifths
+ * of the line set a module's summary or a doc's path most of a desk away
+ * from the name it was about. Where a row ends in words, those words take
+ * the room left and the name is as wide as the longest one, to a share of
+ * the line. Otherwise the name takes the room, so figures and literal
+ * values (a path, a version) stand at the edge and line up list to list.
+ */
+export const rowTracks = (columns: readonly RowColumn[]): string => {
+  const takes = columns.findIndex((column) => column.fill);
+  return columns.map((column, at) => (at === takes ? "minmax(0,1fr)" : column.sort === "name" && takes >= 0 ? NAME_TO_ITS_WORDS : TRACKS[column.sort])).join(" ");
+};
+
+/** A name with words after it: as wide as the longest name, to a share of the line. */
+const NAME_TO_ITS_WORDS = "fit-content(45%)";
 
 /** The columns the rows of a list share, handed down to each row; none inside a row, so a list it draws starts afresh. */
 const RowCells = createContext<{ readonly columns: readonly RowColumn[]; readonly lead: boolean } | null>(null);
@@ -753,6 +768,7 @@ function SpecList({ list }: { readonly list: ResolvedList }) {
     );
   }
   const Heading = `h${list.headingLevel}` as "h2";
+  const saidAbove = useContext(SaidAbove);
   // Past the first page, the groups over every record listed, cut to as many as are drawn, in their order.
   let left = drawnNow;
   const groups =
@@ -771,7 +787,9 @@ function SpecList({ list }: { readonly list: ResolvedList }) {
           {/* A group's heading is its name and how many it holds — every one listed, not only the page drawn. */}
           {group.heading ? (
             <Heading className="graview-spec-list-heading">
-              {group.heading} <span className="graview-spec-list-count">{(list.everyGroup?.find((every) => every.value === group.value) ?? group).members.length}</span>
+              {group.heading}
+              {/* Quiet, and left out where the headline or its line already said this number: "Major 26" under "Twenty-six packages are a major version behind" said it twice. */}
+              {((count) => (saysCount(saidAbove, count) ? null : <> <span className="graview-spec-list-count">{count}</span></>))((list.everyGroup?.find((every) => every.value === group.value) ?? group).members.length)}
             </Heading>
           ) : null}
           {listOf(group.members, group.value !== null ? { values: [group.value, ...(group.heading ? [group.heading] : [])] } : null)}
@@ -799,6 +817,9 @@ function sharedColumns(members: readonly AnyGraphNode[], views: ReactViewRegistr
 }
 
 /** Blocks about no one record — the home's body, a blocks lens — drawn under the provider, from the graph its seat may see, as `view`: `"home"`, or a blocks lens's own address. */
+/** What a place's headline and the line under it say, lowercased: a group's count they already said is not said again. */
+const SaidAbove = createContext<string>("");
+
 export function SpecPlace({ blocks, heading = 2, firstHeading, slot, view = slot, flagged }: { readonly blocks: readonly SpecBlock[]; readonly heading?: number; readonly firstHeading?: number; readonly slot: "home" | "place"; readonly view?: string; /** The records a broken rule names, marked where a list draws them (Roadmap f-blocks-home-flagged). */ readonly flagged?: readonly string[] }) {
   const { store, brand } = useGraview();
   useGraph();
@@ -816,6 +837,8 @@ export function SpecPlace({ blocks, heading = 2, firstHeading, slot, view = slot
   const given = useContext(HomeLine);
   const line = given !== null && brand?.subtitle && homeSaysTheLine(blocks, brand.subtitle) ? null : given;
   const resolved = resolveBlocks(drawn, ctx);
+  const opening = blocks.slice(0, 2).filter((block) => block.t === "headline" || block.t === "text");
+  const said = opening.length === 0 ? "" : openingSaid(resolveBlocks(opening, ctx) as never);
   // Under the page's heading, whether it is a headline of the blocks' own or one of several said in turn (`resolveBlocks`).
   const headed = resolved.some((block) => block.t === "headline" || (block.t === "when" && firstHeading !== undefined && block.blocks.some((one) => one.t === "headline" && one.level === firstHeading)));
   return (
@@ -823,7 +846,9 @@ export function SpecPlace({ blocks, heading = 2, firstHeading, slot, view = slot
       {line !== null && !headed ? line : null}
       <HomeLine.Provider value={headed ? line : null}>
         <Flagged.Provider value={broken}>
-          <Viewed blocks={resolved} ctx={ctx} view={view} />
+          <SaidAbove.Provider value={said}>
+            <Viewed blocks={resolved} ctx={ctx} view={view} />
+          </SaidAbove.Provider>
         </Flagged.Provider>
       </HomeLine.Provider>
     </div>

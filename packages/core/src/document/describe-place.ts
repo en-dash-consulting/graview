@@ -21,6 +21,7 @@ import { sortForGrid } from "../grid-sort.js";
 import type { ResolvedBlock } from "./blocks.js";
 import { resolveFor, type ResolveForOptions } from "./resolve-for.js";
 import { homeSaysTheLine } from "./says-the-line.js";
+import { openingSaid, saysCount } from "./says-count.js";
 import { computedValues, withComputed, type ComputedRecord, type PlainComputed } from "./computed-values.js";
 import { computedOf } from "./computed.js";
 import { isInlineSvg, logoOf, markHref } from "../theme/marks.js";
@@ -170,6 +171,9 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
     return { id: node.id, kind: node.kind, title, parts: fields.map((field) => ({ t: "text", text: field.alone })) };
   };
 
+  /** What the place's headline and its line say: a group's count they said is not said again (`saysCount`), as the face leaves it off. */
+  let opening = "";
+
   /** Resolved blocks as parts, their problems noted at their paths. */
   function say(blocks: readonly ResolvedBlock[], depth: number, at: string, about = "", offset = 0): DescribedPart[] {
     const out: DescribedPart[] = [];
@@ -226,7 +230,7 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
           const as = next > MAX_LIST_DEPTH ? "name" : block.as;
           // A group's heading is drawn with how many it holds — every one listed, not only the page drawn — and said so.
           const groups = (block.groups ?? [{ value: null, members: block.members }]).map((group) => ({
-            ...("heading" in group && group.heading ? { heading: group.heading, count: (block.everyGroup?.find((every) => every.value === group.value) ?? group).members.length } : {}),
+            ...("heading" in group && group.heading ? ((count) => ({ heading: group.heading, ...(saysCount(opening, count) ? {} : { count }) }))((block.everyGroup?.find((every) => every.value === group.value) ?? group).members.length) : {}),
             items: group.members.map((node) => item(node, as, next)),
           }));
           out.push({ t: "list", as, columns: as === "card" ? columns : 1, groups, ...(block.more > 0 ? { more: block.more } : {}) });
@@ -332,7 +336,9 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
       } else if (app.home && anything) {
         drawnBy = "blocks";
         // On the routed face the home is the page: its first headline is the page's own h1.
-        parts = say(resolved(null, {}), 0, "views.home");
+        const home = resolved(null, {});
+        opening = openingSaid(home);
+        parts = say(home, 0, "views.home");
         // The app's line is said once (Roadmap f-better-bare-app-defaults): a home whose own headline or line already says it is not given it again under the name.
         const line = masthead.subtitle;
         if (line !== undefined && homeSaysTheLine(app.home, line)) {
@@ -351,7 +357,9 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
       }
     } else if (lens?.lens === "blocks") {
       drawnBy = "lens:blocks";
-      parts = say(resolved(null, { blocks: (lens.options["blocks"] as readonly unknown[]) ?? [] }), 0, `lenses.${lens.index}.options.blocks`);
+      const place = resolved(null, { blocks: (lens.options["blocks"] as readonly unknown[]) ?? [] });
+      opening = openingSaid(place);
+      parts = say(place, 0, `lenses.${lens.index}.options.blocks`);
     } else if (lens?.lens === "columns") {
       /*
        * A STATUS BOARD (FR-97) is groups in words: each column a heading with

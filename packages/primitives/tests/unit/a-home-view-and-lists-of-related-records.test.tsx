@@ -82,8 +82,8 @@ describe("FR-81: a front page made only of data", () => {
   it("groups by a choice in its declared order, under the headings the block gives", () => {
     const html = home(owner);
     // Each heading is its label and, beside it, how many it holds.
-    expect(html.indexOf(">The way in <")).toBeGreaterThan(0);
-    expect(html.indexOf(">The way in <")).toBeLessThan(html.indexOf(">For afterwards <"));
+    expect(html.indexOf(">The way in<")).toBeGreaterThan(0);
+    expect(html.indexOf(">The way in<")).toBeLessThan(html.indexOf(">For afterwards <"));
     expect(listed(html)).toEqual(expect.arrayContaining(["offer-workshop", "offer-analysis", "offer-suite", "offer-advice"]));
   });
 
@@ -140,7 +140,7 @@ describe("a related record the viewer may not see is not listed, counted or head
   it("the home counts and groups what the seat sees: no heading for a choice whose records are hidden", () => {
     const html = home(partner);
     expect(text(html)).toContain("A small start, on two fronts.");
-    expect(html).not.toContain(">For afterwards<");
+    expect(html).not.toContain(">For afterwards <");
     expect(html).not.toContain("Monthly advice");
     expect(listed(html).filter((id) => id?.startsWith("offer-"))).toEqual(["offer-analysis", "offer-suite"]);
   });

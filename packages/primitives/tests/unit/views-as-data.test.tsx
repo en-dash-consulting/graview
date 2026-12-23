@@ -85,9 +85,9 @@ describe("views as data", () => {
     expect(html).toContain("for Florist");
   });
 
-  it("draws the same card on the pages face's gallery", () => {
+  it("draws the same row on the pages face's home, where the kind writes a row (feature:f-derived-home-gallery-unframed)", () => {
     const html = renderToStaticMarkup(<PagesApp context={{ store: store(), views: views() }} initialPath="/" />);
-    expect(html).toContain('data-graview-spec="card"');
+    expect(html).toContain('data-graview-spec="row"');
     expect(html).toContain("Bloom &amp; Co");
   });
 

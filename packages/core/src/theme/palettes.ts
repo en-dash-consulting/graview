@@ -99,7 +99,8 @@ export const LIGHT: ThemeTokens = {
   good: "#1b6436",
   bad: "#a1232d",
   glow: "rgba(0, 23, 105, 0.08)",
-  bar: "rgba(255, 255, 255, 0.96)",
+  // The bar stands on the ground, a hairline under it: white, it was a band across the paper.
+  bar: GRAVIEW_COLORS.paper,
   float: "#ffffff",
   // Layered, short-then-long: how something actually casts on a desk.
   liftLow: "0 1px 2px rgba(24,33,58,0.06), 0 8px 24px -12px rgba(24,33,58,0.16)",
