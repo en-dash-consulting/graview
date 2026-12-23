@@ -116,6 +116,14 @@ describe("a row of Activity", () => {
       expect(control.tabIndex).toBe(0);
     }
     expect(view.getAttribute("aria-label")).toBe(`Show the app as it was after “${toast.sentence}”`);
+    // A finger's target (WCAG 2.5.8): the name, inline, padded to 25 pixels tall (5 + its 15 + 5) and given back its width, so no line moves; the words held to 24.
+    expect(named[0]!.style.display).toBe("inline");
+    expect(named[0]!.style.padding).toBe("5px 3px");
+    expect(named[0]!.style.margin).toBe("0px -3px");
+    for (const word of [view, undo]) {
+      expect(word.style.minHeight).toBe("24px");
+      expect(word.style.minWidth).toBe("24px");
+    }
   });
 
   it("names a merge as one change, and goes to the record that stays", async () => {

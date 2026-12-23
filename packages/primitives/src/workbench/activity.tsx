@@ -266,11 +266,19 @@ function RecordName({ id, name, go }: { readonly id: string; readonly name: stri
   );
 }
 
-/** Inline in the sentence, in the ink the rest of it is muted beside, underlined faintly until hovered or focused (`.graview-activity-name`, theme.ts). */
+/**
+ * Inline in the sentence, in the ink the rest of it is muted beside,
+ * underlined faintly until hovered or focused (`.graview-activity-name`,
+ * theme.ts). A FINGER'S TARGET (WCAG 2.5.8, the watch's
+ * `target-too-small`): the text is 15 pixels tall, and the names an agent's
+ * call read stand a line apart, so each is padded to 25 pixels tall and 6
+ * wider. An inline box's padding moves no line, and the margin takes the
+ * width back, so the sentence reads as it did.
+ */
 const RECORD_NAME = {
   display: "inline",
-  margin: 0,
-  padding: 0,
+  margin: "0 -3px",
+  padding: "5px 3px",
   border: "none",
   borderRadius: 3,
   background: "none",
