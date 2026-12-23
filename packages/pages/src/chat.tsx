@@ -2,6 +2,7 @@ import { excerpt, labelOf, recordPath, roomsOfSchema, seatKeyOf, talkOfSchema, t
 import { allMessages, askerSeenAs, talkSeatOf, conversationsOf, editorRolesOf, threadsTouching, type TouchKind, frameworkRoomTitle, talksAsVisitor, mayPostIn, mayReadToOwners, mayReadShared, talkSeenBy, mayReadAiTurn, mayReadRoom, mentionablesOf, messageGist, messagesIn, roomKey, roomsOf, roomWords, threadKey, threadsIn, isResolved, LONGEST_MESSAGE, REOPEN_THREAD, RESOLVE_THREAD, type ResolvedRoom, speakerOf, isThreadArchived, isSetAside, ARCHIVE_THREAD, UNARCHIVE_THREAD } from "@graview/core/rooms";
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CHAT_CSS, NARROW } from "./chat-look.js";
+import { saidByReader } from "./asker-of-reader.js";
 import { authorWords, Avatar, quoted, CloseIcon, continues, dayOf, dayWords, DownIcon, MessageRow, momentWords, nameOf, SendIcon, sends, timeWords, useGrows, type MessageActs } from "./chat-message.js";
 import { Link, useParams } from "./routing.js";
 import { useStoreTick, type PageContext } from "./page-context.js";
@@ -185,7 +186,7 @@ export function ChatLog({ context, room, about, label, fill, empty, readOnly }: 
     if (!at) return;
     const was = seen.current;
     seen.current = { roots: threads.length, last: lastRoot?.id };
-    const mine = lastRoot !== undefined && lastRoot.author === me && was !== null && was.last !== lastRoot.id;
+    const mine = lastRoot !== undefined && saidByReader(lastRoot, principal) && was !== null && was.last !== lastRoot.id;
     if (was === null || near.current || mine) {
       pin(at);
       near.current = true;
@@ -257,7 +258,7 @@ export function ChatLog({ context, room, about, label, fill, empty, readOnly }: 
     const tkey = threadKey(room.id, about, root);
     const readTo = marks[tkey];
     // A resolved thread has nothing new to say: it left the unread count.
-    const fresh = isSetAside(thread.root) ? 0 : thread.replies.filter((one) => !one.removed && one.author !== me && (readTo === undefined || one.at > readTo)).length;
+    const fresh = isSetAside(thread.root) ? 0 : thread.replies.filter((one) => !one.removed && !saidByReader(one, principal) && (readTo === undefined || one.at > readTo)).length;
     const repliesId = `${logId}${root}-replies`;
     const day = dayOf(thread.root.at);
     const newDay = previous === undefined || dayOf(previous.message.at) !== day;
@@ -275,7 +276,7 @@ export function ChatLog({ context, room, about, label, fill, empty, readOnly }: 
             room={room}
             {...(about ? { about } : {})}
             replyTo={root}
-            label={`Reply to ${authorWords(thread.root, context.store, me)}`}
+            label={`Reply to ${authorWords(thread.root, context.store, context.principal)}`}
             placeholder="Reply…"
             focus={replying?.root === root ? replying.asked : 0}
             onEscape={() => closeThread(root)}
@@ -318,7 +319,7 @@ export function ChatLog({ context, room, about, label, fill, empty, readOnly }: 
             </button>
           ) : null}
           {isOpen && narrow ? (
-            <ThreadSheet toField={replying?.root === root} title={`Replies to ${authorWords(thread.root, context.store, me)}`} said={excerpt(messageGist(thread.root), 80)} onClose={() => closeThread(root)}>
+            <ThreadSheet toField={replying?.root === root} title={`Replies to ${authorWords(thread.root, context.store, context.principal)}`} said={excerpt(messageGist(thread.root), 80)} onClose={() => closeThread(root)}>
               {replies}
             </ThreadSheet>
           ) : isOpen ? (
@@ -1008,10 +1009,10 @@ export function ConversationsPage({ context }: { readonly context: PageContext<A
             if (one.about !== undefined && !record) return null;
             const recordName = record ? labelOf(store.schema.tryDefinition(record.kind as string) as never, record as never) : undefined;
             const room = rooms.find((candidate) => candidate.id === one.room);
-            const who = one.last.author === principal.id ? "You" : speakerOf(one.last, people.find((person) => person.id === one.last.author)?.name);
+            const who = saidByReader(one.last, principal) ? "You" : speakerOf(one.last, people.find((person) => person.id === one.last.author)?.name);
             const body = (
               <>
-                <Avatar context={context} person={one.last.author} name={one.last.author === principal.id ? nameOf(one.last, store) : who} mine={one.last.author === principal.id} />
+                <Avatar context={context} person={one.last.author} name={saidByReader(one.last, principal) ? nameOf(one.last, store) : who} mine={saidByReader(one.last, principal)} />
                 <span style={{ display: "grid", minWidth: 0 }}>
                   <span style={{ fontWeight: one.unread > 0 ? 700 : 600, overflowWrap: "anywhere" }}>{recordName ?? one.title}</span>
                   <span style={{ ...quiet, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...(one.unread > 0 ? { color: "var(--graview-ink)" } : {}) }}>

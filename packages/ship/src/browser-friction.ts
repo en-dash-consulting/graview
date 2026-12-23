@@ -1,4 +1,4 @@
-import { isVisitorAuthor } from "@graview/core";
+import { isSignedOutAuthor } from "@graview/core";
 import { keptFriction, type FrictionEvent, type HeldFriction } from "@graview/core/friction";
 import type { StorageLike } from "./browser-adapter.js";
 
@@ -21,7 +21,7 @@ export function browserFriction(storage: StorageLike, options: { readonly key: s
   };
   return {
     add(event) {
-      if (isVisitorAuthor(event.by)) return;
+      if (isSignedOutAuthor(event.by)) return;
       try {
         storage.setItem(options.key, JSON.stringify({ events: keptFriction([...read(), event], keep) }));
       } catch {

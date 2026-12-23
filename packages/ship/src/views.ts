@@ -1,4 +1,4 @@
-import { actingAs, isBounded, removedLensName, type AnySchema, type KeptViews, type KeptViewsMay, type DeclaredViewEdit, type Principal, type Store } from "@graview/core";
+import { actingAs, grantReaches, isBounded, isLinkVisitor, isVisitorSeat, removedLensName, type AnySchema, type KeptViews, type KeptViewsMay, type DeclaredViewEdit, type Principal, type Store } from "@graview/core";
 import { VIEWS_PATH } from "./remote-views.js";
 
 /**
@@ -35,6 +35,8 @@ export interface ViewsAnswer {
 export function keepsTheApp(store: Store<AnySchema>, seat: Principal): boolean {
   // A seat bounded by another's sight keeps nothing (Graview HQ feature:f-seat-bounded-by-another-seat).
   if (isBounded(seat)) return false;
+  // Nor somebody who never joined (a visitor, the seat signed-out visitors share, a person on the link who is not a member, or an agent for any), policy or none.
+  if (isVisitorSeat(seat) || isLinkVisitor(seat)) return false;
   if (seat.kind === "agent" && seat.id !== undefined) {
     const declared = store.intelligence.find((provider) => provider.name === seat.id)?.may;
     if (declared) {
@@ -46,8 +48,8 @@ export function keepsTheApp(store: Store<AnySchema>, seat: Principal): boolean {
   if (administered.length > 0) return administered.some((name) => store.mayAdminister(name, seat));
   const policy = store.policy;
   if (!policy) return true;
-  const roles = actingAs(seat).roles ?? [];
-  return policy.grants.some((grant) => grant.mutations === "*" && !grant.self && !grant.ownEnd && !grant.heldIn && (grant.kinds === undefined || grant.kinds === "*") && (grant.roles === "*" || roles.some((role) => (grant.roles as readonly string[]).includes(role))));
+  const acting = actingAs(seat);
+  return policy.grants.some((grant) => grant.mutations === "*" && !grant.self && !grant.ownEnd && !grant.heldIn && (grant.kinds === undefined || grant.kinds === "*") && grantReaches(grant, acting));
 }
 
 const isDeclaredEdit = (edit: unknown): edit is DeclaredViewEdit => {

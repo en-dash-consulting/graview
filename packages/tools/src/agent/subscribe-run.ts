@@ -1,4 +1,4 @@
-import { subscriberOf, type AnySchema, type Principal, type Store, type Subscription, type SubscriptionStore, type SubscriptionWhen } from "@graview/core";
+import { isVisitorSeat, subscriberOf, type AnySchema, type Principal, type Store, type Subscription, type SubscriptionStore, type SubscriptionWhen } from "@graview/core";
 import { subscriptionProblem, subscriptionWords } from "@graview/core/subscriptions";
 
 /**
@@ -17,6 +17,8 @@ export async function runSubscriptionTool(
   args: Readonly<Record<string, unknown>>,
   where: { readonly store: Store<AnySchema>; readonly principal: Principal; readonly app: string; readonly subscriptions: SubscriptionStore },
 ): Promise<SubscribeAnswer> {
+  // Somebody who never joined is nobody in particular to tell.
+  if (isVisitorSeat(where.principal)) return { ok: false, error: "Sign in to be told of changes. Nothing was kept." };
   const who = subscriberOf(where.principal);
   if (who.id === undefined) return { ok: false, error: "This seat acts for nobody the app knows by id, so there is nobody to tell. Nothing was kept." };
   const seen = where.store.seenBy(who);

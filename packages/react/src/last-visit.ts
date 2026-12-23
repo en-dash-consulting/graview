@@ -1,4 +1,4 @@
-import type { Operation, Principal } from "@graview/core";
+import { sameVisitor, type Operation, type Principal } from "@graview/core";
 import { useEffect, useMemo, useState } from "react";
 
 /*
@@ -17,10 +17,11 @@ import { useEffect, useMemo, useState } from "react";
 const keyOf = (kinds: readonly string[], seat: string | undefined) => `graview:last-visit:${seat ?? "anyone"}:${kinds.join(",")}`;
 
 /** The ids somebody else wrote after `since` (epoch ms), from the log. */
-export function writtenSince(ops: readonly Operation[], since: number, me: string | undefined): ReadonlySet<string> {
+export function writtenSince(ops: readonly Operation[], since: number, me: string | undefined, reader?: Principal): ReadonlySet<string> {
   const out = new Set<string>();
   for (const op of ops) {
-    if (op.author.id !== undefined && op.author.id === me) continue;
+    // On the seat every signed-out visitor shares, the reader's own is the same visitor's (`sameVisitor`).
+    if ((reader && sameVisitor(op.author, reader)) ?? (op.author.id !== undefined && op.author.id === me)) continue;
     if (Date.parse(op.at) > since) for (const id of op.writes) out.add(id);
   }
   return out;
@@ -53,7 +54,7 @@ export function useSinceLastVisit(ops: readonly Operation[], kinds: readonly str
       window.removeEventListener("pagehide", leave);
     };
   }, [key]);
-  return useMemo(() => (since === null ? new Set<string>() : writtenSince(ops, since, principal?.id)), [ops, since, principal?.id]);
+  return useMemo(() => (since === null ? new Set<string>() : writtenSince(ops, since, principal?.id, principal)), [ops, since, principal]);
 }
 
 /**

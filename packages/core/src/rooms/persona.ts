@@ -81,7 +81,7 @@ function claim(ctx: MutationContext<AnySchema>, args: { readonly id: string; rea
   const persona = personaNamed(ctx, args.id, kinds);
   const now = ctx.now ?? new Date().toISOString();
   const me = personOf(ctx.by, ctx.me);
-  const seat = seatIdOf(ctx.by, ctx.me);
+  const seat = seatIdOf(ctx.by, () => ctx.me);
   const owners = ownersOf(ctx.graph as never, persona.id).map((one) => one.id);
   // A persona is an agent's: a person names theirs and is reached by it, and their agent acts as it.
   if (ctx.by?.system !== true && (ctx.by?.kind !== "agent" || me === undefined || !owners.includes(me))) throw new ActRefusal(`Only an agent acting for ${nameOf(ctx, persona)}'s owner may act as it.`, "forbidden");
@@ -95,7 +95,7 @@ function letGo(ctx: MutationContext<AnySchema>, args: { readonly id: string }): 
   const persona = personaNamed(ctx, args.id, kinds);
   if (persona.heldBy === undefined) return;
   const me = personOf(ctx.by, ctx.me);
-  const mine = persona.heldBy === seatIdOf(ctx.by, ctx.me) || (me !== undefined && ownersOf(ctx.graph as never, persona.id).some((one) => one.id === me));
+  const mine = persona.heldBy === seatIdOf(ctx.by, () => ctx.me) || (me !== undefined && ownersOf(ctx.graph as never, persona.id).some((one) => one.id === me));
   if (ctx.by?.system !== true && !mine) throw new ActRefusal(`Only whoever acts as ${nameOf(ctx, persona)}, or its owner, may let it go.`, "forbidden");
   ctx.patchNode(persona.id, { heldBy: undefined, heldByName: undefined, heldFor: undefined, heldUntil: undefined } as never);
 }
@@ -109,7 +109,7 @@ function saidAs(ctx: MutationContext<AnySchema>, id: string): { readonly id: str
   const persona = personaNamed(ctx, id, kinds);
   const held = holderOf(persona, ctx.now ?? new Date().toISOString());
   // The seat that claimed it, for the same person: two people's agents sharing one id are two seats.
-  if (!held || held.seat !== seatIdOf(ctx.by, ctx.me) || (held.for !== undefined && held.for !== personOf(ctx.by, ctx.me))) throw new ActRefusal(`Act as ${nameOf(ctx, persona)} first (${ACT_AS}): only the seat acting as a persona posts as it.`, "forbidden");
+  if (!held || held.seat !== seatIdOf(ctx.by, () => ctx.me) || (held.for !== undefined && held.for !== personOf(ctx.by, ctx.me))) throw new ActRefusal(`Act as ${nameOf(ctx, persona)} first (${ACT_AS}): only the seat acting as a persona posts as it.`, "forbidden");
   return { id: persona.id, name: nameOf(ctx, persona) };
 }
 

@@ -297,6 +297,8 @@ export const grantNode = defineNode("grant", {
     self: z.boolean(),
     /** Only on the seat's own end of the link the act makes or breaks (Roadmap f-own-end-grants). */
     ownEnd: z.boolean().optional(),
+    /** With everyone: people who came by the app's link, signed in or not, too. */
+    visitors: z.boolean().optional(),
     /** The acts it lets these roles propose and not run, by name or "*" (Roadmap f-proposals-for-review). */
     propose: z.array(z.string()).optional(),
     /** Only where they hold a role in the record it is on (`heldIn`, Graview HQ feature:f-sights-say-a-control-plane), kept whole as JSON. */
@@ -312,7 +314,7 @@ export const grantNode = defineNode("grant", {
     "allows-on": { to: ["kind"], description: "the kinds it allows those acts on", inverse: "who may act on it", acts: "none" },
   },
   label: (node) => node.label,
-  display: { labels: { self: "on their own record only", ownEnd: "on their own end of the link only", allActs: "every act", allKinds: "every kind" } },
+  display: { labels: { self: "on their own record only", ownEnd: "on their own end of the link only", visitors: "people who came by the link too", allActs: "every act", allKinds: "every kind" } },
 });
 
 export const sightNode = defineNode("sight", {

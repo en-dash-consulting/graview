@@ -5,6 +5,7 @@ import type {
   BarAppSegment,
   BarFaces,
   BarMenu,
+  BarMenuBanner,
   BarMenuItem,
   BarMenuSearchAt,
   BarNotifications,
@@ -43,10 +44,22 @@ export const MENU_ITEMS_CSS = `
 .graview-one-menu-share[hidden]{display:none}
 .graview-one-menu-share p{margin:0;color:var(--graview-ink-muted)}
 .graview-one-menu-share-links{display:flex;flex-wrap:wrap;gap:4px 16px}
+.graview-one-menu-banner{display:grid;gap:4px;margin:0 0 16px;padding:0 0 14px;border-bottom:1px solid var(--graview-edge)}
+.graview-one-menu-banner-title{display:flex;align-items:center;gap:6px;margin:0;font-size:.875rem;font-weight:600;line-height:1.3;color:var(--graview-ink)}
+button.graview-one-menu-banner-title{width:100%;height:auto!important;min-height:28px;margin:-4px 0;padding:0!important;border:0!important;border-radius:6px;background:none!important;box-shadow:none!important;font:inherit;font-size:.875rem;font-weight:600;letter-spacing:normal;text-transform:none;text-align:left;color:var(--graview-ink)!important;cursor:pointer}
+button.graview-one-menu-banner-title:focus-visible{outline:2px solid var(--graview-accent);outline-offset:2px}
+.graview-one-menu-banner-title .graview-one-menu-chevron{margin-left:auto}
+.graview-one-menu-banner-title[aria-expanded=false] .graview-one-menu-chevron{transform:rotate(-90deg)}
+.graview-one-menu-banner[data-folded]{gap:0;padding-bottom:10px}
+.graview-one-menu-banner-said{display:grid;gap:4px}
+.graview-one-menu-banner-said[hidden]{display:none}
+.graview-one-menu-banner-said p{margin:0;font-size:.8125rem;line-height:1.45;color:var(--graview-ink-muted)}
+.graview-one-menu-banner-said a{justify-self:start;font-size:.8125rem;font-weight:600;line-height:1.45;color:var(--graview-accent);text-decoration:none}
+.graview-one-menu-banner-said a:hover{text-decoration:underline;text-underline-offset:2px}
 .graview-one-menu-share-links :is(a,button){display:inline-flex;align-items:center;min-height:28px;padding:0;border:0;background:none;box-shadow:none;font:inherit;font-weight:600;color:var(--graview-accent);text-decoration:none;cursor:pointer}`;
 
 export interface MenuPartProps {
-  readonly which: "search" | "app" | "app-after" | "segment" | "card" | "host" | "person" | "foot";
+  readonly which: "banner" | "search" | "app" | "app-after" | "segment" | "card" | "host" | "person" | "foot";
   /** For `segment`: one run of the app's part, the host's items or one of the framework's own (`appOrder`). */
   readonly segment?: BarAppSegment | undefined;
   readonly appName: string;
@@ -72,6 +85,90 @@ export interface MenuPartProps {
   readonly who: string;
   readonly profileHref?: ((userId: string) => string) | undefined;
   readonly close: () => void;
+}
+
+/** The name a banner is remembered folded under, in this browser, where its host names none. */
+export const BANNER_KEPT = "graview:menu-banner";
+
+/** Where a banner's folding is kept: under the host's name for it, else the one name. */
+export const bannerKey = (banner: Pick<BarMenuBanner, "rememberAs">): string => (banner.rememberAs ? `${BANNER_KEPT}:${banner.rememberAs}` : BANNER_KEPT);
+
+/** Whether this person folded the banner, as this browser kept it: never where nothing can be kept. */
+function keptFolded(key: string): boolean {
+  try {
+    return globalThis.localStorage?.getItem(key) === "folded";
+  } catch {
+    return false;
+  }
+}
+
+function keepFolded(key: string, folded: boolean): void {
+  try {
+    if (folded) globalThis.localStorage?.setItem(key, "folded");
+    else globalThis.localStorage?.removeItem(key);
+  } catch {
+    // A browser that keeps nothing folds it for this page alone.
+  }
+}
+
+/**
+ * A FEW WORDS AT THE MENU'S TOP (Graview HQ feature:f-menu-how-to-use-banner):
+ * the host's "How to use", set as type over the card, never a box — its
+ * title, one line and a link, a rule under it as between the parts. The
+ * title is a disclosure (`aria-expanded`) where it may be folded: it opens
+ * expanded, and once folded it stays folded for this person on every page
+ * and visit, kept in this browser under the host's name for it. Its link
+ * opens in place unless the host says where.
+ */
+export function BannerPart({ menu, close }: Pick<MenuPartProps, "menu" | "close">) {
+  const banner = menu?.banner;
+  const id = `graview-one-menu-banner-${useId().replace(/:/g, "")}`;
+  const key = banner ? bannerKey(banner) : BANNER_KEPT;
+  const folds = banner?.collapsible !== false;
+  const [folded, setFolded] = useState(() => folds && keptFolded(key));
+  if (!banner) return null;
+  const shut = folds && folded;
+  return (
+    <div className="graview-one-menu-banner" data-testid="app-menu-banner" {...(shut ? { "data-folded": "" } : {})}>
+      {folds ? (
+        <button
+          type="button"
+          className="graview-one-menu-banner-title"
+          data-testid="app-menu-banner-toggle"
+          // The keyboard lands on the menu's first row, as without a banner; Shift+Tab reaches it.
+          data-graview-not-first=""
+          aria-expanded={!shut}
+          aria-controls={id}
+          onClick={() => {
+            const next = !shut;
+            setFolded(next);
+            keepFolded(key, next);
+          }}
+        >
+          <span>{banner.title}</span>
+          <span aria-hidden="true" className="graview-one-menu-chevron">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" focusable="false"><path d="M3 4.5 6 7.5 9 4.5" /></svg>
+          </span>
+        </button>
+      ) : (
+        <p className="graview-one-menu-banner-title" data-testid="app-menu-banner-title">{banner.title}</p>
+      )}
+      <div id={id} className="graview-one-menu-banner-said" data-testid="app-menu-banner-said" hidden={shut}>
+        <p>{banner.body}</p>
+        {banner.link ? (
+          <a
+            href={banner.link.href}
+            data-testid="app-menu-banner-link"
+            data-graview-not-first=""
+            {...(banner.link.target ? { target: banner.link.target, rel: "noopener" } : {})}
+            onClick={close}
+          >
+            {banner.link.label}
+          </a>
+        ) : null}
+      </div>
+    </div>
+  );
 }
 
 /**

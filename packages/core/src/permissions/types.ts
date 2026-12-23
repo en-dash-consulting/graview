@@ -21,7 +21,10 @@ export interface Principal extends Author {
    * it read, and its vote on a suggestion is nobody's, so the store refuses
    * one ("Sign in to vote on this suggestion") unless the host made such
    * votes advisory (`StoreOptions.votes`) and said which visitor this is
-   * (`visitorKey`).
+   * (`visitorKey`). It is nobody's own: no `own` sight, `self` or
+   * `ownEnd` grant finds anything of it; a grant to everybody reaches it
+   * only where the grant says `visitors: true`; and it takes back only
+   * what the same visitor did (`visitorKey`).
    */
   readonly shared?: true;
   /**
@@ -83,8 +86,22 @@ export interface Principal extends Author {
  * press a button.
  */
 export interface Grant {
-  /** Roles this grant is for. `"*"` means everyone, including no roles at all. */
+  /**
+   * Roles this grant is for. `"*"` means every member, including one with
+   * no roles at all — and people who came by the app's link (the seat
+   * every signed-out visitor shares, `Principal.shared`, and a person
+   * signed in who is not a member, `Principal.linkVisitor`) only with
+   * `visitors: true`.
+   */
   readonly roles: readonly string[] | "*";
+  /**
+   * A GRANT TO EVERYBODY THAT REACHES PEOPLE WHO CAME BY THE LINK TOO:
+   * with `roles: "*"`, the seat a host serves every signed-out visitor as
+   * and a person signed in who is not a member run these acts as well.
+   * Unsaid, it is the app's members. Read only with
+   * `roles: "*"`; a role named outright reaches whoever holds it.
+   */
+  readonly visitors?: boolean;
   readonly mutations: readonly string[] | "*";
   /** Restricts the grant to subjects of these kinds. Defaults to all of them. */
   readonly kinds?: readonly string[] | "*";

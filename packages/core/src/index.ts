@@ -260,6 +260,12 @@ export {
   withValidProfile,
   isSystem,
   isBounded,
+  isSharedSeat,
+  isVisitorSeat,
+  isLinkVisitor,
+  sameVisitor,
+  visitorMeOf,
+  grantReaches,
   seatsOf,
   NO_SEAT,
   MOST_BOUNDS,
@@ -390,7 +396,7 @@ export { onPublish, PUBLISH, readsPublished, type Publishing } from "./publish.j
 // Notify me (Roadmap f-notify-subscriptions): what a subscription is, and the store a page keeps them in; the matcher and their words are `@graview/core/subscriptions`.
 export { keptSubscription, memorySubscriptions, subscriberOf, subscriptionId } from "./subscription-shape.js";
 // The one door what somebody could not do is recorded through (Roadmap f-friction-log): kept, counted and said on `@graview/core/friction`.
-export { attachFriction, isVisitorAuthor, recordFriction } from "./friction-record.js";
+export { attachFriction, isSignedOutAuthor, isVisitorAuthor, recordFriction } from "./friction-record.js";
 export type { FrictionDraft, FrictionSink } from "./friction-record.js";
 export type { MatchedRecord, OnSubscriptionMatch, Subscription, SubscriptionDraft, SubscriptionMatch, SubscriptionStore, SubscriptionWhen } from "./subscription-shape.js";
 export { walkKinds } from "./schema/path.js";
