@@ -78,6 +78,17 @@ describe("the level control on a phone", () => {
     });
   });
 
+  it("comes back when the window turns or widens", async () => {
+    await mounted(true, 4000, async (control, page) => {
+      await act(async () => page.to(100));
+      finger();
+      await act(async () => page.to(900));
+      expect(control.dataset["aside"]).toBe("yes");
+      await act(async () => window.dispatchEvent(new Event("resize")));
+      expect(control.dataset["aside"]).toBe("no");
+    });
+  });
+
   it("comes back when the keyboard reaches it", async () => {
     await mounted(true, 4000, async (control, page) => {
       await act(async () => page.to(100));

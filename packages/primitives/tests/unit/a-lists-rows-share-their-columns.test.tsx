@@ -71,9 +71,9 @@ const drawn = (doc: typeof document | Record<string, unknown> = document, nodes?
 };
 
 describe("a list's rows", () => {
-  it("say the columns they share: the name as wide as the longest, the words after it the room left, a trailing figure on the edge", () => {
+  it("say the columns they share: the name the room left where a path and figures follow it, a trailing figure on the edge", () => {
     const html = drawn();
-    expect(html).toMatch(/class="graview-spec-listing" data-graview-columns="" style="--graview-row-columns:fit-content\(45%\) minmax\(0,1fr\) fit-content\(30%\) fit-content\(30%\)"/);
+    expect(html).toMatch(/class="graview-spec-listing" data-graview-columns="" style="--graview-row-columns:minmax\(0,1.5fr\) fit-content\(40%\) fit-content\(30%\) fit-content\(30%\)"/);
     expect(html).toContain('class="graview-spec-listing-room"');
   });
 
@@ -81,6 +81,9 @@ describe("a list's rows", () => {
     expect(rowTracks([{ sort: "name" }, { sort: "words", fill: true }])).toBe("fit-content(45%) minmax(0,1fr)");
     expect(rowTracks([{ sort: "name" }, { sort: "figure", end: true }])).toBe("minmax(0,1.5fr) fit-content(30%)");
     expect(rowTracks([{ sort: "name" }, { sort: "mark" }, { sort: "figure", end: true }])).toBe("minmax(0,1.5fr) fit-content(30%) fit-content(30%)");
+    // Words in the middle (an assignee most rows leave empty) take no room from the name; a version after the name stands at the edge.
+    expect(rowTracks([{ sort: "name" }, { sort: "mono" }, { sort: "words" }, { sort: "mark" }])).toBe("minmax(0,1.5fr) fit-content(40%) fit-content(40%) fit-content(30%)");
+    expect(rowTracks([{ sort: "name" }, { sort: "mono" }])).toBe("minmax(0,1.5fr) fit-content(40%)");
   });
 
   it("draw each block in a cell of its own, an unmet condition as an empty cell, so every row has as many", () => {

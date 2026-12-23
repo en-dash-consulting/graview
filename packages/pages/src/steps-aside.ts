@@ -43,11 +43,14 @@ export function useStepsAside(box: RefObject<HTMLElement | null>, on: boolean, p
     window.addEventListener("touchstart", touch, { passive: true });
     window.addEventListener("touchmove", touch, { passive: true });
     window.addEventListener("scroll", scrolled, { capture: true, passive: true });
+    // A phone turned, or a window widened: it comes back rather than wait for the top or the end.
+    window.addEventListener("resize", reached);
     control?.addEventListener("focusin", reached);
     return () => {
       window.removeEventListener("touchstart", touch);
       window.removeEventListener("touchmove", touch);
       window.removeEventListener("scroll", scrolled, { capture: true });
+      window.removeEventListener("resize", reached);
       control?.removeEventListener("focusin", reached);
     };
   }, [box, on, phone]);

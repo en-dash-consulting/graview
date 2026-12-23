@@ -80,6 +80,8 @@ describe("the pictures on pages", () => {
     const html = draw("/");
     // Tasks have two pictures and so no section of their own; notes have none and get one.
     expect(html.match(/data-testid="kind-section"/g)).toHaveLength(1);
+    // A narrow kind with no narrow neighbor takes the whole measure rather than half of it beside nothing.
+    expect(html).toContain('data-testid="kind-section" data-graview-kind="note" data-graview-wide=""');
     expect(html).toMatch(/<h2[^>]*><a href="\/notes"[^>]*>Notes<\/a><span>1<\/span><\/h2>/);
     expect(html).toContain('data-testid="kind-rows"');
     expect(html).toContain("Milk");

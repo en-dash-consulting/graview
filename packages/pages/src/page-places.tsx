@@ -395,7 +395,7 @@ function HomePicture<S extends AnySchema>({ context, entry }: { context: PageCon
   const near = useNearTheWindow(ref);
   return (
     // The heading is the way in for a keyboard and a reader; the picture is the same way for a hand, said once.
-    <Link ref={ref} to={entry.to} tabIndex={-1} aria-hidden="true" className="graview-home-picture" data-testid={entry.place ? "place-picture" : "kind-picture"}>
+    <Link ref={ref} to={entry.to} tabIndex={-1} aria-hidden="true" aria-label={entry.title} className="graview-home-picture" data-testid={entry.place ? "place-picture" : "kind-picture"}>
       <span inert style={{ display: "grid", gridTemplateRows: "minmax(0,1fr)", minWidth: 0, pointerEvents: "none" }}>
         {near ? (
           // Named by the section's heading, and drawn as its own page draws it: no frame, no title again, no tools a picture cannot use.
@@ -435,12 +435,18 @@ function HomeSection<S extends AnySchema>({ context, entry, small, wide: spans }
           No {plural} yet{beginning ? `. Begin with “${beginning.label}”.` : "."}
         </p>
       ) : pictured ? (
-        <HomePicture context={context} entry={entry} />
+        <>
+          <HomePicture context={context} entry={entry} />
+          {/* The picture fades where it goes on: the way to all of it, said as a kind's rows say theirs. */}
+          <Link to={entry.to} className="graview-home-kind-more graview-spec-link graview-spec-see-all" data-testid="picture-more">
+            All of it
+          </Link>
+        </>
       ) : (
         <>
           <KindRows context={context} kind={entry.kind} rows={shown} />
           {members.length > shown ? (
-            <Link to={entry.to} className="graview-home-kind-more" style={{ ...link, fontSize: "var(--graview-text-small)" }} data-testid="kind-more">
+            <Link to={entry.to} className="graview-home-kind-more graview-spec-link graview-spec-see-all" data-testid="kind-more">
               {`+${numberAsRead(members.length - shown)} more · all ${plural}`}
             </Link>
           ) : null}
@@ -470,22 +476,14 @@ export function Gallery<S extends AnySchema>({
   useStoreTick(context.store);
   const entries = only ? galleryOf(context).filter(only) : galleryOf(context);
   if (entries.length === 0) return null;
-  // Wide ones across the page; a narrow one waits for the next narrow one, so two stand side by side in the order they are read.
-  const laid: { readonly entry: GalleryEntry; readonly wide: boolean }[] = [];
-  let waiting: GalleryEntry | undefined;
-  const held: GalleryEntry[] = [];
-  for (const entry of entries) {
-    const spans = entry.place !== undefined || drawsItsOwnGroup(context, entry.kind) || rowsAreWide(context, entry.kind);
-    if (spans) {
-      if (waiting) held.push(entry);
-      else laid.push({ entry, wide: true });
-    } else if (waiting) {
-      laid.push({ entry: waiting, wide: false }, { entry, wide: false }, ...held.map((one) => ({ entry: one, wide: true })));
-      waiting = undefined;
-      held.length = 0;
-    } else waiting = entry;
+  // In the declaration's order: two narrow ones next to each other stand side by side; one alone, and every wide one, takes the measure.
+  const spans = entries.map((entry) => entry.place !== undefined || drawsItsOwnGroup(context, entry.kind) || rowsAreWide(context, entry.kind));
+  const laid = entries.map((entry, at) => ({ entry, wide: spans[at]! }));
+  for (let at = 0; at < laid.length; at++) {
+    if (laid[at]!.wide) continue;
+    if (at + 1 < laid.length && !laid[at + 1]!.wide) at++;
+    else laid[at] = { ...laid[at]!, wide: true };
   }
-  if (waiting) laid.push({ entry: waiting, wide: false }, ...held.map((one) => ({ entry: one, wide: true })));
   return (
     <section className="graview-home-kinds" data-testid="gallery" {...(small ? { "data-small": "" } : {})}>
       <style>{HOME_KINDS_CSS}</style>

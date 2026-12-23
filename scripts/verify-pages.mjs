@@ -715,8 +715,9 @@ async function thePicturesOnPages(desk) {
   await desk.waitForTimeout(500);
   const index = await desk.evaluate(() => ({
     cards: [...document.querySelectorAll('[data-testid="place-section"] > h2 > a')].map((a) => a.getAttribute("href")),
+    // The picture is the way to its page for a hand alone: hidden from a reader, out of the Tab order, and nothing in it takes a press.
     inert: [...document.querySelectorAll('[data-testid="place-picture"]')].every(
-      (el) => el.hasAttribute("inert") && el.getAttribute("aria-hidden") === "true",
+      (el) => el.querySelector(":scope > [inert]") !== null && el.getAttribute("aria-hidden") === "true" && el.getAttribute("tabindex") === "-1",
     ),
     // Each picture is the lens itself, drawn: something is in the frame.
     drawn: [...document.querySelectorAll('[data-testid="place-picture"]')].every((el) => el.querySelector("*") !== null),

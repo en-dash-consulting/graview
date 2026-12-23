@@ -185,14 +185,13 @@ const NAME_AND_GLANCE: readonly RowColumn[] = [{ sort: "name" }, { sort: "words"
  * ONE COLUMN TAKES THE ROOM LEFT, AND IT IS NOT THE NAME WHERE WORDS FOLLOW
  * IT (feature:f-derived-home-gallery-unframed): a name holding three fifths
  * of the line set a module's summary or a doc's path most of a desk away
- * from the name it was about. The words after the name take the room left
- * (the last words, else the last mono value before the figures at the end),
- * and the name is as wide as the longest one, to a share of the line. Where
- * only figures follow, the name takes the room, so they stand at the edge.
+ * from the name it was about. Where a row ends in words, those words take
+ * the room left and the name is as wide as the longest one, to a share of
+ * the line. Otherwise the name takes the room, so figures and literal
+ * values (a path, a version) stand at the edge and line up list to list.
  */
 export const rowTracks = (columns: readonly RowColumn[]): string => {
-  let takes = columns.findIndex((column) => column.fill);
-  for (let at = columns.length - 1; takes < 0 && at >= 0; at--) if ((columns[at]!.sort === "words" || columns[at]!.sort === "mono") && !columns[at]!.end) takes = at;
+  const takes = columns.findIndex((column) => column.fill);
   return columns.map((column, at) => (at === takes ? "minmax(0,1fr)" : column.sort === "name" && takes >= 0 ? NAME_TO_ITS_WORDS : TRACKS[column.sort])).join(" ");
 };
 

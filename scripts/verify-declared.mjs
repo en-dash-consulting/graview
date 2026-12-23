@@ -412,7 +412,7 @@ try {
       kinds: [...document.querySelectorAll('[data-testid="kinds"] li a')].map((link) => link.getAttribute("href")),
       /* Every place the bar offers, standing or in the list (FR-145): on the home, the first stand and the rest follow in the order. */
       nav: [...document.querySelectorAll("[data-graview-embed] [data-place-path]")].map((tab) => tab.getAttribute("data-place-path")),
-      gallery: [...document.querySelectorAll(".graview-gallery-card")].map((card) => card.getAttribute("href")),
+      gallery: [...document.querySelectorAll(".graview-home-kind > h2 > a")].map((heading) => heading.getAttribute("href")),
     }));
     report.checks.theHomeFollowsTheDeclaredOrderLessTheHiddenKind = {
       ...home,
