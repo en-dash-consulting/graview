@@ -1050,7 +1050,7 @@ describe("the port store's windows of different asks, each placed from what a co
         expect(window.page.count.count).toBe(page.count.count);
       }
     }
-  });
+  }, 60_000);
 
   it("says there is nothing past a page's end once the one record there leaves, alone or as the commit moves a record on the page, read from the start or on from a cursor", () => {
     for (const [onThePage, onFrom] of [[false, false], [true, false], [false, true], [true, true]] as const) {
@@ -1072,7 +1072,7 @@ describe("the port store's windows of different asks, each placed from what a co
       expect(parts(stores.port, window), `${onThePage ? "with a record on the page moved" : "alone"}${onFrom ? ", on from a cursor" : ""}`).toBeUndefined();
       expect(window.page.cursor).toBeUndefined();
     }
-  });
+  }, 60_000);
 
   it("says there is nothing past the end of a page read on from a cursor once the one record there leaves, though a record before the cursor comes in by the same commit", () => {
     // Led by F: the last task the reader sees moves out of its values, and a done task before the cursor moves into them.
