@@ -436,7 +436,20 @@ window.__handle.drawn().then(() => { window.__ready = true; });
     await tab.setViewportSize({ width: 1280, height: 900 });
     // ── a frame that asks for WebGL where the browser gives none (Graview HQ feature:f-frame-view-poster-for-pictures) ──
     await open("/places/the-globe");
-    await tab.waitForFunction(() => document.querySelector('iframe[data-guest-view="globe"]')?.hasAttribute("data-guest-view-drawn"), null, { timeout: 15_000 }).catch(() => {});
+    // On a loaded runner WebKit has taken past 15 s to say the frame drew, and
+    // read at once the still had not finished loading: wait for each, bounded,
+    // and name a wait that ran out rather than read it as `drawn: false`.
+    const globeDrawnWithin = 45_000;
+    const globeDrawn = await tab
+      .waitForFunction(() => document.querySelector('iframe[data-guest-view="globe"]')?.hasAttribute("data-guest-view-drawn"), null, { timeout: globeDrawnWithin })
+      .then(() => true, () => false);
+    claim(`the globe's frame says it drew (data-guest-view-drawn) within ${globeDrawnWithin / 1000} s`, globeDrawn, { waitedMs: globeDrawnWithin });
+    const stillLoaded = await tab
+      .waitForFunction(() => {
+        const still = document.querySelector('img[data-guest-view-poster="globe"]');
+        return Boolean(still && still.complete && still.naturalWidth > 0);
+      }, null, { timeout: 15_000 })
+      .then(() => true, () => false);
     const globe = await tab.evaluate(() => {
       const frame = document.querySelector('iframe[data-guest-view="globe"]');
       const still = document.querySelector('img[data-guest-view-poster="globe"]');
@@ -451,7 +464,7 @@ window.__handle.drawn().then(() => { window.__ready = true; });
     claim(
       "a frame view that asks for WebGL where the browser gives none is said so once (webgl-not-drawn), worn on its frame, and drawn as the still its manifest names, loaded, in the frame's place",
       globe.notDrawn === "webgl" && globe.drawn && globe.frameShown === false && globe.still?.src === PNG_PATH && globe.still.loaded && globe.still.beside && globe.still.width > 0 && globe.said.length === 1 && globe.said[0].code === "webgl-not-drawn" && /asked for WebGL, which this browser can't draw/.test(globe.said[0].said),
-      globe,
+      { ...globe, stillLoadedWithin15s: stillLoaded },
     );
     // ── the brand (FR-127) ──
     await open("/places/the-masthead");
