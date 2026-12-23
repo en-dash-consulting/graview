@@ -106,7 +106,10 @@ describe("a suggestion the menu offered", () => {
       host.remove();
     };
     // The menu read what worked here before, to offer it: the telling's chunk is fetched, and the suggestion is offered.
+    const reading = Date.now();
     const offered = await act(async () => (await toldAhead(ai, kept as never, ada, "t1"))!);
+    // The page is slow: the chunk took longer than the quick ask waits for it.
+    expect(Date.now() - reading).toBeGreaterThanOrEqual(SLOW_MS - 10);
     expect(offered.map((one) => one.telling.id)).toEqual([worked.id]);
     // Its suggestion pressed: the card opens asking its words, as the menu opens it.
     await act(async () => openQuickAsk(desk!, { pointed: { on: "t1", about: ["t1"] }, asked: "finish the deposit", suggested: worked.id }));

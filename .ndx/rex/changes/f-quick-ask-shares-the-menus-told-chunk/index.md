@@ -21,10 +21,10 @@ source: "Graview HQ feature:f-quick-ask-shares-the-menus-told-chunk"
    (`toldAhead`), then a suggestion opens the quick ask on its words, with
    every loader of told-ui slowed to 300 ms: the model's ask had no examples.
 2. **One handle.** `told-chunk.ts` holds `lazyModule(retryingImport(() =>
-   import("./told-ui.js")))`; `quick-ask.tsx`, `section-better.tsx` and
-   `told-panel-door.tsx` import it, and `menu-told-door.ts` fetches it with
-   the chunk (`import("./told-chunk.js")`), so the retry is no part of a
-   page's first load. The card's deliberate 50 ms race stays for a cold card.
+   import("./told-ui.js")))`; `quick-ask.tsx`, `section-better.tsx`,
+   `told-panel-door.tsx` and `menu-told-door.ts` (reached only from the lazy
+   inspector chunk) import it. The card's deliberate 50 ms race stays for a
+   cold card.
 3. **told.** The quick ask is no longer opened and put away before the
    menu is typed in; `chunkHere` hears the menu's own fetch of the chunk and
    `keptBefore` still counts the one telling seeded.
