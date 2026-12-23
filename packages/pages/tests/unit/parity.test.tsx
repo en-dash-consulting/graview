@@ -163,8 +163,9 @@ describe("the routed face renders from the declaration", () => {
     const html = app("/");
     expect(html).toContain("People");
     expect(html).toContain("Duties");
-    // The count is the bar's standing's (FR-122, FR-131); the home says what to do about it.
-    expect(html).toContain("A rule is broken — see what, and what would fix it");
+    // The count is the bar's standing's (FR-122, FR-131); the home leads with the rule broken and the way to its fix.
+    expect(html).toContain('data-testid="home-lead"');
+    expect(html).toMatch(/>See (each one and )?what would fix it</);
     expect(html).toContain('data-testid="standing-link"');
   });
 

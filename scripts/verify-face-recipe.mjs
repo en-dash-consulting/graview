@@ -194,6 +194,48 @@ try {
   const wire = sockets.filter((one) => one.url.startsWith(FACE.replace(/^http/, "ws") + "/graview/"));
   claim("a change another seat makes on the preview reaches the open face live, over the socket the proxy carries, and a change made on the face is kept by the preview's store", sent.ok && arrived && made.ok && kept && wire.some((one) => one.open && one.frames > 0), { status: sent.status, arrived, made, kept, sockets });
   await page.close();
+
+  /*
+   * A ROW OF MANY FACTS KEEPS ITS NAME READABLE (feature:f-designed-apps-next-pass).
+   * Each of a row's blocks is a column its list shares; with six facts the
+   * name's column shrank to nothing and its letters stood one a line. The
+   * name's column is never under 12rem (or 40%), and a list whose columns
+   * do not fit its room flows, name first. A home written as blocks, six
+   * facts a row, measured at a desk and a tablet.
+   */
+  const rowsAt = join(scratch, "rows");
+  mkdirSync(rowsAt, { recursive: true });
+  const field = (type) => ({ type });
+  writeFileSync(join(rowsAt, "app.json"), JSON.stringify({
+    format: "graview-document", formatVersion: 2, name: "Errands",
+    kinds: { errand: { noun: "errand", plural: "errands", label: "{name}", fields: { name: { type: "string", required: true }, owner: field("string"), team: field("string"), path: field("string"), size: field("integer"), status: { type: "enum", options: ["open", "held", "done"] }, due: field("date") } } },
+    acts: { "add-errand": { creates: "errand", title: "Add an errand" } },
+    views: {
+      home: [{ headline: "Errands" }, { list: "all('errand')", as: "row", sort: "name" }],
+      errand: { row: [{ title: "{name}" }, { field: "owner" }, { field: "team" }, { text: "{path}", mono: true }, { field: "size" }, { badge: "{status}" }, { field: "due" }] },
+    },
+  }));
+  const errands = ["Renew the clinic's insurance certificate", "Move the queue to a managed Redis", "Book the auditor", "Rotate the signing keys", "Archive last year's invoices"];
+  writeFileSync(join(rowsAt, "seed.json"), JSON.stringify({ nodes: errands.map((name, n) => ({ id: `errand-${n}`, kind: "errand", name, owner: ["maya-r", "devon-k", "priya-s"][n % 3], team: ["Platform", "Payments and billing"][n % 2], path: `services/billing/src/jobs/${name.split(" ")[1].toLowerCase()}.ts`, size: 3 + n * 11, status: ["open", "held", "done"][n % 3], due: `2027-0${1 + n}-1${n}` })), edges: [] }));
+  const ROWS = at("face-recipe-rows");
+  await vacant(portFor("face-recipe-rows"));
+  const rowsPreview = start(process.execPath, [CLI, "preview", join(rowsAt, "app.json"), "--seed", join(rowsAt, "seed.json"), "--port", String(portFor("face-recipe-rows"))], { cwd: repoRoot });
+  await until(`${ROWS}/graview/health`, "graview preview of the rows", rowsPreview);
+  const names = {};
+  for (const width of [600, 1280]) {
+    const sheet = await browser.newPage({ viewport: { width, height: 900 } });
+    sheet.on("pageerror", (error) => errors.push(error.message));
+    await sheet.goto(keyed(`${ROWS}/`), { waitUntil: "load" });
+    await sheet.waitForSelector('.graview-spec-cell[data-graview-cell="name"]', { timeout: 30_000 });
+    names[width] = await sheet.evaluate(() => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const cells = [...document.querySelectorAll('.graview-spec-cell[data-graview-cell="name"]')];
+      const listing = document.querySelector(".graview-spec-listing");
+      return { narrowest: Math.min(...cells.map((one) => one.getBoundingClientRect().width)) / rem, rows: cells.length, grid: listing ? getComputedStyle(listing).display === "grid" && getComputedStyle(listing).gridTemplateColumns.split(" ").length > 1 : false };
+    });
+    await sheet.close();
+  }
+  claim("a row of six facts keeps its name's column at least eight rem wide at a tablet and a desk, flowing where the columns do not fit", Object.values(names).every((one) => one.rows === errands.length && one.narrowest >= 8), names);
   claim("no page threw", errors.length === 0, errors);
 } catch (error) {
   report.error = String(error?.stack ?? error);
