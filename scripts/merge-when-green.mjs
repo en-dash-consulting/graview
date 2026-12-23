@@ -28,18 +28,36 @@ if (!number) {
 const every = option("--every", 30) * 1000;
 const until = Date.now() + option("--for", 120) * 60_000;
 const gh = (...rest) => execFileSync("gh", rest, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+/** Runs gh; answers nothing when it succeeded, and gh's last words when it was refused. */
+const attempt = (...rest) => {
+  try {
+    gh(...rest);
+    return undefined;
+  } catch (error) {
+    const said = String(error.stderr || error.message).trim().split("\n").filter(Boolean);
+    return said.at(-1) ?? "no reason given";
+  }
+};
 
 for (;;) {
   const pr = JSON.parse(gh("pr", "view", number, "--json", "state,headRefName,mergeStateStatus,statusCheckRollup"));
   const next = decide(pr);
   process.stdout.write(`#${number}: ${next.why}\n`);
   if (next.do === "merge") {
-    gh("pr", "merge", number, "--merge");
-    process.stdout.write(`#${number}: merged\n`);
-    process.exit(0);
+    // GitHub refuses a merge while another is in progress, or when main moved
+    // since the read: say so and read the pull request again next round.
+    const refused = attempt("pr", "merge", number, "--merge");
+    if (!refused) {
+      process.stdout.write(`#${number}: merged\n`);
+      process.exit(0);
+    }
+    process.stdout.write(`#${number}: the merge was refused (${refused}); reading it again\n`);
   }
   if (next.do === "stop") process.exit(pr.state === "MERGED" ? 0 : 1);
-  if (next.do === "update") gh("pr", "update-branch", number);
+  if (next.do === "update") {
+    const refused = attempt("pr", "update-branch", number);
+    if (refused) process.stdout.write(`#${number}: the update was refused (${refused}); reading it again\n`);
+  }
   if (Date.now() > until) {
     process.stdout.write(`#${number}: still not green; stopped waiting\n`);
     process.exit(1);
