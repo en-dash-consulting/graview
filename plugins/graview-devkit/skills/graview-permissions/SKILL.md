@@ -52,9 +52,10 @@ yesterday and now the button is gone.
    every role (`roles: "*"`) is a door, not a key: riding only it, even
    the edit reaches just the seat's own records, so "anybody may join"
    lets each person change or remove their own record, never everybody's.
-   It reaches everybody signed in; people signed out on the app's link
-   run its acts only where it says `visitors: true`, and own nothing
-   (`graview check`: `everyone-grant-visitors-unsaid`). A relation's derived `connect-<kind>-<relation>` and
+   It reaches everybody signed in — a member, and anybody signed in who
+   opens the app's link without joining; people signed out run its acts
+   only where it says `visitors: true`, each as the one visitor the host
+   names, owning nothing (`graview check`: `everyone-grant-visitors-unsaid`). A relation's derived `connect-<kind>-<relation>` and
    `disconnect-<kind>-<relation>` ride the edit's reading, on the kind the
    relation leaves. A refusal names who could, so a seat told no learns what
    it lacks rather than concluding the capability is missing.
