@@ -704,7 +704,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * as the group has written it so far. The holders are read a page at a
    * time beside where the seat's reads start (`leadFor`): beside the values
    * its `where` sight shows, or what it made, a step from each to the next
-   * entry both hold, so the records it cannot see are passed in ranges.
+   * entry both hold, so the records off its reads are passed in ranges.
    * The first holder it sees answers.
    */
   private heldInSight(pending: Pending, ask: UniqueAsk, held: ReadonlySet<string>, author: Principal): boolean {
@@ -742,8 +742,11 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
           : [];
     if (lead.by === "C and E") {
       // The seat's own records, and what its links reach: each end judged, a page of links at a time.
-      for (const me of lead.me) if (counts(me)) return true;
-      for (const me of lead.me) {
+      // Who the seat is as the group has bound it so far, beside who it was when its lead was read.
+      const acting = actingAs(seated);
+      const mine = [...new Set([...lead.me, ...[acting.id, boundPersonOf(acting)].filter((id): id is string => id !== undefined)])];
+      for (const me of mine) if (counts(me)) return true;
+      for (const me of mine) {
         const ranges = lead.own ? [layout.E.ofRecord(me)] : lead.vias.flatMap((relation) => [layout.E.of(me, relation, "in"), layout.E.of(me, relation, "out")]);
         for (const range of ranges) for (const [key] of paged(pending, range)) if (counts(decodeKey(key).at(-1) as string)) return true;
       }

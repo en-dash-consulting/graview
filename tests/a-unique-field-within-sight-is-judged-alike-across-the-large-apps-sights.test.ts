@@ -164,3 +164,37 @@ describe("a holder loaded as a link's end is judged by a sight two walks away", 
     expect(results.filter((one) => one.split(" | ")[0]!.split(" ").at(-1) !== one.split(" | ")[1])).toEqual([]);
   }, 600_000);
 });
+
+describe("a seat's credential: the record it came in on is one it sees", () => {
+  it("a guest recoding a pass it holds to the code of the pass it came in on is refused, in memory and through a port", () => {
+    const doc = largeAppDocument() as any;
+    doc.kinds.pass.fields.code.unique = { within: "sight" };
+    doc.acts["recode-pass"] = { title: "Recode a pass", on: "pass", writes: ["code"] };
+    doc.policy.grants.push({ roles: ["guest"], mutations: ["recode-pass"] });
+    const compiled = compileDocument(doc);
+    if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings));
+    const declared = compiled.app as any;
+    const app = { ...declared, policy: { ...declared.policy, credentials: ["pass"], sees: [...declared.policy.sees, { roles: ["guest"], kinds: ["pass"], credential: true }] } } as GraviewApp<AnySchema>;
+    const log = largeAppLog({ records: 300, ops: 400 }) as Operation[];
+    const opts = () => {
+      let n = 1e6;
+      return { now: () => NOW, sightClock: () => Date.parse(NOW), ids: () => `op${++n}`, invariantOptions: { today: TODAY } };
+    };
+    const memory = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations ?? [], invariants: app.invariants ?? [], ...(app.policy ? { policy: app.policy } : {}), ...opts(), log: structuredClone(log) });
+    const port = openPortStore<AnySchema>({ port: memoryPort(), app, ...opts() });
+    for (let at = 0; at < log.length; at += 500) port.commitOps(log.slice(at, at + 500));
+    const all = memory.graph.nodesOfKind("pass" as never) as unknown as Record<string, any>[];
+    const held = memory.seenBy(SEATS.guest!).graph.nodesOfKind("pass" as never) as unknown as Record<string, any>[];
+    const other = all.find((one) => !held.some((mine) => mine.id === one.id) && typeof one.code === "string" && one.code !== "")!;
+    const guest = { ...SEATS.guest!, credential: other.id } as Principal;
+    expect((memory.seenBy(guest).graph.nodesOfKind("pass" as never) as unknown as Record<string, any>[]).some((one) => one.id === other.id)).toBe(true);
+    let m = "ok";
+    try {
+      memory.apply({ name: "recode-pass", args: { id: held[0]!.id, code: other.code } as never }, { author: guest });
+    } catch (error) {
+      m = said(error);
+    }
+    const done = port.apply({ name: "recode-pass", args: { id: held[0]!.id, code: other.code } }, { author: guest });
+    expect([m, done.ok ? "ok" : said(done.error)]).toEqual(["not-unique", "not-unique"]);
+  }, 600_000);
+});

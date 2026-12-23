@@ -1905,8 +1905,8 @@ export interface Store<S extends AnySchema> {
 
   /** @internal */ personToMake(author: Author | Principal, batch: string, options: ApplyOptions): Operation | undefined;
 
-  /** @internal */ limited(ops: readonly Operation[], diff: GraphDiff<NodeOfSchema<S>>, trial: GraphTrial<NodeOfSchema<S>>, kept: number): void;
-  /** @internal */ seenByWriters(ops: readonly Operation[]): (ask: UniqueAsk, id: string) => boolean;
+  /** @internal */ limited(ops: readonly Operation[], diff: GraphDiff<NodeOfSchema<S>>, trial: GraphTrial<NodeOfSchema<S>>, kept: number, acting?: Principal): void;
+  /** @internal */ seenByWriters(ops: readonly Operation[], acting?: Principal): (ask: UniqueAsk, id: string) => boolean;
 
   /** @internal */ putBack(trial: GraphTrial<NodeOfSchema<S>>, kept: number): void;
 
