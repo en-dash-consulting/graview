@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-19T07:29:57.144Z",
+  "at": "2026-12-23T07:24:36.279Z",
   "engine": "chromium",
   "checks": {
     "everyPopoverStandsOverEverythingWithTheSeatOpen": {
@@ -239,7 +239,7 @@
               },
               "inTheViewport": true,
               "box": [
-                681,
+                697,
                 85,
                 672,
                 480
@@ -277,7 +277,7 @@
                   "at": "body"
                 },
                 "at": {
-                  "x": 1357,
+                  "x": 1370,
                   "y": 100
                 }
               },
@@ -524,7 +524,7 @@
               "drawn": true,
               "topLayer": true,
               "center": {
-                "at": "div[app-menu]",
+                "at": "div",
                 "inside": true
               },
               "lastRow": {
@@ -536,7 +536,7 @@
                 1090,
                 85,
                 340,
-                532
+                494
               ],
               "ok": true,
               "opened": {
@@ -849,7 +849,7 @@
               },
               "inTheViewport": true,
               "box": [
-                681,
+                697,
                 45,
                 672,
                 446
@@ -1567,7 +1567,7 @@
               "drawn": true,
               "topLayer": true,
               "center": {
-                "at": "div[app-menu]",
+                "at": "div",
                 "inside": true
               },
               "lastRow": {
@@ -1579,7 +1579,7 @@
                 42,
                 84,
                 340,
-                532
+                494
               ],
               "ok": true,
               "opened": {
@@ -2752,7 +2752,7 @@
           "contrast": 15.94,
           "text": "✓The app was changed — now version 4×"
         },
-        "aloud": "The app was changed — now version 4",
+        "aloud": "A newer version is available — reload when convenient. The app was changed — now version 4",
         "overTheProfile": true,
         "toastGone": true,
         "bannerStays": true,
@@ -2778,7 +2778,7 @@
           "contrast": 15.59,
           "text": "✓The app was changed — now version 4×"
         },
-        "aloud": "The app was changed — now version 4",
+        "aloud": "A newer version is available — reload when convenient. The app was changed — now version 4",
         "overTheProfile": true,
         "toastGone": true,
         "bannerStays": true,
@@ -2804,7 +2804,7 @@
           "contrast": 15.94,
           "text": "✓The app was changed — now version 4×"
         },
-        "aloud": "The app was changed — now version 4",
+        "aloud": "A newer version is available — reload when convenient. The app was changed — now version 4",
         "overTheProfile": true,
         "toastGone": true,
         "bannerStays": true,
@@ -2830,7 +2830,7 @@
           "contrast": 15.59,
           "text": "✓The app was changed — now version 4×"
         },
-        "aloud": "The app was changed — now version 4",
+        "aloud": "A newer version is available — reload when convenient. The app was changed — now version 4",
         "overTheProfile": true,
         "toastGone": true,
         "bannerStays": true,
@@ -2892,7 +2892,7 @@
         "handed": {
           "message": "The app could not be changed: the host is holding it while a repair is checked.",
           "place": "tasks",
-          "version": "0.3.6"
+          "version": "0.4.1"
         },
         "stillThere": true,
         "gone": true,
@@ -3196,8 +3196,8 @@
             "app-place-scene:user:who-may-do-what@226,143",
             "app-place-scene:task:the-month@373,92",
             "app-place-scene:task:the-week@469,83",
-            "find-box@1161,192",
-            "app-menu-open@1361,69"
+            "find-box@1177,192",
+            "app-menu-open@1377,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3219,8 +3219,9 @@
             "app-place-place:task:the-month@295,92",
             "app-place-place:task:the-week@391,83",
             "app-places-open@478,67",
-            "nav-find@1161,192",
-            "app-menu-open@1361,69"
+            "nav-find@1139,192",
+            "talk-open@1339,30",
+            "app-menu-open@1377,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3241,8 +3242,8 @@
             "app-place-scene:task:what-is-left@271,87",
             "app-place-scene:task:the-month@362,84",
             "app-place-scene:task:the-week@450,77",
-            "find-box@1161,192",
-            "app-menu-open@1361,69"
+            "find-box@1177,192",
+            "app-menu-open@1377,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3264,8 +3265,9 @@
             "app-place-place:task:the-month@272,84",
             "app-place-place:task:the-week@360,77",
             "app-places-open@441,65",
-            "nav-find@1161,192",
-            "app-menu-open@1361,69"
+            "nav-find@1139,192",
+            "talk-open@1339,30",
+            "app-menu-open@1377,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3285,8 +3287,8 @@
             "app-place-scene:user:who-may-do-what@226,143",
             "app-place-scene:task:the-month@373,92",
             "app-place-scene:task:the-week@469,83",
-            "find-box@1161,192",
-            "app-menu-open@1361,69"
+            "find-box@1177,192",
+            "app-menu-open@1377,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3308,8 +3310,9 @@
             "app-place-place:task:the-month@295,92",
             "app-place-place:task:the-week@391,83",
             "app-places-open@478,67",
-            "nav-find@1161,192",
-            "app-menu-open@1361,69"
+            "nav-find@1139,192",
+            "talk-open@1339,30",
+            "app-menu-open@1377,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3330,8 +3333,8 @@
             "app-place-scene:task:what-is-left@271,87",
             "app-place-scene:task:the-month@362,84",
             "app-place-scene:task:the-week@450,77",
-            "find-box@1161,192",
-            "app-menu-open@1361,69"
+            "find-box@1177,192",
+            "app-menu-open@1377,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3353,8 +3356,9 @@
             "app-place-place:task:the-month@272,84",
             "app-place-place:task:the-week@360,77",
             "app-places-open@441,65",
-            "nav-find@1161,192",
-            "app-menu-open@1361,69"
+            "nav-find@1139,192",
+            "talk-open@1339,30",
+            "app-menu-open@1377,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3374,8 +3378,8 @@
             "app-place-scene:user:who-may-do-what@226,143",
             "app-place-scene:task:the-month@373,92",
             "app-place-scene:task:the-week@469,83",
-            "find-box@745,192",
-            "app-menu-open@945,69"
+            "find-box@761,192",
+            "app-menu-open@961,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3397,8 +3401,9 @@
             "app-place-place:task:the-month@295,92",
             "app-place-place:task:the-week@391,83",
             "app-places-open@478,67",
-            "nav-find@745,192",
-            "app-menu-open@945,69"
+            "nav-find@723,192",
+            "talk-open@923,30",
+            "app-menu-open@961,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3419,8 +3424,8 @@
             "app-place-scene:task:what-is-left@271,87",
             "app-place-scene:task:the-month@362,84",
             "app-place-scene:task:the-week@450,77",
-            "find-box@745,192",
-            "app-menu-open@945,69"
+            "find-box@761,192",
+            "app-menu-open@961,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3442,8 +3447,9 @@
             "app-place-place:task:the-month@272,84",
             "app-place-place:task:the-week@360,77",
             "app-places-open@441,65",
-            "nav-find@745,192",
-            "app-menu-open@945,69"
+            "nav-find@723,192",
+            "talk-open@923,30",
+            "app-menu-open@961,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3463,8 +3469,8 @@
             "app-place-scene:user:who-may-do-what@226,143",
             "app-place-scene:task:the-month@373,92",
             "app-place-scene:task:the-week@469,83",
-            "find-box@745,192",
-            "app-menu-open@945,69"
+            "find-box@761,192",
+            "app-menu-open@961,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3486,8 +3492,9 @@
             "app-place-place:task:the-month@295,92",
             "app-place-place:task:the-week@391,83",
             "app-places-open@478,67",
-            "nav-find@745,192",
-            "app-menu-open@945,69"
+            "nav-find@723,192",
+            "talk-open@923,30",
+            "app-menu-open@961,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3508,8 +3515,8 @@
             "app-place-scene:task:what-is-left@271,87",
             "app-place-scene:task:the-month@362,84",
             "app-place-scene:task:the-week@450,77",
-            "find-box@745,192",
-            "app-menu-open@945,69"
+            "find-box@761,192",
+            "app-menu-open@961,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3531,8 +3538,9 @@
             "app-place-place:task:the-month@272,84",
             "app-place-place:task:the-week@360,77",
             "app-places-open@441,65",
-            "nav-find@745,192",
-            "app-menu-open@945,69"
+            "nav-find@723,192",
+            "talk-open@923,30",
+            "app-menu-open@961,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3552,8 +3560,8 @@
             "app-place-scene:user:who-may-do-what@226,143",
             "app-place-scene:task:the-month@373,92",
             "app-place-scene:task:the-week@469,83",
-            "app-find-open@651,30",
-            "app-menu-open@689,69"
+            "app-find-open@667,30",
+            "app-menu-open@705,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3575,8 +3583,9 @@
             "app-place-place:task:the-month@295,92",
             "app-place-place:task:the-week@391,83",
             "app-places-open@478,67",
-            "app-find-open@651,30",
-            "app-menu-open@689,69"
+            "app-find-open@629,30",
+            "talk-open@667,30",
+            "app-menu-open@705,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3597,8 +3606,8 @@
             "app-place-scene:task:what-is-left@271,87",
             "app-place-scene:task:the-month@362,84",
             "app-place-scene:task:the-week@450,77",
-            "app-find-open@651,30",
-            "app-menu-open@689,69"
+            "app-find-open@667,30",
+            "app-menu-open@705,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3620,8 +3629,9 @@
             "app-place-place:task:the-month@272,84",
             "app-place-place:task:the-week@360,77",
             "app-places-open@441,65",
-            "app-find-open@651,30",
-            "app-menu-open@689,69"
+            "app-find-open@629,30",
+            "talk-open@667,30",
+            "app-menu-open@705,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3641,8 +3651,8 @@
             "app-place-scene:user:who-may-do-what@226,143",
             "app-place-scene:task:the-month@373,92",
             "app-place-scene:task:the-week@469,83",
-            "app-find-open@651,30",
-            "app-menu-open@689,69"
+            "app-find-open@667,30",
+            "app-menu-open@705,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3664,8 +3674,9 @@
             "app-place-place:task:the-month@295,92",
             "app-place-place:task:the-week@391,83",
             "app-places-open@478,67",
-            "app-find-open@651,30",
-            "app-menu-open@689,69"
+            "app-find-open@629,30",
+            "talk-open@667,30",
+            "app-menu-open@705,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3686,8 +3697,8 @@
             "app-place-scene:task:what-is-left@271,87",
             "app-place-scene:task:the-month@362,84",
             "app-place-scene:task:the-week@450,77",
-            "app-find-open@651,30",
-            "app-menu-open@689,69"
+            "app-find-open@667,30",
+            "app-menu-open@705,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3709,8 +3720,9 @@
             "app-place-place:task:the-month@272,84",
             "app-place-place:task:the-week@360,77",
             "app-places-open@441,65",
-            "app-find-open@651,30",
-            "app-menu-open@689,69"
+            "app-find-open@629,30",
+            "talk-open@667,30",
+            "app-menu-open@705,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3727,8 +3739,8 @@
           "controls": [
             "app-home@15,84",
             "app-places-open@107,115",
-            "app-find-open@279,30",
-            "app-menu-open@317,69"
+            "app-find-open@295,30",
+            "app-menu-open@333,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3745,8 +3757,9 @@
           "controls": [
             "app-home@15,84",
             "app-places-open@107,67",
-            "app-find-open@279,30",
-            "app-menu-open@317,69"
+            "app-find-open@257,30",
+            "talk-open@295,30",
+            "app-menu-open@333,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3763,8 +3776,8 @@
           "controls": [
             "app-home@15,73",
             "app-places-open@96,107",
-            "app-find-open@279,30",
-            "app-menu-open@317,69"
+            "app-find-open@295,30",
+            "app-menu-open@333,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3781,8 +3794,9 @@
           "controls": [
             "app-home@15,73",
             "app-places-open@96,65",
-            "app-find-open@279,30",
-            "app-menu-open@317,69"
+            "app-find-open@257,30",
+            "talk-open@295,30",
+            "app-menu-open@333,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3799,8 +3813,8 @@
           "controls": [
             "app-home@15,84",
             "app-places-open@107,115",
-            "app-find-open@279,30",
-            "app-menu-open@317,69"
+            "app-find-open@295,30",
+            "app-menu-open@333,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3817,8 +3831,9 @@
           "controls": [
             "app-home@15,84",
             "app-places-open@107,67",
-            "app-find-open@279,30",
-            "app-menu-open@317,69"
+            "app-find-open@257,30",
+            "talk-open@295,30",
+            "app-menu-open@333,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3835,8 +3850,8 @@
           "controls": [
             "app-home@15,73",
             "app-places-open@96,107",
-            "app-find-open@279,30",
-            "app-menu-open@317,69"
+            "app-find-open@295,30",
+            "app-menu-open@333,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3853,8 +3868,9 @@
           "controls": [
             "app-home@15,73",
             "app-places-open@96,65",
-            "app-find-open@279,30",
-            "app-menu-open@317,69"
+            "app-find-open@257,30",
+            "talk-open@295,30",
+            "app-menu-open@333,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3867,7 +3883,7 @@
       },
       "ok": true
     },
-    "theSearchBoxStandsJustLeftOfThePersonsIndicatorAtEveryWidth": {
+    "searchThenChatStandJustLeftOfThePersonsIndicatorAtEveryWidth": {
       "the embed's Graview 1440 light": {
         "beside": {
           "search": "box",
@@ -3875,8 +3891,9 @@
           "role": "combobox",
           "height": 30,
           "width": 192,
+          "chat": null,
           "gap": 8,
-          "markLeft": 1360.5625,
+          "markLeft": 1376.5,
           "offMiddle": 0,
           "fromTheTop": 9,
           "between": [],
@@ -3904,11 +3921,20 @@
           "role": "searchbox",
           "height": 30,
           "width": 192,
-          "gap": 8,
-          "markLeft": 1360.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 1376.5,
           "offMiddle": 0,
           "fromTheTop": 9,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": null
         },
@@ -3933,8 +3959,9 @@
           "role": "combobox",
           "height": 30,
           "width": 192,
+          "chat": null,
           "gap": 8,
-          "markLeft": 1360.5625,
+          "markLeft": 1376.5,
           "offMiddle": 0,
           "fromTheTop": 9,
           "between": [],
@@ -3962,11 +3989,20 @@
           "role": "searchbox",
           "height": 30,
           "width": 192,
-          "gap": 8,
-          "markLeft": 1360.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 1376.5,
           "offMiddle": 0,
           "fromTheTop": 9,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": null
         },
@@ -3991,8 +4027,9 @@
           "role": "combobox",
           "height": 30,
           "width": 192,
+          "chat": null,
           "gap": 8,
-          "markLeft": 1360.5625,
+          "markLeft": 1376.5,
           "offMiddle": 0,
           "fromTheTop": 9,
           "between": [],
@@ -4020,11 +4057,20 @@
           "role": "searchbox",
           "height": 30,
           "width": 192,
-          "gap": 8,
-          "markLeft": 1360.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 1376.5,
           "offMiddle": 0,
           "fromTheTop": 9,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": null
         },
@@ -4049,8 +4095,9 @@
           "role": "combobox",
           "height": 30,
           "width": 192,
+          "chat": null,
           "gap": 8,
-          "markLeft": 1360.5625,
+          "markLeft": 1376.5,
           "offMiddle": 0,
           "fromTheTop": 9,
           "between": [],
@@ -4078,11 +4125,20 @@
           "role": "searchbox",
           "height": 30,
           "width": 192,
-          "gap": 8,
-          "markLeft": 1360.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 1376.5,
           "offMiddle": 0,
           "fromTheTop": 9,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": null
         },
@@ -4107,8 +4163,9 @@
           "role": "combobox",
           "height": 30,
           "width": 192,
+          "chat": null,
           "gap": 8,
-          "markLeft": 944.5625,
+          "markLeft": 960.5,
           "offMiddle": 0,
           "fromTheTop": 9,
           "between": [],
@@ -4136,11 +4193,20 @@
           "role": "searchbox",
           "height": 30,
           "width": 192,
-          "gap": 8,
-          "markLeft": 944.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 960.5,
           "offMiddle": 0,
           "fromTheTop": 9,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": null
         },
@@ -4165,8 +4231,9 @@
           "role": "combobox",
           "height": 30,
           "width": 192,
+          "chat": null,
           "gap": 8,
-          "markLeft": 944.5625,
+          "markLeft": 960.5,
           "offMiddle": 0,
           "fromTheTop": 9,
           "between": [],
@@ -4194,11 +4261,20 @@
           "role": "searchbox",
           "height": 30,
           "width": 192,
-          "gap": 8,
-          "markLeft": 944.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 960.5,
           "offMiddle": 0,
           "fromTheTop": 9,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": null
         },
@@ -4223,8 +4299,9 @@
           "role": "combobox",
           "height": 30,
           "width": 192,
+          "chat": null,
           "gap": 8,
-          "markLeft": 944.5625,
+          "markLeft": 960.5,
           "offMiddle": 0,
           "fromTheTop": 9,
           "between": [],
@@ -4252,11 +4329,20 @@
           "role": "searchbox",
           "height": 30,
           "width": 192,
-          "gap": 8,
-          "markLeft": 944.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 960.5,
           "offMiddle": 0,
           "fromTheTop": 9,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": null
         },
@@ -4281,8 +4367,9 @@
           "role": "combobox",
           "height": 30,
           "width": 192,
+          "chat": null,
           "gap": 8,
-          "markLeft": 944.5625,
+          "markLeft": 960.5,
           "offMiddle": 0,
           "fromTheTop": 9,
           "between": [],
@@ -4310,11 +4397,20 @@
           "role": "searchbox",
           "height": 30,
           "width": 192,
-          "gap": 8,
-          "markLeft": 944.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 960.5,
           "offMiddle": 0,
           "fromTheTop": 9,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": null
         },
@@ -4339,8 +4435,9 @@
           "role": "button",
           "height": 30,
           "width": 30,
+          "chat": null,
           "gap": 8,
-          "markLeft": 688.5625,
+          "markLeft": 704.5,
           "offMiddle": 0,
           "fromTheTop": 9,
           "between": [],
@@ -4352,7 +4449,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 681,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -4368,11 +4465,20 @@
           "role": "button",
           "height": 30,
           "width": 30,
-          "gap": 8,
-          "markLeft": 688.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 704.5,
           "offMiddle": 0,
           "fromTheTop": 9,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": true
         },
@@ -4381,7 +4487,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 643,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -4397,8 +4503,9 @@
           "role": "button",
           "height": 30,
           "width": 30,
+          "chat": null,
           "gap": 8,
-          "markLeft": 688.5625,
+          "markLeft": 704.5,
           "offMiddle": 0,
           "fromTheTop": 9,
           "between": [],
@@ -4410,7 +4517,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 681,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -4426,11 +4533,20 @@
           "role": "button",
           "height": 30,
           "width": 30,
-          "gap": 8,
-          "markLeft": 688.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 704.5,
           "offMiddle": 0,
           "fromTheTop": 9,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": true
         },
@@ -4439,7 +4555,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 643,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -4455,8 +4571,9 @@
           "role": "button",
           "height": 30,
           "width": 30,
+          "chat": null,
           "gap": 8,
-          "markLeft": 688.5625,
+          "markLeft": 704.5,
           "offMiddle": 0,
           "fromTheTop": 9,
           "between": [],
@@ -4468,7 +4585,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 681,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -4484,11 +4601,20 @@
           "role": "button",
           "height": 30,
           "width": 30,
-          "gap": 8,
-          "markLeft": 688.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 704.5,
           "offMiddle": 0,
           "fromTheTop": 9,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": true
         },
@@ -4497,7 +4623,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 643,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -4513,8 +4639,9 @@
           "role": "button",
           "height": 30,
           "width": 30,
+          "chat": null,
           "gap": 8,
-          "markLeft": 688.5625,
+          "markLeft": 704.5,
           "offMiddle": 0,
           "fromTheTop": 9,
           "between": [],
@@ -4526,7 +4653,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 681,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -4542,11 +4669,20 @@
           "role": "button",
           "height": 30,
           "width": 30,
-          "gap": 8,
-          "markLeft": 688.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 704.5,
           "offMiddle": 0,
           "fromTheTop": 9,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": true
         },
@@ -4555,7 +4691,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 643,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -4571,8 +4707,9 @@
           "role": "button",
           "height": 30,
           "width": 30,
+          "chat": null,
           "gap": 8,
-          "markLeft": 316.5625,
+          "markLeft": 332.5,
           "offMiddle": 0,
           "fromTheTop": 8,
           "between": [],
@@ -4584,7 +4721,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 321,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -4600,11 +4737,20 @@
           "role": "button",
           "height": 30,
           "width": 30,
-          "gap": 8,
-          "markLeft": 316.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 332.5,
           "offMiddle": 0,
           "fromTheTop": 8,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": true
         },
@@ -4613,7 +4759,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 283,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -4629,8 +4775,9 @@
           "role": "button",
           "height": 30,
           "width": 30,
+          "chat": null,
           "gap": 8,
-          "markLeft": 316.5625,
+          "markLeft": 332.5,
           "offMiddle": 0,
           "fromTheTop": 8,
           "between": [],
@@ -4642,7 +4789,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 321,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -4658,11 +4805,20 @@
           "role": "button",
           "height": 30,
           "width": 30,
-          "gap": 8,
-          "markLeft": 316.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 332.5,
           "offMiddle": 0,
           "fromTheTop": 8,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": true
         },
@@ -4671,7 +4827,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 283,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -4687,8 +4843,9 @@
           "role": "button",
           "height": 30,
           "width": 30,
+          "chat": null,
           "gap": 8,
-          "markLeft": 316.5625,
+          "markLeft": 332.5,
           "offMiddle": 0,
           "fromTheTop": 8,
           "between": [],
@@ -4700,7 +4857,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 321,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -4716,11 +4873,20 @@
           "role": "button",
           "height": 30,
           "width": 30,
-          "gap": 8,
-          "markLeft": 316.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 332.5,
           "offMiddle": 0,
           "fromTheTop": 8,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": true
         },
@@ -4729,7 +4895,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 283,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -4745,8 +4911,9 @@
           "role": "button",
           "height": 30,
           "width": 30,
+          "chat": null,
           "gap": 8,
-          "markLeft": 316.5625,
+          "markLeft": 332.5,
           "offMiddle": 0,
           "fromTheTop": 8,
           "between": [],
@@ -4758,7 +4925,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 321,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -4774,11 +4941,20 @@
           "role": "button",
           "height": 30,
           "width": 30,
-          "gap": 8,
-          "markLeft": 316.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 332.5,
           "offMiddle": 0,
           "fromTheTop": 8,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": true
         },
@@ -4787,7 +4963,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 283,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5045,7 +5221,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 681,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5060,7 +5236,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 643,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5075,7 +5251,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 681,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5090,7 +5266,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 643,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5105,7 +5281,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 681,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5120,7 +5296,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 643,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5135,7 +5311,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 681,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5150,7 +5326,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 643,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5165,7 +5341,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 321,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5180,7 +5356,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 283,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5195,7 +5371,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 321,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5210,7 +5386,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 283,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5225,7 +5401,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 321,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5240,7 +5416,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 283,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5255,7 +5431,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 321,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5270,7 +5446,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 283,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5289,11 +5465,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5309,11 +5485,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5329,11 +5505,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5349,11 +5525,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5369,11 +5545,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5389,11 +5565,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5409,11 +5585,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5429,11 +5605,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5449,11 +5625,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5469,11 +5645,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5489,11 +5665,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5509,11 +5685,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5529,11 +5705,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5549,11 +5725,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5569,11 +5745,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5589,11 +5765,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5609,11 +5785,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5629,11 +5805,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5649,11 +5825,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5669,11 +5845,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5689,11 +5865,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5709,11 +5885,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5729,11 +5905,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5749,11 +5925,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5769,11 +5945,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5789,11 +5965,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5809,11 +5985,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5829,11 +6005,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5849,11 +6025,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5869,11 +6045,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5889,11 +6065,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5909,11 +6085,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -8156,7 +8332,7 @@
           "The landlord holds the date for 48 hours once the deposit…\nSort and filter why this is here\n→",
           "This has to happen first"
         ],
-        "text": "TASKS\n\nPay the deposit\nNotify me when this changes\n\"Pay the deposit\" was due Aug 28, 2026\nGive it a new date …\nFinish it\nThe facts\nFinished\nNo\nDue\nFri, Aug 28 · 4 days ago\nDay\nTue\nBlocked\n09:00\nUntil\n09:15\nNotes\nAdd notes\nThe list it is on\nToday\n▾\nWhy this is here\nThe landlord holds the date for 48 hours once the deposit…\nSort and filter why this is here\n→\nWhat has to happen first\nThis has to happen first\nWhat can be done\nGive it a new date …\nFinish it\nNote why this is here …\nChange the task …\nBlock time for it …\nShow 5 more\nComments\n\nNo comments yet.\n\nEnter to send · @ to mention"
+        "text": "TASKS\n\nPay the deposit\nNotify me when this changes\n\"Pay the deposit\" was due Aug 28, 2026\nGive it a new date …\nFinish it\nThe facts\nFinished\nNo\nDue\nFri, Aug 28 · 4 days ago\nDay\nTue\nBlocked\n09:00\nUntil\n09:15\nNotes\nAdd notes\nThe list it is on\nToday\n▾\nWhy this is here\nThe landlord holds the date for 48 hours once the deposit…\nSort and filter why this is here\n→\nWhat has to happen first\nThis has to happen first\nWhat can be done\nGive it a new date …\nFinish it\nNote why this is here …\nChange the task …\nBlock time for it …\nShow 5 more\nComments\n\nNo comments yet.\n\n@\nEnter to send · @ to mention"
       },
       "ok": true
     },
@@ -8574,20 +8750,20 @@
   },
   "passed": true,
   "timing": {
-    "wall": 298,
-    "cpu": 50.5,
+    "wall": 290,
+    "cpu": 50,
     "serverStartup": 0,
     "servers": [
       {
         "name": "todo",
         "port": 5193,
-        "ms": 36,
+        "ms": 49,
         "borrowed": true
       }
     ],
-    "beforeFirstBrowser": 1390,
+    "beforeFirstBrowser": 1469,
     "browsers": 1,
-    "browserLaunch": 73,
+    "browserLaunch": 112,
     "fixedWaits": 106402,
     "fixedWaitCount": 461,
     "fixedWaitSites": [
@@ -8642,7 +8818,7 @@
         "count": 8
       },
       {
-        "at": "verify-chrome.mjs:2061",
+        "at": "verify-chrome.mjs:2069",
         "ms": 2400,
         "count": 16
       },
@@ -8652,67 +8828,67 @@
         "count": 8
       }
     ],
-    "settledWaits": 58991,
+    "settledWaits": 58601,
     "settledWaitCount": 137,
     "settledWaitSites": [
       {
         "at": "verify-chrome.mjs:1717",
-        "ms": 21521,
+        "ms": 21708,
         "count": 32
       },
       {
-        "at": "verify-chrome.mjs:1793",
+        "at": "verify-chrome.mjs:1795",
         "ms": 9643,
         "count": 32
       },
       {
-        "at": "verify-chrome.mjs:1773",
-        "ms": 8144,
+        "at": "verify-chrome.mjs:1775",
+        "ms": 8116,
         "count": 32
       },
       {
         "at": "verify-chrome.mjs:766",
-        "ms": 3466,
+        "ms": 3071,
         "count": 6
       },
       {
-        "at": "verify-chrome.mjs:1481",
-        "ms": 1989,
-        "count": 4
-      },
-      {
         "at": "verify-chrome.mjs:1621",
-        "ms": 1944,
+        "ms": 1971,
         "count": 4
       },
       {
-        "at": "verify-chrome.mjs:1968",
-        "ms": 1942,
-        "count": 2
+        "at": "verify-chrome.mjs:1481",
+        "ms": 1938,
+        "count": 4
       },
       {
         "at": "verify-chrome.mjs:625",
-        "ms": 1719,
+        "ms": 1772,
         "count": 4
       },
       {
-        "at": "verify-chrome.mjs:1936",
-        "ms": 1512,
+        "at": "verify-chrome.mjs:2102",
+        "ms": 1593,
+        "count": 4
+      },
+      {
+        "at": "verify-chrome.mjs:1944",
+        "ms": 1495,
         "count": 2
       },
       {
-        "at": "verify-chrome.mjs:2094",
-        "ms": 1398,
-        "count": 4
+        "at": "verify-chrome.mjs:1976",
+        "ms": 1461,
+        "count": 2
       },
       {
-        "at": "verify-chrome.mjs:2136",
-        "ms": 1203,
+        "at": "verify-chrome.mjs:2144",
+        "ms": 1201,
         "count": 1
       },
       {
         "at": "verify-chrome.mjs:1617",
-        "ms": 1079,
+        "ms": 1056,
         "count": 4
       }
     ],

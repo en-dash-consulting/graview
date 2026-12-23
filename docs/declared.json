@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-23T02:13:37.603Z",
+  "at": "2026-12-23T07:25:43.290Z",
   "engine": "chromium",
   "document": "packages/core/tests/document/fixtures/every-lens.gdd.json",
   "checks": {
@@ -202,7 +202,7 @@
           "headings": [
             "h2 A small start, on three fronts.",
             "h3 The offers",
-            "h3 The way in 3",
+            "h3 The way in",
             "h3 For afterwards 1",
             "h3 Open questions"
           ],
@@ -232,7 +232,7 @@
           "headings": [
             "h2 A small start, on three fronts.",
             "h3 The offers",
-            "h3 The way in 3",
+            "h3 The way in",
             "h3 For afterwards 1",
             "h3 Open questions"
           ],
@@ -262,7 +262,7 @@
           "headings": [
             "h2 A small start, on three fronts.",
             "h3 The offers",
-            "h3 The way in 3",
+            "h3 The way in",
             "h3 For afterwards 1",
             "h3 Open questions"
           ],
@@ -292,7 +292,7 @@
           "headings": [
             "h2 A small start, on three fronts.",
             "h3 The offers",
-            "h3 The way in 3",
+            "h3 The way in",
             "h3 For afterwards 1",
             "h3 Open questions"
           ],
@@ -328,7 +328,7 @@
           "headings": [
             "h2 A small start, on three fronts.",
             "h3 The offers",
-            "h3 The way in 3",
+            "h3 The way in",
             "h3 For afterwards 1",
             "h3 Open questions"
           ],
@@ -359,7 +359,7 @@
           "headings": [
             "h2 A small start, on three fronts.",
             "h3 The offers",
-            "h3 The way in 3",
+            "h3 The way in",
             "h3 For afterwards 1",
             "h3 Open questions"
           ],
@@ -390,7 +390,7 @@
           "headings": [
             "h2 A small start, on three fronts.",
             "h3 The offers",
-            "h3 The way in 3",
+            "h3 The way in",
             "h3 For afterwards 1",
             "h3 Open questions"
           ],
@@ -421,7 +421,7 @@
           "headings": [
             "h2 A small start, on three fronts.",
             "h3 The offers",
-            "h3 The way in 3",
+            "h3 The way in",
             "h3 For afterwards 1",
             "h3 Open questions"
           ],
@@ -485,8 +485,8 @@
           "onPage": {
             "present": true,
             "headings": [
-              "h3 The way in 3",
-              "h3 For afterwards 1"
+              "h3 The way in",
+              "h3 For afterwards"
             ],
             "figures": [
               "$8,400",
@@ -507,8 +507,8 @@
           "onPicture": {
             "present": true,
             "headings": [
-              "h4 The way in 3",
-              "h4 For afterwards 1"
+              "h4 The way in",
+              "h4 For afterwards"
             ],
             "figures": [
               "$8,400",
@@ -531,8 +531,8 @@
           "onPage": {
             "present": true,
             "headings": [
-              "h3 The way in 3",
-              "h3 For afterwards 1"
+              "h3 The way in",
+              "h3 For afterwards"
             ],
             "figures": [
               "$8,400",
@@ -553,8 +553,8 @@
           "onPicture": {
             "present": true,
             "headings": [
-              "h4 The way in 3",
-              "h4 For afterwards 1"
+              "h4 The way in",
+              "h4 For afterwards"
             ],
             "figures": [
               "$8,400",
@@ -577,8 +577,8 @@
           "onPage": {
             "present": true,
             "headings": [
-              "h3 The way in 3",
-              "h3 For afterwards 1"
+              "h3 The way in",
+              "h3 For afterwards"
             ],
             "figures": [
               "$8,400",
@@ -599,8 +599,8 @@
           "onPicture": {
             "present": true,
             "headings": [
-              "h4 The way in 3",
-              "h4 For afterwards 1"
+              "h4 The way in",
+              "h4 For afterwards"
             ],
             "figures": [
               "$8,400",
@@ -623,8 +623,8 @@
           "onPage": {
             "present": true,
             "headings": [
-              "h3 The way in 3",
-              "h3 For afterwards 1"
+              "h3 The way in",
+              "h3 For afterwards"
             ],
             "figures": [
               "$8,400",
@@ -645,8 +645,8 @@
           "onPicture": {
             "present": true,
             "headings": [
-              "h4 The way in 3",
-              "h4 For afterwards 1"
+              "h4 The way in",
+              "h4 For afterwards"
             ],
             "figures": [
               "$8,400",
@@ -2495,15 +2495,15 @@
             ],
             "lefts": [
               140,
-              434,
-              728,
-              1022
+              368,
+              596,
+              824
             ],
             "widths": [
-              278,
-              278,
-              278,
-              278
+              212,
+              212,
+              212,
+              212
             ],
             "spills": false
           },
@@ -2514,11 +2514,11 @@
             ],
             "lefts": [
               140,
-              728
+              596
             ],
             "widths": [
-              572,
-              572
+              440,
+              440
             ],
             "spills": false
           },
@@ -2569,25 +2569,25 @@
     "aListOfRowsGivesEachRecordTheListsWidthAndItsWholeName": {
       "listed": {
         "1440×900": {
-          "width": 1160,
+          "width": 640,
           "rows": [
             {
-              "width": 1160,
+              "width": 640,
               "chip": false,
               "whole": true
             },
             {
-              "width": 1160,
+              "width": 640,
               "chip": false,
               "whole": true
             },
             {
-              "width": 1160,
+              "width": 640,
               "chip": false,
               "whole": true
             },
             {
-              "width": 1160,
+              "width": 640,
               "chip": false,
               "whole": true
             }
@@ -3031,13 +3031,13 @@
   },
   "passed": true,
   "timing": {
-    "wall": 174,
-    "cpu": 28.1,
+    "wall": 171,
+    "cpu": 29.7,
     "serverStartup": 0,
     "servers": [],
-    "beforeFirstBrowser": 776,
+    "beforeFirstBrowser": 860,
     "browsers": 1,
-    "browserLaunch": 120,
+    "browserLaunch": 58,
     "fixedWaits": 2400,
     "fixedWaitCount": 16,
     "fixedWaitSites": [
@@ -3052,23 +3052,18 @@
         "count": 8
       }
     ],
-    "settledWaits": 82508,
+    "settledWaits": 81052,
     "settledWaitCount": 176,
     "settledWaitSites": [
       {
         "at": "verify-declared.mjs:324",
-        "ms": 39031,
+        "ms": 37941,
         "count": 119
       },
       {
         "at": "verify-declared.mjs:333",
-        "ms": 27107,
+        "ms": 26582,
         "count": 25
-      },
-      {
-        "at": "verify-declared.mjs:626",
-        "ms": 3210,
-        "count": 8
       },
       {
         "at": "verify-declared.mjs:633",
@@ -3076,43 +3071,48 @@
         "count": 8
       },
       {
+        "at": "verify-declared.mjs:626",
+        "ms": 3208,
+        "count": 8
+      },
+      {
         "at": "verify-declared.mjs:724",
-        "ms": 2622,
+        "ms": 2629,
         "count": 4
       },
       {
         "at": "verify-declared.mjs:1158",
-        "ms": 2150,
+        "ms": 2240,
         "count": 4
       },
       {
         "at": "verify-declared.mjs:828",
-        "ms": 985,
+        "ms": 1015,
         "count": 1
       },
       {
         "at": "verify-declared.mjs:880",
-        "ms": 772,
+        "ms": 768,
         "count": 1
       },
       {
         "at": "verify-declared.mjs:1217",
-        "ms": 719,
+        "ms": 756,
         "count": 1
       },
       {
         "at": "verify-declared.mjs:410",
-        "ms": 602,
-        "count": 1
-      },
-      {
-        "at": "verify-declared.mjs:1189",
         "ms": 601,
         "count": 1
       },
       {
         "at": "verify-declared.mjs:1045",
-        "ms": 600,
+        "ms": 601,
+        "count": 1
+      },
+      {
+        "at": "verify-declared.mjs:1189",
+        "ms": 601,
         "count": 1
       }
     ],

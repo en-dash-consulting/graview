@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-23T02:03:46.520Z",
+  "at": "2026-12-23T07:09:51.162Z",
   "engine": "chromium",
   "checks": {
     "phoneHome": {
@@ -1132,7 +1132,7 @@
           "path": "/talks",
           "width": 1440,
           "root": 16,
-          "end": 782,
+          "end": 745,
           "window": 900,
           "feet": [
             852
@@ -1412,12 +1412,12 @@
       "ok": true
     },
     "aNewPageOpensAtItsTop": {
-      "pressedFrom": 2416,
+      "pressedFrom": 1935,
       "landedAt": {
         "path": "/rules",
         "scrollY": 0
       },
-      "cameBackTo": 2416,
+      "cameBackTo": 811,
       "ok": true
     },
     "theBarIsOneRow": {
@@ -1458,38 +1458,38 @@
   "failing": [],
   "passed": true,
   "timing": {
-    "wall": 269,
-    "cpu": 170.4,
+    "wall": 298,
+    "cpu": 197.2,
     "serverStartup": 0,
     "servers": [
       {
         "name": "todo",
         "port": 5193,
-        "ms": 399,
+        "ms": 67,
         "borrowed": true
       },
       {
         "name": "seedbed",
         "port": 5194,
-        "ms": 45,
+        "ms": 34,
         "borrowed": true
       },
       {
         "name": "discography",
         "port": 5197,
-        "ms": 47,
+        "ms": 38,
         "borrowed": true
       },
       {
         "name": "gauntlet",
         "port": 5191,
-        "ms": 46,
+        "ms": 39,
         "borrowed": true
       }
     ],
-    "beforeFirstBrowser": 724,
+    "beforeFirstBrowser": 621,
     "browsers": 3,
-    "browserLaunch": 1686,
+    "browserLaunch": 1301,
     "fixedWaits": 56600,
     "fixedWaitCount": 153,
     "fixedWaitSites": [

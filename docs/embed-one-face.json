@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-23T01:33:13.164Z",
+  "at": "2026-12-23T07:17:10.832Z",
   "engine": "chromium",
   "document": "packages/core/tests/document/fixtures/tasks.gdd.json",
   "checks": {
@@ -451,8 +451,8 @@
           "uncut": [],
           "barTop": 0,
           "barBottom": 48,
-          "titleTop": 182.9,
-          "pageTop": 180.8,
+          "titleTop": 184.4,
+          "pageTop": 182.2,
           "cityClip": "none",
           "above": [],
           "landed": [
@@ -543,8 +543,8 @@
           "uncut": [],
           "barTop": 48,
           "barBottom": 96,
-          "titleTop": 208.4,
-          "pageTop": 206.2,
+          "titleTop": 209,
+          "pageTop": 206.8,
           "cityClip": "inset(48px 0px 0px)",
           "above": [],
           "landed": [],
@@ -1297,10 +1297,10 @@
     },
     "mapWorksInTheBoxOnPhone": {
       "sheet": {
-        "left": 119,
-        "top": 148,
-        "right": 187,
-        "bottom": 193,
+        "left": 114,
+        "top": 152,
+        "right": 182,
+        "bottom": 197,
         "width": 68,
         "inside": false
       },
@@ -1705,13 +1705,13 @@
   },
   "passed": true,
   "timing": {
-    "wall": 101,
-    "cpu": 12.2,
+    "wall": 100,
+    "cpu": 12.3,
     "serverStartup": 0,
     "servers": [],
-    "beforeFirstBrowser": 826,
+    "beforeFirstBrowser": 800,
     "browsers": 1,
-    "browserLaunch": 98,
+    "browserLaunch": 97,
     "fixedWaits": 35500,
     "fixedWaitCount": 100,
     "fixedWaitSites": [

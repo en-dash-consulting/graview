@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-04T01:13:27.442Z",
+  "at": "2026-12-23T07:29:59.378Z",
   "tags": [
     "wcag2a",
     "wcag2aa",
@@ -1451,109 +1451,109 @@
   ],
   "passed": true,
   "timing": {
-    "wall": 242,
-    "cpu": 72.5,
-    "serverStartup": 3663,
+    "wall": 268,
+    "cpu": 99,
+    "serverStartup": 4952,
     "servers": [
       {
         "name": "todo",
         "port": 5193,
-        "ms": 414,
+        "ms": 620,
         "borrowed": false
       },
       {
         "name": "seedbed",
         "port": 5194,
-        "ms": 697,
+        "ms": 952,
         "borrowed": false
       },
       {
         "name": "rota",
         "port": 5195,
-        "ms": 883,
+        "ms": 1088,
         "borrowed": false
       },
       {
         "name": "discography",
         "port": 5197,
-        "ms": 840,
+        "ms": 1151,
         "borrowed": false
       },
       {
         "name": "launcher",
         "port": 5199,
-        "ms": 829,
+        "ms": 1141,
         "borrowed": false
       }
     ],
-    "beforeFirstBrowser": 5207,
+    "beforeFirstBrowser": 6901,
     "browsers": 1,
-    "browserLaunch": 83,
+    "browserLaunch": 134,
     "fixedWaits": 9400,
     "fixedWaitCount": 50,
     "fixedWaitSites": [
       {
-        "at": "verify-a11y.mjs:531",
+        "at": "verify-a11y.mjs:533",
         "ms": 4800,
         "count": 24
       },
       {
-        "at": "verify-a11y.mjs:307",
+        "at": "verify-a11y.mjs:309",
         "ms": 1800,
         "count": 12
       },
       {
-        "at": "verify-a11y.mjs:589",
+        "at": "verify-a11y.mjs:591",
         "ms": 1200,
         "count": 6
       },
       {
-        "at": "verify-a11y.mjs:356",
+        "at": "verify-a11y.mjs:358",
         "ms": 800,
         "count": 4
       },
       {
-        "at": "verify-a11y.mjs:367",
+        "at": "verify-a11y.mjs:369",
         "ms": 800,
         "count": 4
       }
     ],
-    "settledWaits": 37330,
+    "settledWaits": 35653,
     "settledWaitCount": 130,
     "settledWaitSites": [
       {
-        "at": "verify-a11y.mjs:265",
-        "ms": 28014,
+        "at": "verify-a11y.mjs:266",
+        "ms": 26107,
         "count": 100
       },
       {
-        "at": "verify-a11y.mjs:419",
-        "ms": 2473,
+        "at": "verify-a11y.mjs:421",
+        "ms": 2459,
         "count": 12
       },
       {
-        "at": "verify-a11y.mjs:360",
-        "ms": 2006,
+        "at": "verify-a11y.mjs:362",
+        "ms": 2004,
         "count": 4
       },
       {
-        "at": "verify-a11y.mjs:382",
-        "ms": 2005,
+        "at": "verify-a11y.mjs:384",
+        "ms": 1642,
         "count": 4
       },
       {
-        "at": "verify-a11y.mjs:371",
+        "at": "verify-a11y.mjs:365",
+        "ms": 1636,
+        "count": 4
+      },
+      {
+        "at": "verify-a11y.mjs:373",
         "ms": 1204,
         "count": 4
       },
       {
-        "at": "verify-a11y.mjs:363",
-        "ms": 1025,
-        "count": 4
-      },
-      {
-        "at": "verify-a11y.mjs:597",
-        "ms": 603,
+        "at": "verify-a11y.mjs:599",
+        "ms": 601,
         "count": 2
       }
     ],
