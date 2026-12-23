@@ -6,6 +6,7 @@ import { editDocument, upgradeDocument } from "@graview/core/document";
 import { formVisitor } from "@graview/core/forms";
 import { randomUUID } from "node:crypto";
 import { compileDocument } from "@graview/core/check";
+import { declarationSeenBy, keepsTheDeclaration } from "@graview/core/declaration-seen";
 import type { KindHost, SystemDeclaration } from "@graview/core/host";
 import { sayFindings, serializeCompiled } from "@graview/core/compiled";
 import { runConnections, type RunConnectionsOptions, type RunningConnections } from "./connections.js";
@@ -16,6 +17,7 @@ import { drawnFrameViews, FRAME_VIEW_HEADERS, FRAME_VIEWS_PAGE_POLICY, followRem
 import { hostApi } from "./host-api.js";
 import { fileViews } from "./file-views.js";
 import { serveStore, viewClaimed, type ServedStore } from "./serve.js";
+import { keepsTheApp } from "./views.js";
 import { SERVE_KEY } from "./seat-headers.js";
 
 /** Where the store answers a seat its state. */
@@ -338,7 +340,24 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
   const standing = pushed ? followRemovals(pushed.store, keeper) : () => [];
   const framesNow = (): readonly KeptFrameView[] => {
     if (!pushed || !opened) return [];
-    return drawnFrameViews(pushed, standing(), opened.store).filter((view) => seesByRole(view.manifest["roles"] as readonly string[] | undefined, principal));
+    const store = opened.store as unknown as Store<AnySchema>;
+    // And of the kinds the page's seat is handed: none the declaration it is handed leaves out.
+    const kept = keepsTheWhole(store, principal) ? new Set<string>() : new Set([...store.kindsKeptFrom(principal), ...store.modules.disabledKinds]);
+    const ofKept = (manifest: Record<string, unknown>) => {
+      const attach = typeof manifest["attach"] === "string" ? (manifest["attach"] as string).split(":") : [];
+      const reads = ((manifest["reads"] as { kinds?: unknown } | undefined)?.kinds ?? []) as unknown[];
+      return [...attach, ...reads].some((kind) => typeof kind === "string" && kept.has(kind));
+    };
+    return drawnFrameViews(pushed, standing(), opened.store).filter((view) => seesByRole(view.manifest["roles"] as readonly string[] | undefined, principal) && !ofKept(view.manifest as Record<string, unknown>));
+  };
+  /** Whether a seat is handed the declaration whole: it keeps the app, by the store's judgment and the declaration's. */
+  const keepsTheWhole = (store: Store<AnySchema>, seat: Principal): boolean => isTheAuthor(store, seat) || (keepsTheApp(store, seat) && keepsTheDeclaration(store, seat));
+  /** The seat a preview sits in unasked: a person holding every role the app declares, as `previewPrincipal` makes it — the declaration's author, on this machine. */
+  const isTheAuthor = (store: Store<AnySchema>, seat: Principal): boolean => {
+    if (seat.shared === true || seat.linkVisitor === true || seat.onBehalfOf !== undefined || isBounded(seat) || seat.kind !== "human") return false;
+    const held = new Set(seat.roles ?? []);
+    const roles = store.policy?.roles ?? [];
+    return roles.length > 0 ? roles.every((role) => held.has(role)) : store.policy === undefined;
   };
 
   /*
@@ -349,13 +368,43 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
    * `graview check` passes, is nothing of the app. Abuse limits and who may
    * open the form are a host's, not the preview's.
    */
+  /*
+   * THE DECLARATION AS THE SEAT MAY SEE IT: what is handed with the
+   * document, for a seat that does not keep the app, is the document its
+   * sight reaches (`declarationSeenBy`) and the app compiled from that —
+   * kept while the document and what the seat is kept from stay as they
+   * were. Whoever keeps the app is handed it whole; an app in code is
+   * handed as its module.
+   */
+  let seenKept: { readonly of: string; readonly kept: string; readonly seat: string; readonly handed: string } | undefined;
+  const handedTo = (seat: Principal): string => {
+    if (code || !opened) return handed;
+    const store = opened.store as unknown as Store<AnySchema>;
+    const keeps = keepsTheWhole(store, seat);
+    if (keeps) return handed;
+    const kept = [...store.kindsKeptFrom(seat), ...store.modules.disabledKinds].sort().join(",");
+    // Judged by its kind, roles and bounds: a visitor minted for each answer is the same seat to it.
+    const key = JSON.stringify([seat.kind, seat.roles ?? [], seat.shared === true, seat.linkVisitor === true, seat.boundBy ?? null, seat.onBehalfOf ?? null]);
+    if (seenKept && seenKept.of === handed && seenKept.kept === kept && seenKept.seat === key) return seenKept.handed;
+    const said = JSON.parse(handed) as Record<string, unknown>;
+    const seen = declarationSeenBy(document as never, store, seat, { keeps });
+    let answer = handed;
+    if (seen !== document) {
+      const again = compileDocument(seen, marked);
+      if (!again.ok) throw new Error(`The declaration as this seat may see it does not compile:\n${sayFindings(again.findings)}`);
+      answer = JSON.stringify({ ...said, document: seen, compiled: serializeCompiled(again) });
+    }
+    seenKept = { of: handed, kept, seat: key, handed: answer };
+    return answer;
+  };
+
   const formHanded = async (name: string): Promise<Response> => {
     if (!app.forms?.[name]) {
       const forms = Object.keys(app.forms ?? {});
       return new Response(JSON.stringify({ error: `There is no form called "${name}"${forms.length ? `: the forms are ${forms.join(", ")}` : ": the app declares none"}.` }), { status: 404, headers: { "content-type": "application/json", "cache-control": "no-store" } });
     }
     const visitor = formVisitor(app, name, `form:${randomUUID()}`);
-    const said = JSON.parse(handed) as Record<string, unknown>;
+    const said = JSON.parse(handedTo(visitor)) as Record<string, unknown>;
     const answered = opened ? await opened.handle(new Request(`http://localhost${STATE_PATH}`, { headers: seatHeaders(visitor) })) : undefined;
     const state = answered?.ok ? JSON.parse(await answered.text()) : undefined;
     const { draftView: _draft, ...rest } = said;
@@ -406,7 +455,8 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
       const [state, views] = await Promise.all([stateNow(), viewsNow()]);
       const frames = framesNow().map((view) => ({ manifest: view.manifest, url: `${FRAME_VIEWS_PATH}${view.name}` }));
       const more = `${state === undefined ? "" : `,"state":${state}`}${views === undefined ? "" : `,"views":${views}`}${frames.length === 0 ? "" : `,"frameViews":${JSON.stringify(frames)}`}`;
-      return new Response(more === "" ? handed : `${handed.slice(0, -1)}${more}}`, { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+      const seen = handedTo(principal);
+      return new Response(more === "" ? seen : `${seen.slice(0, -1)}${more}}`, { headers: { "content-type": "application/json", "cache-control": "no-store" } });
     }
     if (code && path === PREVIEW_APP_PATH) return new Response(code.bundle, { headers: { "content-type": TYPES[".js"]!, "cache-control": "no-store" } });
     if (pushed && path.startsWith(FRAME_VIEWS_PATH)) {
@@ -453,7 +503,8 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
     // The page's seat may tidy every view.
     views: keeper,
     ...(pushed ? { hostApi: hostApi({ frameViews: pushed }) } : {}),
-    mayTidyViews: () => ({ views: true, declared: !code }),
+    // The page's seat may tidy every view where it keeps the app.
+    mayTidyViews: (seat: Principal) => (opened && !keepsTheWhole(opened.store as unknown as Store<AnySchema>, seat) ? { views: false, declared: false } : { views: true, declared: !code }),
     answer,
     ...(options.key !== undefined ? { key: options.key } : {}),
   });

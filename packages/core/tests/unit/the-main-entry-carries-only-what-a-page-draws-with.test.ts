@@ -39,6 +39,7 @@ import * as linked from "../../src/linked.js";
 import * as scene from "../../src/scene.js";
 import * as search from "../../src/search.js";
 import * as seat from "../../src/seat.js";
+import * as declarationSeen from "../../src/declaration-seen.js";
 import * as subscriptions from "../../src/subscriptions.js";
 import * as words from "../../src/words.js";
 import * as markdown from "../../src/markdown.js";
@@ -109,6 +110,8 @@ const OFF_THE_PAGE = {
   "@graview/core/words": { from: words, names: ["argShape", "argumentWords", "describeArg", "describeNode", "excerptOf", "failureWords", "isLongText", "isMarkdownField", "pageSections", "readableFields", "repeatAsRead", "repeatingDateAsRead", "tellApart", "viaSaid", "fieldSays", "mapsHref", "parseDuration", "sayDuration", "sayPhone", "telHref", "typedHref", "typedWords", "typedFieldOf", "parseTimeOfDay", "edgeWords", "valueWords", "amountBox", "amountInBox", "readAmount", "endAfterStartMoved", "namesInstant", "readPartialDay", "readWhenTyped", "startAndEndOf", "storedOfWall", "wallNow", "wallOfStored", "zoneSaid", "capitalize", "lowerFirst", "keptInStepWith", "CHANGED", "changedOnce", "changedWords", "whoIn"] },
   // FR-180: Markdown read into blocks, fetched with the first a page draws.
   "@graview/core/markdown": { from: markdown, names: ["escapeHtml", "headingLevel", "inlineOf", "markdownBlocks", "markdownHtml", "safeHref"] },
+  // A seat's declaration as it may see it, edited from the whole one: a host's, on no page.
+  "@graview/core/declaration-seen": { from: declarationSeen, names: ["declarationSeenBy", "keepsTheDeclaration", "NOTHING_KIND"] },
   "@graview/core/seat": { from: seat, names: ["answerSeenBy", "archivedSeenBy", "archiveFrom", "beginning", "forgetSeatView", "heldServedTo", "leftOut", "mayRun", "mayRunEach", "placesFrom", "placesOf", "rolesHeld", "sightKeyOf", "viewPlaceOf"] },
   // Roadmap f-ai-candidate-catalog: what the inline AI may pick from, the state a model reads and what an interaction leaves behind, fetched when somebody first opens it.
   // Roadmap f-notify-subscriptions: what a person asked to be told of, matched against a commit under their sight — the host's and a sheet's, fetched when somebody first subscribes.

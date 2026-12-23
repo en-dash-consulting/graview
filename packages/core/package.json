@@ -173,6 +173,10 @@
       "types": "./dist/seat.d.ts",
       "default": "./dist/seat.js"
     },
+    "./declaration-seen": {
+      "types": "./dist/declaration-seen.d.ts",
+      "default": "./dist/declaration-seen.js"
+    },
     "./binding": {
       "types": "./dist/binding.d.ts",
       "default": "./dist/binding.js"

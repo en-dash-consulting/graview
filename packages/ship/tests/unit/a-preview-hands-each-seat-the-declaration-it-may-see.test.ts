@@ -1,0 +1,114 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Principal } from "@graview/core";
+import { servePreview, type Preview } from "../../src/serve-preview.js";
+import { answerViews } from "../../src/views.js";
+
+/**
+ * A PREVIEW HANDS EACH SEAT THE DECLARATION IT MAY SEE: `/graview/document`
+ * answers a member, the seat signed-out visitors share and a visitor's form
+ * with the document their sight reaches and the app compiled from it, and
+ * whoever keeps the app with the whole of it.
+ */
+const club = {
+  format: "graview-document",
+  formatVersion: 2,
+  name: "Club",
+  kinds: {
+    team: { noun: "team", plural: "teams", label: "{name}", fields: { name: { type: "string", required: true } } },
+    player: {
+      noun: "player",
+      plural: "players",
+      label: "{name}",
+      fields: { name: { type: "string", required: true }, medical: { type: "text" } },
+      edges: { ailments: { to: ["ailment"] } },
+    },
+    ailment: { noun: "ailment", plural: "ailments", label: "{note}", fields: { note: { type: "string", required: true } } },
+    signup: { noun: "sign-up", plural: "sign-ups", label: "{name}", fields: { name: { type: "string", required: true } } },
+  },
+  acts: {
+    "add-player": { title: "Add a player", creates: "player" },
+    "log-ailment": { title: "Log an ailment", creates: "ailment" },
+    "sign-up": { title: "Sign up", creates: "signup" },
+  },
+  forms: { join: { act: "sign-up", title: "Join" } },
+  roles: ["owner", "coach", "parent", "visitor"],
+  policy: {
+    grants: [
+      { roles: ["owner"], mutations: "*" },
+      { roles: ["coach"], mutations: ["add-player", "log-ailment"] },
+      { roles: ["visitor"], mutations: ["sign-up"] },
+    ],
+    sees: [
+      { roles: "*", kinds: ["team"] },
+      { roles: ["owner", "coach"], kinds: ["player", "ailment", "signup"] },
+      { roles: ["parent"], kinds: ["player"], hide: ["medical"] },
+    ],
+  },
+};
+
+const PAGE = '<!doctype html><html><head><title>the page</title></head><body><div id="graview-app"></div></body></html>';
+let page: string;
+const previews: Preview[] = [];
+const as = async (principal: Principal) => {
+  const preview = await servePreview({ document: club, page, principal });
+  previews.push(preview);
+  return preview;
+};
+const handedTo = async (preview: Preview, path = "/graview/document") => (await (await fetch(`${preview.url}${path}`)).json()) as { document: { kinds: Record<string, { fields: object }>; acts?: object }; compiled: unknown };
+
+beforeAll(() => {
+  page = mkdtempSync(join(tmpdir(), "graview-seat-declaration-"));
+  writeFileSync(join(page, "index.html"), PAGE);
+});
+afterAll(async () => {
+  for (const preview of previews) await preview.close();
+  rmSync(page, { recursive: true, force: true });
+});
+
+describe("a preview's /graview/document", () => {
+  it("hands a member the declaration its sight reaches, and the app compiled from it", async () => {
+    const handed = await handedTo(await as({ kind: "human", id: "user:pat", roles: ["parent"] }));
+    expect(Object.keys(handed.document.kinds).sort()).toEqual(["player", "team"]);
+    expect(Object.keys(handed.document.kinds["player"]!.fields)).toEqual(["name"]);
+    for (const said of [JSON.stringify(handed.document), JSON.stringify(handed.compiled)]) for (const name of ["ailment", "medical", "signup", "log-ailment", "sign-up"]) expect(said).not.toContain(name);
+  });
+
+  it("hands the seat signed-out visitors share only what its sight reaches", async () => {
+    const handed = await handedTo(await as({ kind: "human", id: "anonymous", roles: [], shared: true }));
+    expect(Object.keys(handed.document.kinds)).toEqual(["team"]);
+    expect(JSON.stringify(handed)).not.toContain("player");
+  });
+
+  it("hands a visitor's form the kinds its sight reaches and the kind it makes", async () => {
+    const handed = await handedTo(await as({ kind: "human", id: "user:olu", roles: ["owner"] }), "/graview/document?form=join");
+    expect(Object.keys(handed.document.kinds).sort()).toEqual(["signup", "team"]);
+    expect(JSON.stringify(handed)).not.toContain("ailment");
+  });
+
+  it("hands the seat a preview sits in unasked, which holds every role, the whole declaration", async () => {
+    const preview = await servePreview({ document: club, page });
+    previews.push(preview);
+    const handed = await handedTo(preview);
+    expect(Object.keys(handed.document.kinds).sort()).toEqual(["ailment", "player", "signup", "team"]);
+  });
+
+  it("hands whoever keeps the app the whole declaration", async () => {
+    const handed = await handedTo(await as({ kind: "human", id: "user:olu", roles: ["owner"] }));
+    expect(Object.keys(handed.document.kinds).sort()).toEqual(["ailment", "player", "signup", "team"]);
+    expect(Object.keys(handed.document.kinds["player"]!.fields).sort()).toEqual(["medical", "name"]);
+  });
+});
+
+describe("what was deleted from the place menu", () => {
+  it("is listed to a seat that may put it back, and to no other", async () => {
+    const removed = [{ name: "lens:Ailment board", title: "Ailment board", kind: "ailment", at: "2026-12-01T00:00:00.000Z", until: "2026-12-31T00:00:00.000Z", lens: true as const }, { name: "ailment-chart", title: "Ailment chart", kind: "ailment", at: "2026-12-01T00:00:00.000Z", until: "2026-12-31T00:00:00.000Z" }];
+    const views = { current: () => ({ hidden: [], removed, may: { views: true, declared: true } }), hide() {}, show() {}, remove() {}, restore() {}, declared() {} };
+    const listed = async (may: { views: boolean; declared: boolean }) => ((await answerViews("GET", undefined, may, views)).body as { removed: { name: string }[] }).removed.map((view) => view.name);
+    expect(await listed({ views: true, declared: true })).toEqual(["lens:Ailment board", "ailment-chart"]);
+    expect(await listed({ views: true, declared: false })).toEqual(["ailment-chart"]);
+    expect(await listed({ views: false, declared: false })).toEqual([]);
+  });
+});
