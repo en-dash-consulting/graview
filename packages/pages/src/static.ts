@@ -571,12 +571,12 @@ class Writer {
    * `small`: a card's or a row's, where a field's pictures are drawn as its first, small, as the routed list draws them.
    */
   parts(parts: readonly DescribedPart[], depth: number, small = false): void {
-    let fields: { label: string; text: string; long?: true; markdown?: true; files?: readonly FileValue[] }[] = [];
+    let fields: { label: string; text: string; mono?: true; long?: true; markdown?: true; files?: readonly FileValue[] }[] = [];
     const flush = () => {
       if (fields.length === 0) return;
       // Prose the record's width, its lines kept; Markdown drawn as prose (FR-180), its headings under the page's, no HTML of its own; files drawn (FR-162).
       const value = (field: (typeof fields)[number]) =>
-        field.files ? `<dd class="gv-files">${this.filesShown(field.files, field.label)}</dd>` : field.markdown ? `<dd class="gv-md">${markdownHtml(field.text, { headingsFrom: depth + 1 })}</dd>` : `<dd>${esc(field.text)}</dd>`;
+        field.files ? `<dd class="gv-files">${this.filesShown(field.files, field.label)}</dd>` : field.markdown ? `<dd class="gv-md">${markdownHtml(field.text, { headingsFrom: depth + 1 })}</dd>` : `<dd${field.mono ? ' class="gv-mono"' : ""}>${esc(field.text)}</dd>`;
       this.raw(`<dl class="gv-fields">${fields.map((field) => `<div${field.long || field.markdown || field.files ? ' class="gv-long"' : ""}><dt>${esc(field.label)}</dt>${value(field)}</div>`).join("")}</dl>`);
       fields = [];
     };
@@ -601,7 +601,7 @@ class Writer {
           break;
         }
         case "text":
-          this.raw(`<p class="gv-text"${part.tone ? ` data-tone="${attr(part.tone)}"` : ""}>${esc(part.text)}</p>`);
+          this.raw(`<p class="gv-text${part.mono ? " gv-mono" : ""}"${part.tone ? ` data-tone="${attr(part.tone)}"` : ""}>${esc(part.text)}</p>`);
           break;
         case "badge":
           this.raw(`<p><span class="gv-badge">${esc(part.text)}</span></p>`);
@@ -778,6 +778,7 @@ a { color: var(--graview-accent); text-decoration-thickness: 1px; text-underline
 .gv-lede { font-size: 1rem; color: var(--graview-ink-muted); max-width: 40rem; }
 .gv-quiet { color: var(--graview-ink-muted); }
 .gv-text { margin: 4px 0; }
+.gv-mono { font-family: var(--graview-font-mono); font-size: 0.92em; font-variant-ligatures: none; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .gv-text[data-tone="warn"], .gv-text[data-tone="bad"] { color: var(--graview-bad); }
 .gv-text[data-tone="good"] { color: var(--graview-good); }
 .gv-section, .gv-part { border-top: 1px solid var(--graview-edge); padding-top: 12px; margin-top: 20px; }

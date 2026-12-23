@@ -82,7 +82,8 @@ export function readHome() {
   for (const title of spec?.querySelectorAll(":scope > .graview-spec-title, :scope > .graview-spec-headline") ?? []) {
     let next = title.nextElementSibling;
     while (next?.matches('[data-testid="app-subtitle"]')) next = next.nextElementSibling;
-    const listing = next?.matches(".graview-spec-listing") ? next : null;
+    // A list whose rows share their columns stands in a room of its own (`.graview-spec-listing-room`), the listing inside it.
+    const listing = next?.matches(".graview-spec-listing") ? next : next?.matches(".graview-spec-listing-room") ? next.querySelector(":scope > .graview-spec-listing") : null;
     // A headline that counts stands over no list of its own; a title always does.
     if (listing || title.matches(".graview-spec-title")) sections.push({ title: title.textContent.trim(), rows: listing ? listing.querySelectorAll("li").length : 0 });
   }

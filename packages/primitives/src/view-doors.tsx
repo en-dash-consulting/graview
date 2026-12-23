@@ -69,6 +69,13 @@ export function registerFrameworkViews<S extends AnySchema>(registry: ReactViewR
           const View = heavy.current?.frameworkViews(schema, specs).lookup(kind as never, { cardinality: cell.cardinality, fidelity: cell.fidelity }) as { says?: (node: unknown, graph: unknown) => unknown } | undefined;
           return View?.says?.(node, graph);
         };
+        // And the columns a declared row's list shares (`rowColumnsOf`), likewise.
+        if (cell.slot === "row") {
+          (Door as { columns?: unknown }).columns = (nodes: unknown, graph: unknown) => {
+            const View = heavy.current?.frameworkViews(schema, specs).lookup(kind as never, { cardinality: cell.cardinality, fidelity: cell.fidelity }) as { columns?: (nodes: unknown, graph: unknown) => unknown } | undefined;
+            return View?.columns?.(nodes, graph) ?? null;
+          };
+        }
       }
       registry.register(kind as never, { cardinality: cell.cardinality, fidelity: cell.fidelity }, bySpec ? Door : markDefaultView(Door));
     }

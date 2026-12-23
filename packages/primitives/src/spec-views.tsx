@@ -40,6 +40,7 @@ import { LinkedRecordView } from "./linked-record-door.js";
  * only when it is http(s).
  */
 export { SPEC_VIEW_CSS } from "./spec-css.js";
+import { columnsNeed } from "./spec-css.js";
 export { compileBlocks, safeHref, sayNumber, type SpecBlock } from "@graview/core/blocks";
 
 /** Everything a spec reads to draw one record: what core resolves from, and the kind's picture. */
@@ -81,9 +82,152 @@ function linesOf(lines: number | undefined, box: boolean): { readonly "data-grav
   };
 }
 
+/**
+ * A PATH, A VERSION, A NAME IN MONO IS NEVER CUT. It is an identifier,
+ * and a list of them differs at the end — "docs/guides/feature-flags.md"
+ * and "docs/guides/feature-gates.md" cut to one line read as one. So a mono
+ * text is shown whole whatever its `lines` says, and where it has to wrap,
+ * it wraps after a separator (a slash, a dot, an at, a colon) rather than
+ * mid-word.
+ */
+function brokenAtItsSeparators(text: string): ReactNode {
+  const parts = text.split(/(?<=[/.@:])/);
+  return parts.length < 2 ? text : parts.map((part, at) => (
+    <Fragment key={at}>
+      {at > 0 ? <wbr /> : null}
+      {part}
+    </Fragment>
+  ));
+}
+
 /** Past this many characters a headline is a sentence or more, drawn a step smaller and clamped (`[data-long]`). */
 const LONG_HEADLINE = 90;
 export const SaidAround = createContext<AlreadySaid | null>(null);
+
+/*
+ * A ROW IN ITS LIST'S COLUMNS DRAWS A FIELD WITHOUT ITS NAME
+ * (feature:f-designed-apps-next-pass). A card is read alone, so a field on
+ * it says what it is ("Date  Mar 3, 2025"); rows standing in one column say
+ * the same field at one x on every line, so the name drawn on each is a
+ * table's header printed once a row. There the label is said to a screen
+ * reader and not drawn, unless the block writes its own `label` — words an
+ * author chose are part of the fact. A row drawn alone (a kind's list page,
+ * the scene) still draws it: nothing beside it says what "3" counts.
+ */
+const InCells = createContext(false);
+
+/**
+ * ONE COLUMN OF A LIST OF ROWS: what a row's top-level block is, which says
+ * how wide its column is and where its words stand. `name` takes the room
+ * left; `words` and `mono` take what they need up to a share; a `figure`
+ * (a field, a number, a meter) and a `mark` (a badge, a picture) as wide as
+ * the widest. A figure stands at its column's end, so its digits line up,
+ * and the last one on the right edge, where a reader looks for a date.
+ */
+export interface RowColumn {
+  readonly sort: "name" | "words" | "mono" | "figure" | "mark";
+  /** A figure: it stands at its column's end, the last one on the list's right edge. */
+  readonly end?: true;
+  /** The last column words: a line about the record, which shares the room left with its name rather than hugging the edge. */
+  readonly fill?: true;
+}
+
+/** What a column of each sort is as a grid track: the name the room left, the rest as wide as they need up to a share. */
+const TRACKS: Readonly<Record<RowColumn["sort"], string>> = {
+  name: "minmax(min(12rem,40%),1.5fr)",
+  words: "fit-content(min(40%,14rem))",
+  // An identifier is read whole: a path's column takes up to half the row before it wraps at a separator.
+  mono: "fit-content(min(50%,26rem))",
+  figure: "fit-content(min(30%,10rem))",
+  mark: "fit-content(min(30%,10rem))",
+};
+
+/** The field types a row says as figures: a value read by its digits, which lines up at its column's end. */
+const FIGURE_TYPES: ReadonlySet<string> = new Set(["date", "datetime", "time", "number", "integer", "duration"]);
+
+function columnOf(block: SpecBlock, typeOf: (field: string) => string | undefined): RowColumn {
+  switch (block.t) {
+    case "title":
+    case "headline":
+      return { sort: "name" };
+    case "text":
+      return { sort: block.mono ? "mono" : "words" };
+    case "field": {
+      if (block.mono) return { sort: "mono" };
+      // A field said as money, a number or a date is a figure; else its type says: a date is, a person's name or a choice is words.
+      const type = block.as !== undefined ? "number" : typeOf(block.field);
+      return { sort: type === undefined || FIGURE_TYPES.has(type) ? "figure" : "words" };
+    }
+    case "number":
+    case "progress":
+      return { sort: "figure" };
+    case "when": {
+      // A cell some rows leave empty is never the name: a row whose condition fails would have none.
+      const shown = block.show[0] ? columnOf(block.show[0], typeOf) : undefined;
+      return shown && shown.sort !== "name" ? shown : { sort: "words" };
+    }
+    case "badge":
+    case "image":
+    case "figure":
+    case "divider":
+      return { sort: "mark" };
+    default:
+      return { sort: "words" };
+  }
+}
+
+/**
+ * A ROW'S BLOCKS AS THE COLUMNS OF ITS LIST: each top-level block a column
+ * (a `when` that does not hold leaves its cell empty, so the next fact
+ * keeps its x), led by the record's name where no block names it. None for
+ * a row taller than a line: a row that lists records or says a figure large
+ * is a block of its own.
+ */
+export function rowColumnsOf(blocks: readonly SpecBlock[], leadsWithName: boolean, typeOf: (field: string) => string | undefined = () => undefined): readonly RowColumn[] | null {
+  if (blocks.length === 0 || blocks.some(isTallBlock)) return null;
+  const columns = [...(leadsWithName ? [{ sort: "name" } as RowColumn] : []), ...blocks.map((block) => columnOf(block, typeOf))];
+  // One column takes the room left: the name, else the first that says words.
+  if (!columns.some((column) => column.sort === "name")) {
+    // Never a badge or a picture: where no column says words, the first that says anything but a mark.
+    const words = columns.findIndex((column) => column.sort === "words");
+    const at = words >= 0 ? words : Math.max(0, columns.findIndex((column) => column.sort !== "mark"));
+    columns[at] = { sort: "name" };
+  }
+  const last = columns.length - 1;
+  // A figure stands at its column's end, so its digits line up down the list: a number by its ones, a date on the edge.
+  for (const [at, column] of columns.entries()) if (column.sort === "figure") columns[at] = { sort: "figure", end: true };
+  if (last > 0 && columns[last]!.sort === "words") columns[last] = { sort: "words", fill: true };
+  return columns;
+}
+
+/** A version, a count, a figure written as text: digits and the marks between them, and a pre-release's tail. */
+const READ_BY_ITS_DIGITS = /^[v=^~<>]*\d[\d.,:]*(?:[-+][0-9A-Za-z.-]+)?$/;
+
+/**
+ * A MONO COLUMN EVERY ROW FILLS WITH FIGURES IS A FIGURE: a pinned
+ * version, a count written as text. It stands at its column's end like a
+ * date, so "18.3.1" and "4.17.21" end at one x and the next fact starts at
+ * one x after it; a path or a line of code stays where words start.
+ */
+function monoFiguresAtTheirEnd(columns: readonly RowColumn[], lead: boolean, blocks: readonly SpecBlock[], rows: readonly (readonly ResolvedBlock[])[]): readonly RowColumn[] {
+  const said = (block: ResolvedBlock | undefined): string | undefined =>
+    block === undefined ? undefined : block.t === "when" ? (block.shown ? said(block.blocks[0]) : undefined) : "text" in block ? block.text.trim() : undefined;
+  return columns.map((column, at) => {
+    const index = at - (lead ? 1 : 0);
+    if (column.sort !== "mono" || index < 0 || index >= blocks.length) return column;
+    const values = rows.map((row) => said(row[index])).filter((text): text is string => text !== undefined && text !== "");
+    return values.length > 0 && values.every((text) => READ_BY_ITS_DIGITS.test(text)) ? { sort: "mono", end: true } : column;
+  });
+}
+
+/** A row drawn without a row of its own: its name, and its glance in a column beside it. */
+const NAME_AND_GLANCE: readonly RowColumn[] = [{ sort: "name" }, { sort: "words", fill: true }];
+
+/** The grid a list of rows shares, as a track list: `--graview-row-columns`. */
+export const rowTracks = (columns: readonly RowColumn[]): string => columns.map((column) => (column.fill ? "minmax(0,1fr)" : TRACKS[column.sort])).join(" ");
+
+/** The columns the rows of a list share, handed down to each row; none inside a row, so a list it draws starts afresh. */
+const RowCells = createContext<{ readonly columns: readonly RowColumn[]; readonly lead: boolean } | null>(null);
 const sameWords = (a: string, b: string) => a.trim().toLowerCase().replace(/[_-]+/g, " ") === b.trim().toLowerCase().replace(/[_-]+/g, " ");
 
 /*
@@ -137,6 +281,7 @@ function Drawn({ block }: { readonly block: ResolvedBlock }): ReactNode {
   const under = useContext(HeadingsUnder);
   const homeLine = useContext(HomeLine);
   const linked = useContext(NamedByItsLink);
+  const inCells = useContext(InCells);
   /*
    * A WARNING IS NEVER TOLD BY HUE ALONE (Roadmap f-better-bare-app-defaults):
    * a line in the warning tone carries the kit's mark and, to a screen
@@ -169,7 +314,7 @@ function Drawn({ block }: { readonly block: ResolvedBlock }): ReactNode {
       // A value with lines in it keeps them — its paragraphs and lists (FR-146); one line of words stays a line. A Markdown field is drawn as prose (FR-180).
       if (block.markdown || hasShape(block.text)) {
         return (
-          <div className="graview-spec-text" {...(block.tone ? { "data-graview-tone": block.tone } : {})} {...linesOf(block.lines, true)}>
+          <div className="graview-spec-text" {...(block.tone ? { "data-graview-tone": block.tone } : {})} {...(block.mono ? { "data-graview-mono": "" } : {})} {...linesOf(block.mono ? 0 : block.lines, true)}>
             {warned(block.tone)}
             <TextBody text={block.text} markdown={block.markdown} />
           </div>
@@ -178,7 +323,7 @@ function Drawn({ block }: { readonly block: ResolvedBlock }): ReactNode {
       // A card's or a row's line of facts with a choice in it: the choices as chips, the rest quiet after them, in the order written.
       if (block.runs) {
         return (
-          <p className="graview-spec-text graview-spec-meta" {...(block.tone ? { "data-graview-tone": block.tone } : {})} {...linesOf(block.lines, false)}>
+          <p className="graview-spec-text graview-spec-meta" {...(block.tone ? { "data-graview-tone": block.tone } : {})} {...(block.mono ? { "data-graview-mono": "" } : {})} {...linesOf(block.lines, false)}>
             {warned(block.tone)}
             {block.runs.map((run, at) => (
               <Fragment key={at}>
@@ -197,9 +342,9 @@ function Drawn({ block }: { readonly block: ResolvedBlock }): ReactNode {
         );
       }
       return (
-        <p className="graview-spec-text" {...(block.tone ? { "data-graview-tone": block.tone } : {})} {...linesOf(block.lines, true)}>
+        <p className="graview-spec-text" {...(block.tone ? { "data-graview-tone": block.tone } : {})} {...(block.mono ? { "data-graview-mono": "" } : {})} {...linesOf(block.mono ? 0 : block.lines, true)}>
           {warned(block.tone)}
-          {block.text}
+          {block.mono ? brokenAtItsSeparators(block.text) : block.text}
         </p>
       );
     case "badge":
@@ -210,8 +355,9 @@ function Drawn({ block }: { readonly block: ResolvedBlock }): ReactNode {
       );
     case "field":
       return (
-        <span className="graview-spec-field" data-graview-field={block.field}>
-          <span className="graview-spec-label">{block.label}</span>
+        <span className="graview-spec-field" data-graview-field={block.field} {...(block.mono ? { "data-graview-mono": "" } : {})}>
+          {/* On a row in its list's columns, the value is what is drawn unless the block wrote its label (`InCells`); the label is still said, so "3" is heard as what it counts. */}
+          <span className={`graview-spec-label${inCells && !block.labeled ? " graview-spec-said" : ""}`}>{block.label}</span>
           {/* A value with lines in it keeps them (FR-146): a field block stays one span, its breaks drawn where they stand. */}
           <span className="graview-spec-value" {...(hasShape(block.text) ? { style: { whiteSpace: "pre-line" } } : {})}>
             {block.linked ? (
@@ -427,6 +573,8 @@ function Listed({ node, as, depth, said = null }: { readonly node: AnyGraphNode;
   const broken = useContext(Flagged)?.has(node.id) === true;
   const flag = useFlagMark();
   const marked = broken ? { "data-graview-flagged": "", title: `${label} — implicated in a problem` } : {};
+  // In a list whose rows share columns (`RowCells`): the item, and what it draws, stand on the list's grid.
+  const columned = useContext(RowCells) !== null && as === "row";
   /*
    * A ROW IS A LINE OF THE LIST, AS WIDE AS THE LIST. A kind with no row of
    * its own drew the framework's glyph — the scene's chip, capped at 28
@@ -448,9 +596,9 @@ function Listed({ node, as, depth, said = null }: { readonly node: AnyGraphNode;
     const unsaid = said ? Object.fromEntries(Object.entries(read as Record<string, unknown>).filter(([key, value]) => key !== said.field && !(typeof value === "string" && said.values.includes(value)))) : read;
     const facts = readableFields(unsaid as Record<string, unknown>, definition, { limit: 3, said: [label, ...(said?.values ?? [])], glance: true, who: whoIn(store.graph as never, store.schema) }).map((field) => (field.long ? excerptOf(field.stored, { markdown: field.markdown, most: 100 }) : field.alone));
     return (
-      <li className="graview-spec-item" data-graview-listed={node.id} data-as={as} {...marked}>
+      <li className="graview-spec-item" data-graview-listed={node.id} data-as={as} {...marked} {...(columned ? { "data-graview-subgrid": "" } : {})}>
         <ListedLink node={node} label={broken ? `${label} — implicated in a problem` : label} />
-        <div className="graview-spec graview-spec-row" data-graview-spec="row" data-graview-kind={node.kind} aria-hidden="true">
+        <div className="graview-spec graview-spec-row" data-graview-spec="row" data-graview-kind={node.kind} aria-hidden="true" {...(columned ? { "data-graview-subgrid": "" } : {})}>
           <strong className="graview-spec-title">{broken ? `${label} ${flag}` : label}</strong>
           {facts.length > 0 ? (
             <span className="graview-spec-text graview-spec-glance" data-testid="record-glance">
@@ -462,7 +610,7 @@ function Listed({ node, as, depth, said = null }: { readonly node: AnyGraphNode;
     );
   }
   return (
-    <li className="graview-spec-item" data-graview-listed={node.id} data-as={as} {...marked}>
+    <li className="graview-spec-item" data-graview-listed={node.id} data-as={as} {...marked} {...(columned ? { "data-graview-subgrid": "" } : {})}>
       {/* The link first: a reader hears the record's name, then what its card says of it. */}
       <ListedLink node={node} label={label} />
       {depth <= MAX_LIST_DEPTH && View ? (
@@ -527,6 +675,8 @@ function SpecList({ list }: { readonly list: ResolvedList }) {
   const links = useContext(SpecLinks);
   /* How many it draws: the first page, and a page more each time "Show N more" is pressed (2026-10-15). */
   const [shown, show] = useState(list.members.length);
+  const { views } = useGraview();
+  const columns = useMemo(() => (list.as === "row" && depth <= MAX_LIST_DEPTH ? sharedColumns([...list.members, ...(list.rest ?? [])], views, store) : null), [list, depth, views, store]);
   if (list.failed) return <p className="graview-spec-text">—</p>;
   if (list.members.length === 0) return list.empty ? <p className="graview-spec-text graview-spec-empty">{list.empty}</p> : null;
   const listOf = (members: readonly AnyGraphNode[], said: AlreadySaid | null = null) =>
@@ -543,12 +693,29 @@ function SpecList({ list }: { readonly list: ResolvedList }) {
         ))}
       </ul>
     ) : (
-      <ul className="graview-spec-list" data-as={list.as}>
+      <ul className="graview-spec-list" data-as={list.as} {...(columns ? { "data-graview-subgrid": "" } : {})}>
         {members.map((node) => (
           <Listed key={node.id} node={node} as={list.as} depth={depth} said={said} />
         ))}
       </ul>
     );
+  /*
+   * ROWS SHARE THEIR LIST'S COLUMNS (feature:f-designed-apps-next-pass). A
+   * row was a line of its own, so its second fact started wherever that
+   * row's share put it — "README.md" and "docs/…md" at two x's, a date
+   * floating mid-page. Where the rows are one kind's, each of its blocks is
+   * a column the whole list shares, under every group's heading, as a
+   * kind's list page shares its glance's; a narrow list keeps them flowing.
+   */
+  const room = (listing: ReactNode) =>
+    columns ? (
+      <RowCells.Provider value={columns}>
+        <div className="graview-spec-listing-room">{listing}</div>
+      </RowCells.Provider>
+    ) : (
+      listing
+    );
+  const shared = columns ? { "data-graview-columns": String(columnsNeed(columns.columns.length)), style: { "--graview-row-columns": rowTracks(columns.columns) } as CSSProperties } : {};
   /*
    * PAST A PAGE, A PAGE MORE AT A TIME. A list held more than it drew, and
    * said "and 58 more" with no way to them; the records past the first page
@@ -578,11 +745,11 @@ function SpecList({ list }: { readonly list: ResolvedList }) {
       <p className="graview-spec-text graview-spec-more">{`and ${beyond} more`}</p>
     ) : null);
   if (!list.groups) {
-    return (
-      <div className="graview-spec-listing">
+    return room(
+      <div className="graview-spec-listing" {...shared}>
         {listOf(members)}
         {tail}
-      </div>
+      </div>,
     );
   }
   const Heading = `h${list.headingLevel}` as "h2";
@@ -597,10 +764,10 @@ function SpecList({ list }: { readonly list: ResolvedList }) {
           return [{ ...group, members: some }];
         })
       : list.groups;
-  return (
-    <div className="graview-spec-listing">
+  return room(
+    <div className="graview-spec-listing" {...shared}>
       {groups.map((group) => (
-        <section key={group.value ?? ""} className="graview-spec-list-group" data-graview-group={group.value ?? ""}>
+        <section key={group.value ?? ""} className="graview-spec-list-group" data-graview-group={group.value ?? ""} {...(columns ? { "data-graview-subgrid": "" } : {})}>
           {/* A group's heading is its name and how many it holds — every one listed, not only the page drawn. */}
           {group.heading ? (
             <Heading className="graview-spec-list-heading">
@@ -611,8 +778,24 @@ function SpecList({ list }: { readonly list: ResolvedList }) {
         </section>
       ))}
       {tail}
-    </div>
+    </div>,
   );
+}
+
+/** A row view that can say, without drawing, the columns its rows stand in. */
+type Columned = { columns?: (nodes: readonly AnyGraphNode[], graph: GraphReader) => { readonly columns: readonly RowColumn[]; readonly lead: boolean } | null };
+
+/**
+ * THE COLUMNS A LIST'S ROWS SHARE: where every record is of one kind, its
+ * row's (`rowColumnsOf`), or its name and glance where it has no row of its
+ * own; none for a list of several kinds, or a row taller than a line.
+ */
+function sharedColumns(members: readonly AnyGraphNode[], views: ReactViewRegistry<AnySchema>, store: { readonly graph: unknown }): { readonly columns: readonly RowColumn[]; readonly lead: boolean } | null {
+  const first = members[0];
+  if (!first || members.some((node) => node.kind !== first.kind)) return null;
+  const View = views.lookup(first.kind as never, { cardinality: "one", fidelity: "glyph" }) as unknown;
+  if (!View || isDefaultView(View as ViewComponent<AnySchema>)) return { columns: NAME_AND_GLANCE, lead: true };
+  return (View as Columned).columns?.(members, store.graph as GraphReader) ?? null;
 }
 
 /** Blocks about no one record — the home's body, a blocks lens — drawn under the provider, from the graph its seat may see, as `view`: `"home"`, or a blocks lens's own address. */
@@ -748,8 +931,16 @@ function SpecRow({ blocks, node, selected }: { readonly blocks: readonly SpecBlo
   const ctx = useSpecContext(node, "row");
   const resolved = resolveBlocks(blocks, ctx);
   const linked = useContext(NamedByItsLink);
+  // The columns its list shares (`RowCells`): each block in a cell of its own, so a fact stands at one x down the list.
+  const cells = useContext(RowCells);
+  const lead = cells ? cells.lead : !blocksName(resolved, label);
+  const name = lead ? (
+    <strong className="graview-spec-title" data-graview-row-name="" {...(linked !== null && sameWords(linked, label) ? { "aria-hidden": true } : {})}>
+      {label}
+    </strong>
+  ) : null;
   return (
-    <div title={label} style={{ minWidth: 0, maxWidth: "100%" }}>
+    <div className="graview-spec-row-box" title={label} style={{ minWidth: 0, maxWidth: "100%" }} {...(cells ? { "data-graview-subgrid": "" } : {})}>
       <div
         className="graview-spec graview-spec-row"
         data-graview-spec="row"
@@ -757,16 +948,37 @@ function SpecRow({ blocks, node, selected }: { readonly blocks: readonly SpecBlo
         // A row that lists records or says a figure is more than one line, and is drawn as a block rather than a pill.
         {...(blocks.some(isTallBlock) ? { "data-graview-tall": "" } : {})}
         {...(selected ? { "data-selected": "" } : {})}
+        {...(cells ? { "data-graview-subgrid": "" } : {})}
       >
-        {blocksName(resolved, label) ? null : (
-          <strong className="graview-spec-title" data-graview-row-name="" {...(linked !== null && sameWords(linked, label) ? { "aria-hidden": true } : {})}>
-            {label}
-          </strong>
-        )}
-        <Viewed blocks={resolved} ctx={ctx} view={`${node.kind}.row`} />
+        <RowCells.Provider value={null}>
+          {cells ? (
+            <InCells.Provider value={true}>
+              <RowInCells columns={cells.columns} name={name} blocks={resolved} ctx={ctx} view={`${node.kind}.row`} />
+            </InCells.Provider>
+          ) : (
+            <>
+              {name}
+              <Viewed blocks={resolved} ctx={ctx} view={`${node.kind}.row`} />
+            </>
+          )}
+        </RowCells.Provider>
       </div>
     </div>
   );
+}
+
+/**
+ * A ROW AS CELLS OF ITS LIST'S COLUMNS: the name where it leads, then each
+ * top-level block in a cell of its own — empty where a condition does not
+ * hold, so what follows keeps its column — as many as the list has.
+ */
+function RowInCells({ columns, name, blocks, ctx, view }: { readonly columns: readonly RowColumn[]; readonly name: ReactNode; readonly blocks: readonly ResolvedBlock[]; readonly ctx: SpecContext; readonly view: string }): ReactNode {
+  const said: ReactNode[] = [...(name !== null ? [name] : []), ...blocks.map((block) => <Viewed key={block.key} blocks={[block]} ctx={ctx} view={view} />)];
+  return columns.map((column, at) => (
+    <div key={at} className="graview-spec-cell" data-graview-cell={column.sort} {...(column.end ? { "data-graview-cell-end": "" } : {})}>
+      {said[at] ?? null}
+    </div>
+  ));
 }
 
 /**
@@ -793,6 +1005,17 @@ export function registerViewSpecs<S extends AnySchema>(registry: ReactViewRegist
       const Row: ViewComponent<S> = (props: ViewProps<S>) => (props.node ? <SpecRow blocks={blocks} node={props.node as AnyGraphNode} selected={props.selected} /> : null);
       // What the row says, so a list that draws it can add the glance's other facts and not repeat its own.
       (Row as SaysWhat).says = (node, graph) => whatBlocksSay(blocks, resolveBlocks(blocks, blockContextFor({ graph, schema }, null, node, { slot: "row" })));
+      // The columns its rows stand in, in a list of them: led by the record's name where no block names it.
+      // The whole list leads with the name, or none of it does: decided by what the blocks say of every record, not of the first.
+      (Row as Columned).columns = (nodes, graph) => {
+        const first = nodes[0];
+        if (!first) return null;
+        const named = blocks.some((block) => block.t === "title" || block.t === "headline");
+        const lead = !named && nodes.some((node) => !blocksName(resolveBlocks(blocks, blockContextFor({ graph, schema }, null, node, { slot: "row" })), labelOf(schema.tryDefinition(node.kind), node)));
+        const { fields } = blockContextFor({ graph, schema }, null, first, { slot: "row" });
+        const columns = rowColumnsOf(blocks, lead, (field) => fields[field]?.type);
+        return columns ? { columns: monoFiguresAtTheirEnd(columns, lead, blocks, nodes.map((node) => resolveBlocks(blocks, blockContextFor({ graph, schema }, null, node, { slot: "row" })))), lead } : null;
+      };
       registry.register(at, { cardinality: "one", fidelity: "glyph" }, Row);
     }
     if (slots.page) {

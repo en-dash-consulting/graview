@@ -2,9 +2,9 @@ import { counted, isCurrent, isListItem, itemNamed, kindListOf, kindPath, ofKind
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { kindFacts } from "./facts.js";
 import { ViewBoundary } from "@graview/react/drawing";
-import { PageOfItsOwn, bleeds, bleedsFull, isDefaultView, listPageViewOf, type ViewProps } from "@graview/react/provider";
+import { PageOfItsOwn, ViewModeProvider, bleeds, bleedsFull, isDefaultView, listPageViewOf, type ViewProps } from "@graview/react/provider";
 import { arrange, arrangeable, formatArrangement, parseArrangement } from "@graview/core/arrange";
-import { useLayoutEffect, useRef, useState, type ComponentType, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type ComponentType, type ReactNode, type RefObject } from "react";
 import { DerivedForm } from "./form.js";
 import { placePath, pluralSlug, recordPath } from "./registry.js";
 import { type PageContext, useStoreTick } from "./page-context.js";
@@ -30,7 +30,7 @@ import {
 } from "./page-typography.js";
 import { Bleed, PageMain, PageTitle } from "./page-shell.js";
 import { HeadTrail } from "./place-here.js";
-import { PlacePageHead, SpecLinks } from "@graview/primitives/pages";
+import { NamedAbove, PlacePageHead, SpecLinks } from "@graview/primitives/pages";
 import { blockContextFor, compileBlocks, resolveBlocks } from "@graview/core/blocks";
 
 
@@ -697,8 +697,10 @@ export function DefaultPlacePage<S extends AnySchema>({ context, asList }: { con
    * frame a list of cards became a box of its own to scroll, under the
    * page's own scroll. It is drawn in the page's column, as long as it is.
    */
-  const drawnBy = context.views?.resolve(place.kind, { cardinality: "many", fidelity: "full" }, place.as)?.view as { flows?: boolean; creates?: boolean; ownHeading?: boolean } | undefined;
+  const drawnBy = context.views?.resolve(place.kind, { cardinality: "many", fidelity: "full" }, place.as)?.view as { flows?: boolean; scrollsWithPage?: boolean; creates?: boolean; ownHeading?: boolean } | undefined;
   const flows = drawnBy?.flows === true;
+  // A picture that reads down the page — a coverage's table — stands in the page's column with no frame and scrolls with it, as a place of blocks does.
+  const unframed = flows || drawnBy?.scrollsWithPage === true;
   /* A view that draws its own heading (Roadmap f-place-header-repeats-view-title): the title is said to a screen reader only, and no count. */
   const ownHeading = drawnBy?.ownHeading === true;
   /* Across the whole page at every width (Roadmap f-views-bleed-full-width): the lens's region spans it, and a view that says its own heading starts right under the bar. */
@@ -796,9 +798,10 @@ export function DefaultPlacePage<S extends AnySchema>({ context, asList }: { con
       <div
         data-testid="place-lens"
         data-flows={flows ? "" : undefined}
-        {...(flows ? {} : { role: "group", "aria-label": place.title, tabIndex: 0 })}
+        data-graview-unframed={unframed ? "" : undefined}
+        {...(unframed ? {} : { role: "group", "aria-label": place.title, tabIndex: 0 })}
         style={
-          flows
+          unframed
             ? { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", maxWidth: "100%" }
             : {
                 height: "min(72vh, 760px)",
@@ -840,11 +843,23 @@ export function DefaultPlacePage<S extends AnySchema>({ context, asList }: { con
           navigate(recordPath(store.schema, node.kind, id));
         }}
       >
-        <PlacePageHead.Provider value={headline !== undefined ? SAID_ABOVE : UNDER_THE_HEAD}>
-          <PageOfItsOwn.Provider value={`place ${placeKey(place)}`}>
-            <LensOnPage context={context} place={place} filter={narrowedTo} bled={full} {...(chosen?.at === placeKey(place) ? { chosen: chosen.ids } : {})} />
-          </PageOfItsOwn.Provider>
-        </PlacePageHead.Provider>
+        {/*
+          * ONE TITLE, ONE FRAME (feature:f-designed-apps-next-pass): the page's
+          * heading names the place, so the lens's panel does not say it again,
+          * and where the place draws no frame the panel is the page — no card,
+          * border and scroll box of its own inside the page's — as the map's
+          * panel draws a lens.
+          */}
+        <NamedAbove.Provider value={place.title}>
+          {/* Only where the place draws no frame: a framed lens keeps its panel's own scroller inside the frame. */}
+          <AsThePage when={unframed}>
+            <PlacePageHead.Provider value={headline !== undefined ? SAID_ABOVE : UNDER_THE_HEAD}>
+              <PageOfItsOwn.Provider value={`place ${placeKey(place)}`}>
+                <LensOnPage context={context} place={place} filter={narrowedTo} bled={full} {...(chosen?.at === placeKey(place) ? { chosen: chosen.ids } : {})} />
+              </PageOfItsOwn.Provider>
+            </PlacePageHead.Provider>
+          </AsThePage>
+        </NamedAbove.Provider>
       </div>
       </Bleed>
       {/* The acts, at a reading width: a form as wide as a gallery is a form nobody can scan. */}
@@ -861,4 +876,9 @@ export function DefaultPlacePage<S extends AnySchema>({ context, asList }: { con
       ) : null}
     </PageMain>
   );
+}
+
+/** A lens drawn as the page itself (the panel's page variant), where its place draws no frame; else as its place's frame holds it. */
+function AsThePage({ when, children }: { readonly when: boolean; readonly children: ReactNode }) {
+  return when ? <ViewModeProvider mode="fullscreen">{children}</ViewModeProvider> : <>{children}</>;
 }
