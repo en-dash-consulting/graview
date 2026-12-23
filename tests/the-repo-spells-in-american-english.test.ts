@@ -20,7 +20,7 @@ import { describe, expect, it } from "vitest";
  */
 const root = resolve(import.meta.dirname, "..");
 
-const IN_SCOPE = /^(packages\/|apps\/|scripts\/|tests\/|docs\/|\.changeset\/|\.github\/|README\.md$|AGENTS\.md$|CLAUDE\.md$)/;
+const IN_SCOPE = /^(packages\/|apps\/|scripts\/|tests\/|docs\/|\.changeset\/|\.github\/|README\.md$|AGENTS\.md$|CLAUDE\.md$|SECURITY\.md$)/;
 const OUT_OF_SCOPE = new RegExp(
   [
     String.raw`(^|/)CHANGELOG\.md$`,
