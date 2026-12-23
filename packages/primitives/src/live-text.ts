@@ -1,4 +1,4 @@
-import { TYPE_TEXT, type AnySchema, type Batch, type Operation, type PresenceCaret, type Principal, type Store, type TextSplice } from "@graview/core";
+import { TYPE_TEXT, sameVisitor, type AnySchema, type Batch, type Operation, type PresenceCaret, type Principal, type Store, type TextSplice } from "@graview/core";
 
 /*
  * THE LIVE EDITOR'S ARITHMETIC (Roadmap f-collab-text, phase 4), apart from
@@ -137,7 +137,7 @@ const takesTypingBack = (store: Store<AnySchema>, batch: Batch, node: string, fi
 
 /** A batch this person made: a human author who is this principal (the rule the way back and Activity use for "you"). */
 const isMine = (batch: Batch, principal: Principal | undefined): boolean =>
-  batch.author.kind === "human" && (principal?.id === undefined || batch.author.id === undefined || batch.author.id === principal.id);
+  batch.author.kind === "human" && ((principal && sameVisitor(batch.author, principal)) ?? (principal?.id === undefined || batch.author.id === undefined || batch.author.id === principal.id));
 
 /**
  * THE RUN OF TYPING ⌘Z TAKES BACK: this person's latest run into this field

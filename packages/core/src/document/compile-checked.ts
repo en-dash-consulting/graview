@@ -67,7 +67,7 @@ export function compileDocument(raw: unknown, options: CompileOptions = {}): Com
   const said = compiled.findings.filter((f) => !(f.code === "brand" && ((f.path === "brand.accent" && own.some((o) => o.code === "brand-accent")) || (f.path === "brand.ground" && own.some((o) => o.code === "brand-ground")))));
   const findings: Finding[] = [...said, ...own, ...viewBraces(document.views, "views", undefined, itemsOfDocument(document))];
   // The look is judged of the document itself, in its own words and paths, so the framework's check is not asked it again.
-  const check = checkApp(app, { ...(options.views ? { views: options.views } : {}), design: false });
+  const check = checkApp(app, { ...(options.views ? { views: options.views } : {}), ...(options.visitors !== undefined ? { visitors: options.visitors } : {}), design: false });
   for (const f of check.findings) {
     // Located and said in the document's own words: `acts.finish.on`, never `defineMutation("finish")`.
     const finding = { severity: f.severity === "error" ? "error" : f.severity === "warning" ? "warning" : "note", code: `check:${f.code}`, path: frameworkPath(f.where, document), message: inDocumentText(f.message, document), ...(f.fix ? { fix: inDocumentText(f.fix, document) } : {}), ...(f.edits ? { edits: f.edits } : {}), ...(f.details ? { details: inDocumentText(f.details, document) } : {}), ...(f.fixes ? { fixes: f.fixes } : {}) } as const;

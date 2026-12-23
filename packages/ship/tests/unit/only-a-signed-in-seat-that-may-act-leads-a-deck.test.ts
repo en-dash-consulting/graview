@@ -32,7 +32,7 @@ const rename = defineMutation("rename", {
 });
 const open: Policy = {
   grants: [
-    { roles: "*", mutations: ["answer"] },
+    { roles: "*", visitors: true, mutations: ["answer"] },
     { roles: ["editor"], mutations: "*" },
   ],
   sees: [

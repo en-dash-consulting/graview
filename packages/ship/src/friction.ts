@@ -1,4 +1,4 @@
-import { isBounded, isVisitorAuthor, type Principal } from "@graview/core";
+import { isBounded, isSignedOutAuthor, type Principal } from "@graview/core";
 import { FRICTION_RETENTION_DAYS, frictionEvent, frictionOf, keptFriction, ownFriction, type FrictionDraft, type FrictionStore } from "@graview/core/friction";
 import { FRICTION_PATH } from "./remote-friction.js";
 
@@ -55,14 +55,14 @@ export function frictionDoor(options: FrictionDoorOptions): (method: string, tex
     // A seat bounded by another's sight only looks: it records nothing as the member, and reads nothing of theirs (Graview HQ feature:f-seat-bounded-by-another-seat).
     if (isBounded(seat)) return method === "POST" ? { status: 202, body: { kept: false } } : { status: 403, body: { error: "Nothing of what people could not do is read while you view the app as somebody else.", reason: "forbidden" } };
     if (method === "GET") {
-      if (isVisitorAuthor(seat)) return { status: 403, body: { error: "A visitor reads nothing of what people could not do here.", reason: "forbidden" } };
+      if (isSignedOutAuthor(seat)) return { status: 403, body: { error: "A visitor reads nothing of what people could not do here.", reason: "forbidden" } };
       const all = keptFriction(await options.store.list(), { retentionDays });
       return { status: 200, body: { mine: ownFriction(all, seat), counts: frictionOf(all, { reader: seat, ...(options.minPeople !== undefined ? { minPeople: options.minPeople } : {}) }) } };
     }
     if (method !== "POST") return { status: 405, body: { error: `${FRICTION_PATH} is read with GET and added to with POST.`, reason: "invalid" } };
     if (text.length > FRICTION_MAX_BYTES) return { status: 413, body: { error: `One event is at most ${FRICTION_MAX_BYTES} characters.`, reason: "limit" } };
     // Never a visitor's, and a visitor is not told why: there is nothing to tell.
-    if (isVisitorAuthor(seat)) return { status: 202, body: { kept: false } };
+    if (isSignedOutAuthor(seat)) return { status: 202, body: { kept: false } };
     const now = Date.now();
     if (now - window.started >= 60_000) window = { started: now, counts: new Map() };
     const key = personKey(seat);

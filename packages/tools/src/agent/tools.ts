@@ -62,6 +62,7 @@ import {
   type HostView,
   holdsBack,
   whenFilled,
+  isSharedSeat,
 } from "@graview/core";
 // A reader of an app that publishes is served the last publish (Roadmap f-publishing-lifecycle).
 import { publishMutation, publishRefusal } from "@graview/core/publishing";
@@ -332,7 +333,7 @@ async function findLinked(seen: Store<AnySchema>, principal: Principal, args: Re
   const host = isHostRelation(relation) ? (!windowHeld && hostLinks ? hostLinks(principal) : hostLinkedRecords(seen as never, undefined)) : outer;
   if (!host) return { ok: false, error: `This seat cannot read ${any ? "other apps" : relation.address}: its host reads no other app's records. Nothing was changed.` };
   // Who the seat acts for goes with it: the far app judges an agent as the person it sits with, as this one does.
-  const viewer = { kind: principal.kind, ...(principal.id === undefined ? {} : { id: principal.id }), ...(principal.roles ? { roles: principal.roles } : {}), ...(principal.onBehalfOf ? { onBehalfOf: principal.onBehalfOf } : {}), ...(principal.boundBy ? { boundBy: principal.boundBy } : {}), ...(principal.credential !== undefined ? { credential: principal.credential } : {}) };
+  const viewer = { kind: principal.kind, ...(principal.id === undefined ? {} : { id: principal.id }), ...(principal.roles ? { roles: principal.roles } : {}), ...(principal.onBehalfOf ? { onBehalfOf: principal.onBehalfOf } : {}), ...(principal.boundBy ? { boundBy: principal.boundBy } : {}), ...(principal.credential !== undefined ? { credential: principal.credential } : {}), ...(principal.shared === true ? { shared: true as const } : {}), ...(principal.linkVisitor === true ? { linkVisitor: true as const } : {}), ...(principal.visitorKey !== undefined ? { visitorKey: principal.visitorKey } : {}) };
   const of = typeof args["of"] === "string" ? args["of"] : undefined;
   if (of !== undefined) {
     const node = seen.graph.getNode(of) as (Record<string, unknown> & { kind: string }) | undefined;
@@ -982,7 +983,8 @@ export function toolDefinitions<S extends AnySchema>(
   const publishes = onPublish(app.publishing) && !declared.some((act) => act.name === PUBLISH);
   const every = [...declared, ...deriveMutations(app.schema as AnySchema, declared as never), ...(publishes ? [publishMutation() as unknown as AnyMutationDefinition] : [])] as AnyMutationDefinition[];
   const modules = resolveModules(app.modules, options.enabledModules);
-  const nobody = keptFromEveryPerson(app.schema as AnySchema, app.policy as never, principal, modules.disabledKinds);
+  // And the seat every signed-out visitor shares, which has no record of its own here (as `store.permittedMutations`).
+  const nobody = isSharedSeat(principal) || keptFromEveryPerson(app.schema as AnySchema, app.policy as never, principal, modules.disabledKinds);
   const acts = every.filter(
     (act) => !modules.disabledMutations.has(act.name) && !(act.derived !== undefined && modules.disabledKinds.has(act.derived.kind)) && (options.chat !== false || !isRoomAct(act)),
   );

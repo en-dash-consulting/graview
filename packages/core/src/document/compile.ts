@@ -98,6 +98,8 @@ export interface CompileOptions {
    * names is a note, drawn once the host registers it.
    */
   readonly views?: readonly HostView[];
+  /** Whether the app's link lets people in signed out, as its host says: read by the checked compile (`CheckOptions.visitors`). */
+  readonly visitors?: boolean;
   /**
    * What the host knows of another app a workflow's step names
    * (`@<address>/<kind or act>`, `FarAppResolver` on `@graview/core/workflows`):

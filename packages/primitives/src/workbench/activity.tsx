@@ -1,4 +1,4 @@
-import { ARCHIVED, WITHHELD_AUTHOR, freshAddress, humanizeField, isWithheld, labelOf, nameOfAuthor, type AnySchema, type Author, type Batch, type Operation } from "@graview/core";
+import { ARCHIVED, WITHHELD_AUTHOR, freshAddress, humanizeField, isWithheld, labelOf, nameOfAuthor, sameVisitor, type AnySchema, type Author, type Batch, type Operation } from "@graview/core";
 import { viaSaid } from "@graview/core/words";
 import { lineageWords } from "@graview/core/provenance";
 import { changeLine, digestWords, foldDigests, typedRowWords } from "@graview/core/history";
@@ -225,7 +225,7 @@ function Who({ change }: { readonly change: Change }) {
   const { store, principal, seats, people } = useGraview<AnySchema>();
   return (
     <strong style={{ fontWeight: 600 }}>
-      {change.author === "human" && change.by?.onBehalfOf === undefined && (change.authorId === undefined || principal.id === undefined || change.authorId === principal.id)
+      {change.author === "human" && change.by?.onBehalfOf === undefined && ((change.by && sameVisitor(change.by, principal)) ?? (change.authorId === undefined || principal.id === undefined || change.authorId === principal.id))
         ? "you"
         : nameOfAuthor(change.by ?? { kind: change.author as never, id: change.authorId }, { graph: store.graph as never, schema: store.schema, seats, people })}
       {viaSaid(change.via) ? <span style={{ fontWeight: 400, color: "var(--graview-ink-muted)" }}>, {viaSaid(change.via)}</span> : null}
@@ -520,7 +520,7 @@ export function ActivityFeed({
   const interactions = useInteractions();
   const [shows, setShows] = useState<ActivityShows>("all");
   const [mine, setMine] = useState(false);
-  const isMine = (by: Author | undefined) => by !== undefined && (by.id === principal.id || by.onBehalfOf?.id === principal.id) && principal.id !== undefined;
+  const isMine = (by: Author | undefined) => by !== undefined && (sameVisitor(by, principal) ?? ((by.id === principal.id || by.onBehalfOf?.id === principal.id) && principal.id !== undefined));
   const drawnIn = new Set(interactions.map((entry) => entry.id));
   const changes = recent.filter((change) => !(change.interaction !== undefined && drawnIn.has(change.interaction)) && (!mine || isMine(change.by)));
   const entries = interactions.filter((entry) => !mine || isMine(entry.by)).slice(0, 4);
@@ -696,7 +696,7 @@ export function ActivityFeed({
                   {/* "you" is the person at the keyboard, not any
                       human: two seats on one store read each other's
                       work as their own. */}
-                  {change.author === "human" && change.by?.onBehalfOf === undefined && (change.authorId === undefined || principal.id === undefined || change.authorId === principal.id)
+                  {change.author === "human" && change.by?.onBehalfOf === undefined && ((change.by && sameVisitor(change.by, principal)) ?? (change.authorId === undefined || principal.id === undefined || change.authorId === principal.id))
                     ? "you"
                     : nameOfAuthor(change.by ?? { kind: change.author as never, id: change.authorId }, { graph: store.graph as never, schema: store.schema, seats, people })}
                   {viaSaid(change.via) ? <span style={{ fontWeight: 400, color: "var(--graview-ink-muted)" }}>, {viaSaid(change.via)}</span> : null}

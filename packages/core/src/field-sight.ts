@@ -34,7 +34,7 @@ import type { Operation } from "./ops/types.js";
 import type { GraphFinding } from "./validate-graph.js";
 import { keptOf, withoutKeptFields } from "./ops/kept-fields.js";
 import { namesUnseen, whole, withhold, type SeatLens } from "./ops/withheld.js";
-import { actingAs, boundPersonOf, grantsTo, isBounded, isSystem, ownsId, seatedIn, seatsOf } from "./permissions/policy.js";
+import { actingAs, boundPersonOf, grantsTo, isBounded, isSystem, ownAccountOf, ownsId, seatedIn, seatsOf } from "./permissions/policy.js";
 import { servedOwn } from "./served-touches.js";
 import { readsPublished, type Publishing } from "./publish.js";
 import { seenBy } from "./seen.js";
@@ -71,7 +71,7 @@ type Clock = Pick<SeesOptions, "now" | "timeZone" | "turnedOff">;
 
 function showing(policy: Policy, principal: Principal, node: Node, graph: Joined, records?: Pick<Records, "creatorOf">, linksJudged = false, clock: Clock = {}): (sight: Sight) => boolean {
   const acting = actingAs(principal);
-  const me = acting.id;
+  const me = ownAccountOf(principal) === undefined ? undefined : acting.id;
   const mine = (other: { readonly id: string }) => ownsId(principal, other.id);
   // The owner held on this kind is shown it only by a sight that binds them, and never for having made it, as `sees` says.
   const bound = heldAsOwner(policy, principal, node.kind);
@@ -181,7 +181,7 @@ export function ownServedTo(store: Judged & { readonly graph: { nodesOfKind?(kin
   const acting = actingAs(seated);
   const kinds = partialKinds(policy);
   const linking = policy.sees.filter((sight) => (sight.own || sight.via !== undefined || sight.mine !== undefined) && sight.kinds.some((kind) => kinds.has(kind)) && grantsTo(sight, acting) && admitsSeat(sight, seated));
-  if (linking.length === 0 || acting.id === undefined || !store.graph.nodesOfKind) return undefined;
+  if (linking.length === 0 || acting.id === undefined || ownAccountOf(acting) === undefined || !store.graph.nodesOfKind) return undefined;
   // What the seat is served, as it is served it.
   const seen = seenBy(store as never, principal) as unknown as Judged;
   const served = (id: string): boolean => seen.graph.getNode(id) !== undefined;
