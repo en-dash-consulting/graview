@@ -136,8 +136,8 @@ export function uniqueAsks(definitionOf: DefinitionOf, diff: Pick<GraphDiff, "ad
 
 /** Where a store reads who else holds a value. */
 export interface UniqueReader {
-  /** The live records of a kind this store holds, read as no act's own read. */
-  ofKind(kind: string): readonly AnyGraphNode[];
+  /** The ids of the live records of a kind this store holds whose field compares as `key`: one lookup in what the store keeps (`Graph.uniqueHolders`), read as no act's own read. */
+  holders(kind: string, field: string, asWritten: boolean, key: string): ReadonlySet<string>;
   /** Whether a record this store does not hold holds the value: a port's field index, past an act's working set. */
   beyond?(ask: UniqueAsk): boolean;
 }
@@ -145,28 +145,14 @@ export interface UniqueReader {
 /**
  * A CHANGE HELD TO ITS KINDS' `unique` FIELDS: refused with a
  * `NotUniqueError` where a value it asks to hold is held by another live
- * record of the kind. Each kind is read once, and only where asked.
+ * record of the kind. Each value is one lookup in who the store keeps as
+ * holding it (`holders`), never a read of the kind.
  */
 export function holdUnique(definitionOf: DefinitionOf, diff: Pick<GraphDiff, "addedNodes" | "changedNodes">, reader: UniqueReader): void {
   const asks = uniqueAsks(definitionOf, diff);
-  if (asks.length === 0) return;
-  const held = new Map<string, Map<string, string[]>>();
-  const holders = (kind: string, field: string, asWritten: boolean): Map<string, string[]> => {
-    const at = `${kind}\u0000${field}\u0000${asWritten}`;
-    let map = held.get(at);
-    if (!map) {
-      map = new Map();
-      for (const node of reader.ofKind(kind)) {
-        if (node.kind !== kind || isArchived(node)) continue;
-        const key = uniqueKeyOf((node as Record<string, unknown>)[field], asWritten);
-        if (key !== undefined) map.set(key, [...(map.get(key) ?? []), node.id]);
-      }
-      held.set(at, map);
-    }
-    return map;
-  };
   for (const ask of asks) {
-    const others = (holders(ask.kind, ask.field, ask.asWritten).get(ask.key) ?? []).some((id) => id !== ask.id);
+    const held = reader.holders(ask.kind, ask.field, ask.asWritten, ask.key);
+    const others = held.size > 1 || (held.size === 1 && !held.has(ask.id));
     if (!others && !reader.beyond?.(ask)) continue;
     const shown = typeof ask.value === "number" ? String(ask.value) : `"${ask.value}"`;
     throw refusal(definitionOf, ask, ask.asWritten || typeof ask.value === "number" ? `Another {noun} already has the {field} ${shown}.` : `Another {noun} already has the {field} ${shown}, as a name compares: case, accents and spacing aside.`);
