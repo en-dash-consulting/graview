@@ -135,7 +135,11 @@ describe("a unique field beside a narrow sight is said", () => {
 
   it("says, as a note, a field held within sight that every seat that may write it sees whole", () => {
     const everyone: Sees = [{ roles: ["admin", "member", "maker", "reader"], kinds: ["supplier"] }];
-    const found = (unique: unknown, sees?: Sees) => checkApp((compileDocument(suppliers({ unique, ...(sees ? { sees } : {}) })) as { app: never }).app).findings.filter((one) => one.code === "unique-within-sight-seen-whole");
+    const found = (unique: unknown, sees?: Sees) => {
+      const compiled = compileDocument(suppliers({ unique, ...(sees ? { sees } : {}) }));
+      if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings));
+      return checkApp(compiled.app).findings.filter((one) => one.code === "unique-within-sight-seen-whole");
+    };
     expect(found({ within: "sight" }, everyone)).toEqual([expect.objectContaining({ severity: "note", where: 'defineNode("supplier").unique.code' })]);
     expect(found({ within: "sight" }, everyone)[0]!.message).toContain("not reported");
     expect(found({ within: "sight" })).toHaveLength(1);

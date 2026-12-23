@@ -1,6 +1,6 @@
 # What `graview check` says
 
-`graview check` reads a Graview app's declaration without a browser and reports what is wrong with it, in words. It can say 166 things, read here out of the checker's own source. An **error** should fail your build. A **warning** is a judgment call. A **note** is a question worth answering once.
+`graview check` reads a Graview app's declaration without a browser and reports what is wrong with it, in words. It can say 167 things, read here out of the checker's own source. An **error** should fail your build. A **warning** is a judgment call. A **note** is a question worth answering once.
 
 ## 104 errors
 
@@ -10,12 +10,12 @@
 
 `act-loses-nothing`, `act-reads-hidden-kind`, `act-without-far-end-reading`, `brand-unnamed`, `content-role-unknown`, `credential-self-granted`, `credential-sight-never-ends`, `describe-template-in-code`, `edge-without-inverse`, `face-reads-content-beside-the-graph`, `field-without-writer`, `fixed-but-written`, `form-visitor-may-more`, `form-visitor-sees`, `frame-face-not-lent`, `grant-names-ungranted-act`, `intelligence-decision-prose-door`, `intelligence-key-without-storage`, `intelligence-local-without-bridge`, `intelligence-reach-on-graph`, `kind-without-view`, `kit-color-unreadable`, `lens-column-written-unsaid`, `lens-option`, `lens-title-repeated`, `membership-kept-by-host`, `membership-self-granted`, `module-edge-leak`, `mutation-title-ambiguous`, `mutation-title-is-an-identifier`, `mutation-undescribed`, `order-role-unknown`, `pages-filter-unknown`, `pages-history-not-a-boolean`, `pages-list-export-not-a-boolean`, `publishing-publisher-not-working`, `reached-from-self-granted`, `required-invariant-unregistered`, `role-may-do-nothing`, `rule-says-hidden-fact`, `sight-hides-a-labeled-field`, `sight-hides-required-ref`, `sight-skips-a-bound-owner`, `sight-unnamed-kind`, `site-member-role-unknown`, `theme-token-unreadable`, `tidying-votes-unreachable`, `typing-act-without-allowed-on`, `unique-beside-a-narrow-sight`
 
-## 13 notes
+## 14 notes
 
-`blank-graph-has-no-door`, `blank-graph-unreachable`, `brand-hues-crowded`, `glance-unchosen`, `label-unbounded`, `lens-arrangement-unknown`, `lens-authored-here`, `lens-binding-disagrees-with-field-role`, `lens-column-unreached`, `rules-read-the-clock`, `sight-binds-the-owner`, `sight-owner-exempt`, `sights-read-the-clock`
+`blank-graph-has-no-door`, `blank-graph-unreachable`, `brand-hues-crowded`, `glance-unchosen`, `label-unbounded`, `lens-arrangement-unknown`, `lens-authored-here`, `lens-binding-disagrees-with-field-role`, `lens-column-unreached`, `rules-read-the-clock`, `sight-binds-the-owner`, `sight-owner-exempt`, `sights-read-the-clock`, `unique-within-sight-seen-whole`
 
 ---
 
-Every one of the 166 things graview check can tell you, and how loudly.
+Every one of the 167 things graview check can tell you, and how loudly.
 
 The page: https://graview.dev/docs/checks.html · Every Graview docs page, for a model: https://graview.dev/llms.txt
