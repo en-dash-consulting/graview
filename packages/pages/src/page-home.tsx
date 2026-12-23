@@ -322,25 +322,22 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
             </Link>
           ) : null}
         </div>
-        <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexWrap: "wrap", gap: "8px 10px" }}>
+        <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexWrap: "wrap", gap: "6px 28px" }}>
           {chips.map(({ kind, members }) => (
             <li key={kind} style={{ maxWidth: "100%" }}>
               <Link
                 to={`/${pluralSlug(store.schema, kind)}`}
                 style={{
                   ...plain,
-                  // A long plural and its count wrap inside the card rather than push the page sideways (320 wide, 32px text).
+                  // A long plural and its count wrap rather than push the page sideways (320 wide, 32px text).
                   flexWrap: "wrap",
                   gap: 8,
-                  padding: "6px 14px 6px 10px",
-                  // A way to a kind's list is a small card, not a capsule: capsules are for choices and states (FR-117).
-                  borderRadius: 8,
-                  border: "1px solid var(--graview-edge-bright)",
-                  background: "var(--graview-panel)",
+                  // A way to a kind's list is words and a count, not a card: spacing parts them (feature:f-start-apps-look-designed), and the target stays a hand's size.
+                  minHeight: 32,
                 }}
               >
                 <KindMark kind={kind} brand={brand} schema={store.schema} size={7} />
-                <span style={{ fontWeight: 550, overflowWrap: "anywhere" }}>{pluralOf(store, kind)}</span>
+                <span style={{ fontWeight: 550, overflowWrap: "anywhere", textDecoration: "underline", textDecorationColor: "color-mix(in srgb, currentColor 30%, transparent)", textDecorationThickness: 1, textUnderlineOffset: "0.2em" }}>{pluralOf(store, kind)}</span>
                 <span style={{ ...quiet, fontVariantNumeric: "tabular-nums" }}>{members.length === 0 ? "none yet" : numberAsRead(members.length)}</span>
               </Link>
             </li>

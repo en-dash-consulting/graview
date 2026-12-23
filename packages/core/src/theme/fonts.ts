@@ -56,9 +56,37 @@ export function isSystemFamily(family: string): boolean {
   return lower([...GENERIC, ...SYSTEM_FONTS]).has(family.toLowerCase()) || family.toLowerCase().startsWith("ui-");
 }
 
-/** A document's stack as CSS: a keyword's stack, or the stack as written. */
+/** The web fonts on `DOCUMENT_FONTS` drawn with serifs, and the ones of even width: the generic family each falls back to. */
+const SERIF_FONTS = lower(["Source Serif 4", "IBM Plex Serif", "Fraunces", "Lora", "Merriweather", "Playfair Display", "EB Garamond", "Libre Baskerville", "Literata", "Crimson Pro", "Georgia", "Times New Roman", "Times", "Iowan Old Style", "Palatino", "Palatino Linotype", "Charter", "Cambria", "Baskerville"]);
+const MONO_FONTS = lower(["IBM Plex Mono", "JetBrains Mono", "Source Code Pro", "Fira Code", "Menlo", "Monaco", "Consolas", "SF Mono", "SFMono-Regular", "Courier New"]);
+const GENERIC_FAMILIES = lower(GENERIC);
+
+/** A family as CSS reads it: quoted where it is not a run of plain words, as "Source Sans 3" is not (a word may not begin with a digit). */
+const familyAsCss = (family: string): string => {
+  const trimmed = family.trim();
+  if (/^["']/.test(trimmed)) return trimmed;
+  return trimmed.split(/\s+/).every((word) => /^-?[A-Za-z_][A-Za-z0-9_-]*$/.test(word)) ? trimmed : `"${trimmed}"`;
+};
+
+/**
+ * A document's stack as CSS: a keyword's stack, or the stack as written —
+ * each family quoted where CSS needs it, and ending in a generic family. A
+ * face named alone, unquoted, with a digit in its name ("Source Sans 3")
+ * was a declaration the browser threw away, so the page was set in Times;
+ * and a web font that never loads (offline, a host that serves none) fell
+ * back to Times as well. Now it falls back to the system's face of its
+ * kind: a serif's serif, a mono's monospace, else the sans.
+ */
 export function stackOf(value: string): string {
-  return (SYSTEM_STACKS as Record<string, string>)[value] ?? value;
+  const keyword = (SYSTEM_STACKS as Record<string, string>)[value];
+  if (keyword) return keyword;
+  const families = value.split(",").map((family) => family.trim()).filter((family) => family.length > 0);
+  if (families.length === 0) return value;
+  const bare = familiesIn(value).map((family) => family.toLowerCase());
+  const generic = bare.some((family) => GENERIC_FAMILIES.has(family) || family.startsWith("ui-"))
+    ? []
+    : [bare.some((family) => MONO_FONTS.has(family)) ? "monospace" : bare.some((family) => SERIF_FONTS.has(family)) ? "serif" : "sans-serif"];
+  return [...families.map(familyAsCss), ...generic].join(", ");
 }
 
 /**
