@@ -120,3 +120,24 @@ describe("a record taken out of the counts (Graview HQ feature:f-activity-reads-
     expect(said.record).toBeUndefined();
   });
 });
+
+describe("a record added to another (Graview HQ feature:f-activity-reads-as-sentences)", () => {
+  it("is said as added to it, and goes to the record it added", () => {
+    const addTag = defineMutation("add-tag", {
+      title: "Add a person",
+      subject: { kinds: ["seat"], arg: "seatId" },
+      creates: ["person"],
+      input: z.object({ seatId: z.string(), label: z.string() }),
+      describe: (args) => `Add "${args.label}"`,
+      apply: (ctx, args) => {
+        ctx.addNode({ id: "p-new", kind: "person", label: args.label });
+        ctx.addEdge({ kind: "tags", from: args.seatId, to: "p-new" });
+      },
+    });
+    const store = new Store({ schema, mutations: [seed, addTag] });
+    store.apply({ name: "seed", args: {} });
+    store.apply({ name: "add-tag", args: { seatId: "s1", label: "Jo" } });
+    expect(changeStatement(store, lastBatch(store))).toEqual({ sentence: "Added “Jo” to “Ron's adjustable seat”", record: { id: "p-new", kind: "person", name: "Jo" } });
+  });
+});
+

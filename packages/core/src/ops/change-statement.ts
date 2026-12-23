@@ -138,6 +138,21 @@ export function changeStatement<S extends AnySchema>(store: Store<S>, batch: str
   const out = outs.find((one) => one.id === subject);
   if (out) return { sentence: capitalize(`${out.said}${more}`), ...(out.into !== undefined ? recordOf(out.into) : record) };
   if (added) return { sentence: `Added “${name}”${more}`, ...record };
+  /*
+   * A RECORD ADDED TO ANOTHER: an act on a list that adds a task to it
+   * ("Add a task" to Today) was said as the list linked to the task, "and 1
+   * more record" — the task itself. Said as what it was: "Added “Label the
+   * boxes” to “Today”", going to the record it added. Only where the act
+   * did nothing else to the record it was on.
+   */
+  const made = primitives.flatMap((one) => (one.op === "add-node" && one.node.id !== subject && store.graph.getNode(one.node.id) !== undefined ? [one.node.id] : []));
+  const onlyLinked = primitives.every((one) =>
+    one.op === "add-node" ? one.node.id !== subject : one.op === "add-edge" ? made.includes(one.edge.from) || made.includes(one.edge.to) : one.op === "patch-node" || one.op === "splice-text" ? one.id !== subject : false,
+  );
+  if (made.length > 0 && onlyLinked && primitives.some((one) => one.op === "add-edge" && (one.edge.from === subject || one.edge.to === subject))) {
+    const rest = others.size - 1;
+    return { sentence: `Added “${nameOf(made[0]!)}” to “${name}”${rest > 0 ? `, and ${rest} more ${rest === 1 ? "record" : "records"}` : ""}`, ...recordOf(made[0]!) };
+  }
 
   const parts: string[] = [];
   /* Its fields, each as it is now: the last value the change wrote. */

@@ -233,7 +233,7 @@ function Who({ change }: { readonly change: Change }) {
 
 /**
  * A RECORD NAMED IN A ROW'S SENTENCE, AS THE WAY TO IT: words in the
- * sentence, underlined, never a chip — a record still here is a control
+ * sentence, underlined, never a chip — a record still here is a link
  * that goes to it (the face says how, through `useGoTo`) and closes what
  * Activity is drawn in; one since removed, or one this reader cannot go
  * to, is its name, plain. Its name breaks anywhere, as the sentence does.
@@ -241,9 +241,24 @@ function Who({ change }: { readonly change: Change }) {
 function RecordName({ id, name, go }: { readonly id: string; readonly name: string; readonly go: ((id: string) => void) | null }) {
   if (!go) return <span data-graview-record-name="">{name}</span>;
   return (
-    <button type="button" data-testid="activity-record" data-record={id} title={`Go to ${name}`} onClick={() => go(id)} className="graview-activity-name" style={RECORD_NAME}>
+    /* A link, not a button: a button is drawn as one box on one line, so a long name left its opening quote at the end of the line above. */
+    <span
+      role="link"
+      tabIndex={0}
+      data-testid="activity-record"
+      data-record={id}
+      title={`Go to ${name}`}
+      onClick={() => go(id)}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        go(id);
+      }}
+      className="graview-activity-name"
+      style={RECORD_NAME}
+    >
       {name}
-    </button>
+    </span>
   );
 }
 
