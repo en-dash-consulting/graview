@@ -7,8 +7,8 @@ Please report a security problem privately, through GitHub:
 (the repository's **Security** tab, then **Report a vulnerability**).
 
 Please do not open a public issue or pull request for it, and do not send
-it by email: a report made there reaches the maintainers and stays private
-until a fix is out.
+it by email. A report made through GitHub reaches the maintainers and
+stays private until a fix is out.
 
 A useful report says which package and version, what a person has to do to
 see the problem, and what it lets them do.

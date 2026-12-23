@@ -284,7 +284,7 @@ export function fieldSchema(spec: FieldSpec, optional: boolean, money?: Money): 
       schema = z.string().check(z.maxLength(500));
       break;
     case "phone":
-      schema = z.string().check(z.maxLength(40), z.regex(PHONE, "a phone number"));
+      schema = z.string().check(z.maxLength(40, { abort: true }), z.regex(PHONE, "a phone number"));
       break;
     case "text":
       schema = z.string().check(z.maxLength(20_000));
