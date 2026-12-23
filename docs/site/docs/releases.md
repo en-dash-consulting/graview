@@ -144,7 +144,7 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 
 ## 0.4.2
 
-Published December 23, 2026 · the current version
+Published December 23, 2026
 
 People who reach an app by its link read until the app lets them act; Activity and the notice after an act say each change as a sentence; the built-in home reads as a page; and a workflow can nudge the person a record names.
 
