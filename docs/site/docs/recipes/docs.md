@@ -206,7 +206,7 @@ The files: [`app.json`](https://graview.dev/recipes/docs/app.json) and [`seed.js
     ],
     "home": [
       { "headline": "{count(all('module') where !exists(out('documentedIn')))|words|capital} of {count(all('module'))|words} modules have no doc." },
-      { "text": "Larkspur's docs, the modules they cover and who owns each. Start with the modules nobody has written up; every row opens the module, and the fix is on its page.", "tone": "neutral" },
+      { "text": "Larkspur's docs, the modules they cover, and who owns each.", "tone": "neutral" },
       { "list": "all('module') where !exists(out('documentedIn'))", "as": "row", "sort": "path", "empty": "Every module has a doc." },
       { "title": "The docs" },
       { "list": "all('doc')", "as": "row", "group": { "by": "section", "headings": { "overview": "Start here", "guide": "Guides", "runbook": "Runbooks", "api": "API reference", "index": "Indexes" } }, "sort": "title" },
@@ -223,12 +223,13 @@ The files: [`app.json`](https://graview.dev/recipes/docs/app.json) and [`seed.js
       "row": [
         { "title": "{title}" },
         { "text": "{path}", "lines": 1, "mono": true },
-        { "when": "present(lastReviewed)", "show": [{ "field": "lastReviewed", "as": "relative", "label": "Reviewed" }] }
+        { "when": "present(lastReviewed)", "show": [{ "field": "lastReviewed", "as": "relative" }] }
       ]
     },
     "decision": {
       "row": [
-        { "title": "ADR {number} · {title}" },
+        { "field": "number" },
+        { "title": "{title}" },
         { "field": "decided" }
       ]
     }

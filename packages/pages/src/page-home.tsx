@@ -66,12 +66,21 @@ const SMALL_NUMBERS = ["no", "one", "two", "three", "four", "five", "six", "seve
  * Ties go to the rule listed first. Undefined where none is broken.
  */
 export function brokenRuleSentence(violations: readonly Violation[], schema: { tryDefinition(kind: string): { readonly noun?: string; readonly plural?: string } | undefined }, kindOf: (id: string) => string | undefined, counted?: ReadonlySet<string>): string | undefined {
+  /*
+   * The records a violation is about: its subject, where the subject is one of
+   * the records it names — a task that breaks a rule names the project it is
+   * in too, and the project did not break it — else every record it names,
+   * as a rule over the whole graph (a rule record whose subject is itself)
+   * names the records it found.
+   */
+  const about = (violation: Violation): readonly string[] =>
+    violation.subjectId !== undefined && violation.nodeIds.includes(violation.subjectId) ? [violation.subjectId] : violation.nodeIds;
   const byRule = new Map<string, Violation[]>();
   for (const violation of violations) if (violation.status === undefined || violation.status === "violated") byRule.set(violation.invariant, [...(byRule.get(violation.invariant) ?? []), violation]);
   let lead: Violation[] | undefined;
   let most = 0;
   for (const broken of byRule.values()) {
-    const records = new Set(broken.flatMap((violation) => violation.nodeIds).filter((id) => !counted || counted.has(id))).size;
+    const records = new Set(broken.flatMap(about).filter((id) => !counted || counted.has(id))).size;
     if (records > most) [lead, most] = [broken, records];
   }
   if (!lead) return undefined;
@@ -80,7 +89,7 @@ export function brokenRuleSentence(violations: readonly Violation[], schema: { t
     return `${said.charAt(0).toUpperCase()}${said.slice(1)}${/[.!?…”"]$/.test(said) ? "" : "."}`;
   };
   if (most <= 1 || lead.length === 1) return sentence(lead[0]!.message);
-  const kinds = new Set(lead.flatMap((violation) => violation.nodeIds).filter((id) => !counted || counted.has(id)).map(kindOf).filter((kind): kind is string => kind !== undefined));
+  const kinds = new Set(lead.flatMap(about).filter((id) => !counted || counted.has(id)).map(kindOf).filter((kind): kind is string => kind !== undefined));
   const [kind] = kinds;
   const records = kinds.size === 1 && kind !== undefined ? (most < SMALL_NUMBERS.length ? `${SMALL_NUMBERS[most]} ${inSentence(pluralOfKind(schema, kind))}` : countOf(schema, kind, most)) : `${most < SMALL_NUMBERS.length ? SMALL_NUMBERS[most] : numberAsRead(most)} records`;
   // The rule as it is written, quoted, its stop inside the quotes as American English sets it.

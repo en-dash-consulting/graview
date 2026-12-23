@@ -68,6 +68,8 @@ export const OWN = {
   /** `graview preview` of the architecture recipe's document, and the recipe's product face over it on a dev server of its own, for `verify-face-recipe`. */
   "face-recipe-preview": 5240,
   "face-recipe": 5241,
+  /** `graview preview` of a list whose rows say six facts each, for `verify-face-recipe` to measure the name's column at a desk and a tablet. */
+  "face-recipe-rows": 5242,
   /** `guest-sandbox`'s attacker for the open kit: every request and every connection that reaches it is a view getting out. */
   "guest-attacker": 5279,
   /** The scratch app `rehearse-studio` writes, and the model it stands in for. */

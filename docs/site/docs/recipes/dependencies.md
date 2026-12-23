@@ -491,8 +491,8 @@ The files: [`app.json`](https://graview.dev/recipes/dependencies/app.json) and [
       "decision": 175
     },
     "typography": {
-      "display": "Space Grotesk",
-      "body": "IBM Plex Sans",
+      "display": "JetBrains Mono",
+      "body": "Work Sans",
       "mono": "JetBrains Mono"
     },
     "shape": {
@@ -511,57 +511,21 @@ The files: [`app.json`](https://graview.dev/recipes/dependencies/app.json) and [
         "headline": "{count(all('package') where upgrade == 'major')|words|capital} of {count(all('package'))|words} packages are a major version behind."
       },
       {
-        "text": "{count(all('package') where upgrade == 'major' && !present(assignedTo))|words|capital} of them have nobody doing the upgrade. Each row is a package the repository pins, against the latest on npm; the fix is on its page."
+        "text": "Larkspur's third-party packages, each one's pinned version against the latest on npm, and who is doing its upgrade."
       },
       {
-        "group": [
-          {
-            "figure": "count(all('package') where upgrade == 'minor')",
-            "as": "number",
-            "label": "A minor version behind"
-          },
-          {
-            "figure": "count(all('package') where upgrade == 'patch')",
-            "as": "number",
-            "label": "A patch behind"
-          },
-          {
-            "figure": "count(all('module'))",
-            "as": "number",
-            "label": "Modules that pin them"
-          },
-          {
-            "figure": "count(all('dependency'))",
-            "as": "number",
-            "label": "Lines in a package.json"
-          }
-        ],
-        "direction": "row"
-      },
-      {
-        "title": "Major upgrades"
-      },
-      {
-        "list": "all('package') where upgrade == 'major'",
-        "as": "row",
-        "sort": "name",
-        "empty": "Nothing is a major version behind."
-      },
-      {
-        "title": "Minor and patch"
-      },
-      {
-        "list": "all('package') where upgrade == 'minor' || upgrade == 'patch'",
+        "list": "all('package') where upgrade != 'none'",
         "as": "row",
         "group": {
           "by": "upgrade",
           "headings": {
+            "major": "Major, a breaking change",
             "minor": "Minor",
             "patch": "Patch"
           }
         },
         "sort": "name",
-        "empty": "Nothing else is behind."
+        "empty": "Every package is at its latest version."
       }
     ],
     "package": {
@@ -570,7 +534,12 @@ The files: [`app.json`](https://graview.dev/recipes/dependencies/app.json) and [
           "title": "{name}"
         },
         {
-          "text": "{pinned} → {latest}",
+          "text": "{pinned}",
+          "lines": 1,
+          "mono": true
+        },
+        {
+          "text": "→ {latest}",
           "lines": 1,
           "mono": true
         },

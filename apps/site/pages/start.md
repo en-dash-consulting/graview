@@ -247,10 +247,11 @@ differently.
     versions or code. Display and body are two different faces. The body is
     one made for reading on a screen at 14px: Inter, Source Sans 3, IBM
     Plex Sans, DM Sans, Work Sans, Manrope, Source Serif 4 or Literata. The
-    display may be any face `graview check` accepts: a serif such as
-    Literata or EB Garamond for something read, a grotesque such as Space
-    Grotesk for something measured. If `check` refuses a face, it lists
-    the faces it takes.
+    display may be any face `graview check` accepts. Choose both from the
+    subject, not from an example: the examples' pairings are theirs, and
+    Space Grotesk, IBM Plex and Inter together are what every startup's
+    dashboard wears. A serif reads as something written; a mono as a
+    ledger of code. If `check` refuses a face, it lists the faces it takes.
   - `accent`: one color, `"#rrggbb"`, that belongs to the subject. It is the
     only color you choose: links and the current place wear it.
     `check` says when it can't be read on the page, and names a shade that
@@ -268,24 +269,30 @@ differently.
   its count in words, for example
   `"{count(all('module') where !exists(out('documentedIn')))|words|capital} of {count(all('module'))|words} modules have no doc."`.
   It is never a count of every kind, and stays under 90 characters. Follow
-  it with one `text` sentence that says what the app is. Then add the
+  it with one `text` sentence that says what the app is, never how to use
+it ("every row opens…"). Then add the
   `list` that answers the headline (`"as": "row"`, with an `empty`
   sentence for when nothing is left). Then the rest of the home: a `title`
   block over each list, with a list grouped by a choice field
   (`"group": { "by": "status", "headings": { … } }`) where it has one,
   each heading in the subject's own words. Add `figure` blocks only where
   the subject is numbers, put them in one `group` with
-  `"direction": "row"`, and never repeat the headline's count. `check`
+  `"direction": "row"`. A count the page shows is said once: never again
+  in a figure, the line under the headline or a heading. `check`
   warns of a second headline (`design-home-unfocused`).
 - **`views.<kind>.row`: the record at a glance**, for each kind the home
   lists (`"views": { "module": { "row": [ … ] } }`). Begin with a `title` that names the record the way people
-  say it (`"{number} · {title}"`). Then one or two facts. Each block is a
-  column the whole list shares, so the facts line up down the page. A date
-  or a number is a `field` (`{ "field": "date" }`): a row says its value
-  without the field's name, and stands it on the right edge. Words are
-  `text` with `"lines": 1`. Add `"mono": true` to a path, a version or code
-  (`{ "text": "{pinned} → {latest}", "lines": 1, "mono": true }`), and it is
-  set in the `mono` face. A
+  say it; a number it is known by is a `field` of its own before it
+  (`{ "field": "number" }, { "title": "{title}" }`), never joined into the
+  title's words. Then one or two facts, each a block of its own. In a list
+  of one kind's rows on the home, at a desk's width, each block is a
+  column the whole list shares, so the facts line up down the page; on a
+  phone they go under the name. A date or a number is a `field`
+  (`{ "field": "date" }`), drawn without the field's name and on the right
+  edge. Words are `text` with `"lines": 1`. Add `"mono": true` to a path,
+  a version or code, one value to a block (`{ "text": "{pinned}", "mono": true }`):
+  it is set in the `mono` face, shown whole, and a column of versions
+  stands on the right like a number. A
   `badge` is for a state a person acts on, at most one to a row, and
   never for a fact. Leave out `divider`: space and titles separate things.
 - **A lens where a list can't say it** (`graview-shipped-lens`), in
@@ -317,6 +324,8 @@ photograph again.
 - Only the accent, the ink and a badge's tone carry color. A row has at
   most one badge.
 - No text is cut mid-word, unless `lines` cuts it at the end of a line.
+  A path or a name is never cut where it differs from the rows beside it:
+  `lines` does not cut a `mono` text, so set paths and names in mono.
 - The dark photographs show the same page, with the accent still easy to
   read.
 - Cover the app's name and logo: you can still tell what the app is about

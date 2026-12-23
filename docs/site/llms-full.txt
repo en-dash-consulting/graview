@@ -9738,7 +9738,7 @@ A kind declared is drawn already: a card, a row, a page. When that default is wr
 
 In a document the same is the top-level `views.<kind>`, and the edit is `{ "op": "set-view", "kind": "fixture", "slot": "card", "blocks": [...] }` (`null` gives the default back).
 
-`card` is drawn beside the focus and on the home's gallery, `row` as the one line a member is among many (a focused group, the list page), and `page` above the default record. Tones are `good`, `warn`, `bad`, `neutral` and `accent`, the theme's own. A card shows three lines of a `text` block and a row one; `{ text: "{awards}", lines: 6 }` shows six, `lines: 0` the text whole (`view-lines` refuses past 12). `mono: true` sets a text or a field in the brand's mono face (a path, a version). In a list, a row's top-level blocks are columns every row shares, a figure on the right; a row says a field without its name unless the block writes `label`. Nothing in a spec runs: no CSS, no markup, and the only link drawn is an http(s) `url` field's own value, or a listed record. The scaffold's `views()` draws them (`registerViewSpecs`); so does the embed, by itself.
+`card` is drawn beside the focus and on the home's gallery, `row` as the one line a member is among many (a focused group, the list page), and `page` above the default record. Tones are `good`, `warn`, `bad`, `neutral` and `accent`, the theme's own. A card shows three lines of a `text` block and a row one; `{ text: "{awards}", lines: 6 }` shows six, `lines: 0` the text whole (`view-lines` refuses past 12). `mono: true` sets a text or a field in the brand's mono face (a path, a version), shown whole whatever `lines` says. In an `as: "row"` list of one kind on the home or a blocks place, wide enough, a row's top-level blocks are columns every row shares, a figure on the right and the field's name said only to a screen reader unless the block writes `label`; a kind's own list page and the scene draw the row as a line. Nothing in a spec runs: no CSS, no markup, and the only link drawn is an http(s) `url` field's own value, or a listed record. The scaffold's `views()` draws them (`registerViewSpecs`); so does the embed, by itself.
 
 A row is a link to its record, so it is always named: one whose blocks show no `title`, no `headline` and no words holding the record's whole name (`{severity} · {status}` alone) is drawn with the name first, and `describe_place` says it so. Lead with `{ "title": "{name}" }` to choose how the name reads.
 
@@ -11205,13 +11205,14 @@ The files: [`app.json`](https://graview.dev/recipes/decisions/app.json) and [`se
   },
   "views": {
     "home": [
-      { "headline": "{count(all('decision') where status == 'accepted')|words|capital} decisions stand, and {count(all('decision') where status == 'proposed')|words} wait for a ruling." },
-      { "text": "Larkspur's architecture decision records, from docs/adr: what was decided, what replaced it, and the modules each one binds." },
+      { "headline": "{count(all('decision') where status == 'accepted')|words|capital} {count(all('decision') where status == 'accepted')|plural: 'decision'} in force, and {count(all('decision') where status == 'proposed')|words} waiting for a ruling." },
+      { "text": "Larkspur's architecture decision records, from docs/adr." },
       { "list": "all('decision')", "as": "row", "group": { "by": "status", "headings": { "proposed": "Waiting for a ruling", "accepted": "In force", "rejected": "Turned down", "superseded": "Replaced" } }, "sort": { "by": "number", "direction": "desc" } }
     ],
     "decision": {
       "row": [
-        { "title": "{number} · {title}" },
+        { "field": "number" },
+        { "title": "{title}" },
         { "when": "present(supersededBy)", "show": [{ "text": "replaced by {supersededBy.number}", "lines": 1 }] },
         { "field": "date" }
       ]
@@ -11729,8 +11730,8 @@ The files: [`app.json`](https://graview.dev/recipes/dependencies/app.json) and [
       "decision": 175
     },
     "typography": {
-      "display": "Space Grotesk",
-      "body": "IBM Plex Sans",
+      "display": "JetBrains Mono",
+      "body": "Work Sans",
       "mono": "JetBrains Mono"
     },
     "shape": {
@@ -11749,57 +11750,21 @@ The files: [`app.json`](https://graview.dev/recipes/dependencies/app.json) and [
         "headline": "{count(all('package') where upgrade == 'major')|words|capital} of {count(all('package'))|words} packages are a major version behind."
       },
       {
-        "text": "{count(all('package') where upgrade == 'major' && !present(assignedTo))|words|capital} of them have nobody doing the upgrade. Each row is a package the repository pins, against the latest on npm; the fix is on its page."
+        "text": "Larkspur's third-party packages, each one's pinned version against the latest on npm, and who is doing its upgrade."
       },
       {
-        "group": [
-          {
-            "figure": "count(all('package') where upgrade == 'minor')",
-            "as": "number",
-            "label": "A minor version behind"
-          },
-          {
-            "figure": "count(all('package') where upgrade == 'patch')",
-            "as": "number",
-            "label": "A patch behind"
-          },
-          {
-            "figure": "count(all('module'))",
-            "as": "number",
-            "label": "Modules that pin them"
-          },
-          {
-            "figure": "count(all('dependency'))",
-            "as": "number",
-            "label": "Lines in a package.json"
-          }
-        ],
-        "direction": "row"
-      },
-      {
-        "title": "Major upgrades"
-      },
-      {
-        "list": "all('package') where upgrade == 'major'",
-        "as": "row",
-        "sort": "name",
-        "empty": "Nothing is a major version behind."
-      },
-      {
-        "title": "Minor and patch"
-      },
-      {
-        "list": "all('package') where upgrade == 'minor' || upgrade == 'patch'",
+        "list": "all('package') where upgrade != 'none'",
         "as": "row",
         "group": {
           "by": "upgrade",
           "headings": {
+            "major": "Major, a breaking change",
             "minor": "Minor",
             "patch": "Patch"
           }
         },
         "sort": "name",
-        "empty": "Nothing else is behind."
+        "empty": "Every package is at its latest version."
       }
     ],
     "package": {
@@ -11808,7 +11773,12 @@ The files: [`app.json`](https://graview.dev/recipes/dependencies/app.json) and [
           "title": "{name}"
         },
         {
-          "text": "{pinned} → {latest}",
+          "text": "{pinned}",
+          "lines": 1,
+          "mono": true
+        },
+        {
+          "text": "→ {latest}",
           "lines": 1,
           "mono": true
         },
@@ -12054,7 +12024,7 @@ The files: [`app.json`](https://graview.dev/recipes/docs/app.json) and [`seed.js
     ],
     "home": [
       { "headline": "{count(all('module') where !exists(out('documentedIn')))|words|capital} of {count(all('module'))|words} modules have no doc." },
-      { "text": "Larkspur's docs, the modules they cover and who owns each. Start with the modules nobody has written up; every row opens the module, and the fix is on its page.", "tone": "neutral" },
+      { "text": "Larkspur's docs, the modules they cover, and who owns each.", "tone": "neutral" },
       { "list": "all('module') where !exists(out('documentedIn'))", "as": "row", "sort": "path", "empty": "Every module has a doc." },
       { "title": "The docs" },
       { "list": "all('doc')", "as": "row", "group": { "by": "section", "headings": { "overview": "Start here", "guide": "Guides", "runbook": "Runbooks", "api": "API reference", "index": "Indexes" } }, "sort": "title" },
@@ -12071,12 +12041,13 @@ The files: [`app.json`](https://graview.dev/recipes/docs/app.json) and [`seed.js
       "row": [
         { "title": "{title}" },
         { "text": "{path}", "lines": 1, "mono": true },
-        { "when": "present(lastReviewed)", "show": [{ "field": "lastReviewed", "as": "relative", "label": "Reviewed" }] }
+        { "when": "present(lastReviewed)", "show": [{ "field": "lastReviewed", "as": "relative" }] }
       ]
     },
     "decision": {
       "row": [
-        { "title": "ADR {number} · {title}" },
+        { "field": "number" },
+        { "title": "{title}" },
         { "field": "decided" }
       ]
     }

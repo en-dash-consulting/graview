@@ -73,7 +73,8 @@ const drawn = (doc: typeof document | Record<string, unknown> = document, nodes?
 describe("a list's rows", () => {
   it("say the columns they share: the name the room left where a path and figures follow it, a trailing figure on the edge", () => {
     const html = drawn();
-    expect(html).toMatch(/class="graview-spec-listing" data-graview-columns="" style="--graview-row-columns:minmax\(0,1.5fr\) fit-content\(40%\) fit-content\(30%\) fit-content\(30%\)"/);
+    // Four columns stand on the grid from 42rem: the name never under 12rem (or 40%), a path up to half the row, a figure never over 10rem.
+    expect(html).toMatch(/class="graview-spec-listing" data-graview-columns="42" style="--graview-row-columns:minmax\(min\(12rem,40%\),1.5fr\) fit-content\(min\(50%,26rem\)\) fit-content\(min\(30%,10rem\)\) fit-content\(min\(30%,10rem\)\)"/);
     expect(html).toContain('class="graview-spec-listing-room"');
   });
 
@@ -88,7 +89,7 @@ describe("a list's rows", () => {
 
   it("draw each block in a cell of its own, an unmet condition as an empty cell, so every row has as many", () => {
     const html = drawn();
-    const rows = [...html.matchAll(/<div class="graview-spec graview-spec-row"[^>]*>(.*?)<\/div><\/div>/g)].map((m) => [...m[1]!.matchAll(/<span class="graview-spec-cell" data-graview-cell="(\w+)"( data-graview-cell-end="")?>(.*?)<\/span>(?=<span class="graview-spec-cell"|$)/g)]);
+    const rows = [...html.matchAll(/<div class="graview-spec graview-spec-row"[^>]*>(.*?)<\/div><\/div><\/(?:li|a)/g)].map((m) => [...m[1]!.matchAll(/<div class="graview-spec-cell" data-graview-cell="(\w+)"( data-graview-cell-end="")?>(.*?)<\/div>(?=<div class="graview-spec-cell"|$)/g)]);
     expect(rows).toHaveLength(2);
     for (const cells of rows) expect(cells.map((cell) => cell[1])).toEqual(["name", "mono", "figure", "figure"]);
     // Larkspur has no review: its third cell is there, and empty.
@@ -108,14 +109,47 @@ describe("a list's rows", () => {
   });
 
   it("set a text said mono in the mono face", () => {
-    expect(drawn()).toMatch(/<p class="graview-spec-text" data-graview-mono=""[^>]*>docs\/architecture\.md<\/p>/);
+    expect(drawn()).toMatch(/<p class="graview-spec-text" data-graview-mono=""[^>]*>docs\/<wbr\/>architecture\.<wbr\/>md<\/p>/);
   });
 
-  it("say a field without its name, and with the label its block wrote", () => {
+  it("never cut a mono text, whatever its lines say: an identifier differs where a clamp would cut it", () => {
     const html = drawn();
-    expect(html).toMatch(/data-graview-field="decided"><span class="graview-spec-value">Mar 3, 2025<\/span>/);
-    expect(html).not.toContain(">Decided<");
+    expect(html).toMatch(/<p class="graview-spec-text" data-graview-mono="" data-graview-lines="all"/);
+  });
+
+  it("stand a mono column every row fills with figures (a version) at its column's end, and leave a path where words start", () => {
+    const versions = {
+      ...document,
+      kinds: { doc: { ...document.kinds.doc, fields: { ...document.kinds.doc.fields, pinned: { type: "string" } } } },
+      views: { home: document.views.home, doc: { row: [{ title: "{title}" }, { text: "{pinned}", mono: true }, { text: "{path}", mono: true }] } },
+    };
+    const html = drawn(versions, [
+      { id: "doc:a", kind: "doc", title: "react", pinned: "18.2.0", path: "packages/web" },
+      { id: "doc:b", kind: "doc", title: "zod", pinned: "3.22.4-beta.1", path: "packages/api" },
+    ]);
+    const cells = [...html.matchAll(/<div class="graview-spec-cell" data-graview-cell="(\w+)"( data-graview-cell-end="")?>/g)].slice(0, 3);
+    expect(cells.map((cell) => [cell[1], cell[2] !== undefined])).toEqual([["name", false], ["mono", true], ["mono", false]]);
+  });
+
+  it("draw a field without its name in the list's columns, its name still said to a screen reader, and the label its block wrote drawn", () => {
+    const html = drawn();
+    expect(html).toMatch(/data-graview-field="decided"><span class="graview-spec-label graview-spec-said">Decided<\/span><span class="graview-spec-value">Mar 3, 2025<\/span>/);
     expect(html).toMatch(/data-graview-field="reviewed"><span class="graview-spec-label">Reviewed<\/span>/);
+  });
+
+  it("keep a field's name drawn on a row drawn alone, as a kind's list page and the scene draw one", () => {
+    const compiled = compileDocument(document, { today: () => "2026-12-22" });
+    if (!compiled.ok) throw new Error("did not compile");
+    const app = compiled.app as GraviewApp<AnySchema>;
+    const store = new Store<AnySchema>({ schema: app.schema, snapshot: { nodes: [{ id: "doc:a", kind: "doc", title: "A", decided: "2025-03-03" }], edges: [] } as never });
+    const views = declaredViews(app);
+    const Row = views.lookup("doc" as never, { cardinality: "one", fidelity: "glyph" }) as ViewComponent<AnySchema>;
+    const html = renderToStaticMarkup(
+      <GraviewProvider store={store} views={views} initialView={EMPTY_VIEW} principal={anyone}>
+        <Row node={store.graph.getNode("doc:a") as never} cardinality="one" fidelity="glyph" mode="scene" selected={false} />
+      </GraviewProvider>,
+    );
+    expect(html).toMatch(/data-graview-field="decided"><span class="graview-spec-label">Decided<\/span>/);
   });
 
   it("keep a field's name on a card, where it is read alone", () => {
@@ -142,6 +176,8 @@ describe("the columns of a row", () => {
   it("lead with the name where no block names the record, and give the room left to words where nothing names it", () => {
     expect(rowColumnsOf(compileBlocks([{ text: "{path}", mono: true }, { field: "decided" }]), true)?.map((column) => column.sort)).toEqual(["name", "mono", "figure"]);
     expect(rowColumnsOf(compileBlocks([{ badge: "{status}" }, { text: "{summary}" }]), false)?.map((column) => column.sort)).toEqual(["mark", "name"]);
+    // Never a badge: with no words, the first column that is not a mark.
+    expect(rowColumnsOf(compileBlocks([{ badge: "{status}" }, { text: "{path}", mono: true }]), false)?.map((column) => column.sort)).toEqual(["mark", "name"]);
   });
 
   it("stand a date or a number on the edge, and say a field of words as words", () => {
