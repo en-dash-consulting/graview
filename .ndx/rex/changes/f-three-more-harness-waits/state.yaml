@@ -1,6 +1,8 @@
 schema: "rex/v2"
 items:
   "ee310b84-8bda-495d-ab6c-0cc2e5d612aa":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-12-22T00:00:00.000Z"
-    lastModified: "2026-12-22T00:00:00.000Z"
+    completedAt: "2026-12-23T11:25:56.000Z"
+    resolutionDetail: "Built in #1093: verify 51306670333 (every claim held; rooms' watch kept one keyboard-lands-nowhere after sending a record's comment, outside this change) and 51313956209 (21 of 21 held)."
+    lastModified: "2026-12-23T11:25:56.000Z"
