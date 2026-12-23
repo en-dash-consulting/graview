@@ -7,7 +7,7 @@ import { registerDefaultViews } from "@graview/primitives";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";
-import { PagesApp, type PageContext } from "../../src/index.js";
+import { PagesApp, placePath, type PageContext } from "../../src/index.js";
 
 /*
  * A HOME PICTURE KEEPS ITS ROOM UNTIL IT IS DRAWN. A picture is drawn once
@@ -47,6 +47,23 @@ describe("a home picture not drawn yet", () => {
     expect(host.querySelector('[data-testid="board-lens"]')).toBeNull();
     const sheets = [...document.querySelectorAll("style")].map((style) => style.textContent ?? "").join("\n");
     expect(sheets).toContain(".graview-home-picture[data-graview-waiting]{height:22rem}");
+    act(() => root.unmount());
+    host.remove();
+  });
+
+  it("never waits on a place's own page: its lens is drawn at once, where nothing has scrolled to it", () => {
+    const context: PageContext<typeof schema> = {
+      store: new Store({ schema, mutations: [], snapshot: { nodes: [{ id: "t1", kind: "task", label: "Pay the deposit" }] as never, edges: [] } }),
+      views: registerDefaultViews(schema, createViews(schema)).register("task", { cardinality: "many", fidelity: "full" }, Board, { title: "The board" }),
+    };
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    act(() => root.render(<PagesApp context={context} initialPath={placePath("the-board")} />));
+    const lens = host.querySelector('[data-testid="place-lens"]');
+    expect(lens, "the place's page draws its lens").not.toBeNull();
+    expect(lens!.querySelector('[data-testid="board-lens"]')?.textContent).toBe("1 on the board");
+    expect(host.querySelector("[data-graview-waiting]")).toBeNull();
     act(() => root.unmount());
     host.remove();
   });
