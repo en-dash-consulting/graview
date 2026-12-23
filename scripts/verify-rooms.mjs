@@ -798,7 +798,7 @@ try {
     menuBack,
     theirRows,
     afterCopy,
-    ok: quietly.tools === "0" && !/\b(Reply|Edit|Remove)\b/.test(quietly.says) && quietly.menus === 0 && quietly.wordsOnButtons === 0 && onHover === "1" && menu.role === "menu" && ["Reply", "Edit", "Remove"].every((row) => menu.rows.includes(row)) && menu.inSight && menuKeyboard === "message-menu-reply" && menuClosed && menuBack === "message-more" && theirRows.includes("Reply") && !theirRows.includes("Edit") && !theirRows.includes("Remove") && !afterCopy.body && afterCopy.on === "message-more",
+    ok: quietly.tools === "0" && !/\b(Reply|Edit|Remove)\b/.test(quietly.says) && quietly.menus === 0 && quietly.wordsOnButtons === 0 && onHover === "1" && menu.role === "menu" && ["Reply", "Edit", "Remove"].every((row) => menu.rows.includes(row)) && menu.inSight && menuKeyboard === "message-menu-reply" && menuClosed && menuBack === "message-more" && theirRows.includes("Reply") && !theirRows.includes("Edit") && !theirRows.includes("Remove") && afterCopy.theirMenuHasTheKeyboard && afterCopy.onCopy && !afterCopy.body && afterCopy.on === "message-more",
   };
 
   reach("aMentionOfMeStandsOut");
