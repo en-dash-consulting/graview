@@ -94,10 +94,10 @@ describe("what has happened, on the routed face's bar", () => {
     await settled(() => expect(document.querySelectorAll('[data-testid="activity-record"]').length).toBe(1));
 
     const activity = document.querySelector('[data-testid="activity"]')!;
-    // Nothing in it is a pick target only the scene answers: a record is a button, or a plain label.
+    // Nothing in it is a pick target only the scene answers: a record is a link in the sentence, or its name, plain.
     expect(activity.querySelector("[data-graview-pick]")).toBeNull();
-    const records = [...activity.querySelectorAll<HTMLButtonElement>('[data-testid="activity-record"]')];
-    expect(records.map((button) => button.textContent)).toEqual(["Pay the venue"]);
+    const records = [...activity.querySelectorAll<HTMLElement>('[data-testid="activity-record"]')];
+    expect(records.map((record) => record.textContent)).toEqual(["Pay the venue"]);
     expect(activity.textContent).toContain("Book the band");
 
     await act(async () => records[0]!.click());
