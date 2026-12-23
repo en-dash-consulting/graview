@@ -31,6 +31,10 @@ export type FrictionSink = (draft: FrictionDraft, by: Author | undefined) => voi
 /** A visitor — a person who never joined, answering a form — or an agent acting for one: never recorded. */
 export const isVisitorAuthor = (author: Author | undefined): boolean => author?.kind === "visitor" || author?.onBehalfOf?.kind === "visitor";
 
+/** Somebody who never joined: a visitor (`isVisitorAuthor`), the seat a host serves signed-out visitors as, or an agent acting for either. Nobody in particular to keep or show what they could not do. */
+export const isSignedOutAuthor = (author: Author | undefined): boolean =>
+  isVisitorAuthor(author) || (author as { readonly shared?: unknown } | undefined)?.shared === true || (author?.onBehalfOf as { readonly shared?: unknown } | undefined)?.shared === true;
+
 const SINKS = new WeakMap<object, FrictionSink>();
 
 /** The last few a page recorded, kept in the page for the person's own support thread (Graview HQ feature:f-support-chat). */
@@ -70,7 +74,7 @@ export function attachFriction(store: object, sink: FrictionSink | false | undef
  * never the page's.
  */
 export function recordFriction(store: object | undefined, draft: FrictionDraft, by?: Author): void {
-  if (!store || isVisitorAuthor(by)) return;
+  if (!store || isSignedOutAuthor(by)) return;
   // The last few, for the person's own support thread, where a host asked to keep them (`keepRecentFriction`).
   const recent = RECENT.get(store) ?? RECENT.get((seatOf(store as never)?.store as object | undefined) ?? {});
   if (recent) {

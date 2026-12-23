@@ -29,7 +29,8 @@ export function checkVisitorGrants<S extends AnySchema>(ctx: CheckContext<S>, ho
   if (!app.policy || !letsVisitorsIn(app, hostSays)) return;
   const at = documentOf(app) ? "policy.grants" : "defineApp(…).policy.grants";
   for (const [i, grant] of app.policy.grants.entries()) {
-    if (grant.roles !== "*" || grant.visitors !== undefined || isRoomsOwn(grant)) continue;
+    // One held to the seat's own record, its own end of a link or a role it holds in a record never reaches the visitor seat: nothing to ask.
+    if (grant.roles !== "*" || grant.visitors !== undefined || grant.self || grant.ownEnd || grant.heldIn || isRoomsOwn(grant)) continue;
     const acts = grant.mutations === "*" ? "every act" : grant.mutations.map((name) => `"${name}"`).join(", ");
     add({
       severity: "warning",

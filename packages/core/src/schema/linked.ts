@@ -324,6 +324,10 @@ export type LinkedViewer = {
   readonly boundBy?: LinkedViewer | undefined;
   /** The record the viewer's request was let in by (`Principal.credential`): the far app's sight of it reads it as the near one's does. */
   readonly credential?: string | undefined;
+  /** The seat a host serves signed-out visitors as (`Principal.shared`), on a link and not a member (`linkVisitor`), and which visitor (`visitorKey`): the far app reads it as the near one does. */
+  readonly shared?: true | undefined;
+  readonly linkVisitor?: true | undefined;
+  readonly visitorKey?: string | undefined;
 };
 
 /** What linking asks the host for: records of these kinds in that app, matching words. */

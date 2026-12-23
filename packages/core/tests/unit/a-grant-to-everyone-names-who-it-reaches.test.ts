@@ -164,3 +164,50 @@ describe("graview check", () => {
     expect(found(appWith({ roles: "*", mutations: ["jot"] }))).toHaveLength(0);
   });
 });
+
+describe("the visitor seat elsewhere", () => {
+  it("reads another app's records as the visitor seat there too", async () => {
+    const { readLinkedRecord } = await import("../../src/linked.js");
+    const store = storeOf(toEveryone({ visitors: true }));
+    store.apply(jotCall("note:one"), { author: keyed("one") });
+    const ref = { address: "notes", kind: "note", id: "note:one" };
+    expect(readLinkedRecord(store, ref, keyed("two"))).toBeNull();
+    expect(readLinkedRecord(store, ref, { kind: "human", id: "anonymous", roles: [], shared: true })).toBeNull();
+  });
+
+  it("keeps nothing of what it told the app or could not do", async () => {
+    const { tellingOf } = await import("../../src/told.js");
+    const { frictionEvent } = await import("../../src/friction.js");
+    const draft = { words: "hello", target: { on: "place", place: "home" }, decided: { type: "answer" }, outcome: "previewed" } as const;
+    expect(tellingOf(draft as never, keyed("one"))).toBeUndefined();
+    expect(tellingOf(draft as never, ann)).toBeDefined();
+    expect(frictionEvent({ type: "search-miss", words: "supplier" }, keyed("one"))).toBeUndefined();
+    expect(frictionEvent({ type: "search-miss", words: "supplier" }, ann)).toBeDefined();
+  });
+
+  it("is told what was refused, in words that ask it to sign in", () => {
+    const store = storeOf(toEveryone());
+    const verdict = store.permits(jotCall("note:v"), keyed("one"));
+    expect(verdict.ok).toBe(false);
+    expect(!verdict.ok && verdict.refusal.message).toMatch(/sign in to do it/);
+  });
+});
+
+describe("a vote taken back from the visitor seat", () => {
+  it("is the same visitor's alone, though a grant to everyone, visitors too, gives every act", async () => {
+    const { suggest, voteSuggestion } = await import("../../src/tidying.js");
+    const store = new Store<AnySchema>({
+      schema,
+      mutations: mutations as never,
+      policy: { grants: [{ roles: ["keeper"], mutations: "*" }, { roles: "*", visitors: true, mutations: "*" }], sees: [{ roles: "*", kinds: ["note", "notice"] }] },
+      votes: { advisory: "visitors" },
+      now: () => "2026-12-22T12:00:00.000Z",
+      snapshot: { nodes: [{ id: "note:a", kind: "note", label: "A" }] as never, edges: [] },
+    });
+    const op = suggest(store, [{ name: "rename-note", args: { id: "note:a", label: "B" } }], { author: { kind: "system", id: "tidying", automated: true }, lineage: { basis: "tidy", confidence: 0.4 } })!;
+    const voted = voteSuggestion(store, op.id, "for", { author: keyed("one") });
+    const batch = (voted as { readonly batch?: string }).batch ?? store.log.all().at(-1)!.batch;
+    expect(store.mayUndo(batch, keyed("two")).ok).toBe(false);
+    expect(store.mayUndo(batch, keyed("one")).ok).toBe(true);
+  });
+});

@@ -332,7 +332,7 @@ async function findLinked(seen: Store<AnySchema>, principal: Principal, args: Re
   const host = isHostRelation(relation) ? (!windowHeld && hostLinks ? hostLinks(principal) : hostLinkedRecords(seen as never, undefined)) : outer;
   if (!host) return { ok: false, error: `This seat cannot read ${any ? "other apps" : relation.address}: its host reads no other app's records. Nothing was changed.` };
   // Who the seat acts for goes with it: the far app judges an agent as the person it sits with, as this one does.
-  const viewer = { kind: principal.kind, ...(principal.id === undefined ? {} : { id: principal.id }), ...(principal.roles ? { roles: principal.roles } : {}), ...(principal.onBehalfOf ? { onBehalfOf: principal.onBehalfOf } : {}), ...(principal.boundBy ? { boundBy: principal.boundBy } : {}), ...(principal.credential !== undefined ? { credential: principal.credential } : {}) };
+  const viewer = { kind: principal.kind, ...(principal.id === undefined ? {} : { id: principal.id }), ...(principal.roles ? { roles: principal.roles } : {}), ...(principal.onBehalfOf ? { onBehalfOf: principal.onBehalfOf } : {}), ...(principal.boundBy ? { boundBy: principal.boundBy } : {}), ...(principal.credential !== undefined ? { credential: principal.credential } : {}), ...(principal.shared === true ? { shared: true as const } : {}), ...(principal.linkVisitor === true ? { linkVisitor: true as const } : {}), ...(principal.visitorKey !== undefined ? { visitorKey: principal.visitorKey } : {}) };
   const of = typeof args["of"] === "string" ? args["of"] : undefined;
   if (of !== undefined) {
     const node = seen.graph.getNode(of) as (Record<string, unknown> & { kind: string }) | undefined;

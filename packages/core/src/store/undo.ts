@@ -235,6 +235,19 @@ export const UNDO_METHODS = {
          */
         const judged = this.rootOf(target);
         const by = actingAs(judged.author as Principal).id;
+        /*
+         * A SEAT EVERY SIGNED-OUT VISITOR SHARES TAKES BACK ONLY WHAT THE SAME
+         * VISITOR DID: the host's key for the one visitor behind it
+         * (`visitorKey`, kept on the op), never the seat's id, which is every
+         * visitor's. A seat that names no visitor takes nothing back. A vote
+         * is judged below by its voter (`advisoryVoterOf`), in its own words.
+         */
+        if (judged.vote === undefined && isSharedSeat(author) && !isSystem(author as Principal)) {
+          const visitor = visitorAskerOf(author as Principal);
+          if (visitor === undefined || !isSharedSeat(judged.author) || visitorAskerOf(judged.author as Principal) !== visitor) {
+            return { mutation: "undo", wouldNeed: [], message: `Not permitted to undo "${target.intent}": ${visitor === undefined ? "sign in to take back a change." : "only whoever made it takes it back."}` };
+          }
+        }
         // A vote is its voter's to take back (Roadmap f-suggestion-votes), the system's, or a seat's the policy grants every act.
         if (judged.vote !== undefined) {
           // An advisory vote is its visitor's, not the shared seat's (Roadmap f-votes-shared-seat): another stranger on the same seat may not take it back.
@@ -245,18 +258,6 @@ export const UNDO_METHODS = {
             return { mutation: "undo", wouldNeed: [], message: `Not permitted to undo "${target.intent}": only whoever voted takes their vote back.` };
           }
           continue;
-        }
-        /*
-         * A SEAT EVERY SIGNED-OUT VISITOR SHARES TAKES BACK ONLY WHAT THE SAME
-         * VISITOR DID: the host's key for the one visitor behind it
-         * (`visitorKey`, kept on the op), never the seat's id, which is every
-         * visitor's. A seat that names no visitor takes nothing back.
-         */
-        if (isSharedSeat(author) && !isSystem(author as Principal)) {
-          const visitor = visitorAskerOf(author as Principal);
-          if (visitor === undefined || !isSharedSeat(judged.author) || visitorAskerOf(judged.author as Principal) !== visitor) {
-            return { mutation: "undo", wouldNeed: [], message: `Not permitted to undo "${target.intent}": ${visitor === undefined ? "sign in to take back a change." : "only whoever made it takes it back."}` };
-          }
         }
         // A suggestion is taken back by who made it, or decided by whoever may make its change: a seat that may not has a vote.
         if (judged.suggests && !isSystem(author as Principal) && (judged.author.kind !== author.kind || judged.author.id !== author.id)) {

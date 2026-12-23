@@ -1,4 +1,4 @@
-import { actingAs, grantReaches, isBounded, removedLensName, type AnySchema, type KeptViews, type KeptViewsMay, type DeclaredViewEdit, type Principal, type Store } from "@graview/core";
+import { actingAs, grantReaches, isBounded, isVisitorSeat, removedLensName, type AnySchema, type KeptViews, type KeptViewsMay, type DeclaredViewEdit, type Principal, type Store } from "@graview/core";
 import { VIEWS_PATH } from "./remote-views.js";
 
 /**
@@ -35,6 +35,8 @@ export interface ViewsAnswer {
 export function keepsTheApp(store: Store<AnySchema>, seat: Principal): boolean {
   // A seat bounded by another's sight keeps nothing (Graview HQ feature:f-seat-bounded-by-another-seat).
   if (isBounded(seat)) return false;
+  // Nor somebody who never joined (a visitor, the seat signed-out visitors share, or an agent for either), policy or none.
+  if (isVisitorSeat(seat)) return false;
   if (seat.kind === "agent" && seat.id !== undefined) {
     const declared = store.intelligence.find((provider) => provider.name === seat.id)?.may;
     if (declared) {

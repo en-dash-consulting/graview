@@ -450,7 +450,7 @@ export function permits(
     const heldMiss = !ridden && policy.grants.some((grant) => grant.heldIn !== undefined && grantReaches(grant, principal) && names.some((name) => matches(grant.mutations, name)) && (grant.kinds === undefined || grant.kinds === "*" || (kind !== undefined && grant.kinds.includes(kind))));
     const who =
       (ridden ? "only on what you made; " : "") +
-      (heldMiss ? `only where you are ${heldWho(policy, names, kind)}` : wouldNeed.length === 0
+      (heldMiss ? `only where you are ${heldWho(policy, names, kind)}` : !ridden && signInFirst(policy, principal, names, kind) ? SIGN_IN_FIRST : wouldNeed.length === 0
         ? via.length === 0
           ? "no declared act creates or changes it, so no role can"
           : "no role can"
@@ -494,7 +494,7 @@ export function permits(
   }
 
   const wouldNeed = rolesWhoCould(policy, mutation, kind);
-  const who = theirs ? "only on your own end of the link" : heldOnly ? `only where you are ${heldWho(policy, [mutation], kind)}` : wouldNeed.length === 0 ? "no role can" : `${rolesSaid(wouldNeed)} can`;
+  const who = theirs ? "only on your own end of the link" : heldOnly ? `only where you are ${heldWho(policy, [mutation], kind)}` : signInFirst(policy, principal, [mutation], kind) ? SIGN_IN_FIRST : wouldNeed.length === 0 ? "no role can" : `${rolesSaid(wouldNeed)} can`;
   return {
     ok: false,
     refusal: {
@@ -505,6 +505,13 @@ export function permits(
     },
   };
 }
+
+/** What a refusal says to the visitor seat where a grant to everyone signed in would have let it. */
+const SIGN_IN_FIRST = "sign in to do it";
+
+/** Whether a grant to everyone signed in names one of these acts on this kind, and the seat is the visitor seat it does not reach. */
+const signInFirst = (policy: Policy, principal: Principal, names: readonly string[], kind: string | undefined): boolean =>
+  isSharedSeat(principal) && names.some((name) => grantsOf(policy, name, kind).some((grant) => grant.roles === "*" && grant.visitors !== true && !grant.self && !grant.ownEnd && grant.heldIn === undefined));
 
 /** Who a grant held in a record asks the principal to be there: "an owner or an admin", "a member". */
 function heldWho(policy: Policy, names: readonly string[], kind: string | undefined): string {
