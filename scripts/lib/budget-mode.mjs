@@ -1,5 +1,6 @@
 /**
- * A BYTE BUDGET THAT IS OVER, ON A PULL REQUEST: A WARNING, RAISED ON THE BATCH.
+ * A BYTE BUDGET THAT IS OVER, ON A PULL REQUEST AND ON MAIN: A WARNING,
+ * RAISED ON THE BATCH.
  *
  * Every pull request wrote its own raise (`scripts/budget-raises/`) for the
  * bytes it added over main as it measured itself. Batched, the raises did
@@ -13,15 +14,26 @@
  * entry, the bytes over minified and gzipped — as a warning in the job's
  * summary and as an annotation, and does not fail. The raise is written
  * once, on the `batch/*` branch, for what the branches add together, and
- * there (and on main, in Nightly and in the release, where nothing sets
- * it) a byte ceiling fails as it always has.
+ * there a byte ceiling fails as it always has.
+ *
+ * A push to main warns too (Nick, 2026-12-23). A build's pull request
+ * merges with its bytes over by design, so main went red on bytes after
+ * every merge until the batch's raise landed, and that red hid the red
+ * that mattered. Main's job summary lists every entry over its ceiling, as
+ * a pull request's does, so the bytes are still seen. Nothing over a
+ * ceiling reaches npm: Nightly fails on bytes on main (nightly.yml sets
+ * its own `fail` there, not this branch's mode), the release's gate asks
+ * for a green Nightly on the tree it publishes, and the release job's own
+ * tests run with nothing set. The `batch/*` branch and the Version
+ * packages branch (`changeset-release/*`) fail as well.
  *
  * ONLY THE BYTES. What guards a mistake a pull request can fix itself
  * fails everywhere, whatever this says: a package a bundle must not carry
- * (`lacks`), one left in a lazy chunk that must load at once (`lazyLacks`),
- * the studio in a page's first load, a compiler or a rule parser up front,
- * zod over what it may carry, a chunk count. Those are claims about where
- * code is, not how much of it there is.
+ * (`lacks`, `NO_PAGE_CARRIES`, `OFFLINE_LEAVES_OUT`), one left in a lazy
+ * chunk that must load at once (`lazyLacks`), the studio in a page's first
+ * load, a compiler or a rule parser up front, zod over what it may carry,
+ * a chunk count. Those are claims about where code is, not how much of it
+ * there is.
  */
 import { appendFileSync } from "node:fs";
 
@@ -40,13 +52,15 @@ export function budgetMode(env = process.env) {
  * The mode CI would take on a branch, for a run that is not a pull request:
  * verify.yml, dispatched by `pnpm verify:github` on a build's branch, ran
  * the hosted page's byte ceilings as failures while that build's own pull
- * request warned of them. A build's branch warns; `main`, a `batch/*`
- * branch and the Version packages branch (`changeset-release/*`) fail, as
- * ci.yml's `GRAVIEW_BUDGET` does — and a branch nobody named fails.
+ * request warned of them. A build's branch and `main` warn, as ci.yml's
+ * `GRAVIEW_BUDGET` does on a pull request into main and on a push to it; a
+ * `batch/*` branch and the Version packages branch (`changeset-release/*`)
+ * fail — and a branch nobody named fails. Nightly does not ask this: it
+ * fails on main whatever main's CI does (nightly.yml).
  */
 export function budgetModeOnBranch(branch) {
   const name = String(branch ?? "").trim();
-  if (name === "" || name === "main" || name.startsWith("batch/") || name.startsWith("changeset-release/")) return "fail";
+  if (name === "" || name.startsWith("batch/") || name.startsWith("changeset-release/")) return "fail";
   return "warn";
 }
 
@@ -122,7 +136,7 @@ export function reportOver(record, env = process.env) {
 }
 
 /** One over as a GitHub annotation. */
-export const annotation = (record) => `::warning title=${escapeProperty(`Over a byte budget: ${record.name}`)}::${escapeData(`${overSentence(record, record.over)}. A pull request warns; the batch raises it (scripts/budget-raises/).`)}`;
+export const annotation = (record) => `::warning title=${escapeProperty(`Over a byte budget: ${record.name}`)}::${escapeData(`${overSentence(record, record.over)}. A pull request and main warn; the batch raises it (scripts/budget-raises/).`)}`;
 
 /* A workflow command's escapes: an entry's name has commas ("the guest host, drawing a worker"), which end a property. */
 const escapeData = (text) => String(text).replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
@@ -152,7 +166,7 @@ export function oversMarkdown(overs) {
   const lines = [
     "### Over a byte budget, as a warning",
     "",
-    "A pull request that is not a batch warns; the `batch/*` branch writes the raise in `scripts/budget-raises/` for what the branches add together, and fails while it is over.",
+    "A pull request that is not a batch, and main, warn; the `batch/*` branch writes the raise in `scripts/budget-raises/` for what the branches add together, and fails while it is over, as Nightly and the release do.",
     "",
     "| Entry | Over, minified | Over, gzipped | Measured | Budget |",
     "|---|---:|---:|---:|---:|",
