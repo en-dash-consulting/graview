@@ -30,7 +30,7 @@ const url = (cell: string): unknown => {
 
 describe("a long cell is read in time with its length", () => {
   it("a number cell is read or refused at once", () => {
-    expect(within(500, () => readNumber(`${" ".repeat(110)}x-`))).toBeUndefined();
+    expect(within(500, () => readNumber(`x${" ".repeat(200)}+`))).toBeUndefined();
     expect(within(500, () => readNumber(`$${" ".repeat(110)}-${" ".repeat(110)}5${" ".repeat(110)}%`))).toBe(-0.05);
   });
 
@@ -53,8 +53,8 @@ describe("a long cell is read in time with its length", () => {
   });
 
   it("a duration cell is read or refused at once", () => {
-    expect(within(500, () => parseDuration(`${"1".repeat(1_500)}x`))).toBeUndefined();
-    expect(within(500, () => parseDuration("1m ".repeat(1_500)))).toBe(1_500);
+    expect(within(500, () => parseDuration(`${"1".repeat(2_200)}x`))).toBeUndefined();
+    expect(within(500, () => parseDuration("1m ".repeat(2_200)))).toBe(2_200);
   });
 
   it("a duration still reads as it did", () => {
@@ -72,8 +72,8 @@ describe("a long cell is read in time with its length", () => {
   });
 
   it("a day and a time is read or refused at once", () => {
-    expect(within(500, () => readDateTime(`a${" ".repeat(40_000)}x`))).toBeUndefined();
-    expect(within(500, () => readDateTime(`2023-09-10${" ".repeat(40_000)}2:30 PM`))).toBe("2023-09-10T14:30");
+    expect(within(500, () => readDateTime(`a${" ".repeat(80_000)}x`))).toBeUndefined();
+    expect(within(500, () => readDateTime(`2023-09-10${" ".repeat(80_000)}2:30 PM`))).toBe("2023-09-10T14:30");
   });
 
   it("a day and a time still reads as it did", () => {
@@ -101,7 +101,7 @@ describe("a long cell is read in time with its length", () => {
   });
 
   it("a phone number is told from other text at once", () => {
-    expect(within(500, () => PHONE.test(`123${" ".repeat(30_000)}y`))).toBe(false);
+    expect(within(500, () => PHONE.test(`123${" ".repeat(60_000)}y`))).toBe(false);
     expect(PHONE.test("+1 (555) 010-2030")).toBe(true);
     expect(PHONE.test("555 0102 ext. 12")).toBe(true);
     expect(PHONE.test("555-0102 x12")).toBe(true);
