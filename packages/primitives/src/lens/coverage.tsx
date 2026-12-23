@@ -850,7 +850,7 @@ export function CoverageView<S extends AnySchema>({
                         left: 0,
                         display: "inline-block",
                         paddingRight: 8,
-                        background: "var(--graview-under, var(--graview-panel))",
+                        ...(stacked ? {} : { background: "var(--graview-under, var(--graview-panel))" }),
                       }}
                     >
                       {row.group}
@@ -939,14 +939,42 @@ export function CoverageView<S extends AnySchema>({
                     ) : null}
                   </div>
 
-                  <div
-                    style={{
-                      display: "flex",
-                      flex: 1,
-                      minWidth: 0,
-                      ...(stacked ? { flexWrap: "wrap" as const, gap: 6, padding: "0 0 8px" } : {}),
-                    }}
-                  >
+                  {stacked ? (
+                    /*
+                     * ON A PHONE, WHAT COVERS IT IN WORDS. Every column as a
+                     * bordered cell under every row was seventeen boxes a
+                     * module, most of them saying "not this one": a wall
+                     * nobody reads. Only what does cover it is named, the
+                     * names the targets; a row nothing covers says so.
+                     */
+                    <p style={{ margin: 0, padding: "0 0 8px", fontSize: "0.8125rem", lineHeight: 1.5, color: "var(--graview-ink-muted)" }}>
+                      {grid.columns.filter((column) => grid.cells.some((cell) => cell.rowId === row.id && cell.columnId === column.id)).length === 0 ? (
+                        <span style={{ color: missing ? "var(--graview-warn)" : "var(--graview-ink-faint)" }}>no {kindWords(store.schema, options.columns)}</span>
+                      ) : (
+                        grid.columns.flatMap((column) => {
+                          const crossing = grid.cells.find((cell) => cell.rowId === row.id && cell.columnId === column.id);
+                          if (crossing === undefined) return [];
+                          const related = lit.has(column.id) && lit.has(row.id);
+                          return [
+                            <span key={`${column.id}-and`} aria-hidden="true" className="graview-coverage-and">, </span>,
+                            <span
+                              key={column.id}
+                              data-graview-mark=""
+                              data-graview-pick={column.id}
+                              data-graview-emphasis={lit.size === 0 ? "plain" : related ? "lit" : "dimmed"}
+                              data-graview-joins={JSON.stringify(joinsOf(crossing))}
+                              title={`${column.label} answers ${row.ref || row.label}`}
+                              className="graview-coverage-word"
+                              style={{ cursor: "pointer", color: lit.size === 0 || related ? "var(--graview-ink)" : "var(--graview-ink-faint)", fontWeight: related && lit.size > 0 ? 600 : undefined }}
+                            >
+                              {column.label}
+                            </span>,
+                          ];
+                        }).slice(1)
+                      )}
+                    </p>
+                  ) : (
+                  <div style={{ display: "flex", flex: 1, minWidth: 0 }}>
                     {grid.columns.map((column) => {
                       const crossing = grid.cells.find(
                         (cell) => cell.rowId === row.id && cell.columnId === column.id,
@@ -965,38 +993,22 @@ export function CoverageView<S extends AnySchema>({
                            */
                           data-graview-mark=""
                           /*
-                           * Only a FILLED cell is a target.
-                           *
-                           * An empty cell led to its own row, which the row
-                           * label already reaches — so every empty cell was a
-                           * duplicate tab stop, and a nine-by-eight grid put
-                           * seventy-two of them between a keyboard user and
-                           * anything else on the screen. The a11y harness
-                           * caught it: focus never left plane 0.
+                           * Only a FILLED cell is a target: an empty one led
+                           * to its own row, which the row label already
+                           * reaches, and a nine-by-eight grid put seventy-two
+                           * tab stops between a keyboard and the rest.
                            */
                           {...(filled
                             ? {
                                 "data-graview-pick": column.id,
-                                /*
-                                 * A cell is an EDGE, lit when the selection
-                                 * reaches both its ends. Lit when it reached
-                                 * either, selecting one song lit the whole
-                                 * column of its theme — every other song
-                                 * about night, none of them its business.
-                                 */
+                                /* A cell is an EDGE, lit when the selection reaches both its ends. */
                                 "data-graview-emphasis":
                                   lit.size === 0
                                     ? "plain"
                                     : lit.has(column.id) && lit.has(row.id)
                                       ? "lit"
                                       : "dimmed",
-                                /*
-                                 * WHAT THE CROSSING JOINS (FR-111): its row, its
-                                 * column, and the records on the path between
-                                 * them. Choosing it chooses those; wearing only
-                                 * the column's id, Ryan × SEO chose SEO, and its
-                                 * line went to the strengths' district.
-                                 */
+                                /* WHAT THE CROSSING JOINS (FR-111): its row, its column, and the records on the path between them. */
                                 "data-graview-joins": JSON.stringify(joinsOf(crossing)),
                               }
                             : {})}
@@ -1005,42 +1017,15 @@ export function CoverageView<S extends AnySchema>({
                               ? `${column.label} answers ${row.ref || row.label}`
                               : `${column.label} does not answer ${row.ref || row.label}`
                           }
-                          style={
-                            stacked
-                              ? {
-                                  // A labeled mark: the column's name beside its cell,
-                                  // since there is no header strip to read it off.
-                                  flex: "0 0 auto",
-                                  minHeight: 24,
-                                  boxSizing: "border-box",
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  gap: 6,
-                                  padding: "2px 9px 2px 7px",
-                                  // A labeled cell, not a choice: a cell's corners, not a capsule (FR-117).
-                                  borderRadius: 6,
-                                  border: "1px solid var(--graview-edge)",
-                                  fontSize: "0.75rem",
-                                  color: filled ? "var(--graview-ink)" : "var(--graview-ink-faint)",
-                                }
-                              : {
-                                  flex: 1,
-                                  minWidth: 28,
-                                  boxSizing: "border-box",
-                                  display: "flex",
-                                  alignItems: "center",
-                                  justifyContent: "center",
-                                  borderLeft: "1px solid var(--graview-edge)",
-                                }
-                          }
+                          // Rows ruled, columns not: the row's hairline and the column's name carry the eye, and a rule between every column drew a box round every cell.
+                          style={{ flex: 1, minWidth: 28, boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center" }}
                         >
-                          {/* A missing row's empty tick is an open square — its shape is its mark — and says so on hover; the row's name says it to a screen reader. */}
-                          <span style={cellStyle(filled, missing, lit.has(column.id) && lit.has(row.id), lit.size > 0)} {...(!filled && missing ? { "data-graview-warning-mark": "", title: "Not covered" } : {})} />
-                          {stacked ? <span>{column.label}</span> : null}
+                          {filled ? <span style={cellStyle(lit.has(column.id) && lit.has(row.id), lit.size > 0)} /> : null}
                         </div>
                       );
                     })}
                   </div>
+                  )}
                 </div>
               </div>
             );
@@ -1158,23 +1143,7 @@ function JoinLines({ box, joins, shape }: { readonly box: { readonly current: HT
  * filled grid of tinted rectangles reads as a heat map, which implies a
  * magnitude that is not there. Presence and absence is the whole content.
  */
-function cellStyle(
-  filled: boolean,
-  rowIsMissing: boolean,
-  related: boolean,
-  anyRelated: boolean,
-): CSSProperties {
-  if (!filled) {
-    return {
-      width: 5,
-      height: 5,
-      // The empty cell's tick is the filled cell's square, small: the matrix speaks in one shape — a missing row's an open one, so its shape says it as well as its hue.
-      borderRadius: 1,
-      boxSizing: "border-box",
-      background: rowIsMissing ? "transparent" : "var(--graview-edge)",
-      ...(rowIsMissing ? { border: "1.5px solid var(--graview-warn)" } : {}),
-    };
-  }
+function cellStyle(related: boolean, anyRelated: boolean): CSSProperties {
   return {
     width: 13,
     height: 13,

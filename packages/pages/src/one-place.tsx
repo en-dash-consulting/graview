@@ -1394,8 +1394,8 @@ function Altitude({
   const intent = useIntentTip();
   const stopTips = [PAGE, PANEL, CITY].map((stop) => intent.on(stop === level ? tip : `${LEVEL_NAMES[stop]} (${LEVEL_KEYS[stop]})`));
   const keys = (stop: number): string => [LEVEL_KEYS[stop], stop === level + 1 ? "] Alt+ArrowUp" : stop === level - 1 ? "[ Alt+ArrowDown Escape" : ""].filter(Boolean).join(" ");
-  // Below the window while a finger scrolls a page on toward its end, back on the first scroll the other way (`useStepsAside`).
-  const aside = useStepsAside(box, level === PAGE && !moving, PHONE);
+  // Below the window while a person scrolls a page on toward its end, back on the first scroll the other way (`useStepsAside`).
+  const aside = useStepsAside(box, level === PAGE && !moving);
   return (
     <div ref={box} role="region" aria-label="Where you are" data-testid="altitude" data-graview-one-face-level={level} data-graview-foot="" {...(aside ? { "data-graview-aside": "" } : {})} style={{ position: "fixed", left: "calc(16px + var(--graview-nav-side, 0px))", right: "calc(16px + var(--graview-talk-dock, 0px))", bottom: "calc(16px + var(--graview-talk-sheet, 0px))", zIndex: ONE_FACE_LAYERS.control, display: "flex", flexWrap: "wrap-reverse", alignItems: "flex-end", gap: 8, pointerEvents: "none", transform: aside ? "translateY(calc(100% + 24px + env(safe-area-inset-bottom, 0px)))" : "none", transition: lessMotion() ? "none" : "transform 220ms ease" }}>
       {/* The legend over the control, in the same column: the room the camera keeps at the foot is theirs together. */}

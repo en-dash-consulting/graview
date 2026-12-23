@@ -362,14 +362,20 @@ function KindRows<S extends AnySchema>({ context, kind, rows }: { context: PageC
   const { store, views, invariantContext } = context;
   const links = useContext(SpecLinks);
   const as = listedAs(context, kind);
-  const blocks = useMemo(() => compileBlocks([{ list: `all('${kind.replace(/'/g, "\\'")}')`, as, limit: rows }]), [kind, rows, as]);
   const flagged = [...new Set(store.violations(invariantContext).flatMap((violation) => violation.nodeIds))];
+  // The records a broken rule names come first, in their order, so what the headline is about is on the home under it (sort is stable).
+  const named = flagged.filter((id) => store.graph.getNode(id)?.kind === kind);
+  const source = `all('${kind.replace(/'/g, "\\'")}')`;
+  const blocks = useMemo(
+    () => compileBlocks([{ list: named.length === 0 ? source : `sort(${source}, if(id in [${named.map((id) => `'${id.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`).join(", ")}], 0, 1))`, as, limit: rows }]),
+    [source, named.join(" "), rows, as],
+  );
   if (!views) {
     // No views at all: the names, each the way to its record.
     const definition = store.schema.tryDefinition(kind);
     return (
       <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gap: 4 }} data-testid="kind-rows">
-        {membersOf(store, kind).slice(0, rows).map((node) => (
+        {[...membersOf(store, kind)].sort((a, b) => Number(!named.includes(a.id)) - Number(!named.includes(b.id))).slice(0, rows).map((node) => (
           <li key={node.id}>
             <Link to={recordPath(store.schema, kind, node.id)} style={plain}>
               {labelOf(definition, node)}

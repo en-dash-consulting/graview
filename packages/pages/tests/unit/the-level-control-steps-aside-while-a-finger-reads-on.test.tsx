@@ -13,9 +13,9 @@ import { useStepsAside } from "../../src/steps-aside.js";
  * first scroll back, the end of the page, or the keyboard reaching it
  * brings it back. A scroll no finger made leaves it where it is.
  */
-function Control({ on, phone }: { readonly on: boolean; readonly phone: number }) {
+function Control({ on }: { readonly on: boolean }) {
   const box = useRef<HTMLDivElement>(null);
-  const aside = useStepsAside(box, on, phone);
+  const aside = useStepsAside(box, on);
   return (
     <div ref={box} data-aside={aside ? "yes" : "no"}>
       <button type="button">Page</button>
@@ -38,12 +38,12 @@ function scroller(): HTMLElement & { to(top: number): void } {
   return box;
 }
 
-async function mounted(on: boolean, phone: number, run: (control: HTMLElement, page: ReturnType<typeof scroller>) => Promise<void>) {
+async function mounted(on: boolean, run: (control: HTMLElement, page: ReturnType<typeof scroller>) => Promise<void>) {
   const host = document.createElement("div");
   document.body.appendChild(host);
   const page = scroller();
   const root = createRoot(host);
-  await act(async () => root.render(<Control on={on} phone={phone} />));
+  await act(async () => root.render(<Control on={on} />));
   try {
     await run(host.firstElementChild as HTMLElement, page);
   } finally {
@@ -55,9 +55,22 @@ async function mounted(on: boolean, phone: number, run: (control: HTMLElement, p
 
 const finger = () => window.dispatchEvent(new Event("touchstart"));
 
-describe("the level control on a phone", () => {
+describe("the level control", () => {
+  it("steps aside on a desk too, for a wheel's scroll, and comes back when a pointer nears its corner", async () => {
+    await mounted(true, async (control, page) => {
+      await act(async () => page.to(100));
+      window.dispatchEvent(new Event("wheel"));
+      await act(async () => page.to(900));
+      expect(control.dataset["aside"]).toBe("yes");
+      const near = new MouseEvent("pointermove", { clientX: 10, clientY: window.innerHeight - 5 }) as MouseEvent & { pointerType?: string };
+      Object.defineProperty(near, "pointerType", { value: "mouse" });
+      await act(async () => window.dispatchEvent(near));
+      expect(control.dataset["aside"]).toBe("no");
+    });
+  });
+
   it("steps below the window while a finger scrolls on, and comes back on the first scroll back", async () => {
-    await mounted(true, 4000, async (control, page) => {
+    await mounted(true, async (control, page) => {
       await act(async () => page.to(100));
       finger();
       await act(async () => page.to(400));
@@ -68,7 +81,7 @@ describe("the level control on a phone", () => {
   });
 
   it("comes back at the end of the page, where the room under the last row is", async () => {
-    await mounted(true, 4000, async (control, page) => {
+    await mounted(true, async (control, page) => {
       await act(async () => page.to(100));
       finger();
       await act(async () => page.to(1500));
@@ -79,7 +92,7 @@ describe("the level control on a phone", () => {
   });
 
   it("comes back when the window turns or widens", async () => {
-    await mounted(true, 4000, async (control, page) => {
+    await mounted(true, async (control, page) => {
       await act(async () => page.to(100));
       finger();
       await act(async () => page.to(900));
@@ -90,7 +103,7 @@ describe("the level control on a phone", () => {
   });
 
   it("comes back when the keyboard reaches it", async () => {
-    await mounted(true, 4000, async (control, page) => {
+    await mounted(true, async (control, page) => {
       await act(async () => page.to(100));
       finger();
       await act(async () => page.to(900));
@@ -100,19 +113,13 @@ describe("the level control on a phone", () => {
     });
   });
 
-  it("stays where it is for a scroll no finger made, wider than a phone, and off the page's level", async () => {
-    await mounted(true, 4000, async (control, page) => {
+  it("stays where it is for a scroll no person made, and off the page's level", async () => {
+    await mounted(true, async (control, page) => {
       await act(async () => page.to(100));
       await act(async () => page.to(900));
       expect(control.dataset["aside"]).toBe("no");
     });
-    await mounted(true, 320, async (control, page) => {
-      await act(async () => page.to(100));
-      finger();
-      await act(async () => page.to(900));
-      expect(control.dataset["aside"]).toBe("no");
-    });
-    await mounted(false, 4000, async (control, page) => {
+    await mounted(false, async (control, page) => {
       await act(async () => page.to(100));
       finger();
       await act(async () => page.to(900));

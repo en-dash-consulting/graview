@@ -102,6 +102,8 @@ ${/* A HOME WRITTEN AS BLOCKS READS AS A PAGE, not a stack of equal parts
    reading size and held to it, what follows a step further off, and each
    section's title at the heading step with room above it, so the space
    says which list a title is over rather than a rule or a box. */ ""}
+${/* A home's column keeps to a measure on a desk: across its whole width a row's fact stood a thousand pixels from the name it belongs to. */ ""}
+[data-graview-page-main] .graview-spec-home{max-width:56rem}
 [data-graview-page-main] .graview-spec-home>.graview-spec-text{font-size:var(--graview-text-body);line-height:1.5;max-width:65ch}
 .graview-spec-home>.graview-spec-headline[data-level="1"]+:is(.graview-spec-text,[data-testid="app-subtitle"]){margin-top:calc(-1 * var(--graview-space-2,8px))}
 .graview-spec-home>.graview-spec-headline[data-level="1"]+.graview-spec-text:not([data-graview-tone]){color:var(--graview-ink-muted)}
@@ -138,6 +140,7 @@ ${/* ROWS SHARE THEIR LIST'S COLUMNS (feature:f-designed-apps-next-pass).
    a literal value, said in the ink; words and figures after the name are
    the quiet ink. */ ""}
 .graview-spec-listing-room{container-type:inline-size;min-width:0;position:relative;z-index:${LOCAL_LAYERS.raised}}
+.graview-spec-listing-room[data-graview-short]{max-width:40rem}
 .graview-spec-row[data-graview-subgrid]{flex-wrap:wrap;align-items:baseline;column-gap:var(--graview-space-4,16px)}
 .graview-spec-cell{flex:1 1 8rem;min-width:0}
 .graview-spec-cell:is([data-graview-cell="figure"],[data-graview-cell="mark"]){flex:0 0 auto}

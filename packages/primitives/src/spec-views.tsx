@@ -684,7 +684,8 @@ function SpecList({ list }: { readonly list: ResolvedList }) {
   const room = (listing: ReactNode) =>
     columns ? (
       <RowCells.Provider value={columns}>
-        <div className="graview-spec-listing-room">{listing}</div>
+        {/* A row of a name and one fact keeps to a short measure: across a desk's whole width its fact stood a thousand pixels from the name it belongs to. */}
+        <div className="graview-spec-listing-room" {...(columns.columns.length <= 2 ? { "data-graview-short": "" } : {})}>{listing}</div>
       </RowCells.Provider>
     ) : (
       listing
