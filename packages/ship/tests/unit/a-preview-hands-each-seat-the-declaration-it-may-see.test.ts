@@ -7,7 +7,7 @@ import { servePreview, type Preview } from "../../src/serve-preview.js";
 import { answerViews } from "../../src/views.js";
 
 /**
- * A PREVIEW HANDS EACH SEAT THE DECLARATION IT MAY SEE: `/graview/document`
+ * A PREVIEW HANDS EACH SEAT THE DECLARATION IT MAY SEE: the document
  * answers a member, the seat signed-out visitors share and a visitor's form
  * with the document their sight reaches and the app compiled from it, and
  * whoever keeps the app with the whole of it.
@@ -68,7 +68,7 @@ afterAll(async () => {
   rmSync(page, { recursive: true, force: true });
 });
 
-describe("a preview's /graview/document", () => {
+describe("a preview's document", () => {
   it("hands a member the declaration its sight reaches, and the app compiled from it", async () => {
     const handed = await handedTo(await as({ kind: "human", id: "user:pat", roles: ["parent"] }));
     expect(Object.keys(handed.document.kinds).sort()).toEqual(["player", "team"]);

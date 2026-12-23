@@ -906,7 +906,7 @@ An app whose declaration keeps a kind in its host (`"host": "<collection>"`, sec
 
 ##### The declaration a seat is handed (0.4.2)
 
-A host that hands a page, a model or a tool the app's declaration hands each seat the declaration as it may see it: `declarationSeenBy(document, store, seat, { keeps? })` from `@graview/core/declaration-seen`, on no page. It is judged by the sight the store serves the seat's records by (`Store.kindsKeptFrom`, field sight), and what it answers compiles (`compileDocument`), so a page handed it and the app compiled from it draws. Whoever keeps the app (`keepsTheDeclaration`, or the host's own `keeps`) is handed the document as it was; a seat that sees no kind of the app is handed its name and one kind of nobody's (`NOTHING_KIND`). `graview preview`'s `/graview/document`, and its visitor's form, answer this way. What is left out may grow within a major as the sight does; a host must not hand a seat any other declaration.
+A host that hands a page, a model or a tool the app's declaration hands each seat the declaration as it may see it: `declarationSeenBy(document, store, seat, { keeps? })` from `@graview/core/declaration-seen`, on no page. It is judged by the sight the store serves the seat's records by (`Store.kindsKeptFrom`, field sight), and what it answers compiles (`compileDocument`), so a page handed it and the app compiled from it draws. Whoever keeps the app (`keepsTheDeclaration`, or the host's own `keeps`) is handed the document as it was; a seat that sees no kind of the app is handed its name and one kind of nobody's (`NOTHING_KIND`). What is left out may grow within a major as the sight does; a host must not hand a seat any other declaration.
 
 #### 4. The declaration, the document format and check finding codes
 
@@ -8455,7 +8455,7 @@ A served store sends a seat only what it sees, withholds the rest of the log in 
 
 ### Who the seat is
 
-Which record is the person at the screen — the people kind, a profile at a shared screen, a joining account bound to the person entered for them, and why only the host's own seat binds — is `graview-permissions/examples/people.md`. A host always reads through `seenBy` and forwards a change through `answerSeenBy`, never what a listener is handed. The declaration a seat is handed follows the same sight: `declarationSeenBy` (`@graview/core/declaration-seen`), which `graview preview` serves at `/graview/document`.
+Which record is the person at the screen — the people kind, a profile at a shared screen, a joining account bound to the person entered for them, and why only the host's own seat binds — is `graview-permissions/examples/people.md`. A host always reads through `seenBy` and forwards a change through `answerSeenBy`, never what a listener is handed. The declaration a seat is handed follows the same sight: `declarationSeenBy` (`@graview/core/declaration-seen`).
 
 What a view keeps for that viewer (`graview.mine`, `graview-view-forms/examples/remember.md`) goes where the host says, for the viewer it knows, handed to `mount`, `<Embed>` and `PagesApp` as `viewerState`:
 
