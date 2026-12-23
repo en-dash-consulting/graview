@@ -1,0 +1,6 @@
+{
+  "budget": "a visitor's form alone",
+  "minified": 3500,
+  "gzipped": 1280,
+  "note": "Raised for 0.4.1: #1069 (a field held `unique`: the page's store judging it on every write, the text fold names are compared by, and the `unique-shared` finding) adds 3_493 / 1_262 B; nothing else in the batch reaches the form. Measured at 367_447 / 129_655 B against 0.4.0's 363_954 / 128_393 B, raised 3500 / 1280 for the few bytes a build and gzip move between runs."
+}

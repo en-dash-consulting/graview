@@ -15,6 +15,9 @@
  *   count        a seat's count of tasks, with exact
  *   act          an act's service time (CPU) and latency, alone and in groups of ten
  *   window       a hundred list windows open; an act's match against them; a catch-up from a seq
+ *   diverse      a hundred windows of a hundred different asks (page sizes, cursors, seats,
+ *                the reader's led by F); acts that move tasks within, into and out of the
+ *                reader's `where` inside their pages, timed with them open and without
  *   rows         storage rows written per act, read per page; bytes per record
  *   heap         the heap after a collection, open and at the end, against 64 MB
  *
@@ -55,6 +58,7 @@ const TARGETS = {
   heapMb: 64,
   readSliceMs: 10,
   matchPerActMsAt100Windows: 1,
+  matchPerActMsAt100DiverseWindows: 1,
 };
 
 async function framework() {
@@ -255,10 +259,51 @@ async function measure() {
   };
   for (const one of windows) store.closeWindow(one.id);
 
+  // Windows of different asks: a hundred, no two alike, across the seats; acts by a staff seat on its own tasks, by the admin on any task and on the tasks the reader's windows draw, timed without them and with them.
+  const reader = seats.reader;
+  const readerTasks = store.listPage(reader, { kind: "task", limit: 200 }).items.map((node) => node.id);
+  const diverseAct = (i) => {
+    const [author, id] = i % 3 === 0 ? [staff, theirs[(i * 11) % theirs.length]] : i % 3 === 1 ? [admin, any[(i * 17) % any.length]] : [admin, readerTasks[(i * 7) % readerTasks.length]];
+    const status = another(id);
+    const one = cpu(() => store.apply({ name: "set-status", args: { id, status } }, { author }));
+    if (!one.result.ok) diverseRefused++;
+    return one.wall;
+  };
+  let diverseRefused = 0;
+  const DIVERSE_ACTS = 150;
+  const without = Array.from({ length: DIVERSE_ACTS }, (_, i) => diverseAct(i));
+  const diverseWindows = [];
+  const diverseOpen = [];
+  for (let i = 0; i < 100; i++) {
+    const seat = watchers[i % watchers.length];
+    // Every fourth reads on from a cursor; each its own page size.
+    const after = i % 4 === 3 ? store.listPage(seat, { kind: "task", limit: 5 + (i % 17) }).cursor : undefined;
+    const one = cpu(() => store.openWindow(seat, { kind: "task", limit: 10 + i, ...(after ? { after } : {}) }));
+    diverseOpen.push(one.wall);
+    diverseWindows.push(one.result);
+  }
+  let diverseTold = 0;
+  const stopDiverse = store.onWindow(() => diverseTold++);
+  const within = Array.from({ length: DIVERSE_ACTS }, (_, i) => diverseAct(i));
+  stopDiverse();
+  const diverse = {
+    open: diverseWindows.length,
+    asks: new Set(diverseWindows.map((one) => JSON.stringify([one.seat.id, one.ask]))).size,
+    ledByF: diverseWindows.filter((one) => one.page.led === "F").length,
+    openP95Ms: ms(percentile(diverseOpen, 95)),
+    actWithoutP95Ms: ms(percentile(without, 95)),
+    actWithP95Ms: ms(percentile(within, 95)),
+    actWithoutMedianMs: ms(percentile(without, 50)),
+    actWithMedianMs: ms(percentile(within, 50)),
+    told: diverseTold,
+    refused: diverseRefused,
+  };
+  for (const one of diverseWindows) store.closeWindow(one.id);
+
   const end = { heapMb: mb(heap()), workingSet: { records: store.workingSet.records, mb: mb(store.workingSet.bytes) } };
   database.close();
   const bytes = statSync(FILE).size;
-  return { records, open, list, act, window, end, storage: { fileMb: mb(bytes), bytesPerRecord: Math.round(bytes / records), census: Object.fromEntries(store.census) } };
+  return { records, open, list, act, window, diverse, end, storage: { fileMb: mb(bytes), bytesPerRecord: Math.round(bytes / records), census: Object.fromEntries(store.census) } };
 }
 
 function verdict(built, measured) {
@@ -273,7 +318,13 @@ function verdict(built, measured) {
     "no list page holds the thread past a 10 ms slice": claim(worstList <= TARGETS.readSliceMs, worstList, TARGETS.readSliceMs, "a read does not yield with a cursor yet"),
     "the heap after a collection is within 64 MB at the end": claim(measured.end.heapMb <= TARGETS.heapMb, measured.end.heapMb, TARGETS.heapMb),
     "matching an act against 100 open windows costs within 1 ms (0.4.2's row)": claim(matchPerAct <= TARGETS.matchPerActMsAt100Windows, ms(matchPerAct), TARGETS.matchPerActMsAt100Windows, "0.4.2's target, measured early: the act's latency with 100 windows open less its latency alone"),
-    "every act was committed": claim(measured.act.refused === 0, measured.act.refused, 0),
+    "matching an act against 100 windows of 100 different asks costs within 1 ms at p95": claim(
+      Math.max(0, measured.diverse.actWithP95Ms - measured.diverse.actWithoutP95Ms) <= TARGETS.matchPerActMsAt100DiverseWindows,
+      ms(Math.max(0, measured.diverse.actWithP95Ms - measured.diverse.actWithoutP95Ms)),
+      TARGETS.matchPerActMsAt100DiverseWindows,
+      `${measured.diverse.asks} asks, ${measured.diverse.ledByF} led by F; the same acts' latency p95 with the windows open less without them (medians ${measured.diverse.actWithMedianMs} and ${measured.diverse.actWithoutMedianMs} ms)`,
+    ),
+    "every act was committed": claim(measured.act.refused + (measured.diverse?.refused ?? 0) === 0, measured.act.refused + (measured.diverse?.refused ?? 0), 0),
     "the `where` seat's list page is led by F and reads rows in proportion to the page": claim(measured.list.reader?.led === "F" && measured.list.reader.rowsReadP95 <= 4 * 50, `${measured.list.reader?.led}, ${measured.list.reader?.rowsReadP95} rows`, "F, ≤ 200 rows for a page of 50"),
     "the `where` seat's count is exact": claim(measured.list.reader?.count?.exact === true, `${measured.list.reader?.count?.count}${measured.list.reader?.count?.exact ? ", exact" : ", at least"}`, "exact"),
   };

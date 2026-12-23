@@ -1,0 +1,6 @@
+{
+  "budget": "every face",
+  "minified": 6480,
+  "gzipped": 1850,
+  "note": "Raised for 0.4.1: #1069 (a field held `unique`: the page's store judging it on every write, the text fold names are compared by, and the `unique-shared` finding) adds 5_824 / 1_772 B, #1071 (Nearby pans every district out from under the page, the Scene told the part the page leaves it) 586 / 276 B, and #1072 (the home's \"Original\" link a 24-pixel target) 55 / 17 B. Measured at 4_140_859 / 1_503_475 B against 0.4.0's 4_134_394 / 1_501_410 B, raised 6480 / 1850 for the few bytes a build and gzip move between runs."
+}
