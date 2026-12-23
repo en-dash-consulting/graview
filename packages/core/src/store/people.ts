@@ -3,7 +3,7 @@ import { normalize } from "../graph/primitives.js";
 import { mintPersonId } from "../mutations/define-mutation.js";
 import type { Author, Operation } from "../ops/types.js";
 import { PERSON_SEAT, isArchived, personSeatOf } from "../graph/archived.js";
-import { actingAs, asBoundTo, bindable, isSystem, meOf, profileOf, seatPersonOf } from "../permissions/policy.js";
+import { actingAs, asBoundTo, bindable, isSharedSeat, isSystem, meOf, profileOf, seatPersonOf } from "../permissions/policy.js";
 import { fieldsJudged, holdsOwner, recordsOf, sees, sightOptions } from "../permissions/sight.js";
 import type { Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
@@ -75,6 +75,8 @@ export const PEOPLE_METHODS = {
    */
   hasNoRecord<S extends AnySchema>(this: Store<S>, author: Author | Principal, bySight = true): boolean {
     author = this.seated(author);
+    // The seat every signed-out visitor shares has no record of its own here, whoever it names.
+    if (isSharedSeat(author)) return true;
     const people = this.schema.definitions.find((definition) => definition.people);
     if (!people) return false;
     // Kept from its own person by its sight: a seat with no id of its own sees one only through a sight of the whole kind.

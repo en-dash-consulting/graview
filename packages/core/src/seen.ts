@@ -10,7 +10,7 @@ import type { FieldWriter, Timeline } from "./ops/served.js";
 import { writersOf, type Writers } from "./ops/writers.js";
 import { isWithheld, namesUnseen, redact, type SeatLens } from "./ops/withheld.js";
 import { labelOf } from "./schema/define-node.js";
-import { actingAs, grantsTo, isBounded, NO_SEAT, isLinkVisitor, isSystem, meOf, profileOf, seatedIn, seatPersonOf, seatsOf, visitorAskerOf } from "./permissions/policy.js";
+import { actingAs, grantsTo, isBounded, isSharedSeat, NO_SEAT, isLinkVisitor, isSystem, meOf, profileOf, seatedIn, seatPersonOf, seatsOf, visitorAskerOf } from "./permissions/policy.js";
 import { PERSON_SEAT } from "./graph/archived.js";
 import { seatsKept, unseated } from "./binding-served.js";
 import { FIELD_SIGHT, fieldsJudged, linksJudgedEach, movedElsewhere, partialSight, readsSightClock, recordsOf, scopedSight, sees, sightOptions, sightReaches, type Judged, type Records } from "./permissions/sight.js";
@@ -306,7 +306,8 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
    * that guessed an id whether the guess was real.
    */
   // Not a seat bounded by another's sight (`Principal.boundBy`): what the member wrote may name what the bound may not see.
-  const actor = isSystem(principal) || isBounded(principal) ? undefined : actingAs(principal).id;
+  // Nor the seat a host serves every signed-out visitor as: what one of them wrote is not another's own.
+  const actor = isSystem(principal) || isBounded(principal) || isSharedSeat(principal) ? undefined : actingAs(principal).id;
   // Whether it is told the four (`toldTouches`), asked as the store stands.
   // Asked once a moment, not once a record: nothing it reads moves but by an op.
   let toldAt: { readonly at: unknown; readonly told: boolean } | undefined;

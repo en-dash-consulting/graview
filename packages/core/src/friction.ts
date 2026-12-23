@@ -25,14 +25,14 @@
  * Its own entry, because a page draws nothing with it; what a page records
  * through is `recordFriction` on the main entry, a weak map and a check.
  */
-import { isVisitorAuthor, type FrictionDraft, type FrictionSink } from "./friction-record.js";
+import { isSignedOutAuthor, type FrictionDraft, type FrictionSink } from "./friction-record.js";
 import type { Author } from "./ops/types.js";
 import type { Principal } from "./permissions/types.js";
 import { REFUSAL_REASONS, type RefusalReason } from "./refused.js";
 import { humanizeField, nounOf, pluralOf } from "./schema/define-node.js";
 import type { AnySchema } from "./schema/schema.js";
 
-// The door a page records through is the main entry's (`recordFriction`, `attachFriction`, `isVisitorAuthor`): a page carries it up front, and nothing else of this.
+// The door a page records through is the main entry's (`recordFriction`, `attachFriction`, `isSignedOutAuthor`): a page carries it up front, and nothing else of this.
 export type { FrictionDraft, FrictionSink };
 
 // ── the events ──────────────────────────────────────────────────────────────
@@ -113,7 +113,7 @@ const freshId = (): string => `fr-${Date.now().toString(36)}-${Math.random().toS
  * acting for one) and for a draft that is not one of the four.
  */
 export function frictionEvent(draft: FrictionDraft, by: Author, options: { readonly at?: string; readonly id?: string } = {}): FrictionEvent | undefined {
-  if (!draft || typeof draft !== "object" || !by || isVisitorAuthor(by)) return undefined;
+  if (!draft || typeof draft !== "object" || !by || isSignedOutAuthor(by)) return undefined;
   const asked = draft as Record<string, unknown>;
   const kind = asked["kind"] === undefined ? undefined : nameOf(asked["kind"]);
   if (asked["kind"] !== undefined && kind === undefined) return undefined;
@@ -179,7 +179,7 @@ export function memoryFriction(options: { readonly retentionDays?: number; reado
   let held: readonly FrictionEvent[] = [];
   return {
     add(event) {
-      if (isVisitorAuthor(event.by)) return;
+      if (isSignedOutAuthor(event.by)) return;
       held = keptFriction([...held, event], options);
     },
     list: () => keptFriction(held, options),
@@ -287,7 +287,7 @@ export function frictionOf(events: readonly FrictionEvent[], options: FrictionOp
   const minPeople = Math.max(1, options.minPeople ?? 2);
   const most = options.most ?? 12;
   const reader = options.reader ? personOf(options.reader) : undefined;
-  const kept = events.filter((event) => !isVisitorAuthor(event.by) && (reader === undefined || personOf(event.by) !== reader));
+  const kept = events.filter((event) => !isSignedOutAuthor(event.by) && (reader === undefined || personOf(event.by) !== reader));
   const byType = Object.fromEntries(
     FRICTION_TYPES.map((type) => {
       const of = kept.filter((event) => event.type === type);

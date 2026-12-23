@@ -1,4 +1,4 @@
-import { WITHHELD_AUTHOR, freshAddress, humanizeField, isWithheld, labelOf, nameOfAuthor, type AnySchema, type Author, type Batch, type Store } from "@graview/core";
+import { WITHHELD_AUTHOR, freshAddress, humanizeField, isWithheld, labelOf, nameOfAuthor, sameVisitor, type AnySchema, type Author, type Batch, type Store } from "@graview/core";
 import { viaSaid } from "@graview/core/words";
 import { lineageWords } from "@graview/core/provenance";
 import { changeLine, changeStatement, digestWords, foldDigests, typedRowWords } from "@graview/core/history";
@@ -227,7 +227,7 @@ function Who({ change }: { readonly change: Change }) {
   const store = useLiveStore(shown, principal);
   return (
     <strong style={{ fontWeight: 600 }}>
-      {change.author === "human" && change.by?.onBehalfOf === undefined && (change.authorId === undefined || principal.id === undefined || change.authorId === principal.id)
+      {change.author === "human" && change.by?.onBehalfOf === undefined && ((change.by && sameVisitor(change.by, principal)) ?? (change.authorId === undefined || principal.id === undefined || change.authorId === principal.id))
         ? "you"
         : nameOfAuthor(change.by ?? { kind: change.author as never, id: change.authorId }, { graph: store.graph as never, schema: store.schema, seats, people })}
       {viaSaid(change.via) ? <span style={{ fontWeight: 400, color: "var(--graview-ink-muted)" }}>, {viaSaid(change.via)}</span> : null}
@@ -576,7 +576,7 @@ export function ActivityFeed({
   const interactions = useInteractions();
   const [shows, setShows] = useState<ActivityShows>("all");
   const [mine, setMine] = useState(false);
-  const isMine = (by: Author | undefined) => by !== undefined && (by.id === principal.id || by.onBehalfOf?.id === principal.id) && principal.id !== undefined;
+  const isMine = (by: Author | undefined) => by !== undefined && (sameVisitor(by, principal) ?? ((by.id === principal.id || by.onBehalfOf?.id === principal.id) && principal.id !== undefined));
   const drawnIn = new Set(interactions.map((entry) => entry.id));
   const changes = recent.filter((change) => !(change.interaction !== undefined && drawnIn.has(change.interaction)) && (!mine || isMine(change.by)));
   const entries = interactions.filter((entry) => !mine || isMine(entry.by)).slice(0, 4);

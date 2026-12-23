@@ -61,6 +61,7 @@ import {
   checkFieldSight,
   checkCodeDescribes,
   checkForms,
+  checkVisitorGrants,
   checkPublishing,
   checkTidying,
   checkAddress,
@@ -116,6 +117,13 @@ export interface CheckOptions {
    * registry; unsaid, nothing is judged of it.
    */
   readonly places?: AppPlaces;
+  /**
+   * WHETHER THE APP'S LINK LETS PEOPLE IN SIGNED OUT, as its host says: a
+   * grant to everyone that does not say whether it reaches them is then a
+   * warning (`everyone-grant-visitors-unsaid`). Unsaid, the declaration is
+   * asked (a site, or `findable` said outright).
+   */
+  readonly visitors?: boolean;
 }
 
 /**
@@ -166,6 +174,7 @@ export function checkApp<S extends AnySchema>(given: GraviewApp<S>, options: Che
   checkPeople(ctx);
   checkFieldSight(ctx);
   checkForms(ctx);
+  checkVisitorGrants(ctx, options.visitors);
   checkPublishing(ctx);
   checkTidying(ctx);
   checkPalette(ctx);

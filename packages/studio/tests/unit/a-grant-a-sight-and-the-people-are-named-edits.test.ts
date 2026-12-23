@@ -29,7 +29,7 @@ describe("the studio's grants, sights and people", () => {
       { name: "revoke-grant", args: { id: "grant:1" } },
     ]);
     expect(studio.edits().filter((edit) => /grant/.test(edit.op))).toEqual([
-      { op: "remove-grant", roles: ["organizer"], mutations: "*", kinds: "*", self: false, ownEnd: false },
+      { op: "remove-grant", roles: ["organizer"], mutations: "*", kinds: "*", self: false, ownEnd: false, visitors: false },
       { op: "add-grant", roles: ["participant"], mutations: ["draw"] },
     ]);
     const outcome = studio.document();
@@ -45,7 +45,7 @@ describe("the studio's grants, sights and people", () => {
     if (!twinsApp.ok) throw new Error("the twins must compile");
     const studio = createStudio(twinsApp.app as never, { document: twins });
     studio.store.apply({ name: "revoke-grant", args: { id: "grant:4" } } as never);
-    expect(studio.edits()).toEqual([{ op: "remove-grant", roles: ["participant"], mutations: ["draw"], kinds: "*", self: false, ownEnd: false }]);
+    expect(studio.edits()).toEqual([{ op: "remove-grant", roles: ["participant"], mutations: ["draw"], kinds: "*", self: false, ownEnd: false, visitors: false }]);
     const outcome = studio.document();
     if (!outcome?.ok) throw new Error(JSON.stringify(outcome));
     expect(outcome.document.policy!.grants).toEqual([...santa.policy!.grants, held]);
@@ -54,7 +54,7 @@ describe("the studio's grants, sights and people", () => {
   it("a grant on a kind's derived edit, revoked, comes back as remove-grant rather than nothing", () => {
     // "Change the participant" is no act node of the studio's, and a grant naming it read as a grant naming no act at all.
     const studio = studioOn([{ name: "revoke-grant", args: { id: "grant:2" } }]);
-    expect(studio.edits()).toEqual([{ op: "remove-grant", roles: ["participant"], mutations: ["edit-participant"], kinds: ["participant"], describe: "Anyone may change their own wish.", self: true, ownEnd: false }]);
+    expect(studio.edits()).toEqual([{ op: "remove-grant", roles: ["participant"], mutations: ["edit-participant"], kinds: ["participant"], describe: "Anyone may change their own wish.", self: true, ownEnd: false, visitors: false }]);
     const outcome = studio.document();
     if (!outcome?.ok) throw new Error(JSON.stringify(outcome));
     expect(outcome.document.policy!.grants).toEqual([santa.policy!.grants[0]]);
