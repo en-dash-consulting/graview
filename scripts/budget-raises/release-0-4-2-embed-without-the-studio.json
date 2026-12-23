@@ -1,0 +1,6 @@
+{
+  "budget": "embed without the studio",
+  "minified": 0,
+  "gzipped": 2500,
+  "note": "Raised for 0.4.2: the gallery home, a unique field and the shared visitor seat add to it as they do to the pages face. The minified ceiling had room; the gzipped one did not. Measured at 634_752 / 222_776 B against 0.4.1's 628_281 / 220_699 B, 0 / 2_042 over, raised 0 / 2500 with room for the batch's last build, a seat that reads the declaration it may see."
+}

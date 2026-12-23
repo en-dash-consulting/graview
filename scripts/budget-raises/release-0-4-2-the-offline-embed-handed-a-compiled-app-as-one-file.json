@@ -1,0 +1,6 @@
+{
+  "budget": "the offline embed handed a compiled app, as one file",
+  "minified": 41500,
+  "gzipped": 12800,
+  "note": "Raised for 0.4.2: the gallery home and its designed lists (#1073, #1077, #1086) add about 15.8 KB, Activity's sentences and the toast (#1076, #1085, #1094) 8.2 KB, the menu's banner and Activity in the menu (#1083, #1084) 6.3 KB, Nearby naming every district in view (#1078) 4.3 KB, a unique field's index and limits (#1079, #1080) 2.3 KB, and the shared visitor seat and link visitors read-only (#1089, #1098) 1.8 KB, all of it inlined in the one file. Measured at 2_608_151 / 887_021 B against 0.4.1's 2_568_435 / 874_644 B, 39_698 / 12_205 over, raised 41500 / 12800 with room for the batch's last build, a seat that reads the declaration it may see."
+}

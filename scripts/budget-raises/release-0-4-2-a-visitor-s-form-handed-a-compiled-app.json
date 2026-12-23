@@ -1,0 +1,6 @@
+{
+  "budget": "a visitor's form handed a compiled app",
+  "minified": 6800,
+  "gzipped": 2250,
+  "note": "Raised for 0.4.2: a unique field's index and limits (#1079, #1080) add about 2.2 KB, the shared visitor seat and link visitors read-only (#1089, #1098) 1.5 KB, a font named as CSS reads it and a count said once (#1073, #1086) 900 B, Activity's words in the theme (#1094) 540 B, and security and reliability fixes (#1091) 250 B. Measured at 480_547 / 171_412 B against 0.4.1's 474_822 / 169_530 B, 5_710 / 1_850 over, raised 6800 / 2250 with room for the batch's last build, a seat that reads the declaration it may see."
+}

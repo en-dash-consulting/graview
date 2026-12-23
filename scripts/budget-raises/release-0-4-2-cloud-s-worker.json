@@ -1,0 +1,5 @@
+{
+  "budget": "Cloud's worker",
+  "bytes": 40000,
+  "note": "Raised for 0.4.2: a unique field held where its writer sees, with the checker's unique findings the worker's `graview check` carries (#1079, #1080), adds about 12 KB, the shared visitor seat and link visitors read-only with the checker's visitor findings (#1089, #1098) 6 KB, the nudge step (#1097) 5 KB, the gallery home's count said once and a font named as CSS reads it (#1073, #1086) 2 KB, and security and reliability fixes (#1091) 2 KB. Measured at 3_648_470 B against 0.4.1's 3_613_858 B, 34_579 over, raised 40000 with room for the batch's last build, a seat that reads the declaration it may see."
+}

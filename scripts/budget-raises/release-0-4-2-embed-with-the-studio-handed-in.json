@@ -1,0 +1,6 @@
+{
+  "budget": "embed with the studio handed in",
+  "minified": 45000,
+  "gzipped": 14200,
+  "note": "Raised for 0.4.2: the gallery home and its designed lists (#1073, #1077, #1086) add about 15.3 KB, a unique field held where its writer sees and the studio carrying it (#1079, #1080) 10.8 KB, Activity's sentences and the toast (#1076, #1085, #1094) 6.3 KB, the shared visitor seat and link visitors read-only with their checks (#1089, #1098) 4.3 KB, the nudge step (#1097) 3.4 KB, and the menu's banner and Activity in the menu (#1083) 1.6 KB. Measured at 2_484_763 / 872_425 B against 0.4.1's 2_441_550 / 858_752 B, 43_202 / 13_631 over, raised 45000 / 14200 with room for the batch's last build, a seat that reads the declaration it may see."
+}
