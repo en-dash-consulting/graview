@@ -1,6 +1,8 @@
 schema: "rex/v2"
 items:
   "749f5a2b-fdb9-4991-98b4-7ee661e3619a":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-12-23T18:36:01Z"
-    lastModified: "2026-12-23T18:36:01Z"
+    lastModified: "2026-12-23T23:20:41Z"
+    completedAt: "2026-12-23T23:20:41Z"
+    resolutionDetail: "Published to npm 2026-12-23 by batch #1100, release run 51426450050."

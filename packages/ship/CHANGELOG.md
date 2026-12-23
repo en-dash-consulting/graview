@@ -1,5 +1,15 @@
 # @graview/ship
 
+## 0.4.3
+
+### Patch Changes
+
+- 558c52b: Security and reliability fixes. A seat reads the declaration as it may see it.
+  
+  Compatibility: additive. `@graview/core/declaration-seen` is a new entry, exporting `declarationSeenBy` and `keepsTheDeclaration`.
+- Updated dependencies [558c52b]
+  - @graview/core@0.4.3
+
 ## 0.4.2
 
 ### Patch Changes

@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.4.3`](https://graview.dev/docs/releases.html#v0-4-3)
 - [`0.4.2`](https://graview.dev/docs/releases.html#v0-4-2)
 - [`0.4.1`](https://graview.dev/docs/releases.html#v0-4-1)
 - [`0.4.0`](https://graview.dev/docs/releases.html#v0-4-0)
@@ -142,9 +143,23 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.4.2
+## 0.4.3
 
 Published December 23, 2026 · the current version
+
+Each seat reads the app as it may see it.
+
+- **Each seat reads the app as it may see it.** A host can hand every person the declaration their sight reaches, and an owner or editor the whole of it, with `declarationSeenBy` from `@graview/core/declaration-seen`. `graview preview` does.
+- Two slow tests get room on a loaded runner.
+- Security and reliability fixes.
+
+**Before you upgrade:** Breaks: nothing. Gains `@graview/core/declaration-seen`, a new entry exporting `declarationSeenBy` and `keepsTheDeclaration`, for a host to serve each seat its own declaration.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.4.3) · [The full changelog for 0.4.3](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#043)
+
+## 0.4.2
+
+Published December 23, 2026
 
 People who reach an app by its link read until the app lets them act; Activity and the notice after an act say each change as a sentence; the built-in home reads as a page; and a workflow can nudge the person a record names.
 

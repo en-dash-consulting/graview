@@ -2,6 +2,14 @@
   "about": "The release records of graview.dev: one per version in packages/core/CHANGELOG.md, newest first, written with the Version packages pull request. A version npm never got says which version carried it (shippedIn) and is said inside that version's section. The date is the day npm published it (UTC). tests/the-releases-page-says-what-each-version-brought.test.ts fails while a version in the changelog has no record here.",
   "releases": [
     {
+      "version": "0.4.3",
+      "date": "2026-12-23",
+      "headline": "Each seat reads the app as it may see it.",
+      "summary": "- **Each seat reads the app as it may see it.** A host can hand every person the declaration their sight reaches, and an owner or editor the whole of it, with `declarationSeenBy` from `@graview/core/declaration-seen`. `graview preview` does.\n- Two slow tests get room on a loaded runner.\n- Security and reliability fixes.",
+      "compatibility": "Breaks: nothing. Gains `@graview/core/declaration-seen`, a new entry exporting `declarationSeenBy` and `keepsTheDeclaration`, for a host to serve each seat its own declaration.",
+      "published": true
+    },
+    {
       "version": "0.4.2",
       "date": "2026-12-23",
       "headline": "People who reach an app by its link read until the app lets them act; Activity and the notice after an act say each change as a sentence; the built-in home reads as a page; and a workflow can nudge the person a record names.",
