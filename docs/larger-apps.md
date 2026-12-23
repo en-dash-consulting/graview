@@ -328,6 +328,27 @@ by any field or a far end's label. So:
   holds it. A kind that wants
   case and marks kept apart declares `unique: { asWritten: true }`; it is
   not called `exact`, which every count uses for "not cut".
+- `unique` is held across every record of the kind, so a refusal tells
+  the writer the value is taken. The author chooses where it must be
+  unique: `{ within: "app" }` keeps it across the app on purpose (an id, a
+  number, a slug, a username), and `unique: { code: { within: "sight" } }`
+  holds the value among the records the writer sees, with the field in
+  sight, in memory and through the port alike (a per-person or per-team
+  label). In a change several seats wrote, each value is judged by the
+  seat that wrote it. The checker says `unique-beside-a-narrow-sight` (a
+  warning) of a field held across the app that a role seeing only some of
+  the kind's records, or not the field, may write (make or bring back a
+  record, set one aside or remove it, whose undo brings it back, or set
+  the field), until one of these is said or the role may no longer write
+  it; and `unique-within-sight-seen-whole` (a note) of a field held within
+  sight that every writer sees whole.
+- What `within: "sight"` does not promise. It is a label, not a key.
+  Records that share a value are no `unique-shared` finding, so duplicates
+  become visible when records come into someone's view and nothing
+  reports them. A seat that sees more is held to what it sees: bringing a
+  record back or renaming one can be refused because of a value a narrower
+  seat wrote. An import, a link or a lookup by such a field, when one is
+  built, must refuse or resolve within what the seat sees.
 
 ### D12. What search finds at size
 

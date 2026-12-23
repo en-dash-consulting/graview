@@ -10,13 +10,22 @@ import { uniqueKeyOf } from "../packages/core/src/unique.js";
  * same acts, for the same reasons, in the same words. Text compares as a
  * name does (case, accents, compatibility forms and spacing aside, digits as
  * written); `{ asWritten: true }` compares it exactly; a number by value.
+ * Held `within: "sight"`, a value is held only among the records the
+ * writing seat sees, with the field in sight, and both stores judge that
+ * sight alike.
  */
 
 const NOW = "2026-06-01T12:00:00.000Z";
 const ADMIN: Principal = { kind: "human", id: "seat-admin", roles: ["admin"] };
 const MEMBER: Principal = { kind: "human", id: "seat-member", roles: ["member"] };
+/** Sees only the suppliers it made. */
+const MAKER: Principal = { kind: "human", id: "seat-maker", roles: ["maker"] };
 
-function document() {
+/** Where `name` and `code` are held unique: across the app, unsaid, or within the writer's sight. */
+type Within = "app" | "sight";
+
+function document(within: Within = "app") {
+  const held = (said: Record<string, unknown>) => (within === "sight" ? { ...said, within: "sight" } : Object.keys(said).length === 0 ? true : said);
   return {
     format: "graview-document",
     formatVersion: 2,
@@ -28,8 +37,8 @@ function document() {
         // Labeled by another field, so an act's working set never holds a record for its name: a holder past it is found in F.
         label: "{note}",
         fields: {
-          name: { type: "string", required: true, unique: true },
-          code: { type: "text", unique: { asWritten: true } },
+          name: { type: "string", required: true, unique: held({}) },
+          code: { type: "text", unique: held({ asWritten: true }) },
           seats: { type: "number", unique: true },
           note: { type: "string" },
           region: { type: "enum", options: ["north", "south"], default: "north", required: true },
@@ -39,12 +48,13 @@ function document() {
     acts: {
       "add-supplier": { title: "Add a supplier", creates: "supplier" },
     },
-    roles: ["admin", "member"],
+    roles: ["admin", "member", "maker"],
     policy: {
-      grants: [{ roles: ["admin", "member"], mutations: "*" }],
+      grants: [{ roles: ["admin", "member", "maker"], mutations: "*" }],
       sees: [
         { roles: ["admin"], kinds: ["supplier"] },
         { roles: ["member"], kinds: ["supplier"], where: { field: "region", is: ["north"] } },
+        { roles: ["maker"], kinds: ["supplier"], own: true },
       ],
     },
   };
@@ -61,15 +71,15 @@ const SEED: readonly Call[] = [
   { name: "add-supplier", args: { name: "ẞ", note: "fifth", region: "north" } },
 ];
 
-function app(): GraviewApp<AnySchema> {
-  const compiled = compileDocument(document());
+function app(within: Within = "app"): GraviewApp<AnySchema> {
+  const compiled = compileDocument(document(within));
   if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings));
   return compiled.app as GraviewApp<AnySchema>;
 }
 
 /** The app seeded alike in memory and through a port, and the ids each seeded record took (the same in both), by its place in `SEED`. */
-function seeded() {
-  const declared = app();
+function seeded(within: Within = "app") {
+  const declared = app(within);
   let m = 0;
   let p = 0;
   const memory = new Store<AnySchema>({ schema: declared.schema, mutations: declared.mutations ?? [], ...(declared.policy ? { policy: declared.policy } : {}), now: () => NOW, ids: () => `s${++m}` });
@@ -89,8 +99,8 @@ function seeded() {
 const said = (error: unknown): Said => ({ ok: false, unique: error instanceof NotUniqueError, message: (error as Error).message });
 
 /** Each call in turn, in memory and through the port, each answered. */
-function both(asked: readonly Call[]): { readonly memory: Said[]; readonly port: Said[] } {
-  const { memory, port, ids } = seeded();
+function both(asked: readonly Call[], within: Within = "app"): { readonly memory: Said[]; readonly port: Said[] } {
+  const { memory, port, ids } = seeded(within);
   // `s1`… name the seeded records, in `SEED`'s order.
   const named = (args: Record<string, unknown>) => Object.fromEntries(Object.entries(args).map(([key, value]) => [key, typeof value === "string" && /^s\d$/.test(value) ? ids[Number(value.slice(1)) - 1] : value]));
   const calls = asked.map((call) => ({ ...call, args: named(call.args) }));
@@ -141,6 +151,29 @@ const ROWS: readonly { readonly row: string; readonly calls: readonly Call[]; re
   { row: "the small sharp s is the capital's name: ß beside ẞ is refused", calls: [{ name: "edit-supplier", args: { id: "s4", name: "ß" } }], last: "refused" },
   { row: "ss is another name than ẞ", calls: [{ name: "edit-supplier", args: { id: "s4", name: "SS" } }], last: "allowed" },
   { row: "a unique text past 512 characters is refused", calls: [add({ name: "Long", code: "x".repeat(513) })], last: "refused" },
+  { row: "a value held by a supplier only a seat's own sight leaves out is still held", calls: [add({ name: "acme" }, MAKER)], last: "refused" },
+];
+
+/*
+ * HELD WITHIN THE WRITER'S SIGHT: the same acts, `name` and `code` held
+ * `within: "sight"` (the number still across the app). A holder the seat
+ * does not see, or whose field it is not shown, is not counted; one it
+ * sees is, through the port past the working set too.
+ */
+const ROWS_WITHIN: readonly { readonly row: string; readonly calls: readonly Call[]; readonly last: "allowed" | "refused" }[] = [
+  { row: "a name held only by a supplier the seat does not see is allowed", calls: [add({ name: "bloom & co" }, MEMBER)], last: "allowed" },
+  { row: "a name held by a supplier the seat sees is refused", calls: [add({ name: "acme" }, MEMBER)], last: "refused" },
+  { row: "a seat that sees every supplier is refused a name any holds", calls: [add({ name: "bloom & co" })], last: "refused" },
+  { row: "past the working set, a name only an unseen supplier holds is allowed", calls: [{ name: "edit-supplier", args: { id: "s4", name: "BLOOM & CO" }, as: MEMBER }], last: "allowed" },
+  { row: "past the working set, a name a seen supplier holds is refused", calls: [{ name: "edit-supplier", args: { id: "s4", name: " Ácme " }, as: MEMBER }], last: "refused" },
+  { row: "a seat that sees its own suppliers alone may take a name another's holds", calls: [add({ name: "Acme" }, MAKER)], last: "allowed" },
+  { row: "a seat that sees its own suppliers alone is refused a name its own holds", calls: [add({ name: "Mine" }, MAKER), add({ name: "mine" }, MAKER)], last: "refused" },
+  { row: "a name taken where the writer did not see is refused to a seat that sees both", calls: [add({ name: "Acme" }, MAKER), { name: "edit-supplier", args: { id: "s3", name: "ACME" } }], last: "refused" },
+  { row: "as written within sight, a code a seen supplier holds is refused", calls: [add({ name: "Other", code: "A-01" }, MEMBER)], last: "refused" },
+  { row: "as written within sight, a code only an unseen supplier holds is allowed", calls: [add({ name: "Other", code: "B-1" }, MEMBER)], last: "allowed" },
+  { row: "a supplier moved out of the seat's sight no longer holds its name against it", calls: [{ name: "edit-supplier", args: { id: "s1", region: "south" } }, add({ name: "acme" }, MEMBER)], last: "allowed" },
+  { row: "a number held across the app is still held from a narrow seat", calls: [add({ name: "Other", seats: 5 }, MAKER)], last: "refused" },
+  { row: "a supplier moved into the seat's sight holds its name against it, past the working set", calls: [{ name: "edit-supplier", args: { id: "s2", region: "north" } }, { name: "edit-supplier", args: { id: "s4", name: "bloom & co" }, as: MEMBER }], last: "refused" },
 ];
 
 describe("a unique field is held alike in memory and through a port", () => {
@@ -154,6 +187,37 @@ describe("a unique field is held alike in memory and through a port", () => {
       if (!final.ok) expect(final.unique).toBe(true);
     });
   }
+
+  for (const { row, calls, last } of ROWS_WITHIN) {
+    it(`within sight: ${row}`, () => {
+      const { memory, port } = both(calls, "sight");
+      expect(port).toEqual(memory);
+      for (const answer of memory.slice(0, -1)) expect(answer, JSON.stringify(memory)).toEqual({ ok: true });
+      const final = memory.at(-1)!;
+      expect(final.ok, JSON.stringify(final)).toBe(last === "allowed");
+      if (!final.ok) expect(final.unique).toBe(true);
+    });
+  }
+
+  it("within sight, two acts committed in one group through the port: a seat that does not see the first may write its value", () => {
+    const { port } = seeded("sight");
+    const results = port.commit([
+      { act: { name: "add-supplier", args: { name: "Zed", region: "south" } }, author: ADMIN },
+      { act: { name: "add-supplier", args: { name: "ZED", region: "north" } }, author: MEMBER },
+      { act: { name: "add-supplier", args: { name: "zed ", region: "north" } }, author: MEMBER },
+    ]);
+    expect(results.map((one) => one.ok)).toEqual([true, true, false]);
+    expect((results[2] as { error: unknown }).error).toBeInstanceOf(NotUniqueError);
+  });
+
+  it("within sight, records that share a value are no finding: each seat may hold its own", () => {
+    const declared = app("sight");
+    const nodes = [
+      { id: "a", kind: "supplier", name: "Acme", region: "north" },
+      { id: "b", kind: "supplier", name: "ACME ", region: "south" },
+    ];
+    expect(validateGraph({ schema: declared.schema }, { nodes, edges: [] } as never).filter((one) => one.code === "unique-shared")).toEqual([]);
+  });
 
   it("two acts committed in one group through the port: the second is held to what the first wrote", () => {
     const { port } = seeded();
@@ -170,6 +234,14 @@ describe("a unique field is held alike in memory and through a port", () => {
     const final = memory[0] as Extract<Said, { ok: false }>;
     expect(final.message).toContain('"bloom & co"');
     expect(final.message).not.toMatch(/Bloom|second|B-1/);
+  });
+
+  it("held within sight, a refusal still says only the value the act wrote", () => {
+    const { memory, port } = both([{ name: "edit-supplier", args: { id: "s4", name: " Ácme " }, as: MEMBER }], "sight");
+    const final = memory[0] as Extract<Said, { ok: false }>;
+    expect(port[0]).toEqual(final);
+    expect(final.message).toContain('" Ácme "');
+    expect(final.message).not.toMatch(/Acme|first|A-01|s1/);
   });
 
   it("records that shared a value before it was unique are each a finding, and are not refused for an edit elsewhere", () => {
@@ -290,4 +362,75 @@ describe("who holds each unique value is kept alike on every write path", () => 
       if (!final.ok) expect(final.unique).toBe(true);
     });
   }
+});
+
+describe("a value held within sight is judged among many holders alike in memory and through a port", () => {
+  /** `count` south suppliers a seat that sees the north alone made, named in turn "x", "X" and "x " (three ways of writing one name), then the suppliers `after` makes. */
+  function crowded(count: number, after: readonly Call[]) {
+    const declared = app("sight");
+    let m = 0;
+    let p = 0;
+    const memory = new Store<AnySchema>({ schema: declared.schema, mutations: declared.mutations ?? [], ...(declared.policy ? { policy: declared.policy } : {}), now: () => NOW, ids: () => `s${++m}` });
+    const port = openPortStore<AnySchema>({ port: memoryPort(), app: declared, now: () => NOW, ids: () => `s${++p}` });
+    const calls: Call[] = [...Array.from({ length: count }, (_, at) => add({ name: ["x", "X", "x "][at % 3]!, note: `n${at}`, region: "south" }, MEMBER)), ...after];
+    for (const call of calls) {
+      memory.apply({ name: call.name, args: call.args as never }, { author: call.as ?? ADMIN });
+      const done = port.apply({ name: call.name, args: call.args }, { author: call.as ?? ADMIN });
+      if (!done.ok) throw done.error;
+    }
+    return { memory, port };
+  }
+
+  const answers = (memory: Store<AnySchema>, port: PortStore<AnySchema>, call: Call) => {
+    let inMemory: Said = { ok: true };
+    try {
+      memory.apply({ name: call.name, args: call.args as never }, { author: call.as ?? ADMIN });
+    } catch (error) {
+      inMemory = said(error);
+    }
+    const done = port.apply({ name: call.name, args: call.args }, { author: call.as ?? ADMIN });
+    return { memory: inMemory, port: done.ok ? ({ ok: true } as Said) : said(done.error) };
+  };
+
+  for (const [row, after, call, last] of [
+    ["a seat that sees by a where may take a name only suppliers it does not see hold", [], add({ name: "X" }, MEMBER), true],
+    ["a seat that sees by a where is refused a name the last supplier holds, the one it sees", [add({ name: "X ", note: "seen" }, MEMBER)], add({ name: "x" }, MEMBER), false],
+    ["a seat that sees its own may take a name only others' suppliers hold", [add({ name: "y" }, MAKER)], add({ name: "x" }, MAKER), true],
+    ["a seat that sees its own is refused a name the last supplier holds, its own", [add({ name: "X", note: "mine" }, MAKER)], add({ name: "x" }, MAKER), false],
+  ] as const) {
+    it(row, () => {
+      const { memory, port } = crowded(150, after);
+      const said = answers(memory, port as PortStore<AnySchema>, call);
+      expect(said.port).toEqual(said.memory);
+      expect(said.memory.ok).toBe(last);
+    });
+  }
+
+  it("two acts committed in one group through the port: the second is held to a supplier the first moved into its writer's sight", () => {
+    const { port } = seeded("sight");
+    const bloom = port.listPage(ADMIN, { kind: "supplier", limit: 10 }).items.find((one) => (one as { name?: string }).name === "Bloom & Co")!;
+    const retired = port.listPage(ADMIN, { kind: "supplier", limit: 10 }).items.find((one) => (one as { name?: string }).name === "Retired")!;
+    const results = port.commit([
+      { act: { name: "edit-supplier", args: { id: bloom.id, region: "north" } }, author: ADMIN },
+      { act: { name: "edit-supplier", args: { id: retired.id, name: "bloom & co" } }, author: MEMBER },
+    ]);
+    expect(results.map((one) => one.ok)).toEqual([true, false]);
+    expect((results[1] as { error: unknown }).error).toBeInstanceOf(NotUniqueError);
+  });
+});
+
+describe("a change several seats wrote judges each value by the seat that wrote it", () => {
+  function store() {
+    const declared = app("sight");
+    return new Store<AnySchema>({ schema: declared.schema, mutations: declared.mutations ?? [], ...(declared.policy ? { policy: declared.policy } : {}), now: () => NOW, snapshot: { nodes: [{ id: "south", kind: "supplier", name: "Zed", region: "south" }], edges: [] } as never });
+  }
+  const made = (author: Principal, id: string, name: string) => ({ author, intent: `Add ${name}`, primitives: [{ op: "add-node" as const, node: { id, kind: "supplier", name, region: "north" } as never }] });
+
+  it("a value one author sees held is refused, though another author of the change does not see it", () => {
+    expect(() => store().append([made(MEMBER, "a", "Other"), made(ADMIN, "b", "zed")])).toThrow(NotUniqueError);
+  });
+
+  it("a value only its own author does not see held is allowed, whoever else wrote the change", () => {
+    expect(() => store().append([made(ADMIN, "a", "Other"), made(MEMBER, "b", "zed")])).not.toThrow();
+  });
 });

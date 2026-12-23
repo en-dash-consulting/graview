@@ -53,6 +53,9 @@ const document: GraviewDocument = {
 
 const uniqueOf = (app: GraviewApp<AnySchema>, kind: string) => (app.schema.tryDefinition(kind) as { unique?: unknown } | undefined)?.unique;
 
+/** A node of a studio's graph, as it holds it now. */
+const seedOf = (studio: ReturnType<typeof createStudio>, id: string) => studio.store.graph.getNode(id) as Record<string, unknown> | undefined;
+
 function compiled() {
   const out = compileDocument(document);
   if (!out.ok) throw new Error(JSON.stringify(out.findings));
@@ -91,6 +94,32 @@ describe("a unique field and a cited one, in the studio", () => {
     expect(schemaTs).toContain("unique: { label: { asWritten: true }, sku: { asWritten: true } },");
     // Said to a checkout as the kind's own setting, whole.
     expect(studio.sourceChanges().changes).toContainEqual({ what: "set-kind-property", kind: "supplier", property: "unique", text: "{ label: { asWritten: true }, sku: { asWritten: true } }" });
+  });
+
+  it("carries where a field is held unique, within the writer's sight or across the app, through the graph, TypeScript and a document", () => {
+    const held = defineNode("supplier", {
+      fields: z.object({ label: z.string(), code: z.string(), sku: z.string().optional() }),
+      unique: { code: { within: "sight" }, sku: { asWritten: true, within: "app" } },
+      label: (node) => node.label,
+    });
+    const app = defineApp({ name: "suppliers", schema: createSchema([held]), version: 1 });
+    const seed = declarationToGraph(app);
+    expect(seed.nodes.find((node) => node.id === "field:supplier.code")).toMatchObject({ unique: true, uniqueWithin: "sight" });
+    const back = graphToDeclaration(seed, { base: app, name: app.name }) as GraviewApp<AnySchema>;
+    expect(uniqueOf(back, "supplier")).toEqual({ code: { within: "sight" }, sku: { asWritten: true, within: "app" } });
+    expect(migrationBetween(app, back)).toBeNull();
+    expect(declarationFiles(seed, { base: app }).map((file) => file.contents).join("\n")).toContain('unique: { code: { within: "sight" }, sku: { asWritten: true, within: "app" } },');
+
+    const studio = createStudio(app);
+    studio.store.apply({ name: "set-unique", args: { id: "field:supplier.label", unique: true, within: "sight" } } as never);
+    studio.store.apply({ name: "set-unique", args: { id: "field:supplier.code", unique: true } } as never);
+    expect(uniqueOf(studio.declaration(), "supplier")).toEqual({ code: true, label: { within: "sight" }, sku: { asWritten: true, within: "app" } });
+    studio.store.apply({ name: "retype-field", args: { id: "field:supplier.label", type: "list" } } as never);
+    expect(seedOf(studio, "field:supplier.label")).not.toHaveProperty("uniqueWithin");
+
+    const opened = createStudio(compiled());
+    opened.store.apply({ name: "set-unique", args: { id: "field:supplier.title", unique: true, asWritten: true, within: "sight" } } as never);
+    expect(opened.edits()).toEqual([{ op: "set-unique", kind: "supplier", field: "title", unique: { asWritten: true, within: "sight" } }]);
   });
 
   it("lets a field go of `unique` when it is retyped to hold no one value", () => {

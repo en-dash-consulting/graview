@@ -226,7 +226,9 @@ such records each kind holds, and the kind of a record taken out.
   has written so far. A `unique` text is at most 512 characters, the
   longest F keeps, and an act that writes a longer one is refused. The
   refusal (`NotUniqueError`) names the value the act wrote, never the
-  record that holds it.
+  record that holds it. A field held `within: "sight"` is held among the
+  records the writer sees, with the field in sight, judged by the same
+  sight a seat's pages are served by, as in memory.
 - **Windows** (D7). `openWindow(seat, { kind, limit })` reads a page and keeps
   the key ranges it read it from, and the keys its count came from. A
   commit's index writes are matched against them: a window they reach reads
