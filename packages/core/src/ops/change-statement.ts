@@ -1,4 +1,5 @@
-import { listed } from "../capital.js";
+import { capitalize, listed } from "../capital.js";
+import { ARCHIVED } from "../graph/archived.js";
 import { CREATED_AT, CREATED_BY, UPDATED_AT, UPDATED_BY } from "../graph/touched.js";
 import { valueSaid } from "../mutations/derive-edits.js";
 import { changeWords } from "./change-words.js";
@@ -7,6 +8,8 @@ import { fieldInPassing, humanizeField, labelOf, nounOf } from "../schema/define
 import type { AnySchema } from "../schema/schema.js";
 import type { AnyNodeDefinition, EdgeDeclaration } from "../schema/types.js";
 import type { Store } from "../store.js";
+import type { Batch, Operation } from "./types.js";
+import { isWithheld } from "./withheld.js";
 
 /*
  * A CHANGE SAID AS WHAT HAPPENED, NOT AS WHAT TO DO (Graview HQ
@@ -19,6 +22,15 @@ import type { Store } from "../store.js";
  * values as the record page says them; a link by the far record's name.
  * Where the change was to no one record, or did nothing that can be said
  * that way, it is said in the act's own words.
+ *
+ * A RECORD TAKEN OUT OF THE COUNTS IS SAID AS SUCH (Graview HQ
+ * feature:f-activity-reads-as-sentences): a merge as "Merged “APT-1” into
+ * “APT1”", never as the field it is kept in ("marked $archived"), an
+ * archive, a bringing back and a removal each by its own verb; and in a
+ * batch of acts on several records, each of them is named, the rest
+ * counted. Activity says each row this way, as the toast said it. An op
+ * this reader may not see is not said, nor the batch's own words when one
+ * of its ops is kept from them: those may name what it touched.
  */
 
 /** A change said as a statement, and the record it was to when this reader can go to it. */
@@ -34,17 +46,22 @@ export interface ChangeStatement {
   readonly record?: { readonly id: string; readonly kind: string; readonly name: string };
 }
 
+/** How many records taken out of the counts a batch on several says by name before it counts the rest. */
+const OUT_NAMED = 4;
+
 /** Keys every record keeps that are no change a person made. */
 const QUIET = new Set(["id", "kind", CREATED_AT, CREATED_BY, UPDATED_AT, UPDATED_BY]);
 
 type Node = { readonly id: string; readonly kind: string } & Record<string, unknown>;
 
 /** A gesture's change, said as a statement about the record it was to (`ChangeStatement`). */
-export function changeStatement<S extends AnySchema>(store: Store<S>, batch: string): ChangeStatement {
-  const found = store.batches().find((one) => one.id === batch);
-  const intent = found?.intent ?? "";
-  if (!found) return { sentence: intent };
-  const ops = found.ops;
+export function changeStatement<S extends AnySchema>(store: Store<S>, batch: string | Batch): ChangeStatement {
+  // Given whole, it is not looked for: Activity says each of its rows from the batches it has read.
+  const found = typeof batch === "string" ? store.batches().find((one) => one.id === batch) : batch;
+  if (!found) return { sentence: "" };
+  const ops = found.ops.filter((op) => !isWithheld(op));
+  // A batch part of which is kept from this reader is said by the ops it is served, as Activity has said it.
+  const intent = ops.length === found.ops.length ? found.intent : [...new Set(ops.map((op) => op.intent))].join("; ");
   const primitives = ops.flatMap((op) => op.primitives);
   const definition = (kind: string) => store.schema.tryDefinition(kind) as AnyNodeDefinition | undefined;
   // The record as the change held it, else as the graph holds it now.
@@ -69,8 +86,30 @@ export function changeStatement<S extends AnySchema>(store: Store<S>, batch: str
     const id = arg ? (op.mutation?.args as Record<string, unknown> | undefined)?.[arg] : undefined;
     if (typeof id === "string" && nodeOf(id)) subjects.add(id);
   }
+  /* What each op took out of the counts, or put back: a merge, a removal, an archive, a bringing back. */
+  const outOf = (op: Operation): { readonly id: string; readonly said: string; readonly into?: string } | undefined => {
+    if (op.undoes !== undefined) return undefined;
+    for (const one of op.primitives) {
+      if (one.op === "remove-node" && store.graph.getNode(one.node.id) === undefined) return { id: one.node.id, said: `removed “${nameOf(one.node.id)}”` };
+      if (one.op !== "patch-node" || !(ARCHIVED in one.after)) continue;
+      if (op.mergedInto !== undefined && one.after[ARCHIVED] === true) {
+        const into = store.graph.getNode(op.mergedInto) !== undefined ? op.mergedInto : undefined;
+        return { id: one.id, said: into ? `merged “${nameOf(one.id)}” into “${nameOf(into)}”` : `merged “${nameOf(one.id)}”`, ...(into ? { into } : {}) };
+      }
+      if (one.after[ARCHIVED] === true && one.before[ARCHIVED] !== true) return { id: one.id, said: `archived “${nameOf(one.id)}”` };
+      if (one.after[ARCHIVED] !== true && one.before[ARCHIVED] === true) return { id: one.id, said: `brought back “${nameOf(one.id)}”` };
+    }
+    return undefined;
+  };
+  const outs = ops.map(outOf).filter((one) => one !== undefined);
   // One act on several records ("Mark it done" on three tasks) was to no one record: said by what it did, counted in the app's words.
-  if (subjects.size > 1) return { sentence: changeWords(primitives, { schema: store.schema as never, node: (id) => nodeOf(id) }).line };
+  if (subjects.size > 1) {
+    if (outs.length === 0) return { sentence: changeWords(primitives, { schema: store.schema as never, node: (id) => nodeOf(id) }).line };
+    // Each record it took out of the counts named, the first few, and the rest of what it did counted.
+    const named = outs.slice(0, OUT_NAMED).map((one) => one.said);
+    const rest = ops.length - named.length;
+    return { sentence: capitalize(`${listed(named)}${rest > 0 ? `, and ${rest} more ${rest === 1 ? "change" : "changes"}` : ""}`) };
+  }
   let subject: string | undefined = [...subjects][0];
   subject ??= primitives.map((one) => (one.op === "add-node" || one.op === "remove-node" ? one.node.id : one.op === "patch-node" || one.op === "splice-text" ? one.id : one.edge.from)).find((id) => nodeOf(id) !== undefined);
   const node = subject === undefined ? undefined : nodeOf(subject);
@@ -79,6 +118,11 @@ export function changeStatement<S extends AnySchema>(store: Store<S>, batch: str
   const name = nameOf(subject);
   const shown = store.graph.getNode(subject) !== undefined && def !== undefined && !isPlaceless(def);
   const record = shown ? { record: { id: subject, kind: node.kind, name } } : {};
+  const recordOf = (id: string) => {
+    const there = store.graph.getNode(id) as Node | undefined;
+    const kind = there ? definition(there.kind) : undefined;
+    return there && kind && !isPlaceless(kind) ? { record: { id, kind: there.kind, name: nameOf(id) } } : {};
+  };
 
   const added = primitives.some((one) => one.op === "add-node" && one.node.id === subject);
   const removed = primitives.some((one) => one.op === "remove-node" && one.node.id === subject) && store.graph.getNode(subject) === undefined;
@@ -90,6 +134,9 @@ export function changeStatement<S extends AnySchema>(store: Store<S>, batch: str
   }
   const more = others.size === 0 ? "" : `, and ${others.size} more ${others.size === 1 ? "record" : "records"}`;
   if (removed) return { sentence: `Removed “${name}”${more}` };
+  // Merged, archived or brought back: said by its verb, and a merge goes to the record that stays.
+  const out = outs.find((one) => one.id === subject);
+  if (out) return { sentence: capitalize(`${out.said}${more}`), ...(out.into !== undefined ? recordOf(out.into) : record) };
   if (added) return { sentence: `Added “${name}”${more}`, ...record };
 
   const parts: string[] = [];
@@ -101,7 +148,8 @@ export function changeStatement<S extends AnySchema>(store: Store<S>, batch: str
   for (const one of primitives) {
     if (one.op === "patch-node" && one.id === subject)
       for (const [key, value] of Object.entries(one.after)) {
-        if (QUIET.has(key)) continue;
+        // The framework's own keys ($archived) are no field a person reads.
+        if (QUIET.has(key) || key.startsWith("$")) continue;
         written.set(key, value);
         if (!was.has(key)) was.set(key, one.before[key]);
       }

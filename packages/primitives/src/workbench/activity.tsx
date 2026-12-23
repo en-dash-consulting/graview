@@ -1,15 +1,14 @@
-import { ARCHIVED, WITHHELD_AUTHOR, freshAddress, humanizeField, isWithheld, labelOf, nameOfAuthor, type AnySchema, type Author, type Batch, type Operation } from "@graview/core";
+import { WITHHELD_AUTHOR, freshAddress, humanizeField, isWithheld, labelOf, nameOfAuthor, type AnySchema, type Author, type Batch, type Store } from "@graview/core";
 import { viaSaid } from "@graview/core/words";
 import { lineageWords } from "@graview/core/provenance";
-import { changeLine, digestWords, foldDigests, typedRowWords } from "@graview/core/history";
+import { changeLine, changeStatement, digestWords, foldDigests, typedRowWords } from "@graview/core/history";
 import { lazyModule, POPOVER_STYLE, useGoTo, useGraview, useLiveStore, usePlayback, usePopover } from "@graview/react/provider";
 import { prefetchTimeline } from "../past-bar.js";
 import { useHistoryOffered } from "../history-offered.js";
 import type { ToolCall } from "@graview/tools";
 import { Suspense, useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { VISUALLY_HIDDEN } from "../primitives/index.js";
-import { NamedRecord } from "./named-record.js";
-import { ACTIVITY_CHIPS, ACTIVITY_HEAD, ACTIVITY_ROW, ACTIVITY_WORDS } from "./activity-rows.js";
+import { ACTIVITY_HEAD, ACTIVITY_ROW, ACTIVITY_WORD, ACTIVITY_WORDS } from "./activity-rows.js";
 import { nameOf } from "./answer-args.js";
 import { NotifiedDoor, useNotifiedCount } from "../notify-door.js";
 import { useInteractions, type ActivityShows } from "./ai-feed.js";
@@ -40,6 +39,8 @@ export interface Change {
    * since a record taken back or removed is no longer in the graph to ask.
    */
   readonly named?: Readonly<Record<string, string>>;
+  /** The record the change was to, as its toast names it, when this reader can go to it now (`changeStatement`): its name in the row's sentence is the way there. */
+  readonly record?: { readonly id: string; readonly kind: string; readonly name: string };
   readonly batch: string;
   /**
    * A RUN OF TYPING (Roadmap f-collab-text): one person's consecutive runs
@@ -69,26 +70,6 @@ export interface Change {
   readonly digest?: readonly Change[];
 }
 
-/** Whether an op takes a record out of the counts: removes it, or sets it aside (an archive, or the one a merge folds away). */
-const takesOut = (op: Operation): boolean =>
-  // An undo says what it took back in its own intent.
-  op.undoes === undefined &&
-  op.primitives.some((primitive) => primitive.op === "remove-node" || (primitive.op === "patch-node" && primitive.after[ARCHIVED] === true && primitive.before[ARCHIVED] !== true));
-
-/**
- * WHAT A BATCH'S ROW SAYS (Roadmap f-activity-names-merges): what it was
- * for — its caller's own words, an agent's "Cursor: merge-actor,
- * edit-threat", else its first op's sentence — and then, by each op's own
- * sentence, every one that takes a record out of the counts: "Merge
- * @tanstack/react-router into @tanstack/*", a removal, an archive. A count
- * that drops (software 79 → 78) is then said where the change is, whatever
- * the batch called itself. An op this seat may not see is not said.
- */
-export function batchWords(batch: Pick<Batch, "intent" | "ops">): string {
-  const out = [...new Set(batch.ops.filter((op) => !isWithheld(op) && takesOut(op)).map((op) => op.intent))].filter((said) => said !== batch.intent);
-  return out.length === 0 ? batch.intent : `${batch.intent} — ${out.join("; ")}`;
-}
-
 /**
  * Whether a batch is a template's example content, by the id its host gives
  * it: `examples` on Graview Cloud, `examples:<template>:<stamp>` from `graview
@@ -114,9 +95,26 @@ function servedWhole(batch: Batch): Batch {
 /** One batch as a row of Activity. */
 const changeOf = (store: { readonly schema: AnySchema }, given: Batch, carried: ReadonlyMap<string, string> = carriedNames(store, [given])): Change => changeServed(store, servedWhole(given), carried, given.ops.some(isWithheld));
 
+/**
+ * WHAT A ROW SAYS, AS THE TOAST AFTER IT SAID IT (Graview HQ
+ * feature:f-activity-reads-as-sentences): the change as a statement about
+ * its record — "Redirect the post: marked done", never the act's own order
+ * `Finish "Redirect the post"` — a merge, a removal and an archive each by
+ * its verb, whatever the batch called itself, and in a batch of acts on
+ * several records each one that took a record out of the counts named
+ * (`changeStatement`). A sync's or a migration's words that named every
+ * record they touched are said in one line, as the timeline says them
+ * (`changeLine`). Said from the ops this seat is served alone.
+ */
+function rowSaid(store: { readonly schema: AnySchema }, batch: Batch): Pick<Change, "intent" | "record"> {
+  if (isExamples(batch)) return { intent: EXAMPLES_WORDS };
+  if (!("graph" in store) || batch.ops.every(isWithheld)) return { intent: batch.intent };
+  const statement = changeStatement(store as Store<AnySchema>, batch);
+  return { intent: changeLine(store as Store<AnySchema>, statement.sentence, batch.ops.filter((op) => !isWithheld(op))), ...(statement.record ? { record: statement.record } : {}) };
+}
+
 const changeServed = (store: { readonly schema: AnySchema }, batch: Batch, carried: ReadonlyMap<string, string>, partly: boolean): Change => ({
-  // A sync's or a migration's intent that named every record it touched is said in one line, as the timeline says it (`changeLine`).
-  intent: isExamples(batch) ? EXAMPLES_WORDS : "graph" in store ? changeLine(store as never, batchWords(batch), batch.ops.filter((op) => !isWithheld(op))) : batchWords(batch),
+  ...rowSaid(store, batch),
   ...(isExamples(batch) ? { examples: true as const } : {}),
   author: batch.author.kind,
   ...(batch.author.id ? { authorId: batch.author.id } : {}),
@@ -234,13 +232,70 @@ function Who({ change }: { readonly change: Change }) {
 }
 
 /**
+ * A RECORD NAMED IN A ROW'S SENTENCE, AS THE WAY TO IT: words in the
+ * sentence, underlined, never a chip — a record still here is a control
+ * that goes to it (the face says how, through `useGoTo`) and closes what
+ * Activity is drawn in; one since removed, or one this reader cannot go
+ * to, is its name, plain. Its name breaks anywhere, as the sentence does.
+ */
+function RecordName({ id, name, go }: { readonly id: string; readonly name: string; readonly go: ((id: string) => void) | null }) {
+  if (!go) return <span data-graview-record-name="">{name}</span>;
+  return (
+    <button type="button" data-testid="activity-record" data-record={id} title={`Go to ${name}`} onClick={() => go(id)} className="graview-activity-name" style={RECORD_NAME}>
+      {name}
+    </button>
+  );
+}
+
+/** Inline in the sentence, in the ink the rest of it is muted beside, underlined faintly until hovered or focused (`.graview-activity-name`, theme.ts). */
+const RECORD_NAME = {
+  display: "inline",
+  margin: 0,
+  padding: 0,
+  border: "none",
+  borderRadius: 3,
+  background: "none",
+  boxShadow: "none",
+  font: "inherit",
+  fontWeight: "inherit",
+  color: "var(--graview-ink)",
+  textAlign: "start",
+  overflowWrap: "anywhere",
+  textDecoration: "underline",
+  textDecorationColor: "var(--graview-activity-name-line, color-mix(in srgb, currentColor 30%, transparent))",
+  textUnderlineOffset: 2,
+  cursor: "pointer",
+} as const;
+
+/**
+ * A ROW'S SENTENCE, the record's name in it the way to the record: where
+ * the sentence quotes it, there; else said after it.
+ */
+function Said({ change, goes }: { readonly change: Change; readonly goes: (id: string) => ((id: string) => void) | null }) {
+  const record = change.record;
+  if (!record) return <>{change.intent}</>;
+  const go = goes(record.id);
+  const name = <RecordName id={record.id} name={record.name} go={go} />;
+  // Quoted first, so "Merged “Anna” into “Ann”" finds the record that stays, never a name it begins.
+  const quoted = change.intent.indexOf(`“${record.name}”`);
+  const at = quoted >= 0 ? quoted + 1 : change.intent.indexOf(record.name);
+  if (at < 0) return <>{change.intent} · {name}</>;
+  return (
+    <>
+      {change.intent.slice(0, at)}
+      {name}
+      {change.intent.slice(at + record.name.length)}
+    </>
+  );
+}
+
+/**
  * A DIGEST: the app's own actor's run of changes as one row — "Graview,
  * tidying · Tidied 6 things today" — which opens to each change with its
  * own lineage and its own undo, so one of them is taken back without the
  * rest, and the row says how many in the meantime.
  */
 function DigestRow({ change, goes }: { readonly change: Change; readonly goes: (id: string) => ((id: string) => void) | null }) {
-  const { store } = useGraview<AnySchema>();
   const [open, setOpen] = useState(false);
   const each = change.digest ?? [];
   return (
@@ -249,13 +304,7 @@ function DigestRow({ change, goes }: { readonly change: Change; readonly goes: (
         <span data-graview-activity-words="" style={ACTIVITY_WORDS}>
           <Who change={change} /> <span style={{ color: "var(--graview-ink-muted)" }}>{change.intent}</span>
         </span>
-        <button
-          type="button"
-          data-testid="digest-toggle"
-          aria-expanded={open}
-          onClick={() => setOpen((was) => !was)}
-          style={{ marginLeft: "auto", flex: "0 0 auto", display: "inline-flex", alignItems: "center", minHeight: 24, minWidth: 24, padding: "1px 8px", fontSize: "0.75rem" }}
-        >
+        <button type="button" data-testid="digest-toggle" aria-expanded={open} onClick={() => setOpen((was) => !was)} className="graview-activity-word" style={{ ...ACTIVITY_WORD, marginLeft: "auto" }}>
           {open ? "Hide" : "Show each"}
         </button>
       </div>
@@ -265,18 +314,13 @@ function DigestRow({ change, goes }: { readonly change: Change; readonly goes: (
             <li key={one.batch} data-testid="digest-change" style={ACTIVITY_ROW}>
               <div data-graview-activity-head="" style={ACTIVITY_HEAD}>
                 <span data-graview-activity-words="" style={ACTIVITY_WORDS}>
-                  <span style={{ color: "var(--graview-ink-muted)" }}>{one.intent}</span>
+                  <span style={{ color: "var(--graview-ink-muted)" }}>
+                    <Said change={one} goes={goes} />
+                  </span>
                   {one.basis ? <span data-graview-lineage="" style={{ color: "var(--graview-ink-faint)" }}> · {one.basis}</span> : null}
                 </span>
                 {one.withheld ? null : <UndoTurn batch={one.batch} />}
               </div>
-              {one.touched.length > 0 ? (
-                <div data-touched={one.touched.join(" ")} style={ACTIVITY_CHIPS}>
-                  {one.touched.slice(0, 4).map((id) => (
-                    <NamedRecord key={id} id={id} label={store.graph.has(id) ? nameOf(store, id) : (one.named?.[id] ?? nameOf(store, id))} go={goes(id)} testId="activity-record" />
-                  ))}
-                </div>
-              ) : null}
             </li>
           ))}
         </ol>
@@ -363,15 +407,9 @@ export function UndoTurn({ batch, label = "Undo" }: { readonly batch: string | r
        * WCAG 2.2 asks for on both counts. The rail row grows by six pixels;
        * the alternative is an undo you have to aim at.
        */
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        minHeight: 24,
-        minWidth: 24,
-        padding: "1px 8px",
-        fontSize: "0.75rem",
-        ...(blocked ? { borderColor: "var(--graview-warn)", color: "var(--graview-warn)" } : {}),
-      }}
+      // A word, not a box: quiet until its row is hovered, and lit where the pointer or the keyboard is (`.graview-activity-word`, theme.ts).
+      className="graview-activity-word"
+      style={{ ...ACTIVITY_WORD, ...(blocked ? { color: "var(--graview-warn)" } : {}) }}
     >
       {blocked ? `Undo ${(typeof batch === "string" ? 1 : batch.length) + alsoNeeded.length} changes` : label}
     </button>
@@ -391,7 +429,10 @@ export function UndoTurn({ batch, label = "Undo" }: { readonly batch: string | r
 /**
  * "SHOW THE APP AS IT WAS HERE" (Roadmap f-playback): the face draws the
  * app as it stood just after this change, with the timeline to scrub on
- * from there. The timeline is fetched as a pointer comes near.
+ * from there. The timeline is fetched as a pointer comes near. Its word is
+ * View (Graview HQ feature:f-activity-reads-as-sentences): the record's
+ * name in the sentence goes to the record as it is now, and View to the
+ * change itself.
  */
 export function ShowAsItWas({ seq, intent }: { readonly seq: number; readonly intent: string }) {
   const playback = usePlayback();
@@ -403,20 +444,16 @@ export function ShowAsItWas({ seq, intent }: { readonly seq: number; readonly in
     <button
       type="button"
       data-testid="show-past"
-      aria-label={`Show the app as it was after “${intent}”`}
+      aria-label={`View the app as it was after “${intent}”`}
       title="Show the app as it was here"
       aria-pressed={here}
       onPointerEnter={prefetchTimeline}
       onFocus={prefetchTimeline}
       onClick={() => playback.show(seq)}
-      style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 4, minHeight: 24, minWidth: 24, padding: "1px 6px", fontSize: "0.75rem", whiteSpace: "nowrap", flex: "0 0 auto" }}
+      className="graview-activity-word"
+      style={{ ...ACTIVITY_WORD, marginLeft: "auto" }}
     >
-      <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-        <path d="M2.5 8 a5.5 5.5 0 1 0 1.6-3.9" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        <path d="M2 2.5 V5.5 H5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M8 5 V8 L10 9.25" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-      </svg>
-      As it was
+      View
     </button>
   );
 }
@@ -510,7 +547,7 @@ export function ActivityFeed({
   readonly seenOnly?: boolean;
 }) {
   const recent = useRecentChanges(limit, { seenOnly });
-  const { store: shown, principal, seats, people } = useGraview<AnySchema>();
+  const { store: shown, principal } = useGraview<AnySchema>();
   /*
    * AI INTERACTIONS ARE ENTRIES OF THE SAME FEED (Roadmap f-activity-ai-
    * entries), newest first among the changes, and a change one of them
@@ -620,15 +657,18 @@ export function ActivityFeed({
               * ids it was handed.
               */}
             {!call.mutating && call.reads && call.reads.length > 0 ? (
-              <div data-testid="activity-reads" style={{ display: "flex", flexWrap: "wrap", gap: 4, paddingLeft: 12 }}>
+              <div data-testid="activity-reads" style={{ paddingLeft: 12, minWidth: 0, overflowWrap: "anywhere", color: "var(--graview-ink-muted)" }}>
                 {/* Once each: a neighborhood read lists a node joined to it twice twice. */}
-                {[...new Set(call.reads)].slice(0, 3).map((id) => (
-                  <NamedRecord key={id} id={id} label={nameOf(store, id)} go={goes(id)} testId="activity-record" />
+                {[...new Set(call.reads)].slice(0, 3).map((id, at) => (
+                  <span key={id}>
+                    {at > 0 ? ", " : null}
+                    <RecordName id={id} name={nameOf(store, id)} go={goes(id)} />
+                  </span>
                 ))}
                 {new Set(call.reads).size > 3 ? <span style={{ color: "var(--graview-ink-muted)" }}>+{new Set(call.reads).size - 3}</span> : null}
               </div>
             ) : Object.values(call.args).some((value) => typeof value === "string") ? (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 4, paddingLeft: 12 }}>
+              <div style={{ paddingLeft: 12, minWidth: 0, overflowWrap: "anywhere", color: "var(--graview-ink-muted)" }}>
                 {/*
                   * Keyed by the ARGUMENT, not by what it says: a piece
                   * of kit with the id `trailer` and the type `trailer`
@@ -637,8 +677,11 @@ export function ActivityFeed({
                 {Object.entries(call.args)
                   .filter((entry): entry is [string, string] => typeof entry[1] === "string")
                   .slice(0, 3)
-                  .map(([name, value]) => (
-                    <NamedRecord key={name} id={value} label={nameOf(store, value)} go={goes(value)} testId="activity-record" />
+                  .map(([name, value], at) => (
+                    <span key={name}>
+                      {at > 0 ? ", " : null}
+                      <RecordName id={value} name={nameOf(store, value)} go={goes(value)} />
+                    </span>
                   ))}
               </div>
             ) : null}
@@ -686,32 +729,19 @@ export function ActivityFeed({
             <div data-graview-activity-head="" style={ACTIVITY_HEAD}>
               <span data-graview-activity-words="" style={ACTIVITY_WORDS}>
                 {change.examples ? change.intent : <>
-                <strong style={{ fontWeight: 600 }}>
-                  {/*
-                    * WHO, by its own id. "claude" was hardcoded for
-                    * every agent, so the chat seat's turn wore
-                    * another seat's name — and a system author (a
-                    * calendar sync) would have read as "you".
-                    */}
-                  {/* "you" is the person at the keyboard, not any
-                      human: two seats on one store read each other's
-                      work as their own. */}
-                  {change.author === "human" && change.by?.onBehalfOf === undefined && (change.authorId === undefined || principal.id === undefined || change.authorId === principal.id)
-                    ? "you"
-                    : nameOfAuthor(change.by ?? { kind: change.author as never, id: change.authorId }, { graph: store.graph as never, schema: store.schema, seats, people })}
-                  {viaSaid(change.via) ? <span style={{ fontWeight: 400, color: "var(--graview-ink-muted)" }}>, {viaSaid(change.via)}</span> : null}
-                </strong>{" "}
-                <span style={{ color: "var(--graview-ink-muted)" }}>{change.intent}</span>
+                {/* WHO, by its own id: "you" is the person at the keyboard, not any human, and a system author is never "you". */}
+                <Who change={change} />{" "}
+                <span style={{ color: "var(--graview-ink-muted)" }}>
+                  <Said change={change} goes={goes} />
+                </span>
                 {change.basis ? <span data-graview-lineage="" style={{ color: "var(--graview-ink-faint)" }}> · {change.basis}</span> : null}
                 </>}
               </span>
-              {change.batch ? <ShowAsItWas seq={change.seq} intent={change.intent} /> : null}
-              {change.batch ? <UndoTurn batch={change.batches && change.batches.length > 0 ? (change.batches.length === 1 ? change.batches[0]! : change.batches) : change.batch} {...(change.examples ? { label: "Remove examples" } : {})} /> : null}
-            </div>
-            <div data-touched={change.touched.join(" ")} style={ACTIVITY_CHIPS}>
-              {change.touched.slice(0, 4).map((id) => (
-                <NamedRecord key={id} id={id} label={store.graph.has(id) ? nameOf(store, id) : (change.named?.[id] ?? nameOf(store, id))} go={goes(id)} testId="activity-record" />
-              ))}
+              {/* View and Undo, as words at the row's end, as the toast's are. */}
+              <span style={{ marginLeft: "auto", flex: "0 0 auto", display: "inline-flex", alignItems: "baseline", gap: 2 }}>
+                {change.batch ? <ShowAsItWas seq={change.seq} intent={change.intent} /> : null}
+                {change.batch ? <UndoTurn batch={change.batches && change.batches.length > 0 ? (change.batches.length === 1 ? change.batches[0]! : change.batches) : change.batch} {...(change.examples ? { label: "Remove examples" } : {})} /> : null}
+              </span>
             </div>
           </li>
           ),

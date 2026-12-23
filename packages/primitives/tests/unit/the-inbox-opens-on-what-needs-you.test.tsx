@@ -290,7 +290,9 @@ describe("Activity", () => {
     await face(store);
     await open();
     await settled(() => expect($('[data-testid="show-past"]')).not.toBeNull());
-    expect($('[data-testid="show-past"]')!.textContent).toBe("As it was");
+    // A word, View, since Graview HQ feature:f-activity-reads-as-sentences: the record's name in the sentence goes to the record.
+    expect($('[data-testid="show-past"]')!.textContent).toBe("View");
+    expect($('[data-testid="show-past"]')!.getAttribute("aria-label")).toMatch(/^View the app as it was after “/);
   });
 
   it("says a template's example batch as what it is, with Remove examples", async () => {

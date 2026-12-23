@@ -20,8 +20,9 @@ beforeAll(() => fetchInspector());
  * the panel is drawn with — as the Suggested tray's is
  * (`the-suggested-tray-never-scrolls-sideways.test.tsx`): no sideways
  * scroll, a panel no wider than the page, rows and lines that may shrink,
- * sentences that break anywhere, header rows that wrap, and a record chip
- * no wider than its row with its whole name in its title — and `pnpm verify
+ * sentences that break anywhere, header rows that wrap, and a record's
+ * name in the sentence that breaks with it, its whole name in its title
+ * (no chip since Graview HQ feature:f-activity-reads-as-sentences) — and `pnpm verify
  * chrome` measures it at 320 px in a real browser
  * (`activityNeverScrollsSideways`).
  */
@@ -126,21 +127,16 @@ describe("Activity, after a change to a record whose name is 120 characters and 
       const words = row.querySelector<HTMLElement>("[data-graview-activity-words]")!;
       expect(words.style.overflowWrap).toBe("anywhere");
       expect(words.style.minWidth).toBe("0px");
-      const chips = row.querySelector<HTMLElement>("[data-touched]");
-      if (chips) {
-        expect(chips.style.flexWrap).toBe("wrap");
-        expect(chips.style.minWidth).toBe("0px");
-      }
     }
-    // The record's chip is cut by the chip, never wider than its row, its whole name in its title.
-    const chips = [...panel.querySelectorAll<HTMLElement>('[data-testid="activity-record"]')].filter((chip) => chip.textContent === LONG);
-    expect(chips.length).toBeGreaterThanOrEqual(1);
-    for (const chip of chips) {
-      expect(chip.style.maxWidth).toBe("100%");
-      expect(chip.title).toBe(`Go to ${LONG}`);
-      const inner = chip.querySelector<HTMLElement>('[data-graview-primitive="chip"]')!;
-      expect(inner.style.maxWidth).toBe("min(28ch, 100%)");
-      expect(inner.style.overflow).toBe("hidden");
+    // The record's name is words in its sentence, breaking anywhere as the sentence does, its whole name in its title: no chip.
+    expect(panel.querySelector('[data-graview-primitive="chip"]')).toBeNull();
+    const names = [...panel.querySelectorAll<HTMLElement>('[data-testid="activity-record"]')].filter((name) => name.textContent === LONG);
+    expect(names.length).toBeGreaterThanOrEqual(1);
+    for (const name of names) {
+      expect(name.style.display).toBe("inline");
+      expect(name.style.overflowWrap).toBe("anywhere");
+      expect(name.title).toBe(`Go to ${LONG}`);
+      expect(name.closest("[data-graview-activity-words]")).not.toBeNull();
     }
   });
 });

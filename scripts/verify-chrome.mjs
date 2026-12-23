@@ -1442,7 +1442,7 @@ try {
         /Stopped suggesting /.test(said.stopped.listed ?? "") &&
         /Stopped suggesting /.test(said.stopped.row ?? "") &&
         said.stopped.undo === "Undo" &&
-        said.stopped.asItWas === "As it was" &&
+        said.stopped.asItWas === "View" &&
         said.stopped.back === 3 &&
         !said.stopped.heldAfter;
       needs[face] = { said, counted, opens, split, words, stops };
@@ -1651,9 +1651,9 @@ try {
   }
   /*
    * ---- Activity never scrolls sideways (FR-226, f-activity-panel-no-sideways-scroll), on both faces at 320 px: the same crowded
-   * page's rename of a task to 120 characters with no space is a row whose sentence wraps, whose "as it was" and undo stay inside
-   * the panel, and whose chip is cut with its whole name in its title — the panel and every row no wider than they are drawn, and
-   * the panel inside the page.
+   * page's rename of a task to 120 characters with no space is a row whose sentence wraps, whose View and Undo stay inside
+   * the panel, and whose record's name, words in the sentence since f-activity-reads-as-sentences, breaks with it and has its
+   * whole name in its title — the panel and every row no wider than they are drawn, and the panel inside the page.
    */
   {
     const crowded = {};
@@ -1678,14 +1678,15 @@ try {
           return at.left >= box.left - 1 && at.right <= box.right + 1;
         };
         const long = rows.find((row) => (row.textContent ?? "").includes("@tanstack/"));
-        const chip = long ? [...long.querySelectorAll('[data-graview-primitive="chip"]')].find((one) => (one.textContent ?? "").startsWith("@tanstack/")) : null;
+        const chip = long ? [...long.querySelectorAll('[data-testid="activity-record"]')].find((one) => (one.textContent ?? "").startsWith("@tanstack/")) : null;
         return {
           rows: rows.length,
           panel: { scrollWidth: panel.scrollWidth, clientWidth: panel.clientWidth, left: Math.round(box.left), right: Math.round(box.right), page: innerWidth },
           wideRows: rows.filter(wide).map((row) => ({ scrollWidth: row.scrollWidth, clientWidth: row.clientWidth })),
-          // The long row's buttons, each inside the panel: "as it was" and undo.
+          // The long row's words to press, each inside the panel: View, Undo and the record's name.
           buttons: long ? [...long.querySelectorAll("button")].map((one) => ({ name: one.getAttribute("data-testid") ?? one.textContent, inside: inside(one) })) : [],
-          chip: chip ? { title: chip.getAttribute("title"), width: Math.round(chip.getBoundingClientRect().width), inside: inside(chip) } : null,
+          chip: chip ? { title: chip.getAttribute("title"), whole: chip.textContent, width: Math.round(chip.getBoundingClientRect().width), inside: inside(chip) } : null,
+          chips: long ? long.querySelectorAll('[data-graview-primitive="chip"]').length : null,
         };
       });
       await page.close();
@@ -1699,7 +1700,9 @@ try {
         said.buttons.length >= 2 &&
         said.buttons.every((one) => one.inside) &&
         said.chip !== null &&
-        said.chip.title?.length === 120 &&
+        said.chip.whole?.length === 120 &&
+        said.chip.title === `Go to ${said.chip.whole}` &&
+        said.chips === 0 &&
         said.chip.inside &&
         said.chip.width <= said.panel.clientWidth;
       crowded[face] = { said, ok };
