@@ -1,3 +1,4 @@
+import "@graview/core/tidying";
 import { bindSchema, createSchema, defineApp, defineNode, Store, type AnySchema, type Principal } from "@graview/core";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -36,9 +37,19 @@ describe("the tools of somebody who came by the link, where no policy is declare
     for (const one of [seat, linkVisitor, agentFor(seat), agentFor(linkVisitor)]) {
       expect(store.permittedMutations(one).map((act) => act.name)).not.toContain("jot");
       const tools = toolDefinitions(app as never, one).definitions.map((tool) => tool.name);
-      for (const name of ["jot", "undo_batch", "accept_suggestion", "decline_suggestion", "act_on_several"]) expect(tools).not.toContain(name);
+      for (const name of ["jot", "undo_batch", "act_on_several"]) expect(tools).not.toContain(name);
       const runtime = createToolRuntime(store, { author: one }).definitions.map((tool) => tool.name);
-      for (const name of ["jot", "undo_batch", "accept_suggestion", "decline_suggestion", "act_on_several"]) expect(runtime).not.toContain(name);
+      for (const name of ["jot", "undo_batch", "act_on_several"]) expect(runtime).not.toContain(name);
+    }
+  });
+
+  it("still hand them the way to vote on a suggestion where the store takes their vote", () => {
+    const policy = { roles: ["member"], grants: [{ roles: ["member"], mutations: "*" as const }], sees: [{ roles: "*" as const, kinds: ["note"] }] };
+    const store = new Store<AnySchema>({ schema, mutations: [jot] as never, policy, votes: { advisory: "visitors" }, tidying: {} as never, snapshot: { nodes: [], edges: [] } as never });
+    for (const one of [{ ...seat, visitorKey: "one" }, linkVisitor, agentFor(linkVisitor)]) {
+      const tools = createToolRuntime(store, { author: one }).definitions.map((tool) => tool.name);
+      expect(tools).toEqual(expect.arrayContaining(["accept_suggestion", "decline_suggestion"]));
+      expect(tools).not.toContain("undo_batch");
     }
   });
 });

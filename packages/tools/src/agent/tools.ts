@@ -911,6 +911,9 @@ export function surfaceHash(definitions: readonly ToolDefinition[]): string {
 /** Whether a seat came by the app's link: the seat signed-out visitors share, or a person signed in who is not a member. */
 const byLink = (principal: Principal): boolean => isSharedSeat(principal) || isLinkVisitor(principal);
 
+/** The tools a vote on a suggestion goes through: the store judges each, as votes have a door of their own. */
+const VOTING_TOOLS: ReadonlySet<string> = new Set(["accept_suggestion", "decline_suggestion"]);
+
 function surfaceOf(
   acts: readonly AnyMutationDefinition[],
   permitted: ReadonlySet<string>,
@@ -934,16 +937,19 @@ function surfaceOf(
   proposes = false,
   /** The rooms this seat may use (`roomsOpenToPrincipal`): all a room act's `room` offers, and no room act that takes one where there are none. */
   rooms: readonly string[] = [],
-  /** Whether the seat came by the app's link (`byLink`): offered no act and able to propose none, it is handed the tools that read. */
+  /** Whether the seat came by the app's link (`byLink`): offered no act and able to propose none, it is handed the tools that read, and those that vote. */
   linked = false,
 ): { readonly definitions: readonly ToolDefinition[]; readonly names: ReadonlyMap<string, string> } {
   const names = toolNames(acts.map((act) => act.name));
   const offered = acts.filter((act) => permitted.has(act.name)).map((act) => actTool(act, names.get(act.name)!, kept(act), schema as AnySchema, rooms)).filter((tool): tool is ToolDefinition => tool !== undefined);
-  readOnly ||= linked && offered.length === 0 && !proposes;
-  const drawing = [...draftTools(drafts, readOnly), ...(links ? [FIND_LINKED] : []), ...(subscribes ? SUBSCRIPTION_TOOLS : []), ...(learns ? [LIST_APP_SUGGESTIONS] : [])];
+  // Somebody who came by the link and may run and propose no act reads, and votes where the store lets them: nothing to undo, run on several or start.
+  const reads = linked && offered.length === 0 && !proposes;
+  const drawing = [...draftTools(drafts, readOnly || reads), ...(links ? [FIND_LINKED] : []), ...(subscribes ? SUBSCRIPTION_TOOLS : []), ...(learns ? [LIST_APP_SUGGESTIONS] : [])];
   const definitions = readOnly
     ? [...READ_TOOLS.filter((tool) => !tool.mutating), ...drawing]
-    : [...READ_TOOLS, ACT_ON_SEVERAL, ...(automated ? [SUGGEST_CHANGES] : []), ...(proposes ? [PROPOSE_CHANGES_TOOL] : []), ...drawing, ...workflows, ...offered];
+    : reads
+      ? [...READ_TOOLS.filter((tool) => !tool.mutating || VOTING_TOOLS.has(tool.name)), ...drawing]
+      : [...READ_TOOLS, ACT_ON_SEVERAL, ...(automated ? [SUGGEST_CHANGES] : []), ...(proposes ? [PROPOSE_CHANGES_TOOL] : []), ...drawing, ...workflows, ...offered];
   return { definitions, names };
 }
 

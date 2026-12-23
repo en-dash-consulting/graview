@@ -1,6 +1,7 @@
 schema: "rex/v2"
 items:
   "50b9f9ce-9d7a-4dec-8453-90c4bc8a0070":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-12-23T16:20:00Z"
-    lastModified: "2026-12-23T16:40:00Z"
+    completedAt: "2026-12-23T17:15:00Z"
+    lastModified: "2026-12-23T17:15:00Z"
