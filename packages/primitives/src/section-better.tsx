@@ -9,6 +9,7 @@ import { interactionId } from "@graview/tools/inline-ai";
 import type { Telling, TellingOutcome, ToldStore } from "@graview/core/told";
 import { retryingImport } from "@graview/core/retry";
 import { lazyModule } from "@graview/react/provider";
+import { toldChunk as toldCard } from "./told-chunk.js";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import type { SectionAsk } from "./section-menu.js";
 import { boxOf, SectionOutline } from "./section-outline.js";
@@ -24,7 +25,6 @@ import { aboutOf, nameParts, partLines, placeOfSection, type PartRead } from "./
  * refused), with the 👍/👎 strip at the card's foot as on the quick ask's.
  * Fetched apart, never in the way of the card.
  */
-const toldCard = /* @__PURE__ */ lazyModule(retryingImport(() => import("./told-ui.js")));
 const Rate = /* @__PURE__ */ toldCard.part((module, props: { readonly told: ToldStore; readonly telling: Telling }) => <module.RateTelling {...props} />, { quiet: true });
 import "./frame.js"; // A door: tied to what the page drew first (TIED DOORS, packages/primitives/src/frame.ts).
 

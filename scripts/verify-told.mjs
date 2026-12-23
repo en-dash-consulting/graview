@@ -32,7 +32,6 @@ import { graviewSources } from "./lib/graview-sources.mjs";
 import { serving, vacant } from "./lib/serve.mjs";
 import { at, portFor } from "./lib/ports.mjs";
 import { deadline } from "./lib/deadline.mjs";
-import { settled } from "./lib/settled.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE = engineName();
@@ -414,25 +413,18 @@ try {
   {
     const { context, page } = await fresh({ told: [seed("tl-mine", "user-nora")] });
     /*
-     * The telling's chunk at hand before the press, as it is for a person
-     * who has had the quick ask open: the card gives the model only the
-     * examples already here, racing their chunk against 50 ms on purpose
-     * (quick-ask.tsx), and a suggestion pressed on a cold card on a loaded
-     * runner (GRAVIEW_SLOW=4) lost that race and gave none. Opened once and
-     * put away, its idle fetch of the chunk taken, nothing asked or kept.
+     * The telling's chunk fetched by the menu, and nothing else: the card a
+     * suggestion opens holds it through the one handle every door shares
+     * (told-chunk.ts), so its examples are here at once — no quick ask
+     * opened first to warm a handle of its own, which on a loaded runner
+     * (GRAVIEW_SLOW=4) lost its 50 ms race and gave the model none.
      */
     /* Heard as it arrives: a dev server's page fetches more modules than the browser's resource timings keep (250). */
     const chunkArrives = page.waitForEvent("requestfinished", { predicate: (request) => /told-ui/.test(request.url()), timeout: 20_000 }).then(() => true, () => false);
-    await page.keyboard.press("Control+k");
-    await page.waitForSelector(CARD, { timeout: 20_000 });
-    await page.evaluate(() => new Promise((done) => (window.requestIdleCallback ? requestIdleCallback(() => done(), { timeout: 3000 }) : setTimeout(done, 300))));
-    /* The chunk itself arrived, then everything it brings and its module's load (settled: no request on its way, the page quiet). */
-    const chunkHere = await chunkArrives;
-    await settled(page, { most: 5000 });
-    await page.keyboard.press("Escape");
-    await page.waitForSelector(CARD, { state: "detached", timeout: 10_000 });
     const keptBefore = (await toldNow(page)).length;
     const menu = await typed(page, "week", "mark the");
+    /* The menu offers a suggestion only once it read the tellings with the chunk: here by now. */
+    const chunkHere = await chunkArrives;
     const row = menu.suggested[0];
     const weekTasks = await page.evaluate(() => {
       const store = (window.__toldStores ?? []).find((one) => one.schema.kinds.includes("task"));
