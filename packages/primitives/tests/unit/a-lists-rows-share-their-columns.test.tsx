@@ -80,11 +80,11 @@ describe("a list's rows", () => {
 
   it("size the name to its words where words follow it, and give it the room where only figures do (feature:f-derived-home-gallery-unframed)", () => {
     expect(rowTracks([{ sort: "name" }, { sort: "words", fill: true }])).toBe("fit-content(45%) minmax(0,1fr)");
-    expect(rowTracks([{ sort: "name" }, { sort: "figure", end: true }])).toBe("minmax(0,1.5fr) fit-content(30%)");
-    expect(rowTracks([{ sort: "name" }, { sort: "mark" }, { sort: "figure", end: true }])).toBe("minmax(0,1.5fr) fit-content(30%) fit-content(30%)");
+    expect(rowTracks([{ sort: "name" }, { sort: "figure", end: true }])).toBe("minmax(min(12rem,40%),1.5fr) fit-content(min(30%,10rem))");
+    expect(rowTracks([{ sort: "name" }, { sort: "mark" }, { sort: "figure", end: true }])).toBe("minmax(min(12rem,40%),1.5fr) fit-content(min(30%,10rem)) fit-content(min(30%,10rem))");
     // Words in the middle (an assignee most rows leave empty) take no room from the name; a version after the name stands at the edge.
-    expect(rowTracks([{ sort: "name" }, { sort: "mono" }, { sort: "words" }, { sort: "mark" }])).toBe("minmax(0,1.5fr) fit-content(40%) fit-content(40%) fit-content(30%)");
-    expect(rowTracks([{ sort: "name" }, { sort: "mono" }])).toBe("minmax(0,1.5fr) fit-content(40%)");
+    expect(rowTracks([{ sort: "name" }, { sort: "mono" }, { sort: "words" }, { sort: "mark" }])).toBe("minmax(min(12rem,40%),1.5fr) fit-content(min(50%,26rem)) fit-content(min(40%,14rem)) fit-content(min(30%,10rem))");
+    expect(rowTracks([{ sort: "name" }, { sort: "mono" }])).toBe("minmax(min(12rem,40%),1.5fr) fit-content(min(50%,26rem))");
   });
 
   it("draw each block in a cell of its own, an unmet condition as an empty cell, so every row has as many", () => {

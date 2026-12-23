@@ -12,6 +12,8 @@
 export { blocksName, compileBlocks, fieldSpecsOf, isTallBlock, resolveBlocks, safeHref, sayNumber, whatBlocksSay } from "./document/blocks.js";
 export type { BlockContext, BlocksSaid, ListGroupOf, MetaRun, ResolvedBlock, ResolvedList, SpecBlock } from "./document/blocks.js";
 export { computedNames, computedValues, withComputed } from "./document/computed-values.js";
+/** Whether a place's opening already said a group's count (`saysCount`), read from its resolved blocks (`openingSaid`). */
+export { openingSaid, saysCount } from "./document/says-count.js";
 // What a kind's computed values can read, through every kind they reach: which changes can move them (HQ feature:f-hq-feels-laggy).
 export { computedReach } from "./document/computed-values.js";
 export type { ComputedReach } from "./document/computed-reach.js";

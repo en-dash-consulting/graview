@@ -214,7 +214,7 @@ ${/* A GROUP'S HEADING IS A LABEL AND ITS COUNT, as a kind's list says one:
    alone; the rows' own hairline is the only line now. */ ""}
 .graview-spec-list-heading{display:flex;gap:.5em;align-items:baseline;margin:0;font-family:var(--graview-font-body);font-size:.8125rem;font-weight:var(--graview-weight-label,600);letter-spacing:.02em;line-height:1.3}
 [data-graview-page-main] .graview-spec-list-heading{font-size:var(--graview-text-small)}
-.graview-spec-list-count{color:var(--graview-ink-muted);font-weight:var(--graview-weight-body,400)}
+.graview-spec-list-count{color:var(--graview-ink-muted);font-weight:var(--graview-weight-body,400);font-variant-numeric:tabular-nums}
 .graview-spec-list-group:has(>.graview-spec-list[data-as="row"])>.graview-spec-list-heading{margin-bottom:calc(-1 * var(--graview-space-1,4px))}
 .graview-spec-list{list-style:none;margin:0;padding:0;display:grid;gap:6px;min-width:0}
 .graview-spec-list[data-as="row"]{gap:0;border-top:1px solid var(--graview-edge)}
