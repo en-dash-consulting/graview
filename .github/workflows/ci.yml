@@ -13,19 +13,23 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# A BYTE BUDGET OVER, ON A PULL REQUEST THAT IS NOT A BATCH: A WARNING.
-# Each pull request wrote its own raise for what it added over main, and
-# batched the raises did not sum to what the branches added together: the
-# 0.2.4 batch needed five more, and three of its pull requests went red on a
-# budget first. So a pull request into main whose head is not `batch/*` (nor
-# the Version packages branch) says a byte ceiling it is over in the job's
-# summary and as an annotation, and passes; the batch writes the raise, and
-# fails while it is over, as main, Nightly and the release do (nothing sets
-# it there). What a bundle carries that it must not fails everywhere
+# A BYTE BUDGET OVER, ON A PULL REQUEST THAT IS NOT A BATCH AND ON MAIN: A
+# WARNING. Each pull request wrote its own raise for what it added over main,
+# and batched the raises did not sum to what the branches added together:
+# the 0.2.4 batch needed five more, and three of its pull requests went red
+# on a budget first. So a pull request into main whose head is not `batch/*`
+# (nor the Version packages branch) says a byte ceiling it is over in the
+# job's summary and as an annotation, and passes; the batch writes the
+# raise, and fails while it is over. A push to main warns too (Nick,
+# 2026-12-23): a build merges with its bytes over by design, and main red on
+# bytes after every merge hid the red that mattered. Nightly fails on bytes
+# on main (nightly.yml), the release's gate needs a green Nightly on its
+# tree, and the release job sets nothing, so nothing over a ceiling reaches
+# npm. What a bundle carries that it must not fails everywhere
 # (scripts/lib/budget-mode.mjs). Each job says the overs it measured in its
-# own summary (scripts/budget-report.mjs).
+# own summary (scripts/budget-report.mjs), on main as on a pull request.
 env:
-  GRAVIEW_BUDGET: ${{ (github.event_name == 'pull_request' && github.base_ref == 'main' && !startsWith(github.head_ref, 'batch/') && !startsWith(github.head_ref, 'changeset-release/')) && 'warn' || 'fail' }}
+  GRAVIEW_BUDGET: ${{ ((github.event_name == 'pull_request' && github.base_ref == 'main' && !startsWith(github.head_ref, 'batch/') && !startsWith(github.head_ref, 'changeset-release/')) || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && 'warn' || 'fail' }}
 
 jobs:
   # SIDE BY SIDE, NOT ONE AFTER ANOTHER. One runner taking every step in turn

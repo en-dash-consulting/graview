@@ -31,6 +31,8 @@ import type { FarAppResolver } from "./far.js";
  *   workflow-far-app-unknown      another app the host's resolver does not know (error; only with `resolveFarApp`)
  *   workflow-far-args             what an act step hands another app's act that it does not take, or leaves out what it requires (error; only with `resolveFarApp`)
  *   workflow-publish-live         a publish step in an app that is live, with nothing to publish (error)
+ *   workflow-nudge-to             a nudge's `to` that reaches no record of the people kind (error)
+ *   workflow-nudge-says           a nudge that says nothing, or more than `MOST_NUDGE_SAYS` characters (error)
  *   workflow-host-trigger         `hostChanged` names a kind kept here, or `made`/`changed` one the host keeps (error)
  *   workflow-runs-as-unknown      `runsAs` names no role of the app (error)
  *   workflow-shape                anything else not shaped as a workflow (error)

@@ -43,7 +43,7 @@ function holders(): string[] {
 }
 
 // The unit test of the budget mode itself holds made-up measures, not a budget; this file reads the calls, it makes none.
-const NOT_HOLDERS = ["tests/a-byte-budget-over-warns-on-a-pull-request-and-fails-on-the-batch.test.ts", "tests/a-builds-report-names-every-byte-budget.test.ts"];
+const NOT_HOLDERS = ["tests/a-byte-budget-over-warns-on-main-and-its-pull-requests-and-fails-on-the-batch-nightly-and-the-release.test.ts", "tests/a-builds-report-names-every-byte-budget.test.ts"];
 
 describe("a build's report names every byte budget", () => {
   it("names every entry the embed's budgets hold", () => {

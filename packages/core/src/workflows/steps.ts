@@ -8,6 +8,7 @@ import { generateStep } from "./step-generate.js";
 import { archiveStep } from "./step-archive.js";
 import { classifyStep } from "./step-classify.js";
 import { publishStep } from "./step-publish.js";
+import { nudgeStep } from "./step-nudge.js";
 import type { WorkflowWorld } from "./world.js";
 import type { FarAppResolver } from "./far.js";
 
@@ -94,6 +95,7 @@ export const STEP_KINDS = {
   archive: archiveStep,
   classify: classifyStep,
   publish: publishStep,
+  nudge: nudgeStep,
 } as const satisfies Readonly<Record<string, StepKind<never>>>;
 
 export type StepKindKey = keyof typeof STEP_KINDS;

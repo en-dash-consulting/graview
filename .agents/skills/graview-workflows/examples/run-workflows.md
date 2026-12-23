@@ -38,7 +38,19 @@ with these.
    the step says that sentence. `farAppsOver({ "@self/graview-public":
    { store, name, refuses } })` is that host over stores in memory.
 
-5. **Let the owner see and steer them.** From altitude the Scene draws
+5. **Tell people what a nudge says.** `runWorkflow({ …, tell, member })`:
+   `tell(ask)` delivers one nudge — one a record and person — and answers
+   `"told"`, `"already"` (it had `ask.key`: the workflow, the step's place,
+   record, person and day, each part URI-encoded) or `"refused"`; a throw
+   is refused and the run partial. `member(person)` says
+   who the person is now, with their roles, or undefined for one who is
+   not a member; the run tells only one who, as that member, sees the
+   record. Without `member` a person holds no roles; without `tell` the
+   step is skipped and says so. A dry run, or a step not on `"apply"`,
+   tells nobody; `run.told` counts it all. `ask.says` is the owner's
+   text: escape it wherever you draw it.
+
+6. **Let the owner see and steer them.** From altitude the Scene draws
    each workflow in the street beside the district it writes, wired to
    what it reads and writes, a paused one dimmed, saying its last run when
    the host hands `workflowRuns` (counts, `made: 3`, as well as ids). An
@@ -62,7 +74,8 @@ only to a host that passes `resolveFarApp` (`workflow-far-app-unknown`,
 
 Then, in a test with `farAppsOver` and `memoryWorkflowLog()`: a dry run
 lists each far act in `run.far` and keeps nothing there; a real run's far
-act is in that app's log with the run's lineage; a run fired by a run
+act is in that app's log with the run's lineage; a fake `tell` is asked
+once a record and person, never on a dry run, and never for one who cannot see the record; a run fired by a run
 fired by a run past `chainLimit` is held; and `spent` names each model
 step's calls.
 
