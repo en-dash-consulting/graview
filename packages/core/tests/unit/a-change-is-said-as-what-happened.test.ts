@@ -12,7 +12,7 @@ import { bindSchema, createSchema, defineNode, Store, z } from "../../src/index.
  */
 const person = defineNode("person", { fields: z.object({ label: z.string() }), plural: "People" });
 const seat = defineNode("seat", {
-  fields: z.object({ label: z.string(), done: z.optional(z.boolean()), stage: z.optional(z.enum(["open", "taken"])) }),
+  fields: z.object({ label: z.string(), done: z.optional(z.boolean()), stage: z.optional(z.enum(["open", "taken"])), holder: z.optional(z.string()) }),
   edges: { person: { to: ["person"], cardinality: "one" }, tags: { to: ["person"] } },
 });
 const schema = createSchema([person, seat]);
@@ -48,6 +48,15 @@ describe("a change said as what happened", () => {
     expect(changeStatement(store, lastBatch(store)).sentence).toBe("Ron's adjustable seat: marked done and stage is now Taken");
     store.apply({ name: "edit-seat", args: { id: "s1", label: "The window seat" } });
     expect(changeStatement(store, lastBatch(store)).sentence).toBe("Renamed “Ron's adjustable seat” to “The window seat”");
+  });
+
+  it("says a field that holds another record's id by that record's name, never the id", () => {
+    const store = new Store({ schema, mutations: [seed] });
+    store.apply({ name: "seed", args: {} });
+    store.apply({ name: "edit-seat", args: { id: "s1", holder: "p-ann" } });
+    const said = changeStatement(store, lastBatch(store)).sentence;
+    expect(said).toBe("Ron's adjustable seat: holder is now Ann");
+    expect(said).not.toContain("p-ann");
   });
 
   it("says a record added by its name, and one removed with no record to go to", () => {

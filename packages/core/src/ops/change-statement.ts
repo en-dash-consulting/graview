@@ -126,6 +126,8 @@ export function changeStatement<S extends AnySchema>(store: Store<S>, batch: str
     const field = fieldInPassing(def as never, key);
     if (value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0)) parts.push(`${field} cleared`);
     else if (typeof value === "boolean") parts.push(value ? `marked ${field}` : `no longer ${field}`);
+    // A field that holds another record's id (who resolved a thread, a ref) says that record by its name, never the id.
+    else if (typeof value === "string" && value !== subject && store.graph.getNode(value) !== undefined) parts.push(`${field} is now ${nameOf(value)}`);
     else parts.push(`${field} is now ${def ? valueSaid(def, shape[key], key, value) : String(value)}`);
   }
   for (const key of typed) if (!written.has(key)) parts.push(`${fieldInPassing(def as never, key)} edited`);
