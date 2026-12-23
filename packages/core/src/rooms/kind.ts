@@ -763,6 +763,8 @@ function threadOpener(ctx: MutationContext<AnySchema>, message: MessageRecord): 
 /** The grant that lets the acts be run: each room says who it admits, and the acts hold to it. */
 export const ROOMS_GRANT: Grant = {
   roles: "*",
+  // Each room says whether a signed-out visitor is let in (`talk.visitors`, `room.post`): the acts hold to it, so the grant reaches them too.
+  visitors: true,
   mutations: [...ROOM_ACTS, ...AI_ROOM_ACTS],
   kinds: "*",
   describe: "Whoever a room lets in may post in it, and change or take out what they said; everybody may keep and share their own conversations with the AI.",
@@ -886,7 +888,7 @@ export function frameworkRoomSights(policy: Policy | undefined): Sight[] {
  * AI to whoever asked it.
  */
 export function roomsPolicy(policy: Policy | undefined, rooms: AppRooms, kinds: readonly string[], taken: ReadonlySet<string> = new Set(), personas = false): Policy | undefined {
-  const base: Policy = policy ?? { grants: [framework({ roles: "*", mutations: "*", describe: "Everybody may do everything here." } as Grant)] };
+  const base: Policy = policy ?? { grants: [framework({ roles: "*", visitors: true, mutations: "*", describe: "Everybody may do everything here." } as Grant)] };
   // A persona's two acts (Graview HQ feature:f-mention-any-marked-kind-and-act-as): open to every seat, each refusing whoever is not the persona's owner or their agent.
   const acts = [...(Object.keys(rooms).length > 0 ? ROOM_ACTS : []), ...AI_ROOM_ACTS, ...(personas ? PERSONA_ACTS : [])];
   const grant = taken.size === 0 && acts.length === ROOMS_GRANT.mutations.length ? ROOMS_GRANT : framework({ ...ROOMS_GRANT, mutations: acts.filter((act) => !taken.has(act)) } as Grant);

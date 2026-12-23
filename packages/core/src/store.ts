@@ -36,7 +36,7 @@ import { TYPING } from "./text/typing-hook.js";
 import type { FieldRevision } from "./ops/revisions.js";
 import { DECLINES, type ActMeanings, type ServedStops } from "./ops/tidying.js";
 import { nameOfAuthor } from "./who.js";
-import { actingAs, grantsTo, meOf, permits, seatedIn, withValidProfile, type PolicyWords } from "./permissions/policy.js";
+import { actingAs, grantReaches, meOf, permits, seatedIn, withValidProfile, type PolicyWords } from "./permissions/policy.js";
 import { PROPOSE_CHANGES, proposeChangesMutation } from "./mutations/propose-changes.js";
 import { nounOf } from "./schema/define-node.js";
 import { FIELD_SIGHT, mayKeepField, readsSightClock, servedToSeat, type SightClock } from "./permissions/sight.js";
@@ -1357,7 +1357,7 @@ export class Store<S extends AnySchema> {
   /** Whether the policy grants this principal every act, on every record: what taking back a change no act made asks of anybody but its author. */
   /** @internal */ grantsEveryAct(principal: Principal): boolean {
     const acting = actingAs(principal);
-    return (this.policy?.grants ?? []).some((grant) => grantsTo(grant, acting) && grant.mutations === "*" && (grant.kinds === undefined || grant.kinds === "*") && !grant.self && !grant.ownEnd && !grant.heldIn);
+    return (this.policy?.grants ?? []).some((grant) => grantReaches(grant, acting) && grant.mutations === "*" && (grant.kinds === undefined || grant.kinds === "*") && !grant.self && !grant.ownEnd && !grant.heldIn);
   }
 
   /** An author named as Activity names one, for a sentence that refuses them. */

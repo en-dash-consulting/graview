@@ -37,6 +37,9 @@ export const peopleKinds = (kinds: Kinds): string[] => Object.keys(kinds).filter
 /** "everyone", "an organizer", "an organizer or a participant". */
 export const whoWords = (roles: readonly string[] | "*"): string => (roles === "*" ? "everyone" : listed(roles.map((role) => withA(spoken(role))), "or"));
 
+/** Who a grant reaches: "everyone", "everyone (signed-out visitors too)", or the roles it names. */
+export const grantWho = (grant: Pick<GrantWords, "roles" | "visitors">): string => (grant.roles === "*" && grant.visitors === true ? "everyone (signed-out visitors too)" : whoWords(grant.roles));
+
 /** An act as its button says it: its title, or a derived edit's ("Change the participant"). */
 export function actWords(document: GraviewDocument, act: string): string {
   const title = document.acts?.[act]?.title;
@@ -77,7 +80,7 @@ export function grantBody(document: GraviewDocument, grant: GrantWords): string 
   // A grant naming no kind gives nothing (the policy matches no kind against it), and says so rather than reading as a grant on every kind.
   const kinds = !Array.isArray(grant.kinds) ? "" : grant.kinds.length > 0 ? ` on ${listed(grant.kinds.map((kind) => pluralWords(document.kinds, kind)))}` : " on no kind, so on nothing";
   const person = peopleKinds(document.kinds)[0];
-  return `${whoWords(grant.roles)} may ${acts}${kinds}${grant.self ? ", only on their own record" : ""}${grant.ownEnd ? `, only where they are the ${person ? nounWords(document.kinds, person) : "person"} at the other end of the link` : ""}${grant.heldIn ? `, only on ${heldInWords(document, grant.kinds, grant.heldIn)}` : ""}`;
+  return `${grantWho(grant)} may ${acts}${kinds}${grant.self ? ", only on their own record" : ""}${grant.ownEnd ? `, only where they are the ${person ? nounWords(document.kinds, person) : "person"} at the other end of the link` : ""}${grant.heldIn ? `, only on ${heldInWords(document, grant.kinds, grant.heldIn)}` : ""}`;
 }
 
 /** A grant, said: "Everyone may "Take back a vote", only where they are the member at the other end of the link: "A vote is taken back only by whoever cast it."" */

@@ -584,6 +584,7 @@ export function documentEdits(document: GraviewDocument, before: Reading, after:
     ...(str(g, "describe") ? { describe: str(g, "describe") } : {}),
     ...(g["self"] === true ? { self: true } : {}),
     ...(g["ownEnd"] === true ? { ownEnd: true } : {}),
+    ...(g["visitors"] === true ? { visitors: true } : {}),
     ...(Array.isArray(g["propose"]) && g["propose"].length > 0 ? { propose: (g["propose"] as string[]).includes("*") ? "*" : sorted((g["propose"] as string[]).map(String)) } : {}),
     ...(str(g, "heldIn") !== undefined ? { heldIn: heldInOf(str(g, "heldIn")) } : {}),
   });
@@ -616,7 +617,7 @@ export function documentEdits(document: GraviewDocument, before: Reading, after:
   for (const [sort, op] of [["grants", "grant"], ["sees", "sight"]] as const) {
     // A removal names what the one removed leaves unsaid too — every kind, not only their own — so it never means a narrower twin as well.
     for (const part of less(had[sort], has[sort]) as Record<string, unknown>[]) {
-      edits.push({ op: `remove-${op}`, ...part, ...(op === "grant" ? { kinds: part["kinds"] ?? "*", self: part["self"] ?? false, ownEnd: part["ownEnd"] ?? false } : { own: part["own"] ?? false }) });
+      edits.push({ op: `remove-${op}`, ...part, ...(op === "grant" ? { kinds: part["kinds"] ?? "*", self: part["self"] ?? false, ownEnd: part["ownEnd"] ?? false, visitors: part["visitors"] ?? false } : { own: part["own"] ?? false }) });
     }
     for (const part of less(has[sort], had[sort])) edits.push({ op: `add-${op}`, ...part });
   }

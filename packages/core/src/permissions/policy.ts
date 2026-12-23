@@ -112,6 +112,15 @@ export function visitorAskerOf(principal: Principal | undefined): string | undef
   return key ? `visitor~${key}` : undefined;
 }
 
+/**
+ * WHETHER A PRINCIPAL IS A SEAT NO ONE PERSON HOLDS (`Principal.shared`), or
+ * an agent acting for one: every signed-out visitor the host serves as it is
+ * the same seat, so nothing is theirs (`own`, `self`, `ownEnd`, what
+ * they made) and a grant to everybody reaches it only where the grant says
+ * `visitors: true` (`grantReaches`).
+ */
+export const isSharedSeat = (principal: Author | undefined): boolean => (principal as Principal | undefined)?.shared === true || (principal?.onBehalfOf as Principal | undefined)?.shared === true;
+
 /** Whether a principal is somebody who never joined the app: shared, a `visitor`, or an agent acting for either. */
 export const isVisitorSeat = (principal: Principal | undefined): boolean => visitorSeatOf(principal) !== undefined;
 
@@ -266,7 +275,7 @@ export function meIn(schema: { readonly definitions: readonly unknown[] }, princ
  * them, which is the account's own and no other's.
  */
 export function ownsId(principal: Principal, id: string | undefined): boolean {
-  if (id === undefined) return false;
+  if (id === undefined || isSharedSeat(principal)) return false;
   const account = actingAs(principal).id;
   if (account === undefined || account.includes("~")) return false;
   return id === account || id === boundPersonOf(principal);
@@ -303,9 +312,25 @@ export const madeOwnPerson = (op: Pick<Operation, "author" | "mutation" | "primi
  */
 export const isSystem = (principal: Principal): boolean => principal.kind === "system" && principal.onBehalfOf === undefined;
 
-/** Whether a grant (or a sight) covers a principal at all, before looking at the call. */
+/** Whether a sight (or a grant's roles alone) covers a principal at all, before looking at the call. A grant asks `grantReaches`. */
 export const grantsTo = (grant: Pick<Grant, "roles">, principal: Principal): boolean =>
   principal !== NO_SEAT && (grant.roles === "*" || (principal.roles ?? []).some((role) => grant.roles.includes(role)));
+
+/**
+ * WHETHER A GRANT REACHES A PRINCIPAL, before looking at the call: its
+ * roles cover it (`grantsTo`), and a grant to everybody (`roles: "*"`)
+ * reaches a seat every signed-out visitor shares (`isSharedSeat`) only where
+ * it says `visitors: true`. A role named outright reaches whoever holds it.
+ */
+export const grantReaches = (grant: Pick<Grant, "roles" | "visitors">, principal: Principal): boolean =>
+  grantsTo(grant, principal) && (grant.roles !== "*" || grant.visitors === true || !isSharedSeat(principal));
+
+/** The id a seat's own records are read by (`own`, what it made): its account's, and none for a seat every signed-out visitor shares or one holding a `~`. */
+export function ownAccountOf(principal: Principal): string | undefined {
+  if (isSharedSeat(principal)) return undefined;
+  const account = actingAs(principal).id;
+  return account === undefined || account.includes("~") ? undefined : account;
+}
 
 /**
  * WHAT A REFUSAL CALLS THINGS. The policy knows acts and roles by their
@@ -407,7 +432,7 @@ export function permits(
        * what this principal made; over the rest the policy names the act,
        * or says `*` (decided by Nick, 2026-10-14).
        */
-      if (!madeBy || subjectId === undefined || (principal.id !== undefined && madeBy() === principal.id) || (!unmakes && policy.grants.some((grant) => grant.roles !== "*" && grantsTo(grant, principal) && (grant.heldIn === undefined || held?.(grant.heldIn) === true) && via.some((name) => matches(grant.mutations, name))))) return { ok: true };
+      if (!madeBy || subjectId === undefined || (principal.id !== undefined && !isSharedSeat(principal) && madeBy() === principal.id) || (!unmakes && policy.grants.some((grant) => grant.roles !== "*" && grantReaches(grant, principal) && (grant.heldIn === undefined || held?.(grant.heldIn) === true) && via.some((name) => matches(grant.mutations, name))))) return { ok: true };
       ridden = true;
     }
     /*
@@ -422,7 +447,7 @@ export function permits(
       ...new Set(names.flatMap((name) => rolesWhoCould(policy, name, kind))),
     ].sort();
     // A grant of the principal's own that is held in a record it holds no role in: said as where it would hold (Graview HQ feature:f-sights-say-a-control-plane).
-    const heldMiss = !ridden && policy.grants.some((grant) => grant.heldIn !== undefined && grantsTo(grant, principal) && names.some((name) => matches(grant.mutations, name)) && (grant.kinds === undefined || grant.kinds === "*" || (kind !== undefined && grant.kinds.includes(kind))));
+    const heldMiss = !ridden && policy.grants.some((grant) => grant.heldIn !== undefined && grantReaches(grant, principal) && names.some((name) => matches(grant.mutations, name)) && (grant.kinds === undefined || grant.kinds === "*" || (kind !== undefined && grant.kinds.includes(kind))));
     const who =
       (ridden ? "only on what you made; " : "") +
       (heldMiss ? `only where you are ${heldWho(policy, names, kind)}` : wouldNeed.length === 0
@@ -445,7 +470,7 @@ export function permits(
   let theirs = false;
   let heldOnly = false;
   for (const grant of policy.grants) {
-    if (!grantsTo(grant, principal)) continue;
+    if (!grantReaches(grant, principal)) continue;
     if (!matches(grant.mutations, mutation)) continue;
     if (grant.kinds !== undefined && grant.kinds !== "*") {
       if (kind === undefined || !grant.kinds.includes(kind)) continue;
@@ -595,5 +620,5 @@ export function proposes(policy: Policy | undefined, principal: Principal, mutat
   if (!policy || isSystem(principal) || isBounded(principal)) return false;
   const acting = actingAs(principal);
   // A grant held in a record lets them propose only where they hold the role, judged as running it is (Graview HQ feature:f-sights-say-a-control-plane).
-  return policy.grants.some((grant) => grant.propose !== undefined && grantsTo(grant, acting) && matches(grant.propose, mutation) && (grant.kinds === undefined || grant.kinds === "*" || (kind !== undefined && grant.kinds.includes(kind))) && (grant.heldIn === undefined || held?.(grant.heldIn) === true));
+  return policy.grants.some((grant) => grant.propose !== undefined && grantReaches(grant, acting) && matches(grant.propose, mutation) && (grant.kinds === undefined || grant.kinds === "*" || (kind !== undefined && grant.kinds.includes(kind))) && (grant.heldIn === undefined || held?.(grant.heldIn) === true));
 }

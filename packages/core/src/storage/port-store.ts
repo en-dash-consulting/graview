@@ -9,7 +9,7 @@ import { namesUnseen } from "../ops/withheld.js";
 import { seatsKept, unseated } from "../binding-served.js";
 import type { AnyGraphNode, GraphEdge, GraphSnapshot } from "../graph/types.js";
 import type { Operation } from "../ops/types.js";
-import { actingAs, boundPersonOf, grantsTo, isBounded, isSystem, seatedIn, seatsOf } from "../permissions/policy.js";
+import { actingAs, boundPersonOf, grantsTo, isBounded, isSystem, ownAccountOf, seatedIn, seatsOf } from "../permissions/policy.js";
 import { SIGHT_CONDITIONS } from "../permissions/conditions/index.js";
 import { admitsSeat, heldAsOwner, sees, type SeesOptions } from "../permissions/sight.js";
 import type { Principal, Sight } from "../permissions/types.js";
@@ -692,8 +692,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     if (!bound && granting.every((sight) => (sight.own === true || sight.via !== undefined) && plain(sight))) {
       // A sight that names a relation is read as `via` alone, whatever its `own` says, as the memory store reads it (via-own.ts).
       const ownAlone = (sight: Sight) => sight.own === true && sight.via === undefined;
-      const account = acting.id;
-      if (account === undefined || account.includes("~")) return { by: "nothing" };
+      const account = ownAccountOf(acting);
+      if (account === undefined) return { by: "nothing" };
       const me = [...new Set([account, boundPersonOf(acting)].filter((id): id is string => id !== undefined))];
       const own = granting.some(ownAlone);
       return { by: "C and E", me, own, vias: [...new Set(granting.flatMap((sight) => (sight.via !== undefined ? [sight.via] : [])))], maker: own ? account : undefined };

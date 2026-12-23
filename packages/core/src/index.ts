@@ -260,6 +260,8 @@ export {
   withValidProfile,
   isSystem,
   isBounded,
+  isSharedSeat,
+  grantReaches,
   seatsOf,
   NO_SEAT,
   MOST_BOUNDS,

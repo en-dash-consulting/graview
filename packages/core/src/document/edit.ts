@@ -2971,7 +2971,7 @@ class Editor {
   private removePolicyPart(i: number, part: Doc, sight: boolean) {
     const list: Doc[] = (sight ? this.doc.policy?.sees : this.doc.policy?.grants) ?? [];
     const sameSet = (a: unknown, b: unknown) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x) => b.includes(x)));
-    const keys = sight ? ["own", "via", "owner", "where", "unless", "follows", "reachedFrom", "mine", "heldIn", "credential", "whileCredential"] : ["kinds", "self", "ownEnd", "propose", "describe", "heldIn"];
+    const keys = sight ? ["own", "via", "owner", "where", "unless", "follows", "reachedFrom", "mine", "heldIn", "credential", "whileCredential"] : ["kinds", "self", "ownEnd", "visitors", "propose", "describe", "heldIn"];
     // A role held in a record said alike, its roles in any order.
     const heldKey = (value: unknown) => JSON.stringify(Object.entries(value as Record<string, unknown>).map(([key, inner]) => [key, Array.isArray(inner) ? [...inner].map(String).sort() : inner]).sort(([a], [b]) => (String(a) < String(b) ? -1 : 1)));
     // Tests said alike, in any order and with their values in any order.
@@ -2996,7 +2996,7 @@ class Editor {
       const there = list.map(say);
       return this.fail(i, "", `no ${what} ${sight ? "shows" : "says"} ${say(part)}${there.length ? `; the ${what}s ${sight ? "show" : "say"} ${there.length > 1 ? `${there.slice(0, -1).join("; ")}; and ${there.at(-1)}` : there[0]}` : `; the app has no ${what}s`}`);
     }
-    if (matches.length > 1) return this.fail(i, "", `${matches.length} ${what}s ${sight ? "show" : "say"} ${say(part)}`, `say ${sight ? "own, via, owner, where, unless, follows, reachedFrom, mine, heldIn, credential or whileCredential" : "ownEnd, self, kinds, describe or heldIn"} as the one to remove says them`);
+    if (matches.length > 1) return this.fail(i, "", `${matches.length} ${what}s ${sight ? "show" : "say"} ${say(part)}`, `say ${sight ? "own, via, owner, where, unless, follows, reachedFrom, mine, heldIn, credential or whileCredential" : "ownEnd, self, visitors, kinds, describe or heldIn"} as the one to remove says them`);
     const gone = matches[0]!;
     list.splice(list.indexOf(gone), 1);
     this.said.push(sight ? sightGone(this.doc, gone as SightWords) : grantGone(this.doc, gone as GrantWords));

@@ -476,6 +476,8 @@ function build() {
       self: z.optional(z.boolean()),
       /** Only on the principal's own end of the link the act connects or severs. */
       ownEnd: z.optional(z.boolean()),
+      /** With roles "*": signed-out visitors on the app's link may run these acts too. Unsaid, "*" is everybody signed in. */
+      visitors: z.optional(z.boolean()),
       /** Acts these roles may propose and may not run (Roadmap f-proposals-for-review): kept as a suggestion somebody who may run them accepts. */
       propose: z.optional(z.union([some(name("act"), 1), z.literal("*")])),
       /** Only where the principal holds a role in the call's subject, or the record its relation `through` names (Graview HQ feature:f-sights-say-a-control-plane). */
