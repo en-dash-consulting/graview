@@ -11,7 +11,7 @@ import type { AnyGraphNode, GraphEdge, GraphSnapshot } from "../graph/types.js";
 import type { Operation } from "../ops/types.js";
 import { actingAs, boundPersonOf, grantsTo, isBounded, isSystem, seatedIn, seatsOf } from "../permissions/policy.js";
 import { SIGHT_CONDITIONS } from "../permissions/conditions/index.js";
-import { admitsSeat, heldAsOwner, sees, type SeesOptions } from "../permissions/sight.js";
+import { admitsSeat, heldAsOwner, readsSightClock, sees, type SeesOptions } from "../permissions/sight.js";
 import type { Principal, Sight } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
 import { seesEveryRecord, toldTouches } from "../seen.js";
@@ -105,7 +105,7 @@ export interface WindowUpdate {
   readonly count: Count;
 }
 
-/** A window open on the port. */
+/** A window open on the port. What it holds is shared with the windows that hold the same, and with what they are told: read it, never change it in place. */
 export interface PortWindow {
   readonly id: string;
   readonly seat: Principal;
@@ -125,6 +125,48 @@ export interface PortWindow {
   wide: boolean;
   /** Where it is wide: each record its drawn records name that is kept, and whether the seat sees it; one that turns reads the page again. */
   seen: ReadonlyMap<string, boolean>;
+}
+
+/**
+ * WHAT A WINDOW HOLDS: its seat and ask, its page as last read, what a
+ * commit is matched against, and the sight clock's instant it was read at.
+ * Never changed in place: windows that hold the same one are judged once.
+ */
+interface Held extends Pick<PortWindow, "seat" | "ask" | "page" | "ranges" | "counted" | "drawn" | "selves" | "named" | "wide" | "seen"> {
+  readonly clock: number | undefined;
+}
+
+/** What a commit makes of a state a window holds: the state it holds now, and what its windows are told, if anything. */
+interface Outcome {
+  readonly held: Held;
+  readonly told?: Omit<WindowUpdate, "window">;
+}
+
+/** What one commit's match works out once, for every window it reaches. */
+interface MatchContext {
+  readonly records: ReadonlySet<string>;
+  readonly rest: readonly Key[];
+  readonly anyKindChanged: boolean;
+  readonly rebound: boolean;
+  readonly clock: number | undefined;
+  /** By seat: whether it sees each named record now. */
+  readonly seen: Map<string, Map<string, boolean | null>>;
+  /** By seat and record: a written record as the seat is served it now. */
+  readonly served: Map<string, AnyGraphNode | undefined>;
+  /** By seat and ask: what a read again holds. */
+  readonly readAgain: Map<string, Held>;
+  /** By seat and kind: a count read again. */
+  readonly recounted: Map<string, Read>;
+  /** By the ids a page draws: what they name. */
+  readonly named: Map<string, ReadonlySet<string>>;
+}
+
+/** A memo's value for a key, made once. */
+function memoOf<K, V>(memo: Map<K, V>, key: K, make: () => V): V {
+  if (memo.has(key)) return memo.get(key)!;
+  const value = make();
+  memo.set(key, value);
+  return value;
 }
 
 /** What a read answers, with the key ranges its page was read from and those only its count was. */
@@ -329,7 +371,18 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   private optional?: (kind: string, field: string) => boolean;
   /** The kind each id asked of was when taken out, or null for an id never taken out: read once, and again only after a commit takes it out or adds it back. */
   private readonly gone = new Map<string, string | null>();
+  /** The person each seat asked of is bound to, and whether any seat is: read once, and again after the next commit, the only writer of the port. */
+  private readonly boundTo = new Map<string, string | undefined>();
+  private anySeats?: boolean;
   private readonly windows = new Map<string, PortWindow>();
+  /** What each open window holds, by its id; shared by windows that hold the same. */
+  private readonly held = new Map<string, Held>();
+  /** The reads the windows opened at one head and instant share. */
+  private opened?: { readonly head: number; readonly clock: number | undefined; readonly held: Map<string, Held> };
+  private readsClock?: boolean;
+  /** Whether windows are being told of a commit, and the keys of commits their listeners made meanwhile. */
+  private matching = false;
+  private readonly queued: (readonly Key[])[] = [];
   private readonly listeners = new Set<(update: WindowUpdate) => void>();
   private windowsOpened = 0;
   private kept: number;
@@ -523,10 +576,14 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     outEdges: (id: string, relation?: string) => this.edges(id, "out", relation),
     inEdges: (id: string, relation?: string) => this.edges(id, "in", relation),
     personBoundTo: (seat: string): string | undefined => {
+      if (this.boundTo.has(seat)) return this.boundTo.get(seat);
       const found = [...this.port.scan({ ...seatRange(seat), limit: 2 })];
-      return found.length === 1 ? (decodeKey(found[0]![0])[3] as string) : undefined;
+      const person = found.length === 1 ? (decodeKey(found[0]![0])[3] as string) : undefined;
+      if (this.boundTo.size > 10_000) this.boundTo.clear();
+      this.boundTo.set(seat, person);
+      return person;
     },
-    hasPersonSeats: (): boolean => [...this.port.scan({ ...EVERY_SEAT, limit: 1 })].length > 0,
+    hasPersonSeats: (): boolean => (this.anySeats ??= [...this.port.scan({ ...EVERY_SEAT, limit: 1 })].length > 0),
     count: (kind: string): number => this.number(layout.N.kind(kind)),
     get schema() {
       return undefined;
@@ -1317,6 +1374,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   }
 
   private afterCommit(pending: Pending): void {
+    this.boundTo.clear();
+    this.anySeats = undefined;
     const keys = pending.keys();
     for (const key of keys) {
       const tuple = decodeKey(key);
@@ -1450,7 +1509,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
 
   // ------------------------------------------------------------ windows
 
-  /** Told each window a commit reaches (D7). */
+  /** Told each window a commit reaches (D7). A listener that throws keeps that commit's later updates from the listeners, never a window from its state; the error comes out of the outermost commit. */
   onWindow(listener: (update: WindowUpdate) => void): () => void {
     this.listeners.add(listener);
     return () => void this.listeners.delete(listener);
@@ -1458,12 +1517,44 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
 
   /** A list window for a seat: its page, and the ranges it was read from, registered so a commit that writes into them reaches it (D1, D7). */
   openWindow(seat: Principal, ask: SeatPageAsk): PortWindow {
-    const { page, ranges, counted = [] } = this.read(seat, ask);
+    // Windows a seat opens alike at one head and one instant, under one budget, read alike: the first one's read is theirs too.
+    const clock = this.clockNow();
+    if (this.opened?.head !== this.head || this.opened.clock !== clock || this.opened.held.size >= 256) this.opened = { head: this.head, clock, held: new Map() };
+    const asked = JSON.stringify([seat, ask, this.budget]);
+    let held = this.opened.held.get(asked);
+    if (!held) this.opened.held.set(asked, (held = this.readHeld(seat, ask, clock)));
     const id = `w${++this.windowsOpened}`;
-    const window: PortWindow = { id, seat, ask, page, ranges, counted, drawn: new Set(page.items.map((node) => node.id)), selves: this.selvesOf(seat, ask.kind), named: this.namedBy(page.items), wide: this.seesThroughOthers(seat), seen: new Map() };
-    if (window.wide) window.seen = this.seenOf(seat, window.named);
+    const window = { id, seat, ask } as PortWindow;
+    this.holdWindow(window, held);
     this.windows.set(id, window);
     return window;
+  }
+
+  /** What a window holds read afresh for a seat and an ask, at an instant of the sight clock. */
+  private readHeld(seat: Principal, ask: SeatPageAsk, clock: number | undefined, seen: Map<string, boolean | null> = new Map()): Held {
+    const { page, ranges, counted = [] } = this.read(seat, ask);
+    const named = this.namedBy(page.items);
+    const wide = this.seesThroughOthers(seat);
+    return { seat, ask, page, ranges, counted, drawn: new Set(page.items.map((node) => node.id)), selves: this.selvesOf(seat, ask.kind), named, wide, seen: wide ? this.seenOf(seat, named, seen) : new Map(), clock };
+  }
+
+  /** A window's state set from what it holds. */
+  private holdWindow(window: PortWindow, held: Held): void {
+    this.held.set(window.id, held);
+    window.page = held.page;
+    window.ranges = held.ranges;
+    window.counted = held.counted;
+    window.drawn = held.drawn;
+    window.selves = held.selves;
+    window.named = held.named;
+    window.wide = held.wide;
+    window.seen = held.seen;
+  }
+
+  /** The sight clock's instant, where the app's sights read the clock and the host gave one: what a window read at, which moves what it may show. */
+  private clockNow(): number | undefined {
+    if (!this.options.sightClock || !(this.readsClock ??= readsSightClock(this.policy as never))) return undefined;
+    return this.options.sightClock();
   }
 
   /** Whether whether a seat sees some record may turn on another record: a seat bounded by another's, or a sight granted it that is its own, `via`, or carries more than a `where`. */
@@ -1478,18 +1569,20 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   }
 
   /** Each named id that is a kept record's, and whether the seat sees it. */
-  private seenOf(seat: Principal, named: ReadonlySet<string>, memo?: Map<string, boolean>): ReadonlyMap<string, boolean> {
+  private seenOf(seat: Principal, named: ReadonlySet<string>, memo: Map<string, boolean | null> = new Map()): ReadonlyMap<string, boolean> {
     const seen = new Map<string, boolean>();
     for (const id of named) {
-      let now = memo?.get(id);
-      if (now === undefined) {
-        if (!this.recordOf(id)) continue;
-        now = this.seesId(seat, id);
-        memo?.set(id, now);
-      }
-      seen.set(id, now);
+      const now = this.seenNow(seat, id, memo);
+      if (now !== null) seen.set(id, now);
     }
     return seen;
+  }
+
+  /** Whether a seat sees a named record now, or null where no record is kept by that id; once for each seat and id in a memo. */
+  private seenNow(seat: Principal, id: string, memo: Map<string, boolean | null>): boolean | null {
+    let now = memo.get(id);
+    if (now === undefined) memo.set(id, (now = this.recordOf(id) ? this.seesId(seat, id) : null));
+    return now;
   }
 
   /** Every id the drawn records name in any field but the touched ones, as the port keeps them (not as served, which may have cleared one). */
@@ -1519,8 +1612,27 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     return lead.by === "C and E" ? lead.me : [];
   }
 
+  /** Records a window draws that a commit wrote, as the seat is served each now, judged once a commit for each seat and record. */
+  private shownNow(seat: Principal, written: readonly AnyGraphNode[], memo: Map<string, AnyGraphNode | undefined>): (AnyGraphNode | undefined)[] {
+    const asked = JSON.stringify(seat);
+    const key = (id: string) => JSON.stringify([asked, id]);
+    const unjudged = written.filter((node) => !memo.has(key(node.id)));
+    if (unjudged.length > 0) this.load(unjudged.map((node) => node.id)).forEach((record, at) => memo.set(key(unjudged[at]!.id), this.shown(seat, record)));
+    return written.map((node) => memo.get(key(node.id)));
+  }
+
   closeWindow(id: string): void {
     this.windows.delete(id);
+    this.held.delete(id);
+  }
+
+  /**
+   * THE SIGHT CLOCK MOVED: each open window read at another instant, where
+   * the app's sights read the clock, is read again and told what moved. A
+   * commit does the same; a host calls this on a timer between commits.
+   */
+  followClock(): void {
+    this.match([]);
   }
 
   get openWindows(): number {
@@ -1530,11 +1642,32 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   /**
    * Each open window a commit's keys fall in is read again and told what
    * entered, changed and left; one whose count alone they reach is counted
-   * again, once for every window of the same seat and kind.
+   * again. Windows that hold the same state (a seat's windows of one ask,
+   * opened or read again alike) are judged once and each told.
    */
   private match(keys: readonly Key[]): void {
+    // A commit a listener made while windows are told: matched once they all are, against the port as it is then.
+    if (this.matching) {
+      this.queued.push(keys);
+      return;
+    }
+    // A listener that throws stops nothing: every commit queued is matched, and the first error is thrown after.
+    let failed: { readonly error: unknown } | undefined;
+    const matched = (one: readonly Key[]): void => {
+      try {
+        this.matchNow(one);
+      } catch (error) {
+        failed ??= { error };
+      }
+    };
+    matched(keys);
+    while (this.queued.length > 0) matched(this.queued.shift()!);
+    if (failed) throw failed.error;
+  }
+
+  private matchNow(keys: readonly Key[]): void {
     if (this.windows.size === 0) return;
-    // The records the commit wrote, and the rest of its keys: an index entry or a count, which is what moves a window's membership.
+    // The records the commit wrote, and the rest of its keys: an index entry, a count or a seat's binding, which is what moves a window's membership.
     const records = new Set<string>();
     const rest: Key[] = [];
     for (const key of keys) {
@@ -1542,73 +1675,80 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       if (tuple[0] === "records") records.add(tuple[1] as string);
       else rest.push(key);
     }
-    const recounted = new Map<string, Read>();
     // Any kind's change, which a window whose records name others hears where its seat's sight may turn on other records.
     const everyKind = this.everyKindChanged();
     const anyKindChanged = rest.some((key) => everyKind.some((range) => within(key, range)));
-    // Whether a seat sees a named record now, once a commit for each seat.
-    const seenNow = new Map<string, Map<string, boolean>>();
-    const turned = (window: PortWindow): boolean => {
-      if (!window.wide || !anyKindChanged || window.seen.size === 0) return false;
-      const asked = JSON.stringify(window.seat);
-      let memo = seenNow.get(asked);
-      if (!memo) seenNow.set(asked, (memo = new Map()));
-      for (const [id, was] of window.seen) {
-        let now = memo.get(id);
-        if (now === undefined) memo.set(id, (now = this.recordOf(id) ? this.seesId(window.seat, id) : was));
-        if (now !== was) return true;
+    // A seat bound to another person, or let go of one: who every seat is may have moved, so every window is read again.
+    const rebound = rest.some((key) => within(key, EVERY_SEAT));
+    const clock = this.clockNow();
+    const outcomes = new Map<Held, Outcome>();
+    const ctx: MatchContext = { records, rest, anyKindChanged, rebound, clock, seen: new Map(), served: new Map(), readAgain: new Map(), recounted: new Map(), named: new Map() };
+    // Every window is brought to this commit before any listener hears of it: a listener may commit again, and that commit is matched once this one is told.
+    const told: WindowUpdate[] = [];
+    for (const window of this.windows.values()) {
+      const held = this.held.get(window.id)!;
+      let outcome = outcomes.get(held);
+      if (!outcome) outcomes.set(held, (outcome = this.step(held, ctx)));
+      if (outcome.held !== held) this.holdWindow(window, outcome.held);
+      if (outcome.told) told.push({ ...outcome.told, window: window.id });
+    }
+    this.matching = true;
+    try {
+      // A window a listener closed meanwhile is told nothing more.
+      for (const update of told) for (const listener of this.listeners) if (this.windows.has(update.window)) listener(update);
+    } finally {
+      this.matching = false;
+    }
+  }
+
+  /** What a commit makes of one state a window holds: what it holds now, and what its windows are told. */
+  private step(held: Held, ctx: MatchContext): Outcome {
+    const { records, rest } = ctx;
+    const before = held.page;
+    const seenBy = (seat: Principal) => memoOf(ctx.seen, JSON.stringify(seat), () => new Map<string, boolean | null>());
+    const reread = (): Outcome => {
+      const again = memoOf(ctx.readAgain, JSON.stringify([held.seat, held.ask]), () => this.readHeld(held.seat, held.ask, ctx.clock, seenBy(held.seat)));
+      // Every record served otherwise than it was is changed, written or not (a field naming one the seat no longer sees is cleared); a read that moved nothing tells the seat nothing.
+      const update = delta(before.items, again.page, () => true);
+      const moved = update.entered.length > 0 || update.changed.length > 0 || update.left.length > 0 || update.count.count !== before.count.count || update.count.exact !== before.count.exact;
+      return { held: again, told: moved ? update : undefined };
+    };
+    const turned = (): boolean => {
+      if (!held.wide || !ctx.anyKindChanged || held.seen.size === 0) return false;
+      const memo = seenBy(held.seat);
+      for (const [id, was] of held.seen) {
+        const now = this.seenNow(held.seat, id, memo);
+        if (now !== null && now !== was) return true;
       }
       return false;
     };
-    const reread = (window: PortWindow, before: SeatPage): void => {
-      const { page, ranges, counted = [] } = this.read(window.seat, window.ask);
-      window.page = page;
-      window.ranges = ranges;
-      window.counted = counted;
-      window.drawn = new Set(page.items.map((node) => node.id));
-      window.selves = this.selvesOf(window.seat, window.ask.kind);
-      window.named = this.namedBy(page.items);
-      window.seen = window.wide ? this.seenOf(window.seat, window.named) : new Map();
-      // Every record served otherwise than it was is changed, written or not (a field naming one the seat no longer sees is cleared); a read that moved nothing tells the seat nothing.
-      const update = delta(window.id, before.items, page, () => true);
-      if (update.entered.length > 0 || update.changed.length > 0 || update.left.length > 0 || update.count.count !== before.count.count || update.count.exact !== before.count.exact) for (const listener of this.listeners) listener(update);
-    };
-    for (const window of this.windows.values()) {
-      const before = window.page;
-      if (window.selves.some((id) => records.has(id)) || [...records].some((id) => window.named.has(id)) || turned(window) || rest.some((key) => window.ranges.some((range) => within(key, range)))) {
-        // What it holds may have moved: read the page again.
-        reread(window, before);
-        continue;
-      }
-      // Records it draws that were written: each judged and served again in its place, unless one is no longer shown to the seat (set aside, taken out, out of its sight, withheld), which moves the page.
-      const written = before.items.filter((node) => records.has(node.id));
-      const now = this.load(written.map((node) => node.id)).map((record) => this.shown(window.seat, record));
-      if (now.some((node) => node === undefined)) {
-        reread(window, before);
-        continue;
-      }
-      const served = new Map(now.map((node) => [node!.id, node!]));
-      let page: SeatPage = written.length > 0 ? { ...before, items: before.items.map((node) => served.get(node.id) ?? node), asOf: this.head } : before;
-      // A record written in place may name others it did not.
-      if (written.length > 0) {
-        window.named = this.namedBy(page.items);
-        if (window.wide) window.seen = this.seenOf(window.seat, window.named);
-      }
-      // Its count alone moved: counted again, not read.
-      let recount = false;
-      if (rest.some((key) => window.counted.some((range) => within(key, range)))) {
-        const asked = JSON.stringify([window.seat, window.ask.kind]);
-        let again = recounted.get(asked);
-        if (!again) recounted.set(asked, (again = this.read(window.seat, { kind: window.ask.kind, limit: 0 })));
-        window.counted = again.counted ?? window.counted;
-        recount = again.page.count.count !== before.count.count || again.page.count.exact !== before.count.exact;
-        page = { ...page, count: again.page.count, asOf: this.head };
-      }
-      if (page === before) continue;
-      window.page = page;
-      const update = delta(window.id, before.items, page, (id) => records.has(id));
-      if (update.changed.length > 0 || recount) for (const listener of this.listeners) listener(update);
+    if (ctx.rebound || held.clock !== ctx.clock || held.selves.some((id) => records.has(id)) || [...records].some((id) => held.named.has(id)) || turned() || rest.some((key) => held.ranges.some((range) => within(key, range)))) {
+      // What it holds may have moved: read the page again.
+      return reread();
     }
+    // Records it draws that were written: each judged and served again in its place, unless one is no longer shown to the seat (set aside, taken out, out of its sight, withheld), which moves the page.
+    const written = before.items.filter((node) => records.has(node.id));
+    const now = written.length === 0 ? [] : this.shownNow(held.seat, written, ctx.served);
+    if (now.some((node) => node === undefined)) return reread();
+    const served = new Map(now.map((node) => [node!.id, node!]));
+    let page: SeatPage = written.length > 0 ? { ...before, items: before.items.map((node) => served.get(node.id) ?? node), asOf: this.head } : before;
+    let next: Held = held;
+    // A record written in place may name others it did not.
+    if (written.length > 0) {
+      const named = memoOf(ctx.named, page.items.map((node) => node.id).join("\n"), () => this.namedBy(page.items));
+      next = { ...held, named, seen: held.wide ? this.seenOf(held.seat, named, seenBy(held.seat)) : held.seen };
+    }
+    // Its count alone moved: counted again, not read.
+    let recount = false;
+    if (rest.some((key) => held.counted.some((range) => within(key, range)))) {
+      const again = memoOf(ctx.recounted, JSON.stringify([held.seat, held.ask.kind]), () => this.read(held.seat, { kind: held.ask.kind, limit: 0 }));
+      next = { ...next, counted: again.counted ?? held.counted };
+      recount = again.page.count.count !== before.count.count || again.page.count.exact !== before.count.exact;
+      page = { ...page, count: again.page.count, asOf: this.head };
+    }
+    if (page === before) return { held: next };
+    const update = delta(before.items, page, (id) => records.has(id));
+    return { held: { ...next, page }, told: update.changed.length > 0 || recount ? update : undefined };
   }
 
   /**
@@ -1736,11 +1876,10 @@ function touchedBy(op: Operation): string[] {
   return [...out];
 }
 
-function delta(window: string, before: readonly AnyGraphNode[], page: SeatPage, wrote: (id: string) => boolean): WindowUpdate {
+function delta(before: readonly AnyGraphNode[], page: SeatPage, wrote: (id: string) => boolean): Omit<WindowUpdate, "window"> {
   const was = new Map(before.map((node) => [node.id, node]));
   const now = new Set(page.items.map((node) => node.id));
   return {
-    window,
     asOf: page.asOf,
     entered: page.items.filter((node) => !was.has(node.id)),
     changed: page.items.filter((node) => was.has(node.id) && wrote(node.id) && JSON.stringify(node) !== JSON.stringify(was.get(node.id))),

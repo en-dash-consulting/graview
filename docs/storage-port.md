@@ -235,9 +235,17 @@ such records each kind holds, and the kind of a record taken out.
   records alone were written serves those records again. A window also
   reads its page again when a commit writes a record its drawn records name,
   and, where its seat's sight turns on other records, when one they name is
-  seen otherwise than it was. `onWindow` hears what entered, changed and
+  seen otherwise than it was. A commit that binds a seat to a person, or
+  lets one go, reads every window again; where the app's sights read the
+  clock, a window read at another instant is read again on the next
+  commit, or when the host calls `followClock()` between commits. `onWindow` hears what entered, changed and
   left, and the count, and nothing when a read again moved none of them. `catchUp(seat, ask, { from, held })` answers the same for a
   page that held `held` at seq `from`.
+  Windows that hold the same state (a seat's windows of one ask, opened at
+  one head or read again by one commit) share it, and a commit judges that
+  state once and tells each of them under its own id; a commit reads each
+  seat's binding once, judges each written record once for each seat, and
+  reads a page again once for each seat and ask.
 - **The seams** (`scanKind`, `countKind`, `edgesOf`, `logPage`) are counted
   by the reason each call names (`store.census`), as are the reads a list
   page makes.
