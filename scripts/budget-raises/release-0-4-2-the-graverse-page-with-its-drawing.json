@@ -1,0 +1,6 @@
+{
+  "budget": "the Graverse page with its drawing",
+  "minified": 50,
+  "gzipped": 0,
+  "note": "Raised for 0.4.2: the shared visitor seat (#1089, #1098) adds 12 B to the rooms' kinds every page carries. Measured at 666_808 / 180_979 B, 12 / 0 over, raised 50 / 0 with room for the batch's last build, a seat that reads the declaration it may see."
+}

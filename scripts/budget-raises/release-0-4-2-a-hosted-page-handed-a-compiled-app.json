@@ -1,0 +1,7 @@
+{
+  "budget": "a hosted page handed a compiled app",
+  "minified": 8200,
+  "gzipped": 2600,
+  "changeset": "a-hosted-page-carries-the-0-4-2-batch.md",
+  "note": "Raised for 0.4.2: a unique field's index and limits (#1079, #1080), the shared visitor seat and link visitors read-only (#1089, #1098), a font named as CSS reads it and a count said once (#1073, #1086), Activity's words in the theme (#1094) and security and reliability fixes (#1091) add 6.9 KB up front, as they do to the page that compiles. Measured at 846_231 / 294_546 B against 0.4.1's 839_341 / 292_337 B, 6_879 / 2_162 over, raised 8200 / 2600 with room for the batch's last build, a seat that reads the declaration it may see."
+}
