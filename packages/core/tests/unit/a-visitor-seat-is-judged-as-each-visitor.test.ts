@@ -162,10 +162,6 @@ describe("graview check, of whom a grant reaches", () => {
     expect(codes(appWith({ roles: ["member"], mutations: ["jot"], visitors: true }, { policy: { roles: ["member"], grants: [{ roles: ["member"], mutations: ["jot"], visitors: true }] } }))).toContain("grant-visitors-not-everyone");
   });
 
-  it("says visitors on a grant held to the seat's own record reaches no visitor", () => {
-    expect(codes(appWith({ roles: "*", mutations: ["jot"], visitors: true, self: true }))).toContain("grant-visitors-on-their-own");
-  });
-
   it("asks of a grant to everyone in an app that says how it is found, and not for a visitor's form alone", () => {
     expect(codes(appWith({ roles: "*", mutations: ["jot"] }, { findable: { search: true } }))).toContain("everyone-grant-visitors-unsaid");
     expect(codes(appWith({ roles: "*", mutations: ["jot"] }, { forms: { note: { act: "jot", title: "Leave a note" } } }))).not.toContain("everyone-grant-visitors-unsaid");
@@ -206,5 +202,25 @@ describe("a person signed in who came by the app's link and is not a member", ()
   it("leaves a member reached either way", () => {
     expect(open().permits(call, member).ok).toBe(true);
     expect(open(true).permits(call, member).ok).toBe(true);
+  });
+});
+
+describe("a derived edit riding a grant to everyone, visitors too", () => {
+  const board = JSON.parse(readFileSync(new URL("../document/fixtures/idea-board.gdd.json", import.meta.url), "utf8"));
+  board.policy.grants[0].visitors = true;
+  const compiled = compileDocument(board);
+  if (!compiled.ok) throw new Error("the idea board does not compile");
+  const open = () => new Store<AnySchema>({ schema: compiled.app.schema, mutations: compiled.app.mutations as never, policy: compiled.app.policy!, snapshot: { nodes: [], edges: [] } as never });
+
+  it("is not offered to the visitor seat, and is refused with a way in", () => {
+    const store = open();
+    const offered = store.permittedMutations(keyed("A")).map((one) => one.name);
+    expect(offered).toContain("add-idea");
+    expect(offered.filter((name) => /^(edit|remove|archive|merge)-idea$/.test(name))).toEqual([]);
+    const made = store.apply({ name: "add-idea", args: { title: "Mine" } } as never, { author: keyed("A") });
+    const id = (store.log.all().find((op) => op.batch === made.batch)!.primitives.find((one) => one.op === "add-node") as { node: { id: string } }).node.id;
+    const verdict = store.permits({ name: "edit-idea", args: { id, title: "Ours" } }, keyed("A"));
+    expect(verdict.ok).toBe(false);
+    expect(verdict.ok ? "" : verdict.refusal.message).toMatch(/sign in/);
   });
 });

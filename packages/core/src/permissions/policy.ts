@@ -463,7 +463,9 @@ export function permits(
        * what this principal made; over the rest the policy names the act,
        * or says `*` (decided by Nick, 2026-10-14).
        */
-      if (!madeBy || subjectId === undefined || (principal.id !== undefined && !isSharedSeat(principal) && madeBy() === principal.id) || (!unmakes && policy.grants.some((grant) => grant.roles !== "*" && grantReaches(grant, principal) && (grant.heldIn === undefined || held?.(grant.heldIn) === true) && via.some((name) => matches(grant.mutations, name))))) return { ok: true };
+      const byRole = () => !unmakes && policy.grants.some((grant) => grant.roles !== "*" && grantReaches(grant, principal) && (grant.heldIn === undefined || held?.(grant.heldIn) === true) && via.some((name) => matches(grant.mutations, name)));
+      // The seat every signed-out visitor shares made nothing of its own: riding only a grant to everybody, it reaches no record, and is offered none.
+      if (isSharedSeat(principal) ? byRole() : !madeBy || subjectId === undefined || (principal.id !== undefined && madeBy() === principal.id) || byRole()) return { ok: true };
       ridden = true;
     }
     /*
@@ -479,8 +481,10 @@ export function permits(
     ].sort();
     // A grant of the principal's own that is held in a record it holds no role in: said as where it would hold (Graview HQ feature:f-sights-say-a-control-plane).
     const heldMiss = !ridden && policy.grants.some((grant) => grant.heldIn !== undefined && grantReaches(grant, principal) && names.some((name) => matches(grant.mutations, name)) && (grant.kinds === undefined || grant.kinds === "*" || (kind !== undefined && grant.kinds.includes(kind))));
-    const who =
-      (ridden ? "only on what you made; " : "") +
+    const shared = ridden && isSharedSeat(principal);
+    const who = shared
+      ? SIGN_IN_FIRST
+      : (ridden ? "only on what you made; " : "") +
       (heldMiss ? `only where you are ${heldWho(policy, names, kind)}` : !ridden && signInFirst(policy, principal, names, kind) ? (isSharedSeat(principal) ? SIGN_IN_FIRST : MEMBERS_ONLY) : wouldNeed.length === 0
         ? via.length === 0
           ? "no declared act creates or changes it, so no role can"
@@ -493,7 +497,7 @@ export function permits(
         ...(kind === undefined ? {} : { kind }),
         wouldNeed,
         message: said(policy, names, kind, who, words),
-        ...(ridden ? { onlyWhatYouMade: true as const } : {}),
+        ...(ridden && !shared ? { onlyWhatYouMade: true as const } : {}),
       },
     };
   }

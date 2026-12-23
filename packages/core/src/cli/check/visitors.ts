@@ -31,10 +31,8 @@ export function letsVisitorsIn<S extends AnySchema>(app: CheckContext<S>["app"],
  * carries the edits that say `visitors: false` on it, so a host offers it
  * in one press.
  *
- * And `visitors` said where it reaches nobody: on a grant to roles named
- * (`grant-visitors-not-everyone`), which reaches whoever holds them, or with
- * `self`, `ownEnd` or `heldIn` (`grant-visitors-on-their-own`), which hold
- * a grant to a record of the seat's own that a signed-out visitor never has.
+ * And `visitors` said where nothing reads it: on a grant to roles named
+ * (`grant-visitors-not-everyone`), which reaches whoever holds them.
  */
 export function checkVisitorGrants<S extends AnySchema>(ctx: CheckContext<S>, hostSays?: boolean): void {
   const { app, add } = ctx;
@@ -51,16 +49,6 @@ export function checkVisitorGrants<S extends AnySchema>(ctx: CheckContext<S>, ho
         where: `${at}.${i}.visitors`,
         message: `A grant to ${grant.roles.map((role) => `"${role}"`).join(", ")} says visitors, which only a grant to everyone ("*") reads: it reaches whoever holds those roles, and nobody else who came by the app's link.`,
         fix: `Take visitors off it, or give the acts to everyone ("*") with visitors: true if people who came by the app's link may run them.`,
-      });
-      continue;
-    }
-    if (grant.visitors === true && (grant.self || grant.ownEnd || grant.heldIn)) {
-      add({
-        severity: "warning",
-        code: "grant-visitors-on-their-own",
-        where: `${at}.${i}.visitors`,
-        message: `A grant to everyone held to ${grant.self ? "the seat's own record" : grant.ownEnd ? "the seat's own end of a link" : "a role held in a record"} says visitors: true, and a signed-out visitor has no record of their own here, so it reaches none of them.`,
-        fix: "Take visitors off it, or give people who came by the app's link a grant of their own that is not held to their own record.",
       });
       continue;
     }
