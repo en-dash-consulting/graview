@@ -85,7 +85,7 @@ describe("a nudge step is a step kind, checked and said", () => {
   });
 
   it("refuses a `where` that does not read, and a step of the wrong shape", () => {
-    expect(codes(nudge({ where: "colour == 'red'" }))).toEqual(["workflow-where-invalid"]);
+    expect(codes(nudge({ where: "shade == 'red'" }))).toEqual(["workflow-where-invalid"]);
     expect(codes(nudge({ says: undefined }))).toEqual(["workflow-shape"]);
     expect(codes(nudge({ to: undefined }))).toEqual(["workflow-shape"]);
     expect(codes(nudge({ tell: "everyone" }))).toEqual(["workflow-shape"]);
