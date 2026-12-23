@@ -19,9 +19,9 @@ export const LIMITS_METHODS = {
   limited<S extends AnySchema>(this: Store<S>, ops: readonly Operation[], diff: GraphDiff<NodeOfSchema<S>>, trial: GraphTrial<NodeOfSchema<S>>, kept: number): void {
     if (ops.length === 0) return;
     try {
-      // A value its kind holds unique, held by one live record only (`unique.ts`): read past what this store holds where a port says it holds more.
+      // A value its kind holds unique, held by one live record only (`unique.ts`), looked up in who holds each (`Graph.uniqueHolders`): read past what this store holds where a port says it holds more.
       const graph = this.graph;
-      holdUnique((kind) => this.schema.tryDefinition(kind) as never, diff as GraphDiff, { ofKind: (kind) => graph.unnoticed(() => graph.nodesOfKind(kind as never)), ...(this.uniqueBeyond ? { beyond: this.uniqueBeyond } : {}) });
+      holdUnique((kind) => this.schema.tryDefinition(kind) as never, diff as GraphDiff, { holders: (kind, field, asWritten, key) => graph.uniqueHolders(kind, field, asWritten, key), ...(this.uniqueBeyond ? { beyond: this.uniqueBeyond } : {}) });
       LIMITS.judge?.(this, ops, diff as GraphDiff, () => trial.before());
     } catch (error) {
       this.putBack(trial, kept);

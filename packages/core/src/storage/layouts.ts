@@ -186,6 +186,8 @@ export const layout = {
     prefixed: (kind: string, fields: IndexedFields, prefix: string, values: readonly IndexedValue[] = []): KeyRange => stringPrefixRange(["F", kind, fieldsName(fields), ...values.map(partOf)], prefix),
     ofField: (kind: string, fields: IndexedFields): KeyRange => prefixRange(["F", kind, fieldsName(fields)]),
     count: (kind: string, fields: IndexedFields, values: IndexedValues): Key => encodeKey(["F#", kind, fieldsName(fields), ...valuesOf(values)]),
+    /** Every count a field's values keep: what F built again for the field drops first. */
+    countsOfField: (kind: string, fields: IndexedFields): KeyRange => prefixRange(["F#", kind, fieldsName(fields)]),
     all: (): KeyRange => prefixRange(["F"]),
     counts: (): KeyRange => prefixRange(["F#"]),
   },

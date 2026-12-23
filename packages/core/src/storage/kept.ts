@@ -574,7 +574,7 @@ function refar(pending: Pending, before: KeptRecord, after: KeptRecord, makerBef
  * added, changed (its value, its kind, its life) or taken out; a write that
  * leaves every such value as it was writes nothing here.
  */
-function fieldEntries(pending: Pending, record: KeptRecord | undefined): Map<string, { readonly key: Key; readonly count: Key }> {
+export function fieldEntries(pending: Pending, record: KeptRecord | undefined): Map<string, { readonly key: Key; readonly count: Key }> {
   const out = new Map<string, { readonly key: Key; readonly count: Key }>();
   const shape = pending.shape;
   if (!record || !shape || !live(record.node)) return out;
