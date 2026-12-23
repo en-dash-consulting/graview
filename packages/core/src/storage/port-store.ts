@@ -683,7 +683,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
 
   private keptShape?: KeptShape;
   /** What the kept indexes read of the declaration: which fields a record cannot do without, their choices, the people kinds (`kept.ts`). */
-  private get shape(): KeptShape {
+  /** @internal */ get shape(): KeptShape {
     return (this.keptShape ??= shapeOf(this.options.app.schema, this.policy as { readonly sees?: readonly Sight[] } | undefined, (kind, field) => !this.optionalField(kind, field)));
   }
 
