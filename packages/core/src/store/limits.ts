@@ -17,6 +17,28 @@ import type { Principal } from "../permissions/types.js";
  * whole, its `this` the store.
  */
 
+/** Who last wrote each field of each record in a change, and each record: the author of the last op that did. */
+function writersOf(ops: readonly Operation[]): { readonly field: Map<string, Principal>; readonly record: Map<string, Principal> } {
+  const field = new Map<string, Principal>();
+  const record = new Map<string, Principal>();
+  for (const op of ops) {
+    const author = op.author as Principal;
+    for (const primitive of op.primitives) {
+      if (primitive.op === "add-node") {
+        record.set(primitive.node.id, author);
+        for (const name of Object.keys(primitive.node)) field.set(`${primitive.node.id}\u0000${name}`, author);
+      } else if (primitive.op === "patch-node") {
+        record.set(primitive.id, author);
+        for (const name of Object.keys(primitive.after)) field.set(`${primitive.id}\u0000${name}`, author);
+      } else if (primitive.op === "splice-text") {
+        record.set(primitive.id, author);
+        field.set(`${primitive.id}\u0000${primitive.field}`, author);
+      }
+    }
+  }
+  return { field, record };
+}
+
 export const LIMITS_METHODS = {
   /** A change held to its kinds' `unique` fields, then to the app's limits (`@graview/core/limits`), when they are loaded: one that breaks either is put back whole, and its `NotUniqueError` or `LimitError` goes on up. */
   limited<S extends AnySchema>(this: Store<S>, ops: readonly Operation[], diff: GraphDiff<NodeOfSchema<S>>, trial: GraphTrial<NodeOfSchema<S>>, kept: number): void {
@@ -33,18 +55,32 @@ export const LIMITS_METHODS = {
   },
 
   /**
-   * WHETHER EVERY SEAT THAT WROTE A CHANGE SEES A RECORD, AND A FIELD ON IT
-   * (`unique: { within: "sight" }`): as each is served the app, by the
-   * record's sight and by field sight. A holder one of them does not see is
-   * not counted, so no writer's answer rests on a record it may not see.
+   * WHETHER THE SEAT THAT WROTE A VALUE SEES A RECORD, AND THE FIELD ON IT
+   * (`unique: { within: "sight" }`): as it is served the app, by the
+   * record's sight and by field sight. The writer is the author of the
+   * last op of the change that wrote the field on that record (or, where
+   * none did, brought the record back or changed its kind); a holder it
+   * does not see is not counted, so its answer rests on no record it may
+   * not see, and a change several seats wrote judges each value by its own.
    */
   seenByWriters<S extends AnySchema>(this: Store<S>, ops: readonly Operation[]): (ask: UniqueAsk, id: string) => boolean {
-    // Judged once asked, and only then: most changes write no value held within sight.
-    let judged: { readonly sees: (id: string) => boolean; readonly kept: ReturnType<NonNullable<typeof FIELD_SIGHT.keptFrom>> }[] | undefined;
+    // Read once asked, and only then: most changes write no value held within sight.
+    let wrote: { readonly field: Map<string, Principal>; readonly record: Map<string, Principal> } | undefined;
+    const judged = new Map<Principal, { readonly sees: (id: string) => boolean; readonly kept: ReturnType<NonNullable<typeof FIELD_SIGHT.keptFrom>> } | null>();
+    const judgeOf = (author: Principal) => {
+      let one = judged.get(author);
+      if (one === undefined) judged.set(author, (one = hidesFrom(this, author) ? { sees: seesId(this, author), kept: FIELD_SIGHT.keptFrom?.(this as never, author) } : null));
+      return one;
+    };
     return (ask, id) => {
-      judged ??= [...new Set(ops.map((op) => op.author as Principal))].filter((author) => hidesFrom(this, author)).map((author) => ({ sees: seesId(this, author), kept: FIELD_SIGHT.keptFrom?.(this as never, author) }));
+      wrote ??= writersOf(ops);
+      const author = wrote.field.get(`${ask.id}\u0000${ask.field}`) ?? wrote.record.get(ask.id);
+      const authors = author ? [author] : [...new Set(ops.map((op) => op.author as Principal))];
       const node = this.graph.getNode(id);
-      return judged.every(({ sees, kept }) => sees(id) && !(node && kept?.(node)?.(ask.field)));
+      return authors.every((one) => {
+        const judge = judgeOf(one);
+        return judge === null || (judge.sees(id) && !(node && judge.kept?.(node)?.(ask.field)));
+      });
     };
   },
 

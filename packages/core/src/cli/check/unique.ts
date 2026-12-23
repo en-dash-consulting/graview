@@ -5,7 +5,7 @@ import type { AnyMutationDefinition } from "../../mutations/types.js";
 import { OFFERED, permits, rolesOf } from "../../permissions/policy.js";
 import { scopedSight, sightReaches } from "../../permissions/sight.js";
 import type { Sight } from "../../permissions/types.js";
-import { nounOf } from "../../schema/define-node.js";
+import { humanizeField, nounOf } from "../../schema/define-node.js";
 import type { AnySchema } from "../../schema/schema.js";
 import { uniqueFieldsOf } from "../../unique.js";
 import type { CheckContext } from "./context.js";
@@ -61,14 +61,35 @@ export function checkUniqueFields<S extends AnySchema>(ctx: CheckContext<S>): vo
  * `within: "sight"` holds it unique among what each writer sees,
  * `within: "app"` keeps it across the app and says so, or only seats that
  * see every record and the field may write it. A warning, naming the roles.
+ * Writing it is making a record of the kind, bringing one back, setting one
+ * aside or removing it (its undo brings it back), or setting the field.
+ * Held within sight where every seat that writes it sees every record and
+ * the field, it is held as across the app, and a note says so.
  */
+/** Whether an act sets aside or removes a record of `kind`: its undo brings the record back, holding its value. */
+const takesAway = (act: AnyMutationDefinition<AnySchema>, kind: string): boolean => act.derived?.kind === kind && (act.derived.act === "archive" || act.derived.act === "remove");
+
 function besideANarrowSight<S extends AnySchema>(ctx: CheckContext<S>, kind: string, field: string): void {
   const { app, mutations, declaredMutations, add } = ctx;
   const policy = app.policy;
   const sights = policy?.sees ?? [];
-  if (!policy || sights.length === 0) return;
   const held = uniqueFieldsOf(app.schema.tryDefinition(kind) as never).find((one) => one.field === field);
-  if (!held || held.within !== undefined) return;
+  if (!held || held.within === "app") return;
+  const noun = nounOf(app.schema.tryDefinition(kind) as never, kind);
+  const where = `defineNode("${kind}").unique.${field}`;
+  // Held within sight where every writer sees every record and the field: held as across the app, but records that come to share a value are never said.
+  const seenWhole = () =>
+    add({
+      severity: "note",
+      code: "unique-within-sight-seen-whole",
+      where,
+      message: `Holds "${field}" unique within what each writer sees, and every seat that may write it sees every ${noun} and its "${field}": it is held as within: "app" holds it, except that ${noun} records that come to share a ${humanizeField(field).toLowerCase()} are not reported.`,
+      fix: `Write { ${field}: { ${held.asWritten ? "asWritten: true, " : ""}within: "app" } } to have shared values reported, or keep "sight" for a narrower seat to come.`,
+    });
+  if (!policy || sights.length === 0) {
+    if (held.within === "sight") seenWhole();
+    return;
+  }
   const schema = app.schema as AnySchema;
   const shows = (sight: Sight) => (sight.fields === undefined || sight.fields.includes(field)) && !(sight.hide ?? []).includes(field);
   // Each role, and a seat that holds none (a grant to everyone reaches it).
@@ -78,27 +99,33 @@ function besideANarrowSight<S extends AnySchema>(ctx: CheckContext<S>, kind: str
     const seat = seatOf(role);
     return !sights.some((sight) => sight.kinds.includes(kind) && sightReaches(policy, sight, seat, kind) && !sight.own && !sight.via && !scopedSight(sight) && shows(sight));
   });
-  if (narrow.length === 0) return;
+  if (narrow.length === 0) {
+    if (held.within === "sight") seenWhole();
+    return;
+  }
   const writers = narrow.filter((role) => {
     const seat = seatOf(role);
     for (const mutation of mutations.values()) {
       const act = mutation as AnyMutationDefinition<AnySchema>;
-      if (!makesOrRestores(act, kind) && !writesOn(schema, act, kind, new Set([field]))) continue;
+      if (!makesOrRestores(act, kind) && !takesAway(act, kind) && !writesOn(schema, act, kind, new Set([field]))) continue;
       const subjectKinds = mutation.subject && mutation.subject.kinds !== "*" ? (mutation.subject.kinds as readonly string[]) : [undefined];
       const via = derivedVia(app.schema, declaredMutations, mutation);
       if (subjectKinds.some((subject) => permits(policy, seat, mutation.name, subject, via, "themselves", undefined, THEMSELVES, undefined, undefined, mutation.subject ? OFFERED : undefined).ok)) return true;
     }
     return false;
   });
+  if (held.within === "sight") {
+    if (writers.length === 0) seenWhole();
+    return;
+  }
   if (writers.length === 0) return;
   const named = writers.map((role) => (role === undefined ? "a seat with no role" : `"${role}"`)).join(", ");
   const how = held.asWritten ? "asWritten: true, " : "";
-  const noun = nounOf(app.schema.tryDefinition(kind) as never, kind);
   add({
     severity: "warning",
     code: "unique-beside-a-narrow-sight",
-    where: `defineNode("${kind}").unique.${field}`,
-    message: `Holds "${field}" unique across every ${noun}, and ${named} may write it while seeing only some ${noun} records or not their "${field}". A refusal tells whoever wrote a value that it is taken; say where it is held.`,
+    where,
+    message: `Holds "${field}" unique across every ${noun}, and ${named} may write it while seeing only some ${noun} records or not their "${field}". Whether a ${humanizeField(field).toLowerCase()} is taken is answered from every ${noun}, including ones they cannot see. Say where it must be unique.`,
     fix: `Write { ${field}: { ${how}within: "sight" } } to hold it unique among the ${noun} records each writer sees, { ${field}: { ${how}within: "app" } } to keep it unique across the app, or let only roles that see every ${noun} and its "${field}" write it.`,
   });
 }

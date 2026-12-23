@@ -32,14 +32,31 @@ import { humanizeField, nounOf } from "./schema/define-node.js";
  *
  * ACROSS THE APP, OR WITHIN WHAT A SEAT SEES. A value is held unique
  * across every record of the kind, so a refusal tells whoever wrote the
- * value that it is taken. `within: "sight"` holds the value unique only among the records the
- * writing seat sees, with the field in sight: a refusal then rests only on
- * records the seat sees. `within: "app"` says the field is meant to be
- * unique across the app, and the checker's warning that a narrow seat may
- * write it (`unique-beside-a-narrow-sight`) is answered.
+ * value that it is taken. `within: "app"` says the field is meant to be
+ * unique across the app (an id, a number, a slug, a username), and the
+ * checker's warning that a narrow seat may write it
+ * (`unique-beside-a-narrow-sight`) is answered. `within: "sight"` holds
+ * the value unique only among the records the writing seat sees, with the
+ * field in sight (a per-person or per-team label); in a change several
+ * seats wrote, each value is judged by the seat that wrote it.
+ *
+ * WHAT "sight" DOES NOT PROMISE. It is a label, not a key: when someone
+ * writes it, no record they see holds it. Records they can't see may.
+ * Duplicates become visible when records come into someone's view, and
+ * nothing reports them (`sharedValues` leaves the field out). A seat that
+ * sees more is held to what it sees, so bringing a record back or renaming
+ * one can be refused by a value a narrower seat wrote. An import, a link
+ * or a lookup by such a field must refuse or resolve within what the seat
+ * sees.
  */
 
-/** Where a value is held unique: across every record of the kind, or among those the writing seat sees. */
+/**
+ * Where a value is held unique: across every record of the kind (`"app"`),
+ * or among those the writing seat sees (`"sight"`). "sight" is a label, not
+ * a key: records the writer can't see may hold the value, a seat that sees
+ * more will see duplicates, and nothing reports them; don't use it for
+ * anything looked up, linked or imported by this value.
+ */
 export type UniqueWithin = "app" | "sight";
 
 /** How a field is held unique: by name (`true`), or as written, and across the app or within the writer's sight. */

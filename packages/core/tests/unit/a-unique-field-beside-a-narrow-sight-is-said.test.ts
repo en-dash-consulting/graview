@@ -7,7 +7,12 @@ import { editDocument, readDocument, toDocument } from "../../src/document/index
 import { planMigration } from "../../src/document/migrate.js";
 import { defineNode } from "../../src/schema/define-node.js";
 import { createSchema } from "../../src/schema/schema.js";
-import { uniqueFieldsOf } from "../../src/unique.js";
+import { NotUniqueError, uniqueFieldsOf } from "../../src/unique.js";
+import { Store } from "../../src/store.js";
+import type { Principal } from "../../src/permissions/types.js";
+import type { AnySchema } from "../../src/schema/schema.js";
+
+const NOW = "2026-06-01T12:00:00.000Z";
 
 /*
  * A FIELD HELD UNIQUE ACROSS THE APP, WRITTEN BY A SEAT THAT SEES ONLY PART
@@ -66,7 +71,7 @@ describe("a unique field beside a narrow sight is said", () => {
     expect(found[0]).toMatchObject({ severity: "warning", where: 'defineNode("supplier").unique.code' });
     expect(found[0]!.message).toContain('"maker", "member"');
     expect(found[0]!.message).not.toMatch(/"admin"|"reader"/);
-    expect(found[0]!.message).toContain("A refusal tells whoever wrote a value that it is taken; say where it is held.");
+    expect(found[0]!.message).toContain("Whether a code is taken is answered from every supplier, including ones they cannot see. Say where it must be unique.");
     expect(found[0]!.fix).toContain('{ code: { within: "sight" } }');
     expect(found[0]!.fix).toContain('{ code: { within: "app" } }');
   });
@@ -87,10 +92,56 @@ describe("a unique field beside a narrow sight is said", () => {
     expect(found[0]!.message).toContain("a seat with no role");
   });
 
-  it("is said of a role that may only set the field, and not of one that may only set it aside", () => {
+  it("is said of a role that may only set the field, or only set a record aside or remove it, whose undo brings the value back", () => {
     const only = (mutations: readonly string[]) => said(suppliers({ sees: NARROW, grants: [{ roles: ["admin"], mutations: "*" }, { roles: ["member"], mutations }] }));
     expect(only(["edit-supplier"]).map((one) => one.message)).toEqual([expect.stringContaining('and "member" may write it')]);
-    expect(only(["archive-supplier"])).toEqual([]);
+    expect(only(["archive-supplier"]).map((one) => one.message)).toEqual([expect.stringContaining('and "member" may write it')]);
+    expect(only(["remove-supplier"]).map((one) => one.message)).toEqual([expect.stringContaining('and "member" may write it')]);
+  });
+
+  it("is said of a role whose undo of its own setting aside is refused for a value another supplier now holds", () => {
+    const grants = [
+      { roles: ["admin"], mutations: "*" },
+      { roles: ["member"], mutations: ["archive-supplier"] },
+    ];
+    const compiled = compileDocument(suppliers({ sees: NARROW, grants }));
+    if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings));
+    const app = compiled.app;
+    let n = 0;
+    const store = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations ?? [], policy: app.policy!, now: () => NOW, ids: () => `s${++n}` });
+    const admin: Principal = { kind: "human", id: "a", roles: ["admin"] };
+    const member: Principal = { kind: "human", id: "m", roles: ["member"] };
+    const made = store.apply({ name: "add-supplier", args: { name: "Acme", code: "A-1", region: "north" } as never }, { author: admin });
+    const archived = store.apply({ name: "archive-supplier", args: { id: made.minted![0] } as never }, { author: member });
+    store.apply({ name: "add-supplier", args: { name: "Other", code: "a-1", region: "south" } as never }, { author: admin });
+    expect(() => store.undo(archived.batch, { author: member } as never)).toThrow(NotUniqueError);
+    expect(said(suppliers({ sees: NARROW, grants })).map((one) => one.message)).toEqual([expect.stringContaining('and "member" may write it')]);
+  });
+
+  it("holds a value within sight across every record for a seat holding a narrow role beside one that sees every record", () => {
+    const sees: Sees = [
+      { roles: ["admin"], kinds: ["supplier"] },
+      { roles: ["member"], kinds: ["supplier"], where: { field: "region", is: ["north"] } },
+    ];
+    const compiled = compileDocument(suppliers({ sees, unique: { within: "sight" }, grants: [{ roles: ["admin", "member"], mutations: "*" }] }));
+    if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings));
+    const open = () => new Store<AnySchema>({ schema: compiled.app.schema, mutations: compiled.app.mutations ?? [], policy: compiled.app.policy!, now: () => NOW, ids: () => "s2", snapshot: { nodes: [{ id: "s1", kind: "supplier", name: "S", code: "X", region: "south" }], edges: [] } as never });
+    const both: Principal = { kind: "human", id: "both", roles: ["member", "admin"] };
+    const member: Principal = { kind: "human", id: "m", roles: ["member"] };
+    expect(open().seenBy(both).graph.nodesOfKind("supplier" as never)).toHaveLength(1);
+    expect(() => open().apply({ name: "add-supplier", args: { name: "N", code: "x", region: "north" } as never }, { author: both })).toThrow(NotUniqueError);
+    expect(() => open().apply({ name: "add-supplier", args: { name: "N", code: "x", region: "north" } as never }, { author: member })).not.toThrow();
+  });
+
+  it("says, as a note, a field held within sight that every seat that may write it sees whole", () => {
+    const everyone: Sees = [{ roles: ["admin", "member", "maker", "reader"], kinds: ["supplier"] }];
+    const found = (unique: unknown, sees?: Sees) => checkApp((compileDocument(suppliers({ unique, ...(sees ? { sees } : {}) })) as { app: never }).app).findings.filter((one) => one.code === "unique-within-sight-seen-whole");
+    expect(found({ within: "sight" }, everyone)).toEqual([expect.objectContaining({ severity: "note", where: 'defineNode("supplier").unique.code' })]);
+    expect(found({ within: "sight" }, everyone)[0]!.message).toContain("not reported");
+    expect(found({ within: "sight" })).toHaveLength(1);
+    expect(found({ within: "sight" }, NARROW)).toEqual([]);
+    expect(found({ within: "app" }, everyone)).toEqual([]);
+    expect(found(true, everyone)).toEqual([]);
   });
 
   it("is said of a role that sees every record but not the field", () => {
@@ -115,7 +166,10 @@ describe("a unique field beside a narrow sight is said", () => {
     const codes = checkApp(defineApp({ name: "Vendors", schema: createSchema([vendor] as const) }))
       .findings.filter((one) => one.code.startsWith("unique-"))
       .map((one) => [one.code, one.where]);
-    expect(codes).toEqual([["unique-shape", 'defineNode("vendor").unique.sku']]);
+    expect(codes).toEqual([
+      ["unique-within-sight-seen-whole", 'defineNode("vendor").unique.name'],
+      ["unique-shape", 'defineNode("vendor").unique.sku'],
+    ]);
   });
 
   it("a document's within is read, edited and written back", () => {

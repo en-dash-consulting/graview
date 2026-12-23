@@ -173,6 +173,7 @@ const ROWS_WITHIN: readonly { readonly row: string; readonly calls: readonly Cal
   { row: "as written within sight, a code only an unseen supplier holds is allowed", calls: [add({ name: "Other", code: "B-1" }, MEMBER)], last: "allowed" },
   { row: "a supplier moved out of the seat's sight no longer holds its name against it", calls: [{ name: "edit-supplier", args: { id: "s1", region: "south" } }, add({ name: "acme" }, MEMBER)], last: "allowed" },
   { row: "a number held across the app is still held from a narrow seat", calls: [add({ name: "Other", seats: 5 }, MAKER)], last: "refused" },
+  { row: "a supplier moved into the seat's sight holds its name against it, past the working set", calls: [{ name: "edit-supplier", args: { id: "s2", region: "north" } }, { name: "edit-supplier", args: { id: "s4", name: "bloom & co" }, as: MEMBER }], last: "refused" },
 ];
 
 describe("a unique field is held alike in memory and through a port", () => {
@@ -361,4 +362,75 @@ describe("who holds each unique value is kept alike on every write path", () => 
       if (!final.ok) expect(final.unique).toBe(true);
     });
   }
+});
+
+describe("a value held within sight is judged among many holders alike in memory and through a port", () => {
+  /** `count` south suppliers a seat that sees the north alone made, named in turn "x", "X" and "x " (three ways of writing one name), then the suppliers `after` makes. */
+  function crowded(count: number, after: readonly Call[]) {
+    const declared = app("sight");
+    let m = 0;
+    let p = 0;
+    const memory = new Store<AnySchema>({ schema: declared.schema, mutations: declared.mutations ?? [], ...(declared.policy ? { policy: declared.policy } : {}), now: () => NOW, ids: () => `s${++m}` });
+    const port = openPortStore<AnySchema>({ port: memoryPort(), app: declared, now: () => NOW, ids: () => `s${++p}` });
+    const calls: Call[] = [...Array.from({ length: count }, (_, at) => add({ name: ["x", "X", "x "][at % 3]!, note: `n${at}`, region: "south" }, MEMBER)), ...after];
+    for (const call of calls) {
+      memory.apply({ name: call.name, args: call.args as never }, { author: call.as ?? ADMIN });
+      const done = port.apply({ name: call.name, args: call.args }, { author: call.as ?? ADMIN });
+      if (!done.ok) throw done.error;
+    }
+    return { memory, port };
+  }
+
+  const answers = (memory: Store<AnySchema>, port: PortStore<AnySchema>, call: Call) => {
+    let inMemory: Said = { ok: true };
+    try {
+      memory.apply({ name: call.name, args: call.args as never }, { author: call.as ?? ADMIN });
+    } catch (error) {
+      inMemory = said(error);
+    }
+    const done = port.apply({ name: call.name, args: call.args }, { author: call.as ?? ADMIN });
+    return { memory: inMemory, port: done.ok ? ({ ok: true } as Said) : said(done.error) };
+  };
+
+  for (const [row, after, call, last] of [
+    ["a seat that sees by a where may take a name only suppliers it does not see hold", [], add({ name: "X" }, MEMBER), true],
+    ["a seat that sees by a where is refused a name the last supplier holds, the one it sees", [add({ name: "X ", note: "seen" }, MEMBER)], add({ name: "x" }, MEMBER), false],
+    ["a seat that sees its own may take a name only others' suppliers hold", [add({ name: "y" }, MAKER)], add({ name: "x" }, MAKER), true],
+    ["a seat that sees its own is refused a name the last supplier holds, its own", [add({ name: "X", note: "mine" }, MAKER)], add({ name: "x" }, MAKER), false],
+  ] as const) {
+    it(row, () => {
+      const { memory, port } = crowded(150, after);
+      const said = answers(memory, port as PortStore<AnySchema>, call);
+      expect(said.port).toEqual(said.memory);
+      expect(said.memory.ok).toBe(last);
+    });
+  }
+
+  it("two acts committed in one group through the port: the second is held to a supplier the first moved into its writer's sight", () => {
+    const { port } = seeded("sight");
+    const bloom = port.listPage(ADMIN, { kind: "supplier", limit: 10 }).items.find((one) => (one as { name?: string }).name === "Bloom & Co")!;
+    const retired = port.listPage(ADMIN, { kind: "supplier", limit: 10 }).items.find((one) => (one as { name?: string }).name === "Retired")!;
+    const results = port.commit([
+      { act: { name: "edit-supplier", args: { id: bloom.id, region: "north" } }, author: ADMIN },
+      { act: { name: "edit-supplier", args: { id: retired.id, name: "bloom & co" } }, author: MEMBER },
+    ]);
+    expect(results.map((one) => one.ok)).toEqual([true, false]);
+    expect((results[1] as { error: unknown }).error).toBeInstanceOf(NotUniqueError);
+  });
+});
+
+describe("a change several seats wrote judges each value by the seat that wrote it", () => {
+  function store() {
+    const declared = app("sight");
+    return new Store<AnySchema>({ schema: declared.schema, mutations: declared.mutations ?? [], ...(declared.policy ? { policy: declared.policy } : {}), now: () => NOW, snapshot: { nodes: [{ id: "south", kind: "supplier", name: "Zed", region: "south" }], edges: [] } as never });
+  }
+  const made = (author: Principal, id: string, name: string) => ({ author, intent: `Add ${name}`, primitives: [{ op: "add-node" as const, node: { id, kind: "supplier", name, region: "north" } as never }] });
+
+  it("a value one author sees held is refused, though another author of the change does not see it", () => {
+    expect(() => store().append([made(MEMBER, "a", "Other"), made(ADMIN, "b", "zed")])).toThrow(NotUniqueError);
+  });
+
+  it("a value only its own author does not see held is allowed, whoever else wrote the change", () => {
+    expect(() => store().append([made(ADMIN, "a", "Other"), made(MEMBER, "b", "zed")])).not.toThrow();
+  });
 });

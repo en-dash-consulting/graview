@@ -21,7 +21,7 @@ import { own } from "../own.js";
 import { anyBound, SOMEONE } from "../touches-said.js";
 import { Store, type StoreOptions } from "../store.js";
 import { uniqueKeyOf, type UniqueAsk } from "../unique.js";
-import { compareKeys, decodeKey, decodeNumber, encodeKey, stringPrefixRange, type Bytes, type Key, type KeyRange } from "./key.js";
+import { compareKeys, decodeKey, decodeNumber, encodeKey, prefixRange, stringPrefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
 import { decodeRecord, hexOf, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming } from "./kept.js";
 import { indexedFields, indexedPart, leadingTest, onlyWhere } from "./field-index.js";
 import { INDEX_FORMATS as layoutFormats, layout, type IndexedValue, type LinkDirection } from "./layouts.js";
@@ -658,6 +658,129 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     if (isArchived(node)) return false;
     const seated = seatedIn(this.judging as never, seat);
     return sees(this.policy, seated, node, this.judging as never, this.seesOptions());
+  }
+
+  /** The graph a judgment of sight reads, as a group has written the port so far: what an act's judgment of a record past its working set reads. */
+  private judgingOver(pending: Pending) {
+    const node = (id: string): AnyGraphNode | undefined => pending.record(id)?.node;
+    const edges = (id: string, direction: LinkDirection, relation?: string): GraphEdge[] => {
+      const found: { readonly rank: string; readonly edge: GraphEdge }[] = [];
+      for (const [key, value] of pending.scan(relation ? layout.E.of(id, relation, direction) : layout.E.ofRecord(id))) {
+        const [, , , way, rank] = decodeKey(key) as [string, string, string, LinkDirection, string];
+        if (way === direction) found.push({ rank, edge: parsed<GraphEdge>(value) });
+      }
+      return found.sort((a, b) => (a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0)).map((one) => one.edge);
+    };
+    const ends = (id: string, direction: LinkDirection, relation: string | undefined, options?: ArchivedOption): AnyGraphNode[] => {
+      const archived = options?.archived ?? false;
+      return edges(id, direction, relation).flatMap((edge) => {
+        const end = node(direction === "out" ? edge.to : edge.from);
+        return end && (archived === "all" || isArchived(end) === archived) ? [end] : [];
+      });
+    };
+    return {
+      getNode: node,
+      out: (id: string, relation?: string, options?: ArchivedOption) => ends(id, "out", relation, options),
+      in: (id: string, relation?: string, options?: ArchivedOption) => ends(id, "in", relation, options),
+      outEdges: (id: string, relation?: string) => edges(id, "out", relation),
+      inEdges: (id: string, relation?: string) => edges(id, "in", relation),
+      personBoundTo: (seat: string): string | undefined => {
+        const found = pending.scanSome(seatRange(seat), 2);
+        return found.length === 1 ? (decodeKey(found[0]![0])[3] as string) : undefined;
+      },
+      hasPersonSeats: (): boolean => pending.scanSome(EVERY_SEAT, 1).length > 0,
+      count: (kind: string): number => pending.number(layout.N.kind(kind)),
+      get schema() {
+        return undefined;
+      },
+    };
+  }
+
+  /**
+   * WHETHER A RECORD PAST AN ACT'S WORKING SET HOLDS A VALUE HELD WITHIN
+   * THE WRITER'S SIGHT (`unique: { within: "sight" }`): a record of the
+   * kind holding it that the writer sees, with the field in sight, judged
+   * as the seat's list judges a record (`seesRecord`, `served`) on the port
+   * as the group has written it so far. The holders are read a page at a
+   * time beside where the seat's reads start (`leadFor`): beside the values
+   * its `where` sight shows, or what it made, a step from each to the next
+   * entry both hold, so the records it cannot see are passed in ranges.
+   * The first holder it sees answers.
+   */
+  private heldInSight(pending: Pending, ask: UniqueAsk, held: ReadonlySet<string>, author: Principal): boolean {
+    const graph = this.judgingOver(pending);
+    const seated = seatedIn(graph as never, author);
+    if (!(this.policy?.sees?.length ?? 0) || isSystem(seated)) return heldBeyond(pending, ask, held);
+    const maker = {
+      creatorOf: (id: string): string | undefined => {
+        const value = pending.get(makerKey(id));
+        return value === undefined ? undefined : text(value);
+      },
+    };
+    const options: SeesOptions = { records: maker, judged: true, linksJudged: false, ...(this.options.sightClock ? { now: this.options.sightClock() } : {}) };
+    const seats = isBounded(seated) ? seatsOf(seated) : [seated];
+    const counts = (id: string): boolean => {
+      if (id === ask.id || held.has(id)) return false;
+      const node = pending.record(id)?.node;
+      if (!node || isArchived(node) || node.kind !== ask.kind || uniqueKeyOf((node as Record<string, unknown>)[ask.field], ask.asWritten) !== ask.key) return false;
+      if (!sees(this.policy, seated, node, graph as never, options)) return false;
+      return !seats.some((one) => fieldsKept(this.policy, one, node, graph as never, maker, false, false, options)?.(ask.field) === true);
+    };
+    const lead = this.leadFor(author, ask.kind);
+    if (lead.by === "nothing") return false;
+    if (lead.by === "K" || lead.by === "K, judged") {
+      for (const [key] of holderEntries(pending, ask)) if (counts(decodeKey(key).at(-1) as string)) return true;
+      return false;
+    }
+    // Where the seat's reads start, each in rank order: the values its `where` sights show, or what it made.
+    const kind = ask.kind;
+    const seen: { readonly range: KeyRange; readonly at: (rank: string, id: string) => Key }[] =
+      lead.by === "F"
+        ? lead.field.map(({ field, value }) => ({ range: layout.F.ofValue(kind, field, value), at: (rank: string, id: string) => layout.F.entry(kind, field, value, rank, id) }))
+        : lead.maker !== undefined
+          ? [{ range: layout.C.of(lead.maker, kind), at: (rank: string, id: string) => layout.C.entry(lead.maker!, kind, rank, id) }]
+          : [];
+    if (lead.by === "C and E") {
+      // The seat's own records, and what its links reach: each end judged, a page of links at a time.
+      for (const me of lead.me) if (counts(me)) return true;
+      for (const me of lead.me) {
+        const ranges = lead.own ? [layout.E.ofRecord(me)] : lead.vias.flatMap((relation) => [layout.E.of(me, relation, "in"), layout.E.of(me, relation, "out")]);
+        for (const range of ranges) for (const [key] of paged(pending, range)) if (counts(decodeKey(key).at(-1) as string)) return true;
+      }
+    }
+    if (seen.length === 0) return false;
+    const tail = (key: Key): [string, string] => {
+      const tuple = decodeKey(key);
+      return [tuple.at(-2) as string, tuple.at(-1) as string];
+    };
+    const order = (a: readonly [string, string], b: readonly [string, string]): number => compareKeys(encodeKey([...a]), encodeKey([...b]));
+    // Each way the value is written (a text folds several alike), its entries in rank order.
+    const range = holderRange(ask);
+    for (let variant = pending.scanSome(range, 1)[0]; variant !== undefined; ) {
+      const prefix = decodeKey(variant[0]).slice(0, -2) as KeyPart[];
+      const written = prefixRange(prefix);
+      let from = written.from;
+      for (;;) {
+        const holder = pending.scanSome({ from, to: written.to }, 1)[0];
+        if (!holder) break;
+        const at = tail(holder[0]);
+        // The first entry at or past it the seat's reads hold.
+        let next: [string, string] | undefined;
+        for (const one of seen) {
+          const entry = pending.scanSome({ from: one.at(at[0], at[1]), to: one.range.to }, 1)[0];
+          if (!entry) continue;
+          const there = tail(entry[0]);
+          if (!next || order(there, next) < 0) next = there;
+        }
+        if (!next) break;
+        if (order(next, at) === 0) {
+          if (counts(at[1])) return true;
+          from = past(holder[0]);
+        } else from = encodeKey([...prefix, next[0], next[1]]);
+      }
+      variant = pending.scanSome({ from: written.to, to: range.to }, 1)[0];
+    }
+    return false;
   }
 
   /**
@@ -1514,16 +1637,13 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const drawn: string[] = [];
     const base = this.options.ids;
     let extra = new Set<string>();
-    // Whether a holder of a value held within the writer's sight was read in: its sight may reach further, and each run that reads something new runs again.
-    let readIn = false;
-    for (let attempt = 0; ; attempt++) {
+    for (let attempt = 0; attempt < 3; attempt++) {
       let at = 0;
       const ids = base ? () => (at < drawn.length ? drawn[at++]! : (drawn.push(base()), drawn[at++]!)) : undefined;
       const set = this.actWorkingSet(pending, asked, extra);
       const store = this.storeOver(set, head, ids, this.bindings(pending));
-      // Who else holds a `unique` value: F, past the records the working set holds, as the group has written it so far (`unique.ts`). One held within the writer's sight is judged by its sight, so each holder found there is read into the working set and the act runs again.
-      const holdersPast = new Set<string>();
-      store.uniqueBeyond = (ask) => (ask.within === "sight" ? (heldBeyond(pending, ask, set.ids, (id) => holdersPast.add(id)), false) : heldBeyond(pending, ask, set.ids));
+      // Who else holds a `unique` value: F, past the records the working set holds, as the group has written it so far (`unique.ts`); one held within the writer's sight, among the records the writer sees.
+      store.uniqueBeyond = (ask) => (ask.within === "sight" ? this.heldInSight(pending, ask, set.ids, asked.author) : heldBeyond(pending, ask, set.ids));
       // The working set judged once whole, as any store opens: not the act's own reads.
       store.violations();
       const graph = store.graph as unknown as { personBoundTo(seat: string): string | undefined; hasPersonSeats(): boolean; readsOf<T>(judge: () => T): { result: T; reads: { ids: ReadonlySet<string>; kinds: ReadonlySet<string>; whole: boolean } } };
@@ -1542,17 +1662,25 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         const own = walking[name]!.bind(graph);
         walking[name] = (id: string, ...rest: unknown[]) => (walked.add(id), own(id, ...rest));
       }
-      const { result, reads } = graph.readsOf(() => store.apply({ name: act.name, args: act.args as never }, { author: asked.author }));
-      const missed = [...new Set([...[...reads.ids].filter((id) => !set.ids.has(id)), ...[...walked].filter((id) => !set.linked.has(id)), ...holdersPast])].filter((id) => pending.record(id) !== undefined);
+      // A refusal judged on the working set is answered only once nothing it read lay past it: one that did runs again with what it read.
+      const { result: tried, reads } = graph.readsOf(() => {
+        try {
+          return { done: store.apply({ name: act.name, args: act.args as never }, { author: asked.author }) };
+        } catch (error) {
+          return { error };
+        }
+      });
+      const missed = [...new Set([...[...reads.ids].filter((id) => !set.ids.has(id)), ...[...walked].filter((id) => !set.linked.has(id))])].filter((id) => pending.record(id) !== undefined);
       const listed = [...reads.kinds].filter((kind) => pending.number(layout.N.kind(kind)) !== set.snapshot.nodes.filter((node) => node.kind === kind && !isArchived(node)).length);
-      readIn ||= holdersPast.size > 0;
-      if (missed.length > 0 && (attempt < 2 || (readIn && missed.some((id) => !extra.has(id))))) {
+      if (missed.length > 0 && attempt < 2) {
         extra = new Set([...extra, ...missed]);
         continue;
       }
+      if ("error" in tried) throw tried.error;
       if (missed.length > 0 || listed.length > 0 || reads.whole) throw new ReadsPastItsWorkingSet(act.name, listed);
-      return result.ops;
+      return tried.done.ops;
     }
+    throw new ReadsPastItsWorkingSet(act.name, []);
   }
 
   private storeOver(set: { readonly snapshot: GraphSnapshot; readonly creators: Record<string, string> }, head: number, ids: (() => string) | undefined, bound: Record<string, string>): Store<S> {
@@ -2258,24 +2386,45 @@ interface Stream {
  * read of F, of the texts that fold as it does (two texts `nameKey` calls
  * equal fold alike), of the text as written, or of the number, each
  * compared as the memory store compares it (`uniqueKeyOf`). F keeps live
- * records only, as the memory store's check reads them. With `each`, every
- * such record is told to it and the answer is false: a value held within
- * the writer's sight, whose holders are judged once read in.
+ * records only, as the memory store's check reads them. Read a page at a
+ * time, and no further than the first.
  */
-function heldBeyond(pending: Pending, ask: UniqueAsk, held: ReadonlySet<string>, each?: (id: string) => void): boolean {
-  const range = typeof ask.value === "number" ? layout.F.ofValue(ask.kind, ask.field, ask.value) : ask.asWritten ? layout.F.ofValue(ask.kind, ask.field, { folded: ask.value }) : layout.F.alike(ask.kind, ask.field, ask.value);
-  for (const [key] of pending.scan(range)) {
+function heldBeyond(pending: Pending, ask: UniqueAsk, held: ReadonlySet<string>): boolean {
+  for (const [key] of holderEntries(pending, ask)) {
     const tuple = decodeKey(key);
     const id = tuple[tuple.length - 1] as string;
     if (id === ask.id || held.has(id)) continue;
-    const part = tuple[3];
-    const value = part !== null && typeof part === "object" && "folded" in part ? part.folded : part;
-    if (uniqueKeyOf(value, ask.asWritten) !== ask.key) continue;
-    if (!each) return true;
-    each(id);
+    if (holdsAsked(tuple, ask)) return true;
   }
   return false;
 }
+
+/** The F range of a value a `unique` field holds: the number, the text as written, or every text that folds as it does. */
+const holderRange = (ask: UniqueAsk): KeyRange => (typeof ask.value === "number" ? layout.F.ofValue(ask.kind, ask.field, ask.value) : ask.asWritten ? layout.F.ofValue(ask.kind, ask.field, { folded: ask.value }) : layout.F.alike(ask.kind, ask.field, ask.value));
+
+/** Whether an F entry's value compares as the asked one (`uniqueKeyOf`). */
+function holdsAsked(tuple: readonly unknown[], ask: UniqueAsk): boolean {
+  const part = tuple[3];
+  const value = part !== null && typeof part === "object" && "folded" in part ? (part as { folded: unknown }).folded : part;
+  return uniqueKeyOf(value, ask.asWritten) === ask.key;
+}
+
+/** How many entries one read of an index takes. */
+const HOLDERS_PAGE = 64;
+
+/** A range's entries in key order, read a page at a time as they are asked for, the group's writes so far among them. */
+function* paged(pending: Pending, range: KeyRange, page = HOLDERS_PAGE): Generator<[Key, Bytes]> {
+  let from = range.from;
+  for (;;) {
+    const found = pending.scanSome({ from, to: range.to }, page);
+    yield* found;
+    if (found.length < page) return;
+    from = past(found.at(-1)![0]);
+  }
+}
+
+/** Every F entry of the asked value, a page at a time. */
+const holderEntries = (pending: Pending, ask: UniqueAsk) => paged(pending, holderRange(ask));
 
 function fixedStream(candidates: readonly Candidate[]): Stream {
   const buffer = [...candidates];
