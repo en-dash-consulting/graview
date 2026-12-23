@@ -464,3 +464,5 @@ export type { ChangeSummary, ChangeWordsContext } from "./ops/change-words.js";
 export { typedCounts, typedRun, typingSentence, typingWords } from "./text/typing-words.js";
 export { typedSpans } from "./text/typing-spans.js";
 export type { TypedRun } from "./text/typing-words.js";
+export { changeStatement } from "./ops/change-statement.js";
+export type { ChangeStatement } from "./ops/change-statement.js";

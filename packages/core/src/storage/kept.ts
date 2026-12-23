@@ -210,6 +210,25 @@ export class Pending {
     return [...found.values()].sort((a, b) => compareKeys(a[0], b[0]));
   }
 
+  /** The first `limit` entries of a range, as committed and as written since, in key order: one page read, never the whole range. */
+  scanSome(range: KeyRange, limit: number): [Key, Bytes][] {
+    const found = new Map<string, [Key, Bytes]>();
+    const taken = new Set<string>();
+    for (const hex of this.heldIn(range)) {
+      const { key, value } = this.held.get(hex)!;
+      if (compareKeys(key, range.from) < 0 || compareKeys(key, range.to) >= 0) continue;
+      taken.add(hex);
+      if (value !== null) found.set(hex, [key, value]);
+    }
+    // Read past the entries this group took back, so `limit` of what stands are read.
+    for (const [key, value] of this.port.scan({ ...range, limit: limit + taken.size })) {
+      this.read++;
+      const hex = hexOf(key);
+      if (!taken.has(hex)) found.set(hex, [key, value]);
+    }
+    return [...found.values()].sort((a, b) => compareKeys(a[0], b[0])).slice(0, limit);
+  }
+
   number(key: Key): number {
     const value = this.get(key);
     return value === undefined ? 0 : decodeNumber(value);

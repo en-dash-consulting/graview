@@ -78,7 +78,8 @@ const OFF_THE_PAGE = {
   "@graview/core/limits": { from: limits, names: ["bytesWords", "DEFAULT_LIMITS", "holdToLimits", "isHeldToLimits", "jsonBytes", "LimitError", "limitsHeldBy", "limitsOf", "limitsUsage", "usageWords"] },
   "@graview/core/head": { from: head, names: ["headHtml", "homeScreenOf", "MANIFEST_PATH", "themeColorsOf"] },
   // Roadmap f-playback: the timeline around the past, fetched with it when somebody opens the past.
-  "@graview/core/history": { from: history, names: ["CHANGE_LINE_MAX", "changeLine", "changeWords", "namesById", "sayableAsSaid", "tickDetails", "declarationSentence", "digestWords", "foldDigests", "typedRowWords", "historyInWords", "makerOf", "makerWords", "restoreBatches", "ticksOf", "typedCounts", "typedRun", "typedSpans", "typingSentence", "typingWords", "unpublished"] },
+  // Graview HQ feature:f-change-toast-view-and-undo: a change said as a statement about its record, fetched with the way back after an act.
+  "@graview/core/history": { from: history, names: ["CHANGE_LINE_MAX", "changeLine", "changeStatement", "changeWords", "namesById", "sayableAsSaid", "tickDetails", "declarationSentence", "digestWords", "foldDigests", "typedRowWords", "historyInWords", "makerOf", "makerWords", "restoreBatches", "ticksOf", "typedCounts", "typedRun", "typedSpans", "typingSentence", "typingWords", "unpublished"] },
   // Roadmap f-playback: the past itself — the fold, its kept points and the store it makes — fetched by the provider when somebody first asks to see it.
   "@graview/core/past": { from: past, names: ["askArchived", "askDeclaration", "declarationAt", "keptOf", "pastAt", "pastOf", "seqAt"] },
   "@graview/core/provenance": { from: provenance, names: ["isProvisional", "lineageWords", "linkKey", "linkProvenance", "linkProvenances", "provenanceWords", "provisionalLinks"] },

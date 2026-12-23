@@ -144,7 +144,8 @@ describe("the routed face's way back", () => {
     // The way back is fetched with the first change (FR-152).
     await act(async () => vi.dynamicImportSettled());
     const [button] = takeBack(host);
-    expect(button?.textContent).toContain("Take back “Rename to \"Pay the deposit for now\"”");
+    expect(button?.textContent).toBe("Undo");
+    expect(host.ownerDocument.querySelector('[data-testid="page-undo-said"]')?.textContent).toBe("Renamed “Pay the deposit” to “Pay the deposit for now”");
     button!.focus();
     await act(async () => button!.click());
     await act(async () => new Promise<void>((done) => requestAnimationFrame(() => done())));
