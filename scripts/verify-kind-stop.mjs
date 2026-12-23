@@ -334,7 +334,7 @@ try {
     await checkIn.click();
     await page.waitForTimeout(800);
     report.walks.several.refused = await page.locator('[data-testid="several-refused"] li').allTextContents();
-    const offer = page.getByRole("button", { name: /Take back/ }).first();
+    const offer = page.getByRole("button", { name: /^(Undo$|Take back)/ }).first();
     report.walks.several.acted = {
       bar: await page.locator('[data-testid="several-bar"]').count(),
       offer: (await offer.isVisible().catch(() => false)) ? await page.locator('[data-testid="notices-toasts"]').textContent().catch(() => null) : null,
@@ -343,7 +343,7 @@ try {
     if (report.walks.several.acted.offer) {
       await offer.click();
       await page.waitForTimeout(600);
-      report.walks.several.undone = await page.evaluate(() => document.body.textContent?.includes("Took back") ?? false);
+      report.walks.several.undone = await page.evaluate(() => /Undid|Took back/.test(document.body.textContent ?? ""));
     }
   }
   await boxes.nth(1).focus();
@@ -392,7 +392,7 @@ try {
     report.walks.severalSome.outcome = await page.locator('[data-testid="several-outcome"]').textContent({ timeout: 500 }).catch(() => null);
     report.walks.severalSome.offer = await page.locator('[data-testid="notices-toasts"]').textContent().catch(() => null);
     for (let back = 0; back < 2; back += 1) {
-      const undo = page.getByRole("button", { name: /Take back/ }).first();
+      const undo = page.getByRole("button", { name: /^(Undo$|Take back)/ }).first();
       if (!(await undo.isVisible().catch(() => false))) break;
       await undo.click();
       await page.waitForTimeout(600);
@@ -529,11 +529,12 @@ report.checks = {
   // Three speakers chosen by a box and Shift, said by count, with the act they share; the scene's own choice and place untouched.
   severalRowsAreChosenAndSaidByCount: walks.several?.said === "3 speakers chosen" && (walks.several?.acts ?? []).includes("Check them in") && walks.several?.hash === walks.several?.hashBefore,
   // "Check them in" checks in all three as one change, offered back as one, and taken back in one press.
-  severalRowsAreOneChangeWithOneUndo: walks.several?.acted?.bar === 0 && /Check them in — 3 speakers/.test(walks.several?.acted?.offer ?? "") && walks.several?.undone === true && walks.several?.acted?.focus !== "body",
+  // The offer says what the one change did, as a statement (Graview HQ feature:f-change-toast-view-and-undo): "Changed checked in on 3 speakers".
+  severalRowsAreOneChangeWithOneUndo: walks.several?.acted?.bar === 0 && /\b3 speakers/.test(walks.several?.acted?.offer ?? "") && walks.several?.undone === true && walks.several?.acted?.focus !== "body",
   // No act the bar offers is then refused: each applies to at least one of the chosen and counts no more, and the one pressed refuses none.
   noOfferedSeveralActIsThenRefused: (walks.several?.applies ?? []).length > 0 && walks.several.applies.every((n) => n >= 1 && n <= 3) && Array.isArray(walks.several?.refused) && walks.several.refused.length === 0,
   // An act that applies to some of the chosen is offered for those, says how many of how many, and pressed changes those alone, none refused.
-  anActOverSomeOfTheChosenAppliesToThoseAlone: walks.severalSome?.said === "3 speakers chosen" && walks.severalSome?.applies === 1 && /Check them in — 1 of 3/.test(walks.severalSome?.label ?? "") && Array.isArray(walks.severalSome?.refused) && walks.severalSome.refused.length === 0 && /Check them in — 1 speaker(?!s)/.test(walks.severalSome?.offer ?? "") && !/already so/.test(walks.severalSome?.outcome ?? ""),
+  anActOverSomeOfTheChosenAppliesToThoseAlone: walks.severalSome?.said === "3 speakers chosen" && walks.severalSome?.applies === 1 && /Check them in — 1 of 3/.test(walks.severalSome?.label ?? "") && Array.isArray(walks.severalSome?.refused) && walks.severalSome.refused.length === 0 && /: marked checked in/.test(walks.severalSome?.offer ?? "") && !/already so/.test(walks.severalSome?.outcome ?? ""),
   // Space on a box chooses it; Escape puts the choice down and leaves the stop where it was.
   escapePutsTheChoiceDownAndKeepsTheStop: walks.several?.one === "1 speaker chosen" && walks.several?.putDown?.bar === 0 && walks.several?.putDown?.stop === 1 && walks.several?.putDown?.hash === walks.several?.hashBefore,
   // The act asks in place; put away, the keyboard is back on the act.
