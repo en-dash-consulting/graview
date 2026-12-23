@@ -704,7 +704,7 @@ export function CoverageView<S extends AnySchema>({
             position: "sticky",
             top: 0,
             zIndex: LOCAL_LAYERS.over,
-            background: "var(--graview-panel)",
+            background: "var(--graview-under, var(--graview-panel))",
             /* The names lean up out of their own boxes; without this the
                panel's edge takes the top off the longest of them. */
             paddingTop: 6,
@@ -719,7 +719,7 @@ export function CoverageView<S extends AnySchema>({
               position: "sticky",
               left: 0,
               zIndex: LOCAL_LAYERS.raised,
-              background: "var(--graview-panel)",
+              background: "var(--graview-under, var(--graview-panel))",
             }}
           />
           <div ref={under.heads} style={{ display: "flex", flex: 1, minWidth: 0, height: headerHeight }}>
@@ -850,7 +850,7 @@ export function CoverageView<S extends AnySchema>({
                         left: 0,
                         display: "inline-block",
                         paddingRight: 8,
-                        background: "var(--graview-panel)",
+                        background: "var(--graview-under, var(--graview-panel))",
                       }}
                     >
                       {row.group}
@@ -880,7 +880,7 @@ export function CoverageView<S extends AnySchema>({
                       position: stacked ? "static" : "sticky",
                       left: 0,
                       zIndex: LOCAL_LAYERS.raised,
-                      background: "var(--graview-panel)",
+                      background: "var(--graview-under, var(--graview-panel))",
                       display: "flex",
                       alignItems: "center",
                       gap: 7,

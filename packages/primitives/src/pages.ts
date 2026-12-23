@@ -52,7 +52,7 @@ export type { RovingFlow } from "./roving.js";
 export { RelationMark } from "./relation-key.js";
 // The framework's own views and the declaration's specs, for a routed face that registers them outright (`@graview/embed/pages`) without reaching every lens through the package's main entry.
 export { registerDefaultViews } from "./default-views.js";
-export { HeadingsUnder, HomeLine, pageSays, PlacePageHead, registerViewSpecs, SpecLinks } from "./spec-views.js";
+export { HeadingsUnder, HomeLine, pageSays, PlacePageHead, registerViewSpecs, SpecLinks, SpecPlace } from "./spec-views.js";
 // What a page's own heading already names: a lens's panel under it does not say it again.
 export { NamedAbove } from "./primitives/index.js";
 export { useEndsAboveItsList } from "./stretched-link.js";

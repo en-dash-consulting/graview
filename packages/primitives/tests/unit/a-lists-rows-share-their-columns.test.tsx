@@ -5,7 +5,7 @@ import { compileBlocks, declaredViews, SpecPlace } from "@graview/primitives";
 import { GraviewProvider, type ViewComponent } from "@graview/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { rowColumnsOf } from "../../src/spec-views.js";
+import { rowColumnsOf, rowTracks } from "../../src/spec-views.js";
 
 /**
  * A LIST'S ROWS SHARE THEIR COLUMNS (feature:f-designed-apps-next-pass).
@@ -71,10 +71,16 @@ const drawn = (doc: typeof document | Record<string, unknown> = document, nodes?
 };
 
 describe("a list's rows", () => {
-  it("say the columns they share: the name the room left, the rest as wide as they need, a trailing figure on the edge", () => {
+  it("say the columns they share: the name as wide as the longest, the words after it the room left, a trailing figure on the edge", () => {
     const html = drawn();
-    expect(html).toMatch(/class="graview-spec-listing" data-graview-columns="" style="--graview-row-columns:minmax\(0,1.5fr\) fit-content\(40%\) fit-content\(30%\) fit-content\(30%\)"/);
+    expect(html).toMatch(/class="graview-spec-listing" data-graview-columns="" style="--graview-row-columns:fit-content\(45%\) minmax\(0,1fr\) fit-content\(30%\) fit-content\(30%\)"/);
     expect(html).toContain('class="graview-spec-listing-room"');
+  });
+
+  it("size the name to its words where words follow it, and give it the room where only figures do (feature:f-derived-home-gallery-unframed)", () => {
+    expect(rowTracks([{ sort: "name" }, { sort: "words", fill: true }])).toBe("fit-content(45%) minmax(0,1fr)");
+    expect(rowTracks([{ sort: "name" }, { sort: "figure", end: true }])).toBe("minmax(0,1.5fr) fit-content(30%)");
+    expect(rowTracks([{ sort: "name" }, { sort: "mark" }, { sort: "figure", end: true }])).toBe("minmax(0,1.5fr) fit-content(30%) fit-content(30%)");
   });
 
   it("draw each block in a cell of its own, an unmet condition as an empty cell, so every row has as many", () => {

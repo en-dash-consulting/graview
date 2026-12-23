@@ -164,7 +164,7 @@ export const ROWS_CSS = `.graview-list{container-type:inline-size}
 .graview-group-toggle{display:inline-flex;gap:.5em;align-items:center;min-height:2.75rem;margin:-.375rem 0;padding:0 .5rem 0 0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:start;cursor:pointer;border-radius:var(--graview-radius-sm)}
 .graview-group-toggle:focus-visible{outline:2px solid var(--graview-accent);outline-offset:2px}
 .graview-group-toggle>span{color:var(--graview-ink-muted);font-weight:var(--graview-weight-body)}
-@container (min-width:36rem){.graview-rows{grid-template-columns:minmax(0,1fr) fit-content(40%)}.graview-group-head:has(+.graview-rows){position:sticky;top:0;z-index:${LOCAL_LAYERS.raised};background:var(--graview-ground)}}`;
+@container (min-width:36rem){.graview-rows{grid-template-columns:fit-content(45%) minmax(0,1fr)}.graview-group-head:has(+.graview-rows){position:sticky;top:0;z-index:${LOCAL_LAYERS.raised};background:var(--graview-ground)}}`;
 
 export const button: React.CSSProperties = {
   font: "inherit",

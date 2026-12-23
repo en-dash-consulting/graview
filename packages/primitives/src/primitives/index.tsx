@@ -270,7 +270,8 @@ export function Panel({
         // A page is as wide as the column it stands in: what it draws fits that width (a coverage stacks), never widens the page.
         ...(page ? { minWidth: 0 } : {}),
         ...TONES[tone],
-        ...(page ? { background: "transparent" } : {}),
+        // What stands still over what scrolls inside it (a coverage's names) is painted in the ground under it: the page's, where the panel is the page.
+        ...(page ? { background: "transparent", "--graview-under": "var(--graview-ground)" } : {}),
         ...style,
       }}
     >

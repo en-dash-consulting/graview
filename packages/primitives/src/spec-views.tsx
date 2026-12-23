@@ -180,8 +180,24 @@ export function rowColumnsOf(blocks: readonly SpecBlock[], leadsWithName: boolea
 /** A row drawn without a row of its own: its name, and its glance in a column beside it. */
 const NAME_AND_GLANCE: readonly RowColumn[] = [{ sort: "name" }, { sort: "words", fill: true }];
 
-/** The grid a list of rows shares, as a track list: `--graview-row-columns`. */
-export const rowTracks = (columns: readonly RowColumn[]): string => columns.map((column) => (column.fill ? "minmax(0,1fr)" : TRACKS[column.sort])).join(" ");
+/**
+ * The grid a list of rows shares, as a track list: `--graview-row-columns`.
+ * ONE COLUMN TAKES THE ROOM LEFT, AND IT IS NOT THE NAME WHERE WORDS FOLLOW
+ * IT (feature:f-derived-home-gallery-unframed): a name holding three fifths
+ * of the line set a module's summary or a doc's path most of a desk away
+ * from the name it was about. The words after the name take the room left
+ * (the last words, else the last mono value before the figures at the end),
+ * and the name is as wide as the longest one, to a share of the line. Where
+ * only figures follow, the name takes the room, so they stand at the edge.
+ */
+export const rowTracks = (columns: readonly RowColumn[]): string => {
+  let takes = columns.findIndex((column) => column.fill);
+  for (let at = columns.length - 1; takes < 0 && at >= 0; at--) if ((columns[at]!.sort === "words" || columns[at]!.sort === "mono") && !columns[at]!.end) takes = at;
+  return columns.map((column, at) => (at === takes ? "minmax(0,1fr)" : column.sort === "name" && takes >= 0 ? NAME_TO_ITS_WORDS : TRACKS[column.sort])).join(" ");
+};
+
+/** A name with words after it: as wide as the longest name, to a share of the line. */
+const NAME_TO_ITS_WORDS = "fit-content(45%)";
 
 /** The columns the rows of a list share, handed down to each row; none inside a row, so a list it draws starts afresh. */
 const RowCells = createContext<{ readonly columns: readonly RowColumn[]; readonly lead: boolean } | null>(null);

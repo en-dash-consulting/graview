@@ -1,18 +1,14 @@
-import { counted, isCurrent, isListItem, itemNamed, kindListOf, kindPath, ofKinds, offersTouches, labelOf, onePerPicture, placeLabel, placeSlug, sharesItsName, type AnySchema, type Store, type Place } from "@graview/core";
+import { counted, isCurrent, numberAsRead, isListItem, itemNamed, kindListOf, kindPath, ofKinds, offersTouches, labelOf, onePerPicture, placeLabel, placeSlug, sharesItsName, type AnySchema, type Store, type Place } from "@graview/core";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { kindFacts } from "./facts.js";
 import { ViewBoundary } from "@graview/react/drawing";
 import { PageOfItsOwn, ViewModeProvider, bleeds, bleedsFull, isDefaultView, listPageViewOf, type ViewProps } from "@graview/react/provider";
 import { arrange, arrangeable, formatArrangement, parseArrangement } from "@graview/core/arrange";
-import { useLayoutEffect, useRef, useState, type ComponentType, type ReactNode, type RefObject } from "react";
+import { useContext, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode, type RefObject } from "react";
 import { DerivedForm } from "./form.js";
 import { placePath, pluralSlug, recordPath } from "./registry.js";
 import { type PageContext, useStoreTick } from "./page-context.js";
 import {
-  DISPLAY,
-  Glance,
-  KindMark,
-  glanceRuns,
   Onward,
   onward,
   eyebrow,
@@ -30,7 +26,7 @@ import {
 } from "./page-typography.js";
 import { Bleed, PageMain, PageTitle } from "./page-shell.js";
 import { HeadTrail } from "./place-here.js";
-import { NamedAbove, PlacePageHead, SpecLinks } from "@graview/primitives/pages";
+import { NamedAbove, PlacePageHead, SpecLinks, SpecPlace } from "@graview/primitives/pages";
 import { blockContextFor, compileBlocks, resolveBlocks } from "@graview/core/blocks";
 
 
@@ -189,102 +185,21 @@ export function PlacePicture<S extends AnySchema>({
 }
 
 /*
- * A KIND WITH NO PICTURE OF ITS OWN, DRAWN ANYWAY.
- *
- * `registerDefaultViews` titles nothing, so a new app has no places — and
- * until the gallery, no pictures on its pages at all. A group view the app
- * wrote for the kind (untitled, so not a place) is the picture; the
- * framework's own group view is a panel of six chips in the corner of a
- * frame, so the card draws a CONTACT SHEET instead: each member at summary
- * fidelity — the same card the scene stands in the district — laid out in
- * rows. Given no registry whatsoever the members are named as chips, so the
- * card is still a picture of what is there rather than a blank.
+ * A KIND'S OWN GROUP VIEW, AS ITS PICTURE. A group view the app wrote for a
+ * kind (untitled, so not a place) is how the app draws that kind's records
+ * together, and the home draws it as it draws a lens. A kind with none is
+ * set as rows (`KindRows`), never pictured.
  */
 function KindOnPage<S extends AnySchema>({ context, kind }: { context: PageContext<S>; kind: string }) {
   const { store, views, invariantContext } = context;
-  const members = membersOf(store, kind);
-  const definition = store.schema.tryDefinition(kind);
+  const Group = views?.resolve(kind, { cardinality: "many", fidelity: "full" })?.view as ComponentType<ViewProps<S>> | undefined;
+  if (!Group) return null;
   const plural = pluralOf(store, kind);
-  const group = views?.resolve(kind, { cardinality: "many", fidelity: "full" });
-  const Group = group?.view as ComponentType<ViewProps<S>> | undefined;
   const flagged = [...new Set(store.violations(invariantContext).flatMap((violation) => violation.nodeIds))];
-  if (Group && !isDefaultView(Group)) {
-    return (
-      <ViewBoundary kind={kind} view={plural} said="">
-        <Group nodes={members} label={plural} fidelity="full" cardinality="many" mode="fullscreen" selected={false} {...(flagged.length > 0 ? { flagged } : {})} />
-      </ViewBoundary>
-    );
-  }
-  const Summary = views?.resolve(kind, { cardinality: "one", fidelity: "summary" })?.view as ComponentType<ViewProps<S>> | undefined;
-  /*
-   * THE FRAMEWORK'S OWN CARD IS NOT DRAWN HERE (feature:f-start-apps-look-designed). Its
-   * summary is the scene's: a bordered panel with a chip per fact, each chip
-   * a border and a dot of its own — so a kind's picture on the home was a
-   * box of boxes of boxes, the facts cut mid-word. The sheet says each record
-   * as the list page does: its name, and its glance under it in quiet words,
-   * spacing between them and no frame but the picture's. A card the app
-   * wrote (a spec's, a host's view) is the app's picture, and is drawn.
-   */
-  const ownCard = Summary !== undefined && !isDefaultView(Summary);
-  // A typeset entry is a third of a card's height, so the frame holds half as many again.
-  const SHEET = ownCard ? 8 : 12;
-  const shown = members.slice(0, SHEET);
   return (
-    <div
-      data-testid="kind-sheet"
-      style={
-        // From the top, as a page is read: a sheet longer than the frame runs off its foot, never off its head.
-        ownCard
-          ? { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gridAutoRows: "max-content", alignContent: "start", gap: 12, padding: 24 }
-          : Summary
-            ? { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gridAutoRows: "max-content", alignContent: "start", gap: "18px 28px", padding: "24px 28px" }
-            : { display: "flex", flexWrap: "wrap", alignContent: "start", gap: "10px 24px", padding: "24px 28px" }
-      }
-    >
-      {shown.map((node) =>
-        ownCard ? (
-          <Summary
-            key={node.id}
-            node={node}
-            fidelity="summary"
-            cardinality="one"
-            mode="fullscreen"
-            selected={false}
-            {...(flagged.includes(node.id) ? { flagged: [node.id] } : {})}
-          />
-        ) : Summary ? (
-          <SheetEntry key={node.id} node={node} definition={definition} flagged={flagged.includes(node.id)} />
-        ) : (
-          <span key={node.id} style={{ fontWeight: 500, color: "var(--graview-ink)" }}>
-            {labelOf(definition, node)}
-          </span>
-        ),
-      )}
-      {members.length > SHEET ? (
-        <span style={{ ...quiet, alignSelf: "center", padding: "0 6px" }}>
-          +{members.length - SHEET} more {plural.toLowerCase()}
-        </span>
-      ) : null}
-    </div>
-  );
-}
-
-/** One record on a kind's sheet: its name, a broken rule's mark beside it, and its glance in quiet words under it. */
-function SheetEntry({ node, definition, flagged }: { readonly node: { id: string; kind: string } & Record<string, unknown>; readonly definition: Parameters<typeof labelOf>[0]; readonly flagged: boolean }) {
-  const name = labelOf(definition, node);
-  const runs = glanceRuns(node, definition as Parameters<typeof glanceRuns>[1], name);
-  return (
-    <span data-testid="sheet-entry" style={{ display: "grid", gap: 3, minWidth: 0, alignContent: "start" }}>
-      <span style={{ fontWeight: 600, lineHeight: 1.3, overflowWrap: "anywhere", color: flagged ? "var(--graview-warn)" : "var(--graview-ink)" }}>
-        {name}
-        {flagged ? <span aria-label="a rule is broken here"> ⚠</span> : null}
-      </span>
-      {runs.length > 0 ? (
-        <span style={{ fontSize: "0.8125rem", lineHeight: 1.45, color: "var(--graview-ink-muted)", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
-          <Glance runs={runs} />
-        </span>
-      ) : null}
-    </span>
+    <ViewBoundary kind={kind} view={plural} said="">
+      <Group nodes={membersOf(store, kind)} label={plural} fidelity="full" cardinality="many" mode="fullscreen" selected={false} {...(flagged.length > 0 ? { flagged } : {})} />
+    </ViewBoundary>
   );
 }
 
@@ -345,36 +260,6 @@ export function pictureHolds<S extends AnySchema>(context: PageContext<S>, entry
   return (entry.place ? kindsOfPlace(context, entry.place) : [entry.kind]).some((kind) => membersOf(context.store, kind).length > 0);
 }
 
-/**
- * The scale a picture is drawn at inside its card. The frame's width is
- * measured and the lens is laid out WIDER than the card by this factor, so
- * its type lands near ten pixels whether the card is 560 wide on a desk or
- * 358 on a phone — the same legibility at every width, rather than a fixed
- * natural width that was readable in one column and mush in the other.
- */
-const PICTURE_SCALE = 0.72;
-/** A frame's width before anything has measured it: about half of a desk's two-across gallery. */
-const PICTURE_WIDTH_UNMEASURED = 540;
-const PICTURE_ASPECT = 16 / 10;
-
-function useMeasuredWidth(fallback: number) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const [width, setWidth] = useState(fallback);
-  useLayoutEffect(() => {
-    const element = ref.current;
-    if (!element || typeof ResizeObserver === "undefined") return;
-    const measure = () => {
-      const measured = element.getBoundingClientRect().width;
-      if (measured > 0) setWidth((was) => (Math.abs(was - measured) < 0.5 ? was : measured));
-    };
-    measure();
-    const watch = new ResizeObserver(measure);
-    watch.observe(element);
-    return () => watch.disconnect();
-  }, []);
-  return { ref, width };
-}
-
 /** The nearest ancestor that scrolls up and down: the box a card comes into view in. */
 function scrollerOf(element: HTMLElement): HTMLElement | null {
   for (let at = element.parentElement; at; at = at.parentElement) {
@@ -412,157 +297,164 @@ function useNearTheWindow(ref: RefObject<HTMLElement | null>): boolean {
   return near;
 }
 
-/**
- * A CARD OF THE GALLERY: the picture drawn live and inert — nothing in it is
- * a second control — with its name and how much it is over. The whole card
- * is the way to the picture's page. A picture with nothing in it says so and
- * names the act that would begin it, rather than showing a blank frame.
+/*
+ * THE HOME'S KINDS, TYPESET (feature:f-derived-home-gallery-unframed). Each
+ * kind was a bordered frame of a fixed height holding its records scaled
+ * down to ten pixels, empty space under them: a dashboard of thumbnails.
+ * Now each is a section of the page: its name as a heading with how many,
+ * its first records as the rows a home written as blocks draws (one grid
+ * per list, a path in mono, a date at the edge in even figures), and the
+ * way to the rest under them. Rules and spacing part them, never a box.
+ * Two across where the page is wide and a kind's rows are a name and a
+ * line; a row with more to say, and a picture, take the whole measure. A
+ * picture is the lens at the size its page draws it, as much as a short
+ * window of it shows, its foot fading where it goes on.
  */
-export function GalleryCard<S extends AnySchema>({ context, entry, small = false }: { context: PageContext<S>; entry: GalleryEntry; /** Under the jobs: its name at the reading size. */ small?: boolean }) {
-  const { store, brand, principal } = context;
-  const { ref, width } = useMeasuredWidth(PICTURE_WIDTH_UNMEASURED);
-  const near = useNearTheWindow(ref);
-  const natural = width / PICTURE_SCALE;
-  // Empty only where nothing it is over holds a record: a picture over several kinds is not empty while any of them holds one.
-  const empty = !pictureHolds(context, entry);
-  const definition = store.schema.tryDefinition(entry.kind);
-  const beginning =
-    empty
-      ? kindFacts(store, entry.kind, {
-          ...(principal ? { principal } : {}),
-          ...(context.invariantContext ? { context: context.invariantContext } : {}),
-        }).actions.affordances[0]
-      : undefined;
-  const isPlace = entry.place !== undefined;
+const HOME_KINDS_CSS = `
+.graview-home-kinds{container-type:inline-size;min-width:0}
+.graview-home-kinds>div{display:grid;grid-template-columns:minmax(0,1fr);gap:48px 56px;align-items:start}
+@container (min-width:56rem){.graview-home-kinds>div{grid-template-columns:repeat(2,minmax(0,1fr))}.graview-home-kinds>div>[data-graview-wide]{grid-column:1/-1}}
+.graview-home-kind{display:grid;gap:10px;min-width:0}
+.graview-home-kind>h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:0}
+.graview-home-kind>h2>a{color:inherit;text-decoration:none}
+.graview-home-kind>h2>a:hover{text-decoration:underline 1px color-mix(in srgb,currentColor 40%,transparent);text-underline-offset:.18em}
+.graview-home-kind>h2>span{font-family:var(--graview-font-body);font-size:var(--graview-text-small);font-weight:var(--graview-weight-body);color:var(--graview-ink-muted);font-variant-numeric:tabular-nums}
+.graview-home-kind-more{justify-self:start}
+.graview-home-picture{display:grid;grid-template-rows:minmax(0,1fr);height:22rem;overflow:hidden;color:inherit;text-decoration:none;-webkit-mask-image:linear-gradient(#000 calc(100% - 4rem),transparent);mask-image:linear-gradient(#000 calc(100% - 4rem),transparent)}
+.graview-home-picture .graview-arrange{display:none}
+`;
+
+/** How many of a kind's records the home lists: a short page of them, fewer under the jobs. */
+const HOME_ROWS = 5;
+const HOME_ROWS_SMALL = 3;
+
+/**
+ * How a kind's records are listed on the home: as the rows its list draws,
+ * unless the app wrote a card for it and no row, when its cards are drawn
+ * as written (feature:f-start-apps-look-designed): a design's card is the
+ * app's own picture of a record.
+ */
+function listedAs<S extends AnySchema>(context: PageContext<S>, kind: string): "row" | "card" {
+  const own = (fidelity: "glyph" | "summary") => {
+    const View = context.views?.lookup(kind as never, { cardinality: "one", fidelity });
+    return View !== undefined && !isDefaultView(View as never);
+  };
+  return !own("glyph") && own("summary") ? "card" : "row";
+}
+
+/** Whether a kind's records say more than a name and a line (cards, or rows of three columns or more): they take the whole measure rather than half of it. */
+function rowsAreWide<S extends AnySchema>(context: PageContext<S>, kind: string): boolean {
+  if (listedAs(context, kind) === "card") return true;
+  const View = context.views?.lookup(kind as never, { cardinality: "one", fidelity: "glyph" }) as { columns?: (nodes: readonly unknown[], graph: unknown) => { readonly columns: readonly unknown[] } | null } | undefined;
+  if (!View || isDefaultView(View as never)) return false;
+  const members = membersOf(context.store, kind);
+  return (View.columns?.(members, context.store.graph)?.columns.length ?? 0) > 2;
+}
+
+/** Whether the app drew this kind's records together itself (a group view of its own, untitled): that picture is drawn, not rows. */
+function drawsItsOwnGroup<S extends AnySchema>(context: PageContext<S>, kind: string): boolean {
+  const Group = context.views?.resolve(kind, { cardinality: "many", fidelity: "full" })?.view;
+  return Group !== undefined && !isDefaultView(Group as never);
+}
+
+/** A kind's first records as rows: the list a home written as blocks draws, its way to the rest said by the section, not the list. */
+function KindRows<S extends AnySchema>({ context, kind, rows }: { context: PageContext<S>; kind: string; rows: number }) {
+  const { store, views, invariantContext } = context;
+  const links = useContext(SpecLinks);
+  const as = listedAs(context, kind);
+  const blocks = useMemo(() => compileBlocks([{ list: `all('${kind.replace(/'/g, "\\'")}')`, as, limit: rows }]), [kind, rows, as]);
+  const flagged = [...new Set(store.violations(invariantContext).flatMap((violation) => violation.nodeIds))];
+  if (!views) {
+    // No views at all: the names, each the way to its record.
+    const definition = store.schema.tryDefinition(kind);
+    return (
+      <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gap: 4 }} data-testid="kind-rows">
+        {membersOf(store, kind).slice(0, rows).map((node) => (
+          <li key={node.id}>
+            <Link to={recordPath(store.schema, kind, node.id)} style={plain}>
+              {labelOf(definition, node)}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  const { more: _more, ...withoutMore } = links ?? { href: () => "", go: () => {} };
   return (
-    <Link
-      to={entry.to}
-      data-testid={isPlace ? "place-card" : "kind-card"}
-      className="graview-gallery-card"
-      style={{ ...plain, display: "grid", gap: 10, alignContent: "start", minWidth: 0 }}
-    >
-      <span
-        ref={ref}
-        data-testid={isPlace ? "place-picture" : "kind-picture"}
-        aria-hidden="true"
-        inert
-        style={{
-          display: "block",
-          position: "relative",
-          width: "100%",
-          aspectRatio: `${PICTURE_ASPECT}`,
-          overflow: "hidden",
-          borderRadius: 12,
-          border: "1px solid var(--graview-edge)",
-          background: "var(--graview-panel)",
-          pointerEvents: "none",
-        }}
-      >
-        {/* A lens fills what it is given, so it is given the whole frame at natural size, stretched by a one-row grid, and scaled down to the card. */}
-        <span
-          style={{
-            position: "absolute",
-            left: 0,
-            top: 0,
-            width: natural,
-            height: natural / PICTURE_ASPECT,
-            display: "grid",
-            gridTemplateRows: "minmax(0, 1fr)",
-            transform: `scale(${PICTURE_SCALE})`,
-            transformOrigin: "0 0",
-          }}
-        >
-          {/*
-            * A PICTURE IN A LINK LINKS NOWHERE ITSELF (the ninth walk, W-200): the
-            * card is the link, so the records a lens draws in it are not, or a
-            * board's cards nested an <a> in this one — markup a browser's parser
-            * takes apart, and React says so on every visit to the home.
-            */}
-          {near ? (
-            <SpecLinks.Provider value={null}>
-              {entry.place ? <LensOnPage context={context} place={entry.place} /> : <KindOnPage context={context} kind={entry.kind} />}
-            </SpecLinks.Provider>
-          ) : null}
-        </span>
-        {empty ? (
-          <span
-            data-testid="picture-empty"
-            style={{
-              position: "absolute",
-              inset: 0,
-              display: "grid",
-              placeContent: "center",
-              justifyItems: "center",
-              gap: 2,
-              padding: 20,
-              textAlign: "center",
-            }}
-          >
-            <span
-              style={{
-                display: "grid",
-                gap: 2,
-                padding: "10px 16px",
-                borderRadius: 10,
-                border: "1px solid var(--graview-edge)",
-                background: "var(--graview-ground)",
-                color: "var(--graview-ink)",
-              }}
-            >
-              <span style={{ fontFamily: DISPLAY, fontWeight: "var(--graview-weight-display)" }}>No {pluralOf(store, entry.kind).toLowerCase()} yet</span>
-              {beginning ? <span style={quiet}>Begin with “{beginning.label}”</span> : null}
-            </span>
-          </span>
+    <div data-testid="kind-rows">
+      <SpecLinks.Provider value={links ? withoutMore : null}>
+        <SpecPlace blocks={blocks} slot="place" view={`home.${kind}`} {...(flagged.length > 0 ? { flagged } : {})} />
+      </SpecLinks.Provider>
+    </div>
+  );
+}
+
+/** A picture on the home, at the size its own page draws it: a window onto the lens, the whole of it a way to its page. */
+function HomePicture<S extends AnySchema>({ context, entry }: { context: PageContext<S>; entry: GalleryEntry }) {
+  const ref = useRef<HTMLAnchorElement>(null);
+  const near = useNearTheWindow(ref);
+  return (
+    // The heading is the way in for a keyboard and a reader; the picture is the same way for a hand, said once.
+    <Link ref={ref} to={entry.to} tabIndex={-1} aria-hidden="true" className="graview-home-picture" data-testid={entry.place ? "place-picture" : "kind-picture"}>
+      <span inert style={{ display: "grid", gridTemplateRows: "minmax(0,1fr)", minWidth: 0, pointerEvents: "none" }}>
+        {near ? (
+          // Named by the section's heading, and drawn as its own page draws it: no frame, no title again, no tools a picture cannot use.
+          <NamedAbove.Provider value={entry.title}>
+            <ViewModeProvider mode="fullscreen">
+              <SpecLinks.Provider value={null}>{entry.place ? <LensOnPage context={context} place={entry.place} /> : <KindOnPage context={context} kind={entry.kind} />}</SpecLinks.Provider>
+            </ViewModeProvider>
+          </NamedAbove.Provider>
         ) : null}
-      </span>
-      <span style={{ display: "grid", gap: 2, minWidth: 0 }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-          {isPlace ? null : <KindMark kind={entry.kind} brand={brand} schema={store.schema} size={8} />}
-          <span style={{ fontFamily: DISPLAY, fontSize: small ? "var(--graview-text-body)" : "var(--graview-text-heading)", fontWeight: "var(--graview-weight-display)", lineHeight: 1.3, overflowWrap: "anywhere", textWrap: "balance" }}>{entry.title}</span>
-        </span>
-        <span style={quiet}>
-          {entry.place ? overOf(store, kindsOfPlace(context, entry.place), entry.place.across) : overOf(store, entry.kind)}
-          {!isPlace && definition?.description ? ` · ${definition.description}` : null}
-        </span>
       </span>
     </Link>
   );
 }
 
-/** A place as a card — the gallery's card, over one titled picture. */
-export function PlaceCard<S extends AnySchema>({ context, place }: { context: PageContext<S>; place: Place }) {
-  return <GalleryCard context={context} entry={{ key: placeKey(place), kind: place.kind, title: place.title, to: pathOfPlace(context, place), place }} />;
+/** One kind, or one picture, on the home: a heading with how many, then its rows or its picture, then the way to the rest. */
+function HomeSection<S extends AnySchema>({ context, entry, small, wide: spans }: { context: PageContext<S>; entry: GalleryEntry; small: boolean; wide: boolean }) {
+  const { store, principal } = context;
+  const pictured = entry.place !== undefined || drawsItsOwnGroup(context, entry.kind);
+  const members = membersOf(store, entry.kind);
+  const shown = small ? HOME_ROWS_SMALL : HOME_ROWS;
+  const empty = !pictureHolds(context, entry);
+  const beginning = empty
+    ? kindFacts(store, entry.kind, {
+        ...(principal ? { principal } : {}),
+        ...(context.invariantContext ? { context: context.invariantContext } : {}),
+      }).actions.affordances[0]
+    : undefined;
+  const plural = pluralOf(store, entry.kind).toLowerCase();
+  return (
+    <section className="graview-home-kind" data-testid={entry.place ? "place-section" : "kind-section"} data-graview-kind={entry.kind} {...(spans ? { "data-graview-wide": "" } : {})}>
+      <h2 style={{ ...h2, ...(small ? { fontSize: "var(--graview-text-body)" } : {}) }}>
+        <Link to={entry.to}>{entry.title}</Link>
+        <span>{entry.place ? overOf(store, kindsOfPlace(context, entry.place), entry.place.across) : numberAsRead(members.length)}</span>
+      </h2>
+      {empty ? (
+        <p style={{ ...quiet, margin: 0 }} data-testid="picture-empty">
+          No {plural} yet{beginning ? `. Begin with “${beginning.label}”.` : "."}
+        </p>
+      ) : pictured ? (
+        <HomePicture context={context} entry={entry} />
+      ) : (
+        <>
+          <KindRows context={context} kind={entry.kind} rows={shown} />
+          {members.length > shown ? (
+            <Link to={entry.to} className="graview-home-kind-more" style={{ ...link, fontSize: "var(--graview-text-small)" }} data-testid="kind-more">
+              {`+${numberAsRead(members.length - shown)} more · all ${plural}`}
+            </Link>
+          ) : null}
+        </>
+      )}
+    </section>
+  );
 }
 
-export const cards: React.CSSProperties = {
-  display: "grid",
-  gap: "32px 28px",
-  gridTemplateColumns: "repeat(auto-fill, minmax(min(420px, 100%), 1fr))",
-};
-
-/** The gallery under the jobs: the same cards, smaller — two across at a phone's width, three or four on a desk. */
-const smallCards: React.CSSProperties = {
-  display: "grid",
-  gap: "20px 16px",
-  gridTemplateColumns: "repeat(auto-fill, minmax(clamp(140px, 22%, 260px), 1fr))",
-};
-
-/*
- * A card's frame answers the hand: its edge brightens under the pointer and
- * under focus. A stylesheet rather than state, because a hundred cards
- * should not each hold a hover flag, and because a focus ring drawn by the
- * browser on a whole card is the right ring.
- */
-const GALLERY_CSS = `
-.graview-gallery-card > span:first-child { transition: border-color 160ms ease, box-shadow 160ms ease; }
-.graview-gallery-card:hover > span:first-child,
-.graview-gallery-card:focus-visible > span:first-child { border-color: var(--graview-edge-bright); box-shadow: 0 1px 0 var(--graview-edge), 0 10px 30px -18px var(--graview-ink); }
-`;
-
 /**
- * THE GALLERY: every picture the app has, large and live, and a card for
- * every kind that has none — so no installation lands on an empty page,
- * and the pictures are the biggest thing on it.
+ * THE HOME'S KINDS AND PICTURES, in the declaration's order: a picture and
+ * a kind whose rows say more than a line across the page, two narrower
+ * kinds side by side, paired in the order a reader meets them, so what is
+ * read is what is drawn, left to right and down.
  */
 export function Gallery<S extends AnySchema>({
   context,
@@ -570,7 +462,7 @@ export function Gallery<S extends AnySchema>({
   only,
 }: {
   context: PageContext<S>;
-  /** Under the jobs (f-design-composer): the same pictures, three across a desk and two a phone, what the app holds after what its people came to do. */
+  /** Under the jobs (f-design-composer): the same sections with fewer rows, what the app holds after what its people came to do. */
   small?: boolean;
   /** The pictures to draw, where not every one: the home with something in it draws none of a kind with nothing (f-built-in-home-few-records-no-zeros). */
   only?: (entry: GalleryEntry) => boolean;
@@ -578,12 +470,30 @@ export function Gallery<S extends AnySchema>({
   useStoreTick(context.store);
   const entries = only ? galleryOf(context).filter(only) : galleryOf(context);
   if (entries.length === 0) return null;
+  // Wide ones across the page; a narrow one waits for the next narrow one, so two stand side by side in the order they are read.
+  const laid: { readonly entry: GalleryEntry; readonly wide: boolean }[] = [];
+  let waiting: GalleryEntry | undefined;
+  const held: GalleryEntry[] = [];
+  for (const entry of entries) {
+    const spans = entry.place !== undefined || drawsItsOwnGroup(context, entry.kind) || rowsAreWide(context, entry.kind);
+    if (spans) {
+      if (waiting) held.push(entry);
+      else laid.push({ entry, wide: true });
+    } else if (waiting) {
+      laid.push({ entry: waiting, wide: false }, { entry, wide: false }, ...held.map((one) => ({ entry: one, wide: true })));
+      waiting = undefined;
+      held.length = 0;
+    } else waiting = entry;
+  }
+  if (waiting) laid.push({ entry: waiting, wide: false }, ...held.map((one) => ({ entry: one, wide: true })));
   return (
-    <section style={small ? smallCards : cards} data-testid="gallery" {...(small ? { "data-small": "" } : {})}>
-      <style>{GALLERY_CSS}</style>
-      {entries.map((entry) => (
-        <GalleryCard key={entry.key} context={context} entry={entry} small={small} />
-      ))}
+    <section className="graview-home-kinds" data-testid="gallery" {...(small ? { "data-small": "" } : {})}>
+      <style>{HOME_KINDS_CSS}</style>
+      <div>
+        {laid.map(({ entry, wide: spans }) => (
+          <HomeSection key={entry.key} context={context} entry={entry} small={small} wide={spans} />
+        ))}
+      </div>
     </section>
   );
 }
@@ -604,17 +514,12 @@ export function DefaultPlacesPage<S extends AnySchema>({ context }: { context: P
         <PageTitle context={context}>Pictures</PageTitle>
         <p style={lede}>
           {places.length === 0
-            ? "Nothing here has a picture of its own yet, so each kind is drawn as the scene draws it. Title a group view and it appears here by name."
+            ? "Nothing here has a picture of its own yet, so each kind is listed by its first records. Title a group view and it appears here by name."
             : "The ways this installation looks at what it holds — each one the same picture the scene shows, here as a page."}
         </p>
       </header>
-      {entries.length > 0 ? (
-        <div style={cards} data-testid="places">
-          {entries.map((entry) => (
-            <GalleryCard key={entry.key} context={context} entry={entry} />
-          ))}
-        </div>
-      ) : null}
+      {/* The same sections the home sets, every one, a kind with nothing in it saying what would begin it. */}
+      {entries.length > 0 ? <div data-testid="places"><Gallery context={context} /></div> : null}
     </PageMain>
   );
 }
