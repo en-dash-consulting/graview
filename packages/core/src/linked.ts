@@ -73,6 +73,10 @@ const asPrincipal = (viewer: LinkedViewer): Principal =>
     ...(viewer.boundBy ? { boundBy: asPrincipal(viewer.boundBy) } : {}),
     // And the record the request was let in by (Graview HQ feature:f-principal-names-its-grant).
     ...(typeof viewer.credential === "string" ? { credential: viewer.credential } : {}),
+    // A signed-out visitor, or one on a link, is one there too.
+    ...(viewer.shared === true ? { shared: true } : {}),
+    ...(viewer.linkVisitor === true ? { linkVisitor: true } : {}),
+    ...(typeof viewer.visitorKey === "string" ? { visitorKey: viewer.visitorKey } : {}),
   }) as Principal;
 
 const NOT_A_FIELD = new Set(["id", "kind"]);

@@ -56,7 +56,7 @@ const views = (pages?: PagesArrangement, home?: ViewComponent<typeof schema>) =>
   return registry;
 };
 const draw = (path: string, context: Partial<PageContext<typeof schema>>) => renderToStaticMarkup(<PagesApp context={{ store: store(), ...context } as PageContext<typeof schema>} initialPath={path} />);
-const BANNER = /(A rule is|Rules are) broken — see what/;
+const BANNER = /(A rule is|Rules are) broken — see what|See (each one and )?what would fix it|data-testid="home-lead"/;
 
 describe("a home whose records break no rule, while a kind it leaves off does", () => {
   it("says nothing of the problem, nor that all rules hold, and the bar keeps its count", () => {
@@ -95,7 +95,9 @@ describe("a home whose records break no rule, while a kind it leaves off does", 
 describe("a home that draws the broken record", () => {
   it("points to the problem, in the quiet ink, since the rule is the app's own", () => {
     const html = draw("/", { views: views() });
-    expect(html).toMatch(/data-testid="problems-here" data-graview-problems-tone="rule"[^>]*color:var\(--graview-ink-muted\)[^>]*>A rule is broken — see what, and what would fix it/);
+    expect(html).toMatch(/data-testid="problems-here" data-graview-problems-tone="rule"[^>]*color:var\(--graview-ink-muted\)[^>]*>See what would fix it/);
+    // The rule itself is the home's title (feature:f-designed-apps-next-pass).
+    expect(html).toContain('data-testid="home-lead"');
   });
 
   it("says a rule that could not be judged in the warning color", () => {

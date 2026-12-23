@@ -23,7 +23,7 @@ import { SIGN_IN_TO_VOTE, VOTING, advisoryVoterOf, signedOutSeat } from "../muta
 import { TYPE_TEXT, TYPING } from "../text/typing-hook.js";
 import type { FieldRevision } from "../ops/revisions.js";
 import { isAutomated } from "../ops/tidying.js";
-import { OFFERED, actingAs, actingSeat, boundedRefusal, isBounded, isSystem, meIn, ownsId, permits, permittedMutations, proposes, subjectKinds, withValidProfile } from "../permissions/policy.js";
+import { OFFERED, actingAs, actingSeat, boundedRefusal, isBounded, isSharedSeat, isSystem, meIn, ownsId, permits, permittedMutations, proposes, subjectKinds, withValidProfile } from "../permissions/policy.js";
 import { MOST_PROPOSED } from "../mutations/propose-changes.js";
 import { namesUnseen } from "../ops/withheld.js";
 import { withArticle } from "../schema/define-node.js";
@@ -576,9 +576,14 @@ export const ACTS_METHODS = {
       mayAttach: (href: string) => (this.mayAttach ? this.mayAttach(href, author && actingSeat(author)) === true : uploadedHere(href)),
       everHeld: (id: string) => recordsOf(this.log).kindOf(id) !== undefined,
       keeps: (kind: string, field: string) => mayKeepField(this.policy?.sees, kind, field),
-      ...(author && this.hasNoRecord(author, false) ? { noRecord: true } : {}),
-      // Kept from its own person by its sight: an act declared as done as its author is refused, in words; another act's `ctx.me` is as it was.
-      ...(author && !this.hasNoRecord(author, false) && this.hasNoRecord(author) ? { selfUnseen: true } : {}),
+      // The seat every signed-out visitor shares is the one visitor its host names, and is asked to sign in for what is done as somebody's own record.
+      ...(author && isSharedSeat(author)
+        ? { signIn: meIn(this.schema, author) === undefined ? ("always" as const) : ("asMe" as const) }
+        : {
+            ...(author && this.hasNoRecord(author, false) ? { noRecord: true } : {}),
+            // Kept from its own person by its sight: an act declared as done as its author is refused, in words; another act's `ctx.me` is as it was.
+            ...(author && !this.hasNoRecord(author, false) && this.hasNoRecord(author) ? { selfUnseen: true } : {}),
+          }),
       // The host's own may ask for an id a seat may not: it could write the same through `applyPrimitives`.
       ...(author && isSystem(author) ? { hostsOwn: true } : {}),
     };

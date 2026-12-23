@@ -45,8 +45,13 @@ const printed = (text: string | undefined): string | undefined => {
     return text;
   }
 };
-/** A field's `unique` as a document says it: `true`, `{ asWritten: true }`, or null where two may share it. */
-const uniqueOf = (field: Node): true | { readonly asWritten: true } | null => (field["unique"] !== true ? null : field["asWritten"] === true ? { asWritten: true } : true);
+/** A field's `unique` as a document says it: `true`, `{ asWritten: true }`, `{ within: "sight" }` and the like, or null where two may share it. */
+const uniqueOf = (field: Node): true | { readonly asWritten?: true; readonly within?: "app" | "sight" } | null => {
+  if (field["unique"] !== true) return null;
+  const asWritten = field["asWritten"] === true;
+  const within = field["uniqueWithin"] === "app" || field["uniqueWithin"] === "sight" ? field["uniqueWithin"] : undefined;
+  return !asWritten && within === undefined ? true : { ...(asWritten ? { asWritten: true as const } : {}), ...(within !== undefined ? { within } : {}) };
+};
 const unsaid = (path: string, message: string): Finding => error("studio-unsaid", path, message, "make this change in the document itself, or take it back in the studio");
 
 const KIND_PROPERTIES = ["plural", "noun", "description", "lifecycleField", "retired", "figure"] as const;
@@ -608,6 +613,7 @@ export function documentEdits(document: GraviewDocument, before: Reading, after:
     ...(str(g, "describe") ? { describe: str(g, "describe") } : {}),
     ...(g["self"] === true ? { self: true } : {}),
     ...(g["ownEnd"] === true ? { ownEnd: true } : {}),
+    ...(typeof g["visitors"] === "boolean" ? { visitors: g["visitors"] } : {}),
     ...(Array.isArray(g["propose"]) && g["propose"].length > 0 ? { propose: (g["propose"] as string[]).includes("*") ? "*" : sorted((g["propose"] as string[]).map(String)) } : {}),
     ...(str(g, "heldIn") !== undefined ? { heldIn: heldInOf(str(g, "heldIn")) } : {}),
   });
@@ -640,7 +646,7 @@ export function documentEdits(document: GraviewDocument, before: Reading, after:
   for (const [sort, op] of [["grants", "grant"], ["sees", "sight"]] as const) {
     // A removal names what the one removed leaves unsaid too — every kind, not only their own — so it never means a narrower twin as well.
     for (const part of less(had[sort], has[sort]) as Record<string, unknown>[]) {
-      edits.push({ op: `remove-${op}`, ...part, ...(op === "grant" ? { kinds: part["kinds"] ?? "*", self: part["self"] ?? false, ownEnd: part["ownEnd"] ?? false } : { own: part["own"] ?? false }) });
+      edits.push({ op: `remove-${op}`, ...part, ...(op === "grant" ? { kinds: part["kinds"] ?? "*", self: part["self"] ?? false, ownEnd: part["ownEnd"] ?? false, visitors: part["visitors"] ?? false } : { own: part["own"] ?? false }) });
     }
     for (const part of less(has[sort], had[sort])) edits.push({ op: `add-${op}`, ...part });
   }

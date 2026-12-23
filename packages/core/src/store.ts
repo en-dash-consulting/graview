@@ -23,7 +23,7 @@ import type {
   InvariantDefinition,
   Violation,
 } from "./invariants/types.js";
-import { compileMutation } from "./mutations/define-mutation.js";
+import { compileMutation, signInToDo } from "./mutations/define-mutation.js";
 import { deriveMutations } from "./mutations/derive-edits.js";
 import type { ActingSeat, AnyMutationDefinition, MutationCall } from "./mutations/types.js";
 import { OperationLog, type Epoch, type LogArchive } from "./ops/log.js";
@@ -36,11 +36,11 @@ import { TYPING } from "./text/typing-hook.js";
 import type { FieldRevision } from "./ops/revisions.js";
 import { DECLINES, type ActMeanings, type ServedStops } from "./ops/tidying.js";
 import { nameOfAuthor } from "./who.js";
-import { actingAs, grantsTo, meOf, permits, seatedIn, withValidProfile, type PolicyWords } from "./permissions/policy.js";
+import { actingAs, grantReaches, isSharedSeat, meOf, permits, seatedIn, withValidProfile, type PolicyWords } from "./permissions/policy.js";
 import { PROPOSE_CHANGES, proposeChangesMutation } from "./mutations/propose-changes.js";
 import { nounOf } from "./schema/define-node.js";
 import { FIELD_SIGHT, mayKeepField, readsSightClock, servedToSeat, type SightClock } from "./permissions/sight.js";
-import type { UniqueReader } from "./unique.js";
+import type { UniqueAsk, UniqueReader } from "./unique.js";
 import { PermissionDeniedError, type HeldIn, type Policy, type Principal, type Refusal } from "./permissions/types.js";
 import { checkUndo, type UndoCheck } from "./ops/undo.js";
 import type { AnySchema, NodeOfSchema } from "./schema/schema.js";
@@ -1351,13 +1351,16 @@ export class Store<S extends AnySchema> {
    */
   /** @internal */ noOneToBe(mutation: AnyMutationDefinition<S>, principal: Principal): Refusal | undefined {
     if (!mutation.doneAsMe || !this.hasNoRecord(principal)) return undefined;
+    if (isSharedSeat(principal)) return { mutation: mutation.name, wouldNeed: [], message: signInToDo(mutation.title ?? mutation.name) };
     return { mutation: mutation.name, wouldNeed: [], message: `"${mutation.title ?? mutation.name}" is done as you, and you have no record here` };
   }
 
   /** Whether the policy grants this principal every act, on every record: what taking back a change no act made asks of anybody but its author. */
   /** @internal */ grantsEveryAct(principal: Principal): boolean {
+    // Never the seat every signed-out visitor shares: what one visitor did is not another's to take back.
+    if (isSharedSeat(principal)) return false;
     const acting = actingAs(principal);
-    return (this.policy?.grants ?? []).some((grant) => grantsTo(grant, acting) && grant.mutations === "*" && (grant.kinds === undefined || grant.kinds === "*") && !grant.self && !grant.ownEnd && !grant.heldIn);
+    return (this.policy?.grants ?? []).some((grant) => grantReaches(grant, acting) && grant.mutations === "*" && (grant.kinds === undefined || grant.kinds === "*") && !grant.self && !grant.ownEnd && !grant.heldIn);
   }
 
   /** An author named as Activity names one, for a sentence that refuses them. */
@@ -1905,7 +1908,8 @@ export interface Store<S extends AnySchema> {
 
   /** @internal */ personToMake(author: Author | Principal, batch: string, options: ApplyOptions): Operation | undefined;
 
-  /** @internal */ limited(ops: readonly Operation[], diff: GraphDiff<NodeOfSchema<S>>, trial: GraphTrial<NodeOfSchema<S>>, kept: number): void;
+  /** @internal */ limited(ops: readonly Operation[], diff: GraphDiff<NodeOfSchema<S>>, trial: GraphTrial<NodeOfSchema<S>>, kept: number, acting?: Principal): void;
+  /** @internal */ seenByWriters(ops: readonly Operation[], acting?: Principal): (ask: UniqueAsk, id: string) => boolean;
 
   /** @internal */ putBack(trial: GraphTrial<NodeOfSchema<S>>, kept: number): void;
 

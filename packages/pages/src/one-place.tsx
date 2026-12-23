@@ -188,7 +188,55 @@ let tipHiddenAt = -Infinity;
 let quietFocusUntil = -Infinity;
 /** When a pointer last went down: a focus that follows a press is the pointer's, and shows no tooltip. */
 let pressedAt = -Infinity;
-if (typeof document !== "undefined") document.addEventListener("pointerdown", () => (pressedAt = performance.now()), { capture: true, passive: true });
+/** When a key last went down: whichever of the two came last started what follows. */
+let keyedAt = -Infinity;
+if (typeof document !== "undefined") {
+  const pressed = () => (pressedAt = performance.now());
+  document.addEventListener("pointerdown", pressed, { capture: true, passive: true });
+  // A pinch is a hand's too: a trackpad's (a wheel with Ctrl or Cmd) and Safari's gesture.
+  document.addEventListener("wheel", (event) => (event.ctrlKey || event.metaKey) && pressed(), { capture: true, passive: true });
+  document.addEventListener("gesturestart", pressed, { capture: true, passive: true });
+  document.addEventListener("keydown", () => (keyedAt = performance.now()), { capture: true, passive: true });
+}
+
+/** Marks the level control while it holds a keyboard a press moved there: no focus ring, until a key is pressed on it. */
+const HELD_QUIET = "data-graview-held-quiet";
+
+/*
+ * THE KEYBOARD HELD ON THE LEVEL CONTROL THROUGH A MOVE. Headed for the
+ * Map, the page is made inert as the move starts, and the boards are out of
+ * reach until it ends: the keyboard on either fell to the document's body
+ * for the whole move, a second and more on a slow device. It waits on the
+ * control's stop for the level the move goes to instead ("Map: you are
+ * here", pressed) — where a press started it, and what a screen reader
+ * says as the level the person is going to — and the end of the move puts
+ * it on the board, as before. Moved there after a press, the stop shows no
+ * focus ring and no tooltip: the pointer, not the keyboard, chose it.
+ */
+function holdOnControl(control: HTMLElement | null): HTMLElement | null {
+  const stop = control?.querySelector<HTMLElement>('[data-graview-one-face-stops] button[aria-pressed="true"]') ?? control?.querySelector<HTMLElement>("[data-graview-one-face-mini] [role='slider']") ?? null;
+  if (!stop) return null;
+  const pressed = pressedAt > keyedAt;
+  quietFocusUntil = performance.now() + 400;
+  // Marked before the focus, so no frame draws its ring; taken off again if the focus did not land.
+  if (pressed) stop.setAttribute(HELD_QUIET, "");
+  // `focusVisible` where the browser takes it; the mark where it does not.
+  stop.focus({ preventScroll: true, ...(pressed ? { focusVisible: false } : {}) } as FocusOptions);
+  if (document.activeElement !== stop) {
+    stop.removeAttribute(HELD_QUIET);
+    return null;
+  }
+  if (pressed) {
+    const speak = () => {
+      stop.removeAttribute(HELD_QUIET);
+      stop.removeEventListener("keydown", speak);
+      stop.removeEventListener("blur", speak);
+    };
+    stop.addEventListener("keydown", speak);
+    stop.addEventListener("blur", speak);
+  }
+  return stop;
+}
 
 interface IntentTip {
   /** What is shown, and how far from the control's left edge; null when nothing is. */
@@ -860,19 +908,54 @@ export function OnePlace<S extends AnySchema>({
    * reach) goes to the page's title.
    */
   const cameFrom = useRef(now.level);
+  /** The control's stop the keyboard waits on through a move to the Map (`holdOnControl`), and the board it was on, if one was. */
+  const held = useRef<{ readonly on: HTMLElement; readonly from: HTMLElement | null } | null>(null);
+  /** A board that let the keyboard go to nothing, and when: the boards go out of reach in the camera's frame, which can come before the commit that says a move began. */
+  const dropped = useRef<{ readonly el: HTMLElement; readonly at: number } | null>(null);
+  useEffect(() => {
+    const layer = boardLayer.current;
+    if (!layer) return;
+    const out = (event: FocusEvent) => {
+      if (event.relatedTarget === null && event.target instanceof HTMLElement) dropped.current = { el: event.target, at: performance.now() };
+    };
+    layer.addEventListener("focusout", out);
+    return () => layer.removeEventListener("focusout", out);
+  }, []);
   useLayoutEffect(() => {
     const active = document.activeElement;
     // In a box of somebody else's page the keyboard is placed only while it is in the box: opening at a level, or moved by the host, it is not taken from the host's page.
     if (frame.current && !(active instanceof Node && frame.current.contains(active))) {
       cameFrom.current = now.level;
+      held.current = null;
       return;
     }
     const onBoards = boardLayer.current?.contains(active) === true;
     // Only a move between levels places the keyboard: a page that opens at Page leaves it where the routed face puts it, as the derived pages do.
     const moved = cameFrom.current !== now.level;
     cameFrom.current = now.level;
+    // Still where a move to the Map put it to wait.
+    const holding = held.current !== null && active === held.current.on ? held.current : null;
+    if (now.level === CITY && now.moving) {
+      if (holding) return;
+      held.current = null;
+      // On the page (inert from this commit), on a board (out of reach until the move ends), or fallen already: it waits on the control.
+      const falling = active === null || active === document.body || sheet.current?.contains(active) === true || onBoards;
+      if (!falling) return;
+      const on = holdOnControl(fab.current);
+      const fell = dropped.current && performance.now() - dropped.current.at < 500 && (active === null || active === document.body) ? dropped.current.el : null;
+      dropped.current = null;
+      if (on) held.current = { on, from: onBoards ? (active as HTMLElement) : fell };
+      return;
+    }
+    held.current = null;
     if (now.level === CITY) {
-      if (now.moving || onBoards || fab.current?.contains(active) || deselected.current || bar?.contains(active)) return;
+      // A board it was on before a move at the Map takes it back, where the board is still reached.
+      const from = holding?.from;
+      if (from && from.isConnected && !from.closest("[inert], [data-graview-leaving]") && from.style.pointerEvents !== "none") {
+        from.focus({ preventScroll: true });
+        if (document.activeElement === from) return;
+      }
+      if (deselected.current || (!holding && (onBoards || fab.current?.contains(active) || bar?.contains(active)))) return;
       const own = boardEls.current.get(current);
       own?.focus({ preventScroll: true });
       // Its own board under the bar is not reached (inert): the keyboard goes to the first board that is, or to the level control, never left on the page's body.
@@ -884,7 +967,7 @@ export function OnePlace<S extends AnySchema>({
     }
     chosen.current = null;
     deselected.current = false;
-    if (!onBoards && (active !== document.body || !moved)) return;
+    if (!onBoards && !holding && (active !== document.body || !moved)) return;
     const title = sheet.current?.querySelector<HTMLElement>("main h1, h1:not([data-graview-app-bar] h1)");
     /*
      * A page with no title of its own (a view drawn in place of a record's
@@ -1267,6 +1350,7 @@ const ONE_PLACE_CSS = `
 [data-graview-one-face-stops] button[aria-pressed="true"] { color: var(--graview-ink); font-weight: 600; background: color-mix(in srgb, var(--graview-accent) 18%, transparent); cursor: default; }
 [data-graview-one-face-stops] button[data-graview-key-stop] { min-width: 30px; padding: 0 8px; margin-left: 2px; box-shadow: -1px 0 0 0 var(--graview-edge); border-radius: 0 6px 6px 0; }
 [data-graview-one-face-stops] button:focus-visible, [data-graview-one-face-slider]:focus-visible { outline: 2px solid var(--graview-accent); outline-offset: 1px; }
+[data-graview-one-face-stops] button[data-graview-held-quiet]:focus-visible, [data-graview-one-face-slider][data-graview-held-quiet]:focus-visible { outline: none; }
 [data-graview-one-face-tip] { position: absolute; left: 0; bottom: calc(100% + 6px); padding: 4px 8px; border-radius: 6px; border: 1px solid var(--graview-edge); background: var(--graview-panel, Canvas); color: var(--graview-ink); font-size: 0.75rem; white-space: nowrap; pointer-events: none; opacity: 0; }
 [data-graview-one-face-tip][data-graview-shown] { opacity: 1; }
 [data-graview-one-face-mini]:has([aria-expanded="true"]) > [data-graview-one-face-tip], [data-graview-one-face-stops]:has([data-testid="altitude-key"][aria-expanded="true"]) > [data-graview-one-face-tip] { opacity: 0; }

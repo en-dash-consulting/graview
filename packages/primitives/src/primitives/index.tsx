@@ -267,6 +267,8 @@ export function Panel({
             ? "0 0 0 1px var(--graview-accent-dim), var(--graview-lift-low)"
             : "var(--graview-lift-low)",
         overflow: page ? "visible" : "hidden",
+        // A page is as wide as the column it stands in: what it draws fits that width (a coverage stacks), never widens the page.
+        ...(page ? { minWidth: 0 } : {}),
         ...TONES[tone],
         ...(page ? { background: "transparent" } : {}),
         ...style,
@@ -287,6 +289,12 @@ export function Panel({
       {tone === "warning" ? (
         <span data-graview-broken="" style={VISUALLY_HIDDEN}>
           Implicated in a problem.
+        </span>
+      ) : null}
+      {/* Named by the heading above: its title is not said again, and what it counts stands alone, quiet. */}
+      {title !== undefined && title === namedAbove && meta !== undefined ? (
+        <span data-graview-panel-meta="" style={{ fontSize: "0.8125rem", lineHeight: 1.4, minWidth: 0, overflowWrap: "anywhere", ...MUTED_TEXT }}>
+          {meta}
         </span>
       ) : null}
       {title === undefined || title === namedAbove ? null : (

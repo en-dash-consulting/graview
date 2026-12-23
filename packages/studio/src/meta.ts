@@ -101,6 +101,8 @@ export const fieldNode = defineNode("field", {
     unique: z.boolean().optional(),
     /** A `unique` field compared exactly as written: `unique: { asWritten: true }`. */
     asWritten: z.boolean().optional(),
+    /** Where a `unique` field is held unique, where it says: across the app, or among the records its writer sees (`unique: { within: "sight" }`). */
+    uniqueWithin: z.enum(["app", "sight"]).optional(),
     /** The field or relation of the same kind that holds where its value came from (`cites`, Roadmap f-field-cites-marker). */
     cites: z.string().optional(),
   }),
@@ -108,7 +110,7 @@ export const fieldNode = defineNode("field", {
     of: { to: ["kind"], cardinality: "one", description: "the kind it belongs to", inverse: "its fields", acts: "none" },
   },
   label: (node) => node.label,
-  display: { labels: { label: "name", unique: "no two share it", asWritten: "compared as written", cites: "cited by" } },
+  display: { labels: { label: "name", unique: "no two share it", asWritten: "compared as written", uniqueWithin: "held unique within", cites: "cited by" } },
 });
 
 /*
@@ -295,6 +297,8 @@ export const grantNode = defineNode("grant", {
     self: z.boolean(),
     /** Only on the seat's own end of the link the act makes or breaks (Roadmap f-own-end-grants). */
     ownEnd: z.boolean().optional(),
+    /** With everyone: people who came by the app's link, signed in or not, too. */
+    visitors: z.boolean().optional(),
     /** The acts it lets these roles propose and not run, by name or "*" (Roadmap f-proposals-for-review). */
     propose: z.array(z.string()).optional(),
     /** Only where they hold a role in the record it is on (`heldIn`, Graview HQ feature:f-sights-say-a-control-plane), kept whole as JSON. */
@@ -310,7 +314,7 @@ export const grantNode = defineNode("grant", {
     "allows-on": { to: ["kind"], description: "the kinds it allows those acts on", inverse: "who may act on it", acts: "none" },
   },
   label: (node) => node.label,
-  display: { labels: { self: "on their own record only", ownEnd: "on their own end of the link only", allActs: "every act", allKinds: "every kind" } },
+  display: { labels: { self: "on their own record only", ownEnd: "on their own end of the link only", visitors: "people who came by the link too", allActs: "every act", allKinds: "every kind" } },
 });
 
 export const sightNode = defineNode("sight", {
@@ -702,7 +706,7 @@ export const retypeField = act("retype-field", {
   title: "Change the field's type",
   description: "Make a field another type. An enum is given its options; a field made anything else lets them go. A text field may be written in Markdown.",
   subject: { kinds: ["field"], arg: "id" },
-  writes: ["type", "options", "multiple", "markdown", "repeats", "unique", "asWritten"],
+  writes: ["type", "options", "multiple", "markdown", "repeats", "unique", "asWritten", "uniqueWithin"],
   input: z.object({ id: nodeRef(["field"]), type: z.enum(FIELD_TYPES), options: z.array(z.string().min(1)).min(1).optional(), multiple: z.boolean().optional(), markdown: z.boolean().optional() }),
   describe: (args, graph) => `Make ${fieldLabel(graph, args.id)} a ${args.type}${args.type === "text" && args.markdown ? " written in Markdown" : ""}`,
   apply(ctx, args) {
@@ -714,7 +718,7 @@ export const retypeField = act("retype-field", {
     const repeats = field?.repeats && args.type !== "date" && args.type !== "datetime" ? { repeats: undefined } : {};
     // Only a field that holds one text, number or date is unique: one that no longer does lets it go, and how it compared with it.
     const multiple = args.type === "enum" && (args.multiple ?? (field as { multiple?: boolean } | undefined)?.multiple) === true;
-    const unique = (field as { unique?: boolean } | undefined)?.unique && !canBeUnique(args.type, multiple) ? { unique: undefined, asWritten: undefined } : {};
+    const unique = (field as { unique?: boolean } | undefined)?.unique && !canBeUnique(args.type, multiple) ? { unique: undefined, asWritten: undefined, uniqueWithin: undefined } : {};
     if (args.type === "enum") {
       const options = args.options ?? field?.options;
       if (!options || options.length === 0) throw new Error(`${nameOf(ctx, args.id)} is made an enum, and an enum names its options: give them`);
@@ -756,14 +760,14 @@ export const setMultiple = act("set-multiple", {
   title: "Say whether it takes several",
   description: "Let a choice take several of its options at once (FR-233), or one again. Only an enum takes several.",
   subject: { kinds: ["field"], arg: "id" },
-  writes: ["multiple", "unique", "asWritten"],
+  writes: ["multiple", "unique", "asWritten", "uniqueWithin"],
   input: z.object({ id: nodeRef(["field"]), multiple: z.boolean() }),
   describe: (args, graph) => `Let ${fieldLabel(graph, args.id)} take ${args.multiple ? "several of its options" : "one of its options"}`,
   apply(ctx, args) {
     const field = ctx.graph.getNode(args.id) as { type?: string; unique?: boolean } | undefined;
     if (args.multiple && field?.type !== "enum") throw new Error(`${nameOf(ctx, args.id)} is not an enum, and only a choice takes several of its options`);
     // A choice of several holds no one value, so it is not unique: it lets that go.
-    ctx.patchNode(args.id, { multiple: args.multiple || undefined, ...(args.multiple && field?.unique ? { unique: undefined, asWritten: undefined } : {}) });
+    ctx.patchNode(args.id, { multiple: args.multiple || undefined, ...(args.multiple && field?.unique ? { unique: undefined, asWritten: undefined, uniqueWithin: undefined } : {}) });
   },
 });
 
@@ -773,20 +777,21 @@ const canBeUnique = (type: string | undefined, multiple: boolean): boolean => ty
 /*
  * NO TWO OF A KIND'S RECORDS SHARE IT (`unique`, `unique.ts`): compared as a
  * name is — case, accents and spacing aside, digits as written — or exactly
- * as written. The document's `set-unique`; a field that holds a list, a
+ * as written; across the app, or among the records its writer sees
+ * (`within`). The document's `set-unique`; a field that holds a list, a
  * choice of several or anything but one text, number or date is refused.
  */
 export const setUnique = act("set-unique", {
   title: "Say whether two may share it",
-  description: "Let no two records of the kind share this field's value, compared as a name is (case, accents and spacing aside) or exactly as written; or let them share it again.",
+  description: "Let no two records of the kind share this field's value, compared as a name is (case, accents and spacing aside) or exactly as written, across the app or among the records its writer sees; or let them share it again.",
   subject: { kinds: ["field"], arg: "id" },
-  writes: ["unique", "asWritten"],
-  input: z.object({ id: nodeRef(["field"]), unique: z.boolean(), asWritten: z.boolean().optional() }),
-  describe: (args, graph) => (args.unique ? `Let no two share ${fieldLabel(graph, args.id)}${args.asWritten ? ", as written" : ""}` : `Let records share ${fieldLabel(graph, args.id)} again`),
+  writes: ["unique", "asWritten", "uniqueWithin"],
+  input: z.object({ id: nodeRef(["field"]), unique: z.boolean(), asWritten: z.boolean().optional(), within: z.enum(["app", "sight"]).optional() }),
+  describe: (args, graph) => (args.unique ? `Let no two${args.within === "sight" ? " its writer sees" : ""} share ${fieldLabel(graph, args.id)}${args.asWritten ? ", as written" : ""}${args.within === "app" ? ", across the app" : ""}` : `Let records share ${fieldLabel(graph, args.id)} again`),
   apply(ctx, args) {
     const field = ctx.graph.getNode(args.id) as { type?: string; multiple?: boolean } | undefined;
     if (args.unique && !canBeUnique(field?.type, field?.multiple === true)) throw new Error(`${nameOf(ctx, args.id)} is ${field?.type === "enum" ? "a choice of several" : `a ${field?.type ?? "field"}`}, and only a field that holds one text, number or date can be unique`);
-    ctx.patchNode(args.id, { unique: args.unique || undefined, asWritten: (args.unique && args.asWritten) || undefined });
+    ctx.patchNode(args.id, { unique: args.unique || undefined, asWritten: (args.unique && args.asWritten) || undefined, uniqueWithin: (args.unique && args.within) || undefined });
   },
 });
 

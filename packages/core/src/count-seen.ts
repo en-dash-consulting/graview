@@ -2,7 +2,7 @@ import { numberAsRead } from "./days.js";
 import { counted } from "./schema/define-node.js";
 import { isArchived } from "./graph/archived.js";
 import type { GraphNodeBase } from "./graph/types.js";
-import { actingAs, boundPersonOf, grantsTo, isBounded, isSystem, seatedIn } from "./permissions/policy.js";
+import { actingAs, boundPersonOf, grantsTo, isBounded, isSystem, ownAccountOf, seatedIn } from "./permissions/policy.js";
 import { admitsSeat, fieldsJudged, heldAsOwner, linksJudgedEach, partialSight, scopedSight } from "./permissions/sight.js";
 import type { Principal, Sight } from "./permissions/types.js";
 import type { AnySchema } from "./schema/schema.js";
@@ -116,8 +116,8 @@ function viaStreams(store: Counted, seat: Principal, kind: string): { readonly i
   const acting = actingAs(seated);
   const granting = sights.filter((sight) => sight.kinds.includes(kind) && grantsTo(sight, acting));
   if (granting.length === 0 || granting.some((sight) => sight.via === undefined)) return undefined;
-  const account = acting.id;
-  if (account === undefined || account.includes("~")) return { ids: [], relations: [] };
+  const account = ownAccountOf(acting);
+  if (account === undefined) return { ids: [], relations: [] };
   const ids = [...new Set([account, boundPersonOf(acting)].filter((id): id is string => id !== undefined))];
   return { ids, relations: [...new Set(granting.map((sight) => sight.via!))] };
 }

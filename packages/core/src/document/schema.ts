@@ -179,9 +179,13 @@ function build() {
        * No two records of the kind hold the same value (docs/larger-apps.md,
        * D11): `true` compares text as a name does — case, accents and
        * spacing aside, digits as written — and `{ "asWritten": true }`
-       * compares it exactly. A number compares by value.
+       * compares it exactly. A number compares by value. Held across every
+       * record of the kind, so a refusal tells the writer the value is
+       * taken; `{ "within": "sight" }` holds it only among the records the
+       * writing seat sees, and `{ "within": "app" }` says it is meant across
+       * the app (`unique.ts`).
        */
-      unique: z.optional(z.union([z.literal(true), z.strictObject({ asWritten: z.literal(true) })])),
+      unique: z.optional(z.union([z.literal(true), z.strictObject({ asWritten: z.optional(z.literal(true)), within: z.optional(z.enum(["app", "sight"])) })])),
     })
     .check(
       z.superRefine((f, ctx) => {
@@ -476,6 +480,8 @@ function build() {
       self: z.optional(z.boolean()),
       /** Only on the principal's own end of the link the act connects or severs. */
       ownEnd: z.optional(z.boolean()),
+      /** With roles "*": people who came by the app's link, signed in or not, may run these acts too. Unsaid, "*" is the app's members. */
+      visitors: z.optional(z.boolean()),
       /** Acts these roles may propose and may not run (Roadmap f-proposals-for-review): kept as a suggestion somebody who may run them accepts. */
       propose: z.optional(z.union([some(name("act"), 1), z.literal("*")])),
       /** Only where the principal holds a role in the call's subject, or the record its relation `through` names (Graview HQ feature:f-sights-say-a-control-plane). */

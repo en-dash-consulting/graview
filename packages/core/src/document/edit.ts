@@ -354,7 +354,7 @@ function buildShapes(): Record<EditOp, z.ZodMiniType> {
     "set-default": z.strictObject({ op: z.literal("set-default"), kind: kindName, field: fieldName, default: z.unknown() }),
     "set-repeats": z.strictObject({ op: z.literal("set-repeats"), kind: kindName, field: fieldName, repeats: z.boolean() }),
     "set-cites": z.strictObject({ op: z.literal("set-cites"), kind: kindName, field: fieldName, cites: z.union([z.string().check(z.minLength(1), z.maxLength(80)), z.null()]) }),
-    "set-unique": z.strictObject({ op: z.literal("set-unique"), kind: kindName, field: fieldName, unique: z.union([z.literal(true), z.strictObject({ asWritten: z.literal(true) }), z.null()]) }),
+    "set-unique": z.strictObject({ op: z.literal("set-unique"), kind: kindName, field: fieldName, unique: z.union([z.literal(true), z.strictObject({ asWritten: z.optional(z.literal(true)), within: z.optional(z.enum(["app", "sight"])) }), z.null()]) }),
     "remove-field": z.strictObject({ op: z.literal("remove-field"), kind: kindName, field: fieldName }),
     "add-relation": z.looseObject({ op: z.literal("add-relation"), kind: kindName, relation: edgeName }),
     "rename-relation": z.strictObject({ op: z.literal("rename-relation"), kind: kindName, relation: edgeName, to: edgeName }),
@@ -1200,8 +1200,11 @@ class Editor {
           return;
         }
         if (!(UNIQUE_TYPES as readonly string[]).includes(f.type) || f.multiple) return this.fail(i, "unique", `${e.kind}'s ${e.field} is ${f.type === "enum" ? "a choice of several" : `a ${f.type}`}, and only a field that holds one text, number or date can be unique`);
-        f.unique = e.unique === true ? true : { asWritten: true };
-        this.said.push(e.unique === true ? `No two ${e.kind} records may share a ${e.field}, case, accents and spacing aside.` : `No two ${e.kind} records may share a ${e.field} as written.`);
+        const asWritten = e.unique !== true && e.unique.asWritten === true;
+        const within = e.unique === true ? undefined : e.unique.within;
+        f.unique = !asWritten && within === undefined ? true : { ...(asWritten ? { asWritten: true as const } : {}), ...(within !== undefined ? { within } : {}) };
+        const how = asWritten ? " as written" : ", case, accents and spacing aside";
+        this.said.push(within === "sight" ? `A ${e.kind}'s ${e.field} may not be one another ${e.kind} its writer sees already has${how}.` : `No two ${e.kind} records may share a ${e.field}${within === "app" ? " across the app" : ""}${how}.`);
         return;
       }
       case "remove-field":
@@ -2971,7 +2974,7 @@ class Editor {
   private removePolicyPart(i: number, part: Doc, sight: boolean) {
     const list: Doc[] = (sight ? this.doc.policy?.sees : this.doc.policy?.grants) ?? [];
     const sameSet = (a: unknown, b: unknown) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x) => b.includes(x)));
-    const keys = sight ? ["own", "via", "owner", "where", "unless", "follows", "reachedFrom", "mine", "heldIn", "credential", "whileCredential"] : ["kinds", "self", "ownEnd", "propose", "describe", "heldIn"];
+    const keys = sight ? ["own", "via", "owner", "where", "unless", "follows", "reachedFrom", "mine", "heldIn", "credential", "whileCredential"] : ["kinds", "self", "ownEnd", "visitors", "propose", "describe", "heldIn"];
     // A role held in a record said alike, its roles in any order.
     const heldKey = (value: unknown) => JSON.stringify(Object.entries(value as Record<string, unknown>).map(([key, inner]) => [key, Array.isArray(inner) ? [...inner].map(String).sort() : inner]).sort(([a], [b]) => (String(a) < String(b) ? -1 : 1)));
     // Tests said alike, in any order and with their values in any order.
@@ -2996,7 +2999,7 @@ class Editor {
       const there = list.map(say);
       return this.fail(i, "", `no ${what} ${sight ? "shows" : "says"} ${say(part)}${there.length ? `; the ${what}s ${sight ? "show" : "say"} ${there.length > 1 ? `${there.slice(0, -1).join("; ")}; and ${there.at(-1)}` : there[0]}` : `; the app has no ${what}s`}`);
     }
-    if (matches.length > 1) return this.fail(i, "", `${matches.length} ${what}s ${sight ? "show" : "say"} ${say(part)}`, `say ${sight ? "own, via, owner, where, unless, follows, reachedFrom, mine, heldIn, credential or whileCredential" : "ownEnd, self, kinds, describe or heldIn"} as the one to remove says them`);
+    if (matches.length > 1) return this.fail(i, "", `${matches.length} ${what}s ${sight ? "show" : "say"} ${say(part)}`, `say ${sight ? "own, via, owner, where, unless, follows, reachedFrom, mine, heldIn, credential or whileCredential" : "ownEnd, self, visitors, kinds, describe or heldIn"} as the one to remove says them`);
     const gone = matches[0]!;
     list.splice(list.indexOf(gone), 1);
     this.said.push(sight ? sightGone(this.doc, gone as SightWords) : grantGone(this.doc, gone as GrantWords));

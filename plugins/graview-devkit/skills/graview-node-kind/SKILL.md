@@ -111,6 +111,14 @@ data; `fieldRoles` for the timeline); `apps/seedbed/src/domain/schema.ts` (a
   as a name does, so "Acme" and "acme" are one and "A-01" and "A-1" two;
   `{ asWritten: true }` compares it exactly. An act that would make a second
   is refused; records that shared it before are a `unique-shared` finding.
+  It is held across the app, so a refusal tells the writer the value is
+  taken. Where a seat that sees only some records may write it, say where:
+  `{ within: "app" }` for an id, a number, a slug or a username; `{ within:
+  "sight" }` only for a per-person or per-team label. "sight" is a label,
+  not a key: when someone writes it, no record they see holds it. Records
+  they can't see may, a seat that sees more will see duplicates, and
+  nothing reports them. Don't use it for anything looked up, linked or
+  imported by this value (`graview-sight/examples/unique-and-sight.md`).
 - **`display.page`** when a record should not read in declared order:
   `page: { fields: ["subject", "draft"], groups: [{ title: "Schedule",
   fields: ["due"] }] }` puts those first, the rest under "Details" (a

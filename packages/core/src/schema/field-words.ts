@@ -13,6 +13,11 @@ import type { AmountMark } from "./amount-mark.js";
 /** Minutes in a day, an hour and a minute, by the letter their unit starts with. */
 const PER: Readonly<Record<string, number>> = { d: 1440, h: 60, m: 1 };
 
+/** An amount and its unit, read where it stands: "1h", "1.5 hours", ",5 min". */
+const AMOUNT = /(\d+(?:[.,]\d+)?|[.,]\d+) *(days?|d|hours?|hrs?|hr|h|minutes?|mins?|min|m)(?![a-z])/y;
+const NUMBER_BEGINS = /[\d.,]/g;
+const NOT_AN_AMOUNT = /\d+|[.,]/y;
+
 /**
  * A LENGTH OF TIME AS IT IS TYPED, IN MINUTES: "90", "1:30", "1h 30m",
  * "1 h 30 min", "1.5 h", "2 hours and 15 minutes", "1d", "1:30:00". A bare number is
@@ -28,11 +33,31 @@ export function parseDuration(input: unknown): number | undefined {
   if (clock) return Number(clock[1]) * 60 + Number(clock[2]) + Math.round(Number(clock[3] ?? 0) / 60);
   let total = 0;
   let found = false;
-  const rest = text.replace(/(\d*[.,]?\d+) *(days?|d|hours?|hrs?|hr|h|minutes?|mins?|min|m)(?![a-z])/g, (_, amount: string, unit: string) => {
-    found = true;
-    total += Number(amount.replace(",", ".")) * PER[unit[0]!]!;
-    return " ";
-  });
+  // One pass: an amount and its unit are read where a number begins, and whatever is no part of one is kept for the last look.
+  let rest = "";
+  let at = 0;
+  while (at < text.length) {
+    NUMBER_BEGINS.lastIndex = at;
+    const begins = NUMBER_BEGINS.exec(text);
+    if (!begins) break;
+    rest += text.slice(at, begins.index);
+    at = begins.index;
+    AMOUNT.lastIndex = at;
+    const part = AMOUNT.exec(text);
+    if (part) {
+      found = true;
+      total += Number(part[1]!.replace(",", ".")) * PER[part[2]![0]!]!;
+      rest += " ";
+      at += part[0].length;
+    } else {
+      // No amount begins here, so none begins inside this run of digits either.
+      NOT_AN_AMOUNT.lastIndex = at;
+      const run = NOT_AN_AMOUNT.exec(text)![0];
+      rest += run;
+      at += run.length;
+    }
+  }
+  rest += text.slice(at);
   return found && /^[\s,+]*(?:and[\s,+]*)*$/.test(rest) ? Math.round(total) : undefined;
 }
 

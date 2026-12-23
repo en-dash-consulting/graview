@@ -20,6 +20,12 @@
  *     where it now is;
  *   · where the control is not drawn (the routed face alone), nothing is
  *     added: the page's scroll keeps no room at its top or foot.
+ *   · through a move to the Map, started by a press on the control or by
+ *     the Map's key, the keyboard is never on the page's body, sampled every
+ *     frame until it lands on a board (HQ feature:f-keyboard-held-through-a-
+ *     level-move: the page goes inert as the move starts, and a comment's
+ *     composer fell to nothing for a second and more on a slow device); a
+ *     press shows no focus ring on the stop the keyboard waits on.
  *
  *   node scripts/verify-focus-clear.mjs [--engine=chromium|webkit|firefox] [--quick]
  *
@@ -232,6 +238,72 @@ async function toNearby(page) {
   await page.waitForTimeout(600);
 }
 
+/**
+ * Through a move to the Map: where the keyboard is every frame, from the
+ * move's start until it rests on a board, and whether the control's stop it
+ * waits on is drawn with a ring. `how` is "press" (the pointer on the Map's
+ * stop, the keyboard in a field of the page) or "key" (3, the keyboard on a
+ * link of the page).
+ */
+async function throughAMove(browser, size, how) {
+  const context = await browser.newContext({ viewport: size });
+  const page = await context.newPage();
+  page.on("pageerror", (error) => errors.push(`move ${how} ${size.width}: ${error.message}`));
+  try {
+    await page.goto(`${at("focus-clear-host")}/features`);
+    await page.waitForSelector("[data-graview-one-place] main a[href]", { timeout: 60_000, state: "attached" });
+    await page.waitForSelector('[data-testid="altitude-stop-2"]', { timeout: 30_000 });
+    await settle(page);
+    await page.evaluate((how) => {
+      const main = document.querySelector("[data-graview-one-place] main");
+      if (how === "press") {
+        // A comment's composer, as the rooms harness had it.
+        const field = document.createElement("textarea");
+        field.setAttribute("aria-label", "A comment");
+        main.prepend(field);
+        field.focus();
+      } else main.querySelector("a[href]").focus();
+    }, how);
+    const before = await page.evaluate(() => document.activeElement?.tagName.toLowerCase());
+    // Every frame from here on, until the keyboard rests on a board (or 20 s).
+    await page.evaluate(() => {
+      const frames = [];
+      window.__moveFrames = frames;
+      window.__moveDone = new Promise((done) => {
+        const began = performance.now();
+        let landed = 0;
+        const tick = () => {
+          const el = document.activeElement;
+          const onBody = !el || el === document.body || el === document.documentElement;
+          const inert = Boolean(el?.closest?.("[inert]"));
+          const stop = el?.closest?.('[data-testid="altitude"]') ? el : null;
+          const ring = stop ? getComputedStyle(stop).outlineStyle !== "none" && parseFloat(getComputedStyle(stop).outlineWidth) > 0 : false;
+          const on = onBody ? "body" : el.getAttribute("data-testid") ?? el.getAttribute("data-graview-board") ?? el.tagName.toLowerCase();
+          const level = document.querySelector("[data-graview-one-place]")?.getAttribute("data-graview-one-place");
+          if (frames.length === 0 || frames.at(-1).on !== on || frames.at(-1).inert !== inert || frames.at(-1).ring !== ring || frames.at(-1).level !== level) frames.push({ at: Math.round(performance.now() - began), on, inert, ring, level });
+          else frames.at(-1).frames = (frames.at(-1).frames ?? 1) + 1;
+          const onBoard = Boolean(el?.closest?.('[data-testid="one-place-boards"]')) && level === "2";
+          landed = onBoard ? landed + 1 : 0;
+          if (landed >= 10 || performance.now() - began > 20_000) return done({ landed: landed >= 10, ms: Math.round(performance.now() - began) });
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+    });
+    if (how === "press") await page.locator('[data-testid="altitude-stop-2"]').click();
+    else await page.keyboard.press("3");
+    const ended = await page.evaluate(() => window.__moveDone);
+    const frames = await page.evaluate(() => window.__moveFrames);
+    const lost = frames.filter((frame) => frame.on === "body" || frame.inert);
+    const rings = frames.filter((frame) => frame.ring);
+    return { before, ended, lost, rings, frames: frames.slice(0, 24) };
+  } catch (error) {
+    return { error: String(error?.message ?? error) };
+  } finally {
+    await context.close();
+  }
+}
+
 const PAGES = {
   derived: { path: "/features", ready: "a[href*='/features/f36']" },
   view: { path: "/features/f1", ready: "[data-worker-view-place='feature-page'] [data-worker-view]" },
@@ -239,7 +311,7 @@ const PAGES = {
 
 const report = { at: new Date().toISOString(), engines, checks: {} };
 const errors = [];
-const seen = { onAPage: [], atNearby: [], lastLink: [], followsTheControl: [], nothingWhereNoControl: [] };
+const seen = { onAPage: [], atNearby: [], lastLink: [], followsTheControl: [], nothingWhereNoControl: [], heldThroughAMove: [], noRingAfterAPress: [] };
 
 const host = await buildHost();
 let browser;
@@ -285,6 +357,13 @@ try {
           await context.close();
         }
       }
+      // Through a move to the Map, by a press and by the keyboard: never on the body, and a press lights no ring.
+      for (const how of ["press", "key"]) {
+        const where = { engine, size: `${sizeName} ${size.width}×${size.height}`, how, slow: Number(process.env["GRAVIEW_SLOW"] ?? 0) || undefined };
+        const read = await throughAMove(browser, size, how);
+        seen.heldThroughAMove.push({ where, ...read, ok: Boolean(!read.error && read.before === { press: "textarea", key: "a" }[how] && read.ended?.landed && read.lost.length === 0) });
+        if (how === "press") seen.noRingAfterAPress.push({ where, rings: read.rings, error: read.error, ok: Boolean(!read.error && read.frames?.some((frame) => frame.on === "altitude-stop-2") && read.rings.length === 0) });
+      }
       // The routed face alone draws no control: the page's scroll keeps no room at its foot for one.
       const { page, context } = await open(browser, size, "/features?routed");
       try {
@@ -307,6 +386,8 @@ try {
   report.checks.thePagesLastLinkScrollsClearOfTheLevelControl = { held: seen.lastLink, ok: every(seen.lastLink) };
   report.checks.theRoomFollowsTheControlWhereverItStands = { held: seen.followsTheControl, ok: every(seen.followsTheControl) };
   report.checks.whereNoLevelControlIsDrawnNoRoomIsKept = { held: seen.nothingWhereNoControl, ok: every(seen.nothingWhereNoControl) };
+  report.checks.throughAMoveToTheMapByAPressOrAKeyTheKeyboardIsNeverOnThePagesBody = { held: seen.heldThroughAMove, ok: every(seen.heldThroughAMove) };
+  report.checks.aPressThatMovesToTheMapLightsNoFocusRingOnTheStopTheKeyboardWaitsOn = { held: seen.noRingAfterAPress, ok: every(seen.noRingAfterAPress) };
   report.checks.noPageThrew = { errors, ok: errors.length === 0 };
   report.passed = Object.values(report.checks).every((check) => check.ok);
 } catch (error) {

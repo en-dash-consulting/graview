@@ -29,15 +29,58 @@ import { humanizeField, nounOf } from "./schema/define-node.js";
  * Said here once, so the memory store and a storage port judge alike: the
  * port reads its field index (F) for what lies past the records an act
  * holds, and both compare with what is said here.
+ *
+ * ACROSS THE APP, OR WITHIN WHAT A SEAT SEES. A value is held unique
+ * across every record of the kind, so a refusal tells whoever wrote the
+ * value that it is taken. `within: "app"` says the field is meant to be
+ * unique across the app (an id, a number, a slug, a username), and the
+ * checker's warning that a narrow seat may write it
+ * (`unique-beside-a-narrow-sight`) is answered. `within: "sight"` holds
+ * the value unique only among the records the writing seat sees, with the
+ * field in sight (a per-person or per-team label); in a change several
+ * seats wrote, each value is judged by the seat that wrote it.
+ *
+ * WHAT "sight" DOES NOT PROMISE. It is a label, not a key: when someone
+ * writes it, no record they see holds it. Records they can't see may.
+ * Duplicates become visible when records come into someone's view, and
+ * nothing reports them (`sharedValues` leaves the field out). A seat that
+ * sees more is held to what it sees, so bringing a record back or renaming
+ * one can be refused by a value a narrower seat wrote. An import, a link
+ * or a lookup by such a field must refuse or resolve within what the seat
+ * sees.
  */
 
-/** How a field is held unique: by name (`true`), or as written. */
-export type UniqueDeclaration = true | { readonly asWritten: true };
+/**
+ * Where a value is held unique: across every record of the kind (`"app"`),
+ * or among those the writing seat sees (`"sight"`). "sight" is a label, not
+ * a key: records the writer can't see may hold the value, a seat that sees
+ * more will see duplicates, and nothing reports them; don't use it for
+ * anything looked up, linked or imported by this value.
+ */
+export type UniqueWithin = "app" | "sight";
+
+/** How a field is held unique: by name (`true`), or as written, and across the app or within the writer's sight. */
+export type UniqueDeclaration = true | { readonly asWritten?: true; readonly within?: UniqueWithin };
 
 /** A field a kind holds unique, and how it compares. */
 export interface UniqueField {
   readonly field: string;
   readonly asWritten: boolean;
+  /** Where it is held unique, as the kind says it; unsaid, across the app. */
+  readonly within?: UniqueWithin;
+}
+
+/** A declaration's object form read, or undefined where it is not one: only `asWritten: true` and `within: "app" | "sight"`, each optional. */
+function readObject(said: object): { readonly asWritten: boolean; readonly within?: UniqueWithin } | undefined {
+  const { asWritten, within, ...rest } = said as { readonly asWritten?: unknown; readonly within?: unknown };
+  if (Object.keys(rest).length > 0 || (asWritten !== undefined && asWritten !== true) || (within !== undefined && within !== "app" && within !== "sight")) return undefined;
+  return { asWritten: asWritten === true, ...(within !== undefined ? { within: within as UniqueWithin } : {}) };
+}
+
+/** A field held unique written as a declaration says it: `true` where it compares by name across the app unsaid, else the object form. */
+export function uniqueDeclarationOf(field: Pick<UniqueField, "asWritten" | "within">): UniqueDeclaration {
+  if (!field.asWritten && field.within === undefined) return true;
+  return { ...(field.asWritten ? { asWritten: true as const } : {}), ...(field.within !== undefined ? { within: field.within } : {}) };
 }
 
 type Declares = { readonly unique?: Readonly<Record<string, unknown>> } | undefined;
@@ -50,7 +93,10 @@ export function uniqueFieldsOf(definition: Declares): readonly UniqueField[] {
   for (const field of Object.keys(unique).sort()) {
     const said = unique[field];
     if (said === true) out.push({ field, asWritten: false });
-    else if (said !== null && typeof said === "object" && (said as { readonly asWritten?: unknown }).asWritten === true) out.push({ field, asWritten: true });
+    else if (said !== null && typeof said === "object") {
+      const read = readObject(said);
+      if (read) out.push({ field, ...read });
+    }
   }
   return out;
 }
@@ -81,6 +127,8 @@ export interface UniqueAsk {
   readonly kind: string;
   readonly field: string;
   readonly asWritten: boolean;
+  /** Where it is held unique (`UniqueField.within`). */
+  readonly within?: UniqueWithin;
   readonly value: string | number;
   readonly key: string;
 }
@@ -118,12 +166,12 @@ export function uniqueAsks(definitionOf: DefinitionOf, diff: Pick<GraphDiff, "ad
   const asks: UniqueAsk[] = [];
   const ask = (node: AnyGraphNode, changed: (field: string) => boolean) => {
     if (isArchived(node)) return;
-    for (const { field, asWritten } of uniqueFieldsOf(definitionOf(node.kind))) {
+    for (const { field, asWritten, within } of uniqueFieldsOf(definitionOf(node.kind))) {
       if (!changed(field)) continue;
       const value = (node as Record<string, unknown>)[field];
       if (typeof value === "string" && value.trim() !== "" && !keptText(value)) throw refusal(definitionOf, { kind: node.kind, field, asWritten, value }, LONE_SURROGATE.test(value) ? "A {noun}'s {field} is held unique, so it is text that can be written down whole: this one holds half a character." : `A {noun}'s {field} is held unique, so it is at most ${MOST_KEPT_TEXT} characters.`);
       const key = uniqueKeyOf(value, asWritten);
-      if (key !== undefined) asks.push({ id: node.id, kind: node.kind, field, asWritten, value: value as string | number, key });
+      if (key !== undefined) asks.push({ id: node.id, kind: node.kind, field, asWritten, ...(within !== undefined ? { within } : {}), value: value as string | number, key });
     }
   };
   for (const node of diff.addedNodes) ask(node, () => true);
@@ -140,6 +188,12 @@ export interface UniqueReader {
   holders(kind: string, field: string, asWritten: boolean, key: string): ReadonlySet<string>;
   /** Whether a record this store does not hold holds the value: a port's field index, past an act's working set. */
   beyond?(ask: UniqueAsk): boolean;
+  /**
+   * Whether the seat that wrote a value held `within: "sight"` sees this
+   * record of the kind, and the field on it: a holder it does not is not
+   * counted. Unasked, every holder counts.
+   */
+  seen?(ask: UniqueAsk, id: string): boolean;
 }
 
 /**
@@ -152,7 +206,13 @@ export function holdUnique(definitionOf: DefinitionOf, diff: Pick<GraphDiff, "ad
   const asks = uniqueAsks(definitionOf, diff);
   for (const ask of asks) {
     const held = reader.holders(ask.kind, ask.field, ask.asWritten, ask.key);
-    const others = held.size > 1 || (held.size === 1 && !held.has(ask.id));
+    // Held within the writer's sight: only a holder it sees, with the field, counts, so the answer rests on nothing it may not see.
+    const counts = ask.within === "sight" && reader.seen ? (id: string) => reader.seen!(ask, id) : () => true;
+    let others = false;
+    for (const id of held) if (id !== ask.id && counts(id)) {
+      others = true;
+      break;
+    }
     if (!others && !reader.beyond?.(ask)) continue;
     const shown = typeof ask.value === "number" ? String(ask.value) : `"${ask.value}"`;
     throw refusal(definitionOf, ask, ask.asWritten || typeof ask.value === "number" ? `Another {noun} already has the {field} ${shown}.` : `Another {noun} already has the {field} ${shown}, as a name compares: case, accents and spacing aside.`);
@@ -171,12 +231,14 @@ export interface SharedValue {
 /**
  * THE LIVE RECORDS THAT ALREADY SHARE A `unique` FIELD'S VALUE: what a
  * kind declaring `unique` over stored records finds, near duplicates
- * included ("Acme" and "acme"). In kind, field and first id order.
+ * included ("Acme" and "acme"). In kind, field and first id order. A field
+ * held `within: "sight"` is not said: records seen by different seats may
+ * share a value, and which seat sees which is no stored record's to say.
  */
 export function sharedValues(definitionOf: DefinitionOf, kinds: Iterable<string>, nodes: Iterable<AnyGraphNode>): SharedValue[] {
   const fieldsOf = new Map<string, readonly UniqueField[]>();
   for (const kind of kinds) {
-    const fields = uniqueFieldsOf(definitionOf(kind));
+    const fields = uniqueFieldsOf(definitionOf(kind)).filter((one) => one.within !== "sight");
     if (fields.length > 0) fieldsOf.set(kind, fields);
   }
   if (fieldsOf.size === 0) return [];

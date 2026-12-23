@@ -1,0 +1,110 @@
+{
+  "at": "2026-12-23T03:59:04.053Z",
+  "engine": "chromium",
+  "recipe": "docs/site/recipes/architecture",
+  "claims": {
+    "the face's files typecheck against the packages a product installs": {
+      "ok": true,
+      "detail": {
+        "missing": [],
+        "said": [
+          ""
+        ]
+      }
+    },
+    "the preview refuses a request from the face's page as another site's, and answers the same request through the face's proxy": {
+      "ok": true,
+      "detail": {
+        "direct": 403,
+        "own": 200,
+        "proxied": 200
+      }
+    },
+    "the face draws its own shell and home over the preview's store: every zone, its modules counted and its owners, in the app's theme": {
+      "ok": true,
+      "detail": {
+        "shell": "Larkspur architectureZonesModulesOwnersProblems (3):where(.graview-find){display:flex;min-width:0;flex:1 1 auto}\n:where(.graview-find[data-size=md]){--graview-control-height:36px}\n:where(.graview-find-box){box-sizing:border-box;width:100%;min-width:0;height:var(--graview-control-height,30px);padding:0 var(--graview-bar-find-end,10px) 0 10px;font:inherit;font-size:.875rem;color:var(--graview-ink);background:var(--graview-ground);border:1px solid var(--graview-edge);border-radius:8px}",
+        "zones": [
+          "Booking3 modules · maya-r",
+          "Staff console3 modules · ola-b, devon-k",
+          "API1 module · tomas-l",
+          "Money1 module · priya-s",
+          "Messages2 modules · wen-h",
+          "Platform3 modules · sam-j, tomas-l",
+          "Tooling1 module · no owner"
+        ],
+        "scheme": "light",
+        "themed": true
+      }
+    },
+    "a zone's page is the face's own: what the rules found and the repair, its modules, and a link to the zone in the preview's own scene": {
+      "ok": true,
+      "detail": {
+        "path": "/zones/zone-tooling",
+        "heading": "Tooling",
+        "problem": "No one owns ToolingGive it an owner …",
+        "repair": [
+          "Give it an owner …"
+        ],
+        "modules": [
+          "tools/migrate"
+        ],
+        "map": "http://localhost:5950/places/overview#focus=zone-tooling"
+      }
+    },
+    "a change another seat makes on the preview reaches the open face live, over the socket the proxy carries, and a change made on the face is kept by the preview's store": {
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "arrived": true,
+        "made": {
+          "ok": true,
+          "error": null
+        },
+        "kept": true,
+        "sockets": [
+          {
+            "url": "ws://localhost:5951/?token=xwLlCpUsGWOS",
+            "open": false,
+            "frames": 1
+          },
+          {
+            "url": "ws://localhost:5951/graview/live?x-graview-seat=preview&x-graview-roles=engineer&x-graview-name=You&x-graview-via=web",
+            "open": false,
+            "frames": 1
+          },
+          {
+            "url": "ws://localhost:5951/?token=xwLlCpUsGWOS",
+            "open": true,
+            "frames": 1
+          },
+          {
+            "url": "ws://localhost:5951/graview/live?x-graview-seat=preview&x-graview-roles=engineer&x-graview-name=You&x-graview-via=web",
+            "open": true,
+            "frames": 3
+          }
+        ]
+      }
+    },
+    "a row of six facts keeps its name's column at least eight rem wide at a tablet and a desk, flowing where the columns do not fit": {
+      "ok": true,
+      "detail": {
+        "600": {
+          "narrowest": 27.8701171875,
+          "rows": 5,
+          "grid": false
+        },
+        "1280": {
+          "narrowest": 21.8759765625,
+          "rows": 5,
+          "grid": true
+        }
+      }
+    },
+    "no page threw": {
+      "ok": true,
+      "detail": []
+    }
+  },
+  "passed": true
+}

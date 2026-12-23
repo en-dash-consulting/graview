@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-19T07:29:57.144Z",
+  "at": "2026-12-23T00:48:33.104Z",
   "engine": "chromium",
   "checks": {
     "everyPopoverStandsOverEverythingWithTheSeatOpen": {
@@ -85,7 +85,7 @@
               "drawn": true,
               "topLayer": true,
               "center": {
-                "at": "div",
+                "at": "div[app-menu]",
                 "inside": true
               },
               "lastRow": {
@@ -97,7 +97,7 @@
                 1090,
                 85,
                 340,
-                494
+                532
               ],
               "ok": true,
               "opened": {
@@ -223,6 +223,77 @@
                 "ok": true
               }
             },
+            "menu-activity": {
+              "drawn": true,
+              "topLayer": true,
+              "center": {
+                "at": "section[menu-activity]",
+                "inside": true
+              },
+              "lastRow": {
+                "at": null,
+                "inside": true
+              },
+              "inTheViewport": true,
+              "box": [
+                1070,
+                85,
+                360,
+                2
+              ],
+              "ok": true,
+              "opened": {
+                "inPane": true,
+                "onTrigger": false,
+                "onCard": false,
+                "onBody": false,
+                "at": "section[menu-activity]"
+              },
+              "hangs": {
+                "gap": 7,
+                "overlapsAcross": true,
+                "below": true
+              },
+              "escaped": {
+                "open": false,
+                "keyboard": {
+                  "inPane": false,
+                  "onTrigger": true,
+                  "onCard": false,
+                  "onBody": false,
+                  "at": "button[app-menu-open]"
+                }
+              },
+              "away": {
+                "open": false,
+                "keyboard": {
+                  "inPane": false,
+                  "onTrigger": true,
+                  "onCard": false,
+                  "onBody": false,
+                  "at": "button[app-menu-open]"
+                },
+                "at": {
+                  "x": 720,
+                  "y": 6
+                }
+              },
+              "family": {
+                "tookTheKeyboard": true,
+                "anchored": true,
+                "escapeCloses": true,
+                "escapeGivesTheKeyboardBack": true,
+                "aPressAwayCloses": true,
+                "aPressAwayGivesTheKeyboardBack": true
+              },
+              "familyOk": true,
+              "closesTheOneBefore": {
+                "before": "inbox",
+                "inbox": false,
+                "menu-activity": true,
+                "ok": true
+              }
+            },
             "activity": {
               "drawn": false
             },
@@ -239,7 +310,7 @@
               },
               "inTheViewport": true,
               "box": [
-                681,
+                697,
                 85,
                 672,
                 480
@@ -277,7 +348,7 @@
                   "at": "body"
                 },
                 "at": {
-                  "x": 1357,
+                  "x": 1370,
                   "y": 100
                 }
               },
@@ -291,8 +362,8 @@
               },
               "familyOk": true,
               "closesTheOneBefore": {
-                "before": "inbox",
-                "inbox": false,
+                "before": "menu-activity",
+                "menu-activity": false,
                 "find": true,
                 "ok": true
               }
@@ -443,8 +514,8 @@
               },
               "familyOk": true,
               "closesTheOneBefore": {
-                "before": "inbox",
-                "inbox": false,
+                "before": "menu-activity",
+                "menu-activity": false,
                 "places": true,
                 "ok": true
               }
@@ -662,6 +733,77 @@
                 "ok": true
               }
             },
+            "menu-activity": {
+              "drawn": true,
+              "topLayer": true,
+              "center": {
+                "at": "section[menu-activity]",
+                "inside": true
+              },
+              "lastRow": {
+                "at": null,
+                "inside": true
+              },
+              "inTheViewport": true,
+              "box": [
+                1070,
+                85,
+                360,
+                2
+              ],
+              "ok": true,
+              "opened": {
+                "inPane": true,
+                "onTrigger": false,
+                "onCard": false,
+                "onBody": false,
+                "at": "section[menu-activity]"
+              },
+              "hangs": {
+                "gap": 7,
+                "overlapsAcross": true,
+                "below": true
+              },
+              "escaped": {
+                "open": false,
+                "keyboard": {
+                  "inPane": false,
+                  "onTrigger": true,
+                  "onCard": false,
+                  "onBody": false,
+                  "at": "button[app-menu-open]"
+                }
+              },
+              "away": {
+                "open": false,
+                "keyboard": {
+                  "inPane": false,
+                  "onTrigger": true,
+                  "onCard": false,
+                  "onBody": false,
+                  "at": "button[app-menu-open]"
+                },
+                "at": {
+                  "x": 720,
+                  "y": 6
+                }
+              },
+              "family": {
+                "tookTheKeyboard": true,
+                "anchored": true,
+                "escapeCloses": true,
+                "escapeGivesTheKeyboardBack": true,
+                "aPressAwayCloses": true,
+                "aPressAwayGivesTheKeyboardBack": true
+              },
+              "familyOk": true,
+              "closesTheOneBefore": {
+                "before": "inbox",
+                "inbox": false,
+                "menu-activity": true,
+                "ok": true
+              }
+            },
             "activity": {
               "drawn": false
             },
@@ -707,7 +849,7 @@
                 1090,
                 45,
                 340,
-                301
+                339
               ],
               "ok": true,
               "opened": {
@@ -833,6 +975,77 @@
                 "ok": true
               }
             },
+            "menu-activity": {
+              "drawn": true,
+              "topLayer": true,
+              "center": {
+                "at": "section[menu-activity]",
+                "inside": true
+              },
+              "lastRow": {
+                "at": null,
+                "inside": true
+              },
+              "inTheViewport": true,
+              "box": [
+                1070,
+                45,
+                360,
+                2
+              ],
+              "ok": true,
+              "opened": {
+                "inPane": true,
+                "onTrigger": false,
+                "onCard": false,
+                "onBody": false,
+                "at": "section[menu-activity]"
+              },
+              "hangs": {
+                "gap": 7,
+                "overlapsAcross": true,
+                "below": true
+              },
+              "escaped": {
+                "open": false,
+                "keyboard": {
+                  "inPane": false,
+                  "onTrigger": true,
+                  "onCard": false,
+                  "onBody": false,
+                  "at": "button[app-menu-open]"
+                }
+              },
+              "away": {
+                "open": false,
+                "keyboard": {
+                  "inPane": false,
+                  "onTrigger": true,
+                  "onCard": false,
+                  "onBody": false,
+                  "at": "button[app-menu-open]"
+                },
+                "at": {
+                  "x": 720,
+                  "y": 6
+                }
+              },
+              "family": {
+                "tookTheKeyboard": true,
+                "anchored": true,
+                "escapeCloses": true,
+                "escapeGivesTheKeyboardBack": true,
+                "aPressAwayCloses": true,
+                "aPressAwayGivesTheKeyboardBack": true
+              },
+              "familyOk": true,
+              "closesTheOneBefore": {
+                "before": "inbox",
+                "inbox": false,
+                "menu-activity": true,
+                "ok": true
+              }
+            },
             "activity": {
               "drawn": false
             },
@@ -849,7 +1062,7 @@
               },
               "inTheViewport": true,
               "box": [
-                681,
+                697,
                 45,
                 672,
                 446
@@ -901,8 +1114,8 @@
               },
               "familyOk": true,
               "closesTheOneBefore": {
-                "before": "inbox",
-                "inbox": false,
+                "before": "menu-activity",
+                "menu-activity": false,
                 "find": true,
                 "ok": true
               }
@@ -1134,7 +1347,7 @@
               "drawn": true,
               "topLayer": true,
               "center": {
-                "at": "div",
+                "at": "div[app-menu]",
                 "inside": true
               },
               "lastRow": {
@@ -1146,7 +1359,7 @@
                 42,
                 84,
                 340,
-                494
+                532
               ],
               "ok": true,
               "opened": {
@@ -1272,6 +1485,77 @@
                 "ok": true
               }
             },
+            "menu-activity": {
+              "drawn": true,
+              "topLayer": true,
+              "center": {
+                "at": "section[menu-activity]",
+                "inside": true
+              },
+              "lastRow": {
+                "at": null,
+                "inside": true
+              },
+              "inTheViewport": true,
+              "box": [
+                22,
+                84,
+                360,
+                2
+              ],
+              "ok": true,
+              "opened": {
+                "inPane": true,
+                "onTrigger": false,
+                "onCard": false,
+                "onBody": false,
+                "at": "section[menu-activity]"
+              },
+              "hangs": {
+                "gap": 6,
+                "overlapsAcross": true,
+                "below": true
+              },
+              "escaped": {
+                "open": false,
+                "keyboard": {
+                  "inPane": false,
+                  "onTrigger": true,
+                  "onCard": false,
+                  "onBody": false,
+                  "at": "button[app-menu-open]"
+                }
+              },
+              "away": {
+                "open": false,
+                "keyboard": {
+                  "inPane": false,
+                  "onTrigger": true,
+                  "onCard": false,
+                  "onBody": false,
+                  "at": "button[app-menu-open]"
+                },
+                "at": {
+                  "x": 195,
+                  "y": 6
+                }
+              },
+              "family": {
+                "tookTheKeyboard": true,
+                "anchored": true,
+                "escapeCloses": true,
+                "escapeGivesTheKeyboardBack": true,
+                "aPressAwayCloses": true,
+                "aPressAwayGivesTheKeyboardBack": true
+              },
+              "familyOk": true,
+              "closesTheOneBefore": {
+                "before": "inbox",
+                "inbox": false,
+                "menu-activity": true,
+                "ok": true
+              }
+            },
             "activity": {
               "drawn": false
             },
@@ -1340,8 +1624,8 @@
               },
               "familyOk": true,
               "closesTheOneBefore": {
-                "before": "inbox",
-                "inbox": false,
+                "before": "menu-activity",
+                "menu-activity": false,
                 "find": true,
                 "ok": true
               }
@@ -1486,8 +1770,8 @@
               },
               "familyOk": true,
               "closesTheOneBefore": {
-                "before": "inbox",
-                "inbox": false,
+                "before": "menu-activity",
+                "menu-activity": false,
                 "places": true,
                 "ok": true
               }
@@ -1705,6 +1989,77 @@
                 "ok": true
               }
             },
+            "menu-activity": {
+              "drawn": true,
+              "topLayer": true,
+              "center": {
+                "at": "section[menu-activity]",
+                "inside": true
+              },
+              "lastRow": {
+                "at": null,
+                "inside": true
+              },
+              "inTheViewport": true,
+              "box": [
+                22,
+                84,
+                360,
+                2
+              ],
+              "ok": true,
+              "opened": {
+                "inPane": true,
+                "onTrigger": false,
+                "onCard": false,
+                "onBody": false,
+                "at": "section[menu-activity]"
+              },
+              "hangs": {
+                "gap": 6,
+                "overlapsAcross": true,
+                "below": true
+              },
+              "escaped": {
+                "open": false,
+                "keyboard": {
+                  "inPane": false,
+                  "onTrigger": true,
+                  "onCard": false,
+                  "onBody": false,
+                  "at": "button[app-menu-open]"
+                }
+              },
+              "away": {
+                "open": false,
+                "keyboard": {
+                  "inPane": false,
+                  "onTrigger": true,
+                  "onCard": false,
+                  "onBody": false,
+                  "at": "button[app-menu-open]"
+                },
+                "at": {
+                  "x": 195,
+                  "y": 6
+                }
+              },
+              "family": {
+                "tookTheKeyboard": true,
+                "anchored": true,
+                "escapeCloses": true,
+                "escapeGivesTheKeyboardBack": true,
+                "aPressAwayCloses": true,
+                "aPressAwayGivesTheKeyboardBack": true
+              },
+              "familyOk": true,
+              "closesTheOneBefore": {
+                "before": "inbox",
+                "inbox": false,
+                "menu-activity": true,
+                "ok": true
+              }
+            },
             "activity": {
               "drawn": false
             },
@@ -1818,7 +2173,7 @@
                 42,
                 44,
                 340,
-                301
+                339
               ],
               "ok": true,
               "opened": {
@@ -1944,6 +2299,77 @@
                 "ok": true
               }
             },
+            "menu-activity": {
+              "drawn": true,
+              "topLayer": true,
+              "center": {
+                "at": "section[menu-activity]",
+                "inside": true
+              },
+              "lastRow": {
+                "at": null,
+                "inside": true
+              },
+              "inTheViewport": true,
+              "box": [
+                22,
+                44,
+                360,
+                2
+              ],
+              "ok": true,
+              "opened": {
+                "inPane": true,
+                "onTrigger": false,
+                "onCard": false,
+                "onBody": false,
+                "at": "section[menu-activity]"
+              },
+              "hangs": {
+                "gap": 6,
+                "overlapsAcross": true,
+                "below": true
+              },
+              "escaped": {
+                "open": false,
+                "keyboard": {
+                  "inPane": false,
+                  "onTrigger": true,
+                  "onCard": false,
+                  "onBody": false,
+                  "at": "button[app-menu-open]"
+                }
+              },
+              "away": {
+                "open": false,
+                "keyboard": {
+                  "inPane": false,
+                  "onTrigger": true,
+                  "onCard": false,
+                  "onBody": false,
+                  "at": "button[app-menu-open]"
+                },
+                "at": {
+                  "x": 195,
+                  "y": 6
+                }
+              },
+              "family": {
+                "tookTheKeyboard": true,
+                "anchored": true,
+                "escapeCloses": true,
+                "escapeGivesTheKeyboardBack": true,
+                "aPressAwayCloses": true,
+                "aPressAwayGivesTheKeyboardBack": true
+              },
+              "familyOk": true,
+              "closesTheOneBefore": {
+                "before": "inbox",
+                "inbox": false,
+                "menu-activity": true,
+                "ok": true
+              }
+            },
             "activity": {
               "drawn": false
             },
@@ -2012,8 +2438,8 @@
               },
               "familyOk": true,
               "closesTheOneBefore": {
-                "before": "inbox",
-                "inbox": false,
+                "before": "menu-activity",
+                "menu-activity": false,
                 "find": true,
                 "ok": true
               }
@@ -2189,6 +2615,14 @@
           "the Shell 390×844"
         ],
         "inbox": [
+          "the embed's Graview 1440×900",
+          "the embed's pages 1440×900",
+          "the Shell 1440×900",
+          "the embed's Graview 390×844",
+          "the embed's pages 390×844",
+          "the Shell 390×844"
+        ],
+        "menu-activity": [
           "the embed's Graview 1440×900",
           "the embed's pages 1440×900",
           "the Shell 1440×900",
@@ -2752,7 +3186,7 @@
           "contrast": 15.94,
           "text": "✓The app was changed — now version 4×"
         },
-        "aloud": "The app was changed — now version 4",
+        "aloud": "A newer version is available — reload when convenient. The app was changed — now version 4",
         "overTheProfile": true,
         "toastGone": true,
         "bannerStays": true,
@@ -2778,7 +3212,7 @@
           "contrast": 15.59,
           "text": "✓The app was changed — now version 4×"
         },
-        "aloud": "The app was changed — now version 4",
+        "aloud": "A newer version is available — reload when convenient. The app was changed — now version 4",
         "overTheProfile": true,
         "toastGone": true,
         "bannerStays": true,
@@ -2804,7 +3238,7 @@
           "contrast": 15.94,
           "text": "✓The app was changed — now version 4×"
         },
-        "aloud": "The app was changed — now version 4",
+        "aloud": "A newer version is available — reload when convenient. The app was changed — now version 4",
         "overTheProfile": true,
         "toastGone": true,
         "bannerStays": true,
@@ -2830,7 +3264,7 @@
           "contrast": 15.59,
           "text": "✓The app was changed — now version 4×"
         },
-        "aloud": "The app was changed — now version 4",
+        "aloud": "A newer version is available — reload when convenient. The app was changed — now version 4",
         "overTheProfile": true,
         "toastGone": true,
         "bannerStays": true,
@@ -2892,7 +3326,7 @@
         "handed": {
           "message": "The app could not be changed: the host is holding it while a repair is checked.",
           "place": "tasks",
-          "version": "0.3.6"
+          "version": "0.4.0"
         },
         "stillThere": true,
         "gone": true,
@@ -3196,8 +3630,8 @@
             "app-place-scene:user:who-may-do-what@226,143",
             "app-place-scene:task:the-month@373,92",
             "app-place-scene:task:the-week@469,83",
-            "find-box@1161,192",
-            "app-menu-open@1361,69"
+            "find-box@1177,192",
+            "app-menu-open@1377,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3219,8 +3653,9 @@
             "app-place-place:task:the-month@295,92",
             "app-place-place:task:the-week@391,83",
             "app-places-open@478,67",
-            "nav-find@1161,192",
-            "app-menu-open@1361,69"
+            "nav-find@1139,192",
+            "talk-open@1339,30",
+            "app-menu-open@1377,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3241,8 +3676,8 @@
             "app-place-scene:task:what-is-left@271,87",
             "app-place-scene:task:the-month@362,84",
             "app-place-scene:task:the-week@450,77",
-            "find-box@1161,192",
-            "app-menu-open@1361,69"
+            "find-box@1177,192",
+            "app-menu-open@1377,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3264,8 +3699,9 @@
             "app-place-place:task:the-month@272,84",
             "app-place-place:task:the-week@360,77",
             "app-places-open@441,65",
-            "nav-find@1161,192",
-            "app-menu-open@1361,69"
+            "nav-find@1139,192",
+            "talk-open@1339,30",
+            "app-menu-open@1377,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3285,8 +3721,8 @@
             "app-place-scene:user:who-may-do-what@226,143",
             "app-place-scene:task:the-month@373,92",
             "app-place-scene:task:the-week@469,83",
-            "find-box@1161,192",
-            "app-menu-open@1361,69"
+            "find-box@1177,192",
+            "app-menu-open@1377,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3308,8 +3744,9 @@
             "app-place-place:task:the-month@295,92",
             "app-place-place:task:the-week@391,83",
             "app-places-open@478,67",
-            "nav-find@1161,192",
-            "app-menu-open@1361,69"
+            "nav-find@1139,192",
+            "talk-open@1339,30",
+            "app-menu-open@1377,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3330,8 +3767,8 @@
             "app-place-scene:task:what-is-left@271,87",
             "app-place-scene:task:the-month@362,84",
             "app-place-scene:task:the-week@450,77",
-            "find-box@1161,192",
-            "app-menu-open@1361,69"
+            "find-box@1177,192",
+            "app-menu-open@1377,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3353,8 +3790,9 @@
             "app-place-place:task:the-month@272,84",
             "app-place-place:task:the-week@360,77",
             "app-places-open@441,65",
-            "nav-find@1161,192",
-            "app-menu-open@1361,69"
+            "nav-find@1139,192",
+            "talk-open@1339,30",
+            "app-menu-open@1377,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3374,8 +3812,8 @@
             "app-place-scene:user:who-may-do-what@226,143",
             "app-place-scene:task:the-month@373,92",
             "app-place-scene:task:the-week@469,83",
-            "find-box@745,192",
-            "app-menu-open@945,69"
+            "find-box@761,192",
+            "app-menu-open@961,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3397,8 +3835,9 @@
             "app-place-place:task:the-month@295,92",
             "app-place-place:task:the-week@391,83",
             "app-places-open@478,67",
-            "nav-find@745,192",
-            "app-menu-open@945,69"
+            "nav-find@723,192",
+            "talk-open@923,30",
+            "app-menu-open@961,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3419,8 +3858,8 @@
             "app-place-scene:task:what-is-left@271,87",
             "app-place-scene:task:the-month@362,84",
             "app-place-scene:task:the-week@450,77",
-            "find-box@745,192",
-            "app-menu-open@945,69"
+            "find-box@761,192",
+            "app-menu-open@961,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3442,8 +3881,9 @@
             "app-place-place:task:the-month@272,84",
             "app-place-place:task:the-week@360,77",
             "app-places-open@441,65",
-            "nav-find@745,192",
-            "app-menu-open@945,69"
+            "nav-find@723,192",
+            "talk-open@923,30",
+            "app-menu-open@961,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3463,8 +3903,8 @@
             "app-place-scene:user:who-may-do-what@226,143",
             "app-place-scene:task:the-month@373,92",
             "app-place-scene:task:the-week@469,83",
-            "find-box@745,192",
-            "app-menu-open@945,69"
+            "find-box@761,192",
+            "app-menu-open@961,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3486,8 +3926,9 @@
             "app-place-place:task:the-month@295,92",
             "app-place-place:task:the-week@391,83",
             "app-places-open@478,67",
-            "nav-find@745,192",
-            "app-menu-open@945,69"
+            "nav-find@723,192",
+            "talk-open@923,30",
+            "app-menu-open@961,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3508,8 +3949,8 @@
             "app-place-scene:task:what-is-left@271,87",
             "app-place-scene:task:the-month@362,84",
             "app-place-scene:task:the-week@450,77",
-            "find-box@745,192",
-            "app-menu-open@945,69"
+            "find-box@761,192",
+            "app-menu-open@961,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3531,8 +3972,9 @@
             "app-place-place:task:the-month@272,84",
             "app-place-place:task:the-week@360,77",
             "app-places-open@441,65",
-            "nav-find@745,192",
-            "app-menu-open@945,69"
+            "nav-find@723,192",
+            "talk-open@923,30",
+            "app-menu-open@961,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3552,8 +3994,8 @@
             "app-place-scene:user:who-may-do-what@226,143",
             "app-place-scene:task:the-month@373,92",
             "app-place-scene:task:the-week@469,83",
-            "app-find-open@651,30",
-            "app-menu-open@689,69"
+            "app-find-open@667,30",
+            "app-menu-open@705,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3575,8 +4017,9 @@
             "app-place-place:task:the-month@295,92",
             "app-place-place:task:the-week@391,83",
             "app-places-open@478,67",
-            "app-find-open@651,30",
-            "app-menu-open@689,69"
+            "app-find-open@629,30",
+            "talk-open@667,30",
+            "app-menu-open@705,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3597,8 +4040,8 @@
             "app-place-scene:task:what-is-left@271,87",
             "app-place-scene:task:the-month@362,84",
             "app-place-scene:task:the-week@450,77",
-            "app-find-open@651,30",
-            "app-menu-open@689,69"
+            "app-find-open@667,30",
+            "app-menu-open@705,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3620,8 +4063,9 @@
             "app-place-place:task:the-month@272,84",
             "app-place-place:task:the-week@360,77",
             "app-places-open@441,65",
-            "app-find-open@651,30",
-            "app-menu-open@689,69"
+            "app-find-open@629,30",
+            "talk-open@667,30",
+            "app-menu-open@705,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3641,8 +4085,8 @@
             "app-place-scene:user:who-may-do-what@226,143",
             "app-place-scene:task:the-month@373,92",
             "app-place-scene:task:the-week@469,83",
-            "app-find-open@651,30",
-            "app-menu-open@689,69"
+            "app-find-open@667,30",
+            "app-menu-open@705,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3664,8 +4108,9 @@
             "app-place-place:task:the-month@295,92",
             "app-place-place:task:the-week@391,83",
             "app-places-open@478,67",
-            "app-find-open@651,30",
-            "app-menu-open@689,69"
+            "app-find-open@629,30",
+            "talk-open@667,30",
+            "app-menu-open@705,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3686,8 +4131,8 @@
             "app-place-scene:task:what-is-left@271,87",
             "app-place-scene:task:the-month@362,84",
             "app-place-scene:task:the-week@450,77",
-            "app-find-open@651,30",
-            "app-menu-open@689,69"
+            "app-find-open@667,30",
+            "app-menu-open@705,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3709,8 +4154,9 @@
             "app-place-place:task:the-month@272,84",
             "app-place-place:task:the-week@360,77",
             "app-places-open@441,65",
-            "app-find-open@651,30",
-            "app-menu-open@689,69"
+            "app-find-open@629,30",
+            "talk-open@667,30",
+            "app-menu-open@705,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3727,8 +4173,8 @@
           "controls": [
             "app-home@15,84",
             "app-places-open@107,115",
-            "app-find-open@279,30",
-            "app-menu-open@317,69"
+            "app-find-open@295,30",
+            "app-menu-open@333,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3745,8 +4191,9 @@
           "controls": [
             "app-home@15,84",
             "app-places-open@107,67",
-            "app-find-open@279,30",
-            "app-menu-open@317,69"
+            "app-find-open@257,30",
+            "talk-open@295,30",
+            "app-menu-open@333,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3763,8 +4210,8 @@
           "controls": [
             "app-home@15,73",
             "app-places-open@96,107",
-            "app-find-open@279,30",
-            "app-menu-open@317,69"
+            "app-find-open@295,30",
+            "app-menu-open@333,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3781,8 +4228,9 @@
           "controls": [
             "app-home@15,73",
             "app-places-open@96,65",
-            "app-find-open@279,30",
-            "app-menu-open@317,69"
+            "app-find-open@257,30",
+            "talk-open@295,30",
+            "app-menu-open@333,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3799,8 +4247,8 @@
           "controls": [
             "app-home@15,84",
             "app-places-open@107,115",
-            "app-find-open@279,30",
-            "app-menu-open@317,69"
+            "app-find-open@295,30",
+            "app-menu-open@333,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3817,8 +4265,9 @@
           "controls": [
             "app-home@15,84",
             "app-places-open@107,67",
-            "app-find-open@279,30",
-            "app-menu-open@317,69"
+            "app-find-open@257,30",
+            "talk-open@295,30",
+            "app-menu-open@333,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3835,8 +4284,8 @@
           "controls": [
             "app-home@15,73",
             "app-places-open@96,107",
-            "app-find-open@279,30",
-            "app-menu-open@317,69"
+            "app-find-open@295,30",
+            "app-menu-open@333,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3853,8 +4302,9 @@
           "controls": [
             "app-home@15,73",
             "app-places-open@96,65",
-            "app-find-open@279,30",
-            "app-menu-open@317,69"
+            "app-find-open@257,30",
+            "talk-open@295,30",
+            "app-menu-open@333,54"
           ],
           "overlaps": [],
           "outside": [],
@@ -3867,7 +4317,7 @@
       },
       "ok": true
     },
-    "theSearchBoxStandsJustLeftOfThePersonsIndicatorAtEveryWidth": {
+    "searchThenChatStandJustLeftOfThePersonsIndicatorAtEveryWidth": {
       "the embed's Graview 1440 light": {
         "beside": {
           "search": "box",
@@ -3875,8 +4325,9 @@
           "role": "combobox",
           "height": 30,
           "width": 192,
+          "chat": null,
           "gap": 8,
-          "markLeft": 1360.5625,
+          "markLeft": 1376.5,
           "offMiddle": 0,
           "fromTheTop": 9,
           "between": [],
@@ -3904,11 +4355,20 @@
           "role": "searchbox",
           "height": 30,
           "width": 192,
-          "gap": 8,
-          "markLeft": 1360.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 1376.5,
           "offMiddle": 0,
           "fromTheTop": 9,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": null
         },
@@ -3933,8 +4393,9 @@
           "role": "combobox",
           "height": 30,
           "width": 192,
+          "chat": null,
           "gap": 8,
-          "markLeft": 1360.5625,
+          "markLeft": 1376.5,
           "offMiddle": 0,
           "fromTheTop": 9,
           "between": [],
@@ -3962,11 +4423,20 @@
           "role": "searchbox",
           "height": 30,
           "width": 192,
-          "gap": 8,
-          "markLeft": 1360.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 1376.5,
           "offMiddle": 0,
           "fromTheTop": 9,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": null
         },
@@ -3991,8 +4461,9 @@
           "role": "combobox",
           "height": 30,
           "width": 192,
+          "chat": null,
           "gap": 8,
-          "markLeft": 1360.5625,
+          "markLeft": 1376.5,
           "offMiddle": 0,
           "fromTheTop": 9,
           "between": [],
@@ -4020,11 +4491,20 @@
           "role": "searchbox",
           "height": 30,
           "width": 192,
-          "gap": 8,
-          "markLeft": 1360.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 1376.5,
           "offMiddle": 0,
           "fromTheTop": 9,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": null
         },
@@ -4049,8 +4529,9 @@
           "role": "combobox",
           "height": 30,
           "width": 192,
+          "chat": null,
           "gap": 8,
-          "markLeft": 1360.5625,
+          "markLeft": 1376.5,
           "offMiddle": 0,
           "fromTheTop": 9,
           "between": [],
@@ -4078,11 +4559,20 @@
           "role": "searchbox",
           "height": 30,
           "width": 192,
-          "gap": 8,
-          "markLeft": 1360.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 1376.5,
           "offMiddle": 0,
           "fromTheTop": 9,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": null
         },
@@ -4107,8 +4597,9 @@
           "role": "combobox",
           "height": 30,
           "width": 192,
+          "chat": null,
           "gap": 8,
-          "markLeft": 944.5625,
+          "markLeft": 960.5,
           "offMiddle": 0,
           "fromTheTop": 9,
           "between": [],
@@ -4136,11 +4627,20 @@
           "role": "searchbox",
           "height": 30,
           "width": 192,
-          "gap": 8,
-          "markLeft": 944.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 960.5,
           "offMiddle": 0,
           "fromTheTop": 9,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": null
         },
@@ -4165,8 +4665,9 @@
           "role": "combobox",
           "height": 30,
           "width": 192,
+          "chat": null,
           "gap": 8,
-          "markLeft": 944.5625,
+          "markLeft": 960.5,
           "offMiddle": 0,
           "fromTheTop": 9,
           "between": [],
@@ -4194,11 +4695,20 @@
           "role": "searchbox",
           "height": 30,
           "width": 192,
-          "gap": 8,
-          "markLeft": 944.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 960.5,
           "offMiddle": 0,
           "fromTheTop": 9,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": null
         },
@@ -4223,8 +4733,9 @@
           "role": "combobox",
           "height": 30,
           "width": 192,
+          "chat": null,
           "gap": 8,
-          "markLeft": 944.5625,
+          "markLeft": 960.5,
           "offMiddle": 0,
           "fromTheTop": 9,
           "between": [],
@@ -4252,11 +4763,20 @@
           "role": "searchbox",
           "height": 30,
           "width": 192,
-          "gap": 8,
-          "markLeft": 944.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 960.5,
           "offMiddle": 0,
           "fromTheTop": 9,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": null
         },
@@ -4281,8 +4801,9 @@
           "role": "combobox",
           "height": 30,
           "width": 192,
+          "chat": null,
           "gap": 8,
-          "markLeft": 944.5625,
+          "markLeft": 960.5,
           "offMiddle": 0,
           "fromTheTop": 9,
           "between": [],
@@ -4310,11 +4831,20 @@
           "role": "searchbox",
           "height": 30,
           "width": 192,
-          "gap": 8,
-          "markLeft": 944.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 960.5,
           "offMiddle": 0,
           "fromTheTop": 9,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": null
         },
@@ -4339,8 +4869,9 @@
           "role": "button",
           "height": 30,
           "width": 30,
+          "chat": null,
           "gap": 8,
-          "markLeft": 688.5625,
+          "markLeft": 704.5,
           "offMiddle": 0,
           "fromTheTop": 9,
           "between": [],
@@ -4352,7 +4883,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 681,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -4368,11 +4899,20 @@
           "role": "button",
           "height": 30,
           "width": 30,
-          "gap": 8,
-          "markLeft": 688.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 704.5,
           "offMiddle": 0,
           "fromTheTop": 9,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": true
         },
@@ -4381,7 +4921,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 643,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -4397,8 +4937,9 @@
           "role": "button",
           "height": 30,
           "width": 30,
+          "chat": null,
           "gap": 8,
-          "markLeft": 688.5625,
+          "markLeft": 704.5,
           "offMiddle": 0,
           "fromTheTop": 9,
           "between": [],
@@ -4410,7 +4951,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 681,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -4426,11 +4967,20 @@
           "role": "button",
           "height": 30,
           "width": 30,
-          "gap": 8,
-          "markLeft": 688.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 704.5,
           "offMiddle": 0,
           "fromTheTop": 9,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": true
         },
@@ -4439,7 +4989,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 643,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -4455,8 +5005,9 @@
           "role": "button",
           "height": 30,
           "width": 30,
+          "chat": null,
           "gap": 8,
-          "markLeft": 688.5625,
+          "markLeft": 704.5,
           "offMiddle": 0,
           "fromTheTop": 9,
           "between": [],
@@ -4468,7 +5019,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 681,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -4484,11 +5035,20 @@
           "role": "button",
           "height": 30,
           "width": 30,
-          "gap": 8,
-          "markLeft": 688.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 704.5,
           "offMiddle": 0,
           "fromTheTop": 9,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": true
         },
@@ -4497,7 +5057,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 643,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -4513,8 +5073,9 @@
           "role": "button",
           "height": 30,
           "width": 30,
+          "chat": null,
           "gap": 8,
-          "markLeft": 688.5625,
+          "markLeft": 704.5,
           "offMiddle": 0,
           "fromTheTop": 9,
           "between": [],
@@ -4526,7 +5087,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 681,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -4542,11 +5103,20 @@
           "role": "button",
           "height": 30,
           "width": 30,
-          "gap": 8,
-          "markLeft": 688.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 704.5,
           "offMiddle": 0,
           "fromTheTop": 9,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": true
         },
@@ -4555,7 +5125,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 643,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -4571,8 +5141,9 @@
           "role": "button",
           "height": 30,
           "width": 30,
+          "chat": null,
           "gap": 8,
-          "markLeft": 316.5625,
+          "markLeft": 332.5,
           "offMiddle": 0,
           "fromTheTop": 8,
           "between": [],
@@ -4584,7 +5155,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 321,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -4600,11 +5171,20 @@
           "role": "button",
           "height": 30,
           "width": 30,
-          "gap": 8,
-          "markLeft": 316.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 332.5,
           "offMiddle": 0,
           "fromTheTop": 8,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": true
         },
@@ -4613,7 +5193,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 283,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -4629,8 +5209,9 @@
           "role": "button",
           "height": 30,
           "width": 30,
+          "chat": null,
           "gap": 8,
-          "markLeft": 316.5625,
+          "markLeft": 332.5,
           "offMiddle": 0,
           "fromTheTop": 8,
           "between": [],
@@ -4642,7 +5223,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 321,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -4658,11 +5239,20 @@
           "role": "button",
           "height": 30,
           "width": 30,
-          "gap": 8,
-          "markLeft": 316.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 332.5,
           "offMiddle": 0,
           "fromTheTop": 8,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": true
         },
@@ -4671,7 +5261,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 283,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -4687,8 +5277,9 @@
           "role": "button",
           "height": 30,
           "width": 30,
+          "chat": null,
           "gap": 8,
-          "markLeft": 316.5625,
+          "markLeft": 332.5,
           "offMiddle": 0,
           "fromTheTop": 8,
           "between": [],
@@ -4700,7 +5291,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 321,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -4716,11 +5307,20 @@
           "role": "button",
           "height": 30,
           "width": 30,
-          "gap": 8,
-          "markLeft": 316.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 332.5,
           "offMiddle": 0,
           "fromTheTop": 8,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": true
         },
@@ -4729,7 +5329,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 283,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -4745,8 +5345,9 @@
           "role": "button",
           "height": 30,
           "width": 30,
+          "chat": null,
           "gap": 8,
-          "markLeft": 316.5625,
+          "markLeft": 332.5,
           "offMiddle": 0,
           "fromTheTop": 8,
           "between": [],
@@ -4758,7 +5359,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 321,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -4774,11 +5375,20 @@
           "role": "button",
           "height": 30,
           "width": 30,
-          "gap": 8,
-          "markLeft": 316.5625,
+          "chat": {
+            "gap": 8,
+            "toTheMark": 8,
+            "width": 30,
+            "height": 30,
+            "offMiddle": 0
+          },
+          "gap": 46,
+          "markLeft": 332.5,
           "offMiddle": 0,
           "fromTheTop": 8,
-          "between": [],
+          "between": [
+            "talk-open"
+          ],
           "inTheNav": false,
           "reach": true
         },
@@ -4787,7 +5397,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 283,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5045,7 +5655,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 681,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5060,7 +5670,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 643,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5075,7 +5685,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 681,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5090,7 +5700,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 643,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5105,7 +5715,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 681,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5120,7 +5730,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 643,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5135,7 +5745,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 681,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5150,7 +5760,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 665,
+          "wide": 643,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5165,7 +5775,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 321,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5180,7 +5790,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 283,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5195,7 +5805,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 321,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5210,7 +5820,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 283,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5225,7 +5835,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 321,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5240,7 +5850,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 283,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5255,7 +5865,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 321,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5270,7 +5880,7 @@
           "markInTheBar": true,
           "finding": true,
           "typing": true,
-          "wide": 305,
+          "wide": 283,
           "overlaps": [],
           "found": true,
           "emptied": true,
@@ -5289,11 +5899,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5309,11 +5919,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5329,11 +5939,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5349,11 +5959,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5369,11 +5979,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5389,11 +5999,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5409,11 +6019,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5429,11 +6039,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5449,11 +6059,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5469,11 +6079,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5489,11 +6099,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5509,11 +6119,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5529,11 +6139,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5549,11 +6159,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5569,11 +6179,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5589,11 +6199,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5609,11 +6219,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5629,11 +6239,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5649,11 +6259,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5669,11 +6279,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5689,11 +6299,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5709,11 +6319,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5729,11 +6339,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5749,11 +6359,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5769,11 +6379,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5789,11 +6399,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5809,11 +6419,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5829,11 +6439,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5849,11 +6459,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5869,11 +6479,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5889,11 +6499,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -5909,11 +6519,11 @@
             "text",
             "polygon:tile"
           ],
-          "tile": "1,21 19,1 51,1 33,21",
+          "tile": "1,21 22,1 51,1 28,31",
           "masked": true,
-          "tall": 26,
-          "tileTall": 26,
-          "drawnIn": "69x30",
+          "tall": 28,
+          "tileTall": 28,
+          "drawnIn": "54x30",
           "controlTall": 30,
           "hit": {
             "width": 44,
@@ -8156,7 +8766,7 @@
           "The landlord holds the date for 48 hours once the deposit…\nSort and filter why this is here\n→",
           "This has to happen first"
         ],
-        "text": "TASKS\n\nPay the deposit\nNotify me when this changes\n\"Pay the deposit\" was due Aug 28, 2026\nGive it a new date …\nFinish it\nThe facts\nFinished\nNo\nDue\nFri, Aug 28 · 4 days ago\nDay\nTue\nBlocked\n09:00\nUntil\n09:15\nNotes\nAdd notes\nThe list it is on\nToday\n▾\nWhy this is here\nThe landlord holds the date for 48 hours once the deposit…\nSort and filter why this is here\n→\nWhat has to happen first\nThis has to happen first\nWhat can be done\nGive it a new date …\nFinish it\nNote why this is here …\nChange the task …\nBlock time for it …\nShow 5 more\nComments\n\nNo comments yet.\n\nEnter to send · @ to mention"
+        "text": "TASKS\n\nPay the deposit\nNotify me when this changes\n\"Pay the deposit\" was due Aug 28, 2026\nGive it a new date …\nFinish it\nThe facts\nFinished\nNo\nDue\nFri, Aug 28 · 4 days ago\nDay\nTue\nBlocked\n09:00\nUntil\n09:15\nNotes\nAdd notes\nThe list it is on\nToday\n▾\nWhy this is here\nThe landlord holds the date for 48 hours once the deposit…\nSort and filter why this is here\n→\nWhat has to happen first\nThis has to happen first\nWhat can be done\nGive it a new date …\nFinish it\nNote why this is here …\nChange the task …\nBlock time for it …\nShow 5 more\nComments\n\nNo comments yet.\n\n@\nEnter to send · @ to mention"
       },
       "ok": true
     },
@@ -8445,6 +9055,633 @@
       "astray": [],
       "ok": true
     },
+    "aHostsBannerStandsAboveTheMenuExpandedFirstAndFoldsByKeyboard": {
+      "the embed's scene 1440×900 light": {
+        "before": {
+          "first": true,
+          "title": "How to use Graview",
+          "expanded": "true",
+          "controls": true,
+          "saidShown": true,
+          "link": {
+            "href": "#how-to-use",
+            "target": null
+          },
+          "boxed": false,
+          "inside": true,
+          "contrast": {
+            "title": 15.94,
+            "body": 6.22
+          }
+        },
+        "folded": {
+          "expanded": "false",
+          "saidShown": false
+        },
+        "stillOpen": true,
+        "ok": true
+      },
+      "the embed's pages 1440×900 light": {
+        "before": {
+          "first": true,
+          "title": "How to use Graview",
+          "expanded": "true",
+          "controls": true,
+          "saidShown": true,
+          "link": {
+            "href": "#how-to-use",
+            "target": null
+          },
+          "boxed": false,
+          "inside": true,
+          "contrast": {
+            "title": 15.94,
+            "body": 6.22
+          }
+        },
+        "folded": {
+          "expanded": "false",
+          "saidShown": false
+        },
+        "stillOpen": true,
+        "ok": true
+      },
+      "the embed's scene 1440×900 dark": {
+        "before": {
+          "first": true,
+          "title": "How to use Graview",
+          "expanded": "true",
+          "controls": true,
+          "saidShown": true,
+          "link": {
+            "href": "#how-to-use",
+            "target": null
+          },
+          "boxed": false,
+          "inside": true,
+          "contrast": {
+            "title": 15.59,
+            "body": 8.37
+          }
+        },
+        "folded": {
+          "expanded": "false",
+          "saidShown": false
+        },
+        "stillOpen": true,
+        "ok": true
+      },
+      "the embed's pages 1440×900 dark": {
+        "before": {
+          "first": true,
+          "title": "How to use Graview",
+          "expanded": "true",
+          "controls": true,
+          "saidShown": true,
+          "link": {
+            "href": "#how-to-use",
+            "target": null
+          },
+          "boxed": false,
+          "inside": true,
+          "contrast": {
+            "title": 15.59,
+            "body": 8.37
+          }
+        },
+        "folded": {
+          "expanded": "false",
+          "saidShown": false
+        },
+        "stillOpen": true,
+        "ok": true
+      },
+      "the embed's scene 390×844 light": {
+        "before": {
+          "first": true,
+          "title": "How to use Graview",
+          "expanded": "true",
+          "controls": true,
+          "saidShown": true,
+          "link": {
+            "href": "#how-to-use",
+            "target": null
+          },
+          "boxed": false,
+          "inside": true,
+          "contrast": {
+            "title": 15.94,
+            "body": 6.22
+          }
+        },
+        "folded": {
+          "expanded": "false",
+          "saidShown": false
+        },
+        "stillOpen": true,
+        "ok": true
+      },
+      "the embed's pages 390×844 light": {
+        "before": {
+          "first": true,
+          "title": "How to use Graview",
+          "expanded": "true",
+          "controls": true,
+          "saidShown": true,
+          "link": {
+            "href": "#how-to-use",
+            "target": null
+          },
+          "boxed": false,
+          "inside": true,
+          "contrast": {
+            "title": 15.94,
+            "body": 6.22
+          }
+        },
+        "folded": {
+          "expanded": "false",
+          "saidShown": false
+        },
+        "stillOpen": true,
+        "ok": true
+      },
+      "the embed's scene 390×844 dark": {
+        "before": {
+          "first": true,
+          "title": "How to use Graview",
+          "expanded": "true",
+          "controls": true,
+          "saidShown": true,
+          "link": {
+            "href": "#how-to-use",
+            "target": null
+          },
+          "boxed": false,
+          "inside": true,
+          "contrast": {
+            "title": 15.59,
+            "body": 8.37
+          }
+        },
+        "folded": {
+          "expanded": "false",
+          "saidShown": false
+        },
+        "stillOpen": true,
+        "ok": true
+      },
+      "the embed's pages 390×844 dark": {
+        "before": {
+          "first": true,
+          "title": "How to use Graview",
+          "expanded": "true",
+          "controls": true,
+          "saidShown": true,
+          "link": {
+            "href": "#how-to-use",
+            "target": null
+          },
+          "boxed": false,
+          "inside": true,
+          "contrast": {
+            "title": 15.59,
+            "body": 8.37
+          }
+        },
+        "folded": {
+          "expanded": "false",
+          "saidShown": false
+        },
+        "stillOpen": true,
+        "ok": true
+      },
+      "ok": true
+    },
+    "aFoldedBannerStaysFoldedAfterAReload": {
+      "the embed's scene 1440×900 light": {
+        "expanded": "false",
+        "kept": "folded",
+        "ok": true,
+        "unfolded": {
+          "expanded": "true",
+          "kept": null
+        }
+      },
+      "the embed's pages 1440×900 light": {
+        "expanded": "false",
+        "kept": "folded",
+        "ok": true,
+        "unfolded": {
+          "expanded": "true",
+          "kept": null
+        }
+      },
+      "the embed's scene 1440×900 dark": {
+        "expanded": "false",
+        "kept": "folded",
+        "ok": true,
+        "unfolded": {
+          "expanded": "true",
+          "kept": null
+        }
+      },
+      "the embed's pages 1440×900 dark": {
+        "expanded": "false",
+        "kept": "folded",
+        "ok": true,
+        "unfolded": {
+          "expanded": "true",
+          "kept": null
+        }
+      },
+      "the embed's scene 390×844 light": {
+        "expanded": "false",
+        "kept": "folded",
+        "ok": true,
+        "unfolded": {
+          "expanded": "true",
+          "kept": null
+        }
+      },
+      "the embed's pages 390×844 light": {
+        "expanded": "false",
+        "kept": "folded",
+        "ok": true,
+        "unfolded": {
+          "expanded": "true",
+          "kept": null
+        }
+      },
+      "the embed's scene 390×844 dark": {
+        "expanded": "false",
+        "kept": "folded",
+        "ok": true,
+        "unfolded": {
+          "expanded": "true",
+          "kept": null
+        }
+      },
+      "the embed's pages 390×844 dark": {
+        "expanded": "false",
+        "kept": "folded",
+        "ok": true,
+        "unfolded": {
+          "expanded": "true",
+          "kept": null
+        }
+      },
+      "ok": true
+    },
+    "theBannersLinkOpensInPlaceUnlessTheHostNamesATarget": {
+      "the embed's scene 1440×900 light in place": {
+        "link": {
+          "href": "#how-to-use",
+          "target": null
+        },
+        "ok": true,
+        "went": {
+          "hash": "#how-to-use",
+          "menuHidden": true
+        }
+      },
+      "the embed's pages 1440×900 light in place": {
+        "link": {
+          "href": "#how-to-use",
+          "target": null
+        },
+        "ok": true,
+        "went": {
+          "hash": "#how-to-use",
+          "menuHidden": true
+        }
+      },
+      "the embed's pages 1440×900 with a target": {
+        "link": {
+          "href": "#how-to-use",
+          "target": "_blank"
+        },
+        "ok": true
+      },
+      "the embed's scene 390×844 light in place": {
+        "link": {
+          "href": "#how-to-use",
+          "target": null
+        },
+        "ok": true,
+        "went": {
+          "hash": "#how-to-use",
+          "menuHidden": true
+        }
+      },
+      "the embed's pages 390×844 light in place": {
+        "link": {
+          "href": "#how-to-use",
+          "target": null
+        },
+        "ok": true,
+        "went": {
+          "hash": "#how-to-use",
+          "menuHidden": true
+        }
+      },
+      "the embed's pages 390×844 with a target": {
+        "link": {
+          "href": "#how-to-use",
+          "target": "_blank"
+        },
+        "ok": true
+      },
+      "ok": true
+    },
+    "activityStandsRightAfterHistoryOnEveryFace": {
+      "the embed's scene 1440×900": {
+        "items": [
+          "app-share-open",
+          "app-menu-item",
+          "app-menu-item",
+          "app-face-scene",
+          "app-face-pages",
+          "app-menu-history",
+          "app-menu-activity",
+          "app-menu-display"
+        ],
+        "ok": true
+      },
+      "the embed's pages 1440×900": {
+        "items": [
+          "app-share-open",
+          "app-menu-item",
+          "app-menu-item",
+          "app-face-scene",
+          "app-face-pages",
+          "app-menu-history",
+          "app-menu-activity",
+          "app-menu-display"
+        ],
+        "ok": true
+      },
+      "the one face 1440×900": {
+        "items": [
+          "app-menu-history",
+          "app-menu-activity",
+          "app-menu-search-open",
+          "app-menu-display"
+        ],
+        "ok": true
+      },
+      "the Shell 1440×900": {
+        "items": [
+          "app-face-scene",
+          "app-face-pages",
+          "app-menu-history",
+          "app-menu-activity",
+          "app-menu-search-open",
+          "app-menu-display"
+        ],
+        "ok": true
+      },
+      "the embed's scene 390×844": {
+        "items": [
+          "app-share-open",
+          "app-menu-item",
+          "app-menu-item",
+          "app-face-scene",
+          "app-face-pages",
+          "app-menu-history",
+          "app-menu-activity",
+          "app-menu-display"
+        ],
+        "ok": true
+      },
+      "the embed's pages 390×844": {
+        "items": [
+          "app-share-open",
+          "app-menu-item",
+          "app-menu-item",
+          "app-face-scene",
+          "app-face-pages",
+          "app-menu-history",
+          "app-menu-activity",
+          "app-menu-display"
+        ],
+        "ok": true
+      },
+      "the one face 390×844": {
+        "items": [
+          "app-menu-history",
+          "app-menu-activity",
+          "app-menu-search-open",
+          "app-menu-display"
+        ],
+        "ok": true
+      },
+      "the Shell 390×844": {
+        "items": [
+          "app-face-scene",
+          "app-face-pages",
+          "app-menu-history",
+          "app-menu-activity",
+          "app-menu-search-open",
+          "app-menu-display"
+        ],
+        "ok": true
+      },
+      "ok": true
+    },
+    "activityOpensFromTheMenuAndAnEntryOpensItsRecord": {
+      "the embed's scene 1440×900": {
+        "pane": {
+          "label": "Things · Activity",
+          "menuHidden": true,
+          "inside": true,
+          "keyboardIn": true,
+          "records": [
+            "Hand the keys back"
+          ],
+          "history": true
+        },
+        "ok": true,
+        "went": {
+          "there": true,
+          "moved": false,
+          "href": "http://localhost:5288/?face=graview&banner=1",
+          "paneGone": true,
+          "named": true
+        }
+      },
+      "the embed's pages 1440×900": {
+        "pane": {
+          "label": "Things · Activity",
+          "menuHidden": true,
+          "inside": true,
+          "keyboardIn": true,
+          "records": [
+            "Hand the keys back"
+          ],
+          "history": true
+        },
+        "ok": true,
+        "went": {
+          "there": true,
+          "moved": false,
+          "href": "http://localhost:5288/?face=pages&banner=1",
+          "paneGone": true,
+          "named": true
+        }
+      },
+      "the one face 1440×900": {
+        "pane": {
+          "label": "Activity",
+          "menuHidden": true,
+          "inside": true,
+          "keyboardIn": true,
+          "records": [],
+          "history": true
+        },
+        "ok": true,
+        "escaped": {
+          "gone": true,
+          "onTheMark": true
+        }
+      },
+      "the Shell 1440×900": {
+        "pane": {
+          "label": "Activity",
+          "menuHidden": true,
+          "inside": true,
+          "keyboardIn": true,
+          "records": [],
+          "history": true
+        },
+        "ok": true,
+        "escaped": {
+          "gone": true,
+          "onTheMark": true
+        }
+      },
+      "the embed's scene 390×844": {
+        "pane": {
+          "label": "Things · Activity",
+          "menuHidden": true,
+          "inside": true,
+          "keyboardIn": true,
+          "records": [
+            "Hand the keys back"
+          ],
+          "history": true
+        },
+        "ok": true,
+        "went": {
+          "there": true,
+          "moved": false,
+          "href": "http://localhost:5288/?face=graview&banner=1",
+          "paneGone": true,
+          "named": true
+        }
+      },
+      "the embed's pages 390×844": {
+        "pane": {
+          "label": "Things · Activity",
+          "menuHidden": true,
+          "inside": true,
+          "keyboardIn": true,
+          "records": [
+            "Hand the keys back"
+          ],
+          "history": true
+        },
+        "ok": true,
+        "went": {
+          "there": true,
+          "moved": false,
+          "href": "http://localhost:5288/?face=pages&banner=1",
+          "paneGone": true,
+          "named": true
+        }
+      },
+      "the one face 390×844": {
+        "pane": {
+          "label": "Activity",
+          "menuHidden": true,
+          "inside": true,
+          "keyboardIn": true,
+          "records": [],
+          "history": true
+        },
+        "ok": true,
+        "escaped": {
+          "gone": true,
+          "onTheMark": true
+        }
+      },
+      "the Shell 390×844": {
+        "pane": {
+          "label": "Activity",
+          "menuHidden": true,
+          "inside": true,
+          "keyboardIn": true,
+          "records": [],
+          "history": true
+        },
+        "ok": true,
+        "escaped": {
+          "gone": true,
+          "onTheMark": true
+        }
+      },
+      "ok": true
+    },
+    "whatActivityHoldsIsFetchedOnlyWhenItIsPressed": {
+      "the one face 1440×900": {
+        "before": 0,
+        "after": 1,
+        "ok": true
+      },
+      "the Shell 1440×900": {
+        "before": 0,
+        "after": 1,
+        "ok": true
+      },
+      "the one face 390×844": {
+        "before": 0,
+        "after": 1,
+        "ok": true
+      },
+      "the Shell 390×844": {
+        "before": 0,
+        "after": 1,
+        "ok": true
+      },
+      "ok": true
+    },
+    "aHostLeavesActivityOutWithOmit": {
+      "the embed's pages 1440×900": {
+        "items": [
+          "app-share-open",
+          "app-menu-item",
+          "app-menu-item",
+          "app-face-scene",
+          "app-face-pages",
+          "app-menu-history",
+          "app-menu-display"
+        ],
+        "ok": true
+      },
+      "the embed's pages 390×844": {
+        "items": [
+          "app-share-open",
+          "app-menu-item",
+          "app-menu-item",
+          "app-face-scene",
+          "app-face-pages",
+          "app-menu-history",
+          "app-menu-display"
+        ],
+        "ok": true
+      },
+      "ok": true
+    },
     "noPageThrew": {
       "errors": [],
       "ok": true
@@ -8574,146 +9811,146 @@
   },
   "passed": true,
   "timing": {
-    "wall": 298,
-    "cpu": 50.5,
+    "wall": 345,
+    "cpu": 63.7,
     "serverStartup": 0,
     "servers": [
       {
         "name": "todo",
         "port": 5193,
-        "ms": 36,
+        "ms": 32,
         "borrowed": true
       }
     ],
-    "beforeFirstBrowser": 1390,
+    "beforeFirstBrowser": 1437,
     "browsers": 1,
-    "browserLaunch": 73,
-    "fixedWaits": 106402,
-    "fixedWaitCount": 461,
+    "browserLaunch": 117,
+    "fixedWaits": 118451,
+    "fixedWaitCount": 537,
     "fixedWaitSites": [
       {
-        "at": "verify-chrome.mjs:1721",
+        "at": "verify-chrome.mjs:1958",
         "ms": 22400,
         "count": 32
       },
       {
-        "at": "verify-chrome.mjs:347",
-        "ms": 17250,
-        "count": 115
+        "at": "verify-chrome.mjs:354",
+        "ms": 20850,
+        "count": 139
       },
       {
-        "at": "verify-chrome.mjs:391",
-        "ms": 14520,
-        "count": 121
+        "at": "verify-chrome.mjs:398",
+        "ms": 15960,
+        "count": 133
       },
       {
-        "at": "verify-chrome.mjs:502",
+        "at": "verify-chrome.mjs:509",
         "ms": 10800,
         "count": 4
       },
       {
-        "at": "verify-chrome.mjs:1548",
+        "at": "verify-chrome.mjs:1785",
         "ms": 7500,
         "count": 1
       },
       {
-        "at": "verify-chrome.mjs:507",
-        "ms": 5800,
-        "count": 29
+        "at": "verify-chrome.mjs:514",
+        "ms": 7000,
+        "count": 35
       },
       {
-        "at": "verify-chrome.mjs:490",
-        "ms": 4350,
-        "count": 29
+        "at": "verify-chrome.mjs:497",
+        "ms": 5250,
+        "count": 35
       },
       {
-        "at": "verify-chrome.mjs:728",
-        "ms": 4202,
+        "at": "verify-chrome.mjs:735",
+        "ms": 4191,
         "count": 4
       },
       {
-        "at": "verify-chrome.mjs:395",
+        "at": "verify-chrome.mjs:402",
         "ms": 3600,
         "count": 30
       },
       {
-        "at": "verify-chrome.mjs:543",
+        "at": "verify-chrome.mjs:550",
         "ms": 2400,
         "count": 8
       },
       {
-        "at": "verify-chrome.mjs:2061",
+        "at": "verify-chrome.mjs:2306",
         "ms": 2400,
         "count": 16
       },
       {
-        "at": "verify-chrome.mjs:773",
+        "at": "verify-chrome.mjs:1010",
         "ms": 2000,
         "count": 8
       }
     ],
-    "settledWaits": 58991,
-    "settledWaitCount": 137,
+    "settledWaits": 67109,
+    "settledWaitCount": 165,
     "settledWaitSites": [
       {
-        "at": "verify-chrome.mjs:1717",
-        "ms": 21521,
+        "at": "verify-chrome.mjs:1954",
+        "ms": 21491,
         "count": 32
       },
       {
-        "at": "verify-chrome.mjs:1793",
-        "ms": 9643,
+        "at": "verify-chrome.mjs:2032",
+        "ms": 9645,
         "count": 32
       },
       {
-        "at": "verify-chrome.mjs:1773",
-        "ms": 8144,
+        "at": "verify-chrome.mjs:2012",
+        "ms": 8147,
         "count": 32
       },
       {
-        "at": "verify-chrome.mjs:766",
-        "ms": 3466,
+        "at": "verify-chrome.mjs:832",
+        "ms": 2884,
+        "count": 8
+      },
+      {
+        "at": "verify-chrome.mjs:1003",
+        "ms": 2824,
         "count": 6
       },
       {
-        "at": "verify-chrome.mjs:1481",
-        "ms": 1989,
-        "count": 4
+        "at": "verify-chrome.mjs:914",
+        "ms": 2798,
+        "count": 8
       },
       {
-        "at": "verify-chrome.mjs:1621",
-        "ms": 1944,
-        "count": 4
+        "at": "verify-chrome.mjs:864",
+        "ms": 2577,
+        "count": 8
       },
       {
-        "at": "verify-chrome.mjs:1968",
+        "at": "verify-chrome.mjs:1718",
         "ms": 1942,
+        "count": 4
+      },
+      {
+        "at": "verify-chrome.mjs:1858",
+        "ms": 1941,
+        "count": 4
+      },
+      {
+        "at": "verify-chrome.mjs:632",
+        "ms": 1730,
+        "count": 4
+      },
+      {
+        "at": "verify-chrome.mjs:2181",
+        "ms": 1508,
         "count": 2
       },
       {
-        "at": "verify-chrome.mjs:625",
-        "ms": 1719,
-        "count": 4
-      },
-      {
-        "at": "verify-chrome.mjs:1936",
-        "ms": 1512,
+        "at": "verify-chrome.mjs:2213",
+        "ms": 1463,
         "count": 2
-      },
-      {
-        "at": "verify-chrome.mjs:2094",
-        "ms": 1398,
-        "count": 4
-      },
-      {
-        "at": "verify-chrome.mjs:2136",
-        "ms": 1203,
-        "count": 1
-      },
-      {
-        "at": "verify-chrome.mjs:1617",
-        "ms": 1079,
-        "count": 4
       }
     ],
     "worker": 0

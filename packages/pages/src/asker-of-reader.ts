@@ -33,3 +33,15 @@ export function talkSeenOf(store: { readonly graph: { nodesOfKind(kind: never): 
   const graph = principal && typeof store.seenBy === "function" ? store.seenBy(principal).graph : store.graph;
   return graph.nodesOfKind("message" as never);
 }
+
+/**
+ * WHETHER A MESSAGE IS THE READER'S OWN, said "You": its author is the
+ * reader's seat — and, on the seat every signed-out visitor shares, it was
+ * said by the same visitor (`asker`), since every visitor is that seat.
+ */
+export function saidByReader(message: { readonly author: string; readonly asker?: string | undefined }, principal: Principal | undefined): boolean {
+  if (principal?.id === undefined || message.author !== principal.id) return false;
+  if (principal.shared !== true && principal.onBehalfOf?.shared !== true) return true;
+  const visitor = visitorAskerOf(principal);
+  return visitor !== undefined && message.asker === visitor;
+}

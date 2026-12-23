@@ -124,18 +124,21 @@ const CSS = `
 .th-section > header { display: flex; align-items: baseline; gap: 0.8rem; flex-wrap: wrap; min-width: 0; }
 .th-list > li, .th-row, .th-card { min-width: 0; }
 
-.th-list { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+/* A list is lines on the page, not a stack of cards: a hairline between
+   rows, and a late one says so in its date's color, not a box around it. */
+.th-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--th-line); }
 .th-row {
   display: flex; align-items: center; gap: 0.5rem 0.75rem; min-height: 2.75rem;
-  padding: 0.55rem 0.9rem; border-radius: 0.7rem;
-  background: var(--th-card); border: 1px solid var(--th-line);
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--th-line);
   /* Where there is no room beside the name, the date goes UNDERNEATH it —
      the same answer the bar and the strip give, and the only honest one at
      the reader's own 200% text size. */
   flex-wrap: wrap;
 }
-.th-row.bad { border-color: var(--graview-warn); }
 /* A name is read whole: a reason that is a sentence wraps rather than losing its end. */
+/* A row that breaks a rule says so beside its name, in the warning's color: a mark, not a box. */
+.th-row.bad:not(:has(.th-chip.warn)) .name::before { content: "⚠\u00a0"; color: var(--graview-warn); }
 .th-row .name { flex: 1 1 8rem; min-width: 0; min-height: 1.5rem; overflow-wrap: anywhere; font-size: 0.98rem; }
 .th-row.done .name { text-decoration: line-through; color: var(--graview-ink-muted); }
 .th-row .meta { margin-left: auto; display: flex; align-items: center; gap: 0.6rem; font-size: 0.8rem; color: var(--graview-ink-faint); font-variant-numeric: tabular-nums; flex: 0 1 auto; min-width: 0; white-space: nowrap; }
@@ -153,8 +156,8 @@ const CSS = `
 .th-card.bad { border-color: var(--graview-warn); background: var(--graview-panel-warning); }
 .th-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.85rem; }
 
-.th-chip { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 1.5rem; padding: 0.15rem 0.55rem; border-radius: 0.35rem; font-size: 0.75rem; border: 1px solid var(--th-line); color: var(--graview-ink-muted); }
-.th-chip.warn { border-color: var(--graview-warn); color: var(--graview-warn); }
+.th-chip { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 1.5rem; font-size: 0.75rem; color: var(--graview-ink-muted); }
+.th-chip.warn { color: var(--graview-warn); }
 
 .th-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .th-controls label { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; color: var(--graview-ink-muted); }
@@ -188,7 +191,8 @@ const CSS = `
 .th-plain { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; min-width: 0; }
 .th-plain:hover { text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 0.2em; }
 .th-warn { color: var(--graview-warn); }
-.th-empty { display: grid; gap: 0.5rem; padding: 1.6rem; border-radius: 0.85rem; border: 1px dashed var(--th-line); text-align: center; }
+/* Nothing here is said in words, under the heading it is about, with the way on beside it: no frame around an absence. */
+.th-empty { display: grid; gap: 0.5rem; justify-items: start; padding: 0.25rem 0 0; }
 .th-empty b { font-family: var(--graview-font-display); font-size: 1.05rem; font-weight: 600; }
 
 /* A record's acts, beyond its facts: a quiet list, one under another — the facts above are the page, not a wall of buttons under them. */
@@ -380,7 +384,10 @@ function Home({ context }: { context: Ctx }) {
     .filter((task) => task.due !== undefined && task.due > now)
     .sort((a, b) => (a.due ?? "").localeCompare(b.due ?? ""))
     .slice(0, 6);
-  const flagged = flaggedIds(store.violations(context.invariantContext));
+  const violations = store.violations(context.invariantContext);
+  const flagged = flaggedIds(violations);
+  /* Under "Late", the heading and the date's color already say a row is overdue: a row there is marked only for another rule it breaks. */
+  const flaggedBeyondLate = flaggedIds(violations.filter((violation) => violation.invariant !== "nothing-overdue"));
 
   return (
     <>
@@ -402,7 +409,7 @@ function Home({ context }: { context: Ctx }) {
 
       {late.length > 0 ? (
         <Section title="Late" count={late.length}>
-          <Rows tasks={late} context={context} flagged={flagged} now={now} />
+          <Rows tasks={late} context={context} flagged={flaggedBeyondLate} now={now} />
         </Section>
       ) : null}
       <Section title="Today" count={due.length}>

@@ -20,7 +20,7 @@ import { TIME_OF_DAY } from "../days.js";
 
 /** A phone number, kept as it is entered and refused only when it cannot be one; drawn as a `tel:` link. */
 export function phoneField(): z.ZodString {
-  return markTyped(z.string().max(40).regex(PHONE, "a phone number"), "phone");
+  return markTyped(z.string().max(40, { abort: true }).regex(PHONE, "a phone number"), "phone");
 }
 
 /** An address or a place's name, drawn as a link that opens the reader's maps app. */

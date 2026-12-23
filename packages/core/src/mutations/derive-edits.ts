@@ -268,7 +268,7 @@ function editSaid(definition: AnyNodeDefinition, shape: Record<string, unknown>,
 const everySaid = (repeat: { readonly every?: string; readonly interval?: number }): string => `every ${(repeat.interval ?? 1) > 1 ? `${repeat.interval} ${repeat.every}s` : repeat.every}`;
 
 /** One value as the record page says it, never as it is kept. */
-function valueSaid(definition: AnyNodeDefinition, schema: unknown, field: string, value: unknown): string {
+export function valueSaid(definition: AnyNodeDefinition, schema: unknown, field: string, value: unknown): string {
   if (value === null || value === "" || (Array.isArray(value) && value.length === 0)) return "nothing";
   const format = definition.display?.format?.[field];
   try {

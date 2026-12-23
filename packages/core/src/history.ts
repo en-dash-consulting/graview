@@ -15,7 +15,7 @@ export { digestWords, foldDigests, typedRowWords } from "./ops/digest.js";
 export type { ActivityRow, TypedRow } from "./ops/digest.js";
 import { capitalize } from "./capital.js";
 import { humanizeField, nounOf } from "./schema/define-node.js";
-import { profileOf } from "./permissions/policy.js";
+import { profileOf, sameVisitor } from "./permissions/policy.js";
 import { nameOfAuthor } from "./who.js";
 import type { Epoch } from "./ops/log.js";
 import type { Primitive } from "./graph/primitives.js";
@@ -172,6 +172,9 @@ export function makerOf(author: Author, me?: Principal): Maker {
   if (author.onBehalfOf !== undefined) return "person";
   // Another profile on the same account is somebody else at the screen: "Mia (Nick)", not "you".
   if (me?.id !== undefined && profileOf(author)?.id !== profileOf(me)?.id) return "person";
+  // On the seat every signed-out visitor shares, "you" is the same visitor its host names, never the seat: somebody else signed out is a person.
+  const visitor = me === undefined ? undefined : sameVisitor(author, me);
+  if (visitor !== undefined) return visitor ? "you" : "person";
   return author.id === undefined || me?.id === undefined || author.id === me.id ? "you" : "person";
 }
 
@@ -464,3 +467,5 @@ export type { ChangeSummary, ChangeWordsContext } from "./ops/change-words.js";
 export { typedCounts, typedRun, typingSentence, typingWords } from "./text/typing-words.js";
 export { typedSpans } from "./text/typing-spans.js";
 export type { TypedRun } from "./text/typing-words.js";
+export { changeStatement } from "./ops/change-statement.js";
+export type { ChangeStatement } from "./ops/change-statement.js";

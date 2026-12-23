@@ -1,4 +1,4 @@
-import { ownsId } from "../policy.js";
+import { ownAccountOf, ownsId } from "../policy.js";
 import { judgedBy, type Judging, type SightCondition, type SightConditionSaid } from "./types.js";
 
 /**
@@ -17,7 +17,8 @@ export const VIA_OWN_SAID: SightConditionSaid = {
 };
 
 export const VIA_OWN_CONDITION: SightCondition = /* @__PURE__ */ judgedBy(VIA_OWN_SAID, ({ sight, node, graph, principal, linksJudged, bound, options }: Judging): boolean => {
-  const me = principal.id;
+  // A seat every signed-out visitor shares owns nothing: none of what any of them made, nor any record by its id.
+  const me = ownAccountOf(principal) === undefined ? undefined : principal.id;
   if (me === undefined) return false;
   // Held where the host served this seat, and its link to the seat's own record left there: the host read it, and served the record.
   if (linksJudged) return true;
