@@ -80,7 +80,7 @@ function things() {
 }
 
 describe("the one menu, at a glance", () => {
-  it("is short items — Conversations, History, Display, then Edit this app — under no heading but the app's, the settings folded behind Display", async () => {
+  it("is short items — Conversations, History, Activity, Display, then Edit this app — under no heading but the app's, the settings folded behind Display", async () => {
     things();
     act(() => $('[data-testid="app-menu-open"]')!.click());
     await settled(() => expect($('[data-testid="app-menu-display"]')).not.toBeNull());
@@ -88,7 +88,7 @@ describe("the one menu, at a glance", () => {
     expect(menu.textContent).not.toContain("Keeping this app");
     expect(menu.textContent).not.toContain("Applies everywhere");
     const shown = [...menu.querySelectorAll<HTMLElement>('[data-testid="app-menu-items"] :is(button, a)')].filter((one) => one.closest("[hidden]") === null).map((one) => one.textContent?.trim());
-    expect(shown).toEqual(["Conversations", "History", "Display", "Edit this app"]);
+    expect(shown).toEqual(["Conversations", "History", "Activity", "Display", "Edit this app"]);
     // Folded: the scheme, text size and motion are drawn, hidden, until Display is pressed.
     const display = $('[data-testid="app-menu-display"]')!;
     expect(display.getAttribute("aria-expanded")).toBe("false");

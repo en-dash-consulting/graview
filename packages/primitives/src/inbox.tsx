@@ -24,6 +24,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { ActivityFlyout, useActivityAsked } from "./activity-flyout.js";
 import { TOOL, useBarFind } from "./app-bar.js";
 import { besideTheMark, useFromTheMark, useMenuOpener } from "./menu-opener.js";
 import { badgeCount } from "./badge-count.js";
@@ -187,8 +188,19 @@ export function Inbox({
   // An item of the one menu: its pane hangs from the mark, and the keyboard goes back there (`useFromTheMark`).
   const inTheMenu = useMenuOpener();
   const mark = useBarFind()?.opener ?? inTheMenu;
-  const popover = usePopover("inbox", useFromTheMark(mark));
+  const fromTheMark = useFromTheMark(mark);
+  const popover = usePopover("inbox", fromTheMark);
   const open = popover.open;
+  /*
+   * ACTIVITY, ASKED FOR FROM THE ONE MENU (Graview HQ
+   * feature:f-menu-activity-flyout): opened here, where the seat and the
+   * calls are, hung from the mark as this inbox is.
+   */
+  const activityPane = usePopover("menu-activity", fromTheMark);
+  useActivityAsked(mark, () => activityPane.setOpen(true));
+  const flyout = (
+    <ActivityFlyout popover={activityPane} mark={mark} calls={calls} remembers={remembers} {...(seat !== undefined ? { seat } : {})} />
+  );
   /*
    * WHERE IT OPENS IS WORKED OUT, NOT KEPT: on For you while anything there
    * needs this person or is new to them, else on what has happened, so a tab
@@ -240,7 +252,8 @@ export function Inbox({
     asks.length > 0 ||
     violations.length > 0
   ))
-    return null;
+    // No bell, and still Activity where the menu asks for it.
+    return flyout;
   const words = inboxWords(
     count,
     rules.yours.length > 0 ? brokenWords(rules.yours) : "",
@@ -290,11 +303,13 @@ export function Inbox({
        * mounted — so while Activity is not shown the seat is here, hidden,
        * and moves into Activity's row when it is.
        */}
-      {(!open || tab !== "activity") && seat !== undefined ? (
+      {(!open || tab !== "activity") && !activityPane.open && seat !== undefined ? (
         <div hidden data-testid="agent-seat-seated">
           {seat}
         </div>
       ) : null}
+      {/* Where Activity was asked for from the menu, the seat is in it, and nowhere else. */}
+      {flyout}
       {open
         ? besideTheMark(
             <section
@@ -340,7 +355,7 @@ export function Inbox({
                   calls={calls}
                   remembers={remembers}
                   close={close}
-                  {...(seat !== undefined ? { seat } : {})}
+                  {...(seat !== undefined && !activityPane.open ? { seat } : {})}
                 />
               </Suspense>
             </section>,
