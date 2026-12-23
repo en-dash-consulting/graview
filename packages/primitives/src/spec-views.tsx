@@ -40,6 +40,7 @@ import { LinkedRecordView } from "./linked-record-door.js";
  * only when it is http(s).
  */
 export { SPEC_VIEW_CSS } from "./spec-css.js";
+import { columnsNeed } from "./spec-css.js";
 export { compileBlocks, safeHref, sayNumber, type SpecBlock } from "@graview/core/blocks";
 
 /** Everything a spec reads to draw one record: what core resolves from, and the kind's picture. */
@@ -81,20 +82,39 @@ function linesOf(lines: number | undefined, box: boolean): { readonly "data-grav
   };
 }
 
+/**
+ * A PATH, A VERSION, A NAME IN MONO IS NEVER CUT. It is an identifier,
+ * and a list of them differs at the end — "docs/guides/feature-flags.md"
+ * and "docs/guides/feature-gates.md" cut to one line read as one. So a mono
+ * text is shown whole whatever its `lines` says, and where it has to wrap,
+ * it wraps after a separator (a slash, a dot, an at, a colon) rather than
+ * mid-word.
+ */
+function brokenAtItsSeparators(text: string): ReactNode {
+  const parts = text.split(/(?<=[/.@:])/);
+  return parts.length < 2 ? text : parts.map((part, at) => (
+    <Fragment key={at}>
+      {at > 0 ? <wbr /> : null}
+      {part}
+    </Fragment>
+  ));
+}
+
 /** Past this many characters a headline is a sentence or more, drawn a step smaller and clamped (`[data-long]`). */
 const LONG_HEADLINE = 90;
 export const SaidAround = createContext<AlreadySaid | null>(null);
 
 /*
- * A ROW SAYS A FIELD WITHOUT ITS NAME (feature:f-designed-apps-next-pass).
- * A card is read alone, so a field on it says what it is ("Date  Mar 3,
- * 2025"); a list's rows say the same field in the same place on every line,
- * so the name on each is a table's header printed once a row — noise a
- * recipe dodged by writing the date as text. On a row a field block says
- * its value alone, unless the block writes its own `label`: words an author
- * chose ("Reviewed") are part of the fact.
+ * A ROW IN ITS LIST'S COLUMNS DRAWS A FIELD WITHOUT ITS NAME
+ * (feature:f-designed-apps-next-pass). A card is read alone, so a field on
+ * it says what it is ("Date  Mar 3, 2025"); rows standing in one column say
+ * the same field at one x on every line, so the name drawn on each is a
+ * table's header printed once a row. There the label is said to a screen
+ * reader and not drawn, unless the block writes its own `label` — words an
+ * author chose are part of the fact. A row drawn alone (a kind's list page,
+ * the scene) still draws it: nothing beside it says what "3" counts.
  */
-const InRow = createContext(false);
+const InCells = createContext(false);
 
 /**
  * ONE COLUMN OF A LIST OF ROWS: what a row's top-level block is, which says
@@ -114,15 +134,16 @@ export interface RowColumn {
 
 /** What a column of each sort is as a grid track: the name the room left, the rest as wide as they need up to a share. */
 const TRACKS: Readonly<Record<RowColumn["sort"], string>> = {
-  name: "minmax(0,1.5fr)",
-  words: "fit-content(40%)",
-  mono: "fit-content(40%)",
-  figure: "fit-content(30%)",
-  mark: "fit-content(30%)",
+  name: "minmax(min(12rem,40%),1.5fr)",
+  words: "fit-content(min(40%,14rem))",
+  // An identifier is read whole: a path's column takes up to half the row before it wraps at a separator.
+  mono: "fit-content(min(50%,26rem))",
+  figure: "fit-content(min(30%,10rem))",
+  mark: "fit-content(min(30%,10rem))",
 };
 
 /** The field types a row says as figures: a value read by its digits, which lines up at its column's end. */
-const FIGURE_TYPES: ReadonlySet<string> = new Set(["date", "datetime", "time", "number", "integer", "money", "percent", "duration", "rating"]);
+const FIGURE_TYPES: ReadonlySet<string> = new Set(["date", "datetime", "time", "number", "integer", "duration"]);
 
 function columnOf(block: SpecBlock, typeOf: (field: string) => string | undefined): RowColumn {
   switch (block.t) {
@@ -167,7 +188,9 @@ export function rowColumnsOf(blocks: readonly SpecBlock[], leadsWithName: boolea
   const columns = [...(leadsWithName ? [{ sort: "name" } as RowColumn] : []), ...blocks.map((block) => columnOf(block, typeOf))];
   // One column takes the room left: the name, else the first that says words.
   if (!columns.some((column) => column.sort === "name")) {
-    const at = Math.max(0, columns.findIndex((column) => column.sort === "words"));
+    // Never a badge or a picture: where no column says words, the first that says anything but a mark.
+    const words = columns.findIndex((column) => column.sort === "words");
+    const at = words >= 0 ? words : Math.max(0, columns.findIndex((column) => column.sort !== "mark"));
     columns[at] = { sort: "name" };
   }
   const last = columns.length - 1;
@@ -175,6 +198,26 @@ export function rowColumnsOf(blocks: readonly SpecBlock[], leadsWithName: boolea
   for (const [at, column] of columns.entries()) if (column.sort === "figure") columns[at] = { sort: "figure", end: true };
   if (last > 0 && columns[last]!.sort === "words") columns[last] = { sort: "words", fill: true };
   return columns;
+}
+
+/** A version, a count, a figure written as text: digits and the marks between them, and a pre-release's tail. */
+const READ_BY_ITS_DIGITS = /^[v=^~<>]*\d[\d.,:]*(?:[-+][0-9A-Za-z.-]+)?$/;
+
+/**
+ * A MONO COLUMN EVERY ROW FILLS WITH FIGURES IS A FIGURE: a pinned
+ * version, a count written as text. It stands at its column's end like a
+ * date, so "18.3.1" and "4.17.21" end at one x and the next fact starts at
+ * one x after it; a path or a line of code stays where words start.
+ */
+function monoFiguresAtTheirEnd(columns: readonly RowColumn[], lead: boolean, blocks: readonly SpecBlock[], rows: readonly (readonly ResolvedBlock[])[]): readonly RowColumn[] {
+  const said = (block: ResolvedBlock | undefined): string | undefined =>
+    block === undefined ? undefined : block.t === "when" ? (block.shown ? said(block.blocks[0]) : undefined) : "text" in block ? block.text.trim() : undefined;
+  return columns.map((column, at) => {
+    const index = at - (lead ? 1 : 0);
+    if (column.sort !== "mono" || index < 0 || index >= blocks.length) return column;
+    const values = rows.map((row) => said(row[index])).filter((text): text is string => text !== undefined && text !== "");
+    return values.length > 0 && values.every((text) => READ_BY_ITS_DIGITS.test(text)) ? { sort: "mono", end: true } : column;
+  });
 }
 
 /** A row drawn without a row of its own: its name, and its glance in a column beside it. */
@@ -238,7 +281,7 @@ function Drawn({ block }: { readonly block: ResolvedBlock }): ReactNode {
   const under = useContext(HeadingsUnder);
   const homeLine = useContext(HomeLine);
   const linked = useContext(NamedByItsLink);
-  const inRow = useContext(InRow);
+  const inCells = useContext(InCells);
   /*
    * A WARNING IS NEVER TOLD BY HUE ALONE (Roadmap f-better-bare-app-defaults):
    * a line in the warning tone carries the kit's mark and, to a screen
@@ -271,7 +314,7 @@ function Drawn({ block }: { readonly block: ResolvedBlock }): ReactNode {
       // A value with lines in it keeps them — its paragraphs and lists (FR-146); one line of words stays a line. A Markdown field is drawn as prose (FR-180).
       if (block.markdown || hasShape(block.text)) {
         return (
-          <div className="graview-spec-text" {...(block.tone ? { "data-graview-tone": block.tone } : {})} {...(block.mono ? { "data-graview-mono": "" } : {})} {...linesOf(block.lines, true)}>
+          <div className="graview-spec-text" {...(block.tone ? { "data-graview-tone": block.tone } : {})} {...(block.mono ? { "data-graview-mono": "" } : {})} {...linesOf(block.mono ? 0 : block.lines, true)}>
             {warned(block.tone)}
             <TextBody text={block.text} markdown={block.markdown} />
           </div>
@@ -299,9 +342,9 @@ function Drawn({ block }: { readonly block: ResolvedBlock }): ReactNode {
         );
       }
       return (
-        <p className="graview-spec-text" {...(block.tone ? { "data-graview-tone": block.tone } : {})} {...(block.mono ? { "data-graview-mono": "" } : {})} {...linesOf(block.lines, true)}>
+        <p className="graview-spec-text" {...(block.tone ? { "data-graview-tone": block.tone } : {})} {...(block.mono ? { "data-graview-mono": "" } : {})} {...linesOf(block.mono ? 0 : block.lines, true)}>
           {warned(block.tone)}
-          {block.text}
+          {block.mono ? brokenAtItsSeparators(block.text) : block.text}
         </p>
       );
     case "badge":
@@ -313,8 +356,8 @@ function Drawn({ block }: { readonly block: ResolvedBlock }): ReactNode {
     case "field":
       return (
         <span className="graview-spec-field" data-graview-field={block.field} {...(block.mono ? { "data-graview-mono": "" } : {})}>
-          {/* On a row, the value alone unless the block wrote its label (`InRow`). */}
-          {inRow && !block.labeled ? null : <span className="graview-spec-label">{block.label}</span>}
+          {/* On a row in its list's columns, the value is what is drawn unless the block wrote its label (`InCells`); the label is still said, so "3" is heard as what it counts. */}
+          <span className={`graview-spec-label${inCells && !block.labeled ? " graview-spec-said" : ""}`}>{block.label}</span>
           {/* A value with lines in it keeps them (FR-146): a field block stays one span, its breaks drawn where they stand. */}
           <span className="graview-spec-value" {...(hasShape(block.text) ? { style: { whiteSpace: "pre-line" } } : {})}>
             {block.linked ? (
@@ -439,9 +482,7 @@ function Viewed({ blocks, ctx, view }: { readonly blocks: readonly ResolvedBlock
   const slots = useContext(BlockSlots)?.[view!];
   return (
     <Drawing.Provider value={{ figure: ctx.figure, slots, node: ctx.node }}>
-      <InRow.Provider value={view?.endsWith(".row") === true}>
-        <ResolvedBlocks blocks={blocks} />
-      </InRow.Provider>
+      <ResolvedBlocks blocks={blocks} />
     </Drawing.Provider>
   );
 }
@@ -674,7 +715,7 @@ function SpecList({ list }: { readonly list: ResolvedList }) {
     ) : (
       listing
     );
-  const shared = columns ? { "data-graview-columns": "", style: { "--graview-row-columns": rowTracks(columns.columns) } as CSSProperties } : {};
+  const shared = columns ? { "data-graview-columns": String(columnsNeed(columns.columns.length)), style: { "--graview-row-columns": rowTracks(columns.columns) } as CSSProperties } : {};
   /*
    * PAST A PAGE, A PAGE MORE AT A TIME. A list held more than it drew, and
    * said "and 58 more" with no way to them; the records past the first page
@@ -910,7 +951,11 @@ function SpecRow({ blocks, node, selected }: { readonly blocks: readonly SpecBlo
         {...(cells ? { "data-graview-subgrid": "" } : {})}
       >
         <RowCells.Provider value={null}>
-          {cells ? <RowInCells columns={cells.columns} name={name} blocks={resolved} ctx={ctx} view={`${node.kind}.row`} /> : (
+          {cells ? (
+            <InCells.Provider value={true}>
+              <RowInCells columns={cells.columns} name={name} blocks={resolved} ctx={ctx} view={`${node.kind}.row`} />
+            </InCells.Provider>
+          ) : (
             <>
               {name}
               <Viewed blocks={resolved} ctx={ctx} view={`${node.kind}.row`} />
@@ -930,9 +975,9 @@ function SpecRow({ blocks, node, selected }: { readonly blocks: readonly SpecBlo
 function RowInCells({ columns, name, blocks, ctx, view }: { readonly columns: readonly RowColumn[]; readonly name: ReactNode; readonly blocks: readonly ResolvedBlock[]; readonly ctx: SpecContext; readonly view: string }): ReactNode {
   const said: ReactNode[] = [...(name !== null ? [name] : []), ...blocks.map((block) => <Viewed key={block.key} blocks={[block]} ctx={ctx} view={view} />)];
   return columns.map((column, at) => (
-    <span key={at} className="graview-spec-cell" data-graview-cell={column.sort} {...(column.end ? { "data-graview-cell-end": "" } : {})}>
+    <div key={at} className="graview-spec-cell" data-graview-cell={column.sort} {...(column.end ? { "data-graview-cell-end": "" } : {})}>
       {said[at] ?? null}
-    </span>
+    </div>
   ));
 }
 
@@ -969,7 +1014,7 @@ export function registerViewSpecs<S extends AnySchema>(registry: ReactViewRegist
         const lead = !named && nodes.some((node) => !blocksName(resolveBlocks(blocks, blockContextFor({ graph, schema }, null, node, { slot: "row" })), labelOf(schema.tryDefinition(node.kind), node)));
         const { fields } = blockContextFor({ graph, schema }, null, first, { slot: "row" });
         const columns = rowColumnsOf(blocks, lead, (field) => fields[field]?.type);
-        return columns ? { columns, lead } : null;
+        return columns ? { columns: monoFiguresAtTheirEnd(columns, lead, blocks, nodes.map((node) => resolveBlocks(blocks, blockContextFor({ graph, schema }, null, node, { slot: "row" })))), lead } : null;
       };
       registry.register(at, { cardinality: "one", fidelity: "glyph" }, Row);
     }

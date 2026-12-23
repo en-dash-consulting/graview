@@ -168,13 +168,14 @@ The files: [`app.json`](https://graview.dev/recipes/decisions/app.json) and [`se
   },
   "views": {
     "home": [
-      { "headline": "{count(all('decision') where status == 'accepted')|words|capital} decisions stand, and {count(all('decision') where status == 'proposed')|words} wait for a ruling." },
-      { "text": "Larkspur's architecture decision records, from docs/adr: what was decided, what replaced it, and the modules each one binds." },
+      { "headline": "{count(all('decision') where status == 'accepted')|words|capital} {count(all('decision') where status == 'accepted')|plural: 'decision'} in force, and {count(all('decision') where status == 'proposed')|words} waiting for a ruling." },
+      { "text": "Larkspur's architecture decision records, from docs/adr." },
       { "list": "all('decision')", "as": "row", "group": { "by": "status", "headings": { "proposed": "Waiting for a ruling", "accepted": "In force", "rejected": "Turned down", "superseded": "Replaced" } }, "sort": { "by": "number", "direction": "desc" } }
     ],
     "decision": {
       "row": [
-        { "title": "{number} · {title}" },
+        { "field": "number" },
+        { "title": "{title}" },
         { "when": "present(supersededBy)", "show": [{ "text": "replaced by {supersededBy.number}", "lines": 1 }] },
         { "field": "date" }
       ]

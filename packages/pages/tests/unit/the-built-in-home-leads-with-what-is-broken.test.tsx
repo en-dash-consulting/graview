@@ -74,6 +74,16 @@ describe("the sentence a broken rule leads with", () => {
     expect(brokenRuleSentence(broken("a", "Is every duty owned?", ["1", "2"]), schema, kindOf)).toBe("Two duties break “Is every duty owned?”");
   });
 
+  it("counts the records that broke the rule, not the records each names beside its own", () => {
+    // Three tasks break a rule, each naming the project it is in: three tasks break it, not four records.
+    const kinds: Record<string, string> = { t1: "duty", t2: "duty", t3: "duty", p: "project" };
+    const named: Violation[] = ["t1", "t2", "t3"].map((id) => ({ invariant: "in-time", subjectId: id, label: "Rule A", message: `${id} breaks Rule A`, nodeIds: [id, "p"], repairs: [] }));
+    expect(brokenRuleSentence(named, schema, (id) => kinds[id])).toBe("Three duties break “Rule A.”");
+    // A rule over the whole graph, whose subject is the rule record, still counts the records it names: two late beat one over-long.
+    const whole: Violation = { invariant: "late", subjectId: "rule", label: "Nothing late", message: "two are late", nodeIds: ["t1", "t2"], repairs: [] };
+    expect(brokenRuleSentence([{ ...named[0]!, invariant: "long" }, whole], schema, (id) => kinds[id])).toBe("Two are late.");
+  });
+
   it("says a count past twelve in figures, and nothing where nothing is broken", () => {
     expect(brokenRuleSentence(broken("a", "Rule A", Array.from({ length: 14 }, (_, at) => String(at))), schema, kindOf)).toBe("14 duties break “Rule A.”");
     expect(brokenRuleSentence([], schema, kindOf)).toBeUndefined();
