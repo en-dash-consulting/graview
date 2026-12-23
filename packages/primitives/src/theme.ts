@@ -566,6 +566,11 @@ ${/* Chrome that arrives with a state settles in rather than popping. */ ""}
   outline: 2px solid var(--graview-accent);
   outline-offset: 2px;
 }
+${/* A row of Activity's words (Graview HQ feature:f-activity-reads-as-sentences): View and Undo faint until the row is hovered, lit where the pointer or the keyboard is; the record's name underlined faintly until then. */ ""}
+li:hover .graview-activity-word, li:focus-within .graview-activity-word { --graview-activity-word: var(--graview-ink-muted); }
+li .graview-activity-word:hover, li .graview-activity-word:focus-visible, .graview-activity-word:hover { --graview-activity-word: var(--graview-accent); }
+.graview-activity-word:focus-visible, .graview-activity-name:focus-visible { outline: 2px solid var(--graview-accent); outline-offset: 1px; }
+.graview-activity-name:hover, .graview-activity-name:focus-visible { --graview-activity-name-line: currentColor; }
 ${/* On a board the keyboard ring hugs the DISC, not the disc-plus-label
    group: a rectangle drawn around a circle read as a mystery box on the
    pitch ("why does Left Midfield have this box?"), when all it ever said

@@ -14,9 +14,11 @@ import { ActivityRail, registerDefaultViews } from "../../src/index.js";
  * ACTIVITY NAMES EACH MERGE, WHATEVER THE BATCH SAYS (Roadmap
  * f-activity-names-merges). An agent's batch carried its own intent,
  * "Cursor: merge-actor, edit-threat", and Activity said only that, so a
- * count that dropped (software 79 → 78) was never explained. The row says
- * the batch's intent and then, by each op's own sentence, every op that
- * takes a record out of the counts: a merge, a removal, an archive.
+ * count that dropped (software 79 → 78) was never explained. The row names
+ * every op that takes a record out of the counts — a merge, a removal, an
+ * archive — as what happened, and counts the rest; since Graview HQ
+ * feature:f-activity-reads-as-sentences it says them as the toast does
+ * (`changeStatement`), not in the batch's own words.
  */
 const actor = defineNode("actor", { fields: z.object({ label: z.string(), note: z.string().optional() }), plural: "Actors" });
 const schema = createSchema([actor]);
@@ -58,7 +60,7 @@ async function rows(given: Store<typeof schema>): Promise<readonly string[]> {
 }
 
 describe("Activity's row for a batch that carries its own intent", () => {
-  it("says each merge, removal and archive by the op's own sentence, after the batch's intent", async () => {
+  it("names each merge, removal and archive as what happened, whatever the batch called itself", async () => {
     const given = store();
     given.applyAll(
       [
@@ -70,24 +72,25 @@ describe("Activity's row for a batch that carries its own intent", () => {
       { author: nora, intent: "Cursor: merge-actor, edit-threat" },
     );
     const [row] = await rows(given);
-    expect(row).toContain("Cursor: merge-actor, edit-threat — Merge APT-1 into APT1; Remove Comment Crew; Archive Sandworm");
-    // The edit takes nothing out of the counts, so the batch's own words say it.
+    expect(row).toContain("Merged “APT-1” into “APT1”, removed “Comment Crew” and archived “Sandworm”, and 1 more change");
+    // The edit takes nothing out of the counts: counted, not said; nor the agent's own words.
     expect(row).not.toContain("Also called");
+    expect(row).not.toContain("Cursor:");
   });
 
-  it("says the batch's intent alone when nothing leaves the counts", async () => {
+  it("says a lone edit as what is so now, not the batch's own words", async () => {
     const given = store();
     given.applyAll([{ name: "edit-actor", args: { id: "a5", note: "Russia" } }], { author: nora, intent: "Cursor: edit-actor" });
     const [row] = await rows(given);
-    expect(row).toContain("Cursor: edit-actor");
-    expect(row).not.toContain(" — ");
+    expect(row).toContain("Fancy Bear: note is now “Russia”");
+    expect(row).not.toContain("Cursor:");
   });
 
-  it("says a lone merge once, as its own sentence", async () => {
+  it("says a lone merge once, by both names", async () => {
     const given = store();
     given.apply({ name: "merge-actor", args: { id: "a2", into: "a1" } }, { author: nora });
     const [row] = await rows(given);
-    expect(row).toContain("Merge APT-1 into APT1");
-    expect(row).not.toContain(" — ");
+    expect(row).toContain("Merged “APT-1” into “APT1”");
+    expect(row!.match(/APT-1/g)).toHaveLength(1);
   });
 });

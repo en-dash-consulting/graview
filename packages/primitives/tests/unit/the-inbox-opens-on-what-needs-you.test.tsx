@@ -291,6 +291,7 @@ describe("Activity", () => {
     await open();
     await settled(() => expect($('[data-testid="show-past"]')).not.toBeNull());
     expect($('[data-testid="show-past"]')!.textContent).toBe("As it was");
+    expect($('[data-testid="show-past"]')!.getAttribute("aria-label")).toMatch(/^Show the app as it was after “/);
   });
 
   it("says a template's example batch as what it is, with Remove examples", async () => {
