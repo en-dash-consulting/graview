@@ -34,6 +34,10 @@ export interface WorkflowWorld extends JobWorld {
   readonly publishes: boolean;
   /** The kinds the app's host keeps (`host`, Graview HQ feature:f-host-backed-kinds): what a `hostChanged` trigger names. */
   readonly hosted: ReadonlySet<string>;
+  /** The kind that stands for the people (`people: true`), where one does: what a nudge tells (Graview HQ feature:f-workflow-nudge-step). */
+  readonly people: string | undefined;
+  /** The kinds a relation of a kind goes to (`"*"`: any), or undefined where the kind has no relation of that name. */
+  relationTo(kind: string, relation: string): readonly string[] | "*" | undefined;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -43,6 +47,13 @@ function connectionOf(spec: unknown): WorkflowConnection {
   const given = isRecord(spec) ? spec : {};
   const kinds = [given["kind"], ...(Array.isArray(given["sources"]) ? given["sources"].map((source) => (isRecord(source) ? source["kind"] : undefined)) : [])].filter((kind): kind is string => typeof kind === "string");
   return { kinds, writes: given["direction"] !== "read" };
+}
+
+/** Where a relation goes, read loosely off its declaration: its kinds, any (`"*"`), or undefined where there is none. */
+function targetsOf(edge: unknown): readonly string[] | "*" | undefined {
+  if (!isRecord(edge)) return undefined;
+  const to = edge["to"];
+  return to === "*" ? "*" : Array.isArray(to) ? to.filter((one): one is string => typeof one === "string") : typeof to === "string" ? [to] : [];
 }
 
 const connectionsOf = (connections: Readonly<Record<string, unknown>> | undefined): ReadonlyMap<string, WorkflowConnection> => new Map(Object.entries(connections ?? {}).map(([name, spec]) => [name, connectionOf(spec)]));
@@ -66,6 +77,8 @@ export function workflowWorldOfDocument(document: GraviewDocument): WorkflowWorl
     noun: (kind) => nounOf(document.kinds[kind] as { noun?: string } | undefined, kind),
     publishes: onPublish(document.publishing as Publishing | undefined),
     hosted: new Set(Object.entries(document.kinds ?? {}).flatMap(([kind, spec]) => ((spec as { host?: string }).host !== undefined ? [kind] : []))),
+    people: Object.entries(document.kinds ?? {}).find(([, spec]) => (spec as { people?: boolean }).people === true)?.[0],
+    relationTo: (kind, relation) => targetsOf((document.kinds[kind]?.edges as Record<string, unknown> | undefined)?.[relation]),
   };
 }
 
@@ -85,5 +98,7 @@ export function workflowWorldOfApp<S extends AnySchema>(app: GraviewApp<S>): Wor
     noun: (kind) => nounOf(app.schema.tryDefinition(kind) as { noun?: string } | undefined, kind),
     publishes: onPublish(app.publishing),
     hosted: new Set(app.schema.definitions.flatMap((definition) => ((definition as { host?: string }).host !== undefined ? [definition.kind as string] : []))),
+    people: app.schema.definitions.find((definition) => (definition as { people?: boolean }).people === true)?.kind as string | undefined,
+    relationTo: (kind, relation) => targetsOf((app.schema.tryDefinition(kind) as { edges?: Record<string, unknown> } | undefined)?.edges?.[relation]),
   };
 }

@@ -32,7 +32,7 @@ both on the brand's `timeZone`; `{ "made": "<kind>", "where"? }`,
 once or `over` the records a rule picks), `agent` (a model proposes acts
 from a list), `generate` (dated records from a pattern), `archive` (set
 aside by a rule), `classify` (label each record), `publish` (publish the
-drafts). Every key is in `@graview/core/dist/document.schema.json`
+drafts), `nudge` (tell the person a record names). Every key is in `@graview/core/dist/document.schema.json`
 under `workflows`; a trigger that is none of these (`[{}]`) is refused
 naming them.
 
@@ -107,6 +107,19 @@ then a dry run, then the real one.
 
 5. **"Sync, then publish."** A `publish` step ends the steps in an app
    that publishes: `graview-ship/examples/publishing.md`.
+
+6. **"Remind the owner of each open task every weekday."** A `nudge`
+   step tells the person a record names: `to` is a relation to the people
+   kind, a field holding a person's id, or `"id"` on the people kind itself:
+   ```json
+   { "steps": [{ "nudge": "task", "where": "status == 'open'", "to": "owner",
+     "says": "A task of yours is still open." }] }
+   ```
+   It changes nothing; a task that is done is not picked again, so it stops
+   by itself. A person who may not see the task is never told. `says` is
+   plain text, at most 280 characters, never markup. The host delivers it
+   (`examples/run-workflows.md`); `workflow-nudge-to` and
+   `workflow-nudge-says` are the checker's.
 
 **What its changes become.** `apply` makes them. `suggest` makes what it
 is sure enough of and puts the rest under Needs you. `ask` gathers a

@@ -8,7 +8,7 @@ import { routeOf } from "../tidy/policy.js";
 import { askedOf } from "./ask.js";
 import { noteHostAsk } from "./host-echo.js";
 import { stepRunnerOf } from "./steps.js";
-import { MOST_CHAIN, type ChangeOutcome, type FarActAnswer, type FarApp, type FarOrigin, type FarStepChange, type FarWrite, type RunWorkflowOptions, type SpendSaid, type StepChange, type StepContext, type StepSpend, type WorkflowOutcome, type WorkflowPublished, type WorkflowRun, type WorkflowSpend } from "./types.js";
+import { MOST_CHAIN, type ChangeOutcome, type FarActAnswer, type FarApp, type FarOrigin, type FarStepChange, type FarWrite, type NudgeAnswer, type RunWorkflowOptions, type SpendSaid, type StepChange, type StepContext, type StepSpend, type WorkflowOutcome, type WorkflowPublished, type WorkflowRun, type WorkflowSpend, type WorkflowTold } from "./types.js";
 
 /*
  * RUNNING ONE WORKFLOW (Roadmap f-jobs-declared, f-job-idempotency,
@@ -122,6 +122,7 @@ export async function runWorkflow<S extends AnySchema>(options: RunWorkflowOptio
   const spends = new Map<number, { calls: number; inputTokens: number; outputTokens: number; costUsd?: number; model?: string }>();
   const far: FarWrite[] = [];
   const published: WorkflowPublished[] = [];
+  let told: { told: number; already: number; refused: number; previewed: number; passedBy: number } | undefined;
   const reached = new Map<string, Promise<FarApp | { readonly refused: string }>>();
 
   // The chain behind a run another workflow's change started: the starting run's own, and it.
@@ -138,7 +139,7 @@ export async function runWorkflow<S extends AnySchema>(options: RunWorkflowOptio
   };
 
   const finish = (outcome: WorkflowOutcome, dry: boolean, through: number): WorkflowRun => {
-    const run: WorkflowRun = { id, workflow: workflow.name, trigger, started, finished: new Date(options.now === undefined ? Math.max(now, Date.now()) : now).toISOString(), outcome, dry, made: [...made], changed: [...changed], archived: [...archived], suggested, heldBack, through, specHash, notes, spent: spentOf(), chain, ...(far.length > 0 ? { far } : {}), ...(published.length > 0 ? { published } : {}) };
+    const run: WorkflowRun = { id, workflow: workflow.name, trigger, started, finished: new Date(options.now === undefined ? Math.max(now, Date.now()) : now).toISOString(), outcome, dry, made: [...made], changed: [...changed], archived: [...archived], suggested, heldBack, through, specHash, notes, spent: spentOf(), chain, ...(far.length > 0 ? { far } : {}), ...(published.length > 0 ? { published } : {}), ...(told ? { told: { ...told } as WorkflowTold } : {}) };
     options.log.add(run);
     return run;
   };
@@ -191,6 +192,7 @@ export async function runWorkflow<S extends AnySchema>(options: RunWorkflowOptio
     }
   }
   let asking = 0;
+  const toldFailed = new Set<number>();
 
   /** What a change's primitives made, changed and set aside, counted on the run. */
   const count = (primitives: readonly Primitive[]) => {
@@ -381,6 +383,34 @@ export async function runWorkflow<S extends AnySchema>(options: RunWorkflowOptio
           }
         },
         published: (what) => void published.push({ step: index, ...what }),
+        tells: options.tell !== undefined,
+        async tell(ask): Promise<NudgeAnswer> {
+          if (dry || !options.tell) return "refused";
+          try {
+            const answer = await options.tell(ask);
+            return answer === "told" || answer === "already" ? answer : "refused";
+          } catch (error) {
+            // A host that fails is not one that declined: the run is partial for it.
+            refused = true;
+            if (!toldFailed.has(index)) {
+              toldFailed.add(index);
+              notes.push(`${at}: the host failed to tell a person: ${said(error)}`);
+            }
+            return "refused";
+          }
+        },
+        async member(person) {
+          if (!options.member) return person.principal;
+          try {
+            return (await options.member(person)) ?? undefined;
+          } catch {
+            return undefined;
+          }
+        },
+        told(counts) {
+          told ??= { told: 0, already: 0, refused: 0, previewed: 0, passedBy: 0 };
+          for (const key of ["told", "already", "refused", "previewed", "passedBy"] as const) told[key] += counts[key] ?? 0;
+        },
         spent(usage: SpendSaid) {
           const one = spends.get(index) ?? { calls: 0, inputTokens: 0, outputTokens: 0 };
           const count = (value: number | undefined) => (value !== undefined && Number.isFinite(value) && value > 0 ? value : 0);
@@ -403,7 +433,7 @@ export async function runWorkflow<S extends AnySchema>(options: RunWorkflowOptio
 
   notes.push(...farNotes(far));
   if (!outcome) {
-    const didSomething = made.size + changed.size + archived.size + suggested.length + far.filter((one) => one.as !== "refused").length + published.filter((one) => one.as !== "suggested").length > 0;
+    const didSomething = made.size + changed.size + archived.size + suggested.length + far.filter((one) => one.as !== "refused").length + published.filter((one) => one.as !== "suggested").length + (told ? told.told + told.previewed : 0) > 0;
     outcome = skipped || refused ? "partial" : didSomething ? "ok" : "nothing-new";
     if (outcome === "nothing-new") notes.push("Nothing new: everything it would do was done already.");
   }
