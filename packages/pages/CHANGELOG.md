@@ -1,5 +1,25 @@
 # @graview/pages
 
+## 0.4.1
+
+### Patch Changes
+
+- a24913f: At Nearby a hand pans every district out from under the page. The page beside the city stands over the Scene without taking room from it, so the camera reached as if the whole window were the city's: with the camera closer than the city fits, a district under the page, or past the window's edge on the far side of it, could not be panned into the part the page leaves. The one face now tells the Scene that part (beside the page, under the bar and above the level control at a desk; above the sheet on a phone), and the camera reaches every edge of the city into it. A district's name a pan left cut by the window's edge is placed again beside its district, rather than held where it stood. With the page beside it, a city that already fits its side is pushed past it by a little less than before: the way over the edge a hand may take it is a share of the side, not of the window. At the City and on the page, and in a Scene with no page beside it, the camera reaches as it did.
+  
+  Compatibility: `Scene` takes `seenPart`, a function that answers the part of the window a reader sees the scene in (a box in the window's coordinates, or null), asked each time a hand pans; unsaid, nothing changes. `cameraLimit`'s `visible` may say where that part stands (`x`, `y`, from the box's corner); unsaid, the corner, as before.
+- eee467a: `graview preview` draws the one face, as every embed has since 0.2.17: each place's page over the app's city, with Page, Nearby and Map. Its page drew the routed face, with the old Scene and Pages in the menu, unless its address said `?graview-one-face=1`, so the first app a stranger met through graview.dev's start prompt (`npx graview preview app.json --seed seed.json`) was the face an embed no longer draws. Now the page asks for the one face unless its address says `?graview-one-face=0`, as a host says `sceneUnderPages: false`; `?graview-one-face-panel` and `?graview-host-top` are read without `=1`. The hub's page for an app nobody else holds is the same page, and draws the same face. `graview shots` photographs the one face: a full-page picture of a place the window scrolls, as the one face's page is, now grows the window to the whole place rather than stitching it, so the level control stands at the picture's foot and not partway down the place. `graview shots --faces scene` pictures each place's stop on the routed face's Scene (`?graview-one-face=0`), since the one face takes the overview's address to its Map and keeps no stop. The home's "Original" link is a target 24 pixels tall, as it can stand by the level control at the window's foot.
+  
+  Compatibility: the pages `graview preview`, `graview shots` and the hub serve draw the one face where they drew the routed face; `?graview-one-face=0` on the address draws the routed face as before, and `?graview-one-face=1` still draws the one face. A harness or script that opened the preview for the routed face's Scene and Pages in the menu passes `?graview-one-face=0`. Shots of a place taller than the window are taken with the window grown to it. The word is taken off the address once read, so a reload of a page opened with `=0` draws the one face. A new project's AGENTS.md and `graview preview --help` say the one face.
+- Updated dependencies [261c25c]
+- Updated dependencies [81e8ea4]
+- Updated dependencies [a24913f]
+- Updated dependencies [eee467a]
+  - @graview/core@0.4.1
+  - @graview/layout@0.4.1
+  - @graview/react@0.4.1
+  - @graview/primitives@0.4.1
+  - @graview/tools@0.4.1
+
 ## 0.4.0
 
 ### Patch Changes

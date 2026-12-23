@@ -6,7 +6,7 @@
 - Start a product: `npm create graview@latest my-app` (Node 22.22 or later; Node 24 from March 2027)
 - License: Elastic License 2.0 — source-available, free to build with and to ship products on
 - Source: https://github.com/en-dash-consulting/graview
-- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.4.0)
+- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.4.1)
 - Hosted: Graview Cloud, https://graview.cloud (private alpha, invite-only)
 
 ## Questions, answered plainly
@@ -1130,6 +1130,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.4.1`](https://graview.dev/docs/releases.html#v0-4-1)
 - [`0.4.0`](https://graview.dev/docs/releases.html#v0-4-0)
 - [`0.3.16`](https://graview.dev/docs/releases.html#v0-3-16)
 - [`0.3.15`](https://graview.dev/docs/releases.html#v0-3-15)
@@ -1266,9 +1267,25 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.4.1
+
+Published December 22, 2026 · the current version
+
+A field can be held unique, compared the way names are; Nearby pans every record out from under the page; and `graview preview` draws the one face.
+
+- **A field can be unique.** Declare `unique` on a kind's field and no two live records of the kind can share its value: an act that would give a record a value another already holds is refused, and says which value. Text is compared the way names are compared, so "Acme" and "acme" are one value while "A-01" and "A-1" are two; `asWritten` compares the text exactly instead. Records that already shared a value before the field became unique are kept and reported, and a migration that makes a field unique names them. The store in memory and an app served through its storage port refuse and allow the same acts in the same words.
+- **Nearby pans every record out from under the page.** With the page standing beside the city, a hand can now pan any district out from under it, or in from past the window's far edge, into the part of the window the page leaves; on a phone, into the part above the sheet. A district's name cut by the window's edge is placed again beside its district.
+- **`graview preview` and `graview shots` draw the one face, as every embed does.** The first app a stranger opens from graview.dev's start prompt is now each place's page over the app's city, with Page, Nearby and Map, rather than the routed face an embed no longer draws. A full-page shot of a place taller than the window is taken with the window grown to it.
+- **Tests that failed under load hold.** Tests that timed out on a busy machine are given the time they need.
+- **A hosted page carries 3.9 KB more up front (1.3 KB more gzipped),** the store judging a unique field on every write.
+
+**Before you upgrade:** Breaks for a host: a storage port written by 0.4.0 must be built again from the app's log, since the field index's keys changed (it moves to format 2, and text is folded whole before each character, so "ẞ" folds as "ß" does); `openPortStore` refuses one written before, and refuses one written under a declaration that adds or drops a `unique` field. The page `graview preview`, `graview shots` and the hub serve draws the one face by default: `?graview-one-face=0` on the address keeps the routed face (read once, so a reload draws the one face), and a harness that opened the preview for the routed face's Scene passes it. Nothing else breaks: an app that declares no `unique` is refused no write it was allowed. What a host gains: `unique` on a kind's field, `{ asWritten: true }` to compare its text exactly, the `set-unique` edit (`EDIT_OPS`), the `unique-shared` finding (`GraphFindingCode`), `MigrationPlan.shared`, and the checker's `unique-unknown-field`, `unique-not-one-value` and `unique-shape`; `Scene`'s optional `seenPart` and `cameraLimit`'s `visible.x` and `visible.y`, which change nothing unsaid. A build before 0.4.1 refuses a document's `unique`.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.4.1) · [The full changelog for 0.4.1](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#041)
+
 ## 0.4.0
 
-Published December 21, 2026 · the current version
+Published December 21, 2026
 
 Larger apps begin: a kind can hold a million records in a storage port on SQLite, and a list page and its count read a page, not the whole kind.
 
@@ -12098,7 +12115,7 @@ Source: https://graview.dev/docs/site.html
 
 # This site is a Graview app
 
-graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 643 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
+graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 644 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
 
 ## The site, running
 
@@ -12123,7 +12140,7 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | `chapter` | A step of the garden, grown: a declaration that passes its own check, opened in a browser on every push. | 16 |
 | `example` | An example app in the repository, described by its own package.json. | 5 |
 | `question` | A question the front page answers plainly, read off its FAQ. | 8 |
-| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 141 |
+| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 142 |
 | `scaffold` | What graview create writes, read from the generator itself. | 1 |
 | `starter` | A starter the CLI carries by name for graview create --template, and the add-ons graview add-on takes into a project made from it, read from packages/core/starters/. | 2 |
 
