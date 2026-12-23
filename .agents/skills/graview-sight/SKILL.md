@@ -108,7 +108,8 @@ Which record is the person at the screen — the people kind, a profile at a
 shared screen, a joining account bound to the person entered for them, and
 why only the host's own seat binds — is `graview-permissions/examples/people.md`. A host always
 reads through `seenBy` and forwards a change through `answerSeenBy`, never
-what a listener is handed.
+what a listener is handed. The declaration a seat is handed follows the same sight:
+`declarationSeenBy` (`@graview/core/declaration-seen`).
 
 What a view keeps for that viewer (`graview.mine`, `graview-view-forms/examples/remember.md`) goes
 where the host says, for the viewer it knows, handed to `mount`, `<Embed>` and

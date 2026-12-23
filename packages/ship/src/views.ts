@@ -63,7 +63,13 @@ const SAY = 'Say what to do with which view: { hide | show | remove | restore: "
 
 /** What is hidden and deleted as the asking seat is told it, or one action done for it. */
 export async function answerViews(method: string, body: unknown, may: KeptViewsMay, views: KeptViews): Promise<ViewsAnswer> {
-  const state = () => ({ ...views.current(), may: { views: may.views, declared: may.declared && Boolean(views.declared) } });
+  const state = () => {
+    const current = views.current();
+    const told = { views: may.views, declared: may.declared && Boolean(views.declared) };
+    // What was deleted is listed to a seat that may put it back.
+    const removed = current.removed.filter((view) => (view.lens ? told.declared : told.views));
+    return { ...current, removed, may: told };
+  };
   if (method === "GET") return { status: 200, body: state() };
   if (method !== "POST") return { status: 405, body: { error: `${VIEWS_PATH} is read with GET and changed with POST.`, reason: "invalid" } };
   const asked = (body ?? {}) as Record<string, unknown>;

@@ -28,6 +28,7 @@
       "@graview/core/shown": ["./packages/core/src/shown.ts"],
       "@graview/core/markdown": ["./packages/core/src/markdown.ts"],
       "@graview/core/seat": ["./packages/core/src/seat.ts"],
+      "@graview/core/declaration-seen": ["./packages/core/src/declaration-seen.ts"],
       "@graview/core/binding": ["./packages/core/src/binding.ts"],
       "@graview/core/host": ["./packages/core/src/host.ts"],
       "@graview/core/field-sight": ["./packages/core/src/field-sight.ts"],
