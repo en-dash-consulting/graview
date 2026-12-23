@@ -1647,7 +1647,12 @@ try {
     await on.waitForTimeout(500);
     const landed = await storeSays();
     const undoOffered = await on.waitForSelector('[data-testid="notice-action"]', { timeout: 5_000 }).then(() => true, () => false);
-    if (undoOffered) await on.click('[data-testid="notice-action"]');
+    if (undoOffered) {
+      // The offer's own Undo: a change's notice also offers View, which takes nothing back (Graview HQ feature:f-change-toast-view-and-undo).
+      const acts = on.locator('[data-testid="notice-action"]');
+      const undo = acts.filter({ hasText: /^(Undo|Take back)$/ });
+      await ((await undo.count()) > 0 ? undo.first() : acts.first()).click();
+    }
     else await on.evaluate(() => window.__undoPlan?.());
     await on.waitForFunction(() => !window.__handle.store.schema.kinds.includes("person"), null, { timeout: 10_000 }).catch(() => undefined);
     await on.waitForTimeout(400);

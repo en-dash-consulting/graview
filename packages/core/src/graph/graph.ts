@@ -17,6 +17,7 @@ type TouchingOp = { readonly id?: string; readonly primitives: readonly Primitiv
 import type { Author } from "../ops/types.js";
 import { edgeId, type AnyGraphNode, type GraphEdge, type GraphNodeBase, type GraphReader, type GraphSnapshot } from "./types.js";
 import { knownAcrossCopies } from "../across-copies.js";
+import { uniqueKeyOf } from "../unique.js";
 
 export interface GraphOptions {
   /**
@@ -286,6 +287,9 @@ interface Watched {
  * reading someone else's store — is what makes invariants enforceable and
  * agent attribution free; persistence is a pluggable adapter underneath.
  */
+/** No record holds a value (`uniqueHolders`). */
+const NO_HOLDERS: ReadonlySet<string> = new Set();
+
 export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> {
   private readonly nodes = new Map<string, NodeOfSchema<S>>();
   private readonly edges = new Map<string, GraphEdge>();
@@ -312,6 +316,17 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
   private readonly archived = new Set<string>();
   /* Which records of the people kind each seat is bound to (`PERSON_SEAT`), kept as they come and go, so a store judging a seat asks no walk. */
   private readonly seats = new Map<string, Set<string>>();
+  /*
+   * WHO HOLDS EACH VALUE A KIND'S FIELD IS HELD UNIQUE BY (`unique.ts`),
+   * kept for each kind and field once a store first asks (`uniqueHolders`)
+   * and then as records come and go, change and are put back, so judging a
+   * value reads one entry rather than the kind. The live records only, each
+   * under its compare key; a kind's own declaration plays no part, so a
+   * changed declaration leaves it true.
+   */
+  /* Who holds each value of the one host-kept kind and field last asked (`uniqueHolders`), at the revision it was read. */
+  private hostedHolding: { readonly at: string; readonly holders: Map<string, Set<string>> } | undefined;
+  private readonly holding = new Map<string, { readonly field: string; readonly asWritten: boolean; readonly holders: Map<string, Set<string>> }[]>();
   private readonly listeners = new Set<GraphListener<S>>();
   /* What the list being applied wrote (`Journal`); none outside `applyPrimitives`. */
   private journal: Journal<NodeOfSchema<S>> | undefined;
@@ -770,18 +785,36 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
   }
 
   /**
-   * A READ NO JUDGMENT IS TOLD OF: what the store reads to judge a change
-   * itself (another record holding a `unique` value), which is not what
-   * the act read, so `readsOf` does not count it.
+   * THE LIVE RECORDS OF `kind` WHOSE `field` COMPARES AS `key`
+   * (`uniqueKeyOf`), read from what is kept for it (`holding`), and as no
+   * judgment's read; none where none does. A kind whose records the host
+   * keeps (`holdFromHost`) is read as `nodesOfKind` reads it, once for
+   * each revision of the graph (`revision`, which the host's records moving
+   * moves): they change without this graph being written.
    */
-  unnoticed<T>(read: () => T): T {
-    const tracking = this.tracking;
-    this.tracking = undefined;
-    try {
-      return read();
-    } finally {
-      this.tracking = tracking;
+  uniqueHolders(kind: string, field: string, asWritten: boolean, key: string): ReadonlySet<string> {
+    if (this.hosted?.kinds.has(kind)) {
+      const at = `${this.revision}\u0000${kind}\u0000${field}\u0000${asWritten}`;
+      if (this.hostedHolding?.at !== at) {
+        const holders = new Map<string, Set<string>>();
+        for (const node of this.hostedOfKind(kind) as NodeOfSchema<S>[]) {
+          if (node.kind !== kind || isArchived(node)) continue;
+          const held = uniqueKeyOf((node as Record<string, unknown>)[field], asWritten);
+          if (held !== undefined) holders.set(held, (holders.get(held) ?? new Set()).add(node.id));
+        }
+        this.hostedHolding = { at, holders };
+      }
+      return this.hostedHolding.holders.get(key) ?? NO_HOLDERS;
     }
+    let kept = this.holding.get(kind);
+    let held = kept?.find((one) => one.field === field && one.asWritten === asWritten);
+    if (!held) {
+      held = { field, asWritten, holders: new Map() };
+      if (!kept) this.holding.set(kind, (kept = []));
+      kept.push(held);
+      for (const node of this.nodes.values()) if (node.kind === kind) this.holdOne(held, node, true);
+    }
+    return held.holders.get(key) ?? NO_HOLDERS;
   }
 
   /** Whether `readsOf` is watching what is read (`noteReads`). */
@@ -915,6 +948,7 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
     const put = <K, V>(into: Map<K, V>, kept: Map<K, V | undefined>) => {
       for (const [key, value] of kept) value === undefined ? into.delete(key) : into.set(key, value);
     };
+    for (const [id, was] of journal.nodes) this.hold(this.nodes.get(id), was);
     put(this.nodes, journal.nodes);
     put(this.edges, journal.edges);
     put(this.linkIds, journal.linkIds);
@@ -1078,7 +1112,9 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
     this.wrote(id, node.kind);
     // A run of writes open takes a stamp back with the rest (`begin`).
     for (const run of this.trials) if (!run.nodes.has(id)) run.nodes.set(id, node);
-    this.nodes.set(id, withTouches(node, said) as NodeOfSchema<S>);
+    const stamped = withTouches(node, said) as NodeOfSchema<S>;
+    this.hold(node, stamped);
+    this.nodes.set(id, stamped);
   }
 
   /** Whether a record holds when it was last touched (`touched.ts`): one from before they were kept may not. */
@@ -1117,7 +1153,7 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
     this.orderMoved++;
     this.wroteWhole();
     const stood = new Map([...this.lapsed, ...this.ranks]);
-    for (const held of [this.nodes, this.edges, this.linkIds, this.outIndex, this.inIndex, this.ranks, this.lapsed, this.counts, this.archived, this.seats]) held.clear();
+    for (const held of [this.nodes, this.edges, this.linkIds, this.outIndex, this.inIndex, this.ranks, this.lapsed, this.counts, this.archived, this.seats, this.holding]) held.clear();
     this.reordered = false;
     for (const node of snapshot.nodes) this.insertNode(node, true);
     for (const edge of snapshot.edges) this.insertEdge(edge, true);
@@ -1330,6 +1366,7 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
         this.wrote(current.id, current.kind);
         if (patched.kind !== current.kind) this.wrote(current.id, patched.kind);
         this.keep(this.journal?.nodes, this.nodes, current.id);
+        this.hold(current, patched);
         this.nodes.set(current.id, patched);
         if (w.text) return;
         this.mark(current.id, isArchived(patched));
@@ -1350,6 +1387,7 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
         this.seat(node, undefined);
         this.keep(this.journal?.nodes, this.nodes, id);
         if (this.journal?.nodes.get(id) !== undefined) this.journal!.moved = true;
+        this.hold(node, undefined);
         this.nodes.delete(id);
         this.lapse(NODE + id);
         this.unindex(this.outIndex, id);
@@ -1460,6 +1498,7 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
   private writeNode(node: NodeOfSchema<S>, inPlace: boolean): void {
     this.wrote(node.id, node.kind);
     this.keep(this.journal?.nodes, this.nodes, node.id);
+    this.hold(undefined, node);
     this.nodes.set(node.id, node);
     if (isArchived(node)) this.mark(node.id, true);
     this.seat(undefined, node);
@@ -1596,6 +1635,28 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
       if (node) result.push(node);
     }
     return result;
+  }
+
+  /** Keeps `holding` as a record goes from `before` to `after`: either absent, either archived, of one kind or another. */
+  private hold(before: NodeOfSchema<S> | undefined, after: NodeOfSchema<S> | undefined): void {
+    if (this.holding.size === 0) return;
+    if (before) for (const held of this.holding.get(before.kind) ?? []) this.holdOne(held, before, false);
+    if (after) for (const held of this.holding.get(after.kind) ?? []) this.holdOne(held, after, true);
+  }
+
+  /** One live record put under, or taken from, the key its field compares as. */
+  private holdOne(held: { readonly field: string; readonly asWritten: boolean; readonly holders: Map<string, Set<string>> }, node: NodeOfSchema<S>, holds: boolean): void {
+    if (isArchived(node)) return;
+    const key = uniqueKeyOf((node as Record<string, unknown>)[held.field], held.asWritten);
+    if (key === undefined) return;
+    let ids = held.holders.get(key);
+    if (holds) {
+      if (!ids) held.holders.set(key, (ids = new Set()));
+      ids.add(node.id);
+    } else if (ids) {
+      ids.delete(node.id);
+      if (ids.size === 0) held.holders.delete(key);
+    }
   }
 
   /** Keeps `seats` as a record of the people kind is bound, unbound, made or taken out. */

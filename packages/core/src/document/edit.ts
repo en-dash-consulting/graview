@@ -3355,6 +3355,11 @@ class Editor {
     if (e.type !== "number" && e.type !== "integer" && e.type !== "duration") for (const key of ["min", "max", "step"]) delete f[key];
     // Only a date repeats: a field that is no longer one lets its repeat go.
     if (e.type !== "date" && e.type !== "datetime") delete f.repeats;
+    // Only a field that holds one text, number or date is held unique: one that no longer does lets it go, and says so.
+    if (f.unique !== undefined && (!(UNIQUE_TYPES as readonly string[]).includes(e.type) || f.multiple)) {
+      delete f.unique;
+      this.said.push(`${e.kind}'s ${e.field} is no longer held unique, since a ${f.multiple ? "choice of several" : e.type} cannot be.`);
+    }
     if (f.default !== undefined && coerce(f.default, was, f) === undefined) delete f.default;
     else if (f.default !== undefined) f.default = coerce(f.default, was, f);
     const said = f.format && f.format !== "markdown" ? formatWords(f, this.doc.brand) : undefined;

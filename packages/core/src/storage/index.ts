@@ -20,3 +20,5 @@ export type { Count, Cursor, EdgeRef, Need, Page, PagedAsk, SeamAsk, SeamReason,
 export { ChangedSince, openPortStore, PortStore, ReadsPastItsWorkingSet } from "./port-store.js";
 export type { CountedRows, Lead, PortAct, PortActAsked, PortActResult, PortStoreOptions, PortWindow, SeatPage, SeatPageAsk, WindowUpdate } from "./port-store.js";
 export { KEPT_INDEXES } from "./kept.js";
+export { rebuildFieldIndex } from "./rebuild-field-index.js";
+export type { FieldIndexRebuilt } from "./rebuild-field-index.js";

@@ -5007,11 +5007,11 @@ How the scene reads against any district's color: a kind's hue is the brand's (`
 
 The words are set in Montserrat when the host has it, and in the reader's system sans otherwise: the framework names the face and never fetches it. A host that wants it imports the optional copy once — `import "@graview/primitives/montserrat.css"`, 32 KB of woff2, weights 400–700, Latin, under the SIL Open Font License (beside it in the package). `GraviewMark` is the symbol for a host drawing Graview's own identity — a signature, a hosting service's chrome — inline in the ink it stands in, the point in `--graview-mark-point` when set, decorative unless given a `title`, and the optical micro cut under 28 px.
 
-## What it exports (344)
+## What it exports (346)
 
 Read off the package's own barrel, so this is what is there today.
 
-`activeWindow`, `ActivityRail`, `actThatMoves`, `addDays`, `addMonths`, `AgentSeat`, `Aggregate`, `aiChunksLent`, `AnswerArgs`, `AppBar`, `appKeyOf`, `AppLink`, `AppMark`, `appOrder`, `AppTitle`, `ARRANGE_NARROW`, `ArrangeBar`, `arrangementCaption`, `arrangementOf`, `askToNotify`, `assignLanes`, `Axis`, `BackOut`, `badgeCount`, `BAR_FIND_FOLDS`, `BAR_HEIGHT`, `BAR_PHONE`, `BarFindContext`, `BarInbox`, `barPlaceAt`, `barPlaces`, `Begin`, `BlockSlots`, `BOARD_REQUIRED_ROLES`, `BoardBindingError`, `BoardMoveSections`, `BoardView`, `buildBoard`, `buildCoverage`, `buildPlanLens`, `buildReach`, `CALENDAR_RANGES`, `CALENDAR_REQUIRED_ROLES`, `CalendarBindingError`, `capCoverage`, `ChatPanel`, `Chip`, `CHIP_FIELDS`, `chipOffers`, `CHOOSING_CSS`, `compileBlocks`, `Connections`, `Connector`, `COVERAGE_MAX_COLUMNS`, `COVERAGE_MAX_ROWS`, `COVERAGE_REQUIRED_ROLES`, `CoverageBindingError`, `CoverageView`, `createBoardLens`, `createCalendarLens`, `createCoverageLens`, `createMapLens`, `createNoticeBoard`, `createPlanLens`, `createTimelineLens`, `DARK`, `dayOf`, `daysBetween`, `daysCovered`, `daysFrom`, `declaredViews`, `DefaultView`, `DefaultViewElsewhere`, `defaultViewsOf`, `descentTarget`, `directionWords`, `Door`, `downscale`, `DraftDoor`, `DRAWN_AT_ONCE`, `EditableTitle`, `EditableValue`, `endOfMonth`, `entriesIn`, `entriesOn`, `EVERY_AI_CHUNK`, `ExportPress`, `exportShownList`, `FACE_EVENT`, `FAINT_TEXT`, `fanOut`, `FAR_STYLE`, `farCount`, `farCounts`, `fetchDeclaredLenses`, `fetchFrameworkViews`, `fetchHomeView`, `fetchInspector`, `fetchNotices`, `FEWEST_STANDING`, `FieldLink`, `Fields`, `Files`, `FindBox`, `finerThan`, `FIRST_LOOK_ANCHORS`, `FIRST_SCREEN`, `FirstLookDoor`, `firstLookKey`, `focusInto`, `FOOT_MOVED`, `FOOT_OBSTACLES`, `frameOf`, `frameworkViewDoors`, `frameworkVoice`, `freshChangeOf`, `GhostDoor`, `graticuleOf`, `GRAVIEW_BRAND`, `GraviewMark`, `Grid`, `handles`, `hasFigure`, `hasShape`, `HeadingsUnder`, `holdBoard`, `HOME_KEY`, `HOME_PATH`, `HomeLine`, `hueFor`, `humanize`, `Inbox`, `InboxProps`, `InboxTab`, `inboxWords`, `inFrame`, `InlineAiSections`, `Inspector`, `Intake`, `isBuiltIn`, `isTakeBackKey`, `keepTalk`, `KeptLens`, `keyMovesTo`, `keysAreWriting`, `KindFigure`, `knowsOnlyItsYear`, `lastChangeOf`, `lendAiChunks`, `LIGHT`, `LinesKey`, `LinkedPicker`, `LinkedRecordView`, `listExportKey`, `LONG_PRESS_MS`, `LongValue`, `MANY_AT_THE_FAR_END`, `MapPanel`, `mapPanelShows`, `MapTilesContext`, `MAX_LIST_DEPTH`, `menuParts`, `mercator`, `minutesOf`, `MUTED_TEXT`, `nameOf`, `NARROW_PICTURE`, `NearRows`, `NoticeBoardContext`, `Notices`, `NotifiedDoor`, `NotifyButton`, `NotifyDoor`, `NotifySections`, `offeredFilters`, `OneMenu`, `OPEN_FIND_EVENT`, `openPlaceMenu`, `openQuickAsk`, `OverviewButton`, `pageSays`, `Panel`, `PastBar`, `PHOTO_MAX_EDGE`, `PHOTO_QUALITY`, `pinsOf`, `PLACE_GAP`, `PLACE_MENU_EVENT`, `placeAfter`, `placeAim`, `placeAtTheFoot`, `placeAtTheTop`, `PlaceExportContext`, `placeExportKey`, `placeGesture`, `placeOnCalendar`, `placeOnTimeline`, `PlacePageHead`, `Places`, `placesThatStand`, `PLAN_REQUIRED_ROLES`, `PlanBindingError`, `PlanReview`, `PlanView`, `pointOf`, `prefetchSeveral`, `prefetchTimeline`, `prefetchWhenInput`, `preloadArrangeLists`, `problemLine`, `problemTitle`, `proposalKey`, `Prose`, `QuickAskDoor`, `quickAskOf`, `QuickRelations`, `rangesOf`, `reachLens`, `ReachView`, `readerLenses`, `readerLensesKey`, `RecordHeadContext`, `RecordInteractionsDoor`, `registerDeclaredLenses`, `registerDefaultViews`, `registerFrameworkViews`, `registerLensPlaces`, `registerReaderLenses`, `registerViewSpecs`, `RelationKey`, `RelationMark`, `relationWords`, `RepeatEditor`, `RepeatPicker`, `Roster`, `rosterOf`, `ROVING`, `ROVING_ITEM`, `rovingItems`, `RuleLineView`, `RuleParts`, `safeHref`, `sayCondition`, `sayNumber`, `SceneBarTools`, `sceneCss`, `sceneMove`, `SceneMove`, `ScenePlaces`, `scenePlacesOf`, `SceneSkips`, `SceneTrail`, `SceneWayBack`, `SCHEMES`, `searchAt`, `SeatComposer`, `SeatHeader`, `Seats`, `SeatThread`, `SectionBetterDoor`, `SectionBetterSections`, `Settled`, `SeveralBarDoor`, `Shell`, `ShowInstallation`, `shownListSaid`, `SkipLinks`, `spanOf`, `SPEC_VIEW_CSS`, `SpecBlocks`, `SpecLinks`, `SpecPlace`, `SpecView`, `splitAside`, `Standing`, `StartFresh`, `startOfMonth`, `startOfQuarter`, `startOfWeek`, `takeBackLast`, `takeBackWords`, `TextBlock`, `textBlocks`, `TextBody`, `themeBaseCss`, `themeCss`, `themeVariables`, `TidyGroups`, `tilesFor`, `TIMELINE_REQUIRED_ROLES`, `TimelineBindingError`, `TimelineView`, `titleOf`, `TOAST_MS`, `ToldPanelDoor`, `TOOL`, `toolStyle`, `Trail`, `TYPED_FROM`, `UndoTurn`, `unplacedWords`, `useArranging`, `useBarFind`, `useBoardMoveSection`, `useCallLog`, `useChoosing`, `useDefaultElsewhere`, `useDisplayOptionsSection`, `useEndsAboveItsList`, `useFavicon`, `useInboxWanted`, `useInlineAiSection`, `useKeptViewsState`, `useLined`, `useMarkup`, `useNotifiedCount`, `useNotifySection`, `useQuickAskDrawn`, `useRecentChanges`, `useRoving`, `useRuleLines`, `useSceneGo`, `useScenePlaces`, `useSeatConversation`, `useSectionBetterSection`, `useShownListExport`, `useSpecContext`, `useSubject`, `useThemeColor`, `useTidied`, `useViewportHeight`, `useViewTidyingSection`, `useWidth`, `viewsCss`, `ViewTidyingSections`, `VISUALLY_HIDDEN`, `WAY_BACK_MS`, `weekdayOf`, `WhenInput`, `WHOLE_KEY`, `WHOLE_LABEL`, `withArrangement`, `withMore`, `withNaturalTime`
+`activeWindow`, `ActivityRail`, `actThatMoves`, `addDays`, `addMonths`, `AgentSeat`, `Aggregate`, `aiChunksLent`, `AnswerArgs`, `AppBar`, `appKeyOf`, `AppLink`, `AppMark`, `appOrder`, `AppTitle`, `ARRANGE_NARROW`, `ArrangeBar`, `arrangementCaption`, `arrangementOf`, `askToNotify`, `assignLanes`, `Axis`, `BackOut`, `badgeCount`, `BAR_FIND_FOLDS`, `BAR_HEIGHT`, `BAR_PHONE`, `BarFindContext`, `BarInbox`, `barPlaceAt`, `barPlaces`, `Begin`, `BlockSlots`, `BOARD_REQUIRED_ROLES`, `BoardBindingError`, `BoardMoveSections`, `BoardView`, `buildBoard`, `buildCoverage`, `buildPlanLens`, `buildReach`, `CALENDAR_RANGES`, `CALENDAR_REQUIRED_ROLES`, `CalendarBindingError`, `capCoverage`, `ChatPanel`, `Chip`, `CHIP_FIELDS`, `chipOffers`, `CHOOSING_CSS`, `compileBlocks`, `Connections`, `Connector`, `COVERAGE_MAX_COLUMNS`, `COVERAGE_MAX_ROWS`, `COVERAGE_REQUIRED_ROLES`, `CoverageBindingError`, `CoverageView`, `createBoardLens`, `createCalendarLens`, `createCoverageLens`, `createMapLens`, `createNoticeBoard`, `createPlanLens`, `createTimelineLens`, `DARK`, `dayOf`, `daysBetween`, `daysCovered`, `daysFrom`, `declaredViews`, `DefaultView`, `DefaultViewElsewhere`, `defaultViewsOf`, `descentTarget`, `directionWords`, `Door`, `downscale`, `DraftDoor`, `DRAWN_AT_ONCE`, `EditableTitle`, `EditableValue`, `endOfMonth`, `entriesIn`, `entriesOn`, `EVERY_AI_CHUNK`, `ExportPress`, `exportShownList`, `FACE_EVENT`, `FAINT_TEXT`, `fanOut`, `FAR_STYLE`, `farCount`, `farCounts`, `fetchDeclaredLenses`, `fetchFrameworkViews`, `fetchHomeView`, `fetchInspector`, `fetchNotices`, `FEWEST_STANDING`, `FieldLink`, `Fields`, `Files`, `FindBox`, `finerThan`, `FIRST_LOOK_ANCHORS`, `FIRST_SCREEN`, `FirstLookDoor`, `firstLookKey`, `focusInto`, `FOOT_MOVED`, `FOOT_OBSTACLES`, `frameOf`, `frameworkViewDoors`, `frameworkVoice`, `freshChangeOf`, `GhostDoor`, `graticuleOf`, `GRAVIEW_BRAND`, `GraviewMark`, `Grid`, `handles`, `hasFigure`, `hasShape`, `HeadingsUnder`, `holdBoard`, `HOME_KEY`, `HOME_PATH`, `HomeLine`, `hueFor`, `humanize`, `Inbox`, `InboxProps`, `InboxTab`, `inboxWords`, `inFrame`, `InlineAiSections`, `Inspector`, `Intake`, `isBuiltIn`, `isTakeBackKey`, `keepTalk`, `KeptLens`, `keyMovesTo`, `keysAreWriting`, `KindFigure`, `knowsOnlyItsYear`, `lastChangeOf`, `lendAiChunks`, `LIGHT`, `LinesKey`, `LinkedPicker`, `LinkedRecordView`, `listExportKey`, `LONG_PRESS_MS`, `LongValue`, `MANY_AT_THE_FAR_END`, `MapPanel`, `mapPanelShows`, `MapTilesContext`, `MAX_LIST_DEPTH`, `menuParts`, `mercator`, `minutesOf`, `MUTED_TEXT`, `nameOf`, `NARROW_PICTURE`, `NearRows`, `NoticeBoardContext`, `Notices`, `NotifiedDoor`, `NotifyButton`, `NotifyDoor`, `NotifySections`, `offeredFilters`, `OneMenu`, `OPEN_FIND_EVENT`, `openPlaceMenu`, `openQuickAsk`, `OverviewButton`, `pageSays`, `Panel`, `PastBar`, `PHOTO_MAX_EDGE`, `PHOTO_QUALITY`, `pinsOf`, `PLACE_GAP`, `PLACE_MENU_EVENT`, `placeAfter`, `placeAim`, `placeAtTheFoot`, `placeAtTheTop`, `PlaceExportContext`, `placeExportKey`, `placeGesture`, `placeOnCalendar`, `placeOnTimeline`, `PlacePageHead`, `Places`, `placesThatStand`, `PLAN_REQUIRED_ROLES`, `PlanBindingError`, `PlanReview`, `PlanView`, `pointOf`, `prefetchSeveral`, `prefetchTimeline`, `prefetchWhenInput`, `preloadArrangeLists`, `problemLine`, `problemTitle`, `proposalKey`, `Prose`, `QuickAskDoor`, `quickAskOf`, `QuickRelations`, `rangesOf`, `reachLens`, `ReachView`, `readerLenses`, `readerLensesKey`, `RecordHeadContext`, `RecordInteractionsDoor`, `registerDeclaredLenses`, `registerDefaultViews`, `registerFrameworkViews`, `registerLensPlaces`, `registerReaderLenses`, `registerViewSpecs`, `RelationKey`, `RelationMark`, `relationWords`, `RepeatEditor`, `RepeatPicker`, `Roster`, `rosterOf`, `ROVING`, `ROVING_ITEM`, `rovingItems`, `RuleLineView`, `RuleParts`, `safeHref`, `sayCondition`, `sayNumber`, `SceneBarTools`, `sceneCss`, `sceneMove`, `SceneMove`, `ScenePlaces`, `scenePlacesOf`, `SceneSkips`, `SceneTrail`, `SceneWayBack`, `SCHEMES`, `searchAt`, `SeatComposer`, `SeatHeader`, `Seats`, `SeatThread`, `SectionBetterDoor`, `SectionBetterSections`, `Settled`, `SeveralBarDoor`, `Shell`, `ShowInstallation`, `shownListSaid`, `SkipLinks`, `spanOf`, `SPEC_VIEW_CSS`, `SpecBlocks`, `SpecLinks`, `SpecPlace`, `SpecView`, `splitAside`, `Standing`, `StartFresh`, `startOfMonth`, `startOfQuarter`, `startOfWeek`, `takeBackLast`, `takeBackWords`, `TextBlock`, `textBlocks`, `TextBody`, `themeBaseCss`, `themeCss`, `themeVariables`, `TidyGroups`, `tilesFor`, `TIMELINE_REQUIRED_ROLES`, `TimelineBindingError`, `TimelineView`, `titleOf`, `TOAST_MS`, `ToldPanelDoor`, `TOOL`, `toolStyle`, `Trail`, `TYPED_FROM`, `UNDO_KEYS`, `undoneWords`, `UndoTurn`, `unplacedWords`, `useArranging`, `useBarFind`, `useBoardMoveSection`, `useCallLog`, `useChoosing`, `useDefaultElsewhere`, `useDisplayOptionsSection`, `useEndsAboveItsList`, `useFavicon`, `useInboxWanted`, `useInlineAiSection`, `useKeptViewsState`, `useLined`, `useMarkup`, `useNotifiedCount`, `useNotifySection`, `useQuickAskDrawn`, `useRecentChanges`, `useRoving`, `useRuleLines`, `useSceneGo`, `useScenePlaces`, `useSeatConversation`, `useSectionBetterSection`, `useShownListExport`, `useSpecContext`, `useSubject`, `useThemeColor`, `useTidied`, `useViewportHeight`, `useViewTidyingSection`, `useWidth`, `viewsCss`, `ViewTidyingSections`, `VISUALLY_HIDDEN`, `WAY_BACK_MS`, `weekdayOf`, `WhenInput`, `WHOLE_KEY`, `WHOLE_LABEL`, `withArrangement`, `withMore`, `withNaturalTime`
 
 ---
 
@@ -11195,6 +11195,34 @@ The files: [`app.json`](https://graview.dev/recipes/decisions/app.json) and [`se
       "says": "ADR {number} is accepted but names no module it affects",
       "repairs": [{ "act": "affect-module", "label": "Name a module it affects" }]
     }
+  },
+"brand": {
+    "accent": "#8c2f39",
+    "typography": { "display": "EB Garamond", "body": "IBM Plex Sans", "mono": "IBM Plex Mono" },
+    "shape": { "radius": 2 },
+    "logo": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"><circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M8 12.5l2.6 2.6L16 9.5\"/></svg>",
+    "favicon": { "emoji": "⚖️" },
+    "subtitle": false
+  },
+  "views": {
+    "home": [
+      { "headline": "{count(all('decision') where status == 'accepted')|words|capital} decisions stand, and {count(all('decision') where status == 'proposed')|words} wait for a ruling." },
+      { "text": "Larkspur's architecture decision records, from docs/adr: what was decided, what replaced it, and the modules each one binds." },
+      { "list": "all('decision')", "as": "row", "group": { "by": "status", "headings": { "proposed": "Waiting for a ruling", "accepted": "In force", "rejected": "Turned down", "superseded": "Replaced" } }, "sort": { "by": "number", "direction": "desc" } }
+    ],
+    "decision": {
+      "row": [
+        { "title": "{number} · {title}" },
+        { "when": "present(supersededBy)", "show": [{ "text": "{date | date}, replaced by {supersededBy.number}", "lines": 2 }] },
+        { "when": "!present(supersededBy)", "show": [{ "text": "{date | date}", "lines": 1 }] }
+      ]
+    },
+    "module": {
+      "row": [
+        { "title": "{path}" },
+        { "text": "{description}", "lines": 1 }
+      ]
+    }
   }
 }
 ```
@@ -11696,8 +11724,113 @@ The files: [`app.json`](https://graview.dev/recipes/dependencies/app.json) and [
     }
   },
   "brand": {
+    "accent": "#2b59c3",
+    "ground": "#eef1f5",
     "accents": {
       "decision": 175
+    },
+    "typography": {
+      "display": "Space Grotesk",
+      "body": "IBM Plex Sans",
+      "mono": "JetBrains Mono"
+    },
+    "shape": {
+      "radius": 2,
+      "density": 0.9
+    },
+    "logo": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"><path d=\"M12 3l7.5 4.3v9.4L12 21l-7.5-4.3V7.3z\"/><path d=\"M4.5 7.3L12 11.6l7.5-4.3M12 11.6V21\"/></svg>",
+    "favicon": {
+      "emoji": "📦"
+    },
+    "subtitle": false
+  },
+  "views": {
+    "home": [
+      {
+        "headline": "{count(all('package') where upgrade == 'major')|words|capital} of {count(all('package'))|words} packages are a major version behind."
+      },
+      {
+        "text": "{count(all('package') where upgrade == 'major' && !present(assignedTo))|words|capital} of them have nobody doing the upgrade. Each row is a package the repository pins, against the latest on npm; the fix is on its page."
+      },
+      {
+        "group": [
+          {
+            "figure": "count(all('package') where upgrade == 'minor')",
+            "as": "number",
+            "label": "A minor version behind"
+          },
+          {
+            "figure": "count(all('package') where upgrade == 'patch')",
+            "as": "number",
+            "label": "A patch behind"
+          },
+          {
+            "figure": "count(all('module'))",
+            "as": "number",
+            "label": "Modules that pin them"
+          },
+          {
+            "figure": "count(all('dependency'))",
+            "as": "number",
+            "label": "Lines in a package.json"
+          }
+        ],
+        "direction": "row"
+      },
+      {
+        "title": "Major upgrades"
+      },
+      {
+        "list": "all('package') where upgrade == 'major'",
+        "as": "row",
+        "sort": "name",
+        "empty": "Nothing is a major version behind."
+      },
+      {
+        "title": "Minor and patch"
+      },
+      {
+        "list": "all('package') where upgrade == 'minor' || upgrade == 'patch'",
+        "as": "row",
+        "group": {
+          "by": "upgrade",
+          "headings": {
+            "minor": "Minor",
+            "patch": "Patch"
+          }
+        },
+        "sort": "name",
+        "empty": "Nothing else is behind."
+      }
+    ],
+    "package": {
+      "row": [
+        {
+          "title": "{name}"
+        },
+        {
+          "text": "{pinned} → {latest}",
+          "lines": 1
+        },
+        {
+          "when": "present(assignedTo)",
+          "show": [
+            {
+              "text": "{assignedTo.handle}",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "when": "plan == 'drop'",
+          "show": [
+            {
+              "badge": "drop",
+              "tone": "warn"
+            }
+          ]
+        }
+      ]
     }
   }
 }
@@ -11904,6 +12037,48 @@ The files: [`app.json`](https://graview.dev/recipes/docs/app.json) and [`seed.js
       "require": "exists(in('supersedes'))",
       "says": "{title} is marked superseded but no record supersedes it",
       "repairs": [{ "act": "supersede", "label": "Say which record supersedes it" }]
+    }
+  },
+"brand": {
+    "accent": "#1f5f5b",
+    "ground": "#f7f4ee",
+    "typography": { "display": "Literata", "body": "Source Sans 3", "mono": "Source Code Pro" },
+    "shape": { "radius": 4 },
+    "logo": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"><path d=\"M6 3h8l4 4v14H6z\"/><path d=\"M14 3v4h4M9 12h6M9 15.5h6\"/></svg>",
+    "favicon": { "emoji": "📖" },
+    "subtitle": false
+  },
+  "views": {
+    "items": [
+      { "id": "coverage", "title": "Which doc covers which module", "of": "module", "draws": "coverage", "create": false, "bindings": { "rows": { "kind": "module" }, "columns": { "kind": "doc" }, "link": { "edge": "documentedIn" } } }
+    ],
+    "home": [
+      { "headline": "{count(all('module') where !exists(out('documentedIn')))|words|capital} of {count(all('module'))|words} modules have no doc." },
+      { "text": "Larkspur's docs, the modules they cover and who owns each. Start with the modules nobody has written up; every row opens the module, and the fix is on its page.", "tone": "neutral" },
+      { "list": "all('module') where !exists(out('documentedIn'))", "as": "row", "sort": "path", "empty": "Every module has a doc." },
+      { "title": "The docs" },
+      { "list": "all('doc')", "as": "row", "group": { "by": "section", "headings": { "overview": "Start here", "guide": "Guides", "runbook": "Runbooks", "api": "API reference", "index": "Indexes" } }, "sort": "title" },
+      { "title": "Decisions on record" },
+      { "list": "all('decision') where status == 'accepted'", "as": "row", "sort": { "by": "number", "direction": "desc" }, "limit": 5, "empty": "No accepted decisions yet." }
+    ],
+    "module": {
+      "row": [
+        { "title": "{path}" },
+        { "text": "{summary}", "lines": 1 }
+      ]
+    },
+    "doc": {
+      "row": [
+        { "title": "{title}" },
+        { "text": "{path}", "lines": 1 },
+        { "when": "present(lastReviewed)", "show": [{ "field": "lastReviewed", "as": "relative", "label": "Reviewed" }] }
+      ]
+    },
+    "decision": {
+      "row": [
+        { "title": "ADR {number} · {title}" },
+        { "text": "{decided | date}", "lines": 1 }
+      ]
     }
   }
 }

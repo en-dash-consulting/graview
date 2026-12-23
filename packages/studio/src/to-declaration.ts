@@ -1,5 +1,7 @@
 import {
   appLinkField,
+  citedFieldsOf,
+  markCites,
   markdownField,
   bindsOf,
   fileField,
@@ -304,6 +306,9 @@ export function graphToDeclaration(snapshot: GraphSnapshot | Reading, options: D
       multiple: bool(field, "multiple"),
       repeats: bool(field, "repeats"),
       markdown: bool(field, "markdown"),
+      unique: bool(field, "unique"),
+      asWritten: bool(field, "asWritten"),
+      cites: str(field, "cites"),
     }));
 
   const definitions = read.ofKind("kind").map((kind) => {
@@ -316,7 +321,11 @@ export function graphToDeclaration(snapshot: GraphSnapshot | Reading, options: D
      * it opened on, and the checker said `label-unbounded` of every kind.
      */
     const baseShape = ((base?.schema.tryDefinition(name(kind))?.fields as { shape?: Record<string, z.ZodType> } | undefined)?.shape ?? {}) as Record<string, z.ZodType>;
+    const baseCited = base?.schema.tryDefinition(name(kind)) ? citedFieldsOf(base.schema, name(kind)) : {};
+    // No two records share these (`unique`), as the graph says each compares.
+    const unique: Record<string, true | { asWritten: true }> = {};
     for (const field of fieldsOf(kind)) {
+      if (field.unique) unique[field.name] = field.asWritten ? { asWritten: true } : true;
       const own = baseShape[field.name];
       const was = own ? fieldTypeOf(own) : undefined;
       const same =
@@ -325,8 +334,10 @@ export function graphToDeclaration(snapshot: GraphSnapshot | Reading, options: D
         was.required === field.required &&
         (was.options ?? []).join("|") === (field.options ?? []).join("|") &&
         (was.multiple === true) === field.multiple &&
-        isMarkdownField(own) === field.markdown;
-      shape[field.name] = same ? own! : zodFor(field.type, field.required, field.options, field.markdown, field.multiple);
+        isMarkdownField(own) === field.markdown &&
+        baseCited[field.name] === field.cites;
+      // What cites it is marked on a schema of its own, never on the checkout's.
+      shape[field.name] = same ? own! : field.cites !== undefined ? markCites(zodFor(field.type, field.required, field.options, field.markdown, field.multiple), field.cites) : zodFor(field.type, field.required, field.options, field.markdown, field.multiple);
       // A date that repeats keeps how beside it, as the framework's own field.
       if (field.repeats && (field.type === "date" || field.type === "datetime")) shape[repeatKey(field.name)] = repeatField();
       // A place keeps where the host found it beside it, as the framework's own field.
@@ -365,6 +376,7 @@ export function graphToDeclaration(snapshot: GraphSnapshot | Reading, options: D
       ...(bool(kind, "people") ? { people: true } : {}),
       ...(bool(kind, "neverArchived") ? { archives: false } : {}),
       ...(computed ? { computed } : {}),
+      ...(Object.keys(unique).length > 0 ? { unique } : {}),
       // What the studio has no act for is CARRIED, not dropped — a glance may say a computed field too.
       ...kept(base, name(kind), shape, new Set(Object.keys(computed ?? {}))),
     } as never);

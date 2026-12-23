@@ -1,5 +1,5 @@
 import { ANY_RECORD_TARGET, createSchema, defineNode, isLinkedTarget, nodeRef, type AnyMutationDefinition, type GraviewApp } from "@graview/core";
-import { FIELD_TYPES as DOCUMENT_FIELD_TYPES, renameIn, type DeclaredKinds, type NameChange } from "@graview/core/document";
+import { FIELD_TYPES as DOCUMENT_FIELD_TYPES, UNIQUE_TYPES, renameIn, type DeclaredKinds, type NameChange } from "@graview/core/document";
 import * as z from "zod";
 
 /*
@@ -97,12 +97,18 @@ export const fieldNode = defineNode("field", {
     repeats: z.boolean().optional(),
     /** A text field written in Markdown (FR-180): `{"type": "text", "format": "markdown"}`, `markdownField()`. */
     markdown: z.boolean().optional(),
+    /** No two of the kind's live records share its value (`unique`, `unique.ts`), compared as a name is unless `asWritten`. */
+    unique: z.boolean().optional(),
+    /** A `unique` field compared exactly as written: `unique: { asWritten: true }`. */
+    asWritten: z.boolean().optional(),
+    /** The field or relation of the same kind that holds where its value came from (`cites`, Roadmap f-field-cites-marker). */
+    cites: z.string().optional(),
   }),
   edges: {
     of: { to: ["kind"], cardinality: "one", description: "the kind it belongs to", inverse: "its fields", acts: "none" },
   },
   label: (node) => node.label,
-  display: { labels: { label: "name" } },
+  display: { labels: { label: "name", unique: "no two share it", asWritten: "compared as written", cites: "cited by" } },
 });
 
 /*
@@ -624,6 +630,7 @@ export const renameField = act("rename-field", {
     const change = { what: "field" as const, kind: owner.label, from: field.label, to: args.to };
     const kinds = declaredKinds(ctx.graph as never);
     ctx.patchNode(args.id, { label: args.to });
+    followCites(ctx, owner && (owner as { id?: string }).id, field.label, args.to);
     for (const rule of ctx.graph.nodesOfKind("rule") as readonly ({ id: string; wholeGraph?: boolean } & Record<string, unknown>)[]) {
       const over = rule.wholeGraph ? "graph" : String((ctx.graph.out(rule.id, "over")[0] as { label?: string } | undefined)?.label ?? "graph");
       const patch: Record<string, string> = {};
@@ -666,9 +673,18 @@ export const removeField = act("remove-field", {
   input: z.object({ id: nodeRef(["field"]) }),
   describe: (args, graph) => `Remove the field ${(graph.getNode(args.id) as { label?: string } | undefined)?.label ?? args.id}`,
   apply(ctx, args) {
+    followCites(ctx, ctx.graph.out(args.id, "of")[0]?.id, (ctx.graph.getNode(args.id) as { label?: string } | undefined)?.label, undefined);
     ctx.removeNode(args.id);
   },
 });
+
+/** The fields of a kind cited by `from` are cited by `to` now, or by nothing where it went (`cites`, as `editDocument` follows it). */
+function followCites(ctx: Ctx, kindId: string | undefined, from: string | undefined, to: string | undefined): void {
+  if (kindId === undefined || from === undefined) return;
+  for (const field of ctx.graph.in(kindId, "of") as readonly { id: string; kind: string; cites?: unknown }[]) {
+    if (field.kind === "field" && field.cites === from) ctx.patchNode(field.id, { cites: to } as never);
+  }
+}
 
 /*
  * A FIELD CHANGES IN PLACE (FR-61). What a field is — its type, whether it
@@ -688,7 +704,7 @@ export const retypeField = act("retype-field", {
   title: "Change the field's type",
   description: "Make a field another type. An enum is given its options; a field made anything else lets them go. A text field may be written in Markdown.",
   subject: { kinds: ["field"], arg: "id" },
-  writes: ["type", "options", "multiple", "markdown", "repeats"],
+  writes: ["type", "options", "multiple", "markdown", "repeats", "unique", "asWritten"],
   input: z.object({ id: nodeRef(["field"]), type: z.enum(FIELD_TYPES), options: z.array(z.string().min(1)).min(1).optional(), multiple: z.boolean().optional(), markdown: z.boolean().optional() }),
   describe: (args, graph) => `Make ${fieldLabel(graph, args.id)} a ${args.type}${args.type === "text" && args.markdown ? " written in Markdown" : ""}`,
   apply(ctx, args) {
@@ -698,15 +714,17 @@ export const retypeField = act("retype-field", {
     if (markdown !== (field?.markdown === true)) ctx.patchNode(args.id, { markdown: markdown ? true : undefined });
     // Only a date repeats: a field that is no longer one lets it go.
     const repeats = field?.repeats && args.type !== "date" && args.type !== "datetime" ? { repeats: undefined } : {};
+    // Only a field that holds one text, number or date is unique: one that no longer does lets it go, and how it compared with it.
+    const multiple = args.type === "enum" && (args.multiple ?? (field as { multiple?: boolean } | undefined)?.multiple) === true;
+    const unique = (field as { unique?: boolean } | undefined)?.unique && !canBeUnique(args.type, multiple) ? { unique: undefined, asWritten: undefined } : {};
     if (args.type === "enum") {
       const options = args.options ?? field?.options;
       if (!options || options.length === 0) throw new Error(`${nameOf(ctx, args.id)} is made an enum, and an enum names its options: give them`);
       // Several at once (FR-233) is said anew by the retype, or kept as it was when unsaid.
-      const multiple = args.multiple ?? (field as { multiple?: boolean } | undefined)?.multiple;
-      ctx.patchNode(args.id, { type: args.type, options: [...options], multiple: multiple ? true : undefined, ...repeats });
+      ctx.patchNode(args.id, { type: args.type, options: [...options], multiple: multiple ? true : undefined, ...repeats, ...unique });
       return;
     }
-    ctx.patchNode(args.id, { type: args.type, ...(field?.options !== undefined ? { options: undefined } : {}), ...((field as { multiple?: boolean } | undefined)?.multiple !== undefined ? { multiple: undefined } : {}), ...repeats });
+    ctx.patchNode(args.id, { type: args.type, ...(field?.options !== undefined ? { options: undefined } : {}), ...((field as { multiple?: boolean } | undefined)?.multiple !== undefined ? { multiple: undefined } : {}), ...repeats, ...unique });
   },
 });
 
@@ -740,13 +758,61 @@ export const setMultiple = act("set-multiple", {
   title: "Say whether it takes several",
   description: "Let a choice take several of its options at once (FR-233), or one again. Only an enum takes several.",
   subject: { kinds: ["field"], arg: "id" },
-  writes: ["multiple"],
+  writes: ["multiple", "unique", "asWritten"],
   input: z.object({ id: nodeRef(["field"]), multiple: z.boolean() }),
   describe: (args, graph) => `Let ${fieldLabel(graph, args.id)} take ${args.multiple ? "several of its options" : "one of its options"}`,
   apply(ctx, args) {
-    const type = (ctx.graph.getNode(args.id) as { type?: string } | undefined)?.type;
-    if (args.multiple && type !== "enum") throw new Error(`${nameOf(ctx, args.id)} is not an enum, and only a choice takes several of its options`);
-    ctx.patchNode(args.id, { multiple: args.multiple || undefined });
+    const field = ctx.graph.getNode(args.id) as { type?: string; unique?: boolean } | undefined;
+    if (args.multiple && field?.type !== "enum") throw new Error(`${nameOf(ctx, args.id)} is not an enum, and only a choice takes several of its options`);
+    // A choice of several holds no one value, so it is not unique: it lets that go.
+    ctx.patchNode(args.id, { multiple: args.multiple || undefined, ...(args.multiple && field?.unique ? { unique: undefined, asWritten: undefined } : {}) });
+  },
+});
+
+/** Whether a field of this type holds one text, number or date, as a `unique` field must (`UNIQUE_TYPES`). */
+const canBeUnique = (type: string | undefined, multiple: boolean): boolean => type !== undefined && (UNIQUE_TYPES as readonly string[]).includes(type) && !multiple;
+
+/*
+ * NO TWO OF A KIND'S RECORDS SHARE IT (`unique`, `unique.ts`): compared as a
+ * name is — case, accents and spacing aside, digits as written — or exactly
+ * as written. The document's `set-unique`; a field that holds a list, a
+ * choice of several or anything but one text, number or date is refused.
+ */
+export const setUnique = act("set-unique", {
+  title: "Say whether two may share it",
+  description: "Let no two records of the kind share this field's value, compared as a name is (case, accents and spacing aside) or exactly as written; or let them share it again.",
+  subject: { kinds: ["field"], arg: "id" },
+  writes: ["unique", "asWritten"],
+  input: z.object({ id: nodeRef(["field"]), unique: z.boolean(), asWritten: z.boolean().optional() }),
+  describe: (args, graph) => (args.unique ? `Let no two share ${fieldLabel(graph, args.id)}${args.asWritten ? ", as written" : ""}` : `Let records share ${fieldLabel(graph, args.id)} again`),
+  apply(ctx, args) {
+    const field = ctx.graph.getNode(args.id) as { type?: string; multiple?: boolean } | undefined;
+    if (args.unique && !canBeUnique(field?.type, field?.multiple === true)) throw new Error(`${nameOf(ctx, args.id)} is ${field?.type === "enum" ? "a choice of several" : `a ${field?.type ?? "field"}`}, and only a field that holds one text, number or date can be unique`);
+    ctx.patchNode(args.id, { unique: args.unique || undefined, asWritten: (args.unique && args.asWritten) || undefined });
+  },
+});
+
+/*
+ * WHERE ITS VALUE CAME FROM (`cites`, Roadmap f-field-cites-marker): the
+ * field or relation of the same kind that holds the citation, never the
+ * field itself. The document's `set-cites`.
+ */
+export const setCites = act("set-cites", {
+  title: "Say what cites it",
+  description: "Name the field or relation of the same kind that holds where this field's value came from, or none.",
+  subject: { kinds: ["field"], arg: "id" },
+  writes: ["cites"],
+  input: z.object({ id: nodeRef(["field"]), cites: z.string().min(1).max(80).optional() }),
+  describe: (args, graph) => (args.cites ? `Let ${args.cites} cite ${fieldLabel(graph, args.id)}` : `Let nothing cite ${fieldLabel(graph, args.id)}`),
+  apply(ctx, args) {
+    const field = ctx.graph.getNode(args.id) as { label?: string } | undefined;
+    if (args.cites !== undefined) {
+      if (args.cites === field?.label) throw new Error(`${nameOf(ctx, args.id)} cannot cite itself; name the field or relation that holds where it came from`);
+      const owner = ctx.graph.out(args.id, "of")[0];
+      const holds = owner ? [...ctx.graph.in(owner.id, "of"), ...ctx.graph.in(owner.id, "from-kind")].some((one) => (one as { label?: string }).label === args.cites) : false;
+      if (!holds) throw new Error(`${(owner as { label?: string } | undefined)?.label ?? "its kind"} has no field or relation "${args.cites}" to hold the citation`);
+    }
+    ctx.patchNode(args.id, { cites: args.cites });
   },
 });
 
@@ -868,6 +934,7 @@ export const removeEdge = act("remove-edge", {
   input: z.object({ id: nodeRef(["edge"]) }),
   describe: (args, graph) => `Remove the edge ${(graph.getNode(args.id) as { label?: string } | undefined)?.label ?? args.id}`,
   apply(ctx, args) {
+    followCites(ctx, ctx.graph.out(args.id, "from-kind")[0]?.id, (ctx.graph.getNode(args.id) as { label?: string } | undefined)?.label, undefined);
     ctx.removeNode(args.id);
   },
 });
@@ -1241,6 +1308,8 @@ export const STUDIO_MUTATIONS: readonly AnyMutationDefinition<StudioSchema>[] = 
   setRequired,
   setRepeats,
   setMultiple,
+  setUnique,
+  setCites,
   setOptions,
   describeField,
   addEdge,
