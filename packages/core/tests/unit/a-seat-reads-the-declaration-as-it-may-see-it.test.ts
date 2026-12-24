@@ -173,7 +173,7 @@ describe("a declaration that names its kinds, places and fields in every section
     findable: {
       description: "The club",
       hide: { kinds: ["ailment"], places: ["ailments", "Ailment board"] },
-      kinds: { player: { is: "person", fields: { name: "name", telephone: "phone", description: "medical" } }, ailment: { is: "article" } },
+      kinds: { player: { is: "person", fields: { name: "name", telephone: "phone", description: "medical", worksFor: "team" } }, ailment: { is: "article" } },
     },
     pages: { order: ["teams", "players", "ailments", "ailment-board"], hide: ["ailments"], primary: ["ailments", "teams"], first: "ailments" },
     purpose: {
@@ -181,6 +181,8 @@ describe("a declaration that names its kinds, places and fields in every section
       jobs: [
         { name: "coach-roster", ask: "Who is on the roster?", kind: "player", roles: ["coach"] },
         { name: "find-team", ask: "Which team is this?", kind: "team" },
+        { name: "shared-roster", ask: "Who plays?", kind: "player", roles: ["parent", "coach"] },
+        { name: "tidy-teams", ask: "Which teams are done?", kind: "team", act: "archive-team" },
       ],
     },
   } as unknown as GraviewDocument;
@@ -204,6 +206,25 @@ describe("a declaration that names its kinds, places and fields in every section
       const compiled = compileDocument(handed(seat));
       expect(compiled.ok, JSON.stringify(compiled.ok ? [] : compiled.findings)).toBe(true);
     }
+  });
+
+  it("is handed to a narrow seat with what it may see in every section kept", () => {
+    const doc = handed(parent) as unknown as { findable: { kinds: Record<string, { fields: Record<string, string> }> }; purpose: { jobs: { name: string; roles?: string[]; act?: string }[] } };
+    expect(doc.findable.kinds["player"]!.fields).toEqual({ name: "name", worksFor: "team" });
+    expect(doc.purpose.jobs.map((job) => job.name)).toEqual(["find-team", "shared-roster", "tidy-teams"]);
+    expect(doc.purpose.jobs[1]!.roles).toEqual(["parent"]);
+  });
+
+  it("is handed as a declaration that compiles where the app names its roles only in its policy", () => {
+    const { roles: _roles, ...unlisted } = named as unknown as Record<string, unknown>;
+    const document = unlisted as unknown as GraviewDocument;
+    const store = storeOf(document);
+    for (const seat of [coach, parent, parentAndHelper, signedOut]) {
+      const seen = declarationSeenBy(document, store, seat);
+      const compiled = compileDocument(seen);
+      expect(compiled.ok, JSON.stringify(compiled.ok ? [] : compiled.findings)).toBe(true);
+    }
+    expect(JSON.stringify(declarationSeenBy(document, store, parent))).not.toContain("coach");
   });
 
   it("keeps for a seat that sees them the kinds, places and fields it names", () => {

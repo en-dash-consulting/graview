@@ -6,6 +6,7 @@ import type { Principal } from "@graview/core";
 import { servePreview, type Preview } from "../../src/serve-preview.js";
 import { answerViews } from "../../src/views.js";
 import { seatHeaders } from "../../src/remote.js";
+import { memoryFrameViews } from "../../src/frame-views.js";
 
 /**
  * A PREVIEW HANDS EACH SEAT THE DECLARATION IT MAY SEE: the document
@@ -103,6 +104,18 @@ describe("a preview's document", () => {
     const said = await answered.text();
     for (const name of ["ailment", "medical", "coach-roster"]) expect(said).not.toContain(name);
     expect(said).toContain("find-team");
+  });
+
+  it("names to a member the host's views it is handed alone", async () => {
+    const frames = memoryFrameViews();
+    for (const [name, attach] of [["ailment-chart", "ailment"], ["team-sheet", "team"]] as const) frames.put({ name, manifest: { name, attach }, bytes: 1, at: "2026-12-01T00:00:00.000Z" }, "<p></p>");
+    const document = { ...club, pages: { order: ["teams", "view:ailment-chart", "view:team-sheet"], first: "view:ailment-chart" } };
+    const preview = await servePreview({ document, page, principal: { kind: "human", id: "user:pat", roles: ["parent"] }, frameViews: { store: frames, check: () => ({ problems: [] }) as never } });
+    previews.push(preview);
+    const answered = await fetch(`${preview.url}/graview/document`);
+    expect(answered.status).toBe(200);
+    const handed = (await answered.json()) as { document: { pages: Record<string, unknown> } };
+    expect(handed.document.pages).toEqual({ order: ["teams", "view:team-sheet"] });
   });
 
   it("hands the seat a preview sits in unasked, which holds every role, the whole declaration", async () => {

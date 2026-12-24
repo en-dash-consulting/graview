@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { createMemoryAdapter, createSchema, defineApp, defineNode, memoryViews, type DeclaredViewEdit, type Principal } from "@graview/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
-import { fileViews, remoteViews, serveStore, VIEWS_PATH, type ServedStore } from "../../src/index.js";
+import { fileViews, hostApi, memoryFrameViews, remoteViews, serveStore, VIEWS_PATH, type ServedStore } from "../../src/index.js";
 
 /**
  * A SERVED STORE KEEPS THE VIEWS A PERSON TIDIED (Roadmap f-place-menu-views):
@@ -139,5 +139,32 @@ describe("a served store's views a person tidied", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it("tell a reader's page of the views tidied that it is handed", async () => {
+    const note = defineNode("note", { fields: z.object({ label: z.string() }) });
+    const both = createSchema([task, note]);
+    const seen = defineApp({ name: "tidied", schema: both, policy: { roles: ["keeper", "reader"], grants: [{ roles: ["keeper"], mutations: "*" }], sees: [{ roles: ["keeper"], kinds: ["task", "note"] }, { roles: ["reader"], kinds: ["task"] }] } } as never);
+    const frames = memoryFrameViews();
+    for (const [name, attach] of [["task-board", "task"], ["note-board", "note"]] as const) frames.put({ name, manifest: { name, attach }, bytes: 1, at: "2026-12-01T00:00:00.000Z" }, "<p></p>");
+    let asking: Principal = keeper;
+    const server = await serveStore({ app: seen as never, adapter: createMemoryAdapter(), seatOf: () => asking, hostApi: hostApi({ frameViews: { store: frames, check: () => ({ problems: [] }) as never } }) });
+    served = server as never;
+    for (const name of ["task-board", "note-board"]) expect((await fetch(`${server.url}${VIEWS_PATH}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ hide: name }) })).status).toBe(200);
+    const hidden = async (seat: Principal) => {
+      asking = seat;
+      return ((await (await fetch(`${server.url}${VIEWS_PATH}`)).json()) as { hidden: string[] }).hidden;
+    };
+    expect(await hidden(keeper)).toEqual(["task-board", "note-board"]);
+    expect(await hidden(reader)).toEqual(["task-board"]);
+  });
+
+  it("tell a reader's page of every view tidied where the host hands it every one", async () => {
+    let asking: Principal = keeper;
+    const server = await serveStore({ app, adapter: createMemoryAdapter(), seatOf: () => asking });
+    served = server;
+    expect((await fetch(`${server.url}${VIEWS_PATH}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ hide: "board" }) })).status).toBe(200);
+    asking = reader;
+    expect(((await (await fetch(`${server.url}${VIEWS_PATH}`)).json()) as { hidden: string[] }).hidden).toEqual(["board"]);
   });
 });

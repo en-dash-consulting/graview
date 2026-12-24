@@ -2,7 +2,7 @@ import { askedArguments, isAiRoomAct, isArchived, labelOf, seatKeyOf, roomsOffer
 import { argumentsNeverShown, mutationToolSchema, type JsonSchema } from "@graview/core/json-schema";
 import { isFrameworkActName, isFrameworkRoom, MESSAGE_KIND } from "@graview/core/rooms";
 import { search } from "@graview/core/search";
-import { answerFrameView, FRAME_VIEW_MAX_BYTES, type FrameViewDoor } from "./frame-views.js";
+import { answerFrameView, FRAME_VIEW_MAX_BYTES, frameViewsHandedTo, type FrameViewDoor } from "./frame-views.js";
 
 /**
  * THE HOST API (Graview HQ feature:f-n8n-node): the plain HTTP an
@@ -112,6 +112,8 @@ export interface HostApi {
   readonly frameViewMax?: number;
   /** Stops every delivery waiting to be tried again. */
   close(): void;
+  /** Where frame views are pushed here: whether a seat, kept from these kinds, is handed the one of a name. */
+  readonly frameViewHandedTo?: (seat: Principal, kept: ReadonlySet<string>) => (name: string) => boolean;
 }
 
 const JSON_HEADERS = { "content-type": "application/json", "access-control-allow-origin": "*" };
@@ -351,6 +353,14 @@ export function hostApi(options: HostApiOptions = {}): HostApi {
 
   return {
     ...(options.frameViews ? { frameViewMax: options.frameViews.max ?? FRAME_VIEW_MAX_BYTES } : {}),
+    ...(options.frameViews
+      ? {
+          frameViewHandedTo: (seat: Principal, kept: ReadonlySet<string>) => {
+            const names = new Set(frameViewsHandedTo(options.frameViews!.store.list(), seat, kept).map((view) => view.name));
+            return (name: string) => names.has(name);
+          },
+        }
+      : {}),
     async answer(request, seat, context) {
       const url = new URL(request.url, "http://localhost");
       if (!url.pathname.startsWith("/api/")) return undefined;

@@ -1,4 +1,4 @@
-import type { AnySchema, GraviewApp, KeptViews, RemovedView, Store } from "@graview/core";
+import { seesByRole, type AnySchema, type GraviewApp, type KeptViews, type Principal, type RemovedView, type Store } from "@graview/core";
 
 /**
  * THE FRAME VIEWS A HOST WAS HANDED WHOLE (HQ
@@ -97,6 +97,16 @@ export function followRemovals(store: FrameViewStore, views: KeptViews, now: () 
 /** The pushed views the app can draw now: one whose kind the app no longer has would stop the page that registered it. */
 export function drawnFrameViews(door: FrameViewDoor, views: readonly KeptFrameView[], store: Pick<Store<AnySchema>, "schema" | "policy">): readonly KeptFrameView[] {
   return views.filter((view) => door.check(view.manifest, store, undefined).problems.length === 0);
+}
+
+/** Of these views, the ones a seat is handed: of its roles, and of no kind in `kept`, the kinds kept from it. */
+export function frameViewsHandedTo(views: readonly KeptFrameView[], seat: Principal, kept: ReadonlySet<string>): readonly KeptFrameView[] {
+  const ofKept = (manifest: Readonly<Record<string, unknown>>) => {
+    const attach = typeof manifest["attach"] === "string" ? (manifest["attach"] as string).split(":") : [];
+    const reads = ((manifest["reads"] as { kinds?: unknown } | undefined)?.kinds ?? []) as unknown[];
+    return [...attach, ...reads].some((kind) => typeof kind === "string" && kept.has(kind));
+  };
+  return views.filter((view) => seesByRole(view.manifest["roles"] as readonly string[] | undefined, seat) && !ofKept(view.manifest));
 }
 
 /**

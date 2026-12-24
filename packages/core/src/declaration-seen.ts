@@ -20,6 +20,7 @@
  */
 import { editDocument, type DocumentEdit, type GraviewDocument } from "./document/index.js";
 import { upgradeDocument } from "./document/upgrade.js";
+import { jobWorldOfDocument } from "./job-findings.js";
 import { actingAs, actingSeat, grantReaches, grantsTo, isBounded, isLinkVisitor, isVisitorSeat, seatsOf } from "./permissions/policy.js";
 import { roomsOpenTo } from "./rooms/shape.js";
 import type { AppRooms } from "./rooms/shape.js";
@@ -279,8 +280,9 @@ function withoutWhatNamesTheGone(document: GraviewDocument, whole: Doc, seat: Pr
           .filter(([kind]) => kinds.has(kind))
           .map(([kind, one]) => {
             if (!one || typeof one !== "object" || !one.fields) return [kind, one];
-            const has = doc.kinds?.[kind];
-            const fields = Object.fromEntries(Object.entries(one.fields).filter(([, field]) => typeof field !== "string" || has?.fields?.[field] !== undefined || has?.computed?.[field] !== undefined));
+            const now = namesOfKind(doc.kinds?.[kind]);
+            const gone = new Set([...namesOfKind(whole.kinds?.[kind])].filter((name) => !now.has(name)));
+            const fields = Object.fromEntries(Object.entries(one.fields).filter(([, field]) => typeof field !== "string" || !gone.has(field)));
             const { fields: _fields, ...rest } = one;
             return [kind, Object.keys(fields).length > 0 ? { ...rest, fields } : rest];
           }),
@@ -308,22 +310,37 @@ function withoutWhatNamesTheGone(document: GraviewDocument, whole: Doc, seat: Pr
     if (typeof pages["first"] === "string" && gonePlace(pages["first"])) delete next["first"];
     out["pages"] = next;
   }
-  const purpose = doc["purpose"] as { jobs?: { roles?: unknown; kind?: unknown; act?: unknown }[] } | undefined;
+  const purpose = doc["purpose"] as { jobs?: Record<string, unknown>[] } | undefined;
   if (purpose && typeof purpose === "object" && Array.isArray(purpose.jobs)) {
-    // A job is its roles': handed to a seat that holds one of them, of a kind and an act that are left.
+    // A job is its roles': handed to a seat that holds one of them, said as the seat's, of a kind that is left, with its act where that is left.
     const held = new Set(judgedAs(seat).flatMap((one) => one.roles ?? []));
-    const jobs = purpose.jobs.filter(
-      (job) =>
-        (!Array.isArray(job.roles) || job.roles.length === 0 || (job.roles as string[]).some((role) => held.has(role))) &&
-        (typeof job.kind !== "string" || kinds.has(job.kind)) &&
-        (typeof job.act !== "string" || acts.has(job.act)),
-    );
+    const world = jobWorldOfDocument(doc as unknown as GraviewDocument);
+    const jobs = purpose.jobs.flatMap((job): Record<string, unknown>[] => {
+      if (!job || typeof job !== "object") return [];
+      if (typeof job["kind"] === "string" && !kinds.has(job["kind"])) return [];
+      const out: Record<string, unknown> = { ...job };
+      if (Array.isArray(job["roles"]) && job["roles"].length > 0) {
+        const theirs = (job["roles"] as unknown[]).filter((role): role is string => typeof role === "string" && held.has(role));
+        if (theirs.length === 0) return [];
+        const said = theirs.filter((role) => world.roles.has(role));
+        if (said.length > 0) out["roles"] = said;
+        else delete out["roles"];
+      }
+      if (typeof job["act"] === "string" && world.actOn(job["act"]) === undefined) delete out["act"];
+      return [out];
+    });
     const { jobs: _jobs, ...rest } = purpose;
     if (jobs.length > 0) out["purpose"] = { ...rest, jobs };
     else if (Object.keys(rest).length > 0) out["purpose"] = rest;
     else delete out["purpose"];
   }
   return out as unknown as GraviewDocument;
+}
+
+/** The names a kind's record is read by: its fields, a place field's point, its worked-out values and its relations. */
+function namesOfKind(spec: { fields?: Record<string, unknown>; computed?: Record<string, unknown>; edges?: unknown } | undefined): Set<string> {
+  const fields = Object.keys(spec?.fields ?? {});
+  return new Set([...fields, ...fields.map((name) => `${name}Geo`), ...Object.keys(spec?.computed ?? {}), ...Object.keys((spec?.edges as object | undefined) ?? {})]);
 }
 
 /** A place's own name in an address: its title, lower-cased and hyphenated (`placeSlug`). */

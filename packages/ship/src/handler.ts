@@ -343,8 +343,9 @@ interface HandlerOptions<S extends AnySchema> {
   /**
    * WHICH VIEWS A SEAT THAT DOES NOT KEEP THE APP IS TOLD OF BY NAME at
    * `/graview/views`: the host's word for the views it hands that seat.
-   * Unsaid, every one where it may tidy views and none where it may not;
-   * whoever keeps the app is told of every one.
+   * Unsaid, the frame views pushed here that it is handed, where the host
+   * API takes them, and every one where it does not; whoever keeps the app
+   * is told of every one.
    */
   readonly viewsSeenBy?: (seat: Principal) => (name: string) => boolean;
   /**
@@ -1260,8 +1261,9 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
     const store = serving.store as never as Store<AnySchema>;
     if (keepsTheApp(store, asking)) return {};
     const kept = new Set([...store.kindsKeptFrom(asking), ...store.modules.disabledKinds]);
-    const tidies = mayTidy(asking).views;
-    return { kind: (kind) => !kept.has(kind), view: options.viewsSeenBy?.(asking) ?? (() => tidies) };
+    // Where the host says nothing and no frame views are pushed here, the views it hands are its own to say: every one.
+    const view = options.viewsSeenBy?.(asking) ?? options.hostApi?.frameViewHandedTo?.(asking, kept);
+    return { kind: (kind) => !kept.has(kind), ...(view ? { view } : {}) };
   };
   const hostContext = (): HostApiContext => {
     const { app, store, wire, protocol } = serving;
