@@ -182,10 +182,12 @@ function build() {
        * compares it exactly. A number compares by value. Held across every
        * record of the kind, so a refusal tells the writer the value is
        * taken; `{ "within": "sight" }` holds it only among the records the
-       * writing seat sees, and `{ "within": "app" }` says it is meant across
-       * the app (`unique.ts`).
+       * writing seat sees, `{ "within": "app" }` says it is meant across
+       * the app, and `{ "within": "team" }`, one of the kind's relations,
+       * holds it among the records linked to the same record through it
+       * (`unique.ts`).
        */
-      unique: z.optional(z.union([z.literal(true), z.strictObject({ asWritten: z.optional(z.literal(true)), within: z.optional(z.enum(["app", "sight"])) })])),
+      unique: z.optional(z.union([z.literal(true), z.strictObject({ asWritten: z.optional(z.literal(true)), within: z.optional(z.union([z.enum(["app", "sight"]), edgeName])) })])),
     })
     .check(
       z.superRefine((f, ctx) => {

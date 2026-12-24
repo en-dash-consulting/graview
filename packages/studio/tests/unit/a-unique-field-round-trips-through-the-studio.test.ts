@@ -198,4 +198,26 @@ describe("a unique field and a cited one, in the studio", () => {
     if (!gone?.ok) throw new Error(JSON.stringify(gone));
     expect(gone.document.kinds["supplier"]!.fields["population"]).not.toHaveProperty("cites");
   });
+
+  it("carries a field held within a relation through the graph, TypeScript and a document, and refuses to remove the relation first", () => {
+    const team = defineNode("team", { fields: z.object({ label: z.string() }), label: (node) => node.label });
+    const ticket = defineNode("ticket", {
+      fields: z.object({ label: z.string(), key: z.string() }),
+      edges: { team: { to: ["team"] } },
+      unique: { key: { within: "team" } },
+      label: (node) => node.label,
+    });
+    const app = defineApp({ name: "tickets", schema: createSchema([team, ticket]), version: 1 });
+    const seed = declarationToGraph(app);
+    expect(seed.nodes.find((node) => node.id === "field:ticket.key")).toMatchObject({ unique: true, uniqueWithin: "team" });
+    const back = graphToDeclaration(seed, { base: app, name: app.name }) as GraviewApp<AnySchema>;
+    expect(uniqueOf(back, "ticket")).toEqual({ key: { within: "team" } });
+    expect(migrationBetween(app, back)).toBeNull();
+    expect(declarationFiles(seed, { base: app }).map((file) => file.contents).join("\n")).toContain('unique: { key: { within: "team" } },');
+
+    const studio = createStudio(app);
+    studio.store.apply({ name: "set-unique", args: { id: "field:ticket.label", unique: true, within: "team" } } as never);
+    expect(uniqueOf(studio.declaration(), "ticket")).toEqual({ key: { within: "team" }, label: { within: "team" } });
+    expect(() => studio.store.apply({ name: "remove-edge", args: { id: "edge:ticket.team" } } as never)).toThrow(/held unique within team/);
+  });
 });

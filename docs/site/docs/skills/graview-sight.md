@@ -297,9 +297,9 @@ A field a kind holds `unique` (`graview-node-kind`) is held across every record 
 
 #### Which to choose
 
-An id, a number, a slug or a username: `within: "app"`. A per-person or per-team label: `within: "sight"`.
+An id, a number, a slug or a username: `within: "app"`. A per-team or per-project key: `within: "<relation>"`. A per-person or per-team label: `within: "sight"`. Where a writer sees the kind through one of its relations (`via`), the warning's fix names that relation.
 
-#### The three answers
+#### The four answers
 
 1. **Unique across the app, on purpose.** An invoice number, a username, a slug in an address: two records must never share it, whoever made them. Say so, and the warning is answered.
 
@@ -308,6 +308,12 @@ An id, a number, a slug or a username: `within: "app"`. A per-person or per-team
 1. **Unique among what each writer sees.** A label, not a key: when someone writes it, no record they see holds it. Records they can't see may, a seat that sees more will see duplicates, and nothing reports them. Don't use it for anything looked up, linked or imported by this value.
 
 ```ts unique: { code: { within: "sight" } } // a document: "unique": { "within": "sight" } unique: { code: { asWritten: true, within: "sight" } } ```
+
+1. **Unique within a relation.** A key per team or per project: two records linked to the same record through one of the kind's own relations can't share it, whoever writes it, and two teams can each hold "A-1". Records linked to none are one scope among themselves. Moving a record into a team that holds its key is refused, as writing the key would be. Records that share a value in one scope are a `unique-shared` finding, said with the scope.
+
+```ts unique: { key: { within: "team" } } // a document: "unique": { "within": "team" } ```
+
+The relation must be the kind's own (`unique-within-unknown-relation`), and "app" and "sight" are always read as themselves.
 
 1. **Narrow who writes it.** Let only roles that see every record of the kind, and the field, make or change it (`graview-permissions`).
 

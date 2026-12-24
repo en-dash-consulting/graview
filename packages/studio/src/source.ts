@@ -1,4 +1,4 @@
-import type { AnyMutationDefinition, GraphEdge, GraphSnapshot, AnySchema, GraviewApp, PageFields } from "@graview/core";
+import type { AnyMutationDefinition, GraphEdge, GraphSnapshot, AnySchema, GraviewApp, PageFields, UniqueWithin } from "@graview/core";
 import { isMarkdownField } from "@graview/core/words";
 import { fieldTypeOf } from "./from-declaration.js";
 import { computedFor, pageWhile, uniqueWithinOf } from "./to-declaration.js";
@@ -202,7 +202,7 @@ function carried(
 }
 
 /** A kind's fields, as the graph holds them. */
-export function fieldsOf(read: Read, kind: Node): { name: string; type: FieldType; required: boolean; options: string[] | undefined; multiple: boolean; markdown: boolean; repeats: boolean; unique: boolean; asWritten: boolean; within: "app" | "sight" | undefined; cites: string | undefined }[] {
+export function fieldsOf(read: Read, kind: Node): { name: string; type: FieldType; required: boolean; options: string[] | undefined; multiple: boolean; markdown: boolean; repeats: boolean; unique: boolean; asWritten: boolean; within: UniqueWithin | undefined; cites: string | undefined }[] {
   return read.in(kind.id, "of").map((field) => ({
     name: label(field),
     type: (str(field, "type") ?? "string") as FieldType,
@@ -224,7 +224,7 @@ export function fieldsOf(read: Read, kind: Node): { name: string; type: FieldTyp
 }
 
 /** A kind's `unique`, as TypeScript: `{ code: true, sku: { asWritten: true }, name: { within: "sight" } }`; null where no field is held unique. */
-export function uniqueSource(fields: readonly { readonly name: string; readonly unique: boolean; readonly asWritten: boolean; readonly within?: "app" | "sight" | undefined }[]): string | null {
+export function uniqueSource(fields: readonly { readonly name: string; readonly unique: boolean; readonly asWritten: boolean; readonly within?: UniqueWithin | undefined }[]): string | null {
   const held = fields.filter((field) => field.unique);
   const said = (field: (typeof held)[number]) => (!field.asWritten && field.within === undefined ? "true" : `{ ${[...(field.asWritten ? ["asWritten: true"] : []), ...(field.within !== undefined ? [`within: "${field.within}"`] : [])].join(", ")} }`);
   return held.length === 0 ? null : `{ ${held.map((field) => `${key(field.name)}: ${said(field)}`).join(", ")} }`;

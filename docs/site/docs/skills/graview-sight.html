@@ -1360,8 +1360,8 @@ expect(told(world("555 0101"))).toBe(told(world(undefined)));</code></pre></div>
 <p><code>unique-beside-a-narrow-sight</code> (a warning) names each role that may make a record of the kind, bring one back, set one aside or remove it (its undo brings it back), or set the field, while seeing only some of the kind's records or not the field. It is said once per field.</p>
 <p><code>unique-within-sight-seen-whole</code> (a note) says a field held <code>within: "sight"</code> that every seat that may write it sees whole: it is held as <code>within: "app"</code> holds it, except that records that come to share a value are not reported.</p>
 <h4>Which to choose</h4>
-<p>An id, a number, a slug or a username: <code>within: "app"</code>. A per-person or per-team label: <code>within: "sight"</code>.</p>
-<h4>The three answers</h4>
+<p>An id, a number, a slug or a username: <code>within: "app"</code>. A per-team or per-project key: <code>within: "&lt;relation&gt;"</code>. A per-person or per-team label: <code>within: "sight"</code>. Where a writer sees the kind through one of its relations (<code>via</code>), the warning's fix names that relation.</p>
+<h4>The four answers</h4>
 <ol>
 <li><strong>Unique across the app, on purpose.</strong> An invoice number, a username, a slug in an address: two records must never share it, whoever made them. Say so, and the warning is answered.</li>
 </ol>
@@ -1370,6 +1370,11 @@ expect(told(world("555 0101"))).toBe(told(world(undefined)));</code></pre></div>
 <li><strong>Unique among what each writer sees.</strong> A label, not a key: when someone writes it, no record they see holds it. Records they can't see may, a seat that sees more will see duplicates, and nothing reports them. Don't use it for anything looked up, linked or imported by this value.</li>
 </ol>
 <p>``<code>ts    unique: { code: { within: "sight" } }        // a document: "unique": { "within": "sight" }    unique: { code: { asWritten: true, within: "sight" } }    </code>``</p>
+<ol>
+<li><strong>Unique within a relation.</strong> A key per team or per project: two records linked to the same record through one of the kind's own relations can't share it, whoever writes it, and two teams can each hold "A-1". Records linked to none are one scope among themselves. Moving a record into a team that holds its key is refused, as writing the key would be. Records that share a value in one scope are a <code>unique-shared</code> finding, said with the scope.</li>
+</ol>
+<p>``<code>ts    unique: { key: { within: "team" } }          // a document: "unique": { "within": "team" }    </code>``</p>
+<p>The relation must be the kind's own (<code>unique-within-unknown-relation</code>),    and "app" and "sight" are always read as themselves.</p>
 <ol>
 <li><strong>Narrow who writes it.</strong> Let only roles that see every record of the kind, and the field, make or change it (<code>graview-permissions</code>).</li>
 </ol>

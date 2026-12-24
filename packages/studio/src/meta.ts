@@ -101,8 +101,8 @@ export const fieldNode = defineNode("field", {
     unique: z.boolean().optional(),
     /** A `unique` field compared exactly as written: `unique: { asWritten: true }`. */
     asWritten: z.boolean().optional(),
-    /** Where a `unique` field is held unique, where it says: across the app, or among the records its writer sees (`unique: { within: "sight" }`). */
-    uniqueWithin: z.enum(["app", "sight"]).optional(),
+    /** Where a `unique` field is held unique, where it says: across the app, among the records its writer sees (`unique: { within: "sight" }`), or among those linked to the same record through one of its kind's relations, by name (`unique: { within: "team" }`). */
+    uniqueWithin: z.string().optional(),
     /** The field or relation of the same kind that holds where its value came from (`cites`, Roadmap f-field-cites-marker). */
     cites: z.string().optional(),
   }),
@@ -777,17 +777,17 @@ const canBeUnique = (type: string | undefined, multiple: boolean): boolean => ty
 /*
  * NO TWO OF A KIND'S RECORDS SHARE IT (`unique`, `unique.ts`): compared as a
  * name is — case, accents and spacing aside, digits as written — or exactly
- * as written; across the app, or among the records its writer sees
- * (`within`). The document's `set-unique`; a field that holds a list, a
+ * as written; across the app, among the records its writer sees, or among
+ * those linked to the same record through a relation of its kind (`within`). The document's `set-unique`; a field that holds a list, a
  * choice of several or anything but one text, number or date is refused.
  */
 export const setUnique = act("set-unique", {
   title: "Say whether two may share it",
-  description: "Let no two records of the kind share this field's value, compared as a name is (case, accents and spacing aside) or exactly as written, across the app or among the records its writer sees; or let them share it again.",
+  description: "Let no two records of the kind share this field's value, compared as a name is (case, accents and spacing aside) or exactly as written, across the app, among the records its writer sees, or among those linked to the same record through one of the kind's relations; or let them share it again.",
   subject: { kinds: ["field"], arg: "id" },
   writes: ["unique", "asWritten", "uniqueWithin"],
-  input: z.object({ id: nodeRef(["field"]), unique: z.boolean(), asWritten: z.boolean().optional(), within: z.enum(["app", "sight"]).optional() }),
-  describe: (args, graph) => (args.unique ? `Let no two${args.within === "sight" ? " its writer sees" : ""} share ${fieldLabel(graph, args.id)}${args.asWritten ? ", as written" : ""}${args.within === "app" ? ", across the app" : ""}` : `Let records share ${fieldLabel(graph, args.id)} again`),
+  input: z.object({ id: nodeRef(["field"]), unique: z.boolean(), asWritten: z.boolean().optional(), within: z.string().optional() }),
+  describe: (args, graph) => (args.unique ? `Let no two${args.within === "sight" ? " its writer sees" : ""} share ${fieldLabel(graph, args.id)}${args.asWritten ? ", as written" : ""}${args.within === "app" ? ", across the app" : args.within !== undefined && args.within !== "sight" ? `, within one ${args.within}` : ""}` : `Let records share ${fieldLabel(graph, args.id)} again`),
   apply(ctx, args) {
     const field = ctx.graph.getNode(args.id) as { type?: string; multiple?: boolean } | undefined;
     if (args.unique && !canBeUnique(field?.type, field?.multiple === true)) throw new Error(`${nameOf(ctx, args.id)} is ${field?.type === "enum" ? "a choice of several" : `a ${field?.type ?? "field"}`}, and only a field that holds one text, number or date can be unique`);
@@ -937,7 +937,12 @@ export const removeEdge = act("remove-edge", {
   input: z.object({ id: nodeRef(["edge"]) }),
   describe: (args, graph) => `Remove the edge ${(graph.getNode(args.id) as { label?: string } | undefined)?.label ?? args.id}`,
   apply(ctx, args) {
-    followCites(ctx, ctx.graph.out(args.id, "from-kind")[0]?.id, (ctx.graph.getNode(args.id) as { label?: string } | undefined)?.label, undefined);
+    const kindId = ctx.graph.out(args.id, "from-kind")[0]?.id;
+    const relation = (ctx.graph.getNode(args.id) as { label?: string } | undefined)?.label;
+    // A field held unique within it is held elsewhere first, as the document's remove-relation asks.
+    const held = kindId === undefined ? undefined : (ctx.graph.in(kindId, "of") as readonly { kind: string; label?: string; unique?: unknown; uniqueWithin?: unknown }[]).find((field) => field.kind === "field" && field.unique === true && field.uniqueWithin === relation);
+    if (held) throw new Error(`${held.label ?? "A field"} is held unique within ${relation}; say where it is held first`);
+    followCites(ctx, kindId, relation, undefined);
     ctx.removeNode(args.id);
   },
 });

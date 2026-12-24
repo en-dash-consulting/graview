@@ -114,7 +114,9 @@ data; `fieldRoles` for the timeline); `apps/seedbed/src/domain/schema.ts` (a
   It is held across the app, so a refusal tells the writer the value is
   taken. Where a seat that sees only some records may write it, say where:
   `{ within: "app" }` for an id, a number, a slug or a username; `{ within:
-  "sight" }` only for a per-person or per-team label. "sight" is a label,
+  "team" }`, one of the kind's relations, for a per-team or per-project
+  key, held among the records linked to the same team whoever writes it;
+  `{ within: "sight" }` only for a per-person or per-team label. "sight" is a label,
   not a key: when someone writes it, no record they see holds it. Records
   they can't see may, a seat that sees more will see duplicates, and
   nothing reports them. Don't use it for anything looked up, linked or

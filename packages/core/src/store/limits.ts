@@ -4,7 +4,7 @@ import type { GraphTrial } from "../graph/graph.js";
 import type { Operation } from "../ops/types.js";
 import type { AnySchema, NodeOfSchema } from "../schema/schema.js";
 import { LIMITS } from "../limits-hook.js";
-import { holdUnique, type UniqueAsk } from "../unique.js";
+import { holdUnique, scopesIn, type UniqueAsk } from "../unique.js";
 import type { ApplyOptions, Store } from "../store.js";
 import { hidesFrom, seesId } from "../seen.js";
 import { FIELD_SIGHT } from "../permissions/sight.js";
@@ -47,7 +47,12 @@ export const LIMITS_METHODS = {
     try {
       // A value its kind holds unique, held by one live record only (`unique.ts`), looked up in who holds each (`Graph.uniqueHolders`): read past what this store holds where a port says it holds more.
       const graph = this.graph;
-      holdUnique((kind) => this.schema.tryDefinition(kind) as never, diff as GraphDiff, { holders: (kind, field, asWritten, key) => graph.uniqueHolders(kind, field, asWritten, key), ...(this.uniqueBeyond ? { beyond: this.uniqueBeyond } : {}), seen: this.seenByWriters(ops, acting) });
+      // A value held within a relation: each holder's links of it, as the change leaves them (`scopesIn`).
+      // A holder the change did not touch may be read where the store keeps it (`uniqueScopesOf`: a port's links, past an act's working set).
+      const touched = new Set(diff.touched);
+      const scopesOf = (id: string, relation: string) => scopesIn(graph.outEdges(id, relation));
+      const scopes = { nodeOf: (id: string) => graph.getNode(id) as never, scopesOf, heldScopesOf: (id: string, relation: string) => (!touched.has(id) && this.uniqueScopesOf?.(id, relation)) || scopesOf(id, relation) };
+      holdUnique((kind) => this.schema.tryDefinition(kind) as never, diff as GraphDiff, { holders: (kind, field, asWritten, key) => graph.uniqueHolders(kind, field, asWritten, key), ...(this.uniqueBeyond ? { beyond: this.uniqueBeyond } : {}), seen: this.seenByWriters(ops, acting), scopes });
       LIMITS.judge?.(this, ops, diff as GraphDiff, () => trial.before());
     } catch (error) {
       this.putBack(trial, kept);
