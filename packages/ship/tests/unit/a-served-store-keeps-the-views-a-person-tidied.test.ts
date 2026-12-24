@@ -150,13 +150,13 @@ describe("a served store's views a person tidied", () => {
     let asking: Principal = keeper;
     const server = await serveStore({ app: seen as never, adapter: createMemoryAdapter(), seatOf: () => asking, hostApi: hostApi({ frameViews: { store: frames, check: () => ({ problems: [] }) as never } }) });
     served = server as never;
-    for (const name of ["task-board", "note-board"]) expect((await fetch(`${server.url}${VIEWS_PATH}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ hide: name }) })).status).toBe(200);
+    for (const name of ["task-board", "note-board", "board"]) expect((await fetch(`${server.url}${VIEWS_PATH}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ hide: name }) })).status).toBe(200);
     const hidden = async (seat: Principal) => {
       asking = seat;
       return ((await (await fetch(`${server.url}${VIEWS_PATH}`)).json()) as { hidden: string[] }).hidden;
     };
-    expect(await hidden(keeper)).toEqual(["task-board", "note-board"]);
-    expect(await hidden(reader)).toEqual(["task-board"]);
+    expect(await hidden(keeper)).toEqual(["task-board", "note-board", "board"]);
+    expect(await hidden(reader)).toEqual(["task-board", "board"]);
   });
 
   it("tell a reader's page of every view tidied where the host hands it every one", async () => {

@@ -112,7 +112,7 @@ export interface HostApi {
   readonly frameViewMax?: number;
   /** Stops every delivery waiting to be tried again. */
   close(): void;
-  /** Where frame views are pushed here: whether a seat, kept from these kinds, is handed the one of a name. */
+  /** Where frame views are pushed here: whether a seat, kept from these kinds, is handed the view of a name — a pushed one it is handed, or one the app's own. */
   readonly frameViewHandedTo?: (seat: Principal, kept: ReadonlySet<string>) => (name: string) => boolean;
 }
 
@@ -356,8 +356,11 @@ export function hostApi(options: HostApiOptions = {}): HostApi {
     ...(options.frameViews
       ? {
           frameViewHandedTo: (seat: Principal, kept: ReadonlySet<string>) => {
-            const names = new Set(frameViewsHandedTo(options.frameViews!.store.list(), seat, kept).map((view) => view.name));
-            return (name: string) => names.has(name);
+            const all = options.frameViews!.store.list();
+            const pushed = new Set(all.map((view) => view.name));
+            const names = new Set(frameViewsHandedTo(all, seat, kept).map((view) => view.name));
+            // A view that is not pushed here is the app's own, handed with it.
+            return (name: string) => !pushed.has(name) || names.has(name);
           },
         }
       : {}),
