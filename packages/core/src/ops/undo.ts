@@ -95,9 +95,8 @@ export function checkUndo(
 ): UndoCheck {
   const targets = new Set(batchIds);
   const undone = log.undoneIds();
-  const ops = log
-    .all()
-    .filter((op) => targets.has(op.batch) && !undone.has(op.id) && !madeOwnPerson(op));
+  const all = log.all();
+  const ops = all.filter((op) => targets.has(op.batch) && !undone.has(op.id) && !madeOwnPerson(op));
 
   /*
    * NOT BEHIND THE UNDO HORIZON (FR-23). A compacted log holds nothing
@@ -107,7 +106,7 @@ export function checkUndo(
    */
   const horizon = [...log.epochs()].reverse().find((epoch) => epoch.horizon);
   if (horizon) {
-    const held = new Set(log.all().map((op) => op.batch));
+    const held = new Set(all.map((op) => op.batch));
     const behind = batchIds.filter((id) => !held.has(id));
     if (behind.length > 0) {
       return {
@@ -212,8 +211,8 @@ export function checkUndo(
    * enough of (`Epoch.declines`), and `@graview/core/tidying` judges it.
    */
   if (ops.some((op) => op.undoes !== undefined)) {
-    const byId = new Map(log.all().map((op) => [op.id, op] as const));
-    const begins = horizon?.seq ?? log.all()[0]?.seq ?? 0;
+    const byId = new Map(all.map((op) => [op.id, op] as const));
+    const begins = horizon?.seq ?? all[0]?.seq ?? 0;
     for (const op of ops) {
       const refused = behindTheHorizon(op, rootOfChain(op, (id) => byId.get(id)), begins, horizon?.declines);
       if (refused) return { ...refused, ops };
@@ -250,13 +249,13 @@ export function checkUndo(
    * made. Bringing the undo along would put its target back, which is why
    * it is never offered as a batch to include; it simply does not block.
    */
-  const seqOf = new Map(log.all().map((op) => [op.id, op.seq]));
+  const seqOf = new Map(all.map((op) => [op.id, op.seq]));
   const targetPrimitives = ops.flatMap((op) => op.primitives);
   const seatOnly = seatOnlyIn(targetPrimitives);
   // The records whose seat mark the undo itself puts back: a later binding of one of them still stands in its way.
   const seatsPutBack = new Set([...writes].filter((id) => ops.some((op) => movesSeat(op, id))));
   const blockedBy: UndoBlock[] = [];
-  for (const op of log.all()) {
+  for (const op of all) {
     if (op.seq <= earliest) continue;
     if (targets.has(op.batch)) continue;
     if (undone.has(op.id)) continue;
@@ -288,7 +287,7 @@ export function checkUndo(
    * whose record it is, or the record itself, can stand in its way, and a
    * host shows the sentence to an owner.
    */
-  const byId = new Map(log.all().map((op) => [op.id, op]));
+  const byId = new Map(all.map((op) => [op.id, op]));
   if (ops.every((op) => isBindingAct(rootOfChain(op, (id) => byId.get(id)).mutation?.name))) {
     return {
       ok: false,
