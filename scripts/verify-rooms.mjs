@@ -1282,6 +1282,69 @@ try {
     await page.close();
   }
 
+  /*
+   * CHAT OPENED AT THE MAP KEEPS THE KEYBOARD IN ITS FIELD. Docked beside
+   * the face, Chat narrows what the city has, and the city refits at the Map:
+   * a camera move that starts and ends there. When it ended, the face put the
+   * keyboard on the record's board, about 0.7 seconds after the person began
+   * typing (Graview HQ feature:f-talk-field-keeps-the-keyboard-at-the-map).
+   * Every frame for two seconds after Chat put the keyboard in its field, it
+   * is still there, and nothing moves it.
+   */
+  reach("chatOpenedAtTheMapKeepsTheKeyboardInItsField");
+  {
+    const faces = {};
+    for (const [name, viewport] of [["desk", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
+      const page = await browser.newPage({ viewport });
+      page.on("pageerror", (error) => errors.push(`talk at the map ${name}: ${error.message}`));
+      await page.goto(talkAt("/tasks/t-book"), { waitUntil: "load", timeout: 90_000 });
+      await ready(page);
+      await toLevel(page, 2);
+      await page.waitForTimeout(800);
+      // From the frame the keyboard is first in Chat's field: where it is on every frame for two seconds, and every move it makes.
+      await page.evaluate(() => {
+        window.__talkKept = new Promise((done) => {
+          const name = (el) => (el === null || el === document.body ? "body" : el.getAttribute("data-testid") ?? el.getAttribute("data-graview-board") ?? el.tagName.toLowerCase());
+          const started = performance.now();
+          const frames = [];
+          const moves = [];
+          let from = null;
+          const moved = (event) => {
+            if (from !== null) moves.push({ at: Math.round(performance.now() - from), type: event.type, on: name(event.target), to: name(event.relatedTarget ?? null) });
+          };
+          document.addEventListener("focusin", moved, true);
+          document.addEventListener("focusout", moved, true);
+          const step = () => {
+            const now = performance.now();
+            const on = name(document.activeElement);
+            if (from === null && on === "talk-field") from = now;
+            if (from !== null) frames.push(on);
+            if (from === null && now - started > 15_000) {
+              done({ reached: false, frames, moves });
+              return;
+            }
+            if (from !== null && now - from >= 2000) {
+              document.removeEventListener("focusin", moved, true);
+              document.removeEventListener("focusout", moved, true);
+              done({ reached: true, frames, moves });
+              return;
+            }
+            requestAnimationFrame(step);
+          };
+          requestAnimationFrame(step);
+        });
+      });
+      await openTalk(page);
+      const kept = await page.evaluate(() => window.__talkKept);
+      const level = await page.evaluate(() => document.querySelector('[data-testid="one-place-city"]')?.getAttribute("data-graview-altitude-now"));
+      const away = kept.frames.filter((one) => one !== "talk-field");
+      faces[name] = { reached: kept.reached, frames: kept.frames.length, away: [...new Set(away)], awayFrames: away.length, moves: kept.moves, level, ok: kept.reached && kept.frames.length > 20 && away.length === 0 && kept.moves.length === 0 && level === "2.000" };
+      await shot(page, `talk-at-the-map-kept-${name}`);
+      await page.close();
+    }
+    report.checks.chatOpenedAtTheMapKeepsTheKeyboardInItsField = { ...faces, ok: Object.values(faces).every((one) => one.ok) };
+  }
+
   reach("theComposerKeepsTheWayAndOffersTheGuess");
   {
     const kept = {};

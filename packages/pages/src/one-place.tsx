@@ -957,6 +957,8 @@ export function OnePlace<S extends AnySchema>({
         if (document.activeElement === from) return;
       }
       if (deselected.current || (!holding && (onBoards || fab.current?.contains(active) || bar?.contains(active)))) return;
+      // Not held through a move, the keyboard is placed only where nobody put it: fallen to nothing, or on the page the city made inert. A field a person opened beside the face (Chat's) keeps it through a move that starts and ends at the Map, as the city refitting beside a docked panel is.
+      if (!holding && !(active === null || active === document.body || sheet.current?.contains(active) === true)) return;
       const own = boardEls.current.get(current);
       own?.focus({ preventScroll: true });
       // Its own board under the bar is not reached (inert): the keyboard goes to the first board that is, or to the level control, never left on the page's body.
