@@ -9,7 +9,7 @@ import { actingAs } from "../permissions/policy.js";
 import type { Principal } from "../permissions/types.js";
 import { applySplice } from "../text/splice.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, encodeNumber, prefixRange, type Bytes, type Key, type KeyRange } from "./key.js";
-import { indexedPart } from "./field-index.js";
+import { indexedPart, scopedOf } from "./field-index.js";
 import { layout, type IndexName, INDEX_FORMATS, type LinkDirection } from "./layouts.js";
 import { formatKey, HEAD_KEY, keptHead, type StoragePort, type Write } from "./port.js";
 
@@ -86,6 +86,8 @@ export interface KeptShape {
   readonly people: (kind: string) => boolean;
   /** The fields of a kind F keeps (`indexedFields`): those a `where` sight leads with. */
   readonly indexed: (kind: string) => readonly string[];
+  /** The relations some kind holds a field unique within: a link of one writes that field's entries by scope again (`scopedField`). */
+  readonly scopes: ReadonlySet<string>;
   /** The kinds whose required fields may hold this id among the strings the names index does not keep (`"*"`: any kind); undefined for an id a kept string alone can name. */
   readonly unkeptBy: (id: string) => readonly string[] | undefined;
   /** All of the above as one text, kept with the port (`SHAPE_KEY`): a port is read only under the declaration it was written under. */
@@ -457,7 +459,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       pending.put(LINK_KEY, encodeNumber(linkAt + 1));
       const linkRank = rankOf(linkAt);
       const value = json(edge);
-      pending.put(layout.E.entry(edge.from, edge.kind, "out", linkRank, edge.to), value);
+      rescoped(pending, edge, () => pending.put(layout.E.entry(edge.from, edge.kind, "out", linkRank, edge.to), value));
       pending.put(layout.E.entry(edge.to, edge.kind, "in", linkRank, edge.from), value);
       pending.add(layout.E.count(edge.from, edge.kind, "out"), 1);
       pending.add(layout.E.count(edge.to, edge.kind, "in"), 1);
@@ -481,7 +483,7 @@ function unlinkAt(pending: Pending, key: Key, value: Bytes, touch: (id: string) 
   const edge = parsed<GraphEdge>(value);
   const linkRank = decodeKey(key)[4] as string;
   farLink(pending, edge, false);
-  pending.delete(layout.E.entry(edge.from, edge.kind, "out", linkRank, edge.to));
+  rescoped(pending, edge, () => pending.delete(layout.E.entry(edge.from, edge.kind, "out", linkRank, edge.to)));
   pending.delete(layout.E.entry(edge.to, edge.kind, "in", linkRank, edge.from));
   pending.add(layout.E.count(edge.from, edge.kind, "out"), -1);
   pending.add(layout.E.count(edge.to, edge.kind, "in"), -1);
@@ -608,26 +610,49 @@ function refar(pending: Pending, before: KeptRecord, after: KeptRecord, makerBef
  * LEADS WITH, by its kind, the field, the value as `indexedPart` keys it,
  * its rank and its id, with a count per value. Written where the record is
  * added, changed (its value, its kind, its life) or taken out; a write that
- * leaves every such value as it was writes nothing here.
+ * leaves every such value as it was writes nothing here. A field held
+ * unique within a relation is kept once more under each record its own
+ * links of the relation reach, as the group has written them so far, or
+ * under none (`scopedField`); `relation` alone those of one relation.
  */
-export function fieldEntries(pending: Pending, record: KeptRecord | undefined): Map<string, { readonly key: Key; readonly count: Key }> {
+export function fieldEntries(pending: Pending, record: KeptRecord | undefined, relation?: string, skip?: (name: string) => boolean): Map<string, { readonly key: Key; readonly count: Key }> {
   const out = new Map<string, { readonly key: Key; readonly count: Key }>();
   const shape = pending.shape;
   if (!record || !shape || !live(record.node)) return out;
   const { node, rank } = record;
-  for (const field of shape.indexed(node.kind)) {
+  for (const name of shape.indexed(node.kind)) {
+    const scoped = scopedOf(name);
+    if ((relation !== undefined && scoped?.relation !== relation) || skip?.(name)) continue;
+    const field = scoped?.field ?? name;
     if (!Object.hasOwn(node, field)) continue;
     const part = indexedPart((node as Record<string, unknown>)[field]);
     if (part === undefined) continue;
-    const key = layout.F.entry(node.kind, field, part, rank, node.id);
-    out.set(hexOf(key), { key, count: layout.F.count(node.kind, field, part) });
+    const scopes: (string | null)[] = scoped ? [...new Set(pending.scan(layout.E.of(node.id, scoped.relation, "out"), pending.fresh.has(node.id)).map(([key]) => decodeKey(key).at(-1) as string))] : [];
+    for (const values of scoped ? (scopes.length > 0 ? scopes : [null]).map((scope) => [scope, part]) : [part]) {
+      const key = layout.F.entry(node.kind, name, values, rank, node.id);
+      out.set(hexOf(key), { key, count: layout.F.count(node.kind, name, values) });
+    }
   }
   return out;
 }
 
 function fieldWrites(pending: Pending, before: KeptRecord | undefined, after: KeptRecord | undefined): void {
-  const was = fieldEntries(pending, before);
-  const is = fieldEntries(pending, after);
+  // A write that leaves a field held within a relation, the kind and the record's life as they were leaves its entries by scope as they were: its links are not read for them.
+  const alike = before !== undefined && after !== undefined && before.rank === after.rank && before.node.kind === after.node.kind && live(before.node) === live(after.node);
+  const skip = alike ? (name: string) => { const field = scopedOf(name)?.field; return field !== undefined && JSON.stringify(indexedPart((before.node as Record<string, unknown>)[field])) === JSON.stringify(indexedPart((after.node as Record<string, unknown>)[field])); } : undefined;
+  entryWrites(pending, fieldEntries(pending, before, undefined, skip), fieldEntries(pending, after, undefined, skip));
+}
+
+/** A link of a relation made or taken out from a record: where the record holds a field unique within it, its entries by scope written again. */
+function rescoped(pending: Pending, edge: GraphEdge, change: () => void): void {
+  const record = pending.shape?.scopes.has(edge.kind) ? pending.record(edge.from) : undefined;
+  const kept = record !== undefined && pending.shape!.indexed(record.node.kind).some((name) => scopedOf(name)?.relation === edge.kind);
+  const was = kept ? fieldEntries(pending, record, edge.kind) : undefined;
+  change();
+  if (was) entryWrites(pending, was, fieldEntries(pending, record, edge.kind));
+}
+
+function entryWrites(pending: Pending, was: ReadonlyMap<string, { readonly key: Key; readonly count: Key }>, is: ReadonlyMap<string, { readonly key: Key; readonly count: Key }>): void {
   for (const [hex, one] of was)
     if (!is.has(hex)) {
       pending.delete(one.key);

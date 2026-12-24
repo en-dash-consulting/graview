@@ -24,7 +24,7 @@ import { Store, type StoreOptions } from "../store.js";
 import { relationWithin, uniqueKeyOf, type UniqueAsk } from "../unique.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, prefixRange, stringPrefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
 import { decodeRecord, hexOf, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming } from "./kept.js";
-import { indexedFields, indexedPart, leadingTest, onlyWhere } from "./field-index.js";
+import { indexedFields, indexedPart, leadingTest, onlyWhere, scopedField, scopedOf } from "./field-index.js";
 import { INDEX_FORMATS as layoutFormats, layout, type IndexedValue, type LinkDirection } from "./layouts.js";
 import { formatsOf, keptHead, type ScanRange, type StoragePort, type Write } from "./port.js";
 import { cursorAfter, cursorKey, type Count, type Cursor, type EdgeRef, type Page, type PagedAsk, type SeamAsk, type StorageSeams } from "./windows.js";
@@ -327,6 +327,7 @@ function shapeOf(schema: AnySchema, policy: { readonly sees?: readonly Sight[] }
     choices,
     people: (kind) => definitionOf(kind)?.people === true,
     indexed: (kind) => indexed.get(kind) ?? [],
+    scopes: new Set([...indexed.values()].flat().flatMap((name) => scopedOf(name)?.relation ?? [])),
     unkeptBy: (id) => (!idShaped(id) ? ["*"] : byChoice.has(id) ? [...byChoice.get(id)!].sort() : undefined),
   };
 }
@@ -2472,64 +2473,30 @@ function heldBeyond(pending: Pending, ask: UniqueAsk, held: ReadonlySet<string>)
  * WHETHER A RECORD PAST AN ACT'S WORKING SET, IN ONE OF THE ASKED SCOPES,
  * HOLDS A VALUE HELD WITHIN A RELATION (`unique: { within: "team" }`): one
  * linked to a record the asker links to through it, or, where the asker
- * links to none, one that links to none either. Two reads answer it, each
- * whole alone, taken a step at a time in turn so the shorter ends it: the
- * holders of the value in F, each with one read of its own links of the
- * relation (one entry, where it links to none); and each scope record's
- * links in from the relation, each with a read of the record at their far
- * end. A record in no scope has only the first. The first holder in scope
- * found answers. The asker's own links are the working set's, as the act
- * leaves them (`UniqueAsk.scopes`).
+ * links to none, one that links to none either. F keeps the field once
+ * more by scope (`scopedField`), so each scope is one read of its holders
+ * of the value, a page at a time, however many other scopes hold it. The
+ * first holder in scope found answers. The asker's own links are the
+ * working set's, as the act leaves them (`UniqueAsk.scopes`).
  */
 function heldInScope(pending: Pending, ask: UniqueAsk, held: ReadonlySet<string>): boolean {
-  const relation = relationWithin(ask.within)!;
-  const scopes = ask.scopes!;
-  const outside = (id: string) => id !== ask.id && !held.has(id);
-  function* byHolder(): Generator<boolean> {
-    for (const [key] of holderEntries(pending, ask)) {
+  const name = scopedField(ask.field, relationWithin(ask.within)!);
+  for (const scope of ask.scopes!.length === 0 ? [null] : ask.scopes!)
+    for (const [key] of paged(pending, holderRange(ask, name, [scope]))) {
       const tuple = decodeKey(key);
       const id = tuple[tuple.length - 1] as string;
-      if (!outside(id) || !holdsAsked(tuple, ask)) {
-        yield false;
-        continue;
-      }
-      const range = layout.E.of(id, relation, "out");
-      if (scopes.length === 0) yield pending.scanSome(range, 1).length === 0;
-      else {
-        let found = false;
-        for (const [link] of paged(pending, range)) if (scopes.includes(decodeKey(link).at(-1) as string)) {
-          found = true;
-          break;
-        }
-        yield found;
-      }
+      if (id !== ask.id && !held.has(id) && holdsAsked(tuple, ask, 4)) return true;
     }
-  }
-  function* byScope(): Generator<boolean> {
-    for (const scope of scopes) {
-      for (const [link] of paged(pending, layout.E.of(scope, relation, "in"))) {
-        const id = decodeKey(link).at(-1) as string;
-        const node = outside(id) ? pending.record(id)?.node : undefined;
-        yield node !== undefined && !isArchived(node) && node.kind === ask.kind && uniqueKeyOf((node as Record<string, unknown>)[ask.field], ask.asWritten) === ask.key;
-      }
-    }
-  }
-  const walks = scopes.length === 0 ? [byHolder()] : [byHolder(), byScope()];
-  for (;;) {
-    for (const walk of walks) {
-      const step = walk.next();
-      if (step.done) return false;
-      if (step.value) return true;
-    }
-  }
+  return false;
 }
 
-/** The F range of a value a `unique` field holds: the number, the text as written, or every text that folds as it does. */
-const holderRange = (ask: UniqueAsk): KeyRange => (typeof ask.value === "number" ? layout.F.ofValue(ask.kind, ask.field, ask.value) : ask.asWritten ? layout.F.ofValue(ask.kind, ask.field, { folded: ask.value }) : layout.F.alike(ask.kind, ask.field, ask.value));
+/** The F range of a value a `unique` field holds: the number, the text as written, or every text that folds as it does; under `name` after `scope` where it is kept by scope. */
+const holderRange = (ask: UniqueAsk, name = ask.field, scope: readonly IndexedValue[] = []): KeyRange =>
+  typeof ask.value === "number" ? layout.F.ofValue(ask.kind, name, [...scope, ask.value]) : ask.asWritten ? layout.F.ofValue(ask.kind, name, [...scope, { folded: ask.value }]) : layout.F.alike(ask.kind, name, ask.value, scope);
 
-/** Whether an F entry's value compares as the asked one (`uniqueKeyOf`). */
-function holdsAsked(tuple: readonly unknown[], ask: UniqueAsk): boolean {
-  const part = tuple[3];
+/** Whether an F entry's value, at `at` in its key, compares as the asked one (`uniqueKeyOf`). */
+function holdsAsked(tuple: readonly unknown[], ask: UniqueAsk, at = 3): boolean {
+  const part = tuple[at];
   const value = part !== null && typeof part === "object" && "folded" in part ? (part as { folded: unknown }).folded : part;
   return uniqueKeyOf(value, ask.asWritten) === ask.key;
 }
