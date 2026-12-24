@@ -307,6 +307,7 @@ export function writeOp(pending: Pending, op: Operation): void {
   for (const primitive of op.primitives) writePrimitive(pending, op, primitive, touch, touchedKinds);
   stampOp(pending, op);
   for (const kind of touchedKinds) pending.put(layout.N.changed(kind), encodeNumber(seq));
+  if (op.enabledModules !== undefined) pending.put(MODULES_KEY, json(op.enabledModules));
   pending.put(layout.log.entry(seq), json(op));
   pending.put(HEAD_KEY, encodeNumber(seq + 1));
 }
@@ -777,10 +778,15 @@ function namingWrites(pending: Pending, before: AnyGraphNode | undefined, after:
  */
 export const SHAPE_KEY = encodeKey(["meta", "shape"]);
 
+/** The modules the log last said are on (`setEnabledModules`, FR-12), as the op said them, or null where none was said: written with the first group and each op that says a set, so it is read in one get. */
+export const MODULES_KEY = encodeKey(["meta", "modules"]);
+
 /** The formats this slice writes, and the declaration's shape, once, with the first group. */
 export function formatWrites(pending: Pending, shape?: string): void {
   for (const index of KEPT_INDEXES) if (pending.get(formatKey(index)) === undefined) pending.put(formatKey(index), encodeNumber(INDEX_FORMATS[index]));
   if (shape !== undefined && pending.get(SHAPE_KEY) === undefined) pending.put(SHAPE_KEY, bytesOf(shape));
+  // No set of modules said yet: a port written before it kept one has no key, and is read from its log.
+  if (pending.get(MODULES_KEY) === undefined) pending.put(MODULES_KEY, json(null));
 }
 
 export { keptHead };

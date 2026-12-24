@@ -21,9 +21,12 @@ import { own } from "../own.js";
 import { anyBound, SOMEONE } from "../touches-said.js";
 import type { TakenIds } from "../mutations/define-mutation.js";
 import { Store, type StoreOptions } from "../store.js";
+import { resolveModules } from "../modules.js";
+import { readsPublished } from "../publish.js";
+import { passedStoreOptions, refusedStoreOption, talkedApp, type PortStoreOptionsPassed } from "./port-store-options.js";
 import { relationWithin, uniqueKeyOf, type UniqueAsk } from "../unique.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, prefixRange, stringPrefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
-import { decodeRecord, hexOf, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming } from "./kept.js";
+import { decodeRecord, hexOf, MODULES_KEY, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming } from "./kept.js";
 import { indexedFields, indexedPart, leadingTest, onlyWhere, scopedField, scopedOf } from "./field-index.js";
 import { INDEX_FORMATS as layoutFormats, layout, type IndexedValue, type LinkDirection } from "./layouts.js";
 import { formatsOf, keptHead, type ScanRange, type StoragePort, type Write } from "./port.js";
@@ -220,7 +223,8 @@ interface Read {
   readonly entries?: Entries;
 }
 
-export interface PortStoreOptions<S extends AnySchema = AnySchema> {
+/** What an app served through its port is opened with: its port, its declaration, every store option the memory store takes that the port passes (`port-store-options.ts`), and the port's own. */
+export interface PortStoreOptions<S extends AnySchema = AnySchema> extends PortStoreOptionsPassed<S> {
   readonly port: StoragePort;
   readonly app: Pick<GraviewApp<S>, "schema" | "mutations" | "invariants" | "policy">;
   readonly now?: () => string;
@@ -379,6 +383,7 @@ function counting(port: StoragePort, rows: CountedRows): StoragePort {
 const MOST_WORKING_SET = 16 * 1024 * 1024;
 /** How many times one act runs, each with what the run before read past its working set: a record seen down a chain of `follows` or `reachedFrom` is reached a link a run. */
 const MOST_RUNS = 64;
+const NO_KINDS: ReadonlySet<string> = new Set();
 const exactly = (key: Key): KeyRange => ({ from: key, to: Uint8Array.from([...key, 0]) });
 const within = (key: Key, range: KeyRange): boolean => compareKeys(key, range.from) >= 0 && compareKeys(key, range.to) < 0;
 /** The first key past every key that begins with `key`. */
@@ -445,6 +450,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   private readonly most: number;
   private readonly mostInAGroup: number;
   private readonly policy: StoreOptions<S>["policy"];
+  /** The modules the log last said are on, read up to `at`, and the kinds that leaves off (`turnedOff`). */
+  private modulesSaid?: { readonly said: readonly string[] | undefined; readonly off: ReadonlySet<string> };
 
   constructor(private readonly options: PortStoreOptions<S>) {
     this.port = counting(options.port, this.rows);
@@ -452,7 +459,34 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     this.budget = Math.max(0, Math.floor(options.budget ?? COUNT_BUDGET));
     this.most = options.workingSetBytes ?? MOST_WORKING_SET;
     this.mostInAGroup = Math.max(1, options.mostInAGroup ?? 64);
-    this.policy = options.app.policy as StoreOptions<S>["policy"];
+    const refused = refusedStoreOption(options);
+    if (refused) throw new TypeError(refused);
+    // The host's rooms folded in once, where it supplied talk: what the port reads, sights included, is the app every act runs on.
+    this.options = { ...options, app: talkedApp(options.app, options.talk) };
+    this.policy = this.options.app.policy as StoreOptions<S>["policy"];
+  }
+
+  /** Refuses a seat served what was published (`StoreOptions.publishing`): the port keeps the head alone, and a reader is never served it. */
+  private servable(seat: Principal): void {
+    if (readsPublished(this.options.publishing, seat)) throw new Error("This app's readers are served what was published, which an app served through its storage port does not keep yet; nothing was read or changed.");
+  }
+
+  /** The kinds whose module is off, as the log last said (`setEnabledModules`, FR-12) or as the host opened it: kept from every seat but the system, as the memory store keeps them. */
+  private turnedOff(): ReadonlySet<string> {
+    const { modules } = this.options;
+    if (!modules) return NO_KINDS;
+    if (!this.modulesSaid) {
+      const kept = this.port.get([MODULES_KEY])[0];
+      let said = kept === undefined ? undefined : (parsed<readonly string[] | null>(kept) ?? undefined);
+      // A port written before the set was kept under its key: the last op of its log that said one, read back once.
+      if (kept === undefined)
+        for (const [, value] of this.port.scan({ ...layout.log.between(0, this.head), reverse: true, limit: Number.MAX_SAFE_INTEGER })) {
+          said = parsed<Operation>(value).enabledModules;
+          if (said !== undefined) break;
+        }
+      this.modulesSaid = { said, off: resolveModules(modules, said ?? this.options.enabledModules).disabledKinds };
+    }
+    return this.modulesSaid.off;
   }
 
   /** Refuses a port written under another declaration than this one, as the kept indexes read it (`SHAPE_KEY`). */
@@ -650,7 +684,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   /** The store as a judgment of sight reads it: its policy, the graph above, no log held in memory. */
   private get judged() {
     const head = this.head;
-    return { policy: this.policy, schema: this.options.app.schema, graph: this.judging, log: { all: () => [] as Operation[], length: head }, sightClock: this.options.sightClock ? () => ({ now: this.options.sightClock!(), epoch: 0 }) : undefined } as never;
+    return { policy: this.policy, schema: this.options.app.schema, modules: { disabledKinds: this.turnedOff() }, graph: this.judging, log: { all: () => [] as Operation[], length: head }, sightClock: this.options.sightClock ? () => ({ now: this.options.sightClock!(), epoch: 0 }) : undefined } as never;
   }
 
   private seesOptions(): SeesOptions {
@@ -659,7 +693,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
 
   /** Whether a seat sees a record, judged as the store judges it (`sees`), the kinds turned off aside. */
   seesRecord(seat: Principal, node: AnyGraphNode): boolean {
+    this.servable(seat);
     if (isArchived(node)) return false;
+    if (!isSystem(seat) && this.turnedOff().has(node.kind)) return false;
     const seated = seatedIn(this.judging as never, seat);
     return sees(this.policy, seated, node, this.judging as never, this.seesOptions());
   }
@@ -740,7 +776,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       const bytes = read.get(id);
       return bytes === undefined ? pending.record(id)?.node : decodeRecord(bytes).node;
     };
-    if (!(this.policy?.sees?.length ?? 0) || isSystem(seated)) return (id) => nodeOf(id) !== undefined;
+    if (isSystem(seated)) return (id) => nodeOf(id) !== undefined;
+    const off = this.turnedOff();
+    if (!(this.policy?.sees?.length ?? 0)) return (id) => nodeOf(id) !== undefined && !off.has(nodeOf(id)!.kind);
     const maker = {
       creatorOf: (id: string): string | undefined => {
         if (makers.has(id) || read.has(id)) return makers.get(id);
@@ -751,7 +789,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const options: SeesOptions = { records: maker, judged: true, linksJudged: false, ...(this.options.sightClock ? { now: this.options.sightClock() } : {}) };
     return (id) => {
       const node = nodeOf(id);
-      return node !== undefined && sees(this.policy, seated, node, graph as never, options);
+      return node !== undefined && !off.has(node.kind) && sees(this.policy, seated, node, graph as never, options);
     };
   }
 
@@ -854,6 +892,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   private seesId(seat: Principal, id: string): boolean {
     const record = this.recordOf(id);
     const seated = seatedIn(this.judging as never, seat);
+    const off = isSystem(seated) ? NO_KINDS : this.turnedOff();
+    if (record && off.has(record.node.kind)) return false;
     if (record) return sees(this.policy, seated, record.node, this.judging as never, this.seesOptions());
     let gone = this.gone.get(id);
     if (gone === undefined) {
@@ -862,6 +902,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       this.gone.set(id, (gone = value === undefined ? null : text(value)));
     }
     if (gone === null) return true;
+    if (off.has(gone)) return false;
     return sees(this.policy, seated, { id, kind: gone } as AnyGraphNode, { out: () => [], in: () => [] } as never, this.seesOptions());
   }
 
@@ -887,6 +928,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * so it may be cleared where the memory store says it back.
    */
   served(seat: Principal, node: AnyGraphNode): AnyGraphNode | undefined {
+    this.servable(seat);
     const seated = seatedIn(this.judging as never, seat);
     const optional = this.optionalField;
     let without: string[] | undefined;
@@ -984,6 +1026,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   }
 
   private leadAfresh(seat: Principal, kind: string): Lead {
+    if (!isSystem(seat) && this.turnedOff().has(kind)) return { by: "nothing" };
     const sights = (this.policy?.sees ?? []) as readonly Sight[];
     if (sights.length === 0) return { by: "K" };
     const seated = seatedIn(this.judging as never, seat);
@@ -1035,6 +1078,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
 
   /** A seat's page and count; `pageOnly`, the page alone, for a page placed again that reads on past its end (its count is not read, and says nothing). */
   private read(seat: Principal, ask: SeatPageAsk, pageOnly = false): Read {
+    this.servable(seat);
     const { kind } = ask;
     const limit = Math.max(0, Math.floor(ask.limit));
     const asOf = this.head;
@@ -1638,6 +1682,11 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       this.leads.clear();
       this.anySeats = undefined;
     }
+    // Another set of modules said: what is off is read again, and every read leads afresh.
+    if (keys.some((key) => compareKeys(key, MODULES_KEY) === 0)) {
+      this.modulesSaid = undefined;
+      this.leads.clear();
+    }
     for (const key of keys) {
       const tuple = decodeKey(key);
       if (tuple[0] === "records") this.forget(tuple[1] as string);
@@ -1687,6 +1736,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
 
   /** One act on its working set: the ops it makes, or the refusal the store's own code gives. */
   private run(pending: Pending, asked: PortActAsked): readonly Operation[] {
+    this.servable(asked.author);
     const head = pending.number(encodeKey(["meta", "head"]));
     const { act } = asked;
     // The ids each run draws, handed again to the next, so a run again draws what the first drew.
@@ -1756,19 +1806,18 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   private storeOver(set: { readonly snapshot: GraphSnapshot; readonly creators: Record<string, string> }, head: number, ids: (() => string) | undefined, bound: Record<string, string>): Store<S> {
     const { app } = this.options;
     const graph = set.snapshot as GraphSnapshot<never>;
+    const modules = this.options.modules ? (this.turnedOff(), this.modulesSaid!.said) : undefined;
     return new Store<S>({
       schema: app.schema,
       ...(app.mutations ? { mutations: app.mutations } : {}),
       ...(app.invariants ? { invariants: app.invariants } : {}),
       ...(app.policy ? { policy: app.policy as never } : {}),
-      ...(this.options.now ? { now: this.options.now } : {}),
+      // Every option the host handed that the port passes (`STORE_OPTION_ROUTES`), the ids this run draws in place of the host's.
+      ...passedStoreOptions<S>(this.options),
       ...(ids ? { ids } : {}),
-      ...(this.options.batchIds ? { batchIds: this.options.batchIds } : {}),
-      ...(this.options.seatMarks ? { seatMarks: this.options.seatMarks } : {}),
-      ...(this.options.sightClock ? { sightClock: this.options.sightClock } : {}),
-      ...(this.options.invariantOptions ? { invariantOptions: this.options.invariantOptions } : {}),
       snapshot: graph,
-      epochs: [{ seq: head, horizon: true, graph, creators: set.creators, bound } as never],
+      // The modules on as the log last said, which the act's working set holds no op of.
+      epochs: [{ seq: head, horizon: true, graph, creators: set.creators, bound, ...(modules ? { enabledModules: modules } : {}) } as never],
       log: [],
       horizon: head,
     });
@@ -1990,7 +2039,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const everyKind = this.everyKindChanged();
     const anyKindChanged = rest.some((key) => everyKind.some((range) => within(key, range)));
     // A seat bound to another person, or let go of one: who every seat is may have moved, so every window is read again.
-    const rebound = rest.some((key) => within(key, EVERY_SEAT));
+    // So does another set of modules said: a kind turned off is kept from every seat but the system, and one turned on is served again.
+    const rebound = rest.some((key) => within(key, EVERY_SEAT) || compareKeys(key, MODULES_KEY) === 0);
     const clock = this.clockNow();
     const outcomes = new Map<Held, Outcome>();
     const ctx: MatchContext = { records, rest, anyKindChanged, rebound, clock, seen: new Map(), served: new Map(), readAgain: new Map(), recounted: new Map(), beyond: new Map(), wrote: new Map(), changedKinds, named: new Map(), entries: new Map(), said: new WeakMap(), seatKey: keyedOnce() };
