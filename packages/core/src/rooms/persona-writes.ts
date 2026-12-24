@@ -5,7 +5,7 @@ import { OWNER_ROLE } from "../permissions/sight.js";
 import type { Author } from "../ops/types.js";
 import type { Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
-import { PERSONA_ACTS, PERSONA_HELD_FIELDS, PERSONA_OWNER, personaKindsOf } from "./persona-acts.js";
+import { PERSONA_HELD_FIELDS, PERSONA_OWNER, personaKindsOf } from "./persona-acts.js";
 
 /*
  * WHO MAY WRITE WHAT OF A PERSONA. Who acts as one is written by
@@ -25,8 +25,12 @@ export interface PersonaWrite {
   readonly author: Author | Principal;
   /** Whether the store judges seats at all: with no policy, every seat is the one person. */
   readonly policed: boolean;
-  readonly act?: string | undefined;
-  readonly undoing?: { readonly act?: string | undefined; readonly sameSeat: boolean };
+  /** Whether the change is one of the framework's two acts on a persona (`isPersonaAct`). */
+  readonly personaAct?: boolean;
+  /** For an undo: whether what it takes back began as one of those acts, and whether this seat took it. */
+  readonly undoing?: { readonly personaAct: boolean; readonly sameSeat: boolean };
+  /** Already applied to the graph (what follows a change): judged against what each patch says was there. */
+  readonly applied?: boolean;
   /** The records this change has made so far: whose one is and what it is called is said as it is made. */
   readonly made?: Set<string>;
 }
@@ -34,7 +38,6 @@ export interface PersonaWrite {
 const held = new Set<string>(PERSONA_HELD_FIELDS);
 /** Whether a persona's field is only its owner's, the app's owner's or the host's to change: its name, what it is for, and every field of its own but who acts as it. */
 export const ownersOwnField = (field: string): boolean => !held.has(field) && !field.startsWith("$");
-const acts = new Set<string>(PERSONA_ACTS);
 
 const filled = (value: unknown): boolean => !isUnset(value) && value !== null && value !== "";
 const same = (one: unknown, other: unknown): boolean => one === other || (!filled(one) && !filled(other));
@@ -68,14 +71,16 @@ export function personaWriteRefusal(write: PersonaWrite, primitives: readonly Pr
     const node = write.graph.getNode(id) as Record<string, unknown> | undefined;
     return node && kinds.includes(node["kind"] as string) ? node : undefined;
   };
-  const heldOk = write.undoing ? write.undoing.act !== undefined && acts.has(write.undoing.act) && (write.undoing.sameSeat || isHost(write.author)) : write.act !== undefined && acts.has(write.act);
   let people: Set<string> | undefined;
-  const ownerOk = (id: string): boolean => {
-    if (made.has(id) || !write.policed || isHost(write.author)) return true;
-    if ((actingAs(write.author as Principal).roles ?? []).includes(OWNER_ROLE)) return true;
+  const mine = (id: string): boolean => {
     people ??= peopleOf(write.schema, write.author);
-    return write.graph.outEdges(id, PERSONA_OWNER).some((edge) => people!.has(edge.to));
+    return people.has(id);
   };
+  const above = (): boolean => !write.policed || isHost(write.author) || (actingAs(write.author as Principal).roles ?? []).includes(OWNER_ROLE);
+  const ownerOk = (id: string): boolean => above() || write.graph.outEdges(id, PERSONA_OWNER).some((edge) => mine(edge.to));
+  const heldOk = (id: string): boolean => (write.undoing ? isHost(write.author) || (write.undoing.personaAct && (write.undoing.sameSeat || ownerOk(id))) : write.personaAct === true);
+  // What the change takes away whole takes its links with it.
+  const removed = new Set(primitives.flatMap((one) => (one.op === "remove-node" ? [one.node.id] : [])));
   const whoActs = "Only acting as a persona, or letting it go, changes who acts as it.";
   const ownersOnly = "Only a persona's owner, or the app's owner, changes whose it is, its name or what it is for.";
   for (const primitive of primitives) {
@@ -83,22 +88,25 @@ export function personaWriteRefusal(write: PersonaWrite, primitives: readonly Pr
       if (!kinds.includes(primitive.node.kind as string)) continue;
       made.add(primitive.node.id);
       // An undo that puts a removed persona back puts it back as it was.
-      if (!write.undoing && !heldOk && PERSONA_HELD_FIELDS.some((field) => filled((primitive.node as Record<string, unknown>)[field]))) return whoActs;
+      if (!write.undoing && !heldOk(primitive.node.id) && PERSONA_HELD_FIELDS.some((field) => filled((primitive.node as Record<string, unknown>)[field]))) return whoActs;
     } else if (primitive.op === "patch-node") {
       const node = persona(primitive.id);
       if (!node) continue;
-      // Against what the patch says was there, so what has been applied already is judged as the change it was.
-      const was = (field: string): unknown => (field in primitive.before ? primitive.before[field] : node[field]);
+      // Against the graph; once applied, against what the patch says was there.
+      const was = (field: string): unknown => (write.applied && field in primitive.before ? primitive.before[field] : node[field]);
       const changed = Object.keys(primitive.after).filter((field) => !same(primitive.after[field], was(field)));
-      if (!heldOk && changed.some((field) => held.has(field))) return whoActs;
-      if (changed.some((field) => ownersOwnField(field)) && !ownerOk(primitive.id)) return ownersOnly;
+      if (changed.some((field) => held.has(field)) && !heldOk(primitive.id)) return whoActs;
+      if (changed.some((field) => ownersOwnField(field)) && !made.has(primitive.id) && !ownerOk(primitive.id)) return ownersOnly;
     } else if (primitive.op === "splice-text") {
       if (!persona(primitive.id) || primitive.removed === primitive.inserted) continue;
-      if (!heldOk && held.has(primitive.field)) return whoActs;
-      if (ownersOwnField(primitive.field) && !ownerOk(primitive.id)) return ownersOnly;
+      if (held.has(primitive.field) && !heldOk(primitive.id)) return whoActs;
+      if (ownersOwnField(primitive.field) && !made.has(primitive.id) && !ownerOk(primitive.id)) return ownersOnly;
     } else if (primitive.op === "add-edge" || primitive.op === "remove-edge") {
-      if (primitive.edge.kind !== PERSONA_OWNER || !(made.has(primitive.edge.from) || persona(primitive.edge.from))) continue;
-      if (!ownerOk(primitive.edge.from)) return ownersOnly;
+      const { edge } = primitive;
+      if (edge.kind !== PERSONA_OWNER || !(made.has(edge.from) || persona(edge.from))) continue;
+      if (primitive.op === "remove-edge" && (removed.has(edge.from) || removed.has(edge.to))) continue;
+      // A persona made here is its maker's to give: to themselves, unless they are above that.
+      if (made.has(edge.from) ? primitive.op === "add-edge" && !above() && !mine(edge.to) : !ownerOk(edge.from)) return ownersOnly;
     }
   }
   return undefined;

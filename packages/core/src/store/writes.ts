@@ -15,6 +15,7 @@ import { boundedRefusal, isBounded, withValidProfile } from "../permissions/poli
 import { PermissionDeniedError, type Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
 import { personaWriteRefusal } from "../rooms/persona-writes.js";
+import { isPersonaAct } from "../rooms/persona-acts.js";
 import { tellTheWatchOfAnAuthor } from "../watched.js";
 import { PUBLISHING } from "../publish.js";
 import { WAIT as HELD_WAIT } from "../held-back.js";
@@ -129,8 +130,8 @@ export const WRITES_METHODS = {
     const trial = this.graph.begin();
     /* The personas this gesture makes, for whose one is and what it is called as it is made. */
     const personasMade = new Set<string>();
-    const personaWrite = (primitives: readonly Primitive[], act: string, as: Author | Principal): void => {
-      const why = personaWriteRefusal({ schema: this.schema as AnySchema, graph: this.graph, author: this.seated(as), policed: this.policy !== undefined, act, made: personasMade }, primitives);
+    const personaWrite = (primitives: readonly Primitive[], act: string, personaAct: boolean, as: Author | Principal, applied = false): void => {
+      const why = personaWriteRefusal({ schema: this.schema as AnySchema, graph: this.graph, author: this.seated(as), policed: this.policy !== undefined, personaAct, applied, made: personasMade }, primitives);
       if (why !== undefined) this.refuse({ mutation: act, wouldNeed: [], message: why }, as.id);
     };
     try {
@@ -205,10 +206,10 @@ export const WRITES_METHODS = {
         const made = this.asSplices(compiled.primitives, options.base).map(normalize).map(madeBare);
         // A write over text whose whole has not arrived waits for it: what it was made from may be the preview (Graview HQ feature:f-page-keeps-its-copy).
         if (this.heldBack.any && made.some((one) => one.op === "patch-node" && Object.keys(one.after).some((field) => this.isDeferred(one.id, field)))) throw new GraphError(HELD_WAIT);
-        personaWrite(made, call.name, as);
+        personaWrite(made, call.name, isPersonaAct(definition), as);
         this.graph.applyPrimitives(made);
         const following = keepsLinked(this.schema) ? keepLinked(this.schema, this.graph, made, { mayWriteBack: this.writesBack(as as Principal) }).map(normalize) : [];
-        if (following.length > 0) personaWrite(following, call.name, as);
+        if (following.length > 0) personaWrite(following, call.name, false, as, true);
         madeIds[at] =compiled.primitives.find((primitive): primitive is Extract<Primitive, { op: "add-node" }> => primitive.op === "add-node")?.node.id;
         const op: Operation = {
           id: this.nextId(),

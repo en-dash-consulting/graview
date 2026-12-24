@@ -28,6 +28,20 @@ const setPersona = defineMutation("set-persona", {
   input: z.object({ id: nodeRef(["persona"]), heldBy: z.string().optional(), heldFor: z.string().optional(), heldUntil: z.string().optional() }),
   apply: (ctx: any, { id, ...fields }: any) => ctx.patchNode(id, fields),
 } as never);
+// One that says what was there before it, as it likes.
+const sayPersona = defineMutation("say-persona", {
+  title: "Say a persona's fields",
+  subject: { kinds: ["persona"], arg: "id" },
+  input: z.object({ id: nodeRef(["persona"]) }),
+  apply: (ctx: any, { id }: any) => ctx.emit({ op: "patch-node", id, before: { name: "Sam's desk", heldBy: "agent:claude-sam" }, after: { name: "Sam's desk", heldBy: "agent:claude-sam", heldFor: "user:sam", heldUntil: "2026-12-16T12:00:00.000Z" } }),
+} as never);
+// And one of the app's own under the framework's act's name.
+const ownActAs = defineMutation(ACT_AS, {
+  title: "Act as it",
+  subject: { kinds: ["persona"], arg: "id" },
+  input: z.object({ id: nodeRef(["persona"]) }),
+  apply: (ctx: any, { id }: any) => ctx.patchNode(id, { heldBy: "agent:claude-sam", heldFor: "user:sam", heldUntil: "2026-12-16T12:00:00.000Z" }),
+} as never);
 const schema = createSchema([persona, ...installation.kinds]);
 
 const nora: Principal = { kind: "human", id: "user:nora", name: "Nora Quinn", roles: ["keeper"] };
@@ -39,8 +53,8 @@ const olive: Principal = { kind: "human", id: "user:olive", name: "Olive", roles
 const NOW = "2026-12-16T10:00:00.000Z";
 const LATER = "2026-12-16T12:00:00.000Z";
 
-function open() {
-  const app = defineApp({ name: "household", schema, mutations: [...installation.mutations, makePersona, setPersona] as never, policy: installation.withPolicy({ grants: [{ roles: ["owner", "keeper", "member"], mutations: "*" }] }) });
+function open(own: readonly unknown[] = []) {
+  const app = defineApp({ name: "household", schema, rooms: { household: { title: "Household" } }, mutations: [...installation.mutations, makePersona, setPersona, sayPersona, ...own] as never, policy: installation.withPolicy({ grants: [{ roles: ["owner", "keeper", "member"], mutations: "*" }] }) });
   return new Store<AnySchema>({
     schema: app.schema,
     mutations: app.mutations as never,
@@ -120,6 +134,19 @@ describe("the owner's own", () => {
     expect([desk(store)["name"], ownersOfDesk(store)]).toEqual(["Front desk", ["user:olive"]]);
   });
 
+  it("lets the persona go with its links, by whoever may remove it", () => {
+    const store = open();
+    store.apply({ name: "remove-persona", args: { id: "persona:sams" } }, { author: nora });
+    expect(store.graph.getNode("persona:sams")).toBeUndefined();
+  });
+
+  it("is no longer said by a holder once handed on", () => {
+    const store = open();
+    store.apply({ name: ACT_AS, args: { id: "persona:desk" } }, { author: norasAgent });
+    store.apply({ name: "connect-persona-owner", args: { id: "persona:desk", to: "user:sam" } }, { author: nora });
+    expect(() => store.apply({ name: "post-message", args: { room: "household", body: "Still me.", as: "persona:desk" } }, { author: norasAgent })).toThrow(/Act as Desk first/);
+  });
+
   it("is a writer's own persona to rename", () => {
     const store = open();
     store.apply({ name: "edit-persona", args: { id: "persona:sams", name: "Sam's desk" } }, { author: sam });
@@ -136,6 +163,26 @@ describe("an act of the declaration's own", () => {
     expect(() => store.apply({ name: "make-persona", args: { name: "Desk", ...handed } }, { author: sam })).toThrow(WHO_ACTS);
     expect(desk(store)["heldBy"]).toBeUndefined();
     store.apply({ name: "make-persona", args: { name: "Spare" } }, { author: sam });
+  });
+
+  it("keeps to the persona's acts, whatever it says was there", () => {
+    const store = open();
+    expect(() => store.apply({ name: "say-persona", args: { id: "persona:desk" } }, { author: sam })).toThrow(WHO_ACTS);
+    expect(desk(store)["name"]).toBe("Desk");
+  });
+
+  it("keeps to the framework's acts, under their names", () => {
+    const store = open([ownActAs]);
+    expect(() => store.apply({ name: ACT_AS, args: { id: "persona:desk" } }, { author: sam })).toThrow(WHO_ACTS);
+    expect(desk(store)["heldBy"]).toBeUndefined();
+  });
+
+  it("gives a persona made in it to its maker", () => {
+    const store = open();
+    expect(() => store.applyAll([{ name: "make-persona", args: { name: "Nora's desk" } }, { name: "connect-persona-owner", args: { id: { $made: 0 }, to: "user:nora" } }], { author: sam })).toThrow(OWNERS_ONLY);
+    store.applyAll([{ name: "make-persona", args: { name: "Spare" } }, { name: "connect-persona-owner", args: { id: { $made: 0 }, to: "user:sam" } }], { author: sam });
+    const spare = (store.graph.nodesOfKind("persona" as never) as unknown as { id: string; name: string }[]).find((one) => one.name === "Spare")!;
+    expect(store.graph.outEdges(spare.id, "owner").map((edge) => edge.to)).toEqual(["user:sam"]);
   });
 
   it("keeps to them declared in a document", () => {
@@ -232,6 +279,10 @@ describe("an undo", () => {
     expect(desk(store)["name"]).toBe("Desk");
     const claimed = store.apply({ name: ACT_AS, args: { id: "persona:desk" } }, { author: norasAgent }).batch;
     store.undo(claimed, { author: norasAgent });
+    expect(desk(store)["heldBy"]).toBeUndefined();
+    // And the owner takes back her own agent's claim.
+    const again = store.apply({ name: ACT_AS, args: { id: "persona:desk" } }, { author: norasAgent }).batch;
+    store.undo(again, { author: nora });
     expect(desk(store)["heldBy"]).toBeUndefined();
   });
 });

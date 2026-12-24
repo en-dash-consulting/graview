@@ -20,6 +20,7 @@ import { FIELD_SIGHT } from "../permissions/sight.js";
 import type { Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
 import { personaWriteRefusal } from "../rooms/persona-writes.js";
+import { isPersonaAct } from "../rooms/persona-acts.js";
 import { tellTheWatchOfAnInputRefusal } from "../watched.js";
 import { PUBLISH, PUBLISHING } from "../publish.js";
 import { LIMITS } from "../limits-hook.js";
@@ -155,7 +156,8 @@ export const PREVIEW_METHODS = {
         }
       }
       const { primitives } = store.judgedCall(definition, spelled, as, false);
-      const personaWhy = personaWriteRefusal({ schema: store.schema as AnySchema, graph: store.graph, author: store.seated(as), policed: store.policy !== undefined, act: spelled.name }, primitives);
+      const personasMade = new Set<string>();
+      const personaWhy = personaWriteRefusal({ schema: store.schema as AnySchema, graph: store.graph, author: store.seated(as), policed: store.policy !== undefined, personaAct: isPersonaAct(definition), made: personasMade }, primitives);
       if (personaWhy !== undefined) store.refuse({ mutation: spelled.name, wouldNeed: [], message: personaWhy }, as.id);
       // What the call would make, for a caller that asks whether it changes anything (`mayRun`'s `unchanged`).
       seen?.(primitives);
@@ -167,7 +169,9 @@ export const PREVIEW_METHODS = {
         const trial = store.graph.begin({ quiet: true });
         try {
           store.graph.applyPrimitives(splices);
-          keepLinked(store.schema, store.graph, splices, { mayWriteBack: store.writesBack(as) });
+          const following = keepLinked(store.schema, store.graph, splices, { mayWriteBack: store.writesBack(as) }).map(normalize);
+          const followingWhy = following.length > 0 ? personaWriteRefusal({ schema: store.schema as AnySchema, graph: store.graph, author: store.seated(as), policed: store.policy !== undefined, applied: true, made: personasMade }, following) : undefined;
+          if (followingWhy !== undefined) store.refuse({ mutation: spelled.name, wouldNeed: [], message: followingWhy }, as.id);
         } finally {
           trial.rollBack();
         }
