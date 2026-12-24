@@ -30,7 +30,7 @@ import { OperationLog, type Epoch, type LogArchive } from "./ops/log.js";
 import type { Author, Batch, HostActedOp, Operation, SentOut, Via } from "./ops/types.js";
 import { type Lineage } from "./ops/lineage.js";
 import { KEEP_LINK, keepLinkMutation } from "./mutations/keep-link.js";
-import { isBindingAct } from "./binding-served.js";
+import { isBindingAct, rootOfChain } from "./binding-served.js";
 import { VOTE_SUGGESTION, voteSuggestionMutation, type AppTidying, type VotesOptions } from "./mutations/vote-suggestion.js";
 import { TYPING } from "./text/typing-hook.js";
 import type { FieldRevision } from "./ops/revisions.js";
@@ -1342,11 +1342,9 @@ export class Store<S extends AnySchema> {
   /** What the host says of stops this page's log does not hold (`ServedStops`). Never kept: a checkpoint keeps its own. */
   stopsServed?: ServedStops;
 
-  /** The change an undo of an undo puts back: the op at the root of its chain, or the last undo the log still holds of it. */
+  /** The change an undo of an undo puts back: the op at the root of its chain, or the last undo the log still holds of it, which `checkUndo` refuses to take back (`behindTheHorizon`). */
   /** @internal */ rootOf(op: Operation): Operation {
-    let at = op;
-    for (let undone = at.undoes === undefined ? undefined : this.log.get(at.undoes); undone !== undefined; undone = at.undoes === undefined ? undefined : this.log.get(at.undoes)) at = undone;
-    return at;
+    return rootOfChain(op, (id) => this.log.get(id));
   }
 
   /**
