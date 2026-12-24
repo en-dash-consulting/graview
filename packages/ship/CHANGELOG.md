@@ -1,5 +1,18 @@
 # @graview/ship
 
+## 0.4.4
+
+### Patch Changes
+
+- e64e291: Security and reliability fixes.
+  
+  Compatibility: breaks nothing. `answerViews` takes an optional fifth argument, `HandlerOptions` an optional `viewsSeenBy` and `HostApi` an optional `frameViewHandedTo`; a host that passes none of them is answered as before.
+- Updated dependencies [c812533]
+- Updated dependencies [bc81143]
+- Updated dependencies [e64e291]
+- Updated dependencies [ec73bc9]
+  - @graview/core@0.4.4
+
 ## 0.4.3
 
 ### Patch Changes

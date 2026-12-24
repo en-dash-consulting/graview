@@ -2,6 +2,14 @@
   "about": "The release records of graview.dev: one per version in packages/core/CHANGELOG.md, newest first, written with the Version packages pull request. A version npm never got says which version carried it (shippedIn) and is said inside that version's section. The date is the day npm published it (UTC). tests/the-releases-page-says-what-each-version-brought.test.ts fails while a version in the changelog has no record here.",
   "releases": [
     {
+      "version": "0.4.4",
+      "date": "2026-12-24",
+      "headline": "A key can be unique per team, and the keyboard stays where you are typing.",
+      "summary": "- **A key held unique within a relation.** `unique: { key: { within: \"team\" } }` lets two teams each hold \"A-1\" while one team can't hold it twice, whoever writes. Moving a record into a team that already has the key is refused like writing it, and shared values are reported per team. The checker warns when a writer sees only part of a team.\n- **The keyboard stays where you are typing.** A comment sent by Enter keeps the keyboard in the thread, and opening Chat at the Map keeps it in Chat's field.\n- **Many records with one name through a storage port.** The fourth record named alike is made, as in memory, and a port reads a bounded number of ids to name it.\n- A hosted page carries 0.6 KB more up front.\n- Security and reliability fixes.",
+      "compatibility": "Breaks: a host that switches over `UniqueWithin`'s two values now reads a relation's name as a third (`\"app\" | \"sight\" | (string & {})`), and `sharedValues` takes the graph's edges as a fourth argument, without which a field held within a relation is not said. A document whose `unique.within` named anything but `app` or `sight` was `unique-shape` and is now `unique-within-unknown-relation`. Gains: `within: \"<relation>\"` on a `unique` field and the `set-unique` edit, `SharedValue.within`, and optional `answerViews` fifth argument, `HandlerOptions.viewsSeenBy` and `HostApi.frameViewHandedTo`; a host that passes none of them is answered as before. Nothing is rebuilt: a port already keeps the links a relation scope reads.",
+      "published": true
+    },
+    {
       "version": "0.4.3",
       "date": "2026-12-23",
       "headline": "Each seat reads the app as it may see it.",
