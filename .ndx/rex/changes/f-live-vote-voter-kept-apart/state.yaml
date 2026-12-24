@@ -1,0 +1,10 @@
+schema: "rex/v2"
+items:
+  "36e9e15a-13f8-4d82-af05-7677b619449b":
+    status: "completed"
+    startedAt: "2026-12-24T22:20:00Z"
+    completedAt: "2026-12-24T23:00:00Z"
+    endedAt: "2026-12-24T23:00:00Z"
+    resolutionType: "code-change"
+    resolutionDetail: "Built in #PRNUM."
+    lastModified: "2026-12-24T23:00:00Z"

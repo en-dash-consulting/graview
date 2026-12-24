@@ -28,11 +28,8 @@
  * view's modules — it makes the whole store with the store's own class.
  */
 import type { ArchivedOps } from "./history.js";
-import { advisoryVoterOf } from "./mutations/vote-suggestion.js";
-import { isSystem, visitorAskerOf } from "./permissions/policy.js";
 import { onPublish, readsPublished } from "./publish.js";
 import { servesReaders, touchesRebound } from "./seen.js";
-import { sha256Hex } from "./sha256.js";
 import type { EvaluateOptions, InvariantDefinition } from "./invariants/types.js";
 import type { ModuleMap } from "./modules.js";
 import type { Epoch, LogArchive } from "./ops/log.js";
@@ -207,38 +204,6 @@ function judgesPublishing(store: Store<AnySchema>): void {
   if (onPublish(store.publishing) && !servesReaders()) throw new Error("Load @graview/core/publishing to serve the archive of an app that publishes.");
 }
 
-/** Who an author is, without the key its host names a signed-out visitor by. */
-const keyless = (author: Author): Author => {
-  const { visitorKey: _key, ...rest } = author as Author & { readonly visitorKey?: string };
-  const person = rest.onBehalfOf && keyless(rest.onBehalfOf);
-  return (person === rest.onBehalfOf ? rest : { ...rest, onBehalfOf: person }) as Author;
-};
-
-/**
- * WHICH VISITOR MADE AN OP IS THE HOST'S AND THAT VISITOR'S: the key a host
- * names a signed-out visitor by (`visitorKey`) is served on an op's author,
- * and an advisory vote's `voter`, only to the host's own seat and to the
- * same visitor. Anybody else is told the vote under a name of its own for
- * that voter, so votes are still counted one a voter.
- */
-function visitorsApart(principal: Principal, ops: readonly Operation[]): Operation[] {
-  if (isSystem(principal)) return [...ops];
-  const me = visitorAskerOf(principal);
-  const myVote = advisoryVoterOf(principal);
-  return ops.map((op) => {
-    let out = op;
-    const author = op.author as Author & { readonly visitorKey?: unknown };
-    const keyed = author.visitorKey !== undefined || (author.onBehalfOf as { readonly visitorKey?: unknown } | undefined)?.visitorKey !== undefined;
-    if (keyed) {
-      const visitor = visitorAskerOf(op.author as Principal);
-      if (visitor === undefined || visitor !== me) out = { ...out, author: keyless(op.author) };
-    }
-    const voter = op.vote?.voter;
-    if (voter !== undefined && voter !== myVote) out = { ...out, vote: { ...op.vote!, voter: `voter~${sha256Hex(`graview:voter\u0000${voter}`).slice(0, 24)}` } };
-    return out;
-  });
-}
-
 /**
  * THE ARCHIVE OF A RANGE AS ONE SEAT MAY SEE IT (FR-198): for seqs `from`
  * up to but not including `to`, the ops and the epochs `archive` holds —
@@ -278,7 +243,8 @@ export function archivedSeenBy<S extends AnySchema>(store: Store<S>, archive: Ar
   const published: Published = { reader: readsPublished(store.publishing, principal), seq: whole.publishedSeq };
   // A reader is served the app as it stood at the last publish: no epoch after it, and before any, none after where the archive begins — the start its live view is served.
   const reaches = (epoch: Epoch) => !published.reader || epoch.seq <= (published.seq ?? begins);
-  const ops = visitorsApart(principal, view.log.all());
+  // Which visitor did what is served as the seat's view serves it (`visitorsApart`).
+  const ops = view.log.all();
   const first = view.log.horizon;
   const at = (seq: number) => Math.min(Math.max(seq - first, 0), ops.length);
   const epochs = view.log.epochs().filter((epoch) => epoch.seq >= from && epoch.seq < to && reaches(epoch));

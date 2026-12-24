@@ -23,6 +23,7 @@ import { PUBLISHING, readsPublished, type Publishing } from "./publish.js";
 import { SEAT, servedTold } from "./served-touches.js";
 import { own } from "./own.js";
 import { anyBound, everBound, SOMEONE, touchesRebound, touchesSaid } from "./touches-said.js";
+import { holdsVisitorKeys, visitorsApart } from "./visitors-apart.js";
 
 export { everBound, touchesRebound, touchesSaid };
 
@@ -557,6 +558,11 @@ function elsewhereKinds(store: Judged, touched: ReadonlySet<string>): ReadonlySe
 
 /** The store's log as one seat may read it: every op in its place, the ones it may not see withheld (FR-16), and no id it may not see in any of them (FR-55). */
 export function logSeenBy(store: Judged, principal: Principal): readonly Operation[] {
+  return visitorsApart(principal, redactedFor(store, principal));
+}
+
+/** The store's log with what the seat may not see withheld, and no id it may not see in any op, each visitor still named as the store keeps them. */
+function redactedFor(store: Judged, principal: Principal): readonly Operation[] {
   if (!hidesFrom(store, principal)) return store.log.all();
   const all = store.log.all();
   const length = (store.log as { readonly length?: number }).length ?? all.length;
@@ -975,6 +981,9 @@ export function namedAuthors(store: Judged, lens: Pick<SeatLens, "shows" | "serv
  */
 export const SERVED_GRAPHS = new WeakSet<object>();
 
+/** What a seat's log answers with its ops, read through the seat's view even where nothing is kept from it (`visitorsApart`). */
+const LOG_OPS = new Set<PropertyKey>(["all", "toJSON", "live", "get", "opsInBatch", "batches"]);
+
 /** The app as a seat is served it at the head: what its sight reaches, as the store grows. */
 export function seatView<T extends Viewed>(store: T, principal: Principal): T {
   // A module off keeps its kinds from every seat as a sight would (FR-12); the view reads which are off as it goes. The system is kept from nothing.
@@ -986,7 +995,8 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
    * something is.
    */
   // Nor while the only sights are the framework's over its talk (`sightsKeep`): a view held before the first message would serve it after.
-  if (!hidesFrom(store, principal) && !hasPeople(store) && (store.policy?.sees?.length ?? 0) === 0) return store;
+  // Nor once the log names a visitor by the host's key, which another seat is not served (`visitorsApart`).
+  if (!hidesFrom(store, principal) && !hasPeople(store) && (store.policy?.sees?.length ?? 0) === 0 && (isSystem(principal) || !holdsVisitorKeys(store.log))) return store;
   const key = viewKey(principal, "head");
   const views = viewsOf(store);
   const held = views.get(key);
@@ -1072,7 +1082,9 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
    */
   // Nothing kept from this seat now: every read is the store's own, as it is for a seat no view is made for.
   const open = (): boolean => !hidesFrom(store, principal);
-  const ops = (): readonly Operation[] => namedAuthors(store, lens, logSeenBy(store as never, principal));
+  // With nothing kept from it, a seat is still served which visitor did what as `visitorsApart` says: its log's ops are read through here.
+  const apart = (): boolean => !isSystem(principal) && holdsVisitorKeys(store.log);
+  const ops = (): readonly Operation[] => (open() ? logSeenBy(store as never, principal) : namedAuthors(store, lens, logSeenBy(store as never, principal)));
   const reading = (): LogReading => readingOf(ops(), () => store.log.epochs());
 
   const graph = new Proxy(full, {
@@ -1152,7 +1164,7 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
   // What its store holds back of its long text reads the same through this view (Graview HQ feature:f-page-keeps-its-copy).
   const log = new Proxy(store.log, {
     get(target, prop) {
-      if (open()) return bound(target, prop);
+      if (open() && !(LOG_OPS.has(prop) && apart())) return bound(target, prop);
       switch (prop) {
         case "all":
         case "toJSON":
@@ -1208,7 +1220,7 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
     get(target, prop) {
       const act = acting[prop];
       if (act) return act(target as unknown as Acts);
-      if (prop !== SEAT && prop !== "seenFor" && prop !== "seenBy" && prop !== "graph" && prop !== "log" && open()) return bound(target, prop);
+      if (prop !== SEAT && prop !== "seenFor" && prop !== "seenBy" && prop !== "graph" && prop !== "log" && open() && !(prop === "batches" && apart())) return bound(target, prop);
       switch (prop) {
         // Whose view this is (`seatOf`): read by what reads a store from outside it — the past, the suggestions — without importing this module.
         case SEAT:
