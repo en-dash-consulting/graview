@@ -558,12 +558,8 @@ function elsewhereKinds(store: Judged, touched: ReadonlySet<string>): ReadonlySe
 
 /** The store's log as one seat may read it: every op in its place, the ones it may not see withheld (FR-16), and no id it may not see in any of them (FR-55). */
 export function logSeenBy(store: Judged, principal: Principal): readonly Operation[] {
-  return visitorsApart(principal, redactedFor(store, principal));
-}
-
-/** The store's log with what the seat may not see withheld, and no id it may not see in any op, each visitor still named as the store keeps them. */
-function redactedFor(store: Judged, principal: Principal): readonly Operation[] {
-  if (!hidesFrom(store, principal)) return store.log.all();
+  // Which visitor did what is the host's and that visitor's (`visitorsApart`), whatever else is kept from the seat.
+  if (!hidesFrom(store, principal)) return visitorsApart(principal, store.log.all());
   const all = store.log.all();
   const length = (store.log as { readonly length?: number }).length ?? all.length;
   const horizon = length - all.length;
@@ -581,7 +577,7 @@ function redactedFor(store: Judged, principal: Principal): readonly Operation[] 
   if (!unnamed) UNNAMED.set(store.log, (unnamed = new Set()));
   const grown = held !== undefined && held.horizon === horizon && held.off === off && held.clock === clock && held.length <= length && (held.length === horizon || all[held.length - 1 - horizon] === held.last);
   if (held && grown) {
-    if (held.length === length) return held.ops;
+    if (held.length === length) return visitorsApart(principal, held.ops);
     const added = all.slice(held.length - horizon);
     // Judged afresh, to compare with what serving the old ops read.
     const now = pinWith(fresh());
@@ -631,13 +627,13 @@ function redactedFor(store: Judged, principal: Principal): readonly Operation[] 
       const ops = [...held.ops, ...redact(added, pinWith(held.judgments))];
       const served: ServedLog = { horizon, off, clock, length, last: all.at(-1), ops, judgments: held.judgments };
       keepSeat(seats, key, served);
-      return ops;
+      return visitorsApart(principal, ops);
     }
   }
   const judgments: Judgments = { ...fresh(), unnamed };
   const ops = redact(all, pinWith(judgments));
   keepSeat(seats, key, { horizon, off, clock, length, last: all.at(-1), ops, judgments });
-  return ops;
+  return visitorsApart(principal, ops);
 }
 
 /** Whether a rule's finding or violation is one a seat may be told: about records it is served, naming none it may not see. */
