@@ -76,7 +76,7 @@ import { SUBSCRIPTIONS_PATH } from "./remote-subscriptions.js";
 import { VIEWS_PATH } from "./remote-views.js";
 import { FORMS_PATH } from "./remote-forms.js";
 import { viewClaimed } from "./view-claimed.js";
-import { answerViews, keepsTheApp } from "./views.js";
+import { answerViews, keepsTheApp, type ViewsSeen } from "./views.js";
 import type { GraphSnapshot } from "./snapshot.js";
 import { FIELDS_PATH, idsOf } from "./fields-path.js";
 import { cursorAt, seqAt } from "./cursor.js";
@@ -340,6 +340,14 @@ interface HandlerOptions<S extends AnySchema> {
    * do both — the lenses only where `views` writes the declaration.
    */
   readonly mayTidyViews?: (seat: Principal) => KeptViewsMay;
+  /**
+   * WHICH VIEWS A SEAT THAT DOES NOT KEEP THE APP IS TOLD OF BY NAME at
+   * `/graview/views`: the host's word for the views it hands that seat.
+   * Unsaid, the frame views pushed here that it is handed, where the host
+   * API takes them, and every one where it does not; whoever keeps the app
+   * is told of every one.
+   */
+  readonly viewsSeenBy?: (seat: Principal) => (name: string) => boolean;
   /**
    * THE HOST'S HOOK: told once per committed batch per subscription it
    * matches, judged as the subscriber may see — what Graview Cloud turns
@@ -1120,8 +1128,9 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
     }
 
     if (url.pathname === VIEWS_PATH) {
-      const may = mayTidy(await seat());
-      const answer = await answerViews(request.method, request.method === "POST" ? await read(request) : undefined, may, keptViews);
+      const asking = await seat();
+      const may = mayTidy(asking);
+      const answer = await answerViews(request.method, request.method === "POST" ? await read(request) : undefined, may, keptViews, viewsSeen(asking));
       return send(answer.status, answer.body);
     }
 
@@ -1246,6 +1255,15 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
     const keeps = keepsTheApp(serving.store as never, asking);
     // A seat bounded by another's sight tidies nothing, whatever its host says of the member.
     return isBounded(asking) ? { views: false, declared: false } : (options.mayTidyViews?.(asking) ?? { views: keeps, declared: keeps });
+  };
+  /** What of the views a seat is told of: all, for whoever keeps the app; else those of the kinds it sees, and the views its host says it is handed. */
+  const viewsSeen = (asking: Principal): ViewsSeen => {
+    const store = serving.store as never as Store<AnySchema>;
+    if (keepsTheApp(store, asking)) return {};
+    const kept = new Set([...store.kindsKeptFrom(asking), ...store.modules.disabledKinds]);
+    // Where the host says nothing and no frame views are pushed here, the views it hands are its own to say: every one.
+    const view = options.viewsSeenBy?.(asking) ?? options.hostApi?.frameViewHandedTo?.(asking, kept);
+    return { kind: (kind) => !kept.has(kind), ...(view ? { view } : {}) };
   };
   const hostContext = (): HostApiContext => {
     const { app, store, wire, protocol } = serving;

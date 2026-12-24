@@ -5,6 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Principal } from "@graview/core";
 import { servePreview, type Preview } from "../../src/serve-preview.js";
 import { answerViews } from "../../src/views.js";
+import { seatHeaders } from "../../src/remote.js";
+import { memoryFrameViews } from "../../src/frame-views.js";
 
 /**
  * A PREVIEW HANDS EACH SEAT THE DECLARATION IT MAY SEE: the document
@@ -88,6 +90,34 @@ describe("a preview's document", () => {
     expect(JSON.stringify(handed)).not.toContain("ailment");
   });
 
+  it("answers a member with the app where the declaration names what it may not see in every section", async () => {
+    const named = {
+      ...club,
+      findable: { hide: { kinds: ["ailment"], places: ["ailments"] }, kinds: { player: { is: "person", fields: { name: "name", description: "medical" } } } },
+      pages: { order: ["teams", "players", "ailments"], hide: ["ailments"], primary: ["ailments", "teams"], first: "ailments" },
+      purpose: { jobs: [{ name: "coach-roster", ask: "Who is on the roster?", kind: "player", roles: ["coach"] }, { name: "find-team", ask: "Which team is this?", kind: "team" }] },
+    };
+    const preview = await servePreview({ document: named, page, principal: { kind: "human", id: "user:pat", roles: ["parent"] } });
+    previews.push(preview);
+    const answered = await fetch(`${preview.url}/graview/document`);
+    expect(answered.status).toBe(200);
+    const said = await answered.text();
+    for (const name of ["ailment", "medical", "coach-roster"]) expect(said).not.toContain(name);
+    expect(said).toContain("find-team");
+  });
+
+  it("names to a member the host's views it is handed alone", async () => {
+    const frames = memoryFrameViews();
+    for (const [name, attach] of [["ailment-chart", "ailment"], ["team-sheet", "team"]] as const) frames.put({ name, manifest: { name, attach }, bytes: 1, at: "2026-12-01T00:00:00.000Z" }, "<p></p>");
+    const document = { ...club, pages: { order: ["teams", "view:ailment-chart", "view:team-sheet"], first: "view:ailment-chart" } };
+    const preview = await servePreview({ document, page, principal: { kind: "human", id: "user:pat", roles: ["parent"] }, frameViews: { store: frames, check: () => ({ problems: [] }) as never } });
+    previews.push(preview);
+    const answered = await fetch(`${preview.url}/graview/document`);
+    expect(answered.status).toBe(200);
+    const handed = (await answered.json()) as { document: { pages: Record<string, unknown> } };
+    expect(handed.document.pages).toEqual({ order: ["teams", "view:team-sheet"] });
+  });
+
   it("hands the seat a preview sits in unasked, which holds every role, the whole declaration", async () => {
     const preview = await servePreview({ document: club, page });
     previews.push(preview);
@@ -110,5 +140,34 @@ describe("what was deleted from the place menu", () => {
     expect(await listed({ views: true, declared: true })).toEqual(["lens:Ailment board", "ailment-chart"]);
     expect(await listed({ views: true, declared: false })).toEqual(["ailment-chart"]);
     expect(await listed({ views: false, declared: false })).toEqual([]);
+  });
+});
+
+describe("what was kept off the lists from the place menu", () => {
+  const removed = [{ name: "ailment-chart", title: "Ailment chart", kind: "ailment", at: "2026-12-01T00:00:00.000Z", until: "2026-12-31T00:00:00.000Z" }, { name: "team-sheet", title: "Team sheet", kind: "team", at: "2026-12-01T00:00:00.000Z", until: "2026-12-31T00:00:00.000Z" }];
+  const views = { current: () => ({ hidden: ["ailment-board", "team-board"], removed, may: { views: true, declared: true } }), hide() {}, show() {}, remove() {}, restore() {}, declared() {} };
+
+  it("is told to a seat of the views it is handed, and of the kinds it sees", async () => {
+    const seen = { kind: (kind: string) => kind === "team", view: (name: string) => name.startsWith("team") };
+    const body = (await answerViews("GET", undefined, { views: true, declared: false }, views, seen)).body as { hidden: string[]; removed: { name: string }[] };
+    expect(body.hidden).toEqual(["team-board"]);
+    expect(body.removed.map((view) => view.name)).toEqual(["team-sheet"]);
+    expect(JSON.stringify(body)).not.toContain("ailment");
+  });
+
+  it("is told whole where nothing is said of what the seat is handed", async () => {
+    const body = (await answerViews("GET", undefined, { views: true, declared: false }, views)).body as { hidden: string[] };
+    expect(body.hidden).toEqual(["ailment-board", "team-board"]);
+  });
+
+  it("is told by a preview to a member only of the views it is handed", async () => {
+    const olu: Principal = { kind: "human", id: "user:olu", roles: ["owner"] };
+    const preview = await servePreview({ document: club, page });
+    previews.push(preview);
+    const views = async (headers: Record<string, string> = {}) => ((await (await fetch(`${preview.url}/graview/views`, { headers })).json()) as { hidden: string[] }).hidden;
+    const posted = await fetch(`${preview.url}/graview/views`, { method: "POST", headers: { "content-type": "application/json", origin: preview.url, ...seatHeaders(olu) }, body: JSON.stringify({ hide: "ailment-board" }) });
+    expect(posted.status, await posted.clone().text()).toBe(200);
+    expect(await views(seatHeaders(olu))).toEqual(["ailment-board"]);
+    expect(await views(seatHeaders({ kind: "human", id: "user:pat", roles: ["parent"] }))).toEqual([]);
   });
 });
