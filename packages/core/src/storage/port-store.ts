@@ -20,7 +20,8 @@ import { seesEveryRecord, toldTouches } from "../seen.js";
 import { own } from "../own.js";
 import { anyBound, SOMEONE } from "../touches-said.js";
 import type { TakenIds } from "../mutations/define-mutation.js";
-import { Store, type StoreOptions } from "../store.js";
+import { Store, type CompactOptions, type StoreOptions } from "../store.js";
+import { UNDO_METHODS } from "../store/undo.js";
 import { relationWithin, uniqueKeyOf, type UniqueAsk } from "../unique.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, prefixRange, stringPrefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
 import { decodeRecord, hexOf, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming } from "./kept.js";
@@ -235,6 +236,8 @@ export interface PortStoreOptions<S extends AnySchema = AnySchema> {
   readonly workingSetBytes?: number;
   /** The most acts one group commits; the rest wait for the next (D4). */
   readonly mostInAGroup?: number;
+  /** How far back an undo reaches (`PortStore.undo`): where `store.checkpoint` puts core's undo horizon, the last 1,000 ops or the last 90 days, whichever keeps more, unless said. */
+  readonly undoHorizon?: Pick<CompactOptions, "keepOps" | "keepDays">;
 }
 
 /** How a seat's read of a kind starts (D3). */
@@ -387,6 +390,26 @@ function stringsIn(value: unknown, into: Set<string>): Set<string> {
   else if (Array.isArray(value)) for (const one of value) stringsIn(one, into);
   else if (value && typeof value === "object") for (const one of Object.values(value)) stringsIn(one, into);
   return into;
+}
+
+/** The records the ops of these batches name, and the changes at the root of each one's undo chain the log holds: where an undo's working set starts. */
+function namedBy(log: readonly Operation[], batches: readonly string[]): Set<string> {
+  const targets = new Set(batches);
+  const byId = new Map(log.map((op) => [op.id, op]));
+  const named = new Set<string>();
+  for (const target of log) {
+    if (!targets.has(target.batch)) continue;
+    for (let op: Operation | undefined = target; op !== undefined; op = op.undoes === undefined ? undefined : byId.get(op.undoes)) {
+      for (const id of [...op.writes, ...op.reads]) named.add(id);
+      for (const primitive of op.primitives) {
+        if (primitive.op === "add-node" || primitive.op === "remove-node") named.add(primitive.node.id);
+        else if (primitive.op === "add-edge" || primitive.op === "remove-edge") named.add(primitive.edge.from).add(primitive.edge.to);
+        else if ("id" in primitive) named.add(primitive.id);
+      }
+      stringsIn(op.mutation?.args, named);
+    }
+  }
+  return named;
 }
 
 /** Acts taken in turns by seat, each seat's in the order it asked (D4). */
@@ -1608,6 +1631,74 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   }
 
   /**
+   * A CHANGE TAKEN BACK THROUGH THE PORT (Graview HQ feature:f-port-undo):
+   * the memory store's own undo, run on a store of the act's size whose log
+   * is the port's from core's undo horizon to the head, and committed as a
+   * group of one held to the head. So it takes back what the memory store
+   * takes back, judged as it judges it — by what the seat may do now, over
+   * the log as the seat sees it — and says a batch behind the horizon in
+   * the same words. Like an act, one that reads past its working set is run
+   * again with what it read, and refused rather than judged on part of it.
+   */
+  undo(batchIds: string | readonly string[], by: { readonly author: Principal }): PortActResult {
+    const batches = typeof batchIds === "string" ? [batchIds] : [...batchIds];
+    const pending = new Pending(this.port, this.shape);
+    const head = this.head;
+    try {
+      const ops = this.run(pending, { act: { name: "undo", args: {} }, author: by.author }, batches);
+      for (const op of ops) writeOp(pending, op);
+      if (pending.size > 0) {
+        this.port.batch(pending.writes(), { head });
+        this.kept = keptHead(this.port);
+        this.afterCommit(pending);
+      }
+      return { ok: true, ops, seq: ops.at(-1)?.seq ?? head };
+    } catch (error) {
+      return { ok: false, error: error as Error };
+    }
+  }
+
+  /**
+   * THE LOG AN UNDO READS: the port's, from core's undo horizon to the head.
+   * The horizon is where `store.checkpoint` puts it (`checkpoint`, FR-23):
+   * the last `keepOps` ops or the ops of the last `keepDays` days, whichever
+   * keeps more, moved back to the start of the gesture it would split; none
+   * where nothing is old enough. The log is read back from the head and no
+   * further.
+   */
+  private undoHistory(head: number): { readonly from: number; readonly at?: string; readonly ops: readonly Operation[] } {
+    const keepOps = this.options.undoHorizon?.keepOps ?? 1000;
+    const cutoff = Date.parse(this.options.now?.() ?? new Date().toISOString()) - (this.options.undoHorizon?.keepDays ?? 90) * 86_400_000;
+    // Newest first: back[i] is the op at seq head - 1 - i.
+    const back: Operation[] = [];
+    const readBack = (): boolean => {
+      const to = head - back.length;
+      if (to <= 0) return false;
+      const page = [...this.port.scan({ ...layout.log.between(0, to), reverse: true, limit: 256 })].map(([, value]) => parsed<Operation>(value));
+      back.push(...page);
+      return page.length > 0;
+    };
+    const opAt = (seq: number): Operation | undefined => {
+      while (head - 1 - seq >= back.length && readBack());
+      return back[head - 1 - seq];
+    };
+    // Read back past the last `keepOps` ops and the first op at or before the cutoff.
+    while (!(back.length >= keepOps && back.length > 0 && Date.parse(back.at(-1)!.at) <= cutoff) && readBack());
+    const older = back.findIndex((op) => Date.parse(op.at) <= cutoff);
+    const byDays = older === -1 ? (back.length === head ? 0 : head) : head - older;
+    let seq = Math.min(head - keepOps, byDays);
+    // Never inside a gesture: back to where the batch it would split began.
+    seq = Math.min(Math.max(seq, 0), head);
+    while (seq > 0 && seq < head && opAt(seq)!.batch === opAt(seq - 1)!.batch) seq--;
+    if (seq <= 0) {
+      opAt(0);
+      return { from: 0, ops: [...back].reverse() };
+    }
+    const at = opAt(seq - 1)!.at;
+    return { from: seq, at, ops: back.slice(0, head - seq).reverse() };
+  }
+
+  /**
    * OPS ALREADY MADE, COMMITTED AS ONE GROUP: what an import or a replay
    * writes (the log as it was), held to the head as any group is. They are
    * kept as they were made, judged by nothing here, `unique` included: what
@@ -1683,7 +1774,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   }
 
   /** One act on its working set: the ops it makes, or the refusal the store's own code gives. */
-  private run(pending: Pending, asked: PortActAsked): readonly Operation[] {
+  private run(pending: Pending, asked: PortActAsked, undoing?: readonly string[]): readonly Operation[] {
     const head = pending.number(encodeKey(["meta", "head"]));
     const { act } = asked;
     if (act.ifUnchangedSince !== undefined) {
@@ -1695,12 +1786,19 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     // The ids each run draws, handed again to the next, so a run again draws what the first drew.
     const drawn: string[] = [];
     const base = this.options.ids;
-    let extra = new Set<string>();
+    const minted: string[] = [];
+    const mint = this.options.batchIds;
+    // An undo reads the log from the horizon, and starts from the records the batches it takes back named.
+    const history = undoing ? this.undoHistory(head) : undefined;
+    let extra = new Set<string>(history ? namedBy(history.ops, undoing!) : []);
     for (let attempt = 0; attempt < 3; attempt++) {
       let at = 0;
       const ids = base ? () => (at < drawn.length ? drawn[at++]! : (drawn.push(base()), drawn[at++]!)) : undefined;
+      // And the batch ids, so a run again keeps its change in the batch the first drew.
+      let batchAt = 0;
+      const batchIds = mint ? (kind: "batch" | "undo") => (batchAt < minted.length ? minted[batchAt++]! : (minted.push(mint(kind)), minted[batchAt++]!)) : undefined;
       const set = this.actWorkingSet(pending, asked, extra);
-      const store = this.storeOver(set, head, ids, this.bindings(pending));
+      const store = this.storeOver(set, head, ids, this.bindings(pending), history, batchIds);
       // What the app holds under an id a mint starts from, read together, so a mint past many taken ids needs no run again for each (`TakenIds`).
       store.takenBeyond = (own, limited) => this.takenUnder(pending, own, asked.author, limited);
       // Who else holds a `unique` value: F, past the records the working set holds, as the group has written it so far (`unique.ts`); one held within the writer's sight, among the records the writer sees; one held within a relation, among the records in its scope.
@@ -1718,6 +1816,12 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       graph.hasPersonSeats = () => pending.scan(EVERY_SEAT).length > 0;
       // Who each seat was bound to, read once as a store reads it when it opens (the bindings the port keeps, in the epoch): not the act's own reads.
       anyBound(store as never);
+      // Whom a seat was bound to before a seq, as an undo judges a change done as somebody: from every binding the port keeps, taken back through the log, as the memory store reads them from its whole graph.
+      if (undoing) {
+        const people = Object.entries(this.bindings(pending)).map(([seat, id]) => ({ id, [PERSON_SEAT]: seat }));
+        const bindingsOnly = Object.create(store, { graph: { value: { allNodes: () => people } } }) as Store<S>;
+        (store as { boundWhen: Store<S>["boundWhen"] }).boundWhen = (seat, seq) => UNDO_METHODS.boundWhen.call(bindingsOnly as never, seat, seq);
+      }
       // Every record whose links the act walked: a walk from one whose links were not loaded reads past the working set.
       const walked = new Set<string>();
       const walking = graph as unknown as Record<string, (id: string, ...rest: unknown[]) => unknown>;
@@ -1728,7 +1832,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       // A refusal judged on the working set is answered only once nothing it read lay past it: one that did runs again with what it read.
       const { result: tried, reads } = graph.readsOf(() => {
         try {
-          return { done: store.apply({ name: act.name, args: act.args as never }, { author: asked.author }) };
+          return { done: undoing ? store.undo(undoing, { author: asked.author }) : store.apply({ name: act.name, args: act.args as never }, { author: asked.author }) };
         } catch (error) {
           return { error };
         }
@@ -1746,7 +1850,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     throw new ReadsPastItsWorkingSet(act.name, []);
   }
 
-  private storeOver(set: { readonly snapshot: GraphSnapshot; readonly creators: Record<string, string> }, head: number, ids: (() => string) | undefined, bound: Record<string, string>): Store<S> {
+  private storeOver(set: { readonly snapshot: GraphSnapshot; readonly creators: Record<string, string> }, head: number, ids: (() => string) | undefined, bound: Record<string, string>, history?: { readonly from: number; readonly at?: string; readonly ops: readonly Operation[] }, batchIds = this.options.batchIds): Store<S> {
     const { app } = this.options;
     const graph = set.snapshot as GraphSnapshot<never>;
     return new Store<S>({
@@ -1756,14 +1860,15 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       ...(app.policy ? { policy: app.policy as never } : {}),
       ...(this.options.now ? { now: this.options.now } : {}),
       ...(ids ? { ids } : {}),
-      ...(this.options.batchIds ? { batchIds: this.options.batchIds } : {}),
+      ...(batchIds ? { batchIds } : {}),
       ...(this.options.seatMarks ? { seatMarks: this.options.seatMarks } : {}),
       ...(this.options.sightClock ? { sightClock: this.options.sightClock } : {}),
       ...(this.options.invariantOptions ? { invariantOptions: this.options.invariantOptions } : {}),
       snapshot: graph,
-      epochs: [{ seq: head, horizon: true, graph, creators: set.creators, bound } as never],
-      log: [],
-      horizon: head,
+      // An undo's store holds the log from core's undo horizon, which it says as a compacted store says it.
+      epochs: [(history ? { seq: history.from, base: graph, ...(history.from > 0 ? { horizon: true, ...(history.at ? { at: history.at } : {}) } : {}), creators: set.creators, bound } : { seq: head, horizon: true, graph, creators: set.creators, bound }) as never],
+      log: history?.ops ?? [],
+      horizon: history?.from ?? head,
     });
   }
 

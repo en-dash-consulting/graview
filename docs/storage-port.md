@@ -117,6 +117,15 @@ const next = store.listPage(seat, { kind: "task", limit: 50, after: page.cursor 
 store.apply({ name: "set-status", args: { id, status: "done" } }, { author: seat });
 ```
 
+`store.undo(batches, { author })` takes a change back as the memory store's
+own undo does, on a store of the act's size whose log is the port's from
+core's undo horizon to the head: what the seat may do now judges it, over the
+log as the seat sees it. The horizon is where `store.checkpoint` puts it,
+the last 1,000 ops or the last 90 days, whichever keeps more (`undoHorizon`
+says otherwise), and a batch behind it is refused in the same words a
+compacted store uses. It reads the log back from the head that far, and no
+further.
+
 What it keeps in the port, as core's key layouts: each record (with its
 rank, and the seq that last changed it), who made it, the log, the head and
 the formats, and the indexes K, C, E and F with their counts, and N's count
