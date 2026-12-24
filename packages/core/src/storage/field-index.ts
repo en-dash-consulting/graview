@@ -2,7 +2,7 @@ import { isTouchedField } from "../graph/touched.js";
 import { SIGHT_CONDITIONS } from "../permissions/conditions/index.js";
 import { testsOf } from "../permissions/conditions/types.js";
 import type { Policy, Sight } from "../permissions/types.js";
-import { keptText, MOST_KEPT_TEXT, uniqueFieldsOf } from "../unique.js";
+import { keptText, MOST_KEPT_TEXT, relationWithin, uniqueFieldsOf } from "../unique.js";
 import type { IndexedValue } from "./layouts.js";
 
 /*
@@ -79,9 +79,26 @@ export function onlyWhere(sight: Sight): boolean {
 }
 
 /**
+ * A FIELD HELD UNIQUE WITHIN A RELATION, AS F KEEPS IT BY SCOPE: beside the
+ * field's own entries, one under this name for each record the holder links
+ * to through the relation (or one under none, where it links to none), the
+ * scope before the value, so who holds a value in one scope is one read
+ * however many other scopes hold it. The field and the relation are joined
+ * by a character no name holds.
+ */
+export const scopedField = (field: string, relation: string): string => `${field}\u0000${relation}`;
+
+/** The field and the relation a name F keeps by scope says, or undefined for a field's own name. */
+export function scopedOf(name: string): { readonly field: string; readonly relation: string } | undefined {
+  const at = name.indexOf("\u0000");
+  return at < 0 ? undefined : { field: name.slice(0, at), relation: name.slice(at + 1) };
+}
+
+/**
  * The fields F keeps for each kind, in name order: every field a sight's
  * `where` leads with, on each kind it names, and every field a kind holds
- * `unique` (`unique.ts`), whose check is one read of F.
+ * `unique` (`unique.ts`), whose check is one read of F; and a field held
+ * within a relation once more by scope (`scopedField`).
  */
 export function indexedFields(policy: Pick<Policy, "sees"> | undefined, schema?: { readonly kinds: readonly string[]; tryDefinition(kind: string): { readonly unique?: Readonly<Record<string, unknown>> } | undefined }): ReadonlyMap<string, readonly string[]> {
   const out = new Map<string, Set<string>>();
@@ -90,6 +107,13 @@ export function indexedFields(policy: Pick<Policy, "sees"> | undefined, schema?:
     if (!test) continue;
     for (const kind of sight.kinds) out.set(kind, (out.get(kind) ?? new Set()).add(test.field));
   }
-  for (const kind of schema?.kinds ?? []) for (const { field } of uniqueFieldsOf(schema!.tryDefinition(kind))) out.set(kind, (out.get(kind) ?? new Set()).add(field));
+  for (const kind of schema?.kinds ?? [])
+    for (const { field, within } of uniqueFieldsOf(schema!.tryDefinition(kind))) {
+      const fields = out.get(kind) ?? new Set();
+      fields.add(field);
+      const relation = relationWithin(within);
+      if (relation !== undefined) fields.add(scopedField(field, relation));
+      out.set(kind, fields);
+    }
   return new Map([...out].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([kind, fields]) => [kind, [...fields].sort()]));
 }

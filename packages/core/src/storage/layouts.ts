@@ -173,10 +173,10 @@ export const layout = {
      * Every text that folds as `text` does, each as written, in the fold's
      * order: what a `unique` field's check reads, since two texts `nameKey`
      * calls equal fold alike. A text whose fold only begins with this one's
-     * is past it.
+     * is past it. After a composite's leading `values`, where there are any.
      */
-    alike: (kind: string, fields: IndexedFields, text: string): KeyRange => {
-      const from = foldedBound(["F", kind, fieldsName(fields)], text);
+    alike: (kind: string, fields: IndexedFields, text: string, values: readonly IndexedValue[] = []): KeyRange => {
+      const from = foldedBound(["F", kind, fieldsName(fields), ...values.map(partOf)], text);
       const to = new Uint8Array(from.length + 1);
       to.set(from);
       to[from.length] = 0xff;
