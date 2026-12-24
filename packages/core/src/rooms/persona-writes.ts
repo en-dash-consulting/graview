@@ -82,13 +82,17 @@ export function personaWriteRefusal(write: PersonaWrite, primitives: readonly Pr
   // What the change takes away whole takes its links with it.
   const removed = new Set(primitives.flatMap((one) => (one.op === "remove-node" ? [one.node.id] : [])));
   const whoActs = "Only acting as a persona, or letting it go, changes who acts as it.";
-  const ownersOnly = "Only a persona's owner, or the app's owner, changes whose it is, its name or what it is for.";
+  const ownersOnly = "Only a persona's owner, or the app's owner, changes whose it is, its name or what it is for, or removes it.";
   for (const primitive of primitives) {
     if (primitive.op === "add-node") {
       if (!kinds.includes(primitive.node.kind as string)) continue;
-      made.add(primitive.node.id);
+      // Made here only when it was not there before: a record put back in its place is still its owner's.
+      if (removed.has(primitive.node.id) && !ownerOk(primitive.node.id)) return ownersOnly;
+      if (!removed.has(primitive.node.id) && !persona(primitive.node.id)) made.add(primitive.node.id);
       // An undo that puts a removed persona back puts it back as it was.
       if (!write.undoing && !heldOk(primitive.node.id) && PERSONA_HELD_FIELDS.some((field) => filled((primitive.node as Record<string, unknown>)[field]))) return whoActs;
+    } else if (primitive.op === "remove-node") {
+      if (persona(primitive.node.id) && !made.has(primitive.node.id) && !ownerOk(primitive.node.id)) return ownersOnly;
     } else if (primitive.op === "patch-node") {
       const node = persona(primitive.id);
       if (!node) continue;
