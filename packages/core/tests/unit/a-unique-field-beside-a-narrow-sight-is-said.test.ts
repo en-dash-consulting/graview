@@ -249,7 +249,7 @@ describe("a unique field held within a relation", () => {
   };
 
   it("names one of the kind's relations, and a name that is none is an error", () => {
-    expect(findings(tickets({ unique: { within: "assignee" } }))).toEqual([]);
+    expect(findings(tickets({ unique: { within: "assignee" } })).filter((one) => one.severity === "error")).toEqual([]);
     const compiled = compileDocument(tickets({ unique: { within: "team" } }));
     expect(compiled.ok).toBe(false);
     const errors = compiled.findings.filter((one) => one.code === "check:unique-within-unknown-relation");
@@ -257,21 +257,24 @@ describe("a unique field held within a relation", () => {
     expect(errors[0]!.fix).toContain('"assignee"');
   });
 
-  it("suggests the relation a narrow writer sees the kind through", () => {
+  it("is warned of beside a narrow sight, and offers no relation as the answer", () => {
+    const found = findings(tickets({ unique: { asWritten: true, within: "assignee" } })).filter((one) => one.code === "unique-beside-a-narrow-sight");
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ severity: "warning", where: 'defineNode("ticket").unique.key' });
+    expect(found[0]!.message).toContain('Holds "key" unique within each assignee, and "member" may write it');
+    expect(found[0]!.message).toContain("including ones they cannot see");
+    expect(found[0]!.fix).toContain('{ key: { asWritten: true, within: "sight" } }');
+    expect(found[0]!.fix).not.toMatch(/within: "assignee"|within: "app"/);
+  });
+
+  it("a field held across the app beside a narrow sight is offered no relation either", () => {
     const found = findings(tickets()).filter((one) => one.code === "unique-beside-a-narrow-sight");
     expect(found).toHaveLength(1);
-    expect(found[0]!.fix).toContain('{ key: { within: "assignee" } } to hold it unique among the ticket records linked to the same assignee');
-    expect(found[0]!.fix).toContain('{ key: { within: "sight" } }');
+    expect(found[0]!.fix).not.toContain("assignee");
   });
 
-  it("suggests no relation where no writer sees the kind through one", () => {
-    const found = findings(tickets({ sees: [{ roles: ["admin"], kinds: ["ticket", "person"] }, { roles: ["member"], kinds: ["ticket"], own: true }] })).filter((one) => one.code === "unique-beside-a-narrow-sight");
-    expect(found).toHaveLength(1);
-    expect(found[0]!.fix).not.toContain("linked to the same");
-  });
-
-  it("is not warned of beside a narrow sight: it is a key, whoever writes it", () => {
-    expect(findings(tickets({ unique: { asWritten: true, within: "assignee" } }))).toEqual([]);
+  it("is not warned of where every writer sees every ticket and its key", () => {
+    expect(findings(tickets({ unique: { within: "assignee" }, sees: [{ roles: ["admin", "member"], kinds: ["ticket", "person"] }] }))).toEqual([]);
   });
 
   it("reads a keyword as itself where the kind has a relation of that name, and says so", () => {

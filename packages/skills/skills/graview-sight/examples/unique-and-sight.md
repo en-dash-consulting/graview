@@ -22,8 +22,7 @@ are not reported.
 
 An id, a number, a slug or a username: `within: "app"`. A per-team or
 per-project key: `within: "<relation>"`. A per-person or per-team label:
-`within: "sight"`. Where a writer sees the kind through one of its
-relations (`via`), the warning's fix names that relation.
+`within: "sight"`.
 
 ## The four answers
 
@@ -59,7 +58,10 @@ relations (`via`), the warning's fix names that relation.
    ```
 
    The relation must be the kind's own (`unique-within-unknown-relation`),
-   and "app" and "sight" are always read as themselves.
+   and "app" and "sight" are always read as themselves. A relation scope
+   still refuses on records of the scope the writer may not see, so
+   `unique-beside-a-narrow-sight` is said for it as for a field held across
+   the app, until only roles that see every record and the field write it.
 
 4. **Narrow who writes it.** Let only roles that see every record of the
    kind, and the field, make or change it (`graview-permissions`).

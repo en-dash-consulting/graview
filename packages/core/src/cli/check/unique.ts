@@ -89,7 +89,10 @@ export function checkUniqueFields<S extends AnySchema>(ctx: CheckContext<S>): vo
  * Writing it is making a record of the kind, bringing one back, setting one
  * aside or removing it (its undo brings it back), or setting the field.
  * Held within sight where every seat that writes it sees every record and
- * the field, it is held as across the app, and a note says so.
+ * the field, it is held as across the app, and a note says so. Held within
+ * a relation, a value is answered from every record of the scope, so a
+ * writer that sees only some of the kind is warned alike; only seats that
+ * see every record and the field answer it, or `within: "sight"`.
  */
 /** Whether an act sets aside or removes a record of `kind`: its undo brings the record back, holding its value. */
 const takesAway = (act: AnyMutationDefinition<AnySchema>, kind: string): boolean => act.derived?.kind === kind && (act.derived.act === "archive" || act.derived.act === "remove");
@@ -99,8 +102,9 @@ function besideANarrowSight<S extends AnySchema>(ctx: CheckContext<S>, kind: str
   const policy = app.policy;
   const sights = policy?.sees ?? [];
   const held = uniqueFieldsOf(app.schema.tryDefinition(kind) as never).find((one) => one.field === field);
-  // Held within a relation, it is a key whoever writes it, and the author has said where.
-  if (!held || held.within === "app" || relationWithin(held.within) !== undefined) return;
+  if (!held || held.within === "app") return;
+  // Held within a relation, a value is answered from every record of the scope, including ones the writer cannot see: said as across the app is.
+  const relation = relationWithin(held.within);
   const noun = nounOf(app.schema.tryDefinition(kind) as never, kind);
   const where = `defineNode("${kind}").unique.${field}`;
   // Held within sight where every writer sees every record and the field: held as across the app, but records that come to share a value are never said.
@@ -147,15 +151,23 @@ function besideANarrowSight<S extends AnySchema>(ctx: CheckContext<S>, kind: str
   if (writers.length === 0) return;
   const named = writers.map((role) => (role === undefined ? "a seat with no role" : `"${role}"`)).join(", ");
   const how = held.asWritten ? "asWritten: true, " : "";
-  // A writer's sight of the kind through one of its own relations: the scope a key per that relation would have.
-  const relations = Object.keys((app.schema.tryDefinition(kind) as { readonly edges?: Readonly<Record<string, unknown>> } | undefined)?.edges ?? {});
-  const matching = [...new Set(writers.flatMap((role) => sights.filter((sight) => sight.kinds.includes(kind) && sight.via !== undefined && relations.includes(sight.via) && sightReaches(policy, sight, seatOf(role), kind)).map((sight) => sight.via!)))].sort();
-  const byRelation = matching.map((relation) => `{ ${field}: { ${how}within: "${relation}" } } to hold it unique among the ${noun} records linked to the same ${humanizeField(relation).toLowerCase()}, the way a writer's sight reaches them, `).join("");
+  const value = humanizeField(field).toLowerCase();
+  if (relation !== undefined) {
+    const scope = humanizeField(relation).toLowerCase();
+    add({
+      severity: "warning",
+      code: "unique-beside-a-narrow-sight",
+      where,
+      message: `Holds "${field}" unique within each ${scope}, and ${named} may write it while seeing only some ${noun} records or not their "${field}". Whether a ${value} is taken in a ${scope} is answered from every ${noun} linked to it, including ones they cannot see.`,
+      fix: `Let only roles that see every ${noun} and its "${field}" write it, or write { ${field}: { ${how}within: "sight" } } to hold it unique among the ${noun} records each writer sees.`,
+    });
+    return;
+  }
   add({
     severity: "warning",
     code: "unique-beside-a-narrow-sight",
     where,
-    message: `Holds "${field}" unique across every ${noun}, and ${named} may write it while seeing only some ${noun} records or not their "${field}". Whether a ${humanizeField(field).toLowerCase()} is taken is answered from every ${noun}, including ones they cannot see. Say where it must be unique.`,
-    fix: `Write ${byRelation}{ ${field}: { ${how}within: "sight" } } to hold it unique among the ${noun} records each writer sees, { ${field}: { ${how}within: "app" } } to keep it unique across the app, or let only roles that see every ${noun} and its "${field}" write it.`,
+    message: `Holds "${field}" unique across every ${noun}, and ${named} may write it while seeing only some ${noun} records or not their "${field}". Whether a ${value} is taken is answered from every ${noun}, including ones they cannot see. Say where it must be unique.`,
+    fix: `Write { ${field}: { ${how}within: "sight" } } to hold it unique among the ${noun} records each writer sees, { ${field}: { ${how}within: "app" } } to keep it unique across the app, or let only roles that see every ${noun} and its "${field}" write it.`,
   });
 }
