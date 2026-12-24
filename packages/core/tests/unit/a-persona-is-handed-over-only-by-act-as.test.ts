@@ -300,6 +300,10 @@ describe("an undo", () => {
     const claimed = store.apply({ name: ACT_AS, args: { id: "persona:desk" } }, { author: norasAgent }).batch;
     store.undo(claimed, { author: norasAgent });
     expect(desk(store)["heldBy"]).toBeUndefined();
+    // A maker takes back a persona they made and gave themselves.
+    const made = store.applyAll([{ name: "make-persona", args: { name: "Spare" } }, { name: "connect-persona-owner", args: { id: { $made: 0 }, to: "user:sam" } }], { author: sam }).batch;
+    store.undo(made, { author: sam });
+    expect((store.graph.nodesOfKind("persona" as never) as unknown as { name: string }[]).map((one) => one.name)).not.toContain("Spare");
     // And the owner takes back her own agent's claim.
     const again = store.apply({ name: ACT_AS, args: { id: "persona:desk" } }, { author: norasAgent }).batch;
     store.undo(again, { author: nora });

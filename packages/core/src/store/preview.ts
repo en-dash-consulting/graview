@@ -157,7 +157,8 @@ export const PREVIEW_METHODS = {
       }
       const { primitives } = store.judgedCall(definition, spelled, as, false);
       const personasMade = new Set<string>();
-      const personaWhy = personaWriteRefusal({ schema: store.schema as AnySchema, graph: store.graph, author: store.seated(as), policed: store.policy !== undefined, personaAct: isPersonaAct(definition), made: personasMade }, primitives);
+      const personaOwners = new Map<string, readonly string[]>();
+      const personaWhy = personaWriteRefusal({ schema: store.schema as AnySchema, graph: store.graph, author: store.seated(as), policed: store.policy !== undefined, personaAct: isPersonaAct(definition), made: personasMade, owners: personaOwners }, primitives);
       if (personaWhy !== undefined) store.refuse({ mutation: spelled.name, wouldNeed: [], message: personaWhy }, as.id);
       // What the call would make, for a caller that asks whether it changes anything (`mayRun`'s `unchanged`).
       seen?.(primitives);
@@ -170,7 +171,7 @@ export const PREVIEW_METHODS = {
         try {
           store.graph.applyPrimitives(splices);
           const following = keepLinked(store.schema, store.graph, splices, { mayWriteBack: store.writesBack(as) }).map(normalize);
-          const followingWhy = following.length > 0 ? personaWriteRefusal({ schema: store.schema as AnySchema, graph: store.graph, author: store.seated(as), policed: store.policy !== undefined, applied: true, made: personasMade }, following) : undefined;
+          const followingWhy = following.length > 0 ? personaWriteRefusal({ schema: store.schema as AnySchema, graph: store.graph, author: store.seated(as), policed: store.policy !== undefined, applied: true, made: personasMade, owners: personaOwners }, following) : undefined;
           if (followingWhy !== undefined) store.refuse({ mutation: spelled.name, wouldNeed: [], message: followingWhy }, as.id);
         } finally {
           trial.rollBack();

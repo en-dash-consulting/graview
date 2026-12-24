@@ -33,6 +33,8 @@ export interface PersonaWrite {
   readonly applied?: boolean;
   /** The records this change has made so far: whose one is and what it is called is said as it is made. */
   readonly made?: Set<string>;
+  /** Whose each persona was when the change began, read once and kept for the change's later steps. */
+  readonly owners?: Map<string, readonly string[]>;
 }
 
 const held = new Set<string>(PERSONA_HELD_FIELDS);
@@ -77,7 +79,15 @@ export function personaWriteRefusal(write: PersonaWrite, primitives: readonly Pr
     return people.has(id);
   };
   const above = (): boolean => !write.policed || isHost(write.author) || (actingAs(write.author as Principal).roles ?? []).includes(OWNER_ROLE);
-  const ownerOk = (id: string): boolean => above() || write.graph.outEdges(id, PERSONA_OWNER).some((edge) => mine(edge.to));
+  const owners = write.owners ?? new Map<string, readonly string[]>();
+  const ownersOf = (id: string): readonly string[] => {
+    let found = owners.get(id);
+    if (!found) owners.set(id, (found = write.graph.outEdges(id, PERSONA_OWNER).map((edge) => edge.to)));
+    return found;
+  };
+  const ownerOk = (id: string): boolean => above() || ownersOf(id).some(mine);
+  // What an undo puts back whole comes back with its links.
+  const added = new Set(write.undoing ? primitives.flatMap((one) => (one.op === "add-node" ? [one.node.id] : [])) : []);
   const heldOk = (id: string): boolean => (write.undoing ? isHost(write.author) || (write.undoing.personaAct && (write.undoing.sameSeat || ownerOk(id))) : write.personaAct === true);
   // What the change takes away whole takes its links with it.
   const removed = new Set(primitives.flatMap((one) => (one.op === "remove-node" ? [one.node.id] : [])));
@@ -109,6 +119,7 @@ export function personaWriteRefusal(write: PersonaWrite, primitives: readonly Pr
       const { edge } = primitive;
       if (edge.kind !== PERSONA_OWNER || !(made.has(edge.from) || persona(edge.from))) continue;
       if (primitive.op === "remove-edge" && (removed.has(edge.from) || removed.has(edge.to))) continue;
+      if (primitive.op === "add-edge" && added.has(edge.to)) continue;
       // A persona made here is its maker's to give: to themselves, unless they are above that.
       if (made.has(edge.from) ? primitive.op === "add-edge" && !above() && !mine(edge.to) : !ownerOk(edge.from)) return ownersOnly;
     }

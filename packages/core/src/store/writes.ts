@@ -130,8 +130,9 @@ export const WRITES_METHODS = {
     const trial = this.graph.begin();
     /* The personas this gesture makes, for whose one is and what it is called as it is made. */
     const personasMade = new Set<string>();
+    const personaOwners = new Map<string, readonly string[]>();
     const personaWrite = (primitives: readonly Primitive[], act: string, personaAct: boolean, as: Author | Principal, applied = false): void => {
-      const why = personaWriteRefusal({ schema: this.schema as AnySchema, graph: this.graph, author: this.seated(as), policed: this.policy !== undefined, personaAct, applied, made: personasMade }, primitives);
+      const why = personaWriteRefusal({ schema: this.schema as AnySchema, graph: this.graph, author: this.seated(as), policed: this.policy !== undefined, personaAct, applied, made: personasMade, owners: personaOwners }, primitives);
       if (why !== undefined) this.refuse({ mutation: act, wouldNeed: [], message: why }, as.id);
     };
     try {
