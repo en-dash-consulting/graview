@@ -1815,15 +1815,6 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       // A holder whose links the working set did not load: its links of the relation read from E, so reading them is no walk past the working set.
       store.uniqueScopesOf = (id, relation) => (set.linked.has(id) || pending.record(id) === undefined ? undefined : [...new Set([...paged(pending, layout.E.of(id, relation, "out"))].map(([key]) => decodeKey(key).at(-1) as string))].sort());
       store.uniqueBeyond = (ask) => (ask.within === "sight" ? this.heldInSight(pending, ask, set.ids, asked.author) : relationWithin(ask.within) !== undefined && ask.scopes ? heldInScope(pending, ask, set.ids) : heldBeyond(pending, ask, set.ids));
-      // The working set judged once whole, as any store opens: not the act's own reads.
-      store.violations();
-      const graph = store.graph as unknown as { personBoundTo(seat: string): string | undefined; hasPersonSeats(): boolean; readsOf<T>(judge: () => T): { result: T; reads: { ids: ReadonlySet<string>; kinds: ReadonlySet<string>; whole: boolean } } };
-      // Who a seat is bound to is the port's to say, as the group has written it so far: the working set may not hold every person.
-      graph.personBoundTo = (seat) => {
-        const found = pending.scan(seatRange(seat)).slice(0, 2);
-        return found.length === 1 ? (decodeKey(found[0]![0])[3] as string) : undefined;
-      };
-      graph.hasPersonSeats = () => pending.scan(EVERY_SEAT).length > 0;
       // An undo reads whom each seat was bound to as the memory store reads it from its whole graph: from every binding the port keeps, through the log from the horizon.
       if (undoing) {
         const people = Object.entries(this.bindings(pending)).map(([seat, id]) => ({ id, [PERSON_SEAT]: seat }));
@@ -1839,6 +1830,15 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
           return root;
         };
       }
+      // The working set judged once whole, as any store opens: not the act's own reads.
+      store.violations();
+      const graph = store.graph as unknown as { personBoundTo(seat: string): string | undefined; hasPersonSeats(): boolean; readsOf<T>(judge: () => T): { result: T; reads: { ids: ReadonlySet<string>; kinds: ReadonlySet<string>; whole: boolean } } };
+      // Who a seat is bound to is the port's to say, as the group has written it so far: the working set may not hold every person.
+      graph.personBoundTo = (seat) => {
+        const found = pending.scan(seatRange(seat)).slice(0, 2);
+        return found.length === 1 ? (decodeKey(found[0]![0])[3] as string) : undefined;
+      };
+      graph.hasPersonSeats = () => pending.scan(EVERY_SEAT).length > 0;
       // Who each seat was bound to, read once as a store reads it when it opens (the bindings the port keeps, in the epoch): not the act's own reads.
       anyBound(store as never);
       // Every record whose links the act walked: a walk from one whose links were not loaded reads past the working set.
