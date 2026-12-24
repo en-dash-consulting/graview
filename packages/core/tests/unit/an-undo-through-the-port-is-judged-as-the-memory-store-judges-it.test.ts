@@ -285,7 +285,7 @@ const peopleActs = [
   defineMutation("add-participant", { title: "Add a participant", creates: ["participant"], input: z.object({ id: z.string(), name: z.string() }), apply: (ctx, args) => ctx.addNode({ id: args.id, kind: "participant", name: args.name } as never) }),
   defineMutation("add-gift", { title: "Add a gift", creates: ["gift"], input: z.object({ id: z.string(), title: z.string() }), apply: (ctx, args) => ctx.addNode({ id: args.id, kind: "gift", title: args.title } as never) }),
   defineMutation("rename-gift", { title: "Rename a gift", subject: { kinds: ["gift"], arg: "id" }, writes: ["title"], input: z.object({ id: nodeRef(["gift"]), title: z.string() }), apply: (ctx, args) => ctx.patchNode(args.id, { title: args.title } as never) }),
-  defineMutation("give-it", { title: "I'll give it", doneAsMe: true, subject: { kinds: ["gift"], arg: "id" }, input: z.object({ id: nodeRef(["gift"]) }), apply: (ctx, args) => ctx.addEdge({ kind: "givenBy", from: args.id, to: ctx.me! } as never) } as never),
+  defineMutation("give-it", { title: "I'll give it", doneAsMe: true, subject: { kinds: ["gift"], arg: "id" }, input: z.object({ id: nodeRef(["gift"]) }), apply: (ctx: { addEdge(edge: unknown): void; readonly me?: string }, args: { readonly id: string }) => ctx.addEdge({ kind: "givenBy", from: args.id, to: ctx.me }) } as never),
 ];
 const peoplePolicy: Policy = {
   grants: [
