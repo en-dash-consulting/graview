@@ -60,7 +60,8 @@ describe("a placement at the Map never takes the keyboard from a field the perso
     field.focus();
     expect(document.activeElement).toBe(field);
     // The window narrows as a panel docks: the city refits at the Map, a move that ends there.
-    Object.defineProperty(window, "innerWidth", { configurable: true, value: window.innerWidth - 400 });
+    const wide = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: wide - 400 });
     await act(async () => {
       window.dispatchEvent(new Event("resize"));
     });
@@ -71,6 +72,7 @@ describe("a placement at the Map never takes the keyboard from a field the perso
     }
     expect(stood.filter((on) => on !== field).map((on) => on?.getAttribute("data-testid") ?? on?.tagName.toLowerCase() ?? "nothing")).toEqual([]);
     field.remove();
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: wide });
     await done();
   });
 });
