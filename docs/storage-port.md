@@ -137,6 +137,19 @@ store's. Under `publishing: { mode: "on-publish" }` a reader, who is served
 what was published, is refused rather than served the head: the port keeps
 the head alone.
 
+`store.undo(batches, { author })` takes a change back as the memory store's
+own undo does, on a store of the act's size whose log is the port's from
+core's undo horizon to the head: what the seat may do now judges it, over the
+log as the seat sees it. The horizon is where `store.checkpoint` puts it,
+the last 1,000 ops or the last 90 days, whichever keeps more (`undoHorizon`
+says otherwise), and a batch behind it is refused in the same words a
+compacted store uses. It reads the log back from the head that far, and no
+further, and keeps what it read for the next undo. Where the port holds less
+than a checkpoint would, it refuses rather than judge on less: an undo of an
+undo whose first change is behind the horizon, and one that needs what a
+checkpoint keeps of the ops behind it (what was declined, what stood
+published).
+
 What it keeps in the port, as core's key layouts: each record (with its
 rank, and the seq that last changed it), who made it, the log, the head and
 the formats, and the indexes K, C, E and F with their counts, and N's count
