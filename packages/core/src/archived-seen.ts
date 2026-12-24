@@ -28,7 +28,11 @@
  * view's modules — it makes the whole store with the store's own class.
  */
 import type { ArchivedOps } from "./history.js";
-import { touchesRebound } from "./seen.js";
+import { advisoryVoterOf } from "./mutations/vote-suggestion.js";
+import { isSystem, visitorAskerOf } from "./permissions/policy.js";
+import { onPublish, readsPublished } from "./publish.js";
+import { servesReaders, touchesRebound } from "./seen.js";
+import { sha256Hex } from "./sha256.js";
 import type { EvaluateOptions, InvariantDefinition } from "./invariants/types.js";
 import type { ModuleMap } from "./modules.js";
 import type { Epoch, LogArchive } from "./ops/log.js";
@@ -143,6 +147,8 @@ function wholeOf<S extends AnySchema>(store: Store<S>, archive: ArchivedOps, val
     invariants: inside.invariants,
     invariantOptions: inside.invariantOptions,
     ...given("policy", store.policy),
+    // When edits reach readers (Roadmap f-publishing-lifecycle): a reader's archive is judged at the last publish, as its live view is.
+    ...given("publishing", store.publishing),
     ...given("modules", inside.declaredModules),
     ...given("enabledModules", inside.startingModules),
     ...given("timeZone", store.timeZone),
@@ -161,8 +167,10 @@ function wholeOf<S extends AnySchema>(store: Store<S>, archive: ArchivedOps, val
 }
 
 /** An epoch behind where the archive begins, as the seat is served it: judged on its own, as a store opened on it alone judges it. One that keeps no `removed` cannot be, and is left out. */
-function servedAlone<S extends AnySchema>(store: Store<S>, epoch: Epoch, principal: Principal): Epoch | undefined {
+function servedAlone<S extends AnySchema>(store: Store<S>, epoch: Epoch, principal: Principal, published: Published): Epoch | undefined {
   if (epoch.removed === undefined) return undefined;
+  // A reader of an app that publishes is served an epoch only where the last publish reaches it, which publishes all it holds (Roadmap f-publishing-lifecycle).
+  if (published.reader && (published.seq === undefined || epoch.seq > published.seq)) return undefined;
   const inside = store as unknown as Opened<S>;
   const Made = store.constructor as new (options: StoreOptions<S>) => Store<S>;
   // Judged under the modules on now, as the seat's own view and the whole archive are (FR-12) — not the ones that epoch kept.
@@ -182,10 +190,53 @@ function servedAlone<S extends AnySchema>(store: Store<S>, epoch: Epoch, princip
     sightClock: () => store.wallClock(),
   });
   // What only the store judges by is never the seat's, whether or not its view is kept from anything (FR-199).
-  const { removed: _removed, writers: _writers, declines: _declines, bound: _bound, far: _far, ...served } = unmarked(alone.seenBy(principal).log.epochs()[0]!) as Epoch;
+  const { removed: _removed, writers: _writers, declines: _declines, bound: _bound, far: _far, published: _published, ...served } = unmarked(alone.seenBy(principal).log.epochs()[0]!) as Epoch;
   // Who made or touched each record, as the store now binds them: a store opened on that epoch alone knows none of the bindings made since.
   const rebound = touchesRebound(store as never, principal);
   return { ...served, base: { ...served.base, nodes: served.base.nodes.map((node) => rebound(node)) } };
+}
+
+/** Whether a seat is served what was published, and how far that reaches: `seq` undefined when nothing stands published. */
+interface Published {
+  readonly reader: boolean;
+  readonly seq: number | undefined;
+}
+
+/** An app that publishes is judged by `@graview/core/publishing`, which a host serving its archive loads: without it, a reader's past and a checkpoint's could not be judged. */
+function judgesPublishing(store: Store<AnySchema>): void {
+  if (onPublish(store.publishing) && !servesReaders()) throw new Error("Load @graview/core/publishing to serve the archive of an app that publishes.");
+}
+
+/** Who an author is, without the key its host names a signed-out visitor by. */
+const keyless = (author: Author): Author => {
+  const { visitorKey: _key, ...rest } = author as Author & { readonly visitorKey?: string };
+  const person = rest.onBehalfOf && keyless(rest.onBehalfOf);
+  return (person === rest.onBehalfOf ? rest : { ...rest, onBehalfOf: person }) as Author;
+};
+
+/**
+ * WHICH VISITOR MADE AN OP IS THE HOST'S AND THAT VISITOR'S: the key a host
+ * names a signed-out visitor by (`visitorKey`) is served on an op's author,
+ * and an advisory vote's `voter`, only to the host's own seat and to the
+ * same visitor. Anybody else is told the vote under a name of its own for
+ * that voter, so votes are still counted one a voter.
+ */
+function visitorsApart(principal: Principal, ops: readonly Operation[]): Operation[] {
+  if (isSystem(principal)) return [...ops];
+  const me = visitorAskerOf(principal);
+  const myVote = advisoryVoterOf(principal);
+  return ops.map((op) => {
+    let out = op;
+    const author = op.author as Author & { readonly visitorKey?: unknown };
+    const keyed = author.visitorKey !== undefined || (author.onBehalfOf as { readonly visitorKey?: unknown } | undefined)?.visitorKey !== undefined;
+    if (keyed) {
+      const visitor = visitorAskerOf(op.author as Principal);
+      if (visitor === undefined || visitor !== me) out = { ...out, author: keyless(op.author) };
+    }
+    const voter = op.vote?.voter;
+    if (voter !== undefined && voter !== myVote) out = { ...out, vote: { ...op.vote!, voter: `voter~${sha256Hex(`graview:voter\u0000${voter}`).slice(0, 24)}` } };
+    return out;
+  });
 }
 
 /**
@@ -220,16 +271,24 @@ export function archivedSeenBy<S extends AnySchema>(store: Store<S>, archive: Ar
   if (seat) return archivedSeenBy(seat.store, archive, principal, range);
   const { from, to } = range;
   if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < from) throw new RangeError(`No range from seq ${from} to seq ${to}`);
-  const view = wholeOf(store, archive).seenBy(principal);
-  const begins = view.log.horizon;
-  const ops = view.log.all();
-  const at = (seq: number) => Math.min(Math.max(seq - begins, 0), ops.length);
-  const epochs = view.log.epochs().filter((epoch) => epoch.seq >= from && epoch.seq < to);
+  judgesPublishing(store as unknown as Store<AnySchema>);
+  const whole = wholeOf(store, archive);
+  const view = whole.seenBy(principal);
+  const begins = whole.log.horizon;
+  const published: Published = { reader: readsPublished(store.publishing, principal), seq: whole.publishedSeq };
+  // A reader is served the app as it stood at the last publish: no epoch after it, and before any, none after where the archive begins — the start its live view is served.
+  const reaches = (epoch: Epoch) => !published.reader || epoch.seq <= (published.seq ?? begins);
+  const ops = visitorsApart(principal, view.log.all());
+  const first = view.log.horizon;
+  const at = (seq: number) => Math.min(Math.max(seq - first, 0), ops.length);
+  const epochs = view.log.epochs().filter((epoch) => epoch.seq >= from && epoch.seq < to && reaches(epoch));
   if (from >= begins) return { ops: ops.slice(at(from), at(to)), epochs };
+  // A reader served behind where the archive begins is served the epoch its beginning kept of the last publish (`Epoch.published`) once.
+  const held = new Set(epochs.map((epoch) => epoch.seq));
   const earlier = (archive.epochs ?? [])
-    .filter((epoch) => Number.isInteger(epoch?.seq) && epoch.seq >= from && epoch.seq < Math.min(to, begins) && epoch.base)
+    .filter((epoch) => Number.isInteger(epoch?.seq) && epoch.seq >= from && epoch.seq < Math.min(to, begins) && epoch.base && !held.has(epoch.seq))
     .sort((a, b) => a.seq - b.seq)
-    .flatMap((epoch) => servedAlone(store, epoch, principal) ?? []);
+    .flatMap((epoch) => servedAlone(store, epoch, principal, published) ?? []);
   return { ops: ops.slice(at(from), at(to)), epochs: [...earlier, ...epochs], keptFrom: begins };
 }
 
@@ -256,6 +315,8 @@ export function archiveFrom<S extends AnySchema>(store: Store<S>, archive: Archi
   if (seat) return archiveFrom(seat.store, archive, seq);
   const horizon = store.log.horizon;
   if (!Number.isInteger(seq) || seq < 0 || seq > horizon) throw new RangeError(`No epoch at seq ${seq}: an archive holds the seqs before the horizon at seq ${horizon}`);
+  // An epoch of an app that publishes keeps the app as readers were served it behind it, which only `@graview/core/publishing` says.
+  judgesPublishing(store as unknown as Store<AnySchema>);
   // Folded as the store folds a checkpoint it makes, so a default filled in on the way in is in the epoch.
   const whole = wholeOf(store, archive, (store as unknown as Opened<S>).validate);
   const begins = whole.log.horizon;
