@@ -281,6 +281,60 @@ const unlinking = (kind: string, from: string, to: string): Partial<Operation> =
 /** The tasks of the large app's log, in the order it made them. */
 const tasksIn = (log: readonly Operation[]): string[] => log.flatMap((op) => (op.primitives as readonly Record<string, any>[]).filter((one) => one["op"] === "add-node" && one["node"].kind === "task").map((one) => one["node"].id as string));
 
+/** What an act came to in a store: "ok", or the refusal's name and words. */
+function cameTo(run: () => unknown): string {
+  try {
+    const done = run() as { ok?: boolean; error?: Error } | undefined;
+    if (done && done.ok === false) return `${done.error!.name}: ${done.error!.message}`;
+    return "ok";
+  } catch (error) {
+    return `${(error as Error).name}: ${(error as Error).message}`;
+  }
+}
+
+describe("the port store acts on a record its seat sees by follows or reachedFrom, as the memory store does", () => {
+  const actsOnFar = (doc: ReturnType<typeof largeAppDocument>) => {
+    const said = doc as unknown as { kinds: Record<string, { edges?: Record<string, unknown> }>; acts: Record<string, unknown>; policy: { grants: Record<string, unknown>[] } };
+    said.kinds["comment"]!.edges = { ...said.kinds["comment"]!.edges, replyTo: { to: ["comment"], cardinality: "one", description: "what it answers", inverse: "replies" } };
+    said.acts["rename-project"] = { title: "Rename a project", on: "project", writes: ["title"] };
+    said.acts["edit-comment"] = { title: "Edit a comment", on: "comment", writes: ["body"] };
+    said.acts["reply-to"] = { title: "Reply to", on: "comment", connects: "replyTo" };
+    said.policy.grants.push({ roles: ["guest", "staff"], mutations: ["rename-project", "edit-comment", "reply-to"] });
+  };
+  const both = (stores: Bent, name: string, args: Record<string, unknown>, seat: Principal) => [cameTo(() => stores.memory.apply({ name, args: args as never }, { author: seat })), cameTo(() => stores.port.apply({ name, args }, { author: seat }))];
+
+  it("lets a guest rename a project it sees only because a pass it holds opens it, and refuses one no pass of its opens as it refuses an id nobody holds", () => {
+    const stores = bent({ document: actsOnFar });
+    const guest = SEATS["guest"]!;
+    const seen = stores.memory.seenBy(guest).graph.nodesOfKind("project" as never) as unknown as { id: string }[];
+    const unseen = (stores.memory.graph.nodesOfKind("project" as never) as unknown as { id: string }[]).find((one) => !seen.some((it) => it.id === one.id))!;
+    expect(seen.length).toBeGreaterThan(0);
+    expect(both(stores, "rename-project", { id: seen[0]!.id, title: "Renamed by the guest" }, guest)).toEqual(["ok", "ok"]);
+    const [memory, port] = both(stores, "rename-project", { id: unseen.id, title: "Not the guest's" }, guest);
+    expect(port).toBe(memory);
+    expect(port).not.toBe("ok");
+    expect(port.replaceAll(unseen.id, "ID")).toBe(both(stores, "rename-project", { id: "p_nobody", title: "Nobody's" }, guest)[1]!.replaceAll("p_nobody", "ID"));
+  });
+
+  it("lets staff edit a comment, and reply from one comment to another, it sees only because each follows a task it is assigned", () => {
+    const stores = bent({ document: actsOnFar });
+    const staff = SEATS["staffA"]!;
+    const seen = stores.memory.seenBy(staff).graph.nodesOfKind("comment" as never) as unknown as { id: string }[];
+    expect(seen.length).toBeGreaterThan(1);
+    expect(both(stores, "edit-comment", { id: seen[0]!.id, body: "Said again" }, staff)).toEqual(["ok", "ok"]);
+    expect(both(stores, "reply-to", { id: seen[0]!.id, to: seen[1]!.id }, staff)).toEqual(["ok", "ok"]);
+    const unseen = (stores.memory.graph.nodesOfKind("comment" as never) as unknown as { id: string }[]).find((one) => !seen.some((it) => it.id === one.id))!;
+    const [memory, port] = both(stores, "edit-comment", { id: unseen.id, body: "Not staff's" }, staff);
+    expect(port).toBe(memory);
+    expect(port).not.toBe("ok");
+    const [memoryReply, portReply] = both(stores, "reply-to", { id: seen[0]!.id, to: unseen.id }, staff);
+    expect(portReply).toBe(memoryReply);
+    expect(portReply).not.toBe("ok");
+    expect(port.replaceAll(unseen.id, "ID")).toBe(both(stores, "edit-comment", { id: "c_nobody", body: "Nobody's" }, staff)[1]!.replaceAll("c_nobody", "ID"));
+    expect(portReply.replaceAll(unseen.id, "ID")).toBe(both(stores, "reply-to", { id: seen[0]!.id, to: "c_nobody" }, staff)[1]!.replaceAll("c_nobody", "ID"));
+  });
+});
+
 describe("the port store keeps only what can name a record, and reads a seat's links from its cursor", () => {
   it("writes four rows for an act that renames a task in words, and four more where it moves the task between the values of a field a `where` sight leads with", () => {
     const stores = bent({ port: sqlitePort({ database: new DatabaseSync(":memory:") }) });

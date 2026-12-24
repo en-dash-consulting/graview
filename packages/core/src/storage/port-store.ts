@@ -49,7 +49,7 @@ import { cursorAfter, cursorKey, type Count, type Cursor, type EdgeRef, type Pag
  * links and the records at their ends, and the seat's own, opened as a
  * `Store` of that size, so the op it writes is the op the store's own code
  * writes. An act that reads further is run again with what it read loaded,
- * at most twice, and one that lists a kind it does not hold whole is
+ * up to `MOST_RUNS` runs, and one that lists a kind it does not hold whole is
  * refused and says so: it is never judged on part of the app.
  */
 
@@ -376,6 +376,8 @@ function counting(port: StoragePort, rows: CountedRows): StoragePort {
 }
 
 const MOST_WORKING_SET = 16 * 1024 * 1024;
+/** How many times one act runs, each with what the run before read past its working set: a record seen down a chain of `follows` or `reachedFrom` is reached a link a run. */
+const MOST_RUNS = 64;
 const exactly = (key: Key): KeyRange => ({ from: key, to: Uint8Array.from([...key, 0]) });
 const within = (key: Key, range: KeyRange): boolean => compareKeys(key, range.from) >= 0 && compareKeys(key, range.to) < 0;
 /** The first key past every key that begins with `key`. */
@@ -1686,17 +1688,11 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   private run(pending: Pending, asked: PortActAsked): readonly Operation[] {
     const head = pending.number(encodeKey(["meta", "head"]));
     const { act } = asked;
-    if (act.ifUnchangedSince !== undefined) {
-      for (const id of stringsIn(act.args, new Set())) {
-        const record = pending.record(id);
-        if (record && record.seq >= act.ifUnchangedSince) throw new ChangedSince(id, act.ifUnchangedSince, record.seq);
-      }
-    }
     // The ids each run draws, handed again to the next, so a run again draws what the first drew.
     const drawn: string[] = [];
     const base = this.options.ids;
     let extra = new Set<string>();
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < MOST_RUNS; attempt++) {
       let at = 0;
       const ids = base ? () => (at < drawn.length ? drawn[at++]! : (drawn.push(base()), drawn[at++]!)) : undefined;
       const set = this.actWorkingSet(pending, asked, extra);
@@ -1726,8 +1722,11 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         walking[name] = (id: string, ...rest: unknown[]) => (walked.add(id), own(id, ...rest));
       }
       // A refusal judged on the working set is answered only once nothing it read lay past it: one that did runs again with what it read.
+      // The records it names that the seat sees before it runs: those `ifUnchangedSince` is judged on.
+      let seen: readonly string[] = [];
       const { result: tried, reads } = graph.readsOf(() => {
         try {
+          if (act.ifUnchangedSince !== undefined) seen = [...stringsIn(act.args, new Set())].filter((id) => store.sees(asked.author, id));
           return { done: store.apply({ name: act.name, args: act.args as never }, { author: asked.author }) };
         } catch (error) {
           return { error };
@@ -1735,14 +1734,21 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       });
       const missed = [...new Set([...[...reads.ids].filter((id) => !set.ids.has(id)), ...[...walked].filter((id) => !set.linked.has(id))])].filter((id) => pending.record(id) !== undefined);
       const listed = [...reads.kinds].filter((kind) => pending.number(layout.N.kind(kind)) !== set.snapshot.nodes.filter((node) => node.kind === kind && !isArchived(node)).length);
-      if (missed.length > 0 && attempt < 2) {
+      if (missed.length > 0 && attempt < MOST_RUNS - 1) {
         extra = new Set([...extra, ...missed]);
         continue;
       }
       if ("error" in tried) throw tried.error;
       if (missed.length > 0 || listed.length > 0 || reads.whole) throw new ReadsPastItsWorkingSet(act.name, listed);
+      // Once the act is allowed: a record it names that the seat sees, changed since the seq it was asked with, refuses it.
+      if (act.ifUnchangedSince !== undefined)
+        for (const id of seen) {
+          const record = pending.record(id);
+          if (record && record.seq >= act.ifUnchangedSince) throw new ChangedSince(id, act.ifUnchangedSince, record.seq);
+        }
       return tried.done.ops;
     }
+    // Never reached: the last run answers or refuses.
     throw new ReadsPastItsWorkingSet(act.name, []);
   }
 
