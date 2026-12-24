@@ -102,25 +102,28 @@ export function visitorsApart(principal: Principal, ops: readonly Operation[]): 
   return served;
 }
 
-/** How far each log was read for a visitor's key, and whether one was found. */
-const READ = new WeakMap<object, { ops: readonly Operation[]; read: number; last: Operation | undefined; held: boolean }>();
+/** How far each log was read for a visitor's key (the next seq to read, and the op before it), and whether one was found. */
+const READ = new WeakMap<object, { next: number; last: Operation | undefined; held: boolean }>();
+
+/** The log as `holdsVisitorKeys` reads it: only what is new since it last did. */
+interface ReadLog {
+  readonly length: number;
+  readonly horizon: number;
+  opsFrom(seq: number): readonly Operation[];
+}
 
 /** Whether a log holds an op that names a visitor by the host's key (an author's `visitorKey`, a vote's `voter`): read once, and only what is new after. */
-export function holdsVisitorKeys(log: { all(): readonly Operation[] }): boolean {
-  const ops = log.all();
+export function holdsVisitorKeys(log: ReadLog): boolean {
   let kept = READ.get(log);
-  // A log cut back and grown again is read again from the start.
-  if (!kept || kept.ops !== ops || kept.read > ops.length || (kept.read > 0 && ops[kept.read - 1] !== kept.last)) READ.set(log, (kept = { ops, read: 0, last: undefined, held: false }));
+  // A log cut back, or cut back and grown again, is read again from where it begins.
+  if (kept && (kept.next > log.length || (kept.next > log.horizon && log.opsFrom(kept.next - 1)[0] !== kept.last))) kept = undefined;
+  if (!kept) READ.set(log, (kept = { next: log.horizon, last: undefined, held: false }));
   if (kept.held) return true;
-  for (; kept.read < ops.length; kept.read++) {
-    const op = ops[kept.read]!;
-    if (keyedVoter(op) !== undefined || keyed(op.author)) {
-      kept.held = true;
-      kept.read++;
-      kept.last = op;
-      return true;
-    }
+  const fresh = log.opsFrom(Math.max(kept.next, log.horizon));
+  for (const op of fresh) {
+    kept.next = op.seq + 1;
+    kept.last = op;
+    if (keyedVoter(op) !== undefined || keyed(op.author)) return (kept.held = true);
   }
-  kept.last = ops.at(-1);
   return false;
 }
