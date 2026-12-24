@@ -9,9 +9,10 @@ import { memoryPort, openPortStore, type StoragePort } from "@graview/core/stora
  * past every id taken (`task:x`, `task:x-2`, `task:x-3`, …). Through a port,
  * each step was a read past the act's working set, and the act was run again
  * once a step, three times at most: the fourth "x" was refused. The port now
- * reads the ids under the label's together, in one ranged read, so the
- * hundredth "x" is made as in memory, in as many calls of the port as the
- * second.
+ * reads the ids a mint steps to together, a page of them in one read, so
+ * the hundredth "x" is made as in memory, in a read of the port for each
+ * sixty-four ids it steps past, and nothing another seat holds under ids that only
+ * begin alike adds to it.
  */
 
 const NOW = "2026-06-01T12:00:00.000Z";
@@ -83,10 +84,10 @@ describe("many records with one label take the same ids in memory and through a 
     expect(throughPort).toEqual(inMemory);
   });
 
-  it("makes the hundredth task titled alike in a call of the port more than the second at most, and a row for each id it steps past", () => {
+  it("makes the hundredth task titled alike in a call of the port for each sixty-four ids it steps past, and a row for each", () => {
     const { reads } = makeAll(many(100));
-    // Each id stepped past once cost a run of the act again; now the ids under the label's are read together, sixty-four in one call.
-    for (const one of reads.slice(2)) expect(one.calls - reads[1]!.calls).toBeLessThanOrEqual(1);
+    // Each id stepped past once cost a run of the act again; now the ids under the label's are read together, eight and then sixty-four in one call.
+    reads.slice(2).forEach((one, at) => expect(one.calls - reads[1]!.calls).toBe(at + 2 < 8 ? 0 : at + 2 < 72 ? 1 : 2));
     for (let at = 2; at < reads.length; at++) expect(reads[at]!.rows - reads[at - 1]!.rows).toBeLessThanOrEqual(1);
   });
 
@@ -134,7 +135,7 @@ describe("many records with one label take the same ids in memory and through a 
     const mark = seatMark("seat-maker", "the app's own secret");
     expect(inMemory.slice(0, 2)).toEqual([`task:x.${mark}`, `task:x.${mark}-2`]);
     expect(throughPort).toEqual(inMemory);
-    // Whether the seat sees each of its own is judged a record at a time, but never by running the act again: a step costs the same reads at the twelfth as at the third.
-    for (let at = 3; at < reads.length; at++) expect(reads[at]!.calls - reads[at - 1]!.calls).toBe(reads[2]!.calls - reads[1]!.calls);
+    // Whether the seat sees each of its own is judged a record at a time, but never by running the act again: a step costs the same reads at the twelfth as at the third, and a read more where the next page of ids is read.
+    for (let at = 3; at < reads.length; at++) expect(reads[at]!.calls - reads[at - 1]!.calls).toBe(reads[2]!.calls - reads[1]!.calls + (at === 8 ? 1 : 0));
   });
 });

@@ -701,7 +701,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * EVERY ID UNDER ONE A MINT STARTS FROM (`TakenIds`), as the group has
    * written it so far: `own`, `own-2`, `own-3` and on, each that a record
    * holds or was taken out of, read as point reads together, a read of
-   * `TAKEN_PAGE` ids at a time until one is free — never a read a step,
+   * a page of ids at a time until one is free — never a read a step,
    * nor a run of the act again for each, and nothing another id that only
    * begins alike holds (`task:x-2-ray`). Under a seat's own mark
    * (`limited`), who made each is read with it, and whether `author` sees
@@ -711,8 +711,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const held = new Set<string>();
     const records = new Map<string, Bytes>();
     const makers = new Map<string, string>();
-    for (let from = 1; ; from += TAKEN_PAGE) {
-      const ids = Array.from({ length: TAKEN_PAGE }, (_, at) => (from + at === 1 ? own : `${own}-${from + at}`));
+    // A first page of a few, since most labels are held once or never; then pages of `TAKEN_PAGE`.
+    for (let from = 1, size = FIRST_TAKEN_PAGE; ; from += size, size = TAKEN_PAGE) {
+      const ids = Array.from({ length: size }, (_, at) => (from + at === 1 ? own : `${own}-${from + at}`));
       const keys = ids.flatMap((id) => [layout.records.entry(id), goneKey(id), ...(limited ? [makerKey(id)] : [])]);
       const found = pending.getMany(keys);
       const each = limited ? 3 : 2;
@@ -2474,6 +2475,7 @@ const HOLDERS_PAGE = 64;
 
 /** How many ids under one a mint starts from one read asks of (`takenUnder`). */
 const TAKEN_PAGE = 64;
+const FIRST_TAKEN_PAGE = 8;
 
 /** A range's entries in key order, read a page at a time as they are asked for, the group's writes so far among them. */
 function* paged(pending: Pending, range: KeyRange, page = HOLDERS_PAGE): Generator<[Key, Bytes]> {
