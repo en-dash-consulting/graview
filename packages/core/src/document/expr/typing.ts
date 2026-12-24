@@ -45,6 +45,9 @@ export function valueTypeOfField(type: string | undefined): ValueType {
 }
 
 const DATES: ReadonlySet<ValueType> = new Set(["date", "datetime", "nothing", "unknown"]);
+const isDate = (t: ValueType): t is "date" | "datetime" => t === "date" || t === "datetime";
+/** A whole day written in quotes, `'2026-12-21'`: the evaluator counts days from it as from a date field. */
+const isDayLiteral = (e: Expr): boolean => e.t === "lit" && typeof e.value === "string" && /^\d{4}-\d\d-\d\d$/.test(e.value);
 
 /** A finding the reading makes: its code, the sentence, and what to do. */
 export interface TypeProblem {
@@ -83,7 +86,17 @@ export function typeOfExpr(expr: Expr, fieldTypeOf: (name: string) => string | u
         if (e.op === "&" || e.op === "|") return "set";
         const [a, b] = [type(e.left), type(e.right)];
         if (e.op === "-" && (a === "set" || b === "set")) return "set";
+        // A day written in quotes and a number are days, as the evaluator moves them.
+        if ((e.op === "+" || e.op === "-") && isDayLiteral(e.left) && (b === "number" || b === "nothing")) return "date";
+        if (e.op === "+" && isDayLiteral(e.right) && a === "number") return "date";
         if (e.op === "+" && (a === "text" || b === "text")) return "text";
+        // A date and a number are days: `due + 7` is a date, a week later (Graview HQ feature:f-rule-date-plus-number).
+        if ((e.op === "+" || e.op === "-") && isDate(a) && (b === "number" || b === "nothing")) return a;
+        if (e.op === "+" && (a === "number" || a === "nothing") && isDate(b)) return b;
+        // A date put to anything else is refused where it is (`typeProblemsOf`): what it makes is not said again as a number.
+        if (isDate(a) || isDate(b)) return "unknown";
+        // A name the declaration does not type may be a date or words: what it makes with another is not known either.
+        if ((e.op === "+" || e.op === "-") && (a === "unknown" || b === "unknown")) return "unknown";
         return "number";
       }
       case "call":
@@ -163,6 +176,40 @@ export function typeProblemsOf(expr: Expr, fieldTypeOf: (name: string) => string
       out.push({ code: "expr-type", sentence: `${fn}(…) needs a date, and ${named(e, t)}`, fix: "give it a date or datetime field, today(), now(), or a value the date functions build" });
     }
   };
+  /*
+   * A DATE IN ARITHMETIC (Graview HQ feature:f-rule-date-plus-number). A
+   * date and a whole number of days make a date; a date and words make
+   * words. Anything else a date is put to by + - * / % — one date taken
+   * from another, two added, a part of a day — is refused here, pointed at
+   * days(…), and so is a date ordered against a number, which is never the
+   * question meant: `days(checkedOn, today()) > 14` is.
+   */
+  const dateArithmetic = (e: Extract<Expr, { t: "binary" }>) => {
+    const [a, b] = [type(e.left), type(e.right)];
+    if (!isDate(a) && !isDate(b)) return;
+    const side = (one: Expr, t: ValueType) => (one.t === "ident" ? `"${one.name}" (${t === "date" ? "a date" : "a datetime"})` : t === "date" ? "a date" : "a datetime");
+    if (["<", "<=", ">", ">="].includes(e.op)) {
+      if (a === "number" || b === "number") out.push({ code: "expr-type", sentence: `"${e.op}" orders a date against a number, and a date is never more or less than a number`, fix: "count the days between two dates with days(earlier, later), as in days(checkedOn, today()) > 14, or move a date by days with checkedOn + 14 >= today()" });
+      return;
+    }
+    if (!["+", "-", "*", "/", "%"].includes(e.op)) return;
+    if (e.op === "+" && (a === "text" || b === "text")) return;
+    const count = isDate(a) ? b : a;
+    const countExpr = isDate(a) ? e.right : e.left;
+    const moves = (e.op === "+" && (isDate(a) !== isDate(b))) || (e.op === "-" && isDate(a) && !isDate(b));
+    if (moves && (count === "number" || count === "unknown" || count === "nothing")) {
+      // A duration is kept in minutes: added to a date it would be read as that many days.
+      const countName = countExpr.t === "ident" ? countExpr.name : countExpr.t === "member" && countExpr.object.t === "ident" && countExpr.object.name === SUBJECT_NAME ? countExpr.name : undefined;
+      if (countName !== undefined && fieldTypeOf(countName) === "duration") out.push({ code: "expr-type", sentence: `"${countName}" is a duration, kept in minutes, and a date plus a number moves by days`, fix: `say addMinutes(when, ${countName}) to move a moment by it` });
+      else if (countExpr.t === "lit" && typeof countExpr.value === "number" && !Number.isInteger(countExpr.value)) out.push({ code: "expr-type", sentence: `a date moves by whole days, and was given ${countExpr.value}`, fix: "add a whole number of days, or say addMinutes(when, minutes) for part of a day" });
+      return;
+    }
+    if (e.op === "-" && isDate(a) && isDate(b)) {
+      out.push({ code: "expr-type", sentence: `"-" takes ${side(e.right, b)} from ${side(e.left, a)}, and one date taken from another is a number of days`, fix: "count the days between them with days(earlier, later), or the hours with hours(earlier, later)" });
+      return;
+    }
+    out.push({ code: "expr-type", sentence: `"${e.op}" is given ${isDate(a) ? side(e.left, a) : said(a)} and ${isDate(b) ? side(e.right, b) : said(b)}, and a date only adds or takes away a whole number of days`, fix: "move a date by days with date + 7 or date - 7, or count the days between two dates with days(earlier, later)" });
+  };
   const visit = (e: Expr): void => {
     switch (e.t) {
       case "lit":
@@ -180,6 +227,7 @@ export function typeProblemsOf(expr: Expr, fieldTypeOf: (name: string) => string
       case "binary":
         visit(e.left);
         visit(e.right);
+        dateArithmetic(e);
         return;
       case "where":
         visit(e.set);

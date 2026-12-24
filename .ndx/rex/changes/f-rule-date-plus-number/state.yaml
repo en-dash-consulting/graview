@@ -1,0 +1,10 @@
+schema: "rex/v2"
+items:
+  "52fbfecb-d620-4245-9596-4c4db77d97a6":
+    status: "completed"
+    startedAt: "2026-12-24T16:40:00Z"
+    completedAt: "2026-12-24T18:00:00Z"
+    endedAt: "2026-12-24T18:00:00Z"
+    resolutionType: "code-change"
+    resolutionDetail: "Built in #PR."
+    lastModified: "2026-12-24T18:00:00Z"

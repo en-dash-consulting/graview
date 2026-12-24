@@ -254,3 +254,27 @@ export function startOfWeekOf(when: When, first: Weekday): string {
 
 /** Whether a word names a weekday as the language says them. */
 export const isWeekday = (value: unknown): value is Weekday => typeof value === "string" && (WEEKDAYS as readonly string[]).includes(value);
+
+/**
+ * A DAY, A WALL TIME OR AN INSTANT SOME WHOLE DAYS LATER (earlier, for a
+ * negative count), as `lastChecked + 7` and `today() - 1` mean it (Graview
+ * HQ feature:f-rule-date-plus-number). The answer keeps the value's shape:
+ * a day stays a day, a wall time keeps its time of day, and an instant
+ * keeps its time on the app's wall, so a week after 9:30 in New York is
+ * 9:30 again across a change of the clock. Undefined for anything that is
+ * not a whole day, a wall time or an instant: a month or a year alone, or
+ * words, which `+` still joins.
+ */
+export function addDaysToValue(value: string, days: number, zone: string): string | undefined {
+  if (ISO_DAY.test(value)) return dayOfUtc(utcOf(value)) === value ? addDays(value, days) : undefined;
+  if (!ISO_MOMENT.test(value) || Number(value.slice(11, 13)) > 23 || Number(value.slice(14, 16)) > 59) return undefined;
+  // A moment written with a space is read as one written with a T, so a zone after it still names an instant.
+  const written = `${value.slice(0, 10)}T${value.slice(11)}`;
+  const when = whenOf(written, zone);
+  if (!when || when.minutes === undefined) return undefined;
+  // A wall time keeps its seconds as written.
+  if (!namesInstant(written)) return `${wallSaid(addDays(when.day, days), when.minutes)}${written.slice(16)}`;
+  if (when.stamp === undefined) return undefined;
+  // The same wall time on the day moved to, with the instant's own seconds: read from the new day, so the second 1:30 of a day the clock falls back moves as itself.
+  return instantSaid(instantIn(addDays(when.day, days), when.minutes, zone) + (when.stamp - Math.floor(when.stamp / 60_000) * 60_000));
+}
