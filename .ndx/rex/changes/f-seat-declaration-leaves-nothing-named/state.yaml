@@ -1,0 +1,10 @@
+schema: "rex/v2"
+items:
+  "08603a45-2b19-4e82-b8fc-9af28a9eca27":
+    status: "completed"
+    startedAt: "2026-12-24T01:57:00Z"
+    completedAt: "2026-12-24T02:08:17Z"
+    endedAt: "2026-12-24T02:08:17Z"
+    resolutionType: "code-change"
+    resolutionDetail: "Security and reliability fixes."
+    lastModified: "2026-12-24T02:08:17Z"

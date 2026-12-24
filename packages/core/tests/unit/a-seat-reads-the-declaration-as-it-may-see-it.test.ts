@@ -165,3 +165,49 @@ describe("a declaration with rooms, modules, values over the app and views for s
     expect(said).toContain("teamsAll");
   });
 });
+
+describe("a declaration that names its kinds, places and fields in every section", () => {
+  const base = club as unknown as Record<string, unknown>;
+  const named = {
+    ...base,
+    findable: {
+      description: "The club",
+      hide: { kinds: ["ailment"], places: ["ailments", "Ailment board"] },
+      kinds: { player: { is: "person", fields: { name: "name", telephone: "phone", description: "medical" } }, ailment: { is: "article" } },
+    },
+    pages: { order: ["teams", "players", "ailments", "ailment-board"], hide: ["ailments"], primary: ["ailments", "teams"], first: "ailments" },
+    purpose: {
+      for: "A club",
+      jobs: [
+        { name: "coach-roster", ask: "Who is on the roster?", kind: "player", roles: ["coach"] },
+        { name: "find-team", ask: "Which team is this?", kind: "team" },
+      ],
+    },
+  } as unknown as GraviewDocument;
+  const namedStore = storeOf(named);
+  const handed = (seat: Principal) => declarationSeenBy(named, namedStore, seat);
+
+  it("compiles whole", () => {
+    const compiled = compileDocument(named);
+    expect(compiled.ok, JSON.stringify(compiled.ok ? [] : compiled.findings)).toBe(true);
+  });
+
+  it("is handed to a narrow seat with none of what the store keeps from it, in any section", () => {
+    const said = JSON.stringify(handed(parent));
+    for (const name of ["ailment", "Ailment", "medical", "phone", "coach-roster"]) expect(said).not.toContain(name);
+    expect(said).toContain("find-team");
+    expect(said).toContain("teams");
+  });
+
+  it("is handed to each seat as a declaration that compiles", () => {
+    for (const seat of [coach, parent, parentAndHelper, signedOut, onTheLink]) {
+      const compiled = compileDocument(handed(seat));
+      expect(compiled.ok, JSON.stringify(compiled.ok ? [] : compiled.findings)).toBe(true);
+    }
+  });
+
+  it("keeps for a seat that sees them the kinds, places and fields it names", () => {
+    const said = JSON.stringify(handed(coach));
+    for (const name of ["ailments", "medical", "coach-roster", "Ailment board"]) expect(said).toContain(name);
+  });
+});

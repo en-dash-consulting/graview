@@ -61,14 +61,25 @@ const isDeclaredEdit = (edit: unknown): edit is DeclaredViewEdit => {
 
 const SAY = 'Say what to do with which view: { hide | show | remove | restore: "<its name>" }, or { declared: { op: "set-view-hidden" | "set-view-export" | "remove-view", title, of?, hidden?, export? } }.';
 
+/**
+ * WHAT OF THE VIEWS A SEAT IS TOLD OF, where it is not told of all: the
+ * kinds it is told of views of, and the views it is told of by name. Unsaid,
+ * every one.
+ */
+export interface ViewsSeen {
+  readonly kind?: (kind: string) => boolean;
+  readonly view?: (name: string) => boolean;
+}
+
 /** What is hidden and deleted as the asking seat is told it, or one action done for it. */
-export async function answerViews(method: string, body: unknown, may: KeptViewsMay, views: KeptViews): Promise<ViewsAnswer> {
+export async function answerViews(method: string, body: unknown, may: KeptViewsMay, views: KeptViews, seen: ViewsSeen = {}): Promise<ViewsAnswer> {
   const state = () => {
     const current = views.current();
     const told = { views: may.views, declared: may.declared && Boolean(views.declared) };
-    // What was deleted is listed to a seat that may put it back.
-    const removed = current.removed.filter((view) => (view.lens ? told.declared : told.views));
-    return { ...current, removed, may: told };
+    const hidden = seen.view ? current.hidden.filter((name) => seen.view!(name)) : current.hidden;
+    // What was deleted is listed to a seat that may put it back, of what it is told of.
+    const removed = current.removed.filter((view) => (view.lens ? told.declared : told.views) && (view.kind === undefined || seen.kind?.(view.kind) !== false) && (view.lens === true || seen.view?.(view.name) !== false));
+    return { ...current, hidden, removed, may: told };
   };
   if (method === "GET") return { status: 200, body: state() };
   if (method !== "POST") return { status: 405, body: { error: `${VIEWS_PATH} is read with GET and changed with POST.`, reason: "invalid" } };

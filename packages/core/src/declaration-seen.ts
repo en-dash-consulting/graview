@@ -269,9 +269,101 @@ function withoutWhatNamesTheGone(document: GraviewDocument, whole: Doc, seat: Pr
     if (Object.keys(left).length > 0) out["computed"] = left;
     else delete out["computed"];
   }
-  const findable = doc["findable"] as { kinds?: Record<string, unknown> } | false | undefined;
-  if (findable && findable.kinds) out["findable"] = { ...findable, kinds: Object.fromEntries(Object.entries(findable.kinds).filter(([kind]) => kinds.has(kind))) };
+  const gonePlace = placesGone(doc, whole);
+  const findable = doc["findable"] as { kinds?: Record<string, { fields?: Record<string, unknown> }>; hide?: { kinds?: unknown; places?: unknown } } | false | undefined;
+  if (findable && typeof findable === "object") {
+    const next: Record<string, unknown> = { ...findable };
+    if (findable.kinds) {
+      next["kinds"] = Object.fromEntries(
+        Object.entries(findable.kinds)
+          .filter(([kind]) => kinds.has(kind))
+          .map(([kind, one]) => {
+            if (!one || typeof one !== "object" || !one.fields) return [kind, one];
+            const has = doc.kinds?.[kind];
+            const fields = Object.fromEntries(Object.entries(one.fields).filter(([, field]) => typeof field !== "string" || has?.fields?.[field] !== undefined || has?.computed?.[field] !== undefined));
+            const { fields: _fields, ...rest } = one;
+            return [kind, Object.keys(fields).length > 0 ? { ...rest, fields } : rest];
+          }),
+      );
+    }
+    if (findable.hide && typeof findable.hide === "object") {
+      const hide: Record<string, unknown> = { ...findable.hide };
+      if (Array.isArray(findable.hide.kinds)) hide["kinds"] = (findable.hide.kinds as unknown[]).filter((kind) => typeof kind === "string" && kinds.has(kind));
+      if (Array.isArray(findable.hide.places)) hide["places"] = (findable.hide.places as unknown[]).filter((place) => typeof place === "string" && !gonePlace(place));
+      for (const key of ["kinds", "places"] as const) if (Array.isArray(hide[key]) && (hide[key] as unknown[]).length === 0) delete hide[key];
+      if (Object.keys(hide).length > 0) next["hide"] = hide;
+      else delete next["hide"];
+    }
+    out["findable"] = next;
+  }
+  const pages = doc["pages"] as Record<string, unknown> | undefined;
+  if (pages && typeof pages === "object") {
+    const next: Record<string, unknown> = { ...pages };
+    for (const key of ["order", "hide", "primary"] as const) {
+      if (!Array.isArray(pages[key])) continue;
+      const left = (pages[key] as unknown[]).filter((place) => typeof place !== "string" || !gonePlace(place));
+      if (left.length > 0) next[key] = left;
+      else delete next[key];
+    }
+    if (typeof pages["first"] === "string" && gonePlace(pages["first"])) delete next["first"];
+    out["pages"] = next;
+  }
+  const purpose = doc["purpose"] as { jobs?: { roles?: unknown; kind?: unknown; act?: unknown }[] } | undefined;
+  if (purpose && typeof purpose === "object" && Array.isArray(purpose.jobs)) {
+    // A job is its roles': handed to a seat that holds one of them, of a kind and an act that are left.
+    const held = new Set(judgedAs(seat).flatMap((one) => one.roles ?? []));
+    const jobs = purpose.jobs.filter(
+      (job) =>
+        (!Array.isArray(job.roles) || job.roles.length === 0 || (job.roles as string[]).some((role) => held.has(role))) &&
+        (typeof job.kind !== "string" || kinds.has(job.kind)) &&
+        (typeof job.act !== "string" || acts.has(job.act)),
+    );
+    const { jobs: _jobs, ...rest } = purpose;
+    if (jobs.length > 0) out["purpose"] = { ...rest, jobs };
+    else if (Object.keys(rest).length > 0) out["purpose"] = rest;
+    else delete out["purpose"];
+  }
   return out as unknown as GraviewDocument;
+}
+
+/** A place's own name in an address: its title, lower-cased and hyphenated (`placeSlug`). */
+const slugOf = (title: string): string => title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+/** The words a place is named by — its id, its title, its slug, its address — of the kinds and views of a document. */
+function placeWords(document: Doc): { readonly kinds: Map<string, Set<string>>; readonly views: Map<string, Set<string>> } {
+  const say = (...words: unknown[]): Set<string> => {
+    const out = new Set<string>();
+    for (const word of words) if (typeof word === "string" && word !== "") for (const one of [word.toLowerCase(), slugOf(word)]) if (one !== "") out.add(one);
+    return out;
+  };
+  const kinds = new Map<string, Set<string>>();
+  for (const [kind, spec] of Object.entries(document.kinds ?? {})) {
+    const words = spec as { plural?: unknown; noun?: unknown };
+    kinds.set(kind, say(kind, words.plural, words.noun, `${kind}s`));
+  }
+  const views = new Map<string, Set<string>>();
+  const items = ((document["views"] as { items?: Record<string, unknown>[] } | undefined)?.items ?? []) as Record<string, unknown>[];
+  for (const item of items) {
+    const key = String(item["id"] ?? item["title"] ?? item["of"] ?? "");
+    if (key !== "") views.set(key, say(item["id"], item["title"]));
+  }
+  return { kinds, views };
+}
+
+/** Whether a place a document names is one only of what is gone from it: a kind's list or a view the whole declares and the seat's does not. */
+function placesGone(document: Doc, whole: Doc): (place: string) => boolean {
+  const now = placeWords(document);
+  const was = placeWords(whole);
+  const left = new Set<string>();
+  for (const words of [...now.kinds.values(), ...now.views.values()]) for (const word of words) left.add(word);
+  const gone = new Set<string>();
+  for (const [kind, words] of was.kinds) if (!now.kinds.has(kind)) for (const word of words) gone.add(word);
+  for (const [view, words] of was.views) if (!now.views.has(view)) for (const word of words) gone.add(word);
+  return (place) => {
+    const said = place.trim().replace(/^\/+/, "");
+    const words = [said.toLowerCase(), slugOf(said)];
+    return words.some((word) => gone.has(word)) && !words.some((word) => left.has(word));
+  };
 }
 
 /**
