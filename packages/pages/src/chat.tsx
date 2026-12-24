@@ -76,6 +76,8 @@ const refusalWords = (error: unknown): string => (error instanceof Error ? error
 
 /** How near the end of the log counts as reading the newest: what arrives then is brought into sight. */
 const NEAR_THE_END = 64;
+/** How long after a send a keyboard fallen to nothing is put back in the field: past where a loaded machine draws what the send changed. */
+const KEPT_MS = 2500;
 
 /** Whether the window is a phone's, as it changes. */
 function useNarrow(): boolean {
@@ -493,6 +495,8 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
     if (focus) area.current?.focus({ preventScroll: false });
     // Each ask a number of its own: asked again, the keyboard goes there again.
   }, [focus]);
+  const keeping = useRef<(() => void) | null>(null);
+  useEffect(() => () => keeping.current?.(), []);
   useGrows(area, text);
   // The @ picker (Graview HQ feature:f-mention-any-marked-kind-and-act-as): where the room reads mentions.
   const picking = useMentionPicker({ context, field: area, text, setText, on: room.mentions, room, ...(about !== undefined ? { about } : {}) });
@@ -509,6 +513,38 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
   const pictures = attaching.on ? attaching.pictures : [];
   // Something to send: words, or a picture; never while a picture is still on its way to the host.
   const ready = (text.trim() !== "" || pictures.length > 0) && attaching.busy === null;
+  /*
+   * SENT, THE KEYBOARD STAYS IN THE FIELD (Graview HQ
+   * feature:f-thread-composer-keeps-the-keyboard). What the message redraws
+   * around the field — a thread's first message, the record's page, the
+   * places that count what was said — can let the keyboard fall to the
+   * page's body for a moment; on a loaded machine the `rooms` harness saw
+   * it there. For the frames after a send (a few seconds), a keyboard fallen to nothing is
+   * put back in the field before the frame is painted. A press, or the
+   * keyboard moved anywhere else, ends it: that was somebody's choice.
+   */
+  const keepTheKeyboard = () => {
+    keeping.current?.();
+    const field = area.current;
+    if (!field || typeof requestAnimationFrame !== "function") return;
+    const until = performance.now() + KEPT_MS;
+    let next = 0;
+    const done = () => {
+      cancelAnimationFrame(next);
+      document.removeEventListener("pointerdown", done, true);
+      if (keeping.current === done) keeping.current = null;
+    };
+    const look = () => {
+      const active = document.activeElement;
+      if (!field.isConnected || (active !== field && active !== null && active !== document.body && active !== document.documentElement)) return done();
+      if (active !== field) field.focus({ preventScroll: true });
+      if (performance.now() < until) next = requestAnimationFrame(look);
+      else done();
+    };
+    keeping.current = done;
+    document.addEventListener("pointerdown", done, true);
+    next = requestAnimationFrame(look);
+  };
   const send = () => {
     if (!ready) return;
     try {
@@ -517,6 +553,7 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
       attaching.clear();
       setSaid(null);
       onSent?.();
+      keepTheKeyboard();
     } catch (error) {
       setSaid(refusalWords(error));
     }

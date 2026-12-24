@@ -236,6 +236,41 @@ const write = async (page, within, text) => {
   await field.fill(text);
   await field.press("Enter");
 };
+/*
+ * The same, and where the keyboard is on every frame from Enter for 1.2
+ * seconds: each frame's focused element named by its test id where it is
+ * in `within`, and every frame it was anywhere else (`out`, the first few).
+ */
+const sendKeeping = async (page, within, text) => {
+  const field = page.locator(`${within} [data-testid="composer-field"]`);
+  await field.click();
+  await field.fill(text);
+  await page.evaluate((scope) => {
+    window.__keptFrames = null;
+    // Heard after the composer's own handler (on the window, as the key bubbles out), so each frame is read as it is painted: after anything the composer does before the paint.
+    window.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key !== "Enter") return;
+        const seen = [];
+        const start = performance.now();
+        const step = () => {
+          const active = document.activeElement;
+          const where = document.querySelector(scope)?.contains(active) ? (active.getAttribute("data-testid") ?? active.tagName.toLowerCase()) : null;
+          seen.push(where ?? `out: ${active ? `${active.tagName.toLowerCase()}${active.getAttribute?.("data-testid") ? `[${active.getAttribute("data-testid")}]` : ""}` : "nothing"}`);
+          if (performance.now() - start < 1200) requestAnimationFrame(step);
+          else window.__keptFrames = seen;
+        };
+        requestAnimationFrame(step);
+      },
+      { once: true },
+    );
+  }, within);
+  await field.press("Enter");
+  const seen = await page.waitForFunction(() => window.__keptFrames, undefined, { timeout: 15_000 }).then((handle) => handle.jsonValue(), () => []);
+  const out = seen.filter((one) => one.startsWith("out: "));
+  return { count: seen.length, out: out.slice(0, 5), outFrames: out.length, last: seen.at(-1) ?? null };
+};
 /* A message's menu, opened from its "⋯", and one of its rows pressed. */
 const fromMenu = async (page, message, row) => {
   await page.hover(message);
@@ -1145,6 +1180,34 @@ try {
     };
   }
 
+  /*
+   * A COMMENT SENT BY ENTER KEEPS THE KEYBOARD IN THE THREAD (Graview HQ
+   * feature:f-thread-composer-keeps-the-keyboard): seen once on a runner,
+   * Enter in "Comment on Book the van" left it on <body>. Where the
+   * keyboard is, every frame for a second and more after Enter, on a desk
+   * and on a phone — in the record's thread on each of them, never on
+   * nothing — and the comment is said there.
+   */
+  reach("aCommentSentByEnterKeepsTheKeyboard");
+  {
+    const faces = {};
+    for (const [name, viewport] of [["desk", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
+      const page = await browser.newPage({ viewport });
+      page.on("pageerror", (error) => errors.push(`comment keeps the keyboard ${name}: ${error.message}`));
+      await page.goto(talkAt("/tasks/t-keys"), { waitUntil: "load", timeout: 90_000 });
+      await ready(page);
+      const THREAD = '[data-testid="record-thread"][data-about="t-keys"]';
+      await page.waitForSelector(`${THREAD} [data-testid="composer-field"]`, { timeout: 30_000 });
+      const frames = await sendKeeping(page, THREAD, "Keys go back Sunday. @Book the van first.");
+      faces[name] = { ...frames, said: await said(page, "Keys go back Sunday.", THREAD) };
+      await page.close();
+    }
+    report.checks.aCommentSentByEnterKeepsTheKeyboard = {
+      ...faces,
+      ok: Object.values(faces).every((face) => face.said && face.count >= 10 && face.outFrames === 0 && face.last === "composer-field"),
+    };
+  }
+
   reach("aThreadLightsWhatItTouchedOnTheMap");
   {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -1155,6 +1218,14 @@ try {
     await page.waitForSelector(`${THREAD} [data-testid="composer-field"]`, { timeout: 30_000 });
     await write(page, THREAD, "Booked for Saturday. Then @Pay the deposit and @Hand back the keys.");
     await said(page, "Booked for Saturday.", THREAD);
+    /*
+     * The keyboard is in the field (`aCommentSentByEnterKeepsTheKeyboard`):
+     * the move to the Map that follows is the harness's next act, and
+     * wherever it puts the keyboard is its own, not Enter's — the watch is
+     * told the keyboard moves on here, so it judges Enter by what Enter did.
+     */
+    await page.waitForFunction((scope) => document.querySelector(scope)?.contains(document.activeElement), THREAD, { timeout: 5_000 }).catch(() => undefined);
+    await page.evaluate(() => window.__graviewWatch?.leave?.());
     await toLevel(page, 2);
     await openTalk(page);
     await page.waitForSelector('[data-testid="talk-conversation"][data-about="t-book"]', { timeout: 15_000 });
