@@ -152,6 +152,23 @@ export class Pending {
     return this.port.get([key])[0];
   }
 
+  /** The value at each key, as committed and as written since, in the order asked: what the group has not written, in one read of the port. */
+  getMany(keys: readonly Key[]): (Bytes | undefined)[] {
+    const found: (Bytes | undefined)[] = [];
+    const unread: number[] = [];
+    keys.forEach((key, at) => {
+      const held = this.held.get(hexOf(key));
+      if (held) found[at] = held.value ?? undefined;
+      else unread.push(at);
+    });
+    if (unread.length > 0) {
+      this.read++;
+      const read = this.port.get(unread.map((at) => keys[at]!));
+      unread.forEach((at, index) => (found[at] = read[index]));
+    }
+    return Array.from({ length: keys.length }, (_, at) => found[at]);
+  }
+
   put(key: Key, value: Bytes): void {
     this.hold(key, value);
   }

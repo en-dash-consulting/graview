@@ -19,6 +19,7 @@ import type { AnySchema } from "../schema/schema.js";
 import { seesEveryRecord, toldTouches } from "../seen.js";
 import { own } from "../own.js";
 import { anyBound, SOMEONE } from "../touches-said.js";
+import type { TakenIds } from "../mutations/define-mutation.js";
 import { Store, type StoreOptions } from "../store.js";
 import { relationWithin, uniqueKeyOf, type UniqueAsk } from "../unique.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, prefixRange, stringPrefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
@@ -693,6 +694,61 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       get schema() {
         return undefined;
       },
+    };
+  }
+
+  /**
+   * EVERY ID UNDER ONE A MINT STARTS FROM (`TakenIds`), as the group has
+   * written it so far: `own`, `own-2`, `own-3` and on, each that a record
+   * holds or was taken out of, read as point reads together, a read of
+   * a page of ids at a time until one is free — never a read a step,
+   * nor a run of the act again for each, and nothing another id that only
+   * begins alike holds (`task:x-2-ray`). Under a seat's own mark
+   * (`limited`), who made each is read with it, and whether `author` sees
+   * each is judged only for the ids a mint asks of.
+   */
+  private takenUnder(pending: Pending, own: string, author: Principal, limited: boolean): TakenIds {
+    const held = new Set<string>();
+    const records = new Map<string, Bytes>();
+    const makers = new Map<string, string>();
+    // A first page of a few, since most labels are held once or never; then pages of `TAKEN_PAGE`.
+    for (let from = 1, size = FIRST_TAKEN_PAGE; ; from += size, size = TAKEN_PAGE) {
+      const ids = Array.from({ length: size }, (_, at) => (from + at === 1 ? own : `${own}-${from + at}`));
+      const keys = ids.flatMap((id) => [layout.records.entry(id), goneKey(id), ...(limited ? [makerKey(id)] : [])]);
+      const found = pending.getMany(keys);
+      const each = limited ? 3 : 2;
+      ids.forEach((id, at) => {
+        const [record, gone, maker] = found.slice(at * each, at * each + each);
+        if (record !== undefined) records.set(id, record);
+        if (maker !== undefined) makers.set(id, text(maker));
+        if (record !== undefined || gone !== undefined) held.add(id);
+      });
+      if (!ids.every((id) => held.has(id))) break;
+    }
+    let judge: ((id: string) => boolean) | undefined;
+    return { held, sees: (id) => records.has(id) && (judge ??= this.seesFor(pending, author, records, makers))(id) };
+  }
+
+  /** Whether `author` sees a record, by id, as the group has written it so far: those `read` already, and who made them, taken from what was read. */
+  private seesFor(pending: Pending, author: Principal, read: ReadonlyMap<string, Bytes>, makers: ReadonlyMap<string, string>): (id: string) => boolean {
+    const graph = this.judgingOver(pending);
+    const seated = seatedIn(graph as never, author);
+    const nodeOf = (id: string): AnyGraphNode | undefined => {
+      const bytes = read.get(id);
+      return bytes === undefined ? pending.record(id)?.node : decodeRecord(bytes).node;
+    };
+    if (!(this.policy?.sees?.length ?? 0) || isSystem(seated)) return (id) => nodeOf(id) !== undefined;
+    const maker = {
+      creatorOf: (id: string): string | undefined => {
+        if (makers.has(id) || read.has(id)) return makers.get(id);
+        const value = pending.get(makerKey(id));
+        return value === undefined ? undefined : text(value);
+      },
+    };
+    const options: SeesOptions = { records: maker, judged: true, linksJudged: false, ...(this.options.sightClock ? { now: this.options.sightClock() } : {}) };
+    return (id) => {
+      const node = nodeOf(id);
+      return node !== undefined && sees(this.policy, seated, node, graph as never, options);
     };
   }
 
@@ -1645,6 +1701,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       const ids = base ? () => (at < drawn.length ? drawn[at++]! : (drawn.push(base()), drawn[at++]!)) : undefined;
       const set = this.actWorkingSet(pending, asked, extra);
       const store = this.storeOver(set, head, ids, this.bindings(pending));
+      // What the app holds under an id a mint starts from, read together, so a mint past many taken ids needs no run again for each (`TakenIds`).
+      store.takenBeyond = (own, limited) => this.takenUnder(pending, own, asked.author, limited);
       // Who else holds a `unique` value: F, past the records the working set holds, as the group has written it so far (`unique.ts`); one held within the writer's sight, among the records the writer sees; one held within a relation, among the records in its scope.
       // A holder whose links the working set did not load: its links of the relation read from E, so reading them is no walk past the working set.
       store.uniqueScopesOf = (id, relation) => (set.linked.has(id) || pending.record(id) === undefined ? undefined : [...new Set([...paged(pending, layout.E.of(id, relation, "out"))].map(([key]) => decodeKey(key).at(-1) as string))].sort());
@@ -2472,6 +2530,10 @@ function holdsAsked(tuple: readonly unknown[], ask: UniqueAsk): boolean {
 
 /** How many entries one read of an index takes. */
 const HOLDERS_PAGE = 64;
+
+/** How many ids under one a mint starts from one read asks of (`takenUnder`). */
+const TAKEN_PAGE = 64;
+const FIRST_TAKEN_PAGE = 8;
 
 /** A range's entries in key order, read a page at a time as they are asked for, the group's writes so far among them. */
 function* paged(pending: Pending, range: KeyRange, page = HOLDERS_PAGE): Generator<[Key, Bytes]> {
