@@ -2,7 +2,7 @@ import { ARCHIVED, isArchived, LEFT_ALONE, PERSON_SEAT, personSeatOf } from "../
 import { UNSET, type Primitive } from "../graph/primitives.js";
 import { touchedOf } from "../graph/touched.js";
 import type { AnyGraphNode, GraphEdge } from "../graph/types.js";
-import { sharedValues, uniqueFieldsOf, type SharedValue } from "../unique.js";
+import { relationWithin, sharedValues, uniqueFieldsOf, type SharedValue } from "../unique.js";
 import { canonicalize } from "./canonical.js";
 import { hasRange, outsideRange, rangeWords } from "./range.js";
 import type { FieldSpec, FieldType, GraviewDocument } from "./schema.js";
@@ -477,6 +477,8 @@ export function planMigration(before: GraviewDocument, after: GraviewDocument, g
 
   // Links: kept, renamed (removed and added under the new name), or removed.
   const keptEdges: GraphEdge[] = [];
+  // The links as the change leaves them: what a field held unique within a relation is said over after.
+  const edgesAfter: GraphEdge[] = [];
   for (const edge of graph.edges) {
     // A link of a message taken out with its room goes with it, whatever its relation, said with it.
     if (takenIds.has(edge.from) || takenIds.has(edge.to)) {
@@ -493,7 +495,7 @@ export function planMigration(before: GraviewDocument, after: GraviewDocument, g
       } else if (rekinded.has(edge.from) || rekinded.has(edge.to)) {
         primitives.push({ op: "remove-edge", edge } as Primitive);
         keptEdges.push(edge);
-      }
+      } else edgesAfter.push(edge);
       continue;
     }
     const name = edgeAfter.get(edge.kind);
@@ -512,8 +514,9 @@ export function planMigration(before: GraviewDocument, after: GraviewDocument, g
         counts.moved++;
         note(`"${edge.kind}" renamed to "${name}", links kept`);
       }
-    }
+    } else edgesAfter.push(edge);
   }
+  edgesAfter.push(...keptEdges);
   for (const node of graph.nodes) {
     const id = String(node["id"]);
     if (removedIds.has(id)) primitives.push({ op: "remove-node", node } as Primitive);
@@ -557,7 +560,7 @@ export function planMigration(before: GraviewDocument, after: GraviewDocument, g
   if (before.kinds[MESSAGE_KIND] === undefined) for (const node of graph.nodes) if (node["kind"] === MESSAGE_KIND && (!removedIds.has(String(node["id"])) || takenIds.has(String(node["id"])))) for (const file of Object.values(node).flatMap(filesOf)) held.add(file.href);
   const files = [...new Map(graph.nodes.flatMap((node) => Object.values(node).flatMap(filesOf)).filter((file) => !held.has(file.href)).map((file) => [file.href, file])).values()];
   if (files.length > 0) words.push(`${plural(files.length, "file")} no record would hold any more (${files.map((file) => file.name).join(", ")}); the host decides what becomes of ${files.length === 1 ? "it" : "them"}.`);
-  const { shared, already } = sharedOnceUnique(before, after, kindAfter, graph.nodes as readonly AnyGraphNode[], migrated);
+  const { shared, already } = sharedOnceUnique(before, after, kindAfter, { nodes: graph.nodes as readonly AnyGraphNode[], edges: graph.edges }, { nodes: migrated, edges: edgesAfter }, edgeAfter);
   for (const group of new Map(shared.map((one) => [`${one.kind}.${one.field}`, one])).values()) {
     const groups = shared.filter((one) => one.kind === group.kind && one.field === group.field);
     const records = groups.reduce((n, one) => n + one.ids.length, 0);
@@ -584,8 +587,17 @@ const uniqueOf = (kinds: Kinds, kind: string): { readonly unique?: Readonly<Reco
  * back or brought into one kind. `already`: the fields that were unique
  * before, said as the change leaves them.
  */
-function sharedOnceUnique(before: GraviewDocument, after: GraviewDocument, kindAfter: ReadonlyMap<string, string>, stored: readonly AnyGraphNode[], migrated: readonly AnyGraphNode[]): { readonly shared: SharedValue[]; readonly already: ReadonlySet<string> } {
+function sharedOnceUnique(
+  before: GraviewDocument,
+  after: GraviewDocument,
+  kindAfter: ReadonlyMap<string, string>,
+  stored: { readonly nodes: readonly AnyGraphNode[]; readonly edges: readonly GraphEdge[] },
+  migrated: { readonly nodes: readonly AnyGraphNode[]; readonly edges: readonly GraphEdge[] },
+  edgeAfter: ReadonlyMap<string, string>,
+): { readonly shared: SharedValue[]; readonly already: ReadonlySet<string> } {
   const was = new Map<string, boolean>();
+  // Held within a relation before: the relation as the change names it after, by field.
+  const wasWithin = new Map<string, string>();
   // Which before-kind's field each after-kind's field continues, for the groups that stood before.
   const fieldAfter = new Map<string, string>();
   for (const [from, to] of kindAfter) {
@@ -596,13 +608,15 @@ function sharedOnceUnique(before: GraviewDocument, after: GraviewDocument, kindA
       // Held across the app before, and whether as written: a field held within each seat's sight was held across nothing the stored records say.
       const held = src && beforeFields![src]!.unique !== undefined ? uniqueFieldsOf({ unique: { [src]: beforeFields![src]!.unique } })[0] : undefined;
       if (held !== undefined && held.within !== "sight") was.set(`${to}.${field}`, held.asWritten);
+      const relation = relationWithin(held?.within);
+      if (relation !== undefined) wasWithin.set(`${to}.${field}`, edgeAfter.get(relation) ?? relation);
     }
   }
-  // Newly held, or held more closely: by name where it was held as written.
-  const tighter = (kind: string, field: string, asWritten: boolean) => !was.has(`${kind}.${field}`) || (was.get(`${kind}.${field}`) === true && !asWritten);
+  // Newly held, or held more closely: by name where it was held as written, or across more than the one relation it was held within.
+  const tighter = (kind: string, field: string, asWritten: boolean, within?: SharedValue["within"]) => !was.has(`${kind}.${field}`) || (was.get(`${kind}.${field}`) === true && !asWritten) || (wasWithin.has(`${kind}.${field}`) && wasWithin.get(`${kind}.${field}`) !== within?.relation);
   // The records that shared a value before, as the declaration before held it: each one's group, by the field it continues as.
   const stood = new Map<string, number>();
-  sharedValues((kind) => uniqueOf(before.kinds, kind), Object.keys(before.kinds), stored).forEach((group, at) => {
+  sharedValues((kind) => uniqueOf(before.kinds, kind), Object.keys(before.kinds), stored.nodes, stored.edges).forEach((group, at) => {
     const into = fieldAfter.get(`${group.kind}\u0000${group.field}`);
     if (into !== undefined) for (const id of group.ids) stood.set(`${into}\u0000${id}`, at);
   });
@@ -611,6 +625,6 @@ function sharedOnceUnique(before: GraviewDocument, after: GraviewDocument, kindA
     const first = stood.get(`${one.kind}.${one.field}\u0000${one.ids[0]}`);
     return first === undefined || one.ids.some((id) => stood.get(`${one.kind}.${one.field}\u0000${id}`) !== first);
   };
-  const shared = sharedValues((kind) => uniqueOf(after.kinds, kind), Object.keys(after.kinds), migrated).filter((one) => tighter(one.kind, one.field, one.asWritten) || made(one));
-  return { shared, already: new Set(shared.filter((one) => !tighter(one.kind, one.field, one.asWritten)).map((one) => `${one.kind}.${one.field}`)) };
+  const shared = sharedValues((kind) => uniqueOf(after.kinds, kind), Object.keys(after.kinds), migrated.nodes, migrated.edges).filter((one) => tighter(one.kind, one.field, one.asWritten, one.within) || made(one));
+  return { shared, already: new Set(shared.filter((one) => !tighter(one.kind, one.field, one.asWritten, one.within)).map((one) => `${one.kind}.${one.field}`)) };
 }

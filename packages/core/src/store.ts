@@ -673,6 +673,8 @@ export class Store<S extends AnySchema> {
   /** @internal */ readonly refusesLinkTo: StoreOptions<S>["refusesLinkTo"];
   /** Whether a record this store does not hold holds a `unique` value an act asks for: a storage port's, over an act's working set (`unique.ts`). */
   /** @internal */ uniqueBeyond: UniqueReader["beyond"];
+  /** The records a record links to through a relation, read where a store keeps them, for a holder of a value held within it: a storage port's links, for a record whose links an act's working set did not load; undefined where the working set holds them. */
+  /** @internal */ uniqueScopesOf: ((id: string, relation: string) => readonly string[] | undefined) | undefined;
   /** Whether a link to the host's records is the server's to judge (`StoreOptions.hostLinksJudgedByServer`): a page's store, which no server may serve others from or hand the host (`refuseHostLinksJudgedElsewhere`). */
   readonly hostLinksJudgedByServer: boolean;
   /** Whether any kind links the host's records: one that has none never looks. */

@@ -674,15 +674,15 @@ Source: https://graview.dev/docs/checks.html
 
 # What `graview check` says
 
-`graview check` reads a Graview app's declaration without a browser and reports what is wrong with it, in words. It can say 170 things, read here out of the checker's own source. An **error** should fail your build. A **warning** is a judgment call. A **note** is a question worth answering once.
+`graview check` reads a Graview app's declaration without a browser and reports what is wrong with it, in words. It can say 172 things, read here out of the checker's own source. An **error** should fail your build. A **warning** is a judgment call. A **note** is a question worth answering once.
 
-## 104 errors
+## 105 errors
 
-`binding-act-taken`, `brand-accent-not-a-hue`, `brand-accent-unknown-kind`, `brand-currency`, `brand-emoji`, `brand-locale`, `brand-logo`, `brand-mark`, `brand-time-zone`, `creates-unknown-kind`, `credential-kind-unknown`, `edge-claim-unknown-kind`, `edge-target-undeclared`, `field-cites`, `field-role-ill-typed`, `field-role-missing-field`, `figure-undrawable`, `figure-unknown-kind`, `findable-shape`, `fixed-unknown-field`, `form-act-not-granted`, `form-act-on-a-record`, `form-field-unfillable`, `form-field-unknown`, `form-omits-required`, `form-unknown-act`, `form-without-sight`, `glance-unknown-field`, `grant-gives-binding`, `grant-held-in-no-membership`, `grant-own-end-without-link`, `grant-unknown-kind`, `grant-unknown-mutation`, `host-kind-not-system`, `inherited-name`, `intelligence-decision-cannot-call`, `intelligence-reach-unknown`, `intelligence-unknown-mutation`, `invariant-scope-undeclared`, `kit-contrast-below-aa`, `lens-binding-empty`, `lens-binding-empty-path`, `lens-binding-fieldless-owner`, `lens-binding-missing-field`, `lens-binding-not-a-field`, `lens-binding-path-misses`, `lens-binding-undeclared-edge`, `lens-binding-undeclared-kind`, `lens-role-unbound`, `lifecycle-missing-field`, `lifecycle-never-retires`, `linked-personal`, `membership-of-not-one`, `membership-person-misses-people`, `migration-gap`, `migration-not-single-step`, `migration-without-version`, `module-unknown-invariant`, `module-unknown-kind`, `module-unknown-mutation`, `module-unknown-requirement`, `mutation-subject-arg-missing`, `mutation-subject-undeclared`, `mutation-unreachable-by-any-role`, `mutation-untitled`, `node-ref-undeclared`, `page-field-twice`, `page-too-large`, `page-unknown-field`, `pages-list-arrangement`, `people-ambiguous`, `people-unsaid`, `plot-overlap`, `plural-slug-collision`, `proto-name`, `publishing-act-taken`, `publishing-nobody-working`, `publishing-unknown-role`, `repair-unknown-mutation`, `repair-wrong-kind`, `setting-name-taken`, `setting-name-unusable`, `setting-not-a-length`, `setting-not-honorable`, `setting-starts-nowhere`, `setting-without-a-choice`, `sight-credential-not-a-credential`, `sight-held-in-no-membership`, `sight-hides-a-required-field-an-act-needs`, `sight-name-taken`, `sight-names-an-unknown-field`, `sight-seen-by-unknown`, `sight-test-unreadable`, `sight-time-bad-offset`, `sight-unknown-kind`, `sight-via-misses-people`, `sight-via-unknown-edge`, `theme-contrast-below-aa`, `touched-field-taken`, `unique-not-one-value`, `unique-shape`, `unique-unknown-field`, `view-for-undeclared-kind`, `writes-unknown-field`
+`binding-act-taken`, `brand-accent-not-a-hue`, `brand-accent-unknown-kind`, `brand-currency`, `brand-emoji`, `brand-locale`, `brand-logo`, `brand-mark`, `brand-time-zone`, `creates-unknown-kind`, `credential-kind-unknown`, `edge-claim-unknown-kind`, `edge-target-undeclared`, `field-cites`, `field-role-ill-typed`, `field-role-missing-field`, `figure-undrawable`, `figure-unknown-kind`, `findable-shape`, `fixed-unknown-field`, `form-act-not-granted`, `form-act-on-a-record`, `form-field-unfillable`, `form-field-unknown`, `form-omits-required`, `form-unknown-act`, `form-without-sight`, `glance-unknown-field`, `grant-gives-binding`, `grant-held-in-no-membership`, `grant-own-end-without-link`, `grant-unknown-kind`, `grant-unknown-mutation`, `host-kind-not-system`, `inherited-name`, `intelligence-decision-cannot-call`, `intelligence-reach-unknown`, `intelligence-unknown-mutation`, `invariant-scope-undeclared`, `kit-contrast-below-aa`, `lens-binding-empty`, `lens-binding-empty-path`, `lens-binding-fieldless-owner`, `lens-binding-missing-field`, `lens-binding-not-a-field`, `lens-binding-path-misses`, `lens-binding-undeclared-edge`, `lens-binding-undeclared-kind`, `lens-role-unbound`, `lifecycle-missing-field`, `lifecycle-never-retires`, `linked-personal`, `membership-of-not-one`, `membership-person-misses-people`, `migration-gap`, `migration-not-single-step`, `migration-without-version`, `module-unknown-invariant`, `module-unknown-kind`, `module-unknown-mutation`, `module-unknown-requirement`, `mutation-subject-arg-missing`, `mutation-subject-undeclared`, `mutation-unreachable-by-any-role`, `mutation-untitled`, `node-ref-undeclared`, `page-field-twice`, `page-too-large`, `page-unknown-field`, `pages-list-arrangement`, `people-ambiguous`, `people-unsaid`, `plot-overlap`, `plural-slug-collision`, `proto-name`, `publishing-act-taken`, `publishing-nobody-working`, `publishing-unknown-role`, `repair-unknown-mutation`, `repair-wrong-kind`, `setting-name-taken`, `setting-name-unusable`, `setting-not-a-length`, `setting-not-honorable`, `setting-starts-nowhere`, `setting-without-a-choice`, `sight-credential-not-a-credential`, `sight-held-in-no-membership`, `sight-hides-a-required-field-an-act-needs`, `sight-name-taken`, `sight-names-an-unknown-field`, `sight-seen-by-unknown`, `sight-test-unreadable`, `sight-time-bad-offset`, `sight-unknown-kind`, `sight-via-misses-people`, `sight-via-unknown-edge`, `theme-contrast-below-aa`, `touched-field-taken`, `unique-not-one-value`, `unique-shape`, `unique-unknown-field`, `unique-within-unknown-relation`, `view-for-undeclared-kind`, `writes-unknown-field`
 
-## 51 warnings
+## 52 warnings
 
-`act-loses-nothing`, `act-reads-hidden-kind`, `act-without-far-end-reading`, `brand-unnamed`, `content-role-unknown`, `credential-self-granted`, `credential-sight-never-ends`, `describe-template-in-code`, `edge-without-inverse`, `everyone-grant-visitors-unsaid`, `face-reads-content-beside-the-graph`, `field-without-writer`, `fixed-but-written`, `form-visitor-may-more`, `form-visitor-sees`, `frame-face-not-lent`, `grant-names-ungranted-act`, `grant-visitors-not-everyone`, `intelligence-decision-prose-door`, `intelligence-key-without-storage`, `intelligence-local-without-bridge`, `intelligence-reach-on-graph`, `kind-without-view`, `kit-color-unreadable`, `lens-column-written-unsaid`, `lens-option`, `lens-title-repeated`, `membership-kept-by-host`, `membership-self-granted`, `module-edge-leak`, `mutation-title-ambiguous`, `mutation-title-is-an-identifier`, `mutation-undescribed`, `order-role-unknown`, `pages-filter-unknown`, `pages-history-not-a-boolean`, `pages-list-export-not-a-boolean`, `publishing-publisher-not-working`, `reached-from-self-granted`, `required-invariant-unregistered`, `role-may-do-nothing`, `rule-says-hidden-fact`, `sight-hides-a-labeled-field`, `sight-hides-required-ref`, `sight-skips-a-bound-owner`, `sight-unnamed-kind`, `site-member-role-unknown`, `theme-token-unreadable`, `tidying-votes-unreachable`, `typing-act-without-allowed-on`, `unique-beside-a-narrow-sight`
+`act-loses-nothing`, `act-reads-hidden-kind`, `act-without-far-end-reading`, `brand-unnamed`, `content-role-unknown`, `credential-self-granted`, `credential-sight-never-ends`, `describe-template-in-code`, `edge-without-inverse`, `everyone-grant-visitors-unsaid`, `face-reads-content-beside-the-graph`, `field-without-writer`, `fixed-but-written`, `form-visitor-may-more`, `form-visitor-sees`, `frame-face-not-lent`, `grant-names-ungranted-act`, `grant-visitors-not-everyone`, `intelligence-decision-prose-door`, `intelligence-key-without-storage`, `intelligence-local-without-bridge`, `intelligence-reach-on-graph`, `kind-without-view`, `kit-color-unreadable`, `lens-column-written-unsaid`, `lens-option`, `lens-title-repeated`, `membership-kept-by-host`, `membership-self-granted`, `module-edge-leak`, `mutation-title-ambiguous`, `mutation-title-is-an-identifier`, `mutation-undescribed`, `order-role-unknown`, `pages-filter-unknown`, `pages-history-not-a-boolean`, `pages-list-export-not-a-boolean`, `publishing-publisher-not-working`, `reached-from-self-granted`, `required-invariant-unregistered`, `role-may-do-nothing`, `rule-says-hidden-fact`, `sight-hides-a-labeled-field`, `sight-hides-required-ref`, `sight-skips-a-bound-owner`, `sight-unnamed-kind`, `site-member-role-unknown`, `theme-token-unreadable`, `tidying-votes-unreachable`, `typing-act-without-allowed-on`, `unique-beside-a-narrow-sight`, `unique-within-names-a-keyword`
 
 ## 15 notes
 
@@ -690,7 +690,7 @@ Source: https://graview.dev/docs/checks.html
 
 ---
 
-Every one of the 170 things graview check can tell you, and how loudly.
+Every one of the 172 things graview check can tell you, and how loudly.
 
 The page: https://graview.dev/docs/checks.html · Every Graview docs page, for a model: https://graview.dev/llms.txt
 
@@ -3480,7 +3480,7 @@ New here? [Getting started](https://graview.dev/docs/getting-started.html) is th
 - [Packages (16)](https://graview.dev/docs/packages.html): What each ships and what each exports.
 - [Skills (34)](https://graview.dev/docs/skills.html): What your assistant reads before it writes.
 - [The CLI](https://graview.dev/docs/cli.html): create, check, types, docs, describe, lens, figure, serve, skills.
-- [What check says (170)](https://graview.dev/docs/checks.html): Every finding, and how loudly.
+- [What check says (172)](https://graview.dev/docs/checks.html): Every finding, and how loudly.
 - [Stability](https://graview.dev/docs/stability.html): What a version may change, and what a host can hold it to.
 - [Releases](https://graview.dev/docs/releases.html): What came in each version, and what to know before upgrading.
 - [The garden, grown](https://graview.dev/progression.html): Sixteen live chapters, from one kind to a product.
@@ -7362,7 +7362,7 @@ How its card, row and page read as data, and the values worked out from others t
 ### The declarations that keep paying
 
 - **`creates`** on the act that adds this kind, so the empty kind card offers "Add a fixture" and a blank graph onboards itself from the root of the chain (`examples/acts.md`).
-- **`unique`** when no two records may share a value: `unique: { code: true }` on the kind (`"unique": true` on a document's field) compares text as a name does, so "Acme" and "acme" are one and "A-01" and "A-1" two; `{ asWritten: true }` compares it exactly. An act that would make a second is refused; records that shared it before are a `unique-shared` finding. It is held across the app, so a refusal tells the writer the value is taken. Where a seat that sees only some records may write it, say where: `{ within: "app" }` for an id, a number, a slug or a username; `{ within: "sight" }` only for a per-person or per-team label. "sight" is a label, not a key: when someone writes it, no record they see holds it. Records they can't see may, a seat that sees more will see duplicates, and nothing reports them. Don't use it for anything looked up, linked or imported by this value (`graview-sight/examples/unique-and-sight.md`).
+- **`unique`** when no two records may share a value: `unique: { code: true }` on the kind (`"unique": true` on a document's field) compares text as a name does, so "Acme" and "acme" are one and "A-01" and "A-1" two; `{ asWritten: true }` compares it exactly. An act that would make a second is refused; records that shared it before are a `unique-shared` finding. It is held across the app, so a refusal tells the writer the value is taken. Where a seat that sees only some records may write it, say where: `{ within: "app" }` for an id, a number, a slug or a username; `{ within: "team" }`, one of the kind's relations, for a per-team or per-project key, held among the records linked to the same team whoever writes it; `{ within: "sight" }` only for a per-person or per-team label. "sight" is a label, not a key: when someone writes it, no record they see holds it. Records they can't see may, a seat that sees more will see duplicates, and nothing reports them. Don't use it for anything looked up, linked or imported by this value (`graview-sight/examples/unique-and-sight.md`).
 - **`display.page`** when a record should not read in declared order: `page: { fields: ["subject", "draft"], groups: [{ title: "Schedule", fields: ["due"] }] }` puts those first, the rest under "Details" (a document's `kinds.<kind>.page`; `{ op: "set-page-fields" }`). A string allowed past 500 characters (`.max(5000)`, a `text`) is prose: full width, paragraphs and lists kept, edited in a text area.
 - **`lifecycle`** when members expire — `{ field: "status", retired: ["played"] }` or `{ field: "until", retired: "date" }`. Every count then aggregates over the horizon ("4, +12 past") instead of drowning, and `graview check` refuses a lifecycle reading a missing field.
 - **A figure**, line art of the THING at the city's three-quarter angle — a person, a plot of ground, a gutter — drawn wherever the kind is drawn. Nine ship; any domain that is not an abstract tracker runs out of them at once, so draw the rest: `graview figure ./dist/domain/app.js --kind gutter --from "a gutter along a roof edge"` prints the brief (the rules, the angle, a shipped figure as the style), and `--judge <file>` reads the answer back, holds it to the rules `graview check` holds a figure to, and prints the line to paste. Then look at it at twenty pixels, which is the size a chip gives it.
@@ -8752,9 +8752,9 @@ A field a kind holds `unique` (`graview-node-kind`) is held across every record 
 
 #### Which to choose
 
-An id, a number, a slug or a username: `within: "app"`. A per-person or per-team label: `within: "sight"`.
+An id, a number, a slug or a username: `within: "app"`. A per-team or per-project key: `within: "<relation>"`. A per-person or per-team label: `within: "sight"`.
 
-#### The three answers
+#### The four answers
 
 1. **Unique across the app, on purpose.** An invoice number, a username, a slug in an address: two records must never share it, whoever made them. Say so, and the warning is answered.
 
@@ -8763,6 +8763,12 @@ An id, a number, a slug or a username: `within: "app"`. A per-person or per-team
 1. **Unique among what each writer sees.** A label, not a key: when someone writes it, no record they see holds it. Records they can't see may, a seat that sees more will see duplicates, and nothing reports them. Don't use it for anything looked up, linked or imported by this value.
 
 ```ts unique: { code: { within: "sight" } } // a document: "unique": { "within": "sight" } unique: { code: { asWritten: true, within: "sight" } } ```
+
+1. **Unique within a relation.** A key per team or per project: two records linked to the same record through one of the kind's own relations can't share it, whoever writes it, and two teams can each hold "A-1". Records linked to none are one scope among themselves. Moving a record into a team that holds its key is refused, as writing the key would be. Records that share a value in one scope are a `unique-shared` finding, said with the scope.
+
+```ts unique: { key: { within: "team" } } // a document: "unique": { "within": "team" } ```
+
+The relation must be the kind's own (`unique-within-unknown-relation`), and "app" and "sight" are always read as themselves. A relation scope still refuses on records of the scope the writer may not see, so `unique-beside-a-narrow-sight` is said for it as for a field held across the app, until only roles that see every record and the field write it.
 
 1. **Narrow who writes it.** Let only roles that see every record of the kind, and the field, make or change it (`graview-permissions`).
 
@@ -12203,7 +12209,7 @@ Source: https://graview.dev/docs/site.html
 
 # This site is a Graview app
 
-graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 652 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
+graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 654 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
 
 ## The site, running
 
@@ -12221,7 +12227,7 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | `package` | An npm package Graview ships, read off its package.json, its README.md and its barrel. | 16 |
 | `entry` | One subpath a package exports, as a product imports it. | 150 |
 | `skill` | An authoring skill an assistant reads before it changes a Graview app, read off its SKILL.md. | 34 |
-| `check` | A thing graview check can say, read out of the checker's source. | 170 |
+| `check` | A thing graview check can say, read out of the checker's source. | 172 |
 | `command` | A graview subcommand, read off the help the CLI prints. | 16 |
 | `concept` | One of the ideas a Graview declaration is made of: not in the repository, the reason it is shaped the way it is. | 9 |
 | `recipe` | The prompt on the front page with a different task, and the declaration and seed an agent made of it, under docs/site/recipes/. | 4 |

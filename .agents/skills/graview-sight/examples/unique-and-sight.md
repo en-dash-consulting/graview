@@ -20,10 +20,11 @@ are not reported.
 
 ## Which to choose
 
-An id, a number, a slug or a username: `within: "app"`. A per-person or
-per-team label: `within: "sight"`.
+An id, a number, a slug or a username: `within: "app"`. A per-team or
+per-project key: `within: "<relation>"`. A per-person or per-team label:
+`within: "sight"`.
 
-## The three answers
+## The four answers
 
 1. **Unique across the app, on purpose.** An invoice number, a username, a
    slug in an address: two records must never share it, whoever made them.
@@ -44,7 +45,25 @@ per-team label: `within: "sight"`.
    unique: { code: { asWritten: true, within: "sight" } }
    ```
 
-3. **Narrow who writes it.** Let only roles that see every record of the
+3. **Unique within a relation.** A key per team or per project: two
+   records linked to the same record through one of the kind's own
+   relations can't share it, whoever writes it, and two teams can each
+   hold "A-1". Records linked to none are one scope among themselves.
+   Moving a record into a team that holds its key is refused, as writing
+   the key would be. Records that share a value in one scope are a
+   `unique-shared` finding, said with the scope.
+
+   ```ts
+   unique: { key: { within: "team" } }          // a document: "unique": { "within": "team" }
+   ```
+
+   The relation must be the kind's own (`unique-within-unknown-relation`),
+   and "app" and "sight" are always read as themselves. A relation scope
+   still refuses on records of the scope the writer may not see, so
+   `unique-beside-a-narrow-sight` is said for it as for a field held across
+   the app, until only roles that see every record and the field write it.
+
+4. **Narrow who writes it.** Let only roles that see every record of the
    kind, and the field, make or change it (`graview-permissions`).
 
 ## What `within: "sight"` does not promise

@@ -161,7 +161,7 @@ describe("a unique field beside a narrow sight is said", () => {
   it("a TypeScript kind says within alike, and the checker refuses a within it cannot read", () => {
     const vendor = defineNode("vendor", {
       fields: z.object({ name: z.string(), code: z.string().optional(), sku: z.string().optional() }),
-      unique: { name: { within: "sight" }, code: { asWritten: true, within: "app" }, sku: { within: "elsewhere" } } as never,
+      unique: { name: { within: "sight" }, code: { asWritten: true, within: "app" }, sku: { within: 3 } } as never,
     });
     expect(uniqueFieldsOf(vendor as never)).toEqual([
       { field: "code", asWritten: true, within: "app" },
@@ -189,7 +189,7 @@ describe("a unique field beside a narrow sight is said", () => {
     const across = editDocument(outcome.document, [{ op: "set-unique", kind: "supplier", field: "code", unique: { within: "app" } }]);
     if (!across.ok) throw new Error(JSON.stringify(across.findings));
     expect(across.document.kinds["supplier"]!.fields["code"]!.unique).toEqual({ within: "app" });
-    expect(readDocument({ ...suppliers(), kinds: { supplier: { ...suppliers().kinds.supplier, fields: { ...suppliers().kinds.supplier.fields, code: { type: "string", unique: { within: "everywhere" } } } } } }).document).toBeUndefined();
+    expect(readDocument({ ...suppliers(), kinds: { supplier: { ...suppliers().kinds.supplier, fields: { ...suppliers().kinds.supplier.fields, code: { type: "string", unique: { within: "every where" } } } } } }).document).toBeUndefined();
   });
 
   it("a field held within sight shares values with no finding, and one then held across the app says them", () => {
@@ -205,5 +205,131 @@ describe("a unique field beside a narrow sight is said", () => {
     expect(planMigration(readDocument(suppliers({ unique: false })).document!, within, graph).shared).toEqual([]);
     expect(planMigration(within, across, graph).shared).toEqual([{ kind: "supplier", field: "code", asWritten: false, ids: ["a", "b"] }]);
     expect(planMigration(across, across, graph).shared).toEqual([]);
+  });
+});
+
+/*
+ * HELD WITHIN A RELATION (`unique: { within: "team" }`): the relation is one
+ * of the kind's own, a keyword is read as itself, a writer's sight through
+ * one of the kind's relations is the scope the warning suggests, and a
+ * document's edits carry the relation's name.
+ */
+describe("a unique field held within a relation", () => {
+  function tickets(options: { readonly unique?: unknown; readonly relation?: string; readonly sees?: Sees } = {}) {
+    const relation = options.relation ?? "assignee";
+    return {
+      format: "graview-document",
+      formatVersion: 2,
+      name: "Tickets",
+      kinds: {
+        person: { noun: "person", plural: "people", people: true, fields: { name: { type: "string", required: true } } },
+        ticket: {
+          noun: "ticket",
+          plural: "tickets",
+          fields: { title: { type: "string", required: true }, key: { type: "string", ...(options.unique === false ? {} : { unique: options.unique ?? true }) } },
+          edges: { [relation]: { to: ["person"], cardinality: "one", inverse: "tickets" } },
+        },
+      },
+      acts: { "add-ticket": { title: "Add a ticket", creates: "ticket" } },
+      roles: ["admin", "member"],
+      policy: {
+        grants: [{ roles: ["admin", "member"], mutations: "*" }],
+        sees: options.sees ?? [
+          { roles: ["admin"], kinds: ["ticket", "person"] },
+          { roles: ["member"], kinds: ["person"] },
+          { roles: ["member"], kinds: ["ticket"], via: relation },
+        ],
+      },
+    };
+  }
+  const findings = (document: object) => {
+    const compiled = compileDocument(document);
+    if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings));
+    return checkApp(compiled.app).findings.filter((one) => one.code.startsWith("unique-"));
+  };
+
+  it("names one of the kind's relations, and a name that is none is an error", () => {
+    expect(findings(tickets({ unique: { within: "assignee" } })).filter((one) => one.severity === "error")).toEqual([]);
+    const compiled = compileDocument(tickets({ unique: { within: "team" } }));
+    expect(compiled.ok).toBe(false);
+    const errors = compiled.findings.filter((one) => one.code === "check:unique-within-unknown-relation");
+    expect(errors).toEqual([expect.objectContaining({ severity: "error", path: "kinds.ticket.unique.key" })]);
+    expect(errors[0]!.fix).toContain('"assignee"');
+  });
+
+  it("is warned of beside a narrow sight, and offers no relation as the answer", () => {
+    const found = findings(tickets({ unique: { asWritten: true, within: "assignee" } })).filter((one) => one.code === "unique-beside-a-narrow-sight");
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ severity: "warning", where: 'defineNode("ticket").unique.key' });
+    expect(found[0]!.message).toContain('Holds "key" unique within each assignee, and "member" may write it');
+    expect(found[0]!.message).toContain("including ones they cannot see");
+    expect(found[0]!.fix).toContain('{ key: { asWritten: true, within: "sight" } }');
+    expect(found[0]!.fix).not.toMatch(/within: "assignee"|within: "app"/);
+  });
+
+  it("a field held across the app beside a narrow sight is offered no relation either", () => {
+    const found = findings(tickets()).filter((one) => one.code === "unique-beside-a-narrow-sight");
+    expect(found).toHaveLength(1);
+    expect(found[0]!.fix).not.toContain("assignee");
+  });
+
+  it("is not warned of where every writer sees every ticket and its key", () => {
+    expect(findings(tickets({ unique: { within: "assignee" }, sees: [{ roles: ["admin", "member"], kinds: ["ticket", "person"] }] }))).toEqual([]);
+  });
+
+  it("reads a keyword as itself where the kind has a relation of that name, and says so", () => {
+    const found = findings(tickets({ relation: "sight", unique: { within: "sight" }, sees: [{ roles: ["admin", "member"], kinds: ["ticket", "person"] }] }));
+    expect(found.map((one) => one.code)).toContain("unique-within-names-a-keyword");
+  });
+
+  it("a TypeScript kind says within a relation alike", () => {
+    const team = defineNode("team", { fields: z.object({ name: z.string() }) });
+    const ticket = defineNode("ticket", { fields: z.object({ key: z.string() }), edges: { team: { to: ["team"] } }, unique: { key: { within: "team" } } } as never);
+    expect(uniqueFieldsOf(ticket as never)).toEqual([{ field: "key", asWritten: false, within: "team" }]);
+    expect(checkApp(defineApp({ name: "Tickets", schema: createSchema([team, ticket] as const) })).findings.filter((one) => one.code.startsWith("unique-"))).toEqual([]);
+  });
+
+  it("a document's edits carry the relation: set, renamed with it, and its removal refused while a field is held within it", () => {
+    const document = readDocument(tickets()).document!;
+    const set = editDocument(document, [{ op: "set-unique", kind: "ticket", field: "key", unique: { within: "assignee" } }]);
+    if (!set.ok) throw new Error(JSON.stringify(set.findings));
+    expect(set.said.join(" ")).toContain("within one assignee");
+    const compiled = compileDocument(set.document);
+    if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings));
+    expect(toDocument(compiled.app).document!.kinds["ticket"]!.fields["key"]!.unique).toEqual({ within: "assignee" });
+    const renamed = editDocument(set.document, [{ op: "rename-relation", kind: "ticket", relation: "assignee", to: "owner" }]);
+    if (!renamed.ok) throw new Error(JSON.stringify(renamed.findings));
+    expect(renamed.document.kinds["ticket"]!.fields["key"]!.unique).toEqual({ within: "owner" });
+    const removed = editDocument(set.document, [{ op: "remove-relation", kind: "ticket", relation: "assignee" }]);
+    expect(removed.ok).toBe(false);
+    // Removing the kind the relation leads to would drop the relation too.
+    const open = readDocument(tickets({ unique: { within: "assignee" }, sees: [{ roles: ["admin", "member"], kinds: ["ticket", "person"] }] })).document!;
+    const gone = editDocument(open, [{ op: "remove-kind", kind: "person" }]);
+    expect(JSON.stringify(gone)).toContain('hold their key unique within \\"assignee\\"');
+    const held = editDocument(open, [{ op: "set-unique", kind: "ticket", field: "key", unique: true }, { op: "remove-relation", kind: "ticket", relation: "assignee" }]);
+    expect(held.ok, JSON.stringify(held)).toBe(true);
+  });
+
+  it("a migration that holds a field within a relation says the records that share a value in one scope, and only those", () => {
+    const before = readDocument(tickets({ unique: false, sees: [{ roles: ["admin", "member"], kinds: ["ticket", "person"] }] })).document!;
+    const after = readDocument(tickets({ unique: { within: "assignee" }, sees: [{ roles: ["admin", "member"], kinds: ["ticket", "person"] }] })).document!;
+    const across = readDocument(tickets({ sees: [{ roles: ["admin", "member"], kinds: ["ticket", "person"] }] })).document!;
+    const graph = {
+      nodes: [
+        { id: "ann", kind: "person", name: "Ann" },
+        { id: "bo", kind: "person", name: "Bo" },
+        { id: "a", kind: "ticket", title: "A", key: "K-1" },
+        { id: "b", kind: "ticket", title: "B", key: "k-1" },
+        { id: "c", kind: "ticket", title: "C", key: "K-1" },
+      ],
+      edges: [
+        { kind: "assignee", from: "a", to: "ann" },
+        { kind: "assignee", from: "b", to: "bo" },
+        { kind: "assignee", from: "c", to: "ann" },
+      ],
+    };
+    expect(planMigration(before, after, graph).shared).toEqual([{ kind: "ticket", field: "key", asWritten: false, within: { relation: "assignee", scope: "ann" }, ids: ["a", "c"] }]);
+    // Held across the app from within a relation: more is held, and every record that shares the value is said.
+    expect(planMigration(after, across, graph).shared).toEqual([{ kind: "ticket", field: "key", asWritten: false, ids: ["a", "b", "c"] }]);
   });
 });

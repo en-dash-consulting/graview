@@ -1,7 +1,7 @@
 import { knownAcrossCopies } from "./across-copies.js";
 import { isArchived } from "./graph/archived.js";
 import type { GraphDiff } from "./graph/diff.js";
-import type { AnyGraphNode } from "./graph/types.js";
+import type { AnyGraphNode, GraphEdge } from "./graph/types.js";
 import { nameKey } from "./labels.js";
 import { ActRefusal } from "./refused.js";
 import { humanizeField, nounOf } from "./schema/define-node.js";
@@ -48,16 +48,40 @@ import { humanizeField, nounOf } from "./schema/define-node.js";
  * one can be refused by a value a narrower seat wrote. An import, a link
  * or a lookup by such a field must refuse or resolve within what the seat
  * sees.
+ *
+ * WITHIN A RELATION. `within: "team"`, one of the kind's own relations,
+ * holds the value among the records linked to the same record through it:
+ * two tickets of one team can't share a key, whoever writes it, and two
+ * teams can each hold "A-1". A record linked to several through it is held
+ * in each. Records with no link through it are one scope among themselves.
+ * A link of the relation made or broken is judged as the value written
+ * again, so a move into a team that holds the key is refused, and so is
+ * leaving a team for no team where a record in no team holds it. A record
+ * is in the scope of the record it links to whether that one is archived
+ * or not. Records that share a value within one scope are reported, said
+ * with the scope (`sharedValues`). The keywords win: a relation named "app"
+ * or "sight" can't be named here, and the checker says so.
  */
 
 /**
  * Where a value is held unique: across every record of the kind (`"app"`),
- * or among those the writing seat sees (`"sight"`). "sight" is a label, not
- * a key: records the writer can't see may hold the value, a seat that sees
- * more will see duplicates, and nothing reports them; don't use it for
- * anything looked up, linked or imported by this value.
+ * among those the writing seat sees (`"sight"`), or among the records
+ * linked to the same record through one of the kind's relations (its name,
+ * `"team"`). "sight" is a label, not a key: records the writer can't see
+ * may hold the value, a seat that sees more will see duplicates, and
+ * nothing reports them; don't use it for anything looked up, linked or
+ * imported by this value. A relation's scope is a key, held whoever writes.
  */
-export type UniqueWithin = "app" | "sight";
+export type UniqueWithin = "app" | "sight" | (string & {});
+
+/** The relation a value is held unique within, or undefined where it is held across the app or within sight. */
+export const relationWithin = (within: UniqueWithin | undefined): string | undefined => (within === undefined || within === "app" || within === "sight" ? undefined : within);
+
+/** Whether two records are in one scope of a relation: they link to one record through it, or neither links to any. */
+const oneScope = (asked: readonly string[], other: readonly string[]): boolean => (asked.length === 0 ? other.length === 0 : other.some((one) => asked.includes(one)));
+
+/** The records a record links to through a relation, in id order, each once. */
+export const scopesIn = (edges: readonly Pick<GraphEdge, "to">[]): string[] => [...new Set(edges.map((edge) => edge.to))].sort();
 
 /** How a field is held unique: by name (`true`), or as written, and across the app or within the writer's sight. */
 export type UniqueDeclaration = true | { readonly asWritten?: true; readonly within?: UniqueWithin };
@@ -70,10 +94,10 @@ export interface UniqueField {
   readonly within?: UniqueWithin;
 }
 
-/** A declaration's object form read, or undefined where it is not one: only `asWritten: true` and `within: "app" | "sight"`, each optional. */
+/** A declaration's object form read, or undefined where it is not one: only `asWritten: true` and `within: "app" | "sight" | <relation>`, each optional. */
 function readObject(said: object): { readonly asWritten: boolean; readonly within?: UniqueWithin } | undefined {
   const { asWritten, within, ...rest } = said as { readonly asWritten?: unknown; readonly within?: unknown };
-  if (Object.keys(rest).length > 0 || (asWritten !== undefined && asWritten !== true) || (within !== undefined && within !== "app" && within !== "sight")) return undefined;
+  if (Object.keys(rest).length > 0 || (asWritten !== undefined && asWritten !== true) || (within !== undefined && (typeof within !== "string" || within === ""))) return undefined;
   return { asWritten: asWritten === true, ...(within !== undefined ? { within: within as UniqueWithin } : {}) };
 }
 
@@ -131,6 +155,8 @@ export interface UniqueAsk {
   readonly within?: UniqueWithin;
   readonly value: string | number;
   readonly key: string;
+  /** Held within a relation: the records this one links to through it after the change, in id order; none where it links to none. */
+  readonly scopes?: readonly string[];
 }
 
 /** Thrown where an act would give a record a value another live record of its kind holds. */
@@ -156,28 +182,52 @@ function refusal(definitionOf: DefinitionOf, ask: Pick<UniqueAsk, "kind" | "fiel
   return new NotUniqueError(ask.kind, ask.field, ask.value, why.replace("{noun}", noun).replace("{field}", field));
 }
 
+/** Where a change's records and links are read, for a value held within a relation. */
+export interface ScopeReader {
+  /** A record as the change leaves it. */
+  nodeOf(id: string): AnyGraphNode | undefined;
+  /** The records a record links to through a relation as the change leaves it, in id order (`scopesIn`). */
+  scopesOf(id: string, relation: string): readonly string[];
+  /** The same, asked of a record that holds the value: a store may read it where it keeps it, past what it holds in memory. Unasked, `scopesOf`. */
+  heldScopesOf?(id: string, relation: string): readonly string[];
+}
+
 /**
  * THE VALUES A CHANGE ASKS TO HOLD ALONE, in id then field order: each
  * live record it made, changed a held field of, brought back or moved to
- * another kind, and each `unique` field of its kind that holds a value.
- * Throws where a text is too long to be held unique.
+ * another kind, and each `unique` field of its kind that holds a value;
+ * and, for a field held within a relation, each live record whose links of
+ * that relation the change made or broke. Throws where a text is too long
+ * to be held unique.
  */
-export function uniqueAsks(definitionOf: DefinitionOf, diff: Pick<GraphDiff, "addedNodes" | "changedNodes">): UniqueAsk[] {
+export function uniqueAsks(definitionOf: DefinitionOf, diff: Pick<GraphDiff, "addedNodes" | "changedNodes"> & Partial<Pick<GraphDiff, "addedEdges" | "removedEdges" | "removedNodes">>, scopes?: ScopeReader): UniqueAsk[] {
   const asks: UniqueAsk[] = [];
-  const ask = (node: AnyGraphNode, changed: (field: string) => boolean) => {
+  const asked = new Set<string>();
+  const ask = (node: AnyGraphNode, changed: (field: string, within: UniqueWithin | undefined) => boolean) => {
     if (isArchived(node)) return;
     for (const { field, asWritten, within } of uniqueFieldsOf(definitionOf(node.kind))) {
-      if (!changed(field)) continue;
+      if (!changed(field, within) || asked.has(`${node.id}\u0000${field}`)) continue;
+      asked.add(`${node.id}\u0000${field}`);
       const value = (node as Record<string, unknown>)[field];
       if (typeof value === "string" && value.trim() !== "" && !keptText(value)) throw refusal(definitionOf, { kind: node.kind, field, asWritten, value }, LONE_SURROGATE.test(value) ? "A {noun}'s {field} is held unique, so it is text that can be written down whole: this one holds half a character." : `A {noun}'s {field} is held unique, so it is at most ${MOST_KEPT_TEXT} characters.`);
       const key = uniqueKeyOf(value, asWritten);
-      if (key !== undefined) asks.push({ id: node.id, kind: node.kind, field, asWritten, ...(within !== undefined ? { within } : {}), value: value as string | number, key });
+      if (key === undefined) continue;
+      const relation = relationWithin(within);
+      asks.push({ id: node.id, kind: node.kind, field, asWritten, ...(within !== undefined ? { within } : {}), value: value as string | number, key, ...(relation !== undefined && scopes ? { scopes: scopes.scopesOf(node.id, relation) } : {}) });
     }
   };
   for (const node of diff.addedNodes) ask(node, () => true);
   for (const { before, after } of diff.changedNodes) {
     const anew = before.kind !== after.kind || isArchived(before);
     ask(after, (field) => anew || (before as Record<string, unknown>)[field] !== (after as Record<string, unknown>)[field]);
+  }
+  // A link of a relation a value is held within, made or broken: the value judged again in the scope it leaves its record in. A link broken because the record it led to went in the same change is not a move: its records' values are kept, and any they come to share are said (`sharedValues`).
+  if (scopes) {
+    const removed = new Set((diff.removedNodes ?? []).map((node) => node.id));
+    for (const edge of [...(diff.addedEdges ?? []), ...(diff.removedEdges ?? []).filter((one) => !removed.has(one.to))]) {
+      const node = scopes.nodeOf(edge.from);
+      if (node) ask(node, (_field, within) => within === edge.kind);
+    }
   }
   return asks.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : a.field < b.field ? -1 : a.field > b.field ? 1 : 0));
 }
@@ -188,6 +238,8 @@ export interface UniqueReader {
   holders(kind: string, field: string, asWritten: boolean, key: string): ReadonlySet<string>;
   /** Whether a record this store does not hold holds the value: a port's field index, past an act's working set. */
   beyond?(ask: UniqueAsk): boolean;
+  /** Where the change's records and links are read, for a value held within a relation; unasked, such a value is held across the app. */
+  scopes?: ScopeReader;
   /**
    * Whether the seat that wrote a value held `within: "sight"` sees this
    * record of the kind, and the field on it: a holder it does not is not
@@ -202,12 +254,14 @@ export interface UniqueReader {
  * record of the kind. Each value is one lookup in who the store keeps as
  * holding it (`holders`), never a read of the kind.
  */
-export function holdUnique(definitionOf: DefinitionOf, diff: Pick<GraphDiff, "addedNodes" | "changedNodes">, reader: UniqueReader): void {
-  const asks = uniqueAsks(definitionOf, diff);
+export function holdUnique(definitionOf: DefinitionOf, diff: Pick<GraphDiff, "addedNodes" | "changedNodes"> & Partial<Pick<GraphDiff, "addedEdges" | "removedEdges" | "removedNodes">>, reader: UniqueReader): void {
+  const asks = uniqueAsks(definitionOf, diff, reader.scopes);
   for (const ask of asks) {
     const held = reader.holders(ask.kind, ask.field, ask.asWritten, ask.key);
-    // Held within the writer's sight: only a holder it sees, with the field, counts, so the answer rests on nothing it may not see.
-    const counts = ask.within === "sight" && reader.seen ? (id: string) => reader.seen!(ask, id) : () => true;
+    const relation = relationWithin(ask.within);
+    // Held within the writer's sight: only a holder it sees, with the field, counts, so the answer rests on nothing it may not see. Held within a relation: only a holder in one of its scopes.
+    const counts =
+      ask.within === "sight" && reader.seen ? (id: string) => reader.seen!(ask, id) : relation !== undefined && ask.scopes && reader.scopes ? (id: string) => oneScope(ask.scopes!, (reader.scopes!.heldScopesOf ?? reader.scopes!.scopesOf)(id, relation)) : () => true;
     let others = false;
     for (const id of held) if (id !== ask.id && counts(id)) {
       others = true;
@@ -215,7 +269,8 @@ export function holdUnique(definitionOf: DefinitionOf, diff: Pick<GraphDiff, "ad
     }
     if (!others && !reader.beyond?.(ask)) continue;
     const shown = typeof ask.value === "number" ? String(ask.value) : `"${ask.value}"`;
-    throw refusal(definitionOf, ask, ask.asWritten || typeof ask.value === "number" ? `Another {noun} already has the {field} ${shown}.` : `Another {noun} already has the {field} ${shown}, as a name compares: case, accents and spacing aside.`);
+    const scope = relation === undefined || !ask.scopes ? "" : ask.scopes.length === 0 ? ` in no ${humanizeField(relation).toLowerCase()}` : ` in the same ${humanizeField(relation).toLowerCase()}`;
+    throw refusal(definitionOf, ask, ask.asWritten || typeof ask.value === "number" ? `Another {noun}${scope} already has the {field} ${shown}.` : `Another {noun}${scope} already has the {field} ${shown}, as a name compares: case, accents and spacing aside.`);
   }
 }
 
@@ -224,6 +279,8 @@ export interface SharedValue {
   readonly kind: string;
   readonly field: string;
   readonly asWritten: boolean;
+  /** Held within a relation: its name, and the record they all link to through it, or null where none of them links to any. */
+  readonly within?: { readonly relation: string; readonly scope: string | null };
   /** The records that share it, in id order. */
   readonly ids: readonly string[];
 }
@@ -234,29 +291,41 @@ export interface SharedValue {
  * included ("Acme" and "acme"). In kind, field and first id order. A field
  * held `within: "sight"` is not said: records seen by different seats may
  * share a value, and which seat sees which is no stored record's to say.
+ * A field held within a relation is said per scope, read from `edges`:
+ * records that share a value and link to one record through it, or that
+ * link to none; without `edges` it is not said.
  */
-export function sharedValues(definitionOf: DefinitionOf, kinds: Iterable<string>, nodes: Iterable<AnyGraphNode>): SharedValue[] {
+export function sharedValues(definitionOf: DefinitionOf, kinds: Iterable<string>, nodes: Iterable<AnyGraphNode>, edges?: Iterable<GraphEdge>): SharedValue[] {
   const fieldsOf = new Map<string, readonly UniqueField[]>();
   for (const kind of kinds) {
-    const fields = uniqueFieldsOf(definitionOf(kind)).filter((one) => one.within !== "sight");
+    const fields = uniqueFieldsOf(definitionOf(kind)).filter((one) => one.within !== "sight" && (edges !== undefined || relationWithin(one.within) === undefined));
     if (fields.length > 0) fieldsOf.set(kind, fields);
   }
   if (fieldsOf.size === 0) return [];
-  const groups = new Map<string, { readonly kind: string; readonly field: string; readonly asWritten: boolean; readonly ids: string[] }>();
+  // Each record's links by relation, read once: only those a held field is within.
+  const relations = new Set([...fieldsOf.values()].flatMap((fields) => fields.flatMap((one) => relationWithin(one.within) ?? [])));
+  const links = new Map<string, string[]>();
+  if (relations.size > 0) for (const edge of edges ?? []) if (relations.has(edge.kind)) links.set(`${edge.from}\u0000${edge.kind}`, [...(links.get(`${edge.from}\u0000${edge.kind}`) ?? []), edge.to]);
+  const groups = new Map<string, { readonly kind: string; readonly field: string; readonly asWritten: boolean; readonly within?: SharedValue["within"]; readonly ids: string[] }>();
   for (const node of nodes) {
     if (isArchived(node)) continue;
-    for (const { field, asWritten } of fieldsOf.get(node.kind) ?? []) {
+    for (const { field, asWritten, within } of fieldsOf.get(node.kind) ?? []) {
       const key = uniqueKeyOf((node as Record<string, unknown>)[field], asWritten);
       if (key === undefined) continue;
-      const at = `${node.kind}\u0000${field}\u0000${key}`;
-      const group = groups.get(at) ?? { kind: node.kind, field, asWritten, ids: [] };
-      group.ids.push(node.id);
-      groups.set(at, group);
+      const relation = relationWithin(within);
+      const scopes: (string | null)[] = relation === undefined ? [null] : scopesIn((links.get(`${node.id}\u0000${relation}`) ?? []).map((to) => ({ to })));
+      if (scopes.length === 0) scopes.push(null);
+      for (const scope of scopes) {
+        const at = `${node.kind}\u0000${field}\u0000${key}\u0000${scope ?? ""}\u0000${scope === null ? 0 : 1}`;
+        const group = groups.get(at) ?? { kind: node.kind, field, asWritten, ...(relation !== undefined ? { within: { relation, scope } } : {}), ids: [] };
+        group.ids.push(node.id);
+        groups.set(at, group);
+      }
     }
   }
   const byString = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
   return [...groups.values()]
     .filter((group) => group.ids.length > 1)
     .map((group) => ({ ...group, ids: [...group.ids].sort(byString) }))
-    .sort((a, b) => byString(a.kind, b.kind) || byString(a.field, b.field) || byString(a.ids[0]!, b.ids[0]!));
+    .sort((a, b) => byString(a.kind, b.kind) || byString(a.field, b.field) || byString(a.ids[0]!, b.ids[0]!) || byString(a.within?.scope ?? "", b.within?.scope ?? ""));
 }

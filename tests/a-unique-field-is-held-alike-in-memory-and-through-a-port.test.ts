@@ -434,3 +434,203 @@ describe("a change several seats wrote judges each value by the seat that wrote 
     expect(() => store().append([made(ADMIN, "a", "Other"), made(MEMBER, "b", "zed")])).not.toThrow();
   });
 });
+
+/*
+ * HELD WITHIN A RELATION (`unique: { within: "team" }`): two tickets linked
+ * to the same team can't share a key, whoever writes it, so a per-team key
+ * is a real rule; two teams can each hold one. Tickets linked to no team
+ * are one scope among themselves. A link changed is judged as a value
+ * changed: a move into a team that holds the key is refused. The store in
+ * memory and the store through a port answer alike, a holder past an act's
+ * working set included.
+ */
+describe("a value held within a relation is held per scope alike in memory and through a port", () => {
+  const tickets = {
+    format: "graview-document",
+    formatVersion: 2,
+    name: "Tickets",
+    kinds: {
+      team: { noun: "team", plural: "teams", fields: { name: { type: "string", required: true } } },
+      ticket: {
+        noun: "ticket",
+        plural: "tickets",
+        // Labeled, and its ids minted, by another field, so an act's working set never holds a record for its key.
+        label: "{note}",
+        fields: {
+          note: { type: "string", required: true },
+          key: { type: "string", required: true, unique: { within: "team" } },
+          code: { type: "text", unique: { asWritten: true, within: "team" } },
+          slot: { type: "number", unique: { within: "squads" } },
+        },
+        edges: {
+          team: { to: ["team"], cardinality: "one", inverse: "tickets" },
+          // A ticket may be in several squads, and is held in each.
+          squads: { to: ["team"], cardinality: "many", inverse: "squad tickets" },
+          // Another relation, which loads a holder into an act's working set without its links.
+          blocks: { to: ["ticket"], cardinality: "many", inverse: "blocked by" },
+        },
+      },
+    },
+    acts: {
+      "add-team": { title: "Add a team", creates: "team" },
+      "add-ticket": { title: "Add a ticket", creates: "ticket" },
+      "add-team-ticket": {
+        title: "Add a ticket to the team",
+        on: "team",
+        args: { note: { type: "string", required: true }, key: { type: "string", required: true }, code: { type: "text" } },
+        effects: [{ create: "ticket", as: "made", set: { note: "$note", key: "$key", code: "$code" } }, { connect: "team", from: "$made", to: "$subject" }],
+      },
+      "move-ticket": { title: "Move to a team", on: "ticket", connects: "team", replaces: true },
+      "leave-team": { title: "Leave the team", on: "ticket", severs: "team" },
+      "join-squad": { title: "Join a squad", on: "ticket", connects: "squads" },
+      "block": { title: "Block another ticket", on: "ticket", connects: "blocks" },
+    },
+  };
+  const declared = () => {
+    const compiled = compileDocument(tickets);
+    if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings));
+    return compiled.app as GraviewApp<AnySchema>;
+  };
+  let notes = 0;
+  /** A ticket made in the team `to` names, or in none, with a note of its own unless one is given: its id is minted from the note, so ids never step past each other. */
+  function ticket({ to, ...given }: Record<string, unknown>): Call {
+    const args = { note: `t${++notes}`, ...given };
+    return to === undefined ? { name: "add-ticket", args } : { name: "add-team-ticket", args: { ...args, id: to } };
+  }
+  // @1 Red, @2 Blue; @3 "A-1" in Red, s4 "B-1" in Blue, s5 "C-1" in no team.
+  const SEEDED: readonly Call[] = [
+    { name: "add-team", args: { name: "Red" } },
+    { name: "add-team", args: { name: "Blue" } },
+    ticket({ key: "A-1", note: "third", code: "X", to: "@1" }),
+    ticket({ key: "B-1", note: "fourth", to: "@2" }),
+    ticket({ key: "C-1", note: "fifth" }),
+  ];
+
+  function run(calls: readonly Call[]) {
+    const app = declared();
+    let m = 0;
+    let p = 0;
+    const memory = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations ?? [], now: () => NOW, ids: () => `s${++m}` });
+    const port = openPortStore<AnySchema>({ port: memoryPort(), app, now: () => NOW, ids: () => `s${++p}` });
+    // `@1`… name the records made so far, in the order they were made (the same in both stores).
+    const made: string[] = [];
+    const answer = (asked: Call) => {
+      const call = { ...asked, args: Object.fromEntries(Object.entries(asked.args).map(([key, value]) => [key, typeof value === "string" && /^@\d+$/.test(value) ? made[Number(value.slice(1)) - 1] : value])) };
+      let inMemory: Said = { ok: true };
+      try {
+        const done = memory.apply({ name: call.name, args: call.args as never }, { author: call.as ?? ADMIN });
+        made.push(...(done.minted ?? []).filter((id) => memory.graph.getNode(id) !== undefined));
+      } catch (error) {
+        inMemory = said(error);
+      }
+      const done = port.apply({ name: call.name, args: call.args }, { author: call.as ?? ADMIN });
+      return { memory: inMemory, port: done.ok ? ({ ok: true } as Said) : said(done.error) };
+    };
+    for (const call of SEEDED) expect(answer(call)).toEqual({ memory: { ok: true }, port: { ok: true } });
+    return { answers: calls.map(answer), memory, port, made };
+  }
+
+  const ROWS_SCOPED: readonly { readonly row: string; readonly calls: readonly Call[]; readonly last: "allowed" | "refused" }[] = [
+    { row: "two teams can each hold A-1", calls: [ticket({ key: "A-1", to: "@2" })], last: "allowed" },
+    { row: "one team can't hold A-1 twice, as a name compares", calls: [ticket({ key: " a-1", to: "@1" })], last: "refused" },
+    { row: "as written within a team, a code that differs in case is allowed", calls: [ticket({ key: "Z", code: "x", to: "@1" })], last: "allowed" },
+    { row: "as written within a team, the same code is refused", calls: [ticket({ key: "Z", code: "X", to: "@1" })], last: "refused" },
+    { row: "a ticket in no team is held among the others in no team", calls: [ticket({ key: "c-1" })], last: "refused" },
+    { row: "a ticket in no team may take a key a team holds", calls: [ticket({ key: "A-1" })], last: "allowed" },
+    { row: "a ticket in a team may take a key only a ticket in no team holds", calls: [ticket({ key: "C-1", to: "@1" })], last: "allowed" },
+    { row: "a move into a team that holds the key is refused", calls: [ticket({ key: "A-1", to: "@2" }), { name: "move-ticket", args: { id: "@3", to: "@2" } }], last: "refused" },
+    { row: "a move into a team that does not hold the key is allowed", calls: [{ name: "move-ticket", args: { id: "@3", to: "@2" } }], last: "allowed" },
+    { row: "leaving a team for no team is refused where a ticket in no team holds the key", calls: [ticket({ key: "C-1", to: "@1" }), { name: "leave-team", args: { id: "@6", to: "@1" } }], last: "refused" },
+    { row: "leaving a team for no team is allowed where no ticket in no team holds the key", calls: [{ name: "leave-team", args: { id: "@3", to: "@1" } }], last: "allowed" },
+    { row: "past the working set, a key another ticket of the team holds is refused", calls: [ticket({ key: "Z-9", to: "@2" }), { name: "edit-ticket", args: { id: "@4", key: "z-9" } }], last: "refused" },
+    { row: "past the working set, a key only another team holds is allowed", calls: [{ name: "edit-ticket", args: { id: "@4", key: "a-1" } }], last: "allowed" },
+    { row: "past the working set, a key a ticket in no team holds is refused to another in no team", calls: [ticket({ key: "D-1" }), { name: "edit-ticket", args: { id: "@5", key: "d-1" } }], last: "refused" },
+    { row: "a value a ticket of the team was given by an earlier act is held", calls: [ticket({ key: "Q", to: "@2" }), ticket({ key: "q", to: "@2" })], last: "refused" },
+    { row: "an edit that leaves the key and the team alone is allowed", calls: [{ name: "edit-ticket", args: { id: "@3", note: "again" } }], last: "allowed" },
+    {
+      row: "holders reached only through another relation, each in a team of its own, don't hold the key against a ticket of another team",
+      calls: [
+        { name: "add-team", args: { name: "Green" } },
+        { name: "add-team", args: { name: "Gold" } },
+        ticket({ key: "K", to: "@2" }),
+        ticket({ key: "K", to: "@6" }),
+        ticket({ key: "K", to: "@7" }),
+        { name: "block", args: { id: "@3", to: "@8" } },
+        { name: "block", args: { id: "@8", to: "@9" } },
+        { name: "block", args: { id: "@9", to: "@10" } },
+        { name: "edit-ticket", args: { id: "@3", key: "k" } },
+      ],
+      last: "allowed",
+    },
+    { row: "a holder reached only through another relation, in the same team, holds the key", calls: [ticket({ key: "K", to: "@1" }), { name: "block", args: { id: "@3", to: "@6" } }, { name: "edit-ticket", args: { id: "@3", key: "k" } }], last: "refused" },
+    { row: "removing a team is no move: its tickets keep their keys, though a ticket in no team holds one", calls: [ticket({ key: "C-1", to: "@1" }), { name: "remove-team", args: { id: "@1" } }], last: "allowed" },
+    { row: "an archived ticket of the team holds no key", calls: [ticket({ key: "Z", to: "@2" }), { name: "archive-ticket", args: { id: "@6" } }, ticket({ key: "z", to: "@2" })], last: "allowed" },
+    { row: "a ticket in two squads is held in each: joining the second where it is taken is refused", calls: [ticket({ key: "S1", slot: 1 }), { name: "join-squad", args: { id: "@6", to: "@1" } }, { name: "join-squad", args: { id: "@6", to: "@2" } }, ticket({ key: "S2", slot: 1 }), { name: "join-squad", args: { id: "@7", to: "@2" } }], last: "refused" },
+    { row: "a ticket in two squads leaves a third squad free", calls: [ticket({ key: "S1", slot: 1 }), { name: "join-squad", args: { id: "@6", to: "@1" } }, { name: "join-squad", args: { id: "@6", to: "@2" } }, { name: "add-team", args: { name: "Green" } }, ticket({ key: "S2", slot: 1 }), { name: "join-squad", args: { id: "@8", to: "@7" } }], last: "allowed" },
+  ];
+
+  for (const { row, calls, last } of ROWS_SCOPED) {
+    it(row, () => {
+      const { answers } = run(calls);
+      for (const one of answers) expect(one.port).toEqual(one.memory);
+      for (const one of answers.slice(0, -1)) expect(one.memory, JSON.stringify(answers)).toEqual({ ok: true });
+      const final = answers.at(-1)!.memory;
+      expect(final.ok, JSON.stringify(final)).toBe(last === "allowed");
+      if (!final.ok) expect(final.unique).toBe(true);
+    });
+  }
+
+  it("a refusal says the scope, and nothing of the record that holds the value", () => {
+    const { answers } = run([ticket({ key: " a-1", to: "@1" }), ticket({ key: "c-1" })]);
+    expect(answers.map((one) => one.port)).toEqual(answers.map((one) => one.memory));
+    expect(answers[0]!.memory).toMatchObject({ ok: false, unique: true, message: expect.stringContaining('Another ticket in the same team already has the key " a-1"') });
+    expect(answers[1]!.memory).toMatchObject({ ok: false, unique: true, message: expect.stringContaining('Another ticket in no team already has the key "c-1"') });
+    for (const one of answers) expect((one.memory as { message: string }).message).not.toMatch(/third|fifth|Red|A-1"/);
+  });
+
+  it("among many holders of the key across teams, the team's own holder is found alike", () => {
+    const calls: Call[] = [];
+    for (let at = 0; at < 40; at++) calls.push({ name: "add-team", args: { name: `Team ${at}` } });
+    // Teams are @6…@45: each holds "x" once.
+    for (let at = 0; at < 40; at++) calls.push(ticket({ key: ["x", "X", "x "][at % 3]!, note: `n${at}`, to: `@${6 + at}` }));
+    calls.push(ticket({ key: "X", note: "blue", to: "@2" }), ticket({ key: "x", note: "again", to: "@30" }));
+    const { answers } = run(calls);
+    for (const [at, one] of answers.entries()) expect(one.port, `${at} ${JSON.stringify(calls[at])}`).toEqual(one.memory);
+    expect(answers.slice(0, -1).every((one) => one.memory.ok)).toBe(true);
+    expect(answers.at(-1)!.memory).toMatchObject({ ok: false, unique: true });
+  });
+
+  it("two acts committed in one group through the port: the second is held within the team the first wrote to", () => {
+    const { port, made } = run([]);
+    const [red, blue] = made;
+    const results = port.commit([
+      { act: { name: "add-team-ticket", args: { key: "Zed", note: "z1", id: red } }, author: ADMIN },
+      { act: { name: "add-team-ticket", args: { key: "ZED", note: "z2", id: blue } }, author: ADMIN },
+      { act: { name: "add-team-ticket", args: { key: "zed ", note: "z3", id: red } }, author: ADMIN },
+    ]);
+    expect(results.map((one) => one.ok)).toEqual([true, true, false]);
+    expect((results[2] as { error: unknown }).error).toBeInstanceOf(NotUniqueError);
+  });
+
+  it("records that share a value within one scope are each a finding, and the same value in two scopes is none", () => {
+    const app = declared();
+    const nodes = [
+      { id: "red", kind: "team", name: "Red" },
+      { id: "blue", kind: "team", name: "Blue" },
+      { id: "a", kind: "ticket", note: "a", key: "A-1" },
+      { id: "b", kind: "ticket", note: "b", key: "a-1" },
+      { id: "c", kind: "ticket", note: "c", key: "A-1 " },
+      { id: "d", kind: "ticket", note: "d", key: "Q" },
+      { id: "e", kind: "ticket", note: "e", key: "q" },
+    ];
+    const edges = [
+      { kind: "team", from: "a", to: "red" },
+      { kind: "team", from: "b", to: "blue" },
+      { kind: "team", from: "c", to: "red" },
+    ];
+    const findings = validateGraph({ schema: app.schema }, { nodes, edges } as never).filter((one) => one.code === "unique-shared");
+    expect(findings.map((one) => one.id)).toEqual(["a", "c", "d", "e"]);
+    expect(findings[0]!.message).toContain("in the same team");
+    expect(findings[2]!.message).toContain("in no team");
+  });
+});

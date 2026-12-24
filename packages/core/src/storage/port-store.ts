@@ -20,7 +20,7 @@ import { seesEveryRecord, toldTouches } from "../seen.js";
 import { own } from "../own.js";
 import { anyBound, SOMEONE } from "../touches-said.js";
 import { Store, type StoreOptions } from "../store.js";
-import { uniqueKeyOf, type UniqueAsk } from "../unique.js";
+import { relationWithin, uniqueKeyOf, type UniqueAsk } from "../unique.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, prefixRange, stringPrefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
 import { decodeRecord, hexOf, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming } from "./kept.js";
 import { indexedFields, indexedPart, leadingTest, onlyWhere } from "./field-index.js";
@@ -1645,8 +1645,10 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       const ids = base ? () => (at < drawn.length ? drawn[at++]! : (drawn.push(base()), drawn[at++]!)) : undefined;
       const set = this.actWorkingSet(pending, asked, extra);
       const store = this.storeOver(set, head, ids, this.bindings(pending));
-      // Who else holds a `unique` value: F, past the records the working set holds, as the group has written it so far (`unique.ts`); one held within the writer's sight, among the records the writer sees.
-      store.uniqueBeyond = (ask) => (ask.within === "sight" ? this.heldInSight(pending, ask, set.ids, asked.author) : heldBeyond(pending, ask, set.ids));
+      // Who else holds a `unique` value: F, past the records the working set holds, as the group has written it so far (`unique.ts`); one held within the writer's sight, among the records the writer sees; one held within a relation, among the records in its scope.
+      // A holder whose links the working set did not load: its links of the relation read from E, so reading them is no walk past the working set.
+      store.uniqueScopesOf = (id, relation) => (set.linked.has(id) || pending.record(id) === undefined ? undefined : [...new Set([...paged(pending, layout.E.of(id, relation, "out"))].map(([key]) => decodeKey(key).at(-1) as string))].sort());
+      store.uniqueBeyond = (ask) => (ask.within === "sight" ? this.heldInSight(pending, ask, set.ids, asked.author) : relationWithin(ask.within) !== undefined && ask.scopes ? heldInScope(pending, ask, set.ids) : heldBeyond(pending, ask, set.ids));
       // The working set judged once whole, as any store opens: not the act's own reads.
       store.violations();
       const graph = store.graph as unknown as { personBoundTo(seat: string): string | undefined; hasPersonSeats(): boolean; readsOf<T>(judge: () => T): { result: T; reads: { ids: ReadonlySet<string>; kinds: ReadonlySet<string>; whole: boolean } } };
@@ -2400,6 +2402,62 @@ function heldBeyond(pending: Pending, ask: UniqueAsk, held: ReadonlySet<string>)
     if (holdsAsked(tuple, ask)) return true;
   }
   return false;
+}
+
+/**
+ * WHETHER A RECORD PAST AN ACT'S WORKING SET, IN ONE OF THE ASKED SCOPES,
+ * HOLDS A VALUE HELD WITHIN A RELATION (`unique: { within: "team" }`): one
+ * linked to a record the asker links to through it, or, where the asker
+ * links to none, one that links to none either. Two reads answer it, each
+ * whole alone, taken a step at a time in turn so the shorter ends it: the
+ * holders of the value in F, each with one read of its own links of the
+ * relation (one entry, where it links to none); and each scope record's
+ * links in from the relation, each with a read of the record at their far
+ * end. A record in no scope has only the first. The first holder in scope
+ * found answers. The asker's own links are the working set's, as the act
+ * leaves them (`UniqueAsk.scopes`).
+ */
+function heldInScope(pending: Pending, ask: UniqueAsk, held: ReadonlySet<string>): boolean {
+  const relation = relationWithin(ask.within)!;
+  const scopes = ask.scopes!;
+  const outside = (id: string) => id !== ask.id && !held.has(id);
+  function* byHolder(): Generator<boolean> {
+    for (const [key] of holderEntries(pending, ask)) {
+      const tuple = decodeKey(key);
+      const id = tuple[tuple.length - 1] as string;
+      if (!outside(id) || !holdsAsked(tuple, ask)) {
+        yield false;
+        continue;
+      }
+      const range = layout.E.of(id, relation, "out");
+      if (scopes.length === 0) yield pending.scanSome(range, 1).length === 0;
+      else {
+        let found = false;
+        for (const [link] of paged(pending, range)) if (scopes.includes(decodeKey(link).at(-1) as string)) {
+          found = true;
+          break;
+        }
+        yield found;
+      }
+    }
+  }
+  function* byScope(): Generator<boolean> {
+    for (const scope of scopes) {
+      for (const [link] of paged(pending, layout.E.of(scope, relation, "in"))) {
+        const id = decodeKey(link).at(-1) as string;
+        const node = outside(id) ? pending.record(id)?.node : undefined;
+        yield node !== undefined && !isArchived(node) && node.kind === ask.kind && uniqueKeyOf((node as Record<string, unknown>)[ask.field], ask.asWritten) === ask.key;
+      }
+    }
+  }
+  const walks = scopes.length === 0 ? [byHolder()] : [byHolder(), byScope()];
+  for (;;) {
+    for (const walk of walks) {
+      const step = walk.next();
+      if (step.done) return false;
+      if (step.value) return true;
+    }
+  }
 }
 
 /** The F range of a value a `unique` field holds: the number, the text as written, or every text that folds as it does. */
