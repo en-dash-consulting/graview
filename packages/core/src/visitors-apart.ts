@@ -44,6 +44,16 @@ interface Kept {
   readonly ops: readonly Operation[];
 }
 const SERVED = new WeakMap<readonly Operation[], Map<string, Kept>>();
+/** The most seats one list keeps what it served at once, as the store keeps its visitors' seats: past it, served anew. */
+const MOST_SEATS = 128;
+
+/** A voter's name as `voterApart` makes it: already a name of its own, served as it is. */
+const NAMED = /^voter~[0-9a-f]{24}$/;
+/** The voter an op names by the host's key, if any. */
+const keyedVoter = (op: Operation): string | undefined => {
+  const voter = op.vote?.voter;
+  return voter === undefined || NAMED.test(voter) ? undefined : voter;
+};
 
 /** Whether an op's author, or whom it acts for, carries the key its host names a visitor by. */
 const keyed = (author: Author): boolean => (author as { readonly visitorKey?: unknown }).visitorKey !== undefined || (author.onBehalfOf !== undefined && keyed(author.onBehalfOf));
@@ -72,6 +82,7 @@ export function visitorsApart(principal: Principal, ops: readonly Operation[]): 
   if (!seats) SERVED.set(ops, (seats = new Map()));
   const held = seats.get(key);
   if (held && held.length === ops.length && held.last === ops.at(-1)) return held.ops;
+  if (!held && seats.size >= MOST_SEATS) seats.clear();
   let out: Operation[] | undefined;
   for (let at = 0; at < ops.length; at++) {
     const op = ops[at]!;
@@ -80,7 +91,7 @@ export function visitorsApart(principal: Principal, ops: readonly Operation[]): 
       const visitor = visitorAskerOf(op.author as Principal);
       if (visitor === undefined || visitor !== me) served = { ...served, author: keyless(op.author) };
     }
-    const voter = op.vote?.voter;
+    const voter = keyedVoter(op);
     if (voter !== undefined && voter !== mine) served = { ...served, vote: { ...op.vote!, voter: voterApart(voter) } };
     if (served === op) continue;
     out ??= ops.slice();
@@ -92,21 +103,24 @@ export function visitorsApart(principal: Principal, ops: readonly Operation[]): 
 }
 
 /** How far each log was read for a visitor's key, and whether one was found. */
-const READ = new WeakMap<object, { ops: readonly Operation[]; read: number; held: boolean }>();
+const READ = new WeakMap<object, { ops: readonly Operation[]; read: number; last: Operation | undefined; held: boolean }>();
 
 /** Whether a log holds an op that names a visitor by the host's key (an author's `visitorKey`, a vote's `voter`): read once, and only what is new after. */
 export function holdsVisitorKeys(log: { all(): readonly Operation[] }): boolean {
   const ops = log.all();
   let kept = READ.get(log);
-  if (!kept || kept.ops !== ops || kept.read > ops.length) READ.set(log, (kept = { ops, read: 0, held: false }));
+  // A log cut back and grown again is read again from the start.
+  if (!kept || kept.ops !== ops || kept.read > ops.length || (kept.read > 0 && ops[kept.read - 1] !== kept.last)) READ.set(log, (kept = { ops, read: 0, last: undefined, held: false }));
   if (kept.held) return true;
   for (; kept.read < ops.length; kept.read++) {
     const op = ops[kept.read]!;
-    if (op.vote?.voter !== undefined || keyed(op.author)) {
+    if (keyedVoter(op) !== undefined || keyed(op.author)) {
       kept.held = true;
       kept.read++;
+      kept.last = op;
       return true;
     }
   }
+  kept.last = ops.at(-1);
   return false;
 }

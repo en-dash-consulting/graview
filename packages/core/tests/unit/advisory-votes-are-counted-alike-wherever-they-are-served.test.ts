@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import "../../src/publishing.js";
 import { suggest, suggestions, voteSuggestion } from "../../src/tidying.js";
-import { bindSchema, createSchema, defineNode, logSeenBy, nodeRef, Store, voterApart, type AnySchema, type Author, type Policy, type Principal } from "../../src/index.js";
+import { bindSchema, createSchema, defineNode, logSeenBy, nodeRef, PUBLISH, Store, visitorsApart, voterApart, type AnySchema, type Author, type Policy, type Principal } from "../../src/index.js";
 import { visitorAskerOf } from "../../src/permissions/policy.js";
 import { archivedSeenBy } from "../../src/seat.js";
 
@@ -65,6 +66,10 @@ describe.each(Object.entries(policies))("advisory votes %s", (_said, policy) => 
       const voters = read.flatMap((op) => (op.vote?.voter !== undefined ? [op.vote.voter] : []));
       expect(voters).toEqual([voterApart("key-of-ann-7f3a"), "key-of-ben-91c2", voterApart("key-of-cat-04d9")]);
     }
+    // From any seq, and read again through the same names.
+    for (const name of names(ann)) expect(JSON.stringify(store.seenBy(ben).log.opsFrom(0))).not.toContain(name);
+    const served = logSeenBy(store as never, ben);
+    expect(visitorsApart(ben, served)).toEqual(served);
   });
 
   it("are counted the same for every seat, and each visitor finds their own", () => {
@@ -97,5 +102,31 @@ describe.each(Object.entries(policies))("advisory votes %s", (_said, policy) => 
     const archive = store.compact(store.checkpoint({ seq: length })!);
     const archived = archivedSeenBy(store, archive, ben, { from: 0, to: length });
     expect(archived.ops.map((op) => op.vote?.voter)).toEqual(live.map((op) => op.vote?.voter));
+  });
+});
+
+describe("advisory votes in an app that publishes", () => {
+  it("are served to a reader whose view was made before the first vote under names of their own", () => {
+    const policy: Policy = { roles: ["editor", "reader"], grants: [{ roles: ["editor"], mutations: "*" }] };
+    const editor: Principal = { kind: "human", id: "pat", roles: ["editor"] };
+    const store = new Store<AnySchema>({
+      schema,
+      mutations: [finish] as never,
+      policy,
+      publishing: { mode: "on-publish", working: ["editor"] },
+      votes: { advisory: "visitors" },
+      snapshot: { nodes: [{ id: "t1", kind: "task", label: "Book the hall", done: false }] as never, edges: [] },
+    });
+    store.apply({ name: PUBLISH, args: {} }, { author: editor });
+    // Ben's view is made while no visitor has done anything.
+    expect(JSON.stringify(store.seenBy(ben).log.all())).not.toContain("key-of");
+    const op = suggest(store, [{ name: "finish", args: { id: "t1" } }], { author: actor, lineage: { basis: "It was booked by phone", confidence: 0.5 } })!;
+    store.apply({ name: PUBLISH, args: {} }, { author: editor });
+    voteSuggestion(store, op.id, "for", { author: ann });
+    store.apply({ name: PUBLISH, args: {} }, { author: editor });
+    const toBen = store.seenBy(ben).log.all();
+    for (const name of names(ann)) expect(JSON.stringify(toBen)).not.toContain(name);
+    expect(toBen.flatMap((one) => (one.vote ? [one.vote.voter] : []))).toEqual([voterApart("key-of-ann-7f3a")]);
+    expect(store.seenBy(ann).log.all().flatMap((one) => (one.vote ? [one.vote.voter] : []))).toEqual(["key-of-ann-7f3a"]);
   });
 });

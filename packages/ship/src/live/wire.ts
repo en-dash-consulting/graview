@@ -247,11 +247,11 @@ export function wireOf<S extends AnySchema>(store: Store<S>, withheldKey?: strin
     seenFor: (principal) => seenBy(store, principal),
     seenLog(principal) {
       const log = seenBy(store, principal).log.all();
-      // Which visitor did what is as `seenBy` serves it (`visitorsApart`).
-      if (!sighted(principal)) return [...log];
+      // Which visitor did what is the host's and that visitor's (`visitorsApart`), however the seat's view was held.
+      if (!sighted(principal)) return visitorsKept(principal, log);
       // The seat's log holds every op in its place: who made one is the store's op at the same place.
       const all = store.log.all();
-      return unattributed(principal, log, (op, at) => (all[at]?.id === op.id ? all[at]!.author : all.find((one) => one.id === op.id)?.author));
+      return visitorsKept(principal, unattributed(principal, log, (op, at) => (all[at]?.id === op.id ? all[at]!.author : all.find((one) => one.id === op.id)?.author)));
     },
     whoFor: (principal, who) => whoFor(store, principal, who),
     claim(batch, seat) {

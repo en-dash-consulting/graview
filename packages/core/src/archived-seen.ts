@@ -37,6 +37,7 @@ import type { Author, Operation } from "./ops/types.js";
 import type { Principal } from "./permissions/types.js";
 import type { AnySchema } from "./schema/schema.js";
 import { seatOf } from "./seat-of.js";
+import { visitorsApart } from "./visitors-apart.js";
 import type { Store, StoreOptions } from "./store.js";
 
 /** What `archivedSeenBy` answers: a valid `HistoryHost.archived` answer, every op of the range in its place and the epochs in it, judged for one seat. */
@@ -244,7 +245,7 @@ export function archivedSeenBy<S extends AnySchema>(store: Store<S>, archive: Ar
   // A reader is served the app as it stood at the last publish: no epoch after it, and before any, none after where the archive begins — the start its live view is served.
   const reaches = (epoch: Epoch) => !published.reader || epoch.seq <= (published.seq ?? begins);
   // Which visitor did what is served as the seat's view serves it (`visitorsApart`).
-  const ops = view.log.all();
+  const ops = visitorsApart(principal, view.log.all());
   const first = view.log.horizon;
   const at = (seq: number) => Math.min(Math.max(seq - first, 0), ops.length);
   const epochs = view.log.epochs().filter((epoch) => epoch.seq >= from && epoch.seq < to && reaches(epoch));

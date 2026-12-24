@@ -982,7 +982,7 @@ export function namedAuthors(store: Judged, lens: Pick<SeatLens, "shows" | "serv
 export const SERVED_GRAPHS = new WeakSet<object>();
 
 /** What a seat's log answers with its ops, read through the seat's view even where nothing is kept from it (`visitorsApart`). */
-const LOG_OPS = new Set<PropertyKey>(["all", "toJSON", "live", "get", "opsInBatch", "batches"]);
+const LOG_OPS = new Set<PropertyKey>(["all", "toJSON", "live", "get", "opsInBatch", "opsFrom", "batches"]);
 
 /** The app as a seat is served it at the head: what its sight reaches, as the store grows. */
 export function seatView<T extends Viewed>(store: T, principal: Principal): T {
@@ -1186,6 +1186,8 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
           return (id: string) => ops().find((op) => op.id === id);
         case "opsInBatch":
           return (batch: string) => ops().filter((op) => op.batch === batch);
+        case "opsFrom":
+          return (seq: number) => ops().filter((op) => op.seq >= seq);
         case "batches":
           return batches;
         default:
