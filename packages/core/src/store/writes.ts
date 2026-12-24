@@ -14,6 +14,8 @@ import { isAutomated, isTidyingActor } from "../ops/tidying.js";
 import { boundedRefusal, isBounded, withValidProfile } from "../permissions/policy.js";
 import { PermissionDeniedError, type Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
+import { personaWriteRefusal } from "../rooms/persona-writes.js";
+import { isPersonaAct } from "../rooms/persona-acts.js";
 import { tellTheWatchOfAnAuthor } from "../watched.js";
 import { PUBLISHING } from "../publish.js";
 import { WAIT as HELD_WAIT } from "../held-back.js";
@@ -126,6 +128,13 @@ export const WRITES_METHODS = {
     const rename = (value: unknown): unknown => (typeof value === "string" ? (renamed.get(value) ?? value) : Array.isArray(value) ? value.map(rename) : value);
     // What the gesture writes, journaled as it goes: the way back if any of it is refused, and what it changed (Graview HQ feature:f-live-write-costs-what-it-touches). Begun once nothing can refuse it before a write, so every way out of the `try` closes it.
     const trial = this.graph.begin();
+    /* The personas this gesture makes, for whose one is and what it is called as it is made. */
+    const personasMade = new Set<string>();
+    const personaOwners = new Map<string, readonly string[]>();
+    const personaWrite = (primitives: readonly Primitive[], act: string, personaAct: boolean, as: Author | Principal, applied = false): void => {
+      const why = personaWriteRefusal({ schema: this.schema as AnySchema, graph: this.graph, author: this.seated(as), policed: this.policy !== undefined, personaAct, applied, made: personasMade, owners: personaOwners }, primitives);
+      if (why !== undefined) this.refuse({ mutation: act, wouldNeed: [], message: why }, as.id);
+    };
     try {
       /* A PROFILE'S PERSON, MADE ON FIRST USE: its own op, in this batch, so a refused gesture keeps none of it and a client's optimism is rebased with the rest. */
       const person = this.personToMake(author, batch, options);
@@ -198,8 +207,10 @@ export const WRITES_METHODS = {
         const made = this.asSplices(compiled.primitives, options.base).map(normalize).map(madeBare);
         // A write over text whose whole has not arrived waits for it: what it was made from may be the preview (Graview HQ feature:f-page-keeps-its-copy).
         if (this.heldBack.any && made.some((one) => one.op === "patch-node" && Object.keys(one.after).some((field) => this.isDeferred(one.id, field)))) throw new GraphError(HELD_WAIT);
+        personaWrite(made, call.name, isPersonaAct(definition), as);
         this.graph.applyPrimitives(made);
         const following = keepsLinked(this.schema) ? keepLinked(this.schema, this.graph, made, { mayWriteBack: this.writesBack(as as Principal) }).map(normalize) : [];
+        if (following.length > 0) personaWrite(following, call.name, false, as, true);
         madeIds[at] =compiled.primitives.find((primitive): primitive is Extract<Primitive, { op: "add-node" }> => primitive.op === "add-node")?.node.id;
         const op: Operation = {
           id: this.nextId(),
