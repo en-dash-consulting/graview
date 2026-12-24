@@ -23,7 +23,8 @@ import type { Cursor } from "./windows.js";
  * The batch holds every entry it writes: one for each value of each field
  * of each kind it builds, so building F for a kind of a million records
  * with one unique field holds a million keys in memory, and the port takes
- * them as one transaction.
+ * them as one transaction. A field held within a relation reads each
+ * record's links of the relation once more, for its entries by scope.
  */
 
 /** What building F again did: the records read and the entries written; `rebuilt: false` where the port already keeps F as this declaration says. */

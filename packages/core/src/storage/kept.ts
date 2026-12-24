@@ -615,14 +615,14 @@ function refar(pending: Pending, before: KeptRecord, after: KeptRecord, makerBef
  * links of the relation reach, as the group has written them so far, or
  * under none (`scopedField`); `relation` alone those of one relation.
  */
-export function fieldEntries(pending: Pending, record: KeptRecord | undefined, relation?: string): Map<string, { readonly key: Key; readonly count: Key }> {
+export function fieldEntries(pending: Pending, record: KeptRecord | undefined, relation?: string, skip?: (name: string) => boolean): Map<string, { readonly key: Key; readonly count: Key }> {
   const out = new Map<string, { readonly key: Key; readonly count: Key }>();
   const shape = pending.shape;
   if (!record || !shape || !live(record.node)) return out;
   const { node, rank } = record;
   for (const name of shape.indexed(node.kind)) {
     const scoped = scopedOf(name);
-    if (relation !== undefined && scoped?.relation !== relation) continue;
+    if ((relation !== undefined && scoped?.relation !== relation) || skip?.(name)) continue;
     const field = scoped?.field ?? name;
     if (!Object.hasOwn(node, field)) continue;
     const part = indexedPart((node as Record<string, unknown>)[field]);
@@ -637,7 +637,10 @@ export function fieldEntries(pending: Pending, record: KeptRecord | undefined, r
 }
 
 function fieldWrites(pending: Pending, before: KeptRecord | undefined, after: KeptRecord | undefined): void {
-  entryWrites(pending, fieldEntries(pending, before), fieldEntries(pending, after));
+  // A write that leaves a field held within a relation, the kind and the record's life as they were leaves its entries by scope as they were: its links are not read for them.
+  const alike = before !== undefined && after !== undefined && before.rank === after.rank && before.node.kind === after.node.kind && live(before.node) === live(after.node);
+  const skip = alike ? (name: string) => { const field = scopedOf(name)?.field; return field !== undefined && JSON.stringify(indexedPart((before.node as Record<string, unknown>)[field])) === JSON.stringify(indexedPart((after.node as Record<string, unknown>)[field])); } : undefined;
+  entryWrites(pending, fieldEntries(pending, before, undefined, skip), fieldEntries(pending, after, undefined, skip));
 }
 
 /** A link of a relation made or taken out from a record: where the record holds a field unique within it, its entries by scope written again. */
