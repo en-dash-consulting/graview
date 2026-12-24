@@ -64,8 +64,12 @@ describe("the port's conformance suite", () => {
     ]);
   });
 
-  it("fails a port that applies a batch write by write, on atomicity", () => {
-    expect(brokenClaims(() => brokenPort("applies a batch write by write"))).toEqual(["a batch holding a write that is not one throws and keeps nothing of the batch"]);
+  it("fails a port that applies a batch write by write, on atomicity, and on core's acts, whose batch it refuses after its first write", () => {
+    expect(brokenClaims(() => brokenPort("applies a batch write by write"))).toEqual([
+      "a batch holding a write that is not one throws and keeps nothing of the batch",
+      "core over the port lets a seat act on a record it sees by `follows` or `reachedFrom`, many records down the chain, as the store in memory does, and holds it to the seq it was asked with",
+      "core over the port refuses an act on a record its seat may not see, at every distance, as the store in memory does and in the words it refuses an id nobody holds",
+    ]);
   });
 
   it("fails a port that ignores what a batch expects of the head, on that claim alone", () => {

@@ -52,7 +52,6 @@ describe("a unique field held within sight is judged alike in memory and through
     let refusedUnique = 0;
     let allowed = 0;
     for (const step of plan) {
-      if (step.seat === "guest" && step.act === "rename-project") continue; // a guest renaming a project is refused through the port before any unique check (ReadsPastItsWorkingSet), as on main
       const args = { id: step.id, [step.field]: step.value };
       let m: string;
       try {

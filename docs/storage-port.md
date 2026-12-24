@@ -95,8 +95,10 @@ extensions, core's tuples), scan bounds, reverse and limit, empty ranges,
 puts over kept keys, deletes and range deletes, writes applied in order, a
 batch with a bad write keeping nothing, `expect.head` committing and
 refusing, `formats()`, a megabyte value and an empty one, ten thousand keys
-read back whole and in pages, every byte round-tripping in a key, and copies
-on the way in and out. Without a test runner, `checkStoragePort(makePort)`
+read back whole and in pages, every byte round-tripping in a key, copies
+on the way in and out, and core itself over the port: a seat acting on a
+record it sees by `follows` or `reachedFrom` many records down a chain, and
+refused one it may not see, as the store in memory does. Without a test runner, `checkStoragePort(makePort)`
 answers which claims held and which broke, with why.
 
 ## An app served through its port
@@ -207,7 +209,10 @@ such records each kind holds, and the kind of a record taken out.
   records at their ends, and the seat's own record), judged by the store's own
   code, so the op it writes is the op a `Store` writes. An act that reads a
   record or walks links outside its working set is run again with those
-  loaded, at most twice. An act that lists a kind the working set does not
+  loaded, a run for each link it reads further, up to 64 runs, so a record
+  a seat sees down a chain of `follows` or `reachedFrom` (up to about sixty
+  links) is acted on as in memory, and one it may not see is refused as an
+  id nobody holds. An act that lists a kind the working set does not
   hold whole is refused (`ReadsPastItsWorkingSet`). It is never judged on
   part of the app.
 - **A `unique` field is held by F** (D11). F learns which fields from the

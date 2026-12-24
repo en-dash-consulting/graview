@@ -1,5 +1,6 @@
 import { compareKeys, decodeKey, decodeNumber, encodeKey, encodeNumber, EVERY_KEY, type Bytes, type Key, type KeyPart } from "./key.js";
 import { formatKey, HEAD_KEY, type StoragePort, type Write } from "./port.js";
+import { actsOnASeenRecord, DISTANT, distanceStores, holdsASeenRecordToItsSeq, refusesAnUnseenRecord } from "./conformance-acts.js";
 
 /**
  * THE PORT'S CONFORMANCE SUITE (docs/larger-apps.md, D2): the claims a
@@ -362,6 +363,24 @@ export const PORT_CLAIMS: readonly PortClaim[] = [
       }
       sameBytes(port.get([b(5, 5)])[0], v("kept"), "after the caller changed what it got and scanned");
       sameKeys(keysOf(port, ALL), [b(5, 5)], "the keys kept");
+    },
+  },
+  {
+    claim: "core over the port lets a seat act on a record it sees by `follows` or `reachedFrom`, many records down the chain, as the store in memory does, and holds it to the seq it was asked with",
+    run(make) {
+      for (const { kind } of DISTANT) {
+        const differs = actsOnASeenRecord(distanceStores(make()), kind) ?? holdsASeenRecordToItsSeq(distanceStores(make()), kind);
+        hold(differs === undefined, differs ?? "");
+      }
+    },
+  },
+  {
+    claim: "core over the port refuses an act on a record its seat may not see, at every distance, as the store in memory does and in the words it refuses an id nobody holds",
+    run(make) {
+      for (const { kind } of DISTANT) {
+        const differs = refusesAnUnseenRecord(distanceStores(make()), kind);
+        hold(differs === undefined, differs ?? "");
+      }
     },
   },
 ];
