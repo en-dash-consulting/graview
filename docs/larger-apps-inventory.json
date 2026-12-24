@@ -2347,7 +2347,7 @@
       "function": "checkUndo",
       "package": "core",
       "reads": {
-        "log.all()": 5
+        "log.all()": 1
       },
       "design": null,
       "oracle": null,

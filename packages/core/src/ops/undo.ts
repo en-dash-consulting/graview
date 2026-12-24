@@ -7,6 +7,7 @@ import { PUBLISHING } from "../publish.js";
 import { TYPING } from "../text/typing-hook.js";
 import { inverseOf } from "./inverse.js";
 import type { LogReading } from "./log.js";
+import { DECLINES, type KeptDecline } from "./tidying.js";
 import type { Operation } from "./types.js";
 import { isWithheld } from "./withheld.js";
 import { knownAcrossCopies } from "../across-copies.js";
@@ -61,6 +62,28 @@ export class UndoBlockedError extends GraphError {
 }
 
 /**
+ * The refusal of taking back `op` when the root of its chain, as the log
+ * holds it (`root`), still undoes a change the log no longer holds: that
+ * change was made before the undo horizon at `horizon`, and cannot be judged
+ * as the act it was. Undefined when the chain begins inside the log, and
+ * for a stop the checkpoint kept (`declines`), which `@graview/core/tidying`
+ * judges by what it kept of it where it is loaded. Every store says it in these words, the memory store and the
+ * port alike.
+ */
+export function behindTheHorizon(op: Operation, root: Operation, horizon: number, declines?: Readonly<Record<string, KeptDecline>>): UndoRefused | undefined {
+  if (root.undoes === undefined) return undefined;
+  if (DECLINES.undoRefusal && Object.values(declines ?? {}).some((kept) => kept.id === root.id && kept.stop !== undefined)) return undefined;
+  return {
+    ok: false,
+    ops: [],
+    blockedBy: [],
+    includeBatches: [],
+    reason: "missing",
+    message: `Cannot undo "${op.intent}" here: the change it puts back was made before the undo horizon at op ${horizon}, and undo does not reach behind it.`,
+  };
+}
+
+/**
  * Undoing an op out of order is legal exactly when no later live op read
  * something it wrote. That is a checkable condition rather than a policy —
  * so when it fails the framework can name the blocking op and offer to bring
@@ -72,9 +95,8 @@ export function checkUndo(
 ): UndoCheck {
   const targets = new Set(batchIds);
   const undone = log.undoneIds();
-  const ops = log
-    .all()
-    .filter((op) => targets.has(op.batch) && !undone.has(op.id) && !madeOwnPerson(op));
+  const all = log.all();
+  const ops = all.filter((op) => targets.has(op.batch) && !undone.has(op.id) && !madeOwnPerson(op));
 
   /*
    * NOT BEHIND THE UNDO HORIZON (FR-23). A compacted log holds nothing
@@ -84,7 +106,7 @@ export function checkUndo(
    */
   const horizon = [...log.epochs()].reverse().find((epoch) => epoch.horizon);
   if (horizon) {
-    const held = new Set(log.all().map((op) => op.batch));
+    const held = new Set(all.map((op) => op.batch));
     const behind = batchIds.filter((id) => !held.has(id));
     if (behind.length > 0) {
       return {
@@ -181,6 +203,22 @@ export function checkUndo(
   const unpublishable = horizon && ops.some((op) => op.publishedThrough !== undefined) ? PUBLISHING.undo?.(log, ops, horizon) : undefined;
   if (unpublishable) return { ok: false, ops, blockedBy: [], includeBatches: [], message: unpublishable };
 
+  /*
+   * NOT PUTTING BACK A CHANGE MADE BEFORE THE UNDO HORIZON (FR-23). An undo
+   * of an undo is judged as the change at the root of its chain, and a
+   * compacted log may no longer hold that change: the checkpoint keeps the
+   * graph it made, not the act, nor who made it. A stop is the one it keeps
+   * enough of (`Epoch.declines`), and `@graview/core/tidying` judges it.
+   */
+  if (ops.some((op) => op.undoes !== undefined)) {
+    const byId = new Map(all.map((op) => [op.id, op] as const));
+    const begins = horizon?.seq ?? all[0]?.seq ?? 0;
+    for (const op of ops) {
+      const refused = behindTheHorizon(op, rootOfChain(op, (id) => byId.get(id)), begins, horizon?.declines);
+      if (refused) return { ...refused, ops };
+    }
+  }
+
   const writes = new Set<string>();
   for (const op of ops) for (const id of op.writes) writes.add(id);
   const earliest = Math.min(...ops.map((op) => op.seq));
@@ -211,13 +249,13 @@ export function checkUndo(
    * made. Bringing the undo along would put its target back, which is why
    * it is never offered as a batch to include; it simply does not block.
    */
-  const seqOf = new Map(log.all().map((op) => [op.id, op.seq]));
+  const seqOf = new Map(all.map((op) => [op.id, op.seq]));
   const targetPrimitives = ops.flatMap((op) => op.primitives);
   const seatOnly = seatOnlyIn(targetPrimitives);
   // The records whose seat mark the undo itself puts back: a later binding of one of them still stands in its way.
   const seatsPutBack = new Set([...writes].filter((id) => ops.some((op) => movesSeat(op, id))));
   const blockedBy: UndoBlock[] = [];
-  for (const op of log.all()) {
+  for (const op of all) {
     if (op.seq <= earliest) continue;
     if (targets.has(op.batch)) continue;
     if (undone.has(op.id)) continue;
@@ -249,7 +287,7 @@ export function checkUndo(
    * whose record it is, or the record itself, can stand in its way, and a
    * host shows the sentence to an owner.
    */
-  const byId = new Map(log.all().map((op) => [op.id, op]));
+  const byId = new Map(all.map((op) => [op.id, op]));
   if (ops.every((op) => isBindingAct(rootOfChain(op, (id) => byId.get(id)).mutation?.name))) {
     return {
       ok: false,
