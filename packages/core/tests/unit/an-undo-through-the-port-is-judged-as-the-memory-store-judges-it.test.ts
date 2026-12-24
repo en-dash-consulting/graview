@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createSchema, defineMutation, defineNode, nodeRef, Store, z, type AnySchema, type Policy, type Principal } from "../../src/index.js";
+import { BIND_PERSON, createSchema, defineMutation, defineNode, nodeRef, Store, z, type AnySchema, type Policy, type Principal } from "../../src/index.js";
+import { hostSeat } from "../../src/binding.js";
 import { memoryPort } from "../../src/storage/memory.js";
 import { openPortStore, type PortStore } from "../../src/storage/port-store.js";
 
@@ -82,15 +83,15 @@ interface Both {
 
 const strip = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
 
-function both(): Both {
+function both(judgedBy: Policy = policy): Both {
   const clock = { at: Date.parse("2026-06-01T09:00:00.000Z") };
   const options = () => {
     let n = 0;
     let batches = 0;
     return { now: () => new Date(clock.at).toISOString(), sightClock: () => clock.at, ids: () => `op${++n}`, batchIds: (kind: "batch" | "undo") => `${kind}:shared:${++batches}`, seatMarks: (me: string) => `m${me.length}` };
   };
-  const memory = new Store<AnySchema>({ schema, mutations: mutations as never, policy, ...options() });
-  const port = openPortStore<AnySchema>({ port: memoryPort(), app: { schema, mutations: mutations as never, policy }, ...options() });
+  const memory = new Store<AnySchema>({ schema, mutations: mutations as never, policy: judgedBy, ...options() });
+  const port = openPortStore<AnySchema>({ port: memoryPort(), app: { schema, mutations: mutations as never, policy: judgedBy }, ...options() });
   return {
     memory,
     port,
@@ -235,5 +236,132 @@ describe("an undo through the port", () => {
     const within = stores.undo(batches[600]!, sam);
     expect(within.port).toEqual(within.memory);
     expect(within.port).toHaveProperty("ops");
+  });
+});
+
+describe("an undo through the port, across the horizon", () => {
+  it("refuses putting back a change made before the horizon, which it cannot judge as the change", () => {
+    // No sight to keep the change from a member: the redo is judged by the act alone.
+    const stores = both({ grants: policy.grants });
+    const added = stores.act("add-task", { label: "Mend the gate" }, sam);
+    stores.act("pin-task", { id: idOf(stores, added) }, kim);
+    const pinned = stores.memory.log.all().at(-1)!.batch;
+    for (let at = 0; at < 600; at++) {
+      stores.act("add-task", { label: `Task ${at}` }, sam);
+      stores.clock.at += 3 * 3_600_000;
+    }
+    stores.undo(pinned, kim);
+    const unpinned = stores.memory.log.all().at(-1)!.batch;
+    for (let at = 0; at < 600; at++) {
+      stores.act("add-task", { label: `More ${at}` }, sam);
+      stores.clock.at += 3 * 3_600_000;
+    }
+    // Kim, a member now, may not pin: the memory store holding the whole log judges the redo as the pin and refuses it.
+    const answered = stores.undo(unpinned, member("user:kim"));
+    expect(answered.memory).toHaveProperty("refused");
+    expect(answered.port).toHaveProperty("refused");
+    expect((answered.port as { refused: string }).refused).toMatch(/before the undo horizon/);
+  });
+
+  it("keeps only the last 1,000 ops where the clock says no date, as a checkpoint does", () => {
+    const clock = { at: Date.parse("2026-06-01T09:00:00.000Z") };
+    let n = 0;
+    const port = openPortStore<AnySchema>({ port: memoryPort(), app: { schema, mutations: mutations as never, policy }, now: () => "not a date", sightClock: () => clock.at, ids: () => `op${++n}` });
+    const batches: string[] = [];
+    for (let at = 0; at < 1_100; at++) {
+      const made = port.apply({ name: "add-task", args: { label: `Task ${at}` } }, { author: sam });
+      if (!made.ok) throw made.error;
+      batches.push(made.ops[0]!.batch);
+    }
+    const behind = port.undo(batches[40]!, { author: sam });
+    expect(!behind.ok && behind.error.message).toMatch(/undo horizon at op 100/);
+  });
+});
+
+const participant = defineNode("participant", { people: true, label: (node: { name: string }) => node.name, fields: z.object({ name: z.string() }) } as never);
+const gift = defineNode("gift", { label: (node: { title: string }) => node.title, fields: z.object({ title: z.string() }), edges: { givenBy: { to: ["participant"] } } } as never);
+const people = createSchema([participant, gift]);
+const peopleActs = [
+  defineMutation("add-participant", { title: "Add a participant", creates: ["participant"], input: z.object({ id: z.string(), name: z.string() }), apply: (ctx, args) => ctx.addNode({ id: args.id, kind: "participant", name: args.name } as never) }),
+  defineMutation("add-gift", { title: "Add a gift", creates: ["gift"], input: z.object({ id: z.string(), title: z.string() }), apply: (ctx, args) => ctx.addNode({ id: args.id, kind: "gift", title: args.title } as never) }),
+  defineMutation("rename-gift", { title: "Rename a gift", subject: { kinds: ["gift"], arg: "id" }, writes: ["title"], input: z.object({ id: nodeRef(["gift"]), title: z.string() }), apply: (ctx, args) => ctx.patchNode(args.id, { title: args.title } as never) }),
+  defineMutation("give-it", { title: "I'll give it", doneAsMe: true, subject: { kinds: ["gift"], arg: "id" }, input: z.object({ id: nodeRef(["gift"]) }), apply: (ctx, args) => ctx.addEdge({ kind: "givenBy", from: args.id, to: ctx.me! } as never) } as never),
+];
+const peoplePolicy: Policy = {
+  grants: [
+    { roles: ["owner"], mutations: "*" },
+    { roles: ["member"], mutations: ["give-it", "rename-gift"] },
+  ],
+  sees: [{ roles: ["owner", "member"], kinds: ["participant", "gift"] }],
+};
+
+describe("an undo through the port, in an app whose people are bound to seats", () => {
+  const host = hostSeat({ id: "host" });
+  const org: Principal = { kind: "human", id: "acct-org", roles: ["owner"] };
+  const bud: Principal = { kind: "human", id: "acct-bud", roles: ["member"] };
+  const anna: Principal = { kind: "human", id: "acct-ann", roles: ["member"] };
+
+  function bound() {
+    const clock = { at: Date.parse("2026-06-01T09:00:00.000Z") };
+    const options = () => {
+      let n = 0;
+      let batches = 0;
+      return { now: () => new Date(clock.at).toISOString(), sightClock: () => clock.at, ids: () => `op${++n}`, batchIds: (kind: "batch" | "undo") => `${kind}:shared:${++batches}`, seatMarks: (me: string) => `m${me.length}` };
+    };
+    const memory = new Store<AnySchema>({ schema: people, mutations: peopleActs as never, policy: peoplePolicy, ...options() });
+    const port = openPortStore<AnySchema>({ port: memoryPort(), app: { schema: people, mutations: peopleActs as never, policy: peoplePolicy }, ...options() });
+    // The log made in memory and kept through the port, as an import keeps it.
+    const act = (name: string, args: Record<string, unknown>, author: Principal) => {
+      const made = memory.apply({ name, args } as never, { author });
+      port.commitOps(made.ops);
+      return made.batch;
+    };
+    const undo = (batch: string, author: Principal) => {
+      let answered: unknown;
+      try {
+        answered = { ops: memory.undo(batch, { author }).ops };
+      } catch (error) {
+        answered = { refused: (error as Error).message };
+      }
+      const result = port.undo(batch, { author });
+      // The port mints its own op ids, having made none of the log it was handed: everything else is compared.
+      const unnamed = (value: unknown) => JSON.parse(JSON.stringify(value, (key, one) => ((key === "id" && typeof one === "string" && /^op\d+$/.test(one)) || key === "batch" ? undefined : one)));
+      return { memory: unnamed(answered), port: unnamed(result.ok ? { ops: result.ops } : { refused: result.error.message }) };
+    };
+    const seed = (filler: number) => {
+      act("add-participant", { id: "participant:bud", name: "Bud" }, org);
+      act("add-participant", { id: "participant:ann", name: "Ann" }, org);
+      act("add-gift", { id: "gift:kite", title: "Kite" }, org);
+      act(BIND_PERSON, { record: "participant:bud", seat: "acct-bud" }, host);
+      act(BIND_PERSON, { record: "participant:ann", seat: "acct-ann" }, host);
+      for (let at = 0; at < filler; at++) {
+        act("add-gift", { id: `gift:f${at}`, title: `F${at}` }, org);
+        clock.at += 3 * 3_600_000;
+      }
+    };
+    return { act, undo, seed };
+  }
+
+  for (const filler of [0, 1_100]) {
+    it(`refuses taking back what was done as somebody else, and lets them, as the memory store does (${filler} ops between)`, () => {
+      const stores = bound();
+      stores.seed(filler);
+      const gave = stores.act("give-it", { id: "gift:kite" }, bud);
+      const byAnn = stores.undo(gave, anna);
+      expect(byAnn.port).toEqual(byAnn.memory);
+      expect(byAnn.port).toHaveProperty("refused");
+      const byBud = stores.undo(gave, bud);
+      expect(byBud.port).toEqual(byBud.memory);
+      expect(byBud.port).toHaveProperty("ops");
+    });
+  }
+
+  it("lets a member take back the owner's rename they may make, as the memory store does", () => {
+    const stores = bound();
+    stores.seed(0);
+    const renamed = stores.act("rename-gift", { id: "gift:kite", title: "Red kite" }, org);
+    const answered = stores.undo(renamed, anna);
+    expect(answered.port).toEqual(answered.memory);
+    expect(answered.port).toHaveProperty("ops");
   });
 });
