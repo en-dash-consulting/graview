@@ -380,6 +380,8 @@ function counting(port: StoragePort, rows: CountedRows): StoragePort {
 }
 
 const MOST_WORKING_SET = 16 * 1024 * 1024;
+/** What `boundAtHorizon` and `everBound` ask a graph for its people by: answered from the port's bindings (`run`). */
+const PEOPLE_ASKED_BY = "allNodes";
 const exactly = (key: Key): KeyRange => ({ from: key, to: Uint8Array.from([...key, 0]) });
 const within = (key: Key, range: KeyRange): boolean => compareKeys(key, range.from) >= 0 && compareKeys(key, range.to) < 0;
 /** The first key past every key that begins with `key`. */
@@ -1818,7 +1820,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       // An undo reads whom each seat was bound to as the memory store reads it from its whole graph: from every binding the port keeps, through the log from the horizon.
       if (undoing) {
         const people = Object.entries(this.bindings(pending)).map(([seat, id]) => ({ id, [PERSON_SEAT]: seat }));
-        const bindingsOnly = Object.create(store, { graph: { value: { allNodes: () => people } } }) as Store<S>;
+        // The bindings stand in for the graph's people where `boundAtHorizon` and `everBound` ask the whole graph for them: the port keeps them apart (`EVERY_SEAT`), so nothing whole is read.
+        const bindingsOnly = Object.create(store, { graph: { value: { [PEOPLE_ASKED_BY]: () => people } } }) as Store<S>;
         // Every seat ever bound, read once here and kept for the store's log (`everBound`), and whom a seat was bound to before a seq.
         everBound(bindingsOnly as never);
         (store as { boundWhen: Store<S>["boundWhen"] }).boundWhen = (seat, seq) => UNDO_METHODS.boundWhen.call(bindingsOnly as never, seat, seq);
