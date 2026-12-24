@@ -277,7 +277,8 @@ describe("a hosted page", () => {
     // 1370 KB with the 0.4.1 batch (2026-12-22): a field held `unique` in the page's store (#1069), Nearby panning every district out from under the page (#1071) and the home's "Original" link a 24-pixel target (#1072): the pages face measured 1_402_417 B, 4_056 more than 0.4.0 and 3_634 over 1366 KB, 4_001 of it up front.
     // 1393 KB with the 0.4.2 batch (2026-12-23): the gallery home and its designed lists (#1073, #1077, #1086), a unique field's index and limits (#1079, #1080), the shared visitor seat and link visitors read-only (#1089, #1098) and Activity's sentences (#1094): the pages face measured 1_423_200 B, 20_783 more than 0.4.1 and 20_321 over 1370 KB, 6_936 of it up front, with room for the batch's last build.
     // 1398 KB with the 0.4.5 batch (2026-12-24): a date plus a number adding days in a rule (#1114), and security and reliability fixes (#1111, #1117): the pages face measured 1_429_848 B, 3_417 over 1393 KB, with room for the two builds still to join the batch.
-    for (const [face, one] of Object.entries(measured.beforeDrawn)) expect(holdBytes({ name: `a hosted page before its ${face} face draws`, minified: one.minified, budget: { minified: 1398 * 1024 - 1 } })).toEqual([]);
+    // 1400 KB with the rest of the 0.4.5 batch (2026-12-24): a store served through its port taking every store option (#1116), an undo through the port (#1118) and security and reliability fixes (#1119), the pages face measured 1_431_420 B, 1_572 more than with the first five builds and 131 under the 1398 KB ceiling before it.
+    for (const [face, one] of Object.entries(measured.beforeDrawn)) expect(holdBytes({ name: `a hosted page before its ${face} face draws`, minified: one.minified, budget: { minified: 1400 * 1024 - 1 } })).toEqual([]);
   });
 
   it("fetches the inspector's pane, and the seat's tools behind it, when an act is first wanted or the page is idle, not with the scene", () => {

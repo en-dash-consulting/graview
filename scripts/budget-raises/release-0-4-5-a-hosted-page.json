@@ -1,7 +1,7 @@
 {
   "budget": "a hosted page",
-  "minified": 5400,
-  "gzipped": 1900,
+  "minified": 7000,
+  "gzipped": 2550,
   "changeset": "a-hosted-page-carries-the-0-4-5-batch.md",
-  "note": "Raised by what the 0.4.5 batch's date plus a number adding days, a port acting on a record seen down a chain of follows, a key held within a relation read in bounded steps, and security and reliability fixes add, with a little room for gzip's drift between runs. 5400 / 1900 more. Measured at 901,459 / 313,573 against 897,109 / 312,082."
+  "note": "Raised by what the 0.4.5 batch's date plus a number adding days, a port acting on a record seen down a chain of follows, a key held within a relation read in bounded steps, a store served through its port taking every store option, an undo through the port, and security and reliability fixes add, with a little room for gzip's drift between runs. 7000 / 2550 more. Measured at 903,031 / 314,198, with the batch's later builds merged."
 }

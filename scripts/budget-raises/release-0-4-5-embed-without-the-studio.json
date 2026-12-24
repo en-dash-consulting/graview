@@ -1,6 +1,6 @@
 {
   "budget": "embed without the studio",
   "minified": 0,
-  "gzipped": 1500,
-  "note": "Raised by what the 0.4.5 batch's date plus a number adding days, a port acting on a record seen down a chain of follows, a key held within a relation read in bounded steps, and security and reliability fixes add, with a little room for gzip's drift between runs. 0 / 1500 more. Measured at 640,098 / 224,732 against a gzipped budget of 223,634."
+  "gzipped": 2150,
+  "note": "Raised by what the 0.4.5 batch's date plus a number adding days, a port acting on a record seen down a chain of follows, a key held within a relation read in bounded steps, a store served through its port taking every store option, an undo through the port, and security and reliability fixes add, with a little room for gzip's drift between runs. 0 / 2150 more. Measured at 641,704 / 225,345 against a gzipped budget of 223,634."
 }

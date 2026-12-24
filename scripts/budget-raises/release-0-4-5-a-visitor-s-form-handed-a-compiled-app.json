@@ -1,6 +1,6 @@
 {
   "budget": "a visitor's form handed a compiled app",
-  "minified": 5700,
-  "gzipped": 2000,
-  "note": "Raised by what the 0.4.5 batch's date plus a number adding days, a port acting on a record seen down a chain of follows, a key held within a relation read in bounded steps, and security and reliability fixes add, with a little room for gzip's drift between runs. 5700 / 2000 more. Measured at 487,243 / 173,822 against 482,637 / 172,262."
+  "minified": 7300,
+  "gzipped": 2600,
+  "note": "Raised by what the 0.4.5 batch's date plus a number adding days, a port acting on a record seen down a chain of follows, a key held within a relation read in bounded steps, a store served through its port taking every store option, an undo through the port, and security and reliability fixes add, with a little room for gzip's drift between runs. 7300 / 2600 more. Measured at 488,823 / 174,452, with the batch's later builds merged."
 }

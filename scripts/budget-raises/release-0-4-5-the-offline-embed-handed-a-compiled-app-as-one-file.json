@@ -1,6 +1,6 @@
 {
   "budget": "the offline embed handed a compiled app, as one file",
-  "minified": 5800,
-  "gzipped": 1950,
-  "note": "Raised by what the 0.4.5 batch's date plus a number adding days, a port acting on a record seen down a chain of follows, a key held within a relation read in bounded steps, and security and reliability fixes add, with a little room for gzip's drift between runs. 5800 / 1950 more. Measured at 2,615,713 / 889,452 against 2,610,953 / 887,916."
+  "minified": 7500,
+  "gzipped": 2700,
+  "note": "Raised by what the 0.4.5 batch's date plus a number adding days, a port acting on a record seen down a chain of follows, a key held within a relation read in bounded steps, a store served through its port taking every store option, an undo through the port, and security and reliability fixes add, with a little room for gzip's drift between runs. 7500 / 2700 more. Measured at 2,617,404 / 890,210, with the batch's later builds merged."
 }
