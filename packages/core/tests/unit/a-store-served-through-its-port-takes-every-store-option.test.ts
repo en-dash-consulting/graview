@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createSchema, declareInstallation, defineApp, defineMutation, defineNode, Store, z, type AnySchema, type Operation, type Principal, type StoreOptions } from "../../src/index.js";
 import { memoryPort } from "../../src/storage/memory.js";
+import { MODULES_KEY } from "../../src/storage/kept.js";
 import { openPortStore, type PortStore, type PortStoreOptions, type WindowUpdate } from "../../src/storage/port-store.js";
 import { passedStoreOptions, STORE_OPTION_ROUTES } from "../../src/storage/port-store-options.js";
 import "../../src/publishing.js";
@@ -210,5 +211,17 @@ describe("what a passed option does on the port", () => {
     const before = reopened.rows.read;
     expect(reopened.listPage(sam, { kind: "van", limit: 10 }).items).toEqual([]);
     expect(reopened.rows.read - before).toBeLessThan(5);
+  });
+
+  it("modules: a port written before the set was kept under its key reads it from its log", () => {
+    const memory = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations as never, policy: app.policy, modules, now: () => NOW });
+    const kept = memoryPort();
+    const made = memory.apply({ name: "add-van", args: { label: "Golf" } }, { author: sam }).ops;
+    open({ modules }, kept).commitOps([...made, memory.setEnabledModules(["people"])!] as Operation[]);
+    // As an earlier version wrote it: the ops in the log, and no key.
+    kept.batch([{ delete: MODULES_KEY }], { head: 2 });
+    const reopened = open({ modules }, kept);
+    expect(reopened.listPage(sam, { kind: "van", limit: 10 }).items).toEqual([]);
+    expect(reopened.apply({ name: "add-van", args: { label: "Polo" } }, { author: sam }).ok).toBe(false);
   });
 });

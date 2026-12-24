@@ -474,7 +474,13 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     if (!modules) return NO_KINDS;
     if (!this.modulesSaid) {
       const kept = this.port.get([MODULES_KEY])[0];
-      const said = kept === undefined ? undefined : parsed<readonly string[]>(kept);
+      let said = kept === undefined ? undefined : (parsed<readonly string[] | null>(kept) ?? undefined);
+      // A port written before the set was kept under its key: the last op of its log that said one, read back once.
+      if (kept === undefined)
+        for (const [, value] of this.port.scan({ ...layout.log.all(), reverse: true, limit: Number.MAX_SAFE_INTEGER })) {
+          said = parsed<Operation>(value).enabledModules;
+          if (said !== undefined) break;
+        }
       this.modulesSaid = { said, off: resolveModules(modules, said ?? this.options.enabledModules).disabledKinds };
     }
     return this.modulesSaid.off;
