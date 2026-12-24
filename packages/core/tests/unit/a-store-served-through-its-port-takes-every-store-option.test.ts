@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createSchema, declareInstallation, defineApp, defineMutation, defineNode, Store, z, type AnySchema, type Operation, type Principal, type StoreOptions } from "../../src/index.js";
 import { memoryPort } from "../../src/storage/memory.js";
-import { openPortStore, type PortStore, type PortStoreOptions } from "../../src/storage/port-store.js";
+import { openPortStore, type PortStore, type PortStoreOptions, type WindowUpdate } from "../../src/storage/port-store.js";
 import { passedStoreOptions, STORE_OPTION_ROUTES } from "../../src/storage/port-store-options.js";
 import "../../src/publishing.js";
 
@@ -44,8 +44,8 @@ const sam: Principal = { kind: "human", id: "user:sam", name: "Sam", roles: ["me
 const rea: Principal = { kind: "human", id: "user:rea", name: "Rea", roles: ["reader"] };
 const NOW = "2026-12-24T10:00:00.000Z";
 
-const open = (options: Omit<PortStoreOptions<AnySchema>, "port" | "app"> = {}): PortStore<AnySchema> =>
-  openPortStore<AnySchema>({ port: memoryPort(), app: app as never, now: () => NOW, ...options });
+const open = (options: Omit<PortStoreOptions<AnySchema>, "port" | "app"> = {}, port = memoryPort()): PortStore<AnySchema> =>
+  openPortStore<AnySchema>({ port, app: app as never, now: () => NOW, ...options });
 
 /** The store an act on the port runs on, as it is opened over an empty working set. */
 const actStore = (port: PortStore<AnySchema>): Record<string, unknown> =>
@@ -188,5 +188,27 @@ describe("what a passed option does on the port", () => {
     port.commitOps([on]);
     expect(port.listPage(sam, { kind: "van", limit: 10 }).items.map((one) => one.id)).toEqual([made[0]!.writes[0]]);
     expect(port.apply({ name: "add-van", args: { label: "Polo" } }, { author: sam }).ok).toBe(true);
+  });
+
+  it("modules: a kind turned off is kept from a seat's reads as the memory store keeps it, and an open window is told", () => {
+    const memory = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations as never, policy: app.policy, modules, now: () => NOW });
+    const kept = memoryPort();
+    const port = open({ modules }, kept);
+    const made = [...memory.apply({ name: "add-van", args: { label: "Golf" } }, { author: sam }).ops, ...memory.apply({ name: "add-task", args: { label: "Mend the gate" } }, { author: sam }).ops];
+    port.commitOps(made as Operation[]);
+    const told: WindowUpdate[] = [];
+    port.onWindow((update) => told.push(update));
+    const window = port.openWindow(sam, { kind: "van", limit: 10 });
+    expect(window.page.items).toHaveLength(1);
+    port.commitOps([memory.setEnabledModules(["people"])!]);
+    // The window is told the van left, and counted again.
+    expect(told.map((update) => [update.window, update.left, update.count.count])).toEqual([[window.id, [made[0]!.writes[0]], 0]]);
+    // A record of a kind still on is served as the memory store serves it, from a seat from whom a kind is kept: who made and touched it is not said.
+    expect(port.listPage(sam, { kind: "task", limit: 10 }).items).toEqual(memory.seenBy(sam).graph.nodesOfKind("task" as never));
+    // A store opened again on the same port reads the set the log last said in one get.
+    const reopened = open({ modules }, kept);
+    const before = reopened.rows.read;
+    expect(reopened.listPage(sam, { kind: "van", limit: 10 }).items).toEqual([]);
+    expect(reopened.rows.read - before).toBeLessThan(5);
   });
 });

@@ -124,7 +124,11 @@ reaching the store every act runs on (`STORE_OPTION_ROUTES` names each one,
 and a field added to `StoreOptions` and named nowhere fails the build). The
 host's rooms are folded into the app the port reads, so a port written
 without `talk` is built again from its log to be opened with it. A kind whose
-module the log last turned off is kept from every seat but the system. Two
+module the log last turned off is kept from every seat but the system, as the
+memory store keeps it, and every open window is read again when the log says
+another set (the port keeps the last set said under a key of its own). An act
+runs where nothing waits, so a link `refusesLinkTo` answers with a promise is
+refused through the port. Two
 are refused when handed: `limits`, judged against the whole app, which an
 act's working set is not, and `hostLinksJudgedByServer`, a page's own
 store's. Under `publishing: { mode: "on-publish" }` a reader, who is served

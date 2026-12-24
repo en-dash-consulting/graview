@@ -305,6 +305,7 @@ export function writeOp(pending: Pending, op: Operation): void {
   for (const primitive of op.primitives) writePrimitive(pending, op, primitive, touch, touchedKinds);
   stampOp(pending, op);
   for (const kind of touchedKinds) pending.put(layout.N.changed(kind), encodeNumber(seq));
+  if (op.enabledModules !== undefined) pending.put(MODULES_KEY, json(op.enabledModules));
   pending.put(layout.log.entry(seq), json(op));
   pending.put(HEAD_KEY, encodeNumber(seq + 1));
 }
@@ -751,6 +752,9 @@ function namingWrites(pending: Pending, before: AnyGraphNode | undefined, after:
  * another: it is built again from the log (D10).
  */
 export const SHAPE_KEY = encodeKey(["meta", "shape"]);
+
+/** The modules the log last said are on (`setEnabledModules`, FR-12), as the op said them: written with each op that says a set, so it is read in one get. */
+export const MODULES_KEY = encodeKey(["meta", "modules"]);
 
 /** The formats this slice writes, and the declaration's shape, once, with the first group. */
 export function formatWrites(pending: Pending, shape?: string): void {
