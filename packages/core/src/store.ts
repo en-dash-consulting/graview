@@ -23,7 +23,7 @@ import type {
   InvariantDefinition,
   Violation,
 } from "./invariants/types.js";
-import { compileMutation, signInToDo } from "./mutations/define-mutation.js";
+import { compileMutation, signInToDo, type TakenIds } from "./mutations/define-mutation.js";
 import { deriveMutations } from "./mutations/derive-edits.js";
 import type { ActingSeat, AnyMutationDefinition, MutationCall } from "./mutations/types.js";
 import { OperationLog, type Epoch, type LogArchive } from "./ops/log.js";
@@ -673,6 +673,8 @@ export class Store<S extends AnySchema> {
   /** @internal */ readonly refusesLinkTo: StoreOptions<S>["refusesLinkTo"];
   /** Whether a record this store does not hold holds a `unique` value an act asks for: a storage port's, over an act's working set (`unique.ts`). */
   /** @internal */ uniqueBeyond: UniqueReader["beyond"];
+  /** What the app holds under an id a mint starts from, past the records this store holds: a storage port's, over an act's working set (`TakenIds`). */
+  /** @internal */ takenBeyond: ((own: string, limited: boolean) => TakenIds) | undefined;
   /** Whether a link to the host's records is the server's to judge (`StoreOptions.hostLinksJudgedByServer`): a page's store, which no server may serve others from or hand the host (`refuseHostLinksJudgedElsewhere`). */
   readonly hostLinksJudgedByServer: boolean;
   /** Whether any kind links the host's records: one that has none never looks. */

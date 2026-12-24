@@ -225,12 +225,29 @@ export function mintPersonId(kind: string, batch: string, profile: string, held:
  * holds, or the seat is nobody, a suffix no guess collides with. What an
  * act's `freshId` and an import mint alike.
  */
-export function mintId(base: string, at: { readonly seen: (id: string) => boolean; readonly held: (id: string) => boolean; readonly limited: boolean; readonly mark?: string | undefined }): string {
+export function mintId(base: string, at: { readonly seen: (id: string) => boolean; readonly held: (id: string) => boolean; readonly limited: boolean; readonly mark?: string | undefined; readonly taken?: ((own: string, limited: boolean) => TakenIds) | undefined }): string {
   if (at.limited && at.mark === undefined) return unguessable(base, at.held);
   const own = at.limited ? `${base}.${at.mark!}` : base;
+  // Where the graph holds part of the app, what the rest holds under `own`, read once: an id it holds is seen as the whole app would be, and asked of nowhere else.
+  const taken = at.taken?.(own, at.limited);
+  const seen = taken ? (id: string) => (taken.held.has(id) ? !at.limited || taken.sees(id) : at.seen(id)) : at.seen;
+  const held = taken ? (id: string) => taken.held.has(id) || at.held(id) : at.held;
   let id = own;
-  for (let n = 2; at.seen(id); n++) id = `${own}-${n}`;
-  return at.held(id) ? unguessable(own, at.held) : id;
+  for (let n = 2; seen(id); n++) id = `${own}-${n}`;
+  return held(id) ? unguessable(own, held) : id;
+}
+
+/**
+ * THE IDS A MINT STEPS PAST, READ TOGETHER: where a store holds only part
+ * of the app (a storage port's act, over its working set), every id under
+ * one a mint starts from — itself and its steps (`task:x`, `task:x-2`,
+ * `task:x-10`) — that a record holds or once held, read together, and
+ * whether the acting seat sees each. A mint steps past a hundred
+ * taken ids in the reads it takes for one.
+ */
+export interface TakenIds {
+  readonly held: ReadonlySet<string>;
+  readonly sees: (id: string) => boolean;
 }
 
 /** An id from `base` no guess collides with: a random suffix, drawn again (never seen to be) while anything holds it. */
@@ -304,6 +321,8 @@ export function compileMutation<S extends AnySchema>(
      * of the removed record would be taken for the new one's.
      */
     readonly everHeld?: (id: string) => boolean;
+    /** What the rest of the app holds under an id a mint starts from, where this graph holds only part of it (`TakenIds`). */
+    readonly taken?: (own: string, limited: boolean) => TakenIds;
     /** Whether the acting seat may attach a stored picture, by its href (`MutationContext.mayAttach`). */
     readonly mayAttach?: (href: string) => boolean;
     /** The seat's profile has no person here and can have none: an act that reads `ctx.me` is refused, in words. */
@@ -556,7 +575,7 @@ export function compileMutation<S extends AnySchema>(
       const limited = options.seesInFull !== undefined && !options.seesInFull(prefix);
       // A seat that sees every record of the kind steps past one removed, as past one held: `task:plan-2`.
       const seen = (one: string) => (options.seen ? options.seen.has(one) : graph.has(one)) || minted.has(one) || (!limited && options.everHeld?.(one) === true);
-      const id = mintId(base, { seen, held, limited, mark: options.mark });
+      const id = mintId(base, { seen, held, limited, mark: options.mark, taken: options.taken });
       minted.add(id);
       return id;
     },
