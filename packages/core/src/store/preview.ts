@@ -19,6 +19,7 @@ import { actingAs, cameByLink, profileOf, seatPersonOf, withValidProfile } from 
 import { FIELD_SIGHT } from "../permissions/sight.js";
 import type { Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
+import { personaWriteRefusal } from "../rooms/persona-writes.js";
 import { tellTheWatchOfAnInputRefusal } from "../watched.js";
 import { PUBLISH, PUBLISHING } from "../publish.js";
 import { LIMITS } from "../limits-hook.js";
@@ -154,6 +155,8 @@ export const PREVIEW_METHODS = {
         }
       }
       const { primitives } = store.judgedCall(definition, spelled, as, false);
+      const personaWhy = personaWriteRefusal({ schema: store.schema as AnySchema, graph: store.graph, author: store.seated(as), policed: store.policy !== undefined, act: spelled.name }, primitives);
+      if (personaWhy !== undefined) store.refuse({ mutation: spelled.name, wouldNeed: [], message: personaWhy }, as.id);
       // What the call would make, for a caller that asks whether it changes anything (`mayRun`'s `unchanged`).
       seen?.(primitives);
       if (primitives.length === 0) return undefined;

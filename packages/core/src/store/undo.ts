@@ -11,6 +11,7 @@ import { redact } from "../ops/withheld.js";
 import { PermissionDeniedError, type Principal, type Refusal } from "../permissions/types.js";
 import { UndoBlockedError, type UndoCheck, checkUndo, undoPrimitives, undoneInverses } from "../ops/undo.js";
 import type { AnySchema } from "../schema/schema.js";
+import { personaWriteRefusal, sameSeat } from "../rooms/persona-writes.js";
 import type { ApplyOptions, ApplyResult, Store, UndoPreview } from "../store.js";
 import { given, keptAuthor, putsBack } from "./common.js";
 
@@ -104,7 +105,14 @@ export const UNDO_METHODS = {
     const ops: Operation[] = [];
     const kept = this.log.length;
     try {
+      const personasMade = new Set<string>();
       for (const { op: target, primitives } of undoneInverses(this.log.all(), check.ops)) {
+        // Taking back a change to a persona is judged as the change it makes, by the act it began as.
+        let root: Operation | undefined = target;
+        for (let hops = 0; root && root.mutation === null && root.undoes !== undefined && hops < 64; hops++) root = this.log.get(root.undoes);
+        const seat = this.seated(author);
+        const why = personaWriteRefusal({ schema: this.schema as AnySchema, graph: this.graph, author: seat, policed: this.policy !== undefined, act: "undo", undoing: { act: root?.mutation?.name, sameSeat: sameSeat(root?.author, seat) }, made: personasMade }, primitives);
+        if (why !== undefined) this.refuse({ mutation: "undo", wouldNeed: [], message: why }, author.id, true);
         const op: Operation = {
           id: this.nextId(),
           seq: this.log.length,
