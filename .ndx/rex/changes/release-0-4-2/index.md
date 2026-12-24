@@ -13,7 +13,7 @@ acceptanceCriteria:
   - "**Security and reliability fixes, for the visitor seat among them.**"
   - "**Every byte budget holds in fail mode on the batch,** with the raises the batch writes."
 shippedIn: "0.4.2"
-source: ".changeset/"
+source: "apps/site/releases.json"
 tags:
   - "release"
   - "0.4.2"

@@ -1,5 +1,18 @@
 # @graview/studio
 
+## 0.4.3
+
+### Patch Changes
+
+- Updated dependencies [558c52b]
+  - @graview/core@0.4.3
+  - @graview/ship@0.4.3
+  - @graview/layout@0.4.3
+  - @graview/pages@0.4.3
+  - @graview/primitives@0.4.3
+  - @graview/react@0.4.3
+  - @graview/tools@0.4.3
+
 ## 0.4.2
 
 ### Patch Changes
