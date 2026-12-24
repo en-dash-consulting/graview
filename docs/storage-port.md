@@ -117,6 +117,20 @@ const next = store.listPage(seat, { kind: "task", limit: 50, after: page.cursor 
 store.apply({ name: "set-status", args: { id, status: "done" } }, { author: seat });
 ```
 
+It takes every option a `Store` takes, as the host would hand the memory
+store: talk, chat, publishing, tidying, votes, modules, the time zones,
+`mayAttach`, `refusesLinkTo`, `intelligence`, `readOnly` and the rest, each
+reaching the store every act runs on (`STORE_OPTION_ROUTES` names each one,
+and a field added to `StoreOptions` and named nowhere fails the build). The
+host's rooms are folded into the app the port reads, so a port written
+without `talk` is built again from its log to be opened with it. A kind whose
+module the log last turned off is kept from every seat but the system. Two
+are refused when handed: `limits`, judged against the whole app, which an
+act's working set is not, and `hostLinksJudgedByServer`, a page's own
+store's. Under `publishing: { mode: "on-publish" }` a reader, who is served
+what was published, is refused rather than served the head: the port keeps
+the head alone.
+
 What it keeps in the port, as core's key layouts: each record (with its
 rank, and the seq that last changed it), who made it, the log, the head and
 the formats, and the indexes K, C, E and F with their counts, and N's count
