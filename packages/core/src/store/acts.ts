@@ -575,6 +575,7 @@ export const ACTS_METHODS = {
       // Which stored pictures this seat may attach (Graview HQ feature:f-chat-pictures): the host's say, else what this page uploaded.
       mayAttach: (href: string) => (this.mayAttach ? this.mayAttach(href, author && actingSeat(author)) === true : uploadedHere(href)),
       everHeld: (id: string) => recordsOf(this.log).kindOf(id) !== undefined,
+      ...(this.takenBeyond ? { taken: this.takenBeyond } : {}),
       keeps: (kind: string, field: string) => mayKeepField(this.policy?.sees, kind, field),
       // The seat every signed-out visitor shares is the one visitor its host names, and is asked to sign in for what is done as somebody's own record.
       ...(author && isSharedSeat(author)

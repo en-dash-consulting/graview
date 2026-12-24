@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.4.4`](https://graview.dev/docs/releases.html#v0-4-4)
 - [`0.4.3`](https://graview.dev/docs/releases.html#v0-4-3)
 - [`0.4.2`](https://graview.dev/docs/releases.html#v0-4-2)
 - [`0.4.1`](https://graview.dev/docs/releases.html#v0-4-1)
@@ -143,9 +144,25 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.4.4
+
+Published December 24, 2026 · the current version
+
+A key can be unique per team, and the keyboard stays where you are typing.
+
+- **A key held unique within a relation.** `unique: { key: { within: "team" } }` lets two teams each hold "A-1" while one team can't hold it twice, whoever writes. Moving a record into a team that already has the key is refused like writing it, and shared values are reported per team. The checker warns when a writer sees only part of a team.
+- **The keyboard stays where you are typing.** A comment sent by Enter keeps the keyboard in the thread, and opening Chat at the Map keeps it in Chat's field.
+- **Many records with one name through a storage port.** The fourth record named alike is made, as in memory, and a port reads a bounded number of ids to name it.
+- A hosted page carries 0.6 KB more up front.
+- Security and reliability fixes.
+
+**Before you upgrade:** Breaks: a host that switches over `UniqueWithin`'s two values now reads a relation's name as a third (`"app" | "sight" | (string & {})`), and `sharedValues` takes the graph's edges as a fourth argument, without which a field held within a relation is not said. A document whose `unique.within` named anything but `app` or `sight` was `unique-shape` and is now `unique-within-unknown-relation`. Gains: `within: "<relation>"` on a `unique` field and the `set-unique` edit, `SharedValue.within`, and optional `answerViews` fifth argument, `HandlerOptions.viewsSeenBy` and `HostApi.frameViewHandedTo`; a host that passes none of them is answered as before. Nothing is rebuilt: a port already keeps the links a relation scope reads.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.4.4) · [The full changelog for 0.4.4](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#044)
+
 ## 0.4.3
 
-Published December 23, 2026 · the current version
+Published December 23, 2026
 
 Each seat reads the app as it may see it.
 

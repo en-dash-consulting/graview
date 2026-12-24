@@ -236,6 +236,41 @@ const write = async (page, within, text) => {
   await field.fill(text);
   await field.press("Enter");
 };
+/*
+ * The same, and where the keyboard is on every frame from Enter for 1.2
+ * seconds: each frame's focused element named by its test id where it is
+ * in `within`, and every frame it was anywhere else (`out`, the first few).
+ */
+const sendKeeping = async (page, within, text) => {
+  const field = page.locator(`${within} [data-testid="composer-field"]`);
+  await field.click();
+  await field.fill(text);
+  await page.evaluate((scope) => {
+    window.__keptFrames = null;
+    // Heard after the composer's own handler (on the window, as the key bubbles out), so each frame is read as it is painted: after anything the composer does before the paint.
+    window.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key !== "Enter") return;
+        const seen = [];
+        const start = performance.now();
+        const step = () => {
+          const active = document.activeElement;
+          const where = document.querySelector(scope)?.contains(active) ? (active.getAttribute("data-testid") ?? active.tagName.toLowerCase()) : null;
+          seen.push(where ?? `out: ${active ? `${active.tagName.toLowerCase()}${active.getAttribute?.("data-testid") ? `[${active.getAttribute("data-testid")}]` : ""}` : "nothing"}`);
+          if (performance.now() - start < 1200) requestAnimationFrame(step);
+          else window.__keptFrames = seen;
+        };
+        requestAnimationFrame(step);
+      },
+      { once: true },
+    );
+  }, within);
+  await field.press("Enter");
+  const seen = await page.waitForFunction(() => window.__keptFrames, undefined, { timeout: 15_000 }).then((handle) => handle.jsonValue(), () => []);
+  const out = seen.filter((one) => one.startsWith("out: "));
+  return { count: seen.length, out: out.slice(0, 5), outFrames: out.length, last: seen.at(-1) ?? null };
+};
 /* A message's menu, opened from its "⋯", and one of its rows pressed. */
 const fromMenu = async (page, message, row) => {
   await page.hover(message);
@@ -1145,6 +1180,34 @@ try {
     };
   }
 
+  /*
+   * A COMMENT SENT BY ENTER KEEPS THE KEYBOARD IN THE THREAD (Graview HQ
+   * feature:f-thread-composer-keeps-the-keyboard): seen once on a runner,
+   * Enter in "Comment on Book the van" left it on <body>. Where the
+   * keyboard is, every frame for a second and more after Enter, on a desk
+   * and on a phone — in the record's thread on each of them, never on
+   * nothing — and the comment is said there.
+   */
+  reach("aCommentSentByEnterKeepsTheKeyboard");
+  {
+    const faces = {};
+    for (const [name, viewport] of [["desk", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
+      const page = await browser.newPage({ viewport });
+      page.on("pageerror", (error) => errors.push(`comment keeps the keyboard ${name}: ${error.message}`));
+      await page.goto(talkAt("/tasks/t-keys"), { waitUntil: "load", timeout: 90_000 });
+      await ready(page);
+      const THREAD = '[data-testid="record-thread"][data-about="t-keys"]';
+      await page.waitForSelector(`${THREAD} [data-testid="composer-field"]`, { timeout: 30_000 });
+      const frames = await sendKeeping(page, THREAD, "Keys go back Sunday. @Book the van first.");
+      faces[name] = { ...frames, said: await said(page, "Keys go back Sunday.", THREAD) };
+      await page.close();
+    }
+    report.checks.aCommentSentByEnterKeepsTheKeyboard = {
+      ...faces,
+      ok: Object.values(faces).every((face) => face.said && face.count >= 10 && face.outFrames === 0 && face.last === "composer-field"),
+    };
+  }
+
   reach("aThreadLightsWhatItTouchedOnTheMap");
   {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -1155,6 +1218,14 @@ try {
     await page.waitForSelector(`${THREAD} [data-testid="composer-field"]`, { timeout: 30_000 });
     await write(page, THREAD, "Booked for Saturday. Then @Pay the deposit and @Hand back the keys.");
     await said(page, "Booked for Saturday.", THREAD);
+    /*
+     * The keyboard is in the field (`aCommentSentByEnterKeepsTheKeyboard`):
+     * the move to the Map that follows is the harness's next act, and
+     * wherever it puts the keyboard is its own, not Enter's — the watch is
+     * told the keyboard moves on here, so it judges Enter by what Enter did.
+     */
+    await page.waitForFunction((scope) => document.querySelector(scope)?.contains(document.activeElement), THREAD, { timeout: 5_000 }).catch(() => undefined);
+    await page.evaluate(() => window.__graviewWatch?.leave?.());
     await toLevel(page, 2);
     await openTalk(page);
     await page.waitForSelector('[data-testid="talk-conversation"][data-about="t-book"]', { timeout: 15_000 });
@@ -1209,6 +1280,69 @@ try {
       ok: stayed === "2.000" && lit.light === 3 && /Book the van/.test(lit.touched ?? "") && [lit.book, lit.deposit, lit.keys].every((one) => one && one.opacity > 0.99) && lit.paint && Math.abs(lit.paint.opacity - lit.dim) < 0.02 && lit.paint.opacity < 0.2 && lit.book.roof === lit.deposit.roof && lit.badge && frames.every((one) => one.same) && between > 0 && after.paint > 0.99 && after.light === 0,
     };
     await page.close();
+  }
+
+  /*
+   * CHAT OPENED AT THE MAP KEEPS THE KEYBOARD IN ITS FIELD. Docked beside
+   * the face, Chat narrows what the city has, and the city refits at the Map:
+   * a camera move that starts and ends there. When it ended, the face put the
+   * keyboard on the record's board, about 0.7 seconds after the person began
+   * typing (Graview HQ feature:f-talk-field-keeps-the-keyboard-at-the-map).
+   * Every frame for two seconds after Chat put the keyboard in its field, it
+   * is still there, and nothing moves it.
+   */
+  reach("chatOpenedAtTheMapKeepsTheKeyboardInItsField");
+  {
+    const faces = {};
+    for (const [name, viewport] of [["desk", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
+      const page = await browser.newPage({ viewport });
+      page.on("pageerror", (error) => errors.push(`talk at the map ${name}: ${error.message}`));
+      await page.goto(talkAt("/tasks/t-book"), { waitUntil: "load", timeout: 90_000 });
+      await ready(page);
+      await toLevel(page, 2);
+      await page.waitForTimeout(800);
+      // From the frame the keyboard is first in Chat's field: where it is on every frame for two seconds, and every move it makes.
+      await page.evaluate(() => {
+        window.__talkKept = new Promise((done) => {
+          const name = (el) => (el === null || el === document.body ? "body" : el.getAttribute("data-testid") ?? el.getAttribute("data-graview-board") ?? el.tagName.toLowerCase());
+          const started = performance.now();
+          const frames = [];
+          const moves = [];
+          let from = null;
+          const moved = (event) => {
+            if (from !== null) moves.push({ at: Math.round(performance.now() - from), type: event.type, on: name(event.target), to: name(event.relatedTarget ?? null) });
+          };
+          document.addEventListener("focusin", moved, true);
+          document.addEventListener("focusout", moved, true);
+          const step = () => {
+            const now = performance.now();
+            const on = name(document.activeElement);
+            if (from === null && on === "talk-field") from = now;
+            if (from !== null) frames.push(on);
+            if (from === null && now - started > 15_000) {
+              done({ reached: false, frames, moves });
+              return;
+            }
+            if (from !== null && now - from >= 2000) {
+              document.removeEventListener("focusin", moved, true);
+              document.removeEventListener("focusout", moved, true);
+              done({ reached: true, frames, moves });
+              return;
+            }
+            requestAnimationFrame(step);
+          };
+          requestAnimationFrame(step);
+        });
+      });
+      await openTalk(page);
+      const kept = await page.evaluate(() => window.__talkKept);
+      const level = await page.evaluate(() => document.querySelector('[data-testid="one-place-city"]')?.getAttribute("data-graview-altitude-now"));
+      const away = kept.frames.filter((one) => one !== "talk-field");
+      faces[name] = { reached: kept.reached, frames: kept.frames.length, away: [...new Set(away)], awayFrames: away.length, moves: kept.moves, level, ok: kept.reached && kept.frames.length > 20 && away.length === 0 && kept.moves.length === 0 && level === "2.000" };
+      await shot(page, `talk-at-the-map-kept-${name}`);
+      await page.close();
+    }
+    report.checks.chatOpenedAtTheMapKeepsTheKeyboardInItsField = { ...faces, ok: Object.values(faces).every((one) => one.ok) };
   }
 
   reach("theComposerKeepsTheWayAndOffersTheGuess");

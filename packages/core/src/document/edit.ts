@@ -354,7 +354,7 @@ function buildShapes(): Record<EditOp, z.ZodMiniType> {
     "set-default": z.strictObject({ op: z.literal("set-default"), kind: kindName, field: fieldName, default: z.unknown() }),
     "set-repeats": z.strictObject({ op: z.literal("set-repeats"), kind: kindName, field: fieldName, repeats: z.boolean() }),
     "set-cites": z.strictObject({ op: z.literal("set-cites"), kind: kindName, field: fieldName, cites: z.union([z.string().check(z.minLength(1), z.maxLength(80)), z.null()]) }),
-    "set-unique": z.strictObject({ op: z.literal("set-unique"), kind: kindName, field: fieldName, unique: z.union([z.literal(true), z.strictObject({ asWritten: z.optional(z.literal(true)), within: z.optional(z.enum(["app", "sight"])) }), z.null()]) }),
+    "set-unique": z.strictObject({ op: z.literal("set-unique"), kind: kindName, field: fieldName, unique: z.union([z.literal(true), z.strictObject({ asWritten: z.optional(z.literal(true)), within: z.optional(z.union([z.enum(["app", "sight"]), edgeName])) }), z.null()]) }),
     "remove-field": z.strictObject({ op: z.literal("remove-field"), kind: kindName, field: fieldName }),
     "add-relation": z.looseObject({ op: z.literal("add-relation"), kind: kindName, relation: edgeName }),
     "rename-relation": z.strictObject({ op: z.literal("rename-relation"), kind: kindName, relation: edgeName, to: edgeName }),
@@ -1204,7 +1204,7 @@ class Editor {
         const within = e.unique === true ? undefined : e.unique.within;
         f.unique = !asWritten && within === undefined ? true : { ...(asWritten ? { asWritten: true as const } : {}), ...(within !== undefined ? { within } : {}) };
         const how = asWritten ? " as written" : ", case, accents and spacing aside";
-        this.said.push(within === "sight" ? `A ${e.kind}'s ${e.field} may not be one another ${e.kind} its writer sees already has${how}.` : `No two ${e.kind} records may share a ${e.field}${within === "app" ? " across the app" : ""}${how}.`);
+        this.said.push(within === "sight" ? `A ${e.kind}'s ${e.field} may not be one another ${e.kind} its writer sees already has${how}.` : `No two ${e.kind} records may share a ${e.field}${within === "app" ? " across the app" : within !== undefined ? ` within one ${within}` : ""}${how}.`);
         return;
       }
       case "remove-field":
@@ -3113,6 +3113,15 @@ class Editor {
     if (sees.length > 0 && sees.every((sight) => sight.kinds.every((k: string) => k === kind) || sight.reachedFrom?.kind === kind || sight.whileCredential?.kind === kind)) {
       return this.fail(i, "kind", `every sight shows only ${pluralWords(this.doc, kind)}, so with them gone everyone would see everything`, `remove those sights first, in the same change ({"op": "remove-sight", …}), which says so`);
     }
+    // A field of another kind held unique within a relation that only leads here is the author's to hold elsewhere first, as remove-relation asks.
+    for (const [k, spec] of Object.entries(this.doc.kinds) as [string, Doc][]) {
+      if (k === kind) continue;
+      for (const [name, field] of Object.entries(spec.fields ?? {}) as [string, Doc][]) {
+        const relation = typeof field.unique === "object" ? field.unique?.within : undefined;
+        const to = relation === undefined ? undefined : spec.edges?.[relation]?.to;
+        if (Array.isArray(to) && to.length > 0 && to.every((t: string) => t === kind)) return this.fail(i, "kind", `${pluralOf(this.doc.kinds, k)} hold their ${name} unique within "${relation}", which only leads to ${pluralWords(this.doc, kind)}`, `say where it is held first: {"op": "set-unique", "kind": "${k}", "field": "${name}", "unique": true}`);
+      }
+    }
     const gone: string[] = [];
     /*
      * The relations it declares go with it — and so does what walks them
@@ -3602,6 +3611,11 @@ class Editor {
       else delete edges[to].renamedFrom;
       // A field this relation cites is cited by it under its new name (Roadmap f-field-cites-marker).
       for (const [name, field] of Object.entries(s.fields) as [string, Doc][]) {
+        // A field held unique within it is held within it under its new name.
+        if (typeof field.unique === "object" && field.unique?.within === relation) {
+          field.unique = { ...field.unique, within: to };
+          touched.push(`${k}'s ${name}, held unique within it`);
+        }
         if (field.cites !== relation) continue;
         field.cites = to;
         touched.push(`${k}'s ${name} citation`);
@@ -3621,6 +3635,9 @@ class Editor {
     if (spec.membership?.of === relation || spec.membership?.person === relation) return this.fail(i, "relation", `${pluralOf(this.doc.kinds, kind)} say who holds which role by "${relation}"`, `change the membership first: {"op": "set-membership", "kind": "${kind}", "membership": null}`);
     if (others.length === 0 && [...(this.doc.policy?.sees ?? []), ...(this.doc.policy?.grants ?? [])].some((one: Doc) => one.heldIn?.through === relation)) return this.fail(i, "relation", `a role held in a record is read through "${relation}"`, "change the policy's sight or grant first");
     if (others.length === 0 && this.doc.policy?.sees?.some((sight: Doc) => sight.via === relation || sight.follows === relation || sight.follows?.relation === relation || (sight.reachedFrom?.relation === relation && sight.reachedFrom?.kind === kind) || sight.mine === relation)) return this.fail(i, "relation", this.doc.policy.sees.some((sight: Doc) => sight.via === relation) ? `a sight shows what "${relation}" joins to each seat's own record` : `a sight reads "${relation}" to say who sees what`, "change the policy's sight first");
+    // A field held unique within it is the author's to hold elsewhere first: dropped to across the app, its records could share a value no act may give them again.
+    const held = Object.entries(spec.fields ?? {}).find(([, field]) => typeof (field as Doc).unique === "object" && (field as Doc).unique?.within === relation);
+    if (held) return this.fail(i, "relation", `${pluralOf(this.doc.kinds, kind)} hold their ${held[0]} unique within "${relation}"`, `say where it is held first: {"op": "set-unique", "kind": "${kind}", "field": "${held[0]}", "unique": true}`);
     const gone: string[] = [];
     this.dropRelation(kind, relation, gone);
     gone.push(...dropCitesOf(spec, kind, relation));

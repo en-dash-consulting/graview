@@ -38,6 +38,7 @@ import {
   type PageFields,
   type Policy,
   type Sight,
+  type UniqueWithin,
 } from "@graview/core";
 import { coverageRule, expressionRule } from "@graview/core/document";
 import { isMarkdownField } from "@graview/core/words";
@@ -48,8 +49,8 @@ import { DECLARED_KIND, type FieldType } from "./meta.js";
 import { heldInOf, membershipOf, sightHeld } from "./sight-held.js";
 import { fieldTypeOf, lensNodeId, studioLenses } from "./from-declaration.js";
 
-/** Where a field the graph holds unique says it is held: across the app, among what its writer sees, or unsaid. */
-export const uniqueWithinOf = (field: { readonly [key: string]: unknown }): "app" | "sight" | undefined => (field["uniqueWithin"] === "app" || field["uniqueWithin"] === "sight" ? field["uniqueWithin"] : undefined);
+/** Where a field the graph holds unique says it is held: across the app, among what its writer sees, within one of its kind's relations (by name), or unsaid. */
+export const uniqueWithinOf = (field: { readonly [key: string]: unknown }): UniqueWithin | undefined => (typeof field["uniqueWithin"] === "string" && field["uniqueWithin"] !== "" ? (field["uniqueWithin"] as UniqueWithin) : undefined);
 
 /*
  * THE GRAPH READ BACK AS A DECLARATION. Kinds become `defineNode`, fields

@@ -7,7 +7,7 @@ import { scopedSight, sightReaches } from "../../permissions/sight.js";
 import type { Sight } from "../../permissions/types.js";
 import { humanizeField, nounOf } from "../../schema/define-node.js";
 import type { AnySchema } from "../../schema/schema.js";
-import { uniqueFieldsOf } from "../../unique.js";
+import { relationWithin, uniqueFieldsOf } from "../../unique.js";
 import type { CheckContext } from "./context.js";
 import { THEMSELVES } from "./people.js";
 import { makesOrRestores, writesOn } from "./widens-sight.js";
@@ -18,19 +18,44 @@ import { makesOrRestores, writesOn } from "./widens-sight.js";
  * list, a choice of several, a yes or no, a file or a place has no one value
  * to hold alone. Records that already share a value are the stored data's
  * to say (`unique-shared`, `validateGraph`), and a migration's preview says
- * them too: the checker reads the declaration, not the records.
+ * them too: the checker reads the declaration, not the records. Held
+ * within a relation, it names one of the kind's own relations; "app" and
+ * "sight" are read as themselves, so a relation of the kind by either name
+ * is said, as the one the field can't be held within.
  */
 export function checkUniqueFields<S extends AnySchema>(ctx: CheckContext<S>): void {
   const { app, add } = ctx;
   for (const definition of app.schema.definitions) {
     const shape = definition.fields.shape as Record<string, unknown>;
     const declared = Object.keys((definition as { readonly unique?: Readonly<Record<string, unknown>> }).unique ?? {});
-    const read = new Set(uniqueFieldsOf(definition as never).map((one) => one.field));
+    const read = new Map(uniqueFieldsOf(definition as never).map((one) => [one.field, one]));
+    const relations = Object.keys((definition as { readonly edges?: Readonly<Record<string, unknown>> }).edges ?? {});
     for (const field of declared) {
       const where = `defineNode("${definition.kind}").unique.${field}`;
-      if (!read.has(field)) {
-        add({ severity: "error", code: "unique-shape", where, message: `Says "${field}" is unique with neither true nor an object of asWritten: true and within: "app" or "sight".`, fix: `Write { ${field}: true } to compare it as a name, { ${field}: { asWritten: true } } to compare it as written, or add within: "sight" or within: "app" to say where it is held.` });
+      const held = read.get(field);
+      if (!held) {
+        add({ severity: "error", code: "unique-shape", where, message: `Says "${field}" is unique with neither true nor an object of asWritten: true and within: "app", "sight" or one of the kind's relations.`, fix: `Write { ${field}: true } to compare it as a name, { ${field}: { asWritten: true } } to compare it as written, or add within: "sight", within: "app" or within: "<relation>" to say where it is held.` });
         continue;
+      }
+      const relation = relationWithin(held.within);
+      if (relation !== undefined && !relations.includes(relation)) {
+        add({
+          severity: "error",
+          code: "unique-within-unknown-relation",
+          where,
+          message: `Holds "${field}" unique within "${relation}", which is not one of this kind's relations.`,
+          fix: relations.length > 0 ? `Point within at one of: ${relations.map((one) => `"${one}"`).join(", ")}, or at "app" or "sight".` : `Declare the relation on this kind, or hold "${field}" within "app" or "sight".`,
+        });
+        continue;
+      }
+      if (relation === undefined && held.within !== undefined && relations.includes(held.within)) {
+        add({
+          severity: "warning",
+          code: "unique-within-names-a-keyword",
+          where,
+          message: `Holds "${field}" unique within "${held.within}", which is read as ${held.within === "app" ? "across the app" : "within the writer's sight"}, not as this kind's relation of that name.`,
+          fix: `Rename the relation to hold "${field}" unique within it, or keep within: "${held.within}" as it reads.`,
+        });
       }
       if (!Object.hasOwn(shape, field) || field === "id" || field === "kind") {
         add({ severity: "error", code: "unique-unknown-field", where, message: `Holds "${field}" unique, which is not in this kind's fields.`, fix: `Point it at one of: ${Object.keys(shape).filter((name) => name !== "id" && name !== "kind").join(", ")}.` });
@@ -64,7 +89,10 @@ export function checkUniqueFields<S extends AnySchema>(ctx: CheckContext<S>): vo
  * Writing it is making a record of the kind, bringing one back, setting one
  * aside or removing it (its undo brings it back), or setting the field.
  * Held within sight where every seat that writes it sees every record and
- * the field, it is held as across the app, and a note says so.
+ * the field, it is held as across the app, and a note says so. Held within
+ * a relation, a value is answered from every record of the scope, so a
+ * writer that sees only some of the kind is warned alike; only seats that
+ * see every record and the field answer it, or `within: "sight"`.
  */
 /** Whether an act sets aside or removes a record of `kind`: its undo brings the record back, holding its value. */
 const takesAway = (act: AnyMutationDefinition<AnySchema>, kind: string): boolean => act.derived?.kind === kind && (act.derived.act === "archive" || act.derived.act === "remove");
@@ -75,6 +103,8 @@ function besideANarrowSight<S extends AnySchema>(ctx: CheckContext<S>, kind: str
   const sights = policy?.sees ?? [];
   const held = uniqueFieldsOf(app.schema.tryDefinition(kind) as never).find((one) => one.field === field);
   if (!held || held.within === "app") return;
+  // Held within a relation, a value is answered from every record of the scope, including ones the writer cannot see: said as across the app is.
+  const relation = relationWithin(held.within);
   const noun = nounOf(app.schema.tryDefinition(kind) as never, kind);
   const where = `defineNode("${kind}").unique.${field}`;
   // Held within sight where every writer sees every record and the field: held as across the app, but records that come to share a value are never said.
@@ -121,11 +151,23 @@ function besideANarrowSight<S extends AnySchema>(ctx: CheckContext<S>, kind: str
   if (writers.length === 0) return;
   const named = writers.map((role) => (role === undefined ? "a seat with no role" : `"${role}"`)).join(", ");
   const how = held.asWritten ? "asWritten: true, " : "";
+  const value = humanizeField(field).toLowerCase();
+  if (relation !== undefined) {
+    const scope = humanizeField(relation).toLowerCase();
+    add({
+      severity: "warning",
+      code: "unique-beside-a-narrow-sight",
+      where,
+      message: `Holds "${field}" unique within each ${scope}, and ${named} may write it while seeing only some ${noun} records or not their "${field}". Whether a ${value} is taken in a ${scope} is answered from every ${noun} linked to it, including ones they cannot see.`,
+      fix: `Let only roles that see every ${noun} and its "${field}" write it, or write { ${field}: { ${how}within: "sight" } } to hold it unique among the ${noun} records each writer sees.`,
+    });
+    return;
+  }
   add({
     severity: "warning",
     code: "unique-beside-a-narrow-sight",
     where,
-    message: `Holds "${field}" unique across every ${noun}, and ${named} may write it while seeing only some ${noun} records or not their "${field}". Whether a ${humanizeField(field).toLowerCase()} is taken is answered from every ${noun}, including ones they cannot see. Say where it must be unique.`,
+    message: `Holds "${field}" unique across every ${noun}, and ${named} may write it while seeing only some ${noun} records or not their "${field}". Whether a ${value} is taken is answered from every ${noun}, including ones they cannot see. Say where it must be unique.`,
     fix: `Write { ${field}: { ${how}within: "sight" } } to hold it unique among the ${noun} records each writer sees, { ${field}: { ${how}within: "app" } } to keep it unique across the app, or let only roles that see every ${noun} and its "${field}" write it.`,
   });
 }

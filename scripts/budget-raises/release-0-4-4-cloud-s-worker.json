@@ -1,0 +1,5 @@
+{
+  "budget": "Cloud's worker",
+  "bytes": 4000,
+  "note": "Raised by what the 0.4.4 batch adds: a key held unique within a relation (its checks, the port's scope reads and the per-scope findings), many records with one name through a port, and security and reliability fixes. The worker had no room under 3_653_891. Measured at 3_657_170 B against 3_653_891 B."
+}

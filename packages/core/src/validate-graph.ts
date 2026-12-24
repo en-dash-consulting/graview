@@ -343,18 +343,25 @@ export function validateGraph<S extends AnySchema>(
    * D10 and D11): a kind that declared `unique` over records stored before,
    * near duplicates included ("Acme" and "acme"). No act made them, and
    * none is refused for them until it gives one of them a value; which to
-   * rename, merge or keep is a person's to say, so there is no repair.
+   * rename, merge or keep is a person's to say, so there is no repair. A
+   * field held within a relation is said per scope: records linked to one
+   * record through it, or to none, and each record once.
    */
-  for (const shared of sharedValues((kind) => schema.tryDefinition(kind) as never, schema.kinds as readonly string[], [...nodes.values()].filter((node) => !unknownKind.has(node.id)))) {
+  const saidShared = new Set<string>();
+  for (const shared of sharedValues((kind) => schema.tryDefinition(kind) as never, schema.kinds as readonly string[], [...nodes.values()].filter((node) => !unknownKind.has(node.id)), snapshot.edges)) {
     const others = shared.ids.length - 1;
     const noun = nounOf(schema.tryDefinition(shared.kind) as never, shared.kind);
     const field = humanizeField(shared.field).toLowerCase();
+    const relation = shared.within ? humanizeField(shared.within.relation).toLowerCase() : undefined;
+    const scope = relation === undefined ? "" : shared.within!.scope === null ? ` in no ${relation}` : ` in the same ${relation}`;
     for (const id of shared.ids) {
+      if (saidShared.has(`${id}\u0000${shared.field}`)) continue;
+      saidShared.add(`${id}\u0000${shared.field}`);
       findings.push({
         code: "unique-shared",
         id,
         detail: shared.field,
-        message: `${named(schema, nodes.get(id)!)} has the same ${field} as ${others} other ${noun}${others > 1 ? "s" : ""}${shared.asWritten ? "" : ", case, accents and spacing aside"}, and the ${field} is unique: tell them apart, or merge them`,
+        message: `${named(schema, nodes.get(id)!)} has the same ${field} as ${others} other ${noun}${others > 1 ? "s" : ""}${scope}${shared.asWritten ? "" : ", case, accents and spacing aside"}, and the ${field} is unique${relation === undefined ? "" : ` within each ${relation}`}: tell them apart, or merge them`,
       });
     }
   }

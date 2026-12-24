@@ -1,5 +1,25 @@
 # @graview/pages
 
+## 0.4.4
+
+### Patch Changes
+
+- 33d1b2a: A comment sent by Enter keeps the keyboard in the thread. Whatever the send redraws around the field (a thread's first message, the record's page, the places that count what was said), a keyboard that falls to the page's body in the frames after is put back in the field before the frame is painted; a press, or the keyboard moved anywhere else, is left as it is. The `rooms` harness says so by name (`aCommentSentByEnterKeepsTheKeyboard`), on a desk and on a phone, every frame for a second after Enter.
+  
+  Compatibility: no surface changes.
+- a9f035a: Chat opened at the Map keeps the keyboard in its field. Docked beside the face, Chat narrows the city, and the city refits at the Map; when that move ended, the face put the keyboard on the record's board, about 0.7 seconds after Chat had put it in its field. At the Map the face now places the keyboard only where it has fallen to nothing or was on the page the city made inert, so a field a person opened keeps it.
+  
+  Compatibility: no surface changes.
+- Updated dependencies [c812533]
+- Updated dependencies [bc81143]
+- Updated dependencies [e64e291]
+- Updated dependencies [ec73bc9]
+  - @graview/core@0.4.4
+  - @graview/layout@0.4.4
+  - @graview/primitives@0.4.4
+  - @graview/react@0.4.4
+  - @graview/tools@0.4.4
+
 ## 0.4.3
 
 ### Patch Changes

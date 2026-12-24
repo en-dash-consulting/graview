@@ -286,6 +286,15 @@ When the open PRs are green and reviewed, or something urgent stands:
 - `draft-release` (`id release:r-0-N-NN`, product framework, public notes per
   HQ's rules), `follows-release`, a `ship-in-release` per feature, then
   `publish`.
+- **The check before shipping.** HQ refuses `mark-shipped` without one.
+  Before the batch merges, a fresh reviewer that has seen only the diff
+  makes a security check on each feature the batch carries: what it could
+  expose, who could misuse it, and whether it touches sign-in, tokens,
+  sight, writes, files, links or another tenant's data. Record it with
+  `record-ship-check {id, shipCheck}`. Name the reviewer, the commit and
+  what it found; "not applicable, because …" fits a test-only or copy-only
+  change. Redo it if a later commit touches the same files. A finding stays
+  on HQ and in private briefs, never in public text.
 - `mark-shipped` each feature, and `mark-delivered` each request it closes.
   Release every feature lease.
 - One brief to Cloud, private: `add-brief` (`from framework`, `state sent`)
