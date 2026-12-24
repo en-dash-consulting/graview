@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import "../../src/field-sight.js";
-import { createSchema, defineNode, isWithheld, logSeenBy, OperationLog, Store, type AnySchema, type Epoch, type LogArchive, type Operation, type Principal } from "../../src/index.js";
+import "../../src/publishing.js";
+import { bindSchema, createSchema, defineNode, isWithheld, logSeenBy, OperationLog, PUBLISH, Store, type AnySchema, type Epoch, type LogArchive, type Operation, type Principal, type Publishing } from "../../src/index.js";
 import type { HistoryHost } from "../../src/history.js";
 import { askArchived, pastAt } from "../../src/past.js";
-import { archivedSeenBy } from "../../src/seat.js";
+import { visitorAskerOf } from "../../src/permissions/policy.js";
+import { archivedSeenBy, archiveFrom } from "../../src/seat.js";
 import { canonical, fold, leaked, MUTATIONS, policyOf, rng, schemaOf, storeAt, unsaidUnseen, world } from "../support/unseen-worlds.js";
 
 /**
@@ -234,4 +236,226 @@ describe("an archive is served as the seat may see it", () => {
       expect(canonical(pastAt(page, seq, hostOf).graph.snapshot()), `seq ${seq}`).toBe(canonical(fold(schema, served.slice(0, seq), (handed[0] as { epochs: Epoch[] }).epochs[0]!.base)));
     }
   });
+
+  /*
+   * AN APP THAT PUBLISHES. A reader of it is served the app as it stood at
+   * the last publish, so its archive is too: no change after the last
+   * publish, none at all before the first, and a collaborator served every
+   * one — over random compacted worlds whose history holds a publish
+   * somewhere, or none.
+   */
+  it(`serves a reader of an app that publishes only what the last publish reaches, and a collaborator all of it — ${(WORLDS / 4).toLocaleString("en")} random compacted worlds`, () => {
+    const publishing: Publishing = { mode: "on-publish", working: ["r1"] };
+    let readers = 0;
+    let unpublished = 0;
+    let never = 0;
+    for (let seed = 1; seed <= WORLDS / 4; seed++) {
+      const w0 = world(seed, { required: seed % 2 === 0 });
+      const schema = schemaOf(w0);
+      const r = rng(seed * 7_727);
+      // A publish somewhere in its history, through itself — or, one world in five, none at all.
+      const at = seed % 5 === 0 ? undefined : Math.floor(r() * (w0.ops.length + 1));
+      const ops: Operation[] = [];
+      for (const op of w0.ops) {
+        if (op.seq === at) ops.push(publishAt(ops.length));
+        ops.push({ ...op, seq: ops.length });
+      }
+      if (at === w0.ops.length) ops.push(publishAt(ops.length));
+      const w = { ...w0, ops };
+      const n = ops.length;
+      // The world's ops carry no inverses, so the past is folded from an epoch at the start rather than rewound from the head.
+      const make = (log: readonly Operation[], publishes = true) =>
+        new Store<AnySchema>({ schema, mutations: MUTATIONS as never, policy: policyOf(w), ...(publishes ? { publishing } : {}), log: [...log], epochs: [{ seq: 0, base: { nodes: [], edges: [] } }] });
+      const s = make(ops);
+      const last = Math.max(2, Math.floor(n * (0.5 + r() * 0.45)));
+      const archives: LogArchive[] = [];
+      for (const seq of [Math.floor(last / 2), last]) {
+        const checkpoint = s.checkpoint({ seq });
+        if (checkpoint) archives.push(s.compact(checkpoint));
+      }
+      const archive = { ops: archives.flatMap((one) => one.ops), epochs: archives.flatMap((one) => one.epochs) };
+      const opened = new Store<AnySchema>({ schema, mutations: MUTATIONS as never, policy: policyOf(w), publishing, log: s.log.all(), epochs: s.log.epochs() });
+      const published = at === undefined ? undefined : at + 1;
+      const reader = !w.viewer.roles.includes("r1");
+      // What the seat is served: a reader, the ops up to the last publish; a collaborator, every op.
+      const served = logSeenBy(make(reader ? ops.slice(0, published ?? 0) : ops, false), w.viewer);
+      const answer = archivedSeenBy(opened, archive, w.viewer, { from: 0, to: n });
+      expect(answer.ops, `seed ${seed}`).toEqual(served);
+      expect(leaked(answer, unsaidUnseen(w)), `seed ${seed}`).toBeUndefined();
+      for (const epoch of answer.epochs) {
+        expect(canonical(epoch.base), `seed ${seed}, epoch ${epoch.seq}`).toBe(canonical(fold(schema, served.slice(0, epoch.seq))));
+        if (reader) expect(epoch.seq, `seed ${seed}: an epoch past the last publish`).toBeLessThanOrEqual(published ?? 0);
+      }
+      if (!reader) continue;
+      readers++;
+      // Nothing made or written after the last publish is named anywhere in what a reader is served.
+      const text = JSON.stringify(answer);
+      for (const op of ops.slice(published ?? 0)) {
+        for (const p of op.primitives) {
+          if (p.op === "add-node") unpublished++;
+          if (p.op === "add-node") expect(text, `seed ${seed}: ${p.node.id} was made after the last publish`).not.toContain(`"${p.node.id}"`);
+          if (p.op === "patch-node" && typeof p.after["title"] === "string") expect(text, `seed ${seed}`).not.toContain(`"${p.after["title"]}"`);
+        }
+      }
+      if (published === undefined) {
+        never++;
+        expect(answer.ops, `seed ${seed}: an app that never published`).toEqual([]);
+      }
+    }
+    expect(readers).toBeGreaterThan(WORLDS / 20);
+    expect(unpublished).toBeGreaterThan(WORLDS / 4);
+    expect(never).toBeGreaterThan(5);
+  }, 300_000);
+
+  describe("of an app that publishes", () => {
+    const note = defineNode("note", { fields: z.object({ label: z.string() }), plural: "Notes" });
+    const notes = createSchema([note]);
+    const { defineMutation } = bindSchema(notes);
+    const add = defineMutation("add-note", {
+      title: "Add a note",
+      creates: ["note"],
+      input: z.object({ label: z.string() }),
+      apply(ctx, args) {
+        ctx.addNode({ id: `note:${args.label.toLowerCase()}`, kind: "note", label: args.label } as never);
+      },
+    });
+    const publishing: Publishing = { mode: "on-publish", working: ["editor"] };
+    const notesPolicy = { grants: [{ roles: ["editor"], mutations: "*" as const }], sees: [{ roles: "*" as const, kinds: ["note"] }] };
+    const editor: Principal = { kind: "human", id: "pat", roles: ["editor"] };
+    const reader: Principal = { kind: "human", id: "rae", roles: ["reader"] };
+    const write = (store: Store<typeof notes>, ...labels: string[]) => {
+      for (const label of labels) store.apply({ name: "add-note", args: { label } }, { author: editor });
+    };
+    /** A store compacted at each of `at` and reopened, and what the compactions archived together. */
+    const kept = (store: Store<typeof notes>, at: readonly number[]) => {
+      const archives = at.map((seq) => store.compact(store.checkpoint({ seq })!));
+      const opened = new Store({ schema: notes, mutations: [add], policy: notesPolicy, publishing, log: store.log.all(), epochs: store.log.epochs() }) as unknown as Store<AnySchema>;
+      return { opened, archive: { ops: archives.flatMap((one) => one.ops), epochs: archives.flatMap((one) => one.epochs) } };
+    };
+    const fresh = () => new Store({ schema: notes, mutations: [add], policy: notesPolicy, publishing });
+
+    it("serves a reader no change made after the last publish, and an editor every one", () => {
+      const store = fresh();
+      write(store, "One", "Two");
+      store.apply({ name: PUBLISH, args: {} }, { author: editor });
+      write(store, "Draft", "Second draft", "Third draft");
+      const { opened, archive } = kept(store, [3, 5]);
+      const read = archivedSeenBy(opened, archive, reader, { from: 0, to: 5 });
+      expect(read.ops.map((op) => op.seq)).toEqual([0, 1, 2]);
+      expect(JSON.stringify(read)).not.toMatch(/draft/i);
+      expect(read.epochs.every((epoch) => epoch.seq <= 3)).toBe(true);
+      const edited = archivedSeenBy(opened, archive, editor, { from: 0, to: 5 });
+      expect(edited.ops.map((op) => op.seq)).toEqual([0, 1, 2, 3, 4]);
+      expect(edited.epochs.map((epoch) => epoch.seq)).toEqual([3]);
+      expect(JSON.stringify(edited)).toContain("Second draft");
+    });
+
+    it("serves a reader what a publish taken back to an earlier change reaches", () => {
+      const store = fresh();
+      write(store, "One", "Two", "Three");
+      store.apply({ name: PUBLISH, args: {} }, { author: editor });
+      store.apply({ name: PUBLISH, args: { through: 2 } }, { author: editor });
+      write(store, "Draft");
+      const { opened, archive } = kept(store, [5]);
+      const read = archivedSeenBy(opened, archive, reader, { from: 0, to: 5 });
+      expect(read.ops.map((op) => op.seq)).toEqual([0, 1]);
+      expect(JSON.stringify(read)).not.toMatch(/Three|Draft/);
+      expect(read.epochs.every((epoch) => epoch.seq <= 2)).toBe(true);
+    });
+
+    it("serves a reader of an app that never published none of its changes", () => {
+      const store = fresh();
+      write(store, "Draft", "Second draft", "Third draft", "Fourth draft");
+      // Never compacted: until a first publish readers are served the start, which a checkpoint does not pass.
+      const { opened, archive } = kept(store, []);
+      const read = archivedSeenBy(opened, archive, reader, { from: 0, to: 4 });
+      expect(read.ops).toEqual([]);
+      expect(read.epochs.every((epoch) => epoch.base.nodes.length === 0)).toBe(true);
+      expect(JSON.stringify(read)).not.toMatch(/draft/i);
+      expect(archivedSeenBy(opened, archive, editor, { from: 0, to: 4 }).ops).toHaveLength(4);
+    });
+
+    it("serves a reader no epoch past the last publish behind where an archive begins", () => {
+      const store = fresh();
+      write(store, "One");
+      store.apply({ name: PUBLISH, args: {} }, { author: editor });
+      write(store, "Draft", "Second draft", "Third draft", "Fourth draft");
+      const { opened, archive } = kept(store, [2, 4, 6]);
+      // The plan's window begins at seq 5: behind it only the epochs the compactions kept.
+      const window = archiveFrom(opened, archive, 5);
+      const behind = archive.epochs.filter((epoch) => epoch.seq < 5);
+      expect(behind.map((epoch) => epoch.seq)).toEqual([2, 4]);
+      const read = archivedSeenBy(opened, { ops: window.ops, epochs: [...behind, ...window.epochs] }, reader, { from: 0, to: 5 });
+      expect(read.ops).toEqual([]);
+      expect(read.epochs.map((epoch) => epoch.seq)).toEqual([2]);
+      expect(JSON.stringify(read)).not.toMatch(/draft/i);
+      const edited = archivedSeenBy(opened, { ops: window.ops, epochs: [...behind, ...window.epochs] }, editor, { from: 0, to: 5 });
+      expect(edited.epochs.map((epoch) => epoch.seq)).toEqual([2, 4]);
+      expect(JSON.stringify(edited)).toContain("Second draft");
+    });
+  });
+
+  /*
+   * EACH SIGNED-OUT VISITOR IS THEIR OWN. A host serves every signed-out
+   * visitor as one seat and names the visitor behind it (`visitorKey`): an
+   * archived change served to one visitor names no other visitor, and the
+   * same visitor and the host are told whose it was.
+   */
+  it("serves one signed-out visitor an archived change that names no other visitor", () => {
+    const rsvp = defineNode("rsvp", { fields: z.object({ label: z.string() }), plural: "RSVPs" });
+    const rsvps = createSchema([rsvp]);
+    const { defineMutation } = bindSchema(rsvps);
+    const reply = defineMutation("reply", {
+      title: "RSVP",
+      creates: ["rsvp"],
+      input: z.object({ id: z.string(), label: z.string() }),
+      apply(ctx, args) {
+        ctx.addNode({ id: args.id, kind: "rsvp", label: args.label } as never);
+      },
+    });
+    const policy = { grants: [{ roles: "*" as const, visitors: true, mutations: ["reply"] }], sees: [{ roles: "*" as const, kinds: ["rsvp"] }] };
+    const seat: Principal = { kind: "human", id: "anonymous", roles: [], shared: true };
+    const ann: Principal = { ...seat, visitorKey: "key-of-ann-7f3a" };
+    const ben: Principal = { ...seat, visitorKey: "key-of-ben-91c2" };
+    const store = new Store<AnySchema>({ schema: rsvps as unknown as AnySchema, mutations: [reply] as never, policy, votes: { advisory: "visitors" } });
+    store.apply({ name: "reply", args: { id: "rsvp:a", label: "Ann comes" } }, { author: ann });
+    store.apply({ name: "reply", args: { id: "rsvp:b", label: "Ben comes" } }, { author: ben });
+    store.apply({ name: "reply", args: { id: "rsvp:a2", label: "Ann brings one" } }, { author: ann });
+    store.apply({ name: "reply", args: { id: "rsvp:c", label: "Cat comes" } }, { author: { kind: "human", id: "cat" } });
+    // And an advisory vote Ann cast, kept under her key.
+    store.log.append({ id: "vote:ann", seq: 4, batch: "batch:vote", author: ann, intent: "Vote for a suggestion", mutation: { name: "vote-suggestion", args: { suggestion: "op:none", vote: "for" } }, primitives: [], reads: [], writes: [], at: "2026-12-22T12:00:00.000Z", vote: { suggestion: "op:none", vote: "for", advisory: true, voter: "key-of-ann-7f3a" } } as Operation);
+    // And a change an agent made for Ann.
+    store.log.append({ id: "agent:ann", seq: 5, batch: "batch:agent", author: { kind: "agent", id: "helper", onBehalfOf: ann }, intent: "Tidy", mutation: { name: "tidy", args: {} }, primitives: [], reads: [], writes: [], at: "2026-12-22T12:00:00.000Z" } as Operation);
+    store.apply({ name: "reply", args: { id: "rsvp:d", label: "Dee comes" } }, { author: { kind: "human", id: "dee" } });
+    expect(JSON.stringify(store.log.all())).toContain("key-of-ann-7f3a");
+    const archive = store.compact(store.checkpoint({ seq: 6 })!);
+    const opened = new Store<AnySchema>({ schema: rsvps as unknown as AnySchema, mutations: [reply] as never, policy, log: store.log.all(), epochs: store.log.epochs() });
+    const names = (who: Principal) => [who.visitorKey!, visitorAskerOf(who)!];
+
+    const toBen = archivedSeenBy(opened, archive, ben, { from: 0, to: 6 });
+    expect(toBen.ops.map((op) => op.seq)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(toBen.ops[5]!.author.onBehalfOf).toMatchObject({ shared: true });
+    // The vote is still one voter's, under a name that is not hers.
+    expect(toBen.ops[4]!.vote).toMatchObject({ advisory: true, vote: "for", voter: expect.any(String) });
+    for (const name of names(ann)) expect(JSON.stringify(toBen)).not.toContain(name);
+    // Ben is told his own; Ann is told hers and not Ben's.
+    expect(toBen.ops[1]!.author).toMatchObject({ visitorKey: "key-of-ben-91c2" });
+    const toAnn = archivedSeenBy(opened, archive, ann, { from: 0, to: 6 });
+    for (const name of names(ben)) expect(JSON.stringify(toAnn)).not.toContain(name);
+    expect(toAnn.ops[0]!.author).toMatchObject({ visitorKey: "key-of-ann-7f3a" });
+    expect(toAnn.ops[4]!.vote?.voter).toBe("key-of-ann-7f3a");
+    expect(toAnn.ops[5]!.author.onBehalfOf).toMatchObject({ visitorKey: "key-of-ann-7f3a" });
+    // A seat that names no visitor, and a member, are told neither.
+    for (const other of [seat, { kind: "human", id: "cat" } as Principal]) {
+      const text = JSON.stringify(archivedSeenBy(opened, archive, other, { from: 0, to: 6 }));
+      for (const name of [...names(ann), ...names(ben)]) expect(text).not.toContain(name);
+    }
+    // The host's own seat is told whose each was.
+    expect(JSON.stringify(archivedSeenBy(opened, archive, { kind: "system", id: "host" }, { from: 0, to: 6 }))).toContain("key-of-ann-7f3a");
+  });
 });
+
+/** A publish through itself, as the store writes one. */
+function publishAt(seq: number): Operation {
+  return { id: `publish${seq}`, seq, batch: `batch:publish${seq}`, author: { kind: "human", id: "u1", roles: ["r1"] } as never, intent: "Publish", mutation: { name: "publish", args: {} }, primitives: [], inverse: [], reads: [], writes: [], at: "2026-10-02T00:00:00.000Z", publishedThrough: seq + 1 } as Operation;
+}
