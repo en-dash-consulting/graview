@@ -64,7 +64,7 @@ function actExpressions(name: string, act: ActSpec, document: GraviewDocument): 
   return out;
 }
 
-/** The type mistakes the declaration alone shows in every expression it holds: computed fields, facts, acts' values and conditions, rules. */
+/** The type mistakes the declaration alone shows in every expression it holds: computed fields, facts, acts' values and conditions, rules, jobs' where. */
 export function exprTypeFindings(document: GraviewDocument): Finding[] {
   const findings: Finding[] = [];
   const judge = (source: string, path: string, fieldTypeOf: FieldTypeOf) => {
@@ -88,5 +88,9 @@ export function exprTypeFindings(document: GraviewDocument): Finding[] {
     const types = fieldTypesOf(document, rule.over === "graph" ? [] : [rule.over]);
     for (const key of ["when", "require"] as const) if (rule[key]) judge(rule[key]!, `rules.${name}.${key}`, types);
   }
+  // A job's where is the same language over its kind's fields: `due <= today() + 30` is judged as a rule's is.
+  (document.purpose?.jobs ?? []).forEach((job, i) => {
+    if (typeof job?.where === "string" && typeof job.kind === "string") judge(job.where, `purpose.jobs.${i}.where`, fieldTypesOf(document, [job.kind]));
+  });
   return findings;
 }
