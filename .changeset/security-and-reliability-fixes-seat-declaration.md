@@ -5,4 +5,4 @@
 
 Security and reliability fixes.
 
-Compatibility: no surface changes.
+Compatibility: breaks nothing. `answerViews` takes an optional fifth argument, `HandlerOptions` an optional `viewsSeenBy` and `HostApi` an optional `frameViewHandedTo`; a host that passes none of them is answered as before.

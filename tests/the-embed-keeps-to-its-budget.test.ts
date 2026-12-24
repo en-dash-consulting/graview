@@ -96,7 +96,8 @@ describe("the embed's bundle budget", () => {
     // 471_500 with the 0.3.16 batch (2026-12-21): a live write that costs what it touches and a count that says what a seat sees, measured at 471_157, 11_099 more than main and 10_657 over the 460_500 line before it.
     // 475_500 with the 0.4.1 batch (2026-12-22): a field held `unique` in the page's store (#1069), measured at 474_822, 3_666 more than 0.4.0 and 3_322 over the 471_500 line before it.
     // 482_000 with the 0.4.2 batch (2026-12-23): a unique field's index and limits (#1079, #1080), the shared visitor seat and link visitors read-only (#1089, #1098), a font named as CSS reads it, Activity's words and security and reliability fixes, measured at 480_547, 5_725 more than 0.4.1 and 5_047 over the 475_500 line before it, with room for the batch's last build.
-    if (budgetMode() === "fail") expect(form.minified).toBeLessThan(482_000);
+    // 483_500 with the 0.4.4 batch (2026-12-24): a key held unique within a relation (#1105) and security and reliability fixes (#1107), measured at 482_390, 390 over the 482_000 line before it.
+    if (budgetMode() === "fail") expect(form.minified).toBeLessThan(483_500);
     expect(form.minified).toBeLessThan(pages.minified * 0.6);
   }, 60_000);
 
