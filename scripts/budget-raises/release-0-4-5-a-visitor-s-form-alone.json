@@ -1,6 +1,6 @@
 {
   "budget": "a visitor's form alone",
-  "minified": 6000,
-  "gzipped": 2200,
-  "note": "Raised by what the 0.4.5 batch's date plus a number adding days, a port acting on a record seen down a chain of follows, a key held within a relation read in bounded steps, a store served through its port taking every store option, an undo through the port, and security and reliability fixes add, with a little room for gzip's drift between runs. 6000 / 2200 more. Measured at 379,395 / 133,889, with the batch's later builds merged."
+  "minified": 6400,
+  "gzipped": 2350,
+  "note": "Raised by what the 0.4.5 batch's date plus a number adding days, a port acting on a record seen down a chain of follows, a key held within a relation read in bounded steps, a store served through its port taking every store option, an undo through the port, and security and reliability fixes add, with a little room for gzip's drift between runs. 6400 / 2350 more. Measured at 379,778 / 134,042 against 374,455 / 132,092, with every build of the batch merged."
 }

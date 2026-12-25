@@ -1,6 +1,6 @@
 {
   "budget": "every face",
-  "minified": 9500,
-  "gzipped": 3250,
-  "note": "Raised by what the 0.4.5 batch's date plus a number adding days, a port acting on a record seen down a chain of follows, a key held within a relation read in bounded steps, a store served through its port taking every store option, an undo through the port, and security and reliability fixes add, with a little room for gzip's drift between runs. 9500 / 3250 more. Measured at 4,211,633 / 1,525,866, with the batch's later builds merged."
+  "minified": 9900,
+  "gzipped": 3300,
+  "note": "Raised by what the 0.4.5 batch's date plus a number adding days, a port acting on a record seen down a chain of follows, a key held within a relation read in bounded steps, a store served through its port taking every store option, an undo through the port, and security and reliability fixes add, with a little room for gzip's drift between runs. 9900 / 3300 more. Measured at 4,212,016 / 1,525,879 against 4,203,175 / 1,523,018, with every build of the batch merged."
 }

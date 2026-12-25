@@ -99,7 +99,8 @@ describe("the embed's bundle budget", () => {
     // 483_500 with the 0.4.4 batch (2026-12-24): a key held unique within a relation (#1105) and security and reliability fixes (#1107), measured at 482_390, 390 over the 482_000 line before it.
     // 488_500 with the 0.4.5 batch (2026-12-24): a date plus a number adding days in a rule (#1114) and security and reliability fixes (#1111, #1117), measured at 487_243, 3_743 over the 483_500 line before it.
     // 490_000 with the rest of the 0.4.5 batch (2026-12-24): a store served through its port taking every store option (#1116), an undo through the port (#1118) and security and reliability fixes (#1119), measured at 488_823, 323 over the 488_500 line before it.
-    if (budgetMode() === "fail") expect(form.minified).toBeLessThan(490_000);
+    // 490_500 with the batch's last build (2026-12-24): security and reliability fixes (#1120), measured at 489_206, 794 under the 490_000 line before it, raised to keep a kilobyte of room.
+    if (budgetMode() === "fail") expect(form.minified).toBeLessThan(490_500);
     expect(form.minified).toBeLessThan(pages.minified * 0.6);
   }, 60_000);
 
