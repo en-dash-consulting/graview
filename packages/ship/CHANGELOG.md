@@ -1,5 +1,24 @@
 # @graview/ship
 
+## 0.4.5
+
+### Patch Changes
+
+- 2b0e815: Security and reliability fixes for signed-out visitors, on the live wire and through a seat's view.
+  
+  Compatibility: nothing a host calls changes; `@graview/core` adds `visitorsApart` and `voterApart`, which `@graview/ship`'s live wire and a seat's view share.
+- Updated dependencies [6cbf655]
+- Updated dependencies [7fabf21]
+- Updated dependencies [c6635b5]
+- Updated dependencies [fc74f0b]
+- Updated dependencies [017ab26]
+- Updated dependencies [bca8dd4]
+- Updated dependencies [686bb87]
+- Updated dependencies [2b0e815]
+- Updated dependencies [65b7f97]
+- Updated dependencies [6cc6306]
+  - @graview/core@0.4.5
+
 ## 0.4.4
 
 ### Patch Changes

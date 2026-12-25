@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.4.5`](https://graview.dev/docs/releases.html#v0-4-5)
 - [`0.4.4`](https://graview.dev/docs/releases.html#v0-4-4)
 - [`0.4.3`](https://graview.dev/docs/releases.html#v0-4-3)
 - [`0.4.2`](https://graview.dev/docs/releases.html#v0-4-2)
@@ -144,9 +145,30 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.4.5
+
+Published December 25, 2026 · the current version
+
+WRITE ME: one sentence a host reads first — what 0.4.5 brings.
+
+- In a rule, a date plus a number adds days.
+- A hosted page carries what the 0.4.5 batch adds up front: one that compiles its document carries 6.6 KB more than 0.4.4 measured (896,667 to 903,414 bytes minified, 2.3 KB more gzipped), and one handed a compiled app 6.6 KB more (848,074 to 854,828 bytes minified, 2.3 KB more gzipped): a date plus a number adding days in a rule, and security and reliability fixes.
+- A key held within a relation costs a bounded number of reads per write through a storage port.
+- Through a storage port, a seat acts on a record it sees by `follows` or `reachedFrom` as in memory, up to sixty links down a chain from one the seat sees by itself: an act that reads past its working set runs again with what it read, a run for each link further, up to 64 runs, where it stopped after three, so a record four or more links down was refused as if nobody held it.
+- An app served through its storage port takes every option the memory store takes.
+- Security and reliability fixes.
+- Security and reliability fixes for archived history.
+- Security and reliability fixes for signed-out visitors, on the live wire and through a seat's view.
+- Security and reliability fixes.
+- A change is taken back through the storage port.
+
+**Before you upgrade:** WRITE ME: lead with what breaks for a host ("Breaks: nothing." when nothing does), then what it gains. the rule language — changed: a rule, computed value, act condition, list filter, sight or permission rule that adds a number to a date now gets a date that many days later instead of the two joined as text, and a month or a year alone plus a number is refused instead of joined, so such rules' answers change (no app, starter or skill in this repository had one besides the job example, which now works as written). The check finding codes — additive within `expr-type`: a declaration that orders a date against a number, takes one date from another, adds two dates, multiplies or divides a date, or adds a duration field to a date now fails `graview check` where it passed before; each was always wrong at run time. Ops and primitives, the wire, stored formats and derived tool names — unchanged. nothing changes for a host but the bytes a page loads first. a port written by 0.4.4 under a declaration with a field held within a relation keeps F without these entries, so `openPortStore` refuses it until F is built again alone (`rebuildFieldIndex`, as when a declaration makes a field `unique`); no other index is touched. A port with no field held within a relation opens as before. `layout.F.alike` takes a composite's leading values as a fourth argument. additive. `conformanceSuite` and `checkStoragePort` run two more claims, core's acts over the port; a port that applies a batch write by write fails them as it fails atomicity. Stored formats are unchanged. additive for a host that handed `openPortStore` only what it took before. A port written without `talk` is built again from its log to be opened with it. ops, primitives, stored formats, the wire and the declaration are unchanged. An undo a store let through before may now be refused, as an `UndoBlockedError` whose check's `reason` is `missing`; no export changes. `archivedSeenBy` and `archiveFrom` on `@graview/core/seat` ask for `@graview/core/publishing` to be loaded when the app publishes, as a reader's view of it does; a host that loads `@graview/ship` already has it. nothing a host calls changes; `@graview/core` adds `visitorsApart` and `voterApart`, which `@graview/ship`'s live wire and a seat's view share. no surface changes. additive. `PortStore.undo` and `PortStoreOptions.undoHorizon` are new.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.4.5) · [The full changelog for 0.4.5](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#045)
+
 ## 0.4.4
 
-Published December 24, 2026 · the current version
+Published December 24, 2026
 
 A key can be unique per team, and the keyboard stays where you are typing.
 

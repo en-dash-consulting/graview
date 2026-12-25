@@ -1,5 +1,47 @@
 # @graview/core
 
+## 0.4.5
+
+### Patch Changes
+
+- 6cbf655: In a rule, a date plus a number adds days. `lastChecked + 7` joined the two as words, "2026-12-217", so `checkedOn + 14 >= today()` compared letters and always held, and the job example the framework taught, `due <= today() + 30`, never meant what it said. Now:
+  
+  - A day plus or minus a whole number is that many days later or earlier, across a month's end, a year's end and a leap day: `'2028-02-28' + 1` is `2028-02-29`, `today() - 1` is yesterday, and `7 + due` is `due + 7`. A wall time keeps its time of day and its seconds, and an instant keeps its time on the app's wall (`brand.timeZone`), so a week after 9:30 in New York is 9:30 again across a change of the clock, and the second 1:30 of the night the clock falls back moves as itself.
+  - A date joined to words still joins: `due + ' due'` reads as before.
+  - Part of a day (`due + 1.5`) is refused, pointing at `round(…)` and `addMinutes(…)`; one date taken from another is refused, pointing at `days(earlier, later)`; and a month or a year alone, as a date field may keep one, is refused, having no day to count from (joined, `'2026-12' + 14` read as a later day by its letters).
+  - `graview check` types a date plus or minus a number as a date, so `format(due + 7, 'EEE')` and a comparison with it are judged as dates. It refuses, with an `expr-type` error that points at `days(…)`, a date ordered against a number (`checkedOn > 14`), one date taken from another, two dates added, a date multiplied or divided, and a duration field added to a date (a duration is kept in minutes, and would be read as days), pointing at `addMinutes(…)`. A day written in quotes plus a number is typed as a date too. A job's `where` is now judged by the same type check, at `purpose.jobs.N.where`.
+  
+  Held by a unit test of core (`a-date-plus-a-number-adds-days`).
+  
+  Compatibility: the rule language — changed: a rule, computed value, act condition, list filter, sight or permission rule that adds a number to a date now gets a date that many days later instead of the two joined as text, and a month or a year alone plus a number is refused instead of joined, so such rules' answers change (no app, starter or skill in this repository had one besides the job example, which now works as written). The check finding codes — additive within `expr-type`: a declaration that orders a date against a number, takes one date from another, adds two dates, multiplies or divides a date, or adds a duration field to a date now fails `graview check` where it passed before; each was always wrong at run time. Ops and primitives, the wire, stored formats and derived tool names — unchanged.
+- 7fabf21: A hosted page carries what the 0.4.5 batch adds up front: one that compiles its document carries 6.6 KB more than 0.4.4 measured (896,667 to 903,414 bytes minified, 2.3 KB more gzipped), and one handed a compiled app 6.6 KB more (848,074 to 854,828 bytes minified, 2.3 KB more gzipped): a date plus a number adding days in a rule, and security and reliability fixes. The budget of a page that compiles its document is raised 7.2 KB more up front, and that of one handed a compiled app 7.1 KB more, with room for gzip's drift.
+  
+  Compatibility: nothing changes for a host but the bytes a page loads first.
+- c6635b5: A key held within a relation costs a bounded number of reads per write through a storage port. A ticket in no team that took a key ten thousand teams each held read every holder of the key, and each holder's links of the relation, before it could be allowed; a ticket of one team read each holder in turn too. F now keeps a field held within a relation once more by scope: an entry under each record its holder links to through the relation, or under none where it links to none, written again as the record's value, its life or its links of the relation change. Whether another record in the writer's scope holds the value is then one read for each scope the writer is in, or one for no team, however many other scopes hold it, and the answer is the one the store in memory gives.
+  
+  Compatibility: a port written by 0.4.4 under a declaration with a field held within a relation keeps F without these entries, so `openPortStore` refuses it until F is built again alone (`rebuildFieldIndex`, as when a declaration makes a field `unique`); no other index is touched. A port with no field held within a relation opens as before. `layout.F.alike` takes a composite's leading values as a fourth argument.
+- fc74f0b: Through a storage port, a seat acts on a record it sees by `follows` or `reachedFrom` as in memory, up to sixty links down a chain from one the seat sees by itself: an act that reads past its working set runs again with what it read, a run for each link further, up to 64 runs, where it stopped after three, so a record four or more links down was refused as if nobody held it. A record further than that is still refused in those words. A record the seat may not see is refused at every distance in the words an id nobody holds is. The storage conformance suite runs these over a host's own port. Security and reliability fixes.
+  
+  Compatibility: additive. `conformanceSuite` and `checkStoragePort` run two more claims, core's acts over the port; a port that applies a batch write by write fails them as it fails atomicity. Stored formats are unchanged.
+- 017ab26: An app served through its storage port takes every option the memory store takes. `openPortStore` passes talk, chat, publishing, tidying, votes, modules, the time zones, `mayAttach`, `refusesLinkTo`, `intelligence`, `readOnly` and the rest to the store every act runs on, folds the host's rooms into the app it reads, and keeps a kind whose module the log turned off from every seat but the system. `STORE_OPTION_ROUTES` names each `StoreOptions` field as passed, the port's own or refused, so a field added and named nowhere fails the build. It refuses `limits` and `hostLinksJudgedByServer`, which it cannot honor yet, and refuses a reader of an app that publishes on publish rather than serve them the head.
+  
+  Compatibility: additive for a host that handed `openPortStore` only what it took before. A port written without `talk` is built again from its log to be opened with it.
+- bca8dd4: Security and reliability fixes.
+  
+  Compatibility: ops, primitives, stored formats, the wire and the declaration are unchanged. An undo a store let through before may now be refused, as an `UndoBlockedError` whose check's `reason` is `missing`; no export changes.
+- 686bb87: Security and reliability fixes for archived history.
+  
+  Compatibility: `archivedSeenBy` and `archiveFrom` on `@graview/core/seat` ask for `@graview/core/publishing` to be loaded when the app publishes, as a reader's view of it does; a host that loads `@graview/ship` already has it.
+- 2b0e815: Security and reliability fixes for signed-out visitors, on the live wire and through a seat's view.
+  
+  Compatibility: nothing a host calls changes; `@graview/core` adds `visitorsApart` and `voterApart`, which `@graview/ship`'s live wire and a seat's view share.
+- 65b7f97: Security and reliability fixes.
+  
+  Compatibility: no surface changes.
+- 6cc6306: A change is taken back through the storage port. `PortStore.undo(batches, { author })` runs the memory store's own undo on a store of the act's size whose log is the port's from core's undo horizon to the head, so it takes back the same ops, judged by what the seat may do now over the log as the seat sees it, and refuses a batch behind the horizon in the same words. The horizon is where `store.checkpoint` puts it, the last 1,000 ops or the last 90 days, whichever keeps more, unless `undoHorizon` says. An act run again past its working set keeps the batch id it first drew.
+  
+  Compatibility: additive. `PortStore.undo` and `PortStoreOptions.undoHorizon` are new.
+
 ## 0.4.4
 
 ### Patch Changes
