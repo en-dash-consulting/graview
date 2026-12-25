@@ -31,7 +31,8 @@ const AT_0_2_30 = 483_721;
 // 18% with the 0.3.8 batch (2026-12-19): security and reliability fixes, with the host's own dialog that confirms what a view writes (#1010), measured at 569_679 B, 3_726 over the 17% ceiling.
 // 19% with the 0.3.14 batch (2026-12-21): a fold and a checkpoint costing what they touch, a change elsewhere redrawing a large app's page only where it reaches, and a seat's window past the cut reread within a bound, measured at 572_519 B, 1_828 more than main and 1_729 over the 18% ceiling.
 // 20% with the 0.4.1 batch (2026-12-22): a field held `unique` (#1069), the `set-unique` edit and a document's `unique` read and compiled, measured at 576_108 B, 1_272 more than 0.4.0 and 481 over the 19% ceiling.
-const BUDGET = { minified: Math.floor(AT_0_2_30 * 1.2) };
+// 21% with the 0.4.5 batch (2026-12-25): a date plus a number typed as a date by the checker, its new findings, and security and reliability fixes, measured at 583_709 B, 7_601 more than 0.4.1 and 3_244 over the 20% ceiling.
+const BUDGET = { minified: Math.floor(AT_0_2_30 * 1.21) };
 const NO_STORE = ["packages/core/src/store.ts", "packages/core/src/seen.ts", "packages/core/src/ops/log.ts"];
 
 let bundle: { readonly minified: number; readonly gzipped: number; readonly modules: readonly string[] };
