@@ -1,0 +1,5 @@
+{
+  "budget": "Cloud's worker",
+  "bytes": 19500,
+  "note": "Raised by what the 0.4.5 batch adds: a port acting on a record seen down a chain of follows, a key held within a relation kept by scope, a store served through its port taking every store option, an undo through the port, a date plus a number adding days, and security and reliability fixes. The worker had no room under 3_657_891. Measured at 3_676_165 B against 3_657_891 B."
+}

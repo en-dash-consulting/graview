@@ -6,7 +6,8 @@ import { nameKey } from "../labels.js";
 import { mintId, slug } from "../mutations/define-mutation.js";
 import { nodeRefArgs } from "../mutations/node-ref.js";
 import type { Author, Operation, Via } from "../ops/types.js";
-import type { Principal } from "../permissions/types.js";
+import { PermissionDeniedError, type Principal } from "../permissions/types.js";
+import { personaHeldField, personaWriteRefusal } from "../rooms/persona-writes.js";
 import { cameByLink, isSharedSeat } from "../permissions/policy.js";
 import { article, counted, fieldWords, labelOf, nounOf, pluralOf } from "../schema/define-node.js";
 import { edgeWords, valueWords } from "../schema/value-words.js";
@@ -153,7 +154,9 @@ export function importRows<S extends AnySchema>(store: Store<S>, kind: string, r
   const schema = store.schema as AnySchema;
   const by = options.by as Principal;
   // A field the importer may not see is one it may not fill: its column is refused as one naming no field (Roadmap f-field-sight).
-  const columns = readMapping(schema, kind, mapping, FIELD_SIGHT.keptFrom?.(store, by)?.({ id: "\u0000new", kind }));
+  const keptBySight = FIELD_SIGHT.keptFrom?.(store, by)?.({ id: "\u0000new", kind });
+  // Who acts as a persona is never a sheet's to say: its column names no field, as one the importer may not see.
+  const columns = readMapping(schema, kind, mapping, (field) => personaHeldField(schema, kind, field) || keptBySight?.(field) === true);
   const definition = schema.definition(kind) as AnyNodeDefinition;
   const noun = nounOf(definition, kind);
   const preview = options.preview === true;
@@ -537,6 +540,9 @@ export function importRows<S extends AnySchema>(store: Store<S>, kind: string, r
       edgesAfter: size.edges + linked - taken,
     });
   }
+  // Whose a persona is, said by a sheet, is judged as any change to it: the rows' own new ones are theirs to say.
+  const personaWhy = personaWriteRefusal({ schema, graph: store.graph as never, author: store.seated(by), policed: store.policy !== undefined }, [...appended, ...forward, ...relinked].flatMap((one) => one.primitives));
+  if (personaWhy !== undefined) throw new PermissionDeniedError({ mutation: "import", wouldNeed: [], message: personaWhy });
   const before = store.violations();
   /*
    * ONE BATCH, ONE UNDO. The edits go through the store's own path — the

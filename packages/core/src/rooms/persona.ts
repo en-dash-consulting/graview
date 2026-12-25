@@ -7,7 +7,7 @@ import type { ActingSeat, AnyMutationDefinition, MutationContext } from "../muta
 import { ActRefusal } from "../refused.js";
 import { labelOf } from "../schema/define-node.js";
 import type { AnySchema } from "../schema/schema.js";
-import { PERSONAS, personaKindsOf, PERSONA_OWNER, PERSONA_HELD_FIELDS, CLAIM_MINUTES, LONGEST_CLAIM_MINUTES, ACT_AS, STOP_ACTING_AS, type PersonaHolder, type PersonaRecord } from "./persona-acts.js";
+import { PERSONA_ACT, PERSONAS, personaKindsOf, PERSONA_OWNER, PERSONA_HELD_FIELDS, CLAIM_MINUTES, LONGEST_CLAIM_MINUTES, ACT_AS, STOP_ACTING_AS, type PersonaHolder, type PersonaRecord } from "./persona-acts.js";
 import { seatIdOf } from "./seat.js";
 
 /*
@@ -109,7 +109,8 @@ function saidAs(ctx: MutationContext<AnySchema>, id: string): { readonly id: str
   const persona = personaNamed(ctx, id, kinds);
   const held = holderOf(persona, ctx.now ?? new Date().toISOString());
   // The seat that claimed it, for the same person: two people's agents sharing one id are two seats.
-  if (!held || held.seat !== seatIdOf(ctx.by, () => ctx.me) || (held.for !== undefined && held.for !== personOf(ctx.by, ctx.me))) throw new ActRefusal(`Act as ${nameOf(ctx, persona)} first (${ACT_AS}): only the seat acting as a persona posts as it.`, "forbidden");
+  const owned = held?.for === undefined || ownersOf(ctx.graph as never, persona.id).some((one) => one.id === held.for);
+  if (!held || !owned || held.seat !== seatIdOf(ctx.by, () => ctx.me) || (held.for !== undefined && held.for !== personOf(ctx.by, ctx.me))) throw new ActRefusal(`Act as ${nameOf(ctx, persona)} first (${ACT_AS}): only the seat acting as a persona posts as it.`, "forbidden");
   return { id: persona.id, name: nameOf(ctx, persona) };
 }
 
@@ -139,7 +140,7 @@ function personaActs(schema: AnySchema): AnyMutationDefinition<AnySchema>[] {
       describe: () => "Stop acting as a persona",
       apply: (ctx, args) => letGo(ctx as never, args),
     }),
-  ] as unknown as AnyMutationDefinition<AnySchema>[];
+  ].map((act) => Object.assign(act, { [PERSONA_ACT]: true })) as unknown as AnyMutationDefinition<AnySchema>[];
 }
 
 PERSONAS.acts = personaActs;

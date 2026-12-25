@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.4.5`](https://graview.dev/docs/releases.html#v0-4-5)
 - [`0.4.4`](https://graview.dev/docs/releases.html#v0-4-4)
 - [`0.4.3`](https://graview.dev/docs/releases.html#v0-4-3)
 - [`0.4.2`](https://graview.dev/docs/releases.html#v0-4-2)
@@ -144,9 +145,27 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.4.5
+
+Published December 25, 2026 · the current version
+
+A date plus a number adds days, and an app served through its storage port gets undo and every option the memory store has.
+
+- **A date plus a number adds days.** In a rule, a computed value or a job, `lastChecked + 7` is the date a week later, across a month end or a leap day, where it used to join as text ("2026-12-217") and a comparison with it always held. `graview check` types it as a date and now checks a job's `where`; it refuses a date ordered against a number, one date taken from another, and a duration added to a date, each pointing at the function that does it.
+- **Undo through a storage port.** `PortStore.undo` takes changes back as the memory store does, judged the same way, within the same horizon (`undoHorizon` to change it).
+- **Every store option through a storage port.** Chat, publishing, modules, votes, tidying and the rest reach an app served through its port. An option the port can't yet judge, an app's limits among them, is refused when the port opens rather than dropped.
+- **Acts on records seen far down a chain.** Through a port, a seat acts on a record it sees by `follows` or `reachedFrom` up to about sixty links away, as in memory, where four was already too far.
+- **A key held within a relation stays cheap.** A write checks a per-team key in a few reads however many teams hold it (42 against 10,188 with 10,000 teams).
+- A hosted page carries 6.6 KB more up front.
+- Security and reliability fixes.
+
+**Before you upgrade:** Breaks: a rule, computed value, condition, filter, sight or permission rule that adds a number to a date now gets a date that many days later instead of the two joined as text, so its answer changes; a month or a year alone plus a number, and text that reads as a year plus a number, are refused. A declaration that orders a date against a number, subtracts or adds two dates, multiplies or divides a date, or adds a duration to a date now fails `graview check`. A port written by 0.4.4 with a field held unique within a relation must run `rebuildFieldIndex` before `openPortStore` opens it, and a port written without `talk` must be rebuilt from its log to open with it. `openPortStore` refuses `limits` and `hostLinksJudgedByServer`. An undo or redo a store let through before may now be refused (`UndoBlockedError`, reason `missing`). `archivedSeenBy` and `archiveFrom` ask for `@graview/core/publishing` to be loaded when the app publishes; `@graview/ship` loads it. Gains: `PortStore.undo`, `PortStoreOptions.undoHorizon`, every `StoreOptions` field on `openPortStore`, two more `conformanceSuite` claims, and `visitorsApart` and `voterApart` on `@graview/core`. Ops, primitives, the wire and the declaration format are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.4.5) · [The full changelog for 0.4.5](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#045)
+
 ## 0.4.4
 
-Published December 24, 2026 · the current version
+Published December 24, 2026
 
 A key can be unique per team, and the keyboard stays where you are typing.
 

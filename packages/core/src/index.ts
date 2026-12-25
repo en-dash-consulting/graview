@@ -386,6 +386,7 @@ export type { FieldsKept, RecordedLog, Records, SeesOptions, SightClock } from "
 // Which records the viewer made, and who made each where the seat may be told (HQ feature:f-views-know-who-made-a-record).
 export { madeByFor, type MadeBy, type MadeByStore } from "./made-by.js";
 export { boundPeopleFor, hidesFrom, seatKeyOf, toldTouches, logSeenBy, namedAuthors, seatLens, seenBy, seesId, servesReaders, type SeenOptions } from "./seen.js";
+export { voterApart, visitorsApart } from "./visitors-apart.js";
 // How many records of a kind a seat sees, whether exactly, and as of which seq, led by its sight (HQ feature:f-sighted-count).
 export { COUNT_BUDGET, countedSeen, countSeen, readSeen, seenCountSaid, type CountAsk, type CountOptions, type ReadOptions, type SeenCount, type SeenRead } from "./count-seen.js";
 export { touchesSaid, valuesSaid } from "./touches-said.js";

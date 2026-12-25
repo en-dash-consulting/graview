@@ -206,7 +206,8 @@ function servedBehind<T extends Viewed>(store: T, principal: Principal): T {
     // Behind the horizon only where the checkpoint kept the app as it stood there (`Epoch.published`); else never past it.
     const wanted = store.publishedSeq ?? store.log.horizon;
     const seq = wanted < store.log.horizon && !store.log.horizonEpoch()?.published?.some((kept) => kept.seq === wanted) ? store.log.horizon : wanted;
-    if (seq >= store.log.length) return head;
+    // The seat's view at the head, asked each time: what it is served moves with the log (`seatView` keeps it).
+    if (seq >= store.log.length) return seatView(store, principal);
     const id = store.log.all()[seq - 1 - store.log.horizon]?.id;
     if (kept?.seq !== seq || kept.id !== id) kept = { seq, id, view: seatView(pastOf(store as never, seq) as unknown as T, principal) };
     return kept.view;

@@ -31,7 +31,9 @@ export interface Principal extends Author {
    * THE ONE VISITOR BEHIND A SHARED SEAT, in the host's own key (a cookie's
    * id, say): what an advisory vote is kept under, so one stranger's vote
    * is theirs to change and no other's. Read only for a seat that is
-   * `shared` or a `visitor`.
+   * `shared` or a `visitor`. Never `voter~` and 24 hex, the shape of the
+   * name another seat is told the vote under (`voterApart`); `visitorKeyOf`
+   * makes one that cannot be.
    */
   readonly visitorKey?: string;
   /**

@@ -95,8 +95,10 @@ extensions, core's tuples), scan bounds, reverse and limit, empty ranges,
 puts over kept keys, deletes and range deletes, writes applied in order, a
 batch with a bad write keeping nothing, `expect.head` committing and
 refusing, `formats()`, a megabyte value and an empty one, ten thousand keys
-read back whole and in pages, every byte round-tripping in a key, and copies
-on the way in and out. Without a test runner, `checkStoragePort(makePort)`
+read back whole and in pages, every byte round-tripping in a key, copies
+on the way in and out, and core itself over the port: a seat acting on a
+record it sees by `follows` or `reachedFrom` many records down a chain, and
+refused one it may not see, as the store in memory does. Without a test runner, `checkStoragePort(makePort)`
 answers which claims held and which broke, with why.
 
 ## An app served through its port
@@ -116,6 +118,37 @@ const page = store.listPage(seat, { kind: "task", limit: 50 }); // { items, curs
 const next = store.listPage(seat, { kind: "task", limit: 50, after: page.cursor });
 store.apply({ name: "set-status", args: { id, status: "done" } }, { author: seat });
 ```
+
+It takes every option a `Store` takes, as the host would hand the memory
+store: talk, chat, publishing, tidying, votes, modules, the time zones,
+`mayAttach`, `refusesLinkTo`, `intelligence`, `readOnly` and the rest, each
+reaching the store every act runs on (`STORE_OPTION_ROUTES` names each one,
+and a field added to `StoreOptions` and named nowhere fails the build). The
+host's rooms are folded into the app the port reads, so a port written
+without `talk` is built again from its log to be opened with it. A kind whose
+module the log last turned off is kept from every seat but the system, as the
+memory store keeps it, and every open window is read again when the log says
+another set (the port keeps the last set said under a key of its own). An act
+runs where nothing waits, so a link `refusesLinkTo` answers with a promise is
+refused through the port. Two
+are refused when handed: `limits`, judged against the whole app, which an
+act's working set is not, and `hostLinksJudgedByServer`, a page's own
+store's. Under `publishing: { mode: "on-publish" }` a reader, who is served
+what was published, is refused rather than served the head: the port keeps
+the head alone.
+
+`store.undo(batches, { author })` takes a change back as the memory store's
+own undo does, on a store of the act's size whose log is the port's from
+core's undo horizon to the head: what the seat may do now judges it, over the
+log as the seat sees it. The horizon is where `store.checkpoint` puts it,
+the last 1,000 ops or the last 90 days, whichever keeps more (`undoHorizon`
+says otherwise), and a batch behind it is refused in the same words a
+compacted store uses. It reads the log back from the head that far, and no
+further, and keeps what it read for the next undo. Where the port holds less
+than a checkpoint would, it refuses rather than judge on less: an undo of an
+undo whose first change is behind the horizon, and one that needs what a
+checkpoint keeps of the ops behind it (what was declined, what stood
+published).
 
 What it keeps in the port, as core's key layouts: each record (with its
 rank, and the seq that last changed it), who made it, the log, the head and
@@ -207,7 +240,10 @@ such records each kind holds, and the kind of a record taken out.
   records at their ends, and the seat's own record), judged by the store's own
   code, so the op it writes is the op a `Store` writes. An act that reads a
   record or walks links outside its working set is run again with those
-  loaded, at most twice. An act that lists a kind the working set does not
+  loaded, a run for each link it reads further, up to 64 runs, so a record
+  a seat sees down a chain of `follows` or `reachedFrom` (up to about sixty
+  links) is acted on as in memory, and one it may not see is refused as an
+  id nobody holds. An act that lists a kind the working set does not
   hold whole is refused (`ReadsPastItsWorkingSet`). It is never judged on
   part of the app.
 - **A `unique` field is held by F** (D11). F learns which fields from the

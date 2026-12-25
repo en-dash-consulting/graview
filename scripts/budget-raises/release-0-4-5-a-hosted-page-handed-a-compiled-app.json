@@ -1,0 +1,7 @@
+{
+  "budget": "a hosted page handed a compiled app",
+  "minified": 7300,
+  "gzipped": 2650,
+  "changeset": "a-hosted-page-carries-the-0-4-5-batch.md",
+  "note": "Raised by what the 0.4.5 batch's date plus a number adding days, a port acting on a record seen down a chain of follows, a key held within a relation read in bounded steps, a store served through its port taking every store option, an undo through the port, and security and reliability fixes add, with a little room for gzip's drift between runs. 7300 / 2650 more. Measured at 854,828 / 297,624 against 848,576 / 295,384, with every build of the batch merged."
+}

@@ -6,7 +6,7 @@ import type { AnyGraphNode, GraphReader } from "../../graph/types.js";
 import type { Expr } from "./parse.js";
 import { ARG_NAME, SUBJECT_NAME } from "./subject.js";
 import { linkedKeyOf, linkedReaderOf, linkedRefsOf, linkedTargetOf, type LinkedReader, type LinkedRecord, type LinkedRecordRef, type LinkedRelation } from "../../schema/linked.js";
-import { addMinutesTo, datetimeAt, formatWhen, isInstant, isWeekday, minutesOfTime, startOfWeekOf, wallMomentOf, weekdayOfWhen, whenOf, zoneOf, type When } from "./when.js";
+import { addDaysToValue, addMinutesTo, datetimeAt, formatWhen, isInstant, isWeekday, minutesOfTime, startOfWeekOf, wallMomentOf, weekdayOfWhen, whenOf, zoneOf, type When } from "./when.js";
 import { knownAcrossCopies } from "../../across-copies.js";
 
 /*
@@ -403,6 +403,19 @@ export function evaluateExpr(expr: Expr, ctx: EvalContext): Value {
     }
   }
 
+  /** A date moved by a whole number of days, `date + n`, `n + date` or `date - n`; undefined when the two are not a date and a number. */
+  function movedByDays(op: "+" | "-", a: Value, b: Value, at: number): string | undefined {
+    const [date, count] = typeof a === "string" && typeof b === "number" ? [a, b] : op === "+" && typeof a === "number" && typeof b === "string" ? [b, a] : [undefined, undefined];
+    if (date === undefined || count === undefined) return undefined;
+    // A month or a year alone, as a date field may keep one, has no day to count from: joined, `'2026-12' + 14` read as a later day by its letters.
+    if (PARTIAL_DAY.test(date)) throw new ExprEvalError(`${date} is a month or a year alone, with no day to count days from`, at);
+    if (addDaysToValue(date, 0, zone) === undefined) return undefined;
+    if (!Number.isInteger(count)) throw new ExprEvalError(`a date moves by whole days, and was given ${count}: round(…) it to a whole number, or say addMinutes(…) for part of a day`, at);
+    const moved = Math.abs(count) <= 3_660_000 ? addDaysToValue(date, op === "+" ? count : -count, zone) : undefined;
+    if (moved === undefined || !/^\d{4}-/.test(moved)) throw new ExprEvalError(`${count} days from ${date} is past the years a date can say`, at);
+    return moved;
+  }
+
   function binary(e: Extract<Expr, { t: "binary" }>, subject: AnyGraphNode | null): Value {
     if (e.op === "&&") return truthy(run(e.left, subject), e.at, "each side of and") && truthy(run(e.right, subject), e.at, "each side of and");
     if (e.op === "||") return truthy(run(e.left, subject), e.at, "each side of or") || truthy(run(e.right, subject), e.at, "each side of or");
@@ -467,10 +480,22 @@ export function evaluateExpr(expr: Expr, ctx: EvalContext): Value {
       }
       default: {
         if (a === null || b === null) return null;
+        /*
+         * A DATE AND A NUMBER ARE DAYS (Graview HQ feature:f-rule-date-plus-number).
+         * `lastChecked + 7` joined as words, "2026-12-217", so
+         * `checkedOn + 14 >= today()` compared letters and always held. A day,
+         * a wall time or an instant plus (or minus) a whole number is that many
+         * days later (earlier); a date joined to words still joins.
+         */
+        const moved = e.op === "+" || e.op === "-" ? movedByDays(e.op, a, b, e.at) : undefined;
+        if (moved !== undefined) return moved;
         if (e.op === "+" && (typeof a === "string" || typeof b === "string")) {
           const s = `${asString(a, e.at, "+")}${asString(b, e.at, "+")}`;
           if (s.length > 10_000) throw new ExprEvalError("that makes a word too long", e.at);
           return s;
+        }
+        if (e.op === "-" && typeof a === "string" && typeof b === "string" && addDaysToValue(a, 0, zone) !== undefined && addDaysToValue(b, 0, zone) !== undefined) {
+          throw new ExprEvalError("one date taken from another is a number of days: count them with days(earlier, later)", e.at);
         }
         if (typeof a !== "number" || typeof b !== "number") throw new ExprEvalError(`"${e.op}" needs numbers, and was given ${describe(a)} and ${describe(b)}`, e.at);
         if ((e.op === "/" || e.op === "%") && b === 0) return null;

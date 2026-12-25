@@ -18,13 +18,18 @@ import { fieldOf, isTimeTest, testsOf } from "../permissions/conditions/types.js
 import type { AnySchema } from "../schema/schema.js";
 import { seesEveryRecord, toldTouches } from "../seen.js";
 import { own } from "../own.js";
-import { anyBound, SOMEONE } from "../touches-said.js";
+import { anyBound, everBound, SOMEONE } from "../touches-said.js";
 import type { TakenIds } from "../mutations/define-mutation.js";
-import { Store, type StoreOptions } from "../store.js";
+import { Store, type CompactOptions, type StoreOptions } from "../store.js";
+import { UNDO_METHODS } from "../store/undo.js";
+import { UndoBlockedError } from "../ops/undo.js";
+import { resolveModules } from "../modules.js";
+import { readsPublished } from "../publish.js";
+import { passedStoreOptions, refusedStoreOption, talkedApp, type PortStoreOptionsPassed } from "./port-store-options.js";
 import { relationWithin, uniqueKeyOf, type UniqueAsk } from "../unique.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, prefixRange, stringPrefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
-import { decodeRecord, hexOf, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming } from "./kept.js";
-import { indexedFields, indexedPart, leadingTest, onlyWhere } from "./field-index.js";
+import { decodeRecord, hexOf, MODULES_KEY, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming } from "./kept.js";
+import { indexedFields, indexedPart, leadingTest, onlyWhere, scopedField, scopedOf } from "./field-index.js";
 import { INDEX_FORMATS as layoutFormats, layout, type IndexedValue, type LinkDirection } from "./layouts.js";
 import { formatsOf, keptHead, type ScanRange, type StoragePort, type Write } from "./port.js";
 import { cursorAfter, cursorKey, type Count, type Cursor, type EdgeRef, type Page, type PagedAsk, type SeamAsk, type StorageSeams } from "./windows.js";
@@ -49,7 +54,7 @@ import { cursorAfter, cursorKey, type Count, type Cursor, type EdgeRef, type Pag
  * links and the records at their ends, and the seat's own, opened as a
  * `Store` of that size, so the op it writes is the op the store's own code
  * writes. An act that reads further is run again with what it read loaded,
- * at most twice, and one that lists a kind it does not hold whole is
+ * up to `MOST_RUNS` runs, and one that lists a kind it does not hold whole is
  * refused and says so: it is never judged on part of the app.
  */
 
@@ -220,7 +225,8 @@ interface Read {
   readonly entries?: Entries;
 }
 
-export interface PortStoreOptions<S extends AnySchema = AnySchema> {
+/** What an app served through its port is opened with: its port, its declaration, every store option the memory store takes that the port passes (`port-store-options.ts`), and the port's own. */
+export interface PortStoreOptions<S extends AnySchema = AnySchema> extends PortStoreOptionsPassed<S> {
   readonly port: StoragePort;
   readonly app: Pick<GraviewApp<S>, "schema" | "mutations" | "invariants" | "policy">;
   readonly now?: () => string;
@@ -235,6 +241,8 @@ export interface PortStoreOptions<S extends AnySchema = AnySchema> {
   readonly workingSetBytes?: number;
   /** The most acts one group commits; the rest wait for the next (D4). */
   readonly mostInAGroup?: number;
+  /** How far back an undo reaches (`PortStore.undo`): where `store.checkpoint` puts core's undo horizon, the last 1,000 ops or the last 90 days, whichever keeps more, unless said. */
+  readonly undoHorizon?: Pick<CompactOptions, "keepOps" | "keepDays">;
 }
 
 /** How a seat's read of a kind starts (D3). */
@@ -327,6 +335,7 @@ function shapeOf(schema: AnySchema, policy: { readonly sees?: readonly Sight[] }
     choices,
     people: (kind) => definitionOf(kind)?.people === true,
     indexed: (kind) => indexed.get(kind) ?? [],
+    scopes: new Set([...indexed.values()].flat().flatMap((name) => scopedOf(name)?.relation ?? [])),
     unkeptBy: (id) => (!idShaped(id) ? ["*"] : byChoice.has(id) ? [...byChoice.get(id)!].sort() : undefined),
   };
 }
@@ -376,6 +385,11 @@ function counting(port: StoragePort, rows: CountedRows): StoragePort {
 }
 
 const MOST_WORKING_SET = 16 * 1024 * 1024;
+/** How many times one act runs, each with what the run before read past its working set: a record seen down a chain of `follows` or `reachedFrom` is reached a link a run. */
+const MOST_RUNS = 64;
+const NO_KINDS: ReadonlySet<string> = new Set();
+/** What `boundAtHorizon` and `everBound` ask a graph for its people by: answered from the port's bindings (`run`). */
+const PEOPLE_ASKED_BY = "allNodes";
 const exactly = (key: Key): KeyRange => ({ from: key, to: Uint8Array.from([...key, 0]) });
 const within = (key: Key, range: KeyRange): boolean => compareKeys(key, range.from) >= 0 && compareKeys(key, range.to) < 0;
 /** The first key past every key that begins with `key`. */
@@ -387,6 +401,26 @@ function stringsIn(value: unknown, into: Set<string>): Set<string> {
   else if (Array.isArray(value)) for (const one of value) stringsIn(one, into);
   else if (value && typeof value === "object") for (const one of Object.values(value)) stringsIn(one, into);
   return into;
+}
+
+/** The records the ops of these batches name, and the changes at the root of each one's undo chain the log holds: where an undo's working set starts. */
+function namedBy(log: readonly Operation[], batches: readonly string[]): Set<string> {
+  const targets = new Set(batches);
+  const byId = new Map(log.map((op) => [op.id, op]));
+  const named = new Set<string>();
+  for (const target of log) {
+    if (!targets.has(target.batch)) continue;
+    for (let op: Operation | undefined = target; op !== undefined; op = op.undoes === undefined ? undefined : byId.get(op.undoes)) {
+      for (const id of [...op.writes, ...op.reads]) named.add(id);
+      for (const primitive of op.primitives) {
+        if (primitive.op === "add-node" || primitive.op === "remove-node") named.add(primitive.node.id);
+        else if (primitive.op === "add-edge" || primitive.op === "remove-edge") named.add(primitive.edge.from).add(primitive.edge.to);
+        else if ("id" in primitive) named.add(primitive.id);
+      }
+      stringsIn(op.mutation?.args, named);
+    }
+  }
+  return named;
 }
 
 /** Acts taken in turns by seat, each seat's in the order it asked (D4). */
@@ -442,6 +476,10 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   private readonly most: number;
   private readonly mostInAGroup: number;
   private readonly policy: StoreOptions<S>["policy"];
+  /** The modules the log last said are on, read up to `at`, and the kinds that leaves off (`turnedOff`). */
+  private modulesSaid?: { readonly said: readonly string[] | undefined; readonly off: ReadonlySet<string> };
+  /** The log an undo last read back, newest first, and the head it was read at (`undoHistory`). */
+  private undoRead?: { readonly head: number; readonly back: Operation[] };
 
   constructor(private readonly options: PortStoreOptions<S>) {
     this.port = counting(options.port, this.rows);
@@ -449,7 +487,34 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     this.budget = Math.max(0, Math.floor(options.budget ?? COUNT_BUDGET));
     this.most = options.workingSetBytes ?? MOST_WORKING_SET;
     this.mostInAGroup = Math.max(1, options.mostInAGroup ?? 64);
-    this.policy = options.app.policy as StoreOptions<S>["policy"];
+    const refused = refusedStoreOption(options);
+    if (refused) throw new TypeError(refused);
+    // The host's rooms folded in once, where it supplied talk: what the port reads, sights included, is the app every act runs on.
+    this.options = { ...options, app: talkedApp(options.app, options.talk) };
+    this.policy = this.options.app.policy as StoreOptions<S>["policy"];
+  }
+
+  /** Refuses a seat served what was published (`StoreOptions.publishing`): the port keeps the head alone, and a reader is never served it. */
+  private servable(seat: Principal): void {
+    if (readsPublished(this.options.publishing, seat)) throw new Error("This app's readers are served what was published, which an app served through its storage port does not keep yet; nothing was read or changed.");
+  }
+
+  /** The kinds whose module is off, as the log last said (`setEnabledModules`, FR-12) or as the host opened it: kept from every seat but the system, as the memory store keeps them. */
+  private turnedOff(): ReadonlySet<string> {
+    const { modules } = this.options;
+    if (!modules) return NO_KINDS;
+    if (!this.modulesSaid) {
+      const kept = this.port.get([MODULES_KEY])[0];
+      let said = kept === undefined ? undefined : (parsed<readonly string[] | null>(kept) ?? undefined);
+      // A port written before the set was kept under its key: the last op of its log that said one, read back once.
+      if (kept === undefined)
+        for (const [, value] of this.port.scan({ ...layout.log.between(0, this.head), reverse: true, limit: Number.MAX_SAFE_INTEGER })) {
+          said = parsed<Operation>(value).enabledModules;
+          if (said !== undefined) break;
+        }
+      this.modulesSaid = { said, off: resolveModules(modules, said ?? this.options.enabledModules).disabledKinds };
+    }
+    return this.modulesSaid.off;
   }
 
   /** Refuses a port written under another declaration than this one, as the kept indexes read it (`SHAPE_KEY`). */
@@ -647,7 +712,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   /** The store as a judgment of sight reads it: its policy, the graph above, no log held in memory. */
   private get judged() {
     const head = this.head;
-    return { policy: this.policy, schema: this.options.app.schema, graph: this.judging, log: { all: () => [] as Operation[], length: head }, sightClock: this.options.sightClock ? () => ({ now: this.options.sightClock!(), epoch: 0 }) : undefined } as never;
+    return { policy: this.policy, schema: this.options.app.schema, modules: { disabledKinds: this.turnedOff() }, graph: this.judging, log: { all: () => [] as Operation[], length: head }, sightClock: this.options.sightClock ? () => ({ now: this.options.sightClock!(), epoch: 0 }) : undefined } as never;
   }
 
   private seesOptions(): SeesOptions {
@@ -656,7 +721,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
 
   /** Whether a seat sees a record, judged as the store judges it (`sees`), the kinds turned off aside. */
   seesRecord(seat: Principal, node: AnyGraphNode): boolean {
+    this.servable(seat);
     if (isArchived(node)) return false;
+    if (!isSystem(seat) && this.turnedOff().has(node.kind)) return false;
     const seated = seatedIn(this.judging as never, seat);
     return sees(this.policy, seated, node, this.judging as never, this.seesOptions());
   }
@@ -737,7 +804,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       const bytes = read.get(id);
       return bytes === undefined ? pending.record(id)?.node : decodeRecord(bytes).node;
     };
-    if (!(this.policy?.sees?.length ?? 0) || isSystem(seated)) return (id) => nodeOf(id) !== undefined;
+    if (isSystem(seated)) return (id) => nodeOf(id) !== undefined;
+    const off = this.turnedOff();
+    if (!(this.policy?.sees?.length ?? 0)) return (id) => nodeOf(id) !== undefined && !off.has(nodeOf(id)!.kind);
     const maker = {
       creatorOf: (id: string): string | undefined => {
         if (makers.has(id) || read.has(id)) return makers.get(id);
@@ -748,7 +817,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const options: SeesOptions = { records: maker, judged: true, linksJudged: false, ...(this.options.sightClock ? { now: this.options.sightClock() } : {}) };
     return (id) => {
       const node = nodeOf(id);
-      return node !== undefined && sees(this.policy, seated, node, graph as never, options);
+      return node !== undefined && !off.has(node.kind) && sees(this.policy, seated, node, graph as never, options);
     };
   }
 
@@ -851,6 +920,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   private seesId(seat: Principal, id: string): boolean {
     const record = this.recordOf(id);
     const seated = seatedIn(this.judging as never, seat);
+    const off = isSystem(seated) ? NO_KINDS : this.turnedOff();
+    if (record && off.has(record.node.kind)) return false;
     if (record) return sees(this.policy, seated, record.node, this.judging as never, this.seesOptions());
     let gone = this.gone.get(id);
     if (gone === undefined) {
@@ -859,6 +930,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       this.gone.set(id, (gone = value === undefined ? null : text(value)));
     }
     if (gone === null) return true;
+    if (off.has(gone)) return false;
     return sees(this.policy, seated, { id, kind: gone } as AnyGraphNode, { out: () => [], in: () => [] } as never, this.seesOptions());
   }
 
@@ -884,6 +956,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * so it may be cleared where the memory store says it back.
    */
   served(seat: Principal, node: AnyGraphNode): AnyGraphNode | undefined {
+    this.servable(seat);
     const seated = seatedIn(this.judging as never, seat);
     const optional = this.optionalField;
     let without: string[] | undefined;
@@ -981,6 +1054,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   }
 
   private leadAfresh(seat: Principal, kind: string): Lead {
+    if (!isSystem(seat) && this.turnedOff().has(kind)) return { by: "nothing" };
     const sights = (this.policy?.sees ?? []) as readonly Sight[];
     if (sights.length === 0) return { by: "K" };
     const seated = seatedIn(this.judging as never, seat);
@@ -1032,6 +1106,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
 
   /** A seat's page and count; `pageOnly`, the page alone, for a page placed again that reads on past its end (its count is not read, and says nothing). */
   private read(seat: Principal, ask: SeatPageAsk, pageOnly = false): Read {
+    this.servable(seat);
     const { kind } = ask;
     const limit = Math.max(0, Math.floor(ask.limit));
     const asOf = this.head;
@@ -1608,6 +1683,81 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   }
 
   /**
+   * A CHANGE TAKEN BACK THROUGH THE PORT (Graview HQ feature:f-port-undo):
+   * the memory store's own undo, run on a store of the act's size whose log
+   * is the port's from core's undo horizon to the head, and committed as a
+   * group of one held to the head. So it takes back what the memory store
+   * takes back, judged as it judges it — by what the seat may do now, over
+   * the log as the seat sees it — and says a batch behind the horizon in
+   * the same words. Like an act, one that reads past its working set is run
+   * again with what it read, and refused rather than judged on part of it.
+   */
+  undo(batchIds: string | readonly string[], by: { readonly author: Principal }): PortActResult {
+    const batches = typeof batchIds === "string" ? [batchIds] : [...batchIds];
+    const pending = new Pending(this.port, this.shape);
+    const head = this.head;
+    try {
+      const ops = this.run(pending, { act: { name: "undo", args: {} }, author: by.author }, batches);
+      for (const op of ops) writeOp(pending, op);
+      if (pending.size > 0) {
+        this.port.batch(pending.writes(), { head });
+        this.kept = keptHead(this.port);
+        this.afterCommit(pending);
+      }
+      return { ok: true, ops, seq: ops.at(-1)?.seq ?? head };
+    } catch (error) {
+      return { ok: false, error: error as Error };
+    }
+  }
+
+  /**
+   * THE LOG AN UNDO READS: the port's, from core's undo horizon to the head.
+   * The horizon is where `store.checkpoint` puts it (`checkpoint`, FR-23):
+   * the last `keepOps` ops or the ops of the last `keepDays` days, whichever
+   * keeps more, moved back to the start of the gesture it would split; none
+   * where nothing is old enough. The log is read back from the head and no
+   * further.
+   */
+  private undoHistory(head: number): { readonly from: number; readonly at?: string; readonly ops: readonly Operation[] } {
+    const keepOps = Math.max(0, Math.floor(this.options.undoHorizon?.keepOps ?? 1000));
+    const cutoff = Date.parse(this.options.now?.() ?? new Date().toISOString()) - (this.options.undoHorizon?.keepDays ?? 90) * 86_400_000;
+    // As `checkpoint` reads it: an op is kept for its days only where its time is after the cutoff, so a time or a clock that says no date keeps nothing.
+    const old = (op: Operation): boolean => !(Date.parse(op.at) > cutoff);
+    // Newest first, back[i] the op at seq head - 1 - i: what the last undo read, the ops since put before it.
+    const held = this.undoRead && this.undoRead.head <= head ? this.undoRead : { head, back: [] as Operation[] };
+    const back: Operation[] = held.head < head ? [...[...this.port.scan({ ...layout.log.between(held.head, head), reverse: true, limit: Number.MAX_SAFE_INTEGER })].map(([, value]) => parsed<Operation>(value)), ...held.back] : held.back;
+    const readBack = (): boolean => {
+      const to = head - back.length;
+      if (to <= 0) return false;
+      const page = [...this.port.scan({ ...layout.log.between(0, to), reverse: true, limit: 256 })].map(([, value]) => parsed<Operation>(value));
+      back.push(...page);
+      return page.length > 0;
+    };
+    const opAt = (seq: number): Operation | undefined => {
+      while (head - 1 - seq >= back.length && readBack());
+      return back[head - 1 - seq];
+    };
+    // Read back past the last `keepOps` ops and an op kept for no days.
+    while (!(back.length >= keepOps && back.length > 0 && old(back.at(-1)!)) && readBack());
+    // The first op read, oldest first, kept for its days: the horizon by days, as `checkpoint` finds it.
+    let byDays = head;
+    for (let at = back.length - 1; at >= 0; at--) {
+      if (!old(back[at]!)) {
+        byDays = head - 1 - at;
+        break;
+      }
+    }
+    let seq = Math.min(Math.max(head - keepOps, 0), byDays, head);
+    // Never inside a gesture: back to where the batch it would split began.
+    while (seq > 0 && seq < head && opAt(seq)!.batch === opAt(seq - 1)!.batch) seq--;
+    if (seq <= 0) opAt(0);
+    const from = Math.max(seq, 0);
+    // What is kept for the next undo: the ops from the horizon, and the one before it.
+    this.undoRead = { head, back: back.slice(0, head - from + 1) };
+    return { from, ...(from > 0 ? { at: opAt(from - 1)!.at } : {}), ops: back.slice(0, head - from).reverse() };
+  }
+
+  /**
    * OPS ALREADY MADE, COMMITTED AS ONE GROUP: what an import or a replay
    * writes (the log as it was), held to the head as any group is. They are
    * kept as they were made, judged by nothing here, `unique` included: what
@@ -1634,6 +1784,11 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       this.boundTo.clear();
       this.leads.clear();
       this.anySeats = undefined;
+    }
+    // Another set of modules said: what is off is read again, and every read leads afresh.
+    if (keys.some((key) => compareKeys(key, MODULES_KEY) === 0)) {
+      this.modulesSaid = undefined;
+      this.leads.clear();
     }
     for (const key of keys) {
       const tuple = decodeKey(key);
@@ -1683,30 +1838,48 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   }
 
   /** One act on its working set: the ops it makes, or the refusal the store's own code gives. */
-  private run(pending: Pending, asked: PortActAsked): readonly Operation[] {
+  private run(pending: Pending, asked: PortActAsked, undoing?: readonly string[]): readonly Operation[] {
+    this.servable(asked.author);
     const head = pending.number(encodeKey(["meta", "head"]));
     const { act } = asked;
-    if (act.ifUnchangedSince !== undefined) {
-      for (const id of stringsIn(act.args, new Set())) {
-        const record = pending.record(id);
-        if (record && record.seq >= act.ifUnchangedSince) throw new ChangedSince(id, act.ifUnchangedSince, record.seq);
-      }
-    }
     // The ids each run draws, handed again to the next, so a run again draws what the first drew.
     const drawn: string[] = [];
     const base = this.options.ids;
-    let extra = new Set<string>();
-    for (let attempt = 0; attempt < 3; attempt++) {
+    const minted: string[] = [];
+    const mint = this.options.batchIds;
+    // An undo reads the log from the horizon, and starts from the records the batches it takes back named.
+    const history = undoing ? this.undoHistory(head) : undefined;
+    let extra = new Set<string>(history ? namedBy(history.ops, undoing!) : []);
+    for (let attempt = 0; attempt < MOST_RUNS; attempt++) {
       let at = 0;
       const ids = base ? () => (at < drawn.length ? drawn[at++]! : (drawn.push(base()), drawn[at++]!)) : undefined;
+      // And the batch ids, so a run again keeps its change in the batch the first drew.
+      let batchAt = 0;
+      const batchIds = mint ? (kind: "batch" | "undo") => (batchAt < minted.length ? minted[batchAt++]! : (minted.push(mint(kind)), minted[batchAt++]!)) : undefined;
       const set = this.actWorkingSet(pending, asked, extra);
-      const store = this.storeOver(set, head, ids, this.bindings(pending));
+      const store = this.storeOver(set, head, ids, this.bindings(pending), history, batchIds);
       // What the app holds under an id a mint starts from, read together, so a mint past many taken ids needs no run again for each (`TakenIds`).
       store.takenBeyond = (own, limited) => this.takenUnder(pending, own, asked.author, limited);
       // Who else holds a `unique` value: F, past the records the working set holds, as the group has written it so far (`unique.ts`); one held within the writer's sight, among the records the writer sees; one held within a relation, among the records in its scope.
       // A holder whose links the working set did not load: its links of the relation read from E, so reading them is no walk past the working set.
       store.uniqueScopesOf = (id, relation) => (set.linked.has(id) || pending.record(id) === undefined ? undefined : [...new Set([...paged(pending, layout.E.of(id, relation, "out"))].map(([key]) => decodeKey(key).at(-1) as string))].sort());
       store.uniqueBeyond = (ask) => (ask.within === "sight" ? this.heldInSight(pending, ask, set.ids, asked.author) : relationWithin(ask.within) !== undefined && ask.scopes ? heldInScope(pending, ask, set.ids) : heldBeyond(pending, ask, set.ids));
+      // An undo reads whom each seat was bound to as the memory store reads it from its whole graph: from every binding the port keeps, through the log from the horizon.
+      if (undoing) {
+        const people = Object.entries(this.bindings(pending)).map(([seat, id]) => ({ id, [PERSON_SEAT]: seat }));
+        // The bindings stand in for the graph's people where `boundAtHorizon` and `everBound` ask the whole graph for them: the port keeps them apart (`EVERY_SEAT`), so nothing whole is read.
+        const bindingsOnly = Object.create(store, { graph: { value: { [PEOPLE_ASKED_BY]: () => people } } }) as Store<S>;
+        // Every seat ever bound, read once here and kept for the store's log (`everBound`), and whom a seat was bound to before a seq.
+        everBound(bindingsOnly as never);
+        (store as { boundWhen: Store<S>["boundWhen"] }).boundWhen = (seat, seq) => UNDO_METHODS.boundWhen.call(bindingsOnly as never, seat, seq);
+        // A change is judged as the one at the root of its chain: one whose root is behind the horizon is not judged here as the undo the log still holds.
+        const rootOf = store.rootOf.bind(store);
+        (store as { rootOf: Store<S>["rootOf"] }).rootOf = (op) => {
+          const root = rootOf(op);
+          if (root.undoes !== undefined) throw new UndoBlockedError({ ok: false, ops: [], blockedBy: [], includeBatches: [], message: `Cannot undo "${op.intent}" here: the change it puts back was made before the undo horizon at op ${history!.from}, and undo does not reach behind it.` });
+          return root;
+        };
+      }
       // The working set judged once whole, as any store opens: not the act's own reads.
       store.violations();
       const graph = store.graph as unknown as { personBoundTo(seat: string): string | undefined; hasPersonSeats(): boolean; readsOf<T>(judge: () => T): { result: T; reads: { ids: ReadonlySet<string>; kinds: ReadonlySet<string>; whole: boolean } } };
@@ -1726,44 +1899,55 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         walking[name] = (id: string, ...rest: unknown[]) => (walked.add(id), own(id, ...rest));
       }
       // A refusal judged on the working set is answered only once nothing it read lay past it: one that did runs again with what it read.
+      // The records it names that the seat sees before it runs: those `ifUnchangedSince` is judged on.
+      let seen: readonly string[] = [];
       const { result: tried, reads } = graph.readsOf(() => {
         try {
-          return { done: store.apply({ name: act.name, args: act.args as never }, { author: asked.author }) };
+          if (act.ifUnchangedSince !== undefined) seen = [...stringsIn(act.args, new Set())].filter((id) => store.sees(asked.author, id));
+          return { done: undoing ? store.undo(undoing, { author: asked.author }) : store.apply({ name: act.name, args: act.args as never }, { author: asked.author }) };
         } catch (error) {
           return { error };
         }
       });
       const missed = [...new Set([...[...reads.ids].filter((id) => !set.ids.has(id)), ...[...walked].filter((id) => !set.linked.has(id))])].filter((id) => pending.record(id) !== undefined);
       const listed = [...reads.kinds].filter((kind) => pending.number(layout.N.kind(kind)) !== set.snapshot.nodes.filter((node) => node.kind === kind && !isArchived(node)).length);
-      if (missed.length > 0 && attempt < 2) {
+      if (missed.length > 0 && attempt < MOST_RUNS - 1) {
         extra = new Set([...extra, ...missed]);
         continue;
       }
       if ("error" in tried) throw tried.error;
       if (missed.length > 0 || listed.length > 0 || reads.whole) throw new ReadsPastItsWorkingSet(act.name, listed);
+      // Once the act is allowed: a record it names that the seat sees, changed since the seq it was asked with, refuses it.
+      if (act.ifUnchangedSince !== undefined)
+        for (const id of seen) {
+          const record = pending.record(id);
+          if (record && record.seq >= act.ifUnchangedSince) throw new ChangedSince(id, act.ifUnchangedSince, record.seq);
+        }
       return tried.done.ops;
     }
+    // Never reached: the last run answers or refuses.
     throw new ReadsPastItsWorkingSet(act.name, []);
   }
 
-  private storeOver(set: { readonly snapshot: GraphSnapshot; readonly creators: Record<string, string> }, head: number, ids: (() => string) | undefined, bound: Record<string, string>): Store<S> {
+  private storeOver(set: { readonly snapshot: GraphSnapshot; readonly creators: Record<string, string> }, head: number, ids: (() => string) | undefined, bound: Record<string, string>, history?: { readonly from: number; readonly at?: string; readonly ops: readonly Operation[] }, batchIds = this.options.batchIds): Store<S> {
     const { app } = this.options;
     const graph = set.snapshot as GraphSnapshot<never>;
+    const modules = this.options.modules ? (this.turnedOff(), this.modulesSaid!.said) : undefined;
     return new Store<S>({
       schema: app.schema,
       ...(app.mutations ? { mutations: app.mutations } : {}),
       ...(app.invariants ? { invariants: app.invariants } : {}),
       ...(app.policy ? { policy: app.policy as never } : {}),
-      ...(this.options.now ? { now: this.options.now } : {}),
+      // Every option the host handed that the port passes (`STORE_OPTION_ROUTES`), the ids this run draws in place of the host's.
+      ...passedStoreOptions<S>(this.options),
       ...(ids ? { ids } : {}),
-      ...(this.options.batchIds ? { batchIds: this.options.batchIds } : {}),
-      ...(this.options.seatMarks ? { seatMarks: this.options.seatMarks } : {}),
-      ...(this.options.sightClock ? { sightClock: this.options.sightClock } : {}),
-      ...(this.options.invariantOptions ? { invariantOptions: this.options.invariantOptions } : {}),
+      // The batch ids this run draws, so a run again keeps its change in the batch the first drew.
+      ...(batchIds ? { batchIds } : {}),
       snapshot: graph,
-      epochs: [{ seq: head, horizon: true, graph, creators: set.creators, bound } as never],
-      log: [],
-      horizon: head,
+      // An undo's store holds the log from core's undo horizon, which it says as a compacted store says it; either way, the modules on as the log last said, which the act's working set holds no op of.
+      epochs: [(history ? { seq: history.from, base: graph, ...(history.from > 0 ? { horizon: true, ...(history.at ? { at: history.at } : {}) } : {}), creators: set.creators, bound, ...(modules ? { enabledModules: modules } : {}) } : { seq: head, horizon: true, graph, creators: set.creators, bound, ...(modules ? { enabledModules: modules } : {}) }) as never],
+      log: history?.ops ?? [],
+      horizon: history?.from ?? head,
     });
   }
 
@@ -1983,7 +2167,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const everyKind = this.everyKindChanged();
     const anyKindChanged = rest.some((key) => everyKind.some((range) => within(key, range)));
     // A seat bound to another person, or let go of one: who every seat is may have moved, so every window is read again.
-    const rebound = rest.some((key) => within(key, EVERY_SEAT));
+    // So does another set of modules said: a kind turned off is kept from every seat but the system, and one turned on is served again.
+    const rebound = rest.some((key) => within(key, EVERY_SEAT) || compareKeys(key, MODULES_KEY) === 0);
     const clock = this.clockNow();
     const outcomes = new Map<Held, Outcome>();
     const ctx: MatchContext = { records, rest, anyKindChanged, rebound, clock, seen: new Map(), served: new Map(), readAgain: new Map(), recounted: new Map(), beyond: new Map(), wrote: new Map(), changedKinds, named: new Map(), entries: new Map(), said: new WeakMap(), seatKey: keyedOnce() };
@@ -2466,64 +2651,30 @@ function heldBeyond(pending: Pending, ask: UniqueAsk, held: ReadonlySet<string>)
  * WHETHER A RECORD PAST AN ACT'S WORKING SET, IN ONE OF THE ASKED SCOPES,
  * HOLDS A VALUE HELD WITHIN A RELATION (`unique: { within: "team" }`): one
  * linked to a record the asker links to through it, or, where the asker
- * links to none, one that links to none either. Two reads answer it, each
- * whole alone, taken a step at a time in turn so the shorter ends it: the
- * holders of the value in F, each with one read of its own links of the
- * relation (one entry, where it links to none); and each scope record's
- * links in from the relation, each with a read of the record at their far
- * end. A record in no scope has only the first. The first holder in scope
- * found answers. The asker's own links are the working set's, as the act
- * leaves them (`UniqueAsk.scopes`).
+ * links to none, one that links to none either. F keeps the field once
+ * more by scope (`scopedField`), so each scope is one read of its holders
+ * of the value, a page at a time, however many other scopes hold it. The
+ * first holder in scope found answers. The asker's own links are the
+ * working set's, as the act leaves them (`UniqueAsk.scopes`).
  */
 function heldInScope(pending: Pending, ask: UniqueAsk, held: ReadonlySet<string>): boolean {
-  const relation = relationWithin(ask.within)!;
-  const scopes = ask.scopes!;
-  const outside = (id: string) => id !== ask.id && !held.has(id);
-  function* byHolder(): Generator<boolean> {
-    for (const [key] of holderEntries(pending, ask)) {
+  const name = scopedField(ask.field, relationWithin(ask.within)!);
+  for (const scope of ask.scopes!.length === 0 ? [null] : ask.scopes!)
+    for (const [key] of paged(pending, holderRange(ask, name, [scope]))) {
       const tuple = decodeKey(key);
       const id = tuple[tuple.length - 1] as string;
-      if (!outside(id) || !holdsAsked(tuple, ask)) {
-        yield false;
-        continue;
-      }
-      const range = layout.E.of(id, relation, "out");
-      if (scopes.length === 0) yield pending.scanSome(range, 1).length === 0;
-      else {
-        let found = false;
-        for (const [link] of paged(pending, range)) if (scopes.includes(decodeKey(link).at(-1) as string)) {
-          found = true;
-          break;
-        }
-        yield found;
-      }
+      if (id !== ask.id && !held.has(id) && holdsAsked(tuple, ask, 4)) return true;
     }
-  }
-  function* byScope(): Generator<boolean> {
-    for (const scope of scopes) {
-      for (const [link] of paged(pending, layout.E.of(scope, relation, "in"))) {
-        const id = decodeKey(link).at(-1) as string;
-        const node = outside(id) ? pending.record(id)?.node : undefined;
-        yield node !== undefined && !isArchived(node) && node.kind === ask.kind && uniqueKeyOf((node as Record<string, unknown>)[ask.field], ask.asWritten) === ask.key;
-      }
-    }
-  }
-  const walks = scopes.length === 0 ? [byHolder()] : [byHolder(), byScope()];
-  for (;;) {
-    for (const walk of walks) {
-      const step = walk.next();
-      if (step.done) return false;
-      if (step.value) return true;
-    }
-  }
+  return false;
 }
 
-/** The F range of a value a `unique` field holds: the number, the text as written, or every text that folds as it does. */
-const holderRange = (ask: UniqueAsk): KeyRange => (typeof ask.value === "number" ? layout.F.ofValue(ask.kind, ask.field, ask.value) : ask.asWritten ? layout.F.ofValue(ask.kind, ask.field, { folded: ask.value }) : layout.F.alike(ask.kind, ask.field, ask.value));
+/** The F range of a value a `unique` field holds: the number, the text as written, or every text that folds as it does; under `name` after `scope` where it is kept by scope. */
+const holderRange = (ask: UniqueAsk, name = ask.field, scope: readonly IndexedValue[] = []): KeyRange =>
+  typeof ask.value === "number" ? layout.F.ofValue(ask.kind, name, [...scope, ask.value]) : ask.asWritten ? layout.F.ofValue(ask.kind, name, [...scope, { folded: ask.value }]) : layout.F.alike(ask.kind, name, ask.value, scope);
 
-/** Whether an F entry's value compares as the asked one (`uniqueKeyOf`). */
-function holdsAsked(tuple: readonly unknown[], ask: UniqueAsk): boolean {
-  const part = tuple[3];
+/** Whether an F entry's value, at `at` in its key, compares as the asked one (`uniqueKeyOf`). */
+function holdsAsked(tuple: readonly unknown[], ask: UniqueAsk, at = 3): boolean {
+  const part = tuple[at];
   const value = part !== null && typeof part === "object" && "folded" in part ? (part as { folded: unknown }).folded : part;
   return uniqueKeyOf(value, ask.asWritten) === ask.key;
 }

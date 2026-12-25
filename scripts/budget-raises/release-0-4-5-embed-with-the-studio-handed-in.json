@@ -1,0 +1,6 @@
+{
+  "budget": "embed with the studio handed in",
+  "minified": 10000,
+  "gzipped": 3350,
+  "note": "Raised by what the 0.4.5 batch's date plus a number adding days, a port acting on a record seen down a chain of follows, a key held within a relation read in bounded steps, a store served through its port taking every store option, an undo through the port, and security and reliability fixes add, with a little room for gzip's drift between runs. 10000 / 3350 more. Measured at 2,498,648 / 877,025 against 2,489,761 / 874,094, with every build of the batch merged."
+}

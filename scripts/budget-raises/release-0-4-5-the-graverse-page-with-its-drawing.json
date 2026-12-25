@@ -1,0 +1,6 @@
+{
+  "budget": "the Graverse page with its drawing",
+  "minified": 0,
+  "gzipped": 50,
+  "note": "Raised for the 0.4.5 batch by gzip's drift alone: the page itself is a byte smaller minified. 0 / 50 more. Measured at 666,845 / 180,994 against a gzipped budget of 180,991."
+}

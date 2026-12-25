@@ -25,6 +25,11 @@ export const ACT_AS = `${FRAMEWORK_ACT_PREFIX}act-as`;
 export const STOP_ACTING_AS = `${FRAMEWORK_ACT_PREFIX}stop-acting-as`;
 export const PERSONA_ACTS = [ACT_AS, STOP_ACTING_AS] as const;
 
+/** Marks the framework's own two acts, as the store tells them from an act of the same name. */
+export const PERSONA_ACT: unique symbol = Symbol("graview.persona-act") as never;
+/** Whether a definition is one of the framework's two acts on a persona. */
+export const isPersonaAct = (definition: unknown): boolean => (definition as { readonly [PERSONA_ACT]?: boolean } | undefined)?.[PERSONA_ACT] === true;
+
 /** How long a claim lasts when its seat names no time, and the longest it may name: a claim is renewed, never held forever. */
 export const CLAIM_MINUTES = 60;
 export const LONGEST_CLAIM_MINUTES = 24 * 60;
