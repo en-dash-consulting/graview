@@ -253,6 +253,28 @@ describe("what an act may read", () => {
   });
 });
 
+describe("what an act reads ahead of any run", () => {
+  it("is counted alike whatever the act's other arguments name, by records of many bytes", () => {
+    const count = defineMutation("count-after", {
+      title: "Count what follows the task",
+      subject: { kinds: ["task"], arg: "id" },
+      input: z.object({ id: nodeRef(["task"]), note: z.string() }),
+      apply(ctx, args) {
+        ctx.patchNode(args.id, { label: `${ctx.graph.out(args.id, "after").length}` } as never);
+      },
+    });
+    const primitives = [node("s"), node("big", "task", "b".repeat(900_000)), node("h", "secret"), link("h", "big"), ...Array.from({ length: 64 }, (_, n) => [node(`t${n}`, "task", "t".repeat(10_000)), link("s", `t${n}`)]).flat()];
+    for (let actBytes = 600_000; actBytes <= 900_000; actBytes += 50_000) {
+      const [named, none] = ["h", "nothing"].map((note) => {
+        const done = seeded([count], primitives, actBytes).port.apply({ name: "count-after", args: { id: "s", note } }, { author: sam });
+        return done.ok ? "ok" : `${done.error.name}: ${done.error.message}`;
+      });
+      expect(named, `at ${actBytes} bytes`).toBe(none);
+    }
+    expect(seeded([count], primitives, 900_000).port.apply({ name: "count-after", args: { id: "s", note: "h" } }, { author: sam }).ok).toBe(true);
+  });
+});
+
 describe("a link taken out through the port", () => {
   it("between two records each linked to many others, is taken out as in memory", () => {
     const schema = createSchema([task]);

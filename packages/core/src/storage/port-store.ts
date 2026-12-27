@@ -404,8 +404,8 @@ const LINKS_PAGE = 256;
 const LINKS_READ_UNASKED = 64;
 /** How many of the strings an act carries are read as the records they may name before any run reads them. */
 const SEEDS_UNASKED = 64;
-/** The most bytes of links one act reads ahead of any run, for records no run has read yet. */
-const MOST_READ_AHEAD = 1024 * 1024;
+/** The most bytes of links one act reads ahead of any run for each record no run has read yet: at most `SEEDS_UNASKED` of them. */
+const MOST_READ_AHEAD = 64 * 1024;
 /** How many times one act runs, each with what the run before read past its working set: a record seen down a chain of `follows` or `reachedFrom` is reached a link a run. */
 const MOST_RUNS = 64;
 const NO_KINDS: ReadonlySet<string> = new Set();
@@ -2816,8 +2816,8 @@ function actReads(pending: Pending, most: number): ActReads {
   const spent = new Map<string, number>();
   const charged = new Set<string>();
   const sizes = new Map<string, number>();
-  // What was read ahead of any run: the links of records no run has read yet.
-  let readAhead = 0;
+  // What was read ahead of any run of each record's links, for records no run has read yet: each its own, so none turns on another.
+  const readAhead = new Map<string, number>();
   let bytes = 0;
   const spend = (id: string, by: number): void => {
     spent.set(id, (spent.get(id) ?? 0) + by);
@@ -2884,9 +2884,10 @@ function actReads(pending: Pending, most: number): ActReads {
       reading.sort((a, b) => a.count - b.count || order(a.id, b.id) || order(a.part, b.part));
       for (const { id, part, unasked } of reading) {
         if (bytes > most) break;
-        if (unasked && readAhead > MOST_READ_AHEAD) continue;
+        const ahead = readAhead.get(id) ?? 0;
+        if (unasked && ahead >= MOST_READ_AHEAD) continue;
         const before = spent.get(linksOf(id)) ?? 0;
-        const past = (): boolean => bytes > most || (unasked && readAhead + (spent.get(linksOf(id)) ?? 0) - before > MOST_READ_AHEAD);
+        const past = (): boolean => bytes > most || (unasked && ahead + (spent.get(linksOf(id)) ?? 0) - before > MOST_READ_AHEAD);
         const held = links.get(id)!;
         const [relation, direction] = part.split("\u0000") as [string, LinkDirection];
         const range = layout.E.of(id, relation, direction);
@@ -2908,10 +2909,15 @@ function actReads(pending: Pending, most: number): ActReads {
           from = Uint8Array.from([...page.at(-1)![0], 0]);
         }
         const over = past();
-        if (unasked) readAhead += (spent.get(linksOf(id)) ?? 0) - before;
         // A part read past the bytes is not held: the act is judged on none of it.
         if (bytes > most) break;
-        if (over) continue;
+        if (over) {
+          // Cut ahead of any run: held to none of it, so read whole once a run asks, and counted then.
+          readAhead.set(id, MOST_READ_AHEAD);
+          spent.set(linksOf(id), before);
+          continue;
+        }
+        if (unasked) readAhead.set(id, ahead + (spent.get(linksOf(id)) ?? 0) - before);
         held.links.push(...found);
         held.unheld.delete(part);
       }
