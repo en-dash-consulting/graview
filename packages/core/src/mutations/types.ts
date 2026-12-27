@@ -335,7 +335,7 @@ export interface MutationCall<Name extends string = string> {
   readonly mintedHint?: string;
 }
 
-/** @internal The day a store holds while an act runs on a port's working set: the store's own day, where it has one, and the instant it was held at. */
+/** The day a store holds while an act runs on a port's working set: the store's own day, where it has one, and the instant it was held at. */
 export interface HeldDay {
   readonly days: string;
   readonly today: string | undefined;
