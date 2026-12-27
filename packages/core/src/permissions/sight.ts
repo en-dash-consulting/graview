@@ -439,6 +439,31 @@ export function behind(log: RecordedLog, seq: number, held: (id: string) => bool
 }
 
 /**
+ * HOW MANY RECORDS ONE JUDGMENT ASKS OF IN TURN: a sight that `follows`
+ * a record, or is `reachedFrom` one, or asks of a credential, asks whether
+ * the seat sees that record, which may ask of another in turn. A record
+ * whose sight is not settled within this many such asks is not shown: it
+ * is answered as a record nobody holds, seen or not, as a store over a
+ * port answers one past what an act reads on. The store in memory and one
+ * over a port judge with the same bound, so both answer such a record alike.
+ */
+export const MOST_SIGHT_ASKS = 256;
+
+/** How many asks deep the judgment running now is. */
+let asking = 0;
+
+/** Ask of another record within `MOST_SIGHT_ASKS`: past it, not shown. */
+function askedWithin(ask: () => boolean): boolean {
+  if (asking >= MOST_SIGHT_ASKS) return false;
+  asking++;
+  try {
+    return ask();
+  } finally {
+    asking--;
+  }
+}
+
+/**
  * Whether a principal may see one record.
  *
  * ONE MEANING, the document's and the framework's alike (FR-02). With no
@@ -487,7 +512,7 @@ function seesBy(policy: Policy | undefined, principal: Principal, node: { readon
 
 /** Whether a record meets every condition a sight carries (`SIGHT_CONDITIONS`): a sight that carries none shows every record of its kinds. */
 function meets(policy: Policy, principal: Principal, sight: Sight, node: { readonly id: string; readonly kind: string }, graph: Joined, options: SeesOptions, linksJudged: boolean, bound: boolean): boolean {
-  const again = (other: { readonly id: string; readonly kind: string }, by?: readonly string[]) => seesBy(policy, principal, other, graph, options, by);
+  const again = (other: { readonly id: string; readonly kind: string }, by?: readonly string[]) => askedWithin(() => seesBy(policy, principal, other, graph, options, by));
   for (const condition of SIGHT_CONDITIONS) {
     if (condition.carried(sight) && !condition.judge({ policy, principal, sight, node, graph, options, linksJudged, bound, again })) return false;
   }
@@ -587,7 +612,7 @@ const sameRoles = (one: readonly string[] | undefined, other: readonly string[] 
 export function meetsHeld(policy: Policy, principal: Principal, sight: Sight, node: { readonly id: string; readonly kind: string }, graph: Joined, options: SeesOptions = {}): boolean {
   const linksJudged = typeof options.linksJudged === "boolean" ? options.linksJudged : false;
   const settled: SeesOptions = { ...options, judged: options.judged ?? FIELD_SIGHT.on === true, linksJudged };
-  const again = (other: { readonly id: string; readonly kind: string }, by?: readonly string[]) => seesBy(policy, principal, other, graph, settled, by);
+  const again = (other: { readonly id: string; readonly kind: string }, by?: readonly string[]) => askedWithin(() => seesBy(policy, principal, other, graph, settled, by));
   for (const condition of SIGHT_CONDITIONS) {
     if (condition.name === "via-own" || !condition.carried(sight)) continue;
     if (!condition.judge({ policy, principal, sight, node, graph, options: settled, linksJudged, bound: false, again })) return false;
