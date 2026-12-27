@@ -4,6 +4,8 @@ import { messagesIn } from "../../src/rooms.js";
 import { mineBy } from "../../src/permissions/sight.js";
 import { interactionsOf, seatTurnsOf } from "../../src/catalog.js";
 import { archivedSeenBy } from "../../src/archived-seen.js";
+import { memoryPort } from "../../src/storage/memory.js";
+import { openPortStore } from "../../src/storage/port-store.js";
 
 /*
  * A VISITOR'S EARLIER CONVERSATIONS ARE STILL THEIRS (Graview HQ
@@ -96,6 +98,20 @@ describe("a conversation a visitor began in an earlier version", () => {
     expect(interactionsOf(store.graph as never, { principal: second, policy: store.policy })).toEqual([]);
     expect(mineBy(first, earlier)).toBe(true);
     expect(mineBy(second, earlier)).toBe(false);
+  });
+});
+
+describe("a conversation a visitor began in an earlier version, through a store served by its port", () => {
+  it("is served under the visitor's name of now, and is that visitor's to see", () => {
+    const port = openPortStore<AnySchema>({ port: memoryPort(), app: { schema: app.schema, mutations: app.mutations as never, policy: app.policy! }, talk: { visitors: "limited" } } as never);
+    const kept = { id: "message:ask-1", kind: "message", room: "~asks", body: "What is due?", author: earlier, authorKind: "human", at: "2026-11-02T10:00:00.000Z", asker: earlier, door: "seat" } as never;
+    for (const who of [nora, first, second]) {
+      const served = port.served(who, kept) as unknown as { readonly asker: string; readonly author: string };
+      expect(served.asker).toBe(visitorAskerOf(first));
+      expect(served.author).toBe(visitorAskerOf(first));
+    }
+    expect(port.seesRecord(first, kept)).toBe(true);
+    expect(port.seesRecord(second, kept)).toBe(false);
   });
 });
 

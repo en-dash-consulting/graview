@@ -9,7 +9,7 @@ import { namesUnseen } from "../ops/withheld.js";
 import { seatsKept, unseated } from "../binding-served.js";
 import type { AnyGraphNode, GraphEdge, GraphSnapshot } from "../graph/types.js";
 import type { Operation } from "../ops/types.js";
-import { actingAs, boundPersonOf, grantsTo, isBounded, isSystem, ownAccountOf, seatedIn, seatsOf } from "../permissions/policy.js";
+import { actingAs, askersServed, boundPersonOf, grantsTo, isBounded, isSystem, ownAccountOf, seatedIn, seatsOf } from "../permissions/policy.js";
 import { SIGHT_CONDITIONS } from "../permissions/conditions/index.js";
 import { admitsSeat, heldAsOwner, readsSightClock, sees, type SeesOptions } from "../permissions/sight.js";
 import type { Principal, Sight, SightTest } from "../permissions/types.js";
@@ -18,6 +18,7 @@ import { fieldOf, isTimeTest, testsOf } from "../permissions/conditions/types.js
 import type { AnySchema } from "../schema/schema.js";
 import { seesEveryRecord, toldTouches } from "../seen.js";
 import { own } from "../own.js";
+import { MESSAGE_KIND } from "../rooms/shape.js";
 import { anyBound, everBound, SOMEONE } from "../touches-said.js";
 import type { TakenIds } from "../mutations/define-mutation.js";
 import { Store, type CompactOptions, type StoreOptions } from "../store.js";
@@ -955,8 +956,10 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * exception: a field the seat wrote itself is judged like any other here,
    * so it may be cleared where the memory store says it back.
    */
-  served(seat: Principal, node: AnyGraphNode): AnyGraphNode | undefined {
+  served(seat: Principal, given: AnyGraphNode): AnyGraphNode | undefined {
     this.servable(seat);
+    // A message's asker as it is served and matched (`servedAsker`), whatever form it was kept in, as the memory store's seat lens serves it.
+    const node = given.kind === MESSAGE_KIND ? askersServed(given) : given;
     const seated = seatedIn(this.judging as never, seat);
     const optional = this.optionalField;
     let without: string[] | undefined;
