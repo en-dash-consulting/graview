@@ -151,7 +151,8 @@ try {
         JSON.stringify(refusedSeat));
 
       check(`${app}: the seat signs its own work`,
-        signed.includes(seat.who) && !signed.includes("claude"),
+        // A seat's agent acting in a person's page acts for that person, and signs so ("tidy, for Nora").
+        signed.some((name) => name === seat.who || name.startsWith(`${seat.who}, for `)) && !signed.some((name) => name.startsWith("claude")),
         signed.slice(0, 3).join(", "));
       await page.close();
     } finally {

@@ -26,6 +26,7 @@ import { isAutomated } from "../ops/tidying.js";
 import { OFFERED, actingAs, actingSeat, boundedRefusal, isBounded, isSharedSeat, isSystem, meIn, ownsId, permits, permittedMutations, proposes, subjectKinds, withValidProfile } from "../permissions/policy.js";
 import { MOST_PROPOSED } from "../mutations/propose-changes.js";
 import { namesUnseen } from "../ops/withheld.js";
+import { writersOf } from "../ops/writers.js";
 import { withArticle } from "../schema/define-node.js";
 import { FIELD_SIGHT, mayKeepField, recordsOf } from "../permissions/sight.js";
 import { type HeldIn, PermissionDeniedError, type Principal, type Refusal } from "../permissions/types.js";
@@ -591,7 +592,10 @@ export const ACTS_METHODS = {
     if (author === undefined || !hidesFrom(this, author)) return this.servedLacking().mayLack ? { ...me, check: this.keptOnServed() } : me;
     // And a seat that writes a value naming what it may not see has written its own words, though the store held them already.
     const hidden = seesId(this, author);
-    return { ...me, seen: seenBy(this, author).graph as never, keepUnchanged: (value: unknown) => namesUnseen(value, hidden), seesInFull: seesEveryRecord(this as never, author), ...(this.servedLacking().mayLack ? { check: this.keptOnServed() } : {}) };
+    // Not where they are its own words already: the write changes nothing, and whatever its value names is not looked at.
+    const actor = isBounded(author as Principal) || isSharedSeat(author) ? undefined : actingAs(author as Principal).id;
+    const ownAlready = (field: string, node: object): boolean => actor !== undefined && writersOf(this.log as never).writerAt((node as { readonly id: string }).id, field, this.log.length) === actor;
+    return { ...me, seen: seenBy(this, author).graph as never, keepUnchanged: (value: unknown, field: string, node: object) => !ownAlready(field, node) && namesUnseen(value, hidden), seesInFull: seesEveryRecord(this as never, author), ...(this.servedLacking().mayLack ? { check: this.keptOnServed() } : {}) };
   },
 
   /**

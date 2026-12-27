@@ -238,9 +238,9 @@ such records each kind holds, and the kind of a record taken out.
   it is not exact. Every record is served as the seat is served it: no field its
   sight keeps, and when and by whom it was touched only where nothing is
   kept from the seat, through the same steps as the memory store's seat
-  lens. One difference remains: on a page a seat reads, a field it wrote
-  itself is judged like any other. An act judges it as the memory store does
-  (below).
+  lens, a field the seat wrote itself served as written (FR-55): on a page,
+  in a count and in an act alike, from who wrote each field as the port
+  keeps it (below).
 - **Every answer says its seq** (D5). A cursor is the record's K key and
   that seq; a later page says `moved` when an op touched the kind after it.
 - **Acts commit in groups** (D4). `commit(acts)` applies acts in order, seats
@@ -255,11 +255,14 @@ such records each kind holds, and the kind of a record taken out.
   from the records it reaches, while each holds 64 of its links or fewer, up
   to 128 records and 1 MB a chain, for the walks of an act's first two runs,
   so a record a seat sees down a chain of
-  `follows` (up to about three hundred links, or sixty where each link is of
-  another relation) is acted on in a few runs as in memory, and one it may
+  `follows` (up to 120 links, or sixty where each link is of another
+  relation) is acted on in a few runs as in memory, and one it may
   not see is refused as an id nobody holds. A record whose sight is not
   settled within those is refused in the same words, seen or not: the port
-  cannot tell them apart without reading further. An act that lists a kind the working set does not
+  cannot tell them apart without reading further. Every store, in memory
+  and over a port, judges a record's sight within 128 records asked of in
+  turn; one past them is not shown, and an act on it is
+  refused in the same words, seen or not. An act that lists a kind the working set does not
   hold whole is refused (`ReadsPastItsWorkingSet`). It is never judged on
   part of the app. What an act reads is read once for all its runs and held
   to `actBytes` (16 MB unless the host says): past them it is run no further
@@ -276,7 +279,11 @@ such records each kind holds, and the kind of a record taken out.
   a run reads it. A link an act adds or takes out is judged by either end's
   links of the relation, the fewer read where neither is held, and both its
   ends are read. Links of a record no run has read yet are read ahead within
-  64 KB a record. A link that carries its own id is kept under it (E's
+  64 KB a record, and are held for the act from its first run only for the
+  record it is on; another's are held once a run reads that record or walks
+  those links. `ifUnchangedSince` judges whether the seat sees
+  each record the act names on the port as the group has written it, apart
+  from the act's working set. A link that carries its own id is kept under it (E's
   format 4), so an act is refused an id another link holds anywhere in the
   app, and one that takes a link out by its id alone finds it, as in memory;
   a port written with E in format 3 opens and acts as before, a link's id

@@ -7,6 +7,7 @@ import type { SeatLens } from "../ops/withheld.js";
 import type { Policy, Principal, Sight } from "./types.js";
 import type { AnySchema } from "../schema/schema.js";
 import { credentialIdOf } from "./conditions/credential.js";
+import { askedWithin } from "./conditions/named.js";
 import { SIGHT_CONDITIONS, SIGHT_CONDITIONS_SAID, type Joined, type SeesOptions } from "./conditions/index.js";
 
 export { mineBy } from "./conditions/mine.js";
@@ -438,6 +439,8 @@ export function behind(log: RecordedLog, seq: number, held: (id: string) => bool
   return index.records.knowsAll ? { creators, removed } : { creators };
 }
 
+export { MOST_SIGHT_ASKS } from "./conditions/named.js";
+
 /**
  * Whether a principal may see one record.
  *
@@ -487,7 +490,7 @@ function seesBy(policy: Policy | undefined, principal: Principal, node: { readon
 
 /** Whether a record meets every condition a sight carries (`SIGHT_CONDITIONS`): a sight that carries none shows every record of its kinds. */
 function meets(policy: Policy, principal: Principal, sight: Sight, node: { readonly id: string; readonly kind: string }, graph: Joined, options: SeesOptions, linksJudged: boolean, bound: boolean): boolean {
-  const again = (other: { readonly id: string; readonly kind: string }, by?: readonly string[]) => seesBy(policy, principal, other, graph, options, by);
+  const again = (other: { readonly id: string; readonly kind: string }, by?: readonly string[]) => askedWithin(() => seesBy(policy, principal, other, graph, options, by));
   for (const condition of SIGHT_CONDITIONS) {
     if (condition.carried(sight) && !condition.judge({ policy, principal, sight, node, graph, options, linksJudged, bound, again })) return false;
   }
@@ -587,7 +590,7 @@ const sameRoles = (one: readonly string[] | undefined, other: readonly string[] 
 export function meetsHeld(policy: Policy, principal: Principal, sight: Sight, node: { readonly id: string; readonly kind: string }, graph: Joined, options: SeesOptions = {}): boolean {
   const linksJudged = typeof options.linksJudged === "boolean" ? options.linksJudged : false;
   const settled: SeesOptions = { ...options, judged: options.judged ?? FIELD_SIGHT.on === true, linksJudged };
-  const again = (other: { readonly id: string; readonly kind: string }, by?: readonly string[]) => seesBy(policy, principal, other, graph, settled, by);
+  const again = (other: { readonly id: string; readonly kind: string }, by?: readonly string[]) => askedWithin(() => seesBy(policy, principal, other, graph, settled, by));
   for (const condition of SIGHT_CONDITIONS) {
     if (condition.name === "via-own" || !condition.carried(sight)) continue;
     if (!condition.judge({ policy, principal, sight, node, graph, options: settled, linksJudged, bound: false, again })) return false;

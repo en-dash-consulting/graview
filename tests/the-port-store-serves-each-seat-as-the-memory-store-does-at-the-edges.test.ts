@@ -156,11 +156,10 @@ describe("the port store at the edges of sight", () => {
     for (const name of ["admin", "staffA", "staffB", "reader"]) for (const kind of ["member", "task"]) expect(differs(stores, SEATS[name]!, kind), `${name}, ${kind}`).toBeUndefined();
     // The bound seat itself: its own person and what it made.
     expect(differs(stores, account as Principal, "member"), "the bound seat, member").toBeUndefined();
-    // But for one difference, on the safe side: the memory store says back a field the seat wrote itself though it names what the seat may not see; the port, which does not keep who wrote each field, clears it.
+    // A field the seat wrote itself is said back though it names what the seat may not see, through the port as in memory.
+    expect(differs(stores, account as Principal, "task"), "the bound seat, task").toBeUndefined();
     const mine = throughThePort(stores.port, account as Principal, "task").items as Record<string, unknown>[];
-    const memory = (stores.memory.seenBy(account as Principal).graph.nodesOfKind("task" as never) as unknown as Record<string, unknown>[]).map((node) => (node["id"] === "t_bound" ? Object.fromEntries(Object.entries(node).filter(([field]) => field !== "notes")) : node));
-    expect(compare(mine, memory)).toBeUndefined();
-    expect(mine.find((node) => node["id"] === "t_bound")).not.toHaveProperty("notes");
+    expect(mine.find((node) => node["id"] === "t_bound")).toHaveProperty("notes", unpublished);
   });
 
   it("withholds a record whose required field names one the seat may not see, and leaves it out of every count", () => {

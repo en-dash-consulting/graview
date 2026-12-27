@@ -39,6 +39,12 @@ function readingTheWindow(reads: LinkedReads, host: HostLinkedRecords): LinkedRe
   return { ...reads, read, ask: (ref) => (isHostRef(ref) ? Promise.resolve(host.answerNow(ref)) : reads.ask(ref)), answered: (ref) => (isHostRef(ref) ? host.answerNow(ref) : reads.answered(ref)) };
 }
 
+/** The key a seat's view answers with the store it is of (`@graview/core`'s `SEAT`). */
+const SEAT = Symbol.for("@graview/core:seat");
+
+/** The store a seat's view is of, or the store itself: what is told to read again, since a seat's view does only what the seat may. */
+const storeItself = <S extends AnySchema>(store: Store<S>): Store<S> => (store as unknown as Record<symbol, { readonly store: Store<S> } | undefined>)[SEAT]?.store ?? store;
+
 export function useLinkedReads<S extends AnySchema>(store: Store<S>, host: LinkedRecords | undefined, viewer: Principal): LinkedReads | undefined {
   const [made, setReads] = useState<LinkedReads | undefined>(undefined);
   // The host's window moves without the cache knowing: a reader made afresh for each revision of it, so a link drawn reads it again.
@@ -56,13 +62,14 @@ export function useLinkedReads<S extends AnySchema>(store: Store<S>, host: Linke
     let live = true;
     let soon = false;
     const graph = store.graph;
+    const own = storeItself(store);
     // Many answers in one turn are one reading again.
     const answered = () => {
       if (soon) return;
       soon = true;
       queueMicrotask(() => {
         soon = false;
-        if (live) store.reread();
+        if (live) own.reread();
       });
     };
     // Who the viewer acts for goes with it, so the far app judges a delegated seat as the person it sits with.
@@ -70,7 +77,7 @@ export function useLinkedReads<S extends AnySchema>(store: Store<S>, host: Linke
     // What an expression walks reads the host's records from the window too, as it is when read.
     readLinkedThrough(graph, "answerNow" in host ? readingTheWindow(made, host as HostLinkedRecords).read : made.read);
     setReads(made);
-    store.reread();
+    own.reread();
     return () => {
       live = false;
       readLinkedThrough(graph, undefined);

@@ -4,7 +4,8 @@ import { ActRefusal } from "../refused.js";
 import type { z } from "zod";
 import { ARCHIVED, isArchived } from "../graph/archived.js";
 import type { Graph } from "../graph/graph.js";
-import { GraphError, MissingRecordError, NO_SUCH_RECORD } from "../graph/graph.js";
+import { GraphError, MissingRecordError, NO_SUCH_LINK, NO_SUCH_RECORD } from "../graph/graph.js";
+import { edgeFieldsProblem, linkIdRefused } from "../graph/edge-fields.js";
 import { writesOf, type Primitive } from "../graph/primitives.js";
 import { TrackedReader } from "../graph/tracked.js";
 import { quotesKeptField } from "../permissions/sight.js";
@@ -412,6 +413,32 @@ export function compileMutation<S extends AnySchema>(
   const mayAsk = (id: string) => !options.seesInFull || options.seesInFull() || (mark !== undefined && new RegExp(`\\${mark}(-[0-9a-z]+)?$`).test(id));
   // An id any record holds, seen or not: a minted id never lands on one.
   const held = (id: string) => reader.has(id) || graph.has(id) || minted.has(id) || options.everHeld?.(id) === true;
+  // Whether the seat sees a link: both its ends, the link between them, as the act reads it (`ctx.graph.out`).
+  const seesLink = (link: GraphEdge): boolean => {
+    const seen = options.seen ?? graph;
+    return seen.has(link.from) && seen.out(link.from, link.kind, { archived: "all" }).some((node) => node.id === link.to);
+  };
+  // The links this act made where none stood (their keys, and their own ids): its own to take out.
+  const made = new Map<string, string | undefined>();
+  const addedHere = (link: GraphEdge): boolean => {
+    if (link.id !== undefined ? [...made.values()].includes(link.id) : made.has(edgeId(link))) return true;
+    // Or written another way by this act (a single source set, a merge, an op emitted) and not taken out since, between records the seat sees or this act made.
+    const ends = (id: string) => (options.seen ?? graph).has(id) || primitives.some((one) => one.op === "add-node" && one.node.id === id);
+    for (let at = primitives.length - 1; at >= 0; at--) {
+      const one = primitives[at]!;
+      if ((one.op !== "add-edge" && one.op !== "remove-edge") || !(link.id !== undefined ? one.edge.id === link.id : edgeId(one.edge) === edgeId(link))) continue;
+      return one.op === "add-edge" && ends(one.edge.from) && ends(one.edge.to);
+    }
+    return false;
+  };
+  // The link ids this act may name again: ones it gave a link, and ones held by a link it saw and took out (a link put back or moved keeps its id).
+  const namedHere = new Set<string>();
+  // The link holding an id, as the graph judges the write: a graph read through a port's working set reads it by its own `linkById`, which loads it.
+  const holderOf = (id: string): GraphEdge | undefined => {
+    if (Object.hasOwn(graph, "linkById")) return graph.linkById(id);
+    const key = graph.reading.linkKey(id);
+    return key === undefined ? undefined : graph.reading.edge(key);
+  };
   let mergedInto: string | undefined;
   /** Every link touching a record, each once, taken off; what it reached is read. */
   const unlink = (id: string): Set<GraphEdge> => {
@@ -504,11 +531,36 @@ export function compileMutation<S extends AnySchema>(
       mergedInto = into;
     },
     addEdge(edge) {
+      /*
+       * A LINK'S OWN ID, ASKED FOR BY A SEAT THAT DOES NOT SEE EVERYTHING
+       * (FR-55), as a record's id is: ids are unique across the whole
+       * store, so it asks only for one of its own, and any it may not use
+       * is refused in one sentence. Held by a link it sees, the graph says
+       * it is taken.
+       */
+      const key = edgeId(edge);
+      // What stands on its ends, unless this act took it out.
+      const tookOut = primitives.some((one) => one.op === "remove-edge" && edgeId(one.edge) === key);
+      const standing = made.has(key) || tookOut ? undefined : graph.reading.edge(key);
+      if (options.seen && edge.id !== undefined) {
+        // A seat that does not see everything asks only for a link id of its own, ending `.<its mark>` as the record ids minted for it do, or one this act already named.
+        const named = namedHere.has(edge.id);
+        const usable = edgeFieldsProblem({ ...edge, data: undefined }) === undefined && (named || mayAsk(edge.id));
+        const holder = usable && !named ? holderOf(edge.id) : undefined;
+        // Where its ends already hold a link it does not see, the link is no more its to give an id than one held elsewhere.
+        if (!usable || (holder && edgeId(holder) !== key && !seesLink(holder)) || (standing && !seesLink(standing))) throw new GraphError(...linkIdRefused(edge.id));
+      }
+      if (!standing && !made.has(key)) made.set(key, edge.id);
       primitives.push({ op: "add-edge", edge });
     },
     removeEdge(edge) {
-      // A link named by its own id is removed as it is held, so the removal's inverse puts back all of it.
-      primitives.push({ op: "remove-edge", edge: (edge.id !== undefined && graph.linkById(edge.id)) || edge });
+      // A link named by its own id is removed as it is held, so the removal's inverse puts back all of it; one the seat may not see, by its id or its ends, is not there to it.
+      const held = edge.id !== undefined ? graph.linkById(edge.id) : undefined;
+      if (options.seen && !addedHere(held ?? edge) && !seesLink(held ?? edge)) throw new MissingRecordError(edge.id ?? edgeId(edge), NO_SUCH_LINK);
+      const taken = held ?? graph.reading.edge(edgeId(edge));
+      if (taken?.id !== undefined) namedHere.add(taken.id);
+      for (const [key, id] of made) if (key === edgeId(held ?? edge) || (edge.id !== undefined && id === edge.id)) made.delete(key);
+      primitives.push({ op: "remove-edge", edge: held || edge });
     },
     setSingleSource(kind, to, from) {
       /*

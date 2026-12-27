@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createSchema, defineMutation, defineNode, nodeRef, Store, z, type AnySchema, type Operation, type Principal } from "../../src/index.js";
+import { createSchema, defineMutation, defineNode, nodeRef, seatMark, Store, z, type AnySchema, type Operation, type Principal } from "../../src/index.js";
 import { formatKey } from "../../src/storage/port.js";
 import { encodeNumber } from "../../src/storage/key.js";
 import { openPortStore, ReadsPastItsWorkingSet, type PortStore } from "../../src/storage/port-store.js";
@@ -62,6 +62,10 @@ const count = defineMutation("count-after", {
 });
 const MUTATIONS = [chain, unchain, rename, drop, count];
 
+const seatMarks = (me: string) => seatMark(me, "the app's own");
+/** A link id of sam's own, as a seat that does not see every record asks for one. */
+const mine = (id: string) => `${id}.${seatMarks("user:sam")}`;
+
 const node = (id: string, kind = "task", label = id) => ({ op: "add-node", node: { id, kind, label } });
 const link = (from: string, to: string, id?: string) => ({ op: "add-edge", edge: { kind: "after", from, to, ...(id ? { id } : {}) } });
 
@@ -88,10 +92,10 @@ const opsOf = (ops: readonly Operation[]): string => `ok ${JSON.stringify(sorted
 /** One app in memory and through a port, seeded alike with `primitives` by the system. */
 function both(primitives: readonly unknown[], open: { readonly actBytes?: number } = {}): Both {
   const schema = createSchema([task, secret]);
-  const memory = new Store<AnySchema>({ schema, mutations: MUTATIONS as never, policy, ...options() });
+  const memory = new Store<AnySchema>({ schema, mutations: MUTATIONS as never, policy, seatMarks, ...options() });
   const { ops } = memory.applyPrimitives(primitives as never, { author: { kind: "system" } });
   const kept = memoryPort();
-  const port = openPortStore<AnySchema>({ port: kept, app: { schema, mutations: MUTATIONS as never, policy }, ...options(), ...open });
+  const port = openPortStore<AnySchema>({ port: kept, app: { schema, mutations: MUTATIONS as never, policy }, seatMarks, ...options(), ...open });
   port.commitOps(ops as readonly Operation[]);
   return {
     memory,
@@ -125,29 +129,29 @@ function both(primitives: readonly unknown[], open: { readonly actBytes?: number
 
 describe("a link that carries its own id, through the port", () => {
   it("is refused where another link far from the act holds the id, in the memory store's words", () => {
-    const stores = both([node("a"), node("b"), node("c"), node("d"), link("c", "d", "shift-1")]);
-    const answered = stores.act("chain", { id: "a", after: "b", linkId: "shift-1" });
+    const stores = both([node("a"), node("b"), node("c"), node("d"), link("c", "d", mine("shift-1"))]);
+    const answered = stores.act("chain", { id: "a", after: "b", linkId: mine("shift-1") });
     expect(answered.port).toBe(answered.memory);
-    expect(answered.port).toMatch(/Link id "shift-1" is already taken/);
+    expect(answered.port).toMatch(/is already taken/);
     expect(stores.port.edges("a", "out", "after")).toEqual([]);
   });
 
   it("is made where no link holds the id, and its id is then taken", () => {
     const stores = both([node("a"), node("b"), node("c")]);
-    const made = stores.act("chain", { id: "a", after: "b", linkId: "shift-2" });
+    const made = stores.act("chain", { id: "a", after: "b", linkId: mine("shift-2") });
     expect(made.port).toBe(made.memory);
-    const again = stores.act("chain", { id: "c", after: "b", linkId: "shift-2" });
+    const again = stores.act("chain", { id: "c", after: "b", linkId: mine("shift-2") });
     expect(again.port).toBe(again.memory);
     expect(again.port).toMatch(/already taken/);
   });
 
   it("is taken out by its own id alone, as in memory, and its id is free again", () => {
-    const stores = both([node("a"), node("b"), node("c"), link("a", "b", "shift-3")]);
-    const removed = stores.act("unchain", { linkId: "shift-3" });
+    const stores = both([node("a"), node("b"), node("c"), link("a", "b", mine("shift-3"))]);
+    const removed = stores.act("unchain", { linkId: mine("shift-3") });
     expect(removed.port).toBe(removed.memory);
     expect(removed.port).toMatch(/^ok .*remove-edge/);
     expect(stores.port.edges("a", "out", "after")).toEqual([]);
-    const reused = stores.act("chain", { id: "c", after: "b", linkId: "shift-3" });
+    const reused = stores.act("chain", { id: "c", after: "b", linkId: mine("shift-3") });
     expect(reused.port).toBe(reused.memory);
     expect(reused.port).toMatch(/^ok/);
   });
@@ -155,9 +159,9 @@ describe("a link that carries its own id, through the port", () => {
   it("is judged among the links an act reads on a port whose links were kept before ids were, which still opens", () => {
     const stores = both([node("a"), node("b")]);
     stores.kept.batch([{ put: formatKey("E"), value: encodeNumber(3) }]);
-    const reopened = openPortStore<AnySchema>({ port: stores.kept, app: { schema: createSchema([task, secret]), mutations: MUTATIONS as never, policy }, ...options() });
+    const reopened = openPortStore<AnySchema>({ port: stores.kept, app: { schema: createSchema([task, secret]), mutations: MUTATIONS as never, policy }, seatMarks, ...options() });
     expect(reopened.keepsLinkIds()).toBe(false);
-    expect(reopened.apply({ name: "chain", args: { id: "a", after: "b", linkId: "shift-4" } }, { author: sam }).ok).toBe(true);
+    expect(reopened.apply({ name: "chain", args: { id: "a", after: "b", linkId: mine("shift-4") } }, { author: sam }).ok).toBe(true);
   });
 });
 

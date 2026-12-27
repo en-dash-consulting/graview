@@ -411,11 +411,42 @@ export type LinkedReader = ((ref: LinkedRecordRef) => LinkedRead) & { readonly w
  */
 const READERS = new WeakMap<object, LinkedReader>();
 
+/** A graph that reads another as it is (a seat's view while nothing is kept from it): what is registered on one is registered on the other too, as it was when the view handed the other itself. */
+const READS_AS = new WeakMap<object, object>();
+
+/** What the graph behind held before a graph that reads it set its own reader there. */
+const BEFORE = new WeakMap<object, LinkedReader | undefined>();
+
+/** Say that `graph` reads `behind` as it is, so a reader registered on it reads far records for `behind` too. */
+export function readsAs(graph: object, behind: object): void {
+  READS_AS.set(graph, behind);
+}
+
 /** Read far records through `reader` for every expression judged over `graph`; undefined stops. */
 export function readLinkedThrough(graph: object, reader: LinkedReader | undefined): void {
+  const behind = READS_AS.get(graph);
+  const was = READERS.get(graph);
   if (reader) READERS.set(graph, reader);
   else READERS.delete(graph);
+  if (behind === undefined) return;
+  // The graph behind reads through this one's reader while it is set, and gets back what it held before once this one takes its own back.
+  if (reader) {
+    if (!BEFORE.has(graph)) BEFORE.set(graph, READERS.get(behind));
+    READERS.set(behind, reader);
+    return;
+  }
+  const before = BEFORE.get(graph);
+  BEFORE.delete(graph);
+  // Only where it still reads through what this one set: one set on it since stays.
+  if (was === undefined || READERS.get(behind) !== was) return;
+  if (before !== undefined) READERS.set(behind, before);
+  else READERS.delete(behind);
 }
 
 /** The reader a graph's far records are read through, if any. */
-export const linkedReaderOf = (graph: object): LinkedReader | undefined => READERS.get(graph);
+export const linkedReaderOf = (graph: object): LinkedReader | undefined => {
+  const own = READERS.get(graph);
+  if (own !== undefined) return own;
+  const behind = READS_AS.get(graph);
+  return behind === undefined ? undefined : READERS.get(behind);
+};

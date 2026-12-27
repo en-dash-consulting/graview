@@ -19,3 +19,13 @@ export function edgeFieldsProblem({ id, data }: GraphEdge): string | undefined {
   if (data !== undefined && !(data && typeof data === "object" && !Array.isArray(data) && JSON.stringify(data).length <= EDGE_FIELDS.dataLength)) return `A link's data is a JSON object of at most ${EDGE_FIELDS.dataLength} characters`;
   return undefined;
 }
+
+/**
+ * THE WORDS A LINK ID IS REFUSED IN, to a seat that does not see every
+ * record: one sentence and one hint, whatever the id. A seat that sees the
+ * link that holds the id is told it is taken.
+ */
+export const linkIdRefused = (id: unknown): readonly [message: string, hint: string] => [
+  `Link id ${JSON.stringify(String(id))} can't be used here`,
+  `A link's id is 1–${EDGE_FIELDS.idLength} characters with no space, and one no other link holds. Pick another, or leave it out.`,
+];

@@ -1,5 +1,5 @@
 import { judgedOnTouches } from "../graph/touched.js";
-import { SERVED_GRAPHS } from "../seen.js";
+import { judgedGraphOf, SERVED_GRAPHS } from "../seen.js";
 import { offersTouches } from "../served-touches.js";
 import { dayZoneFor, isoToday, localeFor } from "../days.js";
 import { Graph } from "../graph/graph.js";
@@ -71,7 +71,9 @@ export const RULES_METHODS = {
     this.graph.touch(op);
   },
 
-  violations<S extends AnySchema>(this: Store<S>, context?: InvariantContext, over: Graph<S> = this.graph): Violation[] {
+  violations<S extends AnySchema>(this: Store<S>, context?: InvariantContext, asked: Graph<S> = this.graph): Violation[] {
+    // An open view's graph reading this store as it is: judged as the store's own.
+    const over = judgedGraphOf(this, asked);
     const invariants = this.allInvariants();
     /*
      * Kept only over its own graph, or one a seat is served, in its own
@@ -80,9 +82,9 @@ export const RULES_METHODS = {
      * they are fetched, or the time of day.
      */
     const keeps = context === undefined && (over === this.graph || SERVED_GRAPHS.has(over)) && ![over, this.graph].some(linkedReaderOf) && !(this.timeOfDay ??= readsTheTimeOfDay(this.schema, this.invariants as never));
-    // The quarter hour (9e5 ms), as well as the store's day: every zone's midnight falls on one, so whatever zone a rule reads today() in, the day it reads is the day it was judged on.
+    // The day each rule reads today() on (`rulesDay`), never the clock itself: the judgment is kept until one of those days turns (Graview HQ feature:f-rule-cache-clock-boundary).
     // And the page's locale and zone, which a problem's words say its days in, and a store with no zone of its own reads today() in.
-    const state = `${this.today()}|${Math.floor(Date.now() / 9e5)}|${offersTouches(this)}|${localeFor()}|${dayZoneFor()}`;
+    const state = `${this.rulesDay(invariants)}|${offersTouches(this)}|${localeFor()}|${dayZoneFor()}`;
     // And how a judgment is said (its lines, once loaded).
     const said = judgedWithNow();
     // Its own graph: each rule's judgment of each record kept with what it read, and a change judged where it reached (Graview HQ feature:f-live-write-costs-what-it-touches).
@@ -96,6 +98,43 @@ export const RULES_METHODS = {
     const judged = this.asAnswered(evaluate(over, invariants, this.judging(context)), invariants);
     if (keeps) this.judgedKept.set(over, [state, said, invariants, judged, revision]);
     return keeps ? [...judged] : judged;
+  },
+
+  /**
+   * THE DAY THE RULES READ today() ON, as a judgment is kept for it: the
+   * store's own day where it has one (pinned, ticked, or the date in its
+   * zone), which every rule is handed; else the date in the zone the rules
+   * are judged in, and the date each rule written in the rule language
+   * reads for itself (`shape.today`, its document's zone). It moves only
+   * when one of those days turns, so a judgment is not made whole again
+   * every quarter hour (Graview HQ feature:f-rule-cache-clock-boundary);
+   * while an act runs on a port's working set, it is the day the act began
+   * on (`holdRulesDay`).
+   */
+  rulesDay<S extends AnySchema>(this: Store<S>, invariants: readonly InvariantDefinition<S>[]): string {
+    if (this.heldRulesDay !== undefined) return this.heldRulesDay.days;
+    const today = this.today();
+    if (today !== undefined) return today;
+    const clocks = new Set<() => string>();
+    for (const rule of invariants) if (rule.shape?.today) clocks.add(rule.shape.today);
+    const days = new Set([isoToday(this.invariantOptions.timeZone)]);
+    for (const read of clocks) days.add(read());
+    return [...days].join(",");
+  },
+
+  /**
+   * Holds the day its rules are judged on to the day it is now, for as long
+   * as the store lives: an act run on a port's working set is judged on one
+   * day. Where the store has a day of its own, every rule is handed that
+   * day; where it has none, each rule written in the rule language still
+   * reads the clock for itself, and only what is kept is held.
+   */
+  holdRulesDay<S extends AnySchema>(this: Store<S>, day?: NonNullable<Store<S>["heldRulesDay"]>): NonNullable<Store<S>["heldRulesDay"]> {
+    this.heldRulesDay = undefined;
+    // A day held already (an act's earlier run) is held again as it was.
+    const held = day ?? { days: this.rulesDay(this.allInvariants()), today: this.today() };
+    this.heldRulesDay = held;
+    return held;
   },
 
   /** What `evaluate` said, as a store answers it: each repair saying what it still asks for, and what the seat is not told of or has not arrived taken out. */
@@ -232,4 +271,4 @@ export const RULES_METHODS = {
       ...this.servedLacking(),
     });
   },
-} satisfies Pick<Store<AnySchema>, "invariantEnabled" | "judging" | "tick" | "stamped" | "violations" | "asAnswered" | "judgesWhereReached" | "keptRules" | "keptFor" | "checking" | "checkingWith" | "stillChecking" | "sweep" | "asking" | "requiredOf" | "findings">;
+} satisfies Pick<Store<AnySchema>, "invariantEnabled" | "judging" | "tick" | "stamped" | "violations" | "asAnswered" | "judgesWhereReached" | "keptRules" | "rulesDay" | "holdRulesDay" | "keptFor" | "checking" | "checkingWith" | "stillChecking" | "sweep" | "asking" | "requiredOf" | "findings">;
