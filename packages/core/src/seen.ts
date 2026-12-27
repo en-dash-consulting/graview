@@ -1,6 +1,8 @@
 import { isPlaceless, isRoomsOwn } from "./rooms/kind.js";
 import { heldBackAlias } from "./deferred.js";
 import { MESSAGE_KIND } from "./rooms/shape.js";
+import type { Graph } from "./graph/graph.js";
+import type { AnySchema } from "./schema/schema.js";
 import type { AnyGraphNode, GraphEdge, GraphNodeBase, GraphReader, GraphSnapshot } from "./graph/types.js";
 import type { Violation } from "./invariants/types.js";
 import { batchesOf, undoneIn, type Epoch, type LogReading, type OperationLog } from "./ops/log.js";
@@ -10,7 +12,7 @@ import type { FieldWriter, Timeline } from "./ops/served.js";
 import { writersOf, type Writers } from "./ops/writers.js";
 import { isWithheld, namesUnseen, redact, type SeatLens } from "./ops/withheld.js";
 import { labelOf } from "./schema/define-node.js";
-import { actingAs, grantsTo, isBounded, isSharedSeat, NO_SEAT, isLinkVisitor, isSystem, meOf, profileOf, seatedIn, seatPersonOf, seatsOf, visitorAskerOf, visitorMeOf } from "./permissions/policy.js";
+import { actingAs, askersServed, grantsTo, isBounded, isSharedSeat, NO_SEAT, isLinkVisitor, isSystem, meOf, profileOf, seatedIn, seatPersonOf, seatsOf, visitorAskerOf, visitorMeOf } from "./permissions/policy.js";
 import { PERSON_SEAT } from "./graph/archived.js";
 import { seatsKept, unseated } from "./binding-served.js";
 import { FIELD_SIGHT, fieldsJudged, linksJudgedEach, movedElsewhere, partialSight, readsSightClock, recordsOf, scopedSight, sees, sightOptions, sightReaches, type Judged, type Records } from "./permissions/sight.js";
@@ -23,7 +25,7 @@ import { PUBLISHING, readsPublished, type Publishing } from "./publish.js";
 import { SEAT, servedTold } from "./served-touches.js";
 import { own } from "./own.js";
 import { anyBound, everBound, SOMEONE, touchesRebound, touchesSaid } from "./touches-said.js";
-import { holdsVisitorKeys, keepsVisitorMakers, visitorsApart } from "./visitors-apart.js";
+import { holdsVisitorKeys, keepsAskersOtherwise, keepsVisitorMakers, visitorsApart } from "./visitors-apart.js";
 
 export { everBound, touchesRebound, touchesSaid };
 
@@ -77,8 +79,8 @@ function sightsKeep(store: Judged): boolean {
 /** Whether any message is in the graph, or was ever in the log. */
 function talkHeld(store: Judged): boolean {
   // Counted as the graph keeps them, never walked: asked on every read.
-  const graph = store.graph as { count?(kind: string): number; nodesOfKind?(kind: string): readonly unknown[] };
-  const held = graph.count ? graph.count(MESSAGE_KIND) : graph.nodesOfKind?.(MESSAGE_KIND).length;
+  const graph = store.graph as { count?(kind: string): number };
+  const held = graph.count ? graph.count(MESSAGE_KIND) : (store.graph as Partial<Graph<AnySchema>>).nodesOfKind?.(MESSAGE_KIND as never).length;
   if (held === undefined || held > 0) return true;
   const records = recordsOf(store.log);
   return records.held(MESSAGE_KIND);
@@ -330,8 +332,10 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
    * record once and is thrown away after the reading it was made for.
    */
   const over = (sees: (id: string) => boolean, writers: () => Writers, now: () => number, kindOf: (id: string) => string | undefined, pinned?: Judgments): SeatLens => {
-    const servedWith = <N extends { readonly id: string; readonly kind: string }>(node: N, writer: FieldWriter): N | undefined => {
-      if (!sees(node.id)) return undefined;
+    const servedWith = <N extends { readonly id: string; readonly kind: string }>(given: N, writer: FieldWriter): N | undefined => {
+      if (!sees(given.id)) return undefined;
+      // A message's asker as it is served and matched (`servedAsker`), whatever form it was kept in.
+      const node = given.kind === MESSAGE_KIND ? askersServed(given) : given;
       let without: string[] | undefined;
       for (const field in node) {
         // The four are taken off below, whatever they name: never a reason to keep a record from the seat.
@@ -1005,7 +1009,7 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
    */
   // Nor while the only sights are the framework's over its talk (`sightsKeep`): a view held before the first message would serve it after.
   // Nor once the log names a visitor by the host's key, which another seat is not served (`visitorsApart`), or its checkpoints keep what one visitor made.
-  if (!hidesFrom(store, principal) && !hasPeople(store) && (store.policy?.sees?.length ?? 0) === 0 && (isSystem(principal) || (!holdsVisitorKeys(store.log) && !keepsVisitorMakers(store.log as never)))) return store;
+  if (!hidesFrom(store, principal) && !hasPeople(store) && (store.policy?.sees?.length ?? 0) === 0 && (isSystem(principal) || (!holdsVisitorKeys(store.log) && !keepsVisitorMakers(store.log as never) && !keepsAskersOtherwise(store as never)))) return store;
   const key = viewKey(principal, "head");
   const views = viewsOf(store);
   const held = views.get(key);
@@ -1093,7 +1097,8 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
    * still loads, folds and undoes, and says something happened there.
    */
   // Nothing kept from this seat now: every read is the store's own, as it is for a seat no view is made for.
-  const open = (): boolean => !hidesFrom(store, principal);
+  // Not while the store keeps a message whose asker is served otherwise than it is kept (`keepsAskersOtherwise`): every record is then served through the lens.
+  const open = (): boolean => !hidesFrom(store, principal) && (isSystem(principal) || !keepsAskersOtherwise(store as never));
   // With nothing kept from it, a seat is still served which visitor did what as `visitorsApart` says: its log's ops are read through here.
   const apart = (): boolean => !isSystem(principal) && holdsVisitorKeys(store.log);
   // And its checkpoints, once they keep what one visitor made (`makerIdOf`): another seat is served only its own.

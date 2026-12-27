@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createSchema, defineApp, defineNode, Store, z, type AnySchema, type Principal } from "@graview/core";
+import { createSchema, defineApp, defineNode, Store, visitorAskerOf, z, type AnySchema, type Principal } from "@graview/core";
 import { interactionTurn, type AiInteraction } from "@graview/core/catalog";
 import { createToolRuntime } from "../../src/index.js";
 
@@ -29,5 +29,35 @@ describe("an agent's conversations with the AI", () => {
     expect(read.data.conversations[0]!.said.map((one) => one.text)).toEqual(["Who books the van?", "Nobody yet."]);
     const norasAgent = createToolRuntime(store, { author: { kind: "agent", id: "claude", name: "Claude", onBehalfOf: nora } });
     expect(((await norasAgent.call("list_conversations", {})) as { data: { total: number } }).data.total).toBe(0);
+  });
+});
+
+describe("a visitor's conversation with the AI kept in an earlier version", () => {
+  it("is read back as theirs, under their name of now, and by no other visitor", async () => {
+    const seat = { kind: "human", id: "anonymous", name: "Anyone", roles: [], shared: true } as const;
+    const first: Principal = { ...seat, visitorKey: "c0ffee11c0ffee22c0ffee33c0ffee44" };
+    const second: Principal = { ...seat, visitorKey: "5eed5eed5eed5eed5eed5eed5eed5eed" };
+    const earlier = "visitor~c0ffee11c0ffee22c0ffee33c0ffee44";
+    const said = { kind: "message", room: "~asks", asker: earlier, door: "seat" };
+    const store = new Store<AnySchema>({
+      schema: app.schema,
+      mutations: app.mutations as never,
+      policy: app.policy!,
+      talk: { visitors: "limited" },
+      snapshot: {
+        nodes: [
+          { ...said, id: "message:ask-1", body: "What is due?", author: earlier, authorKind: "human", at: "2026-11-02T10:00:00.000Z" },
+          { ...said, id: "message:answer-1", body: "Nothing today.", author: "ai", authorKind: "agent", at: "2026-11-02T10:00:00.001Z", replyTo: "message:ask-1" },
+        ] as never,
+        edges: [],
+      },
+    });
+    const read = async (who: Principal) => ((await createToolRuntime(store, { author: { kind: "agent", id: "claude", name: "Claude", onBehalfOf: who } }).call("list_conversations", {})) as { data: { conversations: { asker?: string; said: { text: unknown }[] }[]; total: number } }).data;
+    const theirs = await read(first);
+    expect(theirs.total).toBe(1);
+    expect(theirs.conversations[0]!.asker).toBe(visitorAskerOf(first));
+    expect(theirs.conversations[0]!.said.map((one) => one.text)).toEqual(["What is due?", "Nothing today."]);
+    expect(JSON.stringify(theirs)).not.toContain(earlier);
+    expect((await read(second)).total).toBe(0);
   });
 });

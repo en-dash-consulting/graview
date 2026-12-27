@@ -1,4 +1,4 @@
-import { roomsOn, seatKeyOf, type AnySchema, type Principal, type Store } from "@graview/core";
+import { roomsOn, seatKeyOf, servedAsker, type AnySchema, type Principal, type Store } from "@graview/core";
 import { askerOfReader, readsSharedTalk } from "./asker-of-reader.js";
 import { toolStyle } from "@graview/primitives/pages";
 import { createContext, useCallback, useContext, useSyncExternalStore, type CSSProperties } from "react";
@@ -175,7 +175,7 @@ export function talkCountsOf(store: Store<AnySchema>, roles: readonly string[] |
   for (const one of graph.nodesOfKind("message" as never) as unknown as readonly CountedMessage[]) {
     if (one.removed || typeof one.about !== "string" || !graph.getNode(one.about)) continue;
     if (one.room.startsWith("~")) {
-      if (!readsSharedTalk(one.shared, reader) && (asker === undefined || one.asker !== asker)) continue;
+      if (!readsSharedTalk(one.shared, reader) && (asker === undefined || servedAsker(one.asker) !== asker)) continue;
     } else if (!rooms?.[one.room]) continue;
     const read = rooms?.[one.room]?.read;
     if (read && !(roles ?? []).some((role) => read.includes(role))) continue;

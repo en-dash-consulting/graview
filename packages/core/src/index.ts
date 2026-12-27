@@ -252,6 +252,8 @@ export type { ActivityRow } from "./ops/digest.js";
 export {
   actingAs,
   visitorAskerOf,
+  servedAsker,
+  accountAsker,
   meIn,
   meOf,
   seatPersonOf,
