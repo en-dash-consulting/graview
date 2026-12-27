@@ -121,6 +121,19 @@ describe.each([
     ]);
   });
 
+  it("lets an agent that names nobody act as itself within the seat's roles, and otherwise for the seat", () => {
+    const store = storeOf(kept);
+    const view = store.seenBy(member);
+    view.apply({ name: "jot", args: { id: "note:two", label: "Two" } } as never, { author: { kind: "agent", id: "chat", roles: ["member"] } } as never);
+    const own = store.log.all().at(-1)!.author as Principal;
+    expect(own).toMatchObject({ kind: "agent", id: "chat" });
+    expect(own.onBehalfOf).toBeUndefined();
+    // Naming a role the seat does not hold, it acts for the seat, and holds no more than the seat does.
+    const length = store.log.length;
+    expect(() => view.apply({ name: "jot", args: { id: "note:three", label: "Three" } } as never, { author: { kind: "agent", id: "chat", roles: ["owner"] } } as never)).toThrow(/Not permitted/);
+    expect(store.log.length).toBe(length);
+  });
+
   it("never acts or asks as another seat, and the store is as it was", () => {
     const store = storeOf(kept);
     const view = store.seenBy(member);

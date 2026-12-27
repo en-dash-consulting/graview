@@ -1224,8 +1224,13 @@ function ownSeatOf(principal: Principal, other: Principal | Author | undefined):
   // The seat a bounded view was taken for, said without its bounds: the view's own seat, bounds and all.
   if (isBounded(principal) && !isBounded(asked) && seatKey(asked) === seatKey(seatsOf(principal)[0]!)) return principal;
   if (asked.kind === "agent" && asked.onBehalfOf !== undefined && (asked.onBehalfOf === principal || seatKey(asked.onBehalfOf) === mine)) return asked;
-  // An agent acting for nobody named, through this seat's view, acts for this seat (a page's own chat).
-  if (asked.kind === "agent" && asked.onBehalfOf === undefined && principal.kind !== "agent" && !isSystem(principal)) return { ...asked, onBehalfOf: principal };
+  // An agent acting for nobody named, through this seat's view (a page's own chat): as itself where it holds no role the seat does not and the seat is a member's, else for this seat.
+  if (asked.kind === "agent" && asked.onBehalfOf === undefined && principal.kind !== "agent" && !isSystem(principal)) {
+    const roles = new Set(actingAs(principal).roles ?? []);
+    const member = principal.kind === "human" && !isBounded(principal) && !isSharedSeat(principal) && !isLinkVisitor(principal) && visitorAskerOf(principal) === undefined && credentialIdOf(principal) === undefined;
+    const within = asked.boundBy === undefined && asked.credential === undefined && (asked.roles ?? []).every((role) => roles.has(role));
+    return member && within ? asked : { ...asked, onBehalfOf: principal };
+  }
   throw new Error("a seat's view acts and asks only as its own seat: another seat is asked of the store itself");
 }
 
