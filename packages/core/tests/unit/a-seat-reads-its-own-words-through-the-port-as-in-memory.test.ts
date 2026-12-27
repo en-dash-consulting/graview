@@ -140,6 +140,50 @@ describe("a record holding the seat's own words, read through the port", () => {
   });
 });
 
+describe("an act that counts every task, through the port", () => {
+  // Tasks under a closed team, which the seat sees only where it made them.
+  const team = defineNode("team", { fields: z.object({ name: z.string(), open: z.boolean() }), plural: "Teams" });
+  const task = defineNode("task", { fields: z.object({ label: z.string(), note: z.string().optional() }), edges: { under: { to: ["team"], cardinality: "one" } }, plural: "Tasks" });
+  const tally = defineMutation("tally", {
+    title: "Note how many tasks there are",
+    subject: { kinds: ["task"], arg: "id" },
+    input: z.object({ id: nodeRef(["task"]), notes: z.array(z.string()) }),
+    apply(ctx, args) {
+      ctx.patchNode(args.id, { note: `${ctx.graph.nodesOfKind("task" as never).length} ${args.notes.join(" ")}` } as never);
+    },
+  });
+  const sights = {
+    "what the seat made": [{ roles: ["member"], kinds: ["task"], own: true }],
+    "what the seat made, and what follows an open team": [{ roles: ["member"], kinds: ["team"], where: { field: "open", is: [true] } }, { roles: ["member"], kinds: ["task"], follows: "under" }, { roles: ["member"], kinds: ["task"], own: true }],
+  };
+  function seeded(sees: readonly unknown[]) {
+    const schema = createSchema([team, task]);
+    const policy = { grants: [{ roles: ["member"], mutations: "*" as const }], sees };
+    let n = 0;
+    const options = () => ({ now: () => "2026-06-01T09:00:00.000Z", ids: () => `op${++n}` });
+    const memory = new Store<AnySchema>({ schema, mutations: [tally] as never, policy: policy as never, ...options() });
+    const ops: Operation[] = [];
+    const add = (author: Principal | { kind: "system" }, primitives: readonly unknown[]) => ops.push(...(memory.applyPrimitives(primitives as never, { author: author as never }).ops as Operation[]));
+    add({ kind: "system" }, [{ op: "add-node", node: { id: "t", kind: "team", name: "Closed", open: false } }, { op: "add-node", node: { id: "c", kind: "task", label: "c" } }, { op: "add-edge", edge: { kind: "under", from: "c", to: "t" } }]);
+    add(sam, [{ op: "add-node", node: { id: "a", kind: "task", label: "a" } }, { op: "add-node", node: { id: "b", kind: "task", label: "b" } }]);
+    const port = openPortStore<AnySchema>({ port: memoryPort(), app: { schema, mutations: [tally] as never, policy: policy as never }, ...options() });
+    port.commitOps(ops);
+    return { memory, port };
+  }
+
+  for (const [name, sees] of Object.entries(sights))
+    it(`is answered alike whether a string it carries names a linked task the seat may not see or nobody, by a sight of ${name}`, () => {
+      const answers = ["c", "nobody"].map((named) => {
+        const { memory, port } = seeded(sees);
+        const args = { id: "a", notes: ["b", named] };
+        expect(() => memory.apply({ name: "tally", args } as never, { author: sam })).not.toThrow();
+        const done = port.apply({ name: "tally", args }, { author: sam });
+        return done.ok ? "ok" : done.error.name;
+      });
+      expect(answers[0]).toBe(answers[1]);
+    });
+});
+
 describe("an act on a record many links down a chain, through the port", () => {
   // A chain of steps under a closed team: the seat sees only the one it made, at the foot; every other step is one it may not see.
   const K = 6;
