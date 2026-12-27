@@ -140,4 +140,72 @@ describe("a store never names a new change with an id its log holds (FR-204)", (
     expect(store.apply({ name: "add-note", args: { label: "after" } }).batch).toBe(`batch:${tag}:42`);
     distinct(store);
   });
+  /** The shape a server takes a client's batch in (`CLIENT_BATCH`, `@graview/ship`). */
+  const CLIENT_BATCH = /^(?:batch|undo):[0-9a-z]{1,24}:[0-9]{1,12}$/;
+  const HUGE = ["9007199254740993", "100000000000000000000000", "1e21", "9".repeat(30)];
+  const foreign = (id: string, batch: string): Operation =>
+    ({ id, batch, author: { kind: "system", id: "host" }, intent: "Theirs", primitives: [{ op: "add-node", node: { id: `note:${id}:${batch}`, kind: "note", label: "T" } }] }) as never;
+
+  it("counts only its own batches: batches named with huge numbers leave its next batch a client's shape, each distinct", () => {
+    const store = open();
+    const first = store.apply({ name: "add-note", args: { label: "mine" } });
+    const [, tag] = first.batch.split(":");
+    store.append(HUGE.flatMap((n, at) => [foreign(`op${at + 10}`, `batch:othertag:${n}`), foreign(`op${at + 20}`, `x:y:${n}`), foreign(`op${at + 30}`, `batch:${tag}:${n}`), foreign(`op${at + 40}`, `undo:${tag}:${n}`)]));
+    const batches = Array.from({ length: 5 }, (_, index) => store.apply({ name: "add-note", args: { label: `after${index}` } }).batch);
+    for (const batch of batches) expect(batch).toMatch(CLIENT_BATCH);
+    expect(batches).toEqual([2, 3, 4, 5, 6].map((n) => `batch:${tag}:${n}`));
+    distinct(store);
+  });
+
+  it("counts only ids of the shape it mints: ids named with huge numbers leave its next ids exact and distinct", () => {
+    const store = open();
+    store.apply({ name: "add-note", args: { label: "mine" } });
+    store.append(HUGE.flatMap((n, at) => [foreign(`op${n}`, `x:a:${at}`), foreign(`host-${n}`, `x:b:${at}`), foreign(n, `x:c:${at}`), foreign(`note:op${n}`, `x:d:${at}`)]));
+    const ids = Array.from({ length: 5 }, (_, index) => store.apply({ name: "add-note", args: { label: `after${index}` } }).ops[0]!.id);
+    for (const id of ids) expect(id).toMatch(/^op[1-9][0-9]{0,14}$/);
+    expect(new Set(ids).size).toBe(ids.length);
+    distinct(store);
+  });
+
+  it("counts only ids of the shape it mints, received over the wire too, and still counts past the ones it could mint", () => {
+    const store = open();
+    store.receive([foreign(`op${"9".repeat(30)}`, "x:a:1"), foreign("op41", "x:b:1")].map((op, at) => ({ ...op, seq: at })) as never);
+    expect(store.apply({ name: "add-note", args: { label: "after" } }).ops[0]!.id).toBe("op42");
+    distinct(store);
+  });
+  it("counts its own batches as high as a batch may say, and mints on under a tag drawn again", () => {
+    const store = open();
+    const first = store.apply({ name: "add-note", args: { label: "mine" } });
+    const [, tag] = first.batch.split(":");
+    store.append([foreign("op60", `batch:${tag}:999999999999`)]);
+    const batches = Array.from({ length: 3 }, (_, index) => store.apply({ name: "add-note", args: { label: `after${index}` } }).batch);
+    for (const batch of batches) expect(batch).toMatch(CLIENT_BATCH);
+    expect(batches.every((batch) => !batch.startsWith(`batch:${tag}:`))).toBe(true);
+    // And a store opened on that log names none of them again.
+    const reopened = open(store.log.all());
+    reopened.apply({ name: "add-note", args: { label: "reopened" } });
+    distinct(store);
+    distinct(reopened);
+  });
+
+  it("counts its own ids as high as they go, and mints on under a tag drawn again, which a store opened on its log names none of", () => {
+    const store = open();
+    store.append([foreign("op999999999999999", "x:a:1")]);
+    const ids = Array.from({ length: 3 }, (_, index) => store.apply({ name: "add-note", args: { label: `after${index}` } }).ops[0]!.id);
+    for (const id of ids) expect(id).toMatch(/^op[0-9a-z]+-[1-9][0-9]{0,14}$/);
+    const reopened = open(store.log.all());
+    const again = Array.from({ length: 3 }, (_, index) => reopened.apply({ name: "add-note", args: { label: `again${index}` } }).ops[0]!.id);
+    for (const id of again) expect(ids).not.toContain(id);
+    distinct(store);
+    distinct(reopened);
+  });
+  it("counts past a batch of its own a caller names", () => {
+    const store = open();
+    const first = store.apply({ name: "add-note", args: { label: "mine" } });
+    const [, tag] = first.batch.split(":");
+    store.apply({ name: "add-note", args: { label: "named" } }, { batch: `batch:${tag}:3` });
+    store.apply({ name: "add-note", args: { label: "after" } });
+    store.apply({ name: "add-note", args: { label: "and after" } });
+    distinct(store);
+  });
 });

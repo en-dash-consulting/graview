@@ -25,7 +25,7 @@ import type {
 } from "./invariants/types.js";
 import { compileMutation, signInToDo, type TakenIds } from "./mutations/define-mutation.js";
 import { deriveMutations } from "./mutations/derive-edits.js";
-import type { ActingSeat, AnyMutationDefinition, MutationCall } from "./mutations/types.js";
+import type { ActingSeat, AnyMutationDefinition, HeldDay, MutationCall } from "./mutations/types.js";
 import { OperationLog, type Epoch, type LogArchive } from "./ops/log.js";
 import type { Author, Batch, HostActedOp, Operation, SentOut, Via } from "./ops/types.js";
 import { type Lineage } from "./ops/lineage.js";
@@ -52,7 +52,7 @@ import { PUBLISH, PUBLISHING, type Publishing } from "./publish.js";
 import { type DeferredFields, type FilledValues } from "./deferred.js";
 import { HeldBackText } from "./held-back.js";
 import { LIMITS, type AppLimitsTier } from "./limits-hook.js";
-import { FAR_BATCH, HUMAN, LINK_STATE, PastError, given, methodsOn, problemsMoved, readOnlyRefusal, storeTag } from "./store/common.js";
+import { FAR_BATCH, HUMAN, LINK_STATE, MOST_OWN_BATCH, MOST_OWN_OP, PastError, given, methodsOn, problemsMoved, readOnlyRefusal, storeTag } from "./store/common.js";
 import { ACTS_METHODS } from "./store/acts.js";
 import { PEOPLE_METHODS } from "./store/people.js";
 import { LINKS_METHODS } from "./store/links.js";
@@ -689,12 +689,15 @@ export class Store<S extends AnySchema> {
    * THE TAG THIS STORE MINTS ITS OWN BATCHES UNDER — `batch:<tag>:<n>` —
    * when it mints them its default way; undefined when `batchIds` says
    * otherwise. A server that takes batch ids from clients refuses this tag
-   * from one, so nothing the store lands later joins a client's batch.
+   * from one, so nothing the store lands later joins a client's batch. Drawn
+   * again once its count is as high as a batch may say (`MOST_OWN_BATCH`).
    */
-  readonly batchTag: string | undefined;
+  batchTag: string | undefined;
   /** @internal */ counter = 0;
   /** The default op id generator's count. */
   /** @internal */ opCount = 0;
+  /** The tag its op ids are minted under once their count was as high as it goes (`op<tag>-<n>`, `MOST_OWN_OP`); undefined before, `op<n>`. */
+  /** @internal */ opTag: string | undefined;
   /** Above zero while a rebase applies its pending calls again: they are told as one change at the end. */
   /** @internal */ quiet = 0;
   /** True of a rehearsal (`previewAll`): what it does is told to nobody. */
@@ -782,7 +785,13 @@ export class Store<S extends AnySchema> {
     this.declaredModules = options.modules;
     this.startingModules = options.enabledModules;
     this.chat = options.chat !== false;
-    this.nextId = options.ids ?? (() => `op${++this.opCount}`);
+    this.nextId =
+      options.ids ??
+      (() => {
+        // As high as an id it counts goes: on from one under a tag of its own, which no id the log holds is under.
+        if (this.opCount >= MOST_OWN_OP) [this.opTag, this.opCount] = [storeTag(), 0];
+        return this.opTag === undefined ? `op${++this.opCount}` : `op${this.opTag}-${++this.opCount}`;
+      });
     this.now = options.now ?? (() => new Date().toISOString());
     this.wall = options.sightClock ?? Date.now;
     this.sightAt = this.wall();
@@ -794,9 +803,14 @@ export class Store<S extends AnySchema> {
     this.linksHost = (this.schema.definitions as readonly unknown[]).some((definition) => [...linkedRelations(definition as never).values()].some(isHostRelation));
     this.validate = options.validate ?? true;
     this.fanOut = options.fanOut ?? DEFAULT_FAN_OUT;
-    const tag = storeTag();
-    this.batchTag = options.batchIds ? undefined : tag;
-    this.mintBatch = options.batchIds ?? ((kind) => `${kind}:${tag}:${++this.counter}`);
+    this.batchTag = options.batchIds ? undefined : storeTag();
+    this.mintBatch =
+      options.batchIds ??
+      ((kind) => {
+        // As high as a batch may say: on from one under a tag drawn again, so the next is still one a server takes.
+        if (this.counter >= MOST_OWN_BATCH) [this.batchTag, this.counter] = [storeTag(), 0];
+        return `${kind}:${this.batchTag}:${++this.counter}`;
+      });
 
     // A store of the past offers no act: not one declared, derived or kept (Roadmap f-playback).
     for (const mutation of options.past ? [] : (options.mutations ?? [])) {
@@ -1166,7 +1180,7 @@ export class Store<S extends AnySchema> {
   /** Whether its rules read the time of day (`readsTheTimeOfDay`), worked out once. */
   /** @internal */ timeOfDay: boolean | undefined;
   /** The day its rules are judged on, held while an act runs on a port's working set (`holdRulesDay`): one act is judged on one day, whatever the clock does meanwhile. `today` is the store's own day then, where it has one. */
-  /** @internal */ heldRulesDay: { readonly days: string; readonly today: string | undefined } | undefined;
+  /** @internal */ heldRulesDay: HeldDay | undefined;
 
   /*
    * A REPAIR SAYS WHAT IT STILL ASKS FOR (the twelfth walk). A rule written
@@ -1685,7 +1699,7 @@ export interface Store<S extends AnySchema> {
 
   /** @internal */ rulesDay(invariants: readonly InvariantDefinition<S>[]): string;
 
-  /** @internal */ holdRulesDay(day?: { readonly days: string; readonly today: string | undefined }): { readonly days: string; readonly today: string | undefined };
+  /** @internal */ holdRulesDay(day?: HeldDay): HeldDay;
 
   /** @internal */ keptFor(context?: InvariantContext): KeptRules<S> | undefined;
 
@@ -1890,6 +1904,7 @@ export interface Store<S extends AnySchema> {
   undo(batchIds: string | readonly string[], options?: ApplyOptions): ApplyResult<S>;
 
   /** @internal */ undoing(batchIds: string | readonly string[], options: ApplyOptions): ApplyResult<S>;
+  /** @internal */ refuseUnseenLinkIds(primitives: readonly Primitive[], author: Principal): void;
 
   /**
    * Whether this principal may take these batches back: the log's answer

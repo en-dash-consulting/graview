@@ -1186,7 +1186,7 @@ type Acts = Record<"apply" | "applyAll" | "previewAll" | "undo" | "wouldDo" | "m
  * by its acts alone, and asks of them through `seatActs`; a page that must
  * do one of these holds the store itself.
  */
-const HOST_ONLY = new Set<PropertyKey>(["append", "receive", "adopt", "rebase", "compact", "fill", "notify", "setEnabledModules", "tick", "tickSight", "sweep", "holdRulesDay", "reread", "applyPrimitives", "putBack", "replay", "stamped", "holdBack", "moveSight", "applying", "applyingCalls", "undoing", "rehearsal", "withPersonMade", "previewPrimitives", "checkpointWithPublished", "writesBack", "permitsProposal", "permittedTo", "judgedCall", "refusesAgent", "refusedOncePersonMade", "offeredTo", "holdsAcross", "seesOwnPerson", "personFor", "personToMake", "proposal", "answersSuggestion", "previewUndo", "tellSightMoved", "nextId", "mintBatch", "markSecret", "seatMarks", "judgedKept", "verify", "checking", "nextSightFlip"]);
+const HOST_ONLY = new Set<PropertyKey>(["append", "receive", "adopt", "rebase", "compact", "fill", "notify", "setEnabledModules", "tick", "tickSight", "sweep", "holdRulesDay", "reread", "applyPrimitives", "putBack", "replay", "stamped", "holdBack", "moveSight", "applying", "applyingCalls", "undoing", "rehearsal", "withPersonMade", "previewPrimitives", "checkpointWithPublished", "writesBack", "permitsProposal", "permittedTo", "judgedCall", "refusesAgent", "refusedOncePersonMade", "offeredTo", "holdsAcross", "seesOwnPerson", "personFor", "personToMake", "proposal", "answersSuggestion", "previewUndo", "tellSightMoved", "nextId", "mintBatch", "markSecret", "seatMarks", "judgedKept", "verify", "checking", "nextSightFlip", "refuseUnseenLinkIds"]);
 
 /**
  * WHAT A SEAT'S VIEW, ITS GRAPH OR ITS LOG STANDS ON: an empty object of

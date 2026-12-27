@@ -1,0 +1,5 @@
+{
+  "budget": "Cloud's worker",
+  "bytes": 5000,
+  "note": "Raised by a write through a port held to what people declined (#1145), a seat that follows records it owns reaching its holders in a few reads (#1148), and security and reliability fixes (#1146, #1147) in the 0.4.8 batch, with a little room between runs. Measured at 3,727,402 bytes, 4,411 over the 0.4.7 ceiling, with every build of the batch merged."
+}

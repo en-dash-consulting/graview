@@ -177,8 +177,14 @@ case and marks, trims spaces and makes each run of them one, so two names
 `nameKey` calls equal fold alike and a `unique` check is one read of the
 fold's range); a number by value, a
 boolean, and null as themselves; a list, an object, or a text past 512
-characters is not kept. EP, T, R, X and V keep their layouts, and this
-version does not write them.
+characters is not kept. A record set aside is listed in none of K, C and F,
+but beside each, apart and uncounted (K and C in format 2, F in format 3):
+by its kind and rank, by who made it, and under each value F keeps of it, so
+a sight that follows a record reads the records set aside among those it
+follows in a read or two. A port written in the formats before keeps none
+apart: it opens and acts as before, and such a sight reads the holders of a
+value whole. EP, T, R, X and V keep their layouts, and this version does not
+write them.
 
 Beside them it keeps what a count needs to leave out what a seat is not
 served, so a count does not read the kind: the strings in each record's
@@ -203,9 +209,11 @@ such records each kind holds, and the kind of a record taken out.
   and `openPortStore` refuses a port written under others: build it again
   from the log (D10). Where only the fields F keeps differ, or F is kept in
   an earlier format, `rebuildFieldIndex` writes F alone again from the live
-  records of each kind it keeps a field of, read through the kind's seam, in
-  one batch held to the head; it refuses, writing nothing, a declaration
-  that differs in more.
+  records of each kind it keeps a field of, read through the kind's seam,
+  and from those set aside, as K lists them apart (on a port whose K is in
+  format 1, which lists none apart, F stays in format 2), in one batch held
+  to the head; it refuses, writing nothing, a declaration that differs in
+  more.
 - **What a count leaves out is read no further than its budget.** The
   records past it are left out unjudged, as many as the kept count says, and
   the count is not exact.
@@ -314,7 +322,8 @@ such records each kind holds, and the kind of a record taken out.
   sight a seat's pages are served by, as in memory. The holders it judges
   are read from where the seat's sights reach (a `where`'s values, what it
   made and what its own record links to, its credential, what links to or
-  from the records of another kind it may reach), so a write costs reads in
+  from the records of another kind it may reach, those set aside among the
+  records it follows), so a write costs reads in
   what the seat may reach, not in how many records hold the value; where
   some sight has no part an index answers, the holders are read whole
   beside it and whichever ends first answers.

@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.4.8`](https://graview.dev/docs/releases.html#v0-4-8)
 - [`0.4.7`](https://graview.dev/docs/releases.html#v0-4-7)
 - [`0.4.6`](https://graview.dev/docs/releases.html#v0-4-6)
 - [`0.4.5`](https://graview.dev/docs/releases.html#v0-4-5)
@@ -147,9 +148,27 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.4.7
+## 0.4.8
 
 Published December 27, 2026 · the current version
+
+A seat that follows records it owns writes through the storage port in a few reads, not thousands, suggestions through the port answer as they do in memory, and security and reliability fixes.
+
+- **A seat that follows records it owns writes in a few reads.** A value held unique within sight, for a seat whose sight follows the records it made or the ones a `where` shows it (such as the comments on the tasks a staff member made), is checked through a storage port from those records and the links to them: a write against ten thousand holders took some forty thousand reads, and now takes a few. The port keeps the records set aside beside its live lists, so archiving, bringing back, merging, removing and undoing keep the check as cheap, and a store in memory and one through a port refuse and allow the same writes.
+- **Suggestions through the port answer as in memory, in every case.** A suggestion can be withdrawn by its maker and changes proposed for review through the port, a proposal that matches one already waiting answers with that one, and a proposal no longer reads the whole app. Votes, accepting, declining and withdrawing take the gesture's intent, where it came from and the batch it joins, as the memory store's do.
+- **Several acts through the port as one gesture.** `PortStore.applyAll` runs them as one batch, refused whole as `Store.applyAll` refuses them, and "Keep this link" runs through the port.
+- **A link taken out comes back as it was.** `ctx.removeEdge` returns the link it took out, with its own id and data, and undoing it puts that link back.
+- **A page keeps typing whatever another person's changes are named**, as 0.4.7 made it, and `capabilities().shipped` now says so.
+- A hosted page carries 1.1 KB more up front.
+- Security and reliability fixes.
+
+**Before you upgrade:** Breaks: a storage port written by 0.4.8 can't be opened by an earlier version, since it keeps new indexes of the records set aside (K and C in format 2, F in format 3); a port written before opens and acts as before, judging a seat that follows a set-aside record more slowly until it is built again from its log. On a port built before 0.4.6's suggestion index, an act an automated author makes is refused until the port is built again from the app's log. A seat that does not see every record, linking to a record it can't see, is told that record is not there, and an act that emits a link for such a seat with an id that isn't the seat's own is refused. A seat now treats a record as unseen when its link of a followed relation reaches a kind the relation no longer names, in memory and through a port alike, and a sight that follows a field shows a record whose field is empty through a port as it does in memory. A proposal made before this version is not found by `PortStore.propose`, which proposes the change again. Gains: `PortStore.applyAll` and `PortStore.propose` are new, with `PortStore.withdrawSuggestion`; `ctx.removeEdge` returns the link it took out; and the port's answers to suggestions take `intent`, `via` and `batch` (`PortAnswerOptions`).
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.4.8) · [The full changelog for 0.4.8](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#048)
+
+## 0.4.7
+
+Published December 27, 2026
 
 A write through the storage port that crosses a quarter hour stays in its working set, a page that can't see another person's change keeps typing, and security and reliability fixes.
 

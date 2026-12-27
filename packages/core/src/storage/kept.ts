@@ -493,10 +493,15 @@ function stampAs(pending: Pending, id: string, said: Touched): void {
   pending.put(layout.records.entry(id), encodeRecord({ ...record, node: withTouches(record.node, said) }));
 }
 
-/** A record's entries in K and C: where it is listed among its kind and among what its maker made. */
+/** A record's entries in K and C: where it is listed among its kind and among what its maker made; one set aside apart from the live ones, and not counted. */
 function listed(pending: Pending, record: KeptRecord, maker: string | undefined, listedNow: boolean): void {
   const { node, rank } = record;
   const at = (key: Key) => (listedNow ? pending.put(key, new Uint8Array(0)) : pending.delete(key));
+  if (!live(node)) {
+    at(layout.K.aside(node.kind, rank, node.id));
+    if (maker !== undefined) at(layout.C.aside(maker, node.kind, rank, node.id));
+    return;
+  }
   at(layout.K.entry(node.kind, rank, node.id));
   if (maker !== undefined) {
     at(layout.C.entry(maker, node.kind, rank, node.id));
@@ -510,7 +515,7 @@ const makerKept = (pending: Pending, id: string): string | undefined => {
   return value === undefined ? undefined : text(value);
 };
 
-/** A live record is listed in K, C and N; an archived one is kept and found by id, and listed in none (FR-173). */
+/** A live record is listed in K, C and N; an archived one is kept and found by id, and listed in none of them (FR-173), only apart from them (`K.aside`, `C.aside`, `F.aside`). */
 const live = (node: AnyGraphNode): boolean => !isArchived(node);
 
 function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, touch: (id: string) => void, touchedKinds: Set<string>): void {
@@ -534,7 +539,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
         const maker = makerOf(op);
         if (maker !== undefined) pending.put(makerKey(node.id), bytesOf(maker));
       }
-      if (live(node)) listed(pending, record, makerKept(pending, node.id), true);
+      listed(pending, record, makerKept(pending, node.id), true);
       bind(pending, undefined, node);
       if (pending.get(goneKey(node.id)) !== undefined) pending.delete(goneKey(node.id));
       const unkept = pending.shape?.unkeptBy(node.id);
@@ -558,7 +563,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
         unlinked.add(one);
         unlinkAt(pending, key, value, touch);
       }
-      if (live(record.node)) listed(pending, record, makerKept(pending, record.node.id), false);
+      listed(pending, record, makerKept(pending, record.node.id), false);
       if (pending.keepsTotals) moveTotals(pending, -1, -recordBytes(record.node), 0);
       bind(pending, record.node, undefined);
       pending.delete(layout.records.entry(record.node.id));
@@ -592,10 +597,14 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       const maker = makerKept(pending, record.node.id);
       if (next.node.kind !== record.node.kind) {
         // A record whose kind changed is listed under its new kind, and no longer under its old one.
-        if (was) listed(pending, record, maker, false);
-        if (is) listed(pending, next, maker, true);
+        listed(pending, record, maker, false);
+        listed(pending, next, maker, true);
         touchedKinds.add(next.node.kind);
-      } else if (was !== is) listed(pending, next, maker, is);
+      } else if (was !== is) {
+        // Set aside or brought back: listed apart, or among the live ones, in the same rank.
+        listed(pending, record, maker, false);
+        listed(pending, next, maker, true);
+      }
       bind(pending, record.node, next.node);
       namingWrites(pending, record.node, next.node);
       fieldWrites(pending, record, next);
@@ -769,13 +778,26 @@ function refar(pending: Pending, before: KeptRecord, after: KeptRecord, makerBef
  * leaves every such value as it was writes nothing here. A field held
  * unique within a relation is kept once more under each record its own
  * links of the relation reach, as the group has written them so far, or
- * under none (`scopedField`); `relation` alone those of one relation.
+ * under none (`scopedField`); `relation` alone those of one relation. A
+ * record set aside is kept under each value of its own fields apart
+ * (`F.aside`), with no count and never by scope.
  */
-export function fieldEntries(pending: Pending, record: KeptRecord | undefined, relation?: string, skip?: (name: string) => boolean): Map<string, { readonly key: Key; readonly count: Key }> {
-  const out = new Map<string, { readonly key: Key; readonly count: Key }>();
+export function fieldEntries(pending: Pending, record: KeptRecord | undefined, relation?: string, skip?: (name: string) => boolean): Map<string, FieldEntry> {
+  const out = new Map<string, FieldEntry>();
   const shape = pending.shape;
-  if (!record || !shape || !live(record.node)) return out;
+  if (!record || !shape) return out;
   const { node, rank } = record;
+  // A record set aside is kept by each value apart, uncounted, and never by scope: only a sight that follows it reads it.
+  if (!live(node)) {
+    for (const name of shape.indexed(node.kind)) {
+      if (relation !== undefined || scopedOf(name) !== undefined || skip?.(name) || !Object.hasOwn(node, name)) continue;
+      const part = indexedPart((node as Record<string, unknown>)[name]);
+      if (part === undefined) continue;
+      const key = layout.F.aside(node.kind, name, part, rank, node.id);
+      out.set(hexOf(key), { key });
+    }
+    return out;
+  }
   for (const name of shape.indexed(node.kind)) {
     const scoped = scopedOf(name);
     if ((relation !== undefined && scoped?.relation !== relation) || skip?.(name)) continue;
@@ -808,16 +830,22 @@ function rescoped(pending: Pending, edge: GraphEdge, change: () => void): void {
   if (was) entryWrites(pending, was, fieldEntries(pending, record, edge.kind));
 }
 
-function entryWrites(pending: Pending, was: ReadonlyMap<string, { readonly key: Key; readonly count: Key }>, is: ReadonlyMap<string, { readonly key: Key; readonly count: Key }>): void {
+/** One entry of F, and the count of its value; none for a record set aside. */
+export interface FieldEntry {
+  readonly key: Key;
+  readonly count?: Key;
+}
+
+function entryWrites(pending: Pending, was: ReadonlyMap<string, FieldEntry>, is: ReadonlyMap<string, FieldEntry>): void {
   for (const [hex, one] of was)
     if (!is.has(hex)) {
       pending.delete(one.key);
-      pending.add(one.count, -1);
+      if (one.count) pending.add(one.count, -1);
     }
   for (const [hex, one] of is)
     if (!was.has(hex)) {
       pending.put(one.key, new Uint8Array(0));
-      pending.add(one.count, 1);
+      if (one.count) pending.add(one.count, 1);
     }
 }
 
