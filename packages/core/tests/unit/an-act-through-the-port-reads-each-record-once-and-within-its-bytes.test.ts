@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { createSchema, defineMutation, defineNode, nodeRef, Store, z, type AnySchema, type Operation, type Principal } from "../../src/index.js";
+import { openPortStore } from "../../src/storage/port-store.js";
 import { actedInMemory, actedThroughPort, distanceStores, stepKind, type DistanceStores } from "../../src/storage/conformance-acts.js";
 import { memoryPort } from "../../src/storage/memory.js";
 
@@ -86,9 +88,13 @@ describe("an act under a busy record", () => {
     expect(rows).toBeLessThan(busy);
   });
 
-  it("answers an act alike whether another string it carries names a busy record it may not see or nothing at all", () => {
+  it.each([
+    ["many", busy, 20_000],
+    ["few", 40, 6_000],
+    ["few", 40, 12_000],
+  ])("answers an act alike whatever its other arguments name, a record of %s links or none (%i links, %i bytes)", (_, links, actBytes) => {
     // Each asked of an app of its own, so the title one act writes is not what the next reads.
-    const fresh = () => distanceStores(memoryPort(), 3, busy, { actBytes: 20_000 });
+    const fresh = () => distanceStores(memoryPort(), 3, links, { actBytes });
     for (const [name, id] of [
       ["rename-task", "task_seen"],
       ["rename-step1", "step1_seen"],
@@ -110,5 +116,37 @@ describe("an act under a busy record", () => {
     expect(said).not.toBe("ok");
     expect(without(said, "task_seen")).toBe(without(actedThroughPort(stores, "rename-task", { id: "task_nobody", title: "renamed" }), "task_nobody"));
     expect(stores.port.head).toBe(head);
+  });
+});
+
+describe("a link taken out through the port", () => {
+  it("between two records each linked to many others, is taken out as in memory", () => {
+    const task = defineNode("task", { fields: z.object({ label: z.string() }), edges: { after: { to: ["task"], cardinality: "many" } }, plural: "Tasks" });
+    const schema = createSchema([task]);
+    const unchain = defineMutation("unchain", {
+      title: "Take one task from after another",
+      subject: { kinds: ["task"], arg: "id" },
+      input: z.object({ id: nodeRef(["task"]), after: nodeRef(["task"]) }),
+      apply(ctx, args) {
+        ctx.removeEdge({ kind: "after", from: args.id, to: args.after } as never);
+      },
+    });
+    const policy = { grants: [{ roles: ["member"], mutations: "*" as const }], sees: [{ roles: ["member"], kinds: ["task"] }] };
+    const sam: Principal = { kind: "human", id: "user:sam", roles: ["member"] };
+    const options = () => {
+      let n = 0;
+      return { now: () => "2026-06-01T09:00:00.000Z", ids: () => `op${++n}` };
+    };
+    const memory = new Store<AnySchema>({ schema, mutations: [unchain] as never, policy, ...options() });
+    const node = (id: string) => ({ op: "add-node", node: { id, kind: "task", label: id } });
+    const link = (from: string, to: string) => ({ op: "add-edge", edge: { kind: "after", from, to } });
+    const primitives = [node("a"), node("b"), ...Array.from({ length: 70 }, (_, n) => [node(`x${n}`), node(`y${n}`), link("a", `x${n}`), link(`y${n}`, "b")]).flat(), link("a", "b")];
+    const { ops } = memory.applyPrimitives(primitives as never, { author: { kind: "system" } });
+    const port = openPortStore<AnySchema>({ port: memoryPort(), app: { schema, mutations: [unchain] as never, policy }, ...options() });
+    port.commitOps(ops as readonly Operation[]);
+    const done = port.apply({ name: "unchain", args: { id: "a", after: "b" } }, { author: sam });
+    const made = memory.apply({ name: "unchain", args: { id: "a", after: "b" } } as never, { author: sam });
+    expect(done.ok && JSON.parse(JSON.stringify(done.ops)).map((op: Operation) => op.primitives)).toEqual(JSON.parse(JSON.stringify(made.ops)).map((op: Operation) => op.primitives));
+    expect(port.edges("a", "out", "after").some((edge) => edge.to === "b")).toBe(false);
   });
 });

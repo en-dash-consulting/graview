@@ -1977,6 +1977,18 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       // Every record whose links the act walked, by the relation and the way: a walk along links that were not loaded reads past the working set.
       const walked = new Set<string>();
       const walking = graph as unknown as Record<string, (id: string, ...rest: unknown[]) => unknown>;
+      // A link the act adds or takes out where the working set does not hold that relation's links: whether it stands already is the port's to say, so it is read too.
+      const judging = graph as unknown as { judged(primitive: { readonly op: string; readonly edge?: GraphEdge }, ...rest: unknown[]): unknown };
+      const judgedHere = judging.judged.bind(graph);
+      judging.judged = (primitive, ...rest) => {
+        if ((primitive.op === "add-edge" || primitive.op === "remove-edge") && primitive.edge)
+          for (const [id, way] of [[primitive.edge.from, "out"], [primitive.edge.to, "in"]] as const)
+            if (!holdsLinks(set.linked, id, primitive.edge.kind, way)) {
+              walked.add(id);
+              walk(id, primitive.edge.kind, way);
+            }
+        return judgedHere(primitive, ...rest);
+      };
       for (const [name, way] of [["out", "out"], ["in", "in"], ["outEdges", "out"], ["inEdges", "in"], ["neighbors", undefined]] as const) {
         const own = walking[name]!.bind(graph);
         walking[name] = (id: string, ...rest: unknown[]) => {
@@ -1999,9 +2011,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
           return { error };
         }
       });
-      // A link the act adds or takes out along links the working set does not hold: whether it stood already is the port's to say, so it is read too.
-      const linkedBy = "done" in tried && tried.done ? tried.done.ops.flatMap((op) => op.primitives).flatMap((one) => (one.op === "add-edge" || one.op === "remove-edge" ? [[one.edge.from, one.edge.kind, "out"] as const, [one.edge.to, one.edge.kind, "in"] as const] : [])).filter(([id, relation, way]) => !holdsLinks(set.linked, id, relation, way)).map(([id, relation, direction]) => (walk(id, relation, direction), id)) : [];
-      const missed = [...new Set([...[...reads.ids].filter((id) => !set.ids.has(id)), ...walked, ...linkedBy])].filter((id) => read.record(id) !== undefined);
+      const missed = [...new Set([...[...reads.ids].filter((id) => !set.ids.has(id)), ...walked])].filter((id) => read.record(id) !== undefined);
+      // What the run read is what it is held to: the bytes of a record it never read are not counted against it.
+      read.touch([...reads.ids, ...walked]);
       const listed = [...reads.kinds].filter((kind) => pending.number(layout.N.kind(kind)) !== set.snapshot.nodes.filter((node) => node.kind === kind && !isArchived(node)).length);
       // Past its bytes, the act runs no further: it is answered as its last run is, on what it read.
       if (missed.length > 0 && attempt < MOST_RUNS - 1 && !read.over) {
@@ -2732,19 +2744,23 @@ interface ActLink {
 /**
  * WHAT ONE ACT READS OF THE PORT, over all its runs: each record, its
  * links and who made it read once, since nothing is written while the act
- * runs, and every byte read counted against the act's bytes. A record's
- * links are read a relation one way at a time, by the counts E keeps, each
- * with the records at their far ends: a part of few links when the record is
- * first asked for, a part of many only once a run walked it, the fewest first
- * across every record asked together; once a read takes
- * the act past its bytes it is `over`, the part being read and every part
- * after it are not held, and the act is run no further.
+ * runs. What was read for a record (its own bytes, and its links' with the
+ * records at their far ends) counts against the act's bytes once a run read
+ * that record: what no run read costs the act nothing. A record's links
+ * are read a relation one way at a time, by the counts E keeps, each with
+ * the records at their far ends: a part of few links when the record is
+ * first asked for, a part of many only once a run walked it, the fewest
+ * first across every record asked together; once the act is past its bytes
+ * it is `over`, the part being read and every part after it are not held,
+ * and the act is run no further.
  */
 interface ActReads {
   record(id: string): KeptRecord | undefined;
   /** Each record's links, and the parts of them (`linkPart`) not read, each a relation one way; a part of many links is read only where a walk `asked` for it. */
   links(ids: readonly string[], asked: readonly LinksAsked[]): ReadonlyMap<string, { readonly links: readonly ActLink[]; readonly unheld: ReadonlySet<string> }>;
   maker(id: string): string | undefined;
+  /** The records a run read: what was read for each counts against the act's bytes from now on. */
+  touch(ids: Iterable<string>): void;
   readonly over: boolean;
 }
 
@@ -2778,14 +2794,18 @@ function actReads(pending: Pending, most: number): ActReads {
   const records = new Map<string, KeptRecord | undefined>();
   const links = new Map<string, { readonly links: ActLink[]; readonly unheld: Set<string>; readonly counts: ReadonlyMap<string, number> }>();
   const makers = new Map<string, string | undefined>();
+  // What was read for each record (its own bytes, its links' and their far ends'), and the sum of it for the records a run read.
+  const spent = new Map<string, number>();
+  const charged = new Set<string>();
   let bytes = 0;
-  const spend = (by: number): void => {
-    bytes += by;
+  const spend = (id: string, by: number): void => {
+    spent.set(id, (spent.get(id) ?? 0) + by);
+    if (charged.has(id)) bytes += by;
   };
-  const record = (id: string): KeptRecord | undefined => {
+  const record = (id: string, readFor = id): KeptRecord | undefined => {
     if (records.has(id)) return records.get(id);
     const value = pending.get(layout.records.entry(id));
-    spend(value?.length ?? 0);
+    spend(readFor, value?.length ?? 0);
     const read = value === undefined ? undefined : decodeRecord(value);
     records.set(id, read);
     return read;
@@ -2794,14 +2814,21 @@ function actReads(pending: Pending, most: number): ActReads {
     get over() {
       return bytes > most;
     },
-    record,
+    record: (id) => record(id),
+    touch(ids) {
+      for (const id of ids) {
+        if (charged.has(id)) continue;
+        charged.add(id);
+        bytes += spent.get(id) ?? 0;
+      }
+    },
     links(ids, asked) {
       // A record not read yet: its counts, and every part of few links; a part of many only once a run walked it (`asked`).
       for (const id of new Set(ids)) {
         if (links.has(id)) continue;
         const parts = new Map<string, number>();
         for (const [key, value] of pending.scan(prefixRange(["E#", id]))) {
-          spend(key.length + value.length);
+          spend(id, key.length + value.length);
           const tuple = decodeKey(key);
           parts.set(linkPart(tuple[2] as string, tuple[3] as LinkDirection), decodeNumber(value));
         }
@@ -2828,10 +2855,10 @@ function actReads(pending: Pending, most: number): ActReads {
         for (;;) {
           const page = pending.scanSome({ from, to: range.to }, LINKS_PAGE);
           for (const [key, value] of page) {
-            spend(key.length + value.length);
+            spend(id, key.length + value.length);
             const edge = parsed<GraphEdge>(value);
             found.push({ edge, key: encodeKey([decodeKey(key)[4] as string]) });
-            record(direction === "out" ? edge.to : edge.from);
+            record(direction === "out" ? edge.to : edge.from, id);
           }
           if (page.length < LINKS_PAGE || bytes > most) break;
           from = Uint8Array.from([...page.at(-1)![0], 0]);
@@ -2846,7 +2873,7 @@ function actReads(pending: Pending, most: number): ActReads {
     maker(id) {
       if (makers.has(id)) return makers.get(id);
       const value = pending.get(makerKey(id));
-      spend(value?.length ?? 0);
+      spend(id, value?.length ?? 0);
       const maker = value === undefined ? undefined : text(value);
       makers.set(id, maker);
       return maker;
