@@ -24,7 +24,7 @@ import { Store, type CompactOptions, type StoreOptions } from "../store.js";
 import { UNDO_METHODS } from "../store/undo.js";
 import { UndoBlockedError } from "../ops/undo.js";
 import { VOTE_SUGGESTION, VOTING, type Vote } from "../mutations/vote-suggestion.js";
-import { holdBehind, opById, suggestionOps, suggestionsOf } from "./suggestions-kept.js";
+import { findTargetsIn, holdBehind, opById, suggestionOps, suggestionsOf } from "./suggestions-kept.js";
 import { actSpelledAs } from "../mutations/act-spelling.js";
 import { isAutomated } from "../ops/tidying.js";
 import { resolveModules } from "../modules.js";
@@ -1666,6 +1666,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       const pending = new Pending(this.port, this.shape);
       const head = this.head;
       if (head === 0) formatWrites(pending, this.shape.said);
+      this.targetsFor(pending, head);
       const made: { readonly at: number; readonly ops: readonly Operation[] }[] = [];
       for (const at of inTurns(group)) {
         try {
@@ -1700,6 +1701,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const batches = typeof batchIds === "string" ? [batchIds] : [...batchIds];
     const pending = new Pending(this.port, this.shape);
     const head = this.head;
+    this.targetsFor(pending, head);
     try {
       const ops = this.run(pending, { act: { name: "undo", args: {} }, author: by.author }, batches);
       for (const op of ops) writeOp(pending, op);
@@ -1745,6 +1747,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   private answer(id: string, answer: "accept" | "decline" | { readonly vote: Vote }, by: { readonly author: Principal; readonly items?: readonly number[] }): PortActResult {
     const pending = new Pending(this.port, this.shape);
     const head = this.head;
+    this.targetsFor(pending, head);
     try {
       const answering = VOTING.answer;
       if (!answering) throw new Error("Load @graview/core/tidying to answer a suggestion.");
@@ -1778,6 +1781,12 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * where nothing is old enough. The log is read back from the head and no
    * further.
    */
+  /** Lets an undo this group writes find the op it takes back in the log from the undo horizon, read only when one asks. */
+  private targetsFor(pending: Pending, head: number): void {
+    let byId: Map<string, Operation> | undefined;
+    findTargetsIn(pending, (id) => (byId ??= new Map(this.undoHistory(head).ops.map((op) => [op.id, op]))).get(id));
+  }
+
   private undoHistory(head: number): { readonly from: number; readonly at?: string; readonly ops: readonly Operation[] } {
     const keepOps = Math.max(0, Math.floor(this.options.undoHorizon?.keepOps ?? 1000));
     const cutoff = Date.parse(this.options.now?.() ?? new Date().toISOString()) - (this.options.undoHorizon?.keepDays ?? 90) * 86_400_000;
@@ -1828,6 +1837,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const pending = new Pending(this.port, this.shape);
     const head = this.head;
     if (head === 0) formatWrites(pending, this.shape.said);
+    this.targetsFor(pending, head);
     for (const op of ops) {
       if (op.seq !== pending.number(encodeKey(["meta", "head"]))) throw new RangeError(`Op ${op.id} is at seq ${op.seq}, not at the head ${pending.number(encodeKey(["meta", "head"]))}.`);
       writeOp(pending, op);

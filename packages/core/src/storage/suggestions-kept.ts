@@ -84,7 +84,6 @@ function callsNamed(op: Pick<Operation, "mutation" | "suggests">, into = new Set
  * a link — under what that change names (`Sd`).
  */
 export function keepForSuggestions(pending: Pending, op: Operation): void {
-  pending.put(layout.S.seqOf(op.id), encodeNumber(op.seq));
   const under = new Set<string>();
   if (op.suggests) under.add(op.id);
   if (op.vote) under.add(op.vote.suggestion);
@@ -106,7 +105,28 @@ export function keepForSuggestions(pending: Pending, op: Operation): void {
     if (op.lineage?.stopsKind === true && undone.includes(op.undoes)) pending.put(layout.S.stop(op.undoes), EMPTY);
   }
   for (const suggestion of under) file(pending, op, suggestion);
+  // Found by its id later only where a suggestion or a decline may name it: an op of a suggestion's, and an undo, which an undo may take back in turn.
+  if (under.size > 0 || op.undoes !== undefined) pending.put(layout.S.seqOf(op.id), encodeNumber(op.seq));
+  let written = WRITTEN.get(pending);
+  if (!written) WRITTEN.set(pending, (written = new Map()));
+  written.set(op.id, op);
   keepForDeclines(pending, op);
+}
+
+/** The ops this group has written so far, by id: an undo's target may be among them. */
+const WRITTEN = new WeakMap<Pending, Map<string, Operation>>();
+
+/** Where an undo written in this group finds an op it takes back that no suggestion keeps: the log from the undo horizon, as the undo itself read it. */
+const TARGETS = new WeakMap<Pending, (id: string) => Operation | undefined>();
+
+/** Says where this group's undos find the ops they take back (`TARGETS`). */
+export function findTargetsIn(pending: Pending, find: (id: string) => Operation | undefined): void {
+  TARGETS.set(pending, find);
+}
+
+/** The op an undo takes back: written in this group, kept by its id, or in the log from the undo horizon. */
+function targetOf(pending: Pending, id: string): Operation | undefined {
+  return WRITTEN.get(pending)?.get(id) ?? opById(pending, id) ?? TARGETS.get(pending)?.(id);
 }
 
 function file(pending: Pending, op: Operation, suggestion: string): void {
@@ -121,7 +141,7 @@ function keepForDeclines(pending: Pending, op: Operation): void {
   if (op.undoes !== undefined) {
     // What its target was kept under, for an undo of an undo; else what the target's calls say.
     const kept = pending.scan(layout.S.declineNamesOf(op.undoes)).map(([key]) => decodeKey(key)[2] as string);
-    const target = opById(pending, op.undoes);
+    const target = targetOf(pending, op.undoes);
     if (target) seqs.push(target.seq);
     for (const one of kept) named.add(one);
     if (target) callsNamed(target, named);
