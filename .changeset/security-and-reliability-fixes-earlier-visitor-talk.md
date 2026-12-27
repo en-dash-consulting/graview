@@ -1,6 +1,7 @@
 ---
 "@graview/core": patch
 "@graview/pages": patch
+"@graview/react": patch
 "@graview/tools": patch
 ---
 
