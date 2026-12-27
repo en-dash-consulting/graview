@@ -508,15 +508,23 @@ export function whoIsLooking<S extends AnySchema>(store: Store<S>, principal: Pr
   const profile = profileOf(principal);
   const myId = store.personOf(principal);
   const hasPeople = () => store.schema.definitions.some((definition) => (definition as { people?: boolean }).people);
-  if (profile) return { ...(hasPeople() && myId !== undefined ? { id: myId } : {}), name: profile.name };
+  const person = principal.onBehalfOf ?? principal;
+  // As a view is told who made a record: a host that says an account's id or an email as a name has said no name.
+  const said = (given: string | undefined) => {
+    const name = typeof given === "string" ? given.trim().slice(0, MOST_NAME) : "";
+    if (name === person.id || name === principal.id || (person.id !== undefined && NOBODY.has(person.id)) || /[^\s@]+@[^\s@]+/.test(name)) return undefined;
+    // A name somebody could read: spaces, zero-width and control characters alone say nothing.
+    return /[^\s\p{Z}\p{Cf}\p{Cc}]/u.test(name) ? name : undefined;
+  };
+  if (profile) {
+    const id = hasPeople() && myId !== undefined ? { id: myId } : {};
+    const name = said(profile.name);
+    return name !== undefined ? { ...id, name } : "id" in id ? id : undefined;
+  }
   const myRecord = myId !== undefined ? (graph.getNode(myId) as { readonly id: string; readonly kind: string } | undefined) : undefined;
   if (myRecord && (store.schema.tryDefinition(myRecord.kind) as { people?: boolean } | undefined)?.people) return { id: myRecord.id, name: plainNode(store, myRecord).label ?? myRecord.id };
-  const person = principal.onBehalfOf ?? principal;
-  const name = person.kind === "human" && typeof person.name === "string" ? person.name.trim().slice(0, MOST_NAME) : "";
-  // As a view is told who made a record: a host that says an account's id or an email as its name has said no name.
-  if (name === person.id || name === principal.id || (person.id !== undefined && NOBODY.has(person.id)) || /[^\s@]+@[^\s@]+/.test(name)) return undefined;
-  // A name somebody could read: spaces, zero-width and control characters alone say nothing.
-  return /[^\s\p{Z}\p{Cf}\p{Cc}]/u.test(name) ? { name } : undefined;
+  const name = person.kind === "human" ? said(person.name) : undefined;
+  return name !== undefined ? { name } : undefined;
 }
 
 /** The longest name a view is handed as who is looking, as a profile's is held (`profileOf`). */

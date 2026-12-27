@@ -70,6 +70,7 @@ describe("the look is data a host can read", () => {
     // A ui- family only Safari draws is no fallback elsewhere: the generic one still comes after it.
     expect(typographyOf({ typography: { body: "Montserrat, ui-sans-serif" } }).body).toBe("Montserrat, ui-sans-serif, sans-serif");
     expect(typographyOf({ typography: { mono: "ui-monospace, Menlo" } }).mono).toBe("ui-monospace, Menlo, monospace");
+    expect(typographyOf({ typography: { body: "Lora, ui-serif" } }).body).toBe("Lora, ui-serif, serif");
     // The framework's own face keeps its own weights.
     expect(typographyOf({}).weights).toEqual({ display: 550, body: 450, label: 600 });
     // The brand it was handed is never rewritten.

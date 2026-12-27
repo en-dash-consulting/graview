@@ -50,6 +50,9 @@ describe("a frame's home", () => {
     const mia: Principal = { ...sam, profile: { id: "prf_mia", name: "Mia" } };
     expect(framed(withoutPeople(), mia).me).toEqual({ name: "Mia" });
     expect(framed(withoutPeople(), mia).me).toEqual(scripted(withoutPeople(), mia).me);
+    // A profile named as an email or the account's id is no name.
+    expect(framed(withoutPeople(), { ...sam, profile: { id: "prf_sam", name: "sam@example.com" } })).not.toHaveProperty("me");
+    expect(framed(withoutPeople(), { ...sam, profile: { id: "prf_sam", name: "acct-sam" } })).not.toHaveProperty("me");
   });
 
   it("is handed nobody for a signed-out visitor, a seat with no name or a system seat", () => {

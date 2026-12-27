@@ -101,6 +101,8 @@ export interface ResolvedTypography {
  */
 const GENERIC_FAMILIES = new Set(["serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui"]);
 
+const UI_GENERIC: Readonly<Record<string, string>> = { "ui-serif": "serif", "ui-sans-serif": "sans-serif", "ui-monospace": "monospace", "ui-rounded": "sans-serif" };
+
 /** The last generic family a stack names, unquoted (`system-ui`, `sans-serif`…), or none. A quoted name is a face's, never a generic one. */
 function genericIn(stack: string): string | undefined {
   const named = stack
@@ -122,7 +124,14 @@ function genericIn(stack: string): string | undefined {
 function withGeneric(stack: string, generic: string): string {
   const trimmed = stack.trim();
   if (trimmed === "" || genericIn(trimmed) !== undefined) return stack;
-  return `${trimmed.replace(/,\s*$/, "")}, ${generic}`;
+  return `${trimmed.replace(/,\s*$/, "")}, ${uiGenericIn(trimmed) ?? generic}`;
+}
+
+/** The generic family a `ui-` family a stack names last stands for (`ui-serif` a serif), which the other engines draw it in. */
+function uiGenericIn(stack: string): string | undefined {
+  const named = stack.split(",").map((family) => family.trim().toLowerCase()).filter((family) => UI_GENERIC[family] !== undefined);
+  const last = named[named.length - 1];
+  return last === undefined ? undefined : UI_GENERIC[last];
 }
 
 /**
