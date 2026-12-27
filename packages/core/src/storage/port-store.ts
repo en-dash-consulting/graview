@@ -1975,12 +1975,12 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       // The ops a suggestion's reading needs, behind the log's horizon, and what a rehearsal of the store walks is the act's own walk.
       holdBehind(store as unknown as Store<AnySchema>, suggested, (id) => walked.add(id));
       if (archived.length > 0) {
-        const undo = store.undo.bind(store);
-        (store as { undo: Store<S>["undo"] }).undo = (batches, options) => {
-          const asked = typeof batches === "string" ? [batches] : batches;
-          const behind = archived.filter((batch) => asked.includes(batch));
+        const undo = store.undo;
+        (store as { undo: Store<S>["undo"] }).undo = function (this: Store<S>, batches, options) {
+          const ids = typeof batches === "string" ? [batches] : batches;
+          const behind = archived.filter((batch) => ids.includes(batch));
           if (behind.length > 0) throw new UndoBlockedError({ ok: false, ops: [], blockedBy: [], includeBatches: [], reason: "missing", message: `Cannot undo ${behind.map((id) => `batch ${id}`).join(", ")}: it is not after the undo horizon at op ${history!.from}${history!.at ? ` (${history!.at})` : ""}. What was done before the horizon is archived, and undo does not reach behind it.` });
-          return undo(batches, options);
+          return undo.call(this, batches, options);
         };
       }
       // A refusal judged on the working set is answered only once nothing it read lay past it: one that did runs again with what it read.
