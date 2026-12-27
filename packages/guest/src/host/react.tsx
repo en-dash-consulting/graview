@@ -7,6 +7,7 @@ import { retryingImport } from "@graview/core/retry";
 import type { DeckHears, DeckLink, Presenting as PresentingDeck, RemoteDeck } from "./present.js";
 import { frameChunk, untilItArrives, workerChunk } from "./arrive.js";
 import type { GuestFrame } from "./frame.js";
+import type { GuestBrand } from "./theme.js";
 import type { GuestLimits, GuestReads, GuestViewInput } from "./session.js";
 import type { KitLinks } from "./kit.js";
 import type { GuestPictures, PictureServedAt } from "./pictures.js";
@@ -152,7 +153,7 @@ let deckHere: typeof PresentingDeck | null = null;
 /** A frame off its page, kept to be gone back to (Graview HQ f-custom-pages-do-not-flash). */
 interface KeptFrame extends KeptDrawing {
   readonly frame: GuestFrame;
-  readonly box: { latest: { current: ViewProps<AnySchema> }; going: { current: ReturnType<typeof useGoTo> }; branded: { current: ReturnType<typeof useGraview<AnySchema>>["brand"] }; reeled: { current: ReturnType<typeof useHostReel> }; linked: { current: LinkedReader | undefined }; formed: { current: ReturnType<typeof useHostForms> }; gone: () => void };
+  readonly box: { latest: { current: ViewProps<AnySchema> }; going: { current: ReturnType<typeof useGoTo> }; branded: { current: GuestBrand | undefined }; reeled: { current: ReturnType<typeof useHostReel> }; linked: { current: LinkedReader | undefined }; formed: { current: ReturnType<typeof useHostForms> }; gone: () => void };
 }
 
 /**
@@ -187,8 +188,11 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
     const assetsNow = useHostAssets();
     const hostAssets = useRef(assetsNow);
     hostAssets.current = assetsNow;
-    const branded = useRef(brand);
-    branded.current = brand;
+    // With who the app is for, which a frame is handed as `theme.description` where the brand has no line of its own (HQ feature:f-views-handed-app-description).
+    const purpose = app?.purpose?.for;
+    const described = useMemo<GuestBrand | undefined>(() => (purpose ? { ...brand, purpose } : brand), [brand, purpose]);
+    const branded = useRef(described);
+    branded.current = described;
     /* The app's own video (HQ f-reel-mount-tests-and-frames): a frame is handed its facts, never its address. */
     const reelNow = useHostReel();
     const reeled = useRef(reelNow);
@@ -374,7 +378,7 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
     }, [store, principal, views, anew, waitsForDeck]);
     /* The reel by what it says, so a host that hands a new object each render with the same facts pushes nothing more. */
     const reelSaid = reelNow ? JSON.stringify(reelNow) : "";
-    useEffect(() => frame.current?.update(), [props, brand, reelSaid, deckSaid, linkedNow]);
+    useEffect(() => frame.current?.update(), [props, described, reelSaid, deckSaid, linkedNow]);
     // A frame's holder is busy until the frame's host has drawn the frame in it, and the frame is until the guest has drawn (FR-188).
     if (waitsForDeck) return <div data-guest={options.name} aria-busy />;
     const drawn = <div ref={holder} data-guest={options.name} aria-busy={options.url ? true : undefined} />;
