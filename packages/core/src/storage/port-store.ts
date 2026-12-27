@@ -9,7 +9,8 @@ import { namesUnseen } from "../ops/withheld.js";
 import { seatsKept, unseated } from "../binding-served.js";
 import type { AnyGraphNode, GraphEdge, GraphSnapshot } from "../graph/types.js";
 import type { Operation } from "../ops/types.js";
-import { actingAs, askersServed, boundPersonOf, grantsTo, isBounded, isSharedSeat, isSystem, ownAccountOf, seatedIn, seatsOf } from "../permissions/policy.js";
+import { actingAs, askersServed, boundedRefusal, boundPersonOf, grantsTo, isBounded, isSharedSeat, isSystem, ownAccountOf, seatedIn, seatsOf } from "../permissions/policy.js";
+import { PermissionDeniedError } from "../permissions/types.js";
 import { SIGHT_CONDITIONS } from "../permissions/conditions/index.js";
 import { admitsSeat, heldAsOwner, readsSightClock, sees, type SeesOptions } from "../permissions/sight.js";
 import type { Principal, Sight, SightTest } from "../permissions/types.js";
@@ -1740,7 +1741,16 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * refuses them all, and nothing changes.
    */
   applyAll(acts: readonly PortAct[], by: { readonly author: Principal }): PortActResult {
-    if (acts.length === 0) return { ok: true, ops: [], seq: this.head };
+    if (acts.length === 0) {
+      // Nothing asked is still asked by its seat: judged as any gesture is before it runs.
+      try {
+        this.servable(by.author);
+        if (isBounded(by.author)) throw new PermissionDeniedError(boundedRefusal("apply"));
+      } catch (error) {
+        return { ok: false, error: error as Error };
+      }
+      return { ok: true, ops: [], seq: this.head };
+    }
     return this.committed([{ act: acts[0]!, also: acts.slice(1), author: by.author }])[0]!;
   }
 
@@ -2072,7 +2082,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       return record !== undefined;
     });
     // Read ahead of any run for the first records it starts from, by their place and not by what they are.
-    const ahead = new Set(firsts);
+    const ahead = new Set([...seeds].slice(0, Math.max(SEEDS_UNASKED, firsts.length)));
     // The record the act is on: its links read ahead are held from the first run.
     const mutations = this.options.app.mutations ?? [];
     const own = new Set<string>();

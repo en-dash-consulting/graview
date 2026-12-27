@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createSchema, defineMutation, defineNode, KEEP_LINK, nodeRef, refusalOf, seatMark, Store, z, type AnySchema, type Operation, type Principal } from "../../src/index.js";
+import { seenBy } from "../../src/seen.js";
 import { openPortStore, type PortStore } from "../../src/storage/port-store.js";
 import { memoryPort } from "../../src/storage/memory.js";
 
@@ -71,7 +72,15 @@ const unchainId = defineMutation("unchain-id", {
     ctx.removeEdge({ kind: "after", from: "", to: "", id: args.linkId } as never);
   },
 });
-const MUTATIONS = [chain, tag, tagOnly, unchainEnds, unchainId];
+const tagEmitted = defineMutation("tag-emitted", {
+  title: "Tag a task with a secret, as an op of its own",
+  subject: { kinds: ["task"], arg: "id" },
+  input: z.object({ id: nodeRef(["task"]), to: z.string() }),
+  apply(ctx, args) {
+    ctx.emit({ op: "add-edge", edge: { kind: "about", from: args.id, to: args.to } } as never);
+  },
+});
+const MUTATIONS = [chain, tag, tagOnly, tagEmitted, unchainEnds, unchainId];
 
 const SECRET = "the app's own";
 const seatMarks = (me: string) => seatMark(me, SECRET);
@@ -161,6 +170,7 @@ describe("a link to a record the seat may not see", () => {
       { name: "tag", args: { id: "a", to: "@" } },
       { name: "tag", args: { id: "a", to: "@", linkId: own("tag") } },
       { name: "tag-only", args: { id: "a", to: "@" } },
+      { name: "tag-emitted", args: { id: "a", to: "@" } },
     ]) {
       const ask = (to: string) => ({ ...call, args: { ...call.args, to } });
       const stores = both();
@@ -272,7 +282,20 @@ describe("an undo that puts a link back under its own id", () => {
   });
 });
 
+describe("a seat's view", () => {
+  it("does not judge an undo's links for whoever holds it: that is the host's", () => {
+    const stores = both();
+    const view = seenBy(stores.memory, sam) as unknown as { refuseUnseenLinkIds(primitives: unknown[], author: Principal): void };
+    expect(() => view.refuseUnseenLinkIds([], sam)).toThrow();
+  });
+});
+
 describe("several acts asked as one gesture through the port", () => {
+  it("are answered as in memory where none is asked", () => {
+    const stores = both();
+    expect(stores.port.applyAll([], { author: sam })).toMatchObject({ ok: true, ops: [] });
+  });
+
   it("are refused whole where two name the same link id, as in memory, and nothing changes", () => {
     const stores = both();
     const answered = stores.act([

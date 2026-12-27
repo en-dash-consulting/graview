@@ -447,7 +447,7 @@ export function compileMutation<S extends AnySchema>(
     }
     return graph.reading.edge(key);
   };
-  // A link whose end the seat may not see, and this act did not make, names a record that is not there: said as the graph says it of an end nothing holds. The seat's own record is its own to link, seen or not.
+  // A link to a record the seat may not see, which this act did not make, is answered as a link to a record nobody holds. The seat's own record is its own to link, seen or not.
   const refuseUnseenEnd = (edge: Pick<GraphEdge, "from" | "to">): void => {
     if (!options.seen) return;
     const there = (id: string) => id === options.me || options.seen!.has(id) || primitives.some((one) => one.op === "add-node" && one.node.id === id);
@@ -480,6 +480,9 @@ export function compileMutation<S extends AnySchema>(
     mayAttach: options.mayAttach,
     emit(primitive) {
       if (primitive.op === "add-node") refuseProfileId(primitive.node.id, options.hostsOwn);
+      // A link emitted by a seat that does not see everything is judged as one made or taken out by `addEdge` and `removeEdge`.
+      if (options.seen && primitive.op === "add-edge") return context.addEdge(primitive.edge);
+      if (options.seen && primitive.op === "remove-edge") return void context.removeEdge(primitive.edge);
       primitives.push(primitive);
     },
     addNode(node) {
@@ -554,10 +557,9 @@ export function compileMutation<S extends AnySchema>(
        * it is taken.
        */
       /*
-       * AND ITS ENDS ARE RECORDS THE SEAT SEES (FR-55). An end is a plain
-       * id, which a seat can guess: one it may not see is not there for it
-       * to link to, said in the graph's own words for an end nothing holds,
-       * and refused, whatever else the act asks of the link.
+       * AND ITS ENDS ARE RECORDS THE SEAT SEES (FR-55): one it may not see
+       * is not there for it to link to, said in the graph's own words for an
+       * end nothing holds, whatever else the act asks of the link.
        */
       refuseUnseenEnd(edge);
       const key = edgeId(edge);
