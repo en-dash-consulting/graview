@@ -187,6 +187,8 @@ export function createStudio<S extends AnySchema>(base: GraviewApp<S>, options: 
    * the studio's reading, as a TypeScript app is.
    */
   const holding = options.held ? { held: options.held } : {};
+  // The fallback judge reads the studio's base as the version a change follows: an act it already held under a name the store answers is warned, as the document's compile warns of it.
+  const following = { ...holding, previous: base };
   const judge = (graph: GraphSnapshot): { readonly check: CheckResult; readonly compiled?: CompiledDocument | RefusedDocument; readonly said?: EditOutcome } => {
     if (opened) {
       const said = documentAfter(opened, documentEdits(opened, seed, graph));
@@ -194,9 +196,9 @@ export function createStudio<S extends AnySchema>(base: GraviewApp<S>, options: 
         const compiled = compileDocument(said.document, holding);
         return { check: verdictOf(base.name, compiled.findings), compiled, said };
       }
-      return { check: checkApp(graphToDeclaration(graph, { base: base, name: base.name }), holding), said };
+      return { check: checkApp(graphToDeclaration(graph, { base: base, name: base.name }), following), said };
     }
-    return { check: checkApp(graphToDeclaration(graph, { base: base, name: base.name }), holding) };
+    return { check: checkApp(graphToDeclaration(graph, { base: base, name: base.name }), following) };
   };
   let proposed = 0;
   return {

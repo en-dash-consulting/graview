@@ -73,13 +73,16 @@ export function checkPolicy<S extends AnySchema>(ctx: CheckContext<S>): void {
    * would keep the app's act and the framework's would never be reached. A
    * document's compile says it in its own words instead (`store-act-findings.ts`,
    * warned where the version it follows already held one), and leaves this out.
+   * Where the host says the version this one follows (`CheckOptions.previous`),
+   * one that version already declared is warned in the same way.
    */
   {
     const own = unfoldedApp(app);
     const talk = talkMayCome(Object.keys(own.rooms ?? {}).length > 0, (own.schema.kinds as readonly string[]).includes(MESSAGE_KIND));
     for (const mutation of own.mutations ?? []) {
       if (!isStoreActName(mutation.name, talk)) continue;
-      add({ severity: "error", code: "store-act-taken", where: `mutations.${mutation.name}`, message: `The app declares its own "${mutation.name}" act, ${storeActTaken(mutation.name)}.`, fix: storeActRename(mutation.name) });
+      const kept = ctx.previousActs?.has(mutation.name) === true;
+      add({ severity: kept ? "warning" : "error", code: "store-act-taken", where: `mutations.${mutation.name}`, message: `The app declares its own "${mutation.name}" act, ${storeActTaken(mutation.name)}${kept ? "; an app that already declared it still loads, with its own act" : ""}.`, fix: storeActRename(mutation.name) });
     }
   }
   if (app.policy) {
