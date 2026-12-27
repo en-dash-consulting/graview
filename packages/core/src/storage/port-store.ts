@@ -847,8 +847,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         return value === undefined ? undefined : text(value);
       },
     };
-    // The kinds turned off here, as the memory store judges a record another names.
-    const options: SeesOptions = { records: maker, judged: true, linksJudged: false, turnedOff: this.turnedOff(), ...(this.options.sightClock ? { now: this.options.sightClock() } : {}) };
+    const options: SeesOptions = { records: maker, judged: true, linksJudged: false, ...(this.options.sightClock ? { now: this.options.sightClock() } : {}) };
     const seats = isBounded(seated) ? seatsOf(seated) : [seated];
     const counts = (id: string): boolean => {
       if (id === ask.id || held.has(id)) return false;
