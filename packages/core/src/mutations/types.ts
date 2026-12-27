@@ -44,6 +44,8 @@ export interface MutationContext<S extends AnySchema> {
   readonly by?: ActingSeat | undefined;
   /** When the act is run, an ISO instant from the store's clock: what a message's `at` is. */
   readonly now?: string | undefined;
+  /** @internal The day the store holds for the act (`holdRulesDay`): its own day, where it has one, and the instant it was held at. What a document act's `$today` and condition read; absent, its own clock. */
+  readonly heldDay?: HeldDay | undefined;
   /**
    * WHETHER THE ACTING SEAT MAY ATTACH A STORED PICTURE (Graview HQ
    * feature:f-chat-pictures), by its href: the host's `mayAttach` where it
@@ -331,4 +333,11 @@ export interface MutationCall<Name extends string = string> {
    * then names the record the store made. An `id` argument is the demand.
    */
   readonly mintedHint?: string;
+}
+
+/** The day a store holds while an act runs on a port's working set: the store's own day, where it has one, and the instant it was held at. */
+export interface HeldDay {
+  readonly days: string;
+  readonly today: string | undefined;
+  readonly at: number;
 }

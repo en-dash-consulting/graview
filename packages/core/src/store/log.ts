@@ -13,7 +13,7 @@ import { PUBLISHING, onPublish } from "../publish.js";
 import { FORMATS } from "../format-error.js";
 import { formatStamp } from "../formats.js";
 import type { CompactOptions, Store } from "../store.js";
-import { FAR_KEPT, LINK_WRITERS, given } from "./common.js";
+import { FAR_KEPT, LINK_WRITERS, given, ownBatchCount } from "./common.js";
 
 /*
  * HISTORY AND THE LOG: what the log holds past its horizon, a fold proved
@@ -34,28 +34,27 @@ export const LOG_METHODS = {
    * holding both could not be imported.
    *
    * THE BATCH COUNTER COUNTS ONLY ITS OWN BATCHES: `<kind>:<tag>:<n>` under
-   * this store's tag, the only ones its next could be named as. A batch
-   * named otherwise — another client's, a host's, a withheld op's
+   * this store's tag, `n` as wide as a server takes from a client (up to
+   * 12 digits), the only ones its next could be named as. A batch named
+   * otherwise — another client's, a host's, a withheld op's
    * `withheld:<16 hex>` — never collides with one it mints, and the digits
-   * that end it are not a count: a withheld op's hash ending in thirteen
-   * of them wound the counter past what a server takes from a client
-   * (`batch:<tag>:<n>`, `n` up to 12 digits), and every change the page
-   * sent after it was refused.
+   * that end it are not a count.
+   *
+   * THE OP COUNTER COUNTS ONLY IDS OF THE SHAPE IT MINTS: `op<n>`, `n` up
+   * to 15 digits (`op<tag>-<n>` once it mints under a tag of its own), so a
+   * count stays an exact integer. An id named otherwise — a host's own,
+   * another writer's — is never one it mints, whatever digits end it. Each
+   * counter, once as high as it goes, mints on under a tag drawn again.
    */
   countPast<S extends AnySchema>(this: Store<S>, ops: readonly Operation[]): void {
-    const trailing = (value: string): number => {
-      const digits = /(\d+)$/.exec(value);
+    const opShape = this.opTag === undefined ? /^op(\d{1,15})$/ : new RegExp(`^op${this.opTag}-(\\d{1,15})$`);
+    const opCount = (id: unknown): number => {
+      const digits = typeof id === "string" ? opShape.exec(id) : null;
       return digits ? Number(digits[1]) : 0;
     };
-    const tag = this.batchTag;
-    const ownCount = (batch: unknown): number => {
-      if (tag === undefined || typeof batch !== "string") return 0;
-      const parts = batch.split(":");
-      return parts.length === 3 && parts[1] === tag && /^\d+$/.test(parts[2]!) ? Number(parts[2]) : 0;
-    };
     for (const op of ops) {
-      this.counter = Math.max(this.counter, ownCount(op.batch));
-      this.opCount = Math.max(this.opCount, trailing(op.id));
+      this.counter = Math.max(this.counter, ownBatchCount(this.batchTag, op.batch));
+      this.opCount = Math.max(this.opCount, opCount(op.id));
     }
     // Behind an undo horizon (FR-23) are ids the log no longer holds: count on past them all.
     if (this.log.horizon > 0) this.opCount = Math.max(this.opCount, this.log.length);

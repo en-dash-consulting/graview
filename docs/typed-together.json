@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-17T13:54:24.046Z",
+  "at": "2026-12-27T21:05:57.014Z",
   "engine": "chromium",
   "document": "scripts/fixtures/long-text/roadmap-with-an-outsider.gdd.json",
   "claims": {
@@ -116,7 +116,7 @@
     "aSeatThatMayNotSeeTheFieldIsServedNoSpliceAndNoCaret": {
       "ok": true,
       "detail": {
-        "messages": 72,
+        "messages": 75,
         "welcomed": true,
         "splices": false,
         "carets": false,
@@ -140,12 +140,12 @@
   "passed": true,
   "timing": {
     "wall": 16,
-    "cpu": 11.9,
+    "cpu": 6.6,
     "serverStartup": 0,
     "servers": [],
-    "beforeFirstBrowser": 1337,
+    "beforeFirstBrowser": 1245,
     "browsers": 2,
-    "browserLaunch": 316,
+    "browserLaunch": 122,
     "fixedWaits": 0,
     "fixedWaitCount": 0,
     "fixedWaitSites": [],

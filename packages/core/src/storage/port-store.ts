@@ -2110,7 +2110,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     // A link named by its own id is read by that id where the port keeps one (E, format 4): another link may hold it past the working set.
     const linkIds = this.keepsLinkIds();
     // The day the act's rules are judged on, taken at its first run and held for every run after.
-    let rulesDay: { readonly days: string; readonly today: string | undefined } | undefined;
+    let rulesDay: ReturnType<Store<S>["holdRulesDay"]> | undefined;
     for (let attempt = 0; attempt < MOST_RUNS; attempt++) {
       let at = 0;
       const ids = base ? () => (at < drawn.length ? drawn[at++]! : (drawn.push(base()), drawn[at++]!)) : undefined;
