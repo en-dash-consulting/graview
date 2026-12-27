@@ -2123,7 +2123,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
           return root;
         };
       }
-      // The working set judged once whole, as any store opens: not the act's own reads.
+      // The working set judged once whole, as any store opens: not the act's own reads. On the day the run began, so a day turning while it runs does not judge the rules whole again over what the working set does not hold (Graview HQ feature:f-rule-cache-clock-boundary).
+      store.holdRulesDay();
       store.violations();
       const graph = store.graph as unknown as { personBoundTo(seat: string): string | undefined; hasPersonSeats(): boolean; readsOf<T>(judge: () => T): { result: T; reads: { ids: ReadonlySet<string>; kinds: ReadonlySet<string>; whole: boolean } } };
       // Who a seat is bound to is the port's to say, as the group has written it so far: the working set may not hold every person.
