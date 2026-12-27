@@ -220,14 +220,14 @@ export function holdBehind(store: Store<AnySchema>, held: readonly Operation[], 
 }
 
 /** The log's own reads, kept while it holds ops behind its horizon. */
-const OWN = new WeakMap<OperationLog, { readonly all: () => readonly Operation[] }>();
+const OWN = new WeakMap<OperationLog, { readonly ops: () => readonly Operation[] }>();
 
 /** What `run` reads of the log as the log alone holds it: what a copy of it is made from. */
 function bare<T>(log: OperationLog, run: () => T): T {
   const own = OWN.get(log);
   if (!own) return run();
   const all = log.all;
-  Object.assign(log, { all: own.all });
+  Object.assign(log, { all: own.ops });
   try {
     return run();
   } finally {
@@ -236,13 +236,13 @@ function bare<T>(log: OperationLog, run: () => T): T {
 }
 
 function hold(log: OperationLog, ops: readonly Operation[]): void {
-  const own = { all: log.all.bind(log), get: log.get.bind(log), opsInBatch: log.opsInBatch.bind(log), opsFrom: log.opsFrom.bind(log) };
+  const own = { get: log.get.bind(log), opsInBatch: log.opsInBatch.bind(log), opsFrom: log.opsFrom.bind(log), ops: (): readonly Operation[] => own.opsFrom(log.horizon) };
   OWN.set(log, own);
   const byId = new Map(ops.map((op) => [op.id, op]));
   // One array for as long as the log's own ops stand as they were: what a seat's served log is kept against.
   let joined: { readonly length: number; readonly last: Operation | undefined; readonly ops: readonly Operation[] } | undefined;
   const all = (): readonly Operation[] => {
-    const mine = own.all();
+    const mine = own.ops();
     if (joined?.length !== mine.length || joined.last !== mine.at(-1)) joined = { length: mine.length, last: mine.at(-1), ops: [...ops, ...mine] };
     return joined.ops;
   };
