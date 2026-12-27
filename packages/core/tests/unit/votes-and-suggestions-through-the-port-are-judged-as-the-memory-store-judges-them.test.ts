@@ -75,7 +75,25 @@ const addNumbered = defineMutation("add-numbered-event", {
     ctx.addNode({ id: ctx.freshId(`Event ${args.n}`, "event"), kind: "event", label: `Event ${args.n}`, shared: true } as never);
   },
 });
-const mutations = [addVendor, addEvent, supply, unsupply, note, addNumbered];
+/** A second act that makes the same link, and one that breaks every link a vendor has. */
+const book = defineMutation("book", {
+  title: "Book a vendor for an event",
+  subject: { kinds: ["vendor"], arg: "id" },
+  connects: ["supplies"],
+  input: z.object({ id: nodeRef(["vendor"]), event: nodeRef(["event"]) }),
+  apply(ctx, args) {
+    ctx.addEdge({ kind: "supplies", from: args.id, to: args.event });
+  },
+});
+const clearSupplies = defineMutation("clear-supplies", {
+  title: "Say a vendor supplies nothing",
+  subject: { kinds: ["vendor"], arg: "id" },
+  input: z.object({ id: nodeRef(["vendor"]), events: z.array(z.string()) }),
+  apply(ctx, args) {
+    for (const to of args.events) ctx.removeEdge({ kind: "supplies", from: args.id, to });
+  },
+});
+const mutations = [addVendor, addEvent, supply, unsupply, note, addNumbered, book, clearSupplies];
 /** The keeper makes and sees everything; a member and a reader see what is shared, and a reader makes nothing. */
 const policy: Policy = {
   roles: ["keeper", "member", "reader", "helper", "maker", "planner"],
@@ -885,5 +903,34 @@ describe("an act an agent makes on its own through the port, long after", () => 
     const declined = actOnBoth(stores, "add-event", { label: "Event 7", shared: true }, helper);
     expect(declined.port).toEqual(declined.memory);
     expect(declined.port).toEqual({ refused: expect.stringContaining("declined it") });
+  });
+});
+
+describe("an act an agent makes on its own through the port, after a change that names many records", () => {
+  const shows = (stores: Both) =>
+    Array.from({ length: 70 }, (_, at) => {
+      stores.act("add-event", { label: `Show ${at}`, shared: true }, kay);
+      return stores.memory.graph.allNodes().find((node) => node.label === `Show ${at}`)!.id;
+    });
+
+  it("is judged as on the memory store after a person broke many links at once", () => {
+    const stores = planted();
+    const events = shows(stores);
+    for (const event of events) stores.act("supply", { id: stores.vendorId, event }, kay);
+    stores.act("clear-supplies", { id: stores.vendorId, events }, kay);
+    const broken = actOnBoth(stores, "supply", { id: stores.vendorId, event: events.at(-1)! }, helper);
+    expect(broken.port).toEqual(broken.memory);
+    expect(broken.port).toEqual({ refused: expect.stringContaining("declined it") });
+  });
+
+  it("is judged as on the memory store after a person declined a suggestion of many, asked again by another act", () => {
+    const stores = planted();
+    const events = shows(stores);
+    const many = stores.suggest(events.map((event) => ({ name: "supply", args: { id: stores.vendorId, event } })));
+    const declined = decline(stores, many.id, kay);
+    expect(declined.port).toEqual(declined.memory);
+    const other = actOnBoth(stores, "book", { id: stores.vendorId, event: events.at(-1)! }, helper);
+    expect(other.port).toEqual(other.memory);
+    expect(other.port).toEqual({ refused: expect.stringContaining("declined it") });
   });
 });
