@@ -255,13 +255,13 @@ such records each kind holds, and the kind of a record taken out.
   from the records it reaches, while each holds 64 of its links or fewer, up
   to 128 records and 1 MB a chain, for the walks of an act's first two runs,
   so a record a seat sees down a chain of
-  `follows` (up to 250 links, or sixty where each link is of another
+  `follows` (up to 120 links, or sixty where each link is of another
   relation) is acted on in a few runs as in memory, and one it may
   not see is refused as an id nobody holds. A record whose sight is not
   settled within those is refused in the same words, seen or not: the port
   cannot tell them apart without reading further. Every store, in memory
-  and over a port, judges a record's sight within 256 records asked of in
-  turn (`MOST_SIGHT_ASKS`); one past them is not shown, and an act on it is
+  and over a port, judges a record's sight within 128 records asked of in
+  turn; one past them is not shown, and an act on it is
   refused in the same words, seen or not. An act that lists a kind the working set does not
   hold whole is refused (`ReadsPastItsWorkingSet`). It is never judged on
   part of the app. What an act reads is read once for all its runs and held

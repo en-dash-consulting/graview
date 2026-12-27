@@ -20,7 +20,7 @@ describe("a chain of follows five thousand records long", () => {
   const act = (where: "memory" | "port", id: string): string =>
     where === "memory" ? actedInMemory(stores, name, { id, title: "taken" }) : actedThroughPort(stores, name, { id, title: "taken" });
 
-  it("is judged without a throw, and a record at its end answered as an id nobody holds, in memory and through the port", () => {
+  it("is judged, and a record at its end answered as an id nobody holds, in memory and through the port", () => {
     for (const where of ["memory", "port"] as const) {
       const nobody = act(where, `step${depth}_nobody`);
       expect(nobody).toMatch(/^MissingRecordError/);
@@ -29,7 +29,7 @@ describe("a chain of follows five thousand records long", () => {
     expect(act("memory", `step${depth}_seen`)).toBe(act("port", `step${depth}_seen`));
   });
 
-  it("is read by the seat without a throw, showing what lies within the bound and none past it", () => {
+  it("is read by the seat, showing what lies within the bound and none past it", () => {
     const view = stores.memory.seenBy(DISTANCE_GUEST).graph;
     expect(view.getNode("step100_seen")).toBeDefined();
     expect(view.getNode("step100_hidden")).toBeUndefined();

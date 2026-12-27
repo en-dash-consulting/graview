@@ -447,7 +447,7 @@ export function behind(log: RecordedLog, seq: number, held: (id: string) => bool
  * port answers one past what an act reads on. The store in memory and one
  * over a port judge with the same bound, so both answer such a record alike.
  */
-export const MOST_SIGHT_ASKS = 256;
+export const MOST_SIGHT_ASKS = 128;
 
 /** How many asks deep the judgment running now is. */
 let asking = 0;
