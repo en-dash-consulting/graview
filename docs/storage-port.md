@@ -263,7 +263,9 @@ such records each kind holds, and the kind of a record taken out.
   what was read of its links once a run walked them. The first 64 strings an
   act carries are read as the records they may name; one further along once
   a run reads it. A link an act adds or takes out is judged by either end's
-  links of the relation, the fewer read where neither is held.
+  links of the relation, the fewer read where neither is held, and both its
+  ends are read. Links of a record no run has read yet are read ahead within
+  1 MB.
 - **A `unique` field is held by F** (D11). F learns which fields from the
   declaration: every field a kind declares `unique` is kept beside the
   fields `where` sights lead with, so declaring one changes what the port

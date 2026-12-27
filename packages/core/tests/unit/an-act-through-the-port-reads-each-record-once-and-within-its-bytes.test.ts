@@ -158,6 +158,78 @@ describe("a link made through the port", () => {
   });
 });
 
+describe("a link to a record the act works out for itself", () => {
+  const toB = defineMutation("link-to-b", {
+    title: "Put the task before b",
+    subject: { kinds: ["task"], arg: "id" },
+    input: z.object({ id: nodeRef(["task"]), note: z.string() }),
+    apply(ctx, args) {
+      ctx.addEdge({ kind: "after", from: args.id, to: "b" } as never);
+    },
+  });
+  const fromH = defineMutation("link-from-h", {
+    title: "Put h before the task",
+    subject: { kinds: ["task"], arg: "id" },
+    input: z.object({ id: nodeRef(["task"]), note: z.string() }),
+    apply(ctx, args) {
+      ctx.addEdge({ kind: "after", from: "h", to: args.id } as never);
+    },
+  });
+  const toLast = defineMutation("link-to-last", {
+    title: "Put the task before the last one named",
+    subject: { kinds: ["task"], arg: "id" },
+    input: z.object({ id: nodeRef(["task"]), ids: z.array(z.string()) }),
+    apply(ctx, args) {
+      ctx.addEdge({ kind: "after", from: args.id, to: args.ids.at(-1)! } as never);
+    },
+  });
+  const answer = (stores: ReturnType<typeof seeded>, name: string, args: Record<string, unknown>) => {
+    const done = stores.port.apply({ name, args }, { author: sam });
+    let inMemory = "ok";
+    try {
+      stores.memory.apply({ name, args } as never, { author: sam });
+    } catch (error) {
+      inMemory = `${(error as Error).name}: ${(error as Error).message}`;
+    }
+    return { port: done.ok ? "ok" : `${done.error.name}: ${done.error.message}`, memory: inMemory };
+  };
+
+  it("is made as in memory, whatever else the act names", () => {
+    for (const note of ["nothing", "b"]) {
+      const said = answer(seeded([toB], [node("a"), node("b")]), "link-to-b", { id: "a", note });
+      expect(said.port).toBe(said.memory);
+    }
+    for (const note of ["nothing", "h"]) {
+      const said = answer(seeded([fromH], [node("a"), node("h", "secret")]), "link-from-h", { id: "a", note });
+      expect(said.port).toBe(said.memory);
+    }
+  });
+
+  it("is made as in memory, to a record named past the strings an act is first read for", () => {
+    const said = answer(seeded([toLast], [node("a"), ...Array.from({ length: 70 }, (_, n) => node(`t${n}`))]), "link-to-last", { id: "a", ids: Array.from({ length: 70 }, (_, n) => `t${n}`) });
+    expect(said).toEqual({ port: "ok", memory: "ok" });
+  });
+});
+
+describe("a walk over records that take many bytes", () => {
+  it("reads little more than the act's bytes before it is refused", () => {
+    const walkAll = defineMutation("count-after", {
+      title: "Count what follows the task",
+      subject: { kinds: ["task"], arg: "id" },
+      input: z.object({ id: nodeRef(["task"]) }),
+      apply(ctx, args) {
+        ctx.patchNode(args.id, { label: `${ctx.graph.out(args.id, "after").length}` } as never);
+      },
+    });
+    const { port } = seeded([walkAll], [node("a"), ...Array.from({ length: 600 }, (_, n) => [node(`f${n}`, "task", "f".repeat(4000)), link("a", `f${n}`)]).flat()], 100_000);
+    const before = port.rows.read;
+    const done = port.apply({ name: "count-after", args: { id: "a" } }, { author: sam });
+    expect(done.ok).toBe(false);
+    // A page of links (256 rows) and the records at their ends up to a hundred thousand bytes, about 25 of four thousand: never the 600 records whole.
+    expect(port.rows.read - before).toBeLessThan(320);
+  });
+});
+
 describe("what an act may read", () => {
   it("is counted alike whatever the act's other arguments name", () => {
     const peek = defineMutation("peek", {
