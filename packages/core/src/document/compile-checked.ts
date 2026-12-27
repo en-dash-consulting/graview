@@ -29,6 +29,7 @@ import { documentWorkflowFindings } from "../workflows/findings.js";
 import { documentAliasFindings } from "../alias-findings.js";
 import { documentAddressFindings } from "./address-findings.js";
 import { hostUseFindings } from "../host/findings.js";
+import { storeActFindings } from "./store-act-findings.js";
 
 /*
  * THE CHECKED COMPILE, in a module of its own: `compile.ts` is what a page
@@ -51,7 +52,7 @@ export function compileDocument(raw: unknown, options: CompileOptions = {}): Com
     const read = readByName(raw, markedFor(options)).document;
     // A name written in the other convention is told its right spelling (`right-names.ts`).
     const named = withRightNames(compiled.findings, raw);
-    return { ok: false, findings: read ? [...named, ...actFindings(read), ...derivesFindings(read), ...computedFindings(read), ...exprTypeFindings(read), ...factFindings(read), ...roleFindings(read), ...formatFindings(read), ...linkedFindings(read), ...connectionFindings(read), ...documentJobFindings(read), ...devicesShapeFindings(read.devices), ...findableShapeFindings(read.findable), ...viewItemShapeFindings(read), ...documentRoomFindings(read, keptTalkIn(options.held)), ...documentMentionFindings(read), ...documentWorkflowFindings(read, farCheck), ...documentAliasFindings(read), ...documentAddressFindings(read), ...hostUseFindings(read, farCheck)] : named };
+    return { ok: false, findings: read ? [...named, ...actFindings(read), ...derivesFindings(read), ...computedFindings(read), ...exprTypeFindings(read), ...factFindings(read), ...roleFindings(read), ...formatFindings(read), ...linkedFindings(read), ...connectionFindings(read), ...documentJobFindings(read), ...devicesShapeFindings(read.devices), ...findableShapeFindings(read.findable), ...viewItemShapeFindings(read), ...documentRoomFindings(read, keptTalkIn(options.held)), ...documentMentionFindings(read), ...documentWorkflowFindings(read, farCheck), ...documentAliasFindings(read), ...documentAddressFindings(read), ...hostUseFindings(read, farCheck), ...storeActFindings(read, options.previous)] : named };
   }
   const { app } = compiled;
   // The document is handed out as plain data; the checks read its tables by name, as the compile did.
@@ -60,7 +61,7 @@ export function compileDocument(raw: unknown, options: CompileOptions = {}): Com
   // A block's key is its own in its view: a face claims it by that key.
   // A relation to another app's kinds (FR-171), said in the checker's words, not the page's.
   // The app's views as format 2 says them, and the format-1 shapes it refuses (`views.items`): judged here, with the checker, so a page that compiles without it carries none of their words.
-  const own = [...viewItemShapeFindings(document), ...linkedFindings(document), ...actFindings(document), ...derivesFindings(document), ...formatFindings(document), ...computedFindings(document), ...exprTypeFindings(document), ...factFindings(document), ...roleFindings(document), ...brandFindings(document.brand, options.fonts ? { fonts: options.fonts } : {}), ...viewKeys(document.views, "views", undefined, itemsOfDocument(document)), ...connectionFindings(document, app as never), ...documentJobFindings(document), ...documentDeviceFindings(document, app), ...documentFindableFindings(document, app), ...documentRoomFindings(document, keptTalkIn(options.held)), ...documentMentionFindings(document), ...documentWorkflowFindings(document, farCheck), ...documentAliasFindings(document), ...documentAddressFindings(document), ...nameMeansBothFindings(document, app), ...hostUseFindings(document, farCheck)];
+  const own = [...viewItemShapeFindings(document), ...linkedFindings(document), ...actFindings(document), ...derivesFindings(document), ...formatFindings(document), ...computedFindings(document), ...exprTypeFindings(document), ...factFindings(document), ...roleFindings(document), ...brandFindings(document.brand, options.fonts ? { fonts: options.fonts } : {}), ...viewKeys(document.views, "views", undefined, itemsOfDocument(document)), ...connectionFindings(document, app as never), ...documentJobFindings(document), ...documentDeviceFindings(document, app), ...documentFindableFindings(document, app), ...documentRoomFindings(document, keptTalkIn(options.held)), ...documentMentionFindings(document), ...documentWorkflowFindings(document, farCheck), ...documentAliasFindings(document), ...documentAddressFindings(document), ...nameMeansBothFindings(document, app), ...hostUseFindings(document, farCheck), ...storeActFindings(document, options.previous)];
   if (hasErrors(own)) return { ok: false, findings: [...compiled.findings, ...own] };
   // Braces in a block's plain words (FR-99): asked here, with the checker, and not of a page that compiles without it.
   // The checker's sentence for an accent (FR-126) or a ground says what the compile's did, and more: once is enough.
@@ -69,6 +70,8 @@ export function compileDocument(raw: unknown, options: CompileOptions = {}): Com
   // The look is judged of the document itself, in its own words and paths, so the framework's check is not asked it again.
   const check = checkApp(app, { ...(options.views ? { views: options.views } : {}), ...(options.visitors !== undefined ? { visitors: options.visitors } : {}), design: false });
   for (const f of check.findings) {
+    // Said of the document in its own words, warned where it already held the act (`store-act-findings.ts`).
+    if (f.code === "store-act-taken") continue;
     // Located and said in the document's own words: `acts.finish.on`, never `defineMutation("finish")`.
     const finding = { severity: f.severity === "error" ? "error" : f.severity === "warning" ? "warning" : "note", code: `check:${f.code}`, path: frameworkPath(f.where, document), message: inDocumentText(f.message, document), ...(f.fix ? { fix: inDocumentText(f.fix, document) } : {}), ...(f.edits ? { edits: f.edits } : {}), ...(f.details ? { details: inDocumentText(f.details, document) } : {}), ...(f.fixes ? { fixes: f.fixes } : {}) } as const;
     // The document already said it, at the same path (a blocks lens's words are held by both): once is enough.

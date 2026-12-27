@@ -38,6 +38,7 @@ const GUIDE = {
     },
     stance: {
       fields: { position: { type: "enum", options: ["for", "against", "undecided"], required: true } },
+      label: "{position}",
       edges: { issue: { to: ["issue"], cardinality: "one", description: "the issue this stance is on", inverse: "the stances on it" } },
     },
   },
@@ -147,7 +148,7 @@ describe("a coverage rule names each missing pair", () => {
       kinds: {
         candidate: { fields: { name: { type: "string", required: true } } },
         issue: GUIDE.kinds.issue,
-        stance: { fields: GUIDE.kinds.stance.fields, edges: { candidate: { to: ["candidate"], cardinality: "one", description: "whose stance it is", inverse: "the stances this candidate has taken" }, issue: GUIDE.kinds.stance.edges.issue } },
+        stance: { fields: GUIDE.kinds.stance.fields, label: GUIDE.kinds.stance.label, edges: { candidate: { to: ["candidate"], cardinality: "one", description: "whose stance it is", inverse: "the stances this candidate has taken" }, issue: GUIDE.kinds.stance.edges.issue } },
       },
       rules: { "stance-on-every-issue": { ...GUIDE.rules["stance-on-every-issue"], covers: { every: "issue", through: "candidate", via: "issue" } } },
     };

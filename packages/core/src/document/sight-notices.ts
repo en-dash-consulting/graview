@@ -27,11 +27,17 @@ import { canonicalize } from "./canonical.js";
  *     press the host saw.
  *   - `frame-acts-confirmed`: a frame view's act is from then on confirmed
  *     by the person in the host's dialog.
+ *
+ * And one a change to the kinds makes (Graview HQ
+ * feature:f-add-kind-asks-for-a-name-field), carried the same way:
+ *
+ *   - `kind-unnamed`: a kind the change adds has no name field and no
+ *     label, so each of its records is shown by its id (`kind-unnamed.ts`).
  */
 
 /** A notice a change carries: a warning in the checker's shape, and what it names (`names`: the kinds or the views). */
 export interface ChangeNotice extends Finding {
-  readonly code: "kinds-no-sight-names" | "owner-sees-every-record" | "view-acts-from-code" | "frame-acts-confirmed";
+  readonly code: "kinds-no-sight-names" | "owner-sees-every-record" | "view-acts-from-code" | "frame-acts-confirmed" | "kind-unnamed";
   readonly names: readonly string[];
 }
 
