@@ -4,12 +4,12 @@ import { memoryPort } from "../../src/storage/memory.js";
 
 /*
  * AN ACT THROUGH THE PORT READS EACH RECORD ONCE, AND WITHIN ITS BYTES
- * (Graview HQ feature:f-port-refusal-time-and-act-reads-bounded). An act
+ * (Graview HQ). An act
  * that reads past its working set runs again with what it read, a run a link
  * further; what every run reads is read once for them all, and held to the
  * act's bytes (`actBytes`). A record's links are read a relation one way at
- * a time, the fewest first, so an act on a record under a busy one is
- * judged without reading what it never walks; past its bytes it runs no
+ * a time, one of many links only once a run walks it, so an act on a record
+ * under a busy one is judged without reading what it never walks; past its bytes it runs no
  * further and is answered only where what it read settles it. However it
  * ends, a record the seat may not see and an id nobody holds are refused in
  * the same words.
@@ -35,7 +35,7 @@ describe("an act many links down a chain", () => {
     expect(rows).toBeLessThan(depth * 8);
   });
 
-  it("past the most runs one act takes, refuses a record it sees, one it may not see and an id nobody holds in the same words", () => {
+  it("past the most runs one act takes, answers a record many links down in the words of an id nobody holds", () => {
     const depth = 70;
     const stores = distanceStores(memoryPort(), depth);
     const kind = stepKind(depth);
@@ -79,11 +79,27 @@ describe("an act under a busy record", () => {
     expect(stores.port.head).toBe(head);
   });
 
-  it("with the bytes for them, reads the busy record's links whole and answers as in memory", () => {
+  it("with every byte it may read, still reads none of the busy record's links it never walks", () => {
     const stores = distanceStores(memoryPort(), 3, busy);
     const { rows, said } = rowsRead(stores, () => actedThroughPort(stores, "rename-project", { id: "project_seen", title: "renamed" }));
     expect(said).toBe("ok");
-    expect(rows).toBeGreaterThan(busy);
+    expect(rows).toBeLessThan(busy);
+  });
+
+  it("answers an act alike whether another string it carries names a busy record it may not see or nothing at all", () => {
+    // Each asked of an app of its own, so the title one act writes is not what the next reads.
+    const fresh = () => distanceStores(memoryPort(), 3, busy, { actBytes: 20_000 });
+    for (const [name, id] of [
+      ["rename-task", "task_seen"],
+      ["rename-step1", "step1_seen"],
+      ["rename-task", "task_hidden"],
+    ] as const) {
+      const stores = fresh();
+      const hidden = actedThroughPort(stores, name, { id, title: "project_hidden" });
+      const nobody = actedThroughPort(fresh(), name, { id, title: "project_nobody" });
+      expect(hidden).toBe(nobody);
+      expect(hidden).toBe(actedInMemory(stores, name, { id, title: "project_hidden" }));
+    }
   });
 
   it("refuses an act whose own walk passes its bytes, and changes nothing", () => {

@@ -138,7 +138,9 @@ keeps in N (format 2: every record, set-aside ones among them, the bytes its
 records and links take as JSON, and its log's bytes), and
 `store.limitsUsage()` answers what the app holds from the same totals. A port
 written with N in format 1 keeps no totals: it opens as before, but is
-refused `limits` until it is built again from its log. Ops committed as they
+refused `limits` until it is built again from its log; an earlier version
+refuses a port in format 2, since it would write without keeping the totals.
+Only `records`, `graphBytes` and `perOp` are judged through a port. Ops committed as they
 were made (`commitOps`) are counted, not judged. One option is refused when
 handed: `hostLinksJudgedByServer`, a page's own store's. Under `publishing: { mode: "on-publish" }` a reader, who is served
 what was published, is refused rather than served the head: the port keeps
@@ -254,7 +256,9 @@ such records each kind holds, and the kind of a record taken out.
   hold whole is refused (`ReadsPastItsWorkingSet`). It is never judged on
   part of the app. What an act reads is read once for all its runs and held
   to `actBytes` (16 MB unless the host says): past them it is run no further
-  and answered only where what it read settles it, refused otherwise.
+  and answered only where what it read settles it, refused otherwise. A
+  record's links are read a relation one way at a time: one of 64 links or
+  fewer when the record is first read, one of more only once a run walks it.
 - **A `unique` field is held by F** (D11). F learns which fields from the
   declaration: every field a kind declares `unique` is kept beside the
   fields `where` sights lead with, so declaring one changes what the port
