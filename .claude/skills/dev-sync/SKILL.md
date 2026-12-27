@@ -217,6 +217,12 @@ issue or a lesson with no HQ feature takes `lease:github-issue-<n>` (or
 `lease:lesson-<id>`), made with `add-lease` first: HQ counts agents at work
 from live leases, and a build without one is invisible there.
 
+**Red on main goes first.** Before claiming any new build, `find` open
+"Main is red" features (name starting "Main is red", not `shipped`). Take
+each one's lease and fix or re-run it before anything else; byte ceilings
+only warn on main, so red there means something broke. Only once none is
+open, or each is held by another worker, go on.
+
 For each actionable feature in priority order, skipping one that already
 has an open PR: take its lease (skip it if held), `start-building` on HQ,
 and mark its PRD change `in_progress`. Take a free `slot:build-N`, then
@@ -269,8 +275,10 @@ When the open PRs are green and reviewed, or something urgent stands:
   changeset merged outside a batch: write its record there, dispatch
   Nightly on `changeset-release/main`, and merge it on green.
 - **Publish waits for Nick.** Nick approves the npm publish job in GitHub.
-  Tell him the run URL, file it as "Asks of Nick" says (one
-  waiting feature linking the run, closed once the run moves on), save the
+  Tell him the run URL. The pass that merged the batch files the ask as
+  "Asks of Nick" says (one waiting feature linking the run, closed once the
+  run moves on), as soon as the run waits at the gate, after a `find`
+  shows the desk hasn't filed one already. Save the
   state in the job-run
   (`outcome: held`, "awaiting npm approval, run <url>"), **release
   `phase:release` and every feature lease**, and end the pass. The next
