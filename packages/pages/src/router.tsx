@@ -37,7 +37,7 @@ const TalkPanel = lazyPart(() => import("./talk-panel.js").then((module) => ({ d
 // And the light it casts on the Map, in the panel's chunk: fetched with it, kept once it is put away.
 const TalkLight = lazyPart(() => import("./talk-panel.js").then((module) => ({ default: module.TalkLight })), { under: true });
 import { createTalkDock, talkOffered, TalkBadgeLook, TalkDockContext, useTalkState, type TalkDock } from "./talk-door.js";
-import { keepRecentFriction, roomsOn, talkOn, threadRoomsFor, whenSupportOpened } from "@graview/core";
+import { keepRecentFriction, roomsOn, servedAsker, talkOn, threadRoomsFor, whenSupportOpened } from "@graview/core";
 type HostNotificationLike = NonNullable<GraviewContextValue<AnySchema>["notifications"]>[number];
 import { roomReadsFor, useRoomReads } from "./room-reads.js";
 import { SupportHereContext, supportRowLabel, supportThreadOf, useSupportThread, type SupportHere } from "./support-door.js";
@@ -350,7 +350,7 @@ function KindSwitch<S extends AnySchema>({
   const rooms = roomsOn(context.store);
   const id = page === "record" && talkOn(context.store) ? decodeURIComponent(params["id"] ?? "") : undefined;
   // With Talk offered, every record's page lists the threads that touched it (Graview HQ feature:f-talk-to-the-app).
-  const threaded = id !== undefined && kind !== undefined && (threadRoomsFor(rooms, kind).length > 0 || talkOffered(context.store as never) || (talkSeenOf(context.store as never, context.principal) as readonly { readonly about?: string; readonly room?: string; readonly asker?: string; readonly shared?: string }[]).some((one) => one.about === id && (!one.room?.startsWith("~") || readsSharedTalk(one.shared, context.principal) || (one.asker !== undefined && one.asker === askerOfReader(context.principal)))));
+  const threaded = id !== undefined && kind !== undefined && (threadRoomsFor(rooms, kind).length > 0 || talkOffered(context.store as never) || (talkSeenOf(context.store as never, context.principal) as readonly { readonly about?: string; readonly room?: string; readonly asker?: string; readonly shared?: string }[]).some((one) => one.about === id && (!one.room?.startsWith("~") || readsSharedTalk(one.shared, context.principal) || (one.asker !== undefined && servedAsker(one.asker) === askerOfReader(context.principal)))));
   const node = threaded ? context.store.graph.getNode(id) : undefined;
   // A record's page asks for its own long text first, ahead of the rest (Graview HQ feature:f-page-keeps-its-copy).
   const shownId = page === "record" ? decodeURIComponent(params["id"] ?? "") : undefined;

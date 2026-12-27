@@ -1,4 +1,4 @@
-import { archivedFrom, isArchived, isFileValue, labelOf, PERSON_SEAT, type AnySchema, type Policy, type Principal, type SearchResult, type Store, type Violation } from "@graview/core";
+import { archivedFrom, isArchived, isFileValue, labelOf, PERSON_SEAT, servedAsker, type AnySchema, type Policy, type Principal, type SearchResult, type Store, type Violation } from "@graview/core";
 import { editorRolesOf, mayReadAiTurn, mayReadShared } from "@graview/core/rooms";
 import { computedValues } from "@graview/core/blocks";
 import { changedOnce } from "@graview/core/words";
@@ -286,7 +286,7 @@ export function conversationsOf(graph: { nodesOfKind(kind: string): readonly unk
     return {
       thread,
       room: String(opener.room),
-      ...(opener.asker ? { asker: opener.asker } : {}),
+      ...(opener.asker ? { asker: servedAsker(opener.asker) } : {}),
       ...(opener.door ? { door: opener.door } : {}),
       ...(opener.about ? { about: opener.about } : {}),
       ...(opener.shared ? { shared: opener.shared } : {}),

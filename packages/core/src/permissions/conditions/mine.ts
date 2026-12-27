@@ -1,4 +1,4 @@
-import { ownsId, visitorAskerOf } from "../policy.js";
+import { ownsId, servedAsker, visitorAskerOf } from "../policy.js";
 import type { Principal } from "../types.js";
 import { namedBy } from "./named.js";
 import { judgedBy, type Judging, type SightCondition, type SightConditionSaid } from "./types.js";
@@ -11,7 +11,7 @@ import { judgedBy, type Judging, type SightCondition, type SightConditionSaid } 
  */
 export const mineBy = (principal: Principal, value: unknown): boolean =>
   // A visitor no other shares (a form's, by its own id) is still its own account too.
-  typeof value === "string" && (value === visitorAskerOf(principal) || (!principal.shared && !principal.onBehalfOf?.shared && ownsId(principal, value)));
+  typeof value === "string" && (servedAsker(value) === visitorAskerOf(principal) || (!principal.shared && !principal.onBehalfOf?.shared && ownsId(principal, value)));
 
 /**
  * WHOSE THE RECORD SAYS IT IS (Graview HQ

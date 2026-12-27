@@ -32,7 +32,7 @@ import type { AnyMutationDefinition, MutationCall } from "./mutations/types.js";
 import { ASKS_ROOM, DESIGN_ROOM, KEEP_AI_TURN, MESSAGE_KIND, SETTLE_AI_TURN } from "./rooms/shape.js";
 import { authorKindOf, type Author, type AuthorKind, type Batch } from "./ops/types.js";
 import { isWithheld } from "./ops/withheld.js";
-import { actingAs, isSharedSeat, isSystem, profileOf, seatPersonOf, visitorAskerOf } from "./permissions/policy.js";
+import { actingAs, isSharedSeat, isSystem, profileOf, seatPersonOf, servedAsker, visitorAskerOf } from "./permissions/policy.js";
 import { editorRolesOf } from "./rooms/kind.js";
 import { mayReadAiTurn, mayReadShared } from "./rooms/read.js";
 import { everBound, namedAuthors, seatLens, touchesSaid } from "./seen.js";
@@ -1093,7 +1093,7 @@ type SeatSaid = { readonly id: string; readonly room?: unknown; readonly door?: 
 
 /** The seat's conversation the person last spoke in: its opening message, by the latest thing said in it. */
 function lastSeatThread(graph: { nodesOfKind(kind: string): readonly unknown[] }, asker: string | undefined): { readonly opener: string; readonly said: readonly SeatSaid[] } | undefined {
-  const said = (graph.nodesOfKind(MESSAGE_KIND) as readonly SeatSaid[]).filter((one) => one.room === ASKS_ROOM && one.door === "seat" && (asker === undefined || one.asker === asker));
+  const said = (graph.nodesOfKind(MESSAGE_KIND) as readonly SeatSaid[]).filter((one) => one.room === ASKS_ROOM && one.door === "seat" && (asker === undefined || servedAsker(one.asker) === asker));
   let latest: SeatSaid | undefined;
   for (const one of said) if (!latest || one.at > latest.at || (one.at === latest.at && one.id > latest.id)) latest = one;
   if (!latest) return undefined;

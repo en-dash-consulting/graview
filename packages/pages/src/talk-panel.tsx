@@ -4,6 +4,7 @@ import {
   layer,
   roomsOfSchema,
   seatKeyOf,
+  servedAsker,
   talkOfSchema,
   threadRoomsFor,
   type AnySchema,
@@ -164,7 +165,7 @@ function readConversation(
     mine:
       asker !== undefined &&
       messages.some(
-        (one) => one.asker === asker || (asker === me && one.author === me),
+        (one) => servedAsker(one.asker) === asker || (asker === me && one.author === me),
       ),
   };
 }

@@ -43,3 +43,12 @@ describe("a message said by a visitor no other shares, with no key", () => {
     expect(saidByReader({ author: "form:abc", asker: visitorAskerOf(visitor)! }, { kind: "visitor", id: "form:xyz", roles: ["visitor"] })).toBe(false);
   });
 });
+
+describe("a message a visitor said in an earlier version, on a page handed the whole graph", () => {
+  it("is still the reader's own only for the visitor who said it", () => {
+    const earlier = { author: "anonymous", asker: "visitor~first" };
+    expect(saidByReader(earlier, first)).toBe(true);
+    expect(saidByReader(earlier, second)).toBe(false);
+    expect(saidByReader(earlier, { kind: "human", id: "visitor~first", roles: [] })).toBe(false);
+  });
+});

@@ -1,4 +1,4 @@
-import { isVisitorSeat, visitorAskerOf, type Principal } from "@graview/core";
+import { isVisitorSeat, servedAsker, visitorAskerOf, type Principal } from "@graview/core";
 
 /**
  * WHOM A READER'S OWN CONVERSATIONS ARE KEPT UNDER (Graview HQ
@@ -48,5 +48,5 @@ export function saidByReader(message: { readonly author: string; readonly asker?
   if (!isVisitorSeat(principal)) return principal.id !== undefined && message.author === principal.id;
   const visitor = visitorAskerOf(principal);
   const author = principal.id ?? (principal.kind === "agent" ? undefined : principal.kind);
-  return visitor !== undefined && message.asker === visitor && author !== undefined && message.author === author;
+  return visitor !== undefined && servedAsker(message.asker) === visitor && author !== undefined && message.author === author;
 }

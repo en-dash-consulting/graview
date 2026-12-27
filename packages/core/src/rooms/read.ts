@@ -2,7 +2,7 @@ import type { GraviewApp } from "../app.js";
 import type { AnySchema } from "../schema/schema.js";
 import { ownerRolesOfFolded, unfoldedApp } from "./kind.js";
 import type { Policy, Principal } from "../permissions/types.js";
-import { actingAs, isLinkVisitor, isSystem, visitorAskerOf } from "../permissions/policy.js";
+import { actingAs, isLinkVisitor, isSystem, servedAsker, visitorAskerOf } from "../permissions/policy.js";
 import type { TalkSettings } from "./talk-shape.js";
 import { isFrameworkRoom, mayReadRoom, MESSAGE_KIND, roomKey, rolesMayPostIn, type AppRooms, type MessageRecord, type RoomDeclaration } from "./shape.js";
 import { own, nameTable, plainData } from "../own.js";
@@ -109,7 +109,7 @@ export function mayReadToOwners(room: RoomDeclaration | undefined, message: Pick
   if (message.hidden === true) return false;
   const seat = seatOf(reader);
   const asker = askerSeenAs(seat);
-  if (asker !== undefined && message.asker === asker) return true;
+  if (asker !== undefined && servedAsker(message.asker) === asker) return true;
   if (seat.visitor || seat.linkVisitor) return false;
   return editors === "*" || rolesOf(reader).some((role) => editors.includes(role));
 }
@@ -126,7 +126,7 @@ export function mayReadShared(message: Pick<MessageRecord, "asker" | "shared">, 
   if (message.shared !== "editors") return true;
   const seat = seatOf(reader);
   const asker = askerSeenAs(seat);
-  if (message.asker !== undefined && (message.asker === asker || (!seat.visitor && message.asker === actingFor(reader)))) return true;
+  if (message.asker !== undefined && (servedAsker(message.asker) === asker || (!seat.visitor && servedAsker(message.asker) === actingFor(reader)))) return true;
   if (seat.visitor || seat.linkVisitor) return false;
   return editors === "*" || rolesOf(reader).some((role) => editors.includes(role));
 }
@@ -231,7 +231,7 @@ export interface TalkSeat {
 
 /** Whether a message is the seat's own: said by it — and, for a visitor, kept under that one visitor. */
 const saidBy = (message: MessageRecord, seat: TalkSeat): boolean =>
-  seat.id !== undefined && message.author === seat.id && (seat.visitor === undefined || (seat.visitor.asker !== undefined && message.asker === seat.visitor.asker));
+  seat.id !== undefined && message.author === seat.id && (seat.visitor === undefined || (seat.visitor.asker !== undefined && servedAsker(message.asker) === seat.visitor.asker));
 
 /**
  * WHETHER A SEAT TENDS A MESSAGE (Graview HQ
@@ -517,7 +517,7 @@ export function conversationsOf(graph: { nodesOfKind(kind: string): readonly unk
  * A message of a room the app declares is always shown here.
  */
 export const mayReadAiTurn = (message: Pick<MessageRecord, "room" | "asker" | "shared">, person: string | undefined): boolean =>
-  !isFrameworkRoom(message.room) || message.shared !== undefined || (person !== undefined && message.asker === person);
+  !isFrameworkRoom(message.room) || message.shared !== undefined || (person !== undefined && servedAsker(message.asker) === person);
 
 /** How much is said about each record, in every room and thread: its messages not removed, by the record's id — what a talk badge on the record counts; a conversation with the AI only for its asker, or once shared. */
 export function talkAbout(graph: { nodesOfKind(kind: string): readonly unknown[] }, options: { readonly person?: string } = {}): ReadonlyMap<string, number> {

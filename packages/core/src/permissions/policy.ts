@@ -123,7 +123,11 @@ const MES = new Map<string, string>();
  */
 export function visitorAskerOf(principal: Principal | undefined): string | undefined {
   const key = visitorKeyIn(principal);
-  if (key === undefined) return undefined;
+  return key === undefined ? undefined : askerOfKey(key);
+}
+
+/** Whom the visitor a key names keeps their talk under (`visitorAskerOf`), worked out once. */
+function askerOfKey(key: string): string {
   let name = ASKERS.get(key);
   if (name === undefined) {
     if (ASKERS.size >= MOST_ASKERS) ASKERS.clear();
@@ -132,6 +136,50 @@ export function visitorAskerOf(principal: Principal | undefined): string | undef
   }
   return name;
 }
+
+/** What marks a name kept for a visitor, in the form `visitorAskerOf` gives it and the one before. */
+const VISITOR_PREFIX = "visitor~";
+/** A name in the form `visitorAskerOf` gives it. */
+const VISITOR_ASKER = /^visitor~[0-9a-f]{24}$/;
+
+/**
+ * WHOM A KEPT CONVERSATION IS A VISITOR'S, AS IT IS SERVED AND MATCHED
+ * (Graview HQ feature:f-old-visitor-askers-served-as-digests): a message's
+ * `asker` kept in the form a visitor's name had in earlier versions is the name
+ * `visitorAskerOf` gives the same visitor now, worked out from what it
+ * carries — so what was kept is never rewritten, a host needs no migration,
+ * and each visitor still holds their own conversations. Any other value is
+ * itself.
+ */
+export function servedAsker<T>(asker: T): T | string {
+  if (typeof asker !== "string" || !asker.startsWith(VISITOR_PREFIX) || VISITOR_ASKER.test(asker)) return asker;
+  const key = asker.slice(VISITOR_PREFIX.length);
+  return key === "" ? asker : askerOfKey(key);
+}
+
+/** Each message served with its asker as `servedAsker` says, kept so the same record is served as the same object. */
+const SERVED_ASKERS = new WeakMap<object, object>();
+
+/**
+ * A MESSAGE AS IT IS SERVED: its `asker` as `servedAsker` says, and its
+ * `author` too where the asker was who said it (a turn with the AI). The
+ * same record where neither moves.
+ */
+export function askersServed<N extends object>(message: N): N {
+  const { asker, author } = message as { readonly asker?: unknown; readonly author?: unknown };
+  const served = servedAsker(asker);
+  if (served === asker) return message;
+  let out = SERVED_ASKERS.get(message) as N | undefined;
+  if (out === undefined) SERVED_ASKERS.set(message, (out = { ...message, asker: served, ...(author === asker ? { author: served } : {}) }));
+  return out;
+}
+
+/**
+ * WHETHER AN ID IS OF THE SHAPE A VISITOR'S NAMES ARE KEPT IN: only ever a
+ * visitor's (`visitorAskerOf`, `visitorMeOf`), so an account or a person
+ * that holds one is never kept as an asker.
+ */
+export const visitorShaped = (id: string | undefined): boolean => id !== undefined && id.startsWith(VISITOR_PREFIX);
 
 /**
  * WHO THE SEAT EVERY SIGNED-OUT VISITOR SHARES IS IN WHAT AN ACT WRITES
@@ -164,7 +212,7 @@ export function visitorMeOf(principal: Principal | undefined): string | undefine
 export function makerIdOf(author: Author | Principal): string | undefined {
   const id = (isSharedSeat(author) ? visitorMeOf(author as Principal) : undefined) ?? actingAs(author as Principal).id;
   // An id of the shape a visitor's is kept under is only ever theirs: a seat that names itself so made nothing of its own.
-  return id !== undefined && id.startsWith("visitor~") && !isSharedSeat(author) ? undefined : id;
+  return visitorShaped(id) && !isSharedSeat(author) ? undefined : id;
 }
 
 /**

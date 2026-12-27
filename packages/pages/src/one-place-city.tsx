@@ -1,4 +1,4 @@
-import { countSeen, isFrameworkKind, labelOf, seenCountSaid, ONE_FACE_LAYERS, roomsOfSchema, talkOn, type AnySchema, type Principal, type Store } from "@graview/core";
+import { countSeen, isFrameworkKind, labelOf, seenCountSaid, servedAsker, ONE_FACE_LAYERS, roomsOfSchema, talkOn, type AnySchema, type Principal, type Store } from "@graview/core";
 import { askerOfReader, readsSharedTalk, talkSeenOf } from "./asker-of-reader.js";
 import { RECORD_BOXES_ATTRIBUTE, RECORD_BOXES_MOVED, recordBoxesOf } from "@graview/core/record-boxes";
 import { EMPTY_VIEW, toUrl, withOverview, type ViewState } from "@graview/layout/view";
@@ -2527,7 +2527,7 @@ function useTalkAbout(store: Store<AnySchema>, roles: readonly string[] | undefi
       if (one.removed || typeof one.about !== "string") continue;
       // A conversation with the AI (the framework's rooms, `~asks` and `~design`) is counted for whoever asked it, or once it is shared with them, whatever store the page was handed.
       if (one.room.startsWith("~")) {
-        if (!readsSharedTalk(one.shared, principal) && (person === undefined || one.asker !== person)) continue;
+        if (!readsSharedTalk(one.shared, principal) && (person === undefined || servedAsker(one.asker) !== person)) continue;
       } else if (!rooms[one.room]) continue;
       // A room the seat's roles do not read is counted for nobody here, whatever store the page was handed.
       const read = rooms[one.room]?.read;

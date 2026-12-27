@@ -17,8 +17,10 @@
  */
 import { advisoryVoterOf } from "./mutations/vote-suggestion.js";
 import type { Author, Operation } from "./ops/types.js";
-import { isSystem, visitorAskerOf } from "./permissions/policy.js";
+import type { Primitive } from "./graph/primitives.js";
+import { askersServed, isSystem, visitorAskerOf } from "./permissions/policy.js";
 import type { Principal } from "./permissions/types.js";
+import { MESSAGE_KIND } from "./rooms/shape.js";
 import { sha256Hex } from "./sha256.js";
 
 /** The names already worked out, so a long log hashes each voter once. */
@@ -65,13 +67,44 @@ function keyless(author: Author): Author {
   return (person === rest.onBehalfOf ? rest : { ...rest, onBehalfOf: person }) as Author;
 }
 
+/** A record a primitive adds or takes away, as it is served: a message's asker as `servedAsker` says. */
+const primitiveServed = (primitive: Primitive): Primitive => {
+  if ((primitive.op !== "add-node" && primitive.op !== "remove-node") || primitive.node.kind !== MESSAGE_KIND) return primitive;
+  const node = askersServed(primitive.node);
+  return node === primitive.node ? primitive : { ...primitive, node };
+};
+
+/** A list of primitives as it is served: the same list where nothing in it moves. */
+function primitivesServed(primitives: readonly Primitive[]): readonly Primitive[] {
+  let out: Primitive[] | undefined;
+  for (let at = 0; at < primitives.length; at++) {
+    const served = primitiveServed(primitives[at]!);
+    if (served === primitives[at]) continue;
+    out ??= primitives.slice();
+    out[at] = served;
+  }
+  return out ?? primitives;
+}
+
+/** An op as it is served, a message it adds or takes away with its asker as `servedAsker` says: the same op where nothing moves. */
+function askersServedIn(op: Operation): Operation {
+  const primitives = primitivesServed(op.primitives);
+  const inverse = op.inverse && primitivesServed(op.inverse);
+  return primitives === op.primitives && inverse === op.inverse ? op : { ...op, primitives, ...(inverse ? { inverse } : {}) };
+}
+
+/** Whether an op adds or takes away a message whose asker is served otherwise than it is kept. */
+const keepsAskerOtherwise = (op: Operation): boolean => askersServedIn(op) !== op;
+
 /**
  * THE OPS AS ONE SEAT IS SERVED THEM, WHICH VISITOR DID WHAT KEPT TO THE
  * HOST AND THAT VISITOR: an op's author as kept for the host's own seat
  * and the same visitor, and without the key to anybody else; an advisory
  * vote's voter as kept for the host and that voter, and as `voterApart`
- * names it to anybody else. The same list when nothing in it changes, and
- * the same answer for the same list and seat while the list stands.
+ * names it to anybody else; a message an op adds or takes away with its
+ * asker as `servedAsker` says, to every seat. The same list when nothing in
+ * it changes, and the same answer for the same list and seat while the list
+ * stands.
  */
 export function visitorsApart(principal: Principal, ops: readonly Operation[]): readonly Operation[] {
   if (isSystem(principal)) return ops;
@@ -86,7 +119,7 @@ export function visitorsApart(principal: Principal, ops: readonly Operation[]): 
   let out: Operation[] | undefined;
   for (let at = 0; at < ops.length; at++) {
     const op = ops[at]!;
-    let served = op;
+    let served = askersServedIn(op);
     if (keyed(op.author)) {
       const visitor = visitorAskerOf(op.author as Principal);
       if (visitor === undefined || visitor !== me) served = { ...served, author: keyless(op.author) };
@@ -112,7 +145,7 @@ interface ReadLog {
   opsFrom(seq: number): readonly Operation[];
 }
 
-/** Whether a log holds an op that names a visitor by the host's key (an author's `visitorKey`, a vote's `voter`): read once, and only what is new after. */
+/** Whether a log holds an op that names a visitor by the host's key (an author's `visitorKey`, a vote's `voter`), or keeps a message's asker in a form served otherwise (`servedAsker`): read once, and only what is new after. */
 export function holdsVisitorKeys(log: ReadLog): boolean {
   let kept = READ.get(log);
   // A log cut back, or cut back and grown again, is read again from where it begins.
@@ -123,7 +156,7 @@ export function holdsVisitorKeys(log: ReadLog): boolean {
   for (const op of fresh) {
     kept.next = op.seq + 1;
     kept.last = op;
-    if (keyedVoter(op) !== undefined || keyed(op.author)) return (kept.held = true);
+    if (keyedVoter(op) !== undefined || keyed(op.author) || keepsAskerOtherwise(op)) return (kept.held = true);
   }
   return false;
 }
