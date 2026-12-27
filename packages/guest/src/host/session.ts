@@ -513,12 +513,17 @@ export function whoIsLooking<S extends AnySchema>(store: Store<S>, principal: Pr
   if (myRecord && (store.schema.tryDefinition(myRecord.kind) as { people?: boolean } | undefined)?.people) return { id: myRecord.id, name: plainNode(store, myRecord).label ?? myRecord.id };
   const person = principal.onBehalfOf ?? principal;
   const name = person.kind === "human" && typeof person.name === "string" ? person.name.trim().slice(0, MOST_NAME) : "";
+  // As a view is told who made a record: a host that says an account's id or an email as its name has said no name.
+  if (name === person.id || name === principal.id || (person.id !== undefined && NOBODY.has(person.id)) || /[^\s@]+@[^\s@]+/.test(name)) return undefined;
   // A name somebody could read: spaces, zero-width and control characters alone say nothing.
   return /[^\s\p{Z}\p{Cf}\p{Cc}]/u.test(name) ? { name } : undefined;
 }
 
 /** The longest name a view is handed as who is looking, as a profile's is held (`profileOf`). */
 const MOST_NAME = 200;
+
+/** The seats a host says somebody withheld as: nobody a view is handed the name of. */
+const NOBODY = new Set(["someone", "withheld"]);
 
 /** Each record's plain copy, labeled in the page's locale, by the record as the graph holds it, for each schema. */
 const PLAIN = new WeakMap<object, WeakMap<object, { readonly locale: string; readonly plain: GuestNode }>>();

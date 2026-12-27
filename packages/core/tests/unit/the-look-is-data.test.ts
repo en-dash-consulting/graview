@@ -63,10 +63,15 @@ describe("the look is data a host can read", () => {
     // The display takes the body's generic family where the body names one.
     expect(typographyOf({ typography: { body: "Lora, serif", display: "Fraunces" } }).display).toBe("Fraunces, serif");
     expect(typographyOf({ typography: { body: "Inter, system-ui", display: "Fraunces" } }).display).toBe("Fraunces, system-ui");
-    // A stack that already names one, a ui- family among them, is unchanged; a quoted name is a face's, never a generic one.
-    for (const stack of ["Inter, sans-serif", "Fraunces, Georgia, serif", "Montserrat, ui-sans-serif", "Inter, system-ui"]) expect(typographyOf({ typography: { body: stack } }).body).toBe(stack);
+    // A stack that already names one is unchanged; a quoted name is a face's, never a generic one.
+    for (const stack of ["Inter, sans-serif", "Fraunces, Georgia, serif", "Inter, system-ui", TYPOGRAPHY.body]) expect(typographyOf({ typography: { body: stack } }).body).toBe(stack);
+    expect(typographyOf({ typography: { mono: TYPOGRAPHY.mono } }).mono).toBe(TYPOGRAPHY.mono);
     expect(typographyOf({ typography: { body: '"serif"' } }).body).toBe('"serif", sans-serif');
-    expect(typographyOf({ typography: { mono: "ui-monospace, Menlo" } }).mono).toBe("ui-monospace, Menlo");
+    // A ui- family only Safari draws is no fallback elsewhere: the generic one still comes after it.
+    expect(typographyOf({ typography: { body: "Montserrat, ui-sans-serif" } }).body).toBe("Montserrat, ui-sans-serif, sans-serif");
+    expect(typographyOf({ typography: { mono: "ui-monospace, Menlo" } }).mono).toBe("ui-monospace, Menlo, monospace");
+    // The framework's own face keeps its own weights.
+    expect(typographyOf({}).weights).toEqual({ display: 550, body: 450, label: 600 });
     // The brand it was handed is never rewritten.
     const brand = Object.freeze({ typography: Object.freeze({ body: "Montserrat" }) });
     typographyOf(brand);

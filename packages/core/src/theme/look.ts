@@ -93,17 +93,22 @@ export interface ResolvedTypography {
   readonly weights: { readonly display: number; readonly body: number; readonly label: number };
 }
 
-/** CSS's generic families: a stack naming one always has a face to draw in, whatever it names before it has not loaded. */
-const GENERIC_FAMILIES = new Set(["serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui", "math", "emoji", "fangsong"]);
+/**
+ * CSS's generic families every engine draws text in: a stack naming one
+ * always has a face, whatever it names before it has not loaded. Not the
+ * `ui-` ones, which only Safari has, nor `emoji` and `math`, which set no
+ * words.
+ */
+const GENERIC_FAMILIES = new Set(["serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui"]);
 
-/** The last generic family a stack names, unquoted (`ui-serif`, `system-ui`, `sans-serif`…), or none. A quoted name is a face's, never a generic one. */
+/** The last generic family a stack names, unquoted (`system-ui`, `sans-serif`…), or none. A quoted name is a face's, never a generic one. */
 function genericIn(stack: string): string | undefined {
   const named = stack
     .split(",")
     .map((family) => family.trim())
     .filter((family) => !/^["']/.test(family))
     .map((family) => family.toLowerCase())
-    .filter((family) => GENERIC_FAMILIES.has(family) || family.startsWith("ui-"));
+    .filter((family) => GENERIC_FAMILIES.has(family));
   return named[named.length - 1];
 }
 

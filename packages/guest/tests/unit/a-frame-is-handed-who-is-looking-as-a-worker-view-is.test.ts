@@ -59,7 +59,16 @@ describe("a frame's home", () => {
       expect(framed(store, { kind: "human", id: "acct-nameless", roles: [] })).not.toHaveProperty("me");
       expect(framed(store, { kind: "human", id: "acct-blank", name: " \u200b ", roles: [] })).not.toHaveProperty("me");
       expect(framed(store, { kind: "system", id: "system", name: "The host" })).not.toHaveProperty("me");
+      // A host that says the account's id or an email as the name has said none a view is handed.
+      expect(framed(store, { kind: "human", id: "acct-sam", name: "acct-sam", roles: [] })).not.toHaveProperty("me");
+      expect(framed(store, { kind: "human", id: "acct-sam", name: "sam@example.com", roles: [] })).not.toHaveProperty("me");
+      expect(scripted(store, { kind: "human", id: "acct-sam", name: "sam@example.com", roles: [] })).not.toHaveProperty("me");
+      expect(framed(store, { kind: "agent", id: "agent-1", name: "Helper", onBehalfOf: visitor, roles: [] })).not.toHaveProperty("me");
     }
+  });
+
+  it("is handed the person an agent acts for, by their own name", () => {
+    expect(framed(withoutPeople(), { kind: "agent", id: "agent-1", name: "Helper", onBehalfOf: sam, roles: [] }).me).toEqual({ name: "Sam Stone" });
   });
 
   it("carries no account or seat id in who is looking", () => {

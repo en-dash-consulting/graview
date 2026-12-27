@@ -378,7 +378,7 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
     }, [store, principal, views, anew, waitsForDeck]);
     /* The reel by what it says, so a host that hands a new object each render with the same facts pushes nothing more. */
     const reelSaid = reelNow ? JSON.stringify(reelNow) : "";
-    useEffect(() => frame.current?.update(), [props, brand, reelSaid, deckSaid, linkedNow]);
+    useEffect(() => frame.current?.update(), [props, described, reelSaid, deckSaid, linkedNow]);
     // A frame's holder is busy until the frame's host has drawn the frame in it, and the frame is until the guest has drawn (FR-188).
     if (waitsForDeck) return <div data-guest={options.name} aria-busy />;
     const drawn = <div ref={holder} data-guest={options.name} aria-busy={options.url ? true : undefined} />;

@@ -27,7 +27,7 @@ import { bethan, showroom } from "./showroom.js";
  */
 
 const LOOK: GuestTheme = { scheme: "light", accent: "#000", ground: "#fff", panel: "#fff", ink: "#000", inkMuted: "#444", edge: "#ccc", fontBody: "a", fontDisplay: "b", fontMono: "c", radius: "4px" };
-const theme = (brand: GuestBrand | undefined) => themeWithBrand(() => LOOK, () => brand, createGuestLogo(window, "frame"));
+const theme = (brand: GuestBrand | undefined) => themeWithBrand(() => LOOK, () => brand, createGuestLogo(window, () => {}, "data"));
 
 class FakeWorker {
   static made: FakeWorker[] = [];
