@@ -15,7 +15,7 @@
   "oracleTest": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts",
   "counts": {
     "design": 88,
-    "census": 404,
+    "census": 405,
     "heldByTheOracle": 9
   },
   "rows": [
@@ -2856,15 +2856,15 @@
       "status": "open"
     },
     {
-      "id": "census:packages/core/src/seen.ts#logSeenBy",
+      "id": "census:packages/core/src/seen.ts#logCopy",
       "file": "packages/core/src/seen.ts",
-      "function": "logSeenBy",
+      "function": "logCopy",
       "package": "core",
       "reads": {
-        "log.all()": 2
+        "log.all()": 1
       },
-      "design": "core.log-seen-by",
-      "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › logSeenBy",
+      "design": null,
+      "oracle": null,
       "source": "census",
       "status": "open"
     },
@@ -2888,6 +2888,19 @@
       "package": "core",
       "reads": {
         "nodesOfKind(": 2
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/seen.ts#servedLog",
+      "file": "packages/core/src/seen.ts",
+      "function": "servedLog",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
       },
       "design": null,
       "oracle": null,
