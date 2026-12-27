@@ -1,0 +1,6 @@
+{
+  "budget": "every face",
+  "minified": 8400,
+  "gzipped": 2900,
+  "note": "Raised by what the 0.4.7 batch's port write across a quarter hour kept to its working set (#1137), a keystroke after a withheld change taken (#1142), and security and reliability fixes (#1136, #1139, #1140, #1141), with a little room for gzip's drift between runs. Measured at 4,234,995 / 1,534,178, 8,070 / 2,660 over the 0.4.6 ceiling, with every build of the batch merged."
+}

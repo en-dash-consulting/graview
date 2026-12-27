@@ -1,0 +1,6 @@
+{
+  "budget": "the offline embed handed a compiled app, as one file",
+  "minified": 8500,
+  "gzipped": 3000,
+  "note": "Raised by what the 0.4.7 batch's port write across a quarter hour kept to its working set (#1137), a keystroke after a withheld change taken (#1142), and security and reliability fixes (#1136, #1139, #1140, #1141), with a little room for gzip's drift between runs. Measured at 2,635,460 / 896,752, 8,157 / 2,786 over the 0.4.6 ceiling, with every build of the batch merged."
+}
