@@ -7,6 +7,7 @@ import type { SeatLens } from "../ops/withheld.js";
 import type { Policy, Principal, Sight } from "./types.js";
 import type { AnySchema } from "../schema/schema.js";
 import { credentialIdOf } from "./conditions/credential.js";
+import { askedWithin } from "./conditions/named.js";
 import { SIGHT_CONDITIONS, SIGHT_CONDITIONS_SAID, type Joined, type SeesOptions } from "./conditions/index.js";
 
 export { mineBy } from "./conditions/mine.js";
@@ -438,30 +439,7 @@ export function behind(log: RecordedLog, seq: number, held: (id: string) => bool
   return index.records.knowsAll ? { creators, removed } : { creators };
 }
 
-/**
- * HOW MANY RECORDS ONE JUDGMENT ASKS OF IN TURN: a sight that `follows`
- * a record, or is `reachedFrom` one, or asks of a credential, asks whether
- * the seat sees that record, which may ask of another in turn. A record
- * whose sight is not settled within this many such asks is not shown: it
- * is answered as a record nobody holds, seen or not, as a store over a
- * port answers one past what an act reads on. The store in memory and one
- * over a port judge with the same bound, so both answer such a record alike.
- */
-export const MOST_SIGHT_ASKS = 128;
-
-/** How many asks deep the judgment running now is. */
-let asking = 0;
-
-/** Ask of another record within `MOST_SIGHT_ASKS`: past it, not shown. */
-function askedWithin(ask: () => boolean): boolean {
-  if (asking >= MOST_SIGHT_ASKS) return false;
-  asking++;
-  try {
-    return ask();
-  } finally {
-    asking--;
-  }
-}
+export { MOST_SIGHT_ASKS } from "./conditions/named.js";
 
 /**
  * Whether a principal may see one record.

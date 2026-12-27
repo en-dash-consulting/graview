@@ -1685,7 +1685,7 @@ export interface Store<S extends AnySchema> {
 
   /** @internal */ rulesDay(invariants: readonly InvariantDefinition<S>[]): string;
 
-  /** @internal */ holdRulesDay(): void;
+  /** @internal */ holdRulesDay(day?: { readonly days: string; readonly today: string | undefined }): { readonly days: string; readonly today: string | undefined };
 
   /** @internal */ keptFor(context?: InvariantContext): KeptRules<S> | undefined;
 

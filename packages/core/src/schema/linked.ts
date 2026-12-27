@@ -422,10 +422,13 @@ export function readsAs(graph: object, behind: object): void {
 /** Read far records through `reader` for every expression judged over `graph`; undefined stops. */
 export function readLinkedThrough(graph: object, reader: LinkedReader | undefined): void {
   const behind = READS_AS.get(graph);
-  for (const one of behind === undefined ? [graph] : [graph, behind]) {
-    if (reader) READERS.set(one, reader);
-    else READERS.delete(one);
-  }
+  const was = READERS.get(graph);
+  if (reader) READERS.set(graph, reader);
+  else READERS.delete(graph);
+  if (behind === undefined) return;
+  // The graph behind is set as this one is, and taken back only where it still reads through what this one set: never one another set on it.
+  if (reader) READERS.set(behind, reader);
+  else if (was !== undefined && READERS.get(behind) === was) READERS.delete(behind);
 }
 
 /** The reader a graph's far records are read through, if any. */

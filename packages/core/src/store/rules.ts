@@ -129,9 +129,12 @@ export const RULES_METHODS = {
    * day; where it has none, each rule written in the rule language still
    * reads the clock for itself, and only what is kept is held.
    */
-  holdRulesDay<S extends AnySchema>(this: Store<S>): void {
+  holdRulesDay<S extends AnySchema>(this: Store<S>, day?: NonNullable<Store<S>["heldRulesDay"]>): NonNullable<Store<S>["heldRulesDay"]> {
     this.heldRulesDay = undefined;
-    this.heldRulesDay = { days: this.rulesDay(this.allInvariants()), today: this.today() };
+    // A day held already (an act's earlier run) is held again as it was.
+    const held = day ?? { days: this.rulesDay(this.allInvariants()), today: this.today() };
+    this.heldRulesDay = held;
+    return held;
   },
 
   /** What `evaluate` said, as a store answers it: each repair saying what it still asks for, and what the seat is not told of or has not arrived taken out. */

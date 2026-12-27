@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { actedInMemory, actedThroughPort, DISTANCE_GUEST, distanceStores, stepKind } from "../../src/storage/conformance-acts.js";
 import { MOST_SIGHT_ASKS } from "../../src/permissions/sight.js";
+import { askedOnce, askedWithin } from "../../src/permissions/conditions/named.js";
 import { memoryPort } from "../../src/storage/memory.js";
 
 /*
@@ -50,5 +51,19 @@ describe("a chain of follows within the bound", () => {
     const nobody = actedThroughPort(stores, name, { id: `step${depth}_nobody`, title: "taken" });
     expect(without(actedInMemory(stores, name, { id: `step${depth}_hidden`, title: "taken" }), `step${depth}_hidden`)).toBe(without(nobody, `step${depth}_nobody`));
     expect(without(actedThroughPort(stores, name, { id: `step${depth}_hidden`, title: "taken" }), `step${depth}_hidden`)).toBe(without(nobody, `step${depth}_nobody`));
+  });
+});
+
+describe("a record asked of by two paths in one judgment", () => {
+  it("is answered by the shorter, whichever path is walked first", () => {
+    // Each ask one step further down; the record is seen by what lies twenty steps below it.
+    const chain = (steps: number, then: () => boolean): boolean => (steps === 0 ? then() : askedWithin(() => chain(steps - 1, then)));
+    const record = () => askedOnce("the record", () => chain(20, () => true));
+    const answers: boolean[] = [];
+    askedOnce("the judgment", () => {
+      answers.push(chain(MOST_SIGHT_ASKS - 10, record), chain(2, record));
+      return true;
+    });
+    expect(answers).toEqual([false, true]);
   });
 });

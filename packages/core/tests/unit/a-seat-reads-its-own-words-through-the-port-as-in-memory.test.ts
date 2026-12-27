@@ -156,7 +156,7 @@ describe("an act that counts every task, through the port", () => {
     "what the seat made": [{ roles: ["member"], kinds: ["task"], own: true }],
     "what the seat made, and what follows an open team": [{ roles: ["member"], kinds: ["team"], where: { field: "open", is: [true] } }, { roles: ["member"], kinds: ["task"], follows: "under" }, { roles: ["member"], kinds: ["task"], own: true }],
   };
-  function seeded(sees: readonly unknown[]) {
+  function seeded(sees: readonly unknown[], hidden = true) {
     const schema = createSchema([team, task]);
     const policy = { grants: [{ roles: ["member"], mutations: "*" as const }], sees };
     let n = 0;
@@ -164,7 +164,7 @@ describe("an act that counts every task, through the port", () => {
     const memory = new Store<AnySchema>({ schema, mutations: [tally] as never, policy: policy as never, ...options() });
     const ops: Operation[] = [];
     const add = (author: Principal | { kind: "system" }, primitives: readonly unknown[]) => ops.push(...(memory.applyPrimitives(primitives as never, { author: author as never }).ops as Operation[]));
-    add({ kind: "system" }, [{ op: "add-node", node: { id: "t", kind: "team", name: "Closed", open: false } }, { op: "add-node", node: { id: "c", kind: "task", label: "c" } }, { op: "add-edge", edge: { kind: "under", from: "c", to: "t" } }]);
+    add({ kind: "system" }, [{ op: "add-node", node: { id: "t", kind: "team", name: "Closed", open: false } }, ...(hidden ? [{ op: "add-node", node: { id: "c", kind: "task", label: "c" } }, { op: "add-edge", edge: { kind: "under", from: "c", to: "t" } }] : [])]);
     add(sam, [{ op: "add-node", node: { id: "a", kind: "task", label: "a" } }, { op: "add-node", node: { id: "b", kind: "task", label: "b" } }]);
     const port = openPortStore<AnySchema>({ port: memoryPort(), app: { schema, mutations: [tally] as never, policy: policy as never }, ...options() });
     port.commitOps(ops);

@@ -97,6 +97,27 @@ describe.each([
     expect((store.graph.getNode("note:one") as unknown as { label: string }).label).toBe("One");
   });
 
+  it("hands on of its graph only what reads, whatever else the graph holds", () => {
+    const store = storeOf(kept);
+    const graph = store.seenBy(member).graph as unknown as Record<string, unknown>;
+    const reads = new Set(["constructor", "getNode", "has", "allNodes", "count", "heldFromHost", "allEdges", "nodesOfKind", "edgesOfKind", "out", "in", "neighbors", "isArchived", "personSaidFor", "toldTouches", "personBoundTo", "hasPersonSeats", "outEdges", "inEdges", "linkById", "snapshot", "size", "readsOf", "noteReads", "uniqueHolders", "readsWatched", "watchWrites", "orderMoves", "orderOf", "hasTouched", "revision", "subscribe"]);
+    const members = new Set<string>();
+    for (let at = Object.getPrototypeOf(store.graph) as object | null; at !== null && at !== Object.prototype; at = Object.getPrototypeOf(at) as object | null) for (const name of Object.getOwnPropertyNames(at)) members.add(name);
+    const others = [...members].filter((name) => !reads.has(name));
+    expect(others.length).toBeGreaterThan(20);
+    for (const name of others) expect(() => (graph[name] as (...args: unknown[]) => unknown)({ op: "patch-node", id: "note:one", before: {}, after: { label: "Changed" } }), name).toThrow(/the host's/);
+    expect((store.graph.getNode("note:one") as unknown as { label: string }).label).toBe("One");
+  });
+
+  it("reads a record by its id as the seat is served it, and keeps the store's internals to the host", () => {
+    const store = storeOf(kept);
+    const view = store.seenBy(member) as unknown as Record<string, unknown> & Store<AnySchema>;
+    expect((view["readNode"] as (id: string) => unknown)("secret:one")).toEqual(view.graph.getNode("secret:one" as never));
+    expect((view["readNode"] as (id: string) => unknown)("note:one")).toMatchObject({ label: "One" });
+    expect(view["markSecret"]).not.toBe((store as unknown as Record<string, unknown>)["markSecret"]);
+    for (const name of ["markSecret", "nextId", "mintBatch", "tellSightMoved", "judgedKept"]) expect(() => (view[name] as () => unknown)(), name).toThrow(/the host's/);
+  });
+
   it("is read and never written: nothing is set or taken away on it, its graph or its log, and none hands out what the store holds", () => {
     const store = storeOf(kept);
     const view = store.seenBy(member) as unknown as Record<string, unknown>;
@@ -123,17 +144,30 @@ describe.each([
     ]);
   });
 
-  it("lets an agent that names nobody act as itself within the seat's roles, and otherwise for the seat", () => {
+  it("lets an agent that names nobody act for the seat, and hold no more than the seat does", () => {
     const store = storeOf(kept);
     const view = store.seenBy(member);
     view.apply({ name: "jot", args: { id: "note:two", label: "Two" } } as never, { author: { kind: "agent", id: "chat", roles: ["member"] } } as never);
     const own = store.log.all().at(-1)!.author as Principal;
-    expect(own).toMatchObject({ kind: "agent", id: "chat" });
-    expect(own.onBehalfOf).toBeUndefined();
-    // Naming a role the seat does not hold, it acts for the seat, and holds no more than the seat does.
+    expect(own).toMatchObject({ kind: "agent", id: "chat", onBehalfOf: { id: "ria" } });
     const length = store.log.length;
     expect(() => view.apply({ name: "jot", args: { id: "note:three", label: "Three" } } as never, { author: { kind: "agent", id: "chat", roles: ["owner"] } } as never)).toThrow(/Not permitted/);
     expect(store.log.length).toBe(length);
+  });
+
+  it("serves each seat its own records, though their chats sign with one agent's name", () => {
+    const store = new Store<AnySchema>({
+      schema,
+      mutations: [jot] as never,
+      policy: { grants: [{ roles: ["member", "owner"], mutations: ["jot"] }], sees: [{ roles: "*", kinds: ["note"], own: true }] },
+      now: () => "2026-12-27T12:00:00.000Z",
+    });
+    const chat = (session: string) => ({ author: { kind: "agent", id: "chat", session, roles: ["member"] } }) as never;
+    store.seenBy(member).apply({ name: "jot", args: { id: "note:ria", label: "Ria's" } } as never, chat("s1"));
+    expect(store.seenBy(member).graph.has("note:ria")).toBe(true);
+    const other: Principal = { kind: "human", id: "sol", roles: ["member"] };
+    expect(store.seenBy(other).graph.has("note:ria")).toBe(false);
+    expect(store.seenBy(other).sees({ kind: "agent", id: "chat", session: "s2", roles: ["member"] }, "note:ria" as never)).toBe(false);
   });
 
   it("answers for its own seat when asked as nobody named", () => {
@@ -231,6 +265,18 @@ describe("an open view's graph", () => {
     const again = storeOf(false);
     const open = again.seenBy(member);
     expect(again.violations(undefined, open.graph as never)).toEqual(again.violations());
+  });
+
+  it("takes back only the far records' reader it registered, never one the store's own graph was given", () => {
+    const store = storeOf(false);
+    const host = Object.assign(() => ({ state: "missing" }), { walk: undefined }) as never;
+    readLinkedThrough(store.graph, host);
+    const view = store.seenBy(member);
+    const mine = Object.assign(() => ({ state: "missing" }), { walk: undefined }) as never;
+    readLinkedThrough(view.graph, mine);
+    readLinkedThrough(store.graph, host);
+    readLinkedThrough(view.graph, undefined);
+    expect(linkedReaderOf(store.graph)).toBe(host);
   });
 
   it("reads far records through what is registered on it, as the store's own graph does", () => {

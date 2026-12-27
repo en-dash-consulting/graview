@@ -21,9 +21,8 @@ export function edgeFieldsProblem({ id, data }: GraphEdge): string | undefined {
 }
 
 /**
- * A LINK ID REFUSED TO A SEAT THAT DOES NOT SEE EVERYTHING, in words that
- * say no reason: one id it may not use is refused as any other is, so the
- * refusal says nothing of what else the app holds. A seat that sees the
+ * THE WORDS A LINK ID IS REFUSED IN, to a seat that does not see every
+ * record: one sentence and one hint, whatever the id. A seat that sees the
  * link that holds the id is told it is taken.
  */
 export const linkIdRefused = (id: unknown): readonly [message: string, hint: string] => [
