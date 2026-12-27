@@ -1744,7 +1744,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * A group holds at most `mostInAGroup` acts; the rest commit in the next.
    */
   commit(asked: readonly PortActAsked[]): PortActResult[] {
-    return this.committed(asked);
+    // Each one act alone: several acts as one gesture are `applyAll`'s.
+    return this.committed(asked.map(({ act, author }) => ({ act, author })));
   }
 
   /**
@@ -2217,7 +2218,20 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     // And a change it makes on its own, answering no suggestion: what a person declined of the act's calls, read by what they name (`Sd`), and what a person stopped, which the app's own actor is held to.
     // A proposal's own calls too, which the store judges as made (`proposal`), with the proposal itself.
     // Every act of a gesture is held alike: each one's calls, and a proposal's own, whatever else the gesture asks.
-    const innerOf = (one: PortAct): MutationCall[] => (isProposal(one) && Array.isArray(one.args.calls) ? (one.args.calls as unknown[]).filter((call): call is MutationCall => typeof (call as MutationCall | undefined)?.name === "string") : []);
+    // A proposal's calls, and those of any proposal it holds, however deep: the store rehearses each as made.
+    const innerOf = (one: PortAct): MutationCall[] => {
+      const found: MutationCall[] = [];
+      const left: PortAct[] = [one];
+      for (let next = left.pop(); next !== undefined; next = left.pop()) {
+        if (!isProposal(next) || !Array.isArray(next.args.calls)) continue;
+        for (const call of next.args.calls as unknown[]) {
+          if (typeof (call as MutationCall | undefined)?.name !== "string") continue;
+          found.push(call as MutationCall);
+          if ((call as MutationCall).args && typeof (call as MutationCall).args === "object") left.push(call as PortAct);
+        }
+      }
+      return found;
+    };
     const answers = answering !== undefined && answering.suggestions.length > 0;
     const making = !undoing && isAutomated(asked.author) ? acts.flatMap((one) => (isVote(one) || (answers && !isProposal(one)) ? [] : [{ name: one.name, args: one.args }, ...innerOf(one)])) : [];
     const stops = making.length > 0 && isTidyingActor(asked.author);

@@ -995,5 +995,9 @@ describe("several acts an agent makes on its own as one gesture through the port
     );
     expect(proposed.port).toEqual(proposed.memory);
     expect(proposed.port).toHaveProperty("refused");
+    // A proposal held in a proposal, the same.
+    const held = allOnBoth(stores, [{ name: "propose-changes", args: { calls: [{ name: "propose-changes", args: { calls: [{ name: "note-event", args: { id: stores.gala, note: "Bring chairs" } }] } }] } }], helper);
+    expect(held.port).toEqual(held.memory);
+    expect(held.port).toHaveProperty("refused");
   });
 });
