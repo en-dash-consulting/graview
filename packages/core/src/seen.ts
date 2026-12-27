@@ -1,6 +1,8 @@
 import { isPlaceless, isRoomsOwn } from "./rooms/kind.js";
 import { heldBackAlias } from "./deferred.js";
 import { MESSAGE_KIND } from "./rooms/shape.js";
+import type { Graph } from "./graph/graph.js";
+import type { AnySchema } from "./schema/schema.js";
 import type { AnyGraphNode, GraphEdge, GraphNodeBase, GraphReader, GraphSnapshot } from "./graph/types.js";
 import type { Violation } from "./invariants/types.js";
 import { batchesOf, undoneIn, type Epoch, type LogReading, type OperationLog } from "./ops/log.js";
@@ -77,8 +79,8 @@ function sightsKeep(store: Judged): boolean {
 /** Whether any message is in the graph, or was ever in the log. */
 function talkHeld(store: Judged): boolean {
   // Counted as the graph keeps them, never walked: asked on every read.
-  const graph = store.graph as { count?(kind: string): number; nodesOfKind?(kind: string): readonly unknown[] };
-  const held = graph.count ? graph.count(MESSAGE_KIND) : graph.nodesOfKind?.(MESSAGE_KIND).length;
+  const graph = store.graph as { count?(kind: string): number };
+  const held = graph.count ? graph.count(MESSAGE_KIND) : (store.graph as Partial<Graph<AnySchema>>).nodesOfKind?.(MESSAGE_KIND as never).length;
   if (held === undefined || held > 0) return true;
   const records = recordsOf(store.log);
   return records.held(MESSAGE_KIND);

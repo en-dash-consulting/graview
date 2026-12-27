@@ -17,7 +17,9 @@
  */
 import { advisoryVoterOf } from "./mutations/vote-suggestion.js";
 import type { Author, Operation } from "./ops/types.js";
+import type { Graph } from "./graph/graph.js";
 import type { Primitive } from "./graph/primitives.js";
+import type { AnySchema } from "./schema/schema.js";
 import { askersServed, isSystem, servedAsker, visitorAskerOf } from "./permissions/policy.js";
 import type { Principal } from "./permissions/types.js";
 import { MESSAGE_KIND } from "./rooms/shape.js";
@@ -197,7 +199,7 @@ function logKeepsAskersOtherwise(log: ReadLog): boolean {
  */
 export function keepsAskersOtherwise(store: { readonly graph: unknown; readonly log: unknown; readonly version?: unknown }): boolean {
   const log = store.log as ReadLog & { epochs?(): readonly { readonly base?: { readonly nodes: readonly { readonly kind?: unknown; readonly asker?: unknown }[] } }[] };
-  const graph = store.graph as { nodesOfKind?(kind: string): readonly { readonly kind?: unknown; readonly asker?: unknown }[]; readonly revision?: unknown };
+  const graph = store.graph as Graph<AnySchema>;
   const at = `${String(store.version)}:${String(graph.revision)}:${log.length}:${log.horizon}`;
   const read = GRAPHS.get(store as object);
   if (read?.at === at) return read.held;
@@ -207,7 +209,7 @@ export function keepsAskersOtherwise(store: { readonly graph: unknown; readonly 
       if (held === undefined) BASES.set(epoch, (held = (epoch.base?.nodes ?? []).some(keptOtherwise)));
       return held;
     });
-  const held = (graph.nodesOfKind?.(MESSAGE_KIND) ?? []).some(keptOtherwise) || basesHold() || logKeepsAskersOtherwise(log);
+  const held = (graph.nodesOfKind(MESSAGE_KIND as never) as readonly { readonly kind?: unknown; readonly asker?: unknown }[]).some(keptOtherwise) || basesHold() || logKeepsAskersOtherwise(log);
   GRAPHS.set(store as object, { at, held });
   return held;
 }
