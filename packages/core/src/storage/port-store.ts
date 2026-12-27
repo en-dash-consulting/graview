@@ -95,6 +95,14 @@ export interface PortActAsked {
   readonly author: Principal;
 }
 
+/** Acts asked by one seat as one gesture (`PortStore.applyAll`): the first, and the rest after it. */
+interface GestureAsked extends PortActAsked {
+  readonly also?: readonly PortAct[];
+}
+
+/** Every act a gesture asks, in order. */
+const actsOf = (asked: GestureAsked): readonly PortAct[] => [asked.act, ...(asked.also ?? [])];
+
 /** What one act of a group came to: the ops it committed, or why it was refused. */
 export type PortActResult = { readonly ok: true; readonly ops: readonly Operation[]; readonly seq: number } | { readonly ok: false; readonly error: Error };
 
@@ -1736,6 +1744,30 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * A group holds at most `mostInAGroup` acts; the rest commit in the next.
    */
   commit(asked: readonly PortActAsked[]): PortActResult[] {
+    // Each one act alone: several acts as one gesture are `applyAll`'s.
+    return this.committed(asked.map(({ act, author }) => ({ act, author })));
+  }
+
+  /**
+   * SEVERAL ACTS AS ONE GESTURE, as `Store.applyAll` applies them: one
+   * batch, one undo unit, committed as a group of one; one of them refused
+   * refuses them all, and nothing changes.
+   */
+  applyAll(acts: readonly PortAct[], by: { readonly author: Principal }): PortActResult {
+    if (acts.length === 0) {
+      // Nothing asked is still asked by its seat: judged as any gesture is before it runs.
+      try {
+        this.servable(by.author);
+        if (isBounded(by.author)) throw new PermissionDeniedError(boundedRefusal("apply"));
+      } catch (error) {
+        return { ok: false, error: error as Error };
+      }
+      return { ok: true, ops: [], seq: this.head };
+    }
+    return this.committed([{ act: acts[0]!, also: acts.slice(1), author: by.author }])[0]!;
+  }
+
+  private committed(asked: readonly GestureAsked[]): PortActResult[] {
     const results: PortActResult[] = new Array(asked.length);
     for (let start = 0; start < asked.length; start += this.mostInAGroup) {
       const group = asked.slice(start, start + this.mostInAGroup);
@@ -2103,11 +2135,13 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * that would take it past them are not held, so a walk along them reads
    * past the working set.
    */
-  private actWorkingSet(reads: ActReads, asked: PortActAsked, more: ReadonlySet<string>, walks: readonly LinksAsked[]): { readonly snapshot: GraphSnapshot; readonly creators: Record<string, string>; readonly ids: ReadonlySet<string>; readonly linked: ReadonlyMap<string, ReadonlySet<string>>; readonly records: ReadonlyMap<string, KeptRecord> } {
+  private actWorkingSet(reads: ActReads, asked: GestureAsked, more: ReadonlySet<string>, walks: readonly LinksAsked[]): { readonly snapshot: GraphSnapshot; readonly creators: Record<string, string>; readonly ids: ReadonlySet<string>; readonly linked: ReadonlyMap<string, ReadonlySet<string>>; readonly records: ReadonlyMap<string, KeptRecord> } {
     const acting = actingAs(asked.author);
     // The records the act names, and any it walked last time, with their links; the seat's own record without its links, which may be many.
     // The first strings the act carries, in the order it carries them, and every record a run before read; one further along is read once a run reads it.
-    const seeds = new Set<string>([...[...stringsIn(asked.act.args, new Set())].slice(0, SEEDS_UNASKED), ...more]);
+    const acts = actsOf(asked);
+    const firsts = acts.flatMap((one) => [...stringsIn(one.args, new Set())].slice(0, SEEDS_UNASKED));
+    const seeds = new Set<string>([...firsts, ...more]);
     const records = new Map<string, KeptRecord>();
     const edges = new Map<string, { readonly edge: GraphEdge; readonly key: Key }>();
     // Each record whose links it holds, with the parts of them (a relation, a way) it holds none of.
@@ -2122,12 +2156,15 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       return record !== undefined;
     });
     // Read ahead of any run for the first records it starts from, by their place and not by what they are.
-    const ahead = new Set([...seeds].slice(0, SEEDS_UNASKED));
+    const ahead = new Set([...seeds].slice(0, Math.max(SEEDS_UNASKED, firsts.length)));
     // The record the act is on: its links read ahead are held from the first run.
     const mutations = this.options.app.mutations ?? [];
-    const named = actSpelledAs(asked.act.name, mutations.map((one) => one.name));
-    const subject = mutations.find((one) => one.name === named)?.subject?.arg;
-    const own = new Set<string>(subject !== undefined && typeof asked.act.args[subject] === "string" ? [asked.act.args[subject] as string] : []);
+    const own = new Set<string>();
+    for (const one of acts) {
+      const named = actSpelledAs(one.name, mutations.map((each) => each.name));
+      const subject = mutations.find((each) => each.name === named)?.subject?.arg;
+      if (subject !== undefined && typeof one.args[subject] === "string") own.add(one.args[subject] as string);
+    }
     for (const [id, { links, unheld }] of reads.links(kept, walks, ahead, own)) {
       linked.set(id, unheld);
       for (const { edge, key } of links) edges.set(`${edge.kind} ${edge.from} ${edge.to}`, { edge, key });
@@ -2150,10 +2187,11 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   }
 
   /** One act on its working set: the ops it makes, or the refusal the store's own code gives. */
-  private run(pending: Pending, asked: PortActAsked, undoing?: readonly string[], answering?: Answering<S>): readonly Operation[] {
+  private run(pending: Pending, asked: GestureAsked, undoing?: readonly string[], answering?: Answering<S>): readonly Operation[] {
     this.servable(asked.author);
     const head = pending.number(encodeKey(["meta", "head"]));
     const { act } = asked;
+    const acts = actsOf(asked);
     // The ids each run draws, handed again to the next, so a run again draws what the first drew.
     const drawn: string[] = [];
     const base = this.options.ids;
@@ -2170,16 +2208,32 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     // A suggestion answered, voted on or taken back: the ops its reading needs, read by key, and the records its calls name (Graview HQ feature:f-port-votes-and-suggestions).
     const named = new Set<string>(answering?.suggestions ?? []);
     if (undoing) for (const id of suggestionsOf(pending, history!.ops.filter((op) => undoing.includes(op.batch)).map((op) => op.id))) named.add(id);
-    const isVote = act.name === VOTE_SUGGESTION || actSpelledAs(act.name, [VOTE_SUGGESTION]) === VOTE_SUGGESTION;
+    const isVote = (one: PortAct): boolean => one.name === VOTE_SUGGESTION || actSpelledAs(one.name, [VOTE_SUGGESTION]) === VOTE_SUGGESTION;
     // A proposal, rehearsed on a copy of its working set.
-    const proposes = act.name === PROPOSE_CHANGES || actSpelledAs(act.name, [PROPOSE_CHANGES]) === PROPOSE_CHANGES;
-    if (!answering && !undoing && isVote && typeof act.args.suggestion === "string") named.add(act.args.suggestion);
+    const isProposal = (one: PortAct): boolean => one.name === PROPOSE_CHANGES || actSpelledAs(one.name, [PROPOSE_CHANGES]) === PROPOSE_CHANGES;
+    const proposes = acts.some(isProposal);
+    if (!answering && !undoing) for (const one of acts) if (isVote(one) && typeof one.args.suggestion === "string") named.add(one.args.suggestion);
     // Whoever makes a change on its own, and the app's own actor at `autoAcceptAt`, is held to what people declined of it.
     const declines = isAutomated(asked.author) || this.options.tidying?.autoAcceptAt !== undefined;
     // And a change it makes on its own, answering no suggestion: what a person declined of the act's calls, read by what they name (`Sd`), and what a person stopped, which the app's own actor is held to.
     // A proposal's own calls too, which the store judges as made (`proposal`), with the proposal itself.
-    const inner = proposes && Array.isArray(act.args.calls) ? (act.args.calls as unknown[]).filter((one): one is MutationCall => typeof (one as MutationCall | undefined)?.name === "string") : [];
-    const making = !undoing && isAutomated(asked.author) && !isVote && (named.size === 0 || proposes) ? [{ name: act.name, args: act.args }, ...inner] : [];
+    // Every act of a gesture is held alike: each one's calls, and a proposal's own, whatever else the gesture asks.
+    // A proposal's calls, and those of any proposal it holds, however deep: the store rehearses each as made.
+    const innerOf = (one: PortAct): MutationCall[] => {
+      const found: MutationCall[] = [];
+      const left: PortAct[] = [one];
+      for (let next = left.pop(); next !== undefined; next = left.pop()) {
+        if (!isProposal(next) || !Array.isArray(next.args.calls)) continue;
+        for (const call of next.args.calls as unknown[]) {
+          if (typeof (call as MutationCall | undefined)?.name !== "string") continue;
+          found.push(call as MutationCall);
+          if ((call as MutationCall).args && typeof (call as MutationCall).args === "object") left.push(call as PortAct);
+        }
+      }
+      return found;
+    };
+    const answers = answering !== undefined && answering.suggestions.length > 0;
+    const making = !undoing && isAutomated(asked.author) ? acts.flatMap((one) => (isVote(one) || (answers && !isProposal(one)) ? [] : [{ name: one.name, args: one.args }, ...innerOf(one)])) : [];
     const stops = making.length > 0 && isTidyingActor(asked.author);
     const suggestionReads = named.size === 0 && making.length === 0 ? [] : this.suggestionOpsFor(pending, named, head, history?.from ?? head, declines, act.name, making, stops);
     // An undo holds no op of a batch it takes back from behind the horizon, which it refuses as any undo there: but a suggestion's own op, which changed nothing, it may.
@@ -2316,7 +2370,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       // A refusal judged on the working set is answered only once nothing it read lay past it: one that did runs again with what it read.
       const { result: tried, reads } = graph.readsOf(() => {
         try {
-          return { done: answering ? answering.answer(store) : undoing ? store.undo(undoing, { author: asked.author }) : store.apply({ name: act.name, args: act.args as never }, { author: asked.author }) };
+          return { done: answering ? answering.answer(store) : undoing ? store.undo(undoing, { author: asked.author }) : store.applyAll(acts.map((one) => ({ name: one.name, args: one.args as never })), { author: asked.author }) };
         } catch (error) {
           return { error };
         }
@@ -2341,9 +2395,10 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       if ("error" in tried) throw tried.error;
       if (missed.length > 0 || listed.length > 0 || reads.whole) throw new ReadsPastItsWorkingSet(act.name, listed, read.over && missed.length > 0 ? this.actBytes : undefined);
       // Once the act is allowed: a record it names that the seat sees before it runs, changed since the seq it was asked with, refuses it. Judged on the port as the group has written it, apart from the act's working set.
-      if (act.ifUnchangedSince !== undefined) {
-        const since = act.ifUnchangedSince;
-        const changed = [...stringsIn(act.args, new Set())].flatMap((id) => {
+      for (const one of acts) {
+        if (one.ifUnchangedSince === undefined) continue;
+        const since = one.ifUnchangedSince;
+        const changed = [...stringsIn(one.args, new Set())].flatMap((id) => {
           const record = pending.record(id);
           return record && record.seq >= since ? [[id, record.seq] as const] : [];
         });

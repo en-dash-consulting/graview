@@ -42,7 +42,7 @@ export function wouldRun<S extends AnySchema>(mutation: AnyMutationDefinition<S>
     unarchiveNode: nothing,
     mergeNode: nothing,
     addEdge: nothing,
-    removeEdge: nothing,
+    removeEdge: (edge: unknown) => edge,
     setSingleSource: nothing,
     freshId: (label: string, prefix?: string) => `${prefix ? `${prefix}:` : ""}${label}`,
     emit: nothing,

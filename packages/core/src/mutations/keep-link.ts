@@ -1,6 +1,4 @@
 import * as z from "../schema/zod.js";
-import { MissingRecordError, NO_SUCH_LINK } from "../graph/graph.js";
-import { edgeId } from "../graph/types.js";
 import { labelOf } from "../schema/define-node.js";
 import type { AnySchema } from "../schema/schema.js";
 import type { AnyMutationDefinition } from "./types.js";
@@ -31,23 +29,15 @@ export function keepLinkMutation<S extends AnySchema>(schema: S): AnyMutationDef
     title: "Keep this link",
     input: z.object({ kind: z.string(), from: z.string(), to: z.string() }) as never,
     describe: (args, graph) => `Keep the link from ${name(graph, (args as { from: string }).from)} to ${name(graph, (args as { to: string }).to)}`,
-    // A link that is not there is refused by the graph itself, as missing.
+    /*
+     * Taken out by its ends and put back as it was held, its own id and data
+     * (reserved) and all: reading only that link, never every link of its
+     * relation. One that is not there, or not there for the seat (one end a
+     * record it may not see), is refused as missing, in the graph's words.
+     */
     apply(ctx, args) {
       const { kind, from, to } = args as { kind: string; from: string; to: string };
-      /*
-       * AND ONE TO A RECORD THE SEAT MAY NOT SEE IS NOT THERE FOR IT (FR-55):
-       * its ends are plain ids, which a seat can guess, so it is refused in
-       * the graph's own words, alike whether the hidden record holds the
-       * link or nothing does. `ctx.graph` is what the seat is served.
-       */
-      if (!ctx.graph.getNode(from) || !ctx.graph.getNode(to)) {
-        const id = edgeId({ kind, from, to });
-        throw new MissingRecordError(id, NO_SUCH_LINK);
-      }
-      // The link as it is held, its own id and data (reserved) and all, put back as it was.
-      const held = ctx.graph.edgesOfKind(kind, { archived: "all" }).find((edge) => edge.from === from && edge.to === to) ?? { kind, from, to };
-      ctx.removeEdge(held);
-      ctx.addEdge(held);
+      ctx.addEdge(ctx.removeEdge({ kind, from, to }));
     },
   } as AnyMutationDefinition<S>;
 }

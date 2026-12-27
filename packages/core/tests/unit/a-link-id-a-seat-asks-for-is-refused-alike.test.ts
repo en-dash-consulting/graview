@@ -259,18 +259,20 @@ describe("a link id a seat that does not see everything asks for", () => {
     expect(answered.memory).toMatch(/Link id "hidden" is already taken/);
   });
 
-  it("is refused alike where the link's ends already hold a link the seat may not see", () => {
-    const refused = both().act("chain", { id: "a", after: "b", linkId: "free" });
+  it("is refused as a link to a record nobody holds where the link's ends already hold a link the seat may not see", () => {
+    const refused = both().act("tag", { from: "a", to: "nobody", linkId: own("tag") });
+    expect(refused.memory).toBe("MissingRecordError: A link names a record that is not there.");
     const answered = both().act("tag", { from: "a", to: "x", linkId: own("tag") });
     expect(answered.port).toBe(answered.memory);
-    expect(alike(answered.memory, own("tag"))).toBe(alike(refused.memory, "free"));
+    expect(answered.memory).toBe(refused.memory);
   });
 
-  it("is refused alike where the act gives an id it took from a link it saw to a link on ends holding one it may not see", () => {
-    const refused = both().act("chain", { id: "a", after: "b", linkId: "free" });
+  it("is refused as a link to a record nobody holds where the act gives an id it took from a link it saw to a link on ends holding one it may not see", () => {
+    const refused = both().act("move-id", { linkId: own("shown"), from: "a", to: "nobody" });
     const answered = both().act("move-id", { linkId: own("shown"), from: "a", to: "x" });
     expect(answered.port).toBe(answered.memory);
-    expect(alike(answered.memory, own("shown"))).toBe(alike(refused.memory, "free"));
+    expect(answered.memory).toBe(refused.memory);
+    expect(answered.memory).toMatch(/^MissingRecordError: /);
   });
 
   it("is refused alike through the port as in memory, though a later step of the act fails", () => {
@@ -280,11 +282,11 @@ describe("a link id a seat that does not see everything asks for", () => {
     expect(both().act("chain-then-fail", { id: "a", after: "b", linkId: own("free") })).toEqual({ memory: "Error: a later step failed", port: "Error: a later step failed" });
   });
 
-  it("is put back with a link the seat sees, kept as it is, whoever's id it is", () => {
+  it("is put back with a link the seat sees, kept as it is, whoever's id it is, in memory and through the port", () => {
     const stores = both();
-    // "Keep this link" reads every link of its relation, which the port refuses as it always has; in memory it is kept.
-    expect(stores.act(KEEP_LINK, { kind: "after", from: "d", to: "b" }).memory).toBe("ok");
+    expect(stores.act(KEEP_LINK, { kind: "after", from: "d", to: "b" })).toEqual({ memory: "ok", port: "ok" });
     expect(stores.memory.graph.linkById("foreign")).toMatchObject({ from: "d", to: "b" });
+    expect(stores.port.edges("d", "out", "after")).toContainEqual({ kind: "after", from: "d", to: "b", id: "foreign" });
   });
 
   it("is named again and taken out by the act that made it, in memory and through the port", () => {
@@ -361,8 +363,8 @@ describe("a link an act names on a record other than the one it is on", () => {
       return answered.memory.split("\n")[0]!.replace(/"[^"]*"/, '"<id>"');
     });
     expect(answers).toEqual([
-      `GraphError: Link id "<id>" can't be used here`,
-      "ok",
+      "MissingRecordError: A link names a record that is not there.",
+      "MissingRecordError: A link names a record that is not there.",
       "ok",
       `GraphError: Link id "<id>" is already taken`,
       `GraphError: Link id "<id>" is already taken`,

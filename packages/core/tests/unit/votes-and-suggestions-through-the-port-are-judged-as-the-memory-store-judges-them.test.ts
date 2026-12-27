@@ -934,3 +934,70 @@ describe("an act an agent makes on its own through the port, after a change that
     expect(other.port).toEqual({ refused: expect.stringContaining("declined it") });
   });
 });
+
+describe("several acts an agent makes on its own as one gesture through the port", () => {
+  const allOnBoth = (stores: Both, acts: readonly { name: string; args: Record<string, unknown> }[], author: Principal) =>
+    stores.answer(
+      () => stores.memory.applyAll(acts as never, { author }),
+      () => stores.port.applyAll(acts, { author }),
+    );
+
+  it("holds every act of the gesture to what a person declined, wherever in the gesture it is, as the memory store does", () => {
+    const stores = planted();
+    const declined = decline(stores, stores.link.id, kay);
+    expect(declined.port).toEqual(declined.memory);
+    const head = stores.port.head;
+    const later = allOnBoth(
+      stores,
+      [
+        { name: "note-event", args: { id: stores.gala, note: "Bring chairs" } },
+        { name: "supply", args: { id: stores.vendorId, event: stores.gala } },
+      ],
+      helper,
+    );
+    expect(later.port).toEqual(later.memory);
+    expect(later.port).toEqual({ refused: expect.stringContaining("declined it") });
+    expect(stores.port.head).toBe(head);
+    // Beside a vote on another suggestion, the same.
+    const other = stores.suggest([{ name: "note-event", args: { id: stores.gala, note: "Bring rugs" } }]);
+    const voting = allOnBoth(
+      stores,
+      [
+        { name: "vote-suggestion", args: { suggestion: other.id, vote: "for" } },
+        { name: "supply", args: { id: stores.vendorId, event: stores.gala } },
+      ],
+      helper,
+    );
+    expect(voting.port).toEqual(voting.memory);
+    expect(voting.port).toEqual({ refused: expect.stringContaining("declined it") });
+    // The rest of the gesture, alone, is made there as here.
+    const rest = allOnBoth(stores, [{ name: "note-event", args: { id: stores.gala, note: "Bring chairs" } }], helper);
+    expect(rest.port).toEqual(rest.memory);
+    expect(rest.port).toHaveProperty("ops");
+  });
+
+  it("holds a proposal's own calls to what a person declined, wherever in the gesture it is, as the memory store does", () => {
+    const stores = planted();
+    stores.act("note-event", { id: stores.gala, note: "Bring chairs" }, helper);
+    const made = stores.memory.log.all().at(-1)!;
+    const undone = stores.answer(
+      () => stores.memory.undo(made.batch, { author: mo }),
+      () => stores.port.undo(made.batch, { author: mo }),
+    );
+    expect(undone.port).toEqual(undone.memory);
+    const proposed = allOnBoth(
+      stores,
+      [
+        { name: "add-event", args: { label: "Picnic", shared: true } },
+        { name: "propose-changes", args: { calls: [{ name: "note-event", args: { id: stores.gala, note: "Bring chairs" } }] } },
+      ],
+      helper,
+    );
+    expect(proposed.port).toEqual(proposed.memory);
+    expect(proposed.port).toHaveProperty("refused");
+    // A proposal held in a proposal, the same.
+    const held = allOnBoth(stores, [{ name: "propose-changes", args: { calls: [{ name: "propose-changes", args: { calls: [{ name: "note-event", args: { id: stores.gala, note: "Bring chairs" } }] } }] } }], helper);
+    expect(held.port).toEqual(held.memory);
+    expect(held.port).toHaveProperty("refused");
+  });
+});
