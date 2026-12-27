@@ -1,0 +1,256 @@
+import { spellingOf } from "../mutations/act-spelling.js";
+import { undoneIn, type OperationLog } from "../ops/log.js";
+import { anyBound } from "../touches-said.js";
+import type { Operation } from "../ops/types.js";
+import type { AnySchema } from "../schema/schema.js";
+import type { Store } from "../store.js";
+import { decodeKey, decodeNumber, encodeNumber, type Key } from "./key.js";
+import { layout } from "./layouts.js";
+import type { Pending } from "./kept.js";
+
+/*
+ * THE SUGGESTIONS A PORT KEEPS BY KEY (Graview HQ
+ * feature:f-port-votes-and-suggestions). A suggestion lives in the log,
+ * which an act on the port does not hold: its working set is records. So
+ * each op that a suggestion's reading needs is kept under the suggestion as
+ * it is written (`S`), and a vote, an accept or a decline reads those ops by
+ * key and hands them to the store it runs on, which reads them as the
+ * memory store reads its log: what waits, who may see it, the votes on it.
+ * And since the app's own actor is held to what people declined, each op
+ * that may say no to a change is kept under what the change names (`Sd`),
+ * so whoever makes a suggestion on its own is held to them as in memory.
+ */
+
+const EMPTY = new Uint8Array(0);
+const decoder = new TextDecoder();
+/** The longest text a decline is kept under whole: a longer one is kept under its beginning, which reads a few more ops and misses none. */
+const MOST_NAMED = 256;
+
+/** The ops of each batch this group has written so far, while a suggestion's batch may hold others (a proposal asked beside an act). */
+const BATCHES = new WeakMap<Pending, Map<string, { readonly ops: Operation[]; readonly suggestions: string[] }>>();
+/** The most texts one op is kept under for its declines: a change that names more is still found by the first, which every call of the same meaning names too. */
+const MOST_NAMES = 64;
+
+/** The suggestions an op already written is read for: its own, where it suggests, and those it answers. */
+function readFor(pending: Pending, id: string): string[] {
+  return pending.scan(layout.S.readForOp(id)).map(([key]) => decodeKey(key)[2] as string);
+}
+
+/** The suggestions these ops, already written, are read for. */
+export function suggestionsOf(pending: Pending, ids: readonly string[]): Set<string> {
+  const found = new Set<string>();
+  for (const id of ids) for (const suggestion of readFor(pending, id)) found.add(suggestion);
+  return found;
+}
+
+/** An op already written, by its id. */
+export function opById(pending: Pending, id: string): Operation | undefined {
+  const seq = pending.get(layout.S.seqOf(id));
+  const value = seq === undefined ? undefined : pending.get(layout.log.entry(decodeNumber(seq)));
+  return value === undefined ? undefined : (JSON.parse(decoder.decode(value)) as Operation);
+}
+
+/** Every string a value holds, cut to what a key is kept under. */
+function namedIn(value: unknown, into: Set<string>): Set<string> {
+  if (typeof value === "string") into.add(value.slice(0, MOST_NAMED));
+  else if (Array.isArray(value)) for (const one of value) namedIn(one, into);
+  else if (value && typeof value === "object") for (const one of Object.values(value)) namedIn(one, into);
+  return into;
+}
+
+/** What the calls of a change say, as a decline of it is kept under: each act's name, and every text its arguments hold. */
+function callsNamed(op: Pick<Operation, "mutation" | "suggests">, into = new Set<string>()): Set<string> {
+  for (const call of [...(op.mutation ? [op.mutation] : []), ...(op.suggests ?? [])]) {
+    // An act's name, as a text no record is: a value that happens to read so only reads a few more ops.
+    into.add(`act ${spellingOf(call.name)}`);
+    namedIn(call.args, into);
+  }
+  return into;
+}
+
+/**
+ * KEEP AN OP UNDER THE SUGGESTIONS IT IS READ FOR, as it is written: a
+ * suggestion under itself, a vote under the one it is on, a change under
+ * the one its lineage says it accepts, an op of a suggestion's own batch
+ * under it, and an undo under every suggestion the op it takes back is kept
+ * under — a decline, a vote withdrawn by undo, an accept taken back, and an
+ * undo of any of those. A stop (a decline that says not to suggest that
+ * kind again) also marks the suggestion it declined, whose ops every
+ * suggestion's reading needs. And an op that may say no to a change — an
+ * undo, with the op it takes back, and a person's op that makes or breaks
+ * a link — under what that change names (`Sd`).
+ */
+export function keepForSuggestions(pending: Pending, op: Operation): void {
+  pending.put(layout.S.seqOf(op.id), encodeNumber(op.seq));
+  const under = new Set<string>();
+  if (op.suggests) under.add(op.id);
+  if (op.vote) under.add(op.vote.suggestion);
+  if (op.lineage?.suggestion !== undefined && !op.suggests) under.add(op.lineage.suggestion);
+  // A suggestion's batch is taken back whole when it is declined: every op of it is read with it.
+  let batches = BATCHES.get(pending);
+  if (!batches) BATCHES.set(pending, (batches = new Map()));
+  let batch = batches.get(op.batch);
+  if (!batch) batches.set(op.batch, (batch = { ops: [], suggestions: [] }));
+  if (op.suggests) {
+    batch.suggestions.push(op.id);
+    for (const before of batch.ops) file(pending, before, op.id);
+  }
+  batch.ops.push(op);
+  for (const suggestion of batch.suggestions) under.add(suggestion);
+  if (op.undoes !== undefined) {
+    const undone = readFor(pending, op.undoes);
+    for (const suggestion of undone) under.add(suggestion);
+    if (op.lineage?.stopsKind === true && undone.includes(op.undoes)) pending.put(layout.S.stop(op.undoes), EMPTY);
+  }
+  for (const suggestion of under) file(pending, op, suggestion);
+  keepForDeclines(pending, op);
+}
+
+function file(pending: Pending, op: Operation, suggestion: string): void {
+  pending.put(layout.S.entry(suggestion, op.seq), EMPTY);
+  pending.put(layout.S.readFor(op.id, suggestion), EMPTY);
+}
+
+/** An op that may say no to a change, kept under what the change names, with the op it takes back (`declinesIn` reads both). */
+function keepForDeclines(pending: Pending, op: Operation): void {
+  const named = new Set<string>();
+  const seqs = [op.seq];
+  if (op.undoes !== undefined) {
+    // What its target was kept under, for an undo of an undo; else what the target's calls say.
+    const kept = pending.scan(layout.S.declineNamesOf(op.undoes)).map(([key]) => decodeKey(key)[2] as string);
+    const target = opById(pending, op.undoes);
+    if (target) seqs.push(target.seq);
+    for (const one of kept) named.add(one);
+    if (kept.length === 0 && target) callsNamed(target, named);
+  } else if (op.author.kind === "human") {
+    for (const primitive of op.primitives) if (primitive.op === "add-edge" || primitive.op === "remove-edge") for (const end of [primitive.edge.from, primitive.edge.to]) named.add(end.slice(0, MOST_NAMED));
+  }
+  for (const one of [...named].slice(0, MOST_NAMES)) {
+    for (const seq of seqs) pending.put(layout.S.decline(one, seq), EMPTY);
+    pending.put(layout.S.declineName(op.id, one), EMPTY);
+  }
+}
+
+/**
+ * THE OPS THESE SUGGESTIONS' READING NEEDS, oldest first: each one's own op
+ * and every op kept under it, and those of every suggestion a stop
+ * declined, read by key and none at or past `below` (the seq the store they
+ * are handed to begins its own log at). With `declines`, also every op that
+ * may say no to what their calls name.
+ */
+export function suggestionOps(pending: Pending, suggestions: Iterable<string>, below: number, options: { readonly declines?: boolean } = {}): Operation[] {
+  const asked = new Set(suggestions);
+  if (asked.size === 0) return [];
+  const named = new Set(asked);
+  for (const [key] of pending.scan(layout.S.stops())) named.add(decodeKey(key)[1] as string);
+  const seqs = new Set<number>();
+  for (const suggestion of named) for (const [key] of pending.scan(layout.S.of(suggestion))) seqs.add(decodeKey(key)[2] as number);
+  const read = (wanted: Iterable<number>): Operation[] => {
+    const keys: Key[] = [...wanted].filter((seq) => seq < below).sort((a, b) => a - b).map((seq) => layout.log.entry(seq));
+    return pending.getMany(keys).flatMap((value) => (value === undefined ? [] : [JSON.parse(decoder.decode(value)) as Operation]));
+  };
+  if (!options.declines) return read(seqs);
+  const calls = new Set<string>();
+  for (const op of read(seqs)) if (op.suggests && asked.has(op.id)) callsNamed(op, calls);
+  const before = new Set(seqs);
+  for (const one of calls) for (const [key] of pending.scan(layout.S.declinesOf(one))) seqs.add(decodeKey(key)[2] as number);
+  // A suggestion declined that way is read whole: what of it a person accepted first was not declined (`declinesIn`).
+  const found = read([...seqs].filter((seq) => !before.has(seq)));
+  for (const op of found) if (op.suggests && !named.has(op.id)) for (const [key] of pending.scan(layout.S.of(op.id))) seqs.add(decodeKey(key)[2] as number);
+  return read(seqs);
+}
+
+/**
+ * An op as a store that holds it behind its horizon is handed it: its links
+ * made and broken (what a decline of a link reads), and none of what it
+ * wrote to records, which the store's graph already is and no reader of who
+ * wrote a field may take for the last word.
+ */
+function heldOp(op: Operation): Operation {
+  const { inverse: _inverse, ...rest } = op;
+  return { ...rest, primitives: op.primitives.filter((primitive) => primitive.op === "add-edge" || primitive.op === "remove-edge") };
+}
+
+const WALKS = ["out", "in", "outEdges", "inEdges", "neighbors"] as const;
+const PORTS_SAY = ["personBoundTo", "hasPersonSeats"] as const;
+
+/**
+ * HAND A STORE THE OPS BEHIND ITS LOG'S HORIZON THAT A SUGGESTION'S READING
+ * NEEDS: every read of its log — its ops, those from a seq, one by id, a
+ * batch's, which are undone — finds them in their place before its own, as
+ * a whole log holds them. Nothing folds them: the store's graph is the
+ * working set's, as it was opened. A rehearsal of it (what a vote asks
+ * before the app's own actor makes a suggestion that reached
+ * `autoAcceptAt`, and what a permission asks of a seat whose person is not
+ * made yet) copies the working set, which is no read of the whole app, and
+ * is handed them too; what the rehearsal reads and walks is the act's own
+ * read (`walked`), so one that read past the working set runs again.
+ */
+export function holdBehind(store: Store<AnySchema>, held: readonly Operation[], walked: (id: string) => void): void {
+  if (held.length === 0) return;
+  const ops = held.map(heldOp);
+  hold(store.log, ops);
+  const rehearse = store.rehearsal;
+  (store as { rehearsal: Store<AnySchema>["rehearsal"] }).rehearsal = function (this: Store<AnySchema>) {
+    const graph = this.graph as unknown as Record<string, unknown> & { tracking?: unknown };
+    const tracking = graph.tracking;
+    graph.tracking = undefined;
+    let twin: Store<AnySchema>;
+    try {
+      twin = bare(this.log, () => rehearse.call(this));
+      hold(twin.log, ops);
+      // Who a seat is bound to is the port's to say, as on the store it copies.
+      const said = twin.graph as unknown as Record<string, unknown>;
+      for (const name of PORTS_SAY) if (Object.hasOwn(graph, name)) said[name] = graph[name];
+      // Its rules judged once whole, and whom each seat was bound to read once, as the store it copies was: not the rehearsal's own reads.
+      twin.violations();
+      anyBound(twin as never);
+    } finally {
+      graph.tracking = tracking;
+    }
+    const copy = twin.graph as unknown as Record<string, unknown> & { tracking?: unknown };
+    for (const name of WALKS) {
+      const own = (copy[name] as (id: string, ...rest: unknown[]) => unknown).bind(copy);
+      copy[name] = (id: string, ...rest: unknown[]) => (walked(id), own(id, ...rest));
+    }
+    // What it reads is what the act read.
+    copy.tracking = tracking;
+    return twin;
+  };
+}
+
+/** The log's own reads, kept while it holds ops behind its horizon. */
+const OWN = new WeakMap<OperationLog, { readonly all: () => readonly Operation[] }>();
+
+/** What `run` reads of the log as the log alone holds it: what a copy of it is made from. */
+function bare<T>(log: OperationLog, run: () => T): T {
+  const own = OWN.get(log);
+  if (!own) return run();
+  const all = log.all;
+  Object.assign(log, { all: own.all });
+  try {
+    return run();
+  } finally {
+    Object.assign(log, { all });
+  }
+}
+
+function hold(log: OperationLog, ops: readonly Operation[]): void {
+  const own = { all: log.all.bind(log), get: log.get.bind(log), opsInBatch: log.opsInBatch.bind(log), opsFrom: log.opsFrom.bind(log) };
+  OWN.set(log, own);
+  const byId = new Map(ops.map((op) => [op.id, op]));
+  // One array for as long as the log's own ops stand as they were: what a seat's served log is kept against.
+  let joined: { readonly length: number; readonly last: Operation | undefined; readonly ops: readonly Operation[] } | undefined;
+  const all = (): readonly Operation[] => {
+    const mine = own.all();
+    if (joined?.length !== mine.length || joined.last !== mine.at(-1)) joined = { length: mine.length, last: mine.at(-1), ops: [...ops, ...mine] };
+    return joined.ops;
+  };
+  Object.assign(log, {
+    all,
+    opsFrom: (seq: number) => (seq <= log.horizon ? all() : own.opsFrom(seq)),
+    get: (id: string) => own.get(id) ?? byId.get(id),
+    opsInBatch: (batch: string) => [...ops.filter((op) => op.batch === batch), ...own.opsInBatch(batch)],
+    undoneIds: () => undoneIn(all()),
+  });
+}

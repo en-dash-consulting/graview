@@ -119,6 +119,14 @@ export interface VotingServed {
    * so a change's lineage names a suggestion only when it answers one.
    */
   waiting?: (store: object, id: string, author: Principal) => { readonly items: readonly { readonly at: number; readonly call: MutationCall }[]; readonly suggested: number } | undefined;
+  /**
+   * A suggestion voted on, accepted or declined, as `voteSuggestion`,
+   * `acceptSuggestion` and `declineSuggestion` answer it: what a store that
+   * keeps the log apart runs on the store an act runs on
+   * (`PortStore.acceptSuggestion`, Graview HQ
+   * feature:f-port-votes-and-suggestions).
+   */
+  answer?: (store: object, id: string, answer: "accept" | "decline" | { readonly vote: Vote }, options: { readonly author: Principal; readonly items?: readonly number[] }) => { readonly ops: readonly Operation[] };
 }
 /*
  * One object for the store and `@graview/core/tidying`, found by a key

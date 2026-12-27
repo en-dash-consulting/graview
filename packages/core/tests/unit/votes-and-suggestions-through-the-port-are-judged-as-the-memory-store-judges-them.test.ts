@@ -1,0 +1,480 @@
+import { describe, expect, it } from "vitest";
+import { createSchema, defineMutation, defineNode, nodeRef, Store, z, type AnySchema, type Author, type Operation, type Policy, type Principal } from "../../src/index.js";
+import { SIGN_IN_TO_VOTE } from "../../src/mutations/vote-suggestion.js";
+import { acceptSuggestion, declineSuggestion, stopSuggesting, suggest, suggestions, voteSuggestion } from "../../src/tidying.js";
+import { decodeKey, type Key } from "../../src/storage/key.js";
+import { layout } from "../../src/storage/layouts.js";
+import { memoryPort } from "../../src/storage/memory.js";
+import { openPortStore, type PortActResult, type PortStore } from "../../src/storage/port-store.js";
+import type { StoragePort } from "../../src/storage/port.js";
+
+/*
+ * VOTES AND SUGGESTIONS THROUGH THE PORT ARE JUDGED AS THE MEMORY STORE
+ * JUDGES THEM (Graview HQ feature:f-port-votes-and-suggestions). A
+ * suggestion lives in the log, which an act on the port does not hold; the
+ * port keeps, by the suggestion, the ops its reading needs, and a vote, an
+ * accept or a decline reads them by key. The same suggestions are made on a
+ * memory store and on a store served through a port, and each is voted on,
+ * accepted and declined on both: the port makes the same ops, refuses what
+ * the memory store refuses in the same words — a seat votes only on what it
+ * may see, a visitor's vote is kept apart — and reads no page of the log.
+ */
+
+const vendor = defineNode("vendor", { fields: z.object({ label: z.string().min(1), shared: z.boolean() }), edges: { supplies: { to: ["event"], description: "the events it supplies" } }, plural: "Vendors" });
+const event = defineNode("event", { fields: z.object({ label: z.string().min(1), shared: z.boolean(), note: z.string().optional() }), plural: "Events" });
+const schema = createSchema([vendor, event]);
+const addVendor = defineMutation("add-vendor", {
+  title: "Add a vendor",
+  creates: ["vendor"],
+  input: z.object({ label: z.string().min(1), shared: z.boolean() }),
+  apply(ctx, args) {
+    ctx.addNode({ id: ctx.freshId(args.label, "vendor"), kind: "vendor", label: args.label, shared: args.shared } as never);
+  },
+});
+const addEvent = defineMutation("add-event", {
+  title: "Add an event",
+  creates: ["event"],
+  input: z.object({ label: z.string().min(1), shared: z.boolean() }),
+  apply(ctx, args) {
+    ctx.addNode({ id: ctx.freshId(args.label, "event"), kind: "event", label: args.label, shared: args.shared } as never);
+  },
+});
+const supply = defineMutation("supply", {
+  title: "Say a vendor supplies an event",
+  subject: { kinds: ["vendor"], arg: "id" },
+  connects: ["supplies"],
+  input: z.object({ id: nodeRef(["vendor"]), event: nodeRef(["event"]) }),
+  apply(ctx, args) {
+    ctx.addEdge({ kind: "supplies", from: args.id, to: args.event });
+  },
+});
+const unsupply = defineMutation("unsupply", {
+  title: "Say a vendor no longer supplies an event",
+  subject: { kinds: ["vendor"], arg: "id" },
+  input: z.object({ id: nodeRef(["vendor"]), event: nodeRef(["event"]) }),
+  apply(ctx, args) {
+    ctx.removeEdge({ kind: "supplies", from: args.id, to: args.event });
+  },
+});
+const note = defineMutation("note-event", {
+  title: "Note an event",
+  subject: { kinds: ["event"], arg: "id" },
+  writes: ["note"],
+  input: z.object({ id: nodeRef(["event"]), note: z.string() }),
+  apply(ctx, args) {
+    ctx.patchNode(args.id, { note: args.note } as never);
+  },
+});
+const mutations = [addVendor, addEvent, supply, unsupply, note];
+/** The keeper makes and sees everything; a member and a reader see what is shared, and a reader makes nothing. */
+const policy: Policy = {
+  roles: ["keeper", "member", "reader", "helper"],
+  grants: [
+    { roles: ["member"], mutations: ["supply", "unsupply", "note-event"] },
+    { roles: ["member"], mutations: [], propose: ["add-vendor"] },
+    { roles: ["helper"], mutations: "*" },
+    { roles: ["keeper"], mutations: "*" },
+  ],
+  sees: [
+    { roles: ["member", "reader"], kinds: ["vendor", "event"], where: { field: "shared", is: [true] } },
+    { roles: ["keeper", "helper"], kinds: ["vendor", "event"] },
+  ],
+};
+
+const actor: Author = { kind: "system", id: "tidying", name: "Graview, tidying", automated: true, tidying: true };
+const kay: Principal = { kind: "human", id: "user:kay", name: "Kay", roles: ["keeper"] };
+const mo: Principal = { kind: "human", id: "user:mo", name: "Mo", roles: ["member"] };
+const ria: Principal = { kind: "human", id: "user:ria", name: "Ria", roles: ["reader"] };
+const rob: Principal = { kind: "human", id: "user:rob", name: "Rob", roles: ["reader"] };
+const ned: Principal = { kind: "human", id: "user:ned", name: "Ned", roles: ["reader"] };
+/** An agent the host runs on its own, which is held to what people declined. */
+const helper: Principal = { kind: "agent", id: "agent:helper", name: "Helper", roles: ["helper"], automated: true };
+const visitor: Principal = { kind: "human", id: "anonymous", roles: ["reader"], shared: true };
+const ann: Principal = { ...visitor, visitorKey: "key-of-ann-7f3a" };
+const ben: Principal = { ...visitor, visitorKey: "key-of-ben-91c2" };
+
+const strip = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
+const NOW = "2026-12-26T09:00:00.000Z";
+
+/** A port whose scans of the log are counted: a vote reads none. */
+function logScans(port: StoragePort): { readonly port: StoragePort; readonly scans: { count: number } } {
+  const scans = { count: 0 };
+  const isLog = (key: Key | undefined) => key !== undefined && decodeKey(key)[0] === "log";
+  return {
+    scans,
+    port: new Proxy(port, {
+      get(target, name, receiver) {
+        if (name === "scan") return (range: { from: Key; to: Key }) => (isLog(range.from) && scans.count++, target.scan(range as never));
+        const value = Reflect.get(target, name, receiver);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    }),
+  };
+}
+
+interface Both {
+  readonly memory: Store<AnySchema>;
+  readonly port: PortStore<AnySchema>;
+  readonly scans: { count: number };
+  act(name: string, args: Record<string, unknown>, author: Principal): void;
+  /** A suggestion the host's actor makes, kept on both: the memory store makes it, and the port is handed the op. */
+  suggest(calls: readonly { name: string; args: Record<string, unknown> }[], expiresAt?: string): Operation;
+  /** Ops the host made on the memory store, handed to the port as they were. */
+  hand(ops: readonly Operation[]): void;
+  /** One answer on both, as each answered it: the ops it made, or the refusal's words. */
+  answer(memory: () => { readonly ops: readonly Operation[] }, port: () => PortActResult): { readonly memory: unknown; readonly port: unknown };
+}
+
+function both(options: { readonly autoAcceptAt?: number; readonly advisory?: boolean } = {}): Both {
+  const counters = () => {
+    const at = { n: 0, batches: 0 };
+    return { at, ids: () => `op${++at.n}`, batchIds: (kind: "batch" | "undo") => `${kind}:${++at.batches}` };
+  };
+  const mine = counters();
+  const its = counters();
+  const shared = {
+    now: () => NOW,
+    ...(options.autoAcceptAt !== undefined ? { tidying: { autoAcceptAt: options.autoAcceptAt } } : {}),
+    ...(options.advisory ? { votes: { advisory: "visitors" as const } } : {}),
+  };
+  const memory = new Store<AnySchema>({ schema, mutations: mutations as never, policy, ...shared, ids: mine.ids, batchIds: mine.batchIds });
+  const counted = logScans(memoryPort());
+  const port = openPortStore<AnySchema>({ port: counted.port, app: { schema, mutations: mutations as never, policy }, ...shared, ids: its.ids, batchIds: its.batchIds });
+  const answer: Both["answer"] = (onMemory, onPort) => {
+    let memoryAnswer: unknown;
+    try {
+      memoryAnswer = { ops: onMemory().ops };
+    } catch (error) {
+      memoryAnswer = { refused: (error as Error).message };
+    }
+    const result = onPort();
+    return { memory: strip(memoryAnswer), port: strip(result.ok ? { ops: result.ops } : { refused: result.error.message }) };
+  };
+  const stores: Both = {
+    memory,
+    port,
+    scans: counted.scans,
+    act(name, args, author) {
+      const made = memory.apply({ name, args } as never, { author });
+      const kept = port.apply({ name, args }, { author });
+      if (!kept.ok) throw kept.error;
+      expect(strip(kept.ops)).toEqual(strip(made.ops));
+    },
+    hand(made) {
+      stores.port.commitOps(made);
+      its.at.n = mine.at.n;
+      its.at.batches = mine.at.batches;
+    },
+    suggest(calls, expiresAt) {
+      const op = suggest(memory, calls, { author: actor, lineage: { basis: "They worked together last spring", confidence: 0.6 }, ...(expiresAt ? { expiresAt } : {}) })!;
+      port.commitOps([op]);
+      // The port was handed the op, and drew none of its ids: drawn here, so both draw the same next.
+      its.at.n = mine.at.n;
+      its.at.batches = mine.at.batches;
+      return op;
+    },
+    answer,
+  };
+  return stores;
+}
+
+/** Two shared records and one kept from members and readers, with a suggestion to link the shared ones. */
+function planted(options: Parameters<typeof both>[0] = {}) {
+  const stores = both(options);
+  stores.act("add-vendor", { label: "Quill", shared: true }, kay);
+  stores.act("add-event", { label: "Gala", shared: true }, kay);
+  stores.act("add-event", { label: "Board dinner", shared: false }, kay);
+  const vendorId = stores.memory.graph.allNodes().find((node) => node.label === "Quill")!.id;
+  const gala = stores.memory.graph.allNodes().find((node) => node.label === "Gala")!.id;
+  const dinner = stores.memory.graph.allNodes().find((node) => node.label === "Board dinner")!.id;
+  const link = stores.suggest([{ name: "supply", args: { id: vendorId, event: gala } }]);
+  return { ...stores, vendorId, gala, dinner, link };
+}
+
+const vote = (stores: Both, id: string, how: "for" | "against" | null, author: Principal) =>
+  stores.answer(
+    () => voteSuggestion(stores.memory, id, how, { author }),
+    () => stores.port.voteSuggestion(id, how, { author }),
+  );
+const accept = (stores: Both, id: string, author: Principal, items?: readonly number[]) =>
+  stores.answer(
+    () => acceptSuggestion(stores.memory, id, { author, ...(items ? { items } : {}) }),
+    () => stores.port.acceptSuggestion(id, { author, ...(items ? { items } : {}) }),
+  );
+const decline = (stores: Both, id: string, author: Principal) =>
+  stores.answer(
+    () => declineSuggestion(stores.memory, id, { author }),
+    () => stores.port.declineSuggestion(id, { author }),
+  );
+const ops = (answered: { readonly port: unknown }): readonly Operation[] => (answered.port as { ops?: Operation[] }).ops ?? [];
+
+describe("a vote through the port", () => {
+  it("is the op the memory store keeps, and a later one replaces it there as here", () => {
+    const stores = planted();
+    const first = vote(stores, stores.link.id, "for", ria);
+    expect(first.port).toEqual(first.memory);
+    expect(ops(first)).toHaveLength(1);
+    expect(ops(first)[0]).toMatchObject({ vote: { suggestion: stores.link.id, vote: "for" }, primitives: [] });
+    for (const [how, who] of [["against", ria], ["for", rob], [null, ria]] as const) {
+      const again = vote(stores, stores.link.id, how, who);
+      expect(again.port).toEqual(again.memory);
+      expect(again.port).toHaveProperty("ops");
+    }
+    expect(stores.port.head).toBe(stores.memory.log.length);
+  });
+
+  it("is the same op asked as the built-in act, as a page's call reaches the port, and in a group with others", () => {
+    const stores = planted({ autoAcceptAt: 2 });
+    const asked = stores.port.apply({ name: "vote-suggestion", args: { suggestion: stores.link.id, vote: "for" } }, { author: ria });
+    const made = voteSuggestion(stores.memory, stores.link.id, "for", { author: ria });
+    expect(asked.ok && strip(asked.ops)).toEqual(strip(made.ops));
+    // Two seats' votes in one group: the second reads what the first wrote, and the suggestion is made there as on the memory store.
+    const memoryOps = [voteSuggestion(stores.memory, stores.link.id, "against", { author: ria }).ops, voteSuggestion(stores.memory, stores.link.id, "for", { author: rob }).ops, voteSuggestion(stores.memory, stores.link.id, "for", { author: ria }).ops];
+    const group = stores.port.commit([
+      { act: { name: "vote-suggestion", args: { suggestion: stores.link.id, vote: "against" } }, author: ria },
+      { act: { name: "vote-suggestion", args: { suggestion: stores.link.id, vote: "for" } }, author: rob },
+      { act: { name: "vote-suggestion", args: { suggestion: stores.link.id, vote: "for" } }, author: ria },
+    ]);
+    expect(strip(group.map((one) => (one.ok ? one.ops : one.error.message)))).toEqual(strip(memoryOps));
+    expect(memoryOps[2]!.length).toBeGreaterThan(1);
+    expect(stores.port.edges(stores.vendorId, "out")).toHaveLength(1);
+  });
+
+  it("reads the suggestion by key, however long ago it was made, and no page of the log", () => {
+    const stores = planted();
+    for (let at = 0; at < 40; at++) stores.act("add-vendor", { label: `Vendor ${at}`, shared: true }, kay);
+    stores.scans.count = 0;
+    const answered = vote(stores, stores.link.id, "for", ria);
+    expect(answered.port).toEqual(answered.memory);
+    expect(answered.port).toHaveProperty("ops");
+    expect(stores.scans.count).toBe(0);
+  });
+
+  it("is refused to a seat that may not see what the suggestion names, in the memory store's words", () => {
+    const stores = planted();
+    const hidden = stores.suggest([{ name: "supply", args: { id: stores.vendorId, event: stores.dinner } }]);
+    const answered = vote(stores, hidden.id, "for", ria);
+    expect(answered.port).toEqual(answered.memory);
+    expect(answered.port).toEqual({ refused: expect.stringContaining("no longer waiting") });
+    // The keeper sees it, and votes.
+    const kept = vote(stores, hidden.id, "for", kay);
+    expect(kept.port).toEqual(kept.memory);
+    expect(kept.port).toHaveProperty("ops");
+  });
+
+  it("is refused on a suggestion that was never made, or has expired, in the memory store's words", () => {
+    const stores = planted();
+    const never = vote(stores, "op-nobody-made", "for", ria);
+    expect(never.port).toEqual(never.memory);
+    expect(never.port).toHaveProperty("refused");
+    const lapsed = stores.suggest([{ name: "note-event", args: { id: stores.gala, note: "Bring chairs" } }], "2026-12-01T00:00:00.000Z");
+    const late = vote(stores, lapsed.id, "for", ria);
+    expect(late.port).toEqual(late.memory);
+    expect(late.port).toEqual({ refused: expect.stringContaining("expired") });
+  });
+
+  it("makes the suggestion at the votes the app says, by its own actor, as the memory store does", () => {
+    const stores = planted({ autoAcceptAt: 2 });
+    const first = vote(stores, stores.link.id, "for", ria);
+    expect(first.port).toEqual(first.memory);
+    expect(ops(first)).toHaveLength(1);
+    const second = vote(stores, stores.link.id, "for", rob);
+    expect(second.port).toEqual(second.memory);
+    expect(ops(second).length).toBeGreaterThan(1);
+    expect(ops(second).at(-1)!.lineage).toMatchObject({ suggestion: stores.link.id });
+    // Made: a third vote finds nothing waiting.
+    const third = vote(stores, stores.link.id, "for", ned);
+    expect(third.port).toEqual(third.memory);
+    expect(third.port).toHaveProperty("refused");
+  });
+
+  it("keeps a visitor's vote apart where the host keeps such votes, and refuses it in the same words where it does not", () => {
+    const apart = planted({ advisory: true });
+    for (const [how, who] of [["for", ann], ["against", ben], ["for", ria]] as const) {
+      const answered = vote(apart, apart.link.id, how, who);
+      expect(answered.port).toEqual(answered.memory);
+      expect(answered.port).toHaveProperty("ops");
+    }
+    expect(ops(vote(apart, apart.link.id, "against", ann))[0]!.vote).toEqual({ suggestion: apart.link.id, vote: "against", advisory: true, voter: ann.visitorKey });
+    const refused = planted();
+    const answered = vote(refused, refused.link.id, "for", ann);
+    expect(answered.port).toEqual(answered.memory);
+    expect(answered.port).toEqual({ refused: expect.stringContaining(SIGN_IN_TO_VOTE) });
+  });
+});
+
+describe("a suggestion accepted or declined through the port", () => {
+  it("is made as the memory store makes it, and waits no longer", () => {
+    const stores = planted();
+    const answered = accept(stores, stores.link.id, mo);
+    expect(answered.port).toEqual(answered.memory);
+    expect(ops(answered)[0]!.lineage).toMatchObject({ suggestion: stores.link.id });
+    const after = vote(stores, stores.link.id, "for", ria);
+    expect(after.port).toEqual(after.memory);
+    expect(after.port).toEqual({ refused: expect.stringContaining("no longer waiting") });
+    expect(stores.port.edges(stores.vendorId, "out")).toHaveLength(1);
+  });
+
+  it("is a vote from a seat that may not make the change, for on Accept and against on Decline", () => {
+    const stores = planted();
+    const yes = accept(stores, stores.link.id, ria);
+    expect(yes.port).toEqual(yes.memory);
+    expect(ops(yes)[0]!.vote).toEqual({ suggestion: stores.link.id, vote: "for" });
+    const no = decline(stores, stores.link.id, rob);
+    expect(no.port).toEqual(no.memory);
+    expect(ops(no)[0]!.vote).toEqual({ suggestion: stores.link.id, vote: "against" });
+    expect(stores.port.edges(stores.vendorId, "out")).toHaveLength(0);
+  });
+
+  it("takes only the places named of a suggestion of several, and the rest still wait", () => {
+    const stores = planted();
+    const several = stores.suggest([
+      { name: "note-event", args: { id: stores.gala, note: "Bring chairs" } },
+      { name: "supply", args: { id: stores.vendorId, event: stores.gala } },
+    ]);
+    const some = accept(stores, several.id, mo, [0]);
+    expect(some.port).toEqual(some.memory);
+    expect(ops(some)[0]!.lineage).toMatchObject({ suggestion: several.id, items: [0] });
+    const again = accept(stores, several.id, mo, [0]);
+    expect(again.port).toEqual(again.memory);
+    expect(again.port).toHaveProperty("refused");
+    const rest = accept(stores, several.id, mo);
+    expect(rest.port).toEqual(rest.memory);
+    expect(ops(rest)[0]!.lineage).toMatchObject({ suggestion: several.id, items: [1] });
+  });
+
+  it("declines it as the memory store does, and a vote on it after is refused there as here", () => {
+    const stores = planted();
+    const answered = decline(stores, stores.link.id, mo);
+    expect(answered.port).toEqual(answered.memory);
+    expect(ops(answered)[0]!.undoes).toBe(stores.link.id);
+    const after = vote(stores, stores.link.id, "for", ria);
+    expect(after.port).toEqual(after.memory);
+    expect(after.port).toHaveProperty("refused");
+    // Taken back, the decline lets it wait again, there as here.
+    const undone = (() => {
+      const batch = ops(answered)[0]!.batch;
+      const memory = strip({ ops: stores.memory.undo(batch, { author: mo }).ops });
+      const result = stores.port.undo(batch, { author: mo });
+      return { memory, port: strip(result.ok ? { ops: result.ops } : { refused: result.error.message }) };
+    })();
+    expect(undone.port).toEqual(undone.memory);
+    const waits = vote(stores, stores.link.id, "for", ria);
+    expect(waits.port).toEqual(waits.memory);
+    expect(waits.port).toHaveProperty("ops");
+    expect(suggestions(stores.memory, ria).map((one) => one.id)).toEqual([stores.link.id]);
+  });
+
+  it("is refused to a seat that may not see it, in the memory store's words", () => {
+    const stores = planted();
+    const hidden = stores.suggest([{ name: "supply", args: { id: stores.vendorId, event: stores.dinner } }]);
+    for (const answered of [accept(stores, hidden.id, mo), decline(stores, hidden.id, mo)]) {
+      expect(answered.port).toEqual(answered.memory);
+      expect(answered.port).toEqual({ refused: expect.stringContaining("no longer waiting") });
+    }
+  });
+});
+
+describe("the app's own actor through the port", () => {
+  it("is held to a link a person broke, as on the memory store: the votes stand and the suggestion waits", () => {
+    const stores = planted({ autoAcceptAt: 2 });
+    stores.act("supply", { id: stores.vendorId, event: stores.gala }, mo);
+    stores.act("unsupply", { id: stores.vendorId, event: stores.gala }, mo);
+    vote(stores, stores.link.id, "for", ria);
+    const second = vote(stores, stores.link.id, "for", rob);
+    expect(second.port).toEqual(second.memory);
+    expect(ops(second)).toHaveLength(1);
+    expect(stores.port.edges(stores.vendorId, "out")).toHaveLength(0);
+  });
+
+  it("is held to a change a person declined before, when an agent accepts the same change suggested again", () => {
+    const stores = planted();
+    stores.act("supply", { id: stores.vendorId, event: stores.gala }, helper);
+    const made = stores.memory.log.all().at(-1)!;
+    const undone = stores.answer(
+      () => stores.memory.undo(made.batch, { author: mo }),
+      () => stores.port.undo(made.batch, { author: mo }),
+    );
+    expect(undone.port).toEqual(undone.memory);
+    const answered = accept(stores, stores.link.id, helper);
+    expect(answered.port).toEqual(answered.memory);
+    expect(answered.port).toEqual({ refused: expect.stringContaining("declined it") });
+  });
+
+  it("leaves a suggestion of a kind a person said not to suggest out of what waits, as on the memory store", () => {
+    const stores = planted();
+    const other = stores.suggest([{ name: "supply", args: { id: stores.vendorId, event: stores.dinner } }]);
+    const stop = stopSuggesting(stores.memory, stores.link.id, { author: kay });
+    stores.hand(stop.ops);
+    const answered = vote(stores, other.id, "for", kay);
+    expect(answered.port).toEqual(answered.memory);
+    expect(answered.port).toEqual({ refused: expect.stringContaining("no longer waiting") });
+  });
+});
+
+describe("a suggestion kept in one gesture with other changes", () => {
+  it("is declined with the rest of its gesture through the port, as on the memory store", () => {
+    const stores = planted();
+    const gesture = stores.memory.applyAll(
+      [
+        { name: "note-event", args: { id: stores.gala, note: "Bring chairs" } },
+        { name: "propose-changes", args: { calls: [{ name: "add-vendor", args: { label: "Ink & Co", shared: true } }] } },
+      ] as never,
+      { author: mo },
+    );
+    stores.hand(gesture.ops);
+    const proposal = gesture.ops.find((op) => op.suggests)!;
+    const answered = decline(stores, proposal.id, kay);
+    expect(answered.port).toEqual(answered.memory);
+    expect(ops(answered).length).toBeGreaterThan(1);
+  });
+
+  it("is declined whole when the gesture holds two, whichever is declined", () => {
+    const stores = planted();
+    const gesture = stores.memory.applyAll(
+      [
+        { name: "propose-changes", args: { calls: [{ name: "add-vendor", args: { label: "Ink & Co", shared: true } }] } },
+        { name: "propose-changes", args: { calls: [{ name: "add-vendor", args: { label: "Paper Mill", shared: true } }] } },
+      ] as never,
+      { author: mo },
+    );
+    stores.hand(gesture.ops);
+    const second = gesture.ops.filter((op) => op.suggests)[1]!;
+    const answered = decline(stores, second.id, kay);
+    expect(answered.port).toEqual(answered.memory);
+    const first = gesture.ops.filter((op) => op.suggests)[0]!;
+    const after = vote(stores, first.id, "for", ria);
+    expect(after.port).toEqual(after.memory);
+  });
+
+  it("holds an agent to the rest of a suggestion declined after a person accepted part of it, and not to the part accepted", () => {
+    const stores = planted();
+    const several = stores.suggest([
+      { name: "note-event", args: { id: stores.gala, note: "Bring chairs" } },
+      { name: "supply", args: { id: stores.vendorId, event: stores.gala } },
+    ]);
+    accept(stores, several.id, mo, [0]);
+    decline(stores, several.id, mo);
+    // The note is changed by hand, and the part a person accepted is suggested again: not declined, so an agent may accept it.
+    stores.act("note-event", { id: stores.gala, note: "No chairs" }, mo);
+    const chairs = stores.suggest([{ name: "note-event", args: { id: stores.gala, note: "Bring chairs" } }]);
+    const taken = accept(stores, chairs.id, helper);
+    expect(taken.port).toEqual(taken.memory);
+    expect(taken.port).toHaveProperty("ops");
+    // The rest, declined, it may not.
+    const answered = accept(stores, stores.link.id, helper);
+    expect(answered.port).toEqual(answered.memory);
+    expect(answered.port).toEqual({ refused: expect.stringContaining("declined it") });
+  });
+});
+
+describe("a port written before it kept suggestions by key", () => {
+  it("refuses a vote in a sentence, rather than saying nothing waits", () => {
+    const stores = planted();
+    const raw = (stores.port as unknown as { port: StoragePort }).port;
+    raw.batch([{ delete: layout.format("S") }, ...layout.S.all().map((range) => ({ deleteRange: range }))], { head: stores.port.head });
+    const answered = stores.port.voteSuggestion(stores.link.id, "for", { author: ria });
+    expect(answered.ok).toBe(false);
+    expect(!answered.ok && answered.error.message).toMatch(/Build the port again from the app's log/);
+  });
+});
