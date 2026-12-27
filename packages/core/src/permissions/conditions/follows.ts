@@ -43,14 +43,22 @@ export const FOLLOWS_CONDITION: SightCondition = /* @__PURE__ */ judgedBy(FOLLOW
   if (!followed || typeof followed.relation !== "string" || followed.relation === "" || (followed.seenBy !== undefined && !Array.isArray(followed.seenBy))) return false;
   const named = namedBy(node, followed.relation, graph);
   if (named.relation && named.ids.length === 0) return false;
+  // A link the relation as declared now cannot make (kept from before its `to` was narrowed, as a graph holds what an older declaration wrote) names a record no sight follows to: the record is not shown, as by a record unseen.
+  const reaches = named.relation ? targetsOf(graph, node.kind, followed.relation) : undefined;
   FOLLOWING.add(node.id);
   try {
     for (const id of named.ids) {
       const other = graph.getNode(id);
-      if (!other || other.kind === node.kind || !askedOnce(`${other.id}\u0000${followed.seenBy?.join("\u0000") ?? "*"}`, () => again(other, followed.seenBy))) return false;
+      if (!other || other.kind === node.kind || (reaches !== undefined && !reaches.includes(other.kind)) || !askedOnce(`${other.id}\u0000${followed.seenBy?.join("\u0000") ?? "*"}`, () => again(other, followed.seenBy))) return false;
     }
   } finally {
     FOLLOWING.delete(node.id);
   }
   return true;
 });
+
+/** The kinds a relation a kind declares may reach, or undefined for any kind (`"*"`) or where the graph cannot say. */
+function targetsOf(graph: Judging["graph"], kind: string, relation: string): readonly string[] | undefined {
+  const declared = graph.schema?.tryDefinition(kind)?.edges?.[relation] as { readonly to?: unknown } | undefined;
+  return Array.isArray(declared?.to) ? (declared.to as readonly string[]) : undefined;
+}

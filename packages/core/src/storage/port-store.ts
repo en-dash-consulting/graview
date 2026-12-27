@@ -14,7 +14,7 @@ import { SIGHT_CONDITIONS } from "../permissions/conditions/index.js";
 import { admitsSeat, heldAsOwner, readsSightClock, sees, type SeesOptions } from "../permissions/sight.js";
 import type { Principal, Sight, SightTest } from "../permissions/types.js";
 import { flipOf } from "../permissions/conditions/time.js";
-import { fieldOf, isTimeTest, testsOf } from "../permissions/conditions/types.js";
+import { fieldOf, isTimeTest, testsOf, type Joined } from "../permissions/conditions/types.js";
 import type { AnySchema } from "../schema/schema.js";
 import { seesEveryRecord, toldTouches } from "../seen.js";
 import { own } from "../own.js";
@@ -741,9 +741,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     },
     hasPersonSeats: (): boolean => (this.anySeats ??= [...this.port.scan({ ...EVERY_SEAT, limit: 1 })].length > 0),
     count: (kind: string): number => this.number(layout.N.kind(kind)),
-    get schema() {
-      return undefined;
-    },
+    // What the declaration says, as the memory store's graph says it: whether a kind declares a relation of a name, and the kinds it reaches (`namedBy`, `follows`).
+    schema: { tryDefinition: (kind: string) => (this.options.app.schema as NonNullable<Joined["schema"]>).tryDefinition(kind) },
   };
 
   /** The store as a judgment of sight reads it: its policy, the graph above, no log held in memory. */
@@ -795,9 +794,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       },
       hasPersonSeats: (): boolean => pending.scanSome(EVERY_SEAT, 1).length > 0,
       count: (kind: string): number => pending.number(layout.N.kind(kind)),
-      get schema() {
-        return undefined;
-      },
+      schema: this.options.app.schema as NonNullable<Joined["schema"]>,
     };
   }
 
@@ -910,7 +907,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     }
     if (lead.by === "K, judged") {
       // The parts of each sight an index answers, together: every record the seat may see is among them (`sight-reach.ts`). Bounded by another seat's sight, it sees only what each sees, so the first seat with a reach answers.
-      const context: ReachContext = { pending, policy: this.policy, schema: this.options.app.schema as never, turnedOff: this.turnedOff(), paged: (range) => paged(pending, range) };
+      const context: ReachContext = { pending, policy: this.policy, schema: this.options.app.schema as never, turnedOff: this.turnedOff(), keepsAside: this.keepsAside(), paged: (range) => paged(pending, range) };
       const reach = seats.map((one) => reachOf(context, one, ask.kind)).find((one) => one !== undefined);
       if (reach === undefined) {
         for (const found of holders()) if (found) return true;
@@ -944,7 +941,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     }
     // Where the seat's reads start, each in rank order: the values its `where` sights show, or what it made.
     const kind = ask.kind;
-    const seen: readonly RankedReach[] =
+    const seen: readonly Ranked[] =
       lead.by === "F"
         ? lead.field.map(({ field, value }) => ({ range: layout.F.ofValue(kind, field, value), at: (rank: string, id: string) => layout.F.entry(kind, field, value, rank, id) }))
         : lead.maker !== undefined
@@ -1992,6 +1989,16 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   keepsLinkIds(): boolean {
     const format = this.formats().E;
     return format === undefined ? this.head === 0 : format >= 4;
+  }
+
+  private keptAside: boolean | undefined;
+
+  /** Whether the port keeps the records set aside apart from the live ones, in K, C and F (K and C in format 2, F in format 3), or nothing written yet: read once. */
+  keepsAside(): boolean {
+    if (this.keptAside !== undefined) return this.keptAside;
+    const formats = this.formats();
+    const at = (index: "K" | "C" | "F", from: number) => (formats[index] === undefined ? this.head === 0 : formats[index]! >= from);
+    return (this.keptAside = at("K", 2) && at("C", 2) && at("F", 3));
   }
 
   /** Whether the port keeps the app's totals: written in N's format 2, or nothing written yet. */
@@ -3297,7 +3304,7 @@ function heldBeyond(pending: Pending, ask: UniqueAsk, held: ReadonlySet<string>)
  * in ranges. Each step yields whether the holder it met counts, or false
  * where it only moved on.
  */
-function* stepsAlong(pending: Pending, ask: UniqueAsk, seen: readonly RankedReach[], counts: (id: string) => boolean): Generator<boolean> {
+function* stepsAlong(pending: Pending, ask: UniqueAsk, seen: readonly Ranked[], counts: (id: string) => boolean): Generator<boolean> {
   if (seen.length === 0) return;
   const tail = (key: Key): [string, string] => {
     const tuple = decodeKey(key);
@@ -3366,6 +3373,9 @@ function holdsAsked(tuple: readonly unknown[], ask: UniqueAsk, at = 3): boolean 
   const value = part !== null && typeof part === "object" && "folded" in part ? (part as { folded: unknown }).folded : part;
   return uniqueKeyOf(value, ask.asWritten) === ask.key;
 }
+
+/** Entries in rank order a step reads along (`stepsAlong`): a reach's, without what it keeps apart. */
+type Ranked = Pick<RankedReach, "range" | "at">;
 
 /** How many reads what a seat may reach takes before the holders of a value are read whole beside it (`heldInSight`). */
 const REACH_HEAD_START = 256;
@@ -3504,6 +3514,9 @@ export function openPortStore<S extends AnySchema>(options: PortStoreOptions<S>)
     if (index === "N" && version === 1) continue;
     // E in format 3 lacks only the links kept by their own ids: it is read as it was, a link's own id judged among the links an act reads (`keepsLinkIds`).
     if (index === "E" && version === 3) continue;
+    // K and C in format 1, and F in format 2, lack only the records set aside, kept apart: each is read as it was, and a sight that follows a record set aside judged whole (`keepsAside`).
+    if ((index === "K" || index === "C") && version === 1) continue;
+    if (index === "F" && version === 2) continue;
     // An index this version keeps, written in an earlier format, lacks what this version reads from it: built again from the log, not read (D10).
     if (known !== undefined && version < known && KEPT_INDEXES.includes(index as never)) throw new RangeError(`This port keeps ${index} in format ${version}, written by an earlier version of Graview; this version keeps format ${known}. Build the port again from the app's log.`);
   }

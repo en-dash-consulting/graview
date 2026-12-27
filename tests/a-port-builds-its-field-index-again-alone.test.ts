@@ -64,7 +64,7 @@ function written(declared: GraviewApp<AnySchema>): StoragePort {
 }
 
 const everything = (port: StoragePort) => [...port.scan({ from: new Uint8Array([0]), to: new Uint8Array([255, 255, 255, 255]), limit: Number.MAX_SAFE_INTEGER })].map(([key, value]) => [[...key].join(","), [...value].join(",")]);
-const ofF = (port: StoragePort) => [layout.F.all(), layout.F.counts()].flatMap((range) => [...port.scan({ ...range, limit: Number.MAX_SAFE_INTEGER })].map(([key, value]) => [[...key].join(","), [...value].join(",")]));
+const ofF = (port: StoragePort) => [layout.F.all(), layout.F.counts(), layout.F.allAside()].flatMap((range) => [...port.scan({ ...range, limit: Number.MAX_SAFE_INTEGER })].map(([key, value]) => [[...key].join(","), [...value].join(",")]));
 
 describe("a port builds its field index again alone", () => {
   it("a declaration that makes fields unique opens the port once F is built again, which then holds what a port written under it holds", () => {
@@ -72,8 +72,8 @@ describe("a port builds its field index again alone", () => {
     expect(() => openPortStore<AnySchema>({ port, app: app(true) })).toThrow(/Build the port again/);
     const before = everything(port);
     const rebuilt = rebuildFieldIndex<AnySchema>({ port, app: app(true) });
-    // The live records of the kind: the archived one holds nothing in F.
-    expect(rebuilt).toEqual({ rebuilt: true, records: 3, entries: 5 });
+    // The live records of the kind, and the archived one, kept apart under its own values.
+    expect(rebuilt).toEqual({ rebuilt: true, records: 4, entries: 7 });
     // F and the declaration said: nothing else the port keeps is written.
     const fKeys = new Set(ofF(port).map(([key]) => key));
     const after = everything(port);
@@ -107,6 +107,19 @@ describe("a port builds its field index again alone", () => {
     const before = everything(port);
     expect(() => rebuildFieldIndex<AnySchema>({ port, app: app(true) })).toThrow(/format 99/);
     expect(everything(port)).toEqual(before);
+  });
+
+  it("a port whose K lists no record set aside, written by an earlier version, opens, and F built again keeps the live records alone, in the format it was", () => {
+    const port = written(app(false));
+    port.batch([...port.scan({ ...layout.K.allAside(), limit: Number.MAX_SAFE_INTEGER })].map(([key]) => ({ delete: key })));
+    port.batch([...port.scan({ ...layout.F.allAside(), limit: Number.MAX_SAFE_INTEGER })].map(([key]) => ({ delete: key })));
+    port.batch([{ put: formatKey("K"), value: encodeNumber(1) }, { put: formatKey("C"), value: encodeNumber(1) }, { put: formatKey("F"), value: encodeNumber(2) }]);
+    expect(() => openPortStore<AnySchema>({ port, app: app(false) })).not.toThrow();
+    expect(openPortStore<AnySchema>({ port, app: app(false) }).keepsAside()).toBe(false);
+    expect(rebuildFieldIndex<AnySchema>({ port, app: app(true) })).toEqual({ rebuilt: true, records: 3, entries: 5 });
+    expect(port.formats()["F"]).toBe(2);
+    expect([...port.scan({ ...layout.F.allAside(), limit: 10 })]).toEqual([]);
+    expect(rebuildFieldIndex<AnySchema>({ port, app: app(true) }).rebuilt).toBe(false);
   });
 
   it("a declaration that changes more than F is refused, and nothing is written", () => {
