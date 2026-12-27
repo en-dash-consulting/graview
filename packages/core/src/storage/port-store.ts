@@ -847,7 +847,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         return value === undefined ? undefined : text(value);
       },
     };
-    const options: SeesOptions = { records: maker, judged: true, linksJudged: false, ...(this.options.sightClock ? { now: this.options.sightClock() } : {}) };
+    // The kinds turned off here, as the memory store judges a record another names.
+    const options: SeesOptions = { records: maker, judged: true, linksJudged: false, turnedOff: this.turnedOff(), ...(this.options.sightClock ? { now: this.options.sightClock() } : {}) };
     const seats = isBounded(seated) ? seatsOf(seated) : [seated];
     const counts = (id: string): boolean => {
       if (id === ask.id || held.has(id)) return false;
@@ -2670,7 +2671,8 @@ function heldBeyond(pending: Pending, ask: UniqueAsk, held: ReadonlySet<string>)
  * `where`'s values, C of what a seat made), a step at a time: from each
  * holder, to the first entry at or past it any of `seen` holds, and on to
  * the next holder at or past that, so the records off the reads are passed
- * in ranges. Each step yields whether the holder it met counts.
+ * in ranges. Each step yields whether the holder it met counts, or false
+ * where it only moved on.
  */
 function* stepsAlong(pending: Pending, ask: UniqueAsk, seen: readonly RankedReach[], counts: (id: string) => boolean): Generator<boolean> {
   if (seen.length === 0) return;

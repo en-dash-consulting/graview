@@ -24,13 +24,14 @@ const SEAT = {
   both: { kind: "human", id: "seat-both", roles: ["maker", "reader"] },
   kept: { kind: "human", id: "seat-kept", roles: ["kept"] },
   follower: { kind: "human", id: "seat-follower", roles: ["follower"] },
+  granted: { kind: "human", id: "seat-granted", roles: ["granted"] },
   reached: { kind: "human", id: "seat-reached", roles: ["reached"] },
   holder: { kind: "human", id: "seat-holder", roles: ["holder"] },
 } satisfies Record<string, Principal>;
 type Seat = keyof typeof SEAT;
 
 function app(): GraviewApp<AnySchema> {
-  const roles = ["admin", "maker", "reader", "kept", "follower", "holder", "reached"];
+  const roles = ["admin", "maker", "reader", "kept", "follower", "granted", "holder", "reached"];
   const compiled = compileDocument({
     format: "graview-document",
     formatVersion: 2,
@@ -48,7 +49,7 @@ function app(): GraviewApp<AnySchema> {
           shared: { type: "boolean", default: false },
           tier: { type: "enum", options: ["plain", "gold"], default: "plain", required: true },
         },
-        edges: { about: { to: ["topic"], cardinality: "one", inverse: "labels" } },
+        edges: { about: { to: ["topic"], cardinality: "one", inverse: "labels" }, under: { to: ["pass"], cardinality: "one", inverse: "labels" } },
       },
       pass: { noun: "pass", plural: "passes", credential: true, label: "{note}", fields: { note: { type: "string", required: true }, name: { type: "string", required: true, unique: { within: "sight" } } } },
     },
@@ -59,6 +60,7 @@ function app(): GraviewApp<AnySchema> {
       "rename-label": { title: "Rename a label", on: "label", writes: ["name"] },
       "rename-pass": { title: "Rename a pass", on: "pass", writes: ["name"] },
       "set-about": { title: "Say what it is about", on: "label", connects: "about" },
+      "set-under": { title: "Put it under a pass", on: "label", connects: "under" },
       "pin-label": { title: "Pin a label", on: "topic", connects: "pins" },
     },
     roles,
@@ -71,8 +73,9 @@ function app(): GraviewApp<AnySchema> {
         { roles: ["kept"], kinds: ["label"], own: true, unless: { field: "tier", is: ["gold"] } },
         { roles: ["follower", "reached"], kinds: ["topic"], own: true },
         { roles: ["follower"], kinds: ["label"], follows: "about" },
+        { roles: ["granted", "holder"], kinds: ["pass"], credential: true },
+        { roles: ["granted"], kinds: ["label"], follows: "under" },
         { roles: ["reached"], kinds: ["label"], reachedFrom: { kind: "topic", relation: "pins" } },
-        { roles: ["holder"], kinds: ["pass"], credential: true },
       ],
     },
   } as never);
@@ -132,6 +135,14 @@ function crowded(holders: number) {
   const followed = run({ name: "add-topic", args: { name: "Followed" } }, SEAT.follower);
   subject.follower = { act: "rename-label", id: run({ name: "add-label", args: { note: "follower", name: "follower-own" } }, ADMIN) };
   run({ name: "set-about", args: { id: subject.follower.id, to: followed } }, ADMIN);
+  // A topic the follower made and set aside, a label still about it: the follower sees it.
+  const aside = run({ name: "add-topic", args: { name: "Aside" } }, SEAT.follower);
+  run({ name: "set-about", args: { id: run({ name: "add-label", args: { note: "about the topic set aside", name: "Aside" } }, ADMIN), to: aside } }, ADMIN);
+  run({ name: "archive-topic", args: { id: aside } }, SEAT.follower);
+  const grant = run({ name: "add-pass", args: { note: "grant", name: "grant-own" } }, ADMIN);
+  subject.granted = { act: "rename-label", id: run({ name: "add-label", args: { note: "granted", name: "granted-own" } }, ADMIN) };
+  run({ name: "set-under", args: { id: subject.granted.id, to: grant } }, ADMIN);
+  run({ name: "set-under", args: { id: run({ name: "add-label", args: { note: "under the grant", name: "Granted" } }, ADMIN), to: grant } }, ADMIN);
   const pinning = run({ name: "add-topic", args: { name: "Pinning" } }, SEAT.reached);
   subject.reached = { act: "rename-label", id: run({ name: "add-label", args: { note: "reached", name: "reached-own" } }, ADMIN) };
   run({ name: "pin-label", args: { id: pinning, to: subject.reached.id } }, ADMIN);
@@ -143,7 +154,7 @@ function crowded(holders: number) {
   run({ name: "add-label", args: { note: "kept's gold", name: "Gold", tier: "gold" } }, SEAT.kept);
   run({ name: "set-about", args: { id: run({ name: "add-label", args: { note: "on the followed topic", name: "Followed" } }, ADMIN), to: followed } }, ADMIN);
   run({ name: "pin-label", args: { id: pinning, to: run({ name: "add-label", args: { note: "pinned", name: "Pinned" } }, ADMIN) } }, ADMIN);
-  const seats: Record<Seat, Principal> = { ...SEAT, holder: { ...SEAT.holder, credential: subject.holder.id } };
+  const seats: Record<Seat, Principal> = { ...SEAT, holder: { ...SEAT.holder, credential: subject.holder.id }, granted: { ...SEAT.granted, credential: grant } };
   let m = 0;
   const memory = new Store<AnySchema>({ schema: declared.schema, mutations: declared.mutations ?? [], ...(declared.policy ? { policy: declared.policy } : {}), now: () => NOW, ids: () => `m${++m}`, log: structuredClone(log) });
   return { store, memory, calls, subject, seats };
@@ -167,11 +178,11 @@ function rename(world: ReturnType<typeof crowded>, seat: Seat, name: string) {
   return { memory: inMemory, port: done.ok ? ({ ok: true } as Said) : { ok: false, unique: done.error instanceof NotUniqueError }, reads };
 }
 
-const SHAPES: readonly { readonly seat: Seat; readonly shape: string; readonly seen?: string; readonly unseen?: string }[] = [
+const SHAPES: readonly { readonly seat: Seat; readonly shape: string; readonly seen?: string; readonly unseen?: string}[] = [
   { seat: "maker", shape: "one role whose sight is its own", seen: "mine" },
   { seat: "both", shape: "two roles, its own and a where", seen: "shared" },
   { seat: "kept", shape: "its own, with a condition that keeps some back", seen: "plain", unseen: "gold" },
-  { seat: "follower", shape: "a sight that follows the topic a label is about", seen: "followed" },
+  { seat: "granted", shape: "a sight that follows the pass a label is under, the seat's credential", seen: "granted" },
   { seat: "reached", shape: "a sight that shows what a topic it sees pins", seen: "pinned" },
   { seat: "holder", shape: "a sight that shows the seat's credential" },
 ];
@@ -207,4 +218,14 @@ describe("a value held within sight costs a bounded number of reads for a seat o
       }
     }, 120_000);
   }
+
+  it("a sight that follows a topic its seat made is judged whole, and a label about a topic it set aside still refuses its name, in memory and through the port", () => {
+    // What the seat made is listed live alone (C), and a topic set aside is still followed: the holders are judged whole.
+    expect(rename(few, "follower", "x")).toMatchObject({ memory: { ok: true }, port: { ok: true } });
+    for (const name of ["followed", "aside"]) {
+      const refused = rename(few, "follower", name);
+      expect(refused.port).toEqual(refused.memory);
+      expect(refused.memory).toEqual({ ok: false, unique: true });
+    }
+  }, 120_000);
 });

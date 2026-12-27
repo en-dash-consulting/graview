@@ -17,14 +17,16 @@ import { layout } from "./layouts.js";
  * E), what one relation joins to its own record (`via`, `mine`), the one
  * record it came in on (`credential`), and the records a record it may
  * see names or is named by (`follows`, `reachedFrom`), read from that
- * kind's own reach in turn. The seat sees a record only where some sight
+ * kind's own reach in turn, as the seat acts. The seat sees a record only where some sight
  * shows it, so the reaches of every sight together hold all it sees.
  *
  * A reach is a superset, never the answer: every record read from it is
  * judged by the seat's whole sight after. Where some sight that shows the
  * kind has no part an index answers (a sight with no condition, a time
  * test alone, a membership, a field that names the seat), there is no
- * reach, and the kind is read whole.
+ * reach, and the kind is read whole. So is a kind that `follows` one
+ * whose reach is read from F or C: those list live records alone, and a
+ * record set aside may still be followed.
  */
 
 /** Entries in rank order, each key ending in a record's rank and id: F of a `where`'s leading value, C of what the seat made. */
@@ -49,9 +51,7 @@ export interface ReachContext {
   readonly paged: (range: KeyRange) => Iterable<[Key, Bytes]>;
 }
 
-const NOWHERE: Reach = { ranked: [], ids: () => [] };
-
-/** How many kinds a reach may read through (`follows`, `reachedFrom`) before it reads the kind whole. */
+/** How many kinds a reach may read through (`follows`, `reachedFrom`), the kind asked of among them, before it reads the kind whole. */
 const MOST_STEPS = 3;
 
 const lastOf = (key: Key): string => decodeKey(key).at(-1) as string;
@@ -73,10 +73,11 @@ export function* everyIn(context: ReachContext, reach: Reach): Generator<string>
  * undefined where the kind must be read whole.
  */
 export function reachOf(context: ReachContext, seat: Principal, kind: string, through: readonly string[] = []): Reach | undefined {
-  if (isSystem(seat) || through.includes(kind) || through.length > MOST_STEPS) return undefined;
+  if (isSystem(seat) || through.includes(kind) || through.length >= MOST_STEPS) return undefined;
   const sights = (context.policy?.sees ?? []) as readonly Sight[];
   if (sights.length === 0) return undefined;
-  if (context.turnedOff.has(kind)) return NOWHERE;
+  // A kind turned off here is read whole, as the judgment of it decides.
+  if (context.turnedOff.has(kind)) return undefined;
   const acting = actingAs(seat);
   // As `sees` filters them: the sights of the kind that grant to the seat as it acts, admit it as asked, and bind it where the owner is held.
   const bound = heldAsOwner(context.policy, seat, kind);
@@ -141,7 +142,9 @@ function sightReach(context: ReachContext, seat: Principal, acting: Principal, s
       const ids = [...new Set([credentialIdOf(seat), credentialIdOf(acting)].filter((id): id is string => id !== undefined))];
       return { ranked: [], ids: () => farEnds(context, ids.map((id) => layout.E.of(id, relation, "out"))) };
     }
-    const named = reachOf(context, seat, from, through);
+    // The record that names it is judged as the seat acts, as `sees` asks of another record.
+    const named = reachOf(context, acting, from, through);
+    // A record set aside names nothing here, so the live records F and C list are every one that may.
     if (named === undefined) return undefined;
     return { ranked: [], ids: () => farEnds(context, lazily(everyIn(context, named), (id) => layout.E.of(id, relation, "out"))) };
   }
@@ -154,8 +157,9 @@ function sightReach(context: ReachContext, seat: Principal, acting: Principal, s
     for (const other of kinds) {
       // A record that names one of its own kind is shown by nothing here.
       if (other === kind) continue;
-      const reach = reachOf(context, seat, other, through);
-      if (reach === undefined) return undefined;
+      const reach = reachOf(context, acting, other, through);
+      // F and C list live records alone, and a record set aside is still the one it names, and may be seen: only a reach of ids (its links, its credential) holds those too.
+      if (reach === undefined || reach.ranked.length > 0) return undefined;
       named.push(reach);
     }
     const relation = followed.relation;
