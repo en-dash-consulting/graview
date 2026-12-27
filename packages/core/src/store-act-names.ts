@@ -1,6 +1,3 @@
-import { KEEP_LINK } from "./mutations/keep-link.js";
-import { PROPOSE_CHANGES } from "./mutations/propose-changes.js";
-import { VOTE_SUGGESTION } from "./mutations/vote-suggestion.js";
 import { TYPE_TEXT } from "./text/typing-hook.js";
 import { EDIT_MESSAGE, POST_MESSAGE, REMOVE_MESSAGE } from "./rooms/shape.js";
 
@@ -21,6 +18,15 @@ import { EDIT_MESSAGE, POST_MESSAGE, REMOVE_MESSAGE } from "./rooms/shape.js";
  * the app's own act as it always did. An app that declares rooms is told
  * of the room's acts by `room-act-taken` instead.
  */
+
+/*
+ * The store's names said here, not imported: the modules that make those
+ * acts carry their schemas, and an edit or a page that only asks whether a
+ * name is taken should not (a test holds each equal to its act's).
+ */
+const KEEP_LINK = "keep-link";
+const VOTE_SUGGESTION = "vote-suggestion";
+const PROPOSE_CHANGES = "propose-changes";
 
 /** The acts every store answers beside an app's own. */
 export const STORE_ACTS: readonly string[] = [KEEP_LINK, VOTE_SUGGESTION, PROPOSE_CHANGES, TYPE_TEXT];

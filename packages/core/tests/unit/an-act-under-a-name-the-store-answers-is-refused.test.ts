@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { checkApp, compileDocument } from "../../src/check.js";
 import { compileDocumentWithoutCheck, editDocument } from "../../src/document/index.js";
 import { createSchema, defineApp, defineMutation, defineNode, KEEP_LINK, Store, z, type AnySchema, type GraviewApp } from "../../src/index.js";
+import { STORE_ACTS } from "../../src/store-act-names.js";
+import { TYPE_TEXT } from "../../src/text/typing-hook.js";
 
 /*
  * AN ACT UNDER A NAME THE STORE OR A ROOM ANSWERS IS REFUSED (Graview HQ
@@ -64,6 +66,12 @@ describe("an app's act under a name the store or a room answers", () => {
       const noticeboard = { ...doc, kinds: { message: { fields: { body: { type: "string", required: true } } } }, acts: {} };
       expect(editDocument(noticeboard as never, [{ op: "add-act", act: name, title: "Mine", creates: "message" }] as never).ok, name).toBe(true);
     }
+  });
+
+  it("names the acts a store opened with none of the app's own answers by", () => {
+    const store = new Store<AnySchema>({ schema: createSchema([task]), mutations: [] });
+    for (const name of STORE_ACTS.filter((one) => one !== "type-text")) expect(store.mutation(name), name).toBeDefined();
+    expect(STORE_ACTS).toContain(TYPE_TEXT);
   });
 
   it("leaves an act under any other name alone", () => {
