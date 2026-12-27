@@ -32,14 +32,29 @@ export const LOG_METHODS = {
    * its next change with an id the rest held: undoing one of the pair
    * undid both, a client dropped the second as already known, and a backup
    * holding both could not be imported.
+   *
+   * THE BATCH COUNTER COUNTS ONLY ITS OWN BATCHES: `<kind>:<tag>:<n>` under
+   * this store's tag, the only ones its next could be named as. A batch
+   * named otherwise — another client's, a host's, a withheld op's
+   * `withheld:<16 hex>` — never collides with one it mints, and the digits
+   * that end it are not a count: a withheld op's hash ending in thirteen
+   * of them wound the counter past what a server takes from a client
+   * (`batch:<tag>:<n>`, `n` up to 12 digits), and every change the page
+   * sent after it was refused.
    */
   countPast<S extends AnySchema>(this: Store<S>, ops: readonly Operation[]): void {
     const trailing = (value: string): number => {
       const digits = /(\d+)$/.exec(value);
       return digits ? Number(digits[1]) : 0;
     };
+    const tag = this.batchTag;
+    const ownCount = (batch: unknown): number => {
+      if (tag === undefined || typeof batch !== "string") return 0;
+      const parts = batch.split(":");
+      return parts.length === 3 && parts[1] === tag && /^\d+$/.test(parts[2]!) ? Number(parts[2]) : 0;
+    };
     for (const op of ops) {
-      this.counter = Math.max(this.counter, trailing(op.batch));
+      this.counter = Math.max(this.counter, ownCount(op.batch));
       this.opCount = Math.max(this.opCount, trailing(op.id));
     }
     // Behind an undo horizon (FR-23) are ids the log no longer holds: count on past them all.

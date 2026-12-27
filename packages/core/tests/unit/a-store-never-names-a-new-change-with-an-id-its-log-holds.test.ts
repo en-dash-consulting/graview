@@ -105,4 +105,27 @@ describe("a store never names a new change with an id its log holds (FR-204)", (
     for (let index = 0; index < 8; index++) store.apply({ name: "add-note", args: { label: `n${index}` } });
     distinct(store);
   });
+  it("counts only its own batches: a batch named otherwise, digits and all, does not wind its counter on", () => {
+    const store = open();
+    const first = store.apply({ name: "add-note", args: { label: "mine" } });
+    const [, tag, n] = first.batch.split(":");
+    // A withheld op's opaque batch whose hash ends in thirteen digits, another client's, a host's: none is a count of this store's.
+    store.append([
+      { id: "op90", batch: "withheld:b4d4521181198747", author: { kind: "system", id: "withheld" }, intent: "A change you cannot see", primitives: [{ op: "add-node", node: { id: "note:w", kind: "note", label: "W" } }] },
+      { id: "op91", batch: "batch:othertag:77", author: { kind: "system", id: "host" }, intent: "Theirs", primitives: [{ op: "add-node", node: { id: "note:t", kind: "note", label: "T" } }] },
+      { id: "op92", batch: "setup:4521181198747", author: { kind: "system", id: "host" }, intent: "Seed", primitives: [{ op: "add-node", node: { id: "note:s", kind: "note", label: "S" } }] },
+    ]);
+    const next = store.apply({ name: "add-note", args: { label: "after" } });
+    expect(next.batch).toBe(`batch:${tag}:${Number(n) + 1}`);
+    distinct(store);
+  });
+
+  it("counts past its own batches it takes back from a log", () => {
+    const store = open();
+    const first = store.apply({ name: "add-note", args: { label: "mine" } });
+    const [, tag] = first.batch.split(":");
+    store.append([{ id: "op50", batch: `batch:${tag}:41`, author: { kind: "system", id: "host" }, intent: "Mine, as the server kept it", primitives: [{ op: "add-node", node: { id: "note:k", kind: "note", label: "K" } }] }]);
+    expect(store.apply({ name: "add-note", args: { label: "after" } }).batch).toBe(`batch:${tag}:42`);
+    distinct(store);
+  });
 });
