@@ -119,9 +119,70 @@ describe("an act under a busy record", () => {
   });
 });
 
+const task = defineNode("task", { fields: z.object({ label: z.string() }), edges: { after: { to: ["task"], cardinality: "many" } }, plural: "Tasks" });
+const secret = defineNode("secret", { fields: z.object({ label: z.string() }), edges: { after: { to: ["task"], cardinality: "many" } }, plural: "Secrets" });
+const sam: Principal = { kind: "human", id: "user:sam", roles: ["member"] };
+const policy = { grants: [{ roles: ["member"], mutations: "*" as const }], sees: [{ roles: ["member"], kinds: ["task"] }] };
+const clock = () => {
+  let n = 0;
+  return { now: () => "2026-06-01T09:00:00.000Z", ids: () => `op${++n}` };
+};
+const node = (id: string, kind = "task", label = id) => ({ op: "add-node", node: { id, kind, label } });
+const link = (from: string, to: string) => ({ op: "add-edge", edge: { kind: "after", from, to } });
+
+/** One app in memory and through a port, seeded alike with `primitives`. */
+function seeded(mutations: readonly unknown[], primitives: readonly unknown[], actBytes?: number) {
+  const schema = createSchema([task, secret]);
+  const memory = new Store<AnySchema>({ schema, mutations: mutations as never, policy, ...clock() });
+  const { ops } = memory.applyPrimitives(primitives as never, { author: { kind: "system" } });
+  const port = openPortStore<AnySchema>({ port: memoryPort(), app: { schema, mutations: mutations as never, policy }, ...clock(), ...(actBytes !== undefined ? { actBytes } : {}) });
+  port.commitOps(ops as readonly Operation[]);
+  return { memory, port };
+}
+
+const chain = defineMutation("chain", {
+  title: "Put one task after another",
+  subject: { kinds: ["task"], arg: "id" },
+  input: z.object({ id: nodeRef(["task"]), after: nodeRef(["task"]) }),
+  apply(ctx, args) {
+    ctx.addEdge({ kind: "after", from: args.id, to: args.after } as never);
+  },
+});
+
+describe("a link made through the port", () => {
+  it("onto a record linked to more than one act may read, is made as in memory", () => {
+    const { memory, port } = seeded([chain], [node("a"), node("b"), ...Array.from({ length: 400 }, (_, n) => [node(`y${n}`), link(`y${n}`, "b")]).flat()], 20_000);
+    const made = memory.apply({ name: "chain", args: { id: "a", after: "b" } } as never, { author: sam });
+    const done = port.apply({ name: "chain", args: { id: "a", after: "b" } }, { author: sam });
+    expect(done.ok && JSON.parse(JSON.stringify(done.ops)).map((op: Operation) => op.primitives)).toEqual(JSON.parse(JSON.stringify(made.ops)).map((op: Operation) => op.primitives));
+  });
+});
+
+describe("what an act may read", () => {
+  it("is counted alike whatever the act's other arguments name", () => {
+    const peek = defineMutation("peek", {
+      title: "Look two links on, and mark the task",
+      subject: { kinds: ["task"], arg: "id" },
+      input: z.object({ id: nodeRef(["task"]), note: z.string() }),
+      apply(ctx, args) {
+        for (const next of ctx.graph.out(args.id, "after")) ctx.graph.out(next.id, "after");
+        ctx.patchNode(args.id, { label: "seen" } as never);
+      },
+    });
+    const primitives = [node("v"), node("w", "task", "w".repeat(4000)), node("h", "secret"), link("v", "w"), link("h", "w")];
+    for (let actBytes = 500; actBytes <= 9000; actBytes += 250) {
+      const [named, none] = ["h", "nothing-here"].map((note) => {
+        const { port } = seeded([peek], primitives, actBytes);
+        const done = port.apply({ name: "peek", args: { id: "v", note } }, { author: sam });
+        return done.ok ? "ok" : `${done.error.name}: ${done.error.message}`;
+      });
+      expect(named, `at ${actBytes} bytes`).toBe(none);
+    }
+  });
+});
+
 describe("a link taken out through the port", () => {
   it("between two records each linked to many others, is taken out as in memory", () => {
-    const task = defineNode("task", { fields: z.object({ label: z.string() }), edges: { after: { to: ["task"], cardinality: "many" } }, plural: "Tasks" });
     const schema = createSchema([task]);
     const unchain = defineMutation("unchain", {
       title: "Take one task from after another",
@@ -131,15 +192,8 @@ describe("a link taken out through the port", () => {
         ctx.removeEdge({ kind: "after", from: args.id, to: args.after } as never);
       },
     });
-    const policy = { grants: [{ roles: ["member"], mutations: "*" as const }], sees: [{ roles: ["member"], kinds: ["task"] }] };
-    const sam: Principal = { kind: "human", id: "user:sam", roles: ["member"] };
-    const options = () => {
-      let n = 0;
-      return { now: () => "2026-06-01T09:00:00.000Z", ids: () => `op${++n}` };
-    };
+    const options = clock;
     const memory = new Store<AnySchema>({ schema, mutations: [unchain] as never, policy, ...options() });
-    const node = (id: string) => ({ op: "add-node", node: { id, kind: "task", label: id } });
-    const link = (from: string, to: string) => ({ op: "add-edge", edge: { kind: "after", from, to } });
     const primitives = [node("a"), node("b"), ...Array.from({ length: 70 }, (_, n) => [node(`x${n}`), node(`y${n}`), link("a", `x${n}`), link(`y${n}`, "b")]).flat(), link("a", "b")];
     const { ops } = memory.applyPrimitives(primitives as never, { author: { kind: "system" } });
     const port = openPortStore<AnySchema>({ port: memoryPort(), app: { schema, mutations: [unchain] as never, policy }, ...options() });

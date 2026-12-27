@@ -402,6 +402,8 @@ const MOST_ACT_BYTES = 16 * 1024 * 1024;
 const LINKS_PAGE = 256;
 /** How many links of one relation one way a record's links are read with before anything walks them: more are read only once a run walks them. */
 const LINKS_READ_UNASKED = 64;
+/** How many of the strings an act carries are read as the records they may name before any run reads them. */
+const SEEDS_UNASKED = 64;
 /** How many times one act runs, each with what the run before read past its working set: a record seen down a chain of `follows` or `reachedFrom` is reached a link a run. */
 const MOST_RUNS = 64;
 const NO_KINDS: ReadonlySet<string> = new Set();
@@ -1882,7 +1884,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   private actWorkingSet(reads: ActReads, asked: PortActAsked, more: ReadonlySet<string>, walks: readonly LinksAsked[]): { readonly snapshot: GraphSnapshot; readonly creators: Record<string, string>; readonly ids: ReadonlySet<string>; readonly linked: ReadonlyMap<string, ReadonlySet<string>> } {
     const acting = actingAs(asked.author);
     // The records the act names, and any it walked last time, with their links; the seat's own record without its links, which may be many.
-    const seeds = new Set<string>([...stringsIn(asked.act.args, new Set()), ...more]);
+    // The first strings the act carries, in the order it carries them, and every record a run before read; one further along is read once a run reads it.
+    const seeds = new Set<string>([...[...stringsIn(asked.act.args, new Set())].slice(0, SEEDS_UNASKED), ...more]);
     const records = new Map<string, KeptRecord>();
     const edges = new Map<string, { readonly edge: GraphEdge; readonly key: Key }>();
     // Each record whose links it holds, with the parts of them (a relation, a way) it holds none of.
@@ -1981,18 +1984,25 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       const judging = graph as unknown as { judged(primitive: { readonly op: string; readonly edge?: GraphEdge }, ...rest: unknown[]): unknown };
       const judgedHere = judging.judged.bind(graph);
       judging.judged = (primitive, ...rest) => {
-        if ((primitive.op === "add-edge" || primitive.op === "remove-edge") && primitive.edge)
-          for (const [id, way] of [[primitive.edge.from, "out"], [primitive.edge.to, "in"]] as const)
-            if (!holdsLinks(set.linked, id, primitive.edge.kind, way)) {
-              walked.add(id);
-              walk(id, primitive.edge.kind, way);
-            }
+        const edge = primitive.edge;
+        if ((primitive.op === "add-edge" || primitive.op === "remove-edge") && edge) {
+          // Either end's links of the relation, held whole, say whether the link stands; where neither is, the fewer are read.
+          read.touchLinks([edge.from, edge.to]);
+          if (!holdsLinks(set.linked, edge.from, edge.kind, "out") && !holdsLinks(set.linked, edge.to, edge.kind, "in")) {
+            const from = read.count(edge.from, edge.kind, "out");
+            const to = read.count(edge.to, edge.kind, "in");
+            const [id, way] = to !== undefined && (from === undefined || to < from) ? ([edge.to, "in"] as const) : ([edge.from, "out"] as const);
+            walked.add(id);
+            walk(id, edge.kind, way);
+          }
+        }
         return judgedHere(primitive, ...rest);
       };
       for (const [name, way] of [["out", "out"], ["in", "in"], ["outEdges", "out"], ["inEdges", "in"], ["neighbors", undefined]] as const) {
         const own = walking[name]!.bind(graph);
         walking[name] = (id: string, ...rest: unknown[]) => {
           const relation = name === "neighbors" || typeof rest[0] !== "string" ? undefined : rest[0];
+          read.touchLinks([id]);
           if (!holdsLinks(set.linked, id, relation, way)) {
             walked.add(id);
             walk(id, relation, way);
@@ -2744,9 +2754,9 @@ interface ActLink {
 /**
  * WHAT ONE ACT READS OF THE PORT, over all its runs: each record, its
  * links and who made it read once, since nothing is written while the act
- * runs. What was read for a record (its own bytes, and its links' with the
- * records at their far ends) counts against the act's bytes once a run read
- * that record: what no run read costs the act nothing. A record's links
+ * runs. What was read of a record counts against the act's bytes once a
+ * run read it, and what was read of its links once a run walked them: what
+ * no run read costs the act nothing. A record's links
  * are read a relation one way at a time, by the counts E keeps, each with
  * the records at their far ends: a part of few links when the record is
  * first asked for, a part of many only once a run walked it, the fewest
@@ -2759,8 +2769,12 @@ interface ActReads {
   /** Each record's links, and the parts of them (`linkPart`) not read, each a relation one way; a part of many links is read only where a walk `asked` for it. */
   links(ids: readonly string[], asked: readonly LinksAsked[]): ReadonlyMap<string, { readonly links: readonly ActLink[]; readonly unheld: ReadonlySet<string> }>;
   maker(id: string): string | undefined;
-  /** The records a run read: what was read for each counts against the act's bytes from now on. */
+  /** The records a run read: what was read of each counts against the act's bytes from now on. */
   touch(ids: Iterable<string>): void;
+  /** The records whose links a run walked or judged a link by: what was read of their links counts from now on. */
+  touchLinks(ids: Iterable<string>): void;
+  /** How many links of a relation one way a record holds, where its counts were read. */
+  count(id: string, relation: string, direction: LinkDirection): number | undefined;
   readonly over: boolean;
 }
 
@@ -2802,10 +2816,17 @@ function actReads(pending: Pending, most: number): ActReads {
     spent.set(id, (spent.get(id) ?? 0) + by);
     if (charged.has(id)) bytes += by;
   };
-  const record = (id: string, readFor = id): KeptRecord | undefined => {
+  const charge = (id: string): void => {
+    if (charged.has(id)) return;
+    charged.add(id);
+    bytes += spent.get(id) ?? 0;
+  };
+  // What a record's links cost is kept apart from what the record does: the first counts once a run walked its links, the second once a run read it.
+  const linksOf = (id: string): string => `\u0000${id}`;
+  const record = (id: string): KeptRecord | undefined => {
     if (records.has(id)) return records.get(id);
     const value = pending.get(layout.records.entry(id));
-    spend(readFor, value?.length ?? 0);
+    spend(id, value?.length ?? 0);
     const read = value === undefined ? undefined : decodeRecord(value);
     records.set(id, read);
     return read;
@@ -2814,13 +2835,15 @@ function actReads(pending: Pending, most: number): ActReads {
     get over() {
       return bytes > most;
     },
-    record: (id) => record(id),
+    record,
     touch(ids) {
-      for (const id of ids) {
-        if (charged.has(id)) continue;
-        charged.add(id);
-        bytes += spent.get(id) ?? 0;
-      }
+      for (const id of ids) charge(id);
+    },
+    touchLinks(ids) {
+      for (const id of ids) charge(linksOf(id));
+    },
+    count(id, relation, direction) {
+      return links.get(id)?.counts.get(linkPart(relation, direction));
     },
     links(ids, asked) {
       // A record not read yet: its counts, and every part of few links; a part of many only once a run walked it (`asked`).
@@ -2828,7 +2851,7 @@ function actReads(pending: Pending, most: number): ActReads {
         if (links.has(id)) continue;
         const parts = new Map<string, number>();
         for (const [key, value] of pending.scan(prefixRange(["E#", id]))) {
-          spend(id, key.length + value.length);
+          spend(linksOf(id), key.length + value.length);
           const tuple = decodeKey(key);
           parts.set(linkPart(tuple[2] as string, tuple[3] as LinkDirection), decodeNumber(value));
         }
@@ -2855,10 +2878,10 @@ function actReads(pending: Pending, most: number): ActReads {
         for (;;) {
           const page = pending.scanSome({ from, to: range.to }, LINKS_PAGE);
           for (const [key, value] of page) {
-            spend(id, key.length + value.length);
+            spend(linksOf(id), key.length + value.length);
             const edge = parsed<GraphEdge>(value);
             found.push({ edge, key: encodeKey([decodeKey(key)[4] as string]) });
-            record(direction === "out" ? edge.to : edge.from, id);
+            record(direction === "out" ? edge.to : edge.from);
           }
           if (page.length < LINKS_PAGE || bytes > most) break;
           from = Uint8Array.from([...page.at(-1)![0], 0]);

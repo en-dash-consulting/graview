@@ -259,9 +259,11 @@ such records each kind holds, and the kind of a record taken out.
   and answered only where what it read settles it, refused otherwise. A
   record's links are read a relation one way at a time: one of 64 links or
   fewer when the record is first read, one of more only once a run walks it,
-  and what was read for a record counts against `actBytes` once a run read
-  that record. A link an act adds or takes out where its working set does not
-  hold that relation's links is read before the act is answered.
+  and what was read of a record counts against `actBytes` once a run read it,
+  what was read of its links once a run walked them. The first 64 strings an
+  act carries are read as the records they may name; one further along once
+  a run reads it. A link an act adds or takes out is judged by either end's
+  links of the relation, the fewer read where neither is held.
 - **A `unique` field is held by F** (D11). F learns which fields from the
   declaration: every field a kind declares `unique` is kept beside the
   fields `where` sights lead with, so declaring one changes what the port
