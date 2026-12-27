@@ -100,8 +100,8 @@ describe.each([
   it("hands on of its graph only what reads, whatever else the graph holds", () => {
     const store = storeOf(kept);
     const graph = store.seenBy(member).graph as unknown as Record<string, unknown>;
-    const reads = new Set(["constructor", "getNode", "has", "allNodes", "count", "heldFromHost", "allEdges", "nodesOfKind", "edgesOfKind", "out", "in", "neighbors", "isArchived", "personSaidFor", "toldTouches", "personBoundTo", "hasPersonSeats", "outEdges", "inEdges", "linkById", "snapshot", "size", "readsOf", "noteReads", "uniqueHolders", "readsWatched", "watchWrites", "orderMoves", "orderOf", "hasTouched", "revision", "subscribe"]);
-    const members = new Set<string>();
+    const reads = new Set(["constructor", "getNode", "has", "allNodes", "count", "heldFromHost", "allEdges", "nodesOfKind", "edgesOfKind", "out", "in", "neighbors", "isArchived", "personSaidFor", "toldTouches", "personBoundTo", "hasPersonSeats", "outEdges", "inEdges", "linkById", "snapshot", "size", "readsOf", "noteReads", "uniqueHolders", "readsWatched", "watchWrites", "orderMoves", "orderOf", "hasTouched", "revision", "subscribe", "schema", "everBound", "servedTold", "heldServed"]);
+    const members = new Set<string>(Object.getOwnPropertyNames(store.graph));
     for (let at = Object.getPrototypeOf(store.graph) as object | null; at !== null && at !== Object.prototype; at = Object.getPrototypeOf(at) as object | null) for (const name of Object.getOwnPropertyNames(at)) members.add(name);
     const others = [...members].filter((name) => !reads.has(name));
     expect(others.length).toBeGreaterThan(20);
@@ -274,9 +274,15 @@ describe("an open view's graph", () => {
     const view = store.seenBy(member);
     const mine = Object.assign(() => ({ state: "missing" }), { walk: undefined }) as never;
     readLinkedThrough(view.graph, mine);
-    readLinkedThrough(store.graph, host);
+    expect(linkedReaderOf(store.graph)).toBe(mine);
     readLinkedThrough(view.graph, undefined);
     expect(linkedReaderOf(store.graph)).toBe(host);
+    // And one set on the store's graph while the view's is set stays.
+    const later = Object.assign(() => ({ state: "missing" }), { walk: undefined }) as never;
+    readLinkedThrough(view.graph, mine);
+    readLinkedThrough(store.graph, later);
+    readLinkedThrough(view.graph, undefined);
+    expect(linkedReaderOf(store.graph)).toBe(later);
   });
 
   it("reads far records through what is registered on it, as the store's own graph does", () => {

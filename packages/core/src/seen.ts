@@ -1214,11 +1214,12 @@ const graphWrite = (prop: PropertyKey) => (): never => {
 
 /**
  * WHAT A SEAT'S VIEW OF A GRAPH READS: these, and nothing else a graph
- * holds on its prototype. A part of a graph not named here (a write, or one
- * added later) is refused until it is named, so a write is never handed on
- * by being left off a list.
+ * holds, on its prototype or as its own. A part of a graph not named here
+ * (a write, what it keeps, or one added later) is refused until it is
+ * named. `noteReads` and `watchWrites` keep what the reads were, as a read
+ * does.
  */
-const GRAPH_READS = new Set<PropertyKey>(["constructor", "getNode", "has", "allNodes", "count", "heldFromHost", "allEdges", "nodesOfKind", "edgesOfKind", "out", "in", "neighbors", "isArchived", "personSaidFor", "toldTouches", "personBoundTo", "hasPersonSeats", "outEdges", "inEdges", "linkById", "snapshot", "size", "readsOf", "noteReads", "uniqueHolders", "readsWatched", "watchWrites", "orderMoves", "orderOf", "hasTouched", "revision", "subscribe"]);
+const GRAPH_READS = new Set<PropertyKey>(["constructor", "getNode", "has", "allNodes", "count", "heldFromHost", "allEdges", "nodesOfKind", "edgesOfKind", "out", "in", "neighbors", "isArchived", "personSaidFor", "toldTouches", "personBoundTo", "hasPersonSeats", "outEdges", "inEdges", "linkById", "snapshot", "size", "readsOf", "noteReads", "uniqueHolders", "readsWatched", "watchWrites", "orderMoves", "orderOf", "hasTouched", "revision", "subscribe", "schema", "everBound", "servedTold", "heldServed"]);
 
 /** Whether a graph holds `prop` on its prototype, as a method or a getter. */
 const onPrototype = (target: object, prop: PropertyKey): boolean => {
@@ -1228,7 +1229,7 @@ const onPrototype = (target: object, prop: PropertyKey): boolean => {
 
 /** A graph's part a seat's view does not hand on as it is: a write, or anything of the graph's own that is not a read, refused. */
 const notAGraphRead = (target: object, prop: PropertyKey): { readonly value: unknown } | undefined =>
-  GRAPH_WRITES.has(prop) || (!GRAPH_READS.has(prop) && onPrototype(target, prop)) ? { value: graphWrite(prop) } : undefined;
+  GRAPH_WRITES.has(prop) || (!GRAPH_READS.has(prop) && (Object.hasOwn(target, prop) || onPrototype(target, prop))) ? { value: graphWrite(prop) } : undefined;
 
 /**
  * WHO A SEAT'S VIEW ACTS AND ASKS AS: its own seat, said with or without its

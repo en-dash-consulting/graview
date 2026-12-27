@@ -120,6 +120,18 @@ describe("a store never names a new change with an id its log holds (FR-204)", (
     distinct(store);
   });
 
+  it("counts only its own batches: a linked app's change it receives, its key ending in digits, does not wind its counter on", () => {
+    const store = open();
+    const first = store.apply({ name: "add-note", args: { label: "mine" } });
+    const [, tag, n] = first.batch.split(":");
+    // Another app's change, kept under its door's own key (`far:<key>`), as the server sends it.
+    store.receive([{ id: "op90", seq: store.log.length, batch: "far:door-4521181198747", author: { kind: "system", id: "host" }, intent: "From another app", primitives: [{ op: "add-node", node: { id: "note:f", kind: "note", label: "F" } }] } as never]);
+    expect(store.log.all().some((op) => op.batch === "far:door-4521181198747")).toBe(true);
+    const next = store.apply({ name: "add-note", args: { label: "after" } });
+    expect(next.batch).toBe(`batch:${tag}:${Number(n) + 1}`);
+    distinct(store);
+  });
+
   it("counts past its own batches it takes back from a log", () => {
     const store = open();
     const first = store.apply({ name: "add-note", args: { label: "mine" } });
