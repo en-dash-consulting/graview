@@ -26,19 +26,19 @@ const firstsAi: Principal = { kind: "agent", id: "ai", name: "Graview", roles: [
 const earlier = `visitor~${KEY}`;
 const snapshot = { nodes: [{ id: "user:nora", kind: "user", label: "Nora", email: "nora@home.test", roles: ["keeper"], status: "active" }], edges: [] };
 
-const options = () => {
+const options = (hour: number) => {
   let clock = 0;
-  return { schema: app.schema, mutations: app.mutations as never, policy: app.policy, talk: { visitors: "limited" as const }, now: () => `2026-12-02T10:00:${String(clock++).padStart(2, "0")}.000Z` };
+  return { schema: app.schema, mutations: app.mutations as never, policy: app.policy, talk: { visitors: "limited" as const }, now: () => `2026-12-02T${hour}:00:${String(clock++).padStart(2, "0")}.000Z` };
 };
 
 /** A store whose log keeps the first visitor's request and their turn with the AI as an earlier version kept them. */
 function keptEarlier(): Store<AnySchema> {
-  const now = new Store<AnySchema>({ ...options(), snapshot: snapshot as never });
+  const now = new Store<AnySchema>({ ...options(10), snapshot: snapshot as never });
   now.apply({ name: "post-message", args: { room: "owners", body: "Please add a map" } }, { author: first });
   now.apply({ name: "keep-ai-turn", args: { room: "~asks", door: "seat", ask: "What is due?", answer: "Nothing today." } }, { author: firstsAi });
   const log = JSON.parse(JSON.stringify(now.log.all()).split(visitorAskerOf(first)!).join(earlier)) as Operation[];
   expect(JSON.stringify(log)).toContain(earlier);
-  return new Store<AnySchema>({ ...options(), log });
+  return new Store<AnySchema>({ ...options(11), log });
 }
 
 const served = (store: Store<AnySchema>, who: Principal) => {
