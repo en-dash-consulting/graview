@@ -69,12 +69,6 @@ function keyless(author: Author): Author {
 
 /** A record a primitive adds or takes away, as it is served: a message's asker as `servedAsker` says. */
 const primitiveServed = (primitive: Primitive): Primitive => {
-  if (primitive.op === "patch-node") {
-    // A change the host wrote to who a message is kept under, as it is served too.
-    const before = askersServed(primitive.before);
-    const after = askersServed(primitive.after);
-    return before === primitive.before && after === primitive.after ? primitive : { ...primitive, before, after };
-  }
   if ((primitive.op !== "add-node" && primitive.op !== "remove-node") || primitive.node.kind !== MESSAGE_KIND) return primitive;
   const node = askersServed(primitive.node);
   return node === primitive.node ? primitive : { ...primitive, node };
@@ -175,8 +169,24 @@ const keptOtherwise = (node: { readonly kind?: unknown; readonly asker?: unknown
 
 /** Whether each checkpoint's base keeps a message served otherwise, read once. */
 const BASES = new WeakMap<object, boolean>();
-/** What the graph was last read as, a store's: when, and whether it kept a message served otherwise. */
+/** What a store was last read as: when, and whether it kept a message served otherwise. */
 const GRAPHS = new WeakMap<object, { readonly at: string; readonly held: boolean }>();
+/** How far each log was read for a message served otherwise (the next seq to read, and the op before it), and whether one was found. */
+const ASKED = new WeakMap<object, { next: number; last: Operation | undefined; held: boolean }>();
+
+/** Whether a log holds an op that adds or takes away a message served otherwise: read once, and only what is new after. */
+function logKeepsAskersOtherwise(log: ReadLog): boolean {
+  let kept = ASKED.get(log);
+  if (kept && (kept.next > log.length || (kept.next > log.horizon && log.opsFrom(kept.next - 1)[0] !== kept.last))) kept = undefined;
+  if (!kept) ASKED.set(log, (kept = { next: log.horizon, last: undefined, held: false }));
+  if (kept.held) return true;
+  for (const op of log.opsFrom(Math.max(kept.next, log.horizon))) {
+    kept.next = op.seq + 1;
+    kept.last = op;
+    if (keepsAskerOtherwise(op)) return (kept.held = true);
+  }
+  return false;
+}
 
 /**
  * WHETHER A STORE KEEPS A MESSAGE WHOSE ASKER IS SERVED OTHERWISE THAN IT IS
@@ -188,16 +198,18 @@ const GRAPHS = new WeakMap<object, { readonly at: string; readonly held: boolean
 export function keepsAskersOtherwise(store: { readonly graph: unknown; readonly log: unknown; readonly version?: unknown }): boolean {
   const log = store.log as ReadLog & { epochs?(): readonly { readonly base?: { readonly nodes: readonly { readonly kind?: unknown; readonly asker?: unknown }[] } }[] };
   const graph = store.graph as { nodesOfKind?(kind: string): readonly { readonly kind?: unknown; readonly asker?: unknown }[]; readonly revision?: unknown };
-  const at = `${String(store.version)}:${String(graph.revision)}:${log.length}`;
-  let read = GRAPHS.get(store as object);
-  if (read?.at !== at) GRAPHS.set(store as object, (read = { at, held: (graph.nodesOfKind?.(MESSAGE_KIND) ?? []).some(keptOtherwise) }));
-  if (read.held) return true;
-  for (const epoch of log.epochs?.() ?? []) {
-    let held = BASES.get(epoch);
-    if (held === undefined) BASES.set(epoch, (held = (epoch.base?.nodes ?? []).some(keptOtherwise)));
-    if (held) return true;
-  }
-  return holdsVisitorKeys(log);
+  const at = `${String(store.version)}:${String(graph.revision)}:${log.length}:${log.horizon}`;
+  const read = GRAPHS.get(store as object);
+  if (read?.at === at) return read.held;
+  const basesHold = (): boolean =>
+    (log.epochs?.() ?? []).some((epoch) => {
+      let held = BASES.get(epoch);
+      if (held === undefined) BASES.set(epoch, (held = (epoch.base?.nodes ?? []).some(keptOtherwise)));
+      return held;
+    });
+  const held = (graph.nodesOfKind?.(MESSAGE_KIND) ?? []).some(keptOtherwise) || basesHold() || logKeepsAskersOtherwise(log);
+  GRAPHS.set(store as object, { at, held });
+  return held;
 }
 
 /**
