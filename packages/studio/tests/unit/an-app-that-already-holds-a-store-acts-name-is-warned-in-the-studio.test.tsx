@@ -2,6 +2,7 @@ import { checkApp } from "@graview/core/check";
 import { createSchema, defineApp, defineMutation, defineNode, KEEP_LINK, type AnySchema, type GraviewApp } from "@graview/core";
 import { EMPTY_VIEW } from "@graview/layout";
 import { createViews, GraviewProvider } from "@graview/react";
+import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -48,11 +49,12 @@ describe("an app that already holds a store act's name, in the studio", () => {
 
   it("is warned by the check lens, which says no error", () => {
     const studio = createStudio(holding);
-    const { View } = createStudioLens(holding);
+    // Drawn as a place draws it, with only what the lens reads.
+    const View = createStudioLens(holding).View as unknown as (props: { readonly fidelity: string; readonly mode: string }) => ReactElement | null;
     const views = createViews(studio.store.schema as never);
     const html = renderToStaticMarkup(
       <GraviewProvider store={studio.store as never} views={views} initialView={EMPTY_VIEW}>
-        <View fidelity="glyph" mode="inline" {...({} as never)} />
+        <View fidelity="glyph" mode="inline" />
       </GraviewProvider>,
     );
     expect(html).toContain('data-graview-check="ok"');
