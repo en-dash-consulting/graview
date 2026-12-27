@@ -11,7 +11,7 @@ import type { GuestReel, GuestTheme } from "../protocol.js";
  * carries this and nothing of the open kit.
  */
 
-const TOKENS: readonly (readonly [Exclude<keyof GuestTheme, "scheme" | "name" | "logo" | "reel">, string])[] = [
+const TOKENS: readonly (readonly [Exclude<keyof GuestTheme, "scheme" | "name" | "description" | "logo" | "reel">, string])[] = [
   ["accent", "--graview-accent"],
   ["ground", "--graview-ground"],
   ["panel", "--graview-panel"],
@@ -68,8 +68,22 @@ export interface GuestBrand {
    * fade between records. Never handed to the view: the host draws them.
    */
   readonly views?: BrandViews;
+  /** The brand's own line under its name (`Brand.subtitle`, a document's `description`), drawn on the home or not: a view is handed it as `theme.description`. */
+  readonly subtitle?: string;
+  /** Who the app is for (`purpose.for`): a view is handed it as `theme.description` where the brand has no line of its own. */
+  readonly purpose?: string;
   /** The brand's own stacks: a face lent to its views never takes one of their names. */
   readonly typography?: { readonly body?: string; readonly display?: string; readonly mono?: string };
+}
+
+/**
+ * WHAT THE APP IS, IN A LINE, AS A VIEW IS HANDED IT (HQ
+ * feature:f-views-handed-app-description): the brand's own line under its
+ * name where it has one, kept off the built-in home or not, else who the
+ * app is for; none where it has neither.
+ */
+export function descriptionOf(brand: GuestBrand | undefined): string | undefined {
+  return [brand?.subtitle, brand?.purpose].map((one) => (typeof one === "string" ? one.trim() : "")).find((one) => one !== "");
 }
 
 /**
@@ -83,7 +97,8 @@ export function themeWithBrand(read: () => GuestTheme, brand: (() => GuestBrand 
   const mark = given?.logo;
   const url = logo.url(typeof mark === "string" || mark === undefined ? mark : look.scheme === "dark" && mark.dark ? mark.dark : mark.light);
   const facts = reelFacts(reel?.());
-  return { ...look, ...(given?.name ? { name: given.name } : {}), ...(url ? { logo: url } : {}), ...(facts ? { reel: facts } : {}) };
+  const description = descriptionOf(given);
+  return { ...look, ...(given?.name ? { name: given.name } : {}), ...(description ? { description } : {}), ...(url ? { logo: url } : {}), ...(facts ? { reel: facts } : {}) };
 }
 
 /** The sources every browser plays (what a host's upload transcodes to). */

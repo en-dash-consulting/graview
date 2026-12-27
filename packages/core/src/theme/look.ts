@@ -93,6 +93,33 @@ export interface ResolvedTypography {
   readonly weights: { readonly display: number; readonly body: number; readonly label: number };
 }
 
+/** CSS's generic families: a stack naming one always has a face to draw in, whatever it names before it has not loaded. */
+const GENERIC_FAMILIES = new Set(["serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui", "math", "emoji", "fangsong"]);
+
+/** The last generic family a stack names, unquoted (`ui-serif`, `system-ui`, `sans-serif`…), or none. A quoted name is a face's, never a generic one. */
+function genericIn(stack: string): string | undefined {
+  const named = stack
+    .split(",")
+    .map((family) => family.trim())
+    .filter((family) => !/^["']/.test(family))
+    .map((family) => family.toLowerCase())
+    .filter((family) => GENERIC_FAMILIES.has(family) || family.startsWith("ui-"));
+  return named[named.length - 1];
+}
+
+/**
+ * A STACK WITH A FACE TO FALL BACK TO (HQ feature:f-brand-stack-generic-fallback):
+ * as it is where it names a generic family, else with `generic` after it, so
+ * a brand of only "Montserrat" draws in the reader's sans while it loads, and
+ * not in the browser's default serif. Only as it is drawn: the brand as
+ * stored is never rewritten.
+ */
+function withGeneric(stack: string, generic: string): string {
+  const trimmed = stack.trim();
+  if (trimmed === "" || genericIn(trimmed) !== undefined) return stack;
+  return `${trimmed.replace(/,\s*$/, "")}, ${generic}`;
+}
+
 /**
  * The faces a brand sets its words in: its own where it named them, the
  * framework's where it did not. The weights are the brand's where it named
@@ -101,15 +128,15 @@ export interface ResolvedTypography {
  * the in-between weights only mean something in a variable face.
  */
 export function typographyOf(brand?: Pick<Brand, "typography">): ResolvedTypography {
-  const body = brand?.typography?.body ?? TYPOGRAPHY.body;
-  const display = brand?.typography?.display ?? body;
+  const body = withGeneric(brand?.typography?.body ?? TYPOGRAPHY.body, "sans-serif");
+  const display = withGeneric(brand?.typography?.display ?? body, genericIn(body) ?? "sans-serif");
   const own = body === TYPOGRAPHY.body && display === TYPOGRAPHY.body;
   const base = own ? WEIGHTS : PLAIN_WEIGHTS;
   const asked = brand?.typography?.weights;
   return Object.freeze({
     body,
     display,
-    mono: brand?.typography?.mono ?? TYPOGRAPHY.mono,
+    mono: withGeneric(brand?.typography?.mono ?? TYPOGRAPHY.mono, "monospace"),
     weights: Object.freeze({
       display: asked?.display ?? base.display,
       body: asked?.body ?? base.body,

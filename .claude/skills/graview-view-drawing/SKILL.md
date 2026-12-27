@@ -60,7 +60,12 @@ toggle: `var(--graview-panel)`, `--graview-ground`, `--graview-ink`,
 `--graview-font-mono`, `--graview-radius`. Presentation attributes do not
 take `var()`; put paints in the stylesheet. `props.theme` says the same
 tokens as values, with `scheme`, `name` and `logo`, pushed again when the
-brand or the toggle changes.
+brand or the toggle changes, and `description`: what the app is in a line,
+the brand's own line under its name (shown on the home or not), else who
+the app is for (`purpose.for`), absent where it has neither. A frame and a
+worker view alike are handed `props.me`, who is looking: `{ id, name }`
+with their record of the people kind, `{ name }` without one, absent for a
+signed-out visitor. Greet them by `me.name`; never an account's id.
 
 Shared rules go in `brand.views.css` (`graview-brand`), drawn before each
 view's own. **The theme wins**: it is in a cascade layer after the view's

@@ -193,6 +193,18 @@ describe("check refuses a face from anywhere but the list", () => {
     expect(said("Inter, system-ui")).toBe("Inter, system-ui");
   });
 
+  it("draws a face named alone with a generic family to fall back to, and never rewrites the document it was named in (HQ feature:f-brand-stack-generic-fallback)", () => {
+    const document = withBrand({ typography: { body: "Inter", display: "Fraunces, serif" } });
+    const before = JSON.stringify(document);
+    const result = compileDocumentWithoutCheck(document);
+    if (!result.ok) throw new Error("does not compile");
+    const type = typographyOf((result.app as GraviewApp<AnySchema>).brand);
+    expect(type.body).toBe("Inter, sans-serif");
+    expect(type.display).toBe("Fraunces, serif");
+    expect(JSON.stringify(document)).toBe(before);
+    expect((document.brand as { typography: { body: string } }).typography.body).toBe("Inter");
+  });
+
   it("takes a face the host says it serves itself", () => {
     const result = compileDocument(withBrand({ typography: { body: '"Comic Neue", sans-serif' } }), { fonts: ["Comic Neue"] });
     expect(result.ok).toBe(true);

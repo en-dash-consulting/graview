@@ -1,5 +1,5 @@
 import type { ViewProblem } from "./problems.js";
-import { choiceWords, madeByFor, citedFieldsOf, dayZoneFor, holdsValue, InvalidArguments, isRepeat, isRoomAct, isSystem, listSeenBy, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, roomsOpenToPrincipal, timeZoneFor, unseated, zoneFor, type AnySchema, type LinkedReader, type Policy, type Principal, type Store, touchesSaid, valuesSaid, type ViewItem, type GraphDiff } from "@graview/core";
+import { choiceWords, madeByFor, citedFieldsOf, dayZoneFor, holdsValue, InvalidArguments, isRepeat, isRoomAct, isSharedSeat, isSystem, isVisitorSeat, listSeenBy, profileOf, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, roomsOpenToPrincipal, timeZoneFor, unseated, zoneFor, type AnySchema, type LinkedReader, type Policy, type Principal, type Store, touchesSaid, valuesSaid, type ViewItem, type GraphDiff } from "@graview/core";
 import type { GuestPictureLimits } from "./pictures.js";
 import type { Arrival, Destination } from "./links.js";
 import type { Mine } from "./mine.js";
@@ -494,6 +494,32 @@ export function plainNode<S extends AnySchema>(store: Store<S>, node: unknown): 
   return { ...copy.plain };
 }
 
+/**
+ * WHO IS LOOKING, AS A VIEW IS HANDED THEM (`props.me`, as `$me` reads
+ * them), one rule for a worker view and a frame (HQ feature:f-frame-props-me):
+ * a profile's person by the profile's name, with the id of their record of
+ * the people kind once the app has one; else the seat's own record of the
+ * people kind, in its sight; else, for a person signed in with no such
+ * record, only their own name. Never an account's or a seat's id: a
+ * signed-out visitor, a form's visitor and a system seat are handed none.
+ */
+export function whoIsLooking<S extends AnySchema>(store: Store<S>, principal: Principal, graph: { getNode(id: string): unknown } = store.seenBy(principal).graph): GuestProps["me"] {
+  if (isSharedSeat(principal) || isVisitorSeat(principal) || isSystem(principal)) return undefined;
+  const profile = profileOf(principal);
+  const myId = store.personOf(principal);
+  const hasPeople = () => store.schema.definitions.some((definition) => (definition as { people?: boolean }).people);
+  if (profile) return { ...(hasPeople() && myId !== undefined ? { id: myId } : {}), name: profile.name };
+  const myRecord = myId !== undefined ? (graph.getNode(myId) as { readonly id: string; readonly kind: string } | undefined) : undefined;
+  if (myRecord && (store.schema.tryDefinition(myRecord.kind) as { people?: boolean } | undefined)?.people) return { id: myRecord.id, name: plainNode(store, myRecord).label ?? myRecord.id };
+  const person = principal.onBehalfOf ?? principal;
+  const name = person.kind === "human" && typeof person.name === "string" ? person.name.trim().slice(0, MOST_NAME) : "";
+  // A name somebody could read: spaces, zero-width and control characters alone say nothing.
+  return /[^\s\p{Z}\p{Cf}\p{Cc}]/u.test(name) ? { name } : undefined;
+}
+
+/** The longest name a view is handed as who is looking, as a profile's is held (`profileOf`). */
+const MOST_NAME = 200;
+
 /** Each record's plain copy, labeled in the page's locale, by the record as the graph holds it, for each schema. */
 const PLAIN = new WeakMap<object, WeakMap<object, { readonly locale: string; readonly plain: GuestNode }>>();
 
@@ -733,6 +759,11 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
       return { ...node, ...(computed ? values(computed(graph, one, reader ?? NOT_READ)) : {}), ...made(node) };
     };
     const visible = (ids: readonly string[] | undefined) => ids?.filter((id) => graph.has(id));
+    // Who is looking, as a worker view is handed them (`whoIsLooking`): no seat or account id.
+    const me = () => {
+      const one = whoIsLooking(options.store, options.principal, graph);
+      return one ? { me: one } : {};
+    };
     // A room act only where a room admits the seat (`roomsOpenToPrincipal`): never a button the store refuses.
     const roomed = roomsOpenToPrincipal(store.schema, options.principal).length > 0;
     const acts: GuestAct[] = store.permittedMutations(options.principal).filter((mutation) => roomed || !isRoomAct(mutation)).map((mutation) => ({
@@ -754,6 +785,7 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
       ...(input.implicated ? { implicated: visible(input.implicated) } : {}),
       ...(input.flagged ? { flagged: visible(input.flagged) } : {}),
       acts,
+      ...me(),
       ...(options.theme ? { theme: options.theme() } : {}),
       // The locale and the clock every other surface says a day and a time in (Roadmap f-app-time-zone).
       locale: localeFor(),

@@ -56,6 +56,23 @@ describe("the look is data a host can read", () => {
     expect(typographyOf({ typography: { body: "Inter, sans-serif", display: "Fraunces, serif" } }).display).toBe("Fraunces, serif");
   });
 
+  it("gives a stack that names no generic family one to fall back to, and leaves one that names it as it is (HQ feature:f-brand-stack-generic-fallback)", () => {
+    // A brand of only Montserrat draws in the reader's sans while the face loads, not in the browser's default serif.
+    expect(typographyOf({ typography: { body: "Montserrat" } })).toMatchObject({ body: "Montserrat, sans-serif", display: "Montserrat, sans-serif" });
+    expect(typographyOf({ typography: { body: "Montserrat", display: '"Playfair Display"', mono: "Fira Code" } })).toMatchObject({ body: "Montserrat, sans-serif", display: '"Playfair Display", sans-serif', mono: "Fira Code, monospace" });
+    // The display takes the body's generic family where the body names one.
+    expect(typographyOf({ typography: { body: "Lora, serif", display: "Fraunces" } }).display).toBe("Fraunces, serif");
+    expect(typographyOf({ typography: { body: "Inter, system-ui", display: "Fraunces" } }).display).toBe("Fraunces, system-ui");
+    // A stack that already names one, a ui- family among them, is unchanged; a quoted name is a face's, never a generic one.
+    for (const stack of ["Inter, sans-serif", "Fraunces, Georgia, serif", "Montserrat, ui-sans-serif", "Inter, system-ui"]) expect(typographyOf({ typography: { body: stack } }).body).toBe(stack);
+    expect(typographyOf({ typography: { body: '"serif"' } }).body).toBe('"serif", sans-serif');
+    expect(typographyOf({ typography: { mono: "ui-monospace, Menlo" } }).mono).toBe("ui-monospace, Menlo");
+    // The brand it was handed is never rewritten.
+    const brand = Object.freeze({ typography: Object.freeze({ body: "Montserrat" }) });
+    typographyOf(brand);
+    expect(brand.typography.body).toBe("Montserrat");
+  });
+
   it("sits beside the palettes it is drawn with: one lighting per scheme the framework ships", () => {
     expect(Object.keys(SCHEMES).sort()).toEqual(["dark", "light"]);
     for (const scheme of Object.keys(SCHEMES) as ("light" | "dark")[]) expect(isoShade(scheme)).toBeDefined();

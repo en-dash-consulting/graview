@@ -42,7 +42,7 @@ import { checkSharedViewSource, checkViewSource, SHARED_SCRIPT_SAID, withSharedS
 import type { WorkerViewLimits } from "../host/view.js";
 import type { GuestPlace, GuestProps, GuestTheme } from "../protocol.js";
 import { hereRefusal } from "../here.js";
-import { reelFacts } from "../host/theme.js";
+import { descriptionOf, reelFacts } from "../host/theme.js";
 import { judgeTranscript } from "./judge.js";
 import { countsLeadingNowhere } from "./counts.js";
 import { kindsRead, sightIsTotal } from "../host/total.js";
@@ -104,6 +104,12 @@ export type HeadlessRun = (payload: HeadlessPayload) => Promise<string>;
 function withReel(theme: GuestTheme, reel: AppVideo | undefined): GuestTheme {
   const facts = reelFacts(reel);
   return facts ? { ...theme, reel: facts } : theme;
+}
+
+/** The look a run hands the view, with what the app is in a line where the look handed says none, as a page hands it (HQ feature:f-views-handed-app-description). */
+function withDescription(theme: GuestTheme, app: { readonly brand?: { readonly subtitle?: string }; readonly purpose?: { readonly for?: string } } | undefined): GuestTheme {
+  const description = theme.description === undefined ? descriptionOf({ ...(app?.brand?.subtitle !== undefined ? { subtitle: app.brand.subtitle } : {}), ...(app?.purpose?.for !== undefined ? { purpose: app.purpose.for } : {}) }) : undefined;
+  return description ? { ...theme, description } : theme;
 }
 
 /** The script a host's isolate runs for a view's source: the headless runtime, then the view — after the app's shared script, where it has one — as a function handed to it at once. */
@@ -474,7 +480,7 @@ export async function runWorkerViewHeadless<S extends AnySchema>(options: RunWor
   /* A record's computed values beside its fields, as the page hands them (Roadmap f-computed-in-views). */
   const computed = readsComputed(store, manifest) ? (await import("../host/computed.js")).computedOn(store.schema, { timeZone: store.appTimeZone, today: () => store.today() }) : undefined;
   /* What a view keeps for somebody is theirs: a headless run, told to an agent or a check, is handed none of it. */
-  const shown = { ...workerViewProps(store, principal, { manifest, ...(options.input ? { input: options.input } : {}), ...(options.linked ? { linked: options.linked } : {}), theme: withReel(options.theme ?? HEADLESS_THEME, options.reel), places: guestPlacesOf(places), ...(computed ? { computed } : {}) }), mine: {}, ...(typeof options.here === "string" && options.here !== "" && hereRefusal(options.here) === undefined ? { here: options.here } : {}) };
+  const shown = { ...workerViewProps(store, principal, { manifest, ...(options.input ? { input: options.input } : {}), ...(options.linked ? { linked: options.linked } : {}), theme: withReel(withDescription(options.theme ?? HEADLESS_THEME, options.app), options.reel), places: guestPlacesOf(places), ...(computed ? { computed } : {}) }), mine: {}, ...(typeof options.here === "string" && options.here !== "" && hereRefusal(options.here) === undefined ? { here: options.here } : {}) };
   /*
    * A view that asks for pictures (FR-175) is handed each picture without
    * the host's path (a document's preview among them). Headless, no bytes are fetched, so a picture comes with a
