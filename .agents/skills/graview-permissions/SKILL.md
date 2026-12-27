@@ -54,8 +54,8 @@ yesterday and now the button is gone.
    lets each person change or remove their own record, never everybody's.
    It reaches the app's members; people who came by its link, signed in
    or not, run its acts only where it says `visitors: true` — a visitor
-   signed out as the one visitor the host names, owning nothing
-   (`graview check`: `everyone-grant-visitors-unsaid`). An app with no
+   signed out as the one visitor the host names, owning only what they
+   made (`graview check`: `everyone-grant-visitors-unsaid`). An app with no
    policy lets its members do everything and its link visitors only read;
    `{ roles: "*", mutations: "*", visitors: true }` lets them act
    (`no-policy-visitors-read`). A relation's derived `connect-<kind>-<relation>` and

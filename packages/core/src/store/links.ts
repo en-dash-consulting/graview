@@ -6,6 +6,7 @@ import type { AnyMutationDefinition } from "../mutations/types.js";
 import { actingAs, isSystem, permits } from "../permissions/policy.js";
 import type { HeldIn, Principal } from "../permissions/types.js";
 import { holdsIn } from "../permissions/conditions/held-in.js";
+import { recordsOf } from "../permissions/sight.js";
 import type { AnySchema } from "../schema/schema.js";
 import { isHostRelation, linkedRefsOf, linkedRelations } from "../schema/linked.js";
 import type { LinkWrite, Store } from "../store.js";
@@ -38,7 +39,7 @@ export const LINKS_METHODS = {
         const own = this.mutations.get(edit);
         // With no edit of its own, judged by the acts that write it — and a grant held in a record on the record itself, as the store reads it.
         const held = (heldIn: HeldIn): boolean => holdsIn(this.policy, principal, heldIn, node, this.graph as never, this.modules.disabledKinds);
-        const verdict = own ? this.permits({ name: edit, args: { [own.subject?.arg ?? "id"]: node.id } }, principal) : permits(this.policy, principal, edit, node.kind, editVia(this.schema, all, node.kind), node.id, this.words, undefined, undefined, undefined, held);
+        const verdict = own ? this.permits({ name: edit, args: { [own.subject?.arg ?? "id"]: node.id } }, principal) : permits(this.policy, principal, edit, node.kind, editVia(this.schema, all, node.kind), node.id, this.words, undefined, () => recordsOf(this.log).creatorOf(node.id), undefined, held);
         if (verdict.ok) continue;
         const title = this.words.act?.(mutation.name) ?? mutation.name;
         const label = (this.labels ??= new LabelIndex(this.graph)).labelOf(node.id) ?? node.id;

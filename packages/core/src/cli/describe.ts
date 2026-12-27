@@ -11,7 +11,10 @@ import { capabilitiesOf, describeCapability, type GraviewApp, type IntelligenceP
 import { beginning } from "../beginning.js";
 import { cityMap } from "../city.js";
 import { roadsOf } from "../village.js";
-import { deriveMutations, subjectKindsOf } from "../mutations/derive-edits.js";
+import { deriveMutations, derivedVia, subjectKindsOf } from "../mutations/derive-edits.js";
+import type { AnyMutationDefinition } from "../mutations/types.js";
+import { OFFERED, permits as permitsAct, permittedMutations } from "../permissions/policy.js";
+import type { Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
 import { crowdedHues, HUE_CROWDING } from "../theme/derive.js";
 import { nounOf, pluralOf, withArticle } from "../schema/define-node.js";
@@ -69,19 +72,21 @@ export interface DescribeOptions {
   readonly usage?: LimitsUsage;
 }
 
-/** Whether a seat may run one named act, by the declaration's own grants. */
-function permits<S extends AnySchema>(
+/**
+ * THE ACTS A SEAT MAY RUN, AS THE STORE JUDGES THEM (`permits`): a grant
+ * to everybody reaching only whom it says (`visitors`), a grant held in a
+ * record, `self` and `ownEnd` offered on the seat's own, and a derived act
+ * by the acts it rides — with no records, as `graview describe` has none.
+ */
+function permittedNames<S extends AnySchema>(
   app: GraviewApp<S>,
-  act: string,
-  seat: { readonly roles?: readonly string[] },
-): boolean {
-  if (!app.policy) return true;
-  const held = seat.roles ?? [];
-  return (app.policy.grants ?? []).some(
-    (grant) =>
-      (grant.roles === "*" || held.some((role) => (grant.roles as readonly string[]).includes(role))) &&
-      (grant.mutations === "*" || (grant.mutations as readonly string[]).includes(act)),
-  );
+  acts: readonly AnyMutationDefinition<S>[],
+  seat: NonNullable<DescribeOptions["as"]>,
+): ReadonlySet<string> {
+  const principal: Principal = { kind: seat.kind, ...(seat.id !== undefined ? { id: seat.id } : {}), roles: seat.roles ?? [] };
+  const declared = acts.filter((act) => act.derived === undefined);
+  const derived = acts.filter((act) => act.derived !== undefined && permitsAct(app.policy, principal, act.name, act.derived.kind, derivedVia(app.schema, acts, act), principal.id, undefined, undefined, undefined, undefined, OFFERED).ok);
+  return new Set([...permittedMutations(app.policy, principal, declared), ...derived].map((act) => act.name));
 }
 
 const list = (words: readonly string[]): string =>
@@ -206,7 +211,8 @@ export function describeApp<S extends AnySchema>(
      * shipped in `<Begin>`, which drew ten kinds and offered no acts to a
      * seat the policy refused, so it is worth saying in both places.
      */
-    const open = options.as === undefined ? chain.doors : chain.doors.filter((door) => permits(app, door, options.as!));
+    const may = options.as === undefined ? undefined : permittedNames(app, acts, options.as);
+    const open = may === undefined ? chain.doors : chain.doors.filter((door) => may.has(door));
     if (open.length === 0) {
       lines.push(
         `Nothing here is this seat's to begin. ${chain.roots.length} of ${kinds.length} kinds can be started — ` +
@@ -520,7 +526,8 @@ export function describeApp<S extends AnySchema>(
     const asked = options.as;
     if (asked) {
       const held = asked.roles ?? [];
-      const permitted = acts.filter((act) => permits(app, act.name, asked));
+      const may = permittedNames(app, acts, asked);
+      const permitted = acts.filter((act) => may.has(act.name));
       lines.push(
         `As ${asked.id ?? asked.kind} holding ${list([...held])}: ${permitted.length} of ${acts.length} acts permitted.` +
           (permitted.length === 0
