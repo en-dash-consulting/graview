@@ -4,7 +4,6 @@ import { HELD_BEHIND } from "./ops/held-behind.js";
 import { MESSAGE_KIND } from "./rooms/shape.js";
 import type { Graph } from "./graph/graph.js";
 import type { HostHeld } from "./graph/host-held.js";
-import type { HostRecordsHeld } from "./host/held.js";
 import type { AnySchema } from "./schema/schema.js";
 import type { AnyGraphNode, GraphEdge, GraphNodeBase, GraphReader, GraphSnapshot } from "./graph/types.js";
 import type { Violation } from "./invariants/types.js";
@@ -1193,28 +1192,32 @@ type Acts = Record<"apply" | "applyAll" | "previewAll" | "undo" | "wouldDo" | "m
  */
 const HOST_ONLY = new Set<PropertyKey>(["append", "receive", "adopt", "rebase", "compact", "fill", "notify", "setEnabledModules", "tick", "tickSight", "sweep", "holdRulesDay", "reread", "applyPrimitives", "putBack", "replay", "stamped", "holdBack", "moveSight", "applying", "applyingCalls", "undoing", "rehearsal", "withPersonMade", "previewPrimitives", "checkpointWithPublished", "writesBack", "permitsProposal", "permittedTo", "judgedCall", "refusesAgent", "refusedOncePersonMade", "offeredTo", "holdsAcross", "seesOwnPerson", "personFor", "personToMake", "proposal", "answersSuggestion", "previewUndo", "tellSightMoved", "nextId", "mintBatch", "markSecret", "seatMarks", "judgedKept", "verify", "checking", "nextSightFlip", "refuseUnseenLinkIds"]);
 
+/** What a seat's view reads of what the host keeps beside a graph, besides its kinds and its revision: a record, a kind's records, and what a window says of a kind. */
+const HOST_HELD_READS = ["getNode", "nodesOfKind", "stateOf", "readOutside"] as const;
+
 /**
  * WHAT THE HOST KEEPS BESIDE A GRAPH, AS A SEAT'S VIEW HANDS IT ON: an
- * object of its own — its kinds as a copy, its revision, its records by
- * `getNode` and `nodesOfKind`, and what a window says of a kind.
+ * object of its own — its kinds as a copy, its revision, and each of
+ * `HOST_HELD_READS` the host's holds, what it answers handed to `serve`
+ * with the read it answers (a record, or a kind's records, as the seat is
+ * served them).
  */
-function hostHeldRead(hosted: HostHeld, getNode: (id: string) => GraphNodeBase | undefined, nodesOfKind: (kind: string) => readonly GraphNodeBase[]): HostHeld {
-  const window = hosted as Partial<HostRecordsHeld>;
+function hostHeldRead(hosted: HostHeld, serve: (read: (typeof HOST_HELD_READS)[number], value: unknown) => unknown = (_read, value) => value): HostHeld {
   let kinds: { readonly at: number; readonly set: ReadonlySet<string> } | undefined;
-  const read: HostHeld & Partial<Pick<HostRecordsHeld, "stateOf" | "readOutside">> = {
-    get kinds() {
+  const out: Record<string, unknown> = {};
+  Object.defineProperty(out, "kinds", {
+    enumerable: true,
+    get: () => {
       if (kinds === undefined || kinds.at !== hosted.revision) kinds = { at: hosted.revision, set: Object.freeze(new Set(hosted.kinds)) };
       return kinds.set;
     },
-    get revision() {
-      return hosted.revision;
-    },
-    getNode,
-    nodesOfKind,
-    ...(typeof window.stateOf === "function" && { stateOf: (kind: string) => window.stateOf!(kind) }),
-    ...(typeof window.readOutside === "function" && { readOutside: (kind: string, id: string) => window.readOutside!(kind, id) }),
-  };
-  return Object.freeze(read);
+  });
+  Object.defineProperty(out, "revision", { enumerable: true, get: () => hosted.revision });
+  for (const name of HOST_HELD_READS) {
+    const read = (hosted as unknown as Record<string, unknown>)[name];
+    if (typeof read === "function") out[name] = (...args: unknown[]) => serve(name, (read as (...args: unknown[]) => unknown).apply(hosted, args));
+  }
+  return Object.freeze(out) as unknown as HostHeld;
 }
 
 /** What the host keeps beside a graph read whole, as a seat's view reads it while nothing is kept from it: one for each the graph holds. */
@@ -1223,7 +1226,7 @@ function hostHeldOpen(graph: Graph<AnySchema>): HostHeld | undefined {
   const hosted = graph.heldFromHost;
   if (hosted === undefined) return undefined;
   let out = HELD_OPEN.get(hosted);
-  if (out === undefined) HELD_OPEN.set(hosted, (out = hostHeldRead(hosted, (id) => hosted.getNode(id), (kind) => hosted.nodesOfKind(kind))));
+  if (out === undefined) HELD_OPEN.set(hosted, (out = hostHeldRead(hosted)));
   return out;
 }
 
@@ -1591,7 +1594,8 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
     if (hosted === undefined) return undefined;
     let out = hostedServed.get(hosted);
     if (out === undefined) {
-      out = hostHeldRead(hosted, (id) => served(hosted.getNode(id)), (kind) => pinned().servedAll(hosted.nodesOfKind(kind)) as readonly GraphNodeBase[]);
+      // A record, and a kind's records, as this seat is served them; what a window says of a kind, as it says it.
+      out = hostHeldRead(hosted, (read, value) => (read === HOST_HELD_READS[0] ? served(value as GraphNodeBase | undefined) : read === HOST_HELD_READS[1] ? pinned().servedAll(value as GraphNodeBase[]) : value));
       hostedServed.set(hosted, out);
     }
     return out;
