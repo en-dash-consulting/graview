@@ -130,10 +130,19 @@ module the log last turned off is kept from every seat but the system, as the
 memory store keeps it, and every open window is read again when the log says
 another set (the port keeps the last set said under a key of its own). An act
 runs where nothing waits, so a link `refusesLinkTo` answers with a promise is
-refused through the port. Two
-are refused when handed: `limits`, judged against the whole app, which an
-act's working set is not, and `hostLinksJudgedByServer`, a page's own
-store's. Under `publishing: { mode: "on-publish" }` a reader, who is served
+refused through the port. `limits` is held by the port itself, against
+the whole app rather than an act's working set: a change over `perOp`, or
+one that would take the app past `records` or `graphBytes`, is refused whole
+with a `LimitError` in the memory store's words, judged from totals the port
+keeps in N (format 2: every record, set-aside ones among them, the bytes its
+records and links take as JSON, and its log's bytes), and
+`store.limitsUsage()` answers what the app holds from the same totals. A port
+written with N in format 1 keeps no totals: it opens as before, but is
+refused `limits` until it is built again from its log; an earlier version
+refuses a port in format 2, since it would write without keeping the totals.
+Only `records`, `graphBytes` and `perOp` are judged through a port. Ops committed as they
+were made (`commitOps`) are counted, not judged. One option is refused when
+handed: `hostLinksJudgedByServer`, a page's own store's. Under `publishing: { mode: "on-publish" }` a reader, who is served
 what was published, is refused rather than served the head: the port keeps
 the head alone.
 
@@ -245,7 +254,18 @@ such records each kind holds, and the kind of a record taken out.
   links) is acted on as in memory, and one it may not see is refused as an
   id nobody holds. An act that lists a kind the working set does not
   hold whole is refused (`ReadsPastItsWorkingSet`). It is never judged on
-  part of the app.
+  part of the app. What an act reads is read once for all its runs and held
+  to `actBytes` (16 MB unless the host says): past them it is run no further
+  and answered only where what it read settles it, refused otherwise. A
+  record's links are read a relation one way at a time: one of 64 links or
+  fewer when the record is first read, one of more only once a run walks it,
+  and what was read of a record counts against `actBytes` once a run read it,
+  what was read of its links once a run walked them. The first 64 strings an
+  act carries are read as the records they may name; one further along once
+  a run reads it. A link an act adds or takes out is judged by either end's
+  links of the relation, the fewer read where neither is held, and both its
+  ends are read. Links of a record no run has read yet are read ahead within
+  64 KB a record.
 - **A `unique` field is held by F** (D11). F learns which fields from the
   declaration: every field a kind declares `unique` is kept beside the
   fields `where` sights lead with, so declaring one changes what the port

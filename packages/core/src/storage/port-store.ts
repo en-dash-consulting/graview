@@ -25,10 +25,11 @@ import { UNDO_METHODS } from "../store/undo.js";
 import { UndoBlockedError } from "../ops/undo.js";
 import { resolveModules } from "../modules.js";
 import { readsPublished } from "../publish.js";
+import { DEFAULT_LIMITS, jsonBytes, LimitError, limitsOf, type AppLimits, type LimitsUsage } from "../limits.js";
 import { passedStoreOptions, refusedStoreOption, talkedApp, type PortStoreOptionsPassed } from "./port-store-options.js";
 import { relationWithin, uniqueKeyOf, type UniqueAsk } from "../unique.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, prefixRange, stringPrefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
-import { decodeRecord, hexOf, MODULES_KEY, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming } from "./kept.js";
+import { decodeRecord, decodeTotals, totalsIn, hexOf, MODULES_KEY, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming } from "./kept.js";
 import { indexedFields, indexedPart, leadingTest, onlyWhere, scopedField, scopedOf } from "./field-index.js";
 import { INDEX_FORMATS as layoutFormats, layout, type IndexedValue, type LinkDirection } from "./layouts.js";
 import { formatsOf, keptHead, type ScanRange, type StoragePort, type Write } from "./port.js";
@@ -241,6 +242,8 @@ export interface PortStoreOptions<S extends AnySchema = AnySchema> extends PortS
   readonly workingSetBytes?: number;
   /** The most acts one group commits; the rest wait for the next (D4). */
   readonly mostInAGroup?: number;
+  /** The most bytes one act reads from the port into its working set, over all its runs: 16 MB unless said. Past it the act is run no further, and answered only where what it read settles it. Never a seat's to set. */
+  readonly actBytes?: number;
   /** How far back an undo reaches (`PortStore.undo`): where `store.checkpoint` puts core's undo horizon, the last 1,000 ops or the last 90 days, whichever keeps more, unless said. */
   readonly undoHorizon?: Pick<CompactOptions, "keepOps" | "keepDays">;
 }
@@ -259,8 +262,14 @@ export class ReadsPastItsWorkingSet extends Error {
   constructor(
     readonly act: string,
     readonly kinds: readonly string[],
+    /** Whether it read more than one act may (`actBytes`) before it was done. */
+    readonly beyondItsBytes = false,
   ) {
-    super(`“${act}” reads ${kinds.length > 0 ? `every ${kinds.join(", ")}` : "the whole app"}, which an app served through its port does not hold in memory yet; it was refused and nothing changed.`);
+    super(
+      kinds.length === 0 && beyondItsBytes
+        ? `“${act}” reads more of the app than one act may; it was refused and nothing changed.`
+        : `“${act}” reads ${kinds.length > 0 ? `every ${kinds.join(", ")}` : "the whole app"}, which an app served through its port does not hold in memory yet; it was refused and nothing changed.`,
+    );
     this.name = "ReadsPastItsWorkingSet";
   }
 }
@@ -385,6 +394,18 @@ function counting(port: StoragePort, rows: CountedRows): StoragePort {
 }
 
 const MOST_WORKING_SET = 16 * 1024 * 1024;
+/** What a port that keeps no totals says when it is asked to hold an app to its limits. */
+const PORT_KEEPS_NO_TOTALS = "This port keeps N in format 1, written by an earlier version of Graview, without the app's totals its limits are judged by; build the port again from the app's log to hold it to limits.";
+/** The most bytes one act reads into its working set, over every run, unless the host says (`actBytes`). */
+const MOST_ACT_BYTES = 16 * 1024 * 1024;
+/** How many of one record's links an act reads at a time, so a record with many reads no more than its budget leaves. */
+const LINKS_PAGE = 256;
+/** How many links of one relation one way a record's links are read with before anything walks them: more are read only once a run walks them. */
+const LINKS_READ_UNASKED = 64;
+/** How many of the strings an act carries are read as the records they may name before any run reads them. */
+const SEEDS_UNASKED = 64;
+/** The most bytes of links one act reads ahead of any run for each record no run has read yet, of the first `SEEDS_UNASKED` it starts from. */
+const MOST_READ_AHEAD = 64 * 1024;
 /** How many times one act runs, each with what the run before read past its working set: a record seen down a chain of `follows` or `reachedFrom` is reached a link a run. */
 const MOST_RUNS = 64;
 const NO_KINDS: ReadonlySet<string> = new Set();
@@ -475,6 +496,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   private readonly budget: number;
   private readonly most: number;
   private readonly mostInAGroup: number;
+  private readonly actBytes: number;
+  /** The limits a change is held to (`StoreOptions.limits`), against the app's totals the port keeps; none where the host gave none. */
+  private readonly limits: AppLimits | undefined;
   private readonly policy: StoreOptions<S>["policy"];
   /** The modules the log last said are on, read up to `at`, and the kinds that leaves off (`turnedOff`). */
   private modulesSaid?: { readonly said: readonly string[] | undefined; readonly off: ReadonlySet<string> };
@@ -487,6 +511,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     this.budget = Math.max(0, Math.floor(options.budget ?? COUNT_BUDGET));
     this.most = options.workingSetBytes ?? MOST_WORKING_SET;
     this.mostInAGroup = Math.max(1, options.mostInAGroup ?? 64);
+    this.actBytes = Math.max(0, Math.floor(options.actBytes ?? MOST_ACT_BYTES));
+    this.limits = options.limits ? limitsOf(options.limits) : undefined;
     const refused = refusedStoreOption(options);
     if (refused) throw new TypeError(refused);
     // The host's rooms folded in once, where it supplied talk: what the port reads, sights included, is the app every act runs on.
@@ -1666,7 +1692,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       for (const at of inTurns(group)) {
         try {
           const ops = this.run(pending, group[at]!);
-          for (const op of ops) writeOp(pending, op);
+          this.written(pending, ops);
           made.push({ at, ops });
         } catch (error) {
           results[start + at] = { ok: false, error: error as Error };
@@ -1698,7 +1724,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const head = this.head;
     try {
       const ops = this.run(pending, { act: { name: "undo", args: {} }, author: by.author }, batches);
-      for (const op of ops) writeOp(pending, op);
+      this.written(pending, ops);
       if (pending.size > 0) {
         this.port.batch(pending.writes(), { head });
         this.kept = keptHead(this.port);
@@ -1777,6 +1803,57 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     this.afterCommit(pending);
   }
 
+  /**
+   * ONE CHANGE WRITTEN INTO ITS GROUP, HELD TO THE APP'S LIMITS where the
+   * host gave some, as the memory store holds it (`@graview/core/limits`):
+   * each op within `perOp`, then the app within `records` and `graphBytes`
+   * after it, read from the totals the port keeps (N). One over any is put
+   * back whole and refused with a `LimitError`; a change that takes the app
+   * no further past `records` or `graphBytes` is kept, even where it is
+   * over one already.
+   */
+  private written(pending: Pending, ops: readonly Operation[]): void {
+    const limits = this.limits;
+    if (!limits || ops.length === 0) {
+      for (const op of ops) writeOp(pending, op);
+      return;
+    }
+    for (const op of ops) {
+      if (op.primitives.length > limits.perOp.primitives) throw new LimitError("perOp.primitives", limits.perOp.primitives, op.primitives.length);
+      const bytes = jsonBytes(op);
+      if (bytes > limits.perOp.bytes) throw new LimitError("perOp.bytes", limits.perOp.bytes, bytes);
+    }
+    const { records, bytes } = totalsIn(pending);
+    pending.try(
+      () => {
+        for (const op of ops) writeOp(pending, op);
+      },
+      () => {
+        const { records: recordsAfter, bytes: bytesAfter } = totalsIn(pending);
+        if (recordsAfter > limits.records && recordsAfter > records) throw new LimitError("records", limits.records, recordsAfter);
+        if (bytesAfter > bytes && bytesAfter > limits.graphBytes) throw new LimitError("graphBytes", limits.graphBytes, bytesAfter);
+      },
+    );
+  }
+
+  /**
+   * WHAT THE APP HOLDS AGAINST ITS LIMITS, as `limitsUsage` says it of a
+   * memory store, read from the totals the port keeps (N, format 2) and
+   * nothing whole. The port keeps its log whole, past no checkpoint, so
+   * `tailOps` is every op it holds.
+   */
+  limitsUsage(): LimitsUsage {
+    if (!this.keepsTotals()) throw new RangeError(PORT_KEEPS_NO_TOTALS);
+    const totals = decodeTotals(this.port.get([layout.N.totals()])[0]);
+    return { records: totals.records, graphBytes: totals.bytes, tailOps: this.head, tailBytes: totals.logBytes, limits: this.limits ?? DEFAULT_LIMITS, held: this.limits !== undefined };
+  }
+
+  /** Whether the port keeps the app's totals: written in N's format 2, or nothing written yet. */
+  keepsTotals(): boolean {
+    const format = this.formats().N;
+    return format === undefined ? this.head === 0 : format >= 2;
+  }
+
   private afterCommit(pending: Pending): void {
     const keys = pending.keys();
     // Who each seat is bound to, and where its reads start, hold until a commit binds a seat, rebinds it or lets it go.
@@ -1799,31 +1876,39 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     this.match(keys);
   }
 
-  /** The records an act's working set holds: those it names, their links' far ends, and the seat's own. */
-  private actWorkingSet(pending: Pending, asked: PortActAsked, more: ReadonlySet<string>): { readonly snapshot: GraphSnapshot; readonly creators: Record<string, string>; readonly ids: ReadonlySet<string>; readonly linked: ReadonlySet<string> } {
+  /**
+   * The records an act's working set holds: those it names, their links' far
+   * ends, and the seat's own. What it reads is read once for every run of the
+   * act (`ActReads`), and held to the act's bytes: a relation's links one way
+   * that would take it past them are not held, so a walk along them reads
+   * past the working set.
+   */
+  private actWorkingSet(reads: ActReads, asked: PortActAsked, more: ReadonlySet<string>, walks: readonly LinksAsked[]): { readonly snapshot: GraphSnapshot; readonly creators: Record<string, string>; readonly ids: ReadonlySet<string>; readonly linked: ReadonlyMap<string, ReadonlySet<string>> } {
     const acting = actingAs(asked.author);
     // The records the act names, and any it walked last time, with their links; the seat's own record without its links, which may be many.
-    const seeds = new Set<string>([...stringsIn(asked.act.args, new Set()), ...more]);
+    // The first strings the act carries, in the order it carries them, and every record a run before read; one further along is read once a run reads it.
+    const seeds = new Set<string>([...[...stringsIn(asked.act.args, new Set())].slice(0, SEEDS_UNASKED), ...more]);
     const records = new Map<string, KeptRecord>();
     const edges = new Map<string, { readonly edge: GraphEdge; readonly key: Key }>();
-    const linked = new Set<string>();
+    // Each record whose links it holds, with the parts of them (a relation, a way) it holds none of.
+    const linked = new Map<string, ReadonlySet<string>>();
     for (const id of [acting.id, boundPersonOf(acting)]) {
-      const record = id === undefined ? undefined : pending.record(id);
+      const record = id === undefined ? undefined : reads.record(id);
       if (record) records.set(id!, record);
     }
-    for (const id of seeds) {
-      const record = pending.record(id);
-      if (!record) continue;
-      records.set(id, record);
-      linked.add(id);
-      for (const [key, value] of pending.scan(layout.E.ofRecord(id))) {
-        const edge = parsed<GraphEdge>(value);
-        const linkRank = decodeKey(key)[4] as string;
-        edges.set(`${edge.kind} ${edge.from} ${edge.to}`, { edge, key: encodeKey([linkRank]) });
-      }
+    const kept = [...seeds].filter((id) => {
+      const record = reads.record(id);
+      if (record) records.set(id, record);
+      return record !== undefined;
+    });
+    // Read ahead of any run for the first records it starts from, by their place and not by what they are.
+    const ahead = new Set([...seeds].slice(0, SEEDS_UNASKED));
+    for (const [id, { links, unheld }] of reads.links(kept, walks, ahead)) {
+      linked.set(id, unheld);
+      for (const { edge, key } of links) edges.set(`${edge.kind} ${edge.from} ${edge.to}`, { edge, key });
     }
     for (const { edge } of edges.values()) for (const end of [edge.from, edge.to]) if (!records.has(end)) {
-      const record = pending.record(end);
+      const record = reads.record(end);
       if (record) records.set(end, record);
     }
     // The person bound to the seat, where one is: who `$me` and `own` read it as.
@@ -1831,8 +1916,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const links = [...edges.values()].filter(({ edge }) => records.has(edge.from) && records.has(edge.to)).sort((a, b) => compareKeys(a.key, b.key)).map(({ edge }) => edge);
     const creators: Record<string, string> = {};
     for (const id of records.keys()) {
-      const value = pending.get(makerKey(id));
-      if (value !== undefined) creators[id] = text(value);
+      const maker = reads.maker(id);
+      if (maker !== undefined) creators[id] = maker;
     }
     return { snapshot: { nodes, edges: links }, creators, ids: new Set(records.keys()), linked };
   }
@@ -1850,19 +1935,24 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     // An undo reads the log from the horizon, and starts from the records the batches it takes back named.
     const history = undoing ? this.undoHistory(head) : undefined;
     let extra = new Set<string>(history ? namedBy(history.ops, undoing!) : []);
+    // What the act reads of the port, read once for all its runs and held to its bytes.
+    const read = actReads(pending, this.actBytes);
+    // The walks past the working set every run before made: the links each read, the next run holds.
+    const walks = new Map<string, LinksAsked>();
+    const walk = (id: string, relation: string | undefined, direction: LinkDirection | undefined): void => void walks.set(`${id}\u0000${relation ?? ""}\u0000${direction ?? ""}`, { id, relation, direction });
     for (let attempt = 0; attempt < MOST_RUNS; attempt++) {
       let at = 0;
       const ids = base ? () => (at < drawn.length ? drawn[at++]! : (drawn.push(base()), drawn[at++]!)) : undefined;
       // And the batch ids, so a run again keeps its change in the batch the first drew.
       let batchAt = 0;
       const batchIds = mint ? (kind: "batch" | "undo") => (batchAt < minted.length ? minted[batchAt++]! : (minted.push(mint(kind)), minted[batchAt++]!)) : undefined;
-      const set = this.actWorkingSet(pending, asked, extra);
+      const set = this.actWorkingSet(read, asked, extra, [...walks.values()]);
       const store = this.storeOver(set, head, ids, this.bindings(pending), history, batchIds);
       // What the app holds under an id a mint starts from, read together, so a mint past many taken ids needs no run again for each (`TakenIds`).
       store.takenBeyond = (own, limited) => this.takenUnder(pending, own, asked.author, limited);
       // Who else holds a `unique` value: F, past the records the working set holds, as the group has written it so far (`unique.ts`); one held within the writer's sight, among the records the writer sees; one held within a relation, among the records in its scope.
       // A holder whose links the working set did not load: its links of the relation read from E, so reading them is no walk past the working set.
-      store.uniqueScopesOf = (id, relation) => (set.linked.has(id) || pending.record(id) === undefined ? undefined : [...new Set([...paged(pending, layout.E.of(id, relation, "out"))].map(([key]) => decodeKey(key).at(-1) as string))].sort());
+      store.uniqueScopesOf = (id, relation) => (holdsLinks(set.linked, id, relation, "out") || pending.record(id) === undefined ? undefined : [...new Set([...paged(pending, layout.E.of(id, relation, "out"))].map(([key]) => decodeKey(key).at(-1) as string))].sort());
       store.uniqueBeyond = (ask) => (ask.within === "sight" ? this.heldInSight(pending, ask, set.ids, asked.author) : relationWithin(ask.within) !== undefined && ask.scopes ? heldInScope(pending, ask, set.ids) : heldBeyond(pending, ask, set.ids));
       // An undo reads whom each seat was bound to as the memory store reads it from its whole graph: from every binding the port keeps, through the log from the horizon.
       if (undoing) {
@@ -1891,12 +1981,40 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       graph.hasPersonSeats = () => pending.scan(EVERY_SEAT).length > 0;
       // Who each seat was bound to, read once as a store reads it when it opens (the bindings the port keeps, in the epoch): not the act's own reads.
       anyBound(store as never);
-      // Every record whose links the act walked: a walk from one whose links were not loaded reads past the working set.
+      // Every record whose links the act walked, by the relation and the way: a walk along links that were not loaded reads past the working set.
       const walked = new Set<string>();
       const walking = graph as unknown as Record<string, (id: string, ...rest: unknown[]) => unknown>;
-      for (const name of ["out", "in", "outEdges", "inEdges", "neighbors"]) {
+      // A link the act adds or takes out where the working set does not hold that relation's links: whether it stands already is the port's to say, so it is read too.
+      const judging = graph as unknown as { judged(primitive: { readonly op: string; readonly edge?: GraphEdge }, ...rest: unknown[]): unknown };
+      const judgedHere = judging.judged.bind(graph);
+      judging.judged = (primitive, ...rest) => {
+        const edge = primitive.edge;
+        if ((primitive.op === "add-edge" || primitive.op === "remove-edge") && edge) {
+          // Both ends are read: whether each is there is the graph's to judge, on the records the working set holds.
+          for (const end of [edge.from, edge.to]) if (!set.ids.has(end)) walked.add(end);
+          // Either end's links of the relation, held whole, say whether the link stands; where neither is, the fewer are read.
+          read.touchLinks([edge.from, edge.to]);
+          if (!holdsLinks(set.linked, edge.from, edge.kind, "out") && !holdsLinks(set.linked, edge.to, edge.kind, "in")) {
+            const from = read.count(edge.from, edge.kind, "out");
+            const to = read.count(edge.to, edge.kind, "in");
+            const [id, way] = to !== undefined && (from === undefined || to < from) ? ([edge.to, "in"] as const) : ([edge.from, "out"] as const);
+            walked.add(id);
+            walk(id, edge.kind, way);
+          }
+        }
+        return judgedHere(primitive, ...rest);
+      };
+      for (const [name, way] of [["out", "out"], ["in", "in"], ["outEdges", "out"], ["inEdges", "in"], ["neighbors", undefined]] as const) {
         const own = walking[name]!.bind(graph);
-        walking[name] = (id: string, ...rest: unknown[]) => (walked.add(id), own(id, ...rest));
+        walking[name] = (id: string, ...rest: unknown[]) => {
+          const relation = name === "neighbors" || typeof rest[0] !== "string" ? undefined : rest[0];
+          read.touchLinks([id]);
+          if (!holdsLinks(set.linked, id, relation, way)) {
+            walked.add(id);
+            walk(id, relation, way);
+          }
+          return own(id, ...rest);
+        };
       }
       // A refusal judged on the working set is answered only once nothing it read lay past it: one that did runs again with what it read.
       // The records it names that the seat sees before it runs: those `ifUnchangedSince` is judged on.
@@ -1909,14 +2027,17 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
           return { error };
         }
       });
-      const missed = [...new Set([...[...reads.ids].filter((id) => !set.ids.has(id)), ...[...walked].filter((id) => !set.linked.has(id))])].filter((id) => pending.record(id) !== undefined);
+      const missed = [...new Set([...[...reads.ids].filter((id) => !set.ids.has(id)), ...walked])].filter((id) => read.record(id) !== undefined);
+      // What the run read is what it is held to: the bytes of a record it never read are not counted against it.
+      read.touch([...reads.ids, ...walked]);
       const listed = [...reads.kinds].filter((kind) => pending.number(layout.N.kind(kind)) !== set.snapshot.nodes.filter((node) => node.kind === kind && !isArchived(node)).length);
-      if (missed.length > 0 && attempt < MOST_RUNS - 1) {
+      // Past its bytes, the act runs no further: it is answered as its last run is, on what it read.
+      if (missed.length > 0 && attempt < MOST_RUNS - 1 && !read.over) {
         extra = new Set([...extra, ...missed]);
         continue;
       }
       if ("error" in tried) throw tried.error;
-      if (missed.length > 0 || listed.length > 0 || reads.whole) throw new ReadsPastItsWorkingSet(act.name, listed);
+      if (missed.length > 0 || listed.length > 0 || reads.whole) throw new ReadsPastItsWorkingSet(act.name, listed, read.over && missed.length > 0);
       // Once the act is allowed: a record it names that the seat sees, changed since the seq it was asked with, refuses it.
       if (act.ifUnchangedSince !== undefined)
         for (const id of seen) {
@@ -2629,6 +2750,193 @@ interface Stream {
   fill(mayRead: () => number, read: () => void): boolean;
 }
 
+
+/** A link as an act's working set holds it: the edge, and its place among the record's links. */
+interface ActLink {
+  readonly edge: GraphEdge;
+  readonly key: Key;
+}
+
+/**
+ * WHAT ONE ACT READS OF THE PORT, over all its runs: each record, its
+ * links and who made it read once, since nothing is written while the act
+ * runs. What was read of a record and its links counts against the act's
+ * bytes once a run read the record, and what was read of its links once a
+ * run walked them: what no run read costs the act nothing. A record's links
+ * are read a relation one way at a time, by the counts E keeps, each with
+ * the records at their far ends: a part of few links when the record is
+ * first asked for, a part of many only once a run walked it, the fewest
+ * first across every record asked together; once the act is past its bytes
+ * it is `over`, the part being read and every part after it are not held,
+ * and the act is run no further.
+ */
+interface ActReads {
+  record(id: string): KeptRecord | undefined;
+  /** Each record's links, and the parts of them (`linkPart`) not read, each a relation one way; a part of many links is read only where a walk `asked` for it. */
+  links(ids: readonly string[], asked: readonly LinksAsked[], ahead: ReadonlySet<string>): ReadonlyMap<string, { readonly links: readonly ActLink[]; readonly unheld: ReadonlySet<string> }>;
+  maker(id: string): string | undefined;
+  /** The records a run read: what was read of each counts against the act's bytes from now on. */
+  touch(ids: Iterable<string>): void;
+  /** The records whose links a run walked or judged a link by: what was read of their links counts from now on. */
+  touchLinks(ids: Iterable<string>): void;
+  /** How many links of a relation one way a record holds, where its counts were read. */
+  count(id: string, relation: string, direction: LinkDirection): number | undefined;
+  readonly over: boolean;
+}
+
+/** A walk along a record's links that its working set did not hold: one relation or any, one way or both. */
+interface LinksAsked {
+  readonly id: string;
+  readonly relation: string | undefined;
+  readonly direction: LinkDirection | undefined;
+}
+
+/** Whether a part of a record's links is one a walk along a relation (any, where none is named) one way (both, where none is) reads. */
+function partAsked(part: string, relation: string | undefined, direction: LinkDirection | undefined): boolean {
+  const [named, way] = part.split("\u0000");
+  return (relation === undefined || named === relation) && (direction === undefined || way === direction);
+}
+
+/** A part of a record's links: one relation, one way. */
+const linkPart = (relation: string, direction: LinkDirection): string => `${relation}\u0000${direction}`;
+
+/** Whether an act's working set holds a record's links along a relation one way: any relation where none is named, both ways where no way is. */
+function holdsLinks(linked: ReadonlyMap<string, ReadonlySet<string>>, id: string, relation: string | undefined, direction: LinkDirection | undefined): boolean {
+  const unheld = linked.get(id);
+  if (!unheld) return false;
+  if (unheld.size === 0) return true;
+  if (relation !== undefined && direction !== undefined) return !unheld.has(linkPart(relation, direction));
+  for (const part of unheld) if (partAsked(part, relation, direction)) return false;
+  return true;
+}
+
+function actReads(pending: Pending, most: number): ActReads {
+  const records = new Map<string, KeptRecord | undefined>();
+  const links = new Map<string, { readonly links: ActLink[]; readonly unheld: Set<string>; readonly counts: ReadonlyMap<string, number> }>();
+  const makers = new Map<string, string | undefined>();
+  // What was read for each record (its own bytes, its links' and their far ends'), and the sum of it for the records a run read.
+  const spent = new Map<string, number>();
+  const charged = new Set<string>();
+  const sizes = new Map<string, number>();
+  // What was read ahead of any run of each record's links, for records no run has read yet: each its own, so none turns on another.
+  const readAhead = new Map<string, number>();
+  let bytes = 0;
+  const spend = (id: string, by: number): void => {
+    spent.set(id, (spent.get(id) ?? 0) + by);
+    if (charged.has(id)) bytes += by;
+  };
+  const charge = (id: string): void => {
+    if (charged.has(id)) return;
+    charged.add(id);
+    bytes += spent.get(id) ?? 0;
+  };
+  // What a record's links cost is kept apart from what the record does: the first counts once a run walked its links, the second once a run read it.
+  const linksOf = (id: string): string => `\u0000${id}`;
+  const record = (id: string): KeptRecord | undefined => {
+    if (records.has(id)) return records.get(id);
+    const value = pending.get(layout.records.entry(id));
+    sizes.set(id, value?.length ?? 0);
+    spend(id, value?.length ?? 0);
+    const read = value === undefined ? undefined : decodeRecord(value);
+    records.set(id, read);
+    return read;
+  };
+  return {
+    get over() {
+      return bytes > most;
+    },
+    record,
+    touch(ids) {
+      // A record a run read, and what was read of its links with it.
+      for (const id of ids) {
+        charge(id);
+        charge(linksOf(id));
+      }
+    },
+    touchLinks(ids) {
+      for (const id of ids) charge(linksOf(id));
+    },
+    count(id, relation, direction) {
+      return links.get(id)?.counts.get(linkPart(relation, direction));
+    },
+    links(ids, asked, ahead) {
+      // A record not read yet: its counts, and every part of few links; a part of many only once a run walked it (`asked`).
+      for (const id of new Set(ids)) {
+        if (links.has(id)) continue;
+        const parts = new Map<string, number>();
+        for (const [key, value] of pending.scan(prefixRange(["E#", id]))) {
+          spend(linksOf(id), key.length + value.length);
+          const tuple = decodeKey(key);
+          parts.set(linkPart(tuple[2] as string, tuple[3] as LinkDirection), decodeNumber(value));
+        }
+        links.set(id, { links: [], unheld: new Set(parts.keys()), counts: parts });
+      }
+      const reading: { readonly id: string; readonly part: string; readonly count: number; readonly unasked: boolean }[] = [];
+      for (const id of new Set(ids)) {
+        const held = links.get(id)!;
+        for (const part of held.unheld) {
+          const count = held.counts.get(part)!;
+          const walked = asked.some((one) => one.id === id && partAsked(part, one.relation, one.direction));
+          // A part no run asked for, of a record no run read: read ahead, within bytes of its own.
+          const unasked = !walked && !charged.has(linksOf(id));
+          if (walked || (count <= LINKS_READ_UNASKED && (!unasked || ahead.has(id)))) reading.push({ id, part, count, unasked });
+        }
+      }
+      // Read together, the fewest first across every record: one record with many links leaves the others' few held.
+      const order = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+      reading.sort((a, b) => a.count - b.count || order(a.id, b.id) || order(a.part, b.part));
+      for (const { id, part, unasked } of reading) {
+        if (bytes > most) break;
+        const ahead = readAhead.get(id) ?? 0;
+        if (unasked && ahead >= MOST_READ_AHEAD) continue;
+        const before = spent.get(linksOf(id)) ?? 0;
+        const past = (): boolean => bytes > most || (unasked && ahead + (spent.get(linksOf(id)) ?? 0) - before > MOST_READ_AHEAD);
+        const held = links.get(id)!;
+        const [relation, direction] = part.split("\u0000") as [string, LinkDirection];
+        const range = layout.E.of(id, relation, direction);
+        const found: ActLink[] = [];
+        let from = range.from;
+        for (;;) {
+          const page = pending.scanSome({ from, to: range.to }, LINKS_PAGE);
+          for (const [key, value] of page) {
+            spend(linksOf(id), key.length + value.length);
+            const edge = parsed<GraphEdge>(value);
+            found.push({ edge, key: encodeKey([decodeKey(key)[4] as string]) });
+            // Each far end costs the part its bytes, whatever read it first, so what a part costs turns on nothing else the act read.
+            const far = direction === "out" ? edge.to : edge.from;
+            record(far);
+            spend(linksOf(id), sizes.get(far) ?? 0);
+            if (past()) break;
+          }
+          if (page.length < LINKS_PAGE || past()) break;
+          from = Uint8Array.from([...page.at(-1)![0], 0]);
+        }
+        const over = past();
+        // A part read past the bytes is not held: the act is judged on none of it.
+        if (bytes > most) break;
+        if (over) {
+          // Cut ahead of any run: held to none of it, so read whole once a run asks, and counted then.
+          readAhead.set(id, MOST_READ_AHEAD);
+          spent.set(linksOf(id), before);
+          continue;
+        }
+        if (unasked) readAhead.set(id, ahead + (spent.get(linksOf(id)) ?? 0) - before);
+        held.links.push(...found);
+        held.unheld.delete(part);
+      }
+      return new Map(ids.map((id) => [id, links.get(id)!]));
+    },
+    maker(id) {
+      if (makers.has(id)) return makers.get(id);
+      const value = pending.get(makerKey(id));
+      spend(id, value?.length ?? 0);
+      const maker = value === undefined ? undefined : text(value);
+      makers.set(id, maker);
+      return maker;
+    },
+  };
+}
+
 /**
  * WHETHER A RECORD PAST AN ACT'S WORKING SET HOLDS A `unique` VALUE: one
  * read of F, of the texts that fold as it does (two texts `nameKey` calls
@@ -2809,8 +3117,11 @@ export function openPortStore<S extends AnySchema>(options: PortStoreOptions<S>)
   for (const [index, version] of Object.entries(formats)) {
     const known = (layoutFormats as Record<string, number>)[index];
     if (known !== undefined && version > known) throw new RangeError(`This port keeps ${index} in format ${version}, which this version of Graview does not read (it reads ${known}).`);
+    // N in format 1 lacks only the app's totals, which only its limits read: it is read as it was, and refused limits (`keepsTotals`).
+    if (index === "N" && version === 1) continue;
     // An index this version keeps, written in an earlier format, lacks what this version reads from it: built again from the log, not read (D10).
     if (known !== undefined && version < known && KEPT_INDEXES.includes(index as never)) throw new RangeError(`This port keeps ${index} in format ${version}, written by an earlier version of Graview; this version keeps format ${known}. Build the port again from the app's log.`);
   }
+  if (options.limits !== undefined && !store.keepsTotals()) throw new RangeError(PORT_KEEPS_NO_TOTALS);
   return store;
 }
