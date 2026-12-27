@@ -359,7 +359,7 @@ document.getElementById("site-records").textContent = JSON.stringify({
 {"id":"check:sight-via-unknown-edge","kind":"check","code":"sight-via-unknown-edge","severity":"error"},
 {"id":"check:sights-read-the-clock","kind":"check","code":"sights-read-the-clock","severity":"note"},
 {"id":"check:site-member-role-unknown","kind":"check","code":"site-member-role-unknown","severity":"warning"},
-{"id":"check:store-act-taken","kind":"check","code":"store-act-taken","severity":"error"},
+{"id":"check:store-act-taken","kind":"check","code":"store-act-taken","severity":"warning"},
 {"id":"check:theme-contrast-below-aa","kind":"check","code":"theme-contrast-below-aa","severity":"error"},
 {"id":"check:theme-token-unreadable","kind":"check","code":"theme-token-unreadable","severity":"warning"},
 {"id":"check:tidying-votes-unreachable","kind":"check","code":"tidying-votes-unreachable","severity":"warning"},

@@ -81,8 +81,10 @@ export function checkPolicy<S extends AnySchema>(ctx: CheckContext<S>): void {
     const talk = talkMayCome(Object.keys(own.rooms ?? {}).length > 0, (own.schema.kinds as readonly string[]).includes(MESSAGE_KIND));
     for (const mutation of own.mutations ?? []) {
       if (!isStoreActName(mutation.name, talk)) continue;
-      const kept = ctx.previousActs?.has(mutation.name) === true;
-      add({ severity: kept ? "warning" : "error", code: "store-act-taken", where: `mutations.${mutation.name}`, message: `The app declares its own "${mutation.name}" act, ${storeActTaken(mutation.name)}${kept ? "; an app that already declared it still loads, with its own act" : ""}.`, fix: storeActRename(mutation.name) });
+      const where = `mutations.${mutation.name}`;
+      const message = `The app declares its own "${mutation.name}" act, ${storeActTaken(mutation.name)}`;
+      if (ctx.previousActs?.has(mutation.name)) add({ severity: "warning", code: "store-act-taken", where, message: `${message}; an app that already declared it still loads, with its own act.`, fix: storeActRename(mutation.name) });
+      else add({ severity: "error", code: "store-act-taken", where, message: `${message}.`, fix: storeActRename(mutation.name) });
     }
   }
   if (app.policy) {
