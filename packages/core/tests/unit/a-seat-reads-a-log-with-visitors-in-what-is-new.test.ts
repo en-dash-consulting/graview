@@ -10,7 +10,7 @@ import { largeLog, largeSchema } from "../support/large-log.js";
  * act then cost every such seat a read of the whole log: `log.all()` 1.4 ms
  * and `log.opsFrom` the tail 1.5 ms a seat, against 0.004 ms and 0.001 ms
  * for the host. Now the places that name a visitor are kept as the log
- * grows, and a seat is served only what is new: 0.03 ms and 0.003 ms.
+ * grows, and a seat is served only what is new: 0.17 ms and 0.005 ms.
  */
 const seat: Principal = { kind: "human", id: "anonymous", roles: ["reader"], shared: true };
 const ann: Principal = { ...seat, visitorKey: "key-of-ann-7f3a" };
@@ -102,7 +102,7 @@ describe("a seat's log, once a visitor has done something", () => {
   it("is served again where it was cut back and another visitor's op took the place", () => {
     const store = visited(20);
     // The visitor's own op the only one naming a visitor: Ann is served the log as it is.
-    expect(store.seenBy(ann).log.all()).toBe(store.log.all());
+    expect(store.seenBy(ann).log.all()).toEqual(store.log.all());
     store.seenBy(member).log.all();
     const [cut] = store.log.truncate(store.log.length - 1);
     act(store, "Ben's", ben);
@@ -125,6 +125,23 @@ describe("a seat's log, once a visitor has done something", () => {
       expect(store.seenBy(who).log.opsFrom(store.log.length - 1)).toEqual(all.slice(-1));
     }
     expect(JSON.stringify(store.seenBy(member).log.all())).not.toContain("key-of-");
+  });
+
+  it("hands a reader a list that stays as it was served", () => {
+    const note = defineNode("note", { fields: z.object({ title: z.string() }) });
+    const kept = new Store<AnySchema>({ schema: createSchema([note]), policy: { roles: ["reader"], grants: [], sees: [{ roles: ["reader"], kinds: ["note"] }] } });
+    const open = visited(5);
+    for (const store of [open, kept] as Store<AnySchema>[]) {
+      const held = new Map([member, ann].map((who) => [who, store.seenBy(who).log.all()] as const));
+      const lengths = [...held.values()].map((all) => all.length);
+      store.applyPrimitives([{ op: "add-node", node: { id: `n:${store.log.length}`, kind: store === open ? "item" : "note", title: "Ben's", name: "Ben's", note: "" } as never }], { author: ben as never });
+      store.applyPrimitives([{ op: "add-node", node: { id: `n:${store.log.length}`, kind: store === open ? "item" : "note", title: "Ann's", name: "Ann's", note: "" } as never }], { author: ann as never });
+      expect([...held.values()].map((all) => all.length)).toEqual(lengths);
+      expect(JSON.stringify(held.get(member))).not.toContain("key-of-");
+      expect(JSON.stringify(held.get(ann))).not.toContain("key-of-ben-91c2");
+      expect(JSON.stringify(store.seenBy(ann).log.all())).not.toContain("key-of-ben-91c2");
+      expect(JSON.stringify(store.seenBy(member).log.all())).not.toContain("key-of-");
+    }
   });
 
   it("names a voter apart in a list handed to it as it grows", () => {

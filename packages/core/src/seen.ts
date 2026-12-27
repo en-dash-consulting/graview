@@ -624,9 +624,7 @@ export function logSeenBy(store: Judged, principal: Principal): readonly Operati
     }
     if (still) {
       // What the old ops read stands: the new ones are judged over it, and what they read is kept with it.
-      // Grown in place, as the log's own list is, so what reads it after reads only what is new (`visitorsApart`).
-      const ops = held.ops as Operation[];
-      for (const op of redact(added, pinWith(held.judgments))) ops.push(op);
+      const ops = [...held.ops, ...redact(added, pinWith(held.judgments))];
       const served: ServedLog = { horizon, off, clock, length, last: all.at(-1), ops, judgments: held.judgments };
       keepSeat(seats, key, served);
       return visitorsApart(principal, ops);
@@ -986,6 +984,7 @@ const LOG_OPS = new Set<PropertyKey>(["all", "toJSON", "live", "get", "opsInBatc
 function opsFrom(ops: readonly Operation[], seq: number): readonly Operation[] {
   const first = ops[0]?.seq;
   if (first === undefined) return [];
+  if (!Number.isInteger(seq)) return ops.filter((op) => op.seq >= seq);
   const at = Math.max(0, seq - first);
   if (at >= ops.length) return ops.at(-1)!.seq === first + ops.length - 1 ? [] : ops.filter((op) => op.seq >= seq);
   return ops[at]!.seq === Math.max(seq, first) && ops.at(-1)!.seq === first + ops.length - 1 ? ops.slice(at) : ops.filter((op) => op.seq >= seq);
@@ -1173,13 +1172,8 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
     get(target, prop) {
       if (open() && !(LOG_OPS.has(prop) && apart())) return bound(target, prop);
       switch (prop) {
-        /*
-         * The seat's ops as the log's own are handed: the list itself, not a
-         * copy, read only for what is new as the log grows (`visitorsApart`),
-         * and grown in place when the seat reads again. Read it; never change it.
-         */
+        // A copy of the seat's ops, each read only for what is new as the log grows (`visitorsApart`): what a reader holds stays as it was served.
         case "all":
-          return ops;
         case "toJSON":
           return () => [...ops()];
         // Each epoch's base as this seat is served it, so its log folds from there to what it is served (FR-55).
