@@ -1812,9 +1812,16 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   }
 
   /** The ops a suggestion's reading needs, behind `below`: refused on a port written before it kept them by key, which would say no suggestion waits. */
-  private suggestionOpsFor(pending: Pending, ids: ReadonlySet<string>, head: number, below: number, declines: boolean): readonly Operation[] {
+  private suggestionOpsFor(pending: Pending, ids: ReadonlySet<string>, head: number, below: number, declines: boolean, act: string): readonly Operation[] {
     if (head > 0 && pending.get(layout.format("S")) === undefined) throw new RangeError("This port was written by an earlier version of Graview, which kept no suggestions by key. Build the port again from the app's log.");
-    return suggestionOps(pending, ids, below, { declines });
+    // Held to the bytes one act may read, as its records and links are (`actBytes`).
+    return suggestionOps(pending, ids, below, {
+      declines,
+      most: this.actBytes,
+      beyond: () => {
+        throw new ReadsPastItsWorkingSet(act, [], true);
+      },
+    });
   }
 
   /** Lets an undo this group writes find the op it takes back in the log from the undo horizon, read only when one asks. */
@@ -2035,7 +2042,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     if (!answering && !undoing && (act.name === VOTE_SUGGESTION || actSpelledAs(act.name, [VOTE_SUGGESTION]) === VOTE_SUGGESTION) && typeof act.args.suggestion === "string") named.add(act.args.suggestion);
     // Whoever makes a change on its own, and the app's own actor at `autoAcceptAt`, is held to what people declined of it.
     const declines = isAutomated(asked.author) || this.options.tidying?.autoAcceptAt !== undefined;
-    const suggestionReads = named.size === 0 ? [] : this.suggestionOpsFor(pending, named, head, history?.from ?? head, declines);
+    const suggestionReads = named.size === 0 ? [] : this.suggestionOpsFor(pending, named, head, history?.from ?? head, declines, act.name);
     // An undo holds no op of a batch it takes back from behind the horizon, which it refuses as any undo there: but a suggestion's own op, which changed nothing, it may.
     const onlySuggests = (batch: string) => suggestionReads.filter((op) => op.batch === batch).every((one) => one.suggests !== undefined && one.mutation === null && one.primitives.length === 0);
     // A decline of a suggestion kept in one gesture with changes made before the horizon would take those back too, which no undo here reaches: it is judged as a decline first, and the undo refused as any undo behind the horizon is.

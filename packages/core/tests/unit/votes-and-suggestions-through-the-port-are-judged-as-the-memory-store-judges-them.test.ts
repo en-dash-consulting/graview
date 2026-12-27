@@ -130,7 +130,7 @@ interface Both {
   answer(memory: () => { readonly ops: readonly Operation[] }, port: () => PortActResult): { readonly memory: unknown; readonly port: unknown };
 }
 
-function both(options: { readonly autoAcceptAt?: number; readonly advisory?: boolean; readonly undoHorizon?: { readonly keepOps: number; readonly keepDays: number } } = {}): Both {
+function both(options: { readonly autoAcceptAt?: number; readonly advisory?: boolean; readonly undoHorizon?: { readonly keepOps: number; readonly keepDays: number }; readonly actBytes?: number } = {}): Both {
   const counters = () => {
     const at = { n: 0, batches: 0 };
     return { at, ids: () => `op${++at.n}`, batchIds: (kind: "batch" | "undo") => `${kind}:${++at.batches}` };
@@ -144,7 +144,7 @@ function both(options: { readonly autoAcceptAt?: number; readonly advisory?: boo
   };
   const memory = new Store<AnySchema>({ schema, mutations: mutations as never, policy, ...shared, ids: mine.ids, batchIds: mine.batchIds });
   const counted = logScans(memoryPort());
-  const port = openPortStore<AnySchema>({ port: counted.port, app: { schema, mutations: mutations as never, policy }, ...shared, ...(options.undoHorizon ? { undoHorizon: options.undoHorizon } : {}), ids: its.ids, batchIds: its.batchIds });
+  const port = openPortStore<AnySchema>({ port: counted.port, app: { schema, mutations: mutations as never, policy }, ...shared, ...(options.undoHorizon ? { undoHorizon: options.undoHorizon } : {}), ...(options.actBytes !== undefined ? { actBytes: options.actBytes } : {}), ids: its.ids, batchIds: its.batchIds });
   const answer: Both["answer"] = (onMemory, onPort) => {
     let memoryAnswer: unknown;
     try {
@@ -253,6 +253,17 @@ describe("a vote through the port", () => {
     expect(answered.port).toEqual(answered.memory);
     expect(answered.port).toHaveProperty("ops");
     expect(stores.scans.count).toBe(0);
+  });
+
+  it("reads what the suggestion's votes hold within the bytes one act may read, and is refused past them", () => {
+    const stores = planted({ actBytes: 6_000 });
+    expect(vote(stores, stores.link.id, "for", ria).port).toHaveProperty("ops");
+    let refused: unknown;
+    for (let round = 0; round < 60 && refused === undefined; round++) {
+      const answered = stores.port.voteSuggestion(stores.link.id, round % 2 === 0 ? null : "for", { author: ria });
+      if (!answered.ok) refused = answered.error.message;
+    }
+    expect(refused).toMatch(/reads more of the app than one act may; it was refused and nothing changed/);
   });
 
   it("is refused to a seat that may not see what the suggestion names, in the memory store's words", () => {

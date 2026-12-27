@@ -5,7 +5,7 @@ import { anyBound } from "../touches-said.js";
 import type { Operation } from "../ops/types.js";
 import type { AnySchema } from "../schema/schema.js";
 import type { Store } from "../store.js";
-import { decodeKey, decodeNumber, encodeNumber, type Key } from "./key.js";
+import { decodeKey, decodeNumber, encodeNumber } from "./key.js";
 import { layout } from "./layouts.js";
 import type { Pending } from "./kept.js";
 
@@ -163,16 +163,27 @@ function keepForDeclines(pending: Pending, op: Operation): void {
  * are handed to begins its own log at). With `declines`, also every op that
  * may say no to what their calls name.
  */
-export function suggestionOps(pending: Pending, suggestions: Iterable<string>, below: number, options: { readonly declines?: boolean } = {}): Operation[] {
+export function suggestionOps(pending: Pending, suggestions: Iterable<string>, below: number, options: { readonly declines?: boolean; readonly most?: number; readonly beyond?: () => never } = {}): Operation[] {
   const asked = new Set(suggestions);
   if (asked.size === 0) return [];
   const named = new Set(asked);
   for (const [key] of pending.scan(layout.S.stops())) named.add(decodeKey(key)[1] as string);
   const seqs = new Set<number>();
   for (const suggestion of named) for (const [key] of pending.scan(layout.S.of(suggestion))) seqs.add(decodeKey(key)[2] as number);
+  // What is read is held to the most one act may read (`actBytes`): past it, the act is refused rather than read further.
+  let bytes = 0;
+  const counted = new Set<number>();
   const read = (wanted: Iterable<number>): Operation[] => {
-    const keys: Key[] = [...wanted].filter((seq) => seq < below).sort((a, b) => a - b).map((seq) => layout.log.entry(seq));
-    return pending.getMany(keys).flatMap((value) => (value === undefined ? [] : [JSON.parse(decoder.decode(value)) as Operation]));
+    const seqs = [...wanted].filter((seq) => seq < below).sort((a, b) => a - b);
+    return pending.getMany(seqs.map((seq) => layout.log.entry(seq))).flatMap((value, at) => {
+      if (value === undefined) return [];
+      if (!counted.has(seqs[at]!)) {
+        counted.add(seqs[at]!);
+        bytes += value.length;
+      }
+      if (options.most !== undefined && bytes > options.most) options.beyond?.();
+      return [JSON.parse(decoder.decode(value)) as Operation];
+    });
   };
   if (!options.declines) return read(seqs);
   const calls = new Set<string>();
