@@ -25,7 +25,7 @@ export const seatOf = <S extends AnySchema>(store: Store<S>): { readonly store: 
  * the account a member is told as a record now. Read off the past by a
  * key it answers, as the seat is.
  */
-const PRESENT = Symbol.for("@graview/core:present");
+export const PRESENT = Symbol.for("@graview/core:present");
 
 /** The store a past is a moment of; undefined for a store that is no past. */
 export const presentOf = (store: object): object | undefined => (store as Record<symbol, object | undefined>)[PRESENT];
