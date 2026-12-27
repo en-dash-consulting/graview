@@ -1,4 +1,4 @@
-import { labelOf, pluralOf, type AnySchema, type GraviewApp, type Principal, type Store } from "@graview/core";
+import { labelOf, pluralOf, readsAsTheStore, type AnySchema, type GraviewApp, type Principal, type Store } from "@graview/core";
 import { askedFormFields, type FormField } from "@graview/core/forms";
 import type { HostAi, HostTurn, TurnMessage } from "./ai.js";
 import type { ToolDefinition } from "./agent/tool-definition.js";
@@ -82,7 +82,7 @@ export async function answerWithModel<S extends AnySchema>(
   const seat = context.principal ?? ANY_AGENT;
   const store = whole.seenBy(seat);
   /* Asked as nobody in particular of a store that keeps something from nobody in particular: said, not hidden. */
-  const unnamed = !context.principal && store !== whole;
+  const unnamed = !context.principal && !readsAsTheStore(store, whole);
   /*
    * EACH ACT WITH WHAT IT TAKES. Listed by name and description alone, a
    * model proposed `add-plot` with no label and no beds, and the person

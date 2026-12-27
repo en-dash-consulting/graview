@@ -79,11 +79,14 @@ describe("the store as one seat may see it", () => {
     expect(store.seenBy(browsing).batches().map((batch) => batch.intent)).toEqual(["A change you cannot see"]);
   });
 
-  it("shows the store everything, and is the store itself where no sight is declared", () => {
+  it("shows the store everything, and reads the store itself where no sight is declared", () => {
     const store = make();
     expect(ids(store.seenBy(staff))).toHaveLength(4);
     const open = new Store({ schema, mutations: [ask] });
-    expect(open.seenBy(browsing)).toBe(open);
+    const seen = open.seenBy(browsing);
+    expect(seen.graph).toBe(open.graph);
+    expect(seen.seenBy(browsing)).toBe(seen);
+    expect(open.seenBy({ kind: "system", id: "host" })).toBe(open);
   });
 });
 

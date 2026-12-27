@@ -507,7 +507,8 @@ interface ServedLog {
   readonly clock: string;
   readonly length: number;
   readonly last: Operation | undefined;
-  readonly ops: readonly Operation[];
+  /** The ops served, grown in place as the log grows: never handed to a reader, which is handed a copy (`logSeenBy`). */
+  readonly ops: Operation[];
   readonly judgments: Judgments;
 }
 
@@ -560,11 +561,16 @@ function elsewhereKinds(store: Judged, touched: ReadonlySet<string>): ReadonlySe
   return kinds;
 }
 
-/** The store's log as one seat may read it: every op in its place, the ones it may not see withheld (FR-16), and no id it may not see in any of them (FR-55). */
+/** The store's log as one seat may read it: every op in its place, the ones it may not see withheld (FR-16), and no id it may not see in any of them (FR-55). A copy, so what a reader holds stays as it was served. */
 export function logSeenBy(store: Judged, principal: Principal): readonly Operation[] {
+  return copyOf(servedLog(store, principal));
+}
+
+/** The log as one seat is served it, read only for what is new as it grows: a list this module keeps, and grows, so read here and never handed on as it is. */
+function servedLog(store: Judged, principal: Principal): readonly Operation[] {
   // Which visitor did what is the host's and that visitor's (`visitorsApart`), whatever else is kept from the seat.
-  if (!hidesFrom(store, principal)) return visitorsApart(principal, store.log.all());
   const all = store.log.all();
+  if (!hidesFrom(store, principal)) return visitorsApart(principal, all);
   const length = (store.log as { readonly length?: number }).length ?? all.length;
   const horizon = length - all.length;
   const off = [...turnedOff(store, principal)].sort().join("\u0000");
@@ -628,9 +634,10 @@ export function logSeenBy(store: Judged, principal: Principal): readonly Operati
     }
     if (still) {
       // What the old ops read stands: the new ones are judged over it, and what they read is kept with it.
-      const ops = [...held.ops, ...redact(added, pinWith(held.judgments))];
-      const served: ServedLog = { horizon, off, clock, length, last: all.at(-1), ops, judgments: held.judgments };
-      keepSeat(seats, key, served);
+      // Grown in place, so what reads it after (`visitorsApart`, `namedAuthors`) reads only what is new.
+      const ops = held.ops;
+      for (const op of redact(added, pinWith(held.judgments))) ops.push(op);
+      keepSeat(seats, key, { horizon, off, clock, length, last: all.at(-1), ops, judgments: held.judgments });
       return visitorsApart(principal, ops);
     }
   }
@@ -792,13 +799,14 @@ export function forgetSeatView(store: object, principal: Principal): void {
   const views = VIEWS.get(store);
   views?.delete(viewKey(principal, "head"));
   views?.delete(viewKey(principal, "published"));
+  views?.delete(openKey(principal));
 }
 
 /** Whether a kind here is the people, whom a seat could be bound to. */
 const hasPeople = (store: Judged): boolean => ((store.schema as { readonly definitions?: readonly { readonly people?: boolean }[] } | undefined)?.definitions ?? []).some((definition) => definition.people === true);
 
 
-const NAMED = new WeakMap<readonly Operation[], { readonly told: unknown; readonly lens: object; readonly ops: readonly Operation[] }>();
+const NAMED = new WeakMap<readonly Operation[], { readonly told: unknown; readonly lens: object; readonly length: number; readonly ops: readonly Operation[] }>();
 
 
 
@@ -884,7 +892,8 @@ export function namedAuthors(store: Judged, lens: Pick<SeatLens, "shows" | "serv
   const graph = store.graph;
   const told = (store as { readonly version?: unknown }).version ?? store.log.all().length;
   const held = NAMED.get(ops);
-  if (held && held.told === told && held.lens === lens) return held.ops;
+  // A list grown in place since (`logSeenBy`) is named again.
+  if (held && held.told === told && held.lens === lens && held.length === ops.length) return held.ops;
   const as = boundAs(store, lens);
   const nameOf = (id: string): string | undefined => shownName(store, lens, id);
   /** A seat named in a lineage, as this reader is told it: its record where it may see it, else nobody's. */
@@ -970,7 +979,7 @@ export function namedAuthors(store: Judged, lens: Pick<SeatLens, "shows" | "serv
     return out;
   });
   const out = changed ? named : ops;
-  NAMED.set(ops, { told, lens, ops: out });
+  NAMED.set(ops, { told, lens, length: ops.length, ops: out });
   return out;
 }
 
@@ -981,8 +990,15 @@ export function namedAuthors(store: Judged, lens: Pick<SeatLens, "shows" | "serv
  */
 export const SERVED_GRAPHS = new WeakSet<object>();
 
-/** What a seat's log answers with its ops, read through the seat's view even where nothing is kept from it (`visitorsApart`). */
-const LOG_OPS = new Set<PropertyKey>(["all", "toJSON", "live", "get", "opsInBatch", "opsFrom", "batches"]);
+/** What a seat's log answers: its reads, and nothing else of the log a seat's view is of. */
+const LOG_READS = new Set<PropertyKey>(["length", "horizon", "all", "toJSON", "live", "get", "opsInBatch", "opsFrom", "batches", "undoneIds", "epochs", "lastEpoch", "horizonEpoch", "fold", "constructor"]);
+/** What changes a log: the host's alone, never through a seat's view. */
+const LOG_WRITES = new Set<PropertyKey>(["append", "replace", "markEpoch", "truncate", "compact"]);
+const refusedWrite = (): never => {
+  throw new Error("a seat's view changes the app only by its acts: its log is the host's to change");
+};
+/** A part of the log a seat's view does not answer with as it is: a change refused, anything else not there. */
+const notALogRead = (prop: PropertyKey): { readonly value: unknown } | undefined => (typeof prop !== "string" || LOG_READS.has(prop) ? undefined : { value: LOG_WRITES.has(prop) ? refusedWrite : undefined });
 
 /** The ops from `seq` on, of a seat's ops each in its place: cut where `seq` stands, as the log's own are, else read for it. */
 function opsFrom(ops: readonly Operation[], seq: number): readonly Operation[] {
@@ -994,22 +1010,117 @@ function opsFrom(ops: readonly Operation[], seq: number): readonly Operation[] {
   return ops[at]!.seq === Math.max(seq, first) && ops.at(-1)!.seq === first + ops.length - 1 ? ops.slice(at) : ops.filter((op) => op.seq >= seq);
 }
 
-/** What a log is asked of its checkpoints. */
-const EPOCH_READS = new Set<string | symbol>(["epochs", "lastEpoch", "horizonEpoch"]);
-
 /** The app as a seat is served it at the head: what its sight reaches, as the store grows. */
 export function seatView<T extends Viewed>(store: T, principal: Principal): T {
   // A module off keeps its kinds from every seat as a sight would (FR-12); the view reads which are off as it goes. The system is kept from nothing.
   /*
-   * WHERE NOTHING IS KEPT, THE STORE ITSELF — unless a person here could be
-   * bound to a seat (Roadmap f-invite-binds-existing-person): a view held from
-   * before the first binding would serve it after. Such a view reads the
-   * store as it is while nothing is kept (`open`), and is judged once
-   * something is.
+   * WHERE NOTHING IS KEPT, THE STORE ITSELF to the host, and to any other
+   * seat a view that reads the store as it is for as long as that holds
+   * (`openView`) — unless a person here could be bound to a seat (Roadmap
+   * f-invite-binds-existing-person): a view held from before the first
+   * binding would serve it after. Such a view reads the store as it is
+   * while nothing is kept (`open`), and is judged once something is.
    */
   // Nor while the only sights are the framework's over its talk (`sightsKeep`): a view held before the first message would serve it after.
-  // Nor once the log names a visitor by the host's key, which another seat is not served (`visitorsApart`), or its checkpoints keep what one visitor made.
-  if (!hidesFrom(store, principal) && !hasPeople(store) && (store.policy?.sees?.length ?? 0) === 0 && (isSystem(principal) || (!holdsVisitorKeys(store.log) && !keepsVisitorMakers(store.log as never) && !keepsAskersOtherwise(store as never)))) return store;
+  // Nor once the log names a visitor by the host's key, which another seat is not served (`visitorsApart`), its checkpoints keep what one visitor made, or a message's asker is kept otherwise than it is served.
+  if (isSystem(principal) && keepsNothing(store, principal)) return store;
+  const views = viewsOf(store);
+  const asItIs = views.get(openKey(principal));
+  if (asItIs) return asItIs as T;
+  if (servedAsItIs(store, principal)) return openView(store, principal);
+  return servedView(store, principal);
+}
+
+/** Whether nothing is kept from this seat but which visitor did what: no sight, no module off, nobody who could be bound to it. */
+const keepsNothing = (store: Viewed, principal: Principal): boolean => !hidesFrom(store, principal) && !hasPeople(store) && (store.policy?.sees?.length ?? 0) === 0;
+
+/** Whether a seat other than the host's is served the store as it is: nothing kept from it, and nothing of one visitor's in its log, its checkpoints or its messages' askers that it would be served otherwise. */
+const servedAsItIs = (store: Viewed, principal: Principal): boolean => keepsNothing(store, principal) && !holdsVisitorKeys(store.log) && !keepsVisitorMakers(store.log as never) && !keepsAskersOtherwise(store as never);
+
+/** Where a seat's view is kept while it reads the store as it is (`openView`). */
+const openKey = (principal: Principal): string => `${viewKey(principal, "head")}|open`;
+
+/** The copy of a list of ops handed while the list stands as it was copied: one copy for every reader of it, never grown into. */
+const COPIES = new WeakMap<object, { readonly length: number; readonly first: Operation | undefined; readonly last: Operation | undefined; readonly ops: readonly Operation[] }>();
+function copyOf(all: readonly Operation[]): readonly Operation[] {
+  const kept = COPIES.get(all);
+  if (kept && kept.length === all.length && kept.first === all[0] && kept.last === all.at(-1)) return kept.ops;
+  const ops = [...all];
+  COPIES.set(all, { length: all.length, first: all[0], last: all.at(-1), ops });
+  return ops;
+}
+
+/** A copy of the ops a log holds now (`copyOf`). */
+const logCopy = (log: OperationLog): readonly Operation[] => copyOf(log.all());
+
+/** How a seat's view tells a subscriber the ops of a change, as the seat is served them (`servedView`). */
+const TELLS = new WeakMap<object, (told: readonly Operation[]) => readonly Operation[]>();
+
+/**
+ * A SEAT'S VIEW WHILE NOTHING IS KEPT FROM IT: the store's own reads, at
+ * the store's own cost, for as long as that holds, and the seat's view
+ * (`servedView`) from the moment it does not. A view held from before then
+ * is served after it as one asked for after it is, its subscribers too.
+ */
+function openView<T extends Viewed>(store: T, principal: Principal): T {
+  const asItIs = (): boolean => servedAsItIs(store, principal);
+  const served = (): T => servedView(store, principal);
+  const subscribe = (listener: (diff: never, ops: readonly Operation[], touched?: unknown) => void): (() => void) => {
+    if (!asItIs()) return served().subscribe(listener as never);
+    return store.subscribe(((diff: never, told: readonly Operation[], touched?: unknown) => {
+      if (asItIs()) return listener(diff, told, touched);
+      // Told as the seat is served the change: none of it where the view cannot say how.
+      const tells = TELLS.get(served());
+      listener(diff, tells ? tells(told) : [], touched);
+    }) as never);
+  };
+  /** What one of the two answers: the store's own while it is served as it is, else the seat's view's — asked again at each call, so a function held from before is served as one asked for now. */
+  const either = (own: object, judged: () => object) => (prop: PropertyKey): unknown => {
+    if (!asItIs()) return Reflect.get(judged(), prop);
+    const value = Reflect.get(own, prop, own);
+    if (typeof value !== "function") return value;
+    return (...args: unknown[]) => (asItIs() ? (value as (...args: unknown[]) => unknown).apply(own, args) : (Reflect.get(judged(), prop) as (...args: unknown[]) => unknown)(...args));
+  };
+  const ofLog = either(store.log, () => served().log);
+  const log = new Proxy(store.log, {
+    get(target, prop) {
+      const refused = notALogRead(prop);
+      if (refused) return refused.value;
+      // The ops as a copy the log's own never grows into: what a reader holds stays as it was served.
+      if (prop === "all" && asItIs()) return () => (asItIs() ? logCopy(target) : (ofLog(prop) as () => readonly Operation[])());
+      if (prop === "epochs" && asItIs()) return () => (asItIs() ? [...target.epochs()] : served().log.epochs());
+      return ofLog(prop);
+    },
+  });
+  const ofStore = either(store, served);
+  const view = new Proxy(store, {
+    get(_target, prop) {
+      if (!asItIs()) return Reflect.get(served(), prop);
+      // Whose view this is (`seatOf`), as the seat's view says.
+      if (prop === SEAT) return { store, principal };
+      if (prop === "subscribe") return subscribe;
+      if (prop === "log") return log;
+      return ofStore(prop);
+    },
+  });
+  keepSeat(viewsOf(store), openKey(principal), view);
+  heldBackAlias(view, store);
+  OPENS.set(view, { store, asItIs });
+  return view;
+}
+
+/** Each open view, the store it is of, and whether it reads that store as it is now. */
+const OPENS = new WeakMap<object, { readonly store: object; readonly asItIs: () => boolean }>();
+
+/** Whether a seat's view reads the store as it is right now — the store itself, or a view nothing is kept from at present — so what it answers is the store's own. */
+export function readsAsTheStore(view: object, store: object): boolean {
+  if (view === store) return true;
+  const open = OPENS.get(view);
+  return open !== undefined && open.store === store && open.asItIs();
+}
+
+/** The app as a seat is served it, judged: what its sight reaches, and which visitor did what kept to the host and that visitor. */
+function servedView<T extends Viewed>(store: T, principal: Principal): T {
   const key = viewKey(principal, "head");
   const views = viewsOf(store);
   const held = views.get(key);
@@ -1103,7 +1214,8 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
   const apart = (): boolean => !isSystem(principal) && holdsVisitorKeys(store.log);
   // And its checkpoints, once they keep what one visitor made (`makerIdOf`): another seat is served only its own.
   const makersKept = (): boolean => !isSystem(principal) && keepsVisitorMakers(store.log as never);
-  const ops = (): readonly Operation[] => (open() ? logSeenBy(store as never, principal) : namedAuthors(store, lens, logSeenBy(store as never, principal)));
+  // Read here and never handed on as it is: what leaves this view is a copy, or a list of its own.
+  const ops = (): readonly Operation[] => (open() ? servedLog(store as never, principal) : namedAuthors(store, lens, servedLog(store as never, principal)));
   const reading = (): LogReading => readingOf(ops(), () => store.log.epochs());
 
   const graph = new Proxy(full, {
@@ -1181,36 +1293,47 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
     return batchesOf(all, undoneIn(all));
   };
   // What its store holds back of its long text reads the same through this view (Graview HQ feature:f-page-keeps-its-copy).
+  // Asked at each call, so a function held from before is served as one asked for now.
+  const asIs = (): boolean => open() && !apart();
   const log = new Proxy(store.log, {
     get(target, prop) {
-      // Nor its checkpoints, once they keep what one visitor made: each is served only what it made (`servedEpoch`).
-      if (open() && !(LOG_OPS.has(prop) && apart()) && !(EPOCH_READS.has(prop) && makersKept())) return bound(target, prop);
+      const refused = notALogRead(prop);
+      if (refused) return refused.value;
       switch (prop) {
         // A copy of the seat's ops, each read only for what is new as the log grows (`visitorsApart`): what a reader holds stays as it was served.
         case "all":
+          return () => (asIs() ? logCopy(target) : [...ops()]);
         case "toJSON":
-          return () => [...ops()];
+          return () => (asIs() ? target.toJSON() : [...ops()]);
         // Each epoch's base as this seat is served it, so its log folds from there to what it is served (FR-55).
+        // And once they keep what one visitor made, each is served only what it made (`servedEpoch`).
         case "epochs":
-          return () => target.epochs().map(servedEpoch);
+          return () => (open() && !makersKept() ? [...target.epochs()] : target.epochs().map(servedEpoch));
         case "lastEpoch":
-          return () => servedIf(target.lastEpoch());
+          return () => (open() && !makersKept() ? target.lastEpoch() : servedIf(target.lastEpoch()));
         case "horizonEpoch":
-          return () => servedIf(target.horizonEpoch());
+          return () => (open() && !makersKept() ? target.horizonEpoch() : servedIf(target.horizonEpoch()));
         case "live":
           return () => {
+            if (asIs()) return target.live();
             const all = ops();
             const undone = undoneIn(all);
             return all.filter((op) => !undone.has(op.id));
           };
         case "get":
-          return (id: string) => ops().find((op) => op.id === id);
+          return (id: string) => (asIs() ? target.get(id) : ops().find((op) => op.id === id));
         case "opsInBatch":
-          return (batch: string) => ops().filter((op) => op.batch === batch);
+          return (batch: string) => (asIs() ? target.opsInBatch(batch) : ops().filter((op) => op.batch === batch));
         case "opsFrom":
-          return (seq: number) => opsFrom(ops(), seq);
+          return (seq: number) => (asIs() ? target.opsFrom(seq) : opsFrom(ops(), seq));
         case "batches":
-          return batches;
+          return () => (asIs() ? target.batches() : batches());
+        // The log folded as it is: only while nothing is kept from this seat.
+        case "fold":
+          return (...args: Parameters<OperationLog["fold"]>) => {
+            if (!open()) throw new Error("a seat's view folds its log as it is only where nothing is kept from it");
+            return target.fold(...args);
+          };
         default:
           return bound(target, prop);
       }
@@ -1257,7 +1380,7 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
     get(target, prop) {
       const act = acting[prop];
       if (act) return act(target as unknown as Acts);
-      if (prop !== SEAT && prop !== "seenFor" && prop !== "seenBy" && prop !== "graph" && prop !== "log" && prop !== "subscribe" && open() && !(prop === "batches" && apart()) && !(prop === "checkpoint" && (apart() || makersKept()))) return bound(target, prop);
+      if (prop !== SEAT && prop !== "seenFor" && prop !== "seenBy" && prop !== "graph" && prop !== "log" && prop !== "subscribe" && prop !== "batches" && open() && !(prop === "checkpoint" && (apart() || makersKept()))) return bound(target, prop);
       switch (prop) {
         // Whose view this is (`seatOf`): read by what reads a store from outside it — the past, the suggestions — without importing this module.
         case SEAT:
@@ -1270,7 +1393,7 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
           // The graph's own, as this seat is served it: the proxy hands a function that needs no `this`.
           return (graph as unknown as { snapshot(): unknown }).snapshot;
         case "batches":
-          return batches;
+          return () => (asIs() ? (target as unknown as { batches(): Batch[] }).batches() : batches());
         case "subscribe":
           return subscribe;
         // Judged over what this seat sees, so the sentence never names a change it may not (FR-16).
@@ -1318,6 +1441,7 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
   });
   keepSeat(views, key, view);
   heldBackAlias(view, store);
+  TELLS.set(view, servedOps);
   return view;
 }
 

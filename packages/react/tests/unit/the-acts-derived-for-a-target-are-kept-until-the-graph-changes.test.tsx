@@ -44,10 +44,12 @@ function setUp() {
   };
   const providers = [...defaultProviders<typeof schema>(), counting];
   const seen: AffordanceSet[] = [];
-  // The seat as the provider says it (with its session): what a face that readies a menu asks as.
-  const here: { principal?: Principal } = {};
+  // The seat as the provider says it (with its session), and the store as it hands it: what a face that readies a menu asks as, and of.
+  const here: { principal?: Principal; store?: typeof store } = {};
   function Seat() {
-    here.principal = useGraview().principal;
+    const now = useGraview<typeof schema>();
+    here.principal = now.principal;
+    here.store = now.store as typeof store;
     return null;
   }
   function Menu({ on }: { readonly on: string }) {
@@ -71,7 +73,7 @@ function setUp() {
     act(() => root.unmount());
     host.remove();
   };
-  return { store, asked, providers, principal: here.principal!, seen, draw };
+  return { store: here.store!, asked, providers, principal: here.principal!, seen, draw };
 }
 
 describe("the acts derived for a target", () => {
