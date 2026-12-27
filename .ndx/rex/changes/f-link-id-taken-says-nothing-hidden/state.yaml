@@ -6,5 +6,5 @@ items:
     completedAt: "2026-12-27T15:30:00Z"
     endedAt: "2026-12-27T15:30:00Z"
     resolutionType: "code-change"
-    resolutionDetail: "Built in #1139."
+    resolutionDetail: "Built in #1139; shipped in 0.4.7 by batch #1143."
     lastModified: "2026-12-27T15:30:00Z"
