@@ -1,5 +1,28 @@
 # @graview/core
 
+## 0.4.8
+
+### Patch Changes
+
+- fb11874: Security and reliability fixes. A store names each change it makes once, and as a server takes it, whatever ids and batches the log it takes holds; and an act run on a port's working set stamps `$today`, and carries what it carries, on the day it began on.
+  
+  Compatibility: nothing changes for a host.
+- 39d66bd: A hosted page carries what the 0.4.8 batch adds up front: one that compiles its document carries 1.1 KB more than its 0.4.7 budget (920,309 to 921,364 bytes minified, 0.4 KB more gzipped), and one handed a compiled app 1.1 KB more (871,676 to 872,764 bytes minified, 0.4 KB more gzipped): a write through a port held to what people declined, a seat that follows records it owns reaching its holders in a few reads, and security and reliability fixes. The budget of each is raised 1.3 KB up front, with room for gzip's drift.
+  
+  Compatibility: nothing changes for a host but the bytes a page loads first.
+- ed48f2e: A page keeps typing whatever another person's changes are named (FR-253). 0.4.7 made it so; this version says it, so a host that kept an interim for it can retire that interim. `capabilities().shipped` gains FR-253.
+  
+  Compatibility: an addition; `capabilities().shipped` names one more seam.
+- e541d73: A value held within sight costs a few reads per write through a storage port for a seat whose sight `follows` a record of a kind it reaches by `own` or a `where`, such as the comments on the tasks a staff member made. Such a seat judged every holder of the value in turn, since a record set aside is still followed and the port listed only live records: ten thousand holders took some forty thousand reads. The port now keeps the records set aside beside its live lists, apart and uncounted (by kind, by who made them, and under each value its field index keeps), so the records a seat follows, set aside or not, are read from what it made or the values its `where` shows, and the holders from the links to them. Archiving, bringing back, merging, removing and undoing each keep those lists, and a store in memory and one through a port refuse and allow the same writes. A sight that follows a relation no longer shows a record whose link of it reaches a kind the relation's `to` no longer names (a link kept from before the declaration narrowed it), alike in memory and through a port, and a judgment of sight through a port reads which relations a kind declares, as the store in memory does.
+  
+  Compatibility: a port written by an earlier version (K and C in format 1, F in format 2) opens and acts as before, and a seat that follows a record set aside judges the holders whole until the port is built again from its log; `rebuildFieldIndex` on such a port keeps F in format 2. A port this version writes keeps K and C in format 2 and F in format 3, which an earlier version refuses to open. A record whose link reaches a kind its relation no longer declares is not shown to a sight that follows that relation. Through a port, a sight that follows a field (a kind declaring no relation of that name) shows a record whose field is empty, as the store in memory does, where the port hid it before.
+- bc0fc48: Security and reliability fixes for the links a seat makes, takes out and puts back, in memory and through the storage port alike.
+  
+  Compatibility: a seat that does not see every record links only records it sees, and its own; any other end is answered as one nobody holds. `ctx.removeEdge` returns the link as it was taken out, its own id and data with it, and a link taken out by its ends comes back that way on undo. A link `ctx.emit` adds or takes out for such a seat is judged as `addEdge` and `removeEdge` judge it. "Keep this link" runs through the storage port. `PortStore.applyAll(acts, { author })` is new: several acts as one gesture, one batch, refused whole as `Store.applyAll` refuses them. A seat that sees everything is answered as before, and a host needs no migration.
+- aadba55: Security and reliability fixes for suggestions on an app served through its storage port, so each case answers as on the memory store. `PortStore.withdrawSuggestion` withdraws a suggestion its maker no longer stands by, and `PortStore.propose` proposes changes for review as `propose` does, answering the same change already waiting with the suggestion that waits (`op`) and writing nothing; a proposal through the port is rehearsed on a copy of its working set, so it no longer reads the whole app. `voteSuggestion`, `acceptSuggestion`, `declineSuggestion` and `withdrawSuggestion` on the port take the gesture's `intent`, its `via` and the `batch` it joins, as the memory store's do. An import that hands one gesture to `commitOps` across two calls keeps it as one call would, so declining a suggestion in it reads the whole gesture; a stop taken back is let go of, and kept again when that is taken back; and a seat bounded by another's sight is refused in the bounded seat's words wherever it answers.
+  
+  Compatibility: `PortStore` gains `withdrawSuggestion` and `propose`, and its answers take `PortAnswerOptions`. The port's `S` index keeps each suggestion under what its calls say (`Sn`); a suggestion written before this version is not found by `propose`, which then proposes the change again, as it does where more than 32 suggestions share its calls' texts. On a port written before the `S` index, an act an automated author makes is now refused in the same sentence an answer to a suggestion is, until the port is built again from its log.
+
 ## 0.4.7
 
 ### Patch Changes
