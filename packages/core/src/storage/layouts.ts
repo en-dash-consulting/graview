@@ -280,8 +280,9 @@ export const layout = {
    * takes back is read by key. And an op that may say no to a change (an
    * undo with the op it takes back, a person's link made or broken), kept
    * under each text the change names, with those texts by the op, which
-   * the app's own actor is held to (`declinesIn`). Each value empty, but
-   * an op's seq.
+   * the app's own actor is held to (`declinesIn`). And each suggestion
+   * under each text its calls say, so the same change proposed again finds
+   * the one that waits (`propose`). Each value empty, but an op's seq.
    */
   S: {
     entry: (suggestion: string, seq: number): Key => encodeKey(["S", suggestion, seq]),
@@ -295,7 +296,9 @@ export const layout = {
     declinesOf: (named: string): KeyRange => prefixRange(["Sd", named]),
     declineName: (op: string, named: string): Key => encodeKey(["Sr", op, named]),
     declineNamesOf: (op: string): KeyRange => prefixRange(["Sr", op]),
-    all: (): readonly KeyRange[] => [prefixRange(["S"]), prefixRange(["Sk"]), prefixRange(["Ss"]), prefixRange(["Sq"]), prefixRange(["Sd"]), prefixRange(["Sr"])],
+    named: (named: string, suggestion: string): Key => encodeKey(["Sn", named, suggestion]),
+    namedBy: (named: string): KeyRange => prefixRange(["Sn", named]),
+    all: (): readonly KeyRange[] => [prefixRange(["S"]), prefixRange(["Sk"]), prefixRange(["Ss"]), prefixRange(["Sq"]), prefixRange(["Sd"]), prefixRange(["Sr"]), prefixRange(["Sn"])],
   },
 
   /** N: counters, each value `encodeNumber(n)`. */
@@ -313,4 +316,4 @@ export const layout = {
 } as const;
 
 /** Every key prefix the layouts write, so a test can hold that no two indexes share one. */
-export const LAYOUT_PREFIXES: readonly KeyPart[] = ["meta", "records", "log", "K", "Ka", "E", "E#", "Ek", "Ek#", "Ekr#", "El", "EP", "F", "F#", "Fa", "C", "C#", "Ca", "Td", "Tp", "Tg", "Rr", "Ru", "X", "V", "Vr", "Vs", "S", "Sk", "Ss", "Sq", "Sd", "Sr", "N"];
+export const LAYOUT_PREFIXES: readonly KeyPart[] = ["meta", "records", "log", "K", "Ka", "E", "E#", "Ek", "Ek#", "Ekr#", "El", "EP", "F", "F#", "Fa", "C", "C#", "Ca", "Td", "Tp", "Tg", "Rr", "Ru", "X", "V", "Vr", "Vs", "S", "Sk", "Ss", "Sq", "Sd", "Sr", "Sn", "N"];

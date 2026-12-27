@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createSchema, defineMutation, defineNode, nodeRef, Store, z, type AnySchema, type Author, type Operation, type Policy, type Principal } from "../../src/index.js";
 import { SIGN_IN_TO_VOTE } from "../../src/mutations/vote-suggestion.js";
 import { limitsUsage, type AppLimitsTier } from "../../src/limits.js";
-import { acceptSuggestion, declineSuggestion, stopSuggesting, suggest, suggestions, voteSuggestion } from "../../src/tidying.js";
+import { acceptSuggestion, declineSuggestion, propose, stopSuggesting, suggest, suggestions, voteSuggestion, withdrawSuggestion } from "../../src/tidying.js";
 import { decodeKey, type Key } from "../../src/storage/key.js";
 import { layout } from "../../src/storage/layouts.js";
 import { memoryPort } from "../../src/storage/memory.js";
@@ -66,7 +66,34 @@ const note = defineMutation("note-event", {
     ctx.patchNode(args.id, { note: args.note } as never);
   },
 });
-const mutations = [addVendor, addEvent, supply, unsupply, note];
+/** An act whose arguments name no text: a decline of it is kept under its act's name alone. */
+const addNumbered = defineMutation("add-numbered-event", {
+  title: "Add a numbered event",
+  creates: ["event"],
+  input: z.object({ n: z.number() }),
+  apply(ctx, args) {
+    ctx.addNode({ id: ctx.freshId(`Event ${args.n}`, "event"), kind: "event", label: `Event ${args.n}`, shared: true } as never);
+  },
+});
+/** A second act that makes the same link, and one that breaks every link a vendor has. */
+const book = defineMutation("book", {
+  title: "Book a vendor for an event",
+  subject: { kinds: ["vendor"], arg: "id" },
+  connects: ["supplies"],
+  input: z.object({ id: nodeRef(["vendor"]), event: nodeRef(["event"]) }),
+  apply(ctx, args) {
+    ctx.addEdge({ kind: "supplies", from: args.id, to: args.event });
+  },
+});
+const clearSupplies = defineMutation("clear-supplies", {
+  title: "Say a vendor supplies nothing",
+  subject: { kinds: ["vendor"], arg: "id" },
+  input: z.object({ id: nodeRef(["vendor"]), events: z.array(z.string()) }),
+  apply(ctx, args) {
+    for (const to of args.events) ctx.removeEdge({ kind: "supplies", from: args.id, to });
+  },
+});
+const mutations = [addVendor, addEvent, supply, unsupply, note, addNumbered, book, clearSupplies];
 /** The keeper makes and sees everything; a member and a reader see what is shared, and a reader makes nothing. */
 const policy: Policy = {
   roles: ["keeper", "member", "reader", "helper", "maker", "planner"],
@@ -500,22 +527,25 @@ describe("a suggestion kept in one gesture with other changes", () => {
   });
 
   it("is refused in the undo horizon's words through the port when the rest of its gesture lies behind it, and voted on still", () => {
-    const stores = planted({ undoHorizon: { keepOps: 2, keepDays: 0 } });
-    const gesture = stores.memory.applyAll(
-      [
+    // Handed in one call, and as an import may hand it, across two: the proposal first or last.
+    for (const handed of ["whole", "note first", "proposal first"] as const) {
+      const stores = planted({ undoHorizon: { keepOps: 2, keepDays: 0 } });
+      const calls = [
         { name: "note-event", args: { id: stores.gala, note: "Bring chairs" } },
         { name: "propose-changes", args: { calls: [{ name: "add-vendor", args: { label: "Ink & Co", shared: true } }] } },
-      ] as never,
-      { author: mo },
-    );
-    stores.hand(gesture.ops);
-    for (let at = 0; at < 4; at++) stores.act("add-vendor", { label: `Vendor ${at}`, shared: true }, kay);
-    const proposal = gesture.ops.find((op) => op.suggests)!;
-    const refused = stores.port.declineSuggestion(proposal.id, { author: kay });
-    expect(!refused.ok && refused.error.message).toMatch(/is not after the undo horizon/);
-    const voted = vote(stores, proposal.id, "for", ria);
-    expect(voted.port).toEqual(voted.memory);
-    expect(voted.port).toHaveProperty("ops");
+      ];
+      const gesture = stores.memory.applyAll((handed === "proposal first" ? [...calls].reverse() : calls) as never, { author: mo });
+      expect(gesture.ops).toHaveLength(2);
+      if (handed === "whole") stores.hand(gesture.ops);
+      else for (const op of gesture.ops) stores.hand([op]);
+      for (let at = 0; at < 4; at++) stores.act("add-vendor", { label: `Vendor ${at}`, shared: true }, kay);
+      const proposal = gesture.ops.find((op) => op.suggests)!;
+      const refused = stores.port.declineSuggestion(proposal.id, { author: kay });
+      expect(!refused.ok && refused.error.message, handed).toMatch(/is not after the undo horizon/);
+      const voted = vote(stores, proposal.id, "for", ria);
+      expect(voted.port).toEqual(voted.memory);
+      expect(voted.port).toHaveProperty("ops");
+    }
   });
 
   it("is judged as a decline before the undo horizon is: a reader's is a vote, one answered or kept from the seat is refused in the memory store's words", () => {
@@ -588,5 +618,319 @@ describe("a port written before it kept suggestions by key", () => {
     const answered = stores.port.voteSuggestion(stores.link.id, "for", { author: ria });
     expect(answered.ok).toBe(false);
     expect(!answered.ok && answered.error.message).toMatch(/Build the port again from the app's log/);
+  });
+});
+
+/** One act on both stores, as each answered it. */
+const actOnBoth = (stores: Both, name: string, args: Record<string, unknown>, author: Principal) =>
+  stores.answer(
+    () => stores.memory.apply({ name, args } as never, { author }),
+    () => stores.port.apply({ name, args }, { author }),
+  );
+
+describe("an act an agent makes on its own through the port", () => {
+  it("is judged as on the memory store after a person declined the same change", () => {
+    const stores = planted();
+    stores.act("supply", { id: stores.vendorId, event: stores.gala }, helper);
+    const made = stores.memory.log.all().at(-1)!;
+    const undone = stores.answer(
+      () => stores.memory.undo(made.batch, { author: mo }),
+      () => stores.port.undo(made.batch, { author: mo }),
+    );
+    expect(undone.port).toEqual(undone.memory);
+    const again = actOnBoth(stores, "supply", { id: stores.vendorId, event: stores.gala }, helper);
+    expect(again.port).toEqual(again.memory);
+    expect(again.port).toEqual({ refused: expect.stringContaining("declined it") });
+  });
+
+  it("is judged as on the memory store after a person broke the link it would make, and after a person made it again", () => {
+    const stores = planted();
+    stores.act("supply", { id: stores.vendorId, event: stores.gala }, mo);
+    stores.act("unsupply", { id: stores.vendorId, event: stores.gala }, mo);
+    const refused = actOnBoth(stores, "supply", { id: stores.vendorId, event: stores.gala }, helper);
+    expect(refused.port).toEqual(refused.memory);
+    expect(refused.port).toEqual({ refused: expect.stringContaining("declined it") });
+    stores.act("supply", { id: stores.vendorId, event: stores.gala }, mo);
+    stores.act("unsupply", { id: stores.vendorId, event: stores.gala }, kay);
+    stores.act("supply", { id: stores.vendorId, event: stores.gala }, kay);
+    const let_ = actOnBoth(stores, "unsupply", { id: stores.vendorId, event: stores.gala }, helper);
+    expect(let_.port).toEqual(let_.memory);
+    expect(let_.port).toHaveProperty("ops");
+  });
+
+  it("is judged as on the memory store after a person declined a suggestion of it, or stopped its kind", () => {
+    const stores = planted();
+    const declined = decline(stores, stores.link.id, kay);
+    expect(declined.port).toEqual(declined.memory);
+    const agent = actOnBoth(stores, "supply", { id: stores.vendorId, event: stores.gala }, helper);
+    expect(agent.port).toEqual(agent.memory);
+    expect(agent.port).toEqual({ refused: expect.stringContaining("declined it") });
+    const other = stores.suggest([{ name: "supply", args: { id: stores.vendorId, event: stores.dinner } }]);
+    const stop = stopSuggesting(stores.memory, other.id, { author: kay });
+    stores.hand(stop.ops);
+    const third = actOnBoth(stores, "add-event", { label: "Picnic", shared: true }, kay);
+    expect(third.port).toEqual(third.memory);
+    const picnic = stores.memory.graph.allNodes().find((node) => node.label === "Picnic")!.id;
+    const stopped = actOnBoth(stores, "supply", { id: stores.vendorId, event: picnic }, actor as Principal);
+    expect(stopped.port).toEqual(stopped.memory);
+    expect(stopped.port).toEqual({ refused: expect.stringContaining("may not suggest this kind of thing") });
+  });
+
+  it("reads no page of the log to be judged", () => {
+    const stores = planted();
+    for (let at = 0; at < 30; at++) stores.act("add-event", { label: `Event ${at}`, shared: true }, kay);
+    const before = stores.scans.count;
+    const made = actOnBoth(stores, "note-event", { id: stores.gala, note: "Bring chairs" }, helper);
+    expect(made.port).toEqual(made.memory);
+    expect(stores.scans.count).toBe(before);
+  });
+});
+
+describe("a proposal made through the port", () => {
+  it("is made as on the memory store, and the same change proposed again is answered with the one that waits", () => {
+    const stores = planted();
+    const calls = [{ name: "add-vendor", args: { label: "Ink & Co", shared: true } }];
+    const both = () => {
+      const memory = propose(stores.memory, mo, calls);
+      const port = stores.port.propose(calls, { author: mo });
+      if (!port.ok) throw port.error;
+      expect(strip(port.op)).toEqual(strip(memory));
+      return port;
+    };
+    const first = both();
+    expect(first.ops).toEqual([first.op]);
+    const again = both();
+    expect(again.ops).toEqual([]);
+    expect(again.op!.id).toBe(first.op!.id);
+    expect(stores.port.head).toBe(stores.memory.log.length);
+    // Another's proposal of the same change is theirs, and a declined one waits no longer: each made again, as on the memory store.
+    const theirs = { ...mo, id: "user:moe", name: "Moe" };
+    const other = stores.port.propose(calls, { author: theirs });
+    const otherMemory = propose(stores.memory, theirs, calls);
+    expect(other.ok && strip(other.op)).toEqual(strip(otherMemory));
+    const declined = decline(stores, first.op!.id, kay);
+    expect(declined.port).toEqual(declined.memory);
+    const anew = both();
+    expect(anew.op!.id).not.toBe(first.op!.id);
+  });
+
+  it("is refused as on the memory store where the seat may not propose it", () => {
+    const stores = planted();
+    const calls = [{ name: "add-event", args: { label: "Picnic", shared: true } }];
+    const answered = stores.answer(
+      () => ({ ops: [propose(stores.memory, mo, calls)!] }),
+      () => stores.port.propose(calls, { author: mo }),
+    );
+    expect(answered.port).toEqual(answered.memory);
+    expect(answered.port).toHaveProperty("refused");
+  });
+});
+
+describe("an answer through the port", () => {
+  it("takes the gesture's words, where it came from and the batch it joins, as on the memory store", () => {
+    const stores = planted();
+    const said = { intent: "Kay settles the vendors", via: "mcp:desk" } as const;
+    const taken = stores.answer(
+      () => acceptSuggestion(stores.memory, stores.link.id, { author: kay, ...said }),
+      () => stores.port.acceptSuggestion(stores.link.id, { author: kay, ...said }),
+    );
+    expect(taken.port).toEqual(taken.memory);
+    expect(ops(taken)[0]).toMatchObject({ batchIntent: said.intent, via: said.via });
+    const batch = ops(taken)[0]!.batch;
+    const other = stores.suggest([{ name: "note-event", args: { id: stores.gala, note: "Bring chairs" } }]);
+    const joined = stores.answer(
+      () => acceptSuggestion(stores.memory, other.id, { author: kay, batch }),
+      () => stores.port.acceptSuggestion(other.id, { author: kay, batch }),
+    );
+    expect(joined.port).toEqual(joined.memory);
+    expect(ops(joined)[0]!.batch).toBe(batch);
+    const third = stores.suggest([{ name: "supply", args: { id: stores.vendorId, event: stores.dinner } }]);
+    const declined = stores.answer(
+      () => declineSuggestion(stores.memory, third.id, { author: kay, intent: "Not this one", via: "web" }),
+      () => stores.port.declineSuggestion(third.id, { author: kay, intent: "Not this one", via: "web" }),
+    );
+    expect(declined.port).toEqual(declined.memory);
+    expect(ops(declined)[0]).toMatchObject({ via: "web" });
+    const voted = stores.answer(
+      () => voteSuggestion(stores.memory, third.id, "for", { author: ria, via: "web" }),
+      () => stores.port.voteSuggestion(third.id, "for", { author: ria, via: "web" }),
+    );
+    expect(voted.port).toEqual(voted.memory);
+  });
+
+  it("refuses to join a suggestion's batch in the memory store's words", () => {
+    const stores = planted();
+    const other = stores.suggest([{ name: "note-event", args: { id: stores.gala, note: "Bring chairs" } }]);
+    const joined = stores.answer(
+      () => acceptSuggestion(stores.memory, other.id, { author: kay, batch: stores.link.batch }),
+      () => stores.port.acceptSuggestion(other.id, { author: kay, batch: stores.link.batch }),
+    );
+    expect(joined.port).toEqual(joined.memory);
+    expect(joined.port).toEqual({ refused: expect.stringContaining("suggestion's") });
+  });
+
+  it("withdraws a proposal its maker no longer stands by, and refuses anybody else, as on the memory store", () => {
+    const stores = planted();
+    const made = stores.memory.applyAll([{ name: "propose-changes", args: { calls: [{ name: "add-vendor", args: { label: "Ink & Co", shared: true } }] } }] as never, { author: mo });
+    stores.hand(made.ops);
+    const proposal = made.ops[0]!;
+    const refused = stores.answer(
+      () => withdrawSuggestion(stores.memory, proposal.id, { author: kay }),
+      () => stores.port.withdrawSuggestion(proposal.id, { author: kay }),
+    );
+    expect(refused.port).toEqual(refused.memory);
+    expect(refused.port).toEqual({ refused: expect.stringContaining("Only who made a suggestion withdraws it") });
+    const withdrawn = stores.answer(
+      () => withdrawSuggestion(stores.memory, proposal.id, { author: mo, intent: "Never mind", via: "web" }),
+      () => stores.port.withdrawSuggestion(proposal.id, { author: mo, intent: "Never mind", via: "web" }),
+    );
+    expect(withdrawn.port).toEqual(withdrawn.memory);
+    expect(ops(withdrawn)).toHaveLength(1);
+    const after = vote(stores, proposal.id, "for", ria);
+    expect(after.port).toEqual(after.memory);
+  });
+
+  it("from a seat bounded by another's sight changes nothing, in the memory store's words", () => {
+    const stores = planted({ undoHorizon: { keepOps: 2, keepDays: 0 } });
+    const gesture = stores.memory.applyAll(
+      [
+        { name: "note-event", args: { id: stores.gala, note: "Bring chairs" } },
+        { name: "propose-changes", args: { calls: [{ name: "add-vendor", args: { label: "Ink & Co", shared: true } }] } },
+      ] as never,
+      { author: mo },
+    );
+    stores.hand(gesture.ops);
+    for (let at = 0; at < 4; at++) stores.act("add-vendor", { label: `Vendor ${at}`, shared: true }, kay);
+    const proposal = gesture.ops.find((op) => op.suggests)!;
+    const bounded: Principal = { ...kay, boundBy: ria };
+    const withdraw = (author: Principal) =>
+      stores.answer(
+        () => withdrawSuggestion(stores.memory, proposal.id, { author }),
+        () => stores.port.withdrawSuggestion(proposal.id, { author }),
+      );
+    for (const answered of [decline(stores, proposal.id, bounded), accept(stores, proposal.id, bounded), decline(stores, stores.link.id, bounded), vote(stores, stores.link.id, "for", bounded), withdraw({ ...mo, boundBy: ria })]) {
+      expect(answered.port).toEqual(answered.memory);
+      expect(answered.port).toEqual({ refused: expect.stringContaining("while you view the app as somebody else") });
+    }
+  });
+});
+
+describe("a stop through the port", () => {
+  it("is let go of when the stop is taken back, and kept again when that is, as the memory store reads it", () => {
+    const stores = planted();
+    const other = stores.suggest([{ name: "supply", args: { id: stores.vendorId, event: stores.dinner } }]);
+    const stop = stopSuggesting(stores.memory, stores.link.id, { author: kay });
+    stores.hand(stop.ops);
+    const raw = (stores.port as unknown as { port: StoragePort }).port;
+    const stops = () => [...raw.scan({ ...layout.S.stops(), limit: 100 } as never)].length;
+    expect(stops()).toBe(1);
+    const lifted = stores.answer(
+      () => stores.memory.undo(stop.ops[0]!.batch, { author: kay }),
+      () => stores.port.undo(stop.ops[0]!.batch, { author: kay }),
+    );
+    expect(lifted.port).toEqual(lifted.memory);
+    expect(stops()).toBe(0);
+    const waits = vote(stores, other.id, "for", kay);
+    expect(waits.port).toEqual(waits.memory);
+    const again = stores.answer(
+      () => stores.memory.undo(ops(lifted)[0]!.batch, { author: kay }),
+      () => stores.port.undo(ops(lifted)[0]!.batch, { author: kay }),
+    );
+    expect(again.port).toEqual(again.memory);
+    expect(stops()).toBe(1);
+    const gone = vote(stores, other.id, "against", kay);
+    expect(gone.port).toEqual(gone.memory);
+    expect(gone.port).toEqual({ refused: expect.stringContaining("no longer waiting") });
+  });
+});
+
+describe("a port's first op", () => {
+  it("may be a proposal, and the port answers as the memory store does after it", () => {
+    const stores = both();
+    const calls = [{ name: "add-vendor", args: { label: "Ink & Co", shared: true } }];
+    const first = stores.port.propose(calls, { author: mo });
+    expect(first.ok && strip(first.op)).toEqual(strip(propose(stores.memory, mo, calls)));
+    const again = stores.port.propose(calls, { author: mo });
+    expect(again.ok && strip(again.op)).toEqual(strip(propose(stores.memory, mo, calls)));
+    const made = actOnBoth(stores, "add-event", { label: "Gala", shared: true }, helper);
+    expect(made.port).toEqual(made.memory);
+  });
+});
+
+describe("a proposal an agent makes through the port", () => {
+  it("is judged as on the memory store after a person declined a change it holds", () => {
+    const stores = planted();
+    const gala = stores.gala;
+    stores.act("note-event", { id: gala, note: "Bring chairs" }, helper);
+    const made = stores.memory.log.all().at(-1)!;
+    const undone = stores.answer(
+      () => stores.memory.undo(made.batch, { author: mo }),
+      () => stores.port.undo(made.batch, { author: mo }),
+    );
+    expect(undone.port).toEqual(undone.memory);
+    const proposed = actOnBoth(stores, "propose-changes", { calls: [{ name: "note-event", args: { id: gala, note: "Bring chairs" } }] }, helper);
+    expect(proposed.port).toEqual(proposed.memory);
+    expect(proposed.port).toHaveProperty("refused");
+    // A change whose arguments name no text, declined, and proposed again.
+    stores.act("add-numbered-event", { n: 1 }, helper);
+    const numbered = stores.memory.log.all().at(-1)!;
+    const taken = stores.answer(
+      () => stores.memory.undo(numbered.batch, { author: kay }),
+      () => stores.port.undo(numbered.batch, { author: kay }),
+    );
+    expect(taken.port).toEqual(taken.memory);
+    const again = actOnBoth(stores, "propose-changes", { calls: [{ name: "add-numbered-event", args: { n: 1 } }] }, helper);
+    expect(again.port).toEqual(again.memory);
+    expect(again.port).toEqual({ refused: expect.stringContaining("declined it") });
+  });
+});
+
+describe("an act an agent makes on its own through the port, long after", () => {
+  it("reads only the declines that may be of its own change, however many of the act a person declined", () => {
+    const stores = planted({ actBytes: 24_000 });
+    for (let at = 0; at < 60; at++) {
+      stores.act("add-event", { label: `Event ${at}`, shared: true }, helper);
+      const made = stores.memory.log.all().at(-1)!;
+      const undone = stores.answer(
+        () => stores.memory.undo(made.batch, { author: kay }),
+        () => stores.port.undo(made.batch, { author: kay }),
+      );
+      expect(undone.port).toEqual(undone.memory);
+    }
+    const fresh = actOnBoth(stores, "add-event", { label: "Picnic", shared: true }, helper);
+    expect(fresh.port).toEqual(fresh.memory);
+    expect(fresh.port).toHaveProperty("ops");
+    const declined = actOnBoth(stores, "add-event", { label: "Event 7", shared: true }, helper);
+    expect(declined.port).toEqual(declined.memory);
+    expect(declined.port).toEqual({ refused: expect.stringContaining("declined it") });
+  });
+});
+
+describe("an act an agent makes on its own through the port, after a change that names many records", () => {
+  const shows = (stores: Both) =>
+    Array.from({ length: 70 }, (_, at) => {
+      stores.act("add-event", { label: `Show ${at}`, shared: true }, kay);
+      return stores.memory.graph.allNodes().find((node) => node.label === `Show ${at}`)!.id;
+    });
+
+  it("is judged as on the memory store after a person broke many links at once", () => {
+    const stores = planted();
+    const events = shows(stores);
+    for (const event of events) stores.act("supply", { id: stores.vendorId, event }, kay);
+    stores.act("clear-supplies", { id: stores.vendorId, events }, kay);
+    const broken = actOnBoth(stores, "supply", { id: stores.vendorId, event: events.at(-1)! }, helper);
+    expect(broken.port).toEqual(broken.memory);
+    expect(broken.port).toEqual({ refused: expect.stringContaining("declined it") });
+  });
+
+  it("is judged as on the memory store after a person declined a suggestion of many, asked again by another act", () => {
+    const stores = planted();
+    const events = shows(stores);
+    const many = stores.suggest(events.map((event) => ({ name: "supply", args: { id: stores.vendorId, event } })));
+    const declined = decline(stores, many.id, kay);
+    expect(declined.port).toEqual(declined.memory);
+    const other = actOnBoth(stores, "book", { id: stores.vendorId, event: events.at(-1)! }, helper);
+    expect(other.port).toEqual(other.memory);
+    expect(other.port).toEqual({ refused: expect.stringContaining("declined it") });
   });
 });
