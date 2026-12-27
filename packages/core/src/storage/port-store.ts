@@ -404,7 +404,7 @@ const LINKS_PAGE = 256;
 const LINKS_READ_UNASKED = 64;
 /** How many of the strings an act carries are read as the records they may name before any run reads them. */
 const SEEDS_UNASKED = 64;
-/** The most bytes of links one act reads ahead of any run for each record no run has read yet: at most `SEEDS_UNASKED` of them. */
+/** The most bytes of links one act reads ahead of any run for each record no run has read yet, of the first `SEEDS_UNASKED` it starts from. */
 const MOST_READ_AHEAD = 64 * 1024;
 /** How many times one act runs, each with what the run before read past its working set: a record seen down a chain of `follows` or `reachedFrom` is reached a link a run. */
 const MOST_RUNS = 64;
@@ -1901,7 +1901,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       if (record) records.set(id, record);
       return record !== undefined;
     });
-    for (const [id, { links, unheld }] of reads.links(kept, walks)) {
+    // Read ahead of any run for the first records it starts from, by their place and not by what they are.
+    const ahead = new Set([...seeds].slice(0, SEEDS_UNASKED));
+    for (const [id, { links, unheld }] of reads.links(kept, walks, ahead)) {
       linked.set(id, unheld);
       for (const { edge, key } of links) edges.set(`${edge.kind} ${edge.from} ${edge.to}`, { edge, key });
     }
@@ -2771,7 +2773,7 @@ interface ActLink {
 interface ActReads {
   record(id: string): KeptRecord | undefined;
   /** Each record's links, and the parts of them (`linkPart`) not read, each a relation one way; a part of many links is read only where a walk `asked` for it. */
-  links(ids: readonly string[], asked: readonly LinksAsked[]): ReadonlyMap<string, { readonly links: readonly ActLink[]; readonly unheld: ReadonlySet<string> }>;
+  links(ids: readonly string[], asked: readonly LinksAsked[], ahead: ReadonlySet<string>): ReadonlyMap<string, { readonly links: readonly ActLink[]; readonly unheld: ReadonlySet<string> }>;
   maker(id: string): string | undefined;
   /** The records a run read: what was read of each counts against the act's bytes from now on. */
   touch(ids: Iterable<string>): void;
@@ -2857,7 +2859,7 @@ function actReads(pending: Pending, most: number): ActReads {
     count(id, relation, direction) {
       return links.get(id)?.counts.get(linkPart(relation, direction));
     },
-    links(ids, asked) {
+    links(ids, asked, ahead) {
       // A record not read yet: its counts, and every part of few links; a part of many only once a run walked it (`asked`).
       for (const id of new Set(ids)) {
         if (links.has(id)) continue;
@@ -2876,7 +2878,8 @@ function actReads(pending: Pending, most: number): ActReads {
           const count = held.counts.get(part)!;
           const walked = asked.some((one) => one.id === id && partAsked(part, one.relation, one.direction));
           // A part no run asked for, of a record no run read: read ahead, within bytes of its own.
-          if (count <= LINKS_READ_UNASKED || walked) reading.push({ id, part, count, unasked: !walked && !charged.has(linksOf(id)) });
+          const unasked = !walked && !charged.has(linksOf(id));
+          if (walked || (count <= LINKS_READ_UNASKED && (!unasked || ahead.has(id)))) reading.push({ id, part, count, unasked });
         }
       }
       // Read together, the fewest first across every record: one record with many links leaves the others' few held.
