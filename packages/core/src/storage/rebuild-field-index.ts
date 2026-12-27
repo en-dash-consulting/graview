@@ -70,7 +70,7 @@ export function rebuildFieldIndex<S extends AnySchema>(options: PortStoreOptions
   if (format !== undefined && format > INDEX_FORMATS.F) throw new RangeError(`This port keeps F in format ${format}, which this version of Graview does not read (it reads ${INDEX_FORMATS.F}).`);
   const was = split(text(keptBytes));
   // A port whose K lists no record set aside (K in format 1) cannot find them to keep apart: F is kept as format 2 kept it, live records alone.
-  const aside = (formats["K"] ?? INDEX_FORMATS.K) >= 2;
+  const aside = (formats["K"] ?? 0) >= 2;
   const target = aside ? INDEX_FORMATS.F : 2;
   const current = format === target;
   if (text(keptBytes) === shape.said && current) return { rebuilt: false, records: 0, entries: 0 };

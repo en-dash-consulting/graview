@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NotUniqueError, Store, type AnySchema, type GraviewApp, type Operation, type Principal } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
-import { encodeNumber, formatKey, memoryPort, openPortStore, type PortStore, type StoragePort } from "@graview/core/storage";
+import { decodeKey, encodeNumber, formatKey, layout, memoryPort, openPortStore, type PortStore, type StoragePort } from "@graview/core/storage";
 
 /*
  * A VALUE HELD WITHIN SIGHT, THROUGH A RECORD THE SIGHT FOLLOWS, IS JUDGED
@@ -165,6 +165,28 @@ describe("a value held within sight through a record the sight follows is judged
       w.run("archive-topic", { id: w.followed });
       expect(w.rename(w.author, w.subject, "held")).toEqual({ memory: REFUSED, port: REFUSED });
     }
+  });
+
+  it("the port lists apart exactly the records set aside, after setting aside, bringing back, merging, taking out and undoing", () => {
+    const w = setUp("owner");
+    const apart = () => [layout.K.allAside(), layout.C.allAside(), layout.F.allAside()].map((range) => [...w.port.scan({ ...range, limit: 1000 })].map(([key]) => decodeKey(key).at(-1) as string).sort());
+    const listed = () => [...w.port.scan({ ...layout.K.ofKind("topic"), limit: 1000 })].map(([key]) => decodeKey(key).at(-1) as string);
+    const other = w.run("add-topic", { name: "Other" }, OWNER);
+    expect(apart()).toEqual([[], [], []]);
+    const archived = w.batchOf("archive-topic", { id: w.followed });
+    // Listed apart by kind, by its maker, and under the value the watcher's `where` leads with.
+    expect(apart()).toEqual([[w.followed], [w.followed], [w.followed]]);
+    expect(listed()).not.toContain(w.followed);
+    w.undo(archived);
+    expect(apart()).toEqual([[], [], []]);
+    expect(listed()).toContain(w.followed);
+    const merged = w.batchOf("merge-topic", { id: other, into: w.followed });
+    expect(apart()).toEqual([[other], [other], [other]]);
+    w.undo(merged);
+    expect(apart()).toEqual([[], [], []]);
+    w.run("archive-topic", { id: other });
+    w.run("remove-topic", { id: other });
+    expect(apart()).toEqual([[], [], []]);
   });
 
   it("a topic set aside is followed by the watcher only while it was watched when set aside", () => {
