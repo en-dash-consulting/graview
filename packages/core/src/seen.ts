@@ -2,7 +2,6 @@ import { isPlaceless, isRoomsOwn } from "./rooms/kind.js";
 import { heldBackAlias } from "./deferred.js";
 import { MESSAGE_KIND } from "./rooms/shape.js";
 import type { AnyGraphNode, GraphEdge, GraphNodeBase, GraphReader, GraphSnapshot } from "./graph/types.js";
-import type { GraphDiff } from "./graph/diff.js";
 import type { Violation } from "./invariants/types.js";
 import { batchesOf, undoneIn, type Epoch, type LogReading, type OperationLog } from "./ops/log.js";
 import { checkUndo } from "./ops/undo.js";
@@ -625,7 +624,9 @@ export function logSeenBy(store: Judged, principal: Principal): readonly Operati
     }
     if (still) {
       // What the old ops read stands: the new ones are judged over it, and what they read is kept with it.
-      const ops = [...held.ops, ...redact(added, pinWith(held.judgments))];
+      // Grown in place, as the log's own list is, so what reads it after reads only what is new (`visitorsApart`).
+      const ops = held.ops as Operation[];
+      for (const op of redact(added, pinWith(held.judgments))) ops.push(op);
       const served: ServedLog = { horizon, off, clock, length, last: all.at(-1), ops, judgments: held.judgments };
       keepSeat(seats, key, served);
       return visitorsApart(principal, ops);
@@ -1172,7 +1173,11 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
     get(target, prop) {
       if (open() && !(LOG_OPS.has(prop) && apart())) return bound(target, prop);
       switch (prop) {
-        // The seat's ops as the log's own are handed: the list itself, read only for what is new as the log grows (`visitorsApart`).
+        /*
+         * The seat's ops as the log's own are handed: the list itself, not a
+         * copy, read only for what is new as the log grows (`visitorsApart`),
+         * and grown in place when the seat reads again. Read it; never change it.
+         */
         case "all":
           return ops;
         case "toJSON":
@@ -1204,38 +1209,19 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
     },
   });
 
-  /** Ops the store was told, as this seat is served each one: its own at the same seq. */
+  /** Ops the store was told, as this seat is served each one: its own at the same place. */
   const servedOps = (told: readonly Operation[]): readonly Operation[] => {
     if (told.length === 0 || (open() && !apart())) return told;
     const all = ops();
     const first = all[0]?.seq ?? 0;
     return told.flatMap((op) => {
       const at = all[op.seq - first];
-      const served = at?.seq === op.seq ? at : all.find((one) => one.seq === op.seq);
+      const served = at?.seq === op.seq && at.id === op.id ? at : all.find((one) => one.seq === op.seq && one.id === op.id);
       return served ? [served] : [];
     });
   };
-  /*
-   * WHAT A SUBSCRIBER OF THIS VIEW IS TOLD: each change's ops as this seat is
-   * served them, and, while anything is kept from it, the change as what it
-   * is served of the app before and after (as a reader of a published app
-   * is told), with nothing said of what each row touched.
-   */
-  const subscribe = (listener: (diff: GraphDiff<never>, ops: readonly Operation[], touched?: unknown) => void): (() => void) => {
-    let shot: GraphSnapshot | undefined = open() ? undefined : (graph.snapshot() as GraphSnapshot);
-    return store.subscribe(((diff: GraphDiff<never>, told: readonly Operation[], touched?: unknown) => {
-      const served = servedOps(told);
-      if (open()) {
-        shot = undefined;
-        listener(diff, served, touched);
-        return;
-      }
-      const after = graph.snapshot() as GraphSnapshot;
-      const changed = diffSnapshots(shot ?? { nodes: [], edges: [] }, after) as unknown as GraphDiff<never>;
-      shot = after;
-      listener(changed, served);
-    }) as never);
-  };
+  // A subscriber of this view is told each change's ops as this seat is served them.
+  const subscribe = (listener: (diff: never, ops: readonly Operation[], touched?: unknown) => void): (() => void) => store.subscribe(((diff: never, told: readonly Operation[], touched?: unknown) => listener(diff, servedOps(told), touched)) as never);
 
   // An act through a seat's view is the seat's own unless it says whose: never the store's default seat.
   const asSeat = (options: { readonly author?: unknown } | undefined) => ({ ...options, author: options?.author ?? principal });

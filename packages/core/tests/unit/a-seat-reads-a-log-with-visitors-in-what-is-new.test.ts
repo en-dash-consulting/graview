@@ -99,6 +99,34 @@ describe("a seat's log, once a visitor has done something", () => {
     expect(JSON.stringify(store.seenBy(member).log.all())).not.toContain("key-of-");
   });
 
+  it("is served again where it was cut back and another visitor's op took the place", () => {
+    const store = visited(20);
+    // The visitor's own op the only one naming a visitor: Ann is served the log as it is.
+    expect(store.seenBy(ann).log.all()).toBe(store.log.all());
+    store.seenBy(member).log.all();
+    const [cut] = store.log.truncate(store.log.length - 1);
+    act(store, "Ben's", ben);
+    expect(store.log.all().at(-1)).not.toBe(cut);
+    for (const who of [ann, member]) {
+      expect(store.seenBy(who).log.all()).toEqual(visitorsApart(who, [...store.log.all()]));
+      expect(JSON.stringify(store.seenBy(who).log.all())).not.toContain("key-of-ben-91c2");
+    }
+  });
+
+  it("is served from the horizon once the log is compacted", () => {
+    const store = visited(20);
+    act(store, "Ben's", ben);
+    store.seenBy(member).log.all();
+    store.compact(store.checkpoint({ seq: store.log.length - 1 })!);
+    act(store, "After", ann);
+    for (const who of [member, seat, ann, ben]) {
+      const all = store.seenBy(who).log.all();
+      expect(all).toEqual(visitorsApart(who, [...store.log.all()]));
+      expect(store.seenBy(who).log.opsFrom(store.log.length - 1)).toEqual(all.slice(-1));
+    }
+    expect(JSON.stringify(store.seenBy(member).log.all())).not.toContain("key-of-");
+  });
+
   it("names a voter apart in a list handed to it as it grows", () => {
     const vote = (voter: string, seq: number): Operation => ({ id: `v${seq}`, seq, batch: `b${seq}`, author: seat, intent: "Vote", mutation: null, primitives: [], reads: [], writes: [], at: "2026-12-26T00:00:00.000Z", vote: { on: "s1", stance: "for", voter } }) as never;
     const ops: Operation[] = [vote("key-of-ann-7f3a", 0)];
@@ -123,22 +151,21 @@ describe("a subscriber to a seat's view", () => {
     expect(heard).toEqual(store.seenBy(member).log.all().slice(-2));
   });
 
-  it("is told only what the seat is served where something is kept from it", () => {
+  it("is told each change's ops as the seat is served them where something is kept from it", () => {
     const note = defineNode("note", { fields: z.object({ title: z.string() }) });
     const secret = defineNode("secret", { fields: z.object({ title: z.string() }) });
     const store = new Store<AnySchema>({
       schema: createSchema([note, secret]),
       policy: { roles: ["reader", "keeper"], grants: [], sees: [{ roles: ["reader"], kinds: ["note"] }, { roles: ["keeper"], kinds: ["note", "secret"] }] },
     });
-    const heard: { ids: string[]; ops: Operation[] }[] = [];
-    const off = store.seenBy(member).subscribe((diff, ops) => heard.push({ ids: [...diff.touched, ...diff.addedNodes.map((node) => node.id)], ops: [...ops] }));
+    const heard: Operation[] = [];
+    const off = store.seenBy(member).subscribe((_diff, ops) => heard.push(...ops));
     store.applyPrimitives([{ op: "add-node", node: { id: "s:plans", kind: "secret", title: "The plans" } as never }]);
-    store.applyPrimitives([{ op: "add-node", node: { id: "n:hello", kind: "note", title: "Hello" } as never }]);
+    store.applyPrimitives([{ op: "add-node", node: { id: "n:hello", kind: "note", title: "Hello" } as never }], { author: ann as never });
     off();
     const text = JSON.stringify(heard);
-    expect(text).not.toContain("s:plans");
-    expect(text).not.toContain("The plans");
-    expect(heard.flatMap((one) => one.ids)).toContain("n:hello");
-    expect(heard.flatMap((one) => one.ops)).toEqual(store.seenBy(member).log.all());
+    for (const kept of ["s:plans", "The plans", "key-of-ann-7f3a"]) expect(text).not.toContain(kept);
+    expect(text).toContain("n:hello");
+    expect(heard).toEqual(store.seenBy(member).log.all());
   });
 });
