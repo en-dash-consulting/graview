@@ -980,6 +980,16 @@ export const SERVED_GRAPHS = new WeakSet<object>();
 /** What a seat's log answers with its ops, read through the seat's view even where nothing is kept from it (`visitorsApart`). */
 const LOG_OPS = new Set<PropertyKey>(["all", "toJSON", "live", "get", "opsInBatch", "opsFrom", "batches"]);
 
+/** The ops from `seq` on, of a seat's ops each in its place: cut where `seq` stands, as the log's own are, else read for it. */
+function opsFrom(ops: readonly Operation[], seq: number): readonly Operation[] {
+  const first = ops[0]?.seq;
+  if (first === undefined) return [];
+  if (!Number.isInteger(seq)) return ops.filter((op) => op.seq >= seq);
+  const at = Math.max(0, seq - first);
+  if (at >= ops.length) return ops.at(-1)!.seq === first + ops.length - 1 ? [] : ops.filter((op) => op.seq >= seq);
+  return ops[at]!.seq === Math.max(seq, first) && ops.at(-1)!.seq === first + ops.length - 1 ? ops.slice(at) : ops.filter((op) => op.seq >= seq);
+}
+
 /** The app as a seat is served it at the head: what its sight reaches, as the store grows. */
 export function seatView<T extends Viewed>(store: T, principal: Principal): T {
   // A module off keeps its kinds from every seat as a sight would (FR-12); the view reads which are off as it goes. The system is kept from nothing.
@@ -1162,6 +1172,7 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
     get(target, prop) {
       if (open() && !(LOG_OPS.has(prop) && apart())) return bound(target, prop);
       switch (prop) {
+        // A copy of the seat's ops, each read only for what is new as the log grows (`visitorsApart`): what a reader holds stays as it was served.
         case "all":
         case "toJSON":
           return () => [...ops()];
@@ -1183,7 +1194,7 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
         case "opsInBatch":
           return (batch: string) => ops().filter((op) => op.batch === batch);
         case "opsFrom":
-          return (seq: number) => ops().filter((op) => op.seq >= seq);
+          return (seq: number) => opsFrom(ops(), seq);
         case "batches":
           return batches;
         default:
@@ -1191,6 +1202,20 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
       }
     },
   });
+
+  /** Ops the store was told, as this seat is served each one: its own at the same place. */
+  const servedOps = (told: readonly Operation[]): readonly Operation[] => {
+    if (told.length === 0 || (open() && !apart())) return told;
+    const all = ops();
+    const first = all[0]?.seq ?? 0;
+    return told.flatMap((op) => {
+      const at = all[op.seq - first];
+      const served = at?.seq === op.seq && at.id === op.id ? at : all.find((one) => one.seq === op.seq && one.id === op.id);
+      return served ? [served] : [];
+    });
+  };
+  // A subscriber of this view is told each change's ops as this seat is served them.
+  const subscribe = (listener: (diff: never, ops: readonly Operation[], touched?: unknown) => void): (() => void) => store.subscribe(((diff: never, told: readonly Operation[], touched?: unknown) => listener(diff, servedOps(told), touched)) as never);
 
   // An act through a seat's view is the seat's own unless it says whose: never the store's default seat.
   const asSeat = (options: { readonly author?: unknown } | undefined) => ({ ...options, author: options?.author ?? principal });
@@ -1218,7 +1243,7 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
     get(target, prop) {
       const act = acting[prop];
       if (act) return act(target as unknown as Acts);
-      if (prop !== SEAT && prop !== "seenFor" && prop !== "seenBy" && prop !== "graph" && prop !== "log" && open() && !(prop === "batches" && apart())) return bound(target, prop);
+      if (prop !== SEAT && prop !== "seenFor" && prop !== "seenBy" && prop !== "graph" && prop !== "log" && prop !== "subscribe" && open() && !(prop === "batches" && apart())) return bound(target, prop);
       switch (prop) {
         // Whose view this is (`seatOf`): read by what reads a store from outside it — the past, the suggestions — without importing this module.
         case SEAT:
@@ -1232,6 +1257,8 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
           return (graph as unknown as { snapshot(): unknown }).snapshot;
         case "batches":
           return batches;
+        case "subscribe":
+          return subscribe;
         // Judged over what this seat sees, so the sentence never names a change it may not (FR-16).
         case "canUndo":
           return (batchIds: string | readonly string[]) => checkUndo(reading(), typeof batchIds === "string" ? [batchIds] : batchIds);
