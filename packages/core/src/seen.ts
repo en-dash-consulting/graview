@@ -1078,6 +1078,7 @@ function openView<T extends Viewed>(store: T, principal: Principal): T {
       if (refused) return refused.value;
       // The ops as a copy the log's own never grows into: what a reader holds stays as it was served.
       if (prop === "all" && asItIs()) return () => (asItIs() ? copyOf(target.all()) : served().log.all());
+      if (prop === "epochs" && asItIs()) return () => (asItIs() ? [...target.epochs()] : served().log.epochs());
       return ofLog(prop);
     },
   });
@@ -1290,7 +1291,7 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
           return () => (asIs() ? target.toJSON() : [...ops()]);
         // Each epoch's base as this seat is served it, so its log folds from there to what it is served (FR-55).
         case "epochs":
-          return () => (open() ? target.epochs() : target.epochs().map(servedEpoch));
+          return () => (open() ? [...target.epochs()] : target.epochs().map(servedEpoch));
         case "lastEpoch":
           return () => (open() ? target.lastEpoch() : servedIf(target.lastEpoch()));
         case "horizonEpoch":
