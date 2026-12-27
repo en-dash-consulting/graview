@@ -1,0 +1,6 @@
+{
+  "budget": "embed without the studio",
+  "minified": 0,
+  "gzipped": 500,
+  "note": "Raised by a write through a port held to what people declined (#1145), a seat that follows records it owns reaching its holders in a few reads (#1148), and security and reliability fixes (#1146, #1147) in the 0.4.8 batch, with a little room for gzip's drift between runs. Measured at 659,903 / 231,806, 0 / 372 over the 0.4.7 ceiling, with every build of the batch merged."
+}
