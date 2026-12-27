@@ -34,7 +34,7 @@ import { holdsIn } from "../permissions/conditions/held-in.js";
 import type { AnySchema } from "../schema/schema.js";
 import { PUBLISH, PUBLISHING } from "../publish.js";
 import type { Store } from "../store.js";
-import { HUMAN, SYSTEM, UNMAKING, UnknownMutationError, canonicalArgs, given, inDevelopment, isFarBatch, keptAuthor, readOnlyRefusal } from "./common.js";
+import { HUMAN, SYSTEM, UNMAKING, UnknownMutationError, canonicalArgs, given, inDevelopment, isFarBatch, keptAuthor, ownBatchCount, readOnlyRefusal } from "./common.js";
 
 /*
  * ACTS: the act a call names, and whether its seat may run it (`Store`'s
@@ -126,6 +126,8 @@ export const ACTS_METHODS = {
     }
     if (isFarBatch(batch)) throw new GraphError("A far: batch is a change from another app's: a change names a batch of its own.");
     if (batch !== undefined && this.log.opsInBatch(batch).some((op) => op.suggests !== undefined)) throw new GraphError("That batch is a suggestion's: a change is a batch of its own.");
+    // One named as its own is counted past at once, so the next it mints is never the same (FR-204).
+    this.counter = Math.max(this.counter, ownBatchCount(this.batchTag, batch));
     return batch;
   },
 
@@ -573,6 +575,8 @@ export const ACTS_METHODS = {
       // Who acts as themselves, and when (Graview HQ feature:f-chat-rooms): a message's author and its time.
       by: author && actingSeat(author),
       now: this.now(),
+      // The day an act on a port's working set is run on (`holdRulesDay`): what its `$today` stamps, the day its rules are judged on.
+      ...(this.heldRulesDay !== undefined ? { heldDay: this.heldRulesDay } : {}),
       // Which stored pictures this seat may attach (Graview HQ feature:f-chat-pictures): the host's say, else what this page uploaded.
       mayAttach: (href: string) => (this.mayAttach ? this.mayAttach(href, author && actingSeat(author)) === true : uploadedHere(href)),
       everHeld: (id: string) => recordsOf(this.log).kindOf(id) !== undefined,

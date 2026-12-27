@@ -296,6 +296,8 @@ export function compileMutation<S extends AnySchema>(
     /** Who is acting as themselves, and when: the act's `ctx.by` and `ctx.now`. */
     readonly by?: import("./types.js").ActingSeat | undefined;
     readonly now?: string | undefined;
+    /** The day the store holds for the act: the act's `ctx.heldDay`. */
+    readonly heldDay?: import("./types.js").HeldDay | undefined;
     /**
      * WHETHER THE SEAT SEES EVERY RECORD OF A KIND (FR-55), or, asked of no
      * kind, of every kind. Ids are unique across the whole store, so an id
@@ -462,6 +464,7 @@ export function compileMutation<S extends AnySchema>(
     },
     by: options.by,
     now: options.now,
+    heldDay: options.heldDay,
     mayAttach: options.mayAttach,
     emit(primitive) {
       if (primitive.op === "add-node") refuseProfileId(primitive.node.id, options.hostsOwn);
