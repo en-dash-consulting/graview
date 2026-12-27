@@ -2050,7 +2050,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     // Read ahead of any run for the first records it starts from, by their place and not by what they are.
     const ahead = new Set([...seeds].slice(0, SEEDS_UNASKED));
     // The record the act is on: its links read ahead are held from the first run.
-    const subject = (this.options.app.mutations ?? []).find((one) => one.name === asked.act.name)?.subject?.arg;
+    const mutations = this.options.app.mutations ?? [];
+    const named = actSpelledAs(asked.act.name, mutations.map((one) => one.name));
+    const subject = mutations.find((one) => one.name === named)?.subject?.arg;
     const own = new Set<string>(subject !== undefined && typeof asked.act.args[subject] === "string" ? [asked.act.args[subject] as string] : []);
     for (const [id, { links, unheld }] of reads.links(kept, walks, ahead, own)) {
       linked.set(id, unheld);
