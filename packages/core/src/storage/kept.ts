@@ -2,7 +2,7 @@ import { isArchived } from "../graph/archived.js";
 import { personSeatOf } from "../graph/archived.js";
 import type { Primitive } from "../graph/primitives.js";
 import { isUnset, writesOf } from "../graph/primitives.js";
-import { CREATED_AT, CREATED_BY, isMigration, lastOf, madeOf, makingIn, touchOf, TOUCHED_FIELDS, untouched, UPDATED_AT, UPDATED_BY, withTouches, type Touch, type Touched } from "../graph/touched.js";
+import { CREATED_AT, CREATED_BY, isMigration, isTouchedField, lastOf, madeOf, makingIn, touchOf, TOUCHED_FIELDS, untouched, UPDATED_AT, UPDATED_BY, withTouches, type Touch, type Touched } from "../graph/touched.js";
 import type { AnyGraphNode, GraphEdge } from "../graph/types.js";
 import type { Operation } from "../ops/types.js";
 import { makerIdOf } from "../permissions/policy.js";
@@ -36,12 +36,29 @@ const decoder = new TextDecoder();
 /** The indexes this slice maintains, and so the formats it writes. */
 export const KEPT_INDEXES: readonly IndexName[] = ["records", "log", "K", "C", "E", "F", "S", "N"];
 
-/** A record as the port keeps it: its fields, its rank, and the seq of the last op that touched it. */
+/** A record as the port keeps it: its fields, its rank, the seq of the last op that touched it, and who wrote its fields. */
 export interface KeptRecord {
   readonly node: AnyGraphNode;
   readonly rank: string;
   readonly seq: number;
+  readonly wrote?: Wrote;
 }
+
+/**
+ * WHO WROTE EACH OF A RECORD'S FIELDS, as the memory store's log says it
+ * (`writersOf`, FR-55): a seat is served its own words, so a field it wrote
+ * naming a record it may not see is not judged as another's would be. Each
+ * field the last `WRITES_KEPT` ops that wrote it, oldest first, by op id and
+ * the seat that wrote it (the person, for an agent acting for one; none for
+ * the system), so an undo is said as the words of whoever wrote the value
+ * before the op it takes back. `c` where older ones were let go. A field
+ * nobody wrote as a seat has none, so an app seeded by the system keeps
+ * nothing more.
+ */
+export type Wrote = Readonly<Record<string, { readonly e: readonly (readonly [op: string, by: string | null])[]; readonly c?: 1 }>>;
+
+/** How many of the ops that wrote one field a record keeps. */
+const WRITES_KEPT = 4;
 
 /** Who made a record, kept once and never taken back (as the log's own index keeps it). */
 export const makerKey = (id: string): Key => encodeKey(["meta", "maker", id]);
@@ -52,6 +69,8 @@ export const EVERY_SEAT: KeyRange = prefixRange(["meta", "seat"]);
 /** The next record rank and the next link rank, as `encodeNumber`. */
 const RANK_KEY = encodeKey(["meta", "rank"]);
 const LINK_KEY = encodeKey(["meta", "link"]);
+/** Who wrote the fields of a record taken out, kept until it is added again (`KeptRecord.wrote`). */
+const wroteGoneKey = (id: string): Key => encodeKey(["meta", "wrote", id]);
 
 /** A rank as a key part: a whole number in base 36, padded so the byte order is the number's. */
 export const rankOf = (n: number): string => n.toString(36).padStart(11, "0");
@@ -92,11 +111,48 @@ function moveTotals(pending: Pending, records: number, bytes: number, logBytes: 
   pending.put(layout.N.totals(), value);
 }
 
-export const encodeRecord = (record: KeptRecord): Bytes => json({ n: record.node, r: record.rank, s: record.seq });
+export const encodeRecord = (record: KeptRecord): Bytes => json({ n: record.node, r: record.rank, s: record.seq, ...(record.wrote ? { w: record.wrote } : {}) });
 export function decodeRecord(bytes: Bytes): KeptRecord {
-  const { n, r, s } = parsed<{ n: AnyGraphNode; r: string; s: number }>(bytes);
-  return { node: n, rank: r, seq: s };
+  const { n, r, s, w } = parsed<{ n: AnyGraphNode; r: string; s: number; w?: Wrote }>(bytes);
+  return { node: n, rank: r, seq: s, ...(w ? { wrote: w } : {}) };
 }
+
+/** Who wrote the value a field holds now, as `writersOf` says it at the head; none where nobody this port knows of did. */
+export function writerNow(record: KeptRecord, field: string): string | undefined {
+  return record.wrote?.[field]?.e.at(-1)?.[1] ?? undefined;
+}
+
+/** Who wrote the value a field held before every op `since` names: what a checkpoint at the first of them keeps (`Epoch.writers`); none where the port let that go. */
+export function writerBefore(record: KeptRecord, field: string, since: ReadonlySet<string>): string | undefined {
+  const written = record.wrote?.[field];
+  if (!written) return undefined;
+  const before = written.e.filter(([op]) => !since.has(op));
+  // Every op it keeps is one of them: who wrote before is one it let go, or nobody.
+  return before.length === 0 ? undefined : (before.at(-1)![1] ?? undefined);
+}
+
+/** Who wrote the fields after `op` wrote `fields`: its seat, or, for an undo, whoever wrote each before the op it takes back. */
+function wroteBy(wrote: Wrote | undefined, op: Operation, fields: readonly string[]): Wrote | undefined {
+  const author = op.undoes === undefined ? (actingAs(op.author as Principal).id ?? null) : undefined;
+  let next: Record<string, { e: (readonly [string, string | null])[]; c?: 1 }> | undefined;
+  for (const field of fields) {
+    if (isTouchedField(field)) continue;
+    const held = wrote?.[field];
+    let by = author;
+    if (by === undefined) {
+      const at = held ? held.e.findIndex(([one]) => one === op.undoes) : -1;
+      // The op it takes back wrote the field: whoever wrote it before; one that did not (a removal) left it as it was.
+      by = at > 0 ? held!.e[at - 1]![1] : at === 0 || held?.c ? null : (held?.e.at(-1)?.[1] ?? null);
+    }
+    // Nobody wrote it as a seat, and nobody before: nothing to keep.
+    if (!held && by === null) continue;
+    next ??= { ...(wrote as Record<string, { e: (readonly [string, string | null])[]; c?: 1 }>) };
+    const e = [...(held?.e ?? []), [op.id, by] as const];
+    next[field] = { e: e.slice(-WRITES_KEPT), ...(held?.c || e.length > WRITES_KEPT ? { c: 1 as const } : {}) };
+  }
+  return next ?? wrote;
+}
+
 
 /** A key as text, for a map: one character a byte, so the text order is the byte order. */
 export function hexOf(key: Key): string {
@@ -461,7 +517,11 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       if (pending.keepsTotals) moveTotals(pending, was ? 0 : 1, recordBytes(node) - (was ? recordBytes(was.node) : 0), 0);
       const rankAt = pending.number(RANK_KEY);
       pending.put(RANK_KEY, encodeNumber(rankAt + 1));
-      const record: KeptRecord = { node, rank: rankOf(rankAt), seq };
+      // Who wrote its fields before it was taken out, where it was: the memory store's log keeps them by id.
+      const gone = was ? undefined : pending.get(wroteGoneKey(node.id));
+      if (gone !== undefined) pending.delete(wroteGoneKey(node.id));
+      const wrote = wroteBy(was?.wrote ?? (gone === undefined ? undefined : parsed<Wrote>(gone)), op, Object.keys(node).filter((field) => field !== "id" && field !== "kind"));
+      const record: KeptRecord = { node, rank: rankOf(rankAt), seq, ...(wrote ? { wrote } : {}) };
       pending.put(layout.records.entry(node.id), encodeRecord(record));
       if (pending.get(makerKey(node.id)) === undefined && op.undoes === undefined) {
         const maker = makerOf(op);
@@ -495,6 +555,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       if (pending.keepsTotals) moveTotals(pending, -1, -recordBytes(record.node), 0);
       bind(pending, record.node, undefined);
       pending.delete(layout.records.entry(record.node.id));
+      if (record.wrote) pending.put(wroteGoneKey(record.node.id), json(record.wrote));
       pending.put(goneKey(record.node.id), bytesOf(record.node.kind));
       namingWrites(pending, record.node, undefined);
       fieldWrites(pending, record, undefined);
@@ -514,7 +575,9 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       } else {
         node[primitive.field] = applySplice(String(node[primitive.field] ?? ""), primitive);
       }
-      const next: KeptRecord = { ...record, node: node as AnyGraphNode, seq };
+      const fields = primitive.op === "patch-node" ? Object.keys(primitive.after).filter((field) => !isUnset(primitive.after[field])) : [primitive.field];
+      const wrote = wroteBy(record.wrote, op, fields);
+      const next: KeptRecord = { ...record, node: node as AnyGraphNode, seq, ...(wrote ? { wrote } : {}) };
       pending.put(layout.records.entry(record.node.id), encodeRecord(next));
       if (pending.keepsTotals) moveTotals(pending, 0, recordBytes(next.node) - recordBytes(record.node), 0);
       const was = live(record.node);
@@ -544,6 +607,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       if (pending.keepsTotals) moveTotals(pending, 0, value.length, 0);
       rescoped(pending, edge, () => pending.put(layout.E.entry(edge.from, edge.kind, "out", linkRank, edge.to), value));
       pending.put(layout.E.entry(edge.to, edge.kind, "in", linkRank, edge.from), value);
+      if (edge.id !== undefined) pending.put(layout.E.linkId(edge.id), json([linkRank, edge]));
       pending.add(layout.E.count(edge.from, edge.kind, "out"), 1);
       pending.add(layout.E.count(edge.to, edge.kind, "in"), 1);
       touch(edge.from);
@@ -569,6 +633,7 @@ function unlinkAt(pending: Pending, key: Key, value: Bytes, touch: (id: string) 
   farLink(pending, edge, false);
   rescoped(pending, edge, () => pending.delete(layout.E.entry(edge.from, edge.kind, "out", linkRank, edge.to)));
   pending.delete(layout.E.entry(edge.to, edge.kind, "in", linkRank, edge.from));
+  if (edge.id !== undefined) pending.delete(layout.E.linkId(edge.id));
   pending.add(layout.E.count(edge.from, edge.kind, "out"), -1);
   pending.add(layout.E.count(edge.to, edge.kind, "in"), -1);
   touch(edge.from);

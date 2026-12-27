@@ -263,7 +263,7 @@ describe("a vote through the port", () => {
       const answered = stores.port.voteSuggestion(stores.link.id, round % 2 === 0 ? null : "for", { author: ria });
       if (!answered.ok) refused = answered.error.message;
     }
-    expect(refused).toMatch(/reads more of the app than one act may; it was refused and nothing changed/);
+    expect(refused).toMatch(/reads more of the app than the .* one act may read; it was refused and nothing changed/);
   });
 
   it("is refused to a seat that may not see what the suggestion names, in the memory store's words", () => {

@@ -1,6 +1,6 @@
 import { compareKeys, decodeKey, decodeNumber, encodeKey, encodeNumber, EVERY_KEY, type Bytes, type Key, type KeyPart } from "./key.js";
 import { formatKey, HEAD_KEY, type StoragePort, type Write } from "./port.js";
-import { actsOnASeenRecord, DISTANT, distanceStores, holdsASeenRecordToItsSeq, refusesAnUnseenRecord } from "./conformance-acts.js";
+import { actsDownALongChain, actsOnASeenRecord, actsOnItsOwnWords, DISTANT, distanceStores, holdsASeenRecordToItsSeq, refusesAnUnseenRecord } from "./conformance-acts.js";
 
 /**
  * THE PORT'S CONFORMANCE SUITE (docs/larger-apps.md, D2): the claims a
@@ -381,6 +381,22 @@ export const PORT_CLAIMS: readonly PortClaim[] = [
         const differs = refusesAnUnseenRecord(distanceStores(make()), kind);
         hold(differs === undefined, differs ?? "");
       }
+    },
+  },
+  {
+    claim: "core over the port lets a seat act on a record holding, in its own words, the id of a record it may not see, as the store in memory does and as one holding an id nobody holds",
+    run(make) {
+      for (const kind of ["project", "task", "room"]) {
+        const differs = actsOnItsOwnWords(make, kind);
+        hold(differs === undefined, differs ?? "");
+      }
+    },
+  },
+  {
+    claim: "core over the port lets a seat act on a record it sees seventy records down a chain of `follows`, as the store in memory does, and refuses one it may not see there in the words it refuses an id nobody holds",
+    run(make) {
+      const differs = actsDownALongChain(make, 70);
+      hold(differs === undefined, differs ?? "");
     },
   },
 ];
