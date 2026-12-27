@@ -253,7 +253,7 @@ such records each kind holds, and the kind of a record taken out.
   record or walks links outside its working set is run again with those
   loaded, up to 64 runs. A walk along one relation one way goes on along it
   from the records it reaches, while each holds 64 of its links or fewer, up
-  to 256 records and 1 MB an act, so a record a seat sees down a chain of
+  to 256 records and 1 MB a chain, so a record a seat sees down a chain of
   `follows` (up to about three hundred links, or sixty where each link is of
   another relation) is acted on in a few runs as in memory, and one it may
   not see is refused as an id nobody holds. A record whose sight is not
@@ -265,9 +265,8 @@ such records each kind holds, and the kind of a record taken out.
   and answered only where what it read settles it; otherwise it is refused
   (`ReadsPastItsWorkingSet`, its `actBytes` set) in words that name how much
   one act may read, so a host whose acts need more can raise it. The number
-  said is the limit, never what the act read. Where what it could not read
-  leaves the act's refusal of a record it names, it is refused so, in the
-  words of an id nobody holds. A
+  said is the limit, never what the act read. Where its last run was itself
+  refused, it is refused in that run's words. A
   record's links are read a relation one way at a time: one of 64 links or
   fewer when the record is first read, one of more only once a run walks it,
   and what was read of a record counts against `actBytes` once a run read it,

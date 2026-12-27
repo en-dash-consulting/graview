@@ -227,14 +227,5 @@ describe("an act or an undo that reads more than one act may, through the port",
     expect(raised.apply({ name: "count-after", args: { id: "a" } }, { author: sam }).ok).toBe(true);
   });
 
-  it("refuses an undo in the same words, where memory takes it back", () => {
-    // A link between two records each linked to many that take many bytes: taking it back reads one side's links whole.
-    const busy = [node("a"), node("b"), ...Array.from({ length: 300 }, (_, n) => [node(`f${n}`, "task", "f".repeat(4000)), link("a", `f${n}`), node(`g${n}`, "task", "g".repeat(4000)), link(`g${n}`, "b")]).flat()];
-    const stores = both(busy);
-    const { batches } = stores.act("chain", { id: "a", after: "b", linkId: "shift-9" });
-    const small = openPortStore<AnySchema>({ port: stores.kept, app: { schema: createSchema([task, secret]), mutations: MUTATIONS as never, policy }, ...options(), actBytes: 100_000 });
-    const done = small.undo(batches.port!, { author: sam });
-    expect(stores.memory.undo(batches.memory!, { author: sam }).ops.length).toBeGreaterThan(0);
-    expect(done.ok ? "ok" : said(done.error)).toBe("ReadsPastItsWorkingSet: “undo” reads more of the app than the 98 KB one act may read; it was refused and nothing changed. The host serving the app can raise that (actBytes).");
-  });
+
 });

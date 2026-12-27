@@ -5,7 +5,6 @@ import { fieldsKept } from "../field-sight.js";
 import { isArchived, type ArchivedOption } from "../graph/archived.js";
 import { CREATED_BY, isTouchedField, untouched, UPDATED_BY } from "../graph/touched.js";
 import { PERSON_SEAT } from "../graph/archived.js";
-import { MissingRecordError } from "../graph/graph.js";
 import { namesUnseen } from "../ops/withheld.js";
 import { seatsKept, unseated } from "../binding-served.js";
 import type { AnyGraphNode, GraphEdge, GraphSnapshot } from "../graph/types.js";
@@ -407,7 +406,7 @@ const LINKS_READ_UNASKED = 64;
 const SEEDS_UNASKED = 64;
 /** The most bytes of links one act reads ahead of any run for each record no run has read yet, of the first `SEEDS_UNASKED` it starts from. */
 const MOST_READ_AHEAD = 64 * 1024;
-/** How many records, and how many bytes, one act reads on along the relations its runs walk, past those they walked (`ActReads.links`). */
+/** How many records, and how many bytes, one act reads on along each relation its runs walk, past what they walked (`ActReads.links`). */
 const MOST_CHAINED = 256;
 const MOST_CHAINED_BYTES = 1024 * 1024;
 /** How many times one act runs, each with what the run before read past its working set: a record seen down a chain of `follows` or `reachedFrom` is reached a link a run. */
@@ -2066,11 +2065,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         extra = new Set([...extra, ...missed]);
         continue;
       }
-      if ("error" in tried) {
-        // Past its bytes with reads it never made, a refusal is not settled, and is said as that: all but the act's refusal of a record it names, which a record the seat may not see and an id nobody holds share.
-        if (read.over && missed.length > 0 && !(tried.error instanceof MissingRecordError && stringsIn(act.args, new Set()).has(tried.error.id))) throw new ReadsPastItsWorkingSet(act.name, [], this.actBytes);
-        throw tried.error;
-      }
+      if ("error" in tried) throw tried.error;
       if (missed.length > 0 || listed.length > 0 || reads.whole) throw new ReadsPastItsWorkingSet(act.name, listed, read.over && missed.length > 0 ? this.actBytes : undefined);
       // Once the act is allowed: a record it names that the seat sees, changed since the seq it was asked with, refuses it.
       if (act.ifUnchangedSince !== undefined)
@@ -2891,8 +2886,9 @@ function actReads(pending: Pending, most: number): ActReads {
   // Links an act named by their own ids, and the parts of links read on along a walk (`links`).
   const byId = new Map<string, ActLink | undefined>();
   const chained = new Map<string, Set<string>>();
-  let chainedRecords = 0;
-  let chainedBytes = 0;
+  // What each walk's chain has read, by the part it began from, and the chain each part read on belongs to.
+  const budgets = new Map<string, { records: number; bytes: number }>();
+  const chainOf = new Map<string, string>();
   const order = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
   const farOf = (edge: GraphEdge, part: string): string => (part.endsWith("\u0000out") ? edge.to : edge.from);
   // A record's counts of links, read once: each part of its links not read yet.
@@ -2985,15 +2981,21 @@ function actReads(pending: Pending, most: number): ActReads {
       }
       // Read together, the fewest first across every record: one record with many links leaves the others' few held.
       reading.sort((a, b) => a.count - b.count || order(a.id, b.id) || order(a.part, b.part));
-      const onward: { readonly id: string; readonly part: string }[] = [];
+      const onward: { readonly id: string; readonly part: string; readonly from: string }[] = [];
       for (const { id, part, unasked, along } of reading) {
         if (bytes > most) break;
         const found = readPart(id, part, unasked);
-        if (found && (along || chained.get(id)?.has(part))) for (const { edge } of found) onward.push({ id: farOf(edge, part), part });
+        if (found && (along || chained.get(id)?.has(part))) for (const { edge } of found) onward.push({ id: farOf(edge, part), part, from: chainOf.get(`${id}\u0000${part}`) ?? `${id}\u0000${part}` });
       }
       // On along the walked relation, the same way, from each record it reached, while each holds few links of it: a chain of `follows` read in one run, not a link a run. Counted only once a run reads it, as any other part.
-      while (onward.length > 0 && chainedRecords < MOST_CHAINED && chainedBytes < MOST_CHAINED_BYTES && bytes <= most) {
-        const { id, part } = onward.shift()!;
+      // Each walk's chain within a budget of its own, so how far one reads turns on nothing another walk reaches.
+      while (onward.length > 0 && bytes <= most) {
+        const { id, part, from } = onward.shift()!;
+        const budget = budgets.get(from) ?? { records: 0, bytes: 0 };
+        budgets.set(from, budget);
+        // A run that walks on from where the chain stopped walks the same chain, held to what it had left.
+        if (!chainOf.has(`${id}\u0000${part}`)) chainOf.set(`${id}\u0000${part}`, from);
+        if (budget.records >= MOST_CHAINED || budget.bytes >= MOST_CHAINED_BYTES) continue;
         if (chained.get(id)?.has(part)) continue;
         if (!chained.has(id)) chained.set(id, new Set());
         chained.get(id)!.add(part);
@@ -3001,15 +3003,15 @@ function actReads(pending: Pending, most: number): ActReads {
         const [relation, direction] = part.split("\u0000") as [string, LinkDirection];
         // Read already: on from the records it reaches.
         if (held.counts.has(part) && !held.unheld.has(part)) {
-          for (const { edge } of held.links) if (edge.kind === relation && (direction === "out" ? edge.from === id : edge.to === id)) onward.push({ id: farOf(edge, part), part });
+          for (const { edge } of held.links) if (edge.kind === relation && (direction === "out" ? edge.from === id : edge.to === id)) onward.push({ id: farOf(edge, part), part, from });
           continue;
         }
         if (!held.unheld.has(part) || held.counts.get(part)! > LINKS_READ_UNASKED) continue;
         const before = spent.get(linksOf(id)) ?? 0;
         const found = readPart(id, part, false);
-        chainedBytes += (spent.get(linksOf(id)) ?? 0) - before;
-        chainedRecords += found?.length ?? 0;
-        if (found) for (const { edge } of found) onward.push({ id: farOf(edge, part), part });
+        budget.bytes += (spent.get(linksOf(id)) ?? 0) - before;
+        budget.records += found?.length ?? 0;
+        if (found) for (const { edge } of found) onward.push({ id: farOf(edge, part), part, from });
       }
       return new Map([...new Set([...ids, ...chained.keys()])].map((id) => [id, links.get(id)!]));
     },
