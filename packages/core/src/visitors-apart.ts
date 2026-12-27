@@ -37,11 +37,28 @@ export function voterApart(voter: string): string {
   return name;
 }
 
-/** What one seat was served of one list of ops, kept while the list is as it was. */
+/**
+ * WHERE IN ONE LIST OF OPS A VISITOR IS NAMED BY THE HOST'S KEY: the place
+ * of each op whose author or vote carries it, oldest first, read as far as
+ * `read` and only what is new after. A list grows in place (the log's own
+ * does), so what one reading found stands while its last op is where it was.
+ */
+interface Keyed {
+  read: number;
+  last: Operation | undefined;
+  readonly at: number[];
+}
+const KEYED = new WeakMap<readonly Operation[], Keyed>();
+
+/** What one seat was served of one list of ops, kept while the list grows only at its end. */
 interface Kept {
-  readonly length: number;
-  readonly last: Operation | undefined;
-  readonly ops: readonly Operation[];
+  /** The places of the list read, and the op last of them. */
+  length: number;
+  last: Operation | undefined;
+  /** The list as it was handed, while nothing in it is served otherwise; else a copy of its own, grown as the list grows. */
+  ops: readonly Operation[];
+  /** Which reading of the places this seat was served from: a list read again is served again. */
+  readonly keyed: Keyed;
 }
 const SERVED = new WeakMap<readonly Operation[], Map<string, Kept>>();
 /** The most seats one list keeps what it served at once, as the store keeps its visitors' seats: past it, served anew. */
@@ -71,35 +88,70 @@ function keyless(author: Author): Author {
  * and the same visitor, and without the key to anybody else; an advisory
  * vote's voter as kept for the host and that voter, and as `voterApart`
  * names it to anybody else. The same list when nothing in it changes, and
- * the same answer for the same list and seat while the list stands.
+ * the same answer for the same list and seat while the list stands; as the
+ * list grows at its end (the log's own does), only what is new is read,
+ * and the seat's answer grows with it.
  */
 export function visitorsApart(principal: Principal, ops: readonly Operation[]): readonly Operation[] {
   if (isSystem(principal)) return ops;
+  const keyed = keyedIn(ops);
   const me = visitorAskerOf(principal);
   const mine = advisoryVoterOf(principal);
   const key = `${me ?? ""}\u0000${mine ?? ""}`;
   let seats = SERVED.get(ops);
   if (!seats) SERVED.set(ops, (seats = new Map()));
-  const held = seats.get(key);
-  if (held && held.length === ops.length && held.last === ops.at(-1)) return held.ops;
+  let held = seats.get(key);
+  // Grown only at its end since this seat was served it, and read from the same places: only what is new is served.
+  if (held && !(held.keyed === keyed && held.length <= ops.length && (held.length === 0 || ops[held.length - 1] === held.last))) held = undefined;
+  if (held && held.length === ops.length) return held.ops;
   if (!held && seats.size >= MOST_SEATS) seats.clear();
-  let out: Operation[] | undefined;
-  for (let at = 0; at < ops.length; at++) {
+  const from = held?.length ?? 0;
+  let out: Operation[] | undefined = held && held.ops !== ops ? (held.ops as Operation[]) : undefined;
+  if (out) for (let at = from; at < ops.length; at++) out.push(ops[at]!);
+  // Only the places that name a visitor, and of those only the ones new to this seat, are served otherwise.
+  let first = keyed.at.length;
+  while (first > 0 && keyed.at[first - 1]! >= from) first--;
+  for (let index = first; index < keyed.at.length; index++) {
+    const at = keyed.at[index]!;
     const op = ops[at]!;
-    let served = op;
-    if (keyed(op.author)) {
-      const visitor = visitorAskerOf(op.author as Principal);
-      if (visitor === undefined || visitor !== me) served = { ...served, author: keyless(op.author) };
-    }
-    const voter = keyedVoter(op);
-    if (voter !== undefined && voter !== mine) served = { ...served, vote: { ...op.vote!, voter: voterApart(voter) } };
+    const served = apartFor(op, me, mine);
     if (served === op) continue;
     out ??= ops.slice();
     out[at] = served;
   }
   const served = out ?? ops;
-  seats.set(key, { length: ops.length, last: ops.at(-1), ops: served });
+  if (held) {
+    held.length = ops.length;
+    held.last = ops.at(-1);
+    held.ops = served;
+  } else seats.set(key, { length: ops.length, last: ops.at(-1), ops: served, keyed });
   return served;
+}
+
+/** One op as a seat that is visitor `me` and voter `mine` is served it. */
+function apartFor(op: Operation, me: string | undefined, mine: string | undefined): Operation {
+  let served = op;
+  if (keyed(op.author)) {
+    const visitor = visitorAskerOf(op.author as Principal);
+    if (visitor === undefined || visitor !== me) served = { ...served, author: keyless(op.author) };
+  }
+  const voter = keyedVoter(op);
+  if (voter !== undefined && voter !== mine) served = { ...served, vote: { ...op.vote!, voter: voterApart(voter) } };
+  return served;
+}
+
+/** The places in a list of ops that name a visitor by the host's key, read only for what is new to it; a list cut back is read again. */
+function keyedIn(ops: readonly Operation[]): Keyed {
+  let found = KEYED.get(ops);
+  if (found && (found.read > ops.length || (found.read > 0 && ops[found.read - 1] !== found.last))) found = undefined;
+  if (!found) KEYED.set(ops, (found = { read: 0, last: undefined, at: [] }));
+  for (let at = found.read; at < ops.length; at++) {
+    const op = ops[at]!;
+    if (keyedVoter(op) !== undefined || keyed(op.author)) found.at.push(at);
+  }
+  found.read = ops.length;
+  found.last = ops.at(-1);
+  return found;
 }
 
 /** How far each log was read for a visitor's key (the next seq to read, and the op before it), and whether one was found. */

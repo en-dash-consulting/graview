@@ -2,6 +2,7 @@ import { isPlaceless, isRoomsOwn } from "./rooms/kind.js";
 import { heldBackAlias } from "./deferred.js";
 import { MESSAGE_KIND } from "./rooms/shape.js";
 import type { AnyGraphNode, GraphEdge, GraphNodeBase, GraphReader, GraphSnapshot } from "./graph/types.js";
+import type { GraphDiff } from "./graph/diff.js";
 import type { Violation } from "./invariants/types.js";
 import { batchesOf, undoneIn, type Epoch, type LogReading, type OperationLog } from "./ops/log.js";
 import { checkUndo } from "./ops/undo.js";
@@ -980,6 +981,15 @@ export const SERVED_GRAPHS = new WeakSet<object>();
 /** What a seat's log answers with its ops, read through the seat's view even where nothing is kept from it (`visitorsApart`). */
 const LOG_OPS = new Set<PropertyKey>(["all", "toJSON", "live", "get", "opsInBatch", "opsFrom", "batches"]);
 
+/** The ops from `seq` on, of a seat's ops each in its place: cut where `seq` stands, as the log's own are, else read for it. */
+function opsFrom(ops: readonly Operation[], seq: number): readonly Operation[] {
+  const first = ops[0]?.seq;
+  if (first === undefined) return [];
+  const at = Math.max(0, seq - first);
+  if (at >= ops.length) return ops.at(-1)!.seq === first + ops.length - 1 ? [] : ops.filter((op) => op.seq >= seq);
+  return ops[at]!.seq === Math.max(seq, first) && ops.at(-1)!.seq === first + ops.length - 1 ? ops.slice(at) : ops.filter((op) => op.seq >= seq);
+}
+
 /** The app as a seat is served it at the head: what its sight reaches, as the store grows. */
 export function seatView<T extends Viewed>(store: T, principal: Principal): T {
   // A module off keeps its kinds from every seat as a sight would (FR-12); the view reads which are off as it goes. The system is kept from nothing.
@@ -1162,7 +1172,9 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
     get(target, prop) {
       if (open() && !(LOG_OPS.has(prop) && apart())) return bound(target, prop);
       switch (prop) {
+        // The seat's ops as the log's own are handed: the list itself, read only for what is new as the log grows (`visitorsApart`).
         case "all":
+          return ops;
         case "toJSON":
           return () => [...ops()];
         // Each epoch's base as this seat is served it, so its log folds from there to what it is served (FR-55).
@@ -1183,7 +1195,7 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
         case "opsInBatch":
           return (batch: string) => ops().filter((op) => op.batch === batch);
         case "opsFrom":
-          return (seq: number) => ops().filter((op) => op.seq >= seq);
+          return (seq: number) => opsFrom(ops(), seq);
         case "batches":
           return batches;
         default:
@@ -1191,6 +1203,39 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
       }
     },
   });
+
+  /** Ops the store was told, as this seat is served each one: its own at the same seq. */
+  const servedOps = (told: readonly Operation[]): readonly Operation[] => {
+    if (told.length === 0 || (open() && !apart())) return told;
+    const all = ops();
+    const first = all[0]?.seq ?? 0;
+    return told.flatMap((op) => {
+      const at = all[op.seq - first];
+      const served = at?.seq === op.seq ? at : all.find((one) => one.seq === op.seq);
+      return served ? [served] : [];
+    });
+  };
+  /*
+   * WHAT A SUBSCRIBER OF THIS VIEW IS TOLD: each change's ops as this seat is
+   * served them, and, while anything is kept from it, the change as what it
+   * is served of the app before and after (as a reader of a published app
+   * is told), with nothing said of what each row touched.
+   */
+  const subscribe = (listener: (diff: GraphDiff<never>, ops: readonly Operation[], touched?: unknown) => void): (() => void) => {
+    let shot: GraphSnapshot | undefined = open() ? undefined : (graph.snapshot() as GraphSnapshot);
+    return store.subscribe(((diff: GraphDiff<never>, told: readonly Operation[], touched?: unknown) => {
+      const served = servedOps(told);
+      if (open()) {
+        shot = undefined;
+        listener(diff, served, touched);
+        return;
+      }
+      const after = graph.snapshot() as GraphSnapshot;
+      const changed = diffSnapshots(shot ?? { nodes: [], edges: [] }, after) as unknown as GraphDiff<never>;
+      shot = after;
+      listener(changed, served);
+    }) as never);
+  };
 
   // An act through a seat's view is the seat's own unless it says whose: never the store's default seat.
   const asSeat = (options: { readonly author?: unknown } | undefined) => ({ ...options, author: options?.author ?? principal });
@@ -1218,7 +1263,7 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
     get(target, prop) {
       const act = acting[prop];
       if (act) return act(target as unknown as Acts);
-      if (prop !== SEAT && prop !== "seenFor" && prop !== "seenBy" && prop !== "graph" && prop !== "log" && open() && !(prop === "batches" && apart())) return bound(target, prop);
+      if (prop !== SEAT && prop !== "seenFor" && prop !== "seenBy" && prop !== "graph" && prop !== "log" && prop !== "subscribe" && open() && !(prop === "batches" && apart())) return bound(target, prop);
       switch (prop) {
         // Whose view this is (`seatOf`): read by what reads a store from outside it — the past, the suggestions — without importing this module.
         case SEAT:
@@ -1232,6 +1277,8 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
           return (graph as unknown as { snapshot(): unknown }).snapshot;
         case "batches":
           return batches;
+        case "subscribe":
+          return subscribe;
         // Judged over what this seat sees, so the sentence never names a change it may not (FR-16).
         case "canUndo":
           return (batchIds: string | readonly string[]) => checkUndo(reading(), typeof batchIds === "string" ? [batchIds] : batchIds);
