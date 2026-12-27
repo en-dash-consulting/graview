@@ -134,6 +134,15 @@ describe.each([
     expect(store.log.length).toBe(length);
   });
 
+  it("answers for its own seat when asked as nobody named", () => {
+    const store = storeOf(kept);
+    const view = store.seenBy(member);
+    const call = { name: "jot", args: { id: "note:two", label: "Two" } } as never;
+    expect(view.permits(call, { kind: "human" })).toEqual(view.permits(call));
+    view.apply(call, { author: { kind: "human" } } as never);
+    expect(store.log.all().at(-1)!.author).toMatchObject({ kind: "human", id: "ria" });
+  });
+
   it("never acts or asks as another seat, and the store is as it was", () => {
     const store = storeOf(kept);
     const view = store.seenBy(member);

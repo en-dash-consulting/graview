@@ -1221,6 +1221,8 @@ function ownSeatOf(principal: Principal, other: Principal | Author | undefined):
   const mine = seatKey(principal);
   const asked = other as Principal;
   if (seatKey(asked) === mine) return asked;
+  // The store's default seat, a person nobody named, as a caller asks when it was handed no seat: this one.
+  if (asked.kind === "human" && Object.keys(asked).every((key) => key === "kind" || key === "session" || key === "name")) return principal;
   // The seat a bounded view was taken for, said without its bounds: the view's own seat, bounds and all.
   if (isBounded(principal) && !isBounded(asked) && seatKey(asked) === seatKey(seatsOf(principal)[0]!)) return principal;
   if (asked.kind === "agent" && asked.onBehalfOf !== undefined && (asked.onBehalfOf === principal || seatKey(asked.onBehalfOf) === mine)) return asked;
