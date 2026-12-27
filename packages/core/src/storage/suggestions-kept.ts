@@ -92,7 +92,18 @@ export function keepForSuggestions(pending: Pending, op: Operation): void {
   let batches = BATCHES.get(pending);
   if (!batches) BATCHES.set(pending, (batches = new Map()));
   let batch = batches.get(op.batch);
-  if (!batch) batches.set(op.batch, (batch = { ops: [], suggestions: [] }));
+  if (!batch) {
+    const made = (batch = { ops: [], suggestions: [] });
+    batches.set(op.batch, made);
+    pending.putBackWith(() => batches.get(op.batch) === made && batches.delete(op.batch));
+  }
+  // What this group keeps of the batch and its ops in memory goes back with the keys where the change is refused (`Pending.try`).
+  const kept = batch;
+  const lengths = { ops: kept.ops.length, suggestions: kept.suggestions.length };
+  pending.putBackWith(() => {
+    kept.ops.length = lengths.ops;
+    kept.suggestions.length = lengths.suggestions;
+  });
   if (op.suggests) {
     batch.suggestions.push(op.id);
     for (const before of batch.ops) file(pending, before, op.id);
@@ -109,7 +120,9 @@ export function keepForSuggestions(pending: Pending, op: Operation): void {
   if (under.size > 0 || op.undoes !== undefined) pending.put(layout.S.seqOf(op.id), encodeNumber(op.seq));
   let written = WRITTEN.get(pending);
   if (!written) WRITTEN.set(pending, (written = new Map()));
+  const was = written.get(op.id);
   written.set(op.id, op);
+  pending.putBackWith(() => (was === undefined ? written.delete(op.id) : written.set(op.id, was)));
   keepForDeclines(pending, op);
 }
 

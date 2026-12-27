@@ -1916,28 +1916,56 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * over one already.
    */
   private written(pending: Pending, ops: readonly Operation[]): void {
-    const limits = this.limits;
-    if (!limits || ops.length === 0) {
+    // Written on trial with or without limits: an op that throws part way through is put back whole, never committed in part with the group.
+    const judge = this.limitsJudge(pending, ops);
+    pending.try(() => {
       for (const op of ops) writeOp(pending, op);
-      return;
-    }
+    }, judge);
+  }
+
+  /**
+   * HOW A CHANGE IS JUDGED AGAINST THE APP'S LIMITS once it is written: each
+   * op within `perOp` now (a `LimitError` thrown), and a judge that reads the
+   * totals the port keeps (N) after, against what they were before.
+   */
+  private limitsJudge(pending: Pending, ops: readonly Operation[]): () => void {
+    const limits = this.limits;
+    if (!limits || ops.length === 0) return () => undefined;
     for (const op of ops) {
       if (op.primitives.length > limits.perOp.primitives) throw new LimitError("perOp.primitives", limits.perOp.primitives, op.primitives.length);
       const bytes = jsonBytes(op);
       if (bytes > limits.perOp.bytes) throw new LimitError("perOp.bytes", limits.perOp.bytes, bytes);
     }
     const { records, bytes } = totalsIn(pending);
-    pending.try(
-      () => {
-        for (const op of ops) writeOp(pending, op);
-      },
-      () => {
-        const { records: recordsAfter, bytes: bytesAfter } = totalsIn(pending);
-        if (recordsAfter > limits.records && recordsAfter > records) throw new LimitError("records", limits.records, recordsAfter);
-        if (bytesAfter > bytes && bytesAfter > limits.graphBytes) throw new LimitError("graphBytes", limits.graphBytes, bytesAfter);
-      },
-    );
+    return () => {
+      const { records: recordsAfter, bytes: bytesAfter } = totalsIn(pending);
+      if (recordsAfter > limits.records && recordsAfter > records) throw new LimitError("records", limits.records, recordsAfter);
+      if (bytesAfter > bytes && bytesAfter > limits.graphBytes) throw new LimitError("graphBytes", limits.graphBytes, bytesAfter);
+    };
   }
+
+  /** Whether these ops, written after what the group holds, would keep the app within its limits: written on trial and always put back. */
+  private withinLimits(pending: Pending, ops: readonly Operation[]): boolean {
+    const tried = {};
+    try {
+      const judge = this.limitsJudge(pending, ops);
+      pending.try(
+        () => {
+          for (const op of ops) writeOp(pending, op);
+        },
+        () => {
+          judge();
+          throw tried;
+        },
+      );
+    } catch (error) {
+      if (error === tried) return true;
+      if (error instanceof LimitError) return false;
+      throw error;
+    }
+    return true;
+  }
+
 
   /**
    * WHAT THE APP HOLDS AGAINST ITS LIMITS, as `limitsUsage` says it of a
@@ -2161,6 +2189,19 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       }
       // The ops a suggestion's reading needs, behind the log's horizon, and what a rehearsal of the store walks is the act's own walk.
       holdBehind(store as unknown as Store<AnySchema>, suggested, (id) => walked.add(id));
+      // A change the app's own actor would make in the same gesture (a vote at `autoAcceptAt`) is made only where the app's limits keep it, as the memory store held to them makes it: the store the act runs on holds none of its own, so it asks the port's totals, with what the act made so far written first.
+      if (this.limits) {
+        // Rehearsed once, as the store's own `wouldKeep` rehearses it, so the ids a run draws are the same.
+        (store as { wouldKeep: Store<S>["wouldKeep"] }).wouldKeep = (calls, author, lineage) => {
+          let made: readonly Operation[];
+          try {
+            made = store.rehearsal().applying(calls, { author, lineage } as never).ops;
+          } catch {
+            return false;
+          }
+          return this.withinLimits(pending, [...store.log.opsFrom(head), ...made]);
+        };
+      }
       if (archived.length > 0) {
         const undo = store.undo;
         (store as { undo: Store<S>["undo"] }).undo = function (this: Store<S>, batches, options) {

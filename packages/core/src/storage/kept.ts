@@ -229,7 +229,7 @@ export class Pending {
   private readonly held = new Map<string, { readonly key: Key; readonly value: Bytes | null }>();
   private readonly buckets = new Map<string, Set<string>>();
   /** While a change is tried (`try`): what each key it wrote held before, oldest first, and how many records were fresh. */
-  private trying?: { readonly was: { readonly hex: string; readonly key: Key; readonly held: { readonly key: Key; readonly value: Bytes | null } | undefined }[]; readonly fresh: number };
+  private trying?: { readonly was: { readonly hex: string; readonly key: Key; readonly held: { readonly key: Key; readonly value: Bytes | null } | undefined }[]; readonly fresh: number; readonly undo: (() => void)[] };
   /** Whether the port keeps the app's totals (N in format 2): read once, the first time an op is written. */
   private totalsKept?: boolean;
   /** How many keys were read from the port while this group was written. */
@@ -288,12 +288,13 @@ export class Pending {
    * error goes on up. One at a time.
    */
   try<T>(write: () => void, judge: () => T): T {
-    this.trying = { was: [], fresh: this.fresh.size };
+    this.trying = { was: [], fresh: this.fresh.size, undo: [] };
     try {
       write();
       return judge();
     } catch (error) {
-      const { was, fresh } = this.trying;
+      const { was, fresh, undo } = this.trying;
+      for (let at = undo.length - 1; at >= 0; at--) undo[at]!();
       for (let at = was.length - 1; at >= 0; at--) {
         const { hex, key, held } = was[at]!;
         if (held) this.held.set(hex, held);
@@ -308,6 +309,11 @@ export class Pending {
     } finally {
       this.trying = undefined;
     }
+  }
+
+  /** What else a change written on trial changed beside its keys (what the group keeps of it in memory): put back with them where it is refused. Nothing outside a trial. */
+  putBackWith(undo: () => void): void {
+    this.trying?.undo.push(undo);
   }
 
   private hold(key: Key, value: Bytes | null): void {

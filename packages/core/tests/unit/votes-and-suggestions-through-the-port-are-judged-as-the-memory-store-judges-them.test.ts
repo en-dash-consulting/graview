@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createSchema, defineMutation, defineNode, nodeRef, Store, z, type AnySchema, type Author, type Operation, type Policy, type Principal } from "../../src/index.js";
 import { SIGN_IN_TO_VOTE } from "../../src/mutations/vote-suggestion.js";
+import { limitsUsage, type AppLimitsTier } from "../../src/limits.js";
 import { acceptSuggestion, declineSuggestion, stopSuggesting, suggest, suggestions, voteSuggestion } from "../../src/tidying.js";
 import { decodeKey, type Key } from "../../src/storage/key.js";
 import { layout } from "../../src/storage/layouts.js";
@@ -130,7 +131,7 @@ interface Both {
   answer(memory: () => { readonly ops: readonly Operation[] }, port: () => PortActResult): { readonly memory: unknown; readonly port: unknown };
 }
 
-function both(options: { readonly autoAcceptAt?: number; readonly advisory?: boolean; readonly undoHorizon?: { readonly keepOps: number; readonly keepDays: number }; readonly actBytes?: number } = {}): Both {
+function both(options: { readonly autoAcceptAt?: number; readonly advisory?: boolean; readonly undoHorizon?: { readonly keepOps: number; readonly keepDays: number }; readonly actBytes?: number; readonly limits?: AppLimitsTier } = {}): Both {
   const counters = () => {
     const at = { n: 0, batches: 0 };
     return { at, ids: () => `op${++at.n}`, batchIds: (kind: "batch" | "undo") => `${kind}:${++at.batches}` };
@@ -141,6 +142,7 @@ function both(options: { readonly autoAcceptAt?: number; readonly advisory?: boo
     now: () => NOW,
     ...(options.autoAcceptAt !== undefined ? { tidying: { autoAcceptAt: options.autoAcceptAt } } : {}),
     ...(options.advisory ? { votes: { advisory: "visitors" as const } } : {}),
+    ...(options.limits ? { limits: options.limits } : {}),
   };
   const memory = new Store<AnySchema>({ schema, mutations: mutations as never, policy, ...shared, ids: mine.ids, batchIds: mine.batchIds });
   const counted = logScans(memoryPort());
@@ -305,6 +307,40 @@ describe("a vote through the port", () => {
     const late = vote(stores, lapsed.id, "for", ria);
     expect(late.port).toEqual(late.memory);
     expect(late.port).toEqual({ refused: expect.stringContaining("expired") });
+  });
+
+  it("keeps the vote and leaves the suggestion waiting where making it would take the app past its limits, as the memory store does", () => {
+    // What the app takes as planted, with one more vendor, and with the suggestion's link made: room for either, not both.
+    const bytes = (stores: Both) => limitsUsage(stores.memory as never).graphBytes;
+    const probe = planted();
+    const asPlanted = bytes(probe);
+    probe.act("add-vendor", { label: "Zed", shared: true }, kay);
+    const vendor = bytes(probe) - asPlanted;
+    const linked = planted();
+    acceptSuggestion(linked.memory, linked.link.id, { author: kay });
+    const link = bytes(linked) - asPlanted;
+    const graphBytes = asPlanted + vendor + link - 1;
+    const stores = planted({ autoAcceptAt: 2, limits: { graphBytes } });
+    stores.act("add-vendor", { label: "Zed", shared: true }, kay);
+    expect(vote(stores, stores.link.id, "for", ria).port).toHaveProperty("ops");
+    const second = vote(stores, stores.link.id, "for", rob);
+    expect(second.port).toEqual(second.memory);
+    // Only the vote: nothing was made, and the suggestion still waits.
+    expect(ops(second)).toHaveLength(1);
+    expect(ops(second)[0]!.vote).toMatchObject({ suggestion: stores.link.id });
+    expect(stores.port.limitsUsage().graphBytes).toBeLessThanOrEqual(graphBytes);
+    const third = vote(stores, stores.link.id, "for", ned);
+    expect(third.port).toEqual(third.memory);
+    expect(third.port).toHaveProperty("ops");
+  });
+
+  it("makes it at the votes the app says where the app's limits have room for it", () => {
+    const graphBytes = limitsUsage(planted().memory as never).graphBytes + 10_000;
+    const stores = planted({ autoAcceptAt: 2, limits: { graphBytes } });
+    vote(stores, stores.link.id, "for", ria);
+    const second = vote(stores, stores.link.id, "for", rob);
+    expect(second.port).toEqual(second.memory);
+    expect(ops(second).length).toBeGreaterThan(1);
   });
 
   it("makes the suggestion at the votes the app says, by its own actor, as the memory store does", () => {
