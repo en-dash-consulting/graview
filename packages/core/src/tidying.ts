@@ -1402,6 +1402,15 @@ VOTING.waiting = (held, id, author) => {
     : undefined;
 };
 
+VOTING.answer = (held, id, answer, options) => {
+  const store = held as Store<AnySchema>;
+  if (typeof answer === "object")
+    return voteSuggestion(store, id, answer.vote, { author: options.author });
+  return answer === "accept"
+    ? acceptSuggestion(store, id, options)
+    : declineSuggestion(store, id, { author: options.author });
+};
+
 VOTING.accepting = (held, vote) => {
   const store = held as Store<AnySchema>;
   const at = store.tidying?.autoAcceptAt;

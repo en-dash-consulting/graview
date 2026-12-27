@@ -10,6 +10,7 @@ import { applySplice } from "../text/splice.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, encodeNumber, prefixRange, type Bytes, type Key, type KeyRange } from "./key.js";
 import { indexedPart, scopedOf } from "./field-index.js";
 import { layout, type IndexName, INDEX_FORMATS, type LinkDirection } from "./layouts.js";
+import { keepForSuggestions } from "./suggestions-kept.js";
 import { formatKey, HEAD_KEY, keptHead, type StoragePort, type Write } from "./port.js";
 
 /**
@@ -33,7 +34,7 @@ const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
 /** The indexes this slice maintains, and so the formats it writes. */
-export const KEPT_INDEXES: readonly IndexName[] = ["records", "log", "K", "C", "E", "F", "N"];
+export const KEPT_INDEXES: readonly IndexName[] = ["records", "log", "K", "C", "E", "F", "S", "N"];
 
 /** A record as the port keeps it: its fields, its rank, and the seq of the last op that touched it. */
 export interface KeptRecord {
@@ -382,6 +383,7 @@ export function writeOp(pending: Pending, op: Operation): void {
   stampOp(pending, op);
   for (const kind of touchedKinds) pending.put(layout.N.changed(kind), encodeNumber(seq));
   if (op.enabledModules !== undefined) pending.put(MODULES_KEY, json(op.enabledModules));
+  keepForSuggestions(pending, op);
   const logged = json(op);
   if (pending.keepsTotals) moveTotals(pending, 0, 0, logged.length);
   pending.put(layout.log.entry(seq), logged);

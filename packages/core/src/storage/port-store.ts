@@ -23,6 +23,10 @@ import type { TakenIds } from "../mutations/define-mutation.js";
 import { Store, type CompactOptions, type StoreOptions } from "../store.js";
 import { UNDO_METHODS } from "../store/undo.js";
 import { UndoBlockedError } from "../ops/undo.js";
+import { VOTE_SUGGESTION, VOTING, type Vote } from "../mutations/vote-suggestion.js";
+import { findTargetsIn, holdBehind, opById, suggestionOps, suggestionsOf } from "./suggestions-kept.js";
+import { actSpelledAs } from "../mutations/act-spelling.js";
+import { isAutomated } from "../ops/tidying.js";
 import { resolveModules } from "../modules.js";
 import { readsPublished } from "../publish.js";
 import { DEFAULT_LIMITS, jsonBytes, LimitError, limitsOf, type AppLimits, type LimitsUsage } from "../limits.js";
@@ -1688,6 +1692,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       const pending = new Pending(this.port, this.shape);
       const head = this.head;
       if (head === 0) formatWrites(pending, this.shape.said);
+      this.targetsFor(pending, head);
       const made: { readonly at: number; readonly ops: readonly Operation[] }[] = [];
       for (const at of inTurns(group)) {
         try {
@@ -1722,6 +1727,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const batches = typeof batchIds === "string" ? [batchIds] : [...batchIds];
     const pending = new Pending(this.port, this.shape);
     const head = this.head;
+    this.targetsFor(pending, head);
     try {
       const ops = this.run(pending, { act: { name: "undo", args: {} }, author: by.author }, batches);
       this.written(pending, ops);
@@ -1734,6 +1740,69 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     } catch (error) {
       return { ok: false, error: error as Error };
     }
+  }
+
+  /**
+   * A VOTE ON A SUGGESTION THROUGH THE PORT (Graview HQ
+   * feature:f-port-votes-and-suggestions), as `voteSuggestion` votes on the
+   * memory store: for it, against it, or `null` to withdraw, committed as a
+   * group of one. The store it runs on holds the ops the suggestion's
+   * reading needs, read by key (`S`), so it is judged as the memory store
+   * judges it; the built-in `vote-suggestion` act, applied as any act, is
+   * judged the same way.
+   */
+  voteSuggestion(id: string, vote: Vote, by: { readonly author: Principal }): PortActResult {
+    return this.answer(id, { vote }, by);
+  }
+
+  /**
+   * A SUGGESTION ACCEPTED THROUGH THE PORT, as `acceptSuggestion` accepts it
+   * on the memory store: its calls made as the seat, carrying its lineage —
+   * of a suggestion of several, only the places `items` names — or, from a
+   * seat that may not make them, a vote for it. Committed as a group of one.
+   */
+  acceptSuggestion(id: string, by: { readonly author: Principal; readonly items?: readonly number[] }): PortActResult {
+    return this.answer(id, "accept", by);
+  }
+
+  /** A SUGGESTION DECLINED THROUGH THE PORT, as `declineSuggestion` declines it: an undo of it, or a vote against it from a seat that may not decide it. */
+  declineSuggestion(id: string, by: { readonly author: Principal }): PortActResult {
+    return this.answer(id, "decline", by);
+  }
+
+  private answer(id: string, answer: "accept" | "decline" | { readonly vote: Vote }, by: { readonly author: Principal; readonly items?: readonly number[] }): PortActResult {
+    const pending = new Pending(this.port, this.shape);
+    const head = this.head;
+    this.targetsFor(pending, head);
+    try {
+      const answering = VOTING.answer;
+      if (!answering) throw new Error("Load @graview/core/tidying to answer a suggestion.");
+      const options = { author: by.author, ...(by.items !== undefined ? { items: by.items } : {}) };
+      // A decline is an undo of the suggestion's batch: read from core's undo horizon as any undo is, so an op the batch holds beside the suggestion is taken back with it.
+      const batch = answer === "decline" && head > 0 ? opById(pending, id)?.batch : undefined;
+      const ops = this.run(pending, { act: { name: typeof answer === "object" ? VOTE_SUGGESTION : `${answer}-suggestion`, args: { suggestion: id } }, author: by.author }, batch === undefined ? undefined : [batch], { suggestion: id, answer: (store) => answering(store, id, answer, options) });
+      this.written(pending, ops);
+      if (pending.size > 0) {
+        this.port.batch(pending.writes(), { head });
+        this.kept = keptHead(this.port);
+        this.afterCommit(pending);
+      }
+      return { ok: true, ops, seq: ops.at(-1)?.seq ?? head };
+    } catch (error) {
+      return { ok: false, error: error as Error };
+    }
+  }
+
+  /** The ops a suggestion's reading needs, behind `below`: refused on a port written before it kept them by key, which would say no suggestion waits. */
+  private suggestionOpsFor(pending: Pending, ids: ReadonlySet<string>, head: number, below: number, declines: boolean): readonly Operation[] {
+    if (head > 0 && pending.get(layout.format("S")) === undefined) throw new RangeError("This port was written by an earlier version of Graview, which kept no suggestions by key. Build the port again from the app's log.");
+    return suggestionOps(pending, ids, below, { declines });
+  }
+
+  /** Lets an undo this group writes find the op it takes back in the log from the undo horizon, read only when one asks. */
+  private targetsFor(pending: Pending, head: number): void {
+    let byId: Map<string, Operation> | undefined;
+    findTargetsIn(pending, (id) => (byId ??= new Map(this.undoHistory(head).ops.map((op) => [op.id, op]))).get(id));
   }
 
   /**
@@ -1794,6 +1863,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const pending = new Pending(this.port, this.shape);
     const head = this.head;
     if (head === 0) formatWrites(pending, this.shape.said);
+    this.targetsFor(pending, head);
     for (const op of ops) {
       if (op.seq !== pending.number(encodeKey(["meta", "head"]))) throw new RangeError(`Op ${op.id} is at seq ${op.seq}, not at the head ${pending.number(encodeKey(["meta", "head"]))}.`);
       writeOp(pending, op);
@@ -1923,7 +1993,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   }
 
   /** One act on its working set: the ops it makes, or the refusal the store's own code gives. */
-  private run(pending: Pending, asked: PortActAsked, undoing?: readonly string[]): readonly Operation[] {
+  private run(pending: Pending, asked: PortActAsked, undoing?: readonly string[], answering?: { readonly suggestion: string; readonly answer: (store: Store<S>) => { readonly ops: readonly Operation[] } }): readonly Operation[] {
     this.servable(asked.author);
     const head = pending.number(encodeKey(["meta", "head"]));
     const { act } = asked;
@@ -1940,6 +2010,20 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     // The walks past the working set every run before made: the links each read, the next run holds.
     const walks = new Map<string, LinksAsked>();
     const walk = (id: string, relation: string | undefined, direction: LinkDirection | undefined): void => void walks.set(`${id}\u0000${relation ?? ""}\u0000${direction ?? ""}`, { id, relation, direction });
+    // A suggestion answered, voted on or taken back: the ops its reading needs, read by key, and the records its calls name (Graview HQ feature:f-port-votes-and-suggestions).
+    const named = new Set<string>();
+    if (answering) named.add(answering.suggestion);
+    if (undoing) for (const id of suggestionsOf(pending, history!.ops.filter((op) => undoing.includes(op.batch)).map((op) => op.id))) named.add(id);
+    if (!answering && !undoing && (act.name === VOTE_SUGGESTION || actSpelledAs(act.name, [VOTE_SUGGESTION]) === VOTE_SUGGESTION) && typeof act.args.suggestion === "string") named.add(act.args.suggestion);
+    // Whoever makes a change on its own, and the app's own actor at `autoAcceptAt`, is held to what people declined of it.
+    const declines = isAutomated(asked.author) || this.options.tidying?.autoAcceptAt !== undefined;
+    const suggestionReads = named.size === 0 ? [] : this.suggestionOpsFor(pending, named, head, history?.from ?? head, declines);
+    // An undo holds no op of a batch it takes back from behind the horizon, which it refuses as any undo there: but a suggestion's own op, which changed nothing, it may.
+    const onlySuggests = (batch: string) => suggestionReads.filter((op) => op.batch === batch).every((one) => one.suggests !== undefined && one.mutation === null && one.primitives.length === 0);
+    // A decline of a suggestion kept in one gesture with changes made before the horizon would take those back too, which no undo here reaches: it is judged as a decline first, and the undo refused as any undo behind the horizon is.
+    const archived = answering && undoing ? undoing.filter((batch) => suggestionReads.some((op) => op.batch === batch) && !onlySuggests(batch)) : [];
+    const suggested = undoing ? suggestionReads.filter((op) => !undoing.includes(op.batch) || onlySuggests(op.batch) || archived.includes(op.batch)) : suggestionReads;
+    for (const op of suggested) if (op.suggests && named.has(op.id)) stringsIn(op.suggests.map((call) => call.args), extra);
     for (let attempt = 0; attempt < MOST_RUNS; attempt++) {
       let at = 0;
       const ids = base ? () => (at < drawn.length ? drawn[at++]! : (drawn.push(base()), drawn[at++]!)) : undefined;
@@ -2016,13 +2100,24 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
           return own(id, ...rest);
         };
       }
+      // The ops a suggestion's reading needs, behind the log's horizon, and what a rehearsal of the store walks is the act's own walk.
+      holdBehind(store as unknown as Store<AnySchema>, suggested, (id) => walked.add(id));
+      if (archived.length > 0) {
+        const undo = store.undo;
+        (store as { undo: Store<S>["undo"] }).undo = function (this: Store<S>, batches, options) {
+          const ids = typeof batches === "string" ? [batches] : batches;
+          const behind = archived.filter((batch) => ids.includes(batch));
+          if (behind.length > 0) throw new UndoBlockedError({ ok: false, ops: [], blockedBy: [], includeBatches: [], reason: "missing", message: `Cannot undo ${behind.map((id) => `batch ${id}`).join(", ")}: it is not after the undo horizon at op ${history!.from}${history!.at ? ` (${history!.at})` : ""}. What was done before the horizon is archived, and undo does not reach behind it.` });
+          return undo.call(this, batches, options);
+        };
+      }
       // A refusal judged on the working set is answered only once nothing it read lay past it: one that did runs again with what it read.
       // The records it names that the seat sees before it runs: those `ifUnchangedSince` is judged on.
       let seen: readonly string[] = [];
       const { result: tried, reads } = graph.readsOf(() => {
         try {
           if (act.ifUnchangedSince !== undefined) seen = [...stringsIn(act.args, new Set())].filter((id) => store.sees(asked.author, id));
-          return { done: undoing ? store.undo(undoing, { author: asked.author }) : store.apply({ name: act.name, args: act.args as never }, { author: asked.author }) };
+          return { done: answering ? answering.answer(store) : undoing ? store.undo(undoing, { author: asked.author }) : store.apply({ name: act.name, args: act.args as never }, { author: asked.author }) };
         } catch (error) {
           return { error };
         }

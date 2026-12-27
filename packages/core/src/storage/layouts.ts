@@ -27,6 +27,7 @@ export const INDEX_FORMATS = {
   R: 1,
   X: 1,
   V: 1,
+  S: 1,
   N: 2,
 } as const satisfies Record<string, number>;
 
@@ -249,6 +250,36 @@ export const layout = {
     all: (): readonly KeyRange[] => [prefixRange(["V"]), prefixRange(["Vr"]), prefixRange(["Vs"])],
   },
 
+  /**
+   * S: what a suggestion's reading needs, by the suggestion (Graview HQ
+   * feature:f-port-votes-and-suggestions): the seq of its own op, and of
+   * every op that answers it — a vote on it, a change that accepts it, an
+   * undo of any of those, a decline — so a vote, an accept or a decline
+   * reads the ops it is judged on by key, never the log. Beside them, the
+   * suggestions each of those ops is read for, by its id, which an undo of
+   * it is kept under; and the suggestions a stop declined, whose ops every
+   * suggestion's reading needs. An op's seq by its id, so the op an undo
+   * takes back is read by key. And an op that may say no to a change (an
+   * undo with the op it takes back, a person's link made or broken), kept
+   * under each text the change names, with those texts by the op, which
+   * the app's own actor is held to (`declinesIn`). Each value empty, but
+   * an op's seq.
+   */
+  S: {
+    entry: (suggestion: string, seq: number): Key => encodeKey(["S", suggestion, seq]),
+    of: (suggestion: string): KeyRange => prefixRange(["S", suggestion]),
+    readFor: (op: string, suggestion: string): Key => encodeKey(["Sk", op, suggestion]),
+    readForOp: (op: string): KeyRange => prefixRange(["Sk", op]),
+    stop: (suggestion: string): Key => encodeKey(["Ss", suggestion]),
+    stops: (): KeyRange => prefixRange(["Ss"]),
+    seqOf: (op: string): Key => encodeKey(["Sq", op]),
+    decline: (named: string, seq: number): Key => encodeKey(["Sd", named, seq]),
+    declinesOf: (named: string): KeyRange => prefixRange(["Sd", named]),
+    declineName: (op: string, named: string): Key => encodeKey(["Sr", op, named]),
+    declineNamesOf: (op: string): KeyRange => prefixRange(["Sr", op]),
+    all: (): readonly KeyRange[] => [prefixRange(["S"]), prefixRange(["Sk"]), prefixRange(["Ss"]), prefixRange(["Sq"]), prefixRange(["Sd"]), prefixRange(["Sr"])],
+  },
+
   /** N: counters, each value `encodeNumber(n)`. */
   N: {
     kind: (kind: string): Key => encodeKey(["N", "kind", kind]),
@@ -264,4 +295,4 @@ export const layout = {
 } as const;
 
 /** Every key prefix the layouts write, so a test can hold that no two indexes share one. */
-export const LAYOUT_PREFIXES: readonly KeyPart[] = ["meta", "records", "log", "K", "E", "E#", "Ek", "Ek#", "Ekr#", "EP", "F", "F#", "C", "C#", "Td", "Tp", "Tg", "Rr", "Ru", "X", "V", "Vr", "Vs", "N"];
+export const LAYOUT_PREFIXES: readonly KeyPart[] = ["meta", "records", "log", "K", "E", "E#", "Ek", "Ek#", "Ekr#", "EP", "F", "F#", "C", "C#", "Td", "Tp", "Tg", "Rr", "Ru", "X", "V", "Vr", "Vs", "S", "Sk", "Ss", "Sq", "Sd", "Sr", "N"];
