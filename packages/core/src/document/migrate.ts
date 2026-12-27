@@ -209,7 +209,8 @@ export function coerce(value: unknown, from: FieldType, to: FieldSpec): unknown 
     case "email": {
       const t = asText(value)?.trim();
       if (!t) return undefined;
-      if (type === "email") return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t) ? t : undefined;
+      // A stop in the part after the "@", neither its first letter nor its last: read in one pass.
+      if (type === "email") return /^[^\s@]+@[^\s@][^\s@.]*\.[^\s@]+$/.test(t) ? t : undefined;
       try {
         return new URL(t).toString() === t || new URL(t).toString() === `${t}/` ? t : undefined;
       } catch {

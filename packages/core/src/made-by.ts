@@ -68,8 +68,8 @@ function madeIn(log: { all(): readonly Operation[] }, at: string, policy: unknow
 /** Who said as somebody this seat may not be told of (`namedAuthors`): no name to hand on. */
 const SOMEBODY = new Set(["someone", "withheld"]);
 
-/** An email address, which a view is never handed as a name. */
-const EMAIL = /[^\s@]+@[^\s@]+/;
+/** An email address, which a view is never handed as a name: an "@" between two letters that are neither a space nor an "@", read in one pass. */
+const EMAIL = /[^\s@]@[^\s@]/;
 
 /** The name of who made a record, as the seat is told its maker, or none a view may be handed. */
 function makerName(author: Author): string | undefined {

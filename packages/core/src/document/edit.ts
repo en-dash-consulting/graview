@@ -768,7 +768,8 @@ function mapTemplate(source: string, map: (e: Expr) => Expr, prose?: (text: stri
     changed = true;
     const tail = bar >= 0 ? inner.slice(bar) : "";
     const lead = /^\s*/.exec(inner)![0];
-    const gap = bar >= 0 ? /\s*$/.exec(inner.slice(0, bar))![0] : /\s*$/.exec(inner)![0];
+    const before = bar >= 0 ? inner.slice(0, bar) : inner;
+    const gap = before.slice(before.trimEnd().length);
     return `{${lead}${printExpr(next)}${gap}${tail}}`;
   });
   return changed ? out.join("") : source;
