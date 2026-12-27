@@ -1191,9 +1191,8 @@ const HOST_ONLY = new Set<PropertyKey>(["append", "receive", "adopt", "rebase", 
 
 /**
  * WHAT A SEAT'S VIEW, ITS GRAPH OR ITS LOG STANDS ON: an empty object of
- * the same class, holding nothing. The view reaches what it is a view of
- * only through what its reads close over, so whatever looks at the view
- * itself — rather than reading it — finds nothing of the store's.
+ * the same class. The view reaches what it is a view of only through what
+ * its reads close over.
  */
 const holdingNothing = <O extends object>(of: O): O => Object.create(Object.getPrototypeOf(of) as object | null) as O;
 
@@ -1227,12 +1226,10 @@ const sealed = (self: () => object): ProxyHandler<never> => ({
 });
 
 /**
- * WHAT A SEAT'S VIEW HANDS ON OF THE STORE'S OWN SETTINGS: a copy, made
- * once for each setting as it stands and kept for the view, never the
- * store's object — so nothing done to what a view hands on changes the
- * store, or what another view hands on. A class's instance is handed as it
- * is; plain records, lists, sets and maps are copied, and the records and
- * lists frozen.
+ * WHAT A SEAT'S VIEW HANDS ON OF THE STORE'S OWN SETTINGS: its own copy,
+ * made once for each setting as it stands and kept for the view. A class's
+ * instance is handed as it is; plain records, lists, sets and maps are
+ * copied, and the records and lists frozen.
  */
 function detached(value: unknown, made: WeakMap<object, unknown>): unknown {
   if (value === null || typeof value !== "object") return value;
