@@ -5,7 +5,7 @@ import type { GraviewApp } from "../app.js";
 import { defineMutation } from "../mutations/define-mutation.js";
 import { refTo } from "../mutations/node-ref.js";
 import type { ActingSeat, AnyMutationDefinition, MutationContext } from "../mutations/types.js";
-import { actingSeat, rolesSaid, servedAsker, visitorShaped } from "../permissions/policy.js";
+import { accountAsker, actingSeat, rolesSaid, servedAsker, visitorShaped } from "../permissions/policy.js";
 import { membersOnly, OWNER_ROLE } from "../permissions/sight.js";
 import type { Grant, Policy, Principal, Sight } from "../permissions/types.js";
 import { ActRefusal } from "../refused.js";
@@ -379,7 +379,7 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
       // Anywhere else, a visitor's message is kept under them too, so it is theirs alone to change.
       // An answer is kept under whom the conversation is, as it is served (`servedAsker`); a name only a visitor's may be (`visitorShaped`) is kept only for a visitor.
       const begun = askerOf(ctx as never) ?? authorOf(ctx as never);
-      const asker = room.to === "owners" ? (answered ? servedAsker(answered.asker ?? answered.author) : isVisitorSeat(ctx.by) || !visitorShaped(begun) ? begun : undefined) : isVisitorSeat(ctx.by) ? ctx.by?.visitorAsker : undefined;
+      const asker = room.to === "owners" ? (answered ? servedAsker(answered.asker ?? accountAsker(answered.author)) : isVisitorSeat(ctx.by) || !visitorShaped(begun) ? begun : undefined) : isVisitorSeat(ctx.by) ? ctx.by?.visitorAsker : undefined;
       if (room.to === "owners" && answered && !ownersSide(ctx as never, rooms, asker)) throw new ActRefusal("Only whoever began it, or the app's owners, may answer a conversation with the owners.", "forbidden");
       const by = ctx.by;
       const author = authorOf(ctx as never);
@@ -513,9 +513,8 @@ const justAfter = (at: string): string => {
 const askerOf = (ctx: MutationContext<AnySchema>): string | undefined => {
   if (ctx.by?.system) return undefined;
   if (isVisitorSeat(ctx.by)) return ctx.by?.visitorAsker;
-  const id = ctx.by?.person ? ctx.by.person.id : ctx.by?.id;
-  // A name of the shape a visitor's is kept in is only ever a visitor's (`visitorShaped`).
-  return visitorShaped(id) ? undefined : id;
+  // A name of the shape a visitor's is kept in is only ever a visitor's (`accountAsker`).
+  return accountAsker(ctx.by?.person ? ctx.by.person.id : ctx.by?.id);
 };
 
 /** Whether the acting seat is the asker of a conversation: its own account or the person it is bound to, or the host's own seat. */

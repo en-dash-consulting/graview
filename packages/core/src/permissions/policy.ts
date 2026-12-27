@@ -181,6 +181,9 @@ export function askersServed<N extends object>(message: N): N {
  */
 export const visitorShaped = (id: string | undefined): boolean => id !== undefined && id.startsWith(VISITOR_PREFIX);
 
+/** Whom a seat that joined keeps its own talk under: its id, or nobody's where the id is of the shape only a visitor's name is (`visitorShaped`). */
+export const accountAsker = (id: string | undefined): string | undefined => (visitorShaped(id) ? undefined : id);
+
 /**
  * WHO THE SEAT EVERY SIGNED-OUT VISITOR SHARES IS IN WHAT AN ACT WRITES
  * (`ctx.me`, `meOf`, `meIn`): the one visitor its host names, as a digest of

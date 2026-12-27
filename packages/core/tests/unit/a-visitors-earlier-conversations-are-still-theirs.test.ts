@@ -33,15 +33,18 @@ const options = (hour: number) => {
   return { schema: app.schema, mutations: app.mutations as never, policy: app.policy, talk: { visitors: "limited" as const }, now: () => `2026-12-02T${hour}:00:${String(clock++).padStart(2, "0")}.000Z` };
 };
 
-/** A store whose log keeps the first visitor's request and their turn with the AI as an earlier version kept them. */
-function keptEarlier(): Store<AnySchema> {
+/** The first visitor's request and their turn with the AI as an earlier version kept them in the log. */
+function earlierLog(): Operation[] {
   const now = new Store<AnySchema>({ ...options(10), snapshot: snapshot as never });
   now.apply({ name: "post-message", args: { room: "owners", body: "Please add a map" } }, { author: first });
   now.apply({ name: "keep-ai-turn", args: { room: "~asks", door: "seat", ask: "What is due?", answer: "Nothing today." } }, { author: firstsAi });
   const log = JSON.parse(JSON.stringify(now.log.all()).split(visitorAskerOf(first)!).join(earlier)) as Operation[];
   expect(JSON.stringify(log)).toContain(earlier);
-  return new Store<AnySchema>({ ...options(11), log });
+  return log;
 }
+
+/** A store whose log keeps the first visitor's request and their turn with the AI as an earlier version kept them. */
+const keptEarlier = (): Store<AnySchema> => new Store<AnySchema>({ ...options(11), log: earlierLog() });
 
 const served = (store: Store<AnySchema>, who: Principal) => {
   const view = store.seenBy(who);
@@ -101,6 +104,27 @@ describe("a conversation a visitor began in an earlier version", () => {
   });
 });
 
+describe("a conversation a visitor began in an earlier version, in an app that keeps nothing from anybody", () => {
+  it("is served to every seat under the visitor's name of now", () => {
+    const { policy: _policy, talk: _talk, ...rest } = options(11);
+    const store = new Store<AnySchema>({ ...rest, log: earlierLog() });
+    expect(served(store, nora)).toContain("Please add a map");
+    for (const who of [nora, second]) expect(served(store, who)).not.toContain(KEY);
+    expect(messagesIn(store.seenBy(nora).graph as never, "owners")[0]!.asker).toBe(visitorAskerOf(first));
+  });
+});
+
+describe("a conversation a visitor began in an earlier version, behind a checkpoint", () => {
+  it("is served to every seat under the visitor's name of now", () => {
+    const store = keptEarlier();
+    const checkpoint = store.checkpoint({ seq: store.log.all().length });
+    if (checkpoint) store.compact(checkpoint);
+    expect(store.log.all()).toEqual([]);
+    expect(served(store, nora)).toContain("Please add a map");
+    for (const who of [nora, second]) expect(served(store, who)).not.toContain(KEY);
+  });
+});
+
 describe("a conversation a visitor began in an earlier version, through a store served by its port", () => {
   it("is served under the visitor's name of now, and is that visitor's to see", () => {
     const port = openPortStore<AnySchema>({ port: memoryPort(), app: { schema: app.schema, mutations: app.mutations as never, policy: app.policy! }, talk: { visitors: "limited" } } as never);
@@ -131,6 +155,10 @@ describe("a name in the earlier form", () => {
     store.apply({ name: "post-message", args: { room: "owners", body: "Hello" } }, { author: named });
     const said = messagesIn(store.graph as never, "owners").find((one) => one.body === "Hello")!;
     expect(said.asker).toBeUndefined();
+    expect(messagesIn(store.seenBy(first).graph as never, "owners").map((one) => one.body)).toEqual(["Please add a map"]);
+    // An answer to what such an account said is kept under nobody's name.
+    store.apply({ name: "post-message", args: { room: "owners", body: "Hello to you", replyTo: said.id } }, { author: nora });
+    expect(messagesIn(store.graph as never, "owners").find((one) => one.body === "Hello to you")!.asker).toBeUndefined();
     expect(messagesIn(store.seenBy(first).graph as never, "owners").map((one) => one.body)).toEqual(["Please add a map"]);
     const namedsAi: Principal = { kind: "agent", id: "ai", roles: [], onBehalfOf: named };
     expect(() => store.apply({ name: "keep-ai-turn", args: { room: "~asks", ask: "Hi", answer: "Hello." } }, { author: namedsAi })).toThrow();

@@ -253,6 +253,7 @@ export {
   actingAs,
   visitorAskerOf,
   servedAsker,
+  accountAsker,
   meIn,
   meOf,
   seatPersonOf,

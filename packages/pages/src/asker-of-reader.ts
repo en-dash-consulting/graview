@@ -1,4 +1,4 @@
-import { isVisitorSeat, servedAsker, visitorAskerOf, type Principal } from "@graview/core";
+import { accountAsker, isVisitorSeat, servedAsker, visitorAskerOf, type Principal } from "@graview/core";
 
 /**
  * WHOM A READER'S OWN CONVERSATIONS ARE KEPT UNDER (Graview HQ
@@ -9,7 +9,7 @@ import { isVisitorSeat, servedAsker, visitorAskerOf, type Principal } from "@gra
 export function askerOfReader(principal: Principal | undefined): string | undefined {
   if (!principal) return undefined;
   const visitor = principal.shared === true || principal.kind === "visitor" || principal.onBehalfOf?.shared === true || principal.onBehalfOf?.kind === "visitor";
-  return visitor ? visitorAskerOf(principal) : principal.id;
+  return visitor ? visitorAskerOf(principal) : accountAsker(principal.id);
 }
 
 /**

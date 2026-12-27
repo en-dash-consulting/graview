@@ -18,7 +18,7 @@
 import { advisoryVoterOf } from "./mutations/vote-suggestion.js";
 import type { Author, Operation } from "./ops/types.js";
 import type { Primitive } from "./graph/primitives.js";
-import { askersServed, isSystem, visitorAskerOf } from "./permissions/policy.js";
+import { askersServed, isSystem, servedAsker, visitorAskerOf } from "./permissions/policy.js";
 import type { Principal } from "./permissions/types.js";
 import { MESSAGE_KIND } from "./rooms/shape.js";
 import { sha256Hex } from "./sha256.js";
@@ -69,6 +69,12 @@ function keyless(author: Author): Author {
 
 /** A record a primitive adds or takes away, as it is served: a message's asker as `servedAsker` says. */
 const primitiveServed = (primitive: Primitive): Primitive => {
+  if (primitive.op === "patch-node") {
+    // A change the host wrote to who a message is kept under, as it is served too.
+    const before = askersServed(primitive.before);
+    const after = askersServed(primitive.after);
+    return before === primitive.before && after === primitive.after ? primitive : { ...primitive, before, after };
+  }
   if ((primitive.op !== "add-node" && primitive.op !== "remove-node") || primitive.node.kind !== MESSAGE_KIND) return primitive;
   const node = askersServed(primitive.node);
   return node === primitive.node ? primitive : { ...primitive, node };
@@ -163,6 +169,36 @@ export function holdsVisitorKeys(log: ReadLog): boolean {
 
 /** Whether each checkpoint keeps a record a visitor made (`makerIdOf`), read once. */
 const MADE = new WeakMap<object, boolean>();
+
+/** Whether a message is kept with its asker in a form served otherwise (`servedAsker`). */
+const keptOtherwise = (node: { readonly kind?: unknown; readonly asker?: unknown }): boolean => node.kind === MESSAGE_KIND && servedAsker(node.asker) !== node.asker;
+
+/** Whether each checkpoint's base keeps a message served otherwise, read once. */
+const BASES = new WeakMap<object, boolean>();
+/** What the graph was last read as, a store's: when, and whether it kept a message served otherwise. */
+const GRAPHS = new WeakMap<object, { readonly at: string; readonly held: boolean }>();
+
+/**
+ * WHETHER A STORE KEEPS A MESSAGE WHOSE ASKER IS SERVED OTHERWISE THAN IT IS
+ * KEPT (`servedAsker`): in its graph as it stands, in a checkpoint's base, or
+ * in its log. A seat is then served the store through its view, never the
+ * store's own reads, though nothing else is kept from it. Read again only
+ * once the store moves.
+ */
+export function keepsAskersOtherwise(store: { readonly graph: unknown; readonly log: unknown; readonly version?: unknown }): boolean {
+  const log = store.log as ReadLog & { epochs?(): readonly { readonly base?: { readonly nodes: readonly { readonly kind?: unknown; readonly asker?: unknown }[] } }[] };
+  const graph = store.graph as { nodesOfKind?(kind: string): readonly { readonly kind?: unknown; readonly asker?: unknown }[]; readonly revision?: unknown };
+  const at = `${String(store.version)}:${String(graph.revision)}:${log.length}`;
+  let read = GRAPHS.get(store as object);
+  if (read?.at !== at) GRAPHS.set(store as object, (read = { at, held: (graph.nodesOfKind?.(MESSAGE_KIND) ?? []).some(keptOtherwise) }));
+  if (read.held) return true;
+  for (const epoch of log.epochs?.() ?? []) {
+    let held = BASES.get(epoch);
+    if (held === undefined) BASES.set(epoch, (held = (epoch.base?.nodes ?? []).some(keptOtherwise)));
+    if (held) return true;
+  }
+  return holdsVisitorKeys(log);
+}
 
 /**
  * Whether a log's checkpoints keep who made a record as one visitor

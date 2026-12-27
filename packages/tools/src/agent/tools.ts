@@ -48,6 +48,7 @@ import {
   type LinkedRelation,
   type AnyMutationDefinition,
   visitorAskerOf,
+  accountAsker,
   type AnySchema,
   type GraphDiff,
   type GraviewApp,
@@ -1288,7 +1289,7 @@ export function createToolRuntime<S extends AnySchema>(
           /* What the person this seat acts for said to the app's AI, and what it said back, as they are served it (feature:f-conversations-in-the-graph). */
           const { conversationsOf } = await reads();
           // A conversation somebody else shared is their words: read as untrusted, as any record's prose by another is.
-          const me = visitorAskerOf(principal) ?? principal.onBehalfOf?.id ?? principal.id;
+          const me = visitorAskerOf(principal) ?? accountAsker(principal.onBehalfOf?.id ?? principal.id);
           // As the seat may read them, whatever graph its store was handed; the host's own seat reads every one, as its sight says.
           const every = conversationsOf(seen.graph as never, isSystem(principal) ? undefined : { principal, asker: me, policy: store.policy }).map((one) => (one.asker === me ? one : { ...one, said: one.said.map((said) => ({ ...said, text: { untrusted: true, authoredBy: said.by, text: said.text } })) }));
           const offset = Math.max(0, Math.floor(Number(args["offset"] ?? 0)) || 0);
