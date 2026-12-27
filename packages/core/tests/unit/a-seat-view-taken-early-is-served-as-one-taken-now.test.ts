@@ -107,6 +107,42 @@ describe("a seat's view taken while nothing is kept from it", () => {
   });
 });
 
+describe("a seat's view of an app whose people could be bound to a seat", () => {
+  const note = defineNode("note", { fields: z.object({ title: z.string() }) });
+  const person = defineNode("person", { fields: z.object({ name: z.string() }), people: true } as never);
+  it("is served, what it held from before too, as a view taken now", () => {
+    const store = new Store<AnySchema>({ schema: createSchema([note, person]) });
+    store.applyPrimitives([{ op: "add-node", node: { id: "n:1", kind: "note", title: "First" } as never }]);
+    const view = store.seenBy(member);
+    const held = view.log.all();
+    const all = view.log.all;
+    const batches = view.batches;
+    const live = view.log.live;
+    const heard: Operation[] = [];
+    const off = view.subscribe((_diff, ops) => heard.push(...ops));
+    store.applyPrimitives([{ op: "add-node", node: { id: "n:2", kind: "note", title: "Second" } as never }], { author: ann as never });
+    off();
+    expect(held).toHaveLength(1);
+    expect(all()).toEqual(fresh(store, member));
+    for (const read of [held, all(), batches(), live(), view.batches(), view.log.all(), heard]) expect(JSON.stringify(read)).not.toContain("key-of-");
+  });
+});
+
+describe("a seat's view's log", () => {
+  it("answers with its reads alone, and refuses to be changed", () => {
+    const store = new Store<AnySchema>({ schema: largeSchema, log: largeLog(10, 2) });
+    act(store, "By a visitor", ann);
+    const keeper = new Store<AnySchema>({ schema: createSchema([defineNode("note", { fields: z.object({ title: z.string() }) })]), policy: { roles: ["reader"], grants: [], sees: [{ roles: ["reader"], kinds: ["note"] }] } });
+    for (const [one, who] of [[store, member], [store, seat], [keeper, member], [new Store<AnySchema>({ schema: largeSchema, log: largeLog(10, 2) }), member]] as [Store<AnySchema>, Principal][]) {
+      const log = one.seenBy(who).log as unknown as Record<string, unknown>;
+      expect(log.ops).toBeUndefined();
+      for (const change of ["truncate", "compact", "replace", "append", "markEpoch"]) expect(() => (log[change] as () => unknown)()).toThrow();
+      expect(one.seenBy(who).log.length).toBe(one.log.length);
+    }
+    expect(JSON.stringify(store.seenBy(member).log.all())).not.toContain("key-of-");
+  });
+});
+
 describe("a seat something is kept from", () => {
   const note = defineNode("note", { fields: z.object({ title: z.string() }) });
   const secret = defineNode("secret", { fields: z.object({ title: z.string() }) });
