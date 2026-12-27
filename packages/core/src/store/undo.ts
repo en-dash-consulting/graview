@@ -1,4 +1,6 @@
-import { everBound, readingOf, seatLens } from "../seen.js";
+import { everBound, hidesFrom, readingOf, seatLens, seenBy } from "../seen.js";
+import { edgeId, type GraphEdge } from "../graph/types.js";
+import type { Primitive } from "../graph/primitives.js";
 import type { InvariantContext } from "../invariants/types.js";
 import type { Author, Operation } from "../ops/types.js";
 import { lineageOf } from "../ops/lineage.js";
@@ -15,6 +17,9 @@ import { personaWriteRefusal, sameSeat } from "../rooms/persona-writes.js";
 import { isPersonaAct } from "../rooms/persona-acts.js";
 import type { ApplyOptions, ApplyResult, Store, UndoPreview } from "../store.js";
 import { given, keptAuthor, putsBack } from "./common.js";
+
+/** What an undo is refused with where a later change the seat cannot see stands in its way. */
+const UNSEEN_LATER = "Cannot undo on its own — a later change you cannot see depends on it, which only somebody who can see it can take back.";
 
 /*
  * UNDO AND REDO: what taking a batch back would do, whether a seat may, and
@@ -75,7 +80,7 @@ export const UNDO_METHODS = {
     if (!check.ok) {
       throw new UndoBlockedError(
         sighted
-          ? { ok: false, ops: [], blockedBy: [], includeBatches: [], message: "Cannot undo on its own — a later change you cannot see depends on it, which only somebody who can see it can take back." }
+          ? { ok: false, ops: [], blockedBy: [], includeBatches: [], message: UNSEEN_LATER }
           : check,
       );
     }
@@ -133,6 +138,7 @@ export const UNDO_METHODS = {
           // What was declined, kept on the declining (FR-172): "do not make this again".
           ...given("undoneLineage", target.lineage),
         };
+        this.refuseUnseenLinkIds(op.primitives, author as Principal);
         this.graph.applyPrimitives(op.primitives, { restoring: putsBack(target) });
         this.log.append(op);
         // An undo touches what it puts back: now, by whoever took it back.
@@ -166,6 +172,27 @@ export const UNDO_METHODS = {
     };
   },
 
+  /**
+   * AN UNDO THAT WOULD PUT BACK A LINK'S OWN ID WHICH A LINK THE SEAT MAY NOT
+   * SEE HOLDS NOW (FR-55), or take out the link that holds it, is refused as
+   * any undo is that a later change it cannot see stands in the way of.
+   * Never put back under another id: an undo puts back what was there, or
+   * nothing.
+   */
+  refuseUnseenLinkIds<S extends AnySchema>(this: Store<S>, primitives: readonly Primitive[], author: Principal): void {
+    if (!hidesFrom(this, author)) return;
+    let seen: Store<S>["graph"] | undefined;
+    const sees = (link: GraphEdge): boolean => {
+      seen ??= seenBy(this, author).graph;
+      return seen.has(link.from) && seen.out(link.from, link.kind, { archived: "all" }).some((node) => node.id === link.to);
+    };
+    for (const one of primitives) {
+      if ((one.op !== "add-edge" && one.op !== "remove-edge") || one.edge.id === undefined) continue;
+      const holder = this.graph.linkById(one.edge.id);
+      if (holder && edgeId(holder) !== edgeId(one.edge) && !sees(holder)) throw new UndoBlockedError({ ok: false, ops: [], blockedBy: [], includeBatches: [], message: UNSEEN_LATER });
+    }
+  },
+
   mayUndo<S extends AnySchema>(this: Store<S>, batchIds: string | readonly string[], principal: Principal = this.by as Principal): { readonly ok: true } | { readonly ok: false; readonly refusal?: Refusal; readonly check?: UndoCheck } {
     const kept = DECLINES.liftRefusal?.(this, typeof batchIds === "string" ? [batchIds] : batchIds, principal);
     if (kept) return kept.refusal ? { ok: false, refusal: kept.refusal } : { ok: true };
@@ -182,7 +209,7 @@ export const UNDO_METHODS = {
   toldCheck<S extends AnySchema>(this: Store<S>, check: UndoCheck & { readonly ok: false }, ids: readonly string[], principal: Principal): UndoCheck {
     const sighted = (this.policy?.sees?.length ?? 0) > 0;
     const seen = sighted ? checkUndo(readingOf(redact(this.log.all(), seatLens(this, principal)), () => this.log.epochs()), ids) : check;
-    const message = seen.ok ? "Cannot undo on its own — a later change you cannot see depends on it, which only somebody who can see it can take back." : seen.message;
+    const message = seen.ok ? UNSEEN_LATER : seen.message;
     return { ok: false, ops: [], blockedBy: [], includeBatches: [], message, ...(check.reason ? { reason: check.reason } : {}) };
   },
 
@@ -327,4 +354,4 @@ export const UNDO_METHODS = {
     const votes = this.mutations.has(VOTE_SUGGESTION) && this.permits({ name: VOTE_SUGGESTION, args: { suggestion: target.id, vote: "for" } }, author).ok;
     return votes ? `${decides} You can vote on it, but not take it back.` : `${decides} You cannot take it back.`;
   },
-} satisfies Pick<Store<AnySchema>, "previewUndo" | "undo" | "undoing" | "mayUndo" | "toldCheck" | "boundWhen" | "bindingKept" | "undoRefusal" | "suggestionWaits">;
+} satisfies Pick<Store<AnySchema>, "previewUndo" | "undo" | "undoing" | "refuseUnseenLinkIds" | "mayUndo" | "toldCheck" | "boundWhen" | "bindingKept" | "undoRefusal" | "suggestionWaits">;

@@ -1890,6 +1890,7 @@ export interface Store<S extends AnySchema> {
   undo(batchIds: string | readonly string[], options?: ApplyOptions): ApplyResult<S>;
 
   /** @internal */ undoing(batchIds: string | readonly string[], options: ApplyOptions): ApplyResult<S>;
+  /** @internal */ refuseUnseenLinkIds(primitives: readonly Primitive[], author: Principal): void;
 
   /**
    * Whether this principal may take these batches back: the log's answer

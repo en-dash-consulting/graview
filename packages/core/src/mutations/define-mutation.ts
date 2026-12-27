@@ -439,6 +439,21 @@ export function compileMutation<S extends AnySchema>(
     const key = graph.reading.linkKey(id);
     return key === undefined ? undefined : graph.reading.edge(key);
   };
+  // The link standing on a link's ends as this act has left it so far: one it added, none where it took one out, else the graph's.
+  const standingAt = (key: string): GraphEdge | undefined => {
+    for (let at = primitives.length - 1; at >= 0; at--) {
+      const one = primitives[at]!;
+      if ((one.op === "add-edge" || one.op === "remove-edge") && edgeId(one.edge) === key) return one.op === "add-edge" ? one.edge : undefined;
+    }
+    return graph.reading.edge(key);
+  };
+  // A link whose end the seat may not see, and this act did not make, names a record that is not there: said as the graph says it of an end nothing holds. The seat's own record is its own to link, seen or not.
+  const refuseUnseenEnd = (edge: Pick<GraphEdge, "from" | "to">): void => {
+    if (!options.seen) return;
+    const there = (id: string) => id === options.me || options.seen!.has(id) || primitives.some((one) => one.op === "add-node" && one.node.id === id);
+    const missing = !there(edge.from) ? edge.from : !there(edge.to) ? edge.to : undefined;
+    if (missing !== undefined) throw new MissingRecordError(missing, NO_SUCH_RECORD.link);
+  };
   let mergedInto: string | undefined;
   /** Every link touching a record, each once, taken off; what it reached is read. */
   const unlink = (id: string): Set<GraphEdge> => {
@@ -538,6 +553,13 @@ export function compileMutation<S extends AnySchema>(
        * is refused in one sentence. Held by a link it sees, the graph says
        * it is taken.
        */
+      /*
+       * AND ITS ENDS ARE RECORDS THE SEAT SEES (FR-55). An end is a plain
+       * id, which a seat can guess: one it may not see is not there for it
+       * to link to, said in the graph's own words for an end nothing holds,
+       * and refused, whatever else the act asks of the link.
+       */
+      refuseUnseenEnd(edge);
       const key = edgeId(edge);
       // What stands on its ends, unless this act took it out.
       const tookOut = primitives.some((one) => one.op === "remove-edge" && edgeId(one.edge) === key);
@@ -557,10 +579,13 @@ export function compileMutation<S extends AnySchema>(
       // A link named by its own id is removed as it is held, so the removal's inverse puts back all of it; one the seat may not see, by its id or its ends, is not there to it.
       const held = edge.id !== undefined ? graph.linkById(edge.id) : undefined;
       if (options.seen && !addedHere(held ?? edge) && !seesLink(held ?? edge)) throw new MissingRecordError(edge.id ?? edgeId(edge), NO_SUCH_LINK);
-      const taken = held ?? graph.reading.edge(edgeId(edge));
+      // Named by its ends, it is taken out as it stands too, its own id and data with it, so its undo puts back the link that was there.
+      const taken = held ?? (edge.id === undefined ? standingAt(edgeId(edge)) : undefined);
       if (taken?.id !== undefined) namedHere.add(taken.id);
       for (const [key, id] of made) if (key === edgeId(held ?? edge) || (edge.id !== undefined && id === edge.id)) made.delete(key);
-      primitives.push({ op: "remove-edge", edge: held || edge });
+      const removed = taken ?? edge;
+      primitives.push({ op: "remove-edge", edge: removed });
+      return removed;
     },
     setSingleSource(kind, to, from) {
       /*
@@ -569,6 +594,7 @@ export function compileMutation<S extends AnySchema>(
        * reads — primitives, writes and their order — as it would had there
        * been no such link.
        */
+      refuseUnseenEnd({ from, to });
       if (!graph.inEdges(to, kind).some((e) => e.from === from)) {
         primitives.push({ op: "add-edge", edge: { kind, from, to } });
       }

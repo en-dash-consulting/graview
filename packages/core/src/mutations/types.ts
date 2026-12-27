@@ -70,7 +70,8 @@ export interface MutationContext<S extends AnySchema> {
    */
   mergeNode(duplicate: string, into: string): void;
   addEdge(edge: GraphEdge): void;
-  removeEdge(edge: GraphEdge): void;
+  /** Takes a link out, named by its own id or by its ends, and returns it as it was taken out: its own id and data with it. */
+  removeEdge(edge: GraphEdge): GraphEdge;
   /** Replaces every `kind` edge arriving at `to` with one from `from`. */
   setSingleSource(kind: string, to: string, from: string): void;
   /**
