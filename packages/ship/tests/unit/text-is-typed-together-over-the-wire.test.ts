@@ -1,4 +1,4 @@
-import { bindSchema, createMemoryAdapter, createSchema, defineApp, defineNode, FORMATS, PUBLISH, Store, TYPE_TEXT, type Operation, type Principal } from "@graview/core";
+import { bindSchema, createMemoryAdapter, createSchema, defineApp, defineNode, FORMATS, PUBLISH, sha256Hex, Store, TYPE_TEXT, type Operation, type Principal } from "@graview/core";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -353,6 +353,8 @@ describe("text typed together over the wire", () => {
     const guest = await page({ kind: "human", id: "gus", roles: ["guest"] });
     const writer = await page({ kind: "human", id: "wen", roles: ["writer"] });
     expect(guest.remote.store.graph.getNode("n2")).toBeUndefined();
+    const refused: string[] = [];
+    guest.remote.onRefusal((sentence) => refused.push(sentence));
     const typing = await guest.remote.typing("n1", "body");
     guest.line().down = true;
     typeOut(typing, 11, "!");
@@ -368,6 +370,7 @@ describe("text typed together over the wire", () => {
     await until(() => typing.waiting() === 0);
     await guest.remote.settled();
     await until(() => bodyOf(guest.remote.store) === bodyOf(store) && bodyOf(writer.remote.store) === bodyOf(store));
+    expect(refused).toEqual([]);
     expect(bodyOf(store)).toBe(">Hello, wide world!");
     const withheld = guest.remote.store.log.all().find((op) => op.withheld);
     expect(withheld?.batch).toMatch(/^withheld:[0-9a-f]{16}$/);
@@ -376,6 +379,55 @@ describe("text typed together over the wire", () => {
     writer.remote.close();
     await handler.close();
   }, 60_000);
+
+  it("a keystroke typed after a withheld op whose opaque batch ends in digits is sent and lands", async () => {
+    const policied = defineApp({
+      ...app,
+      policy: {
+        roles: ["writer", "guest"],
+        grants: [{ roles: ["writer", "guest"], mutations: "*" }],
+        sees: [
+          { roles: ["writer"], kinds: ["note", "memo"] },
+          { roles: ["guest"], kinds: ["note"] },
+        ],
+      },
+    });
+    const batch = "batch:wen0host:1";
+    // A key under which that batch is served to the guest as `withheld:<16 hex>` ending in thirteen digits, past the twelve a client's batch may carry.
+    let withheldKey = "";
+    for (let at = 0; !/[0-9]{13}$/.test(sha256Hex(`${withheldKey}\u0000${batch}`).slice(0, 16)); at++) withheldKey = `key-${at}`;
+    const store = new Store({
+      schema,
+      mutations: policied.mutations ?? [],
+      policy: policied.policy!,
+      snapshot: { nodes: [{ id: "n1", kind: "note", title: "Open", body: "Hello world" }, { id: "n2", kind: "memo", flag: false }], edges: [] } as never,
+    });
+    const handler = await createStoreHandler({ app: policied, store, trustSeatHeaders: true, withheldKey });
+    const { page } = harness(handler as never);
+    const guest = await page({ kind: "human", id: "gus", roles: ["guest"] });
+    const refused: string[] = [];
+    guest.remote.onRefusal((sentence) => refused.push(sentence));
+    const typing = await guest.remote.typing("n1", "body");
+    store.apply({ name: "flag-both", args: { id: "n1", other: "n2", body: "Hello, wide world" } }, { author: { kind: "human", id: "wen", roles: ["writer"] }, batch });
+    await until(() => bodyOf(guest.remote.store) === "Hello, wide world", "the withheld op at the guest");
+    expect(guest.remote.store.log.all().at(-1)?.batch).toMatch(/^withheld:[0-9a-f]{3}[0-9]{13}$/);
+    typeOut(typing, 17, "!");
+    typing.flush();
+    await until(() => typing.waiting() === 0);
+    await guest.remote.settled();
+    expect(refused).toEqual([]);
+    expect(bodyOf(store)).toBe("Hello, wide world!");
+    expect(bodyOf(guest.remote.store)).toBe("Hello, wide world!");
+    // And the next change after it, named under the guest's own count, is taken too.
+    typeOut(typing, 0, ">");
+    typing.flush();
+    await until(() => typing.waiting() === 0);
+    await guest.remote.settled();
+    expect(refused).toEqual([]);
+    expect(bodyOf(store)).toBe(">Hello, wide world!");
+    guest.remote.close();
+    await handler.close();
+  });
 
   it("a type-text behind the horizon is refused as a conflict", async () => {
     const store = new Store({ schema, mutations: app.mutations ?? [], snapshot: HELLO as never });
