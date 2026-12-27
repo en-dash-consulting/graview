@@ -18,6 +18,7 @@ describe("the index key layouts", () => {
     records: layout.records.entry("t1"),
     log: layout.log.entry(12),
     K: layout.K.entry("task", "a0", "t1"),
+    Ka: layout.K.aside("task", "a0", "t2"),
     E: layout.E.entry("t1", "owner", "out", "a0", "p1"),
     "E#": layout.E.count("t1", "owner", "out"),
     Ek: layout.E.far("p1", "task", "a0", "t1", "owner", "in"),
@@ -27,8 +28,10 @@ describe("the index key layouts", () => {
     EP: layout.EP.entry("task", "owner", "person"),
     F: layout.F.entry("task", "due", 1_700_000_000_000, "a0", "t1"),
     "F#": layout.F.count("task", "state", "open"),
+    Fa: layout.F.aside("task", "state", "open", "a0", "t2"),
     C: layout.C.entry("seat-1", "task", "a0", "t1"),
     "C#": layout.C.count("seat-1", "task"),
+    Ca: layout.C.aside("seat-1", "task", "a0", "t2"),
     Td: layout.T.term("task", "title", "garden"),
     Tp: layout.T.posting("task", "title", "garden", "a0", "t1"),
     Tg: layout.T.trigram("task", "title", "gar", "a0", "t1"),
@@ -61,11 +64,11 @@ describe("the index key layouts", () => {
     const ranges: Record<string, readonly KeyRange[]> = {
       records: [layout.records.all()],
       log: [layout.log.all()],
-      K: [layout.K.all()],
+      K: [layout.K.all(), layout.K.allAside()],
       E: [layout.E.all(), layout.E.counts(), layout.E.allFar(), layout.E.farCounts(), layout.E.farRelationCounts(), layout.E.linkIds()],
       EP: [layout.EP.all()],
-      F: [layout.F.all(), layout.F.counts()],
-      C: [layout.C.all(), layout.C.counts()],
+      F: [layout.F.all(), layout.F.counts(), layout.F.allAside()],
+      C: [layout.C.all(), layout.C.counts(), layout.C.allAside()],
       T: layout.T.all(),
       R: layout.R.all(),
       X: [layout.X.all()],
@@ -73,7 +76,7 @@ describe("the index key layouts", () => {
       S: layout.S.all(),
       N: [layout.N.all()],
     };
-    const OWNS: Record<string, readonly string[]> = { records: ["records"], log: ["log"], K: ["K"], E: ["E", "E#", "Ek", "Ek#", "Ekr#", "El"], EP: ["EP"], F: ["F", "F#"], C: ["C", "C#"], T: ["Td", "Tp", "Tg"], R: ["Rr", "Ru"], X: ["X"], V: ["V", "Vr", "Vs"], S: ["S", "Sk", "Ss", "Sq", "Sd", "Sr"], N: ["N"] };
+    const OWNS: Record<string, readonly string[]> = { records: ["records"], log: ["log"], K: ["K", "Ka"], E: ["E", "E#", "Ek", "Ek#", "Ekr#", "El"], EP: ["EP"], F: ["F", "F#", "Fa"], C: ["C", "C#", "Ca"], T: ["Td", "Tp", "Tg"], R: ["Rr", "Ru"], X: ["X"], V: ["V", "Vr", "Vs"], S: ["S", "Sk", "Ss", "Sq", "Sd", "Sr"], N: ["N"] };
     expect(Object.keys(ranges).sort()).toEqual(Object.keys(INDEX_FORMATS).sort());
     for (const [index, own] of Object.entries(ranges)) {
       const port = memoryPort();

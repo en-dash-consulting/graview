@@ -1,6 +1,6 @@
 import type { AnySchema } from "../schema/schema.js";
 import { bytesOf, fieldEntries, hexOf, Pending, SHAPE_KEY, text } from "./kept.js";
-import { encodeNumber, type Key } from "./key.js";
+import { decodeKey, encodeNumber, type Key } from "./key.js";
 import { INDEX_FORMATS, layout } from "./layouts.js";
 import { formatKey, keptHead, type Write } from "./port.js";
 import { PortStore, type PortStoreOptions } from "./port-store.js";
@@ -14,8 +14,10 @@ import type { Cursor } from "./windows.js";
  * required fields, their choices and the people kinds as they were), F is
  * the only index it reaches: each field it kept and each it keeps now is
  * written again from the live records of its kind, read a page at a time
- * through the kind's seam (`scanKind`), with its counts, F's format and the
- * declaration it was written under, in one batch held to the head it read.
+ * through the kind's seam (`scanKind`), with its counts, and from the
+ * records of the kind set aside, as K lists them apart; F's format and the
+ * declaration it was written under go in the same batch, held to the head
+ * it read.
  * Every other index stands, and so does F's part for a kind whose fields
  * did not change. A change to anything else still needs the port built
  * again from the log.
@@ -63,10 +65,14 @@ export function rebuildFieldIndex<S extends AnySchema>(options: PortStoreOptions
   // Nothing written yet: nothing to build. Written with no declaration kept, by a version before it was kept: what it keeps cannot be told.
   if (keptBytes === undefined && head === 0) return { rebuilt: false, records: 0, entries: 0 };
   if (keptBytes === undefined) throw new RangeError("This port keeps no declaration it was written under: build the port again from the app's log.");
-  const format = port.formats()["F"];
+  const formats = port.formats();
+  const format = formats["F"];
   if (format !== undefined && format > INDEX_FORMATS.F) throw new RangeError(`This port keeps F in format ${format}, which this version of Graview does not read (it reads ${INDEX_FORMATS.F}).`);
   const was = split(text(keptBytes));
-  const current = format === INDEX_FORMATS.F;
+  // A port whose K lists no record set aside (K in format 1) cannot find them to keep apart: F is kept as format 2 kept it, live records alone.
+  const aside = (formats["K"] ?? 0) >= 2;
+  const target = aside ? INDEX_FORMATS.F : 2;
+  const current = format === target;
   if (text(keptBytes) === shape.said && current) return { rebuilt: false, records: 0, entries: 0 };
   if (was.rest !== split(shape.said).rest) throw new RangeError("This port was written under a declaration whose required fields, choices or people kinds differ from this one's, not only the fields F keeps: build the port again from the app's log.");
   const writes: Write[] = [];
@@ -74,7 +80,7 @@ export function rebuildFieldIndex<S extends AnySchema>(options: PortStoreOptions
   const keptOf = (kind: string): readonly string[] => was.kept.find((one) => one[0] === kind)?.[1] ?? [];
   const same = (kind: string) => JSON.stringify([...keptOf(kind)].sort()) === JSON.stringify([...shape.indexed(kind)].sort());
   const touched = [...new Set([...was.kept.map(([kind]) => kind), ...(options.app.schema.kinds as readonly string[])])].filter((kind) => !current || !same(kind));
-  for (const kind of touched) for (const field of new Set([...keptOf(kind), ...shape.indexed(kind)])) writes.push({ deleteRange: layout.F.ofField(kind, field) }, { deleteRange: layout.F.countsOfField(kind, field) });
+  for (const kind of touched) for (const field of new Set([...keptOf(kind), ...shape.indexed(kind)])) writes.push({ deleteRange: layout.F.ofField(kind, field) }, { deleteRange: layout.F.countsOfField(kind, field) }, { deleteRange: layout.F.asideOfField(kind, field) });
   const kinds = touched.filter((kind) => shape.indexed(kind).length > 0 && (options.app.schema.kinds as readonly string[]).includes(kind));
   // Then written again from the live records of each kind it keeps a field of.
   const pending = new Pending(port, shape);
@@ -91,6 +97,7 @@ export function rebuildFieldIndex<S extends AnySchema>(options: PortStoreOptions
         for (const one of fieldEntries(pending, record).values()) {
           writes.push({ put: one.key, value: new Uint8Array(0) });
           entries++;
+          if (!one.count) continue;
           const at = hexOf(one.count);
           const count = counts.get(at);
           if (count) count.n++;
@@ -99,9 +106,25 @@ export function rebuildFieldIndex<S extends AnySchema>(options: PortStoreOptions
       }
       after = page.cursor;
     } while (after);
+    // And the records of the kind set aside, kept apart, from where K lists them.
+    if (!aside) continue;
+    for (let from = layout.K.asideOfKind(kind).from; ; ) {
+      const listed = [...port.scan({ from, to: layout.K.asideOfKind(kind).to, limit: PAGE })];
+      for (const [key] of listed) {
+        const record = pending.record(decodeKey(key).at(-1) as string);
+        if (!record) continue;
+        records++;
+        for (const one of fieldEntries(pending, record).values()) {
+          writes.push({ put: one.key, value: new Uint8Array(0) });
+          entries++;
+        }
+      }
+      if (listed.length < PAGE) break;
+      from = Uint8Array.from([...listed.at(-1)![0], 0]);
+    }
   }
   for (const { key, n } of counts.values()) writes.push({ put: key, value: encodeNumber(n) });
-  writes.push({ put: formatKey("F"), value: encodeNumber(INDEX_FORMATS.F) }, { put: SHAPE_KEY, value: bytesOf(shape.said) });
+  writes.push({ put: formatKey("F"), value: encodeNumber(target) }, { put: SHAPE_KEY, value: bytesOf(shape.said) });
   port.batch(writes, { head });
   return { rebuilt: true, records, entries };
 }
