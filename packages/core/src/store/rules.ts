@@ -1,5 +1,5 @@
 import { judgedOnTouches } from "../graph/touched.js";
-import { SERVED_GRAPHS } from "../seen.js";
+import { judgedGraphOf, SERVED_GRAPHS } from "../seen.js";
 import { offersTouches } from "../served-touches.js";
 import { dayZoneFor, isoToday, localeFor } from "../days.js";
 import { Graph } from "../graph/graph.js";
@@ -71,7 +71,9 @@ export const RULES_METHODS = {
     this.graph.touch(op);
   },
 
-  violations<S extends AnySchema>(this: Store<S>, context?: InvariantContext, over: Graph<S> = this.graph): Violation[] {
+  violations<S extends AnySchema>(this: Store<S>, context?: InvariantContext, asked: Graph<S> = this.graph): Violation[] {
+    // An open view's graph reading this store as it is: judged as the store's own.
+    const over = judgedGraphOf(this, asked);
     const invariants = this.allInvariants();
     /*
      * Kept only over its own graph, or one a seat is served, in its own

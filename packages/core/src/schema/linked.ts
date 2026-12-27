@@ -411,11 +411,27 @@ export type LinkedReader = ((ref: LinkedRecordRef) => LinkedRead) & { readonly w
  */
 const READERS = new WeakMap<object, LinkedReader>();
 
+/** A graph that reads another as it is (a seat's view while nothing is kept from it): what is registered on one is registered on the other too, as it was when the view handed the other itself. */
+const READS_AS = new WeakMap<object, object>();
+
+/** Say that `graph` reads `behind` as it is, so a reader registered on it reads far records for `behind` too. */
+export function readsAs(graph: object, behind: object): void {
+  READS_AS.set(graph, behind);
+}
+
 /** Read far records through `reader` for every expression judged over `graph`; undefined stops. */
 export function readLinkedThrough(graph: object, reader: LinkedReader | undefined): void {
-  if (reader) READERS.set(graph, reader);
-  else READERS.delete(graph);
+  const behind = READS_AS.get(graph);
+  for (const one of behind === undefined ? [graph] : [graph, behind]) {
+    if (reader) READERS.set(one, reader);
+    else READERS.delete(one);
+  }
 }
 
 /** The reader a graph's far records are read through, if any. */
-export const linkedReaderOf = (graph: object): LinkedReader | undefined => READERS.get(graph);
+export const linkedReaderOf = (graph: object): LinkedReader | undefined => {
+  const own = READERS.get(graph);
+  if (own !== undefined) return own;
+  const behind = READS_AS.get(graph);
+  return behind === undefined ? undefined : READERS.get(behind);
+};
