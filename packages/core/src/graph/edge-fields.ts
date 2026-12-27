@@ -19,3 +19,14 @@ export function edgeFieldsProblem({ id, data }: GraphEdge): string | undefined {
   if (data !== undefined && !(data && typeof data === "object" && !Array.isArray(data) && JSON.stringify(data).length <= EDGE_FIELDS.dataLength)) return `A link's data is a JSON object of at most ${EDGE_FIELDS.dataLength} characters`;
   return undefined;
 }
+
+/**
+ * A LINK ID REFUSED TO A SEAT THAT DOES NOT SEE EVERYTHING, in words that
+ * say no reason: one id it may not use is refused as any other is, so the
+ * refusal says nothing of what else the app holds. A seat that sees the
+ * link that holds the id is told it is taken.
+ */
+export const linkIdRefused = (id: unknown): readonly [message: string, hint: string] => [
+  `Link id ${JSON.stringify(String(id))} can't be used here`,
+  `A link's id is 1–${EDGE_FIELDS.idLength} characters with no space, and one no other link holds. Pick another, or leave it out.`,
+];
