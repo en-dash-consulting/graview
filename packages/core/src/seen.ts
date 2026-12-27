@@ -18,7 +18,7 @@ import { seatsKept, unseated } from "./binding-served.js";
 import { FIELD_SIGHT, fieldsJudged, linksJudgedEach, movedElsewhere, partialSight, readsSightClock, recordsOf, scopedSight, sees, sightOptions, sightReaches, type Judged, type Records } from "./permissions/sight.js";
 import type { Principal } from "./permissions/types.js";
 import { credentialIdOf } from "./permissions/conditions/credential.js";
-import { diffSnapshots } from "./graph/diff.js";
+import { diffSnapshots, EMPTY_DIFF, type GraphDiff, type NodeChange } from "./graph/diff.js";
 import { isTouchedField, judgedOnTouches, TOUCHED_FIELDS } from "./graph/touched.js";
 import { nodeRefKinds } from "./mutations/node-ref.js";
 import { PUBLISHING, readsPublished, type Publishing } from "./publish.js";
@@ -991,7 +991,7 @@ export function namedAuthors(store: Judged, lens: Pick<SeatLens, "shows" | "serv
 export const SERVED_GRAPHS = new WeakSet<object>();
 
 /** What a seat's log answers: its reads, and nothing else of the log a seat's view is of. */
-const LOG_READS = new Set<PropertyKey>(["length", "horizon", "all", "toJSON", "live", "get", "opsInBatch", "opsFrom", "batches", "undoneIds", "epochs", "lastEpoch", "horizonEpoch", "fold", "constructor"]);
+const LOG_READS = new Set<PropertyKey>(["length", "horizon", "all", "toJSON", "live", "get", "opsInBatch", "opsFrom", "batches", "undoneIds", "epochs", "lastEpoch", "horizonEpoch", "fold", "checkpointAt", "foldThrough", "constructor"]);
 /** What changes a log: the host's alone, never through a seat's view. */
 const LOG_WRITES = new Set<PropertyKey>(["append", "replace", "markEpoch", "truncate", "compact"]);
 const refusedWrite = (): never => {
@@ -1054,7 +1054,7 @@ function copyOf(all: readonly Operation[]): readonly Operation[] {
 const logCopy = (log: OperationLog): readonly Operation[] => copyOf(log.all());
 
 /** How a seat's view tells a subscriber the ops of a change, as the seat is served them (`servedView`). */
-const TELLS = new WeakMap<object, (told: readonly Operation[]) => readonly Operation[]>();
+const TELLS = new WeakMap<object, { readonly ops: (told: readonly Operation[]) => readonly Operation[]; readonly diff: (diff: GraphDiff) => GraphDiff; readonly open: () => boolean }>();
 
 /**
  * A SEAT'S VIEW WHILE NOTHING IS KEPT FROM IT: the store's own reads, at
@@ -1071,7 +1071,10 @@ function openView<T extends Viewed>(store: T, principal: Principal): T {
       if (asItIs()) return listener(diff, told, touched);
       // Told as the seat is served the change: none of it where the view cannot say how.
       const tells = TELLS.get(served());
-      listener(diff, tells ? tells(told) : [], touched);
+      if (!tells) return listener(EMPTY_DIFF as never, []);
+      // What the store's adapter saves is handed on only where the judged view would hand it too.
+      if (tells.open()) return listener(tells.diff(diff as GraphDiff) as never, tells.ops(told), touched);
+      listener(tells.diff(diff as GraphDiff) as never, tells.ops(told));
     }) as never);
   };
   /** What one of the two answers: the store's own while it is served as it is, else the seat's view's — asked again at each call, so a function held from before is served as one asked for now. */
@@ -1093,8 +1096,12 @@ function openView<T extends Viewed>(store: T, principal: Principal): T {
     },
   });
   const ofStore = either(store, served);
+  // What it does, and asks of an act, is the seat's own before and after it is judged (`seatActs`).
+  const acting = seatActs(principal);
   const view = new Proxy(store, {
     get(_target, prop) {
+      const act = acting[prop];
+      if (act) return act(store as unknown as Acts);
       if (!asItIs()) return Reflect.get(served(), prop);
       // Whose view this is (`seatOf`), as the seat's view says.
       if (prop === SEAT) return { store, principal };
@@ -1107,6 +1114,44 @@ function openView<T extends Viewed>(store: T, principal: Principal): T {
   heldBackAlias(view, store);
   OPENS.set(view, { store, asItIs });
   return view;
+}
+
+/** What a seat's view asks of its store as the seat (`seatActs`). */
+type Acts = Record<"apply" | "applyAll" | "previewAll" | "undo" | "wouldDo" | "mayUndo" | "mayPropose" | "missingFor" | "permits" | "permittedMutations" | "kindsKeptFrom" | "mayAdminister" | "resolveRef" | "wouldChange" | "preview" | "redo", (...args: unknown[]) => unknown>;
+
+/**
+ * WHAT A SEAT'S VIEW DOES AS THE SEAT, whether it reads the store as it is
+ * (`openView`) or is judged (`servedView`): an act, and a question about one,
+ * is the seat's own unless it says whose, never the store's default seat, so
+ * one view answers the same before and after it is judged.
+ */
+function seatActs(principal: Principal): Partial<Record<PropertyKey, (target: Acts) => unknown>> {
+  // An act through a seat's view is the seat's own unless it says whose: never the store's default seat.
+  const asSeat = (options: { readonly author?: unknown } | undefined) => ({ ...options, author: options?.author ?? principal });
+  return {
+    apply: (target) => (call: never, options?: object) => target.apply(call, asSeat(options) as never),
+    applyAll: (target) => (calls: never, options?: object) => target.applyAll(calls, asSeat(options) as never),
+    previewAll: (target) => (calls: never, options?: object) => target.previewAll(calls, asSeat(options) as never),
+    undo: (target) => (batchIds: never, options?: object) => target.undo(batchIds, asSeat(options) as never),
+    redo: (target) => (undoBatchId: never, options?: object) => target.redo(undoBatchId, asSeat(options) as never),
+    // Primitives are the host's alone: a seat's view writes only by acts.
+    applyPrimitives: () => () => {
+      throw new Error("a seat's view changes the app only by its acts: primitives are applied by the host, to the store itself");
+    },
+    wouldDo: (target) => (calls: never, author?: Principal) => target.wouldDo(calls, author ?? principal),
+    mayUndo: (target) => (batchIds: never, other?: Principal) => target.mayUndo(batchIds, other ?? principal),
+    mayPropose: (target) => (call: never, other?: Principal) => target.mayPropose(call, other ?? principal),
+    missingFor: (target) => (call: never, other?: Principal) => target.missingFor(call, other ?? principal),
+    permits: (target) => (call: never, other?: Principal) => target.permits(call, other ?? principal),
+    permittedMutations: (target) => (other?: Principal) => target.permittedMutations(other ?? principal),
+    kindsKeptFrom: (target) => (other?: Principal) => target.kindsKeptFrom(other ?? principal),
+    mayAdminister: (target) => (module: never, other?: Principal) => target.mayAdminister(module, other ?? principal),
+    resolveRef: (target) => (arg: never, given: never, other?: Principal) => target.resolveRef(arg, given, other ?? principal),
+    // An act asked about through the view runs under its sight, as it would when applied.
+    wouldChange: (target) => (call: never, other?: Principal) => target.wouldChange(call, other ?? principal),
+    preview: (target) => (call: never, context?: never, options?: object) => target.preview(call, context, asSeat(options as { readonly author?: unknown } | undefined)),
+    seenFor: () => principal,
+  };
 }
 
 /** Each open view, the store it is of, and whether it reads that store as it is now. */
@@ -1334,6 +1379,17 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
             if (!open()) throw new Error("a seat's view folds its log as it is only where nothing is kept from it");
             return target.fold(...args);
           };
+        // And a checkpoint made from it: only while nothing is kept from this seat, nor any checkpoint keeps what one visitor made.
+        case "checkpointAt":
+          return (...args: Parameters<OperationLog["checkpointAt"]>) => {
+            if (!open() || makersKept()) throw new Error("a seat's view makes a checkpoint of its log as it is only where nothing is kept from it");
+            return target.checkpointAt(...args);
+          };
+        case "foldThrough":
+          return (...args: Parameters<OperationLog["foldThrough"]>) => {
+            if (!open() || makersKept()) throw new Error("a seat's view folds its log through checkpoints only where nothing is kept from it");
+            return target.foldThrough(...args);
+          };
         default:
           return bound(target, prop);
       }
@@ -1351,31 +1407,44 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
       return served ? [served] : [];
     });
   };
-  // A subscriber of this view is told each change's ops as this seat is served them.
-  const subscribe = (listener: (diff: never, ops: readonly Operation[], touched?: unknown) => void): (() => void) => store.subscribe(((diff: never, told: readonly Operation[], touched?: unknown) => listener(diff, servedOps(told), touched)) as never);
-
-  // An act through a seat's view is the seat's own unless it says whose: never the store's default seat.
-  const asSeat = (options: { readonly author?: unknown } | undefined) => ({ ...options, author: options?.author ?? principal });
-  type Acts = Record<"apply" | "applyAll" | "previewAll" | "undo" | "wouldDo" | "mayUndo" | "mayPropose" | "missingFor" | "permits" | "permittedMutations" | "kindsKeptFrom" | "mayAdminister" | "resolveRef", (...args: unknown[]) => unknown>;
-  const acting: Partial<Record<PropertyKey, (target: Acts) => unknown>> = {
-    apply: (target) => (call: never, options?: object) => target.apply(call, asSeat(options) as never),
-    applyAll: (target) => (calls: never, options?: object) => target.applyAll(calls, asSeat(options) as never),
-    previewAll: (target) => (calls: never, options?: object) => target.previewAll(calls, asSeat(options) as never),
-    undo: (target) => (batchIds: never, options?: object) => target.undo(batchIds, asSeat(options) as never),
-    // Primitives are the host's alone: a seat's view writes only by acts.
-    applyPrimitives: () => () => {
-      throw new Error("a seat's view changes the app only by its acts: primitives are applied by the host, to the store itself");
-    },
-    wouldDo: (target) => (calls: never, author?: Principal) => target.wouldDo(calls, author ?? principal),
-    mayUndo: (target) => (batchIds: never, other?: Principal) => target.mayUndo(batchIds, other ?? principal),
-    mayPropose: (target) => (call: never, other?: Principal) => target.mayPropose(call, other ?? principal),
-    missingFor: (target) => (call: never, other?: Principal) => target.missingFor(call, other ?? principal),
-    permits: (target) => (call: never, other?: Principal) => target.permits(call, other ?? principal),
-    permittedMutations: (target) => (other?: Principal) => target.permittedMutations(other ?? principal),
-    kindsKeptFrom: (target) => (other?: Principal) => target.kindsKeptFrom(other ?? principal),
-    mayAdminister: (target) => (module: never, other?: Principal) => target.mayAdminister(module, other ?? principal),
-    resolveRef: (target) => (arg: never, given: never, other?: Principal) => target.resolveRef(arg, given, other ?? principal),
+  /*
+   * AND EACH CHANGE AS THIS SEAT IS SERVED IT: a record it may not see is
+   * neither added, changed, removed nor touched in what it is told, a record
+   * coming into its sight is added and one leaving it removed, and each
+   * record is told as it is served, its fields with it.
+   */
+  // Judged once a change however many subscribers are told it.
+  const diffsServed = new WeakMap<GraphDiff, GraphDiff>();
+  const servedDiff = (diff: GraphDiff): GraphDiff => {
+    if (open()) return diff;
+    const kept = diffsServed.get(diff);
+    if (kept) return kept;
+    const judged = judgedDiff(diff);
+    diffsServed.set(diff, judged);
+    return judged;
   };
+  const judgedDiff = (diff: GraphDiff): GraphDiff => {
+    const addedNodes = diff.addedNodes.flatMap((node) => served(node) ?? []);
+    const removedNodes = diff.removedNodes.flatMap((node) => served(node) ?? []);
+    const changedNodes: NodeChange[] = [];
+    for (const change of diff.changedNodes) {
+      const before = served(change.before);
+      const after = served(change.after);
+      if (before && after) {
+        const fields = change.fields.filter((field) => JSON.stringify((before as Record<string, unknown>)[field]) !== JSON.stringify((after as Record<string, unknown>)[field]));
+        if (fields.length > 0) changedNodes.push({ before, after, fields });
+      } else if (after) addedNodes.push(after);
+      else if (before) removedNodes.push(before);
+    }
+    const told = new Set([...addedNodes, ...removedNodes, ...changedNodes.map((change) => change.after)].map((node) => node.id));
+    const edge = (one: GraphEdge) => (told.has(one.from) || seenId(one.from)) && (told.has(one.to) || seenId(one.to)) && !namesUnseen(one, lens.sees);
+    return { addedNodes, removedNodes, changedNodes, addedEdges: diff.addedEdges.filter(edge), removedEdges: diff.removedEdges.filter(edge), touched: diff.touched.filter((id) => told.has(id) || seenId(id)) };
+  };
+  // A subscriber of this view is told each change, and its ops, as this seat is served them; what the store's own adapter saves (`touched`) is the host's alone.
+  const subscribe = (listener: (diff: never, ops: readonly Operation[], touched?: unknown) => void): (() => void) =>
+    store.subscribe(((diff: GraphDiff, told: readonly Operation[], touched?: unknown) => (open() ? listener(diff as never, servedOps(told), touched) : listener(servedDiff(diff) as never, servedOps(told)))) as never);
+
+  const acting = seatActs(principal);
   const view = new Proxy(store, {
     get(target, prop) {
       const act = acting[prop];
@@ -1419,15 +1488,8 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
               const ids = finding.id.includes("->") ? finding.id.split("->").map((end, at) => (at === 0 ? end.slice(end.indexOf(":") + 1) : end)) : [finding.id];
               return ids.every((id) => !full.has(id) || seenId(id)) && !namesUnseen(finding, lens.sees);
             });
-        // An act asked about through the view runs under its sight, as it would when applied.
-        case "wouldChange":
-          return (call: never) => target.wouldChange(call, principal);
-        case "preview":
-          return (call: never, context?: never, options?: object) => target.preview(call, context as never, { author: principal, ...options });
         case "seenBy":
           return (other: Principal, options?: SeenOptions) => seenBy(target, other, options);
-        case "seenFor":
-          return principal;
         // Where what this seat is served ends: the store's own (`servedSeq`) — its head, or a past's seq; never set through the view.
         case "servedSeq":
           return (target as unknown as { servedSeq: number }).servedSeq;
@@ -1441,7 +1503,7 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
   });
   keepSeat(views, key, view);
   heldBackAlias(view, store);
-  TELLS.set(view, servedOps);
+  TELLS.set(view, { ops: servedOps, diff: servedDiff, open });
   return view;
 }
 
