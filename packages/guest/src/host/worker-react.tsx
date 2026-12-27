@@ -217,11 +217,13 @@ function WorkerViewMount({ definition: given, store, principal, input, goTo, pla
   /* Where the face that holds the view to a box hears how tall it drew (the Scene's preview): the host measures, the view never says. */
   const told = useContext(ViewContentHeight);
   // The logo a view is handed is fetched from the page's origin: a path under /graview/assets/ is fetched where the host serves it.
-  const served = useMemo(() => brandUnder(brand, hostAssets), [brand, hostAssets]);
-  /* How the page sends the app's visitor forms, beside the forms the app declares (HQ feature:f-frame-view-window-open-form-file). */
-  const formsAround = useHostForms();
   /* The host's way in for a visitor (FR-183): drawn in the view's place where everything it reads is kept from the seat. */
   const graviewHere = useGraviewIfAny<AnySchema>();
+  // With who the app is for, which a view is handed as `theme.description` where the brand has no line of its own (HQ feature:f-views-handed-app-description).
+  const purpose = graviewHere?.app?.purpose?.for;
+  const served = useMemo(() => brandUnder(purpose ? { ...brand, purpose } : brand, hostAssets), [brand, purpose, hostAssets]);
+  /* How the page sends the app's visitor forms, beside the forms the app declares (HQ feature:f-frame-view-window-open-form-file). */
+  const formsAround = useHostForms();
   const signIn = graviewHere?.signIn;
   const forms = formsAround && { ...(graviewHere?.app?.forms ? { declared: graviewHere.app.forms } : {}), ...formsAround };
   /* The page's reader of other apps' records, as this seat: only where the view is drawn for the seat the provider reads as. */

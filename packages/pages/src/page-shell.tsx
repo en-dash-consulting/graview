@@ -2,7 +2,7 @@ import { supportItemAt, supportItemLabel, useSupportHere } from "./support-door.
 import { TalkButton, useTalkDock } from "./talk-door.js";
 import { AppBar, barPlaceAt, barPlaces, focusInto, keysAreWriting, OPEN_FIND_EVENT, SkipLinks, StandingDot, standingWords, toolStyle, useBarFind, useFavicon, useQuickAskDrawn, useThemeColor, type BarFind } from "@graview/primitives/pages";
 import { PagesInbox } from "./pages-activity.js";
-import { assetSrc, faviconHref, navOf, PAGES_TITLE, pluralLabel, roomsOn, SCENE_TITLE, talkOn } from "@graview/core";
+import { assetSrc, faviconHref, navOf, PAGES_TITLE, pluralLabel, roomsOn, SCENE_TITLE, servedAsker, talkOn } from "@graview/core";
 import { askerOfReader, readsSharedTalk, talkSeenOf } from "./asker-of-reader.js";
 import type { AnySchema } from "@graview/core";
 import { Link, useHref, useLocation, useNavigate, useNavigationType, useSearchParams } from "react-router";
@@ -168,7 +168,7 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
   // An app that declares no room has a page of conversations once this person has a conversation with the AI of their own, or one shared with them.
   // Whom this reader's own conversations with the AI are kept under: a visitor's one visitor, else the seat.
   const me = askerOfReader(context.principal);
-  const talksWithTheAi = !rooms && talkOn(store) && (talkSeenOf(store as never, context.principal) as readonly { readonly room?: string; readonly asker?: string; readonly shared?: string; readonly removed?: boolean }[]).some((one) => !one.removed && one.room?.startsWith("~") && (readsSharedTalk(one.shared, context.principal) || (me !== undefined && one.asker === me)));
+  const talksWithTheAi = !rooms && talkOn(store) && (talkSeenOf(store as never, context.principal) as readonly { readonly room?: string; readonly asker?: string; readonly shared?: string; readonly removed?: boolean }[]).some((one) => !one.removed && one.room?.startsWith("~") && (readsSharedTalk(one.shared, context.principal) || (me !== undefined && servedAsker(one.asker) === me)));
   const conversations = dock ? () => dock.open() : rooms || talksWithTheAi ? () => navigate("/~conversations") : undefined;
   // Chat with the host's staff (Graview HQ feature:f-support-chat): a row of its own, the host's part's last unless the host puts it among the app's items.
   const support = useSupportHere();

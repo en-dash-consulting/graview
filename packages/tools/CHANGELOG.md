@@ -1,5 +1,37 @@
 # @graview/tools
 
+## 0.4.6
+
+### Patch Changes
+
+- 90b1794: A seat's view of an app that keeps nothing from it is a view of its own that reads the store's own answers, rather than the store itself; the host's own seat is still the store. A seat a sight keeps records from now reads only what is new as the log grows: ten acts on a 2,000-op log read about 40,000 of the ops' fields and now read under 500. `logSeenBy` hands a copy, as a view's `log.all()` does, and `readsAsTheStore(view, store)` says whether a seat's view reads the store as it is right now. Security and reliability fixes for a seat's view.
+  
+  Compatibility: `store.seenBy(seat)` for a seat nothing is kept from, other than the host's own, is a view of the store rather than the store itself, so the two are no longer `===`; `readsAsTheStore` says what the comparison used to.
+- 93253e7: Security and reliability fixes for signed-out visitors' earlier conversations. A request to the owners or a conversation with the AI that a visitor began before visitors were named by names of their own is served, on every surface, and read as whose it is, under the name `visitorAskerOf` gives that visitor now (`servedAsker` on `@graview/core`), so each visitor keeps their own conversations and nothing kept is rewritten.
+  
+  Compatibility: a host needs no migration. A message's `asker` is served as `servedAsker` says, whatever form it was kept in, and a conversation a visitor kept before this version is theirs again.
+- Updated dependencies [1ef09d8]
+- Updated dependencies [3a04c50]
+- Updated dependencies [60980ec]
+- Updated dependencies [1767fd4]
+- Updated dependencies [ef52b8e]
+- Updated dependencies [2fe3b2e]
+- Updated dependencies [2fe3b2e]
+- Updated dependencies [0e8f8ae]
+- Updated dependencies [90b1794]
+- Updated dependencies [db8b147]
+- Updated dependencies [c2d1095]
+- Updated dependencies [eab42fe]
+- Updated dependencies [5008266]
+- Updated dependencies [ede7faa]
+- Updated dependencies [ee4a5b6]
+- Updated dependencies [93253e7]
+- Updated dependencies [ede7faa]
+- Updated dependencies [792840d]
+- Updated dependencies [2b86ce7]
+  - @graview/core@0.4.6
+  - @graview/ship@0.4.6
+
 ## 0.4.5
 
 ### Patch Changes

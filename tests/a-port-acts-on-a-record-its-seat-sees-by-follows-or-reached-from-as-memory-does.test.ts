@@ -36,15 +36,25 @@ describe("through a port, an act asked with ifUnchangedSince on a record seen at
 });
 
 describe("through a port, a chain longer than an act's runs", () => {
-  it("refuses a record seen past the last run in the words an id nobody holds is refused, and one the seat may not see alike", () => {
+  it("acts on a record seen seventy links down, past a link a run, as in memory, and refuses one the seat may not see there as an id nobody holds", () => {
     const stores = distanceStores(undefined, 70);
     const far = `rename-${stepKind(70)}`;
     const nobody = actedThroughPort(stores, far, { id: "step70_nobody", title: "taken" });
     expect(nobody).toMatch(/^MissingRecordError/);
+    expect(actedThroughPort(stores, far, { id: "step70_hidden", title: "taken" })).toBe(nobody.replace("step70_nobody", "step70_hidden"));
     expect(actedInMemory(stores, far, { id: "step70_seen", title: "far" })).toBe("ok");
-    expect(actedThroughPort(stores, far, { id: "step70_seen", title: "far" })).toBe(nobody);
-    expect(actedThroughPort(stores, far, { id: "step70_hidden", title: "taken" })).toBe(nobody);
-    expect(actedThroughPort(stores, far, { id: "step70_hidden", title: "taken" }, undefined, 0)).toBe(actedThroughPort(stores, far, { id: "step70_nobody", title: "taken" }, undefined, 0));
-    expect(actedThroughPort(stores, `rename-${stepKind(55)}`, { id: "step55_seen", title: "near enough" })).toBe("ok");
+    expect(actedThroughPort(stores, far, { id: "step70_seen", title: "far" })).toBe("ok");
+  });
+
+  it("refuses a record seen past all an act reads on in the words an id nobody holds is refused, and one the seat may not see alike", () => {
+    const depth = 700;
+    const stores = distanceStores(undefined, depth);
+    const far = `rename-${stepKind(depth)}`;
+    const nobody = actedThroughPort(stores, far, { id: `step${depth}_nobody`, title: "taken" });
+    expect(nobody).toMatch(/^MissingRecordError/);
+    const as = (said: string, id: string) => said.replaceAll(id, "");
+    expect(as(actedThroughPort(stores, far, { id: `step${depth}_seen`, title: "far" }), `step${depth}_seen`)).toBe(as(nobody, `step${depth}_nobody`));
+    expect(as(actedThroughPort(stores, far, { id: `step${depth}_hidden`, title: "taken" }), `step${depth}_hidden`)).toBe(as(nobody, `step${depth}_nobody`));
+    expect(as(actedThroughPort(stores, far, { id: `step${depth}_hidden`, title: "taken" }, undefined, 0), `step${depth}_hidden`)).toBe(as(actedThroughPort(stores, far, { id: `step${depth}_nobody`, title: "taken" }, undefined, 0), `step${depth}_nobody`));
   });
 });

@@ -1,5 +1,40 @@
 # @graview/guest
 
+## 0.4.6
+
+### Patch Changes
+
+- 1ef09d8: A frame view is handed who is looking at it, `props.me`, by the one rule a worker view is handed it by: a member by their record of the people kind, `{ id, name }`; someone signed in with no such record by their own name alone, `{ name }`; a signed-out visitor, a form's visitor and the host's system by nothing. It never carries an account's or a seat's id, and a name that is the account's id or an email is no name. A worker view is handed its own name too where the person has no record of the people kind and no profile, and nothing on the seat signed-out visitors share, whatever record its visitor's id names. The view-drawing skill says so.
+  
+  Compatibility: additive. A frame's `props.me` is now there as `GuestProps.me` always said; a worker view's is there for a person with no record of the people kind, and never on the shared signed-out seat.
+- 1ef09d8: A worker view and a frame view read what the app is in a line, `props.theme.description`: the brand's own line under its name where the app has one, a brand that keeps it off the built-in home included, else who the app is for (`purpose.for`), and left out where the app has neither. `graview view check` hands it as a page does, and the worker-view and view-drawing skills name it.
+  
+  Compatibility: additive. `GuestTheme.description` is new, and `GuestBrand` takes `subtitle` and `purpose`, which a host mounting a view itself may hand.
+- 93253e7: Security and reliability fixes for signed-out visitors' earlier conversations. A request to the owners or a conversation with the AI that a visitor began before visitors were named by names of their own is served, on every surface, and read as whose it is, under the name `visitorAskerOf` gives that visitor now (`servedAsker` on `@graview/core`), so each visitor keeps their own conversations and nothing kept is rewritten.
+  
+  Compatibility: a host needs no migration. A message's `asker` is served as `servedAsker` says, whatever form it was kept in, and a conversation a visitor kept before this version is theirs again.
+- Updated dependencies [1ef09d8]
+- Updated dependencies [3a04c50]
+- Updated dependencies [60980ec]
+- Updated dependencies [1767fd4]
+- Updated dependencies [ef52b8e]
+- Updated dependencies [2fe3b2e]
+- Updated dependencies [2fe3b2e]
+- Updated dependencies [0e8f8ae]
+- Updated dependencies [90b1794]
+- Updated dependencies [db8b147]
+- Updated dependencies [c2d1095]
+- Updated dependencies [eab42fe]
+- Updated dependencies [5008266]
+- Updated dependencies [ede7faa]
+- Updated dependencies [ee4a5b6]
+- Updated dependencies [93253e7]
+- Updated dependencies [ede7faa]
+- Updated dependencies [792840d]
+- Updated dependencies [2b86ce7]
+  - @graview/core@0.4.6
+  - @graview/react@0.4.6
+
 ## 0.4.5
 
 ### Patch Changes

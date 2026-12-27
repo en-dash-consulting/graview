@@ -277,7 +277,7 @@ const backTo = (id: string) =>
  */
 export function MessageRow({ context, message, acts, reply, first }: { readonly context: PageContext<AnySchema>; readonly message: MessageRecord; readonly acts: MessageActs; readonly reply?: boolean; readonly first: boolean }) {
   const { me, people, editing, setEditing, act, onReply, room, roles, onSettle, onArchive } = acts;
-  const mine = me !== undefined && saidByReader(message, context.principal);
+  const mine = saidByReader(message, context.principal);
   // Said as a persona: under its name, its agent and whose it is said beside it.
   const name = message.personaName ?? nameOf(message, context.store);
   const who = mine && !message.personaName ? "You" : name;

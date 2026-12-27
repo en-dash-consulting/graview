@@ -1,4 +1,4 @@
-import { visitorAskerOf, type Principal } from "@graview/core";
+import { accountAsker, isVisitorSeat, servedAsker, visitorAskerOf, type Principal } from "@graview/core";
 
 /**
  * WHOM A READER'S OWN CONVERSATIONS ARE KEPT UNDER (Graview HQ
@@ -9,7 +9,7 @@ import { visitorAskerOf, type Principal } from "@graview/core";
 export function askerOfReader(principal: Principal | undefined): string | undefined {
   if (!principal) return undefined;
   const visitor = principal.shared === true || principal.kind === "visitor" || principal.onBehalfOf?.shared === true || principal.onBehalfOf?.kind === "visitor";
-  return visitor ? visitorAskerOf(principal) : principal.id;
+  return visitor ? visitorAskerOf(principal) : accountAsker(principal.id);
 }
 
 /**
@@ -36,12 +36,17 @@ export function talkSeenOf(store: { readonly graph: { nodesOfKind(kind: never): 
 
 /**
  * WHETHER A MESSAGE IS THE READER'S OWN, said "You": its author is the
- * reader's seat — and, on the seat every signed-out visitor shares, it was
- * said by the same visitor (`asker`), since every visitor is that seat.
+ * reader's seat as a message names it — its id, or its kind for a visitor's
+ * seat with none (`seatIdOf`) — and, for anybody who never joined the app,
+ * it was said by the same visitor (`asker`, `visitorAskerOf`): every
+ * signed-out visitor is one seat, and a visitor's own id is its own. A seat
+ * every signed-out visitor shares that names no visitor says nothing as
+ * its own.
  */
 export function saidByReader(message: { readonly author: string; readonly asker?: string | undefined }, principal: Principal | undefined): boolean {
-  if (principal?.id === undefined || message.author !== principal.id) return false;
-  if (principal.shared !== true && principal.onBehalfOf?.shared !== true) return true;
+  if (!principal) return false;
+  if (!isVisitorSeat(principal)) return principal.id !== undefined && message.author === principal.id;
   const visitor = visitorAskerOf(principal);
-  return visitor !== undefined && message.asker === visitor;
+  const author = principal.id ?? (principal.kind === "agent" ? undefined : principal.kind);
+  return visitor !== undefined && servedAsker(message.asker) === visitor && author !== undefined && message.author === author;
 }

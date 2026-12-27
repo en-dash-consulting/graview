@@ -69,7 +69,8 @@ is told no one else,
 so draw nothing where it is absent. Never an id or an email. Then `edges`
 (`{ kind, from, to }` among them), `label` (its title), `acts` (`{ name,
 title }`, those the viewer may run), `places` (`{ as, title }`), `theme`
-(`scheme`, `accent`, `ink`, `radius` …, the app's `name` and `logo`), and
+(`scheme`, `accent`, `ink`, `radius` …, the app's `name`, `logo` and
+`description`), and
 `locale` and `timeZone`: say a kept instant with `new
 Intl.DateTimeFormat(props.locale, { timeZone: props.timeZone, hour:
 "numeric", minute: "2-digit" })`, the clock the rest of the app says it

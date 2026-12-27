@@ -69,6 +69,8 @@ describe("the port's conformance suite", () => {
       "a batch holding a write that is not one throws and keeps nothing of the batch",
       "core over the port lets a seat act on a record it sees by `follows` or `reachedFrom`, many records down the chain, as the store in memory does, and holds it to the seq it was asked with",
       "core over the port refuses an act on a record its seat may not see, at every distance, as the store in memory does and in the words it refuses an id nobody holds",
+      "core over the port lets a seat act on a record holding, in its own words, the id of a record it may not see, as the store in memory does and as one holding an id nobody holds",
+      "core over the port lets a seat act on a record it sees seventy records down a chain of `follows`, as the store in memory does, and refuses one it may not see there in the words it refuses an id nobody holds",
     ]);
   });
 

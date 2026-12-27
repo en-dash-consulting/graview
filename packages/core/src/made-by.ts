@@ -1,6 +1,6 @@
 import { authorKindOf, type Author, type Operation } from "./ops/types.js";
 import { isWithheld } from "./ops/withheld.js";
-import { actingAs, isSystem, profileOf } from "./permissions/policy.js";
+import { actingAs, isSystem, makerIdOf, profileOf, visitorMeOf } from "./permissions/policy.js";
 import { recordsOf, scopedSight, sightReaches, type RecordedLog } from "./permissions/sight.js";
 import type { Policy, Principal } from "./permissions/types.js";
 
@@ -12,8 +12,8 @@ import type { Policy, Principal } from "./permissions/types.js";
  *   - `$mine: true` where the viewer made the record — by the judgment the
  *     `own` sight shows a seat its records by (`recordsOf`'s `creatorOf`).
  *     It only ever says "you": it is left off every other record, so it
- *     says nothing of who else made one. A seat every signed-out visitor
- *     shares made nothing of its own.
+ *     says nothing of who else made one. On a seat every signed-out
+ *     visitor shares, what the one visitor its host names made.
  *   - `$by: { name }` where the seat may be told who made it, as Activity
  *     tells it: the change that made the record, as the seat's log serves
  *     it (`logSeenBy`, then `namedAuthors`). One withheld from the seat, or
@@ -23,8 +23,8 @@ import type { Policy, Principal } from "./permissions/types.js";
  *     id or an email address. Only to a seat that sees every record of the
  *     record's kind: one shown records as its own is told no other maker.
  *
- * A seat every signed-out visitor shares is handed no `$mine`, though a
- * sight may show it what its shared id made. On a page whose host withheld
+ * A seat every signed-out visitor shares that names no visitor is handed
+ * no `$mine`, though a sight may show it what its shared id made. On a page whose host withheld
  * the change that made one of the seat's own records, the page cannot say
  * it is theirs, and hands no `$mine` there.
  */
@@ -68,8 +68,8 @@ function madeIn(log: { all(): readonly Operation[] }, at: string, policy: unknow
 /** Who said as somebody this seat may not be told of (`namedAuthors`): no name to hand on. */
 const SOMEBODY = new Set(["someone", "withheld"]);
 
-/** An email address, which a view is never handed as a name. */
-const EMAIL = /[^\s@]+@[^\s@]+/;
+/** An email address, which a view is never handed as a name: an "@" between two letters that are neither a space nor an "@", read in one pass. */
+const EMAIL = /[^\s@]@[^\s@]/;
 
 /** The name of who made a record, as the seat is told its maker, or none a view may be handed. */
 function makerName(author: Author): string | undefined {
@@ -102,9 +102,8 @@ function seesKindWhole(store: MadeByStore, principal: Principal, kind: string): 
  * read once for a hand-out, then asked of each record handed.
  */
 export function madeByFor(store: MadeByStore, principal: Principal): (node: { readonly id: string; readonly kind: string }) => MadeBy {
-  const acting = actingAs(principal);
-  // The host's own seat, and a seat no one person holds, made nothing of their own.
-  const me = isSystem(principal) || principal.shared || principal.onBehalfOf?.shared ? undefined : acting.id;
+  // The host's own seat made nothing of its own; on a seat no one person holds, the one visitor its host names made what they made (`makerIdOf`).
+  const me = isSystem(principal) ? undefined : principal.shared || principal.onBehalfOf?.shared ? visitorMeOf(principal) : makerIdOf(principal);
   const records = recordsOf(store.log);
   /*
    * A MAKER ONLY WHERE THE SEAT SEES EVERY RECORD OF THE KIND: one shown

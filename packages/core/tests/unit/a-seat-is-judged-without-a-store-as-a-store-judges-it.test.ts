@@ -43,6 +43,9 @@ describe("a seat judged without a store", () => {
         expect(judged.offered(seat).map((mutation) => mutation.name).sort(), `${role ?? "no role"} may call`).toEqual(store.permittedMutations(seat).map((mutation) => mutation.name).sort());
         expect([...judged.kept(seat)].sort(), `${role ?? "no role"} is kept from`).toEqual([...store.kindsKeptFrom(seat)].sort());
       }
+      // The seat a host serves every signed-out visitor as, naming the visitor behind it.
+      const signedOut: Principal = { kind: "human", id: "visitor~judged", roles: [VISITOR_SEAT], shared: true, visitorKey: "judged" };
+      expect(judged.offered(signedOut).map((mutation) => mutation.name).sort(), "a signed-out visitor may call").toEqual(store.permittedMutations(signedOut).map((mutation) => mutation.name).sort());
     });
   }
 });

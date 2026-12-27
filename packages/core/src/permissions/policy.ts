@@ -94,34 +94,128 @@ function visitorSeatOf(principal: Principal | undefined): Principal | undefined 
   return person && (person.shared === true || person.kind === "visitor") ? person : undefined;
 }
 
+/** The key a visitor's names are worked out from: the host's for the one visitor behind the seat, else the id of a seat no one shares; undefined for a shared seat naming none, and for anybody who joined. */
+function visitorKeyIn(principal: Principal | undefined): string | undefined {
+  const seat = visitorSeatOf(principal);
+  if (!seat) return undefined;
+  return seat.visitorKey || (seat.shared ? undefined : seat.id) || undefined;
+}
+
+/** The names already worked out, so a visitor's key is hashed once. */
+const ASKERS = new Map<string, string>();
+/** The most names kept at once: past it, they are worked out anew. */
+const MOST_ASKERS = 4096;
+/** Who each visitor is in what an act writes, worked out once (`visitorMeOf`). */
+const MES = new Map<string, string>();
+
 /**
  * WHOM A VISITOR'S OWN TALK IS KEPT UNDER (Graview HQ
  * feature:f-talk-visitor-asker-per-visitor): a request to the owners, a
- * conversation with the AI. The host's key for the one visitor behind the
- * seat (`Principal.visitorKey`), else a seat no one shares by its own id —
- * as `visitor~<key>`, which no account can be, since an account holding a
- * `~` owns nothing (`ownsId`). The key is kept as it is handed and read by
- * the app's owners: the host hands an id that grants nothing, a digest of
- * its cookie say (`visitorKeyOf` on `@graview/ship`), never the cookie
- * itself. A shared seat that names no visitor is nobody's: undefined, and it
- * is asked to sign in. Undefined for anybody who joined.
+ * conversation with the AI. A digest of the host's key for the one visitor
+ * behind the seat (`Principal.visitorKey`), else of the id of a seat no one
+ * shares — as `visitor~` and 24 hex, which no account can be, since an
+ * account holding a `~` owns nothing (`ownsId`). A message keeps it as its
+ * `asker` and `MutationContext.by.visitorAsker` says it, so neither is ever
+ * the key the host handed. One app's visitors are kept apart from
+ * another's where the host mints the key (`visitorKeyOf`'s `scope`). A
+ * shared seat that names no visitor is nobody's: undefined, and it is asked
+ * to sign in. Undefined for anybody who joined.
  */
 export function visitorAskerOf(principal: Principal | undefined): string | undefined {
-  const seat = visitorSeatOf(principal);
-  if (!seat) return undefined;
-  const key = seat.visitorKey || (seat.shared ? "" : seat.id);
-  return key ? `visitor~${key}` : undefined;
+  const key = visitorKeyIn(principal);
+  return key === undefined ? undefined : askerOfKey(key);
 }
+
+/** Whom the visitor a key names keeps their talk under (`visitorAskerOf`), worked out once. */
+function askerOfKey(key: string): string {
+  let name = ASKERS.get(key);
+  if (name === undefined) {
+    if (ASKERS.size >= MOST_ASKERS) ASKERS.clear();
+    name = `visitor~${sha256Hex(`graview:visitor\u0000${key}`).slice(0, 24)}`;
+    ASKERS.set(key, name);
+  }
+  return name;
+}
+
+/** What marks a name kept for a visitor, in the form `visitorAskerOf` gives it and the one before. */
+const VISITOR_PREFIX = "visitor~";
+/** A name in the form `visitorAskerOf` gives it. */
+const VISITOR_ASKER = /^visitor~[0-9a-f]{24}$/;
+
+/**
+ * WHOM A KEPT CONVERSATION IS A VISITOR'S, AS IT IS SERVED AND MATCHED
+ * (Graview HQ feature:f-old-visitor-askers-served-as-digests): a message's
+ * `asker` kept in the form a visitor's name had in earlier versions is the name
+ * `visitorAskerOf` gives the same visitor now, worked out from what it
+ * carries — so what was kept is never rewritten, a host needs no migration,
+ * and each visitor still holds their own conversations. Any other value is
+ * itself.
+ */
+export function servedAsker<T>(asker: T): T | string {
+  if (typeof asker !== "string" || !asker.startsWith(VISITOR_PREFIX) || VISITOR_ASKER.test(asker)) return asker;
+  const key = asker.slice(VISITOR_PREFIX.length);
+  return key === "" ? asker : askerOfKey(key);
+}
+
+/** Each message served with its asker as `servedAsker` says, kept so the same record is served as the same object. */
+const SERVED_ASKERS = new WeakMap<object, object>();
+
+/**
+ * A MESSAGE AS IT IS SERVED: its `asker` as `servedAsker` says, and its
+ * `author` too where the asker was who said it (a turn with the AI). The
+ * same record where neither moves.
+ */
+export function askersServed<N extends object>(message: N): N {
+  const { asker, author } = message as { readonly asker?: unknown; readonly author?: unknown };
+  const served = servedAsker(asker);
+  if (served === asker) return message;
+  let out = SERVED_ASKERS.get(message) as N | undefined;
+  if (out === undefined) SERVED_ASKERS.set(message, (out = { ...message, asker: served, ...(author === asker ? { author: served } : {}) }));
+  return out;
+}
+
+/**
+ * WHETHER AN ID IS OF THE SHAPE A VISITOR'S NAMES ARE KEPT IN: only ever a
+ * visitor's (`visitorAskerOf`, `visitorMeOf`), so an account or a person
+ * that holds one is never kept as an asker.
+ */
+export const visitorShaped = (id: string | undefined): boolean => id !== undefined && id.startsWith(VISITOR_PREFIX);
+
+/** Whom a seat that joined keeps its own talk under: its id, or nobody's where the id is of the shape only a visitor's name is (`visitorShaped`). */
+export const accountAsker = (id: string | undefined): string | undefined => (visitorShaped(id) ? undefined : id);
 
 /**
  * WHO THE SEAT EVERY SIGNED-OUT VISITOR SHARES IS IN WHAT AN ACT WRITES
  * (`ctx.me`, `meOf`, `meIn`): the one visitor its host names, as a digest of
  * it — `visitor~` and hex, never the host's key, since a value an act writes
- * is served to whoever reads the record. Undefined where it names none.
+ * is served to whoever reads the record — worked out from the key apart from
+ * whom their talk is kept under. Undefined where it names none.
  */
 export function visitorMeOf(principal: Principal | undefined): string | undefined {
-  const visitor = visitorAskerOf(principal);
-  return visitor === undefined ? undefined : `visitor~${sha256Hex(`graview:me\u0000${visitor}`).slice(0, 24)}`;
+  const key = visitorKeyIn(principal);
+  if (key === undefined) return undefined;
+  let name = MES.get(key);
+  if (name === undefined) {
+    if (MES.size >= MOST_ASKERS) MES.clear();
+    // Worked out from the key, apart from whom their talk is kept under (`visitorAskerOf`): neither is told by the other.
+    name = `visitor~${sha256Hex(`graview:me\u0000visitor~${key}`).slice(0, 24)}`;
+    MES.set(key, name);
+  }
+  return name;
+}
+
+/**
+ * WHO MADE A RECORD, AS THE LOG KEEPS IT (`Records.creatorOf`, a port
+ * store's maker): the seat that acted — the person, for an agent acting for
+ * one — and, on the seat every signed-out visitor shares, the one visitor
+ * its host names (`visitorMeOf`), so what each visitor made is theirs and
+ * no other visitor's. A shared seat naming no visitor is kept as its id,
+ * which is nobody's.
+ */
+export function makerIdOf(author: Author | Principal): string | undefined {
+  const id = (isSharedSeat(author) ? visitorMeOf(author as Principal) : undefined) ?? actingAs(author as Principal).id;
+  // An id of the shape a visitor's is kept under is only ever theirs: a seat that names itself so made nothing of its own.
+  return visitorShaped(id) && !isSharedSeat(author) ? undefined : id;
 }
 
 /**
@@ -474,8 +568,10 @@ export function permits(
        * or says `*` (decided by Nick, 2026-10-14).
        */
       const byRole = () => !unmakes && policy.grants.some((grant) => grant.roles !== "*" && grantReaches(grant, principal) && (grant.heldIn === undefined || held?.(grant.heldIn) === true) && via.some((name) => matches(grant.mutations, name)));
-      // The seat every signed-out visitor shares made nothing of its own: riding only a grant to everybody, it reaches no record, and is offered none.
-      if (isSharedSeat(principal) ? byRole() : !madeBy || subjectId === undefined || (principal.id !== undefined && madeBy() === principal.id) || byRole()) return { ok: true };
+      // The seat every signed-out visitor shares made what each visitor its host names made (`makerIdOf`): riding only a grant to everybody, a visitor reaches what they made, and one it names no visitor reaches no record, and is offered none.
+      // A caller judging a call on a record hands who made it (`madeBy`) and the record (`subjectId`); without either the act is only asked whether it is offered.
+      const maker = isSharedSeat(principal) ? visitorMeOf(principal) : makerIdOf(principal);
+      if (isSharedSeat(principal) && maker === undefined ? byRole() : !madeBy || subjectId === undefined || (maker !== undefined && madeBy() === maker) || byRole()) return { ok: true };
       ridden = true;
     }
     /*
@@ -491,7 +587,7 @@ export function permits(
     ].sort();
     // A grant of the principal's own that is held in a record it holds no role in: said as where it would hold (Graview HQ feature:f-sights-say-a-control-plane).
     const heldMiss = !ridden && policy.grants.some((grant) => grant.heldIn !== undefined && grantReaches(grant, principal) && names.some((name) => matches(grant.mutations, name)) && (grant.kinds === undefined || grant.kinds === "*" || (kind !== undefined && grant.kinds.includes(kind))));
-    const shared = ridden && isSharedSeat(principal);
+    const shared = ridden && isSharedSeat(principal) && visitorMeOf(principal) === undefined;
     const who = shared
       ? SIGN_IN_FIRST
       : (ridden ? "only on what you made; " : "") +

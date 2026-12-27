@@ -125,6 +125,15 @@ export interface CheckOptions {
    * asked (a site, or `findable` said outright).
    */
   readonly visitors?: boolean;
+  /**
+   * THE VERSION THIS DECLARATION FOLLOWS, where it is a change to one (the
+   * studio's base): an act under a name a store or a room answers for
+   * itself that it already declared is then a warning, as a document's
+   * compile warns of one the document already held, and only one the
+   * change gains is an error (`store-act-taken`). Unsaid, every one is an
+   * error.
+   */
+  readonly previous?: { readonly mutations?: readonly { readonly name: string }[] };
 }
 
 /**
@@ -147,7 +156,7 @@ export function checkApp<S extends AnySchema>(given: GraviewApp<S>, options: Che
   if (app !== given && document && !documentOf(app)) rememberDocument(app, document);
   const findings: Finding[] = [];
   const add = (f: Finding) => findings.push(f);
-  const ctx: CheckContext<S> = { ...checkContextOf(app, add, options.views), ...(options.held ? { held: options.held } : {}) };
+  const ctx: CheckContext<S> = { ...checkContextOf(app, add, options.views), ...(options.held ? { held: options.held } : {}), ...(options.previous ? { previousActs: new Set((options.previous.mutations ?? []).map((mutation) => mutation.name)) } : {}) };
 
   // A name no object can hold as a key, before anything is looked up by one.
   checkProtoNames(ctx);

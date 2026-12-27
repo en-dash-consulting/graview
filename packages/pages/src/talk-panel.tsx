@@ -4,6 +4,7 @@ import {
   layer,
   roomsOfSchema,
   seatKeyOf,
+  servedAsker,
   talkOfSchema,
   threadRoomsFor,
   type AnySchema,
@@ -164,7 +165,7 @@ function readConversation(
     mine:
       asker !== undefined &&
       messages.some(
-        (one) => one.asker === asker || (asker === me && one.author === me),
+        (one) => servedAsker(one.asker) === asker || (asker === me && one.author === me),
       ),
   };
 }
@@ -862,7 +863,6 @@ function ConversationRow({
   readonly onChoose: () => void;
 }) {
   const store = context.store;
-  const me = context.principal?.id;
   const record =
     one.about !== undefined ? store.graph.getNode(one.about) : undefined;
   const recordName = record
@@ -871,7 +871,7 @@ function ConversationRow({
         record as never,
       )
     : undefined;
-  const mine = me !== undefined && saidByReader(one.last, context.principal);
+  const mine = saidByReader(one.last, context.principal);
   const who = mine
     ? "You"
     : speakerOf(

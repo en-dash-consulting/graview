@@ -13,6 +13,7 @@ import { grantHeldInProblems, membershipProblems, sightConditionProblems } from 
 import { pageFieldFindings } from "./page-fields.js";
 import { workedOutAlone } from "./computed.js";
 import type { GraviewDocument } from "./schema.js";
+import { kindUnnamed } from "./kind-unnamed.js";
 import { validateViews } from "./view-check.js";
 import { saidByTheLimits, viewLimits } from "./view-limits.js";
 
@@ -70,6 +71,9 @@ export function judgeDocument(document: GraviewDocument): Finding[] {
       if (!spec.fields[field] && !computedHere(field) && !isTouchedField(field)) findings.push(error("glance-field", `${at}.glance`, `a glance at ${kind} is to say "${field}", and ${kind} has no field or computed field called that`, `use one of: ${[...Object.keys(spec.fields), ...Object.keys(spec.computed ?? {}), ...TOUCHED_FIELDS].join(", ")}`));
     }
     findings.push(...pageFieldFindings(kind, spec));
+    // A kind nothing names its records by (Graview HQ feature:f-add-kind-asks-for-a-name-field).
+    const unnamed = kindUnnamed(kind, spec);
+    if (unnamed) findings.push(unnamed);
     for (const key of ["label", "describe"] as const) {
       const source = spec[key];
       // One that does not parse is the compile's to say.

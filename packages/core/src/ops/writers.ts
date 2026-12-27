@@ -1,3 +1,4 @@
+import { heldBehindOf } from "./held-behind.js";
 import { isUnset, type Primitive } from "../graph/primitives.js";
 import { actingAs } from "../permissions/policy.js";
 import type { Principal } from "../permissions/types.js";
@@ -125,7 +126,10 @@ interface WrittenLog {
 
 /** Who wrote each field's value in a log, kept as the log goes (see `Writers`). */
 export function writersOf(log: WrittenLog): Writers {
-  const ops = log.all();
+  // The log's own ops, from its horizon: none it holds behind it (`heldBehindOf`).
+  const held = heldBehindOf(log);
+  const every = log.all();
+  const ops = held > 0 ? every.slice(held) : every;
   const end = typeof log.length === "number" ? log.length : ops.length;
   const first = end - ops.length;
   let index = INDEXES.get(log);

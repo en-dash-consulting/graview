@@ -54,6 +54,8 @@ export interface CheckContext<S extends AnySchema> {
   readonly views?: readonly HostView[];
   /** What the app already holds, when the host says it (`CheckOptions.held`). */
   readonly held?: { nodesOfKind(kind: string): readonly unknown[] };
+  /** The acts the version this declaration follows already declared, when the host says it (`CheckOptions.previous`). */
+  readonly previousActs?: ReadonlySet<string>;
   add(finding: Finding): void;
 }
 

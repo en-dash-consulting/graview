@@ -19,7 +19,7 @@ export const INDEX_FORMATS = {
   records: 1,
   log: 1,
   K: 1,
-  E: 3,
+  E: 4,
   EP: 1,
   F: 2,
   C: 1,
@@ -27,7 +27,8 @@ export const INDEX_FORMATS = {
   R: 1,
   X: 1,
   V: 1,
-  N: 1,
+  S: 1,
+  N: 2,
 } as const satisfies Record<string, number>;
 
 export type IndexName = keyof typeof INDEX_FORMATS;
@@ -128,6 +129,9 @@ export const layout = {
     allFar: (): KeyRange => prefixRange(["Ek"]),
     farCounts: (): KeyRange => prefixRange(["Ek#"]),
     farRelationCounts: (): KeyRange => prefixRange(["Ekr#"]),
+    /** A link that carries its own id (format 4), under that id: what says an id is taken, and finds the link a removal names by it. The value is the link's rank and the link. */
+    linkId: (id: string): Key => encodeKey(["El", id]),
+    linkIds: (): KeyRange => prefixRange(["El"]),
   },
 
   /** EP: how many links of a relation join one kind to another; the value is the count. */
@@ -249,6 +253,36 @@ export const layout = {
     all: (): readonly KeyRange[] => [prefixRange(["V"]), prefixRange(["Vr"]), prefixRange(["Vs"])],
   },
 
+  /**
+   * S: what a suggestion's reading needs, by the suggestion (Graview HQ
+   * feature:f-port-votes-and-suggestions): the seq of its own op, and of
+   * every op that answers it — a vote on it, a change that accepts it, an
+   * undo of any of those, a decline — so a vote, an accept or a decline
+   * reads the ops it is judged on by key, never the log. Beside them, the
+   * suggestions each of those ops is read for, by its id, which an undo of
+   * it is kept under; and the suggestions a stop declined, whose ops every
+   * suggestion's reading needs. An op's seq by its id, so the op an undo
+   * takes back is read by key. And an op that may say no to a change (an
+   * undo with the op it takes back, a person's link made or broken), kept
+   * under each text the change names, with those texts by the op, which
+   * the app's own actor is held to (`declinesIn`). Each value empty, but
+   * an op's seq.
+   */
+  S: {
+    entry: (suggestion: string, seq: number): Key => encodeKey(["S", suggestion, seq]),
+    of: (suggestion: string): KeyRange => prefixRange(["S", suggestion]),
+    readFor: (op: string, suggestion: string): Key => encodeKey(["Sk", op, suggestion]),
+    readForOp: (op: string): KeyRange => prefixRange(["Sk", op]),
+    stop: (suggestion: string): Key => encodeKey(["Ss", suggestion]),
+    stops: (): KeyRange => prefixRange(["Ss"]),
+    seqOf: (op: string): Key => encodeKey(["Sq", op]),
+    decline: (named: string, seq: number): Key => encodeKey(["Sd", named, seq]),
+    declinesOf: (named: string): KeyRange => prefixRange(["Sd", named]),
+    declineName: (op: string, named: string): Key => encodeKey(["Sr", op, named]),
+    declineNamesOf: (op: string): KeyRange => prefixRange(["Sr", op]),
+    all: (): readonly KeyRange[] => [prefixRange(["S"]), prefixRange(["Sk"]), prefixRange(["Ss"]), prefixRange(["Sq"]), prefixRange(["Sd"]), prefixRange(["Sr"])],
+  },
+
   /** N: counters, each value `encodeNumber(n)`. */
   N: {
     kind: (kind: string): Key => encodeKey(["N", "kind", kind]),
@@ -257,9 +291,11 @@ export const layout = {
     /** The seq of the last op that touched the kind: what `moved` reads (D5). */
     changed: (kind: string): Key => encodeKey(["N", "changed", kind]),
     touch: (id: string): Key => encodeKey(["N", "touch", id]),
+    /** Format 2: the app's totals, three numbers of eight bytes each: every record it holds (those set aside among them), the bytes its records (as written, not when or by whom each was last touched) and links take as JSON, and the bytes its log takes as JSON. */
+    totals: (): Key => encodeKey(["N", "totals"]),
     all: (): KeyRange => prefixRange(["N"]),
   },
 } as const;
 
 /** Every key prefix the layouts write, so a test can hold that no two indexes share one. */
-export const LAYOUT_PREFIXES: readonly KeyPart[] = ["meta", "records", "log", "K", "E", "E#", "Ek", "Ek#", "Ekr#", "EP", "F", "F#", "C", "C#", "Td", "Tp", "Tg", "Rr", "Ru", "X", "V", "Vr", "Vs", "N"];
+export const LAYOUT_PREFIXES: readonly KeyPart[] = ["meta", "records", "log", "K", "E", "E#", "Ek", "Ek#", "Ekr#", "El", "EP", "F", "F#", "C", "C#", "Td", "Tp", "Tg", "Rr", "Ru", "X", "V", "Vr", "Vs", "S", "Sk", "Ss", "Sq", "Sd", "Sr", "N"];

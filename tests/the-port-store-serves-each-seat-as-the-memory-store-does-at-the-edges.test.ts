@@ -336,7 +336,7 @@ describe("the port store acts on a record its seat sees by follows or reachedFro
 });
 
 describe("the port store keeps only what can name a record, and reads a seat's links from its cursor", () => {
-  it("writes four rows for an act that renames a task in words, and four more where it moves the task between the values of a field a `where` sight leads with", () => {
+  it("writes five rows for an act that renames a task in words, and four more where it moves the task between the values of a field a `where` sight leads with", () => {
     const stores = bent({ port: sqlitePort({ database: new DatabaseSync(":memory:") }) });
     const task = (stores.memory.graph.nodesOfKind("task" as never)[3] as unknown as { id: string }).id;
     const rows = (act: { name: string; args: Record<string, unknown> }) => {
@@ -344,11 +344,11 @@ describe("the port store keeps only what can name a record, and reads a seat's l
       expect(stores.port.apply(act, { author: SEATS["admin"]! }).ok).toBe(true);
       return stores.port.rows.written - before;
     };
-    // The record, the log entry, the head and the kind's last change: a state and a title in words name no record, so neither is kept as one that may.
+    // The record, the log entry, the head, the kind's last change and the app's totals: a state and a title in words name no record, so neither is kept as one that may.
     // A task's state is a field the reader's `where` leads with: its entry moves from one value to the other, and both values' counts change.
-    expect(rows({ name: "set-status", args: { id: task, status: "done" } })).toBe(8);
-    expect(rows({ name: "set-status", args: { id: task, status: "todo" } })).toBe(8);
-    expect(rows({ name: "rename-task", args: { id: task, title: "Mend the quiet lantern" } })).toBe(4);
+    expect(rows({ name: "set-status", args: { id: task, status: "done" } })).toBe(9);
+    expect(rows({ name: "set-status", args: { id: task, status: "todo" } })).toBe(9);
+    expect(rows({ name: "rename-task", args: { id: task, title: "Mend the quiet lantern" } })).toBe(5);
   });
 
   it("reads no more of what a count leaves out than the count's budget, and never counts a record withheld", () => {

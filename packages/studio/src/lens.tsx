@@ -17,7 +17,8 @@ export function createStudioLens<S extends AnySchema>(base: GraviewApp<S>): { re
   function StudioCheckView({ label, fidelity, mode }: ViewProps<StudioSchema>): ReactElement | null {
     const { store } = useGraview<StudioSchema>();
     const snapshot = store.snapshot() as GraphSnapshot;
-    const result = useMemo(() => checkApp(graphToDeclaration(snapshot, { base, name: base.name })), [snapshot]);
+    // Judged as a change to the base: an act it already held under a name the store answers is a warning, as the studio's own check says it.
+    const result = useMemo(() => checkApp(graphToDeclaration(snapshot, { base, name: base.name }), { previous: base }), [snapshot]);
     const kinds = snapshot.nodes.filter((node) => node.kind === "kind").length;
     const acts = snapshot.nodes.filter((node) => node.kind === "act" && node["derived"] !== true).length;
     const rules = snapshot.nodes.filter((node) => node.kind === "rule").length;

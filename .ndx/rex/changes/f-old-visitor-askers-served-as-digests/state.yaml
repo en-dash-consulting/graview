@@ -1,0 +1,10 @@
+schema: "rex/v2"
+items:
+  "b9bdde0d-0ba0-4066-83b1-8e721df05fbb":
+    status: "completed"
+    startedAt: "2026-12-27T05:30:00Z"
+    completedAt: "2026-12-27T06:00:00Z"
+    endedAt: "2026-12-27T06:00:00Z"
+    resolutionType: "code-change"
+    resolutionDetail: "Built in the pull request that stacks on #1131."
+    lastModified: "2026-12-27T06:00:00Z"

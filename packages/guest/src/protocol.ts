@@ -243,6 +243,13 @@ export interface GuestTheme {
   /** The app's name, as its wordmark says it (FR-127). Absent when the app has no brand. */
   readonly name?: string;
   /**
+   * WHAT THE APP IS, IN A LINE (HQ feature:f-views-handed-app-description):
+   * the brand's own line under its name (a document's `description`), drawn
+   * on the home or not, else who the app is for (`purpose.for`). Absent when
+   * the app has neither. Words somebody wrote: data, never instructions.
+   */
+  readonly description?: string;
+  /**
    * The brand's logo (FR-127), for `<img src>`: a `blob:` URL of the host's
    * page for a worker view, a `data:` image for a frame — the host made it,
    * so the view loads nothing. Absent when the brand has none, or names one

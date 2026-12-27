@@ -1,11 +1,11 @@
-import { declaredRolesOf, hostWindowStateOf, madeByFor, touchesSaid, valuesSaid, farKindsRefused, isRoomAct, isSystem, linkedRelations, rolesListFindings, isoToday, localeFor, profileOf, roomsOpenToPrincipal, timeZoneFor, unhandedEdgeProblems, unhandedEdges, type AnySchema, type FileKind, type LinkedReader, type Principal, type Store } from "@graview/core";
+import { declaredRolesOf, hostWindowStateOf, madeByFor, touchesSaid, valuesSaid, farKindsRefused, isRoomAct, linkedRelations, rolesListFindings, isoToday, localeFor, roomsOpenToPrincipal, timeZoneFor, unhandedEdgeProblems, unhandedEdges, type AnySchema, type FileKind, type LinkedReader, type Principal, type Store } from "@graview/core";
 // What names one standing fault of a view, core's, which a template's views are judged by too.
 export { farKindKey } from "@graview/core";
 import { fileFieldKind } from "./marks.js";
 import type { GuestAct, GuestEdge, GuestPlace, GuestProps, GuestTheme } from "../protocol.js";
 import type { GuestPictures } from "./pictures.js";
 import { thumbRefusal } from "./picture-thumb.js";
-import { choicesOf, citesFor, occurrencesFor, plainNode, readAcross, type GuestViewInput } from "./session.js";
+import { choicesOf, citesFor, occurrencesFor, plainNode, readAcross, whoIsLooking, type GuestViewInput } from "./session.js";
 import { linkedHanded, NOT_READ } from "./linked-handed.js";
 import { APP_IMAGE } from "./poster.js";
 import { unseenOf, viewKinds } from "./unseen.js";
@@ -1055,13 +1055,8 @@ export function workerViewPage<S extends AnySchema>(store: Store<S>, principal: 
   /* The records of other apps they link, by a relation to another app it reads, as the viewer's reader says them (HQ feature:f-linked-records-in-views). */
   const far = linkedHanded(store.schema, [...own, ...listed.values()], new Set(manifest.reads?.edges ?? []), given.linked);
   edges.push(...far.edges);
-  /* Who is looking, as `$me` reads them: the profile's person, by its id once its first act made it; else the seat's own record, in its sight. */
-  const profile = profileOf(principal);
-  const myId = store.personOf(principal);
-  const myRecord = !isSystem(principal) && myId !== undefined ? graph.getNode(myId) : undefined;
-  const myKind = myRecord && (store.schema.tryDefinition(myRecord.kind) as { people?: boolean } | undefined)?.people ? myRecord : undefined;
-  const hasPeople = () => store.schema.definitions.some((definition) => (definition as { people?: boolean }).people);
-  const me = profile ? { ...(hasPeople() && myId !== undefined ? { id: myId } : {}), name: profile.name } : myKind ? { id: myKind.id, name: plainNode(store, myKind).label ?? myKind.id } : undefined;
+  /* Who is looking, as `$me` reads them (`whoIsLooking`, a frame's too). */
+  const me = whoIsLooking(store, principal, graph);
   const props: GuestProps = {
     view: manifest.name,
     ...(own[0] ? { node: plain(own[0]) } : {}),

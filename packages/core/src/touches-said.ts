@@ -1,3 +1,4 @@
+import { heldBehindOf } from "./ops/held-behind.js";
 import { PERSON_SEAT } from "./graph/archived.js";
 import { isUnset } from "./graph/primitives.js";
 import { CREATED_BY, UPDATED_BY } from "./graph/touched.js";
@@ -71,7 +72,8 @@ function boundInLog(store: Judged): ReadonlyMap<string, string> {
   }
   const ops = log.all();
   const opOf = (id: string) => (log as { get?(id: string): Operation | undefined }).get?.(id);
-  for (let at = held.length - horizon; at < ops.length; at++) {
+  // Past any ops the log holds behind its horizon (`heldBehindOf`), which bind nobody.
+  for (let at = held.length - horizon + heldBehindOf(log); at < ops.length; at++) {
     for (const primitive of ops[at]!.primitives) {
       if (primitive.op === "add-node") {
         const seat = (primitive.node as Record<string, unknown>)[PERSON_SEAT];

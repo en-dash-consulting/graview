@@ -47,4 +47,12 @@ describe("themeCss reads the look from core", () => {
     expect(css).toContain("--graview-radius: 8px;");
     expect(css).toContain("--graview-pad: 15px;");
   });
+
+  it("writes a brand's face named alone with a generic family to fall back to while it loads (HQ feature:f-brand-stack-generic-fallback)", () => {
+    const brand = { ...GRAVIEW_BRAND, typography: { body: "Montserrat", mono: "Fira Code" } } as Brand;
+    const css = themeCss("light", brand);
+    expect(css).toContain("--graview-font-body: Montserrat, sans-serif;");
+    expect(css).toContain("--graview-font-display: Montserrat, sans-serif;");
+    expect(css).toContain("--graview-font-mono: Fira Code, monospace;");
+  });
 });

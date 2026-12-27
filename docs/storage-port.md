@@ -130,10 +130,19 @@ module the log last turned off is kept from every seat but the system, as the
 memory store keeps it, and every open window is read again when the log says
 another set (the port keeps the last set said under a key of its own). An act
 runs where nothing waits, so a link `refusesLinkTo` answers with a promise is
-refused through the port. Two
-are refused when handed: `limits`, judged against the whole app, which an
-act's working set is not, and `hostLinksJudgedByServer`, a page's own
-store's. Under `publishing: { mode: "on-publish" }` a reader, who is served
+refused through the port. `limits` is held by the port itself, against
+the whole app rather than an act's working set: a change over `perOp`, or
+one that would take the app past `records` or `graphBytes`, is refused whole
+with a `LimitError` in the memory store's words, judged from totals the port
+keeps in N (format 2: every record, set-aside ones among them, the bytes its
+records and links take as JSON, and its log's bytes), and
+`store.limitsUsage()` answers what the app holds from the same totals. A port
+written with N in format 1 keeps no totals: it opens as before, but is
+refused `limits` until it is built again from its log; an earlier version
+refuses a port in format 2, since it would write without keeping the totals.
+Only `records`, `graphBytes` and `perOp` are judged through a port. Ops committed as they
+were made (`commitOps`) are counted, not judged. One option is refused when
+handed: `hostLinksJudgedByServer`, a page's own store's. Under `publishing: { mode: "on-publish" }` a reader, who is served
 what was published, is refused rather than served the head: the port keeps
 the head alone.
 
@@ -151,13 +160,14 @@ checkpoint keeps of the ops behind it (what was declined, what stood
 published).
 
 What it keeps in the port, as core's key layouts: each record (with its
-rank, and the seq that last changed it), who made it, the log, the head and
+rank, the seq that last changed it, and who wrote its fields), who made it, the log, the head and
 the formats, and the indexes K, C, E and F with their counts, and N's count
 of a kind and the seq that last changed it. E is kept a second way at a
 people kind's records (format 3): each link in the order of the record at its
 far end, by that record's kind and rank, with a count of the live records of
 each kind the links reach (each once, however many links join them), of
-those each seat made, and of those each relation joins. F holds every field a
+those each seat made, and of those each relation joins; and from format 4
+each link that carries its own id, under that id. F holds every field a
 sight's `where` tests with `is`, on the kinds the sight names (D10), and
 every field a kind declares `unique` (D11), on that kind: each live
 record under its value, then its rank, with a count per value. A text is
@@ -228,8 +238,9 @@ such records each kind holds, and the kind of a record taken out.
   it is not exact. Every record is served as the seat is served it: no field its
   sight keeps, and when and by whom it was touched only where nothing is
   kept from the seat, through the same steps as the memory store's seat
-  lens. One difference is on the safe side: a field a seat wrote itself is
-  judged like any other, since the port does not keep who wrote each field.
+  lens. One difference remains: on a page a seat reads, a field it wrote
+  itself is judged like any other. An act judges it as the memory store does
+  (below).
 - **Every answer says its seq** (D5). A cursor is the record's K key and
   that seq; a later page says `moved` when an op touched the kind after it.
 - **Acts commit in groups** (D4). `commit(acts)` applies acts in order, seats
@@ -240,12 +251,41 @@ such records each kind holds, and the kind of a record taken out.
   records at their ends, and the seat's own record), judged by the store's own
   code, so the op it writes is the op a `Store` writes. An act that reads a
   record or walks links outside its working set is run again with those
-  loaded, a run for each link it reads further, up to 64 runs, so a record
-  a seat sees down a chain of `follows` or `reachedFrom` (up to about sixty
-  links) is acted on as in memory, and one it may not see is refused as an
-  id nobody holds. An act that lists a kind the working set does not
+  loaded, up to 64 runs. A walk along one relation one way goes on along it
+  from the records it reaches, while each holds 64 of its links or fewer, up
+  to 128 records and 1 MB a chain, for the walks of an act's first two runs,
+  so a record a seat sees down a chain of
+  `follows` (up to about three hundred links, or sixty where each link is of
+  another relation) is acted on in a few runs as in memory, and one it may
+  not see is refused as an id nobody holds. A record whose sight is not
+  settled within those is refused in the same words, seen or not: the port
+  cannot tell them apart without reading further. An act that lists a kind the working set does not
   hold whole is refused (`ReadsPastItsWorkingSet`). It is never judged on
-  part of the app.
+  part of the app. What an act reads is read once for all its runs and held
+  to `actBytes` (16 MB unless the host says): past them it is run no further
+  and answered only where what it read settles it; otherwise it is refused
+  (`ReadsPastItsWorkingSet`, its `actBytes` set) in words that name how much
+  one act may read, so a host whose acts need more can raise it. The number
+  said is the limit, never what the act read. Where its last run was itself
+  refused, it is refused in that run's words. A
+  record's links are read a relation one way at a time: one of 64 links or
+  fewer when the record is first read, one of more only once a run walks it,
+  and what was read of a record counts against `actBytes` once a run read it,
+  what was read of its links once a run walked them. The first 64 strings an
+  act carries are read as the records they may name; one further along once
+  a run reads it. A link an act adds or takes out is judged by either end's
+  links of the relation, the fewer read where neither is held, and both its
+  ends are read. Links of a record no run has read yet are read ahead within
+  64 KB a record. A link that carries its own id is kept under it (E's
+  format 4), so an act is refused an id another link holds anywhere in the
+  app, and one that takes a link out by its id alone finds it, as in memory;
+  a port written with E in format 3 opens and acts as before, a link's id
+  judged among the links the act reads, until it is built again from its
+  log. Each record keeps who wrote each of its fields (the last four writes
+  of each, by op), so a seat acting on a record is served its own words as
+  in memory, an undo's as the words of whoever wrote them before; a record
+  written before this was kept is judged as before until it is written
+  again.
 - **A `unique` field is held by F** (D11). F learns which fields from the
   declaration: every field a kind declares `unique` is kept beside the
   fields `where` sights lead with, so declaring one changes what the port
@@ -264,7 +304,13 @@ such records each kind holds, and the kind of a record taken out.
   refusal (`NotUniqueError`) names the value the act wrote, never the
   record that holds it. A field held `within: "sight"` is held among the
   records the writer sees, with the field in sight, judged by the same
-  sight a seat's pages are served by, as in memory.
+  sight a seat's pages are served by, as in memory. The holders it judges
+  are read from where the seat's sights reach (a `where`'s values, what it
+  made and what its own record links to, its credential, what links to or
+  from the records of another kind it may reach), so a write costs reads in
+  what the seat may reach, not in how many records hold the value; where
+  some sight has no part an index answers, the holders are read whole
+  beside it and whichever ends first answers.
 - **Windows** (D7). `openWindow(seat, { kind, limit })` reads a page and keeps
   the key ranges it read it from, and the keys its count came from. A
   commit's index writes are matched against them: a window they reach reads

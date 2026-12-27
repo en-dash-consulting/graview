@@ -5,7 +5,7 @@ import type { Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
 import { Store } from "../store.js";
 import { memoryPort } from "./memory.js";
-import { openPortStore, type PortStore } from "./port-store.js";
+import { openPortStore, type PortStore, type PortStoreOptions } from "./port-store.js";
 import type { StoragePort } from "./port.js";
 
 /**
@@ -112,8 +112,8 @@ export interface DistanceStores {
   readonly port: PortStore<AnySchema>;
 }
 
-/** The app seeded alike in memory and through `port`, with `depth` steps below each task. */
-export function distanceStores(port: StoragePort = memoryPort(), depth: number = DISTANCE_DEPTH): DistanceStores {
+/** The app seeded alike in memory and through `port`, with `depth` steps below each task; `busy` more tasks in each project; the port opened with `options`. */
+export function distanceStores(port: StoragePort = memoryPort(), depth: number = DISTANCE_DEPTH, busy = 0, options: Pick<PortStoreOptions, "actBytes"> = {}): DistanceStores {
   const compiled = compileDocumentWithoutCheck(distanceDocument());
   if (!compiled.ok) throw new Error(`The distance app does not compile: ${JSON.stringify(compiled.findings)}`);
   const app = compiled.app as GraviewApp<AnySchema>;
@@ -124,10 +124,10 @@ export function distanceStores(port: StoragePort = memoryPort(), depth: number =
   const now = () => "2026-06-01T12:00:00.000Z";
   const memory = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations ?? [], invariants: app.invariants ?? [], ...(app.policy ? { policy: app.policy } : {}), now, ids: ids() });
   const { ops } = memory.applyPrimitives(
-    distanceRecords(depth).flatMap((one) => [{ op: "add-node", node: { id: one.id, kind: one.kind, ...one.fields } }, ...(one.links ?? []).map(([kind, to]) => ({ op: "add-edge", edge: { kind, from: one.id, to } }))]) as never,
+    [...distanceRecords(depth), ...(["seen", "hidden"] as const).flatMap((side) => Array.from({ length: busy }, (_, n) => ({ id: `busy${n}_${side}`, kind: "task", fields: { title: `Busy ${n} ${side}` }, links: [["partOf", `project_${side}`]] as const })))].flatMap((one) => [{ op: "add-node", node: { id: one.id, kind: one.kind, ...one.fields } }, ...(one.links ?? []).map(([kind, to]) => ({ op: "add-edge", edge: { kind, from: one.id, to } }))]) as never,
     { author: { kind: "system" } },
   );
-  const kept = openPortStore<AnySchema>({ port, app, now, ids: ids() });
+  const kept = openPortStore<AnySchema>({ port, app, now, ids: ids(), ...options });
   kept.commitOps(ops as readonly Operation[]);
   return { memory, port: kept };
 }
@@ -184,4 +184,36 @@ export function holdsASeenRecordToItsSeq(stores: DistanceStores, kind: string): 
   if (!stale.startsWith("ChangedSince")) return `renaming ${id} through the port, asked with a seq before it was made, came to ${stale}`;
   const fresh = actedThroughPort(stores, name, { id, title: "fresh" }, DISTANCE_GUEST, stores.port.head + 1);
   return fresh === "ok" ? undefined : `renaming ${id} through the port, asked with the head, came to ${fresh}`;
+}
+
+/**
+ * Where an act on a record the guest sees parts from memory once the guest
+ * itself wrote into it the id of a record it may not see, or from one it
+ * wrote an id nobody holds into, said: a seat is served its own words, so
+ * neither turns on what that id is. Undefined when every act is allowed
+ * alike and lands.
+ */
+export function actsOnItsOwnWords(makePort: () => StoragePort, kind: string): string | undefined {
+  const id = `${kind}_seen`;
+  for (const named of ["project_hidden", "pass_hidden", `${kind}_nobody`]) {
+    const stores = distanceStores(makePort());
+    for (const title of [named, `${kind} again`]) {
+      const memory = actedInMemory(stores, `rename-${kind}`, { id, title });
+      const port = actedThroughPort(stores, `rename-${kind}`, { id, title });
+      if (memory !== "ok" || port !== "ok") return `renaming ${id} to ${JSON.stringify(title)} once the guest wrote ${JSON.stringify(named)} into it: in memory ${memory}, through the port ${port}`;
+    }
+  }
+  return undefined;
+}
+
+/** Where an act on a record the guest sees `depth` steps down a chain of `follows`, or on one it may not see there, parts from memory or from an id nobody holds, said; undefined when the one is allowed and the other refused as nobody's, alike. */
+export function actsDownALongChain(makePort: () => StoragePort, depth: number): string | undefined {
+  const stores = distanceStores(makePort(), depth);
+  const name = `rename-${stepKind(depth)}`;
+  const seen = actedThroughPort(stores, name, { id: `step${depth}_seen`, title: "far" });
+  if (seen !== "ok") return `renaming step${depth}_seen through the port came to ${seen}`;
+  const hidden = actedThroughPort(stores, name, { id: `step${depth}_hidden`, title: "taken" });
+  const nobody = actedThroughPort(stores, name, { id: `step${depth}_nobody`, title: "taken" });
+  if (hidden.replaceAll(`step${depth}_hidden`, "") !== nobody.replaceAll(`step${depth}_nobody`, "")) return `renaming step${depth}_hidden through the port said ${hidden}, and an id nobody holds ${nobody}`;
+  return hidden === actedInMemory(stores, name, { id: `step${depth}_hidden`, title: "taken" }) ? undefined : `renaming step${depth}_hidden: in memory ${actedInMemory(stores, name, { id: `step${depth}_hidden`, title: "taken" })}, through the port ${hidden}`;
 }

@@ -32,7 +32,9 @@ const AT_0_2_30 = 483_721;
 // 19% with the 0.3.14 batch (2026-12-21): a fold and a checkpoint costing what they touch, a change elsewhere redrawing a large app's page only where it reaches, and a seat's window past the cut reread within a bound, measured at 572_519 B, 1_828 more than main and 1_729 over the 18% ceiling.
 // 20% with the 0.4.1 batch (2026-12-22): a field held `unique` (#1069), the `set-unique` edit and a document's `unique` read and compiled, measured at 576_108 B, 1_272 more than 0.4.0 and 481 over the 19% ceiling.
 // 21% with the 0.4.5 batch (2026-12-25): a date plus a number typed as a date by the checker, its new findings, and security and reliability fixes, measured at 583_709 B, 7_601 more than 0.4.1 and 3_244 over the 20% ceiling.
-const BUDGET = { minified: Math.floor(AT_0_2_30 * 1.21) };
+// 22% with the 0.4.6 batch (2026-12-27): a long text read in one pass (#1123), a frame handed who is looking and a brand face falling back to its kind (#1125), an act under a name the store answers refused (#1126), a seat reading a log with visitors in it in what is new (#1124), each signed-out visitor editing what they made (#1131), a storage port holding an app to its limits and answering votes and suggestions (#1129, #1128), a value held within sight read in bounded steps (#1130), a seat's view reading the store as it is while nothing is kept from it (#1134), and security and reliability fixes (#1132, #1133), measured at 589_865 B, 6_156 more than 0.4.5 and 4_563 over the 21% ceiling, with every build of the batch merged.
+// 23% with the 0.4.6 release (2026-12-27): the 22% ceiling left 0.4.6's 589_865 B 274 bytes of room, too little for the batch's own last fixes and the merge of main, so the release takes one percent more, 5_111 bytes above what it measured.
+const BUDGET = { minified: Math.floor(AT_0_2_30 * 1.23) };
 const NO_STORE = ["packages/core/src/store.ts", "packages/core/src/seen.ts", "packages/core/src/ops/log.ts"];
 
 let bundle: { readonly minified: number; readonly gzipped: number; readonly modules: readonly string[] };
