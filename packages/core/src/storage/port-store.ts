@@ -1919,8 +1919,11 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const declines = isAutomated(asked.author) || this.options.tidying?.autoAcceptAt !== undefined;
     const read = named.size === 0 ? [] : this.suggestionOpsFor(pending, named, head, history?.from ?? head, declines);
     // An undo holds no op of a batch it takes back from behind the horizon, which it refuses as any undo there: but a suggestion's own op, which changed nothing, it may.
-    const behind = (batch: string) => read.filter((op) => op.batch === batch);
-    const suggested = undoing ? read.filter((op) => !undoing.includes(op.batch) || behind(op.batch).every((one) => one.suggests !== undefined && one.mutation === null && one.primitives.length === 0)) : read;
+    const onlySuggests = (batch: string) => read.filter((op) => op.batch === batch).every((one) => one.suggests !== undefined && one.mutation === null && one.primitives.length === 0);
+    // A decline of a suggestion kept in one gesture with changes made before the horizon would take those back too, which no undo here reaches: refused as any undo behind it is.
+    const archived = answering && undoing ? undoing.filter((batch) => read.some((op) => op.batch === batch) && !onlySuggests(batch)) : [];
+    if (archived.length > 0) throw new UndoBlockedError({ ok: false, ops: [], blockedBy: [], includeBatches: [], reason: "missing", message: `Cannot undo ${archived.map((id) => `batch ${id}`).join(", ")}: it is not after the undo horizon at op ${history!.from}${history!.at ? ` (${history!.at})` : ""}. What was done before the horizon is archived, and undo does not reach behind it.` });
+    const suggested = undoing ? read.filter((op) => !undoing.includes(op.batch) || onlySuggests(op.batch)) : read;
     for (const op of suggested) if (op.suggests && named.has(op.id)) stringsIn(op.suggests.map((call) => call.args), extra);
     for (let attempt = 0; attempt < MOST_RUNS; attempt++) {
       let at = 0;

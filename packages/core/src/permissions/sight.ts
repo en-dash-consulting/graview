@@ -1,3 +1,4 @@
+import { heldBehindOf } from "../ops/held-behind.js";
 import type { GraphEdge } from "../graph/types.js";
 import type { Epoch, LogReading } from "../ops/log.js";
 import type { Operation } from "../ops/types.js";
@@ -378,7 +379,10 @@ function cutBack(index: Index, seq: number): void {
  * the last call.
  */
 export function recordsOf(log: RecordedLog): Records {
-  const ops = log.all();
+  // The log's own ops, from its horizon: none it holds behind it (`heldBehindOf`).
+  const held = heldBehindOf(log);
+  const every = log.all();
+  const ops = held > 0 ? every.slice(held) : every;
   const end = typeof log.length === "number" ? log.length : ops.length;
   const first = end - ops.length;
   let index = INDEXES.get(log);

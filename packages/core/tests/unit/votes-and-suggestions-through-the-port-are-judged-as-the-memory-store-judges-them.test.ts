@@ -68,16 +68,18 @@ const note = defineMutation("note-event", {
 const mutations = [addVendor, addEvent, supply, unsupply, note];
 /** The keeper makes and sees everything; a member and a reader see what is shared, and a reader makes nothing. */
 const policy: Policy = {
-  roles: ["keeper", "member", "reader", "helper"],
+  roles: ["keeper", "member", "reader", "helper", "maker"],
   grants: [
     { roles: ["member"], mutations: ["supply", "unsupply", "note-event"] },
     { roles: ["member"], mutations: [], propose: ["add-vendor"] },
     { roles: ["helper"], mutations: "*" },
+    { roles: ["maker"], mutations: ["add-event", "note-event"] },
     { roles: ["keeper"], mutations: "*" },
   ],
   sees: [
     { roles: ["member", "reader"], kinds: ["vendor", "event"], where: { field: "shared", is: [true] } },
     { roles: ["keeper", "helper"], kinds: ["vendor", "event"] },
+    { roles: ["maker"], kinds: ["event"], own: true },
   ],
 };
 
@@ -86,6 +88,7 @@ const kay: Principal = { kind: "human", id: "user:kay", name: "Kay", roles: ["ke
 const mo: Principal = { kind: "human", id: "user:mo", name: "Mo", roles: ["member"] };
 const ria: Principal = { kind: "human", id: "user:ria", name: "Ria", roles: ["reader"] };
 const rob: Principal = { kind: "human", id: "user:rob", name: "Rob", roles: ["reader"] };
+const may: Principal = { kind: "human", id: "user:may", name: "May", roles: ["maker"] };
 const ned: Principal = { kind: "human", id: "user:ned", name: "Ned", roles: ["reader"] };
 /** An agent the host runs on its own, which is held to what people declined. */
 const helper: Principal = { kind: "agent", id: "agent:helper", name: "Helper", roles: ["helper"], automated: true };
@@ -125,7 +128,7 @@ interface Both {
   answer(memory: () => { readonly ops: readonly Operation[] }, port: () => PortActResult): { readonly memory: unknown; readonly port: unknown };
 }
 
-function both(options: { readonly autoAcceptAt?: number; readonly advisory?: boolean } = {}): Both {
+function both(options: { readonly autoAcceptAt?: number; readonly advisory?: boolean; readonly undoHorizon?: { readonly keepOps: number; readonly keepDays: number } } = {}): Both {
   const counters = () => {
     const at = { n: 0, batches: 0 };
     return { at, ids: () => `op${++at.n}`, batchIds: (kind: "batch" | "undo") => `${kind}:${++at.batches}` };
@@ -139,7 +142,7 @@ function both(options: { readonly autoAcceptAt?: number; readonly advisory?: boo
   };
   const memory = new Store<AnySchema>({ schema, mutations: mutations as never, policy, ...shared, ids: mine.ids, batchIds: mine.batchIds });
   const counted = logScans(memoryPort());
-  const port = openPortStore<AnySchema>({ port: counted.port, app: { schema, mutations: mutations as never, policy }, ...shared, ids: its.ids, batchIds: its.batchIds });
+  const port = openPortStore<AnySchema>({ port: counted.port, app: { schema, mutations: mutations as never, policy }, ...shared, ...(options.undoHorizon ? { undoHorizon: options.undoHorizon } : {}), ids: its.ids, batchIds: its.batchIds });
   const answer: Both["answer"] = (onMemory, onPort) => {
     let memoryAnswer: unknown;
     try {
@@ -260,6 +263,24 @@ describe("a vote through the port", () => {
     const kept = vote(stores, hidden.id, "for", kay);
     expect(kept.port).toEqual(kept.memory);
     expect(kept.port).toHaveProperty("ops");
+  });
+
+  it("is a seat's who sees what the suggestion names only as its own, and accepted by it, as on the memory store", () => {
+    const stores = planted();
+    // Made on the memory store and handed to the port, as an import keeps it.
+    stores.hand(stores.memory.apply({ name: "add-event", args: { label: "May's picnic", shared: false } } as never, { author: may }).ops);
+    const picnic = stores.memory.graph.allNodes().find((node) => node.label === "May's picnic")!.id;
+    const chairs = stores.suggest([{ name: "note-event", args: { id: picnic, note: "Bring chairs" } }]);
+    const voted = vote(stores, chairs.id, "for", may);
+    expect(voted.port).toEqual(voted.memory);
+    expect(voted.port).toHaveProperty("ops");
+    const taken = accept(stores, chairs.id, may);
+    expect(taken.port).toEqual(taken.memory);
+    expect(taken.port).toHaveProperty("ops");
+    // Another maker sees none of it.
+    const other = vote(stores, stores.suggest([{ name: "note-event", args: { id: picnic, note: "Bring rugs" } }]).id, "for", { ...may, id: "user:mo-maker" });
+    expect(other.port).toEqual(other.memory);
+    expect(other.port).toHaveProperty("refused");
   });
 
   it("is refused on a suggestion that was never made, or has expired, in the memory store's words", () => {
@@ -427,6 +448,25 @@ describe("a suggestion kept in one gesture with other changes", () => {
     const answered = decline(stores, proposal.id, kay);
     expect(answered.port).toEqual(answered.memory);
     expect(ops(answered).length).toBeGreaterThan(1);
+  });
+
+  it("is refused in the undo horizon's words through the port when the rest of its gesture lies behind it, and voted on still", () => {
+    const stores = planted({ undoHorizon: { keepOps: 2, keepDays: 0 } });
+    const gesture = stores.memory.applyAll(
+      [
+        { name: "note-event", args: { id: stores.gala, note: "Bring chairs" } },
+        { name: "propose-changes", args: { calls: [{ name: "add-vendor", args: { label: "Ink & Co", shared: true } }] } },
+      ] as never,
+      { author: mo },
+    );
+    stores.hand(gesture.ops);
+    for (let at = 0; at < 4; at++) stores.act("add-vendor", { label: `Vendor ${at}`, shared: true }, kay);
+    const proposal = gesture.ops.find((op) => op.suggests)!;
+    const refused = stores.port.declineSuggestion(proposal.id, { author: kay });
+    expect(!refused.ok && refused.error.message).toMatch(/is not after the undo horizon/);
+    const voted = vote(stores, proposal.id, "for", ria);
+    expect(voted.port).toEqual(voted.memory);
+    expect(voted.port).toHaveProperty("ops");
   });
 
   it("is declined whole when the gesture holds two, whichever is declined", () => {

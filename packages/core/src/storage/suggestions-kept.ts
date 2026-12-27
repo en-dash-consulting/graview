@@ -1,4 +1,5 @@
 import { spellingOf } from "../mutations/act-spelling.js";
+import { HELD_BEHIND } from "../ops/held-behind.js";
 import { undoneIn, type OperationLog } from "../ops/log.js";
 import { anyBound } from "../touches-said.js";
 import type { Operation } from "../ops/types.js";
@@ -26,7 +27,7 @@ const decoder = new TextDecoder();
 /** The longest text a decline is kept under whole: a longer one is kept under its beginning, which reads a few more ops and misses none. */
 const MOST_NAMED = 256;
 
-/** The ops of each batch this group has written so far, while a suggestion's batch may hold others (a proposal asked beside an act). */
+/** The ops of each batch this group has written so far, while a suggestion's batch may hold others (a proposal asked beside an act). A gesture is committed in one group, as an act's always is: an import that replays a log through `commitOps` hands each gesture whole. */
 const BATCHES = new WeakMap<Pending, Map<string, { readonly ops: Operation[]; readonly suggestions: string[] }>>();
 /** The most texts one op is kept under for its declines: a change that names more is still found by the first, which every call of the same meaning names too. */
 const MOST_NAMES = 64;
@@ -58,11 +59,13 @@ function namedIn(value: unknown, into: Set<string>): Set<string> {
   return into;
 }
 
+/** An act's name, as a text a decline is kept under, which no record is: a value that happens to read so only reads a few more ops. */
+const actNamed = (name: string): string => `act ${spellingOf(name)}`;
+
 /** What the calls of a change say, as a decline of it is kept under: each act's name, and every text its arguments hold. */
 function callsNamed(op: Pick<Operation, "mutation" | "suggests">, into = new Set<string>()): Set<string> {
   for (const call of [...(op.mutation ? [op.mutation] : []), ...(op.suggests ?? [])]) {
-    // An act's name, as a text no record is: a value that happens to read so only reads a few more ops.
-    into.add(`act ${spellingOf(call.name)}`);
+    into.add(actNamed(call.name));
     namedIn(call.args, into);
   }
   return into;
@@ -121,11 +124,13 @@ function keepForDeclines(pending: Pending, op: Operation): void {
     const target = opById(pending, op.undoes);
     if (target) seqs.push(target.seq);
     for (const one of kept) named.add(one);
-    if (kept.length === 0 && target) callsNamed(target, named);
+    if (target) callsNamed(target, named);
   } else if (op.author.kind === "human") {
     for (const primitive of op.primitives) if (primitive.op === "add-edge" || primitive.op === "remove-edge") for (const end of [primitive.edge.from, primitive.edge.to]) named.add(end.slice(0, MOST_NAMED));
   }
-  for (const one of [...named].slice(0, MOST_NAMES)) {
+  // Every act's name, whatever else is cut: a call declined alone is found by its act (`declinesIn` declines each call of a suggestion too).
+  const acts = [...named].filter((one) => one.startsWith("act "));
+  for (const one of [...acts, ...[...named].filter((one) => !one.startsWith("act ")).slice(0, MOST_NAMES)]) {
     for (const seq of seqs) pending.put(layout.S.decline(one, seq), EMPTY);
     pending.put(layout.S.declineName(op.id, one), EMPTY);
   }
@@ -247,8 +252,9 @@ function hold(log: OperationLog, ops: readonly Operation[]): void {
     return joined.ops;
   };
   Object.assign(log, {
+    [HELD_BEHIND]: ops.length,
     all,
-    opsFrom: (seq: number) => (seq <= log.horizon ? all() : own.opsFrom(seq)),
+    opsFrom: (seq: number) => (seq <= log.horizon ? [...ops.filter((op) => op.seq >= seq), ...own.ops()] : own.opsFrom(seq)),
     get: (id: string) => own.get(id) ?? byId.get(id),
     opsInBatch: (batch: string) => [...ops.filter((op) => op.batch === batch), ...own.opsInBatch(batch)],
     undoneIds: () => undoneIn(all()),
