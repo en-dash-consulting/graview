@@ -140,6 +140,15 @@ describe("an act through the port that crosses a quarter hour", () => {
       }
       // And the next act, begun on the new day, is made on its working set too.
       expect(act(crossing.store, "chore:4", "Feed the cat").ok).toBe(true);
+      // And one on the chore due the day before, whose rule the turn breaks, begun just before the next midnight and finished past it.
+      vi.setSystemTime(Date.parse("2026-10-18T00:00:00.000Z") - 1);
+      during = Date.parse("2026-10-18T00:00:00.000Z") + 1;
+      try {
+        const due = act(crossing.store, "chore:0", "Water the plants");
+        expect(due.ok ? "ok" : `${(due.error as Error).name}: ${(due.error as Error).message}`).toBe("ok");
+      } finally {
+        during = undefined;
+      }
     }
   });
 });
