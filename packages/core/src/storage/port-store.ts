@@ -1944,7 +1944,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     };
   }
 
-  /** Whether these ops, written after what the group holds, would keep the app within its limits: written on trial and always put back. */
+  /** Whether these ops, written after what the group holds, would keep the app within its limits: written on trial and always put back; one that cannot be written is not kept. */
   private withinLimits(pending: Pending, ops: readonly Operation[]): boolean {
     const tried = {};
     try {
@@ -1959,9 +1959,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         },
       );
     } catch (error) {
-      if (error === tried) return true;
-      if (error instanceof LimitError) return false;
-      throw error;
+      return error === tried;
     }
     return true;
   }
@@ -2191,15 +2189,17 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       holdBehind(store as unknown as Store<AnySchema>, suggested, (id) => walked.add(id));
       // A change the app's own actor would make in the same gesture (a vote at `autoAcceptAt`) is made only where the app's limits keep it, as the memory store held to them makes it: the store the act runs on holds none of its own, so it asks the port's totals, with what the act made so far written first.
       if (this.limits) {
-        // Rehearsed once, as the store's own `wouldKeep` rehearses it, so the ids a run draws are the same.
-        (store as { wouldKeep: Store<S>["wouldKeep"] }).wouldKeep = (calls, author, lineage) => {
-          let made: readonly Operation[];
+        // Rehearsed once, as the store's own `wouldKeep` rehearses it, so the ids a run draws are the same; a rehearsal of this store (which copies it) judges as the store's own does, and anything that fails says no, as there.
+        const own = store.wouldKeep;
+        const port = this;
+        (store as { wouldKeep: Store<S>["wouldKeep"] }).wouldKeep = function (this: Store<S>, calls, author, lineage) {
+          if (this !== store) return own.call(this, calls, author, lineage);
           try {
-            made = store.rehearsal().applying(calls, { author, lineage } as never).ops;
+            const made = store.rehearsal().applying(calls, { author, lineage } as never).ops;
+            return port.withinLimits(pending, [...store.log.opsFrom(head), ...made]);
           } catch {
             return false;
           }
-          return this.withinLimits(pending, [...store.log.opsFrom(head), ...made]);
         };
       }
       if (archived.length > 0) {
