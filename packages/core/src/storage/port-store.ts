@@ -2029,7 +2029,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * that would take it past them are not held, so a walk along them reads
    * past the working set.
    */
-  private actWorkingSet(reads: ActReads, asked: PortActAsked, more: ReadonlySet<string>, walks: readonly LinksAsked[]): { readonly snapshot: GraphSnapshot; readonly creators: Record<string, string>; readonly ids: ReadonlySet<string>; readonly linked: ReadonlyMap<string, ReadonlySet<string>>; readonly records: ReadonlyMap<string, KeptRecord> } {
+  private actWorkingSet(reads: ActReads, asked: PortActAsked, more: ReadonlySet<string>, walks: readonly LinksAsked[]): { readonly snapshot: GraphSnapshot; readonly creators: Record<string, string>; readonly ids: ReadonlySet<string>; readonly linked: ReadonlyMap<string, ReadonlySet<string>>; readonly records: ReadonlyMap<string, KeptRecord>; readonly carried: ReadonlySet<string> } {
     const acting = actingAs(asked.author);
     // The records the act names, and any it walked last time, with their links; the seat's own record without its links, which may be many.
     // The first strings the act carries, in the order it carries them, and every record a run before read; one further along is read once a run reads it.
@@ -2072,7 +2072,11 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       const maker = reads.maker(id);
       if (maker !== undefined) creators[id] = maker;
     }
-    return { snapshot: { nodes, edges: links }, creators, ids: new Set(records.keys()), linked, records };
+    // The records held only as strings the act carries: not the record it is on, the seat's own, one a run read, nor one a held link reaches.
+    const reached = new Set<string>([...own, ...more, ...[acting.id, boundPersonOf(acting)].filter((id): id is string => id !== undefined)]);
+    for (const edge of links) reached.add(edge.from).add(edge.to);
+    const carried = new Set(kept.filter((id) => !reached.has(id)));
+    return { snapshot: { nodes, edges: links }, creators, ids: new Set(records.keys()), linked, records, carried };
   }
 
   /** One act on its working set: the ops it makes, or the refusal the store's own code gives. */
@@ -2238,7 +2242,10 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       const missed = [...new Set([...[...reads.ids].filter((id) => !set.ids.has(id)), ...walked])].filter((id) => read.record(id) !== undefined);
       // What the run read is what it is held to: the bytes of a record it never read are not counted against it.
       read.touch([...reads.ids, ...walked]);
-      const listed = [...reads.kinds].filter((kind) => pending.number(layout.N.kind(kind)) !== set.snapshot.nodes.filter((node) => node.kind === kind && !isArchived(node)).length);
+      // A kind is held whole only by what the act would hold whatever it carried: a record held only as a string it carries counts where the seat sees it.
+      let seesCarried: ((id: string) => boolean) | undefined;
+      const counted = (node: AnyGraphNode): boolean => !set.carried.has(node.id) || (seesCarried ??= this.seesFor(pending, asked.author, new Map(), new Map()))(node.id);
+      const listed = [...reads.kinds].filter((kind) => pending.number(layout.N.kind(kind)) !== set.snapshot.nodes.filter((node) => node.kind === kind && !isArchived(node) && counted(node)).length);
       // Past its bytes, the act runs no further: it is answered as its last run is, on what it read.
       if (missed.length > 0 && attempt < MOST_RUNS - 1 && !read.over) {
         extra = new Set([...extra, ...missed]);

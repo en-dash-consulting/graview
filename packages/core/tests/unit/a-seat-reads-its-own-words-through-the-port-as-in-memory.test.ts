@@ -26,6 +26,14 @@ describe("a record holding the seat's own words, read through the port", () => {
       ctx.patchNode(args.id, { label: args.label, note: args.note } as never);
     },
   });
+  const tally = defineMutation("tally", {
+    title: "Note how many tasks there are",
+    subject: { kinds: ["task"], arg: "id" },
+    input: z.object({ id: nodeRef(["task"]), notes: z.array(z.string()) }),
+    apply(ctx, args) {
+      ctx.patchNode(args.id, { note: `${ctx.graph.nodesOfKind("task" as never).length} ${args.notes.join(" ")}` } as never);
+    },
+  });
   const sights = {
     // Every task: the count is the kind's, less what is withheld.
     whole: [{ roles: ["member"], kinds: ["task"] }],
@@ -40,13 +48,13 @@ describe("a record holding the seat's own words, read through the port", () => {
       let n = 0;
       return { now: () => "2026-06-01T09:00:00.000Z", ids: () => `op${++n}` };
     };
-    const memory = new Store<AnySchema>({ schema, mutations: [write] as never, policy, ...options() });
+    const memory = new Store<AnySchema>({ schema, mutations: [write, tally] as never, policy, ...options() });
     const ops: Operation[] = [];
     const add = (author: Principal | { kind: "system" }, ...nodes: Record<string, unknown>[]) => ops.push(...(memory.applyPrimitives(nodes.map((node) => ({ op: "add-node", node })) as never, { author: author as never }).ops as Operation[]));
     add({ kind: "system" }, { id: "h", kind: "secret", label: "hidden" });
     add(sam, { id: "a", kind: "task", label: "a" }, { id: "b", kind: "task", label: "b" });
     add(other, { id: "c", kind: "task", label: "c" });
-    const port = openPortStore<AnySchema>({ port: memoryPort(), app: { schema, mutations: [write] as never, policy }, ...options() });
+    const port = openPortStore<AnySchema>({ port: memoryPort(), app: { schema, mutations: [write, tally] as never, policy }, ...options() });
     port.commitOps(ops);
     /** Changes made alike in both by the system, after they were seeded. */
     const system = (primitives: readonly unknown[]) => port.commitOps(memory.applyPrimitives(primitives as never, { author: { kind: "system" } }).ops as Operation[]);
@@ -107,6 +115,17 @@ describe("a record holding the seat's own words, read through the port", () => {
       return done.ok ? "ok" : done.error.name;
     });
     expect(answers).toEqual(["ok", "ok", "ChangedSince"]);
+  });
+
+  it("is answered alike by an act that counts every task, whether a string it carries names a task the seat may not see or nobody", () => {
+    const answers = ["c", "nobody"].map((named) => {
+      const { memory, port } = seeded(sights.own);
+      const args = { id: "a", notes: ["b", named] };
+      expect(() => memory.apply({ name: "tally", args } as never, { author: sam })).not.toThrow();
+      const done = port.apply({ name: "tally", args }, { author: sam });
+      return done.ok ? "ok" : done.error.name;
+    });
+    expect(answers[0]).toBe(answers[1]);
   });
 
   it("is withheld and cleared alike in memory and through the port where someone else wrote the words", () => {
