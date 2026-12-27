@@ -17,7 +17,9 @@ import type { Grant, Sight } from "../../permissions/types.js";
 import { OWNER_ROLE, ownerBoundKinds, partialSight, scopedSight } from "../../permissions/sight.js";
 import { testsOf } from "../../permissions/conditions/types.js";
 import { offsetOf } from "../../permissions/conditions/time.js";
-import { isRoomsOwn } from "../../rooms/kind.js";
+import { isRoomsOwn, unfoldedApp } from "../../rooms/kind.js";
+import { isStoreActName, storeActRename, storeActTaken } from "../../store-act-names.js";
+import { documentOf } from "../../document/remembered.js";
 
 /**
  * `note` is a QUESTION ASKED OUT LOUD, not a problem.
@@ -63,6 +65,21 @@ export function checkPolicy<S extends AnySchema>(ctx: CheckContext<S>): void {
   for (const kept of BINDING_ACTS) {
     if ((app.mutations ?? []).some((mutation) => mutation.name === kept)) {
       add({ severity: "error", code: "binding-act-taken", where: `mutations.${kept}`, message: `The app declares its own "${kept}" act: ${bindingActTaken(kept)}.`, fix: `Rename the app's "${kept}" act.` });
+    }
+  }
+  /*
+   * A NAME A STORE OR A ROOM ANSWERS FOR ITSELF (Graview HQ
+   * feature:f-refuse-shadowing-store-acts) is never the app's: the store
+   * would keep the app's act and the framework's would never be reached. A
+   * document's compile says it of a document (`store-act-taken` there,
+   * warned where the version it follows already held one).
+   */
+  if (!documentOf(app)) {
+    const own = unfoldedApp(app);
+    const declaresRooms = Object.keys(own.rooms ?? {}).length > 0;
+    for (const mutation of own.mutations ?? []) {
+      if (!isStoreActName(mutation.name, declaresRooms)) continue;
+      add({ severity: "error", code: "store-act-taken", where: `mutations.${mutation.name}`, message: `The app declares its own "${mutation.name}" act: ${storeActTaken(mutation.name)}.`, fix: storeActRename(mutation.name) });
     }
   }
   if (app.policy) {

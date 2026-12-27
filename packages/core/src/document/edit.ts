@@ -79,6 +79,8 @@ import { isRecord as isObject } from "./respell.js";
 import { upgradeDocument } from "./upgrade.js";
 import { kindsALensStandsOn, ofSaid } from "./lens-stands-on.js";
 import { refName } from "./compiled.js";
+import { isStoreActName, storeActRename, storeActTaken } from "../store-act-names.js";
+import { kindUnnamed } from "./kind-unnamed.js";
 import { derivesSentence, localeSentence, timeZoneSentence } from "./diff.js";
 import { accentProblem } from "../theme/accent.js";
 import { darkPageFor, groundProblem } from "../theme/ground-check.js";
@@ -158,7 +160,8 @@ export type EditOutcome =
        * that keeps records to each seat's own and leaves the owner every one
        * (`owner-sees-every-record`), and each kept view handed with its
        * `source` that asks for acts from its code, which the change leaves
-       * refused unless pressed (`view-acts-from-code`).
+       * refused unless pressed (`view-acts-from-code`); and a kind the change
+       * adds that has no name field and no label (`kind-unnamed`).
        */
       readonly notices?: readonly ChangeNotice[];
     }
@@ -3097,7 +3100,7 @@ class Editor {
       const act = this.doc.acts[name];
       if (!(asArray(act.on).includes(to) || act.creates === to || (act.effects ?? []).some((x: Doc) => x.create === to))) continue;
       const next = swapToken(name, from, to);
-      if (next !== name && !isBindingAct(next) && !this.doc.acts[next] && NAME.test(next)) {
+      if (next !== name && !isBindingAct(next) && !isStoreActName(next, this.declaresRooms()) && !this.doc.acts[next] && NAME.test(next)) {
         this.renameAct(name, next);
         touched.push(`act ${name} → ${next}`);
       }
@@ -3667,6 +3670,8 @@ class Editor {
   private addAct(i: number, e: Doc) {
     const { op: _op, act, replace, ...rest } = e;
     if (isBindingAct(act)) return this.failAs("binding-act-taken", i, "act", bindingActTaken(act), "give the act another name");
+    // A name a store or a room answers for itself is never a new act's (Graview HQ feature:f-refuse-shadowing-store-acts); one a document already holds may still be changed.
+    if (!this.doc.acts?.[act] && isStoreActName(act, this.declaresRooms())) return this.failAs("store-act-taken", i, "act", storeActTaken(act), storeActRename(act));
     if (this.doc.acts?.[act] && !replace) return this.fail(i, "act", `there is already an act "${act}"`, "pass replace: true to change it, or pick another name");
     const parsed = ActSpec.safeParse(rest);
     if (!parsed.success) {
@@ -3722,6 +3727,27 @@ class Editor {
     const existed = Boolean(this.doc.rules?.[rule]);
     (this.doc.rules ??= {})[rule] = parsed.data;
     this.said.push(existed ? `The rule "${parsed.data.title ?? rule}" changes.` : `A new rule: ${parsed.data.title ?? rule}.`);
+  }
+
+  /**
+   * Each kind this change adds that nothing names its records by, as the
+   * change leaves it (Graview HQ feature:f-add-kind-asks-for-a-name-field):
+   * a later edit of the same change that gives it a name field or a label
+   * answers it.
+   */
+  unnamedNewKinds(): ChangeNotice[] {
+    const out: ChangeNotice[] = [];
+    for (const [kind, origin] of this.kindOrigin) {
+      const spec = origin === undefined ? this.doc.kinds[kind] : undefined;
+      const finding = spec ? kindUnnamed(kind, spec) : undefined;
+      if (finding) out.push({ ...finding, code: "kind-unnamed", names: [kind] });
+    }
+    return out;
+  }
+
+  /** Whether the document declares rooms of its own: then a room's acts are refused by `room-act-taken`, not `store-act-taken`. */
+  private declaresRooms(): boolean {
+    return Object.keys(this.doc.rooms ?? {}).length > 0;
   }
 
   /** An act gets a new name, and every grant and repair that named it follows. */
@@ -3857,7 +3883,7 @@ class Editor {
     if (r.t === "field") {
       for (const name of [...renamedArgs.keys()]) {
         const next = swapToken(name, kebab(r.from), kebab(r.to));
-        if (next !== name && !isBindingAct(next) && !doc.acts[next] && NAME.test(next)) {
+        if (next !== name && !isBindingAct(next) && !isStoreActName(next, this.declaresRooms()) && !doc.acts[next] && NAME.test(next)) {
           this.renameAct(name, next);
           const at = touched.indexOf(`act ${name}`);
           if (at >= 0) touched[at] = `act ${name} (now ${next})`;
@@ -4688,7 +4714,7 @@ export function editDocument(document: GraviewDocument, edits: readonly unknown[
     if (named.length > 0) return { ok: false, findings: named };
   }
   // What the change does to who sees what that nobody asked for, said before it applies (Graview HQ feature:f-sights-sharp-edges).
-  const notices: ChangeNotice[] = editor.lastPolicyEdit >= 0 ? sightNotices(current, editor.doc as GraviewDocument) : [];
+  const notices: ChangeNotice[] = [...(editor.lastPolicyEdit >= 0 ? sightNotices(current, editor.doc as GraviewDocument) : []), ...editor.unnamedNewKinds()];
   const noticed = () => (notices.length > 0 ? { notices } : {});
   if (!options.views) {
     editor.said.push(...notices.map((one) => `${one.message} ${one.fix}`));
