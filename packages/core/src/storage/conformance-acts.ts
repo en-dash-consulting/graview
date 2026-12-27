@@ -5,7 +5,7 @@ import type { Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
 import { Store } from "../store.js";
 import { memoryPort } from "./memory.js";
-import { openPortStore, type PortStore } from "./port-store.js";
+import { openPortStore, type PortStore, type PortStoreOptions } from "./port-store.js";
 import type { StoragePort } from "./port.js";
 
 /**
@@ -112,8 +112,8 @@ export interface DistanceStores {
   readonly port: PortStore<AnySchema>;
 }
 
-/** The app seeded alike in memory and through `port`, with `depth` steps below each task. */
-export function distanceStores(port: StoragePort = memoryPort(), depth: number = DISTANCE_DEPTH): DistanceStores {
+/** The app seeded alike in memory and through `port`, with `depth` steps below each task; `busy` more tasks in each project; the port opened with `options`. */
+export function distanceStores(port: StoragePort = memoryPort(), depth: number = DISTANCE_DEPTH, busy = 0, options: Pick<PortStoreOptions, "actBytes"> = {}): DistanceStores {
   const compiled = compileDocumentWithoutCheck(distanceDocument());
   if (!compiled.ok) throw new Error(`The distance app does not compile: ${JSON.stringify(compiled.findings)}`);
   const app = compiled.app as GraviewApp<AnySchema>;
@@ -124,10 +124,10 @@ export function distanceStores(port: StoragePort = memoryPort(), depth: number =
   const now = () => "2026-06-01T12:00:00.000Z";
   const memory = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations ?? [], invariants: app.invariants ?? [], ...(app.policy ? { policy: app.policy } : {}), now, ids: ids() });
   const { ops } = memory.applyPrimitives(
-    distanceRecords(depth).flatMap((one) => [{ op: "add-node", node: { id: one.id, kind: one.kind, ...one.fields } }, ...(one.links ?? []).map(([kind, to]) => ({ op: "add-edge", edge: { kind, from: one.id, to } }))]) as never,
+    [...distanceRecords(depth), ...(["seen", "hidden"] as const).flatMap((side) => Array.from({ length: busy }, (_, n) => ({ id: `busy${n}_${side}`, kind: "task", fields: { title: `Busy ${n} ${side}` }, links: [["partOf", `project_${side}`]] as const })))].flatMap((one) => [{ op: "add-node", node: { id: one.id, kind: one.kind, ...one.fields } }, ...(one.links ?? []).map(([kind, to]) => ({ op: "add-edge", edge: { kind, from: one.id, to } }))]) as never,
     { author: { kind: "system" } },
   );
-  const kept = openPortStore<AnySchema>({ port, app, now, ids: ids() });
+  const kept = openPortStore<AnySchema>({ port, app, now, ids: ids(), ...options });
   kept.commitOps(ops as readonly Operation[]);
   return { memory, port: kept };
 }

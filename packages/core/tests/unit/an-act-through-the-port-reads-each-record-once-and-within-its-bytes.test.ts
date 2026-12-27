@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import { actedInMemory, actedThroughPort, distanceStores, stepKind, type DistanceStores } from "../../src/storage/conformance-acts.js";
+import { memoryPort } from "../../src/storage/memory.js";
+
+/*
+ * AN ACT THROUGH THE PORT READS EACH RECORD ONCE, AND WITHIN ITS BYTES
+ * (Graview HQ feature:f-port-refusal-time-and-act-reads-bounded). An act
+ * that reads past its working set runs again with what it read, a run a link
+ * further; what every run reads is read once for them all, and held to the
+ * act's bytes (`actBytes`). A record's links are read a relation one way at
+ * a time, the fewest first, so an act on a record under a busy one is
+ * judged without reading what it never walks; past its bytes it runs no
+ * further and is answered only where what it read settles it. However it
+ * ends, a record the seat may not see and an id nobody holds are refused in
+ * the same words.
+ */
+
+const rowsRead = (stores: DistanceStores, act: () => string): { readonly rows: number; readonly said: string } => {
+  const before = stores.port.rows.read;
+  const said = act();
+  return { rows: stores.port.rows.read - before, said };
+};
+
+const without = (said: string, id: string): string => said.replaceAll(id, "");
+
+describe("an act many links down a chain", () => {
+  it("reads each record once over all its runs, not once a run", () => {
+    const depth = 40;
+    const stores = distanceStores(memoryPort(), depth);
+    const kind = stepKind(depth);
+    const { rows, said } = rowsRead(stores, () => actedThroughPort(stores, `rename-${kind}`, { id: `step${depth}_seen`, title: "renamed" }));
+    expect(said).toBe("ok");
+    expect(actedInMemory(stores, `rename-${kind}`, { id: `step${depth}_seen`, title: "renamed" })).toBe("ok");
+    // About six rows a link down (the record, its links, its counts, who made it): read once a run, it was the sum over forty runs.
+    expect(rows).toBeLessThan(depth * 8);
+  });
+
+  it("past the most runs one act takes, refuses a record it sees, one it may not see and an id nobody holds in the same words", () => {
+    const depth = 70;
+    const stores = distanceStores(memoryPort(), depth);
+    const kind = stepKind(depth);
+    const head = stores.port.head;
+    const nobody = actedThroughPort(stores, `rename-${kind}`, { id: `step${depth}_nobody`, title: "taken" });
+    expect(nobody).toMatch(/^MissingRecordError/);
+    for (const side of ["seen", "hidden"]) {
+      const said = actedThroughPort(stores, `rename-${kind}`, { id: `step${depth}_${side}`, title: "taken" });
+      expect(without(said, `step${depth}_${side}`)).toBe(without(nobody, `step${depth}_nobody`));
+    }
+    expect(stores.port.head).toBe(head);
+  });
+});
+
+describe("an act under a busy record", () => {
+  const busy = 600;
+
+  it("reads none of the busy record's links it never walks, and is answered as in memory", () => {
+    const stores = distanceStores(memoryPort(), 3, busy, { actBytes: 20_000 });
+    for (const [name, id] of [
+      ["rename-project", "project_seen"],
+      ["rename-task", "task_seen"],
+      ["rename-step1", "step1_seen"],
+    ] as const) {
+      const { rows, said } = rowsRead(stores, () => actedThroughPort(stores, name, { id, title: `${id} renamed` }));
+      expect(said).toBe(actedInMemory(stores, name, { id, title: `${id} renamed` }));
+      expect(said).toBe("ok");
+      expect(rows).toBeLessThan(busy);
+    }
+  });
+
+  it("past its bytes, refuses a record it may not see as it refuses an id nobody holds", () => {
+    const stores = distanceStores(memoryPort(), 3, busy, { actBytes: 20_000 });
+    const head = stores.port.head;
+    for (const kind of ["project", "task", "step1"]) {
+      const hidden = actedThroughPort(stores, `rename-${kind}`, { id: `${kind}_hidden`, title: "taken" });
+      const nobody = actedThroughPort(stores, `rename-${kind}`, { id: `${kind}_nobody`, title: "taken" });
+      expect(hidden).toBe(actedInMemory(stores, `rename-${kind}`, { id: `${kind}_hidden`, title: "taken" }));
+      expect(without(hidden, `${kind}_hidden`)).toBe(without(nobody, `${kind}_nobody`));
+    }
+    expect(stores.port.head).toBe(head);
+  });
+
+  it("with the bytes for them, reads the busy record's links whole and answers as in memory", () => {
+    const stores = distanceStores(memoryPort(), 3, busy);
+    const { rows, said } = rowsRead(stores, () => actedThroughPort(stores, "rename-project", { id: "project_seen", title: "renamed" }));
+    expect(said).toBe("ok");
+    expect(rows).toBeGreaterThan(busy);
+  });
+
+  it("refuses an act whose own walk passes its bytes, and changes nothing", () => {
+    // Too few bytes for even the task's own links: its walk to the project is never read.
+    const stores = distanceStores(memoryPort(), 3, busy, { actBytes: 10 });
+    const head = stores.port.head;
+    const said = actedThroughPort(stores, "rename-task", { id: "task_seen", title: "renamed" });
+    expect(said).not.toBe("ok");
+    expect(without(said, "task_seen")).toBe(without(actedThroughPort(stores, "rename-task", { id: "task_nobody", title: "renamed" }), "task_nobody"));
+    expect(stores.port.head).toBe(head);
+  });
+});

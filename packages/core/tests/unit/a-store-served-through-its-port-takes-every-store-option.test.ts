@@ -11,7 +11,7 @@ import "../../src/publishing.js";
  * feature:f-port-store-options). An act on the port runs on a store the size
  * of its working set; every option a host hands the memory store reaches
  * that store too, named once in `STORE_OPTION_ROUTES`: passed, the port's
- * own, or refused when it is handed. The map is typed over every key of
+ * own, judged by the port against the whole app, or refused when it is handed. The map is typed over every key of
  * `StoreOptions`, so a field added to the store and named nowhere fails the
  * build; and each option the port passes is handed here, and found on the
  * store an act runs on.
@@ -98,9 +98,9 @@ const REACHES: { readonly [K in Passed]-?: { readonly given: NonNullable<StoreOp
 };
 
 describe("every store option", () => {
-  it("is named once as passed, the port's own, or refused", () => {
+  it("is named once as passed, the port's own, judged by the port, or refused", () => {
     const routes = Object.entries(STORE_OPTION_ROUTES);
-    expect(routes.every(([, route]) => ["passed", "the port's", "refused"].includes(route))).toBe(true);
+    expect(routes.every(([, route]) => ["passed", "the port's", "judged by the port", "refused"].includes(route))).toBe(true);
     // Every option the port passes is one this file hands and finds.
     expect(routes.filter(([, route]) => route === "passed").map(([key]) => key).sort()).toEqual(Object.keys(REACHES).sort());
   });
@@ -120,9 +120,11 @@ describe("each option the port passes", () => {
   });
 });
 
-describe("each option the port refuses", () => {
-  it("refuses limits, which an act's working set cannot be held to", () => {
-    expect(() => open({ limits: { records: 10 } })).toThrow(/not held to limits/);
+describe("each option the port judges or refuses", () => {
+  it("takes limits, and holds no store an act runs on to them, which is only the act's working set", () => {
+    const port = open({ limits: { records: 10 } });
+    expect(port.limitsUsage().limits.records).toBe(10);
+    expect(passedStoreOptions({ limits: { records: 10 } })).toEqual({});
   });
 
   it("refuses a host's links judged by a server, which a port's store is", () => {

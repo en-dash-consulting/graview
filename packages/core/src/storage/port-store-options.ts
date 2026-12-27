@@ -12,6 +12,9 @@ import { talkedParts } from "../rooms/talk.js";
  *   - "passed": handed to every store an act runs on, as the host gave it;
  *   - "the port's": what the port itself says — the app's declaration, the
  *     working set, the log and its horizon — never a host's to hand in;
+ *   - "judged by the port": taken from the host and held by the port itself
+ *     against the whole app, never handed to a store an act runs on, which
+ *     holds only the act's working set;
  *   - "refused": an option the port cannot honor yet, refused when it is
  *     handed, so nothing it guards is let go of without a word.
  *
@@ -19,7 +22,7 @@ import { talkedParts } from "../rooms/talk.js";
  * store and named nowhere here fails the build, and a test hands each one
  * the port passes and finds it on the store an act runs on.
  */
-export type StoreOptionRoute = "passed" | "the port's" | "refused";
+export type StoreOptionRoute = "passed" | "the port's" | "judged by the port" | "refused";
 
 export const STORE_OPTION_ROUTES = {
   schema: "the port's",
@@ -59,8 +62,8 @@ export const STORE_OPTION_ROUTES = {
   intelligence: "passed",
   principal: "passed",
   pastEvery: "passed",
-  // Held against the whole app, which an act's working set is not.
-  limits: "refused",
+  // Held against the whole app, from the totals the port keeps (`PortStore.written`): an act's working set is not the app.
+  limits: "judged by the port",
 } as const satisfies { readonly [K in keyof StoreOptions<AnySchema>]-?: StoreOptionRoute };
 
 /** The store options a host may hand a port: every one the port passes, or refuses with a sentence. */
@@ -76,9 +79,8 @@ export function passedStoreOptions<S extends AnySchema>(options: Partial<StoreOp
 }
 
 /** Why the port refuses an option it was handed, or nothing. */
-export function refusedStoreOption(options: { readonly hostLinksJudgedByServer?: boolean; readonly limits?: unknown }): string | undefined {
+export function refusedStoreOption(options: { readonly hostLinksJudgedByServer?: boolean }): string | undefined {
   if (options.hostLinksJudgedByServer === true) return "hostLinksJudgedByServer is a page's own store's, and an app served through its port is served to others: a link to the host's records is judged here as on any server.";
-  if (options.limits !== undefined) return "An app served through its port is not held to limits yet: they are judged against the whole app, which an act's working set is not.";
   return undefined;
 }
 

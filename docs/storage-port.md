@@ -130,10 +130,17 @@ module the log last turned off is kept from every seat but the system, as the
 memory store keeps it, and every open window is read again when the log says
 another set (the port keeps the last set said under a key of its own). An act
 runs where nothing waits, so a link `refusesLinkTo` answers with a promise is
-refused through the port. Two
-are refused when handed: `limits`, judged against the whole app, which an
-act's working set is not, and `hostLinksJudgedByServer`, a page's own
-store's. Under `publishing: { mode: "on-publish" }` a reader, who is served
+refused through the port. `limits` is held by the port itself, against
+the whole app rather than an act's working set: a change over `perOp`, or
+one that would take the app past `records` or `graphBytes`, is refused whole
+with a `LimitError` in the memory store's words, judged from totals the port
+keeps in N (format 2: every record, set-aside ones among them, the bytes its
+records and links take as JSON, and its log's bytes), and
+`store.limitsUsage()` answers what the app holds from the same totals. A port
+written with N in format 1 keeps no totals: it opens as before, but is
+refused `limits` until it is built again from its log. Ops committed as they
+were made (`commitOps`) are counted, not judged. One option is refused when
+handed: `hostLinksJudgedByServer`, a page's own store's. Under `publishing: { mode: "on-publish" }` a reader, who is served
 what was published, is refused rather than served the head: the port keeps
 the head alone.
 
@@ -245,7 +252,9 @@ such records each kind holds, and the kind of a record taken out.
   links) is acted on as in memory, and one it may not see is refused as an
   id nobody holds. An act that lists a kind the working set does not
   hold whole is refused (`ReadsPastItsWorkingSet`). It is never judged on
-  part of the app.
+  part of the app. What an act reads is read once for all its runs and held
+  to `actBytes` (16 MB unless the host says): past them it is run no further
+  and answered only where what it read settles it, refused otherwise.
 - **A `unique` field is held by F** (D11). F learns which fields from the
   declaration: every field a kind declares `unique` is kept beside the
   fields `where` sights lead with, so declaring one changes what the port

@@ -2,7 +2,7 @@ import { isArchived } from "../graph/archived.js";
 import { personSeatOf } from "../graph/archived.js";
 import type { Primitive } from "../graph/primitives.js";
 import { isUnset, writesOf } from "../graph/primitives.js";
-import { CREATED_AT, CREATED_BY, isMigration, lastOf, madeOf, makingIn, touchOf, TOUCHED_FIELDS, UPDATED_AT, UPDATED_BY, withTouches, type Touch, type Touched } from "../graph/touched.js";
+import { CREATED_AT, CREATED_BY, isMigration, lastOf, madeOf, makingIn, touchOf, TOUCHED_FIELDS, untouched, UPDATED_AT, UPDATED_BY, withTouches, type Touch, type Touched } from "../graph/touched.js";
 import type { AnyGraphNode, GraphEdge } from "../graph/types.js";
 import type { Operation } from "../ops/types.js";
 import { actingAs } from "../permissions/policy.js";
@@ -21,8 +21,10 @@ import { formatKey, HEAD_KEY, keptHead, type StoragePort, type Write } from "./p
  * every index entry the op touches, in the key layouts core owns. This slice
  * keeps the records, the log, K, C, E (each with its count, and at a people
  * kind's records in the order of their far ends), F (the fields a `where`
- * sight leads with, with a count per value) and N (a kind's live count and
- * the seq of the last op that touched it); EP, T, R, X and V keep their
+ * sight leads with, with a count per value) and N (a kind's live count, the
+ * seq of the last op that touched it, and from format 2 the app's totals:
+ * its records, the bytes its records and links take, and its log's bytes,
+ * which its limits are judged by); EP, T, R, X and V keep their
  * layouts and are not written yet. A group of ops is written in
  * one `batch` held to the head (D4), so a record, every index entry it
  * touches and the log entry commit together or not at all.
@@ -58,6 +60,37 @@ export const text = (bytes: Bytes): string => decoder.decode(bytes);
 export const bytesOf = (value: string): Bytes => encoder.encode(value);
 export const json = (value: unknown): Bytes => encoder.encode(JSON.stringify(value));
 export const parsed = <T>(bytes: Bytes): T => JSON.parse(decoder.decode(bytes)) as T;
+
+/** The bytes a record takes as the app's limits count it: what was written to it as JSON, not when or by whom it was last touched (`@graview/core/limits`). */
+export const recordBytes = (node: AnyGraphNode): number => json(untouched(node)).length;
+
+/** The app's totals as N keeps them (format 2), under one key: its records, the bytes its records and links take, and its log's bytes. */
+export interface Totals {
+  readonly records: number;
+  readonly bytes: number;
+  readonly logBytes: number;
+}
+
+/** The totals an encoded value holds, or none where nothing was kept. */
+export function decodeTotals(value: Bytes | undefined): Totals {
+  if (value === undefined) return { records: 0, bytes: 0, logBytes: 0 };
+  const view = new DataView(value.buffer, value.byteOffset, value.byteLength);
+  return { records: view.getFloat64(0), bytes: view.getFloat64(8), logBytes: view.getFloat64(16) };
+}
+
+/** The totals as the group has written them so far. */
+export const totalsIn = (pending: Pending): Totals => decodeTotals(pending.get(layout.N.totals()));
+
+function moveTotals(pending: Pending, records: number, bytes: number, logBytes: number): void {
+  if (records === 0 && bytes === 0 && logBytes === 0) return;
+  const was = totalsIn(pending);
+  const value = new Uint8Array(24);
+  const view = new DataView(value.buffer);
+  view.setFloat64(0, was.records + records);
+  view.setFloat64(8, was.bytes + bytes);
+  view.setFloat64(16, was.logBytes + logBytes);
+  pending.put(layout.N.totals(), value);
+}
 
 export const encodeRecord = (record: KeptRecord): Bytes => json({ n: record.node, r: record.rank, s: record.seq });
 export function decodeRecord(bytes: Bytes): KeptRecord {
@@ -138,6 +171,10 @@ function bucketOf(key: Key): string | undefined {
 export class Pending {
   private readonly held = new Map<string, { readonly key: Key; readonly value: Bytes | null }>();
   private readonly buckets = new Map<string, Set<string>>();
+  /** While a change is tried (`try`): what each key it wrote held before, oldest first, and how many records were fresh. */
+  private trying?: { readonly was: { readonly hex: string; readonly key: Key; readonly held: { readonly key: Key; readonly value: Bytes | null } | undefined }[]; readonly fresh: number };
+  /** Whether the port keeps the app's totals (N in format 2): read once, the first time an op is written. */
+  private totalsKept?: boolean;
   /** How many keys were read from the port while this group was written. */
   read = 0;
 
@@ -179,8 +216,46 @@ export class Pending {
     this.hold(key, null);
   }
 
+  /** Whether the port keeps the app's totals in N, which a port written in N's format 1 does not. */
+  get keepsTotals(): boolean {
+    if (this.totalsKept === undefined) {
+      const format = this.get(formatKey("N"));
+      this.totalsKept = format !== undefined && decodeNumber(format) >= 2;
+    }
+    return this.totalsKept;
+  }
+
+  /**
+   * A CHANGE WRITTEN ON TRIAL: what `write` writes is kept, unless `judge`
+   * throws, when every key it wrote holds again what it held before and the
+   * error goes on up. One at a time.
+   */
+  try<T>(write: () => void, judge: () => T): T {
+    this.trying = { was: [], fresh: this.fresh.size };
+    try {
+      write();
+      return judge();
+    } catch (error) {
+      const { was, fresh } = this.trying;
+      for (let at = was.length - 1; at >= 0; at--) {
+        const { hex, key, held } = was[at]!;
+        if (held) this.held.set(hex, held);
+        else {
+          this.held.delete(hex);
+          const bucket = bucketOf(key);
+          if (bucket !== undefined) this.buckets.get(bucket)?.delete(hex);
+        }
+      }
+      if (this.fresh.size > fresh) for (const id of [...this.fresh].slice(fresh)) this.fresh.delete(id);
+      throw error;
+    } finally {
+      this.trying = undefined;
+    }
+  }
+
   private hold(key: Key, value: Bytes | null): void {
     const hex = hexOf(key);
+    this.trying?.was.push({ hex, key, held: this.held.get(hex) });
     if (!this.held.has(hex)) {
       const bucket = bucketOf(key);
       if (bucket !== undefined) {
@@ -308,7 +383,9 @@ export function writeOp(pending: Pending, op: Operation): void {
   stampOp(pending, op);
   for (const kind of touchedKinds) pending.put(layout.N.changed(kind), encodeNumber(seq));
   if (op.enabledModules !== undefined) pending.put(MODULES_KEY, json(op.enabledModules));
-  pending.put(layout.log.entry(seq), json(op));
+  const logged = json(op);
+  if (pending.keepsTotals) moveTotals(pending, 0, 0, logged.length);
+  pending.put(layout.log.entry(seq), logged);
   pending.put(HEAD_KEY, encodeNumber(seq + 1));
 }
 
@@ -380,6 +457,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       const was = pending.record(node.id);
       const makerWas = was ? makerKept(pending, node.id) : undefined;
       if (!was) pending.fresh.add(node.id);
+      if (pending.keepsTotals) moveTotals(pending, was ? 0 : 1, recordBytes(node) - (was ? recordBytes(was.node) : 0), 0);
       const rankAt = pending.number(RANK_KEY);
       pending.put(RANK_KEY, encodeNumber(rankAt + 1));
       const record: KeptRecord = { node, rank: rankOf(rankAt), seq };
@@ -413,6 +491,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
         unlinkAt(pending, key, value, touch);
       }
       if (live(record.node)) listed(pending, record, makerKept(pending, record.node.id), false);
+      if (pending.keepsTotals) moveTotals(pending, -1, -recordBytes(record.node), 0);
       bind(pending, record.node, undefined);
       pending.delete(layout.records.entry(record.node.id));
       pending.put(goneKey(record.node.id), bytesOf(record.node.kind));
@@ -436,6 +515,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       }
       const next: KeptRecord = { ...record, node: node as AnyGraphNode, seq };
       pending.put(layout.records.entry(record.node.id), encodeRecord(next));
+      if (pending.keepsTotals) moveTotals(pending, 0, recordBytes(next.node) - recordBytes(record.node), 0);
       const was = live(record.node);
       const is = live(next.node);
       const maker = makerKept(pending, record.node.id);
@@ -460,6 +540,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       pending.put(LINK_KEY, encodeNumber(linkAt + 1));
       const linkRank = rankOf(linkAt);
       const value = json(edge);
+      if (pending.keepsTotals) moveTotals(pending, 0, value.length, 0);
       rescoped(pending, edge, () => pending.put(layout.E.entry(edge.from, edge.kind, "out", linkRank, edge.to), value));
       pending.put(layout.E.entry(edge.to, edge.kind, "in", linkRank, edge.from), value);
       pending.add(layout.E.count(edge.from, edge.kind, "out"), 1);
@@ -483,6 +564,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
 function unlinkAt(pending: Pending, key: Key, value: Bytes, touch: (id: string) => void): void {
   const edge = parsed<GraphEdge>(value);
   const linkRank = decodeKey(key)[4] as string;
+  if (pending.keepsTotals) moveTotals(pending, 0, -value.length, 0);
   farLink(pending, edge, false);
   rescoped(pending, edge, () => pending.delete(layout.E.entry(edge.from, edge.kind, "out", linkRank, edge.to)));
   pending.delete(layout.E.entry(edge.to, edge.kind, "in", linkRank, edge.from));

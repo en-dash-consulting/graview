@@ -27,7 +27,7 @@ export const INDEX_FORMATS = {
   R: 1,
   X: 1,
   V: 1,
-  N: 1,
+  N: 2,
 } as const satisfies Record<string, number>;
 
 export type IndexName = keyof typeof INDEX_FORMATS;
@@ -257,6 +257,8 @@ export const layout = {
     /** The seq of the last op that touched the kind: what `moved` reads (D5). */
     changed: (kind: string): Key => encodeKey(["N", "changed", kind]),
     touch: (id: string): Key => encodeKey(["N", "touch", id]),
+    /** Format 2: the app's totals, three numbers of eight bytes each: every record it holds (those set aside among them), the bytes its records (as written, not when or by whom each was last touched) and links take as JSON, and the bytes its log takes as JSON. */
+    totals: (): Key => encodeKey(["N", "totals"]),
     all: (): KeyRange => prefixRange(["N"]),
   },
 } as const;
