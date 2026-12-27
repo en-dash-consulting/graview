@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { bindSchema, createSchema, defineApp, defineNode, nodeRef, Store, type Policy, type Principal } from "../../src/index.js";
+import { bindSchema, createSchema, defineApp, defineNode, nodeRef, readsAsTheStore, Store, type Policy, type Principal } from "../../src/index.js";
 import { checkApp } from "../../src/check.js";
 
 /**
@@ -84,7 +84,9 @@ describe("the store as one seat may see it", () => {
     expect(ids(store.seenBy(staff))).toHaveLength(4);
     const open = new Store({ schema, mutations: [ask] });
     const seen = open.seenBy(browsing);
-    expect(seen.graph).toBe(open.graph);
+    // Read as the store's own, through a graph of the view's own that follows the store.
+    expect(readsAsTheStore(seen, open)).toBe(true);
+    expect(seen.graph.snapshot()).toEqual(open.graph.snapshot());
     expect(seen.seenBy(browsing)).toBe(seen);
     expect(open.seenBy({ kind: "system", id: "host" })).toBe(open);
   });

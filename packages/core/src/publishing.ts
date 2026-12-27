@@ -235,7 +235,8 @@ function servedBehind<T extends Viewed>(store: T, principal: Principal): T {
         case "subscribe":
           return subscribe;
         case "seenBy":
-          return (other: Principal, options?: SeenOptions) => (store as unknown as { seenBy(other: Principal, options?: SeenOptions): unknown }).seenBy(other, options);
+          // Asked of the seat's view at the head, so another seat's is bounded by this one's sight, and served what was published, as this one is.
+          return (other: Principal, options?: SeenOptions) => (head as unknown as { seenBy(other: Principal, options?: SeenOptions): unknown }).seenBy(other, { ...options, as: "published" });
         case "seenFor":
           return principal;
         default:
