@@ -30,11 +30,20 @@ describe("a kind added with no name field", () => {
     expect(notice?.names).toEqual(["reading"]);
     expect(notice?.message).toMatch(/no name field/);
     expect(notice?.edits).toEqual([{ op: "add-field", kind: "reading", field: "name", type: "string" }]);
-    expect(edited.said.join(" ")).toMatch(/Reading has no name field and no label, so each reading is shown by its id and nobody can name one\. Give it a name: /);
+    expect(edited.said.join(" ")).toMatch(/Reading has no name field and no label, so each reading is shown by its id and nobody can name one\. Give it a "name" field, or a label made from what it has, like "\{amount\}"\./);
     // The edit it names applies, and answers it.
     const fixed = editDocument(edited.document, notice!.edits as never);
     expect(fixed.ok).toBe(true);
     expect(fixed.ok ? (fixed.notices ?? []).map((one) => one.code) : []).not.toContain("kind-unnamed");
+  });
+
+  it("is told to label itself by a name field a record is not called by, with an edit that applies", () => {
+    const edited = editDocument(doc as never, [{ op: "add-kind", kind: "reading", fields: { name: { type: "text" }, amount: { type: "number" } } }] as never);
+    const notice = edited.ok ? (edited.notices ?? []).find((one) => one.code === "kind-unnamed") : undefined;
+    expect(notice?.message).toMatch(/"name" is not a field a record is called by/);
+    expect(notice?.edits).toEqual([{ op: "set-label", kind: "reading", label: "{name}" }]);
+    const fixed = editDocument(edited.ok ? edited.document : (doc as never), notice!.edits as never);
+    expect(fixed.ok ? (fixed.notices ?? []).map((one) => one.code) : ["refused"]).not.toContain("kind-unnamed");
   });
 
   it("is said the same by graview check", () => {
