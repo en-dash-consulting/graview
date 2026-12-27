@@ -565,8 +565,8 @@ export function logSeenBy(store: Judged, principal: Principal): readonly Operati
 /** The log as one seat is served it, read only for what is new as it grows: a list this module keeps, and grows, so read here and never handed on as it is. */
 function servedLog(store: Judged, principal: Principal): readonly Operation[] {
   // Which visitor did what is the host's and that visitor's (`visitorsApart`), whatever else is kept from the seat.
-  if (!hidesFrom(store, principal)) return visitorsApart(principal, store.log.all());
   const all = store.log.all();
+  if (!hidesFrom(store, principal)) return visitorsApart(principal, all);
   const length = (store.log as { readonly length?: number }).length ?? all.length;
   const horizon = length - all.length;
   const off = [...turnedOff(store, principal)].sort().join("\u0000");
@@ -1043,6 +1043,9 @@ function copyOf(all: readonly Operation[]): readonly Operation[] {
   return ops;
 }
 
+/** A copy of the ops a log holds now (`copyOf`). */
+const logCopy = (log: OperationLog): readonly Operation[] => copyOf(log.all());
+
 /** How a seat's view tells a subscriber the ops of a change, as the seat is served them (`servedView`). */
 const TELLS = new WeakMap<object, (told: readonly Operation[]) => readonly Operation[]>();
 
@@ -1077,7 +1080,7 @@ function openView<T extends Viewed>(store: T, principal: Principal): T {
       const refused = notALogRead(prop);
       if (refused) return refused.value;
       // The ops as a copy the log's own never grows into: what a reader holds stays as it was served.
-      if (prop === "all" && asItIs()) return () => (asItIs() ? copyOf(target.all()) : served().log.all());
+      if (prop === "all" && asItIs()) return () => (asItIs() ? logCopy(target) : (ofLog(prop) as () => readonly Operation[])());
       if (prop === "epochs" && asItIs()) return () => (asItIs() ? [...target.epochs()] : served().log.epochs());
       return ofLog(prop);
     },
@@ -1286,7 +1289,7 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
       switch (prop) {
         // A copy of the seat's ops, each read only for what is new as the log grows (`visitorsApart`): what a reader holds stays as it was served.
         case "all":
-          return () => (asIs() ? copyOf(target.all()) : [...ops()]);
+          return () => (asIs() ? logCopy(target) : [...ops()]);
         case "toJSON":
           return () => (asIs() ? target.toJSON() : [...ops()]);
         // Each epoch's base as this seat is served it, so its log folds from there to what it is served (FR-55).
