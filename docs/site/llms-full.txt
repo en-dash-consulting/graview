@@ -6,7 +6,7 @@
 - Start a product: `npm create graview@latest my-app` (Node 22.22 or later; Node 24 from March 2027)
 - License: Elastic License 2.0 — source-available, free to build with and to ship products on
 - Source: https://github.com/en-dash-consulting/graview
-- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.4.5)
+- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.4.6)
 - Hosted: Graview Cloud, https://graview.cloud (private alpha, invite-only)
 
 ## Questions, answered plainly
@@ -1139,6 +1139,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.4.6`](https://graview.dev/docs/releases.html#v0-4-6)
 - [`0.4.5`](https://graview.dev/docs/releases.html#v0-4-5)
 - [`0.4.4`](https://graview.dev/docs/releases.html#v0-4-4)
 - [`0.4.3`](https://graview.dev/docs/releases.html#v0-4-3)
@@ -1280,9 +1281,29 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.4.6
+
+Published December 27, 2026 · the current version
+
+Votes, suggestions and an app's limits work through the storage port, a value held unique within sight stays cheap for every seat, and a long text is read in one pass.
+
+- **A long text is read in one pass.** A card's excerpt, its first sentence, the maker's name a view is handed and a text kept as an email address take time that grows with the text, not its square: a 20,000-character field reads in a few milliseconds where it took a few hundred.
+- **Votes, suggestions and limits through a storage port.** An app served through its port votes on, accepts and declines suggestions as the memory store does, in the same words, and is held to its limits: a change that would take it past `records`, `graphBytes` or `perOp` is refused with the same `LimitError`, and `store.limitsUsage()` says where it stands.
+- **Acts far down a chain through the port.** A seat acts on a record it sees a few hundred links down a chain of `follows`, a link's own id is judged across the whole app, and an act that would read more than `actBytes` says so and names the limit a host can raise.
+- **A value held unique within sight stays cheap for every seat.** A write checks it in a bounded number of reads whatever the seat's sights: for a seat of two roles, 40,193 reads became 58.
+- **A visitor's form and a frame are told who is looking and what the app is.** A frame view is handed `props.me` by the rule a worker view is, and both read the app's line, `props.theme.description`.
+- **A brand font named alone falls back to its own kind.** `"Lora"` alone falls back to the reader's serif while it loads, a known mono face to `monospace`, and any other face to `sans-serif`, where the page drew in the browser's default.
+- **`graview check` refuses an app act named like one the store installs.** An act called `keep-link`, `vote-suggestion`, `post-message` or another name the framework answers took the framework's place without a word; it is now refused, with another name to take, and an app that already declared one is warned.
+- A hosted page carries 8.1 KB more up front.
+- Security and reliability fixes.
+
+**Before you upgrade:** Breaks: an app written in code that declares an act under a name the store installs (`store-act-taken`) now fails `graview check`. `visitorKeyOf(secret, scope)` on `@graview/ship` takes `scope`, the app's own address, as a required argument. `store.seenBy(seat)` for a seat nothing is kept from, other than the host's own, is a view of the store rather than the store itself, so the two are no longer `===`; `readsAsTheStore(view, store)` says what the comparison used to. A storage port now writes N in format 2, E in format 4 and a new S index: a port written by an older version must be rebuilt from its log before it is held to `limits`, answers votes and suggestions, or judges a link's own id across the app, and an older Graview refuses a port in the new formats, so a port opened by 0.4.6 cannot be rolled back. An act or an undo through a port that reads more than `actBytes` is refused where it ran before. A record seen through a port more than about 320 links down a chain is refused as not there. Signed-out visitors on a grant that says `visitors: true` are now offered the edits on the records they made; records a visitor made before this version stay nobody's. `typographyOf`'s `body`, `display` and `mono` end in a generic family where the brand's stack named none. Gains: `limits` and `store.limitsUsage()` on `openPortStore`, `PortStore.voteSuggestion`, `acceptSuggestion` and `declineSuggestion`, `PortStoreOptions.actBytes`, `makerIdOf`, `servedAsker` and `readsAsTheStore` on `@graview/core`, `CheckOptions.previous` on `@graview/core/check`, `GuestTheme.description` and a frame's `props.me`. Ops, primitives, the wire and the declaration format are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.4.6) · [The full changelog for 0.4.6](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#046)
+
 ## 0.4.5
 
-Published December 25, 2026 · the current version
+Published December 25, 2026
 
 A date plus a number adds days, and an app served through its storage port gets undo and every option the memory store has.
 
@@ -12247,7 +12268,7 @@ Source: https://graview.dev/docs/site.html
 
 # This site is a Graview app
 
-graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 657 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
+graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 658 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
 
 ## The site, running
 
@@ -12272,7 +12293,7 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | `chapter` | A step of the garden, grown: a declaration that passes its own check, opened in a browser on every push. | 16 |
 | `example` | An example app in the repository, described by its own package.json. | 5 |
 | `question` | A question the front page answers plainly, read off its FAQ. | 8 |
-| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 146 |
+| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 147 |
 | `scaffold` | What graview create writes, read from the generator itself. | 1 |
 | `starter` | A starter the CLI carries by name for graview create --template, and the add-ons graview add-on takes into a project made from it, read from packages/core/starters/. | 2 |
 

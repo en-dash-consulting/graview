@@ -1,5 +1,40 @@
 # @graview/pages
 
+## 0.4.6
+
+### Patch Changes
+
+- ede7faa: Each signed-out visitor edits what they made. Where a grant to everyone says `visitors: true`, the edits, removals, archives and merges derived from the acts it names reach the records the same visitor made, and no other visitor's. The log keeps who made a record as that one visitor (`makerIdOf` on `@graview/core`), a view is handed `$mine` on what they made, and a seat that names no visitor is still asked to sign in. A view that sends one of the app's forms (`HostView.forms`, `forms` in its manifest) is judged as the visitor a form mints, with the form's role: `view-form-refused` where that visitor may not run the form's act, and `viewsPolicyBreaks` names a form a change takes (`ViewPolicyLoss.forms`). Talk says "You" on a visitor's own message where the seat has no id of its own, and to a form's visitor by their id. `graview describe --as` counts the acts a store offers the seat, derived edits among them.
+  
+  Compatibility: a host whose app grants everyone with `visitors: true` now offers a signed-out visitor the derived edits on what they made. A record a port's store or a checkpoint kept as made by the shared seat before this version stays nobody's.
+- 93253e7: Security and reliability fixes for signed-out visitors' earlier conversations. A request to the owners or a conversation with the AI that a visitor began before visitors were named by names of their own is served, on every surface, and read as whose it is, under the name `visitorAskerOf` gives that visitor now (`servedAsker` on `@graview/core`), so each visitor keeps their own conversations and nothing kept is rewritten.
+  
+  Compatibility: a host needs no migration. A message's `asker` is served as `servedAsker` says, whatever form it was kept in, and a conversation a visitor kept before this version is theirs again.
+- Updated dependencies [1ef09d8]
+- Updated dependencies [3a04c50]
+- Updated dependencies [60980ec]
+- Updated dependencies [1767fd4]
+- Updated dependencies [ef52b8e]
+- Updated dependencies [2fe3b2e]
+- Updated dependencies [2fe3b2e]
+- Updated dependencies [0e8f8ae]
+- Updated dependencies [90b1794]
+- Updated dependencies [db8b147]
+- Updated dependencies [c2d1095]
+- Updated dependencies [eab42fe]
+- Updated dependencies [5008266]
+- Updated dependencies [ede7faa]
+- Updated dependencies [ee4a5b6]
+- Updated dependencies [93253e7]
+- Updated dependencies [ede7faa]
+- Updated dependencies [792840d]
+- Updated dependencies [2b86ce7]
+  - @graview/core@0.4.6
+  - @graview/tools@0.4.6
+  - @graview/react@0.4.6
+  - @graview/layout@0.4.6
+  - @graview/primitives@0.4.6
+
 ## 0.4.5
 
 ### Patch Changes

@@ -1,5 +1,19 @@
 # @graview/skills
 
+## 0.4.6
+
+### Patch Changes
+
+- 1ef09d8: A frame view is handed who is looking at it, `props.me`, by the one rule a worker view is handed it by: a member by their record of the people kind, `{ id, name }`; someone signed in with no such record by their own name alone, `{ name }`; a signed-out visitor, a form's visitor and the host's system by nothing. It never carries an account's or a seat's id, and a name that is the account's id or an email is no name. A worker view is handed its own name too where the person has no record of the people kind and no profile, and nothing on the seat signed-out visitors share, whatever record its visitor's id names. The view-drawing skill says so.
+  
+  Compatibility: additive. A frame's `props.me` is now there as `GuestProps.me` always said; a worker view's is there for a person with no record of the people kind, and never on the shared signed-out seat.
+- 1ef09d8: A worker view and a frame view read what the app is in a line, `props.theme.description`: the brand's own line under its name where the app has one, a brand that keeps it off the built-in home included, else who the app is for (`purpose.for`), and left out where the app has neither. `graview view check` hands it as a page does, and the worker-view and view-drawing skills name it.
+  
+  Compatibility: additive. `GuestTheme.description` is new, and `GuestBrand` takes `subtitle` and `purpose`, which a host mounting a view itself may hand.
+- ede7faa: Each signed-out visitor edits what they made. Where a grant to everyone says `visitors: true`, the edits, removals, archives and merges derived from the acts it names reach the records the same visitor made, and no other visitor's. The log keeps who made a record as that one visitor (`makerIdOf` on `@graview/core`), a view is handed `$mine` on what they made, and a seat that names no visitor is still asked to sign in. A view that sends one of the app's forms (`HostView.forms`, `forms` in its manifest) is judged as the visitor a form mints, with the form's role: `view-form-refused` where that visitor may not run the form's act, and `viewsPolicyBreaks` names a form a change takes (`ViewPolicyLoss.forms`). Talk says "You" on a visitor's own message where the seat has no id of its own, and to a form's visitor by their id. `graview describe --as` counts the acts a store offers the seat, derived edits among them.
+  
+  Compatibility: a host whose app grants everyone with `visitors: true` now offers a signed-out visitor the derived edits on what they made. A record a port's store or a checkpoint kept as made by the shared seat before this version stays nobody's.
+
 ## 0.4.5
 
 ## 0.4.4

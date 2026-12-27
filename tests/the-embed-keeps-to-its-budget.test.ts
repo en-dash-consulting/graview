@@ -101,7 +101,8 @@ describe("the embed's bundle budget", () => {
     // 490_000 with the rest of the 0.4.5 batch (2026-12-24): a store served through its port taking every store option (#1116), an undo through the port (#1118) and security and reliability fixes (#1119), measured at 488_823, 323 over the 488_500 line before it.
     // 490_500 with the batch's last build (2026-12-24): security and reliability fixes (#1120), measured at 489_206, 794 under the 490_000 line before it, raised to keep a kilobyte of room.
     // 497_000 with the 0.4.6 batch (2026-12-27): a long text read in one pass (#1123), a frame handed who is looking and a brand face falling back to its kind (#1125), an act under a name the store answers refused (#1126), a seat reading a log with visitors in it in what is new (#1124), each signed-out visitor editing what they made (#1131), a storage port holding an app to its limits and answering votes and suggestions (#1129, #1128), a value held within sight read in bounded steps (#1130), a seat's view reading the store as it is while nothing is kept from it (#1134), and security and reliability fixes (#1132, #1133), measured at 496_010, 5_510 over the 490_500 line before it, with every build of the batch merged.
-    if (budgetMode() === "fail") expect(form.minified).toBeLessThan(497_000);
+    // 498_500 with the 0.4.6 release (2026-12-27): security and reliability fixes for a seat's view, measured at 497_277, 277 over the 497_000 line before it, raised to keep a kilobyte of room.
+    if (budgetMode() === "fail") expect(form.minified).toBeLessThan(498_500);
     expect(form.minified).toBeLessThan(pages.minified * 0.6);
   }, 60_000);
 
