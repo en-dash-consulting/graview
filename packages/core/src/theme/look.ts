@@ -1,3 +1,4 @@
+import { genericOfFaces } from "./faces.js";
 import { GRAVIEW_FACE, PLAIN_WEIGHTS, WEIGHTS } from "./identity.js";
 import type { Brand, Scheme } from "./types.js";
 
@@ -116,15 +117,17 @@ function genericIn(stack: string): string | undefined {
 
 /**
  * A STACK WITH A FACE TO FALL BACK TO (HQ feature:f-brand-stack-generic-fallback):
- * as it is where it names a generic family, else with `generic` after it, so
- * a brand of only "Montserrat" draws in the reader's sans while it loads, and
- * not in the browser's default serif. Only as it is drawn: the brand as
- * stored is never rewritten.
+ * as it is where it names a generic family, else with the one it is drawn
+ * like after it — a `ui-` family's, a known face's as a document's stack
+ * picks it (`genericOfFaces`), else `generic` — so a brand of only
+ * "Montserrat" draws in the reader's sans while it loads, and one of only
+ * "Lora" in their serif, never the browser's default. Only as it is drawn:
+ * the brand as stored is never rewritten.
  */
 function withGeneric(stack: string, generic: string): string {
   const trimmed = stack.trim();
   if (trimmed === "" || genericIn(trimmed) !== undefined) return stack;
-  return `${trimmed.replace(/,\s*$/, "")}, ${uiGenericIn(trimmed) ?? generic}`;
+  return `${trimmed.replace(/,\s*$/, "")}, ${uiGenericIn(trimmed) ?? genericOfFaces(trimmed) ?? generic}`;
 }
 
 /** The generic family a `ui-` family a stack names last stands for (`ui-serif` a serif), which the other engines draw it in. */

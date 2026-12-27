@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isoShade, SCHEMES, SHAPE, shapeOf, TYPOGRAPHY, typographyOf } from "../../src/index.js";
+import { isoShade, SCHEMES, SHAPE, shapeOf, stackOf, TYPOGRAPHY, typographyOf } from "../../src/index.js";
 
 /*
  * FR-73. A host reads Graview's shape, type and block lighting from core,
@@ -59,10 +59,12 @@ describe("the look is data a host can read", () => {
   it("gives a stack that names no generic family one to fall back to, and leaves one that names it as it is (HQ feature:f-brand-stack-generic-fallback)", () => {
     // A brand of only Montserrat draws in the reader's sans while the face loads, not in the browser's default serif.
     expect(typographyOf({ typography: { body: "Montserrat" } })).toMatchObject({ body: "Montserrat, sans-serif", display: "Montserrat, sans-serif" });
-    expect(typographyOf({ typography: { body: "Montserrat", display: '"Playfair Display"', mono: "Fira Code" } })).toMatchObject({ body: "Montserrat, sans-serif", display: '"Playfair Display", sans-serif', mono: "Fira Code, monospace" });
-    // The display takes the body's generic family where the body names one.
+    expect(typographyOf({ typography: { body: "Montserrat", display: '"Playfair Display"', mono: "Fira Code" } })).toMatchObject({ body: "Montserrat, sans-serif", display: '"Playfair Display", serif', mono: "Fira Code, monospace" });
+    // The display takes the body's generic family where the body names one and the display names no face known here.
     expect(typographyOf({ typography: { body: "Lora, serif", display: "Fraunces" } }).display).toBe("Fraunces, serif");
-    expect(typographyOf({ typography: { body: "Inter, system-ui", display: "Fraunces" } }).display).toBe("Fraunces, system-ui");
+    expect(typographyOf({ typography: { body: "Inter, system-ui", display: "Montserrat" } }).display).toBe("Montserrat, system-ui");
+    // A known face falls back to its own kind, whatever the body names.
+    expect(typographyOf({ typography: { body: "Inter, system-ui", display: "Fraunces" } }).display).toBe("Fraunces, serif");
     // A stack that already names one is unchanged; a quoted name is a face's, never a generic one.
     for (const stack of ["Inter, sans-serif", "Fraunces, Georgia, serif", "Inter, system-ui", TYPOGRAPHY.body]) expect(typographyOf({ typography: { body: stack } }).body).toBe(stack);
     expect(typographyOf({ typography: { mono: TYPOGRAPHY.mono } }).mono).toBe(TYPOGRAPHY.mono);
@@ -77,6 +79,15 @@ describe("the look is data a host can read", () => {
     const brand = Object.freeze({ typography: Object.freeze({ body: "Montserrat" }) });
     typographyOf(brand);
     expect(brand.typography.body).toBe("Montserrat");
+  });
+
+  it("falls a known face back to the generic family it is drawn like, as a document's stack does", () => {
+    // Lora alone falls back to the reader's serif, not their sans; a face of even width to monospace; one not known here to the sans.
+    expect(typographyOf({ typography: { body: "Lora" } })).toMatchObject({ body: "Lora, serif", display: "Lora, serif" });
+    expect(typographyOf({ typography: { body: "Inter", display: '"EB Garamond"', mono: "JetBrains Mono" } })).toMatchObject({ body: "Inter, sans-serif", display: '"EB Garamond", serif', mono: "JetBrains Mono, monospace" });
+    expect(typographyOf({ typography: { body: "Montserrat" } }).body).toBe("Montserrat, sans-serif");
+    // The same generic family the document's path picks for the same stack.
+    for (const stack of ["Lora", "Merriweather", '"Source Serif 4"', "Georgia", "Fira Code", "Montserrat", "Lora, Fira Code"]) expect(typographyOf({ typography: { body: stack } }).body.split(", ").at(-1)).toBe(stackOf(stack).split(", ").at(-1));
   });
 
   it("sits beside the palettes it is drawn with: one lighting per scheme the framework ships", () => {

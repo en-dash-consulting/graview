@@ -1,4 +1,7 @@
 import { TYPOGRAPHY } from "./look.js";
+import { familiesIn, genericOfFaces } from "./faces.js";
+
+export { familiesIn };
 
 /*
  * THE FACES A DOCUMENT MAY NAME (FR-124).
@@ -43,22 +46,11 @@ export const DOCUMENT_FONTS: readonly string[] = [
 
 const lower = (names: readonly string[]) => new Set(names.map((name) => name.toLowerCase()));
 
-/** The families a stack names, in order, unquoted. */
-export function familiesIn(stack: string): readonly string[] {
-  return stack
-    .split(",")
-    .map((family) => family.trim().replace(/^["']|["']$/g, "").trim())
-    .filter((family) => family.length > 0);
-}
-
 /** Whether a family is the reader's own — a generic family or a face the system installs — and so never fetched. */
 export function isSystemFamily(family: string): boolean {
   return lower([...GENERIC, ...SYSTEM_FONTS]).has(family.toLowerCase()) || family.toLowerCase().startsWith("ui-");
 }
 
-/** The web fonts on `DOCUMENT_FONTS` drawn with serifs, and the ones of even width: the generic family each falls back to. */
-const SERIF_FONTS = lower(["Source Serif 4", "IBM Plex Serif", "Fraunces", "Lora", "Merriweather", "Playfair Display", "EB Garamond", "Libre Baskerville", "Literata", "Crimson Pro", "Georgia", "Times New Roman", "Times", "Iowan Old Style", "Palatino", "Palatino Linotype", "Charter", "Cambria", "Baskerville"]);
-const MONO_FONTS = lower(["IBM Plex Mono", "JetBrains Mono", "Source Code Pro", "Fira Code", "Menlo", "Monaco", "Consolas", "SF Mono", "SFMono-Regular", "Courier New"]);
 const GENERIC_FAMILIES = lower(GENERIC);
 
 /** A family as CSS reads it: quoted where it is not a run of plain words, as "Source Sans 3" is not (a word may not begin with a digit). */
@@ -85,7 +77,7 @@ export function stackOf(value: string): string {
   const bare = familiesIn(value).map((family) => family.toLowerCase());
   const generic = bare.some((family) => GENERIC_FAMILIES.has(family) || family.startsWith("ui-"))
     ? []
-    : [bare.some((family) => MONO_FONTS.has(family)) ? "monospace" : bare.some((family) => SERIF_FONTS.has(family)) ? "serif" : "sans-serif"];
+    : [genericOfFaces(value) ?? "sans-serif"];
   return [...families.map(familyAsCss), ...generic].join(", ");
 }
 
