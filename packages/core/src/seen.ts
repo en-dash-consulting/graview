@@ -339,8 +339,12 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
       let without: string[] | undefined;
       for (const field in node) {
         // The four are taken off below, whatever they name: never a reason to keep a record from the seat.
-        if (!Object.hasOwn(node, field) || field === "id" || field === "kind" || isTouchedField(field) || !namesUnseen(node[field], sees)) continue;
+        if (!Object.hasOwn(node, field) || field === "id" || field === "kind" || isTouchedField(field)) continue;
+        const value = node[field];
+        if (value === null || (typeof value !== "string" && typeof value !== "object")) continue;
+        // The seat's own words first: what it wrote is said back unjudged, so no record it names is looked at to serve them.
         if (actor !== undefined && writer(field) === actor) continue;
+        if (!namesUnseen(value, sees)) continue;
         if (!optional(node.kind, field)) return undefined;
         (without ??= []).push(field);
       }

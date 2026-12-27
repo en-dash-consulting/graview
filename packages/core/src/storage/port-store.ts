@@ -9,7 +9,7 @@ import { namesUnseen } from "../ops/withheld.js";
 import { seatsKept, unseated } from "../binding-served.js";
 import type { AnyGraphNode, GraphEdge, GraphSnapshot } from "../graph/types.js";
 import type { Operation } from "../ops/types.js";
-import { actingAs, askersServed, boundPersonOf, grantsTo, isBounded, isSystem, ownAccountOf, seatedIn, seatsOf } from "../permissions/policy.js";
+import { actingAs, askersServed, boundPersonOf, grantsTo, isBounded, isSharedSeat, isSystem, ownAccountOf, seatedIn, seatsOf } from "../permissions/policy.js";
 import { SIGHT_CONDITIONS } from "../permissions/conditions/index.js";
 import { admitsSeat, heldAsOwner, readsSightClock, sees, type SeesOptions } from "../permissions/sight.js";
 import type { Principal, Sight, SightTest } from "../permissions/types.js";
@@ -1005,20 +1005,23 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * the field; the seat a person is bound to only where it is the reader's
    * own; who made and touched it only where nothing is kept from the seat,
    * said as the person a seat is bound to; and no field its sight, or the
-   * sight of a seat it is bounded by, keeps. Not the memory store's one
-   * exception: a field the seat wrote itself is judged like any other here,
-   * so it may be cleared where the memory store says it back.
+   * sight of a seat it is bounded by, keeps. A field the seat wrote itself
+   * (`wrote`, the record's writers as the port keeps them) is served as
+   * written, as the memory store serves a seat its own words (FR-55).
    */
-  served(seat: Principal, given: AnyGraphNode): AnyGraphNode | undefined {
+  served(seat: Principal, given: AnyGraphNode, wrote?: KeptRecord["wrote"]): AnyGraphNode | undefined {
     this.servable(seat);
     // A message's asker as it is served and matched (`servedAsker`), whatever form it was kept in, as the memory store's seat lens serves it.
     const node = given.kind === MESSAGE_KIND ? askersServed(given) : given;
     const seated = seatedIn(this.judging as never, seat);
     const optional = this.optionalField;
+    // Whose words are said back as written: never a seat bounded by another's sight, the seat every signed-out visitor shares, or the system (`seatLens`).
+    const actor = wrote === undefined || isSystem(seat) || isBounded(seat) || isSharedSeat(seat) ? undefined : actingAs(seat).id;
     let without: string[] | undefined;
     for (const field in node) {
       if (!Object.hasOwn(node, field) || field === "id" || field === "kind" || isTouchedField(field)) continue;
       if (!namesUnseen((node as Record<string, unknown>)[field], (id) => this.seesId(seat, id))) continue;
+      if (actor !== undefined && wrote?.[field]?.e.at(-1)?.[1] === actor) continue;
       if (!optional(node.kind, field)) return undefined;
       (without ??= []).push(field);
     }
@@ -1068,11 +1071,19 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const total = this.number(namesCountKey(kind));
     const ids = new Map<string, string | undefined>();
     let read = 0;
+    const ownWords = !isSystem(seat) && !isBounded(seat) && !isSharedSeat(seat);
     if (total > 0 && budget > 0)
       for (const [key, value] of this.port.scan({ ...namesRange(kind), limit: Math.min(budget, total) })) {
         read++;
         const naming = parsed<Naming>(value);
-        if (naming.n.some((named) => !this.seesId(seat, named))) ids.set(decodeKey(key)[3] as string, naming.m);
+        if (!naming.n.some((named) => !this.seesId(seat, named))) continue;
+        const id = decodeKey(key)[3] as string;
+        // Where the seat may have written the name itself, the record is judged as it is served: its own words are said back, not withheld (`served`).
+        if (ownWords) {
+          const record = this.recordOf(id);
+          if (record?.wrote && this.served(seat, record.node, record.wrote) !== undefined) continue;
+        }
+        ids.set(id, naming.m);
       }
     const unread = Math.max(0, total - read);
     // Whether a named record is seen may turn on any kind's records: a window counted this way hears every kind's change (a record's own key is matched as a drawn record, never as a range), and so does one whose budget read none of them, since a read with more room may.
@@ -1087,7 +1098,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
 
   /** A record a seat sees and is served, as it is served it; undefined where its sight does not reach it or it is withheld. */
   private shown(seat: Principal, record: KeptRecord | undefined): AnyGraphNode | undefined {
-    return record && this.seesRecord(seat, record.node) ? this.served(seat, record.node) : undefined;
+    return record && this.seesRecord(seat, record.node) ? this.served(seat, record.node, record.wrote) : undefined;
   }
 
   /**
@@ -1201,7 +1212,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         const records = this.load(keys.map(([key]) => decodeKey(key)[3] as string));
         for (let i = 0; i < keys.length; i++) {
           const record = records[i];
-          const node = record && this.served(seat, record.node);
+          const node = record && this.served(seat, record.node, record.wrote);
           if (!record || !node) continue;
           if (found.length === limit) {
             more = true;
@@ -1416,7 +1427,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const record = this.recordOf(candidate.id);
     if (!record || isArchived(record.node) || record.node.kind !== kind || record.rank !== candidate.rank) return undefined;
     // The seat's own record, and a record F names, is judged by its sight; what it made and what its links reach is what its `own` and `via` sight show.
-    const node = candidate.by === "self" || candidate.by === "field" ? this.shown(seat, record) : this.served(seat, record.node);
+    const node = candidate.by === "self" || candidate.by === "field" ? this.shown(seat, record) : this.served(seat, record.node, record.wrote);
     return node ? { record, node } : undefined;
   }
 
@@ -1682,7 +1693,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         c = nextC();
       } else e++;
       // Served as the page takes it: one withheld from the seat is passed over.
-      const node = this.served(seat, next.record.node);
+      const node = this.served(seat, next.record.node, next.record.wrote);
       if (!node) continue;
       if (found.length === limit) {
         more = true;
@@ -2038,7 +2049,10 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     });
     // Read ahead of any run for the first records it starts from, by their place and not by what they are.
     const ahead = new Set([...seeds].slice(0, SEEDS_UNASKED));
-    for (const [id, { links, unheld }] of reads.links(kept, walks, ahead)) {
+    // The record the act is on: its links read ahead are held from the first run.
+    const subject = (this.options.app.mutations ?? []).find((one) => one.name === asked.act.name)?.subject?.arg;
+    const own = new Set<string>(subject !== undefined && typeof asked.act.args[subject] === "string" ? [asked.act.args[subject] as string] : []);
+    for (const [id, { links, unheld }] of reads.links(kept, walks, ahead, own)) {
       linked.set(id, unheld);
       for (const { edge, key } of links) edges.set(`${edge.kind} ${edge.from} ${edge.to}`, { edge, key });
     }
@@ -2212,11 +2226,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         };
       }
       // A refusal judged on the working set is answered only once nothing it read lay past it: one that did runs again with what it read.
-      // The records it names that the seat sees before it runs: those `ifUnchangedSince` is judged on.
-      let seen: readonly string[] = [];
       const { result: tried, reads } = graph.readsOf(() => {
         try {
-          if (act.ifUnchangedSince !== undefined) seen = [...stringsIn(act.args, new Set())].filter((id) => store.sees(asked.author, id));
           return { done: answering ? answering.answer(store) : undoing ? store.undo(undoing, { author: asked.author }) : store.apply({ name: act.name, args: act.args as never }, { author: asked.author }) };
         } catch (error) {
           return { error };
@@ -2233,12 +2244,18 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       }
       if ("error" in tried) throw tried.error;
       if (missed.length > 0 || listed.length > 0 || reads.whole) throw new ReadsPastItsWorkingSet(act.name, listed, read.over && missed.length > 0 ? this.actBytes : undefined);
-      // Once the act is allowed: a record it names that the seat sees, changed since the seq it was asked with, refuses it.
-      if (act.ifUnchangedSince !== undefined)
-        for (const id of seen) {
+      // Once the act is allowed: a record it names that the seat sees before it runs, changed since the seq it was asked with, refuses it. Judged on the port as the group has written it, apart from the act's working set, so what the act reads, and how many runs it takes, turn on nothing but the act.
+      if (act.ifUnchangedSince !== undefined) {
+        const since = act.ifUnchangedSince;
+        const changed = [...stringsIn(act.args, new Set())].flatMap((id) => {
           const record = pending.record(id);
-          if (record && record.seq >= act.ifUnchangedSince) throw new ChangedSince(id, act.ifUnchangedSince, record.seq);
+          return record && record.seq >= since ? [[id, record.seq] as const] : [];
+        });
+        if (changed.length > 0) {
+          const seesNow = this.seesFor(pending, asked.author, new Map(), new Map());
+          for (const [id, seq] of changed) if (seesNow(id)) throw new ChangedSince(id, since, seq);
         }
+      }
       return tried.done.ops;
     }
     // Never reached: the last run answers or refuses.
@@ -2759,7 +2776,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       }
       if (hits.some((key) => compareKeys(key, entry) === 0)) added++;
       // As the read judges a record of its entries: K's served as every record of the kind is, F's judged by the whole sight.
-      const node = memoOf(ctx.served, JSON.stringify(lead.by === "K" ? [asked, "K", id] : [asked, id]), () => (lead.by === "K" ? this.served(seat, record.node) : this.shown(seat, record)));
+      const node = memoOf(ctx.served, JSON.stringify(lead.by === "K" ? [asked, "K", id] : [asked, id]), () => (lead.by === "K" ? this.served(seat, record.node, record.wrote) : this.shown(seat, record)));
       now.set(id, node ? { key: memoOf(ctx.entries, `\u0000${id}`, () => this.kindKey(kind, record))!, node } : undefined);
     }
     // A page placed again reads no further than a fresh read could inside its budget.
@@ -2847,7 +2864,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         if (!record || isArchived(record.node) || record.node.kind !== kind) continue;
         const key = this.entryIn(lead, whole, kind, record, ctx.entries);
         if (!key) continue;
-        const node = memoOf(ctx.served, JSON.stringify(lead.by === "K" ? [asked, "K", id] : [asked, id]), () => (lead.by === "K" ? this.served(seat, record.node) : this.shown(seat, record)));
+        const node = memoOf(ctx.served, JSON.stringify(lead.by === "K" ? [asked, "K", id] : [asked, id]), () => (lead.by === "K" ? this.served(seat, record.node, record.wrote) : this.shown(seat, record)));
         records.push({ key, at: at(key), shown: node !== undefined });
       }
       return { keys, records };
@@ -2879,7 +2896,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         for (const record of records) {
           if (++spent > this.budget) return undefined;
           if (!record || isArchived(record.node) || record.node.kind !== kind) continue;
-          if (!(lead.by === "K" ? this.served(seat, record.node) : this.shown(seat, record))) continue;
+          if (!(lead.by === "K" ? this.served(seat, record.node, record.wrote) : this.shown(seat, record))) continue;
           const key = this.kindKey(kind, record);
           if (last === null || compareKeys(key, last) > 0) last = key;
           found = true;
@@ -2977,7 +2994,7 @@ interface ActLink {
 interface ActReads {
   record(id: string): KeptRecord | undefined;
   /** Each record's links, and the parts of them (`linkPart`) not read, each a relation one way; a part of many links is read only where a walk `asked` for it. */
-  links(ids: readonly string[], asked: readonly LinksAsked[], ahead: ReadonlySet<string>): ReadonlyMap<string, { readonly links: readonly ActLink[]; readonly unheld: ReadonlySet<string> }>;
+  links(ids: readonly string[], asked: readonly LinksAsked[], ahead: ReadonlySet<string>, own: ReadonlySet<string>): ReadonlyMap<string, { readonly links: readonly ActLink[]; readonly unheld: ReadonlySet<string> }>;
   maker(id: string): string | undefined;
   /** The link that carries an id (E's format 4), and whether this is the first time the act asked for it. */
   linkById(id: string): { readonly link: ActLink | undefined; readonly fresh: boolean };
@@ -3056,6 +3073,8 @@ function actReads(pending: Pending, most: number): ActReads {
   const budgets = new Map<string, { records: number; bytes: number; readonly passed: Set<string> }>();
   // What each part read cost, records and bytes, so every chain that passes it pays the same.
   const partCost = new Map<string, { readonly records: number; readonly bytes: number }>();
+  // The parts of each record's links read ahead of any run and passed by no walk since: held for the act only once a run read the record or walked them (`links`).
+  const aheadOnly = new Map<string, Set<string>>();
   // How many times the act's runs asked for links: a run's walks are read on the next.
   let calls = 0;
   const order = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -3111,6 +3130,10 @@ function actReads(pending: Pending, most: number): ActReads {
     }
     if (unasked) readAhead.set(id, ahead + (spent.get(linksOf(id)) ?? 0) - before);
     partCost.set(`${id}\u0000${part}`, { records: found.length, bytes: (spent.get(linksOf(id)) ?? 0) - before });
+    if (unasked) {
+      if (!aheadOnly.has(id)) aheadOnly.set(id, new Set());
+      aheadOnly.get(id)!.add(part);
+    }
     held.links.push(...found);
     held.unheld.delete(part);
     return found;
@@ -3133,7 +3156,7 @@ function actReads(pending: Pending, most: number): ActReads {
     count(id, relation, direction) {
       return links.get(id)?.counts.get(linkPart(relation, direction));
     },
-    links(ids, asked, ahead) {
+    links(ids, asked, ahead, own) {
       calls++;
       // A record not read yet: its counts, and every part of few links; a part of many only once a run walked it (`asked`).
       for (const id of new Set(ids)) countsOf(id);
@@ -3175,6 +3198,8 @@ function actReads(pending: Pending, most: number): ActReads {
         const found = read ? held.links.filter(({ edge }) => edge.kind === relation && (direction === "out" ? edge.from === id : edge.to === id)) : readPart(id, part, false);
         if (!found) continue;
         budget.passed.add(key);
+        // A part a walk passed is the walk's own, whatever read it first.
+        aheadOnly.get(id)?.delete(part);
         if (!chained.has(id)) chained.set(id, new Set());
         chained.get(id)!.add(part);
         const cost = partCost.get(key) ?? { records: found.length, bytes: 0 };
@@ -3182,7 +3207,20 @@ function actReads(pending: Pending, most: number): ActReads {
         budget.bytes += cost.bytes;
         for (const { edge } of found) onward.push({ id: farOf(edge, part), part, from });
       }
-      return new Map([...new Set([...ids, ...chained.keys()])].map((id) => [id, links.get(id)!]));
+      // A part read ahead of any run is held only for a record the act starts from (`own`), one a run read, or one whose part a run walked: what a string the act merely carries names is not held for another walk to pass through, so a record a seat may not see is read on from as an id nobody holds is.
+      for (const one of asked) {
+        const parts = aheadOnly.get(one.id);
+        if (parts) for (const part of parts) if (partAsked(part, one.relation, one.direction)) parts.delete(part);
+      }
+      return new Map(
+        [...new Set([...ids, ...chained.keys()])].map((id) => {
+          const held = links.get(id)!;
+          const unread = aheadOnly.get(id);
+          if (!unread || unread.size === 0 || own.has(id) || charged.has(linksOf(id))) return [id, held];
+          const hidden = (edge: GraphEdge): boolean => (edge.from === id && unread.has(linkPart(edge.kind, "out"))) || (edge.to === id && unread.has(linkPart(edge.kind, "in")));
+          return [id, { links: held.links.filter(({ edge }) => !hidden(edge)), unheld: new Set([...held.unheld, ...unread]) }];
+        }),
+      );
     },
     linkById(id) {
       if (byId.has(id)) return { link: byId.get(id), fresh: false };

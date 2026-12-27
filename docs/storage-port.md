@@ -238,9 +238,9 @@ such records each kind holds, and the kind of a record taken out.
   it is not exact. Every record is served as the seat is served it: no field its
   sight keeps, and when and by whom it was touched only where nothing is
   kept from the seat, through the same steps as the memory store's seat
-  lens. One difference remains: on a page a seat reads, a field it wrote
-  itself is judged like any other. An act judges it as the memory store does
-  (below).
+  lens, a field the seat wrote itself served as written (FR-55): on a page,
+  in a count and in an act alike, from who wrote each field as the port
+  keeps it (below).
 - **Every answer says its seq** (D5). A cursor is the record's K key and
   that seq; a later page says `moved` when an op touched the kind after it.
 - **Acts commit in groups** (D4). `commit(acts)` applies acts in order, seats
@@ -276,7 +276,12 @@ such records each kind holds, and the kind of a record taken out.
   a run reads it. A link an act adds or takes out is judged by either end's
   links of the relation, the fewer read where neither is held, and both its
   ends are read. Links of a record no run has read yet are read ahead within
-  64 KB a record. A link that carries its own id is kept under it (E's
+  64 KB a record, and are held for the act from its first run only for the
+  record it is on; another's are held once a run reads that record or walks
+  those links, so what a string an act carries names changes nothing of
+  how far its walks reach. `ifUnchangedSince` judges whether the seat sees
+  each record the act names on the port as the group has written it, apart
+  from the act's working set. A link that carries its own id is kept under it (E's
   format 4), so an act is refused an id another link holds anywhere in the
   app, and one that takes a link out by its id alone finds it, as in memory;
   a port written with E in format 3 opens and acts as before, a link's id
