@@ -866,3 +866,24 @@ describe("a proposal an agent makes through the port", () => {
     expect(again.port).toEqual({ refused: expect.stringContaining("declined it") });
   });
 });
+
+describe("an act an agent makes on its own through the port, long after", () => {
+  it("reads only the declines that may be of its own change, however many of the act a person declined", () => {
+    const stores = planted({ actBytes: 24_000 });
+    for (let at = 0; at < 60; at++) {
+      stores.act("add-event", { label: `Event ${at}`, shared: true }, helper);
+      const made = stores.memory.log.all().at(-1)!;
+      const undone = stores.answer(
+        () => stores.memory.undo(made.batch, { author: kay }),
+        () => stores.port.undo(made.batch, { author: kay }),
+      );
+      expect(undone.port).toEqual(undone.memory);
+    }
+    const fresh = actOnBoth(stores, "add-event", { label: "Picnic", shared: true }, helper);
+    expect(fresh.port).toEqual(fresh.memory);
+    expect(fresh.port).toHaveProperty("ops");
+    const declined = actOnBoth(stores, "add-event", { label: "Event 7", shared: true }, helper);
+    expect(declined.port).toEqual(declined.memory);
+    expect(declined.port).toEqual({ refused: expect.stringContaining("declined it") });
+  });
+});

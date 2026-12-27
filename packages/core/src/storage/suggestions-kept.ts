@@ -245,6 +245,47 @@ function keepForDeclines(pending: Pending, op: Operation): void {
     for (const seq of seqs) pending.put(layout.S.decline(one, seq), EMPTY);
     pending.put(layout.S.declineName(op.id, one), EMPTY);
   }
+  // One whose texts were cut is kept under the cut too, so a change that names a text it lost still finds it by its act (`declinesMaking`).
+  if ([...named].filter((one) => !one.startsWith("act ")).length > MOST_NAMES) for (const seq of seqs) pending.put(layout.S.decline(CUT, seq), EMPTY);
+}
+
+/** What a decline whose texts were cut is kept under besides them: no act's name, nor a text a record says. */
+const CUT = "\u0000cut";
+
+/** The seqs kept under a text that may decline a change. */
+const declineSeqs = (pending: Pending, named: string): Set<number> => new Set(pending.scan(layout.S.declinesOf(named)).map(([key]) => decodeKey(key)[2] as number));
+
+/**
+ * THE OPS THAT MAY DECLINE A CHANGE MADE ON ITS OWN, by seq: for each of its
+ * calls, those kept under every text the call's arguments say, but for the
+ * id of a record a call makes, which is minted afresh each time (a decline
+ * of a call meaning the same says each of them: `meaningKey`), and those
+ * kept under its act's name whose texts were cut; or, where the arguments
+ * say no text, under its act's name. Not every decline of the act, which
+ * grows with every undo a person makes of it.
+ */
+function declinesMaking(pending: Pending, calls: readonly MutationCall[]): Set<number> {
+  const found = new Set<number>();
+  for (const call of calls) {
+    const args = (call.args ?? {}) as Record<string, unknown>;
+    const { id: _id, ...rest } = args;
+    const texts = [...namedIn(rest, new Set())];
+    const act = actNamed(call.name);
+    if (texts.length === 0) {
+      for (const seq of declineSeqs(pending, act)) found.add(seq);
+      continue;
+    }
+    let both: Set<number> | undefined;
+    for (const one of texts) {
+      const under = declineSeqs(pending, one);
+      both = both ? new Set([...both].filter((seq) => under.has(seq))) : under;
+      if (both.size === 0) break;
+    }
+    for (const seq of both ?? []) found.add(seq);
+    const cut = declineSeqs(pending, CUT);
+    if (cut.size > 0) for (const seq of declineSeqs(pending, act)) if (cut.has(seq)) found.add(seq);
+  }
+  return found;
 }
 
 /**
@@ -282,9 +323,10 @@ export function suggestionOps(pending: Pending, suggestions: Iterable<string>, b
   const calls = new Set<string>();
   for (const op of read(seqs)) if (op.suggests && asked.has(op.id)) callsNamed(op, calls);
   // A change made on its own, not answering a suggestion: what its calls name.
-  if (making.length > 0) callsNamed({ mutation: null, suggests: making }, calls);
   const before = new Set(seqs);
   for (const one of calls) for (const [key] of pending.scan(layout.S.declinesOf(one))) seqs.add(decodeKey(key)[2] as number);
+  // A change made on its own, not answering a suggestion: the declines that may be of its calls.
+  if (making.length > 0) for (const seq of declinesMaking(pending, making)) seqs.add(seq);
   // A suggestion declined that way is read whole: what of it a person accepted first was not declined (`declinesIn`).
   const found = read([...seqs].filter((seq) => !before.has(seq)));
   for (const op of found) if (op.suggests && !named.has(op.id)) for (const [key] of pending.scan(layout.S.of(op.id))) seqs.add(decodeKey(key)[2] as number);
