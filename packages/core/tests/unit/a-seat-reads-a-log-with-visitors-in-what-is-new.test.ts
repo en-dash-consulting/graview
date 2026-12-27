@@ -131,11 +131,11 @@ describe("a seat's log, once a visitor has done something", () => {
     const note = defineNode("note", { fields: z.object({ title: z.string() }) });
     const kept = new Store<AnySchema>({ schema: createSchema([note]), policy: { roles: ["reader"], grants: [], sees: [{ roles: ["reader"], kinds: ["note"] }] } });
     const open = visited(5);
-    for (const store of [open, kept] as Store<AnySchema>[]) {
+    for (const [store, kind] of [[open, "item"], [kept, "note"]] as [Store<AnySchema>, string][]) {
       const held = new Map([member, ann].map((who) => [who, store.seenBy(who).log.all()] as const));
       const lengths = [...held.values()].map((all) => all.length);
-      store.applyPrimitives([{ op: "add-node", node: { id: `n:${store.log.length}`, kind: store === open ? "item" : "note", title: "Ben's", name: "Ben's", note: "" } as never }], { author: ben as never });
-      store.applyPrimitives([{ op: "add-node", node: { id: `n:${store.log.length}`, kind: store === open ? "item" : "note", title: "Ann's", name: "Ann's", note: "" } as never }], { author: ann as never });
+      store.applyPrimitives([{ op: "add-node", node: { id: `n:${store.log.length}`, kind, title: "Ben's", name: "Ben's", note: "" } as never }], { author: ben as never });
+      store.applyPrimitives([{ op: "add-node", node: { id: `n:${store.log.length}`, kind, title: "Ann's", name: "Ann's", note: "" } as never }], { author: ann as never });
       expect([...held.values()].map((all) => all.length)).toEqual(lengths);
       expect(JSON.stringify(held.get(member))).not.toContain("key-of-");
       expect(JSON.stringify(held.get(ann))).not.toContain("key-of-ben-91c2");
