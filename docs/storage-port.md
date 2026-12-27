@@ -264,7 +264,13 @@ such records each kind holds, and the kind of a record taken out.
   refusal (`NotUniqueError`) names the value the act wrote, never the
   record that holds it. A field held `within: "sight"` is held among the
   records the writer sees, with the field in sight, judged by the same
-  sight a seat's pages are served by, as in memory.
+  sight a seat's pages are served by, as in memory. The holders it judges
+  are read from where the seat's sights reach (a `where`'s values, what it
+  made and what its own record links to, its credential, what links to or
+  from the records of another kind it may see), so a write costs reads in
+  what the seat may reach, not in how many records hold the value; where
+  some sight has no part an index answers, the holders are read whole
+  beside it and whichever ends first answers.
 - **Windows** (D7). `openWindow(seat, { kind, limit })` reads a page and keeps
   the key ranges it read it from, and the keys its count came from. A
   commit's index writes are matched against them: a window they reach reads

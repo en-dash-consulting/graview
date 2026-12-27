@@ -30,6 +30,7 @@ import { relationWithin, uniqueKeyOf, type UniqueAsk } from "../unique.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, prefixRange, stringPrefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
 import { decodeRecord, hexOf, MODULES_KEY, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming } from "./kept.js";
 import { indexedFields, indexedPart, leadingTest, onlyWhere, scopedField, scopedOf } from "./field-index.js";
+import { reachOf, type RankedReach, type ReachContext } from "./sight-reach.js";
 import { INDEX_FORMATS as layoutFormats, layout, type IndexedValue, type LinkDirection } from "./layouts.js";
 import { formatsOf, keptHead, type ScanRange, type StoragePort, type Write } from "./port.js";
 import { cursorAfter, cursorKey, type Count, type Cursor, type EdgeRef, type Page, type PagedAsk, type SeamAsk, type StorageSeams } from "./windows.js";
@@ -830,7 +831,11 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * time beside where the seat's reads start (`leadFor`): beside the values
    * its `where` sight shows, or what it made, a step from each to the next
    * entry both hold, so the records off its reads are passed in ranges.
-   * The first holder it sees answers.
+   * A seat whose sights no one index leads (several roles, a condition, a
+   * sight that follows another record or shows its credential) is read
+   * from the parts of each sight an index answers (`reachOf`), beside the
+   * holders whole, a step of each in turn. The first holder it sees
+   * answers.
    */
   private heldInSight(pending: Pending, ask: UniqueAsk, held: ReadonlySet<string>, author: Principal): boolean {
     const graph = this.judgingOver(pending);
@@ -853,13 +858,57 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     };
     const lead = this.leadFor(author, ask.kind);
     if (lead.by === "nothing") return false;
-    if (lead.by === "K" || lead.by === "K, judged") {
-      for (const [key] of holderEntries(pending, ask)) if (counts(decodeKey(key).at(-1) as string)) return true;
+    // Each record judged once, however many of the reads below reach it.
+    const answers = new Map<string, boolean>();
+    const judged = (id: string): boolean => {
+      let answer = answers.get(id);
+      if (answer === undefined) answers.set(id, (answer = counts(id)));
+      return answer;
+    };
+    const holders = function* (): Generator<boolean> {
+      for (const [key] of holderEntries(pending, ask)) yield judged(decodeKey(key).at(-1) as string);
+    };
+    if (lead.by === "K") {
+      for (const found of holders()) if (found) return true;
       return false;
+    }
+    if (lead.by === "K, judged") {
+      // The parts of each sight an index answers, together: every record the seat may see is among them (`sight-reach.ts`). Bounded by another seat's sight, it sees only what each sees, so the first seat with a reach answers.
+      const context: ReachContext = { pending, policy: this.policy, schema: this.options.app.schema as never, turnedOff: this.turnedOff(), paged: (range) => paged(pending, range) };
+      const reach = seats.map((one) => reachOf(context, one, ask.kind)).find((one) => one !== undefined);
+      if (reach === undefined) {
+        for (const found of holders()) if (found) return true;
+        return false;
+      }
+      // What the seat may reach, and the holders whole beside it once that has read more than a head start: whichever ends first has judged every record that could count, so the reads are the lesser of the two's, and a little more.
+      const whole = holders();
+      const narrow: Iterator<boolean>[] = [
+        stepsAlong(pending, ask, reach.ranked, judged),
+        (function* () {
+          for (const id of reach.ids()) yield judged(id);
+        })(),
+      ];
+      let reachReads = 0;
+      let wholeReads = 0;
+      for (;;) {
+        const from = pending.read;
+        if (reachReads > wholeReads + REACH_HEAD_START) {
+          const step = whole.next();
+          wholeReads += pending.read - from;
+          if (step.done) return false;
+          if (step.value) return true;
+          continue;
+        }
+        const one = narrow[0]!.next();
+        reachReads += pending.read - from + 1;
+        if (one.done) narrow.shift();
+        else if (one.value) return true;
+        if (narrow.length === 0) return false;
+      }
     }
     // Where the seat's reads start, each in rank order: the values its `where` sights show, or what it made.
     const kind = ask.kind;
-    const seen: { readonly range: KeyRange; readonly at: (rank: string, id: string) => Key }[] =
+    const seen: readonly RankedReach[] =
       lead.by === "F"
         ? lead.field.map(({ field, value }) => ({ range: layout.F.ofValue(kind, field, value), at: (rank: string, id: string) => layout.F.entry(kind, field, value, rank, id) }))
         : lead.maker !== undefined
@@ -870,44 +919,13 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       // Who the seat is as the group has bound it so far, beside who it was when its lead was read.
       const acting = actingAs(seated);
       const mine = [...new Set([...lead.me, ...[acting.id, boundPersonOf(acting)].filter((id): id is string => id !== undefined)])];
-      for (const me of mine) if (counts(me)) return true;
+      for (const me of mine) if (judged(me)) return true;
       for (const me of mine) {
         const ranges = lead.own ? [layout.E.ofRecord(me)] : lead.vias.flatMap((relation) => [layout.E.of(me, relation, "in"), layout.E.of(me, relation, "out")]);
-        for (const range of ranges) for (const [key] of paged(pending, range)) if (counts(decodeKey(key).at(-1) as string)) return true;
+        for (const range of ranges) for (const [key] of paged(pending, range)) if (judged(decodeKey(key).at(-1) as string)) return true;
       }
     }
-    if (seen.length === 0) return false;
-    const tail = (key: Key): [string, string] => {
-      const tuple = decodeKey(key);
-      return [tuple.at(-2) as string, tuple.at(-1) as string];
-    };
-    const order = (a: readonly [string, string], b: readonly [string, string]): number => compareKeys(encodeKey([...a]), encodeKey([...b]));
-    // Each way the value is written (a text folds several alike), its entries in rank order.
-    const range = holderRange(ask);
-    for (let variant = pending.scanSome(range, 1)[0]; variant !== undefined; ) {
-      const prefix = decodeKey(variant[0]).slice(0, -2) as KeyPart[];
-      const written = prefixRange(prefix);
-      let from = written.from;
-      for (;;) {
-        const holder = pending.scanSome({ from, to: written.to }, 1)[0];
-        if (!holder) break;
-        const at = tail(holder[0]);
-        // The first entry at or past it the seat's reads hold.
-        let next: [string, string] | undefined;
-        for (const one of seen) {
-          const entry = pending.scanSome({ from: one.at(at[0], at[1]), to: one.range.to }, 1)[0];
-          if (!entry) continue;
-          const there = tail(entry[0]);
-          if (!next || order(there, next) < 0) next = there;
-        }
-        if (!next) break;
-        if (order(next, at) === 0) {
-          if (counts(at[1])) return true;
-          from = past(holder[0]);
-        } else from = encodeKey([...prefix, next[0], next[1]]);
-      }
-      variant = pending.scanSome({ from: written.to, to: range.to }, 1)[0];
-    }
+    for (const found of stepsAlong(pending, ask, seen, judged)) if (found) return true;
     return false;
   }
 
@@ -2648,6 +2666,51 @@ function heldBeyond(pending: Pending, ask: UniqueAsk, held: ReadonlySet<string>)
 }
 
 /**
+ * THE HOLDERS OF A VALUE AMONG ENTRIES IN RANK ORDER (`seen`: F of a
+ * `where`'s values, C of what a seat made), a step at a time: from each
+ * holder, to the first entry at or past it any of `seen` holds, and on to
+ * the next holder at or past that, so the records off the reads are passed
+ * in ranges. Each step yields whether the holder it met counts.
+ */
+function* stepsAlong(pending: Pending, ask: UniqueAsk, seen: readonly RankedReach[], counts: (id: string) => boolean): Generator<boolean> {
+  if (seen.length === 0) return;
+  const tail = (key: Key): [string, string] => {
+    const tuple = decodeKey(key);
+    return [tuple.at(-2) as string, tuple.at(-1) as string];
+  };
+  const order = (a: readonly [string, string], b: readonly [string, string]): number => compareKeys(encodeKey([...a]), encodeKey([...b]));
+  // Each way the value is written (a text folds several alike), its entries in rank order.
+  const range = holderRange(ask);
+  for (let variant = pending.scanSome(range, 1)[0]; variant !== undefined; ) {
+    const prefix = decodeKey(variant[0]).slice(0, -2) as KeyPart[];
+    const written = prefixRange(prefix);
+    let from = written.from;
+    for (;;) {
+      const holder = pending.scanSome({ from, to: written.to }, 1)[0];
+      if (!holder) break;
+      const at = tail(holder[0]);
+      // The first entry at or past it the seat's reads hold.
+      let next: [string, string] | undefined;
+      for (const one of seen) {
+        const entry = pending.scanSome({ from: one.at(at[0], at[1]), to: one.range.to }, 1)[0];
+        if (!entry) continue;
+        const there = tail(entry[0]);
+        if (!next || order(there, next) < 0) next = there;
+      }
+      if (!next) break;
+      if (order(next, at) === 0) {
+        yield counts(at[1]);
+        from = past(holder[0]);
+      } else {
+        yield false;
+        from = encodeKey([...prefix, next[0], next[1]]);
+      }
+    }
+    variant = pending.scanSome({ from: written.to, to: range.to }, 1)[0];
+  }
+}
+
+/**
  * WHETHER A RECORD PAST AN ACT'S WORKING SET, IN ONE OF THE ASKED SCOPES,
  * HOLDS A VALUE HELD WITHIN A RELATION (`unique: { within: "team" }`): one
  * linked to a record the asker links to through it, or, where the asker
@@ -2678,6 +2741,9 @@ function holdsAsked(tuple: readonly unknown[], ask: UniqueAsk, at = 3): boolean 
   const value = part !== null && typeof part === "object" && "folded" in part ? (part as { folded: unknown }).folded : part;
   return uniqueKeyOf(value, ask.asWritten) === ask.key;
 }
+
+/** How many reads what a seat may reach takes before the holders of a value are read whole beside it (`heldInSight`). */
+const REACH_HEAD_START = 256;
 
 /** How many entries one read of an index takes. */
 const HOLDERS_PAGE = 64;
