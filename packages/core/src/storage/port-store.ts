@@ -407,7 +407,9 @@ const SEEDS_UNASKED = 64;
 /** The most bytes of links one act reads ahead of any run for each record no run has read yet, of the first `SEEDS_UNASKED` it starts from. */
 const MOST_READ_AHEAD = 64 * 1024;
 /** How many records, and how many bytes, one act reads on along each relation its runs walk, past what they walked (`ActReads.links`). */
-const MOST_CHAINED = 256;
+const MOST_CHAINED = 128;
+/** How many of an act's first reads of links start chains: the first holds no walk yet, so the walks of its first two runs. */
+const CHAINED_RUNS = 3;
 const MOST_CHAINED_BYTES = 1024 * 1024;
 /** How many times one act runs, each with what the run before read past its working set: a record seen down a chain of `follows` or `reachedFrom` is reached a link a run. */
 const MOST_RUNS = 64;
@@ -2886,11 +2888,12 @@ function actReads(pending: Pending, most: number): ActReads {
   // Links an act named by their own ids, and the parts of links read on along a walk (`links`).
   const byId = new Map<string, ActLink | undefined>();
   const chained = new Map<string, Set<string>>();
-  // What each walk's chain has read, by the part it began from, and the parts where a chain's budget ran out.
+  // What each walk's chain has read, by the part it began from.
   const budgets = new Map<string, { records: number; bytes: number; readonly passed: Set<string> }>();
   // What each part read cost, records and bytes, so every chain that passes it pays the same.
   const partCost = new Map<string, { readonly records: number; readonly bytes: number }>();
-  const stopped = new Set<string>();
+  // How many times the act's runs asked for links: a run's walks are read on the next.
+  let calls = 0;
   const order = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
   const farOf = (edge: GraphEdge, part: string): string => (part.endsWith("\u0000out") ? edge.to : edge.from);
   // A record's counts of links, read once: each part of its links not read yet.
@@ -2967,6 +2970,7 @@ function actReads(pending: Pending, most: number): ActReads {
       return links.get(id)?.counts.get(linkPart(relation, direction));
     },
     links(ids, asked, ahead) {
+      calls++;
       // A record not read yet: its counts, and every part of few links; a part of many only once a run walked it (`asked`).
       for (const id of new Set(ids)) countsOf(id);
       const reading: { readonly id: string; readonly part: string; readonly count: number; readonly unasked: boolean; readonly along: boolean }[] = [];
@@ -2988,9 +2992,8 @@ function actReads(pending: Pending, most: number): ActReads {
       for (const { id, part, unasked, along } of reading) {
         if (bytes > most) break;
         const found = readPart(id, part, unasked);
-        // Past where a chain stopped, each walk reads on a link at a time, and starts no chain of its own.
-        if (found && stopped.has(`${id}\u0000${part}`)) for (const { edge } of found) stopped.add(`${farOf(edge, part)}\u0000${part}`);
-        else if (found && (along || chained.get(id)?.has(part))) for (const { edge } of found) onward.push({ id: farOf(edge, part), part, from: `${id}\u0000${part}` });
+        // Chains start only in the act's first runs that walk (`CHAINED_RUNS`): later runs read on a link at a time.
+        if (found && calls <= CHAINED_RUNS && (along || chained.get(id)?.has(part))) for (const { edge } of found) onward.push({ id: farOf(edge, part), part, from: `${id}\u0000${part}` });
       }
       // On along the walked relation, the same way, from each record it reached, while each holds few links of it: a chain of `follows` read in one run, not a link a run. Counted only once a run reads it, as any other part.
       // Each walk's chain within a budget of its own, so how far one reads turns on nothing another walk reaches: a chain pays for each part it passes, whichever read it first, and goes on through it.
@@ -3000,11 +3003,7 @@ function actReads(pending: Pending, most: number): ActReads {
         const budget = budgets.get(from) ?? { records: 0, bytes: 0, passed: new Set<string>() };
         budgets.set(from, budget);
         if (budget.passed.has(key)) continue;
-        // Where a chain's budget ran out, no walk starts another from it: a later run reads on there a link at a time.
-        if (budget.records >= MOST_CHAINED || budget.bytes >= MOST_CHAINED_BYTES) {
-          stopped.add(key);
-          continue;
-        }
+        if (budget.records >= MOST_CHAINED || budget.bytes >= MOST_CHAINED_BYTES) continue;
         const held = countsOf(id);
         const [relation, direction] = part.split("\u0000") as [string, LinkDirection];
         const read = held.counts.has(part) && !held.unheld.has(part);

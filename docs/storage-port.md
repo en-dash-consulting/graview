@@ -253,7 +253,8 @@ such records each kind holds, and the kind of a record taken out.
   record or walks links outside its working set is run again with those
   loaded, up to 64 runs. A walk along one relation one way goes on along it
   from the records it reaches, while each holds 64 of its links or fewer, up
-  to 256 records and 1 MB a chain, so a record a seat sees down a chain of
+  to 128 records and 1 MB a chain, for the walks of an act's first two runs,
+  so a record a seat sees down a chain of
   `follows` (up to about three hundred links, or sixty where each link is of
   another relation) is acted on in a few runs as in memory, and one it may
   not see is refused as an id nobody holds. A record whose sight is not
