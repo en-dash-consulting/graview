@@ -79,8 +79,9 @@ import { isRecord as isObject } from "./respell.js";
 import { upgradeDocument } from "./upgrade.js";
 import { kindsALensStandsOn, ofSaid } from "./lens-stands-on.js";
 import { refName } from "./compiled.js";
-import { isStoreActName, storeActRename, storeActTaken } from "../store-act-names.js";
+import { isStoreActName, storeActRename, storeActTaken, talkMayCome } from "../store-act-names.js";
 import { kindUnnamed } from "./kind-unnamed.js";
+import { MESSAGE_KIND } from "../rooms/shape.js";
 import { derivesSentence, localeSentence, timeZoneSentence } from "./diff.js";
 import { accentProblem } from "../theme/accent.js";
 import { darkPageFor, groundProblem } from "../theme/ground-check.js";
@@ -832,6 +833,9 @@ function setTargets(act: Doc, doc?: Doc): { set: Record<string, unknown>; kinds:
   });
   return out;
 }
+
+/** A finding's words as a whole sentence: capitalized, with a period. */
+const asSentence = (words: string): string => `${words.charAt(0).toUpperCase()}${words.slice(1)}${/[.!?]$/.test(words) ? "" : "."}`;
 
 // ── the edits ────────────────────────────────────────────────────────────────
 
@@ -3100,7 +3104,7 @@ class Editor {
       const act = this.doc.acts[name];
       if (!(asArray(act.on).includes(to) || act.creates === to || (act.effects ?? []).some((x: Doc) => x.create === to))) continue;
       const next = swapToken(name, from, to);
-      if (next !== name && !isBindingAct(next) && !isStoreActName(next, this.declaresRooms()) && !this.doc.acts[next] && NAME.test(next)) {
+      if (next !== name && !isBindingAct(next) && !isStoreActName(next, this.talkMayCome()) && !this.doc.acts[next] && NAME.test(next)) {
         this.renameAct(name, next);
         touched.push(`act ${name} → ${next}`);
       }
@@ -3671,7 +3675,7 @@ class Editor {
     const { op: _op, act, replace, ...rest } = e;
     if (isBindingAct(act)) return this.failAs("binding-act-taken", i, "act", bindingActTaken(act), "give the act another name");
     // A name a store or a room answers for itself is never a new act's (Graview HQ feature:f-refuse-shadowing-store-acts); one a document already holds may still be changed.
-    if (!this.doc.acts?.[act] && isStoreActName(act, this.declaresRooms())) return this.failAs("store-act-taken", i, "act", storeActTaken(act), storeActRename(act));
+    if (!this.doc.acts?.[act] && isStoreActName(act, this.talkMayCome())) return this.failAs("store-act-taken", i, "act", `the act "${act}" is ${storeActTaken(act)}`, storeActRename(act));
     if (this.doc.acts?.[act] && !replace) return this.fail(i, "act", `there is already an act "${act}"`, "pass replace: true to change it, or pick another name");
     const parsed = ActSpec.safeParse(rest);
     if (!parsed.success) {
@@ -3740,14 +3744,15 @@ class Editor {
     for (const [kind, origin] of this.kindOrigin) {
       const spec = origin === undefined ? this.doc.kinds[kind] : undefined;
       const finding = spec ? kindUnnamed(kind, spec) : undefined;
-      if (finding) out.push({ ...finding, code: "kind-unnamed", names: [kind] });
+      // Said as the other notices are, in whole sentences, since `said` joins the two.
+      if (finding) out.push({ ...finding, code: "kind-unnamed", names: [kind], message: asSentence(finding.message), ...(finding.fix ? { fix: asSentence(finding.fix) } : {}) });
     }
     return out;
   }
 
-  /** Whether the document declares rooms of its own: then a room's acts are refused by `room-act-taken`, not `store-act-taken`. */
-  private declaresRooms(): boolean {
-    return Object.keys(this.doc.rooms ?? {}).length > 0;
+  /** Whether a host's talk could bring a room's acts: not where the document declares rooms (`room-act-taken` says those) or a `message` kind of its own (talk never folds over one). */
+  private talkMayCome(): boolean {
+    return talkMayCome(Object.keys(this.doc.rooms ?? {}).length > 0, Object.hasOwn(this.doc.kinds, MESSAGE_KIND));
   }
 
   /** An act gets a new name, and every grant and repair that named it follows. */
@@ -3883,7 +3888,7 @@ class Editor {
     if (r.t === "field") {
       for (const name of [...renamedArgs.keys()]) {
         const next = swapToken(name, kebab(r.from), kebab(r.to));
-        if (next !== name && !isBindingAct(next) && !isStoreActName(next, this.declaresRooms()) && !doc.acts[next] && NAME.test(next)) {
+        if (next !== name && !isBindingAct(next) && !isStoreActName(next, this.talkMayCome()) && !doc.acts[next] && NAME.test(next)) {
           this.renameAct(name, next);
           const at = touched.indexOf(`act ${name}`);
           if (at >= 0) touched[at] = `act ${name} (now ${next})`;

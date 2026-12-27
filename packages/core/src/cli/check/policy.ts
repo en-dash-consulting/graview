@@ -18,8 +18,8 @@ import { OWNER_ROLE, ownerBoundKinds, partialSight, scopedSight } from "../../pe
 import { testsOf } from "../../permissions/conditions/types.js";
 import { offsetOf } from "../../permissions/conditions/time.js";
 import { isRoomsOwn, unfoldedApp } from "../../rooms/kind.js";
-import { isStoreActName, storeActRename, storeActTaken } from "../../store-act-names.js";
-import { documentOf } from "../../document/remembered.js";
+import { isStoreActName, storeActRename, storeActTaken, talkMayCome } from "../../store-act-names.js";
+import { MESSAGE_KIND } from "../../rooms/shape.js";
 
 /**
  * `note` is a QUESTION ASKED OUT LOUD, not a problem.
@@ -71,15 +71,15 @@ export function checkPolicy<S extends AnySchema>(ctx: CheckContext<S>): void {
    * A NAME A STORE OR A ROOM ANSWERS FOR ITSELF (Graview HQ
    * feature:f-refuse-shadowing-store-acts) is never the app's: the store
    * would keep the app's act and the framework's would never be reached. A
-   * document's compile says it of a document (`store-act-taken` there,
-   * warned where the version it follows already held one).
+   * document's compile says it in its own words instead (`store-act-findings.ts`,
+   * warned where the version it follows already held one), and leaves this out.
    */
-  if (!documentOf(app)) {
+  {
     const own = unfoldedApp(app);
-    const declaresRooms = Object.keys(own.rooms ?? {}).length > 0;
+    const talk = talkMayCome(Object.keys(own.rooms ?? {}).length > 0, (own.schema.kinds as readonly string[]).includes(MESSAGE_KIND));
     for (const mutation of own.mutations ?? []) {
-      if (!isStoreActName(mutation.name, declaresRooms)) continue;
-      add({ severity: "error", code: "store-act-taken", where: `mutations.${mutation.name}`, message: `The app declares its own "${mutation.name}" act: ${storeActTaken(mutation.name)}.`, fix: storeActRename(mutation.name) });
+      if (!isStoreActName(mutation.name, talk)) continue;
+      add({ severity: "error", code: "store-act-taken", where: `mutations.${mutation.name}`, message: `The app declares its own "${mutation.name}" act, ${storeActTaken(mutation.name)}.`, fix: storeActRename(mutation.name) });
     }
   }
   if (app.policy) {

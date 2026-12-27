@@ -29,8 +29,8 @@ describe("a kind added with no name field", () => {
     expect(notice?.severity).toBe("warning");
     expect(notice?.names).toEqual(["reading"]);
     expect(notice?.message).toMatch(/no name field/);
-    expect(notice?.edits).toEqual([{ op: "add-field", kind: "reading", field: "name", type: "text", required: true }]);
-    expect(edited.said.join(" ")).toMatch(/reading has no name field and no label/);
+    expect(notice?.edits).toEqual([{ op: "add-field", kind: "reading", field: "name", type: "string" }]);
+    expect(edited.said.join(" ")).toMatch(/Reading has no name field and no label, so each reading is shown by its id and nobody can name one\. Give it a name: /);
     // The edit it names applies, and answers it.
     const fixed = editDocument(edited.document, notice!.edits as never);
     expect(fixed.ok).toBe(true);

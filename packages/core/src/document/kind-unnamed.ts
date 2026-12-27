@@ -20,7 +20,7 @@ export function kindUnnamed(kind: string, spec: KindSpec): Finding | undefined {
     "kind-unnamed",
     `kinds.${kind}`,
     `${kind} has no name field and no label, so each ${kind} is shown by its id and nobody can name one`,
-    `give it a name: {"op": "add-field", "kind": "${kind}", "field": "name", "type": "text", "required": true}${label}`,
-    [{ op: "add-field", kind, field: "name", type: "text", required: true }],
+    `give it a name: {"op": "add-field", "kind": "${kind}", "field": "name", "type": "string"}${label}`,
+    [{ op: "add-field", kind, field: "name", type: "string" }],
   );
 }

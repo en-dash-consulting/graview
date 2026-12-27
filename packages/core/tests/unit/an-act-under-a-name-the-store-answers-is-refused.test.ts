@@ -13,7 +13,8 @@ import { createSchema, defineApp, defineMutation, defineNode, KEEP_LINK, Store, 
  * a store opened over one keeps the app's act as it did.
  */
 
-const NAMES = [KEEP_LINK, "vote-suggestion", "propose-changes", "post-message", "edit-message", "remove-message"];
+const NAMES = [KEEP_LINK, "vote-suggestion", "propose-changes", "type-text", "post-message", "edit-message", "remove-message"];
+const TALK = ["post-message", "edit-message", "remove-message"];
 
 const task = defineNode("task", { fields: z.object({ title: z.string().min(1) }), plural: "Tasks" });
 const ownAct = (name: string) =>
@@ -53,6 +54,16 @@ describe("an app's act under a name the store or a room answers", () => {
     const codes = checkApp(appWith("post-message", true)).findings.map((one) => one.code);
     expect(codes).toContain("room-act-taken");
     expect(codes).not.toContain("store-act-taken");
+  });
+
+  it("leaves a room's act alone in an app with a message kind of its own, which talk never folds over", () => {
+    const message = defineNode("message", { fields: z.object({ body: z.string().min(1) }), plural: "Messages" });
+    for (const name of TALK) {
+      const app = defineApp({ name: "noticeboard", schema: createSchema([message]), mutations: [ownAct(name)] as never });
+      expect(checkApp(app).findings.map((one) => one.code), name).not.toContain("store-act-taken");
+      const noticeboard = { ...doc, kinds: { message: { fields: { body: { type: "string", required: true } } } }, acts: {} };
+      expect(editDocument(noticeboard as never, [{ op: "add-act", act: name, title: "Mine", creates: "message" }] as never).ok, name).toBe(true);
+    }
   });
 
   it("leaves an act under any other name alone", () => {

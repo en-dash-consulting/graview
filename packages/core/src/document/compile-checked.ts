@@ -70,6 +70,8 @@ export function compileDocument(raw: unknown, options: CompileOptions = {}): Com
   // The look is judged of the document itself, in its own words and paths, so the framework's check is not asked it again.
   const check = checkApp(app, { ...(options.views ? { views: options.views } : {}), ...(options.visitors !== undefined ? { visitors: options.visitors } : {}), design: false });
   for (const f of check.findings) {
+    // Said of the document in its own words, warned where it already held the act (`store-act-findings.ts`).
+    if (f.code === "store-act-taken") continue;
     // Located and said in the document's own words: `acts.finish.on`, never `defineMutation("finish")`.
     const finding = { severity: f.severity === "error" ? "error" : f.severity === "warning" ? "warning" : "note", code: `check:${f.code}`, path: frameworkPath(f.where, document), message: inDocumentText(f.message, document), ...(f.fix ? { fix: inDocumentText(f.fix, document) } : {}), ...(f.edits ? { edits: f.edits } : {}), ...(f.details ? { details: inDocumentText(f.details, document) } : {}), ...(f.fixes ? { fixes: f.fixes } : {}) } as const;
     // The document already said it, at the same path (a blocks lens's words are held by both): once is enough.
