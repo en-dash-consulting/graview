@@ -8,9 +8,8 @@ import { memoryPort } from "../../src/storage/memory.js";
  * feature:f-own-words-on-the-read-side). A record holding words the seat
  * wrote itself is listed, served and counted through the port as the memory
  * store lists, serves and counts it, whatever the words name; and an act is
- * answered alike, in as many runs and at the same limits, whatever the
- * strings it carries or its record holds name: a record the seat may not
- * see and an id nobody holds come to the same.
+ * answered alike whatever the strings it carries or its record holds name:
+ * a record the seat may not see and an id nobody holds come to the same.
  */
 
 const sam: Principal = { kind: "human", id: "user:sam", roles: ["member"] };
@@ -49,7 +48,9 @@ describe("a record holding the seat's own words, read through the port", () => {
     add(other, { id: "c", kind: "task", label: "c" });
     const port = openPortStore<AnySchema>({ port: memoryPort(), app: { schema, mutations: [write] as never, policy }, ...options() });
     port.commitOps(ops);
-    return { memory, port };
+    /** Changes made alike in both by the system, after they were seeded. */
+    const system = (primitives: readonly unknown[]) => port.commitOps(memory.applyPrimitives(primitives as never, { author: { kind: "system" } }).ops as Operation[]);
+    return { memory, port, system };
   }
 
   /** What a seat is served of the tasks, and how many it is told there are: in memory, and through the port by its list and its count. */
@@ -78,6 +79,35 @@ describe("a record holding the seat's own words, read through the port", () => {
       });
       expect(answers[0]).toEqual(answers[1]);
     });
+
+  it("written again in the same words, is changed alike in memory and through the port, and as one holding an id nobody holds", () => {
+    const answers = ["h", "nobody"].map((named) => {
+      const { memory, port } = seeded(sights.whole);
+      const args = { id: "a", label: "a", note: named };
+      memory.apply({ name: "write", args } as never, { author: sam });
+      expect(port.apply({ name: "write", args }, { author: sam }).ok).toBe(true);
+      const head = port.head;
+      const again = memory.apply({ name: "write", args } as never, { author: sam }).ops.flatMap((op) => op.primitives).length;
+      const done = port.apply({ name: "write", args }, { author: sam });
+      expect(done.ok).toBe(true);
+      const through = done.ok ? done.ops.flatMap((op) => op.primitives).length : -1;
+      expect(through).toBe(again);
+      return { again, moved: port.head - head };
+    });
+    expect(answers[0]).toEqual(answers[1]);
+  });
+
+  it("is held to ifUnchangedSince by the records it names that the seat sees, alike whether a changed one it may not see is named or nobody is", () => {
+    const answers = ["h", "nobody", "b"].map((named) => {
+      const { port, system } = seeded(sights.whole);
+      const since = port.head;
+      // After the seq the act is asked with: a record the seat may not see, and one it sees, change; the record the act is on does not.
+      system([{ op: "patch-node", id: "h", before: { label: "hidden" }, after: { label: "hidden again" } }, { op: "patch-node", id: "b", before: { label: "b" }, after: { label: "b again" } }]);
+      const done = port.apply({ name: "write", args: { id: "a", label: "a", note: named }, ifUnchangedSince: since }, { author: sam });
+      return done.ok ? "ok" : done.error.name;
+    });
+    expect(answers).toEqual(["ok", "ok", "ChangedSince"]);
+  });
 
   it("is withheld and cleared alike in memory and through the port where someone else wrote the words", () => {
     const { memory, port } = seeded(sights.whole);
@@ -135,14 +165,15 @@ describe("an act on a record many links down a chain, through the port", () => {
   };
   // Either side of the most one act may run: allowed at the first, refused at the second.
   const DEPTHS = [318, 322];
-  const PLACES = [1, 2, 24, 47, 70, 139, 162, 185, 277, 300, 316];
+  // Along the chain, and where a walk asks for a record's links itself: the record's parent, and about where the first chain read on ends.
+  const places = (depth: number) => [1, 2, 24, 47, 70, 139, 162, 185, 186, 187, 188, 189, 190, 277, 300, depth - 2, depth - 1];
 
   for (const [way, act] of Object.entries(ways))
     it(`is answered alike whatever a string ${way} names, a record the seat may not see or an id nobody holds`, () => {
       for (const depth of DEPTHS) {
         const nobody = act(depth, "nobody");
         if (way === "carried") expect(nobody, `at ${depth}`).toMatch(depth === DEPTHS[0] ? /^ok$/ : /^ReadsPastItsWorkingSet/);
-        for (const at of PLACES) expect(act(depth, `s${at}`).replaceAll(`s${at}`, "nobody"), `${way}, s${at} at ${depth}`).toBe(nobody);
+        for (const at of places(depth)) expect(act(depth, `s${at}`).replaceAll(`s${at}`, "nobody"), `${way}, s${at} at ${depth}`).toBe(nobody);
       }
     }, 120_000);
 

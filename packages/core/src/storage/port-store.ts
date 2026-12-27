@@ -1078,7 +1078,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         const naming = parsed<Naming>(value);
         if (!naming.n.some((named) => !this.seesId(seat, named))) continue;
         const id = decodeKey(key)[3] as string;
-        // Where the seat may have written the name itself, the record is judged as it is served: its own words are said back, not withheld (`served`).
+        // A record holding the seat's own words is judged as it is served (`served`).
         if (ownWords) {
           const record = this.recordOf(id);
           if (record?.wrote && this.served(seat, record.node, record.wrote) !== undefined) continue;
@@ -2246,7 +2246,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       }
       if ("error" in tried) throw tried.error;
       if (missed.length > 0 || listed.length > 0 || reads.whole) throw new ReadsPastItsWorkingSet(act.name, listed, read.over && missed.length > 0 ? this.actBytes : undefined);
-      // Once the act is allowed: a record it names that the seat sees before it runs, changed since the seq it was asked with, refuses it. Judged on the port as the group has written it, apart from the act's working set, so what the act reads, and how many runs it takes, turn on nothing but the act.
+      // Once the act is allowed: a record it names that the seat sees before it runs, changed since the seq it was asked with, refuses it. Judged on the port as the group has written it, apart from the act's working set.
       if (act.ifUnchangedSince !== undefined) {
         const since = act.ifUnchangedSince;
         const changed = [...stringsIn(act.args, new Set())].flatMap((id) => {
@@ -3140,6 +3140,11 @@ function actReads(pending: Pending, most: number): ActReads {
     held.unheld.delete(part);
     return found;
   };
+  // The links of one part of a record's links, as they were read.
+  const partLinks = (id: string, part: string): readonly ActLink[] => {
+    const [relation, direction] = part.split("\u0000") as [string, LinkDirection];
+    return links.get(id)!.links.filter(({ edge }) => edge.kind === relation && (direction === "out" ? edge.from === id : edge.to === id));
+  };
   return {
     get over() {
       return bytes > most;
@@ -3162,9 +3167,15 @@ function actReads(pending: Pending, most: number): ActReads {
       calls++;
       // A record not read yet: its counts, and every part of few links; a part of many only once a run walked it (`asked`).
       for (const id of new Set(ids)) countsOf(id);
-      const reading: { readonly id: string; readonly part: string; readonly count: number; readonly unasked: boolean; readonly along: boolean }[] = [];
+      const reading: { readonly id: string; readonly part: string; readonly count: number; readonly unasked: boolean; readonly along: boolean; readonly read?: true }[] = [];
       for (const id of new Set(ids)) {
         const held = links.get(id)!;
+        // A part read ahead that a run now walks is read already: taken from what was read, as it would be read now.
+        for (const part of aheadOnly.get(id) ?? []) {
+          if (!asked.some((one) => one.id === id && partAsked(part, one.relation, one.direction))) continue;
+          const along = asked.some((one) => one.id === id && one.relation !== undefined && one.direction !== undefined && partAsked(part, one.relation, one.direction));
+          reading.push({ id, part, count: held.counts.get(part)!, unasked: false, along, read: true });
+        }
         for (const part of held.unheld) {
           const count = held.counts.get(part)!;
           const walked = asked.some((one) => one.id === id && partAsked(part, one.relation, one.direction));
@@ -3178,9 +3189,9 @@ function actReads(pending: Pending, most: number): ActReads {
       // Read together, the fewest first across every record: one record with many links leaves the others' few held.
       reading.sort((a, b) => a.count - b.count || order(a.id, b.id) || order(a.part, b.part));
       const onward: { readonly id: string; readonly part: string; readonly from: string }[] = [];
-      for (const { id, part, unasked, along } of reading) {
+      for (const { id, part, unasked, along, read } of reading) {
         if (bytes > most) break;
-        const found = readPart(id, part, unasked);
+        const found = read ? partLinks(id, part) : readPart(id, part, unasked);
         // Chains start only in the act's first runs that walk (`CHAINED_RUNS`): later runs read on a link at a time.
         if (found && calls <= CHAINED_RUNS && (along || chained.get(id)?.has(part))) for (const { edge } of found) onward.push({ id: farOf(edge, part), part, from: `${id}\u0000${part}` });
       }
@@ -3194,10 +3205,9 @@ function actReads(pending: Pending, most: number): ActReads {
         if (budget.passed.has(key)) continue;
         if (budget.records >= MOST_CHAINED || budget.bytes >= MOST_CHAINED_BYTES) continue;
         const held = countsOf(id);
-        const [relation, direction] = part.split("\u0000") as [string, LinkDirection];
         const read = held.counts.has(part) && !held.unheld.has(part);
         if (!read && (!held.unheld.has(part) || held.counts.get(part)! > LINKS_READ_UNASKED)) continue;
-        const found = read ? held.links.filter(({ edge }) => edge.kind === relation && (direction === "out" ? edge.from === id : edge.to === id)) : readPart(id, part, false);
+        const found = read ? partLinks(id, part) : readPart(id, part, false);
         if (!found) continue;
         budget.passed.add(key);
         // A part a walk passed is the walk's own, whatever read it first.
@@ -3209,7 +3219,7 @@ function actReads(pending: Pending, most: number): ActReads {
         budget.bytes += cost.bytes;
         for (const { edge } of found) onward.push({ id: farOf(edge, part), part, from });
       }
-      // A part read ahead of any run is held only for a record the act starts from (`own`), one a run read, or one whose part a run walked: what a string the act merely carries names is not held for another walk to pass through, so a record a seat may not see is read on from as an id nobody holds is.
+      // A part read ahead of any run is held for the act only for the record it is on (`own`), one a run read, or one whose part a run walked or a chain passed.
       for (const one of asked) {
         const parts = aheadOnly.get(one.id);
         if (parts) for (const part of parts) if (partAsked(part, one.relation, one.direction)) parts.delete(part);
@@ -3219,8 +3229,9 @@ function actReads(pending: Pending, most: number): ActReads {
           const held = links.get(id)!;
           const unread = aheadOnly.get(id);
           if (!unread || unread.size === 0 || own.has(id) || charged.has(linksOf(id))) return [id, held];
-          const hidden = (edge: GraphEdge): boolean => (edge.from === id && unread.has(linkPart(edge.kind, "out"))) || (edge.to === id && unread.has(linkPart(edge.kind, "in")));
-          return [id, { links: held.links.filter(({ edge }) => !hidden(edge)), unheld: new Set([...held.unheld, ...unread]) }];
+          // A link is held where a part of its record that holds it is: a link of a record to itself by either way.
+          const shown = (edge: GraphEdge): boolean => (edge.from === id && !unread.has(linkPart(edge.kind, "out"))) || (edge.to === id && !unread.has(linkPart(edge.kind, "in")));
+          return [id, { links: held.links.filter(({ edge }) => shown(edge)), unheld: new Set([...held.unheld, ...unread]) }];
         }),
       );
     },

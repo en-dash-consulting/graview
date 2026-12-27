@@ -278,8 +278,7 @@ such records each kind holds, and the kind of a record taken out.
   ends are read. Links of a record no run has read yet are read ahead within
   64 KB a record, and are held for the act from its first run only for the
   record it is on; another's are held once a run reads that record or walks
-  those links, so what a string an act carries names changes nothing of
-  how far its walks reach. `ifUnchangedSince` judges whether the seat sees
+  those links. `ifUnchangedSince` judges whether the seat sees
   each record the act names on the port as the group has written it, apart
   from the act's working set. A link that carries its own id is kept under it (E's
   format 4), so an act is refused an id another link holds anywhere in the

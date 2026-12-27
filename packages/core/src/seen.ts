@@ -446,7 +446,7 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
     return FIELD_SIGHT.lens?.(lens, store, principal) ?? lens;
   };
   function pinWith(memo: Judgments): SeatLens {
-    // Who wrote what is read only when a field names what the seat may not see: a seat that sees all of it never asks.
+    // Who wrote what is read once a field holds a text or a value that may name a record, for a seat whose own words are said back.
     let writers: Writers | undefined;
     const at = length();
     const records = recordsOf(store.log);
