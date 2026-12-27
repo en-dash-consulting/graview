@@ -4,6 +4,7 @@ import { HELD_BEHIND } from "./ops/held-behind.js";
 import { MESSAGE_KIND } from "./rooms/shape.js";
 import type { Graph } from "./graph/graph.js";
 import type { HostHeld } from "./graph/host-held.js";
+import type { HostRecordsHeld } from "./host/held.js";
 import type { AnySchema } from "./schema/schema.js";
 import type { AnyGraphNode, GraphEdge, GraphNodeBase, GraphReader, GraphSnapshot } from "./graph/types.js";
 import type { Violation } from "./invariants/types.js";
@@ -1136,6 +1137,10 @@ function openView<T extends Viewed>(store: T, principal: Principal): T {
     get(_nothing, prop) {
       const refused = notAGraphRead(store.graph, prop);
       if (refused) return refused.value;
+      // Which records were written is the host's to be told, which saves them.
+      if (prop === "watchWrites") return graphWrite(prop);
+      // What the host keeps beside the graph, as the store reads it while it is served as it is.
+      if (prop === "heldFromHost" && asItIs()) return hostHeldOpen(store.graph as unknown as Graph<AnySchema>);
       // Each change heard as the seat is served it then, whenever it subscribed.
       if (prop === "subscribe")
         return (listener: (diff: GraphDiff) => void) =>
@@ -1187,6 +1192,40 @@ type Acts = Record<"apply" | "applyAll" | "previewAll" | "undo" | "wouldDo" | "m
  * do one of these holds the store itself.
  */
 const HOST_ONLY = new Set<PropertyKey>(["append", "receive", "adopt", "rebase", "compact", "fill", "notify", "setEnabledModules", "tick", "tickSight", "sweep", "holdRulesDay", "reread", "applyPrimitives", "putBack", "replay", "stamped", "holdBack", "moveSight", "applying", "applyingCalls", "undoing", "rehearsal", "withPersonMade", "previewPrimitives", "checkpointWithPublished", "writesBack", "permitsProposal", "permittedTo", "judgedCall", "refusesAgent", "refusedOncePersonMade", "offeredTo", "holdsAcross", "seesOwnPerson", "personFor", "personToMake", "proposal", "answersSuggestion", "previewUndo", "tellSightMoved", "nextId", "mintBatch", "markSecret", "seatMarks", "judgedKept", "verify", "checking", "nextSightFlip", "refuseUnseenLinkIds"]);
+
+/**
+ * WHAT THE HOST KEEPS BESIDE A GRAPH, AS A SEAT'S VIEW HANDS IT ON: an
+ * object of its own — its kinds as a copy, its revision, its records by
+ * `getNode` and `nodesOfKind`, and what a window says of a kind.
+ */
+function hostHeldRead(hosted: HostHeld, getNode: (id: string) => GraphNodeBase | undefined, nodesOfKind: (kind: string) => readonly GraphNodeBase[]): HostHeld {
+  const window = hosted as Partial<HostRecordsHeld>;
+  let kinds: { readonly at: number; readonly set: ReadonlySet<string> } | undefined;
+  const read: HostHeld & Partial<Pick<HostRecordsHeld, "stateOf" | "readOutside">> = {
+    get kinds() {
+      if (kinds === undefined || kinds.at !== hosted.revision) kinds = { at: hosted.revision, set: Object.freeze(new Set(hosted.kinds)) };
+      return kinds.set;
+    },
+    get revision() {
+      return hosted.revision;
+    },
+    getNode,
+    nodesOfKind,
+    ...(typeof window.stateOf === "function" && { stateOf: (kind: string) => window.stateOf!(kind) }),
+    ...(typeof window.readOutside === "function" && { readOutside: (kind: string, id: string) => window.readOutside!(kind, id) }),
+  };
+  return Object.freeze(read);
+}
+
+/** What the host keeps beside a graph read whole, as a seat's view reads it while nothing is kept from it: one for each the graph holds. */
+const HELD_OPEN = new WeakMap<HostHeld, HostHeld>();
+function hostHeldOpen(graph: Graph<AnySchema>): HostHeld | undefined {
+  const hosted = graph.heldFromHost;
+  if (hosted === undefined) return undefined;
+  let out = HELD_OPEN.get(hosted);
+  if (out === undefined) HELD_OPEN.set(hosted, (out = hostHeldRead(hosted, (id) => hosted.getNode(id), (kind) => hosted.nodesOfKind(kind))));
+  return out;
+}
 
 /**
  * WHAT A SEAT'S VIEW, ITS GRAPH OR ITS LOG STANDS ON: an empty object of
@@ -1552,10 +1591,7 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
     if (hosted === undefined) return undefined;
     let out = hostedServed.get(hosted);
     if (out === undefined) {
-      out = Object.create(hosted, {
-        getNode: { value: (id: string) => served(hosted.getNode(id)) },
-        nodesOfKind: { value: (kind: string) => pinned().servedAll(hosted.nodesOfKind(kind)) },
-      }) as HostHeld;
+      out = hostHeldRead(hosted, (id) => served(hosted.getNode(id)), (kind) => pinned().servedAll(hosted.nodesOfKind(kind)) as readonly GraphNodeBase[]);
       hostedServed.set(hosted, out);
     }
     return out;
@@ -1567,6 +1603,9 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
       if (prop === "revision") return `${String((target as { readonly revision?: unknown }).revision)}:${String((store as { readonly version?: unknown }).version)}:${open() ? "open" : "kept"}`;
       const refused = notAGraphRead(target, prop);
       if (refused) return refused.value;
+      // What the host keeps beside the graph, as this seat is served it; which records were written is the host's to be told.
+      if (prop === "heldFromHost") return heldServedOf((target as unknown as Graph<AnySchema>).heldFromHost);
+      if (prop === "watchWrites") return graphWrite(prop);
       if (open()) return bound(target, prop);
       // The graph itself, for the reads its reader type leaves out.
       const held = target as unknown as Graph<AnySchema>;
@@ -1605,12 +1644,6 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
           };
         case "everBound":
           return undefined;
-        // What the host keeps beside the graph, read as this seat is served it.
-        case "heldFromHost":
-          return heldServedOf(held.heldFromHost);
-        // Which records were written is the host's to be told, which saves them.
-        case "watchWrites":
-          return graphWrite(prop);
         case "personBoundTo":
           return (seat: string) => {
             if (!lens.keepsSeat?.(seat)) return undefined;

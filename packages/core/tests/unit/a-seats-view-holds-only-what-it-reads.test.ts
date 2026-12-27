@@ -1,6 +1,6 @@
 import { inspect, format } from "node:util";
 import { describe, expect, it } from "vitest";
-import { bindSchema, createSchema, defineNode, Store, z, type AnySchema, type Grant, type Principal } from "../../src/index.js";
+import { bindSchema, createSchema, defineNode, holdHostRecords, hostWindowStateOf, Store, z, type AnySchema, type Grant, type Principal } from "../../src/index.js";
 import { pastOf } from "../../src/past.js";
 
 /*
@@ -156,6 +156,24 @@ describe.each([
     expect(held?.getNode("secret:far") === undefined).toBe(kept);
     expect(held?.nodesOfKind("secret").length).toBe(kept ? 0 : 1);
     if (kept) expect(throwsTheHosts((store.seenBy(member).graph as unknown as { watchWrites(): unknown }).watchWrites)).toBe(true);
+  });
+
+  it("answers what the host keeps beside the graph as an object of its own", () => {
+    const store = storeOf(kept);
+    const window = holdHostRecords(store.graph as never, ["secret"]);
+    window.fold({ kind: "secret", records: [{ id: "secret:far", fields: { label: KEPT }, version: "1" }], whole: true });
+    const graph = store.seenBy(member).graph;
+    const held = (graph as unknown as { readonly heldFromHost?: Record<string, unknown> & { readonly kinds: Set<string> } }).heldFromHost!;
+    expect(Object.getPrototypeOf(held)).toBe(Object.prototype);
+    expect(Object.keys(held).sort()).toEqual(["getNode", "kinds", "nodesOfKind", "readOutside", "revision", "stateOf"]);
+    expect(held.fold).toBeUndefined();
+    expect(held.staleAll).toBeUndefined();
+    expect(() => (held.kinds as Set<string>).delete("secret")).not.toThrow();
+    expect(window.kinds.has("secret")).toBe(true);
+    expect(hostWindowStateOf(graph, "secret")).toEqual(window.stateOf("secret"));
+    expect(printed(held).includes(KEPT)).toBe(false);
+    expect((held.getNode as (id: string) => unknown)("secret:far") === undefined).toBe(kept);
+    expect(throwsTheHosts((graph as unknown as { watchWrites(): unknown }).watchWrites)).toBe(true);
   });
 
   it("is of its class, and answers what every object answers", () => {
