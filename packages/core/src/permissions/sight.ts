@@ -1,7 +1,7 @@
 import type { GraphEdge } from "../graph/types.js";
 import type { Epoch, LogReading } from "../ops/log.js";
 import type { Operation } from "../ops/types.js";
-import { actingAs, boundPersonOf, grantsTo, isBounded, isLinkVisitor, isSystem, isVisitorSeat, seatsOf } from "./policy.js";
+import { actingAs, boundPersonOf, grantsTo, isBounded, isLinkVisitor, isSystem, isVisitorSeat, makerIdOf, seatsOf } from "./policy.js";
 import type { SeatLens } from "../ops/withheld.js";
 import type { Policy, Principal, Sight } from "./types.js";
 import type { AnySchema } from "../schema/schema.js";
@@ -332,7 +332,7 @@ function readInto(index: Index, op: Operation): void {
       index.entries.push({ seq, id, creator: false });
     }
     if (primitive.op !== "add-node" || index.creators.has(id) || op.undoes !== undefined) continue;
-    const by = actingAs(op.author as Principal).id;
+    const by = makerIdOf(op.author);
     if (by === undefined) continue;
     index.creators.set(id, by);
     index.entries.push({ seq, id, creator: true });

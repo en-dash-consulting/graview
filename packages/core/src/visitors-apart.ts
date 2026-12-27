@@ -127,3 +127,20 @@ export function holdsVisitorKeys(log: ReadLog): boolean {
   }
   return false;
 }
+
+/** Whether each checkpoint keeps a record a visitor made (`makerIdOf`), read once. */
+const MADE = new WeakMap<object, boolean>();
+
+/**
+ * Whether a log's checkpoints keep who made a record as one visitor
+ * (`Epoch.creators`, `makerIdOf`): a seat is served those only for what it
+ * made itself, so its view is judged though no op left names the visitor.
+ */
+export function keepsVisitorMakers(log: { epochs?(): readonly { readonly creators?: Readonly<Record<string, string>> }[] }): boolean {
+  for (const epoch of log.epochs?.() ?? []) {
+    let held = MADE.get(epoch);
+    if (held === undefined) MADE.set(epoch, (held = Object.values(epoch.creators ?? {}).some((maker) => maker.startsWith("visitor~"))));
+    if (held) return true;
+  }
+  return false;
+}

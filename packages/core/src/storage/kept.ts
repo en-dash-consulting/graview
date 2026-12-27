@@ -5,8 +5,7 @@ import { isUnset, writesOf } from "../graph/primitives.js";
 import { CREATED_AT, CREATED_BY, isMigration, lastOf, madeOf, makingIn, touchOf, TOUCHED_FIELDS, UPDATED_AT, UPDATED_BY, withTouches, type Touch, type Touched } from "../graph/touched.js";
 import type { AnyGraphNode, GraphEdge } from "../graph/types.js";
 import type { Operation } from "../ops/types.js";
-import { actingAs } from "../permissions/policy.js";
-import type { Principal } from "../permissions/types.js";
+import { makerIdOf } from "../permissions/policy.js";
 import { applySplice } from "../text/splice.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, encodeNumber, prefixRange, type Bytes, type Key, type KeyRange } from "./key.js";
 import { indexedPart, scopedOf } from "./field-index.js";
@@ -286,7 +285,7 @@ export class Pending {
 }
 
 /** The person an op's author acts as: who `own` says made what it adds. */
-const makerOf = (op: Operation): string | undefined => actingAs(op.author as Principal).id;
+const makerOf = (op: Operation): string | undefined => makerIdOf(op.author);
 
 /**
  * WRITES ONE OP INTO A GROUP: the record each primitive wrote and every

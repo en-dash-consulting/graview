@@ -265,6 +265,7 @@ export {
   isLinkVisitor,
   sameVisitor,
   visitorMeOf,
+  makerIdOf,
   grantReaches,
   seatsOf,
   NO_SEAT,

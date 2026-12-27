@@ -10,7 +10,7 @@ import type { FieldWriter, Timeline } from "./ops/served.js";
 import { writersOf, type Writers } from "./ops/writers.js";
 import { isWithheld, namesUnseen, redact, type SeatLens } from "./ops/withheld.js";
 import { labelOf } from "./schema/define-node.js";
-import { actingAs, grantsTo, isBounded, isSharedSeat, NO_SEAT, isLinkVisitor, isSystem, meOf, profileOf, seatedIn, seatPersonOf, seatsOf, visitorAskerOf } from "./permissions/policy.js";
+import { actingAs, grantsTo, isBounded, isSharedSeat, NO_SEAT, isLinkVisitor, isSystem, meOf, profileOf, seatedIn, seatPersonOf, seatsOf, visitorAskerOf, visitorMeOf } from "./permissions/policy.js";
 import { PERSON_SEAT } from "./graph/archived.js";
 import { seatsKept, unseated } from "./binding-served.js";
 import { FIELD_SIGHT, fieldsJudged, linksJudgedEach, movedElsewhere, partialSight, readsSightClock, recordsOf, scopedSight, sees, sightOptions, sightReaches, type Judged, type Records } from "./permissions/sight.js";
@@ -23,7 +23,7 @@ import { PUBLISHING, readsPublished, type Publishing } from "./publish.js";
 import { SEAT, servedTold } from "./served-touches.js";
 import { own } from "./own.js";
 import { anyBound, everBound, SOMEONE, touchesRebound, touchesSaid } from "./touches-said.js";
-import { holdsVisitorKeys, visitorsApart } from "./visitors-apart.js";
+import { holdsVisitorKeys, keepsVisitorMakers, visitorsApart } from "./visitors-apart.js";
 
 export { everBound, touchesRebound, touchesSaid };
 
@@ -981,6 +981,9 @@ export const SERVED_GRAPHS = new WeakSet<object>();
 const LOG_OPS = new Set<PropertyKey>(["all", "toJSON", "live", "get", "opsInBatch", "opsFrom", "batches"]);
 
 /** The app as a seat is served it at the head: what its sight reaches, as the store grows. */
+/** What a log is asked of its checkpoints. */
+const EPOCH_READS = new Set<string | symbol>(["epochs", "lastEpoch", "horizonEpoch"]);
+
 export function seatView<T extends Viewed>(store: T, principal: Principal): T {
   // A module off keeps its kinds from every seat as a sight would (FR-12); the view reads which are off as it goes. The system is kept from nothing.
   /*
@@ -991,8 +994,8 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
    * something is.
    */
   // Nor while the only sights are the framework's over its talk (`sightsKeep`): a view held before the first message would serve it after.
-  // Nor once the log names a visitor by the host's key, which another seat is not served (`visitorsApart`).
-  if (!hidesFrom(store, principal) && !hasPeople(store) && (store.policy?.sees?.length ?? 0) === 0 && (isSystem(principal) || !holdsVisitorKeys(store.log))) return store;
+  // Nor once the log names a visitor by the host's key, which another seat is not served (`visitorsApart`), or its checkpoints keep what one visitor made.
+  if (!hidesFrom(store, principal) && !hasPeople(store) && (store.policy?.sees?.length ?? 0) === 0 && (isSystem(principal) || (!holdsVisitorKeys(store.log) && !keepsVisitorMakers(store.log as never)))) return store;
   const key = viewKey(principal, "head");
   const views = viewsOf(store);
   const held = views.get(key);
@@ -1062,7 +1065,10 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
     const kept = new Set(base.nodes.map((node) => node.id));
     // A maker bound to a person is that person's record to this seat, as an op's author is (`namedAuthors`), unless the seat is told its account.
     const as = boundAs(store as never, lens);
+    // What another visitor made is no seat's to tell apart, but the host's and that visitor's own (`makerIdOf`).
+    const mine = visitorMeOf(principal);
     const madeBy = (maker: string): string | undefined => {
+      if (!isSystem(principal) && maker.startsWith("visitor~") && maker !== mine) return undefined;
       const bound = as(maker);
       return bound === undefined ? maker : bound.shown ? bound.id : undefined;
     };
@@ -1080,6 +1086,8 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
   const open = (): boolean => !hidesFrom(store, principal);
   // With nothing kept from it, a seat is still served which visitor did what as `visitorsApart` says: its log's ops are read through here.
   const apart = (): boolean => !isSystem(principal) && holdsVisitorKeys(store.log);
+  // And its checkpoints, once they keep what one visitor made (`makerIdOf`): another seat is served only its own.
+  const makersKept = (): boolean => !isSystem(principal) && keepsVisitorMakers(store.log as never);
   const ops = (): readonly Operation[] => (open() ? logSeenBy(store as never, principal) : namedAuthors(store, lens, logSeenBy(store as never, principal)));
   const reading = (): LogReading => readingOf(ops(), () => store.log.epochs());
 
@@ -1160,7 +1168,8 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
   // What its store holds back of its long text reads the same through this view (Graview HQ feature:f-page-keeps-its-copy).
   const log = new Proxy(store.log, {
     get(target, prop) {
-      if (open() && !(LOG_OPS.has(prop) && apart())) return bound(target, prop);
+      // Nor its checkpoints, once they keep what one visitor made: each is served only what it made (`servedEpoch`).
+      if (open() && !(LOG_OPS.has(prop) && apart()) && !(EPOCH_READS.has(prop) && makersKept())) return bound(target, prop);
       switch (prop) {
         case "all":
         case "toJSON":
@@ -1218,7 +1227,7 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
     get(target, prop) {
       const act = acting[prop];
       if (act) return act(target as unknown as Acts);
-      if (prop !== SEAT && prop !== "seenFor" && prop !== "seenBy" && prop !== "graph" && prop !== "log" && open() && !(prop === "batches" && apart())) return bound(target, prop);
+      if (prop !== SEAT && prop !== "seenFor" && prop !== "seenBy" && prop !== "graph" && prop !== "log" && open() && !(prop === "batches" && apart()) && !(prop === "checkpoint" && (apart() || makersKept()))) return bound(target, prop);
       switch (prop) {
         // Whose view this is (`seatOf`): read by what reads a store from outside it — the past, the suggestions — without importing this module.
         case SEAT:
