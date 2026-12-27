@@ -28,7 +28,6 @@ import { isTouchedField, judgedOnTouches, TOUCHED_FIELDS } from "./graph/touched
 import { nodeRefKinds } from "./mutations/node-ref.js";
 import { PUBLISHING, readsPublished, type Publishing } from "./publish.js";
 import { SEAT, servedTold } from "./served-touches.js";
-import { PRESENT } from "./seat-of.js";
 import { own } from "./own.js";
 import { anyBound, everBound, SOMEONE, touchesRebound, touchesSaid } from "./touches-said.js";
 import { holdsVisitorKeys, keepsAskersOtherwise, keepsVisitorMakers, visitorsApart } from "./visitors-apart.js";
@@ -1156,7 +1155,7 @@ function openView<T extends Viewed>(store: T, principal: Principal): T {
   const settings = new WeakMap<object, unknown>();
   const view: T = new Proxy(holdingNothing(store), { ...sealed((): object => view),
     get(_nothing, prop) {
-      const act = acting[prop];
+      const act = Object.hasOwn(acting, prop) ? acting[prop] : undefined;
       if (act) return act(store as unknown as Acts);
       if (!viewReads(acting, prop)) return undefined;
       if (prop === "graph") return graph;
@@ -1165,7 +1164,7 @@ function openView<T extends Viewed>(store: T, principal: Principal): T {
       if (prop === SEAT) return { store, principal };
       if (prop === "subscribe") return subscribe;
       if (prop === "log") return log;
-      if (SETTINGS.has(prop)) return settingOf(store, prop, settings);
+      if (SETTINGS.has(prop) || prop === "constructor") return settingOf(store, prop, settings);
       return ofStore(prop);
     },
   });
@@ -1271,7 +1270,7 @@ const SETTINGS = new Set<PropertyKey>(["policy", "publishing", "tidying", "votes
 const STORE_READS = new Set<PropertyKey>([
   ...SETTINGS,
   "schema", "chat", "hostLinksJudgedByServer", "batchTag", "timeZone", "appTimeZone", "dayTimeZone", "readOnly", "pastEvery", "publishedSeq", "servedSeq",
-  "declaredAct", "allMutations", "allInvariants", "mutation", "today", "version", "wallClock", "sightClock", "constructor", PRESENT,
+  "declaredAct", "allMutations", "allInvariants", "mutation", "today", "version", "wallClock", "sightClock", "constructor",
 ]);
 
 /** What a seat's view answers itself, whether it reads the store as it is or is judged. */
@@ -1282,7 +1281,7 @@ const viewReads = (acting: object, prop: PropertyKey): boolean => Object.hasOwn(
 
 /** A setting of the store as a seat's view hands it on: a copy kept for the view (`detached`), else the store's read. */
 const settingOf = (store: object, prop: PropertyKey, made: WeakMap<object, unknown>): unknown => {
-  const value = bound(store, prop);
+  const value = prop === "constructor" ? (Object.getPrototypeOf(store) as { readonly constructor: unknown }).constructor : bound(store, prop);
   return SETTINGS.has(prop) ? detached(value, made) : value;
 };
 
@@ -1424,8 +1423,16 @@ function seatActs(principal: Principal, self: () => object): Partial<Record<Prop
     // The mark on the ids its own seat mints, and no other seat's.
     seatMarkOf: (target) => (me?: string | Principal) => {
       if (me === undefined) return target.seatMarkOf(me);
-      const own = typeof me === "string" ? me === meOf(principal) || me === principal.id : seatKey(me) === seatKey(principal);
-      return own ? target.seatMarkOf(me) : undefined;
+      // A seat asked by itself, or as an agent acting for it; by its id, the one the store marks this seat's ids with.
+      if (typeof me !== "string") {
+        try {
+          return target.seatMarkOf(as(me));
+        } catch {
+          return undefined;
+        }
+      }
+      const mark = target.seatMarkOf(me);
+      return mark !== undefined && mark === target.seatMarkOf(principal) ? mark : undefined;
     },
   };
 }
@@ -1768,10 +1775,10 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
   const view: T = new Proxy(holdingNothing(store), { ...sealed((): object => view),
     get(_nothing, prop) {
       const target = store;
-      const act = acting[prop];
+      const act = Object.hasOwn(acting, prop) ? acting[prop] : undefined;
       if (act) return act(target as unknown as Acts);
       if (!viewReads(acting, prop)) return undefined;
-      if (SETTINGS.has(prop)) return settingOf(target, prop, settings);
+      if (SETTINGS.has(prop) || prop === "constructor") return settingOf(target, prop, settings);
       if (prop !== SEAT && prop !== "seenFor" && prop !== "seenBy" && prop !== "graph" && prop !== "log" && prop !== "subscribe" && prop !== "batches" && open() && !(prop === "checkpoint" && (apart() || makersKept()))) return bound(target, prop);
       switch (prop) {
         // Whose view this is (`seatOf`): read by what reads a store from outside it — the past, the suggestions — without importing this module.

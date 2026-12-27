@@ -1,6 +1,7 @@
 import { inspect, format } from "node:util";
 import { describe, expect, it } from "vitest";
 import { bindSchema, createSchema, defineNode, Store, z, type AnySchema, type Grant, type Principal } from "../../src/index.js";
+import { pastOf } from "../../src/past.js";
 
 /*
  * A SEAT'S VIEW HOLDS ONLY WHAT IT READS: its graph and its log too. What
@@ -128,14 +129,43 @@ describe.each([
 
   it("answers of a record its seat is not served as of one the store does not hold", () => {
     const store = storeOf(kept);
+    // The store says every record is held back and typed together, so what the view says is its own judgment.
+    const own = store as unknown as Record<string, unknown>;
+    own["isDeferred"] = () => true;
+    own["deferredFieldsOf"] = () => ["label"];
+    own["deferredIds"] = () => ["note:one", "secret:one"];
+    own["collaborative"] = () => true;
     const view = store.seenBy(member);
-    const graph = view.graph as unknown as { orderOf(id: string): number | undefined; isArchived(id: string): boolean; hasTouched(id: string): boolean; readonly heldFromHost: unknown };
+    expect(view.isDeferred("note:one", "label")).toBe(true);
+    expect(view.isDeferred("secret:one", "label")).toBe(!kept);
+    expect(view.deferredFieldsOf("secret:one")).toEqual(kept ? [] : ["label"]);
+    expect(view.deferredIds()).toEqual(kept ? ["note:one"] : ["note:one", "secret:one"]);
+    expect(view.collaborative("note:one", "label")).toBe(true);
+    expect(view.collaborative("secret:one", "label")).toBe(!kept);
+    const graph = view.graph as unknown as { orderOf(id: string): number | undefined };
     expect(graph.orderOf("secret:one") === undefined).toBe(kept);
-    expect(view.isDeferred("secret:one", "label")).toBe(false);
-    expect(view.deferredFieldsOf("secret:one")).toEqual([]);
-    expect(view.deferredIds()).toEqual([]);
-    expect(view.collaborative("secret:one", "label")).toBe(false);
-    expect(view.collaborative("nobody:here", "label")).toBe(false);
+  });
+
+  it("answers what the host keeps beside the graph as its seat is served it", () => {
+    const store = storeOf(kept);
+    const kept_ = { id: "secret:far", kind: "secret", label: KEPT };
+    const hosted = { kinds: new Set(["secret"]), revision: 1, nodesOfKind: (kind: string) => (kind === "secret" ? [kept_] : []), getNode: (id: string) => (id === kept_.id ? kept_ : undefined) };
+    (store.graph as unknown as { holdFromHost(held: unknown): void }).holdFromHost(hosted);
+    const held = (store.seenBy(member).graph as unknown as { readonly heldFromHost?: typeof hosted }).heldFromHost;
+    expect(held?.kinds.has("secret")).toBe(true);
+    expect(held?.getNode("secret:far") === undefined).toBe(kept);
+    expect(held?.nodesOfKind("secret").length).toBe(kept ? 0 : 1);
+    if (kept) expect(throwsTheHosts((store.seenBy(member).graph as unknown as { watchWrites(): unknown }).watchWrites)).toBe(true);
+  });
+
+  it("is of its class, and answers what every object answers", () => {
+    const store = storeOf(kept);
+    const view = store.seenBy(member) as unknown as Record<string, unknown>;
+    expect(view["constructor"]).toBe(Store);
+    expect(view["constructor"]).not.toBe(store);
+    expect(view instanceof Store).toBe(true);
+    for (const name of ["valueOf", "hasOwnProperty", "toString", "__proto__", "isPrototypeOf"]) expect(() => name in view, name).not.toThrow();
+    expect(view["hasOwnProperty"]).toBeUndefined();
   });
 
   it("hands on its own copy of the store's settings", () => {
@@ -165,9 +195,27 @@ describe.each([
     const view = store.seenBy(member);
     expect(view.seatMarkOf(member)).toBe(store.seatMarkOf(member));
     expect(view.seatMarkOf("ria")).toBe(store.seatMarkOf("ria"));
+    expect(view.seatMarkOf({ kind: "agent", id: "ai", onBehalfOf: member })).toBe(store.seatMarkOf({ kind: "agent", id: "ai", onBehalfOf: member }));
     expect(store.seatMarkOf(owner)).toBeDefined();
     expect(view.seatMarkOf(owner)).toBeUndefined();
     expect(view.seatMarkOf("olu")).toBeUndefined();
+  });
+
+  it("hands its seat's own mark by the person it is bound to", () => {
+    const person = defineNode("person", { people: true, fields: z.object({ label: z.string() }), plural: "People" } as never);
+    const people = createSchema([note, person]);
+    const store = new Store<AnySchema>({
+      schema: people,
+      policy: { grants: [{ roles: "*", mutations: "*" }], ...(kept ? { sees: [{ roles: "*", kinds: ["note", "person"] }] } : {}) },
+      seatMarks: (me: string) => `mark-of-${me}`,
+      snapshot: { nodes: [{ id: "person:ria", kind: "person", label: "Ria", $seat: "ria" }, { id: "person:olu", kind: "person", label: "Olu", $seat: "olu" }] as never, edges: [] },
+    });
+    const view = store.seenBy(member);
+    const own = store.seatMarkOf(member);
+    expect(own).toBeDefined();
+    expect(view.seatMarkOf(member)).toBe(own);
+    if (own === store.seatMarkOf("person:ria")) expect(view.seatMarkOf("person:ria")).toBe(own);
+    expect(view.seatMarkOf("person:olu")).toBeUndefined();
   });
 });
 
@@ -184,6 +232,16 @@ describe("the key a seat's view answers with whose view it is", () => {
     expect({ ...view }).toEqual({});
     expect(Object.assign({}, view)).toEqual({});
     expect(structuredClone(Object.assign({}, view))).toEqual({});
+  });
+});
+
+describe("a seat's view of the app as it stood", () => {
+  it("answers no key for the store it is a moment of", () => {
+    const store = storeOf(true);
+    store.applyPrimitives([{ op: "patch-node", id: "note:one", before: {}, after: { label: "Two" } }]);
+    const past = pastOf(store.seenBy(member), 1) as unknown as Record<PropertyKey, unknown>;
+    expect(past[Symbol.for("@graview/core:present")]).toBeUndefined();
+    expect((past["graph"] as { getNode(id: string): unknown }).getNode("secret:one")).toBeUndefined();
   });
 });
 

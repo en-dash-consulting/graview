@@ -6,7 +6,7 @@ import type { Operation } from "./ops/types.js";
 import type { Judged } from "./permissions/sight.js";
 import type { Principal } from "./permissions/types.js";
 import { seatsKept, takesBindingBack } from "./binding-served.js";
-import { presentOf } from "./seat-of.js";
+import { presentOf, seatOf } from "./seat-of.js";
 
 /*
  * WHO MADE AND TOUCHED A RECORD, AS A READER IS TOLD THEM: the person a
@@ -30,7 +30,7 @@ const EVER_BOUND = new WeakMap<object, { horizon: number; length: number; readon
 export function everBound(store: Judged): ReadonlyMap<string, string> {
   const own = boundInLog(store);
   // A moment of the past: what the present's log bound too, so nothing it says as a record is said as the account at an earlier seq.
-  const present = presentOf(store) as Judged | undefined;
+  const present = presentOf(seatOf(store as never)?.store ?? store) as Judged | undefined;
   if (!present) return own;
   const now = boundInLog(present);
   if (now.size === 0) return own;
