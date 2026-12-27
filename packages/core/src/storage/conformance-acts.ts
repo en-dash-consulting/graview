@@ -185,3 +185,35 @@ export function holdsASeenRecordToItsSeq(stores: DistanceStores, kind: string): 
   const fresh = actedThroughPort(stores, name, { id, title: "fresh" }, DISTANCE_GUEST, stores.port.head + 1);
   return fresh === "ok" ? undefined : `renaming ${id} through the port, asked with the head, came to ${fresh}`;
 }
+
+/**
+ * Where an act on a record the guest sees parts from memory once the guest
+ * itself wrote into it the id of a record it may not see, or from one it
+ * wrote an id nobody holds into, said: a seat is served its own words, so
+ * neither turns on what that id is. Undefined when every act is allowed
+ * alike and lands.
+ */
+export function actsOnItsOwnWords(makePort: () => StoragePort, kind: string): string | undefined {
+  const id = `${kind}_seen`;
+  for (const named of ["project_hidden", "pass_hidden", `${kind}_nobody`]) {
+    const stores = distanceStores(makePort());
+    for (const title of [named, `${kind} again`]) {
+      const memory = actedInMemory(stores, `rename-${kind}`, { id, title });
+      const port = actedThroughPort(stores, `rename-${kind}`, { id, title });
+      if (memory !== "ok" || port !== "ok") return `renaming ${id} to ${JSON.stringify(title)} once the guest wrote ${JSON.stringify(named)} into it: in memory ${memory}, through the port ${port}`;
+    }
+  }
+  return undefined;
+}
+
+/** Where an act on a record the guest sees `depth` steps down a chain of `follows`, or on one it may not see there, parts from memory or from an id nobody holds, said; undefined when the one is allowed and the other refused as nobody's, alike. */
+export function actsDownALongChain(makePort: () => StoragePort, depth: number): string | undefined {
+  const stores = distanceStores(makePort(), depth);
+  const name = `rename-${stepKind(depth)}`;
+  const seen = actedThroughPort(stores, name, { id: `step${depth}_seen`, title: "far" });
+  if (seen !== "ok") return `renaming step${depth}_seen through the port came to ${seen}`;
+  const hidden = actedThroughPort(stores, name, { id: `step${depth}_hidden`, title: "taken" });
+  const nobody = actedThroughPort(stores, name, { id: `step${depth}_nobody`, title: "taken" });
+  if (hidden.replaceAll(`step${depth}_hidden`, "") !== nobody.replaceAll(`step${depth}_nobody`, "")) return `renaming step${depth}_hidden through the port said ${hidden}, and an id nobody holds ${nobody}`;
+  return hidden === actedInMemory(stores, name, { id: `step${depth}_hidden`, title: "taken" }) ? undefined : `renaming step${depth}_hidden: in memory ${actedInMemory(stores, name, { id: `step${depth}_hidden`, title: "taken" })}, through the port ${hidden}`;
+}

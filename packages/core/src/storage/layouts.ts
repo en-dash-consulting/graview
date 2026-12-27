@@ -19,7 +19,7 @@ export const INDEX_FORMATS = {
   records: 1,
   log: 1,
   K: 1,
-  E: 3,
+  E: 4,
   EP: 1,
   F: 2,
   C: 1,
@@ -128,6 +128,9 @@ export const layout = {
     allFar: (): KeyRange => prefixRange(["Ek"]),
     farCounts: (): KeyRange => prefixRange(["Ek#"]),
     farRelationCounts: (): KeyRange => prefixRange(["Ekr#"]),
+    /** A link that carries its own id (format 4), under that id: what says an id is taken, and finds the link a removal names by it. The value is the link's rank and the link. */
+    linkId: (id: string): Key => encodeKey(["El", id]),
+    linkIds: (): KeyRange => prefixRange(["El"]),
   },
 
   /** EP: how many links of a relation join one kind to another; the value is the count. */
@@ -264,4 +267,4 @@ export const layout = {
 } as const;
 
 /** Every key prefix the layouts write, so a test can hold that no two indexes share one. */
-export const LAYOUT_PREFIXES: readonly KeyPart[] = ["meta", "records", "log", "K", "E", "E#", "Ek", "Ek#", "Ekr#", "EP", "F", "F#", "C", "C#", "Td", "Tp", "Tg", "Rr", "Ru", "X", "V", "Vr", "Vs", "N"];
+export const LAYOUT_PREFIXES: readonly KeyPart[] = ["meta", "records", "log", "K", "E", "E#", "Ek", "Ek#", "Ekr#", "El", "EP", "F", "F#", "C", "C#", "Td", "Tp", "Tg", "Rr", "Ru", "X", "V", "Vr", "Vs", "N"];

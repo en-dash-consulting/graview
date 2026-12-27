@@ -37,8 +37,8 @@ describe("an act many links down a chain", () => {
     expect(rows).toBeLessThan(depth * 8);
   });
 
-  it("past the most runs one act takes, answers a record many links down in the words of an id nobody holds", () => {
-    const depth = 70;
+  it("past all one act reads on, answers a record many links down in the words of an id nobody holds", () => {
+    const depth = 700;
     const stores = distanceStores(memoryPort(), depth);
     const kind = stepKind(depth);
     const head = stores.port.head;
