@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.4.7`](https://graview.dev/docs/releases.html#v0-4-7)
 - [`0.4.6`](https://graview.dev/docs/releases.html#v0-4-6)
 - [`0.4.5`](https://graview.dev/docs/releases.html#v0-4-5)
 - [`0.4.4`](https://graview.dev/docs/releases.html#v0-4-4)
@@ -146,9 +147,25 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.4.6
+## 0.4.7
 
 Published December 27, 2026 · the current version
+
+A write through the storage port that crosses a quarter hour stays in its working set, a page that can't see another person's change keeps typing, and security and reliability fixes.
+
+- **A port write across a quarter hour stays in its working set.** A store keeps its rules' judgment until the day a rule reads `today()` on turns, rather than until the next quarter hour, so an act through a storage port begun just before one is no longer judged over the whole app again and refused as `ReadsPastItsWorkingSet`. An act begun just before midnight is judged on the day it began, and a rule that reads `today()` still sees the new day once it turns.
+- **A page that can't see another person's change keeps typing.** A keystroke after a withheld change is taken, and the page goes on naming its own changes as the server takes them.
+- **A seat reads its own words through a storage port as in memory.** A page served through a port shows a field the seat wrote itself as written, and a count holds the record, as the memory store does.
+- A hosted page carries 8.0 KB more up front.
+- Security and reliability fixes.
+
+**Before you upgrade:** Breaks: a seat that does not see every record must give a link its own id ending in its seat mark (`.<its mark>`, `seatMark`), as the ids minted for it do; any other link id it asks for is refused as `invalid`. A seat's view (`store.seenBy(seat)`) refuses what only the host does to its store — `append`, `receive`, `adopt`, `rebase`, `compact`, `fill`, `notify`, `setEnabledModules`, `tick`, `tickSight`, `sweep`, `reread`, `applyPrimitives`, `previewUndo` and the store's internal members — any write of its graph, log or properties, and acting or asking as a seat other than its own or an agent acting for it: each now throws, and is asked of the store itself. An agent that names nobody it acts for, acting through a seat's view, acts for that seat, and a view's `graph` is no longer the store's own `Graph` object. Through a storage port, an act that lists a whole kind holding a record the seat can't see is refused (`ReadsPastItsWorkingSet`) where the memory store allows it, and an act that walks from another record it names, or an undo, may take more runs. A store's rule judgment is now kept for the day each rule reads `today()` on, not the quarter hour: a rule written as code that reads the clock itself, rather than the day it is handed, is judged again only when that day turns. A sight that follows records in turn shows nothing past 128 asks of one judgment, in memory as through a port. Gains: a port write across a quarter hour stays in its working set; a page that can't see another person's change keeps typing; a seat reads its own words through a port as in memory.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.4.7) · [The full changelog for 0.4.7](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#047)
+
+## 0.4.6
+
+Published December 27, 2026
 
 Votes, suggestions and an app's limits work through the storage port, a value held unique within sight stays cheap for every seat, and a long text is read in one pass.
 
