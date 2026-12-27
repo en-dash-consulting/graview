@@ -105,6 +105,8 @@ function visitorKeyIn(principal: Principal | undefined): string | undefined {
 const ASKERS = new Map<string, string>();
 /** The most names kept at once: past it, they are worked out anew. */
 const MOST_ASKERS = 4096;
+/** Who each visitor is in what an act writes, worked out once (`visitorMeOf`). */
+const MES = new Map<string, string>();
 
 /**
  * WHOM A VISITOR'S OWN TALK IS KEPT UNDER (Graview HQ
@@ -140,8 +142,15 @@ export function visitorAskerOf(principal: Principal | undefined): string | undef
  */
 export function visitorMeOf(principal: Principal | undefined): string | undefined {
   const key = visitorKeyIn(principal);
-  // Worked out from the key, apart from whom their talk is kept under (`visitorAskerOf`): neither is told by the other.
-  return key === undefined ? undefined : `visitor~${sha256Hex(`graview:me\u0000visitor~${key}`).slice(0, 24)}`;
+  if (key === undefined) return undefined;
+  let name = MES.get(key);
+  if (name === undefined) {
+    if (MES.size >= MOST_ASKERS) MES.clear();
+    // Worked out from the key, apart from whom their talk is kept under (`visitorAskerOf`): neither is told by the other.
+    name = `visitor~${sha256Hex(`graview:me\u0000visitor~${key}`).slice(0, 24)}`;
+    MES.set(key, name);
+  }
+  return name;
 }
 
 /**
@@ -509,6 +518,7 @@ export function permits(
        */
       const byRole = () => !unmakes && policy.grants.some((grant) => grant.roles !== "*" && grantReaches(grant, principal) && (grant.heldIn === undefined || held?.(grant.heldIn) === true) && via.some((name) => matches(grant.mutations, name)));
       // The seat every signed-out visitor shares made what each visitor its host names made (`makerIdOf`): riding only a grant to everybody, a visitor reaches what they made, and one it names no visitor reaches no record, and is offered none.
+      // A caller judging a call on a record hands who made it (`madeBy`) and the record (`subjectId`); without either the act is only asked whether it is offered.
       const maker = isSharedSeat(principal) ? visitorMeOf(principal) : makerIdOf(principal);
       if (isSharedSeat(principal) && maker === undefined ? byRole() : !madeBy || subjectId === undefined || (maker !== undefined && madeBy() === maker) || byRole()) return { ok: true };
       ridden = true;

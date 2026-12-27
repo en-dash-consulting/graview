@@ -10,7 +10,7 @@ acceptanceCriteria:
   - "Whom a visitor's talk is kept under is a name of its own, the same for the same visitor (unit)"
   - "A visitor's names are their app's own: the same in the same app, others in another (unit, ship)"
   - "A view that sends a form is judged as the form's visitor, and what it calls as the seats it is drawn for (unit)"
-  - "An act that carries a value to linked records reaches, riding a grant to everyone, only linked records the seat made (unit)"
+  - "An act that carries a value to linked records carries it onto what the same visitor made, and not onto another visitor's (unit)"
   - "A message is the reader's own for a visitor seat with no id, and for a form's visitor by their id (unit, pages)"
   - "graview describe --as counts the acts a store offers that seat (unit)"
 priority: "high"
