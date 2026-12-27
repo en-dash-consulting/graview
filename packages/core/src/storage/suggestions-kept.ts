@@ -2,6 +2,7 @@ import { spellingOf } from "../mutations/act-spelling.js";
 import { HELD_BEHIND } from "../ops/held-behind.js";
 import { undoneIn, type OperationLog } from "../ops/log.js";
 import { anyBound } from "../touches-said.js";
+import type { MutationCall } from "../mutations/types.js";
 import type { Operation } from "../ops/types.js";
 import type { AnySchema } from "../schema/schema.js";
 import type { Store } from "../store.js";
@@ -110,11 +111,7 @@ export function keepForSuggestions(pending: Pending, op: Operation): void {
   }
   batch.ops.push(op);
   for (const suggestion of batch.suggestions) under.add(suggestion);
-  if (op.undoes !== undefined) {
-    const undone = readFor(pending, op.undoes);
-    for (const suggestion of undone) under.add(suggestion);
-    if (op.lineage?.stopsKind === true && undone.includes(op.undoes)) pending.put(layout.S.stop(op.undoes), EMPTY);
-  }
+  if (op.undoes !== undefined) for (const suggestion of readFor(pending, op.undoes)) under.add(suggestion);
   for (const suggestion of under) file(pending, op, suggestion);
   // Found by its id later only where a suggestion or a decline may name it: an op of a suggestion's, and an undo, which an undo may take back in turn.
   if (under.size > 0 || op.undoes !== undefined) pending.put(layout.S.seqOf(op.id), encodeNumber(op.seq));
@@ -123,7 +120,53 @@ export function keepForSuggestions(pending: Pending, op: Operation): void {
   const was = written.get(op.id);
   written.set(op.id, op);
   pending.putBackWith(() => (was === undefined ? written.delete(op.id) : written.set(op.id, was)));
+  if (op.undoes !== undefined) markStop(pending, op);
+  keepSuggestionNamed(pending, op);
   keepForDeclines(pending, op);
+}
+
+/** The most undos of undos a stop is looked for beneath. */
+const MOST_UNDONE = 64;
+
+/**
+ * A STOP MARKED WHILE IT STANDS: an undo that is a stop marks the suggestion
+ * it declined (`Ss`); an undo of the stop lets it go, as the memory store
+ * reads it (`declinesIn`: an undone stop stops nothing, and what it held
+ * back waits again), and an undo of that marks it again. So the ops of a
+ * stop taken back are no longer read with every suggestion's.
+ */
+function markStop(pending: Pending, op: Operation): void {
+  let at: Operation | undefined = op;
+  for (let depth = 0; at?.undoes !== undefined && depth < MOST_UNDONE; depth++) {
+    if (at.lineage?.stopsKind === true && readFor(pending, at.undoes).includes(at.undoes)) {
+      if (depth % 2 === 0) pending.put(layout.S.stop(at.undoes), EMPTY);
+      else pending.delete(layout.S.stop(at.undoes));
+      return;
+    }
+    at = targetOf(pending, at.undoes);
+  }
+}
+
+/**
+ * THE GESTURE AN IMPORT GOES ON WITH: where the ops handed begin part way
+ * through a gesture an earlier call wrote (`commitOps` handed one gesture
+ * across two calls), that gesture's ops so far, read back from the log
+ * before `op`, so a suggestion among them files the ops after it, and one
+ * after them files the ops before it, as one call would have.
+ */
+export function goOnWithGesture(pending: Pending, op: Operation): void {
+  let batches = BATCHES.get(pending);
+  if (batches?.has(op.batch)) return;
+  const before: Operation[] = [];
+  for (let seq = op.seq - 1; seq >= 0; seq--) {
+    const value = pending.get(layout.log.entry(seq));
+    const one = value === undefined ? undefined : (JSON.parse(decoder.decode(value)) as Operation);
+    if (one?.batch !== op.batch) break;
+    before.unshift(one);
+  }
+  if (before.length === 0) return;
+  if (!batches) BATCHES.set(pending, (batches = new Map()));
+  batches.set(op.batch, { ops: before, suggestions: before.filter((one) => one.suggests).map((one) => one.id) });
 }
 
 /** The ops this group has written so far, by id: an undo's target may be among them. */
@@ -147,6 +190,42 @@ function file(pending: Pending, op: Operation, suggestion: string): void {
   pending.put(layout.S.readFor(op.id, suggestion), EMPTY);
 }
 
+/** What a decline or a suggestion is kept under of what its calls name: every act's name, and the first `MOST_NAMES` of the rest. */
+function keptNames(named: ReadonlySet<string>): string[] {
+  return [...[...named].filter((one) => one.startsWith("act ")), ...[...named].filter((one) => !one.startsWith("act ")).slice(0, MOST_NAMES)];
+}
+
+/** A suggestion kept under what its calls name, as the same calls asked again name it (`waitingLike`). */
+function keepSuggestionNamed(pending: Pending, op: Operation): void {
+  if (!op.suggests) return;
+  for (const one of keptNames(callsNamed({ mutation: null, suggests: op.suggests }))) pending.put(layout.S.named(one, op.id), EMPTY);
+}
+
+/** The most suggestions `waitingLike` hands back: past them, none, and the change is proposed again rather than every one of them read. */
+const MOST_LIKE = 32;
+
+/**
+ * THE SUGGESTIONS THAT MAY BE THESE CALLS ASKED AGAIN: those kept under
+ * every text the calls name, read as keys, those that name a record before
+ * an act's name, which more suggestions share. A suggestion
+ * of the same calls is kept under the same texts; one that means the same
+ * spelled otherwise may be missed, and is asked again as a new one, as
+ * are the same calls when more than `MOST_LIKE` suggestions share their
+ * texts.
+ */
+export function waitingLike(pending: Pending, calls: readonly MutationCall[]): Set<string> {
+  const names = keptNames(callsNamed({ mutation: null, suggests: calls }));
+  // The texts that are no act's name first: fewer suggestions name a record than an act.
+  names.sort((a, b) => Number(a.startsWith("act ")) - Number(b.startsWith("act ")));
+  let found: Set<string> | undefined;
+  for (const one of names) {
+    const under = new Set(pending.scan(layout.S.namedBy(one)).map(([key]) => decodeKey(key)[2] as string));
+    found = found ? new Set([...found].filter((id) => under.has(id))) : under;
+    if (found.size === 0) break;
+  }
+  return found && found.size <= MOST_LIKE ? found : new Set();
+}
+
 /** An op that may say no to a change, kept under what the change names, with the op it takes back (`declinesIn` reads both). */
 function keepForDeclines(pending: Pending, op: Operation): void {
   const named = new Set<string>();
@@ -162,8 +241,7 @@ function keepForDeclines(pending: Pending, op: Operation): void {
     for (const primitive of op.primitives) if (primitive.op === "add-edge" || primitive.op === "remove-edge") for (const end of [primitive.edge.from, primitive.edge.to]) named.add(end.slice(0, MOST_NAMED));
   }
   // Every act's name, whatever else is cut: a call declined alone is found by its act (`declinesIn` declines each call of a suggestion too).
-  const acts = [...named].filter((one) => one.startsWith("act "));
-  for (const one of [...acts, ...[...named].filter((one) => !one.startsWith("act ")).slice(0, MOST_NAMES)]) {
+  for (const one of keptNames(named)) {
     for (const seq of seqs) pending.put(layout.S.decline(one, seq), EMPTY);
     pending.put(layout.S.declineName(op.id, one), EMPTY);
   }
@@ -176,11 +254,13 @@ function keepForDeclines(pending: Pending, op: Operation): void {
  * are handed to begins its own log at). With `declines`, also every op that
  * may say no to what their calls name.
  */
-export function suggestionOps(pending: Pending, suggestions: Iterable<string>, below: number, options: { readonly declines?: boolean; readonly most?: number; readonly beyond?: () => never } = {}): Operation[] {
+export function suggestionOps(pending: Pending, suggestions: Iterable<string>, below: number, options: { readonly declines?: boolean; readonly calls?: readonly MutationCall[]; readonly stops?: boolean; readonly most?: number; readonly beyond?: () => never } = {}): Operation[] {
   const asked = new Set(suggestions);
-  if (asked.size === 0) return [];
+  const making = options.calls ?? [];
+  if (asked.size === 0 && making.length === 0) return [];
   const named = new Set(asked);
-  for (const [key] of pending.scan(layout.S.stops())) named.add(decodeKey(key)[1] as string);
+  // What a stop held back is read with every suggestion's reading, and with what the app's own actor makes on its own.
+  if (asked.size > 0 || options.stops) for (const [key] of pending.scan(layout.S.stops())) named.add(decodeKey(key)[1] as string);
   const seqs = new Set<number>();
   for (const suggestion of named) for (const [key] of pending.scan(layout.S.of(suggestion))) seqs.add(decodeKey(key)[2] as number);
   // What is read is held to the most one act may read (`actBytes`): past it, the act is refused rather than read further.
@@ -201,6 +281,8 @@ export function suggestionOps(pending: Pending, suggestions: Iterable<string>, b
   if (!options.declines) return read(seqs);
   const calls = new Set<string>();
   for (const op of read(seqs)) if (op.suggests && asked.has(op.id)) callsNamed(op, calls);
+  // A change made on its own, not answering a suggestion: what its calls name.
+  if (making.length > 0) callsNamed({ mutation: null, suggests: making }, calls);
   const before = new Set(seqs);
   for (const one of calls) for (const [key] of pending.scan(layout.S.declinesOf(one))) seqs.add(decodeKey(key)[2] as number);
   // A suggestion declined that way is read whole: what of it a person accepted first was not declined (`declinesIn`).
@@ -236,10 +318,11 @@ const PORTS_SAY = ["personBoundTo", "hasPersonSeats"] as const;
  * is handed them too; what the rehearsal reads and walks is the act's own
  * read (`walked`), so one that read past the working set runs again.
  */
-export function holdBehind(store: Store<AnySchema>, held: readonly Operation[], walked: (id: string) => void): void {
-  if (held.length === 0) return;
+export function holdBehind(store: Store<AnySchema>, held: readonly Operation[], walked: (id: string) => void, options: { readonly rehearse?: boolean } = {}): void {
+  // A proposal is rehearsed whatever the log holds behind its horizon: its calls judged on a copy of the working set (Graview HQ feature:f-port-suggestions-follow-ups).
+  if (held.length === 0 && !options.rehearse) return;
   const ops = held.map(heldOp);
-  hold(store.log, ops);
+  if (ops.length > 0) hold(store.log, ops);
   const rehearse = store.rehearsal;
   (store as { rehearsal: Store<AnySchema>["rehearsal"] }).rehearsal = function (this: Store<AnySchema>) {
     const graph = this.graph as unknown as Record<string, unknown> & { tracking?: unknown };
@@ -248,7 +331,7 @@ export function holdBehind(store: Store<AnySchema>, held: readonly Operation[], 
     let twin: Store<AnySchema>;
     try {
       twin = bare(this.log, () => rehearse.call(this));
-      hold(twin.log, ops);
+      if (ops.length > 0) hold(twin.log, ops);
       // Who a seat is bound to is the port's to say, as on the store it copies.
       const said = twin.graph as unknown as Record<string, unknown>;
       for (const name of PORTS_SAY) if (Object.hasOwn(graph, name)) said[name] = graph[name];

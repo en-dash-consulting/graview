@@ -44,6 +44,7 @@ describe("the index key layouts", () => {
     Sq: layout.S.seqOf("op7"),
     Sd: layout.S.decline("t1", 12),
     Sr: layout.S.declineName("op9", "t1"),
+    Sn: layout.S.named("t1", "op7"),
     N: layout.N.kind("task"),
     meta: layout.head(),
   };
@@ -73,7 +74,7 @@ describe("the index key layouts", () => {
       S: layout.S.all(),
       N: [layout.N.all()],
     };
-    const OWNS: Record<string, readonly string[]> = { records: ["records"], log: ["log"], K: ["K"], E: ["E", "E#", "Ek", "Ek#", "Ekr#", "El"], EP: ["EP"], F: ["F", "F#"], C: ["C", "C#"], T: ["Td", "Tp", "Tg"], R: ["Rr", "Ru"], X: ["X"], V: ["V", "Vr", "Vs"], S: ["S", "Sk", "Ss", "Sq", "Sd", "Sr"], N: ["N"] };
+    const OWNS: Record<string, readonly string[]> = { records: ["records"], log: ["log"], K: ["K"], E: ["E", "E#", "Ek", "Ek#", "Ekr#", "El"], EP: ["EP"], F: ["F", "F#"], C: ["C", "C#"], T: ["Td", "Tp", "Tg"], R: ["Rr", "Ru"], X: ["X"], V: ["V", "Vr", "Vs"], S: ["S", "Sk", "Ss", "Sq", "Sd", "Sr", "Sn"], N: ["N"] };
     expect(Object.keys(ranges).sort()).toEqual(Object.keys(INDEX_FORMATS).sort());
     for (const [index, own] of Object.entries(ranges)) {
       const port = memoryPort();
