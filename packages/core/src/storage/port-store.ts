@@ -2241,7 +2241,12 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       // A kind is held whole by the records of it the seat sees: one it may not see never makes it whole, however the act came to hold it.
       let seesHeld: ((id: string) => boolean) | undefined;
       const counted = (node: AnyGraphNode): boolean => (seesHeld ??= this.seesFor(pending, asked.author, new Map(), new Map()))(node.id);
-      const listed = [...reads.kinds].filter((kind) => pending.number(layout.N.kind(kind)) !== set.snapshot.nodes.filter((node) => node.kind === kind && !isArchived(node) && counted(node)).length);
+      const listed = [...reads.kinds].filter((kind) => {
+        const held = set.snapshot.nodes.filter((node) => node.kind === kind && !isArchived(node));
+        const whole = pending.number(layout.N.kind(kind));
+        // Judged only where the kind would be held whole otherwise.
+        return held.length !== whole || held.filter(counted).length !== whole;
+      });
       // Past its bytes, the act runs no further: it is answered as its last run is, on what it read.
       if (missed.length > 0 && attempt < MOST_RUNS - 1 && !read.over) {
         extra = new Set([...extra, ...missed]);
