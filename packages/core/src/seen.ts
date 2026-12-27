@@ -1169,13 +1169,13 @@ type Acts = Record<"apply" | "applyAll" | "previewAll" | "undo" | "wouldDo" | "m
 
 /**
  * WHAT ONLY THE HOST DOES TO ITS STORE: the log taken in, put back or cut,
- * long text filled, subscribers told, the modules on, the clocks moved, the
+ * long text filled, subscribers told, the modules on, the clocks moved or held, the
  * rules swept, something read again — and how the store judges a call on
  * the way to doing it. Never through a seat's view: a seat changes the app
  * by its acts alone, and asks of them through `seatActs`; a page that must
  * do one of these holds the store itself.
  */
-const HOST_ONLY = new Set<PropertyKey>(["append", "receive", "adopt", "rebase", "compact", "fill", "notify", "setEnabledModules", "tick", "tickSight", "sweep", "reread", "applyPrimitives", "putBack", "replay", "stamped", "holdBack", "moveSight", "applying", "applyingCalls", "undoing", "rehearsal", "withPersonMade", "previewPrimitives", "checkpointWithPublished", "writesBack", "permitsProposal", "permittedTo", "judgedCall", "refusesAgent", "refusedOncePersonMade", "offeredTo", "holdsAcross", "seesOwnPerson", "personFor", "personToMake", "proposal", "answersSuggestion", "previewUndo"]);
+const HOST_ONLY = new Set<PropertyKey>(["append", "receive", "adopt", "rebase", "compact", "fill", "notify", "setEnabledModules", "tick", "tickSight", "sweep", "holdRulesDay", "reread", "applyPrimitives", "putBack", "replay", "stamped", "holdBack", "moveSight", "applying", "applyingCalls", "undoing", "rehearsal", "withPersonMade", "previewPrimitives", "checkpointWithPublished", "writesBack", "permitsProposal", "permittedTo", "judgedCall", "refusesAgent", "refusedOncePersonMade", "offeredTo", "holdsAcross", "seesOwnPerson", "personFor", "personToMake", "proposal", "answersSuggestion", "previewUndo"]);
 
 /** A seat's view, its graph and its log are read and never written: nothing is set, defined or taken away on one, and none hands out a property as the store holds it. */
 const sealed = (self: () => object): ProxyHandler<never> => ({

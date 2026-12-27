@@ -226,7 +226,7 @@ describe("an act on a record many links down a chain, through the port", () => {
       return said(port.apply({ name: "rename", args: { id: `s${depth}`, title: "again" } }, { author: sam }));
     },
   };
-  // Either side of the most one act may run: allowed at the first, refused at the second.
+  // Either side of what was once the most one act may run: since a sight is judged within a bound (`MOST_SIGHT_ASKS`), allowed at both, as in memory.
   const DEPTHS = [318, 322];
   // Along the chain, and where a walk asks for a record's links itself: the record's parent, and about where the first chain read on ends.
   const places = (depth: number) => [1, 2, 24, 47, 70, 139, 162, 185, 186, 187, 188, 189, 190, 277, 300, depth - 2, depth - 1];
@@ -235,7 +235,7 @@ describe("an act on a record many links down a chain, through the port", () => {
     it(`is answered alike whatever a string ${way} names, a record the seat may not see or an id nobody holds`, () => {
       for (const depth of DEPTHS) {
         const nobody = act(depth, "nobody");
-        if (way === "carried") expect(nobody, `at ${depth}`).toMatch(depth === DEPTHS[0] ? /^ok$/ : /^ReadsPastItsWorkingSet/);
+        if (way === "carried") expect(nobody, `at ${depth}`).toBe("ok");
         for (const at of places(depth)) expect(act(depth, `s${at}`).replaceAll(`s${at}`, "nobody"), `${way}, s${at} at ${depth}`).toBe(nobody);
       }
     }, 120_000);

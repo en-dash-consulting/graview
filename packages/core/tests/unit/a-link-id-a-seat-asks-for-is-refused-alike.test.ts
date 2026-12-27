@@ -113,7 +113,31 @@ const mergeThenUnlink = defineMutation("merge-then-unlink", {
     ctx.removeEdge({ kind: "after", from: args.into, to: args.to } as never);
   },
 });
-const MUTATIONS = [followThenUnlink, mergeThenUnlink, chain, unlinkById, unlinkByEnds, linkThenUnlink, tag, chainThenFail, addThenRemove, moveId];
+const tagFor = defineMutation("tag-for", {
+  title: "Tag a task with a secret, as an act on another task",
+  subject: { kinds: ["task"], arg: "id" },
+  input: z.object({ id: nodeRef(["task"]), from: z.string(), to: z.string(), linkId: z.string().optional() }),
+  apply(ctx, args) {
+    ctx.addEdge({ kind: "about", from: args.from, to: args.to, ...(args.linkId ? { id: args.linkId } : {}) } as never);
+  },
+});
+const unlinkFor = defineMutation("unlink-for", {
+  title: "Take a link out by its ends, as an act on another task",
+  subject: { kinds: ["task"], arg: "id" },
+  input: z.object({ id: nodeRef(["task"]), kind: z.string(), from: z.string(), to: z.string() }),
+  apply(ctx, args) {
+    ctx.removeEdge({ kind: args.kind, from: args.from, to: args.to } as never);
+  },
+});
+const unlinkIdFor = defineMutation("unlink-id-for", {
+  title: "Take a link out by its id, as an act on another task",
+  subject: { kinds: ["task"], arg: "id" },
+  input: z.object({ id: nodeRef(["task"]), linkId: z.string() }),
+  apply(ctx, args) {
+    ctx.removeEdge({ kind: "after", from: "", to: "", id: args.linkId } as never);
+  },
+});
+const MUTATIONS = [tagFor, unlinkFor, unlinkIdFor, followThenUnlink, mergeThenUnlink, chain, unlinkById, unlinkByEnds, linkThenUnlink, tag, chainThenFail, addThenRemove, moveId];
 
 const SECRET = "the app's own";
 const seatMarks = (me: string) => seatMark(me, SECRET);
@@ -313,5 +337,40 @@ describe("a link a seat may not see, asked to be taken out", () => {
     const stores = both();
     expect(stores.act("unlink-by-id", { linkId: own("shown") })).toEqual({ memory: "ok", port: "ok" });
     expect(stores.port.edges("c", "out", "after")).toEqual([]);
+  });
+});
+
+describe("a link an act names on a record other than the one it is on", () => {
+  // The port holds a record's links read ahead for the act only where the act is on that record, or a run read or walked them: the rules for a link's id and its taking out read them alike.
+  it("is made, refused, said to be taken or taken out alike, in memory and through the port", () => {
+    const cases: readonly (readonly [string, Record<string, unknown>, Principal?])[] = [
+      ["tag-for", { id: "c", from: "a", to: "x", linkId: own("tag") }],
+      ["tag-for", { id: "c", from: "a", to: "y", linkId: own("tag") }],
+      ["tag-for", { id: "c", from: "a", to: "x" }, kim],
+      ["tag-for", { id: "c", from: "a", to: "y", linkId: "toHidden" }, kim],
+      ["chain", { id: "a", after: "d", linkId: own("shown") }],
+      ["unlink-for", { id: "c", kind: "about", from: "a", to: "x" }],
+      ["unlink-for", { id: "c", kind: "about", from: "a", to: "x" }, kim],
+      ["unlink-for", { id: "a", kind: "after", from: "d", to: "b" }],
+      ["unlink-id-for", { id: "a", linkId: "foreign" }],
+      ["unlink-id-for", { id: "a", linkId: "toHidden" }],
+    ];
+    const answers = cases.map(([name, args, who]) => {
+      const answered = both().act(name, args, who);
+      expect(answered.port, `${name} ${JSON.stringify(args)}`).toBe(answered.memory);
+      return answered.memory.split("\n")[0]!.replace(/"[^"]*"/, '"<id>"');
+    });
+    expect(answers).toEqual([
+      `GraphError: Link id "<id>" can't be used here`,
+      "ok",
+      "ok",
+      `GraphError: Link id "<id>" is already taken`,
+      `GraphError: Link id "<id>" is already taken`,
+      "MissingRecordError: That link is not there to take away.",
+      "ok",
+      "ok",
+      "ok",
+      "MissingRecordError: That link is not there to take away.",
+    ]);
   });
 });

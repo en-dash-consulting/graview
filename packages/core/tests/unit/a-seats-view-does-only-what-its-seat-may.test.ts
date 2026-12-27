@@ -63,6 +63,7 @@ const hostDoings: Record<string, (store: Store<AnySchema>) => unknown> = {
   sweep: (store) => store.sweep(),
   reread: (store) => store.reread(),
   applyPrimitives: (store) => store.applyPrimitives([{ op: "patch-node", id: "note:one", before: {}, after: { label: "Changed" } }] as never),
+  holdRulesDay: (store) => store.holdRulesDay(),
 };
 
 /** Each write of a graph, asked of a graph. */
@@ -83,9 +84,10 @@ describe.each([
     const store = storeOf(kept);
     const view = store.seenBy(member);
     expect(readsAsTheStore(view, store)).toBe(!kept);
-    const before = { length: store.log.length, version: store.version, label: (store.graph.getNode("note:one") as unknown as { label: string }).label };
+    const state = () => ({ length: store.log.length, version: store.version, label: (store.graph.getNode("note:one") as unknown as { label: string }).label, rulesDay: store.heldRulesDay });
+    const before = state();
     expect(() => hostDoings[name]!(view)).toThrow(/the host's/);
-    expect({ length: store.log.length, version: store.version, label: (store.graph.getNode("note:one") as unknown as { label: string }).label }).toEqual(before);
+    expect(state()).toEqual(before);
   });
 
   it.each(Object.keys(graphWrites))("refuses writing its graph by %s", (name) => {
