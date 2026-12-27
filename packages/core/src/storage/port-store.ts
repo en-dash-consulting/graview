@@ -1920,10 +1920,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const read = named.size === 0 ? [] : this.suggestionOpsFor(pending, named, head, history?.from ?? head, declines);
     // An undo holds no op of a batch it takes back from behind the horizon, which it refuses as any undo there: but a suggestion's own op, which changed nothing, it may.
     const onlySuggests = (batch: string) => read.filter((op) => op.batch === batch).every((one) => one.suggests !== undefined && one.mutation === null && one.primitives.length === 0);
-    // A decline of a suggestion kept in one gesture with changes made before the horizon would take those back too, which no undo here reaches: refused as any undo behind it is.
+    // A decline of a suggestion kept in one gesture with changes made before the horizon would take those back too, which no undo here reaches: it is judged as a decline first, and the undo refused as any undo behind the horizon is.
     const archived = answering && undoing ? undoing.filter((batch) => read.some((op) => op.batch === batch) && !onlySuggests(batch)) : [];
-    if (archived.length > 0) throw new UndoBlockedError({ ok: false, ops: [], blockedBy: [], includeBatches: [], reason: "missing", message: `Cannot undo ${archived.map((id) => `batch ${id}`).join(", ")}: it is not after the undo horizon at op ${history!.from}${history!.at ? ` (${history!.at})` : ""}. What was done before the horizon is archived, and undo does not reach behind it.` });
-    const suggested = undoing ? read.filter((op) => !undoing.includes(op.batch) || onlySuggests(op.batch)) : read;
+    const suggested = undoing ? read.filter((op) => !undoing.includes(op.batch) || onlySuggests(op.batch) || archived.includes(op.batch)) : read;
     for (const op of suggested) if (op.suggests && named.has(op.id)) stringsIn(op.suggests.map((call) => call.args), extra);
     for (let attempt = 0; attempt < MOST_RUNS; attempt++) {
       let at = 0;
@@ -1975,6 +1974,15 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       }
       // The ops a suggestion's reading needs, behind the log's horizon, and what a rehearsal of the store walks is the act's own walk.
       holdBehind(store as unknown as Store<AnySchema>, suggested, (id) => walked.add(id));
+      if (archived.length > 0) {
+        const undo = store.undo.bind(store);
+        (store as { undo: Store<S>["undo"] }).undo = (batches, options) => {
+          const asked = typeof batches === "string" ? [batches] : batches;
+          const behind = archived.filter((batch) => asked.includes(batch));
+          if (behind.length > 0) throw new UndoBlockedError({ ok: false, ops: [], blockedBy: [], includeBatches: [], reason: "missing", message: `Cannot undo ${behind.map((id) => `batch ${id}`).join(", ")}: it is not after the undo horizon at op ${history!.from}${history!.at ? ` (${history!.at})` : ""}. What was done before the horizon is archived, and undo does not reach behind it.` });
+          return undo(batches, options);
+        };
+      }
       // A refusal judged on the working set is answered only once nothing it read lay past it: one that did runs again with what it read.
       // The records it names that the seat sees before it runs: those `ifUnchangedSince` is judged on.
       let seen: readonly string[] = [];

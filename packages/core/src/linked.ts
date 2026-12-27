@@ -260,7 +260,8 @@ function elementWriters(store: Store<AnySchema>): ElementWriters {
   const horizon = store.log.horizon;
   const kindOf = new Map<string, string>();
   for (let at = index.seen; at < ops.length; at++) {
-    const seq = horizon + at;
+    // Its own seq: a log may hold ops behind its horizon (`heldBehindOf`), whose seqs are not in a row with its own.
+    const seq = ops[at]!.seq ?? horizon + at;
     for (const primitive of ops[at]!.primitives) {
       if (primitive.op === "remove-node") {
         for (const key of [...index.fields.keys()]) if (key.startsWith(`${primitive.node.id}\u0000`)) index.fields.delete(key);

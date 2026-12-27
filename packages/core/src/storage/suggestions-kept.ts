@@ -172,7 +172,8 @@ export function suggestionOps(pending: Pending, suggestions: Iterable<string>, b
  * wrote a field may take for the last word.
  */
 function heldOp(op: Operation): Operation {
-  const { inverse: _inverse, ...rest } = op;
+  // Nor what modules it turned on or what it published: the store reads those as the log last said them, which its own ops and the epoch say.
+  const { inverse: _inverse, enabledModules: _modules, publishedThrough: _published, ...rest } = op;
   return { ...rest, primitives: op.primitives.filter((primitive) => primitive.op === "add-edge" || primitive.op === "remove-edge") };
 }
 

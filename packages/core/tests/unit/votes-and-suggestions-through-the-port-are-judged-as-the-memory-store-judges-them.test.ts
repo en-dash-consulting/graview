@@ -68,17 +68,18 @@ const note = defineMutation("note-event", {
 const mutations = [addVendor, addEvent, supply, unsupply, note];
 /** The keeper makes and sees everything; a member and a reader see what is shared, and a reader makes nothing. */
 const policy: Policy = {
-  roles: ["keeper", "member", "reader", "helper", "maker"],
+  roles: ["keeper", "member", "reader", "helper", "maker", "planner"],
   grants: [
     { roles: ["member"], mutations: ["supply", "unsupply", "note-event"] },
     { roles: ["member"], mutations: [], propose: ["add-vendor"] },
     { roles: ["helper"], mutations: "*" },
     { roles: ["maker"], mutations: ["add-event", "note-event"] },
+    { roles: ["planner"], mutations: ["note-event"], propose: ["supply"] },
     { roles: ["keeper"], mutations: "*" },
   ],
   sees: [
     { roles: ["member", "reader"], kinds: ["vendor", "event"], where: { field: "shared", is: [true] } },
-    { roles: ["keeper", "helper"], kinds: ["vendor", "event"] },
+    { roles: ["keeper", "helper", "planner"], kinds: ["vendor", "event"] },
     { roles: ["maker"], kinds: ["event"], own: true },
   ],
 };
@@ -89,6 +90,7 @@ const mo: Principal = { kind: "human", id: "user:mo", name: "Mo", roles: ["membe
 const ria: Principal = { kind: "human", id: "user:ria", name: "Ria", roles: ["reader"] };
 const rob: Principal = { kind: "human", id: "user:rob", name: "Rob", roles: ["reader"] };
 const may: Principal = { kind: "human", id: "user:may", name: "May", roles: ["maker"] };
+const pat: Principal = { kind: "human", id: "user:pat", name: "Pat", roles: ["planner"] };
 const ned: Principal = { kind: "human", id: "user:ned", name: "Ned", roles: ["reader"] };
 /** An agent the host runs on its own, which is held to what people declined. */
 const helper: Principal = { kind: "agent", id: "agent:helper", name: "Helper", roles: ["helper"], automated: true };
@@ -467,6 +469,29 @@ describe("a suggestion kept in one gesture with other changes", () => {
     const voted = vote(stores, proposal.id, "for", ria);
     expect(voted.port).toEqual(voted.memory);
     expect(voted.port).toHaveProperty("ops");
+  });
+
+  it("is judged as a decline before the undo horizon is: a reader's is a vote, one answered or kept from the seat is refused in the memory store's words", () => {
+    const stores = planted({ undoHorizon: { keepOps: 2, keepDays: 0 } });
+    const gesture = (calls: readonly unknown[], author: Principal) => {
+      const made = stores.memory.applyAll(calls as never, { author });
+      stores.hand(made.ops);
+      return made.ops.find((op) => op.suggests)!;
+    };
+    const open = gesture([{ name: "note-event", args: { id: stores.gala, note: "Bring chairs" } }, { name: "propose-changes", args: { calls: [{ name: "add-vendor", args: { label: "Ink & Co", shared: true } }] } }], mo);
+    const taken = gesture([{ name: "note-event", args: { id: stores.gala, note: "Bring rugs" } }, { name: "propose-changes", args: { calls: [{ name: "add-vendor", args: { label: "Paper Mill", shared: true } }] } }], mo);
+    const hidden = gesture([{ name: "note-event", args: { id: stores.dinner, note: "Seat the board" } }, { name: "propose-changes", args: { calls: [{ name: "supply", args: { id: stores.vendorId, event: stores.dinner } }] } }], pat);
+    accept(stores, taken.id, kay);
+    for (let at = 0; at < 4; at++) stores.act("add-vendor", { label: `Vendor ${at}`, shared: true }, kay);
+    const reader = decline(stores, open.id, ria);
+    expect(reader.port).toEqual(reader.memory);
+    expect(ops(reader)[0]!.vote).toEqual({ suggestion: open.id, vote: "against" });
+    const answered = decline(stores, taken.id, kay);
+    expect(answered.port).toEqual(answered.memory);
+    expect(answered.port).toEqual({ refused: expect.stringContaining("no longer waiting") });
+    const kept = decline(stores, hidden.id, ria);
+    expect(kept.port).toEqual(kept.memory);
+    expect(kept.port).toEqual({ refused: expect.stringContaining("not one you can see") });
   });
 
   it("is declined whole when the gesture holds two, whichever is declined", () => {
