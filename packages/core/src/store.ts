@@ -1086,7 +1086,7 @@ export class Store<S extends AnySchema> {
    */
   today(): string | undefined {
     const zone = this.dayTimeZone;
-    return this.pinned() ?? (this.ticked && this.ticked.on === isoToday(zone) ? this.ticked.day : undefined) ?? (zone ? isoToday(zone) : undefined);
+    return this.pinned() ?? this.heldRulesDay?.today ?? (this.ticked && this.ticked.on === isoToday(zone) ? this.ticked.day : undefined) ?? (zone ? isoToday(zone) : undefined);
   }
 
   /** The day `invariantOptions` pins, if it pins one: a tick does not move it. */
@@ -1165,6 +1165,8 @@ export class Store<S extends AnySchema> {
   /** @internal */ readonly judgedKept = new WeakMap<Graph<S>, readonly [string, unknown, readonly InvariantDefinition<S>[], readonly Violation[], number]>();
   /** Whether its rules read the time of day (`readsTheTimeOfDay`), worked out once. */
   /** @internal */ timeOfDay: boolean | undefined;
+  /** The day its rules are judged on, held while an act runs on a port's working set (`holdRulesDay`): one act is judged on one day, whatever the clock does meanwhile. `today` is the store's own day then, where it has one. */
+  /** @internal */ heldRulesDay: { readonly days: string; readonly today: string | undefined } | undefined;
 
   /*
    * A REPAIR SAYS WHAT IT STILL ASKS FOR (the twelfth walk). A rule written
@@ -1680,6 +1682,10 @@ export interface Store<S extends AnySchema> {
   /** @internal */ judgesWhereReached(): boolean;
 
   /** @internal */ keptRules(state: string, said: unknown, invariants: readonly InvariantDefinition<S>[]): KeptRules<S>;
+
+  /** @internal */ rulesDay(invariants: readonly InvariantDefinition<S>[]): string;
+
+  /** @internal */ holdRulesDay(): void;
 
   /** @internal */ keptFor(context?: InvariantContext): KeptRules<S> | undefined;
 
