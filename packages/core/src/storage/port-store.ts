@@ -1343,7 +1343,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       const record = this.recordOf(me);
       return record !== undefined && !isArchived(record.node) ? [record] : [];
     });
-    if (!mine.every((record) => this.shape.people(record.node.kind))) return this.readOwnByLinks(seat, ask, lead, afterKey, done);
+    if (!mine.every((record) => this.shape.people(record.node.kind)) || !this.keepsFarEnds()) return this.readOwnByLinks(seat, ask, lead, afterKey, done);
     this.seam("list-page, own");
     const { kind } = ask;
     const limit = Math.max(0, Math.floor(ask.limit));
@@ -2091,6 +2091,17 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   keepsLinkIds(): boolean {
     const format = this.formats().E;
     return format === undefined ? this.head === 0 : format >= 4;
+  }
+
+  private farEndsKept = false;
+
+  /** Whether a seat's `own` and `via` lists are read from the far ends E keeps: E in format 5, or nothing written yet. Read until it holds, then held. */
+  keepsFarEnds(): boolean {
+    if (this.farEndsKept) return true;
+    const format = this.formats().E;
+    const kept = format === undefined ? this.head === 0 : format >= 5;
+    if (kept && format !== undefined) this.farEndsKept = true;
+    return kept;
   }
 
   private keptAside: boolean | undefined;
@@ -3648,6 +3659,8 @@ export function openPortStore<S extends AnySchema>(options: PortStoreOptions<S>)
     if (index === "N" && version === 1) continue;
     // E in format 3 lacks only the links kept by their own ids: it is read as it was, a link's own id judged among the links an act reads (`keepsLinkIds`).
     if (index === "E" && version === 3) continue;
+    // E in format 4 is read as it was, and a seat's `own` and `via` lists read from its records' links themselves (`keepsFarEnds`) until `rebuildFarEnds` builds the far ends again.
+    if (index === "E" && version === 4) continue;
     // K and C in format 1, and F in format 2, lack only the records set aside, kept apart: each is read as it was, and a sight that follows a record set aside judged whole (`keepsAside`).
     if ((index === "K" || index === "C") && version === 1) continue;
     if (index === "F" && version === 2) continue;

@@ -22,3 +22,5 @@ export type { CountedRows, Lead, PortAct, PortActAsked, PortActResult, PortStore
 export { KEPT_INDEXES } from "./kept.js";
 export { rebuildFieldIndex } from "./rebuild-field-index.js";
 export type { FieldIndexRebuilt } from "./rebuild-field-index.js";
+export { rebuildFarEnds } from "./rebuild-far-ends.js";
+export type { FarEndsRebuilt } from "./rebuild-far-ends.js";

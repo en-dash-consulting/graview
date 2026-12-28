@@ -167,7 +167,13 @@ people kind's records (format 3): each link in the order of the record at its
 far end, by that record's kind and rank, with a count of the live records of
 each kind the links reach (each once, however many links join them), of
 those each seat made, and of those each relation joins; and from format 4
-each link that carries its own id, under that id. F holds every field a
+each link that carries its own id, under that id. E is in format 5 now: a
+port written with E in format 4 opens, and a seat's `own` and `via` lists
+are read from its records' links themselves until
+`rebuildFarEnds(options, { limit })` has built every people kind's record's
+far ends again: a step a call, up to `limit` records in id order, each held
+to the head it read (`StorageHeadMovedError`: ask again), which a host runs
+until it answers `done` while other writers go on committing. F holds every field a
 sight's `where` tests with `is`, on the kinds the sight names (D10), and
 every field a kind declares `unique` (D11), on that kind: each live
 record under its value, then its rank, with a count per value. A text is
