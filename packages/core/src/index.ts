@@ -407,8 +407,8 @@ export { walkKinds } from "./schema/path.js";
 export { tellTheWatchOfAPressRefusedByItsInput, tellTheWatchWhatIsUnseen } from "./watched.js";
 
 // Integrity — a fold has a fingerprint, and a store can prove its own (FR-20).
-export { sha256Hex, snapshotHash } from "./integrity.js";
-export type { VerifyResult } from "./integrity.js";
+export { checkpointChanges, sha256Hex, snapshotHash } from "./integrity.js";
+export type { CheckpointChanges, VerifyResult } from "./integrity.js";
 // Stored data checked against its declaration (FR-21).
 export { GRAPH_FINDING_CODES, repairPlan, validateGraph } from "./validate-graph.js";
 export type { DerivesDeclaration } from "./keep-linked.js";
@@ -437,6 +437,7 @@ export type {
   ApplyResult,
   BatchPreview,
   Checking,
+  Compacted,
   CompactOptions,
   LinkAnswers,
   LinkWrite,

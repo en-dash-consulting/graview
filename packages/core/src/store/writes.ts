@@ -209,7 +209,7 @@ export const WRITES_METHODS = {
         if (this.heldBack.any && made.some((one) => one.op === "patch-node" && Object.keys(one.after).some((field) => this.isDeferred(one.id, field)))) throw new GraphError(HELD_WAIT);
         personaWrite(made, call.name, isPersonaAct(definition), as);
         this.graph.applyPrimitives(made);
-        const following = keepsLinked(this.schema) ? keepLinked(this.schema, this.graph, made, { mayWriteBack: this.writesBack(as as Principal) }).map(normalize) : [];
+        const following = keepsLinked(this.schema) ? keepLinked(this.schema, this.graph, made, { mayWriteBack: this.writesBack(as as Principal), heldDay: this.heldRulesDay }).map(normalize) : [];
         if (following.length > 0) personaWrite(following, call.name, false, as, true);
         madeIds[at] =compiled.primitives.find((primitive): primitive is Extract<Primitive, { op: "add-node" }> => primitive.op === "add-node")?.node.id;
         const op: Operation = {
@@ -363,7 +363,7 @@ export const WRITES_METHODS = {
     let recorded = handed;
     try {
       this.graph.applyPrimitives(handed);
-      if (keepsLinked(this.schema)) recorded = [...handed, ...keepLinked(this.schema, this.graph, handed, { mayWriteBack: this.writesBack(author as Principal) }).map(normalize)];
+      if (keepsLinked(this.schema)) recorded = [...handed, ...keepLinked(this.schema, this.graph, handed, { mayWriteBack: this.writesBack(author as Principal), heldDay: this.heldRulesDay }).map(normalize)];
     } catch (error) {
       this.putBack(trial, this.log.length);
       throw error;

@@ -76,6 +76,56 @@ export function sameSnapshot(a: GraphSnapshot, b: GraphSnapshot): boolean {
 }
 
 /**
+ * WHAT A CHECKPOINT HOLDS OTHERWISE THAN THE ONE BEFORE IT, record by record
+ * (Graview HQ feature:f-core-checkpoint-says-what-changed), so a host that
+ * keeps a checkpoint as a row a record rewrites only those rows: the old rows
+ * with `upserted` written as the new checkpoint holds them, and `removed`
+ * taken out, are the new checkpoint.
+ */
+export interface CheckpointChanges {
+  /**
+   * Each record the new checkpoint holds that the old one did not, or held
+   * otherwise — a field written, archived or brought back, when it was
+   * touched — and each record at either end of a link made, taken out or
+   * changed between them, so the rows its links are kept with are rewritten
+   * too. Links count by record, never by an id of their own. In the order
+   * the new checkpoint holds them.
+   */
+  readonly upserted: readonly string[];
+  /** Each record the old checkpoint held and the new one does not, in the order the old one held them. */
+  readonly removed: readonly string[];
+}
+
+/**
+ * What `after` holds otherwise than `before` (`CheckpointChanges`): every
+ * record of `after` when there is no `before`, a first checkpoint. A record
+ * or link both hold as the same object is the same without a look, so a
+ * store's own checkpoints, which share what a fold did not write, compare
+ * only what was written; one read back from storage is compared in its
+ * canonical form, so it is said changed only where it is.
+ */
+export function checkpointChanges(before: GraphSnapshot | undefined, after: GraphSnapshot): CheckpointChanges {
+  const was = new Map((before?.nodes ?? []).map((node) => [node.id, node]));
+  const now = new Set(after.nodes.map((node) => node.id));
+  const upserted = new Set<string>();
+  for (const node of after.nodes) {
+    const old = was.get(node.id);
+    if (old !== node && (old === undefined || canonicalJson(old) !== canonicalJson(node))) upserted.add(node.id);
+  }
+  const linkedBefore = new Map((before?.edges ?? []).map((edge) => [edgeId(edge), edge]));
+  const linkedAfter = new Map(after.edges.map((edge) => [edgeId(edge), edge]));
+  const ends = (edge: GraphSnapshot["edges"][number]) => {
+    for (const end of [edge.from, edge.to]) if (now.has(end)) upserted.add(end);
+  };
+  for (const [id, edge] of linkedAfter) {
+    const old = linkedBefore.get(id);
+    if (old !== edge && (old === undefined || canonicalJson(linkValue(old)) !== canonicalJson(linkValue(edge)))) ends(edge);
+  }
+  for (const [id, edge] of linkedBefore) if (!linkedAfter.has(id)) ends(edge);
+  return { upserted: after.nodes.flatMap((node) => (upserted.has(node.id) ? [node.id] : [])), removed: [...was.keys()].filter((id) => !now.has(id)) };
+}
+
+/**
  * The fingerprint of a graph: `sha256:<hex>` of its canonical form.
  *
  * Two snapshots of the same graph hash the same whatever order their nodes,

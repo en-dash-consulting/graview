@@ -170,7 +170,7 @@ export const PREVIEW_METHODS = {
         const trial = store.graph.begin({ quiet: true });
         try {
           store.graph.applyPrimitives(splices);
-          const following = keepLinked(store.schema, store.graph, splices, { mayWriteBack: store.writesBack(as) }).map(normalize);
+          const following = keepLinked(store.schema, store.graph, splices, { mayWriteBack: store.writesBack(as), heldDay: store.heldRulesDay }).map(normalize);
           const followingWhy = following.length > 0 ? personaWriteRefusal({ schema: store.schema as AnySchema, graph: store.graph, author: store.seated(as), policed: store.policy !== undefined, applied: true, made: personasMade, owners: personaOwners }, following) : undefined;
           if (followingWhy !== undefined) store.refuse({ mutation: spelled.name, wouldNeed: [], message: followingWhy }, as.id);
         } finally {
@@ -197,7 +197,7 @@ export const PREVIEW_METHODS = {
       const trial = this.graph.begin({ quiet: true });
       try {
         this.graph.applyPrimitives(made);
-        following = keepLinked(this.schema, this.graph, made, { mayWriteBack: this.writesBack(options.author ?? (this.by as Principal)) });
+        following = keepLinked(this.schema, this.graph, made, { mayWriteBack: this.writesBack(options.author ?? (this.by as Principal)), heldDay: this.heldRulesDay });
       } finally {
         trial.rollBack();
       }
