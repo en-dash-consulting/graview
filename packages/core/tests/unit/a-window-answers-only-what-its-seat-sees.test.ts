@@ -1032,7 +1032,7 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
 
   it("refuses a cursor handed to another seat or list, sealed under another key, changed, or ending on a record the seat is no longer shown, in the words a malformed one is refused in", () => {
     const { store, act } = ledger(makePort());
-    const open = (seat: Principal, ask: Record<string, unknown>, key = KEY) => windowAskOf(store, { cursorKey: key }).connect(seat).open(ask);
+    const open = (seat: Principal, ask: Record<string, unknown>, key = KEY) => windowAskOf(store, { cursorKey: key, cursorScope: "app-ledger" }).connect(seat).open(ask);
     const first = opened(open(reader, { kind: "task", limit: 5 }));
     const cursor = first.cursor!;
     const malformed = said(open(reader, { kind: "task", limit: 5, after: "AAAA" }));
@@ -1050,15 +1050,29 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
       open(reader, { kind: "task", limit: 5, after: cursor + "AA" }),
     ];
     // A cursor a host's showing a kind whole handed is no cursor where the host does not show it.
-    const whole = opened(windowAskOf(store, { cursorKey: KEY }).connect(keeper, { heldKinds: ["orphan"] }).open({ kind: "orphan", limit: 1 }));
-    refusals.push(windowAskOf(store, { cursorKey: KEY }).connect(keeper).page({ kind: "orphan", limit: 5, after: whole.cursor }));
-    expect(said(windowAskOf(store, { cursorKey: KEY }).connect(keeper, { heldKinds: ["orphan"] }).page({ kind: "orphan", limit: 5, after: whole.cursor }))).toContain('"ok":true');
+    const whole = opened(windowAskOf(store, { cursorKey: KEY, cursorScope: "app-ledger" }).connect(keeper, { heldKinds: ["orphan"] }).open({ kind: "orphan", limit: 1 }));
+    refusals.push(windowAskOf(store, { cursorKey: KEY, cursorScope: "app-ledger" }).connect(keeper).page({ kind: "orphan", limit: 5, after: whole.cursor }));
+    expect(said(windowAskOf(store, { cursorKey: KEY, cursorScope: "app-ledger" }).connect(keeper, { heldKinds: ["orphan"] }).page({ kind: "orphan", limit: 5, after: whole.cursor }))).toContain('"ok":true');
     for (const refusal of refusals) expect(said(refusal)).toBe(malformed);
     // The record it ends on closed, the reader may not see it: the cursor is refused as one never handed.
     act("close-task", { id: first.items.at(-1)!.id });
     expect(said(open(reader, { kind: "task", limit: 5, after: cursor }))).toBe(malformed);
-    expect(said(windowAskOf(store, { cursorKey: KEY }).connect(reader).page({ kind: "task", limit: 5, after: cursor }))).toBe(malformed);
-    expect(() => windowAskOf(store, { cursorKey: "short" })).toThrow(TypeError);
+    expect(said(windowAskOf(store, { cursorKey: KEY, cursorScope: "app-ledger" }).connect(reader).page({ kind: "task", limit: 5, after: cursor }))).toBe(malformed);
+    expect(() => windowAskOf(store, { cursorKey: "short", cursorScope: "app-ledger" })).toThrow(TypeError);
+    expect(() => windowAskOf(store, { cursorKey: KEY })).toThrow(TypeError);
+  });
+
+  it("refuses a cursor sealed for another app's store under the same host key, in the words a malformed one is refused in", () => {
+    const one = ledger(makePort());
+    const two = ledger(makePort());
+    const door = (store: PortStore<AnySchema>, scope: string) => windowAskOf(store, { cursorKey: KEY, cursorScope: scope }).connect(reader);
+    const cursor = opened(door(one.store, "app-one").open({ kind: "task", limit: 5 })).cursor!;
+    const malformed = said(door(two.store, "app-two").open({ kind: "task", limit: 5, after: "AAAA" }));
+    // Two apps alike, record for record: only the store it was sealed for takes it.
+    expect(said(door(two.store, "app-two").open({ kind: "task", limit: 5, after: cursor }))).toBe(malformed);
+    expect(said(door(two.store, "app-two").page({ kind: "task", limit: 5, after: cursor }))).toBe(malformed);
+    expect(said(door(one.store, "app-two").page({ kind: "task", limit: 5, after: cursor }))).toBe(malformed);
+    expect(said(door(one.store, "app-one").page({ kind: "task", limit: 5, after: cursor }))).toContain('"ok":true');
   });
 
   it("hands every cursor at the same length, sealed afresh each time, wherever its page ends", () => {
@@ -1066,7 +1080,7 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
     ledger(port);
     const store = openPortStore<AnySchema>({ port, app: app as never, now: () => NOW, budget: 10 });
     const bounded: Principal = { ...reader, boundBy: keeper } as Principal;
-    const socket = windowAskOf(store, { cursorKey: KEY, limits: { windowOpensPerSecond: 10_000 } }).connect(bounded);
+    const socket = windowAskOf(store, { cursorKey: KEY, cursorScope: "app-ledger", limits: { windowOpensPerSecond: 10_000 } }).connect(bounded);
     const lengths = new Set<number>();
     const twice = [opened(socket.open({ kind: "task", limit: 3 })).cursor, opened(socket.open({ kind: "task", limit: 3 })).cursor];
     expect(twice[0]).not.toBe(twice[1]);

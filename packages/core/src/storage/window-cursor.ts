@@ -21,7 +21,9 @@ import { hmacSha256 } from "../sha256.js";
  * to `PAD` bytes, so every cursor is one length but where a key is longer
  * than `PAD` allows. Each sealing draws a fresh nonce, so two cursors at
  * the same place read differently. A cursor is read only as the one text
- * it was written as.
+ * it was written as. What it is sealed for names the app's store the host
+ * says it is (`cursorScope`), so one host key over many apps hands no app
+ * a cursor another app's door would take.
  */
 
 /** Where a page ended, as the door hands it back to the store. */

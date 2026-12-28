@@ -52,8 +52,8 @@ import { cursorSeal, freshCursorKey, type CursorPosition } from "./window-cursor
  *   for a kind that does not exist. Past `HELD_BUDGET` records the kind is
  *   read no further, and its count says "at least".
  *
- * - A cursor is sealed by the host (`cursorKey`) for the seat and the list
- *   it pages, and says nothing a page can read: every page that may go on
+ * - A cursor is sealed by the host (`cursorKey`) for the app's store
+ *   (`cursorScope`), the seat and the list it pages, and says nothing a page can read: every page that may go on
  *   has one, a page whose read stopped under its budget too. One sealed for
  *   another seat or list, one changed or made up, and one ending on a
  *   record the seat is no longer shown are refused in the words a
@@ -171,12 +171,19 @@ export interface WindowAskOptions {
   /**
    * The secret cursors are sealed with, at least 32 characters, kept by the
    * host and never sent to a page. A cursor sealed under it is good on any
-   * door the host opens with the same key, after a restart too. One key an
-   * app: a cursor names a place in its app's records, and a key two apps
-   * share lets a cursor from one be handed to the other. Where none is
-   * handed, the door draws its own, and its cursors are good on it alone.
+   * door the host opens with the same key and `cursorScope`, after a
+   * restart too. Where none is handed, the door draws its own, and its
+   * cursors are good on it alone.
    */
   readonly cursorKey?: string;
+  /**
+   * The app's store the cursors are sealed for, as the host names it: one
+   * name a store, never two apps' (the app's id where the host keeps one
+   * store an app). Asked for with `cursorKey`: a cursor names a place in
+   * one app's records, and one sealed for another app's store is refused,
+   * whatever key sealed it.
+   */
+  readonly cursorScope?: string;
 }
 
 /** The window limits a door holds to. */
@@ -390,7 +397,10 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     windowPage: Math.min(tier.windowPage, HOST_WINDOW_MOST),
   };
   const now = options.now ?? monotonic;
+  if (options.cursorKey !== undefined && (typeof options.cursorScope !== "string" || options.cursorScope.length === 0)) throw new TypeError("A cursor key is handed with the store it seals for (`cursorScope`): a cursor names a place in one app's records.");
   const seal = cursorSeal(options.cursorKey ?? freshCursorKey());
+  // Where the door drew its own key, its cursors are its own already.
+  const scope = options.cursorKey !== undefined ? options.cursorScope! : "";
   const onError = options.onError ?? ((error: unknown) => console.error(error));
   const reported = (error: unknown): void => {
     try {
@@ -801,8 +811,8 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
         else seatBuckets.set(seatKey, { tokens: limits.windowOpensPerSecond * SEAT_SOCKETS_OF_ASKS, filled: at, sockets: 1 });
       }
       const ended = (): WindowRefused => refused("invalid", "This page's connection was closed; nothing was read.");
-      // A cursor is sealed for who the seat is served as, whether its host shows it the kind whole, and the kind.
-      const boundOf = (kind: string): string => JSON.stringify([seatKeyOf(socket.seat), holds(socket, kind), kind]);
+      // A cursor is sealed for the app's store, who the seat is served as, whether its host shows it the kind whole, and the kind.
+      const boundOf = (kind: string): string => JSON.stringify([scope, seatKeyOf(socket.seat), holds(socket, kind), kind]);
       const read = (asked: unknown) => askOf(asked, limits.windowPage, (kind, cursor) => seal.open(boundOf(kind), cursor));
       /** A page as this socket is handed it: its cursor sealed for it, as of what it was told. */
       const handed = (kind: string, page: PageRead): WindowPage => ({
