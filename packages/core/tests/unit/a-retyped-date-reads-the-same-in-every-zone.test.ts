@@ -92,6 +92,13 @@ describe("a value retyped into a date reads the same in every zone", () => {
     expect(same(inEveryZone(() => coerce(36, "number", { type: "date" } as never)))).toBeUndefined();
     // A year before 1000 is cleared from a date and time, never thrown.
     for (const given of ["0420", "0420-05", "0999-01-01 10:00"]) expect(same(inEveryZone(() => coerce(given, "string", { type: "datetime" } as never))), given).toBeUndefined();
+    // At the edge of the years a day is written in, nothing throws, whatever the app's zone: an instant there is kept, and one past them is no date.
+    for (const app of [undefined, "America/Los_Angeles", "Etc/GMT+12", "Pacific/Kiritimati", "Pacific/Auckland"]) {
+      for (const given of ["1000-01-01", "1000-01-01T00:30", "Jan 1, 1000 12:00 AM", "9999-12-31T23:00-05:00", "0999-06-01T10:00Z"]) {
+        const answer = same(inEveryZone(() => coerce(given, "string", { type: "datetime" } as never, app)));
+        expect(answer === undefined || /^[1-9]\d{3}-/.test(String(answer)), `${given} in ${app}: ${String(answer)}`).toBe(true);
+      }
+    }
     expect(same(inEveryZone(() => coerce(1_766_916_000_000, "number", { type: "datetime" } as never)))).toBeUndefined();
   });
 
@@ -147,7 +154,7 @@ describe("a value retyped into a date reads the same in every zone", () => {
     // The day of an instant is the day in the app's zone.
     for (const given of ["2026-12-28T20:00Z", "2026-12-28T21:00+01:00"]) expect(same(inEveryZone(() => read(`date('${given}')`, "Pacific/Auckland"))), given).toBe("2026-12-29");
     expect(same(inEveryZone(() => read("hours('2026-12-28T10:00:01.005', '2026-12-28T10:00:01.005Z')")))).toBe(0);
-    for (const source of ["days('36', '2026-12-28')", "date('word 0')", "days(36, '2026-12-28')", "days('2026-12-28T10:00+05', '2026-12-28')", "hours('2026-12-28T24:00', '2026-12-28')", "weekday('2026-12-28T24:00')", "date('2026-12-28T10:00+05')", "weekday('2026-02-30T10:00Z')", "date('2026-12-28T24:00Z')", "date('2026-12-28 20:00Z')", "weekday('2026-12-28T10:00z')", "days('0420', '2026')", "hours('0420-05-06T10:00', '2026-01-01')"]) {
+    for (const source of ["days('36', '2026-12-28')", "date('word 0')", "days(36, '2026-12-28')", "days('2026-12-28T10:00+05', '2026-12-28')", "hours('2026-12-28T24:00', '2026-12-28')", "weekday('2026-12-28T24:00')", "date('2026-12-28T10:00+05')", "weekday('2026-02-30T10:00Z')", "date('2026-12-28T24:00Z')", "date('2026-12-28 20:00Z')", "weekday('2026-12-28T10:00z')", "days('0420', '2026')", "hours('0420-05-06T10:00', '2026-01-01')", "date('9999-12-31T23:00-05:00')", "format('0999-06-01T10:00Z', 'd MMM yyyy')"]) {
       const answers = inEveryZone(() => {
         try {
           return read(source);
@@ -161,6 +168,19 @@ describe("a value retyped into a date reads the same in every zone", () => {
     expect(same(inEveryZone(() => literal("36").length))).toBe(1);
     expect(same(inEveryZone(() => literal("2026-12-28").length))).toBe(0);
     expect(same(inEveryZone(() => literal("2026-12-28T10:00").length))).toBe(0);
+    // At the edge of the years, in an app west of UTC, the functions answer or say they need a date: they never throw anything else.
+    for (const source of ["hours('1000-01-01', '2026-12-28T10:00Z')", "hours('1000-01-01T00:30', '2026-12-28T10:00Z')", "startOfWeek('9999-12-31T23:00-05:00')", "datetime('0999-06-01T10:00Z', '09:30')", "weekday('0999-06-01T10:00Z')"]) {
+      for (const app of ["America/Los_Angeles", "Etc/GMT+12", "Pacific/Auckland"]) {
+        const answer = inEveryZone(() => {
+          try {
+            return read(source, app);
+          } catch (error) {
+            return (error as Error).message;
+          }
+        });
+        expect(String(same(answer)), `${source} in ${app}`).not.toMatch(/Invalid time value|RangeError/);
+      }
+    }
     // The checker takes a literal exactly when the functions do.
     expect(same(inEveryZone(() => literal("2026-12-28T24:00").length))).toBe(1);
     expect(same(inEveryZone(() => literal("2026-12-28T10:00+05").length))).toBe(1);

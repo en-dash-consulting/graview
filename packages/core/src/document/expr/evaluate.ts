@@ -780,7 +780,10 @@ export function evaluateExpr(expr: Expr, ctx: EvalContext): Value {
         const when = typeof given === "string" && !(zone === "UTC" && isInstant(given)) ? whenOf(given, zone) : undefined;
         if (when) return when.day;
         const t = asDate(given, e.at, "date");
-        return t === null ? null : new Date(t).toISOString().slice(0, 10);
+        if (t === null) return null;
+        const iso = new Date(t).toISOString();
+        if (!/^[1-9]\d{3}-/.test(iso)) throw new ExprEvalError(`date(…) needs a date, and "${String(given)}" is not one`, e.at);
+        return iso.slice(0, 10);
       }
       case "days":
       case "hours": {

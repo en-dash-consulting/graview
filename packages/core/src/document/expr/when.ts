@@ -72,7 +72,10 @@ export function whenOf(value: string, zone: string): When | undefined {
   // An ISO moment that carries its zone (a `T`, then a `Z` or a full offset) is an instant; one with none, a time on the wall. Nothing else is read: "36" or "word 0", which `Date.parse` takes on the machine's own clock, is no date.
   if (INSTANT_WRITTEN.test(value)) {
     const stamp = instantWritten(value);
-    return stamp === undefined ? undefined : { ...wallIn(stamp, zone), stamp };
+    if (stamp === undefined) return undefined;
+    // An instant whose day on the app's wall is outside the years 1000 to 9999 is no day the language can count from.
+    const wall = wallIn(stamp, zone);
+    return /^[1-9]\d{3}-/.test(wall.day) ? { ...wall, stamp } : undefined;
   }
   const wall = wallWritten(value);
   return wall ? { day: wall.day, minutes: wall.minutes } : undefined;
@@ -81,6 +84,17 @@ export function whenOf(value: string, zone: string): When | undefined {
 
 /** Whether a stored value names its instant (`…T…Z`, `…T…+02:00`): what the date functions read on the app's wall when the other side is one. */
 export const namesAnInstant = (value: string): boolean => INSTANT_WRITTEN.test(value);
+
+/** The instant a wall time names in a zone, or undefined where no clock there can say it: a year before 1000 (or within a day of it, where the zone's clock is in the year before). */
+function instantOrNone(day: string, minutes: number, zone: string): number | undefined {
+  if (!/^[1-9]/.test(day)) return undefined;
+  try {
+    const at = instantIn(day, minutes, zone);
+    return Number.isFinite(at) ? at : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * A stored value as the instant the date functions measure from: an instant
@@ -94,10 +108,12 @@ export const namesAnInstant = (value: string): boolean => INSTANT_WRITTEN.test(v
 export function stampOfWritten(value: string, zone: string): number | undefined {
   const day = PARTIAL_DAY.test(value) ? (value.length === 4 ? `${value}-01-01` : `${value}-01`) : value;
   // A year before 1000 is no day a clock is read on here: `instantIn` cannot say one.
-  if (ISO_DAY.test(day)) return dayOfUtc(utcOf(day)) === day && Number(day.slice(0, 4)) >= 1000 ? instantIn(day, 0, zone) : undefined;
+  if (ISO_DAY.test(day)) return dayOfUtc(utcOf(day)) === day ? instantOrNone(day, 0, zone) : undefined;
   const wall = wallWritten(value);
-  if (wall && Number(wall.day.slice(0, 4)) < 1000) return undefined;
-  if (wall) return instantIn(wall.day, wall.minutes, zone) + wall.ms;
+  if (wall) {
+    const at = instantOrNone(wall.day, wall.minutes, zone);
+    return at === undefined ? undefined : at + wall.ms;
+  }
   return instantWritten(value);
 }
 

@@ -144,6 +144,22 @@ function wallWritten(t: string): { readonly day: string; readonly minutes: numbe
   if (read === undefined || read.length !== 16) return undefined;
   return { day: read.slice(0, 10), minutes: Number(read.slice(11, 13)) * 60 + Number(read.slice(14, 16)), ms: 0 };
 }
+/** The instant a wall time names in a zone, or undefined where no clock there can say it (a year before 1000, near enough that the zone's clock is in another). */
+function instantOrNone(day: string, minutes: number, zone: string): number | undefined {
+  if (!/^[1-9]/.test(day)) return undefined;
+  try {
+    const at = instantIn(day, minutes, zone);
+    return Number.isFinite(at) ? at : undefined;
+  } catch {
+    return undefined;
+  }
+}
+/** An instant as a date and time keeps it, in the years 1000 to 9999 a day is written in; undefined outside them. */
+function momentOf(stamp: number | undefined): string | undefined {
+  if (stamp === undefined || !Number.isFinite(stamp)) return undefined;
+  const iso = new Date(stamp).toISOString();
+  return /^[1-9]\d{3}-/.test(iso) ? iso : undefined;
+}
 /** The zone a value with none is read in: the app's, where its brand declares one Intl knows, else UTC — never the machine's. */
 const zoneOfApp = (zone: string | undefined): string => usableZone(zone) ?? "UTC";
 
@@ -184,19 +200,21 @@ export function coerce(value: unknown, from: FieldType, to: FieldSpec, zone?: st
       if (!t || typeof value === "number") return undefined;
       // A month or a year alone is a day a date keeps (Roadmap f-partial-dates), and a date and time takes its first day.
       // A year before 1000 is no day a clock is read on here (`instantIn` cannot say one), and is cleared from a date and time.
-      if (PARTIAL_DAY.test(t)) return type === "date" ? t : Number(t.slice(0, 4)) < 1000 ? undefined : new Date(instantIn(t.length === 4 ? `${t}-01-01` : `${t}-01`, 0, zoneOfApp(zone))).toISOString();
+      if (PARTIAL_DAY.test(t)) return type === "date" ? t : momentOf(instantOrNone(t.length === 4 ? `${t}-01-01` : `${t}-01`, 0, zoneOfApp(zone)));
       if (BARE_NUMBER.test(t)) return undefined;
       // An instant keeps its instant, and is on the day it is in the app's zone.
       const ms = instantWritten(t);
       if (ms !== undefined) {
-        if (type === "datetime") return new Date(ms).toISOString();
+        if (type === "datetime") return momentOf(ms);
         const day = wallIn(ms, zoneOfApp(zone)).day;
         return ISO_DAY.test(day) ? day : undefined;
       }
       // Any other day is the day written, never moved by the clock it is read on; a time with no zone is on the app's wall (UTC when it says none).
       const wall = wallWritten(t);
       if (!wall) return undefined;
-      return type === "date" ? wall.day : new Date(instantIn(wall.day, wall.minutes, zoneOfApp(zone)) + wall.ms).toISOString();
+      if (type === "date") return wall.day;
+      const at = instantOrNone(wall.day, wall.minutes, zoneOfApp(zone));
+      return at === undefined ? undefined : momentOf(at + wall.ms);
     }
     case "enum": {
       const options = to.options ?? [];
