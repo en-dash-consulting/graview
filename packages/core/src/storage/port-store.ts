@@ -1515,7 +1515,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       const record = this.recordOf(me);
       return record !== undefined && !isArchived(record.node) ? [record] : [];
     });
-    if (!mine.every((record) => this.shape.people(record.node.kind))) return this.readOwnByLinks(seat, ask, lead, afterKey, done);
+    if (!mine.every((record) => this.shape.people(record.node.kind)) || !this.keepsFarEnds()) return this.readOwnByLinks(seat, ask, lead, afterKey, done);
     this.seam("list-page, own");
     const { kind } = ask;
     const limit = Math.max(0, Math.floor(ask.limit));
@@ -1562,6 +1562,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       count = this.ownCountedByReading(seat, kind, lead, mine);
       ranges.push(...this.everyKindChanged());
     }
+    // A writer that read before the far ends were built again may have put E's format back while this read: then read from the links.
+    if (!this.keepsFarEnds()) return this.readOwnByLinks(seat, ask, lead, afterKey, done);
     return done(found, more || (cut && (lastRead ?? afterKey) !== undefined), count, ranges, cut, cut ? (lastRead ?? afterKey) : undefined);
   }
 
@@ -2522,8 +2524,14 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     return format === undefined ? this.head === 0 : format >= layoutFormats[index];
   }
 
-  /** Whether the port keeps each link that carries its own id under that id (E from format 4): E built. */
+  /** Whether the port keeps each link that carries its own id under that id: E from format 4, which E in format 4 (its far ends still to build again) already keeps, or nothing written yet. */
   keepsLinkIds(): boolean {
+    const format = this.formats().E;
+    return format === undefined ? this.head === 0 : format >= 4;
+  }
+
+  /** Whether a seat's `own` and `via` lists are read from the far ends E keeps: E in format 5, or nothing written yet. E built (`indexBuilt`), read each time: a writer that read before a step of its build (`FORMAT_PATHS.E[4]`) and commits after it puts format 4 back. */
+  keepsFarEnds(): boolean {
     return this.indexBuilt("E");
   }
 

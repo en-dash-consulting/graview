@@ -33,3 +33,5 @@ export { comparePortShapes, portShapeOf } from "./port-shape.js";
 export type { PortShapeChange, PortShapeCompared } from "./port-shape.js";
 export { abandonPortMigration, applyPortMigration, beginPortMigration, MIGRATION_KEY, migrationIdOf, migrationProgressSeenBy, MigrationReplansSpent, MigrationUnderway, migrationUndoIdOf, portMigrationOf, stepPortMigration, lastPortMigration, undoPortMigration } from "./migration.js";
 export type { MigrationDirection, MigrationEstimate, MigrationFinished, MigrationJob, MigrationPhase, MigrationPreview, MigrationProgress, MigrationProgressSeen, MigrationStage, PortMigrationApply, PortMigrationAsk, PortMigrationHooks, PortMigrationStepOptions, PortMigrationUndo } from "./migration.js";
+export { rebuildFarEnds } from "./rebuild-far-ends.js";
+export type { FarEndsRebuilt } from "./rebuild-far-ends.js";

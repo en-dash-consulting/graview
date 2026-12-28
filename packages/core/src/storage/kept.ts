@@ -35,6 +35,12 @@ import { formatKey, HEAD_KEY, keptHead, type StoragePort, type Write } from "./p
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
+/** Where the steps of an index's build into `format` (this version's, by default) stopped: the last key they read. Named by the format, so what a build into another left behind is never resumed. */
+export const rebuildCursorKey = (index: IndexName, format: number = INDEX_FORMATS[index]): Key => encodeKey(["meta", "rebuilt", index, format]);
+
+/** @internal How many entries the steps of an index have read so far. */
+export const rebuildReadKey = (index: IndexName, format: number = INDEX_FORMATS[index]): Key => encodeKey(["meta", "rebuilt-read", index, format]);
+
 /** The indexes this slice maintains, and so the formats it writes. */
 export const KEPT_INDEXES: readonly IndexName[] = ["records", "log", "K", "C", "E", "F", "S", "N"];
 
@@ -359,10 +365,10 @@ export class Pending {
   }
 
   /**
-   * Records added in this group where none stood: nothing committed is
-   * keyed by one (its links, or a link to it by its rank) that this group did
-   * not take back already, so a scan of what is keyed by one reads only
-   * what the group holds.
+   * Records added in this group where none stood and no link was kept at:
+   * nothing committed is keyed by one (its links, or a link to it by its
+   * rank) that this group did not take back already, so a scan of what is
+   * keyed by one reads only what the group holds.
    */
   readonly fresh = new Set<string>();
 
@@ -424,9 +430,48 @@ export class Pending {
     return record;
   }
 
-  /** The writes, in key order: what one batch commits. */
+  /**
+   * WHERE E'S FAR ENDS ARE BEING BUILT AGAIN (`FORMAT_PATHS.E[4]`, taken by
+   * `stepIndexRebuild`), what this group read of it before it read any far
+   * end: E's format, where the steps stopped and how many entries they had
+   * read. A step moves no head, so a group whose batch is held to the head it
+   * read may still commit after a step it read before, and a step deletes
+   * and writes a record's far ends and counts whole, which a group's counts,
+   * worked out from what it read before, would undo. Its batch writes all
+   * three back as it read them (`writes`), so a step it did not see is undone
+   * in where the steps stopped, the last one's format included, and its
+   * records are built again from what the group left. Read once, before the
+   * first far end; nothing where E keeps them in this version's format
+   * already, and nothing for a step's own group (`stepping`).
+   */
+  private farEndsRead?: { readonly format: Bytes | undefined; readonly cursor: Bytes | undefined; readonly read: Bytes | undefined } | null;
+
+  /** Called before a group reads or writes a far end (`layout.E.far` and its counts). */
+  readingFarEnds(): void {
+    if (this.farEndsRead !== undefined) return;
+    const [format, cursor, read] = this.port.get([formatKey("E"), rebuildCursorKey("E"), rebuildReadKey("E")]);
+    this.read++;
+    this.farEndsRead = format !== undefined && decodeNumber(format) < INDEX_FORMATS.E ? { format, cursor, read } : null;
+  }
+
+  /** A step's own group: it is what builds the far ends again, so it writes back nothing of where the steps stood. */
+  stepping(): this {
+    this.farEndsRead = null;
+    return this;
+  }
+
+  /** The writes, in key order: what one batch commits; then, where the far ends are being built again, E's format and where the steps stood as this group read them, unless it wrote them itself. */
   writes(): Write[] {
-    return [...this.held.values()].sort((a, b) => compareKeys(a.key, b.key)).map(({ key, value }) => (value === null ? { delete: key } : { put: key, value }));
+    const writes = [...this.held.values()].sort((a, b) => compareKeys(a.key, b.key)).map(({ key, value }): Write => (value === null ? { delete: key } : { put: key, value }));
+    const read = this.farEndsRead;
+    if (read && writes.length > 0)
+      for (const [key, value] of [
+        [formatKey("E"), read.format],
+        [rebuildCursorKey("E"), read.cursor],
+        [rebuildReadKey("E"), read.read],
+      ] as const)
+        if (!this.held.has(hexOf(key))) writes.push(value === undefined ? { delete: key } : { put: key, value });
+    return writes;
   }
 
   get size(): number {
@@ -527,7 +572,7 @@ function listed(pending: Pending, record: KeptRecord, maker: string | undefined,
   pending.add(layout.N.kind(node.kind), listedNow ? 1 : -1);
 }
 
-const makerKept = (pending: Pending, id: string): string | undefined => {
+export const makerKept = (pending: Pending, id: string): string | undefined => {
   const value = pending.get(makerKey(id));
   return value === undefined ? undefined : text(value);
 };
@@ -542,7 +587,12 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       const node = primitive.node;
       const was = pending.record(node.id);
       const makerWas = was ? makerKept(pending, node.id) : undefined;
-      if (!was) pending.fresh.add(node.id);
+      // The links already kept at it, where none stood: a link may be written before the record at either end (an import's or a sync's order).
+      const arriving = was ? undefined : linksOf(pending, node.id);
+      if (arriving?.length === 0) pending.fresh.add(node.id);
+      // A people kind's record where none stood keeps no far end yet: whatever a record of its id left behind goes.
+      // No step builds the far ends of a record that is not there, so what it left is taken out unfenced.
+      if (!was && pending.shape?.people(node.kind)) dropFarEnds(pending, node.id, false);
       if (pending.keepsTotals) moveTotals(pending, was ? 0 : 1, recordBytes(node) - (was ? recordBytes(was.node) : 0), 0);
       const rankAt = pending.number(RANK_KEY);
       pending.put(RANK_KEY, encodeNumber(rankAt + 1));
@@ -563,7 +613,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       if (unkept && pending.get(unkeptKey(node.id)) === undefined) pending.put(unkeptKey(node.id), json(unkept));
       namingWrites(pending, was?.node, node);
       fieldWrites(pending, was, record);
-      if (was) refar(pending, was, record, makerWas, makerKept(pending, node.id));
+      refar(pending, was, record, makerWas, makerKept(pending, node.id), arriving);
       touchedKinds.add(node.kind);
       return;
     }
@@ -753,6 +803,7 @@ function farLink(pending: Pending, edge: GraphEdge, adding: boolean): void {
 export function farSide(pending: Pending, me: string, far: string, relation: string, direction: LinkDirection, adding: boolean): void {
   const shape = pending.shape;
   if (!shape) return;
+  pending.readingFarEnds();
   const mine = pending.record(me);
   if (!mine || !shape.people(mine.node.kind)) return;
   const other = pending.record(far);
@@ -783,25 +834,42 @@ function farCounted(pending: Pending, me: string, kind: string, maker: string | 
   if (maker !== undefined) pending.add(layout.E.farMadeCount(me, kind, maker), by);
 }
 
-/**
- * A RECORD WHOSE KIND, RANK, LIFE OR MAKER CHANGED, as the far end of its
- * links: its entries at each people kind's record it is linked to are kept
- * under what it is now, and their counts moved. Where it became a people
- * kind's record, or stopped being one, its own entries are written whole or
- * taken out. Each costs a read of the record's links, as taking it out does.
- */
-function refar(pending: Pending, before: KeptRecord, after: KeptRecord, makerBefore: string | undefined, makerAfter: string | undefined): void {
-  const shape = pending.shape;
-  if (!shape) return;
-  const id = after.node.id;
-  const wasPeople = shape.people(before.node.kind);
-  const isPeople = shape.people(after.node.kind);
-  const moved = before.node.kind !== after.node.kind || before.rank !== after.rank || live(before.node) !== live(after.node) || makerBefore !== makerAfter;
-  if (!moved && wasPeople === isPeople) return;
-  const links = pending.scan(layout.E.ofRecord(id)).map(([key]) => {
+/** One link kept at a record, as its entry in E says it: the relation, which way, and the record at its other end. */
+export interface KeptLink {
+  readonly relation: string;
+  readonly direction: LinkDirection;
+  readonly other: string;
+}
+
+/** Every link kept at a record, both ways, as committed and as written since: one range of E, not the app's links. */
+export function linksOf(pending: Pending, id: string): KeptLink[] {
+  return pending.scan(layout.E.ofRecord(id)).map(([key]) => {
     const [, , relation, direction, , other] = decodeKey(key) as [string, string, string, LinkDirection, string, string];
     return { relation, direction, other };
   });
+}
+
+/**
+ * A RECORD WHOSE KIND, RANK, LIFE OR MAKER CHANGED, OR ONE ADDED WHERE NONE
+ * STOOD, as the far end of its links: its entries at each people kind's
+ * record it is linked to are kept under what it is now, and their counts
+ * moved. Where it became a people kind's record, stopped being one, or was
+ * added as one, its own entries are written whole or taken out. Each costs a
+ * read of the record's links, as taking it out does.
+ */
+function refar(pending: Pending, before: KeptRecord | undefined, after: KeptRecord, makerBefore: string | undefined, makerAfter: string | undefined, kept?: readonly KeptLink[]): void {
+  const shape = pending.shape;
+  if (!shape) return;
+  const id = after.node.id;
+  const wasPeople = before !== undefined && shape.people(before.node.kind);
+  const isPeople = shape.people(after.node.kind);
+  // A record where none stood is new at the far end of every link already kept at it, as one whose kind, rank or life moved is.
+  const moved = before === undefined || before.node.kind !== after.node.kind || before.rank !== after.rank || live(before.node) !== live(after.node) || makerBefore !== makerAfter;
+  if (!moved && wasPeople === isPeople) return;
+  const links = kept ?? linksOf(pending, id);
+  // A record added where none stood and no link is kept at: nothing to write. One that was a people kind's record drops what it kept, links or none.
+  if (before === undefined && links.length === 0) return;
+  pending.readingFarEnds();
   const self = links.some((link) => link.other === id);
   if (moved) {
     const byOther = new Map<string, { relation: string; direction: LinkDirection }[]>();
@@ -810,41 +878,55 @@ function refar(pending: Pending, before: KeptRecord, after: KeptRecord, makerBef
       const end = pending.record(other);
       if (!end || !shape.people(end.node.kind)) continue;
       for (const link of joined) {
-        pending.delete(layout.E.far(other, before.node.kind, before.rank, id, link.relation, across(link.direction)));
+        if (before) pending.delete(layout.E.far(other, before.node.kind, before.rank, id, link.relation, across(link.direction)));
         pending.put(layout.E.far(other, after.node.kind, after.rank, id, link.relation, across(link.direction)), new Uint8Array(0));
       }
-      if (live(before.node)) farCounted(pending, other, before.node.kind, makerBefore, -1);
+      if (before && live(before.node)) farCounted(pending, other, before.node.kind, makerBefore, -1);
       if (live(after.node)) farCounted(pending, other, after.node.kind, makerAfter, 1);
       for (const relation of new Set(joined.map((link) => link.relation))) {
-        if (live(before.node)) pending.add(layout.E.farRelationCount(other, before.node.kind, relation), -1);
+        if (before && live(before.node)) pending.add(layout.E.farRelationCount(other, before.node.kind, relation), -1);
         if (live(after.node)) pending.add(layout.E.farRelationCount(other, after.node.kind, relation), 1);
       }
     }
   }
   // Its own entries: taken out where it is no longer a people kind's record, written again where it became one, or where it is linked to itself and moved.
-  if (wasPeople && (!isPeople || (self && moved))) {
-    for (const [key] of pending.scan(layout.E.farOfRecord(id))) pending.delete(key);
-    for (const [key] of pending.scan(layout.E.farCountsOfRecord(id))) pending.delete(key);
-    for (const [key] of pending.scan(layout.E.farRelationCountsOfRecord(id))) pending.delete(key);
-  }
-  if (isPeople && (!wasPeople || (self && moved))) {
-    const counted = new Set<string>();
-    const byRelation = new Set<string>();
-    for (const link of links) {
-      const far = link.other === id ? after : pending.record(link.other);
-      if (!far) continue;
-      pending.put(layout.E.far(id, far.node.kind, far.rank, link.other, link.relation, link.direction), new Uint8Array(0));
-      if (!live(far.node)) continue;
-      const relationOnce = JSON.stringify([link.other, link.relation]);
-      if (!byRelation.has(relationOnce)) {
-        byRelation.add(relationOnce);
-        pending.add(layout.E.farRelationCount(id, far.node.kind, link.relation), 1);
-      }
-      if (counted.has(link.other)) continue;
-      counted.add(link.other);
-      farCounted(pending, id, far.node.kind, link.other === id ? makerAfter : makerKept(pending, link.other), 1);
+  if (wasPeople && (!isPeople || (self && moved))) dropFarEnds(pending, id);
+  if (isPeople && (!wasPeople || (self && moved))) keepFarEnds(pending, after, makerAfter, links);
+}
+
+/** Every entry and count a people kind's record keeps by its far ends, taken out. */
+export function dropFarEnds(pending: Pending, id: string, fenced = true): void {
+  if (fenced) pending.readingFarEnds();
+  for (const [key] of pending.scan(layout.E.farOfRecord(id))) pending.delete(key);
+  for (const [key] of pending.scan(layout.E.farCountsOfRecord(id))) pending.delete(key);
+  for (const [key] of pending.scan(layout.E.farRelationCountsOfRecord(id))) pending.delete(key);
+}
+
+/** A people kind's record's entries by its far ends, written whole from its links, with their counts, over whatever it kept. */
+export function keepFarEnds(pending: Pending, record: KeptRecord, maker: string | undefined, links: readonly KeptLink[] = linksOf(pending, record.node.id)): number {
+  pending.readingFarEnds();
+  const id = record.node.id;
+  // Written whole: nothing it kept before stands under what is written now.
+  dropFarEnds(pending, id);
+  const counted = new Set<string>();
+  const byRelation = new Set<string>();
+  let entries = 0;
+  for (const link of links) {
+    const far = link.other === id ? record : pending.record(link.other);
+    if (!far) continue;
+    pending.put(layout.E.far(id, far.node.kind, far.rank, link.other, link.relation, link.direction), new Uint8Array(0));
+    entries++;
+    if (!live(far.node)) continue;
+    const relationOnce = JSON.stringify([link.other, link.relation]);
+    if (!byRelation.has(relationOnce)) {
+      byRelation.add(relationOnce);
+      pending.add(layout.E.farRelationCount(id, far.node.kind, link.relation), 1);
     }
+    if (counted.has(link.other)) continue;
+    counted.add(link.other);
+    farCounted(pending, id, far.node.kind, link.other === id ? maker : makerKept(pending, link.other), 1);
   }
+  return entries;
 }
 
 /*

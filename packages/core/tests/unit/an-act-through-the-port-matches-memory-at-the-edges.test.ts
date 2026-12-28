@@ -158,18 +158,14 @@ describe("a link that carries its own id, through the port", () => {
     expect(reused.port).toMatch(/^ok/);
   });
 
-  it("waits, on a port whose links were kept before ids were, which still opens, until its links are kept by id, and is then made", () => {
+  it("is made at once on a port whose far ends are still to build again, which keeps every link by its own id, and a port whose links were kept before ids were is built again from the log", () => {
     const stores = both([node("a"), node("b")]);
-    stores.kept.batch([{ put: formatKey("E"), value: encodeNumber(3) }]);
     const reopen = () => openPortStore<AnySchema>({ port: stores.kept, app: { schema: createSchema([task, secret]), mutations: MUTATIONS as never, policy }, seatMarks, ...options() });
-    const reopened = reopen();
-    expect(reopened.keepsLinkIds()).toBe(false);
-    const waited = reopened.apply({ name: "chain", args: { id: "a", after: "b", linkId: mine("shift-4") } }, { author: sam });
-    expect(waited.ok).toBe(false);
-    expect((waited as { error: unknown }).error).toBeInstanceOf(PortNotReady);
-    while (!stepIndexRebuild(reopen()).done);
+    stores.kept.batch([{ put: formatKey("E"), value: encodeNumber(4) }]);
     expect(reopen().keepsLinkIds()).toBe(true);
     expect(reopen().apply({ name: "chain", args: { id: "a", after: "b", linkId: mine("shift-4") } }, { author: sam }).ok).toBe(true);
+    stores.kept.batch([{ put: formatKey("E"), value: encodeNumber(3) }]);
+    expect(() => reopen()).toThrow(/Build the port again from the app's log/);
   });
 });
 

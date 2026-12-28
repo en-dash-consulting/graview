@@ -12,10 +12,12 @@ import { encodeNumber, formatKey, indexesToRebuild, layout, memoryPort, openPort
  * once it is whole, a seat that sees only some records is served the list
  * and the count the store in memory serves it, and a name held within its
  * sight is refused exactly where memory refuses it, for a holder about a
- * record set aside before the port was built further as well. A port that
- * kept its links before each was kept by its own id answers an act that
- * makes a link carrying an id another link holds as not ready, never as
- * made, until E is built, and then refuses it as memory does.
+ * record set aside before the port was built further as well. A port whose
+ * far ends are built again (E in format 4) keeps every link by its own id
+ * already, and refuses an act that makes a link carrying an id another
+ * link holds as memory does, before and after every step; one kept before
+ * links were kept by their own ids (E in format 3) is built again from the
+ * log.
  */
 
 const NOW = "2026-06-01T12:00:00.000Z";
@@ -190,60 +192,38 @@ describe("reads stay right while an index is built again in steps", () => {
       judged();
     });
 
-    it(`${portName}: a link carrying an id another link holds is never made while E is built, and is refused as memory refuses it once E is`, () => {
+    it(`${portName}: a port that kept its links before each was kept by its own id (E in format 3) is refused, to be built again from the app's log`, () => {
+      const w = world(makePort());
+      const topic = w.run("add-topic", { name: "One" });
+      const label = w.run("add-label", { note: "a", name: "a" });
+      w.run("tie", { id: label, to: topic, linkId: "held" });
+      w.port.batch([{ deleteRange: layout.E.linkIds() }, { put: formatKey("E"), value: encodeNumber(3) }]);
+      expect(() => w.open()).toThrow(/Build the port again from the app's log/);
+    });
+
+    it(`${portName}: while E's far ends are built again, a link carrying an id another link holds is refused as memory refuses it, and one taken out by its own id is taken out, before and after every step`, () => {
       const w = world(makePort());
       const topics = ["One", "Two", "Three"].map((name) => w.run("add-topic", { name }));
       const labels = ["a", "b", "c", "d"].map((note) => w.run("add-label", { note, name: note }));
       w.run("tie", { id: labels[0], to: topics[0], linkId: "held" });
       for (let at = 1; at < labels.length; at++) w.run("tie", { id: labels[at], to: topics[at % topics.length], linkId: `own-${at}` });
-      // What a version before links were kept by their own ids wrote.
-      w.port.batch([{ deleteRange: layout.E.linkIds() }, { put: formatKey("E"), value: encodeNumber(3) }]);
+      // What a version before far ends were kept for every link wrote: E in format 4.
+      w.port.batch([{ put: formatKey("E"), value: encodeNumber(4) }]);
+      expect(w.open().keepsLinkIds()).toBe(true);
       const asked = { name: "tie", args: { id: labels[3], to: topics[2], linkId: "held" } };
       expect(() => w.memory().apply(asked as never, { author: ADMIN })).toThrow(/already taken/);
-      // In memory, another id is made: what memory refuses is the id alone.
-      expect(() => w.memory().apply({ ...asked, args: { ...asked.args, linkId: "free" } } as never, { author: ADMIN })).not.toThrow();
       let steps = 0;
       for (;;) {
         const done = w.open().apply(asked, { author: ADMIN });
         expect(done.ok).toBe(false);
-        if (indexesToRebuild(w.open()).length === 0) {
-          expect((done as { error: Error }).error.message).toMatch(/already taken/);
-          break;
-        }
-        expect((done as { error: unknown }).error).toBeInstanceOf(PortNotReady);
+        expect((done as { error: Error }).error.message).toMatch(/already taken/);
+        if (indexesToRebuild(w.open()).length === 0) break;
         stepIndexRebuild(w.open(), { limit: 1 });
         steps++;
       }
       expect(steps).toBeGreaterThan(3);
-    });
-
-    it(`${portName}: a link taken out by its own id waits while E is built, and is then taken out as memory takes it out`, () => {
-      const w = world(makePort());
-      const topics = ["One", "Two"].map((name) => w.run("add-topic", { name }));
-      const label = w.run("add-label", { note: "a", name: "a" });
-      w.run("tie", { id: label, to: topics[0], linkId: "far" });
-      w.run("tie", { id: label, to: topics[1], linkId: "near" });
-      w.port.batch([{ deleteRange: layout.E.linkIds() }, { put: formatKey("E"), value: encodeNumber(3) }]);
-      const asked = { name: "untie", args: { linkId: "far" } };
-      expect(() => w.memory().apply(asked as never, { author: ADMIN })).not.toThrow();
-      const waited = w.open().apply(asked, { author: ADMIN });
-      expect(waited.ok).toBe(false);
-      expect((waited as { error: unknown }).error).toBeInstanceOf(PortNotReady);
-      while (!stepIndexRebuild(w.open(), { limit: 1 }).done) expect(w.open().apply(asked, { author: ADMIN }).ok).toBe(false);
-      expect(w.open().apply(asked, { author: ADMIN }).ok).toBe(true);
-    });
-
-    it(`${portName}: a link the act has read, taken out by its own id, is taken out while E is built`, () => {
-      const w = world(makePort());
-      const topics = ["One", "Two"].map((name) => w.run("add-topic", { name }));
-      const label = w.run("add-label", { note: "a", name: "a" });
-      w.run("tie", { id: label, to: topics[0], linkId: "one" });
-      w.run("tie", { id: label, to: topics[1], linkId: "two" });
-      w.port.batch([{ deleteRange: layout.E.linkIds() }, { put: formatKey("E"), value: encodeNumber(3) }]);
-      const asked = { name: "untie-held", args: { id: label, linkIds: ["one", "two"] } };
-      expect(() => w.memory().apply(asked as never, { author: ADMIN })).not.toThrow();
-      const done = w.open().apply(asked, { author: ADMIN });
-      expect(done.ok ? "ok" : (done.error as Error).name).toBe("ok");
+      expect(w.open().formats()["E"]).toBe(5);
+      expect(w.open().apply({ name: "untie", args: { linkId: "own-1" } }, { author: ADMIN }).ok).toBe(true);
     });
   }
 });

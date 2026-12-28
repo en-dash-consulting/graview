@@ -1,8 +1,7 @@
 import { isArchived } from "../graph/archived.js";
-import type { GraphEdge } from "../graph/types.js";
-import { decodeRecord, decodeTotals, EVERY_NAMES, EVERY_NAMES_COUNT, EVERY_VAL, farSide, fieldEntries, fieldsKept, goneKey, idShaped, json, KEPT_INDEXES, makerKey, namingKept, parsed, Pending, text, unkeptKey, type KeptShape, type LinkDirection } from "./kept.js";
+import { decodeRecord, decodeTotals, dropFarEnds, EVERY_NAMES, EVERY_NAMES_COUNT, EVERY_VAL, farSide, fieldEntries, fieldsKept, goneKey, idShaped, json, keepFarEnds, KEPT_INDEXES, linksOf, makerKept, makerKey, namingKept, Pending, rebuildCursorKey, rebuildReadKey, text, unkeptKey, type KeptShape, type LinkDirection } from "./kept.js";
 import { splitShape } from "./port-shape.js";
-import { decodeKey, decodeNumber, encodeKey, encodeNumber, prefixRange, type Bytes, type Key, type KeyRange } from "./key.js";
+import { decodeKey, decodeNumber, encodeNumber, prefixRange, type Bytes, type Key, type KeyRange } from "./key.js";
 import { INDEX_FORMATS, layout, type IndexName } from "./layouts.js";
 import { formatKey, keptHead, type StoragePort, type Write } from "./port.js";
 import type { PortStore } from "./port-store.js";
@@ -30,13 +29,27 @@ import { holdMigrationWritesOver } from "./migration-hold.js";
  * (`added`), under keys the old format's reads never read, and the store's
  * writes keep that part in the old format too, so what the steps have
  * built stays right while they go on.
+ *
+ * A step moves no head, so a writer that read before a step may commit
+ * after it. A path whose steps only put what an entry says (K, C, F) stays
+ * right: the writer's own writes to those keys are of what it changed, and
+ * a step that would commit after a writer's change finds the head moved.
+ * A path whose steps delete and write counts whole (E from format 4) is not
+ * safe so: its writers read where the steps stand first and write it back
+ * as they read it (`Pending.readingFarEnds`), so a step such a writer did
+ * not see is taken again.
  */
 
 /** How the new format's part is built from what a port written in the format before holds. */
 export interface IndexSteps {
   /** The range the steps read, in key order, a page at a time. */
   readonly over: KeyRange;
-  /** The writes one entry of that range adds to the new format's part: puts, nothing else. */
+  /**
+   * The writes one entry of that range adds to the new format's part: puts,
+   * nothing else, unless the path writes through `pending`, which the step
+   * commits in the same batch: a path that deletes and writes counts whole
+   * (E from format 4), whose writers fence the steps (`Pending.readingFarEnds`).
+   */
   readonly entry: (pending: Pending, key: Key, value: Bytes) => readonly Write[];
   /** The ranges only the new format keeps: what a port written in the format before lacks, and what the steps build. */
   readonly added: readonly KeyRange[];
@@ -101,19 +114,15 @@ export const FORMAT_PATHS: Readonly<Partial<Record<IndexName, Readonly<Record<nu
     },
   },
   E: {
-    3: {
-      meanwhile: "An act that makes a link carrying its own id is refused as not ready (`PortNotReady`) until E is built, since only E built says whether another link holds that id (`keepsLinkIds`).",
-      steps: {
-        over: EVERY_LINK_END,
-        // Each link once, from the end it is made from.
-        entry: (_pending, key, value) => {
-          const tuple = decodeKey(key);
-          if (tuple[3] !== "out") return [];
-          const edge = parsed<GraphEdge>(value);
-          return edge.id === undefined ? [] : [{ put: layout.E.linkId(edge.id), value: json([tuple[4], edge]) }];
-        },
-        added: [layout.E.linkIds()],
-      },
+    4: {
+      meanwhile: "A seat's `own` and `via` lists are read from its records' links themselves (`keepsFarEnds`) until E's far ends are built again, a people kind's record at a time.",
+      steps: ASIDE_FROM_RECORDS((pending, _key, value) => {
+        const record = decodeRecord(value);
+        // Whatever a record kept by its far ends goes; a people kind's record keeps them again, whole, from its links.
+        dropFarEnds(pending, record.node.id);
+        if (pending.shape?.people(record.node.kind)) keepFarEnds(pending, record, makerKept(pending, record.node.id), linksOf(pending, record.node.id));
+        return [];
+      }, [layout.E.allFar(), layout.E.farCounts(), layout.E.farRelationCounts()]),
     },
   },
   F: {
@@ -137,8 +146,7 @@ export function formatPathOf(index: string, format: number): FormatPath | undefi
   return paths !== undefined && Object.hasOwn(paths, format) ? paths[format] : undefined;
 }
 
-/** Where the steps of an index's build into `format` (this version's, by default) stopped: the last key they read. Named by the format, so what a build into another left behind is never resumed. */
-export const rebuildCursorKey = (index: IndexName, format: number = INDEX_FORMATS[index]): Key => encodeKey(["meta", "rebuilt", index, format]);
+export { rebuildCursorKey, rebuildReadKey };
 
 /** The indexes a port keeps in the format before this version's whose new part is built in steps, in the order they are built. */
 export function indexesToRebuild(store: Pick<PortStore, "formats">, formats: Record<string, number> = store.formats()): readonly IndexName[] {
@@ -169,8 +177,6 @@ export const STEP_WALL_MS = 1000;
 /** How many entries a step reads at a time, between looks at the clock. */
 const STEP_PAGE = 100;
 
-/** @internal How many entries the steps of an index have read so far. */
-export const rebuildReadKey = (index: IndexName, format: number = INDEX_FORMATS[index]): Key => encodeKey(["meta", "rebuilt-read", index, format]);
 
 /**
  * ONE STEP OF BUILDING AN INDEX AGAIN IN THIS VERSION'S FORMAT: the next
@@ -185,7 +191,7 @@ export const rebuildReadKey = (index: IndexName, format: number = INDEX_FORMATS[
  * `StorageHeadMovedError`, writing nothing, where another writer committed
  * while it read: take the step again.
  */
-export function stepIndexRebuild(store: SteppedStore, { limit = STEP_ROWS, wallMs = STEP_WALL_MS, now = Date.now }: { readonly limit?: number; readonly wallMs?: number; readonly now?: () => number } = {}): IndexRebuildStep {
+export function stepIndexRebuild(store: SteppedStore, { limit = STEP_ROWS, wallMs = STEP_WALL_MS, now = Date.now, only }: { readonly limit?: number; readonly wallMs?: number; readonly now?: () => number; /** @internal Build this index alone, where it is left to build. */ readonly only?: IndexName } = {}): IndexRebuildStep {
   if (!Number.isInteger(limit) || limit < 1) throw new RangeError(`A step reads at least one entry, not ${String(limit)}.`);
   if (!(wallMs > 0)) throw new RangeError(`A step reads for some time, not ${String(wallMs)} ms.`);
   const port = store.port;
@@ -193,17 +199,20 @@ export function stepIndexRebuild(store: SteppedStore, { limit = STEP_ROWS, wallM
   holdMigrationWritesOver(port);
   // The formats read once: the index and its path are those of one reading.
   const formats = store.formats();
-  const index = indexesToRebuild(store, formats)[0];
-  if (index === undefined) return { read: 0, done: true, left: [] };
+  const left = indexesToRebuild(store, formats);
+  const index = only === undefined ? left[0] : left.find((one) => one === only);
+  if (index === undefined) return { read: 0, done: true, left };
   const steps = formatPathOf(index, formats[index]!)!.steps!;
   const started = now();
   const head = keptHead(port);
   const [cursor, readBefore] = port.get([rebuildCursorKey(index), rebuildReadKey(index)]);
   const from = cursor === undefined ? steps.over.from : past(cursor);
-  const pending = new Pending(port, store.shape);
+  // The step's own group: what an entry writes through it is committed with the step, fencing nothing (`Pending.stepping`).
+  const pending = new Pending(port, store.shape).stepping();
   const writes: Write[] = [];
   const { read, last, done } = readInSteps(port, steps.over, from, { limit, wallMs, now, started, spent: (read) => read }, (key, value) => writes.push(...steps.entry(pending, key, value)));
   const total = (readBefore === undefined ? 0 : decodeNumber(readBefore)) + read;
+  writes.push(...pending.writes());
   if (done) writes.push({ put: formatKey(index), value: encodeNumber(INDEX_FORMATS[index]) }, { delete: rebuildCursorKey(index) }, { delete: rebuildReadKey(index) });
   else if (last !== undefined) writes.push({ put: rebuildCursorKey(index), value: last }, { put: rebuildReadKey(index), value: encodeNumber(total) });
   port.batch(writes, { head });

@@ -19,7 +19,7 @@ export const INDEX_FORMATS = {
   records: 1,
   log: 1,
   K: 2,
-  E: 4,
+  E: 5,
   EP: 1,
   F: 3,
   C: 2,
