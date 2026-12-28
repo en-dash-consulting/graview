@@ -517,13 +517,16 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
       for (let round = 0; ; round++) {
         again = false;
         heldLists.clear();
+        behind = false;
         try {
           atOneInstant(pass);
         } catch (error) {
+          behind = true;
           reported(error);
         }
         if (!again) break;
-        if (round >= MOST_ROUNDS) {
+        if (round + 1 >= MOST_ROUNDS) {
+          behind = true;
           reported(new Error(`A listener changed what its windows show on each of ${MOST_ROUNDS} rounds; what it changed since is told with the next change.`));
           heldLists.clear();
           break;
@@ -534,10 +537,18 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     }
   });
 
+  /** Held windows a change was not told to, where the rounds ran out or a pass failed: each is read again before it is handed to anyone. */
+  let behind = false;
+
   const pass = (): void => {
-    for (const one of [...shared.values()]) {
+    for (const one of [...shared.values()]) refresh(one);
+  };
+
+  /** A held window read again for its seat, and its sockets told what moved since it last showed. */
+  const refresh = (one: Shared): void => {
+    {
       const shown = one.shown;
-      if (!shown) continue;
+      if (!shown) return;
       try {
         const page = heldPage(one.seat, one.ask, false)!;
         const json = jsonOf(page);
@@ -548,10 +559,11 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
         shown.page = page;
         shown.json.clear();
         for (const [id, text] of json) shown.json.set(id, text);
-        if (entered.length === 0 && changed.length === 0 && left.length === 0 && said === one.said) continue;
+        if (entered.length === 0 && changed.length === 0 && left.length === 0 && said === one.said) return;
         one.said = said;
         tell(one, { asOf: page.asOf, entered, changed, left, count: countSaid(page.count) });
       } catch (error) {
+        behind = true;
         reported(error);
       }
     }
@@ -649,6 +661,12 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     let seat = states.get(socket.seatKey);
     if (!seat) states.set(socket.seatKey, (seat = new Map()));
     seat.set(key, (seat.get(key) ?? 0) + 1);
+    // A held window a change was not told to is read again, and its sockets told, before its page is handed on.
+    if (behind && one.shown && !passing) {
+      behind = false;
+      heldLists.clear();
+      for (const each of [...shared.values()]) refresh(each);
+    }
     const window = `w${++socket.next}`;
     socket.windows.set(window, one);
     one.told.set(toldKey(socket, window), { socket, window });

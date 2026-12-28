@@ -799,13 +799,24 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
   it("stops telling a listener that changes the kind on every change it hears, and tells the host", () => {
     const { store, act } = ledger(makePort());
     const errors: unknown[] = [];
-    const socket = windowAskOf(store, { onError: (error) => errors.push(error) }).connect(reader, { heldKinds: ["orphan"] });
+    const door = windowAskOf(store, { onError: (error) => errors.push(error) });
+    const socket = door.connect(reader, { heldKinds: ["orphan"] });
     opened(socket.open({ kind: "orphan", limit: 200 }));
     let made = 0;
-    socket.onUpdate(() => act("add-orphan", { id: `orphan-echo-${++made}`, label: "Echo" }));
+    let echoing = true;
+    socket.onUpdate(() => {
+      if (echoing) act("add-orphan", { id: `orphan-echo-${++made}`, label: "Echo" });
+    });
     act("add-orphan", { id: "orphan-start", label: "Start" });
-    expect(made).toBeLessThan(40);
+    expect(made).toBe(16);
     expect(errors.length).toBeGreaterThan(0);
+    echoing = false;
+    // What it changed since is read again before a window is handed it: another socket opens on the app as it is.
+    const another = windowAskOf(store).connect(reader, { heldKinds: ["orphan"] });
+    const fresh = another.page({ kind: "orphan", limit: 200 });
+    const again = door.connect(reader, { heldKinds: ["orphan"] }).open({ kind: "orphan", limit: 200 });
+    if (!fresh.ok || !again.ok) throw new Error("refused");
+    expect([again.count, again.asOf, again.items.length]).toEqual([fresh.count, fresh.asOf, fresh.items.length]);
   });
 
   it("keeps a sight clock that fails out of every change while no window shows a seat a kind whole", () => {
