@@ -528,8 +528,8 @@ export function usePopover(name: PopoverName, options: PopoverOptions = {}): Pop
 
   useTopLayer(paneRef, enabled && open, at ?? triggerRef, options.align ? { align: options.align } : {});
 
-  // Lost from the top layer where it could not be shown again (`keepTopLayerAcross`): closed, its trigger told, the keyboard back on it.
-  useEffect(() => {
+  // Lost from the top layer where it could not be shown again (`keepTopLayerAcross`): closed, its trigger told, the keyboard back on it. Heard from the commit it opens in: a page moved in that commit is moved in a layout effect.
+  useLayoutEffect(() => {
     const pane = paneRef.current;
     if (!enabled || !open || !pane) return;
     const lost = () => close(true);
