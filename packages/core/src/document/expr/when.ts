@@ -41,6 +41,18 @@ export interface When {
 /** The zone the language reads and builds moments in: the app's, else the page's app's, else UTC. */
 export const zoneOf = (timeZone: string | undefined): string => dayZoneFor(timeZone) ?? "UTC";
 
+/** A day and a time of day with no zone; and one that names its instant by a `Z` (either case) or an offset. A space may stand for the `T`. */
+const WALL_WRITTEN = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}(?:\.\d+)?))?$/;
+const INSTANT_WRITTEN = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)([Zz]|[+-]\d{2}:?\d{2})$/;
+
+/** A wall time written with no zone: its day, its minutes after midnight and the milliseconds past the minute; undefined where the day, the hour or the minute is none. */
+function wallWritten(value: string): { readonly day: string; readonly minutes: number; readonly ms: number } | undefined {
+  const wall = WALL_WRITTEN.exec(value);
+  if (!wall) return undefined;
+  const [day, hour, minute, ms] = [wall[1]!, Number(wall[2]), Number(wall[3]), Math.round(Number(wall[4] ?? 0) * 1000)];
+  return dayOfUtc(utcOf(day)) === day && hour <= 23 && minute <= 59 && ms < 60_000 ? { day, minutes: hour * 60 + minute, ms } : undefined;
+}
+
 /**
  * A stored value as a moment, or undefined for anything that is not one. A
  * month or a year alone reads as its first day; an instant is read on the
@@ -49,20 +61,16 @@ export const zoneOf = (timeZone: string | undefined): string => dayZoneFor(timeZ
 export function whenOf(value: string, zone: string): When | undefined {
   if (ISO_DAY.test(value)) return dayOfUtc(utcOf(value)) === value ? { day: value } : undefined;
   if (PARTIAL_DAY.test(value)) return { day: value.length === 4 ? `${value}-01-01` : `${value}-01` };
-  if (ISO_MOMENT.test(value) && !namesInstant(value)) {
-    const day = value.slice(0, 10);
-    if (dayOfUtc(utcOf(day)) !== day) return undefined;
-    return { day, minutes: Number(value.slice(11, 13)) * 60 + Number(value.slice(14, 16)) };
+  // An ISO moment that carries its zone (`Z` either case, a full offset; a space for the `T`) is an instant; one with none, a time on the wall. Nothing else is read: "36" or "word 0", which `Date.parse` takes on the machine's own clock, is no date.
+  const at = INSTANT_WRITTEN.exec(value);
+  if (at) {
+    const stamp = Date.parse(`${at[1]}T${at[2]}${at[3]!.toUpperCase()}`);
+    return Number.isNaN(stamp) ? undefined : { ...wallIn(stamp, zone), stamp };
   }
-  // Only an ISO moment that carries its zone is read as an instant: "36" or "word 0", which `Date.parse` takes on the machine's own clock, is no date.
-  const stamp = ISO_MOMENT.test(value) ? Date.parse(value.replace(" ", "T")) : Number.NaN;
-  if (Number.isNaN(stamp)) return undefined;
-  return { ...wallIn(stamp, zone), stamp };
+  const wall = wallWritten(value);
+  return wall ? { day: wall.day, minutes: wall.minutes } : undefined;
 }
 
-/** A day and a time of day with no zone; and one that names its instant by a `Z` (either case) or an offset. A space may stand for the `T`. */
-const WALL_WRITTEN = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}(?:\.\d+)?))?$/;
-const INSTANT_WRITTEN = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)([Zz]|[+-]\d{2}:?\d{2})$/;
 
 /** Whether a stored value names its instant (`…Z`, `…+02:00`), a space for the `T` allowed: what the date functions read on the app's wall when the other side is one. */
 export const namesAnInstant = (value: string): boolean => INSTANT_WRITTEN.test(value);
@@ -79,12 +87,8 @@ export const namesAnInstant = (value: string): boolean => INSTANT_WRITTEN.test(v
 export function stampOfWritten(value: string, zone: string): number | undefined {
   const day = PARTIAL_DAY.test(value) ? (value.length === 4 ? `${value}-01-01` : `${value}-01`) : value;
   if (ISO_DAY.test(day)) return dayOfUtc(utcOf(day)) === day ? instantIn(day, 0, zone) : undefined;
-  const wall = WALL_WRITTEN.exec(value);
-  if (wall) {
-    const [hour, minute, ms] = [Number(wall[2]), Number(wall[3]), Math.floor(Number(wall[4] ?? 0) * 1000)];
-    if (dayOfUtc(utcOf(wall[1]!)) !== wall[1] || hour > 23 || minute > 59 || ms >= 60_000) return undefined;
-    return instantIn(wall[1]!, hour * 60 + minute, zone) + ms;
-  }
+  const wall = wallWritten(value);
+  if (wall) return instantIn(wall.day, wall.minutes, zone) + wall.ms;
   const at = INSTANT_WRITTEN.exec(value);
   const stamp = at ? Date.parse(`${at[1]}T${at[2]}${at[3]!.toUpperCase()}`) : Number.NaN;
   return Number.isNaN(stamp) ? undefined : stamp;

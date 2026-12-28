@@ -1,6 +1,6 @@
 import type { Expr } from "./parse.js";
 import { SUBJECT_NAME } from "./subject.js";
-import { isWeekday, minutesOfTime, patternHasTime, patternProblem, stampOfWritten } from "./when.js";
+import { isWeekday, minutesOfTime, patternHasTime, patternProblem, whenOf } from "./when.js";
 
 /*
  * WHAT AN EXPRESSION WORKS OUT, READ WITHOUT RUNNING IT (Roadmap
@@ -172,7 +172,7 @@ export function typeProblemsOf(expr: Expr, fieldTypeOf: (name: string) => string
   const needsDate = (fn: string, e: Expr | undefined) => {
     if (!e) return;
     const t = type(e);
-    if (!DATES.has(t) && !(e.t === "lit" && typeof e.value === "string" && stampOfWritten(e.value, "UTC") !== undefined)) {
+    if (!DATES.has(t) && !(e.t === "lit" && typeof e.value === "string" && whenOf(e.value, "UTC") !== undefined)) {
       out.push({ code: "expr-type", sentence: `${fn}(…) needs a date, and ${named(e, t)}`, fix: "give it a date or datetime field, today(), now(), or a value the date functions build" });
     }
   };

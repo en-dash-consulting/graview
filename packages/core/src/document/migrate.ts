@@ -136,7 +136,7 @@ const WALL = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}(?:\.\d+)?))?$/;
 function wallWritten(t: string): { readonly day: string; readonly minutes: number; readonly ms: number } | undefined {
   const iso = WALL.exec(t);
   if (iso) {
-    const [day, hour, minute, ms] = [readDay(iso[1]), Number(iso[2]), Number(iso[3]), Math.floor(Number(iso[4] ?? 0) * 1000)];
+    const [day, hour, minute, ms] = [readDay(iso[1]), Number(iso[2]), Number(iso[3]), Math.round(Number(iso[4] ?? 0) * 1000)];
     return day && hour <= 23 && minute <= 59 && ms < 60_000 ? { day, minutes: hour * 60 + minute, ms } : undefined;
   }
   const read = readDateTime(t, { whole: true });

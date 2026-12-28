@@ -66,6 +66,7 @@ describe("a value retyped into a date reads the same in every zone", () => {
     const spec = { type: "datetime" } as never;
     expect(same(inEveryZone(() => coerce("2026-12-28 10:00", "string", spec)))).toBe("2026-12-28T10:00:00.000Z");
     expect(same(inEveryZone(() => coerce("2026-12-28T10:00:30", "string", spec)))).toBe("2026-12-28T10:00:30.000Z");
+    expect(same(inEveryZone(() => coerce("2026-12-28T10:00:01.005", "string", spec)))).toBe("2026-12-28T10:00:01.005Z");
     expect(same(inEveryZone(() => coerce("2026-12-28", "date", spec)))).toBe("2026-12-28T00:00:00.000Z");
     expect(same(inEveryZone(() => coerce("Dec 28, 2026 3 PM", "string", spec)))).toBe("2026-12-28T15:00:00.000Z");
     expect(same(inEveryZone(() => coerce("2026-12-28 10:00", "string", spec, "Pacific/Auckland")))).toBe("2026-12-27T21:00:00.000Z");
@@ -141,9 +142,12 @@ describe("a value retyped into a date reads the same in every zone", () => {
     expect(same(inEveryZone(() => read("days('2026-12-28T00:00', '2026-12-29')", "Pacific/Auckland")))).toBe(1);
     // Beside an instant, a day is the app's midnight: Dec 28 in Auckland began at 11:00 UTC on the 27th.
     expect(same(inEveryZone(() => read("hours('2026-12-28', '2026-12-28T00:00:00Z')", "Pacific/Auckland")))).toBe(13);
+    // The day of an instant is the day in the app's zone, however its zone is written.
+    for (const given of ["2026-12-28T20:00Z", "2026-12-28 20:00Z", "2026-12-28T20:00z"]) expect(same(inEveryZone(() => read(`date('${given}')`, "Pacific/Auckland"))), given).toBe("2026-12-29");
+    expect(same(inEveryZone(() => read("hours('2026-12-28T10:00:01.005', '2026-12-28T10:00:01.005Z')")))).toBe(0);
     // A space for the T still names an instant.
     expect(same(inEveryZone(() => read("hours('2026-12-28 10:00Z', '2026-12-28T10:00:00Z')", "Pacific/Auckland")))).toBe(0);
-    for (const source of ["days('36', '2026-12-28')", "date('word 0')", "days(36, '2026-12-28')", "days('2026-12-28T10:00+05', '2026-12-28')", "hours('2026-12-28T24:00', '2026-12-28')"]) {
+    for (const source of ["days('36', '2026-12-28')", "date('word 0')", "days(36, '2026-12-28')", "days('2026-12-28T10:00+05', '2026-12-28')", "hours('2026-12-28T24:00', '2026-12-28')", "weekday('2026-12-28T24:00')", "date('2026-12-28T10:00+05')"]) {
       const answers = inEveryZone(() => {
         try {
           return read(source);
@@ -157,6 +161,10 @@ describe("a value retyped into a date reads the same in every zone", () => {
     expect(same(inEveryZone(() => literal("36").length))).toBe(1);
     expect(same(inEveryZone(() => literal("2026-12-28").length))).toBe(0);
     expect(same(inEveryZone(() => literal("2026-12-28T10:00").length))).toBe(0);
+    // The checker takes a literal exactly when the functions do.
     expect(same(inEveryZone(() => literal("2026-12-28T24:00").length))).toBe(1);
+    expect(same(inEveryZone(() => literal("2026-12-28T10:00+05").length))).toBe(1);
+    expect(same(inEveryZone(() => literal("2026-12-28T10:00z").length))).toBe(0);
+    expect(same(inEveryZone(() => read("weekday('2026-12-28T10:00z')")))).toBe("mon");
   });
 });

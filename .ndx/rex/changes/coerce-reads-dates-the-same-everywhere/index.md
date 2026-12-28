@@ -11,7 +11,7 @@ acceptanceCriteria:
   - "A migration plan over a date retype is the same plan in all three zones (unit)"
   - "The rule language's date functions read a stored value the same in all three zones, measure a day against a wall time as their letters say, and refuse a number alone (unit)"
   - "A month or a year alone stays a date, and a day followed by words that are not a time read is cleared (unit)"
-  - "The test proves the zones really differ: Date.parse reads a zoneless time three ways in the same run, and and the claims failed when run against the code before this change (unit)"
+  - "The test proves the zones really differ: Date.parse reads a zoneless time three ways in the same run, and the claims on coerce and the rule language failed when run against the code before this change (unit)"
 priority: "medium"
 tags:
   - "core"
