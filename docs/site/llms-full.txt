@@ -6,7 +6,7 @@
 - Start a product: `npm create graview@latest my-app` (Node 22.22 or later; Node 24 from March 2027)
 - License: Elastic License 2.0 — source-available, free to build with and to ship products on
 - Source: https://github.com/en-dash-consulting/graview
-- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.4.9)
+- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.4.10)
 - Hosted: Graview Cloud, https://graview.cloud (private alpha, invite-only)
 
 ## Questions, answered plainly
@@ -1139,6 +1139,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.4.10`](https://graview.dev/docs/releases.html#v0-4-10)
 - [`0.4.9`](https://graview.dev/docs/releases.html#v0-4-9)
 - [`0.4.8`](https://graview.dev/docs/releases.html#v0-4-8)
 - [`0.4.7`](https://graview.dev/docs/releases.html#v0-4-7)
@@ -1284,9 +1285,28 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.4.9
+## 0.4.10
 
 Published December 28, 2026 · the current version
+
+A long text edit is kept as only what changed, an add act links the record it makes, and the nav is one list of views.
+
+- **A long text edit is kept as only what changed.** An act that rewrites part of a long text field keeps a splice, so an op's `mutation.args` may hold `graview:written:<field>:<hash>` where the text was. `callOf(op)` hands back the call as given, and `argumentMeaning` and `writtenField` say what a reference stands for. Undo, sync, a record that follows the text and a stale-write conflict all read the splice.
+- **An add act links the record it makes.** Every derived add act takes each to-one relation of the kind it makes as an optional argument named for the relation, judged as that relation's connect act. The act's form and an agent's tool ask it. A quick add from the menu or the bar does not.
+- **The app's places are one list,** in the order the app declares its views, with no Lists or Pictures heading. The page at `/places` is titled "Views".
+- **Core's compact and checkpoint say what changed.** `store.changedBy(checkpoint)`, and `store.compact(checkpoint).changed`, say which records a checkpoint holds otherwise, so a host that keeps a checkpoint as rows rewrites only those. One act reads one instant across midnight.
+- **A refusal says what your own grant asks for,** and never that your own role can. An agent is told what its person is told.
+- **Whoever may change an app is told when its history is nearly full:** past 75%, an act's answer carries `historyFull`, and an agent's tools say it.
+- A hosted page carries 10.1 KB more up front.
+- Security and reliability fixes.
+
+**Before you upgrade:** Breaks: an op's `mutation.args` may hold `graview:written:<field>:<hash>` in place of a long text an act passed, where a splice of the op wrote it; a host that re-runs or shows an op's call reads it with `callOf(op)` (undefined for an op read from elsewhere that keeps a reference) and `argumentMeaning`, and the record and the op's splice hold the text. Every derived add act (a document act with `creates` and no `on`) takes each to-one relation of the kind it makes as an optional argument, so its tool schema and its form change; a call that leaves them out does as before. `appViews` lists the views in `views.items` order and the places' drop-down draws one `<ul>` whose entries carry `data-place-group`, where it drew a group with its heading for each; `/places` is titled "Views". `Store.compact` returns a `Compacted` (a `LogArchive` with `changed`), and ship's `Compaction.changed` no longer names a record whose row is the same in both checkpoints. A refusal's `message` reads differently where it named a grant; its `wouldNeed` is the same. A hosted page carries 10.1 KB more up front. Gains: `LONG_TEXT`, `WRITTEN`, `writtenField`, `argumentMeaning`, `callOf`, `UndoCheckOptions`, `checkpointChanges`, `CheckpointChanges`, `Compacted` and `Store.changedBy` are new on `@graview/core`; `historyWords`, `HISTORY_SAID_FROM` and `LimitsUsage.historyPercent` on `@graview/core/limits`; `historyFullFor`, `HandlerOptions.mayChangeTheApp`, `LiveProtocolOptions.mayChangeTheApp` and `RemoteStore.historyFull` on `@graview/ship`; the optional `historyFull` on an act's answer over HTTP and on the live wire's `ack`. A mutation may carry `linksMade`. The op is op format 3, already written and read; a reader on format 2 or less is sent a splice as a whole-value `patch-node`. The declaration, the check finding codes and the stored formats are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.4.10) · [The full changelog for 0.4.10](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0410)
+
+## 0.4.9
+
+Published December 28, 2026
 
 Security and reliability fixes: a seat's view holds only what it reads.
 
@@ -12321,7 +12341,7 @@ Source: https://graview.dev/docs/site.html
 
 # This site is a Graview app
 
-graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 661 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
+graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 662 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
 
 ## The site, running
 
@@ -12346,7 +12366,7 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | `chapter` | A step of the garden, grown: a declaration that passes its own check, opened in a browser on every push. | 16 |
 | `example` | An example app in the repository, described by its own package.json. | 5 |
 | `question` | A question the front page answers plainly, read off its FAQ. | 8 |
-| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 150 |
+| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 151 |
 | `scaffold` | What graview create writes, read from the generator itself. | 1 |
 | `starter` | A starter the CLI carries by name for graview create --template, and the add-ons graview add-on takes into a project made from it, read from packages/core/starters/. | 2 |
 
