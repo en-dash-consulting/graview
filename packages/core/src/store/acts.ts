@@ -603,10 +603,11 @@ export const ACTS_METHODS = {
     };
     // A reader of an app that publishes mints as one that may not see every record: its own ids, stepped past what it was served, never past what waits to be published.
     if (author !== undefined && readsPublished(this.publishing, author) && PUBLISHING.served) {
-      const served = seenBy(this, author).graph;
+      const view = seenBy(this, author);
+      const served = view.graph;
       const head = this.sightedAtHead(author, me);
       // Its own person, as it made it, is there for it to read before it is published, as over what was published (`ownPersonOf`).
-      const own = head.seen ? ownPersonOf(this, author) : undefined;
+      const own = head.seen ? ownPersonOf(this, author, view.servedSeq) : undefined;
       const seen = own ? (new Proxy(head.seen!, { get: (target, prop) => (prop === "getNode" ? (id: string) => (id === own.id ? own : target.getNode(id)) : prop === "has" ? (id: string) => id === own.id || target.has(id) : bound(target, prop)) }) as typeof head.seen) : head.seen;
       return { ...head, ...(seen ? { seen } : {}), mintPast: (id: string) => served.has(id), seesInFull: () => false };
     }

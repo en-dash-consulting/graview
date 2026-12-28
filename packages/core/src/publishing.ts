@@ -319,7 +319,7 @@ function servedBehind<T extends Viewed>(store: T, principal: Principal): T {
     if (judging?.of !== of || judging.at !== own.version) {
       const twin = own.rehearsal(of);
       // The seat's own person, made at the head by its own first act and not yet published, is there for it too (one the host bound it to is not, until it is published): `$me` is the same record over both readings.
-      const record = ownPersonOf(store as never, principal);
+      const record = ownPersonOf(store as never, principal, (of as unknown as { servedSeq: number }).servedSeq);
       const graphOf = (one: object) => (one as unknown as { graph: { getNode(id: string): object | undefined; applyPrimitives(primitives: readonly Primitive[]): unknown } }).graph;
       if (record && !graphOf(twin).getNode(record.id)) graphOf(twin).applyPrimitives([{ op: "add-node", node: record } as Primitive]);
       judging = { at: own.version, of, on: new Proxy(twin, { get: (target, prop) => (typeof prop === "string" && Object.hasOwn(LANDS, prop) ? (...args: unknown[]) => landed(twin, LANDS[prop]!, prop === "apply" ? [[args[0]], ...args.slice(1)] : args) : bound(target, prop)) }) };
@@ -354,7 +354,10 @@ function servedBehind<T extends Viewed>(store: T, principal: Principal): T {
         throw tooLate();
       }
       // Its answer as judged, under its batch, the ids it minted as the head holds them; each op named within it, never by the head's count, nor placed by it (its seq is where it would stand in what was published).
-      const answer = renamed(there, made);
+      // Not a person made over what was published where the head made none: the head's is the one there is.
+      const makesPerson = (op: Operation) => op.primitives.every((one) => one.op === "add-node" && Object.hasOwn(one.node, "$seat"));
+      const judgedAnswer = made.ops.some(makesPerson) ? there : { ...there, ops: there.ops.filter((op) => !makesPerson(op)) };
+      const answer = renamed(judgedAnswer, made);
       return { ...answer, batch: made.batch, ops: answer.ops.map((op, at) => ({ ...op, id: `${made.batch}:${at}`, batch: made.batch })) };
     } finally {
       for (const [one, now] of held) (one as { now: () => string }).now = now;

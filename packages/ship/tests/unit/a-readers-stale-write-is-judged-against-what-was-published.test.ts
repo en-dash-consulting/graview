@@ -218,6 +218,18 @@ describe("a reader acting between two publishes", () => {
     }
   });
 
+  it("never reads its own person as somebody left it, though it touched that person again since", async () => {
+    const { store, post } = entered();
+    expect((await post({ calls: [{ name: "sign", args: { id: "e0" } }], batch: "batch:raetab:33" })).status).toBe(200);
+    const person = store.personOf(signedUp)!;
+    const write = (author: Principal, after: object) => store.append([{ primitives: [{ op: "patch-node", id: person, before: {}, after }], author, intent: "Change Rae" }] as never);
+    write(signedUp, { bio: "Mine" });
+    write(pat, { bio: UNSET });
+    write(signedUp, { label: "Rae" });
+    const preview = JSON.stringify(store.seenBy(signedUp).preview({ name: "sign", args: { id: "e1" } }));
+    expect(preview).not.toContain("Rae||");
+  });
+
   it("makes a record named as one waiting to be published as it makes any other, and two of one name", async () => {
     const { store, post } = entered();
     const kept = await post({ calls: [{ name: "add", args: { label: "Kept back" } }], batch: "batch:raetab:22" });
