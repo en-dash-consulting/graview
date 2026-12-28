@@ -1,5 +1,5 @@
 import { instantIn, PARTIAL_DAY, usableZone, wallIn } from "../../days.js";
-import { stampOfWritten, storedAsWritten } from "../../document/expr/when.js";
+import { stampOfWritten, storedAsWritten } from "../../document/expr/written.js";
 import type { Sight, SightTest } from "../types.js";
 import { fieldOf, isEmptyValue, isTimeTest, judgedBy, testsOf, type Judging, type SightCondition, type SightConditionSaid } from "./types.js";
 

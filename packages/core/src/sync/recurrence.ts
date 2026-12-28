@@ -1,5 +1,5 @@
 import { instantIn, wallIn } from "../days.js";
-import { stampOfWritten, storedAsWritten } from "../document/expr/when.js";
+import { stampOfWritten, storedAsWritten } from "../document/expr/written.js";
 import { WEEKDAYS, isRepeat, type Repeat, type Weekday } from "../repeat.js";
 import { addDays, pad, weekdayOf as weekdayIndexOf } from "../wall-time.js";
 

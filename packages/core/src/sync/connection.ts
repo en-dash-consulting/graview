@@ -15,7 +15,7 @@ import { SyncEngine, type GuestLeftOut, type SharedLinks, type SyncGuests, type 
 import { googleCalendar, type Fetcher, type GoogleTokenRequest } from "./google-calendar.js";
 import { addressesOf, addressesOfAttendees, attendeesOf, guestBook, type GuestGraph } from "./guests.js";
 import { instantIn, timeZoneFor, wallIn } from "../days.js";
-import { namesAnInstant, stampOfWritten, storedAsWritten } from "../document/expr/when.js";
+import { namesAnInstant, stampOfWritten, storedAsWritten } from "../document/expr/written.js";
 import { isRepeat, isRepeatField, repeatKey, type Weekday } from "../repeat.js";
 import { addDays } from "../wall-time.js";
 import { firstWeekday, hhmm, instantOfMoment, isoInstant, minutesOf, momentOfInstant, recurrenceOf, repeatOf, wallOfMoment, weekdayOf, weekdaysOf, weeklyRule } from "./recurrence.js";
