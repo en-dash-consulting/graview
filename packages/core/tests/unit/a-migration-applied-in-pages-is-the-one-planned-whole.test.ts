@@ -15,7 +15,7 @@ import { decodeRecord, parsed, SHAPE_KEY, text } from "../../src/storage/kept.js
 import { compareKeys, decodeKey, encodeKey, EVERY_KEY } from "../../src/storage/key.js";
 import { layout } from "../../src/storage/layouts.js";
 import { memoryPort } from "../../src/storage/memory.js";
-import { abandonPortMigration, applyPortMigration, beginPortMigration, MIGRATION_KEY, migrationProgressSeenBy, MigrationReplansSpent, MigrationShapeNotBuilt, portMigrationOf, stepPortMigration, type MigrationProgress, type PortMigrationHooks } from "../../src/storage/migration.js";
+import { abandonPortMigration, applyPortMigration, beginPortMigration, MIGRATION_KEY, migrationProgressSeenBy, MigrationReplansSpent, MigrationShapeNotBuilt, lastPortMigration, portMigrationOf, stepPortMigration, type MigrationProgress, type PortMigrationHooks } from "../../src/storage/migration.js";
 import { PortNotReady } from "../../src/storage/not-ready.js";
 import { openPortStore, PortStore } from "../../src/storage/port-store.js";
 import { keptHead, type StoragePort, type Write } from "../../src/storage/port.js";
@@ -205,10 +205,20 @@ function migrate(world: MigrationWorld, kept: Kept, apps: { readonly before: App
     if (++n > 100_000) throw new Error("The job never finished planning.");
     stepWith(kept, {}, hazards, n);
   }
-  applyPortMigration(kept.port, { head: keptHead(kept.port), afterApp: apps.after, now: () => ACKNOWLEDGED, unindexedShapeChange: true });
+  const acknowledge = { beforeApp: apps.before, afterApp: apps.after, now: () => ACKNOWLEDGED };
+  const talk = world.options.talk !== undefined ? { talk: world.options.talk } : {};
+  const sameShape = new PortStore({ app: apps.before as never, port: kept.port, ...talk }).shape.said === new PortStore({ app: apps.after as never, port: kept.port, ...talk }).shape.said;
+  if (sameShape) shapesKept++;
+  else {
+    // A change to what the indexes are kept by is refused before anything is held, until the indexing phase builds it; the phases are run here past that refusal.
+    const planned = entries(kept.port);
+    expect(() => applyPortMigration(kept.port, { head: keptHead(kept.port), ...acknowledge })).toThrow(MigrationShapeNotBuilt);
+    expect(entries(kept.port)).toEqual(planned);
+  }
+  applyPortMigration(kept.port, { head: keptHead(kept.port), ...acknowledge, ...(sameShape ? {} : { unindexedShapeChange: true as const }) });
   // Acknowledged twice, it is the same job: nothing more is held or counted.
   const acknowledged = entries(kept.port);
-  applyPortMigration(kept.port, { head: keptHead(kept.port), afterApp: apps.after, now: () => ACKNOWLEDGED, unindexedShapeChange: true });
+  applyPortMigration(kept.port, { head: keptHead(kept.port), ...acknowledge, unindexedShapeChange: true });
   expect(entries(kept.port)).toEqual(acknowledged);
   for (;;) {
     const job = portMigrationOf(kept.port);
@@ -240,6 +250,9 @@ const keptCanonical = (port: StoragePort): string => {
   const graph = keptGraph(port);
   return canonical({ nodes: graph.nodes as never, edges: graph.edges } as GraphSnapshot);
 };
+
+/** How many worlds' changes keep the shape the indexes are kept by, and so apply with nothing set aside. */
+let shapesKept = 0;
 
 /** How many worlds the whole plan's op folded as a client folds it (a graph that judges each write refuses some worlds' records), so the claim is held for some. */
 let clientFolded = 0;
@@ -302,6 +315,8 @@ const TASKS_BEFORE = { format: "graview-document", formatVersion: 2, name: "Task
 const TASKS_AFTER = { format: "graview-document", formatVersion: 2, name: "Tasks", kinds: { task: { fields: { title: { type: "string" } } } } } as unknown as GraviewDocument;
 const TASKS: MigrationWorld = { before: TASKS_BEFORE, after: TASKS_AFTER, graph: { nodes: Array.from({ length: 12 }, (_, i) => ({ id: `task:${i}`, kind: "task", title: `T${i}`, size: i })), edges: [] }, options: {} };
 
+const TASKS_APP = (): App => compiled(TASKS_BEFORE)!;
+
 function tasks(): { readonly port: StoragePort; readonly before: App; readonly after: App; readonly store: PortStore } {
   const before = compiled(TASKS_BEFORE)!;
   const after = compiled(TASKS_AFTER)!;
@@ -344,7 +359,8 @@ describe("a migration applied in pages over a port is the one planned whole", ()
       expect(seed, "most worlds compile").toBeLessThan(WORLDS * 3);
       if (appliesWhole(migrationWorld(seed), seed, inMemory)) ran++;
     }
-    expect(clientFolded).toBeGreaterThan(WORLDS / 20);
+    expect(clientFolded).toBeGreaterThan(WORLDS / 10);
+    expect(shapesKept).toBeGreaterThan(WORLDS / 10);
   });
 
   it(`in a SQLite port opened again from its file between steps, the same (${SQLITE_WORLDS} worlds)`, { timeout: 300_000 }, () => {
@@ -361,7 +377,7 @@ describe("a migration applied in pages over a port is the one planned whole", ()
     expect(preview.counts.cleared).toBe(12);
     // Written between the preview and its acknowledgment: a value more to clear.
     addTask(store, "task:new");
-    const job = applyPortMigration(port, { head: keptHead(port), afterApp: after, unindexedShapeChange: true });
+    const job = applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, unindexedShapeChange: true });
     expect(job).toMatchObject({ phase: "planning", held: true });
     expect(() => addTask(store, "task:held")).toThrow(PortNotReady);
     expect(store.listPage(OWNER, { kind: "task", limit: 50 }).items.length).toBe(13);
@@ -381,22 +397,22 @@ describe("a migration applied in pages over a port is the one planned whole", ()
     let clock = ACKNOWLEDGED;
     for (let n = 0; n < 3; n++) {
       addTask(store, `task:between-${n}`);
-      applyPortMigration(port, { head: keptHead(port), afterApp: after, unindexedShapeChange: true, now: () => (clock += 60_000) });
+      applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, unindexedShapeChange: true, now: () => (clock += 60_000) });
       expect(stepTo(port, "planned", { afterApp: after }).stopped).toBe(true);
     }
-    expect(() => applyPortMigration(port, { head: keptHead(port), afterApp: after, unindexedShapeChange: true, now: () => clock + 60_000 })).toThrow(MigrationReplansSpent);
+    expect(() => applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, unindexedShapeChange: true, now: () => clock + 60_000 })).toThrow(MigrationReplansSpent);
     // A host's tier says its own number.
-    expect(applyPortMigration(port, { head: keptHead(port), afterApp: after, unindexedShapeChange: true, limits: { migrationReplans: 4 }, now: () => clock + 60_000 }).held).toBe(true);
+    expect(applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, unindexedShapeChange: true, limits: { migrationReplans: 4 }, now: () => clock + 60_000 }).held).toBe(true);
     abandonPortMigration(port);
     planned(port, 3);
-    expect(() => applyPortMigration(port, { head: keptHead(port), afterApp: after, unindexedShapeChange: true, now: () => clock + 120_000 })).toThrow(MigrationReplansSpent);
-    expect(applyPortMigration(port, { head: keptHead(port), afterApp: after, unindexedShapeChange: true, now: () => clock + 3_600_000 }).held).toBe(true);
+    expect(() => applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, unindexedShapeChange: true, now: () => clock + 120_000 })).toThrow(MigrationReplansSpent);
+    expect(applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, unindexedShapeChange: true, now: () => clock + 3_600_000 }).held).toBe(true);
   });
 
   it("the flip's own meta lands in the batch with the new shape, or neither does", () => {
     const { port, after } = tasks();
     planned(port);
-    applyPortMigration(port, { head: keptHead(port), afterApp: after, unindexedShapeChange: true });
+    applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, unindexedShapeChange: true });
     const versionKey = encodeKey(["meta", "host", "version"]);
     const flipMeta = () => [{ put: versionKey, value: new TextEncoder().encode("v2") }];
     let progress = stepTo(port, "indexing", { afterApp: after, flipMeta });
@@ -419,7 +435,7 @@ describe("a migration applied in pages over a port is the one planned whole", ()
   it("a migration is abandoned while it plans, planned again with writes held included, and refused once it applies", () => {
     const { port, after, store } = tasks();
     planned(port);
-    applyPortMigration(port, { head: keptHead(port), afterApp: after, unindexedShapeChange: true });
+    applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, unindexedShapeChange: true });
     stepPortMigration(port, { limit: 2 });
     // Abandoned while planned again under the hold: writes open again.
     expect(abandonPortMigration(port)).toBe(true);
@@ -427,7 +443,7 @@ describe("a migration applied in pages over a port is the one planned whole", ()
     expect([...port.scan({ ...layout.job.all(), limit: 1 })]).toEqual([]);
     addTask(store, "task:open");
     planned(port, 3);
-    applyPortMigration(port, { head: keptHead(port), afterApp: after, unindexedShapeChange: true });
+    applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, unindexedShapeChange: true });
     for (const phase of ["applying", "indexing", "flipped"] as const) {
       stepTo(port, phase, { afterApp: after });
       expect(portMigrationOf(port)?.phase ?? "flipped").toBe(phase);
@@ -439,7 +455,7 @@ describe("a migration applied in pages over a port is the one planned whole", ()
     const { port, after } = tasks();
     const whole = planMigration(TASKS_BEFORE, TASKS_AFTER, keptGraph(port), {});
     planned(port);
-    applyPortMigration(port, { head: keptHead(port), afterApp: after, unindexedShapeChange: true });
+    applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, unindexedShapeChange: true });
     stepTo(port, "applying", { afterApp: after });
     const seen: number[] = [];
     let refuse = true;
@@ -469,7 +485,7 @@ describe("a migration applied in pages over a port is the one planned whole", ()
   it("a step that applies is handed the app after the change, the same one each time, and a store opened under it before the flip is refused", () => {
     const { port, before, after } = tasks();
     planned(port);
-    applyPortMigration(port, { head: keptHead(port), afterApp: after, unindexedShapeChange: true });
+    applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, unindexedShapeChange: true });
     stepTo(port, "applying", { afterApp: after });
     expect(() => stepPortMigration(port)).toThrow(/afterApp/);
     expect(() => stepPortMigration(port, { afterApp: before })).toThrow(/same app/);
@@ -481,7 +497,7 @@ describe("a migration applied in pages over a port is the one planned whole", ()
     const { port, after, store } = tasks();
     planned(port);
     const was = entries(port);
-    expect(() => applyPortMigration(port, { head: keptHead(port), afterApp: after })).toThrow(MigrationShapeNotBuilt);
+    expect(() => applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after })).toThrow(MigrationShapeNotBuilt);
     expect(entries(port)).toEqual(was);
     addTask(store, "task:open");
     abandonPortMigration(port);
@@ -492,15 +508,19 @@ describe("a migration applied in pages over a port is the one planned whole", ()
     seeded({ before, after: renamed, graph: { nodes: [{ id: "note:1", kind: "note", title: "A", body: "b" }], edges: [] }, options: {} }, notes, compiled(before)!);
     beginPortMigration(notes, { version: 2, before, after: renamed });
     while (portMigrationOf(notes)!.phase !== "planned") stepPortMigration(notes);
-    applyPortMigration(notes, { head: keptHead(notes), afterApp: compiled(renamed)! });
+    applyPortMigration(notes, { head: keptHead(notes), beforeApp: compiled(before)!, afterApp: compiled(renamed)! });
+    // The shape is the same, and what it names is not: until the flip, the port opens under the declaration before alone; after it, never under that one.
+    expect(() => openPortStore({ app: compiled(renamed)! as never, port: notes })).toThrow(/changing/);
     while (portMigrationOf(notes)) stepPortMigration(notes, { afterApp: compiled(renamed)! });
+    expect(() => openPortStore({ app: compiled(before)! as never, port: notes })).toThrow(/was changed/);
+    expect(lastPortMigration(notes)).toMatchObject({ id: "migration:v2", batch: "migration:v2", to: keptHead(notes) });
     expect(decodeRecord(notes.get([layout.records.entry("note:1")])[0]!).node).toMatchObject({ title: "A", text: "b" });
   });
 
   it("a store opened before the flip reads and writes nothing after it", () => {
     const { port, after, store } = tasks();
     planned(port);
-    applyPortMigration(port, { head: keptHead(port), afterApp: after, unindexedShapeChange: true });
+    applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, unindexedShapeChange: true });
     while (portMigrationOf(port)) stepPortMigration(port, { afterApp: after });
     expect(() => addTask(store, "task:stale")).toThrow(/changed to another declaration/);
     for (const read of READS(store, "task")) expect(read).toThrow(/changed to another declaration/);
@@ -511,7 +531,7 @@ describe("a migration applied in pages over a port is the one planned whole", ()
   it("how far the change is goes to the app's owners alone: anybody else, in its progress or in a refusal while it applies, is told no numbers", () => {
     const { port, before, after } = tasks();
     planned(port);
-    applyPortMigration(port, { head: keptHead(port), afterApp: after, unindexedShapeChange: true });
+    applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, unindexedShapeChange: true });
     const progress = stepTo(port, "applying", { afterApp: after });
     stepPortMigration(port, { limit: 2, afterApp: after });
     const store = openPortStore({ app: before as never, port });

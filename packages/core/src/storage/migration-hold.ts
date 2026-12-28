@@ -49,6 +49,34 @@ interface Held {
   readonly applied?: number;
   readonly preview?: { readonly estimate: { readonly primitives: number } };
   readonly beforeShape?: string;
+  readonly beforePrint?: string;
+}
+
+/** What a flipped migration left: its id and seqs (`MigrationFinished`), and the declarations it changed between, as `declarationPrint` says them. */
+export interface Migrated {
+  readonly id: string;
+  readonly version: number;
+  readonly from: number;
+  readonly to: number;
+  readonly batch: string;
+  readonly beforePrint?: string;
+  readonly afterPrint?: string;
+}
+
+/**
+ * @internal WHAT A DECLARATION NAMES, as a store's records are written by
+ * it: each kind, its fields and its relations. Two declarations that name
+ * the same read and write the same records, whatever else they say; one
+ * that renames a field does not.
+ */
+export function declarationPrint(schema: { readonly kinds: readonly string[]; tryDefinition(kind: string): unknown }): string {
+  type Definition = { readonly fields?: { readonly shape?: Record<string, unknown> }; readonly edges?: Record<string, unknown> };
+  return JSON.stringify(
+    [...schema.kinds].sort().map((kind) => {
+      const definition = schema.tryDefinition(kind) as Definition | undefined;
+      return [kind, Object.keys(definition?.fields?.shape ?? {}).sort(), Object.keys(definition?.edges ?? {}).sort()];
+    }),
+  );
 }
 
 /** Whether a seat is told how far a change is: an owner, and nobody in the chain it acts for a visitor, a shared seat, a member on a link or a seat bounded by another's. */
@@ -95,8 +123,15 @@ export function holdMigrationWritesOver(port: Pick<StoragePort, "get">): void {
   if (marker && holds(marker).writes) throw notReady(marker, undefined);
 }
 
-/** @internal The shape a port opens under while a migration runs, before its flip: the one it is changing from. Undefined where none runs, or where it has flipped. */
-export function shapeHeldBy(kept: Bytes | undefined): string | undefined {
-  const marker = markerIn(kept);
-  return marker && marker.phase !== "flipped" && marker.phase !== "abandoned" ? marker.beforeShape : undefined;
+/**
+ * @internal Refuses a store opened under another declaration than the one
+ * a port may be read by while a change to the app runs: from its
+ * acknowledgment to its flip, the one it changes from alone (its shape and
+ * what it names); after its flip, never the one it changed from.
+ */
+export function holdOpening(migration: Bytes | undefined, migrated: Bytes | undefined, store: { readonly shape: string; readonly print: string }): void {
+  const marker = markerIn(migration);
+  if (marker && marker.phase !== "flipped" && marker.phase !== "abandoned" && ((marker.beforeShape !== undefined && marker.beforeShape !== store.shape) || (marker.beforePrint !== undefined && marker.beforePrint !== store.print))) throw new RangeError("This app is changing to another declaration: until the change is done, it opens under the one it is changing from.");
+  const last = migrated === undefined ? undefined : parsed<Migrated>(migrated);
+  if (last && last.beforePrint !== undefined && last.beforePrint !== last.afterPrint && store.print === last.beforePrint) throw new RangeError("This app was changed to another declaration: open it under its new one.");
 }

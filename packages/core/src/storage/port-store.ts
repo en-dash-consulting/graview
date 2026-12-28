@@ -33,7 +33,7 @@ import { PROPOSE_CHANGES } from "../mutations/propose-changes.js";
 import { resolveModules } from "../modules.js";
 import { readsPublished } from "../publish.js";
 import { bytesWords, DEFAULT_LIMITS, jsonBytes, LimitError, limitsOf, type AppLimits, type LimitsUsage } from "../limits.js";
-import { holdMigration, MIGRATION_KEY, migratedOf, shapeHeldBy } from "./migration-hold.js";
+import { declarationPrint, holdMigration, holdOpening, MIGRATED_KEY, MIGRATION_KEY, migratedOf } from "./migration-hold.js";
 import { passedStoreOptions, refusedStoreOption, talkedApp, type PortStoreOptionsPassed } from "./port-store-options.js";
 import { relationWithin, uniqueKeyOf, type UniqueAsk } from "../unique.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, prefixRange, stringPrefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
@@ -591,10 +591,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
 
   /** Refuses a port written under another declaration than this one, as the kept indexes read it (`SHAPE_KEY`). */
   holdShape(): void {
-    const [kept, migration] = this.port.get([SHAPE_KEY, MIGRATION_KEY]);
-    // While a change to the app runs, until its flip, the port opens under the declaration it is changing from alone.
-    const from = shapeHeldBy(migration);
-    if (from !== undefined && from !== this.shape.said) throw new RangeError("This app is changing to another declaration: until the change is done, it opens under the one it is changing from.");
+    const [kept, migration, migrated] = this.port.get([SHAPE_KEY, MIGRATION_KEY, MIGRATED_KEY]);
+    // While a change to the app runs, until its flip, the port opens under the declaration it is changing from alone; after it, never under that one.
+    holdOpening(migration, migrated, { shape: this.shape.said, print: this.print });
     if (kept === undefined && this.head > 0) throw new RangeError("This port was written by an earlier version of Graview, which kept no record of its declaration. Build the port again from the app's log.");
     if (kept !== undefined && text(kept) !== this.shape.said) throw new RangeError("This port was written under a declaration whose required fields, choices, people kinds, fields its `where` sights lead with or `unique` fields differ from this one's: what it keeps turns on them. Build the port again from the app's log.");
   }
@@ -1100,6 +1099,11 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
 
   private keptShape?: KeptShape;
   /** What the kept indexes read of the declaration: which fields a record cannot do without, their choices, the people kinds (`kept.ts`). */
+  /** @internal What this store's declaration names (`declarationPrint`): its kinds, their fields and relations, its host's rooms folded in. */
+  get print(): string {
+    return declarationPrint(this.options.app.schema as never);
+  }
+
   /** @internal */ get shape(): KeptShape {
     return (this.keptShape ??= shapeOf(this.options.app.schema, this.policy as { readonly sees?: readonly Sight[] } | undefined, (kind, field) => !this.optionalField(kind, field)));
   }

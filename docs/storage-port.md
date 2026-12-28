@@ -235,7 +235,7 @@ such records each kind holds, and the kind of a record taken out.
   from, and a test fails until it does.
 - **A change to the app is migrated in steps** (`@graview/core/storage`).
   `beginPortMigration` and `stepPortMigration` plan it with writes open,
-  as a preview. `applyPortMigration(port, { head, afterApp })` acknowledges
+  as a preview. `applyPortMigration(port, { head, beforeApp, afterApp })` acknowledges
   it: from that batch to the flip the app's writes are held
   (`PortNotReady`), and the steps plan it again into rows of their own.
   Where that plan loses data the preview did not, or counts otherwise, the
@@ -252,7 +252,8 @@ such records each kind holds, and the kind of a record taken out.
   rows (`job`) are swept a step at a time where they are many. A store
   opened before the flip reads and writes nothing after it (the flip writes
   `["meta", "migrated"]`), and one opened under the declaration after is
-  refused until the flip. Until the indexing phase builds what a change to
+  refused until the flip; after it, one under the declaration before is
+  refused (`lastPortMigration` says what the flip wrote). Until the indexing phase builds what a change to
   the shape changes, a change whose shape differs (`comparePortShapes`) is
   refused when it is acknowledged (`MigrationShapeNotBuilt`), before
   anything is held. The hooks may be handed a page in parts, so they work
