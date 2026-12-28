@@ -633,7 +633,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     // A port filled from a checkpoint has no log behind it to build from: what a host does is fill a fresh port from a checkpoint the store makes under this declaration.
     const filled = this.port.get([FILLING_KEY, CHECKPOINT_KEY]).some((one) => one !== undefined);
     if (filled) throw new RangeError(`${differ} It was filled from a checkpoint, so its log begins there: ${compared.fieldIndexAlone ? "build its field index again (`rebuildFieldIndex`), or " : ""}fill a fresh port from a checkpoint made under this declaration.`);
-    throw new RangeError(`${differ} ${compared.fieldIndexAlone ? "Build its field index again (`rebuildFieldIndex`), or build the port again from the app's log." : "Build the port again from the app's log."}`);
+    throw new RangeError(`${differ} Build the port again from the app's log${compared.fieldIndexAlone ? ", or build its field index again alone (`rebuildFieldIndex`)" : ""}.`);
   }
 
   /** The seq the next op takes: what every answer is as of (D5). */
