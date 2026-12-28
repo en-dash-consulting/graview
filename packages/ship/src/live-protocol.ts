@@ -2,7 +2,8 @@ import { askLinks, checksLinks, linksTheHost, refuseHostLinksJudgedElsewhere } f
 import { participantKey, readsPublished, seenBy, mayLeadDeck, WIRE_PROTOCOL, type AnySchema, type FieldRevision, type MutationCall, type Operation, type PlannedChange, type Presence, type Principal, type Store, type Lineage, type LinkAnswers, toldTouches, rowsTouchedBy, isBounded, movedElsewhere, readsSightClock, deferLongText, defersField, DEFERRED_PREVIEW_CHARS, type DeferredFields } from "@graview/core";
 import type { GraphSnapshot } from "./snapshot.js";
 import { holdToLimits, LimitError, limitsHeldBy } from "@graview/core/limits";
-import { actOnHost, hostLinkJudge, HostBusy, HostUnreached, isHostAct, readHostWindow, type HostBinding } from "@graview/core/host";
+// What a host binding reads and acts through comes with the binding (`HostBinding.door`): a server handed none carries none of it.
+import { HostBusy, HostUnreached, isHostAct, type HostBinding } from "@graview/core/host";
 // Whether a seat bounded by another's sight was served less than the seat alone (Graview HQ feature:f-seat-bounded-by-another-seat), said beside what it is served.
 import { sightKeyOf } from "@graview/core/seat";
 import { historyFullFor } from "./history-full.js";
@@ -291,7 +292,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
     const done = new Promise<void>((settle) => (release = settle));
     const turn = linkTurn.then(async () => {
       // An answer not in by the deadline is no answer: the change is refused the link, and the store is not held.
-      const asked = change.t === "call" ? askLinks(store as unknown as Store<AnySchema>, change.calls, { author: seat, ...(change.lineage !== undefined ? { lineage: change.lineage as Lineage } : {}), ...(hostLinks ? { host: hostLinkJudge(hostLinks, served, seat) } : {}) }).catch(() => undefined) : Promise.resolve(undefined);
+      const asked = change.t === "call" ? askLinks(store as unknown as Store<AnySchema>, change.calls, { author: seat, ...(change.lineage !== undefined ? { lineage: change.lineage as Lineage } : {}), ...(hostLinks ? { host: hostLinks.door.linkJudge(hostLinks, served, seat) } : {}) }).catch(() => undefined) : Promise.resolve(undefined);
       let timer: ReturnType<typeof setTimeout> | undefined;
       const links = await Promise.race([asked, new Promise<undefined>((settle) => (timer = setTimeout(() => settle(undefined), LINK_ANSWER_MS)))]);
       clearTimeout(timer);
@@ -332,7 +333,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
     const batch = typeof change.batch === "string" && change.batch.length > 0 ? change.batch : mintServed("batch");
     let done;
     try {
-      done = await actOnHost(binding, served, seat, change.calls[0]!, {
+      done = await binding.door.act(binding, served, seat, change.calls[0]!, {
         // The batch is the client's for this change, and the same when it sends it again: the host may answer a request once.
         requestId: batch,
         via,
@@ -783,7 +784,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
       await Promise.all(reading);
     },
     async hostWindow(seat) {
-      return options.kindHost ? readHostWindow(options.kindHost, served, seat, { linked: true }) : [];
+      return options.kindHost ? options.kindHost.door.readWindow(options.kindHost, served, seat, { linked: true }) : [];
     },
     publish(ops, peers) {
       const sight = aSight();
