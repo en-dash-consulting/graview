@@ -1,0 +1,10 @@
+schema: "rex/v2"
+items:
+  "ae31ced8-faae-47ca-bd50-c096627f3912":
+    status: "completed"
+    startedAt: "2026-12-28T13:05:00Z"
+    completedAt: "2026-12-28T14:00:00Z"
+    endedAt: "2026-12-28T14:00:00Z"
+    resolutionType: "code-change"
+    resolutionDetail: "Built in #PR, stacked on #1175."
+    lastModified: "2026-12-28T14:00:00Z"
