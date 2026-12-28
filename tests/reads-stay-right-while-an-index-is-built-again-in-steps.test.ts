@@ -58,9 +58,24 @@ function app(): GraviewApp<AnySchema> {
   } as never);
   if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings));
   const declared = compiled.app as GraviewApp<AnySchema>;
-  return { ...declared, mutations: [...(declared.mutations ?? []), tie as never] };
+  return { ...declared, mutations: [...(declared.mutations ?? []), tie as never, untie as never, untieHeld as never] };
 }
 
+const untieHeld = defineMutation("untie-held", {
+  title: "Read a label's ties, and take two out by their own ids",
+  input: z.object({ id: nodeRef(["label"]), linkIds: z.array(z.string()) }),
+  apply(ctx, args) {
+    (ctx.graph as unknown as { out(id: string, relation: string): unknown }).out(args.id, "tied");
+    for (const id of args.linkIds) ctx.removeEdge({ kind: "tied", from: "", to: "", id } as never);
+  },
+});
+const untie = defineMutation("untie", {
+  title: "Take a tie out by its own id",
+  input: z.object({ linkId: z.string() }),
+  apply(ctx, args) {
+    ctx.removeEdge({ kind: "tied", from: "", to: "", id: args.linkId } as never);
+  },
+});
 const tie = defineMutation("tie", {
   title: "Tie a label to a topic by a link of its own",
   input: z.object({ id: nodeRef(["label"]), to: nodeRef(["topic"]), linkId: z.string() }),
@@ -185,7 +200,7 @@ describe("reads stay right while an index is built again in steps", () => {
       w.port.batch([{ deleteRange: layout.E.linkIds() }, { put: formatKey("E"), value: encodeNumber(3) }]);
       const asked = { name: "tie", args: { id: labels[3], to: topics[2], linkId: "held" } };
       expect(() => w.memory().apply(asked as never, { author: ADMIN })).toThrow(/already taken/);
-      // Another id is made, there and here: what is refused is the id alone.
+      // In memory, another id is made: what memory refuses is the id alone.
       expect(() => w.memory().apply({ ...asked, args: { ...asked.args, linkId: "free" } } as never, { author: ADMIN })).not.toThrow();
       let steps = 0;
       for (;;) {
@@ -200,6 +215,35 @@ describe("reads stay right while an index is built again in steps", () => {
         steps++;
       }
       expect(steps).toBeGreaterThan(3);
+    });
+
+    it(`${portName}: a link taken out by its own id waits while E is built, and is then taken out as memory takes it out`, () => {
+      const w = world(makePort());
+      const topics = ["One", "Two"].map((name) => w.run("add-topic", { name }));
+      const label = w.run("add-label", { note: "a", name: "a" });
+      w.run("tie", { id: label, to: topics[0], linkId: "far" });
+      w.run("tie", { id: label, to: topics[1], linkId: "near" });
+      w.port.batch([{ deleteRange: layout.E.linkIds() }, { put: formatKey("E"), value: encodeNumber(3) }]);
+      const asked = { name: "untie", args: { linkId: "far" } };
+      expect(() => w.memory().apply(asked as never, { author: ADMIN })).not.toThrow();
+      const waited = w.open().apply(asked, { author: ADMIN });
+      expect(waited.ok).toBe(false);
+      expect((waited as { error: unknown }).error).toBeInstanceOf(PortNotReady);
+      while (!stepIndexRebuild(w.open(), { limit: 1 }).done) expect(w.open().apply(asked, { author: ADMIN }).ok).toBe(false);
+      expect(w.open().apply(asked, { author: ADMIN }).ok).toBe(true);
+    });
+
+    it(`${portName}: a link the act has read, taken out by its own id, is taken out while E is built`, () => {
+      const w = world(makePort());
+      const topics = ["One", "Two"].map((name) => w.run("add-topic", { name }));
+      const label = w.run("add-label", { note: "a", name: "a" });
+      w.run("tie", { id: label, to: topics[0], linkId: "one" });
+      w.run("tie", { id: label, to: topics[1], linkId: "two" });
+      w.port.batch([{ deleteRange: layout.E.linkIds() }, { put: formatKey("E"), value: encodeNumber(3) }]);
+      const asked = { name: "untie-held", args: { id: label, linkIds: ["one", "two"] } };
+      expect(() => w.memory().apply(asked as never, { author: ADMIN })).not.toThrow();
+      const done = w.open().apply(asked, { author: ADMIN });
+      expect(done.ok ? "ok" : (done.error as Error).name).toBe("ok");
     });
   }
 });

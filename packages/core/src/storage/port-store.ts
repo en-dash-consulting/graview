@@ -40,7 +40,7 @@ import { decodeRecord, decodeTotals, writerBefore, writerNow, totalsIn, hexOf, M
 import { indexedFields, indexedPart, leadingTest, onlyWhere, scopedField, scopedOf } from "./field-index.js";
 import { reachOf, type RankedReach, type ReachContext } from "./sight-reach.js";
 import { formatPathOf, notReady } from "./format-steps.js";
-import { INDEX_FORMATS as layoutFormats, layout, type IndexedValue, type LinkDirection } from "./layouts.js";
+import { INDEX_FORMATS as layoutFormats, layout, type IndexedValue, type IndexName, type LinkDirection } from "./layouts.js";
 import { formatsOf, keptHead, type ScanRange, type StoragePort, type Write } from "./port.js";
 import { cursorAfter, cursorKey, type Count, type Cursor, type EdgeRef, type Page, type PagedAsk, type SeamAsk, type StorageSeams } from "./windows.js";
 
@@ -2096,23 +2096,31 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     return { records: totals.records, graphBytes: totals.bytes, tailOps: this.head, tailBytes: totals.logBytes, limits: this.limits ?? DEFAULT_LIMITS, held: this.limits !== undefined };
   }
 
-  /** Whether the port keeps each link that carries its own id under that id: written in E's format 4, or nothing written yet. */
+  /**
+   * Whether the port keeps `index` in this version's format, or nothing is
+   * written yet: what every read of a part an index's format added waits for
+   * (`FORMAT_PATHS`), so a part built in steps is read only once it is whole,
+   * and a bump of the index's format holds its readers back until it is
+   * built again.
+   */
+  indexBuilt(index: IndexName): boolean {
+    const format = this.formats()[index];
+    return format === undefined ? this.head === 0 : format >= layoutFormats[index];
+  }
+
+  /** Whether the port keeps each link that carries its own id under that id (E from format 4): E built. */
   keepsLinkIds(): boolean {
-    const format = this.formats().E;
-    return format === undefined ? this.head === 0 : format >= 4;
+    return this.indexBuilt("E");
   }
 
   private keptAside: boolean | undefined;
 
-  /** Whether the port keeps the records set aside apart from the live ones, in K, C and F (K and C in format 2, F in format 3), or nothing written yet: read once. */
+  /** Whether the port keeps the records set aside apart from the live ones, in K, C and F (K and C from format 2, F from format 3): each built, read once. */
   keepsAside(): boolean {
-    if (this.keptAside !== undefined) return this.keptAside;
-    const formats = this.formats();
-    const at = (index: "K" | "C" | "F", from: number) => (formats[index] === undefined ? this.head === 0 : formats[index]! >= from);
-    return (this.keptAside = at("K", 2) && at("C", 2) && at("F", 3));
+    return (this.keptAside ??= this.indexBuilt("K") && this.indexBuilt("C") && this.indexBuilt("F"));
   }
 
-  /** Whether the port keeps the app's totals: written in N's format 2, or nothing written yet. */
+  /** Whether the port keeps the app's totals: written in N's format 2, or nothing written yet. Read from format 2 on, as the writes keep them (`Pending.keepsTotals`), which a bump of N changes with it. */
   keepsTotals(): boolean {
     const format = this.formats().N;
     return format === undefined ? this.head === 0 : format >= 2;
@@ -2313,7 +2321,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
           for (const end of [edge.from, edge.to]) if (!set.ids.has(end)) walked.add(end);
           // A link that carries an id: one that holds it already is read by it, and the act run again with it where this run did not hold it.
           // Without E built, whether another link holds the id is not the working set's to say: the act waits for it rather than answer wrong.
-          if (primitive.op === "add-edge" && edge.id !== undefined && !linkIds) throw notReady(this as never, "E");
+          if (primitive.op === "add-edge" && edge.id !== undefined && !linkIds) throw notReady(this, "E");
           if (edge.id !== undefined && linkIds) {
             const { link, fresh } = read.linkById(edge.id);
             if (link && fresh) walked.add(link.edge.from);
@@ -2331,6 +2339,17 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         return judgedHere(primitive, ...rest);
       };
       // A link asked for by its own id is read by that id from the port, not looked for across the whole app; one this run did not hold runs the act again with it.
+      // Without E built, a link named by its id the working set does not hold may be anywhere: the act waits for E rather than say it is not there.
+      if (!linkIds) {
+        const own = graph as unknown as { linkById(id: string): GraphEdge | undefined; readonly linkIds: ReadonlyMap<string, string>; readonly edges: ReadonlyMap<string, GraphEdge> };
+        // One the working set holds is the graph's own, read without reading the whole app.
+        own.linkById = (id) => {
+          const key = own.linkIds.get(id);
+          const held = key === undefined ? undefined : own.edges.get(key);
+          if (held) return held;
+          throw notReady(this, "E");
+        };
+      }
       if (linkIds)
         (graph as unknown as { linkById(id: string): GraphEdge | undefined }).linkById = (id) => {
           const { link, fresh } = read.linkById(id);

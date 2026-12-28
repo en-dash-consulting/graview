@@ -197,8 +197,8 @@ describe("every kept index format says how the one before it is read", () => {
       rows.read = 0;
       const step = stepIndexRebuild(store, { limit });
       expect(step.read).toBe(limit);
-      // The entries it read, one key each that names who made a record set aside, the cursor and what it read so far, and the head and the formats.
-      expect(rows.read).toBeLessThanOrEqual(2 * limit + 4 + Object.keys(port.formats()).length * 3);
+      // The entries it read, one key each that names who made a record set aside, the head, the cursor and what it read so far, and the formats twice.
+      expect(rows.read).toBeLessThanOrEqual(limit + limit + 3 + 2 * Object.keys(inner.formats()).length);
       let refused: unknown;
       try {
         holdIndexesBuilt(open(), { retryAfter: 2000 });
@@ -214,6 +214,53 @@ describe("every kept index format says how the one before it is read", () => {
       expect(timed.read).toBe(100);
       expect(stepIndexRebuild(open()).done).toBe(true);
       expect(() => holdIndexesBuilt(open())).not.toThrow();
+    });
+
+    it(`${portName}: a step of each index reads its entries and no more than one key each beyond them, and its index is read as built only once it is`, () => {
+      for (const index of KEPT_INDEXES) {
+        const current = INDEX_FORMATS[index];
+        const steps = FORMAT_PATHS[index]?.[current - 1]?.steps;
+        if (!steps) continue;
+        /** The rows one step of `limit` reads, on a port seeded alike, every record set aside so each entry of the records names its maker. */
+        const rowsOf = (limit: number) => {
+          const inner = makePort();
+          const rows = { read: 0 };
+          const port: StoragePort = {
+            get: (keys) => {
+              const found = inner.get(keys);
+              rows.read += found.filter((one) => one !== undefined).length;
+              return found;
+            },
+            *scan(range) {
+              for (const entry of inner.scan(range)) {
+                rows.read++;
+                yield entry;
+              }
+            },
+            batch: (writes, expect) => inner.batch(writes, expect),
+            formats: () => inner.formats(),
+          };
+          const open = opener(port);
+          const seeded = seed(open);
+          for (const id of [...seeded.topics, ...seeded.labels]) if (!["topic:beta", "topic:gamma", "label:label-3"].some((one) => id.startsWith(one))) run(open, id.startsWith("topic") ? "archive-topic" : "archive-label", { id });
+          for (const range of steps.added) port.batch([{ deleteRange: range }]);
+          port.batch([{ put: formatKey(index), value: encodeNumber(current - 1) }]);
+          expect(open().indexBuilt(index), `${index} read as built before its steps`).toBe(false);
+          const store = open();
+          rows.read = 0;
+          const step = stepIndexRebuild(store, { limit });
+          expect(step.read).toBe(limit);
+          const read = rows.read;
+          while (!stepIndexRebuild(open()).done);
+          expect(open().indexBuilt(index)).toBe(true);
+          return read;
+        };
+        // What a step reads besides its entries is the same however many it reads: three more entries are three rows, and at most one key each they name.
+        const few = rowsOf(3);
+        const more = rowsOf(6);
+        expect(more - few, `rows three more entries of ${index} read`).toBeGreaterThanOrEqual(3);
+        expect(more - few, `rows three more entries of ${index} read`).toBeLessThanOrEqual(index === "C" ? 6 : 3);
+      }
     });
 
     it(`${portName}: a port that keeps an index two formats before this version's is refused`, () => {

@@ -141,6 +141,9 @@ export function indexesToRebuild(store: Pick<PortStore, "formats">, formats: Rec
   });
 }
 
+/** What a step reads and writes of a store opened through its port, of any schema. */
+export type SteppedStore = Pick<PortStore, "port" | "formats" | "shape" | "formatsMoved" | "keepsTotals">;
+
 /** What one step of building an index again did. */
 export interface IndexRebuildStep {
   /** The index the step built; none where nothing was left to build. */
@@ -175,8 +178,9 @@ export const rebuildReadKey = (index: IndexName, format: number = INDEX_FORMATS[
  * `StorageHeadMovedError`, writing nothing, where another writer committed
  * while it read: take the step again.
  */
-export function stepIndexRebuild(store: PortStore, { limit = STEP_ROWS, wallMs = STEP_WALL_MS, now = Date.now }: { readonly limit?: number; readonly wallMs?: number; readonly now?: () => number } = {}): IndexRebuildStep {
+export function stepIndexRebuild(store: SteppedStore, { limit = STEP_ROWS, wallMs = STEP_WALL_MS, now = Date.now }: { readonly limit?: number; readonly wallMs?: number; readonly now?: () => number } = {}): IndexRebuildStep {
   if (!Number.isInteger(limit) || limit < 1) throw new RangeError(`A step reads at least one entry, not ${String(limit)}.`);
+  if (!(wallMs > 0)) throw new RangeError(`A step reads for some time, not ${String(wallMs)} ms.`);
   const port = store.port;
   // The formats read once: the index and its path are those of one reading.
   const formats = store.formats();
@@ -223,14 +227,14 @@ const past = (key: Key): Key => Uint8Array.from([...key, 0]);
  * steps have read and, for those read from the records, how many the app
  * holds where the port keeps its totals; nothing where every index is built.
  */
-export function holdIndexesBuilt(store: PortStore, { retryAfter = STEP_WALL_MS }: { readonly retryAfter?: number } = {}): void {
+export function holdIndexesBuilt(store: SteppedStore, { retryAfter = STEP_WALL_MS }: { readonly retryAfter?: number } = {}): void {
   const formats = store.formats();
   const index = indexesToRebuild(store, formats)[0];
   if (index !== undefined) throw notReady(store, index, formats, retryAfter);
 }
 
 /** @internal That `index` is being built in steps, with how far along it is. */
-export function notReady(store: PortStore, index: IndexName, formats: Record<string, number> = store.formats(), retryAfter = STEP_WALL_MS): PortNotReady {
+export function notReady(store: SteppedStore, index: IndexName, formats: Record<string, number> = store.formats(), retryAfter = STEP_WALL_MS): PortNotReady {
   const steps = formatPathOf(index, formats[index] ?? 0)?.steps;
   const readSoFar = store.port.get([rebuildReadKey(index)])[0];
   const fromRecords = steps !== undefined && steps.over.from.length === layout.records.all().from.length && steps.over.from.every((byte, at) => byte === layout.records.all().from[at]);

@@ -227,7 +227,7 @@ such records each kind holds, and the kind of a record taken out.
   the head,
   with where it stopped kept in the port, so a host takes the steps between
   requests and across invocations; the index's format is written with the
-  last. Until then the store reads the index as it was, so reads stay right
+  last. Until then the store reads the index as it was (`indexBuilt`), so reads stay right
   while an index is rebuilt; a host that would rather refuse meanwhile
   calls `holdIndexesBuilt(store)`, which throws `PortNotReady` with how far
   along it is and when to ask again. A port two formats behind is built again from
@@ -314,8 +314,9 @@ such records each kind holds, and the kind of a record taken out.
   format 4), so an act is refused an id another link holds anywhere in the
   app, and one that takes a link out by its id alone finds it, as in memory;
   a port written with E in format 3 opens and acts as before, but an act
-  that makes a link carrying its own id waits (`PortNotReady`) until E is
-  built in steps (`stepIndexRebuild`). Each record keeps who wrote each of its fields (the last four writes
+  that makes a link carrying its own id, or takes one out by an id it has
+  not read (even where it names the link's ends), waits (`PortNotReady`)
+  until E is built in steps (`stepIndexRebuild`). Each record keeps who wrote each of its fields (the last four writes
   of each, by op), so a seat acting on a record is served its own words as
   in memory, an undo's as the words of whoever wrote them before; a record
   written before this was kept is judged as before until it is written
