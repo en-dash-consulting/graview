@@ -18,15 +18,17 @@ function misfit(billing: number): Store<AnySchema> {
 /** What each way of reaching the visitor's view says of the store's problems. */
 function said(store: Store<AnySchema>, seat: Principal): Record<string, string> {
   const viewOf = (view: Store<AnySchema>) => JSON.stringify(view.findings());
+  /** The store a seat's view is judged on, asked without naming a seat: the view's own. */
+  const judgedOf = (view: Store<AnySchema>) => (view as unknown as { judgedAs(other?: Principal): Store<AnySchema> }).judgedAs();
   return {
     store: viewOf(store.seenBy(seat)),
     again: viewOf(store.seenBy(seat).seenBy(seat)),
     fromMember: viewOf(store.seenBy(member).seenBy(seat)),
     bounded: viewOf(store.seenBy(seat).seenBy(member)),
     agent: viewOf(store.seenBy(seat).seenBy({ kind: "agent", id: "agent:helper", roles: ["member"] })),
-    agentJudged: viewOf(store.seenBy({ kind: "agent", id: "agent:helper", roles: ["member"], onBehalfOf: seat }).judgedAs() as Store<AnySchema>),
+    agentJudged: viewOf(judgedOf(store.seenBy({ kind: "agent", id: "agent:helper", roles: ["member"], onBehalfOf: seat }))),
     judged: viewOf(store.seenBy(seat).judgedAs(seat) as Store<AnySchema>),
-    judgedUnnamed: viewOf(store.seenBy(seat).judgedAs() as Store<AnySchema>),
+    judgedUnnamed: viewOf(judgedOf(store.seenBy(seat))),
     judgedAgain: viewOf(store.seenBy(seat).seenBy(seat).judgedAs(seat) as Store<AnySchema>),
   };
 }
