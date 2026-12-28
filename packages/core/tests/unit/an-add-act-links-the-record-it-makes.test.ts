@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { compileDocument } from "../../src/check.js";
-import { Store, type AnySchema, type Operation, type Principal } from "../../src/index.js";
+import "../../src/publishing.js";
+import { PUBLISH, Store, type AnySchema, type Operation, type Principal, type Publishing } from "../../src/index.js";
 import { formFields } from "../../src/forms.js";
 import { mutationToolSchema } from "../../src/json-schema.js";
 import { memoryPort } from "../../src/storage/memory.js";
@@ -220,5 +221,28 @@ describe("a link made with the record it makes is judged as the connect act", ()
     expect(undone.ops.flatMap((op) => op.primitives).some((one) => one.op === "remove-edge")).toBe(true);
     expect(undone.ops.flatMap((op) => op.primitives).some((one) => one.op === "remove-node")).toBe(true);
     expect(port.edgesOf(florists, { direction: "in", relation: "category", limit: 10 } as never).items).toEqual([]);
+  });
+});
+
+describe("a link a reader of an app that publishes makes with the record it makes", () => {
+  it("reaches only a record that was published, and never one made since", () => {
+    const app = appOf(document());
+    // Clerks work at the head and publish; buyers read the app as it was last published.
+    const publishing: Publishing = { mode: "on-publish", working: ["clerk"], publishers: ["clerk"] };
+    const store = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations as never, policy: app.policy!, publishing, snapshot: { nodes: [], edges: [] } as never });
+    const before = store.apply({ name: "add-category", args: { name: "Florists" } } as never, { author: clerk });
+    const florists = madeIn(opsOf(store, before.batch), "category");
+    store.apply({ name: PUBLISH, args: {} }, { author: clerk });
+    const since = store.apply({ name: "add-category", args: { name: "Bakers" } } as never, { author: clerk });
+    const bakers = madeIn(opsOf(store, since.batch), "category");
+    const view = store.seenBy(buyer);
+    for (const ask of [() => view.apply({ name: "add-vendor", args: { name: "Cake & Co", category: bakers } } as never, { author: buyer }), () => store.apply({ name: "add-vendor", args: { name: "Cake & Co", category: bakers } } as never, { author: buyer })]) {
+      expect(ask).toThrow(/not there/);
+      expect(store.graph.nodesOfKind("vendor")).toEqual([]);
+      expect(store.graph.in(bakers, "category")).toEqual([]);
+    }
+    expect(view.permits({ name: "add-vendor", args: { name: "Petals & Co", category: florists } }, buyer).ok).toBe(true);
+    const added = view.apply({ name: "add-vendor", args: { name: "Petals & Co", category: florists } } as never, { author: buyer });
+    expect(store.graph.out(madeIn(opsOf(store, added.batch), "vendor"), "category").map((one) => one.id)).toEqual([florists]);
   });
 });
