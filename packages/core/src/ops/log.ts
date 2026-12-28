@@ -153,6 +153,33 @@ export interface Epoch {
   readonly whole?: true;
 }
 
+/**
+ * WHAT ONLY THE STORE KEEPS OF AN EPOCH: the parts it judges by and never
+ * serves — what each record taken out behind it was, who wrote what, the
+ * app as readers were served it, what people declined, whom each seat was
+ * bound to, and the changes from other apps. Every epoch a seat is served,
+ * and every one a host hands outside the installation, goes without them
+ * (`epochForExport`). A part added to `Epoch` that only the store judges by
+ * is added here.
+ */
+export const STORE_ONLY_EPOCH_FIELDS = Object.freeze(["removed", "writers", "published", "declines", "bound", "far"] as const);
+
+/** One of `STORE_ONLY_EPOCH_FIELDS`. */
+export type StoreOnlyEpochField = (typeof STORE_ONLY_EPOCH_FIELDS)[number];
+
+/**
+ * AN EPOCH AS IT LEAVES THE STORE: without what only the store keeps
+ * (`STORE_ONLY_EPOCH_FIELDS`), and so never saying it is `whole`. What a
+ * seat is served of an epoch, and what a host keeps of one in a bundle a
+ * person downloads or uploads.
+ */
+export function epochForExport<E extends Epoch>(epoch: E): Omit<E, StoreOnlyEpochField | "whole"> {
+  const out = { ...epoch } as Record<string, unknown>;
+  for (const field of STORE_ONLY_EPOCH_FIELDS) delete out[field];
+  delete out["whole"];
+  return out as Omit<E, StoreOnlyEpochField | "whole">;
+}
+
 /** A change from another app a checkpoint kept (`Epoch.far`): its first op, who made it and for whom, and whether it was a suggestion. */
 export interface KeptFar {
   readonly op: string;

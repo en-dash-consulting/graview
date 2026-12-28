@@ -7,7 +7,7 @@ import type { HostHeld } from "./graph/host-held.js";
 import type { AnySchema } from "./schema/schema.js";
 import type { AnyGraphNode, GraphEdge, GraphNodeBase, GraphReader, GraphSnapshot } from "./graph/types.js";
 import type { Violation } from "./invariants/types.js";
-import { batchesOf, undoneIn, type Epoch, type LogReading, type OperationLog } from "./ops/log.js";
+import { batchesOf, epochForExport, undoneIn, type Epoch, type LogReading, type OperationLog } from "./ops/log.js";
 import { checkUndo, type UndoCheckOptions } from "./ops/undo.js";
 import type { Author, Batch, Operation } from "./ops/types.js";
 import type { FieldWriter, Timeline } from "./ops/served.js";
@@ -1086,6 +1086,9 @@ const logCopy = (log: OperationLog): readonly Operation[] => copyOf(log.all());
 /** How a seat's view tells a subscriber the ops of a change, as the seat is served them (`servedView`). */
 const TELLS = new WeakMap<object, { readonly ops: (told: readonly Operation[]) => readonly Operation[]; readonly diff: (diff: GraphDiff) => GraphDiff; readonly open: () => boolean }>();
 
+/** An epoch, where there is one, without what only the store keeps of it (`epochForExport`): as every seat but the system's is served it. */
+const asExported = (epoch: Epoch | undefined): Epoch | undefined => (epoch === undefined ? undefined : (epochForExport(epoch) as Epoch));
+
 /**
  * A SEAT'S VIEW WHILE NOTHING IS KEPT FROM IT: the store's own reads, at
  * the store's own cost, for as long as that holds, and the seat's view
@@ -1122,7 +1125,9 @@ function openView<T extends Viewed>(store: T, principal: Principal): T {
       const target = store.log;
       // The ops as a copy the log's own never grows into: what a reader holds stays as it was served.
       if (prop === "all" && asItIs()) return () => (asItIs() ? logCopy(target) : (ofLog(prop) as () => readonly Operation[])());
-      if (prop === "epochs" && asItIs()) return () => (asItIs() ? [...target.epochs()] : served().log.epochs());
+      // Even while nothing is kept from it, what only the store keeps of an epoch is never the seat's (`epochForExport`), but the system's.
+      if (prop === "epochs" && asItIs()) return () => (asItIs() ? (isSystem(principal) ? [...target.epochs()] : target.epochs().map(epochForExport)) : served().log.epochs());
+      if ((prop === "lastEpoch" || prop === "horizonEpoch") && asItIs() && !isSystem(principal)) return () => (asItIs() ? asExported(target[prop]()) : (served().log[prop] as () => Epoch | undefined)());
       return ofLog(prop);
     },
   });
@@ -1573,7 +1578,7 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
     // What each record removed behind a checkpoint was, and who wrote what, are the store's own to judge by, never the seat's (FR-199): they name every record.
     // So is the app as readers were served it behind the checkpoint (Roadmap f-publishing-lifecycle): a reader is served it through its own view of that past.
     // And the changes other apps made here (`far`): a far act's door judges by them. A seat's epoch keeps none of those, so it never says it is whole.
-    const { removed: _removed, writers: _writers, published: _published, declines: _declines, bound: _bound, far: _far, whole: _whole, ...rest } = epoch as E & { readonly published?: unknown; readonly declines?: unknown; readonly bound?: unknown; readonly far?: unknown; readonly whole?: unknown };
+    const rest = epochForExport(epoch as unknown as Epoch);
     const base = servedGraph(epoch.base, epoch.seq);
     if (!epoch.creators) return { ...rest, base } as unknown as E;
     const kept = new Set(base.nodes.map((node) => node.id));
@@ -1735,11 +1740,11 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
         // Each epoch's base as this seat is served it, so its log folds from there to what it is served (FR-55).
         // And once they keep what one visitor made, each is served only what it made (`servedEpoch`).
         case "epochs":
-          return () => (open() && !makersKept() ? [...target.epochs()] : target.epochs().map(servedEpoch));
+          return () => (open() && !makersKept() ? (isSystem(principal) ? [...target.epochs()] : target.epochs().map(epochForExport)) : target.epochs().map(servedEpoch));
         case "lastEpoch":
-          return () => (open() && !makersKept() ? target.lastEpoch() : servedIf(target.lastEpoch()));
+          return () => (open() && !makersKept() ? (isSystem(principal) ? target.lastEpoch() : asExported(target.lastEpoch())) : servedIf(target.lastEpoch()));
         case "horizonEpoch":
-          return () => (open() && !makersKept() ? target.horizonEpoch() : servedIf(target.horizonEpoch()));
+          return () => (open() && !makersKept() ? (isSystem(principal) ? target.horizonEpoch() : asExported(target.horizonEpoch())) : servedIf(target.horizonEpoch()));
         case "live":
           return () => {
             if (asIs()) return target.live();
