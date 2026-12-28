@@ -12,6 +12,7 @@ acceptanceCriteria:
   - "Several acts asked as one gesture through the port are kept in one batch, or refused whole as in memory (unit)"
 priority: "high"
 tags:
+  - "hq:feature:f-link-follow-ups"
   - "core"
   - "sight"
 source: "Security and reliability follow-ups to #1139"
