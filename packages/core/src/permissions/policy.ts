@@ -538,6 +538,7 @@ export function permits(
   // No policy: the app's members, and the host, may do everything; people who came by its link only read, until a policy lets them in (`visitors: true`).
   if (!policy) return cameByLink(principal) ? { ok: false, refusal: { mutation, ...(kind === undefined ? {} : { kind }), wouldNeed: [], message: said(NO_GRANTS, [mutation], kind, isSharedSeat(principal) ? SIGN_IN_FIRST : MEMBERS_ONLY, words) } } : { ok: true };
   if (isSystem(principal)) return { ok: true };
+  const holds = heldBy(principal);
   principal = actingAs(principal);
 
   /*
@@ -585,17 +586,12 @@ export function permits(
     const wouldNeed = [
       ...new Set(names.flatMap((name) => rolesWhoCould(policy, name, kind))),
     ].sort();
-    // A grant of the principal's own that is held in a record it holds no role in: said as where it would hold (Graview HQ feature:f-sights-say-a-control-plane).
-    const heldMiss = !ridden && policy.grants.some((grant) => grant.heldIn !== undefined && grantReaches(grant, principal) && names.some((name) => matches(grant.mutations, name)) && (grant.kinds === undefined || grant.kinds === "*" || (kind !== undefined && grant.kinds.includes(kind))));
     const shared = ridden && isSharedSeat(principal) && visitorMeOf(principal) === undefined;
     const who = shared
       ? SIGN_IN_FIRST
-      : (ridden ? "only on what you made; " : "") +
-      (heldMiss ? `only where you are ${heldWho(policy, names, kind)}` : !ridden && signInFirst(policy, principal, names, kind) ? (isSharedSeat(principal) ? SIGN_IN_FIRST : MEMBERS_ONLY) : wouldNeed.length === 0
-        ? via.length === 0
-          ? "no declared act creates or changes it, so no role can"
-          : "no role can"
-        : `${rolesSaid(wouldNeed)} can`);
+      : ridden
+        ? ridingSaid(policy, principal, mutation, kind, wouldNeed, words, { subjectId, held, unmakes }, holds)
+        : whoCould(policy, principal, names, kind, wouldNeed, via.length === 0 ? "no declared act creates or changes it, so no role can" : "no role can", words, { subjectId, held, unmakes }, holds);
     return {
       ok: false,
       refusal: {
@@ -608,8 +604,6 @@ export function permits(
     };
   }
 
-  let theirs = false;
-  let heldOnly = false;
   for (const grant of policy.grants) {
     if (!grantReaches(grant, principal)) continue;
     if (!matches(grant.mutations, mutation)) continue;
@@ -619,33 +613,135 @@ export function permits(
     // "You, on yours": a self grant needs the subject to be the principal.
     if (grant.self && !ownsId(principal, subjectId)) continue;
     // And a grant held in a record, a role the principal holds in the call's subject (Graview HQ feature:f-sights-say-a-control-plane).
-    if (grant.heldIn !== undefined && held?.(grant.heldIn) !== true) {
-      heldOnly = true;
-      continue;
-    }
+    if (grant.heldIn !== undefined && held?.(grant.heldIn) !== true) continue;
     // And an own-end grant every record at the far end of the link (Roadmap f-own-end-grants).
     if (grant.ownEnd) {
       const far = ends?.() ?? [];
-      if (!far.length || far.some((id) => !ownsId(principal, id as string))) {
-        theirs = true;
-        continue;
-      }
+      if (!far.length || far.some((id) => !ownsId(principal, id as string))) continue;
     }
     return { ok: true };
   }
 
   const wouldNeed = rolesWhoCould(policy, mutation, kind);
-  const who = theirs ? "only on your own end of the link" : heldOnly ? `only where you are ${heldWho(policy, [mutation], kind)}` : signInFirst(policy, principal, [mutation], kind) ? (isSharedSeat(principal) ? SIGN_IN_FIRST : MEMBERS_ONLY) : wouldNeed.length === 0 ? "no role can" : `${rolesSaid(wouldNeed)} can`;
   return {
     ok: false,
     refusal: {
       mutation,
       ...(kind === undefined ? {} : { kind }),
       wouldNeed,
-      message: said(policy, [mutation], kind, who, words),
+      message: said(policy, [mutation], kind, whoCould(policy, principal, [mutation], kind, wouldNeed, "no role can", words, { subjectId, ends, held }, holds), words),
     },
   };
 }
+
+/**
+ * WHAT A GRANT THAT NAMES THE READER ASKED FOR, AND THIS CALL LACKED
+ * (Graview HQ feature:f-refusal-names-the-grant). A grant can name a
+ * person's role, or everyone, and still not reach the call: it asks for
+ * their own record, their own end of a link, a role held in the record, or
+ * a kind the call names none of. Said in its place, so a refusal never
+ * tells a visitor "a visitor can". Each said once, in the order the grants
+ * come; none where no grant reaching the reader names the act.
+ */
+function missed(
+  policy: Policy,
+  principal: Principal,
+  names: readonly string[],
+  kind: string | undefined,
+  call: { readonly subjectId?: string | undefined; readonly ends?: (() => readonly unknown[]) | undefined; readonly held?: ((heldIn: HeldIn) => boolean) | undefined; readonly unmakes?: boolean | undefined },
+  words: PolicyWords,
+): readonly { readonly text: string; readonly signedIn: boolean }[] {
+  const asks = new Map<string, boolean>();
+  for (const grant of policy.grants) {
+    if (!grantReaches(grant, principal) || !names.some((name) => matches(grant.mutations, name))) continue;
+    // A grant on an act a derived one rides is judged with no far end, so its own end is said only of the act itself, where the call hands one.
+    const direct = matches(grant.mutations, names[0]!);
+    const parts: string[] = [];
+    let signedIn = false;
+    if (grant.kinds !== undefined && grant.kinds !== "*" && (kind === undefined || !grant.kinds.includes(kind))) {
+      // A grant to other kinds than this call's is no grant for it; a call whose record could not be read is told the kinds it holds to.
+      if (kind !== undefined) continue;
+      parts.push(`on ${listed(grant.kinds.map((one) => withArticle(words.noun?.(one) ?? one)), "or")}`);
+    }
+    // Riding a grant to everyone, or taking a record out, reaches only what the reader made too (W-201).
+    if (grant.self && !ownsId(principal, call.subjectId)) {
+      parts.push(direct || (grant.roles !== "*" && !call.unmakes) ? "on your own record" : "on your own record, if you made it");
+      signedIn = true;
+    }
+    if (grant.heldIn !== undefined && call.held?.(grant.heldIn) !== true) {
+      const as = grant.heldIn.as ?? [];
+      parts.push(`where you are ${as.length > 0 ? rolesSaid(as) : "a member"} of what it is on`);
+      signedIn = true;
+    }
+    if (grant.ownEnd) {
+      // Without the far end the call names, no record could be its own end: nothing to say.
+      if (!direct || !call.ends) continue;
+      const far = call.ends();
+      if (!far.length || far.some((id) => !ownsId(principal, id as string))) {
+        parts.push("on your own end of the link");
+        signedIn = true;
+      }
+    }
+    if (parts.length > 0) {
+      const text = parts.join(" and ");
+      asks.set(text, (asks.get(text) ?? false) || signedIn);
+    }
+  }
+  return [...asks].map(([text, signedIn]) => ({ text, signedIn }));
+}
+
+/**
+ * WHO COULD, SAID TO THIS READER: what a grant naming them asked for
+ * (`missed`), then who else could; a sign-in where a grant to everyone
+ * signed in names the act; else the roles that could — never one the
+ * reader holds, which would tell them they can.
+ */
+function whoCould(
+  policy: Policy,
+  principal: Principal,
+  names: readonly string[],
+  kind: string | undefined,
+  wouldNeed: readonly string[],
+  none: string,
+  words: PolicyWords,
+  call: Parameters<typeof missed>[4],
+  holds: readonly string[],
+): string {
+  const asks = missed(policy, principal, names, kind, call, words);
+  // The roles named outright, though a grant to everyone names the act too (`rolesWhoCould` names none then).
+  const named = [...new Set(names.flatMap((name) => grantsOf(policy, name, kind)).flatMap((grant) => (grant.roles === "*" ? [] : grant.roles)))].sort();
+  // A grant the person an agent acts for holds, which the agent's own roles do not reach: what it asks would not let the agent either.
+  const acting = principal.roles ?? [];
+  if (asks.length === 0 && principal.onBehalfOf && (wouldNeed.some((role) => holds.includes(role) && !acting.includes(role)) || missed(policy, { ...principal, roles: holds }, names, kind, call, words).length > 0)) {
+    const others = othersWhoCould(holds, named);
+    return `not for an agent acting for you${others.length > 0 ? `; ${rolesSaid(others)} can` : ""}`;
+  }
+  if (asks.length > 0) {
+    const others = othersWhoCould(holds, named);
+    return `only ${asksSaid(principal, asks)}${others.length > 0 ? `; ${rolesSaid(others)} can` : ""}`;
+  }
+  if (signInFirst(policy, principal, names, kind)) return isSharedSeat(principal) ? SIGN_IN_FIRST : MEMBERS_ONLY;
+  if (wouldNeed.length === 0) return none;
+  const others = othersWhoCould(holds, wouldNeed);
+  return others.length > 0 ? `${rolesSaid(others)} can` : none;
+}
+
+/** A derived act refused beyond what the reader made: that, what a grant of their own on the act itself asks, and who else could. */
+function ridingSaid(policy: Policy, principal: Principal, mutation: string, kind: string | undefined, wouldNeed: readonly string[], words: PolicyWords, call: Parameters<typeof missed>[4], holds: readonly string[]): string {
+  const asks = missed(policy, principal, [mutation], kind, call, words);
+  const others = othersWhoCould(holds, wouldNeed);
+  return `only on what you made${asks.length > 0 ? `; or ${asksSaid(principal, asks)}` : ""}${others.length > 0 ? `; ${rolesSaid(others)} can` : ""}`;
+}
+
+/** What the grants asked, each with ", once you sign in" where nothing is a signed-out visitor's own and they hold no role in a record. */
+const asksSaid = (principal: Principal, asks: ReturnType<typeof missed>): string =>
+  asks.map((ask) => `${ask.text}${ask.signedIn && isSharedSeat(principal) ? ", once you sign in" : ""}`).join("; or ");
+
+/** The roles that could, less those the reader holds. */
+const othersWhoCould = (holds: readonly string[], wouldNeed: readonly string[]): readonly string[] => wouldNeed.filter((role) => !holds.includes(role));
+
+/** Every role a refusal must not name as one that could: the person's, whose agent's own roles are only a bound on what it may do for them. */
+const heldBy = (principal: Principal): readonly string[] => (principal.onBehalfOf ? heldBy(principal.onBehalfOf) : (principal.roles ?? []));
 
 /** The grants of an app that declares no policy, to say a refusal from: none, so it gives no reason of a grant's. */
 const NO_GRANTS: Policy = { grants: [] };
@@ -657,13 +753,7 @@ const MEMBERS_ONLY = "only the app's members may";
 
 /** Whether a grant to everyone names one of these acts on this kind, and the seat is one who came by the link, which it does not reach. */
 const signInFirst = (policy: Policy, principal: Principal, names: readonly string[], kind: string | undefined): boolean =>
-  (isSharedSeat(principal) || isLinkVisitor(principal)) && names.some((name) => grantsOf(policy, name, kind).some((grant) => grant.roles === "*" && grant.visitors !== true && !grant.self && !grant.ownEnd && grant.heldIn === undefined));
-
-/** Who a grant held in a record asks the principal to be there: "an owner or an admin", "a member". */
-function heldWho(policy: Policy, names: readonly string[], kind: string | undefined): string {
-  const roles = [...new Set(names.flatMap((name) => grantsOf(policy, name, kind)).flatMap((grant) => (grant.heldIn ? (grant.heldIn.as ?? []) : [])))];
-  return roles.length > 0 ? `${rolesSaid(roles)} of what it is on` : "a member of what it is on";
-}
+  (isSharedSeat(principal) || isLinkVisitor(principal)) && names.some((name) => grantsOf(policy, name, kind).some((grant) => grant.roles === "*" && grant.visitors !== true));
 
 /**
  * The refusal in words: what it was, who could, and why the policy says so.

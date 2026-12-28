@@ -18,9 +18,9 @@ export interface HealthReport {
   readonly danglingEdges: readonly string[];
   /**
    * What no longer fits the declaration (`store.findings()`, FR-21): records
-   * and links a repair could fix, and the rules that could not be judged;
-   * records that share a `unique` value only for a seat the store keeps
-   * nothing from.
+   * and links a repair could fix, and the rules that could not be judged.
+   * Given a seat, only what that seat is served of them: its view's own
+   * findings (`seenBy(seat).findings()`).
    */
   readonly findings: number;
   readonly at: string;
@@ -28,9 +28,10 @@ export interface HealthReport {
 
 /**
  * THE COUNTS ARE THE STORE'S; THE IDS ARE THE SEAT'S (FR-55). `ok` and every
- * count judge the whole store, because a service polling a tenant asks
+ * count but `findings` judge the whole store, because a service polling a tenant asks
  * whether the store is well, and a seat-relative count would say a broken
- * store is fine — a count names no record. Given `seat`, `danglingEdges`
+ * store is fine — a count names no record. Given `seat`, `findings` counts
+ * what that seat is served, as its own view says them, and `danglingEdges`
  * names only the links whose both ends are ids that seat may be told
  * (`seatLens(...).shows`: a record it is served, or an id that names no
  * record at all), so a link dangling from a hidden record is counted in
@@ -41,7 +42,11 @@ export function health<S extends AnySchema>(
   options: { readonly now?: () => string; readonly seat?: Principal } = {},
 ): HealthReport {
   const ids = new Set([...store.graph.allNodes()].map((node) => node.id));
-  const told = options.seat && hidesFrom(store, options.seat) ? seatLens(store, options.seat).shows : () => true;
+  const sighted = options.seat && hidesFrom(store, options.seat) ? seatLens(store, options.seat).shows : () => true;
+  const seen = options.seat ? store.seenBy(options.seat) : undefined;
+  // A seat served behind the head (a reader of an app that publishes) is told only of a record it is served, or an id that names none.
+  const behind = seen !== undefined && seen.servedSeq !== store.servedSeq;
+  const told = (id: string) => sighted(id) && (!behind || seen.graph.has(id) || !store.graph.has(id));
   const broken = [...store.graph.allEdges()].filter((edge) => !ids.has(edge.from) || !ids.has(edge.to));
   const dangling = broken.filter((edge) => told(edge.from) && told(edge.to)).map((edge) => `${edge.kind}:${edge.from}->${edge.to}`);
   const all = store.violations();
@@ -54,8 +59,8 @@ export function health<S extends AnySchema>(
     couldNotJudge: all.filter((violation) => violation.status === "could-not-judge").length,
     overBudget: all.filter((violation) => violation.status === "over-budget").length,
     danglingEdges: dangling,
-    // Records that share a value their kind holds unique are counted for a seat the store keeps nothing from, as `findings()` through a seat says none of them.
-    findings: store.findings().filter((finding) => finding.code !== "unique-shared" || !options.seat || !hidesFrom(store, options.seat)).length,
+    // What no longer fits, as the seat asking is served it: its own view's findings, never the whole store's.
+    findings: (seen ?? store).findings().length,
     at: (options.now ?? (() => new Date().toISOString()))(),
   };
 }

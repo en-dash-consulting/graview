@@ -70,7 +70,7 @@ export const UNDO_METHODS = {
      */
     const sighted = (this.policy?.sees?.length ?? 0) > 0 && !isSystem(author as Principal);
     if (sighted) {
-      const seen = checkUndo(readingOf(redact(this.log.all(), seatLens(this, author as Principal)), () => this.log.epochs()), ids);
+      const seen = checkUndo(readingOf(redact(this.log.all(), seatLens(this, author as Principal)), () => this.log.epochs()), ids, this.undoChecking());
       if (!seen.ok) throw new UndoBlockedError(seen);
     }
     const check = this.canUndo(ids);
@@ -208,7 +208,7 @@ export const UNDO_METHODS = {
   /** An undo check as a seat other than the host is told it: its sentence, over the log as that seat sees it, and no op. */
   toldCheck<S extends AnySchema>(this: Store<S>, check: UndoCheck & { readonly ok: false }, ids: readonly string[], principal: Principal): UndoCheck {
     const sighted = (this.policy?.sees?.length ?? 0) > 0;
-    const seen = sighted ? checkUndo(readingOf(redact(this.log.all(), seatLens(this, principal)), () => this.log.epochs()), ids) : check;
+    const seen = sighted ? checkUndo(readingOf(redact(this.log.all(), seatLens(this, principal)), () => this.log.epochs()), ids, this.undoChecking()) : check;
     const message = seen.ok ? UNSEEN_LATER : seen.message;
     return { ok: false, ops: [], blockedBy: [], includeBatches: [], message, ...(check.reason ? { reason: check.reason } : {}) };
   },

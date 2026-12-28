@@ -97,7 +97,7 @@ describe("the switch between the scene and the pages (FR-137)", () => {
 });
 
 describe("the place control (FR-138)", () => {
-  it("says the place you are on, and opens every place grouped as the home, Lists and Pictures, each two presses away", () => {
+  it("says the place you are on, and opens every place as one list in the order it was handed, with no heading, each two presses away", () => {
     const went: string[] = [];
     const { root, host: at } = drawn(<AppBar brand={undefined} name="Farm Bureau POM Workshop" home={{ go: () => undefined, current: false }} faces={faces(true, [])} places={many} current="place:p3" reach={{ go: (place) => went.push(place.path) }} tools={null} find={false} />);
     const open = at.querySelector<HTMLButtonElement>('[data-testid="app-places-open"]')!;
@@ -106,8 +106,11 @@ describe("the place control (FR-138)", () => {
     act(() => open.click());
     const list = at.querySelector('[data-testid="app-places"]')!;
     expect(list.hasAttribute("hidden")).toBe(false);
-    expect([...list.querySelectorAll("[data-place-group]")].map((group) => group.getAttribute("data-place-group"))).toEqual(["home", "lists", "pictures"]);
-    expect([...list.querySelectorAll(".graview-bar-list p")].map((heading) => heading.textContent)).toEqual(["Lists", "Pictures"]);
+    // One column (Graview HQ feature:f-nav-one-list-of-places): every entry in one list, in the order handed, and nothing a reader sees says Lists or Pictures.
+    expect(list.querySelectorAll("ul")).toHaveLength(1);
+    expect([...list.querySelectorAll("[data-place-path]")].map((entry) => entry.getAttribute("data-testid"))).toEqual(many.map((place) => `app-place-${place.key}`));
+    expect(list.querySelectorAll(".graview-bar-list p, [role=group]")).toHaveLength(0);
+    expect(list.textContent).not.toMatch(/\bLists\b|\bPictures\b/);
     expect(list.querySelector('[aria-current="page"]')?.getAttribute("data-testid")).toBe("app-place-place:p3");
     // Each entry has its mark.
     expect([...list.querySelectorAll(".graview-bar-item")].every((item) => item.querySelector(".graview-bar-mark") !== null)).toBe(true);

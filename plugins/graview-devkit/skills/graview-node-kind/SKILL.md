@@ -91,7 +91,11 @@ what each creates, writes and connects, and when it may run — are
    shape, or, for a record an effect links, no type — `"args": { "to":
    { "required": false } }` with `{ "connect": "broughtBy", "from":
    "$new", "to": "$to" }` is a picker that may be left empty; left empty,
-   the record is made and the link skipped. Every settable field no act
+   the record is made and the link skipped. An act that `creates` a kind
+   (and has no `on`) also takes each of its to-one relations, optional,
+   by the relation's name: `add-vendor` with `"category": "<id>"` makes
+   the vendor and links it in one change and one undo, judged as that
+   relation's connect act. Every settable field no act
    writes is changed by a derived `edit-<kind>`; `writes`, `fixed`, the id
    a caller names and the far end's reading are `examples/acts.md`.
 

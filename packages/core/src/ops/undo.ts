@@ -92,6 +92,7 @@ export function behindTheHorizon(op: Operation, root: Operation, horizon: number
 export function checkUndo(
   log: LogReading,
   batchIds: readonly string[],
+  options: UndoCheckOptions = {},
 ): UndoCheck {
   const targets = new Set(batchIds);
   const undone = log.undoneIds();
@@ -251,6 +252,7 @@ export function checkUndo(
    */
   const seqOf = new Map(all.map((op) => [op.id, op.seq]));
   const targetPrimitives = ops.flatMap((op) => op.primitives);
+  const spliced = new Set(targetPrimitives.flatMap((one) => (one.op === "splice-text" ? [`${one.id}\u0000${one.field}`] : [])));
   const seatOnly = seatOnlyIn(targetPrimitives);
   // The records whose seat mark the undo itself puts back: a later binding of one of them still stands in its way.
   const seatsPutBack = new Set([...writes].filter((id) => ops.some((op) => movesSeat(op, id))));
@@ -262,7 +264,11 @@ export function checkUndo(
     if (op.undoes !== undefined && (seqOf.get(op.undoes) ?? -1) > earliest) continue;
     // Typing on text the undo only typed stands aside, where `@graview/core/typing` carries the undo over it; text written whole since blocks (`aside`).
     const typed = TYPING.aside?.(targetPrimitives, op);
-    if (typed === true) continue;
+    // Only on text typed together: a long text an act rewrote part of is a splice too (`longTextAsSplices`), and a later change to it stands in the way as any write does.
+    const typedAside = typed === true && op.primitives.every((one) => one.op !== "splice-text" || options.typedTogether?.(one.id, one.field) !== false);
+    if (typedAside) continue;
+    // A splice puts back only the text it found: any later write of the field, read or not, stands in its way.
+    const respliced = op.primitives.flatMap((one) => (spliced.size > 0 && writtenFieldsOf(one).some((field) => spliced.has(`${idOf(one)}\u0000${field}`)) ? [idOf(one)!] : []));
     /*
      * A LATER BINDING STANDS ASIDE (Roadmap f-rebind-after-acting): an op
      * that only says whose record a person is — a binding, an ending, a
@@ -276,7 +282,7 @@ export function checkUndo(
     // The records a binding said whose they are, a person's link moved between them or not: an earlier edit of either stands as it was. The far end of a link it moved does not.
     const named = isBindingAct(op.mutation?.name) ? ["from", "to", "record", "seat"].map((arg) => (op.mutation!.args as Record<string, unknown> | undefined)?.[arg]) : [];
     const personOf = isBindingAct(op.mutation?.name) ? (id: string) => movesSeat(op, id) || named.includes(id) : () => false;
-    const overlap = [...new Set([...op.reads.filter((id) => writes.has(id) && (!seatOnly.has(id) || movesSeat(op, id)) && !((laterSeatOnly.has(id) || binds || personOf(id)) && !seatsPutBack.has(id))), ...(typed ?? [])])];
+    const overlap = [...new Set([...op.reads.filter((id) => writes.has(id) && (!seatOnly.has(id) || movesSeat(op, id)) && !((laterSeatOnly.has(id) || binds || personOf(id)) && !seatsPutBack.has(id))), ...(typed === true ? [] : (typed ?? [])), ...respliced])];
     if (overlap.length > 0) blockedBy.push({ op, overlap });
   }
 
@@ -345,6 +351,23 @@ export function checkUndo(
  * an edit does not stand in its way; a later op that moved the mark, made
  * the record or removed it still does.
  */
+/** What a store tells an undo check of its declaration. */
+export interface UndoCheckOptions {
+  /**
+   * Whether a field of a record is typed together (`collaborativeFieldOf`):
+   * only there does later typing stand aside for an undo of typing. Unsaid,
+   * every splice is taken to be typing, as it was before long text was kept
+   * as a splice.
+   */
+  readonly typedTogether?: (id: string, field: string) => boolean;
+}
+
+/** The record a primitive writes a field of, for a patch or a splice. */
+const idOf = (one: Primitive): string | undefined => (one.op === "patch-node" || one.op === "splice-text" ? one.id : one.op === "add-node" || one.op === "remove-node" ? one.node.id : undefined);
+/** The fields a primitive writes: a patch's, a splice's own, or every one of a record made or taken out. */
+const writtenFieldsOf = (one: Primitive): readonly string[] =>
+  one.op === "patch-node" ? Object.keys(one.after) : one.op === "splice-text" ? [one.field] : one.op === "add-node" || one.op === "remove-node" ? Object.keys(one.node) : [];
+
 function seatOnlyIn(primitives: readonly Primitive[]): ReadonlySet<string> {
   const only = new Map<string, boolean>();
   const onlySeat = (fields: object) => Object.keys(fields).every((field) => field === PERSON_SEAT);

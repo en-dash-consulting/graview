@@ -58,6 +58,29 @@ export const LINKS_METHODS = {
     return undefined;
   },
 
+  /**
+   * THE LINKS AN ACT MAKES WITH THE RECORD IT MAKES (Graview HQ
+   * feature:f-add-acts-take-links), each judged as the connect act the
+   * declaration names for it (`linksMade`): the derived
+   * `connect-<kind>-<relation>`, or the one declared act that does that and
+   * nothing more. The first refused refuses the act with that act's
+   * refusal; one the store does not answer is refused too. Undefined when
+   * every link given is the principal's to make. No subject is named: the
+   * record is the one the act makes, which is this principal's.
+   */
+  refusesLinksMade<S extends AnySchema>(this: Store<S>, mutation: AnyMutationDefinition<S>, args: Readonly<Record<string, unknown>>, principal: Principal): ReturnType<typeof permits> | undefined {
+    for (const [relation, name, to] of linksGiven(mutation, args)) {
+      const title = this.words.act?.(mutation.name) ?? mutation.name;
+      const connect = this.mutations.get(name);
+      if (!connect || this.mutationDisabled(connect)) return { ok: false, refusal: { mutation: mutation.name, kind: mutation.linksMade!.kind, wouldNeed: [], message: `Not permitted: “${title}” cannot link its ${relation}: no act links it here.` } } as ReturnType<typeof permits>;
+      const verdict = this.judged({ name, args: { to } }, principal);
+      if (verdict.ok) continue;
+      const linking = this.words.act?.(name) ?? connect.title ?? name;
+      return { ok: false, refusal: { ...verdict.refusal, mutation: mutation.name, message: `Not permitted: “${title}” would also “${linking}”. ${verdict.refusal.message.replace(/^Not permitted: /, "")}` } } as ReturnType<typeof permits>;
+    }
+    return undefined;
+  },
+
   /** The host's refusal of the first record of another app these writes link, or undefined. */
   linkRefusal<S extends AnySchema>(this: Store<S>, primitives: readonly Primitive[], writer: Principal): string | undefined {
     for (const one of primitives) {
@@ -115,4 +138,9 @@ export const LINKS_METHODS = {
     }
     return undefined;
   },
-} satisfies Pick<Store<AnySchema>, "refusesLinked" | "linkRefusal">;
+} satisfies Pick<Store<AnySchema>, "refusesLinked" | "refusesLinksMade" | "linkRefusal">;
+
+/** Each link a call to an act that makes a record asks for (`linksMade`): its relation, the connect act it is judged as, and the record at the far end. */
+export function linksGiven(mutation: { readonly linksMade?: { readonly acts: Readonly<Record<string, string>> } }, args: Readonly<Record<string, unknown>>): (readonly [relation: string, act: string, to: unknown])[] {
+  return Object.entries(mutation.linksMade?.acts ?? {}).flatMap(([relation, act]) => (args[relation] === undefined || args[relation] === "" ? [] : [[relation, act, args[relation]] as const]));
+}

@@ -12,6 +12,7 @@ import {
   snapshotHash,
   Store,
   type AnySchema,
+  type CheckpointChanges,
   type CompactOptions,
   type Epoch,
   type GraviewApp,
@@ -204,26 +205,7 @@ export interface Compaction {
    * made and wrote what, what was removed, what readers were served) is
    * the checkpoint's whole, to be kept whole.
    */
-  readonly changed: { readonly upserted: readonly string[]; readonly removed: readonly string[] };
-}
-
-/**
- * What a checkpoint holds otherwise than the one before it, record by record
- * (`Compaction.changed`). A record or link both hold is the same one: a fold
- * hands on what it did not write, so only what was written, made or taken
- * out between them differs — and a record a changed link reaches is said
- * with it, so the rows its links are kept with are rewritten too.
- */
-function changedBetween(before: GraphSnapshot | undefined, after: GraphSnapshot): Compaction["changed"] {
-  const was = new Map((before?.nodes ?? []).map((node) => [node.id, node]));
-  const now = new Map(after.nodes.map((node) => [node.id, node]));
-  const upserted = new Set<string>();
-  for (const node of after.nodes) if (was.get(node.id) !== node) upserted.add(node.id);
-  const linked = new Set(before?.edges ?? []);
-  const linksNow = new Set(after.edges);
-  for (const edge of after.edges) if (!linked.has(edge)) for (const end of [edge.from, edge.to]) if (now.has(end)) upserted.add(end);
-  for (const edge of before?.edges ?? []) if (!linksNow.has(edge)) for (const end of [edge.from, edge.to]) if (now.has(end)) upserted.add(end);
-  return { upserted: after.nodes.flatMap((node) => (upserted.has(node.id) ? [node.id] : [])), removed: [...was.keys()].filter((id) => !now.has(id)) };
+  readonly changed: CheckpointChanges;
 }
 
 export async function openStore<S extends AnySchema>(
@@ -612,7 +594,6 @@ export async function openStore<S extends AnySchema>(
         }
         const made = store.checkpoint(compactOptions);
         if (!made) return { horizon: store.log.horizon, archived: 0, changed: { upserted: [], removed: [] } };
-        const changed = changedBetween(store.log.horizonEpoch()?.base as GraphSnapshot | undefined, made.base as GraphSnapshot);
         /*
          * STAMPED SO AN OLDER BUILD REFUSES WHAT IT WOULD MISREAD (FR-31): a checkpoint past what stood published is
          * snapshot format 2, whose meta is written before the checkpoint lands, and one that is not, after — so a write
@@ -624,7 +605,8 @@ export async function openStore<S extends AnySchema>(
         await adapter.compact(scope, made);
         if (!newer) await adapter.saveMeta?.(scope, stamp);
         const archived = store.compact(made);
-        return { horizon: store.log.horizon, archived: archived.ops.length, checkpoint: made, changed };
+        // Which records the checkpoint holds otherwise than the one before it: core's to say (`Compacted.changed`).
+        return { horizon: store.log.horizon, archived: archived.ops.length, checkpoint: made, changed: archived.changed };
       });
       writing = done.then(
         () => undefined,

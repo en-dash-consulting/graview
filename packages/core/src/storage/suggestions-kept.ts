@@ -1,4 +1,5 @@
 import { spellingOf } from "../mutations/act-spelling.js";
+import { argumentMeaning, writtenField } from "../ops/kept-call.js";
 import { HELD_BEHIND } from "../ops/held-behind.js";
 import { undoneIn, type OperationLog } from "../ops/log.js";
 import { anyBound } from "../touches-said.js";
@@ -52,12 +53,19 @@ export function opById(pending: Pending, id: string): Operation | undefined {
   return value === undefined ? undefined : (JSON.parse(decoder.decode(value)) as Operation);
 }
 
-/** Every string a value holds, cut to what a key is kept under. */
+/** Every string a value holds, cut to what a key is kept under; long text, given whole or kept as the field a splice wrote, as its hash too (`argumentMeaning`). */
 function namedIn(value: unknown, into: Set<string>): Set<string> {
-  if (typeof value === "string") into.add(value.slice(0, MOST_NAMED));
+  if (typeof value === "string") for (const one of namesOfText(value)) into.add(one);
   else if (Array.isArray(value)) for (const one of value) namedIn(one, into);
   else if (value && typeof value === "object") for (const one of Object.values(value)) namedIn(one, into);
   return into;
+}
+
+/** What one text is kept under: itself, cut, and for long text its meaning as well; a text kept as `WRITTEN` by its meaning alone. */
+function namesOfText(value: string): readonly string[] {
+  const meant = argumentMeaning(value);
+  if (meant === value) return [value.slice(0, MOST_NAMED)];
+  return writtenField(value) !== undefined ? [String(meant)] : [String(meant), value.slice(0, MOST_NAMED)];
 }
 
 /** An act's name, as a text a decline is kept under, which no record is: a value that happens to read so only reads a few more ops. */
@@ -262,6 +270,14 @@ function keepForDeclines(pending: Pending, op: Operation): void {
 /** What a decline whose texts were cut is kept under besides them: no act's name, nor a text a record says. */
 const CUT = "\u0000cut";
 
+/** Every string a value holds, each as the names it may be kept under. */
+function namedTexts(value: unknown, into: (readonly string[])[]): (readonly string[])[] {
+  if (typeof value === "string") into.push(namesOfText(value));
+  else if (Array.isArray(value)) for (const one of value) namedTexts(one, into);
+  else if (value && typeof value === "object") for (const one of Object.values(value)) namedTexts(one, into);
+  return into;
+}
+
 /** The seqs kept under a text that may decline a change. */
 const declineSeqs = (pending: Pending, named: string): Set<number> => new Set(pending.scan(layout.S.declinesOf(named)).map(([key]) => decodeKey(key)[2] as number));
 
@@ -279,14 +295,15 @@ function declinesMaking(pending: Pending, calls: readonly MutationCall[]): Set<n
   for (const call of calls) {
     const args = (call.args ?? {}) as Record<string, unknown>;
     const { id: _id, ...rest } = args;
-    const texts = [...namedIn(rest, new Set())];
+    // Each text by any name it is kept under: long text by its meaning, or cut as a decline kept before that was (`namesOfText`).
+    const texts = [...namedTexts(rest, [])];
     if (texts.length === 0) {
       for (const seq of declineSeqs(pending, actNamed(call.name))) found.add(seq);
       continue;
     }
     let both: Set<number> | undefined;
-    for (const one of texts) {
-      const under = declineSeqs(pending, one);
+    for (const names of texts) {
+      const under = new Set(names.flatMap((one) => [...declineSeqs(pending, one)]));
       both = both ? new Set([...both].filter((seq) => under.has(seq))) : under;
       if (both.size === 0) break;
     }

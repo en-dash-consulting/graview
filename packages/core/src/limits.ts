@@ -142,6 +142,8 @@ interface Held {
   limits: AppLimits | undefined;
   bytes: number | undefined;
   pending: { readonly diff: GraphDiff; readonly bytes: number } | undefined;
+  /** What its log past the checkpoint takes, counted through `through` (the seq after the last op counted, `last`), from `horizon`. */
+  tail?: { readonly horizon: number; readonly through: number; readonly last: Operation | undefined; readonly bytes: number };
 }
 // One map for every copy of this entry loaded (a linked build beside an installed one): the hooks are shared, so what they read is too.
 const HELD = (LIMITS.held ??= new WeakMap()) as WeakMap<object, Held>;
@@ -246,12 +248,19 @@ export interface LimitsUsage {
   readonly limits: AppLimits;
   /** Whether the store refuses a change over them (`StoreOptions.limits`), or only says them. */
   readonly held: boolean;
+  /**
+   * HOW FULL THE APP'S HISTORY IS: `tailBytes` — its log as the host keeps
+   * it, past the last checkpoint, which an archive moves out — as a whole
+   * percent of `limits.tailBytes`, rounded down, so 75 is never said of a
+   * history short of three quarters. Absent where that limit is 0.
+   */
+  readonly historyPercent?: number;
 }
 
 /** What a store reads for its usage: its graph whole, once, and its log past the checkpoint. */
 interface MeasuredStore extends LimitedStore {
   snapshot(): GraphSnapshot;
-  readonly log: { readonly horizon: number; opsFrom(seq: number): readonly Operation[] };
+  readonly log: { readonly horizon: number; readonly length?: number; opsFrom(seq: number): readonly Operation[] };
 }
 
 /** The bytes a store holds, measured whole the once (the census's one whole read here), then moved by each change that lands. */
@@ -268,10 +277,68 @@ function measured(store: MeasuredStore, held: Held): number {
 export function limitsUsage(store: MeasuredStore): LimitsUsage {
   const held = heldOf(store);
   const graphBytes = measured(store, held);
-  let tailBytes = 0;
-  const tail = store.log.opsFrom(store.log.horizon);
-  for (const op of tail) tailBytes += jsonBytes(op);
-  return { records: store.graph.size.nodes, graphBytes, tailOps: tail.length, tailBytes, limits: held.limits ?? DEFAULT_LIMITS, held: held.limits !== undefined };
+  const length = lengthOf(store);
+  const tailBytes = tailBytesOf(store, held, length);
+  const limits = held.limits ?? DEFAULT_LIMITS;
+  const historyPercent = percentOf(tailBytes, limits.tailBytes);
+  return { records: store.graph.size.nodes, graphBytes, tailOps: length - store.log.horizon, tailBytes, limits, held: held.limits !== undefined, ...(historyPercent !== undefined ? { historyPercent } : {}) };
+}
+
+/**
+ * The bytes the log takes past its checkpoint, counted as it grows: the
+ * ops since the last count, each once, never the whole log again — unless
+ * the log was compacted, cut back or taken wholesale since (its horizon
+ * moved, it is shorter, or the op last counted is not the one there now).
+ */
+function tailBytesOf(store: MeasuredStore, held: Held, length: number): number {
+  const { log } = store;
+  const horizon = log.horizon;
+  const was = held.tail;
+  let bytes = 0;
+  let fresh: readonly Operation[] | undefined;
+  let counted = false;
+  if (was && was.horizon === horizon && was.through > horizon && was.through <= length) {
+    // Read from the last op counted on, so it is seen to be the same op still: only the new ones past it are measured.
+    const from = log.opsFrom(was.through - 1);
+    if (from[0] === was.last) {
+      bytes = was.bytes;
+      fresh = from.slice(1);
+      counted = true;
+    }
+  }
+  fresh ??= log.opsFrom(horizon);
+  for (const op of fresh) bytes += jsonBytes(op);
+  const last = fresh.length > 0 ? fresh.at(-1) : counted ? was!.last : undefined;
+  held.tail = { horizon, through: length, last, bytes };
+  return bytes;
+}
+
+/** The seq the next op takes: the log's own length, or, for a log that says none, its horizon and the ops it holds. */
+const lengthOf = (store: MeasuredStore): number => (typeof store.log.length === "number" ? store.log.length : store.log.horizon + store.log.opsFrom(store.log.horizon).length);
+
+/** A whole percent of a limit, rounded down; undefined for a limit of 0. */
+const percentOf = (used: number, limit: number): number | undefined => (limit > 0 ? Math.floor((used * 100) / limit) : undefined);
+
+/** How full the history is when it is said to whoever may change the app: three quarters of its limit. */
+export const HISTORY_SAID_FROM = 75;
+
+/**
+ * HOW FULL THE APP'S HISTORY IS, IN WORDS, for whoever may change the app:
+ * "This app's history is 26 MB of its 32 MB (81%). Write fewer, shorter
+ * changes until it is archived." — said from three quarters of the limit
+ * (`HISTORY_SAID_FROM`), and undefined below it or where the limit is 0.
+ * Its history is the log as the host keeps it past the last checkpoint
+ * (`tailBytes`) against the host's limit for it (`limits.tailBytes`):
+ * `limitsUsage`, a port's own `limitsUsage()`, or a host's own numbers in
+ * the same shape, so every host says it in the same words.
+ */
+export function historyWords(usage: { readonly tailBytes: number; readonly limits: { readonly tailBytes: number } }): string | undefined {
+  const limit = usage.limits.tailBytes;
+  const percent = percentOf(usage.tailBytes, limit);
+  if (percent === undefined || percent < HISTORY_SAID_FROM) return undefined;
+  const advice = "Write fewer, shorter changes until it is archived.";
+  if (percent >= 100) return `This app's history is full: ${bytesWords(usage.tailBytes)} of its ${bytesWords(limit)} (${percent}%). ${advice}`;
+  return `This app's history is ${bytesWords(usage.tailBytes)} of its ${bytesWords(limit)} (${percent}%). ${advice}`;
 }
 
 /** What an app holds against its limits, a line each, as `describeApp` says it. */

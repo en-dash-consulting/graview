@@ -38,6 +38,7 @@ export { FRICTION_PATH, remoteFriction } from "./remote-friction.js";
 export type { RemoteFriction, RemoteFrictionOptions } from "./remote-friction.js";
 // The views a person tidies from the place menu (Roadmap f-place-menu-views): the wire's route, and its client.
 export { answerViews, keepsTheApp, VIEWS_PATH } from "./views.js";
+export { historyFullFor } from "./history-full.js";
 export type { ViewsAnswer, ViewsPost } from "./views.js";
 export { remoteViews } from "./remote-views.js";
 export type { RemoteViewsOptions } from "./remote-views.js";

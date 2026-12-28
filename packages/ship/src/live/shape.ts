@@ -296,6 +296,17 @@ export interface LiveProtocolOptions<S extends AnySchema> {
    * whatever limits it was opened with.
    */
   readonly limits?: AppLimitsTier;
+  /**
+   * WHO MAY CHANGE THE APP — its owner and its editors — and so is told,
+   * on the answer to each change it makes, how full the app's history is
+   * once it is three quarters of its limit (`historyFull`,
+   * `historyWords`). The host's own judgment where it keeps one (an owner
+   * outside the policy); unsaid, whoever keeps the app (`keepsTheApp`).
+   * Never a visitor, the seat signed-out visitors share, a person on the
+   * link who is not a member, or a seat bounded by another's, whatever it
+   * says.
+   */
+  readonly mayChangeTheApp?: (seat: Principal) => boolean;
 }
 
 /** The most records one `GET /graview/fields` may ask for, by default: a host's tier says its own (`AppLimits.fieldsPage`). */

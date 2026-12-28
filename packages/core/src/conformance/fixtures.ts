@@ -110,6 +110,11 @@ export const ANNOUNCED: readonly Announcement[] = [
     "fixture": "document:two-lines",
     "version": "0.1.56",
     "what": "Roadmap f-add-id-kind-prefix: add-chore's id begins with its kind, and its description says so (\"chore:\")."
+  },
+  {
+    "fixture": "document:vendors",
+    "version": "0.4.10",
+    "what": "Graview HQ feature:f-add-acts-take-links: an act that creates a kind takes each to-one relation of that kind as an optional record argument of the relation's name, linked as the record is made — add-vendor takes fills (a category), judged as file-under."
   }
 ];
 
@@ -373,6 +378,11 @@ export const FIXTURES: readonly ConformanceFixture[] = [
             "notes": {
               "type": "string",
               "maxLength": 20000
+            },
+            "fills": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The category it fills. Optional: linked as it is made. Id of a node (category)."
             },
             "id": {
               "type": "string",

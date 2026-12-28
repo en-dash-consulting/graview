@@ -30,6 +30,7 @@ import {
   type Violation,
 } from "../index.js";
 import { refTo } from "../mutations/node-ref.js";
+import type { HeldDay } from "../mutations/types.js";
 import { mayKeepField, quotesKeptField } from "../permissions/sight.js";
 import { ActRefusal } from "../refused.js";
 import * as z from "../schema/zod.js";
@@ -173,6 +174,8 @@ export interface ActPlan {
   readonly sets: Readonly<Record<string, string | number | boolean>>;
   /** Fields of its subject it stamps with the time it runs (`$now`, `$today`). */
   readonly stamps?: readonly string[];
+  /** The to-one relations of the record it makes that it links as it makes it, each an optional argument of the same name, and the connect act each is judged as (Graview HQ feature:f-add-acts-take-links). */
+  readonly linksMade?: Readonly<Record<string, string>>;
 }
 
 export interface RulePlan {
@@ -456,6 +459,14 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
   // The day is the app's: the date in its `brand.timeZone`, never the server's or the reader's (Roadmap f-app-time-zone).
   const zone = document.brand?.timeZone;
   const today = options.today ?? (() => isoToday(zone));
+  /*
+   * ONE ACT READS ONE CLOCK: where the store held a day for it
+   * (`holdRulesDay`), its `$today` is the app's day at the instant held and
+   * its `$now` (and the language's `now()`) that instant, on every run of it
+   * and for every kind that follows what it changed; else the clock, as read.
+   */
+  const clockOf = (held: HeldDay | undefined): { readonly day: string; readonly now?: string } =>
+    held ? { day: options.today ? options.today() : isoToday(zone, held.at), now: new Date(held.at).toISOString() } : { day: today() };
   // And so are the locale a value the language says is said in and the clock it builds a moment on (`format`, `datetime`): the app's, never the reader's.
   const saying = { ...(document.brand?.locale ? { locale: document.brand.locale } : {}), ...(zone ? { timeZone: zone } : {}) };
   const edges = new Map<string, EdgePlan>(plan.edges.map(([name, edge]) => [name, edge]));
@@ -491,13 +502,14 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
     via: plan.via,
     sourceEnd: plan.sourceEnd,
     back: plan.back,
-    values(graph, source, derived) {
+    values(graph, source, derived, held) {
       const values: Record<string, unknown> = {};
+      const clock = clockOf(held);
       for (const [field, value] of plan.set) {
         if ("value" in value) values[field] = value.value;
         else {
           try {
-            const worked = evaluateExpr(value.expr, { graph, subject: source, kinds: shapes, bindings: { to: derived }, today: today(), ...saying });
+            const worked = evaluateExpr(value.expr, { graph, subject: source, kinds: shapes, bindings: { to: derived }, today: clock.day, ...(clock.now ? { now: clock.now } : {}), ...saying });
             // A value a field holds: a record or a set of them is not one.
             if (worked === null || typeof worked !== "object" || Array.isArray(worked)) values[field] = worked;
           } catch (e) {
@@ -609,7 +621,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
   const mutations: AnyMutationDefinition[] = [];
   for (const [name, act] of Object.entries(document.acts ?? {})) {
     const planned = plan.acts[name]!;
-    const { title, effects, guard, refusal, destructive, losesNothing, idempotent, creates, connects, severs, writes, writesOther, sets, stamps } = planned;
+    const { title, effects, guard, refusal, destructive, losesNothing, idempotent, creates, connects, severs, writes, writesOther, sets, stamps, linksMade } = planned;
     /*
      * WHAT A SEAT TOLD NONE OF A RECORD'S FOUR CANNOT BE JUDGED BY
      * (`toldTouches`): whether a judgment read one, by any route, is known as
@@ -655,10 +667,10 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
      * judgment, which `apply` throws on and the act hands as its `condition`,
      * so the two cannot say different things. Undefined where it holds.
      */
-    const refusedBy = (graph: GraphReader, subject: AnyGraphNode, bindings: Record<string, Value>, day: string = today()): string | undefined => {
+    const refusedBy = (graph: GraphReader, subject: AnyGraphNode, bindings: Record<string, Value>, day: string = today(), now?: string): string | undefined => {
       let allowed: { readonly value: Value; readonly touched: boolean };
       try {
-        allowed = tracked(graph, (onTouched) => evaluateExpr(guard!, { graph, subject, kinds: shapes, bindings, args: bindings, today: day, ...saying, onHeld: stillLoading, ...(onTouched ? { onTouched } : {}) }));
+        allowed = tracked(graph, (onTouched) => evaluateExpr(guard!, { graph, subject, kinds: shapes, bindings, args: bindings, today: day, ...(now ? { now } : {}), ...saying, onHeld: stillLoading, ...(onTouched ? { onTouched } : {}) }));
       } catch (e) {
         if (e instanceof ExprEvalError) throw new ActRefusal(`"${title}" could not be judged: ${e.sentence}`);
         throw e;
@@ -673,15 +685,15 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
       return said.touched ? plain : said.value;
     };
     /** What an effect's value is, as the act works it out: an expression, a literal (`$$` saying one `$`), the time or an argument. */
-    const valueOf = (value: ValueSpec, bindings: Record<string, unknown>, graph: GraphReader, subject: AnyGraphNode | null = null, day: string = today()): unknown => {
+    const valueOf = (value: ValueSpec, bindings: Record<string, unknown>, graph: GraphReader, subject: AnyGraphNode | null = null, day: string = today(), now?: string): unknown => {
       if (isRecord(value) && "expr" in value) {
-        const worked = tracked(graph, (onTouched) => evaluateExpr(exprs.get(value.expr)!, { graph, subject, kinds: shapes, bindings: bindings as Record<string, Value>, args: bindings as Record<string, Value>, today: day, ...saying, onHeld: stillLoading, ...(onTouched ? { onTouched } : {}) }));
+        const worked = tracked(graph, (onTouched) => evaluateExpr(exprs.get(value.expr)!, { graph, subject, kinds: shapes, bindings: bindings as Record<string, Value>, args: bindings as Record<string, Value>, today: day, ...(now ? { now } : {}), ...saying, onHeld: stillLoading, ...(onTouched ? { onTouched } : {}) }));
         // A value worked out from one of the four, by an actor told none of them: refused, so it is never written where others read it.
         if (worked.touched) throw new ActRefusal(unjudged(subject));
         return worked.value;
       }
       const ref = refName(value);
-      return ref === undefined ? (typeof value === "string" && value.startsWith("$$") ? value.slice(1) : value) : ref === "now" ? new Date().toISOString() : ref === "today" ? day : bindings[ref];
+      return ref === undefined ? (typeof value === "string" && value.startsWith("$$") ? value.slice(1) : value) : ref === "now" ? (now ?? new Date().toISOString()) : ref === "today" ? day : bindings[ref];
     };
     /*
      * Labeled as it would be made: its defaults, then what the act sets (the review before 0.1.27).
@@ -731,6 +743,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
         ...(Object.keys(writesLinked).length > 0 ? { writesLinked } : {}),
         ...(Object.keys(sets).length > 0 ? { sets } : {}),
         ...(stamps && stamps.length > 0 ? { stamps } : {}),
+        ...(linksMade && creation ? { linksMade: { kind: creation.create, acts: linksMade } } : {}),
         // Its condition, judged on a record without the call's arguments: what lends typing into a field it writes (`type-text`).
         ...(guard
           ? {
@@ -761,8 +774,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
           if (act.host !== undefined) throw new ActRefusal(`"${title}" changes records the host keeps, and none are kept here`);
           const graph = context.graph as unknown as GraphReader;
           // The app's day at the instant the store held one for the act (`holdRulesDay`), on every run of it, else its clock now, read once: its `$today`, its condition and what it carries read that day.
-          const held = context.heldDay;
-          const day = held ? (options.today ? options.today() : isoToday(zone, held.at)) : today();
+          const { day, now } = clockOf(context.heldDay);
           const subjectId = typeof input[SUBJECT_ARG] === "string" ? (input[SUBJECT_ARG] as string) : undefined;
           const subject = subjectId ? graph.getNode(subjectId) : undefined;
           if (subjectId && !subject) noRecord(subjectId);
@@ -777,7 +789,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
           const defaulted: Record<string, Value> = { ...bindings };
           for (const [k, a] of args) if (defaulted[k] === undefined && "field" in a && a.field.default !== undefined) defaulted[k] = a.field.default as Value;
           if (guard && subject) {
-            const no = refusedBy(graph, subject, defaulted, day);
+            const no = refusedBy(graph, subject, defaulted, day, now);
             if (no !== undefined) throw new ActRefusal(no);
           }
           const made = new Map<string, string>();
@@ -823,7 +835,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
             }
             if (made.has(ref!)) return made.get(ref!);
             try {
-              return valueOf(value, making ? defaulted : bindings, graph, current ?? subject ?? null, day);
+              return valueOf(value, making ? defaulted : bindings, graph, current ?? subject ?? null, day, now);
             } catch (e) {
               if (e instanceof ExprEvalError) throw new ActRefusal(`"${title}" could not work out a value: ${e.sentence}`);
               throw e;
@@ -842,6 +854,8 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
             // "" names no record: an empty choice, as an agent sends one (HQ f-forms-and-downloads-follow-ups).
             return arg !== undefined && !("any" in arg) && !arg.required && (input[name!] === undefined || input[name!] === "");
           };
+          // The record the act makes, which what it links as it makes it leaves (Graview HQ feature:f-add-acts-take-links).
+          let madeId: string | undefined;
           for (const effect of effects) {
             if (("connect" in effect || "sever" in effect) && (leftOut(effect.from) || leftOut(effect.to))) continue;
             if ("set" in effect && !("create" in effect) && !("through" in effect) && leftOut(effect.target)) continue;
@@ -862,6 +876,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
               marks(node);
               context.addNode({ ...node, id } as never);
               if (effect.as) made.set(effect.as, id);
+              if (effect === creation) madeId = id;
             } else if ("connect" in effect || "sever" in effect) {
               const kind = "connect" in effect ? effect.connect : effect.sever;
               const from = String(resolve(effect.from, undefined) ?? "");
@@ -897,7 +912,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
                   if (refName(value) === "to") v = node.id;
                   else if (isRecord(value) && "expr" in value) {
                     try {
-                      v = evaluateExpr(exprs.get(value.expr)!, { graph, subject, kinds: shapes, bindings: { ...bindings, to: node }, args: bindings, today: day, ...saying });
+                      v = evaluateExpr(exprs.get(value.expr)!, { graph, subject, kinds: shapes, bindings: { ...bindings, to: node }, args: bindings, today: day, ...(now ? { now } : {}), ...saying });
                     } catch (e) {
                       if (e instanceof ExprEvalError) throw new ActRefusal(`"${title}" could not work out a value for ${labelFor(node)}: ${e.sentence}`);
                       throw e;
@@ -938,6 +953,20 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
                 }
               }
             }
+          }
+          /*
+           * AND THE RECORD IT MADE, LINKED AS IT WAS ASKED (Graview HQ
+           * feature:f-add-acts-take-links): each to-one relation given, in
+           * the same change, so one undo takes back the record and its links.
+           * Whether this seat may link it the store judged first, as the
+           * relation's connect act (`linksRefused`).
+           */
+          for (const relation of Object.keys(linksMade ?? {})) {
+            const to = input[relation];
+            if (to === undefined || to === "" || madeId === undefined) continue;
+            // Of the kinds the relation reaches: the store keeps a record argument to its kinds (`keepsToItsKinds`), and the graph an edge to its targets.
+            if (!graph.has(String(to))) noRecord(String(to));
+            context.addEdge({ kind: relation, from: madeId, to: String(to) });
           }
         },
       } as never) as AnyMutationDefinition,

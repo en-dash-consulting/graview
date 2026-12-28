@@ -1,5 +1,32 @@
 # @graview/primitives
 
+## 0.4.10
+
+### Patch Changes
+
+- f91892f: A long status board's first draw lays out a third less before anything is painted. Before it knew where the window was, a board drew the first sixty cards, as a long list draws its first sixty rows: on a phone that was eight blocks of the first column, each card a paragraph tall, of which the window held two, and the rest were drawn, laid out and taken out again before the first paint. A board now draws two blocks of cards first, and what else is near (the next block, the other columns at a desk) is drawn from the measure before anything is painted, as it was. On a copy of HQ's stage board, two thousand features, a phone four times slower shows it from the press about a third sooner, and a desk a fifth sooner. `NearRows` takes `firstRows`, how many rows it draws before the window is measured (`FIRST_SCREEN` when left out).
+  
+  Compatibility: additive. `NearRows` (`@graview/primitives`) takes an optional `firstRows`; left out, it draws `FIRST_SCREEN` rows first as before. A long board puts fewer cards in the page before its first measure: a test that counted a board's cards before the window was measured finds sixteen where it found sixty-four.
+- c86c82c: The app's places are one list, in the order the app says its views, with no heading. The menu split them under "Lists" and "Pictures": how an app is built, not something a person reading it needs, and a picture the app declared beside its list stood at the foot under the other heading. The one control's list, More, the row of places that stand, a phone's sheet and the side nav now list the home, then every view in the order `views.items` says them, a kind's list where its item is, a list no item says after the declared list before it, a form still right after its kind's list and a host's view still where `pages.order` puts it, and Connections last. The page at `/places` is titled "Views" where it said "Pictures", and More says "N more views" on the scene. The guide no longer teaches the split.
+  
+  Compatibility: `appViews` (`@graview/core`) lists the views in `views.items` order, a kind's list where its item is and the lists `pages.order` names leading the lists, where it listed every kind's list before any other view; a list item an edit makes for a sort, a filter or a group is written where the nav already listed that list; `barPlaces` hands its places in that order. The places' drop-down draws one `<ul>` whose entries each carry `data-place-group`, where it drew a group with its heading for each; a test or script that read a group's entries from one `[data-place-group]` element reads every element of that group. `sideNavPlaces` (unexported) is `navPlaces`.
+- Updated dependencies [c8a0867]
+- Updated dependencies [01a0322]
+- Updated dependencies [32726b1]
+- Updated dependencies [0cd67a2]
+- Updated dependencies [f0089ff]
+- Updated dependencies [f0089ff]
+- Updated dependencies [629c350]
+- Updated dependencies [07b67cf]
+- Updated dependencies [c8a0867]
+- Updated dependencies [c86c82c]
+- Updated dependencies [4d0e035]
+  - @graview/core@0.4.10
+  - @graview/tools@0.4.10
+  - @graview/layout@0.4.10
+  - @graview/react@0.4.10
+  - @graview/render@0.4.10
+
 ## 0.4.9
 
 ### Patch Changes

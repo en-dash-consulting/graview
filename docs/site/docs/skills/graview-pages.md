@@ -26,7 +26,7 @@ root.render(<PagesApp context={{ store, brand, principal, views: views() }} />);
 - `/<plural>/<id>` — a record: its facts, changed where they stand, its relations in the declaration's words, what can be done, what happened.
 - `/problems` — every broken rule, with repairs.
 
-The app bar, one row over any shell (`barAbove`): the name, the place you are on — whose list holds the home, the Lists, the Pictures (standing on a wide bar, else under More, as an empty kind is) — Find, standing, person. A shell with a rail of its own says `surface("shell", Shell, { without: ["places"] })`: the bar keeps all that and names no place. Each list, record and picture opens with a trail (`nav` "You are here": the section, the kind's list, the page itself current), its hrefs under the base.
+The app bar, one row over any shell (`barAbove`): the name, the place you are on — whose list holds the home, then every view as one list in the order `views.items` says them, with no heading (standing on a wide bar, else under More, as an empty kind is) — Find, standing, person. A shell with a rail of its own says `surface("shell", Shell, { without: ["places"] })`: the bar keeps all that and names no place. Each list, record and picture opens with a trail (`nav` "You are here": the section, the kind's list, the page itself current), its hrefs under the base.
 
 **Arrange it, declared**: which kinds and lenses stand on the bar and in what order, which hide, where a visit lands and what the home opens on (blocks, or the jobs its people bring) is `examples/arrange-places.md`.
 

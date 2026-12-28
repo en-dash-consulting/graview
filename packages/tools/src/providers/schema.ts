@@ -70,7 +70,7 @@ export function schemaProvider<S extends AnySchema>(): AffordanceProvider<S> {
             if (mutation.derived?.relation !== undefined && mutation.derived.kind !== fromNode.kind) continue;
             const args: Record<string, unknown> = {};
             const open: OpenParameter[] = [];
-            const refs = nodeRefArgs(mutation.input);
+            const refs = askedRefs(mutation);
             for (const ref of refs) {
               const takesFrom = ref.kinds.includes("*") || ref.kinds.includes(fromNode.kind as string);
               const takesTo = ref.kinds.includes("*") || ref.kinds.includes(toNode.kind as string);
@@ -156,7 +156,7 @@ export function schemaProvider<S extends AnySchema>(): AffordanceProvider<S> {
         for (const mutation of store.allMutations()) {
           if (!(mutation.creates ?? []).some((kind) => wanted.has(kind as string))) continue;
           const open: OpenParameter[] = [];
-          for (const ref of nodeRefArgs(mutation.input)) {
+          for (const ref of askedRefs(mutation)) {
             const candidates = ref.kinds.includes("*")
               ? store.graph.allNodes().map((node) => node.id)
               : ref.kinds.flatMap((kind) =>
@@ -310,7 +310,7 @@ export function schemaProvider<S extends AnySchema>(): AffordanceProvider<S> {
           continue;
         }
         const open: OpenParameter[] = [];
-        for (const ref of nodeRefArgs(mutation.input)) {
+        for (const ref of askedRefs(mutation)) {
           if (ref.name === subject.arg) continue;
           let candidates = ref.kinds.includes("*")
             ? store.graph.allNodes().map((node) => node.id)
@@ -459,7 +459,7 @@ export function schemaProvider<S extends AnySchema>(): AffordanceProvider<S> {
           if (subjectAccepts === "*" || subjectAccepts.includes(chosen.kind as string)) {
             continue;
           }
-          const refs = nodeRefArgs(mutation.input);
+          const refs = askedRefs(mutation);
           const mine = refs.find(
             (ref) =>
               ref.name !== subject.arg &&
@@ -545,6 +545,19 @@ export function schemaProvider<S extends AnySchema>(): AffordanceProvider<S> {
       return { affordances };
     },
   };
+}
+
+/**
+ * The record arguments an affordance asks for: every one but a link an act
+ * that makes a record may make as it makes it (`linksMade`, Graview HQ
+ * feature:f-add-acts-take-links). Those are optional, and a quick add from
+ * a menu or the bar is not held up to ask them: the act's full form and an
+ * agent's tool take them.
+ */
+function askedRefs(mutation: { readonly input: unknown; readonly linksMade?: { readonly acts: Readonly<Record<string, string>> } }): ReturnType<typeof nodeRefArgs> {
+  const links = mutation.linksMade?.acts;
+  const refs = nodeRefArgs(mutation.input);
+  return links === undefined ? refs : refs.filter((ref) => !Object.hasOwn(links, ref.name));
 }
 
 /** Required input fields that are not node references and not the subject. */

@@ -839,7 +839,7 @@ try {
             const nav = list?.closest("nav");
             return {
               all: [...new Set(entries(nav))],
-              lists: entries(list?.querySelector('[data-place-group="lists"]')),
+              lists: [...(list?.querySelectorAll('[data-place-group="lists"]') ?? [])].flatMap((entry) => entries(entry)),
               current: document.querySelector('[data-testid="app-place-current"]')?.textContent?.trim() ?? null,
             };
           });

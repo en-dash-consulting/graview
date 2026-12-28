@@ -1,5 +1,36 @@
 # @graview/ship
 
+## 0.4.10
+
+### Patch Changes
+
+- c8a0867: A host that compacts with core alone is told which records a checkpoint changed, as ship's `compact()` told it: `store.changedBy(checkpoint)`, asked before the archive moves, and `store.compact(checkpoint).changed` after, each `{ upserted, removed }` against the checkpoint the log began at, so the old rows with those written are the new checkpoint. Links count by record: a link made, taken out or changed rewrites the row of each record at its ends. `checkpointChanges(before, after)` says the same of two snapshots, and a record read back from storage is said changed only where its row differs. Ship's `Compaction.changed` is core's now.
+  
+  Compatibility: additive. `checkpointChanges`, `CheckpointChanges` and `Compacted` are new on `@graview/core`, `Store.changedBy` is new, and `Store.compact` returns a `Compacted`, a `LogArchive` with `changed`. Ship's `Compaction.changed` no longer names a record whose row is the same in both checkpoints.
+- 32726b1: An act that changes part of a long text field keeps only what changed. Where a field held at least 1,024 characters and an act sets it to another text of at least that length, the op keeps the one splice that makes the change (what the two share at the start and the end left alone) instead of the whole value before and the whole value after, and its undo is that splice turned round. The act's own argument holding that text is kept as the field it wrote, since the splice already says it. An act with no `describe` is kept with a sentence that says its arguments, and a long text in it is now said by its beginning. Rewriting one sentence of an 18,000-character summary was an op of about 54 KB (72 KB from an act with no `describe`); it is now under 600 bytes. A text written over with another, where the splice would keep more than half of the two (a picture's data, a rewrite from the top), a field written for the first time, a field cleared and a short field are kept whole, as before.
+  
+  Compatibility: no format bump. The op is op format 3, which this build already writes and reads, and its `splice-text` primitive is the one typing together keeps: a reader on format 3 folds, undoes and syncs it as written, and a reader that says it reads format 2 or less is sent the change as a whole-value `patch-node`, as it is sent typing. Logs written before read, replay and undo as they did. Two things a host that reads the log should know. An op's `mutation.args` may now hold, where an act passed long text that a splice of the op wrote, a reference in place of the text: the string `WRITTEN` (`"graview:written:"`), the field's name, a colon and the text's hash (`"graview:written:summary:1x2k9p0q"`). `writtenField(value)` says which field; the record and the op's splice hold the text; `callOf(op)` hands back the call as it was given for an op this copy of the store made, and undefined for one read from elsewhere that keeps a reference. A host that re-runs an op's call, or shows its arguments, reads it there. A person's undo of such an op still declines that call to the app's own actor, matched by the text's hash, and a checkpoint's declines kept before still match. The sentence an act with no `describe` is kept with (`rewrite(id="d1", summary="…")`) says a string argument over 200 characters (shorter than a long text, on purpose: it is a sentence) by its first 100 and an ellipsis. An undo of such an edit is blocked by any later write of the same field, read or not, as it was by a later act that read the record; on a field typed together, typing since still stands aside where `@graview/core/typing` is loaded (`checkUndo` takes `typedTogether`, which the store says). A record that follows a long text (`derives`) takes the rewrite, and a stale-write conflict says what yours was. `LONG_TEXT`, `WRITTEN`, `writtenField`, `argumentMeaning`, `callOf` and the `UndoCheckOptions` type are new exports of `@graview/core`.
+- f0089ff: Security and reliability fixes.
+  
+  Compatibility: no surface changes for a host.
+- f0089ff: Security and reliability fixes.
+  
+  Compatibility: no surface changes for a host.
+- 4d0e035: Whoever may change an app is told when its history is nearly full. The log a host keeps past its last checkpoint is measured against the host's limit for it (`tailBytes`, 32 MB unless the host names another), and from three quarters of it the answer to a change says so in one sentence: "This app's history is 26 MB of its 32 MB (81%). Write fewer, shorter changes until it is archived.", and at the limit or past it, "This app's history is full: …". `historyWords` on `@graview/core/limits` says it from a store's usage or a host's own numbers, so `graview serve` and any other host say it in the same words, and `limitsUsage` gives the number as `historyPercent`, rounded down. `graview serve` puts the sentence on the answer to `POST /graview/ops`, on the socket's `ack` and on the host API's act answer as `historyFull`, and `graview mcp` adds it as a line after an act that landed, against a folder or a served store. `graview preview` tells whoever keeps the whole app there, as it lets them tidy its views. It is said only to a seat that may change the app (`keepsTheApp`, or the host's `mayChangeTheApp` on `createStoreHandler` or `liveProtocol`) and never to a viewer, a visitor, the seat signed-out visitors share, a person on the link who is not a member or a seat bounded by another's. The store counts its log as it grows, each change once, so asking costs only the changes since it was last asked, not the whole log. A port that keeps no totals says nothing of its history.
+  
+  Compatibility: additive. The optional field `historyFull` is new on the 200 answer to `POST /graview/ops`, on the live wire's `ack` and on the 200 answer to `POST /api/apps/:id/acts/:act`; a client that does not read it is unchanged. `historyWords`, `HISTORY_SAID_FROM` and `LimitsUsage.historyPercent` are new on `@graview/core/limits`, and `limitsUsage` reads the log's `length` where it has one; `historyFullFor`, `HandlerOptions.mayChangeTheApp` and `LiveProtocolOptions.mayChangeTheApp` on `@graview/ship`; the optional `RemoteStore.historyFull` on `@graview/ship`; and the optional `Host.historyFull` on `@graview/tools/cli`.
+- Updated dependencies [c8a0867]
+- Updated dependencies [01a0322]
+- Updated dependencies [32726b1]
+- Updated dependencies [f0089ff]
+- Updated dependencies [f0089ff]
+- Updated dependencies [629c350]
+- Updated dependencies [07b67cf]
+- Updated dependencies [c8a0867]
+- Updated dependencies [c86c82c]
+- Updated dependencies [4d0e035]
+  - @graview/core@0.4.10
+
 ## 0.4.9
 
 ### Patch Changes

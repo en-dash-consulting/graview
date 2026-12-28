@@ -56,6 +56,8 @@ const owner = { kind: "human" as const, id: "u:owner", roles: ["owner"] };
 /* THE BOARD, LAID OUT BY HAND: a heading 30 pixels, a card 100, an empty item its own height, the columns stacked. */
 const CARD = 100;
 let scrolled = 0;
+/** Whether the page is laid out yet: before it is, nothing has a box, and the board cannot say where the window is. */
+let laidOut = true;
 const layoutOf = (board: Element) => {
   const boxes = new Map<Element, { top: number; height: number }>();
   let y = 0;
@@ -67,6 +69,7 @@ const layoutOf = (board: Element) => {
   return { boxes, height: y };
 };
 const boxOf = (element: Element): { top: number; height: number } | undefined => {
+  if (!laidOut) return undefined;
   const board = element.closest('[data-testid="columns-lens"]');
   if (!board) return undefined;
   const { boxes, height } = layoutOf(board);
@@ -80,8 +83,10 @@ const raf = window.requestAnimationFrame;
 beforeEach(() => {
   frames = [];
   scrolled = 0;
+  laidOut = true;
   window.requestAnimationFrame = (callback) => frames.push(callback);
   Element.prototype.getBoundingClientRect = function (this: Element) {
+    if (!laidOut) return { ...rect(0, 0), left: 0, right: 0, width: 0 } as DOMRect;
     const at = boxOf(this);
     return at ? rect(at.top - scrolled, at.height) : rect(0, 0);
   };
@@ -152,6 +157,18 @@ describe("a long status board", { timeout: 60_000 }, () => {
     expect(board(host).getBoundingClientRect().height).toBe(WHOLE);
     // Every column's heading and count stand, its cards drawn or not.
     expect([...host.querySelectorAll('[data-testid="columns-count"]')].map((one) => one.textContent)).toEqual(["150", "150", "150", "150"]);
+    await unmount();
+  });
+
+  it("draws two blocks of cards before the window is measured, and asks the moves of those alone", async () => {
+    laidOut = false;
+    const { host, asked, unmount } = await open();
+    // A list's first screen is sixty rows; a card stands taller than a row, so two blocks of eight fill a tall screen.
+    expect(cards(host)).toBe(16);
+    expect(drawn(host, "f0015")).toBe(true);
+    expect(drawn(host, "f0016")).toBe(false);
+    // Each card drawn asks once of each of its three other columns.
+    expect(asked()).toBe(16 * 3);
     await unmount();
   });
 

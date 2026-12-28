@@ -173,8 +173,8 @@ function readLog(log: readonly Operation[], records: readonly LearnedRecord[]): 
     const who = personOf(op.author);
     for (const primitive of op.primitives) {
       if (primitive.op === "add-node") kindOf.set(primitive.node.id, primitive.node.kind);
-      const fields = primitive.op === "add-node" ? Object.keys(primitive.node) : primitive.op === "patch-node" ? Object.keys(primitive.after) : [];
-      const id = primitive.op === "add-node" ? primitive.node.id : primitive.op === "patch-node" ? primitive.id : undefined;
+      const fields = primitive.op === "add-node" ? Object.keys(primitive.node) : primitive.op === "patch-node" ? Object.keys(primitive.after) : primitive.op === "splice-text" ? [primitive.field] : [];
+      const id = primitive.op === "add-node" ? primitive.node.id : primitive.op === "patch-node" || primitive.op === "splice-text" ? primitive.id : undefined;
       if (id === undefined) continue;
       for (const field of fields) {
         if (KEPT.has(field)) continue;
@@ -194,7 +194,9 @@ const subjectOf = (op: Operation): string | undefined => {
 
 /** The fields of its subject an op changed. */
 function fieldsChanged(op: Operation, subject: string): string[] {
-  return op.primitives.flatMap((primitive) => (primitive.op === "patch-node" && primitive.id === subject ? Object.keys(primitive.after).filter((field) => !KEPT.has(field)) : []));
+  return op.primitives.flatMap((primitive) =>
+    primitive.op === "patch-node" && primitive.id === subject ? Object.keys(primitive.after).filter((field) => !KEPT.has(field)) : primitive.op === "splice-text" && primitive.id === subject && !KEPT.has(primitive.field) ? [primitive.field] : [],
+  );
 }
 
 // ── the judges ──────────────────────────────────────────────────────────────
