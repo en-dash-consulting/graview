@@ -35,13 +35,17 @@ import { PREVIEW_BATCH } from "./common.js";
  */
 
 /** A graph to rehearse on, judged as this store judges writes; another reading that no longer fits the declaration is still loaded, as the past loads it. */
-function rehearsedGraph<S extends AnySchema>(store: Store<S>, graph: Pick<Graph<S>, "snapshot">): Graph<S> {
+function rehearsedGraph<S extends AnySchema>(store: Store<S>, graph: Pick<Graph<S>, "snapshot">, validate = store.validate): Graph<S> {
+  const snapshot = graph.snapshot();
   try {
-    return Graph.from(store.schema, graph.snapshot(), { validate: store.validate });
-  } catch {
-    return Graph.from(store.schema, graph.snapshot(), { validate: false });
+    return Graph.from(store.schema, snapshot, { validate });
+  } catch (error) {
+    if (!validate) throw error;
+    return rehearsedOver(store, snapshot);
   }
 }
+/** A reading that no longer fits the declaration, loaded as written. */
+const rehearsedOver = <S extends AnySchema>(store: Store<S>, snapshot: ReturnType<Graph<S>["snapshot"]>): Graph<S> => Graph.from(store.schema, snapshot, { validate: false });
 
 export const PREVIEW_METHODS = {
   wouldChange<S extends AnySchema>(this: Store<S>, call: MutationCall, author?: Principal): boolean {

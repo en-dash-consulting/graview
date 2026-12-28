@@ -345,7 +345,7 @@ function servedBehind<T extends Viewed>(store: T, principal: Principal): T {
     if (said?.at === at) return said.n;
     // Where it is served through, and the op before it: what a publish, or one undone, moves.
     const seq = seqOf(now());
-    const through = `${seq}:${store.log.all()[seq - 1 - store.log.horizon]?.id ?? ""}`;
+    const through = `${seq}:${seq > store.log.horizon ? (store.log.opsFrom(seq - 1)[0]?.id ?? "") : ""}`;
     const moved = said === undefined || said.through !== through || said.tells !== tells;
     said = { at, through, tells, n: (said?.n ?? 0) + (moved ? 1 : 0) };
     return said.n;

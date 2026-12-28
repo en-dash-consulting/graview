@@ -588,7 +588,9 @@ function answerKeptFrom<A>(store: Store<AnySchema>, principal: Principal, answer
    * however it is worded. Such a seat asks its view (`violations`), judged
    * over what it is served.
    */
-  const keepsAny = (): boolean => [...partialKinds(store.policy)].some((kind) => (store.graph.nodesOfKind(kind as never) as readonly Node[]).some((node) => kept(node) !== undefined)) || [...kinds.keys()].some((id) => keepsOf(id) !== undefined);
+  // Asked of the policy, never of every record: some sight that keeps a field reaches this seat (or one it is bounded by), or a record the answer says keeps one.
+  const keepsAny = (): boolean =>
+    seatsOf(principal).some((seat) => (store.policy?.sees ?? []).some((sight) => partial(sight) && grantsTo(sight, actingAs(seat)))) || [...kinds.keys()].some((id) => keepsOf(id) !== undefined);
   const problems = (list: readonly Violation[] | undefined): Violation[] | undefined => (list === undefined ? undefined : list.length === 0 || !keepsAny() ? [...list] : []);
   const out: Record<string, unknown> = { ...(answer as object) };
   if (diff) out["diff"] = diff;
