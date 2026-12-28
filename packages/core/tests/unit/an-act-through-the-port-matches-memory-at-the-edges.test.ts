@@ -4,8 +4,6 @@ import { formatKey } from "../../src/storage/port.js";
 import { encodeNumber } from "../../src/storage/key.js";
 import { openPortStore, ReadsPastItsWorkingSet, type PortStore } from "../../src/storage/port-store.js";
 import { memoryPort } from "../../src/storage/memory.js";
-import { stepIndexRebuild } from "../../src/storage/format-steps.js";
-import { PortNotReady } from "../../src/storage/not-ready.js";
 import type { StoragePort } from "../../src/storage/port.js";
 
 /*
