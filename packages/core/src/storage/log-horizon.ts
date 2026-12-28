@@ -223,7 +223,9 @@ export function trimStep(port: StoragePort, head: number, start: LogStart, to: n
     if (pinned.has(seq)) {
       close(seq);
       // Kept as a store holding it behind its horizon is handed it: its links made and broken and what it suggested, voted, accepted or took back, not what it wrote to records.
-      const held = json(heldOp(parsed<Operation>(value)));
+      const op = parsed<Operation>(value);
+      // A suggestion's own op is kept as it was: whether it changed anything is what its decline is judged by.
+      const held = op.suggests === undefined ? json(heldOp(op)) : value;
       if (held.length < value.length) {
         writes.push({ put: key, value: held });
         bytes += value.length - held.length;

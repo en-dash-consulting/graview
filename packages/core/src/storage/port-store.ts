@@ -1969,10 +1969,6 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * past the gesture a trim's step stopped inside.
    */
   private undoHistory(head: number): { readonly from: number; readonly at?: string; readonly ops: readonly Operation[] } {
-    const keepOps = Math.max(0, Math.floor(this.options.undoHorizon?.keepOps ?? 1000));
-    const cutoff = Date.parse(this.options.now?.() ?? new Date().toISOString()) - (this.options.undoHorizon?.keepDays ?? 90) * 86_400_000;
-    // As `checkpoint` reads it: an op is kept for its days only where its time is after the cutoff, so a time or a clock that says no date keeps nothing.
-    const old = (op: Operation): boolean => !(Date.parse(op.at) > cutoff);
     // Newest first, back[i] the op at seq head - 1 - i: what the last undo read, the ops since put before it.
     const start = logStartOf(this.port);
     // What the last undo read back, while it was read from where the log still begins.
@@ -1989,17 +1985,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       while (head - 1 - seq >= back.length && readBack());
       return back[head - 1 - seq];
     };
-    // Read back past the last `keepOps` ops and an op kept for no days.
-    while (!(back.length >= keepOps && back.length > 0 && old(back.at(-1)!)) && readBack());
-    // The first op read, oldest first, kept for its days: the horizon by days, as `checkpoint` finds it.
-    let byDays = head;
-    for (let at = back.length - 1; at >= 0; at--) {
-      if (!old(back[at]!)) {
-        byDays = head - 1 - at;
-        break;
-      }
-    }
-    let seq = Math.min(Math.max(head - keepOps, 0), byDays, head);
+    // The horizon by ops and by days, found as a trim finds it (`undoBound`), so the two never disagree; then the ops from it read back.
+    let seq = Math.min(this.undoBound(head, start), head);
     // Never inside a gesture: back to where the batch it would split began.
     while (seq > start.seq && seq < head && opAt(seq)!.batch === opAt(seq - 1)!.batch) seq--;
     // Never before the log begins, nor inside the gesture a trim's step stopped in: on to where the next begins.
@@ -2095,8 +2082,10 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * HOW FAR A TRIM MAY GO FOR UNDO, read in a few gets rather than the log
    * back from the head: the lower of the last `keepOps` ops and the first op
    * kept for its days, found by halving the seqs between where the log
-   * begins and there, as the ops of a log are made in time order. A trim
-   * moves it back out of the gesture it would split, as `undoHistory` does.
+   * begins and there, as the ops of a log are made in time order. An undo
+   * reads its horizon from it too (`undoHistory`), so a trim never passes
+   * what an undo reaches, whatever times the log holds; a trim and an undo
+   * each move it back out of the gesture it would split.
    */
   private undoBound(head: number, start: LogStart): number {
     const keepOps = Math.max(0, Math.floor(this.options.undoHorizon?.keepOps ?? 1000));
@@ -2127,7 +2116,12 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     ];
     let [heldBy, to] = held[0]!;
     for (const [by, seq] of held) if (seq < to) [heldBy, to] = [by, seq];
-    if (to <= start.seq || to >= head) return { to, heldBy };
+    if (to <= start.seq) return { to, heldBy };
+    // At the head, the last gesture is kept whole: an import may still be handing it across two calls (`goOnWithGesture`).
+    if (to >= head) {
+      if (head - 1 <= start.seq) return { to: start.seq, heldBy };
+      to = head - 1;
+    }
     // Back to where the gesture it would split began, read back a page at a time.
     const batchOf = (seq: number): string | undefined => {
       const value = this.port.get([layout.log.entry(seq)])[0];

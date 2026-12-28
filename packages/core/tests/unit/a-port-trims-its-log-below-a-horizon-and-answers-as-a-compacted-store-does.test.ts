@@ -382,7 +382,7 @@ describe.each(PORTS)("a log trimmed below a horizon, through %s", (_name, make) 
     const trimmed = portOf(make, made);
     const was = trimmed.store.limitsUsage().tailBytes;
     trimmed.store.trimLog({ below: made.before, archived: made.before, steps: 100 });
-    const left = [...trimmed.port.scan({ ...layout.log.between(0, made.before), limit: Number.MAX_SAFE_INTEGER })].map(([, value]) => JSON.parse(Buffer.from(value).toString()) as { inverse?: unknown; primitives: { op: string }[] });
+    const left = [...trimmed.port.scan({ ...layout.log.between(0, made.before), limit: Number.MAX_SAFE_INTEGER })].map(([, value]) => JSON.parse(Buffer.from(value).toString()) as { inverse?: unknown; suggests?: unknown; primitives: { op: string }[] }).filter((op) => op.suggests === undefined);
     expect(left.length).toBeGreaterThan(0);
     for (const op of left) {
       expect(op.inverse).toBeUndefined();
@@ -412,6 +412,26 @@ describe.each(PORTS)("a log trimmed below a horizon, through %s", (_name, make) 
     const counted = openPortStore<AnySchema>({ port: { ...port, get: (keys) => port.get(keys), formats: () => port.formats(), batch: (writes, expect) => port.batch(writes, expect), scan: (range) => (decodeKey(range.from)[0] === "log" && range.reverse && pages++, port.scan(range)) }, app: { schema, mutations: mutations as never, policy }, now, undoHorizon: keep });
     expect(counted.trimLog({ below: 40, archived: 40, steps: 100 })).toMatchObject({ horizon: seq, heldBy: "undo" });
     expect(pages).toBe(0);
+  });
+
+  it("never passes what an undo reaches, where the times of the log go back", () => {
+    let n = 0;
+    let batches = 0;
+    const clock = { at: Date.parse("2026-12-20T09:00:00.000Z") };
+    const now = () => new Date(clock.at).toISOString();
+    const memory = new Store<AnySchema>({ schema, mutations: mutations as never, policy, now, ids: () => `op${++n}`, batchIds: (kind) => `${kind}:${++batches}` });
+    for (let at = 0; at < 30; at++) memory.apply({ name: "add-event", args: { label: `Day ${at}`, shared: true } } as never, { author: kay });
+    // One op made under a clock that stood years back.
+    const ops = memory.log.all().map((op) => (op.seq === 15 ? { ...op, at: "2020-01-01T00:00:00.000Z" } : op));
+    const keep = { keepOps: 0, keepDays: 10 };
+    const store = openPortStore<AnySchema>({ port: make(), app: { schema, mutations: mutations as never, policy }, now, undoHorizon: keep });
+    store.commitOps(ops);
+    const early = ops[4]!.batch;
+    const before = answered(store.undo(early, { author: kay }));
+    store.trimLog({ below: 30, archived: 30, steps: 100 });
+    const after = answered(store.undo(early, { author: kay }));
+    // Refused before and after alike, or taken back after as before: a trim changes no undo's answer.
+    expect(after).toEqual(before);
   });
 
   it("does nothing where the log already begins at the horizon asked, or is empty", () => {

@@ -347,8 +347,9 @@ export function suggestionOps(pending: Pending, suggestions: Iterable<string>, b
  * made and broken (what a decline of a link reads), and none of what it
  * wrote to records, which the store's graph already is and no reader of who
  * wrote a field may take for the last word. A trim of the log keeps an op
- * S names behind its horizon in this form (`trimLog`): it is all any reader
- * of it there takes.
+ * S names behind its horizon in this form (`trimLog`), but a suggestion's
+ * own: it is all any reader of it there takes. What one act may read
+ * (`actBytes`) counts it so.
  */
 export function heldOp(op: Operation): Operation {
   // Nor what modules it turned on or what it published: the store reads those as the log last said them, which its own ops and the epoch say.
