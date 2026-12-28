@@ -16,13 +16,13 @@ import type { Operation } from "./types.js";
  * the one that does is a client putting its own pending change on top of
  * what the server said, and it reads the call it made, `callOf`.
  */
-export const WRITTEN = "\u0000graview:written:";
+export const WRITTEN = "graview:written:";
 
 /** The field a kept argument stands for — what the op left in it — or undefined for an argument kept as it was given. */
 export function writtenField(value: unknown): string | undefined {
   if (typeof value !== "string" || !value.startsWith(WRITTEN)) return undefined;
-  const end = value.indexOf("\u0000", WRITTEN.length);
-  return value.slice(WRITTEN.length, end < 0 ? undefined : end);
+  const end = value.lastIndexOf(":");
+  return value.slice(WRITTEN.length, end < WRITTEN.length ? undefined : end);
 }
 
 /** A 53-bit hash of a text, in base 36 (cyrb53): what a kept argument says of the text it stands for. */
@@ -40,7 +40,7 @@ function hashOf(text: string): string {
 }
 
 /** An argument as a kept call keeps it, for an argument of long text a splice wrote into `field`: the field, and the text's hash. */
-const writtenAs = (field: string, text: string) => `${WRITTEN}${field}\u0000${hashOf(text)}`;
+const writtenAs = (field: string, text: string) => `${WRITTEN}${field}:${hashOf(text)}`;
 
 /**
  * AN ARGUMENT AS WHAT IT MEANS, kept or given: long text, whole or kept as
@@ -51,8 +51,8 @@ const writtenAs = (field: string, text: string) => `${WRITTEN}${field}\u0000${ha
 export function argumentMeaning(value: unknown): unknown {
   if (typeof value !== "string") return value;
   if (value.startsWith(WRITTEN)) {
-    const end = value.indexOf("\u0000", WRITTEN.length);
-    return end < 0 ? value : `${WRITTEN}${value.slice(end + 1)}`;
+    const end = value.lastIndexOf(":");
+    return end < WRITTEN.length ? value : `${WRITTEN}${value.slice(end + 1)}`;
   }
   return value.length >= LONG_TEXT ? `${WRITTEN}${hashOf(value)}` : value;
 }

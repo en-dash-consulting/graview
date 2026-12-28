@@ -99,7 +99,7 @@ describe("an act that rewrites part of a long text field", () => {
     const { ops } = store.apply({ name: "rewrite", args: { id: "d1", summary: EDITED } }, { author: sam });
     const kept = ops[0]!.mutation!;
     expect(kept.args["id"]).toBe("d1");
-    expect(String(kept.args["summary"]).startsWith(`${WRITTEN}summary\u0000`)).toBe(true);
+    expect(String(kept.args["summary"]).startsWith(`${WRITTEN}summary:`)).toBe(true);
     expect(String(kept.args["summary"]).length).toBeLessThan(60);
     expect(writtenField(kept.args["summary"])).toBe("summary");
     expect(callOf(ops[0]!)).toEqual({ name: "rewrite", args: { id: "d1", summary: EDITED } });
