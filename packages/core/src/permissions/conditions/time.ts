@@ -49,6 +49,8 @@ const QUARTER = 15 * 60_000;
 
 /** The first instant of a day in a zone (UTC where none): where midnight never happens, the day's first quarter hour. */
 export function dayBeginsAt(day: string, timeZone?: string): number {
+  // A year before 1000 is no day a clock is read on here: no instant, rather than a walk that never ends.
+  if (!/^[1-9]\d{3}-/.test(day)) return Number.NaN;
   const zone = usableZone(timeZone);
   if (!zone) return Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10));
   let at = instantIn(day, 0, zone);
@@ -70,7 +72,8 @@ function instantOf(value: unknown, timeZone?: string): number | undefined {
   if (typeof value === "number") return Number.isFinite(value) && Math.abs(value) <= MOST_MS ? value : undefined;
   if (typeof value !== "string") return undefined;
   // A day alone, or a month or a year at its first day, begins where the zone's day does, as a day's test reads it.
-  if (PARTIAL_DAY.test(value) || (DAY.test(value) && stampOfWritten(value, "UTC") !== undefined)) return dayBeginsAt(value.length === 4 ? `${value}-01-01` : value.length === 7 ? `${value}-01` : value, timeZone);
+  const day = PARTIAL_DAY.test(value) ? (value.length === 4 ? `${value}-01-01` : `${value}-01`) : value;
+  if (DAY.test(day)) return stampOfWritten(day, "UTC") === undefined ? undefined : dayBeginsAt(day, timeZone);
   return stampOfWritten(storedAsWritten(value), usableZone(timeZone) ?? "UTC");
 }
 
@@ -128,8 +131,8 @@ export function flipOf(test: Extract<SightTest, { after: string }> | Extract<Sig
   // `after`: day > today + n, so it holds while today < day - n. `before`: day < today + n, so from today > day - n.
   const edge = addDays(day, -offset.days);
   const today = dayAt(now, timeZone);
-  if ("after" in test) return today < edge ? dayBeginsAt(edge, timeZone) : undefined;
-  return today <= edge ? dayBeginsAt(addDays(edge, 1), timeZone) : undefined;
+  const turns = "after" in test ? (today < edge ? dayBeginsAt(edge, timeZone) : undefined) : today <= edge ? dayBeginsAt(addDays(edge, 1), timeZone) : undefined;
+  return turns !== undefined && Number.isFinite(turns) ? turns : undefined;
 }
 
 const timeTests = (sight: Sight, key: "where" | "unless") => testsOf(sight[key]).filter(isTimeTest);
@@ -183,7 +186,8 @@ export function nextFlipOf(sights: readonly Sight[], nodesOfKind: (kind: string)
           // `after`: holds while today < day − n, flipping as that day begins. `before`: holds once today > day − n, flipping as the day after begins.
           const edge = addDays(day, -offset.days);
           const turns = "after" in test ? (today < edge ? edge : undefined) : today <= edge ? addDays(edge, 1) : undefined;
-          if (turns !== undefined && (firstDay === undefined || turns < firstDay)) firstDay = turns;
+          // A day before the year 1000 begins at no instant (`dayBeginsAt`), so it never stands in for the next day that does.
+          if (turns !== undefined && /^[1-9]/.test(turns) && (firstDay === undefined || turns < firstDay)) firstDay = turns;
         }
       }
     }

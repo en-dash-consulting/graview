@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createSchema, defineNode, seenBy, Store, z, type AnySchema, type Operation, type Policy, type Principal, type Sight } from "../../src/index.js";
-import { flipOf, timeHolds } from "../../src/permissions/conditions/time.js";
+import { flipOf, nextFlipOf, timeHolds } from "../../src/permissions/conditions/time.js";
 
 /* A grant's time condition reads the same on every machine: each claim is held with `process.env.TZ` set to three zones in turn, and put back after. */
 
@@ -66,6 +66,17 @@ describe("a grant's time condition reads the same on every machine", () => {
     expect(same(inEveryZone(() => timeHolds(LIVE, "2026-12-28", Date.parse("2026-12-27T10:59:00Z"), "Pacific/Auckland")))).toBe(true);
     expect(same(inEveryZone(() => timeHolds(LIVE, "2026-12-28", Date.parse("2026-12-27T11:01:00Z"), "Pacific/Auckland")))).toBe(false);
     expect(same(inEveryZone(() => timeHolds(LIVE, "2026-12", Date.parse("2026-11-30T23:59:00Z"))))).toBe(true);
+    for (const early of ["0999", "0050", "0050-06", "0999-01-01"]) {
+      expect(same(inEveryZone(() => timeHolds(LIVE, early, Date.parse("2026-11-30T23:59:00Z"), "Pacific/Auckland"))), early).toBeUndefined();
+      expect(same(inEveryZone(() => timeHolds(LIVE, early, Date.parse("2026-11-30T23:59:00Z")))), early).toBeUndefined();
+      expect(same(inEveryZone(() => flipOf({ field: "startsOn", before: "today" }, early, Date.parse("0990-01-01T00:00:00Z"), "Pacific/Auckland"))), early).toBeUndefined();
+    }
+  });
+
+  it("says the next day a window turns on alike, past a record dated before the year 1000", () => {
+    const sight = { name: "soon", roles: ["support"], kinds: ["grant"], where: [{ field: "startsOn", before: "today" }] } as Sight;
+    const nodes = [{ id: "grant:early", kind: "grant", startsOn: "0999-01-01" }, { id: "grant:g", kind: "grant", startsOn: "2026-12-28" }];
+    expect(same(inEveryZone(() => nextFlipOf([sight], () => nodes, Date.parse("2026-12-27T00:00:00Z"), "Pacific/Auckland")))).toBe(Date.parse("2026-12-28T11:00:00Z"));
   });
 
   it("a store shows a grant near its end alike", () => {
