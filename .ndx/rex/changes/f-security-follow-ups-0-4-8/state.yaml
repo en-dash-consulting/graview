@@ -3,8 +3,8 @@ items:
   "72edce8d-a12e-4c8c-9a86-db4a7cd118c1":
     status: "completed"
     startedAt: "2026-12-28T00:15:00Z"
-    completedAt: "2026-12-28T01:30:00Z"
+    completedAt: "2026-12-28T10:03:55Z"
     endedAt: "2026-12-28T01:30:00Z"
     resolutionType: "code-change"
-    resolutionDetail: "Built in #1152, #1159 and #1162."
-    lastModified: "2026-12-28T01:30:00Z"
+    resolutionDetail: "Built in #1152 (0.4.9), and #1159 and #1162; published in 0.4.10 by batch #1171."
+    lastModified: "2026-12-28T10:03:55Z"
