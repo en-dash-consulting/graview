@@ -244,7 +244,7 @@ export function wireOf<S extends AnySchema>(store: Store<S>, withheldKey?: strin
         ...ownOf(principal, stops),
       };
     },
-    seenFor: (principal) => seenBy(store, principal),
+    seenFor: (principal) => store.seenBy(principal),
     seenLog(principal) {
       const log = seenBy(store, principal).log.all();
       // Which visitor did what is the host's and that visitor's (`visitorsApart`), however the seat's view was held.

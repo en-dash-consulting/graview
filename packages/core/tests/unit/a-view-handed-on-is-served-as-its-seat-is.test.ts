@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import "../../src/field-sight.js";
-import { Store, type AnySchema, type Principal } from "../../src/index.js";
+import "../../src/publishing.js";
+import { bindSchema, nodeRef, Store, z, type AnySchema, type Principal } from "../../src/index.js";
+import { PUBLISH } from "../../src/publish.js";
 import { member, MUTATIONS, policy, schema, visitor } from "../support/kept-billing.js";
 
 /**
@@ -20,6 +22,9 @@ function said(store: Store<AnySchema>, seat: Principal): Record<string, string> 
     store: viewOf(store.seenBy(seat)),
     again: viewOf(store.seenBy(seat).seenBy(seat)),
     fromMember: viewOf(store.seenBy(member).seenBy(seat)),
+    bounded: viewOf(store.seenBy(seat).seenBy(member)),
+    agent: viewOf(store.seenBy(seat).seenBy({ kind: "agent", id: "agent:helper", roles: ["member"] })),
+    agentJudged: viewOf(store.seenBy({ kind: "agent", id: "agent:helper", roles: ["member"], onBehalfOf: seat }).judgedAs() as Store<AnySchema>),
     judged: viewOf(store.seenBy(seat).judgedAs(seat) as Store<AnySchema>),
     judgedUnnamed: viewOf(store.seenBy(seat).judgedAs() as Store<AnySchema>),
     judgedAgain: viewOf(store.seenBy(seat).seenBy(seat).judgedAs(seat) as Store<AnySchema>),
@@ -34,6 +39,33 @@ describe("a view handed on is served as its seat is", () => {
       expect(text).not.toContain("4040");
     }
     expect(one).toEqual(said(misfit(5050), visitor));
+  });
+
+  it("tells a reader of an app that publishes nothing of a kept field once the record is gone from the head", () => {
+    const { defineMutation } = bindSchema(schema);
+    const remove = defineMutation("remove-workspace", {
+      title: "Remove the workspace",
+      subject: { kinds: ["workspace"], arg: "id" },
+      input: z.object({ id: nodeRef(["workspace"]) }),
+      apply(ctx, args) {
+        ctx.removeNode(args.id);
+      },
+    });
+    const told = (billing: number) => {
+      const store = new Store<AnySchema>({
+        schema: schema as never,
+        mutations: [...MUTATIONS, remove] as never,
+        policy,
+        publishing: { mode: "on-publish", working: ["member"], publishers: ["member"] },
+        snapshot: { nodes: [{ id: "workspace:acme", kind: "workspace", name: "Acme", slug: "acme", billing }], edges: [] } as never,
+      });
+      store.apply({ name: PUBLISH, args: {} }, { author: member });
+      store.apply({ name: "remove-workspace", args: { id: "workspace:acme" } }, { author: member });
+      return [store.seenBy(visitor).findings(), store.seenBy(visitor).seenBy(visitor).findings()].map((findings) => JSON.stringify(findings));
+    };
+    const one = told(4040);
+    for (const text of one) expect(text).not.toContain("4040");
+    expect(one).toEqual(told(5050));
   });
 
   it("still tells the member, who sees the field, of the problem through a view of a view", () => {
