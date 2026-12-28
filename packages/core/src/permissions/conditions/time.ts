@@ -1,4 +1,4 @@
-import { instantIn, usableZone, wallIn } from "../../days.js";
+import { instantIn, PARTIAL_DAY, usableZone, wallIn } from "../../days.js";
 import { stampOfWritten, storedAsWritten } from "../../document/expr/when.js";
 import type { Sight, SightTest } from "../types.js";
 import { fieldOf, isEmptyValue, isTimeTest, judgedBy, testsOf, type Judging, type SightCondition, type SightConditionSaid } from "./types.js";
@@ -69,6 +69,8 @@ export function dayBeginsAt(day: string, timeZone?: string): number {
 function instantOf(value: unknown, timeZone?: string): number | undefined {
   if (typeof value === "number") return Number.isFinite(value) && Math.abs(value) <= MOST_MS ? value : undefined;
   if (typeof value !== "string") return undefined;
+  // A day alone, or a month or a year at its first day, begins where the zone's day does, as a day's test reads it.
+  if (PARTIAL_DAY.test(value) || (DAY.test(value) && stampOfWritten(value, "UTC") !== undefined)) return dayBeginsAt(value.length === 4 ? `${value}-01-01` : value.length === 7 ? `${value}-01` : value, timeZone);
   return stampOfWritten(storedAsWritten(value), usableZone(timeZone) ?? "UTC");
 }
 

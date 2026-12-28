@@ -59,6 +59,13 @@ describe("a grant's time condition reads the same on every machine", () => {
   it("judges an end a record already holds with a lowercase z or a space alike", () => {
     expect(same(inEveryZone(() => timeHolds(LIVE, "2026-12-28T10:00z", Date.parse("2026-12-28T09:59:00Z"))))).toBe(true);
     expect(same(inEveryZone(() => timeHolds(LIVE, "2026-12-28 10:00Z", Date.parse("2026-12-28T10:01:00Z"))))).toBe(false);
+    expect(same(inEveryZone(() => timeHolds(LIVE, "2026-12-28t10:00Z", Date.parse("2026-12-28T10:01:00Z"))))).toBe(false);
+  });
+
+  it("judges a day alone against the clock from where the app's day begins", () => {
+    expect(same(inEveryZone(() => timeHolds(LIVE, "2026-12-28", Date.parse("2026-12-27T10:59:00Z"), "Pacific/Auckland")))).toBe(true);
+    expect(same(inEveryZone(() => timeHolds(LIVE, "2026-12-28", Date.parse("2026-12-27T11:01:00Z"), "Pacific/Auckland")))).toBe(false);
+    expect(same(inEveryZone(() => timeHolds(LIVE, "2026-12", Date.parse("2026-11-30T23:59:00Z"))))).toBe(true);
   });
 
   it("a store shows a grant near its end alike", () => {

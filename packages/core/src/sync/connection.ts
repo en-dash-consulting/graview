@@ -149,7 +149,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  */
 const instantOn = (zone: string) => (value: unknown): unknown => {
   if (typeof value !== "string" || !value) return value;
-  const time = stampOfWritten(storedAsWritten(value), /^\d{4}-\d{2}-\d{2}$/.test(value) ? "UTC" : zone);
+  const time = stampOfWritten(storedAsWritten(value), /^\d{4}(-\d{2}){0,2}$/.test(value) ? "UTC" : zone);
   return time === undefined ? value : new Date(time).toISOString().replace(/\.000Z$/, "Z");
 };
 const shiftDay = (value: unknown, days: number): unknown => {

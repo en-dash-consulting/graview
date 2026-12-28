@@ -87,14 +87,14 @@ export const namesAnInstant = (value: string): boolean => INSTANT_WRITTEN.test(v
 
 /**
  * A value a record already holds, written as the framework writes an
- * instant: a lowercase `z` made a `Z`, and a space before a time that ends
+ * instant: a lowercase `z` made a `Z`, and a lowercase `t` or a space before a time that ends
  * in a zone made the `T` ("2026-12-28 10:00z" is "2026-12-28T10:00Z"). What
  * a reader of stored records (a sight's clock, a connection, a template, a
  * seed) reads through, so a value kept before `isMoment` was strict reads
  * as it did; the rule language reads only what it writes.
  */
 export function storedAsWritten(value: string): string {
-  const at = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?) ?([Zz]|[+-]\d{2}:?\d{2})$/.exec(value);
+  const at = /^(\d{4}-\d{2}-\d{2})[Tt ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?) ?([Zz]|[+-]\d{2}:?\d{2})$/.exec(value);
   return at ? `${at[1]}T${at[2]}${at[3]!.toUpperCase()}` : value;
 }
 

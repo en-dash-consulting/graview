@@ -138,5 +138,6 @@ describe("a date and time field holds only what every reader reads alike", () =>
     expect(same(inEveryZone(() => readDateTime("2026-12-28 9:05 z")))).toBe("2026-12-28T09:05Z");
     expect(same(inEveryZone(() => readDateTime("2026-12-28 10:00:30 +02:00")))).toBe("2026-12-28T10:00:30+02:00");
     expect(same(inEveryZone(() => readDateTime("2026-02-30 10:00Z")))).toBeUndefined();
+    expect(same(inEveryZone(() => readDateTime("9999-12-31 23:00 -02:00")))).toBeUndefined();
   });
 });

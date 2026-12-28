@@ -122,7 +122,10 @@ export function readDateTime(input: unknown, options: DayOptions = {}): string |
     // With a zone it is an instant, written as a date and time field keeps one (`…T14:30Z`); without one, the day and the time of day.
     if (iso[5]) {
       const written = `${iso[1]}T${pad(hour)}:${iso[3]}${iso[4] ?? ""}${iso[5].toUpperCase()}`;
-      return Number.isNaN(Date.parse(written)) ? undefined : written;
+      const stamp = Date.parse(written);
+      // Its instant in the years a day is written in, as a date and time field holds one (`isMoment`).
+      const year = new Date(stamp).getUTCFullYear();
+      return Number.isNaN(stamp) || year < 1000 || year > 9999 ? undefined : written;
     }
     return `${iso[1]}T${pad(hour)}:${pad(minute)}`;
   }
