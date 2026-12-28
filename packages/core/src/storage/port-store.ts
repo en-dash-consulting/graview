@@ -36,12 +36,12 @@ import { bytesWords, DEFAULT_LIMITS, jsonBytes, LimitError, limitsOf, type AppLi
 import { passedStoreOptions, refusedStoreOption, talkedApp, type PortStoreOptionsPassed } from "./port-store-options.js";
 import { relationWithin, uniqueKeyOf, type UniqueAsk } from "../unique.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, prefixRange, stringPrefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
-import { json, decodeRecord, decodeTotals, writerBefore, writerNow, totalsIn, hexOf, MODULES_KEY, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming } from "./kept.js";
+import { decodeRecord, decodeTotals, writerBefore, writerNow, totalsIn, hexOf, MODULES_KEY, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming } from "./kept.js";
 import { indexedFields, indexedPart, leadingTest, onlyWhere, scopedField, scopedOf } from "./field-index.js";
 import { reachOf, type RankedReach, type ReachContext } from "./sight-reach.js";
 import { INDEX_FORMATS as layoutFormats, layout, type IndexedValue, type LinkDirection } from "./layouts.js";
 import { formatsOf, keptHead, type ScanRange, type StoragePort, type Write } from "./port.js";
-import { checkedAsk, logStartOf, pinningStep, pinsKept, trimStep, type LogHeldBy, type LogStart, type LogTrimAsk, type LogTrimmed } from "./log-horizon.js";
+import { checkedAsk, logStartOf, modulesStep, pinningStep, pinsKept, trimStep, type LogHeldBy, type LogStart, type LogTrimAsk, type LogTrimmed } from "./log-horizon.js";
 import { cursorAfter, cursorKey, type Count, type Cursor, type EdgeRef, type Page, type PagedAsk, type SeamAsk, type StorageSeams } from "./windows.js";
 
 /*
@@ -539,7 +539,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   /** The modules the log last said are on, read up to `at`, and the kinds that leaves off (`turnedOff`). */
   private modulesSaid?: { readonly said: readonly string[] | undefined; readonly off: ReadonlySet<string> };
   /** The log an undo last read back, newest first, and the head it was read at (`undoHistory`). */
-  private undoRead?: { readonly head: number; readonly back: Operation[] };
+  private undoRead?: { readonly head: number; readonly from: number; readonly back: Operation[] };
 
   constructor(private readonly options: PortStoreOptions<S>) {
     this.port = counting(options.port, this.rows);
@@ -591,7 +591,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     return this.kept;
   }
 
-  /** Where the log begins, read once and moved by `trimLog`. */
+  /** Where the log begins, as last read: read again each time it is asked, since a trim moves no head another store would see. */
   private logStart?: LogStart;
 
   /**
@@ -600,7 +600,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * `logPage` says it with each page.
    */
   get horizon(): number {
-    return (this.logStart ??= logStartOf(this.port)).seq;
+    return (this.logStart = logStartOf(this.port)).seq;
   }
 
   /** The bytes of records the working set holds now. */
@@ -1975,8 +1975,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     // As `checkpoint` reads it: an op is kept for its days only where its time is after the cutoff, so a time or a clock that says no date keeps nothing.
     const old = (op: Operation): boolean => !(Date.parse(op.at) > cutoff);
     // Newest first, back[i] the op at seq head - 1 - i: what the last undo read, the ops since put before it.
-    const start = (this.logStart ??= logStartOf(this.port));
-    const held = this.undoRead && this.undoRead.head <= head ? this.undoRead : { head, back: [] as Operation[] };
+    const start = (this.logStart = logStartOf(this.port));
+    // What the last undo read back, while it was read from where the log still begins.
+    const held = this.undoRead && this.undoRead.head <= head && this.undoRead.from >= start.seq ? this.undoRead : { head, from: start.seq, back: [] as Operation[] };
     const back: Operation[] = held.head < head ? [...[...this.port.scan({ ...layout.log.between(held.head, head), reverse: true, limit: Number.MAX_SAFE_INTEGER })].map(([, value]) => parsed<Operation>(value)), ...held.back] : held.back;
     const readBack = (): boolean => {
       const to = head - back.length;
@@ -2010,7 +2011,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     if (seq <= 0) opAt(0);
     const from = Math.max(seq, 0);
     // What is kept for the next undo: the ops from the horizon, and the one before it.
-    this.undoRead = { head, back: back.slice(0, head - from + 1) };
+    this.undoRead = { head, from: Math.max(from - 1, start.seq), back: back.slice(0, head - from + 1) };
     const at = from === 0 ? undefined : from === start.seq ? start.at : opAt(from - 1)?.at;
     return { from, ...(at !== undefined ? { at } : {}), ops: back.slice(0, head - from).reverse() };
   }
@@ -2067,6 +2068,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    */
   trimLog(ask: LogTrimAsk): LogTrimmed {
     const { below, archived, pins, step, steps, budgetMs } = checkedAsk(ask);
+    // A port that keeps no suggestions by key cannot say which ops its declines need: it is refused, as an act that reads them is, before anything goes.
+    if (this.head > 0 && this.port.get([layout.format("S")])[0] === undefined) throw new RangeError("This port was written by an earlier version of Graview, which kept no suggestions by key, so its log is not trimmed. Build the port again from the app's log.");
     const began = Date.now();
     let deleted = 0;
     let kept = 0;
@@ -2082,11 +2085,10 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         pinningStep(this.port, head, step);
         continue;
       }
-      const modules = this.port.get([MODULES_KEY])[0] === undefined ? json(this.modulesInLog(start, head) ?? null) : undefined;
-      const made = trimStep(this.port, head, start, to, step, this.keepsTotals(), () => modules);
+      // The modules the log last said, kept under their key before the ops that may say them go, read back in steps of their own.
+      if (!modulesStep(this.port, head, start, step)) continue;
+      const made = trimStep(this.port, head, start, to, step, this.keepsTotals());
       this.logStart = made.start;
-      // What the last undo read back is read again from where the log now begins.
-      this.undoRead = undefined;
       deleted += made.deleted;
       kept += made.kept;
     }
@@ -2120,15 +2122,6 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       at = decodeKey(page.at(-1)![0])[1] as number;
     }
     return { to: start.seq, heldBy };
-  }
-
-  /** The modules the log last said, read back from the head to where it begins: what a port written before it kept them under their key says (`turnedOff`). */
-  private modulesInLog(start: LogStart, head: number): readonly string[] | undefined {
-    for (const [, value] of this.port.scan({ ...layout.log.between(start.seq, head), reverse: true, limit: Number.MAX_SAFE_INTEGER })) {
-      const said = parsed<Operation>(value).enabledModules;
-      if (said !== undefined) return said;
-    }
-    return undefined;
   }
 
   /**

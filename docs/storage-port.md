@@ -169,8 +169,10 @@ lowest of `below`, `archived` (the seq the archive holds every op before),
 each pin (a seq somebody is served at or catches up from) and core's undo
 horizon above, moved back to the start of a gesture it would split; the
 answer says which held it (`heldBy`). It deletes in steps of at most `step`
-ops (1,000), each one batch of range deletes held to the head, and starts no
-step after `budgetMs` (1 s): where the log begins is kept in the port's meta
+ops (1,000), each one batch of range deletes held to the head and ending
+where a gesture begins, takes at most `steps` (20) a call and starts none after
+`budgetMs` (1 s; on a Worker, whose clock stands still in synchronous code,
+`steps` is what bounds a call): where the log begins is kept in the port's meta
 with each step, so a call stopped by its budget, a commit or a failure goes
 on from there, from a host's alarm say. The log then begins there as a
 compacted memory store's does (`store.horizon`, and `horizon` on every
@@ -181,9 +183,10 @@ served through `HistoryHost.archived` (`archivedSeenBy`). Nothing else the
 port keeps is the log's, so each seat is served what it was. Every op S names
 (a suggestion's, a vote, a decline and the op it took back) is kept in place,
 pinned under `Sp` (S's format 2), so what people declined still holds the app's
-own actor and agents. A port written in S's format 1 opens as before and is
-pinned by its first trim, in steps, which writes S's format 2: a version
-before it refuses the port from then on.
+own actor and agents. A port is written in S's format 1 and opens on an
+earlier version until its first trim, which pins what S names, in steps, and
+writes format 2: an earlier version refuses it from then on. A port that
+keeps no suggestions by key is refused a trim; it is built again first.
 
 What it keeps in the port, as core's key layouts: each record (with its
 rank, the seq that last changed it, and who wrote its fields), who made it, the log, the head and

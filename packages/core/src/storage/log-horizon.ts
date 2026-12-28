@@ -1,5 +1,5 @@
 import type { Operation } from "../ops/types.js";
-import { decodeKey, decodeNumber, encodeKey, encodeNumber, type Bytes, type Key, type KeyRange } from "./key.js";
+import { decodeKey, decodeNumber, encodeKey, encodeNumber, type Key, type KeyRange } from "./key.js";
 import { formatKey, type StoragePort, type Write } from "./port.js";
 import { layout } from "./layouts.js";
 import { decodeTotals, encodeTotals, json, MODULES_KEY, parsed } from "./kept.js";
@@ -47,7 +47,7 @@ export interface LogTrimAsk {
   readonly step?: number;
   /** The wall time, in milliseconds, after which this call starts no further step: a host's alarm calls again and the trim goes on from the seq kept in the port's meta. Default 1,000: a step is synchronous, and a host serving the app from one thread serves nothing else while it runs. */
   readonly budgetMs?: number;
-  /** The most steps this call takes: the next call goes on from where it stopped. Default: until the log begins at the horizon. */
+  /** The most steps this call takes: the next call goes on from where it stopped. Default 20. Where the clock does not move inside synchronous code (a Worker's `Date.now()`), this, not `budgetMs`, is what bounds a call. */
   readonly steps?: number;
 }
 
@@ -73,11 +73,45 @@ export interface LogTrimmed {
 /** Where the log begins, kept with the first trim. */
 export const LOG_START_KEY: Key = encodeKey(["meta", "log-start"]);
 
+/** Where the modules the log last said are being read back from, for a port written before it kept them under their key: the seq to read down from. */
+const MODULES_READ_KEY: Key = encodeKey(["meta", "modules-read"]);
+
+/**
+ * ONE STEP OF READING BACK THE MODULES THE LOG LAST SAID, for a port written
+ * before it kept them under their key: at most `step` ops read down from
+ * the head, or from where the last step stopped, and the set put under its
+ * key once found or once the log's start is reached, before any op that
+ * may say it goes. Answers whether the key is kept now.
+ */
+export function modulesStep(port: StoragePort, head: number, start: LogStart, step: number): boolean {
+  if (port.get([MODULES_KEY])[0] !== undefined) return true;
+  const kept = port.get([MODULES_READ_KEY])[0];
+  const to = kept === undefined ? head : decodeNumber(kept);
+  const rows = [...port.scan({ ...layout.log.between(start.seq, to), reverse: true, limit: step })];
+  for (const [, value] of rows) {
+    const said = parsed<Operation>(value).enabledModules;
+    if (said !== undefined) {
+      port.batch([{ put: MODULES_KEY, value: json(said) }, { delete: MODULES_READ_KEY }], { head });
+      return true;
+    }
+  }
+  const last = rows.at(-1);
+  if (rows.length < step || !last) {
+    port.batch([{ put: MODULES_KEY, value: json(null) }, { delete: MODULES_READ_KEY }], { head });
+    return true;
+  }
+  port.batch([{ put: MODULES_READ_KEY, value: encodeNumber(decodeKey(last[0])[1] as number) }], { head });
+  return false;
+}
+
 /** Where a port written before S's format 2 is being pinned from: the family of S read and the last key read of it. */
 const PINNING_KEY: Key = encodeKey(["meta", "pinning"]);
 
 /** The most ops one step reads and deletes, unless asked. */
 export const LOG_TRIM_STEP = 1_000;
+
+/** The most steps one call takes, unless asked: where the clock does not move inside synchronous code (a Worker's), this alone bounds a call. */
+export const LOG_TRIM_STEPS = 20;
 
 /** The wall time one call takes steps for, unless asked. */
 export const LOG_TRIM_BUDGET_MS = 1_000;
@@ -98,7 +132,7 @@ export function checkedAsk(ask: LogTrimAsk): { readonly below: number; readonly 
   const archived = whole("archived", ask.archived);
   const pins = (ask.pins ?? []).map((pin) => whole("pin", pin));
   const step = ask.step === undefined ? LOG_TRIM_STEP : Math.min(whole("step", ask.step) || 1, 10_000);
-  const steps = ask.steps === undefined ? Number.POSITIVE_INFINITY : whole("steps", ask.steps);
+  const steps = ask.steps === undefined ? LOG_TRIM_STEPS : whole("steps", ask.steps);
   const budgetMs = ask.budgetMs === undefined ? LOG_TRIM_BUDGET_MS : whole("budgetMs", ask.budgetMs);
   return { below, archived, pins, step, steps, budgetMs };
 }
@@ -157,9 +191,21 @@ export function pinningStep(port: StoragePort, head: number, step: number): void
  * and where the log begins now, with the time and gesture of the op before
  * it. Answers what it deleted and kept.
  */
-export function trimStep(port: StoragePort, head: number, start: LogStart, to: number, step: number, keepsTotals: boolean, modules: () => Bytes | undefined): { readonly start: LogStart; readonly deleted: number; readonly kept: number } {
-  const end = Math.min(to, start.seq + step);
-  const ops = [...port.scan({ ...layout.log.between(start.seq, end), limit: end - start.seq })];
+export function trimStep(port: StoragePort, head: number, start: LogStart, to: number, step: number, keepsTotals: boolean): { readonly start: LogStart; readonly deleted: number; readonly kept: number } {
+  let end = Math.min(to, start.seq + step);
+  let ops = [...port.scan({ ...layout.log.between(start.seq, end), limit: end - start.seq })];
+  // A step short of `to` ends where a gesture begins, so the log never begins inside one while the trim goes on: but for a gesture longer than a step, which the next step finishes.
+  if (end < to && ops.length > 0) {
+    const batches = ops.map(([, value]) => parsed<Operation>(value).batch);
+    const next = port.get([layout.log.entry(end)])[0];
+    const after = next === undefined ? undefined : parsed<Operation>(next).batch;
+    let cut = ops.length;
+    while (cut > 0 && batches[cut - 1] === (cut === ops.length ? after : batches[cut])) cut--;
+    if (cut > 0) {
+      ops = ops.slice(0, cut);
+      end = start.seq + cut;
+    }
+  }
   const pinned = new Set([...port.scan({ ...layout.S.pinnedBetween(start.seq, end), limit: end - start.seq })].map(([key]) => decodeKey(key)[1] as number));
   const writes: Write[] = [];
   let run: number | undefined;
@@ -182,9 +228,6 @@ export function trimStep(port: StoragePort, head: number, start: LogStart, to: n
     deleted++;
   }
   close(end);
-  // The modules the log last said, kept under their key before the ops that said them go: a port written before it kept them is read from its log.
-  const said = modules();
-  if (said !== undefined) writes.push({ put: MODULES_KEY, value: said });
   if (keepsTotals && bytes > 0) {
     const totals = decodeTotals(port.get([layout.N.totals()])[0]);
     writes.push({ put: layout.N.totals(), value: encodeTotals({ ...totals, logBytes: Math.max(0, totals.logBytes - bytes) }) });
