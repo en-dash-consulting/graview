@@ -55,7 +55,7 @@ import { LIMITS, type AppLimitsTier } from "./limits-hook.js";
 import { FAR_BATCH, HUMAN, LINK_STATE, MOST_OWN_BATCH, MOST_OWN_OP, PastError, given, methodsOn, problemsMoved, readOnlyRefusal, storeTag } from "./store/common.js";
 import { ACTS_METHODS } from "./store/acts.js";
 import { PEOPLE_METHODS } from "./store/people.js";
-import { LINKS_METHODS } from "./store/links.js";
+import { LINKS_METHODS, linksGiven } from "./store/links.js";
 import { PREVIEW_METHODS } from "./store/preview.js";
 import { WRITES_METHODS } from "./store/writes.js";
 import { LIMITS_METHODS } from "./store/limits.js";
@@ -1198,6 +1198,14 @@ export class Store<S extends AnySchema> {
   /** @internal */ declaredTo(call: MutationCall, as: Author | Principal): void {
     const refusal = this.refusesAgent(call, as) ?? this.namesTurnedOff(call, as as Principal);
     if (refusal) this.refuse(refusal, as.id);
+    // And each link an act makes with the record it makes, as its connect act (Graview HQ feature:f-add-acts-take-links), policy or none.
+    const definition = this.mutations.get(call.name);
+    if (definition?.linksMade)
+      for (const [relation, act, to] of linksGiven(definition, call.args)) {
+        const connect = this.mutations.get(act);
+        if (!connect || this.mutationDisabled(connect)) this.refuse({ mutation: call.name, wouldNeed: [], message: `“${definition.title ?? call.name}” cannot link its ${relation}: no act links it here.` }, as.id);
+        this.declaredTo({ name: act, args: { to } }, as);
+      }
   }
 
   /**
@@ -1577,6 +1585,7 @@ export interface Store<S extends AnySchema> {
   /** @internal */ permitsProposal(call: MutationCall, principal: Principal): ReturnType<typeof permits>;
 
   /** @internal */ refusesLinked(mutation: AnyMutationDefinition<S>, subjectId: string, principal: Principal): ReturnType<typeof permits> | undefined;
+  /** @internal */ refusesLinksMade(mutation: AnyMutationDefinition<S>, args: Readonly<Record<string, unknown>>, principal: Principal): ReturnType<typeof permits> | undefined;
 
   /** @internal */ repeatMakes(mutation: AnyMutationDefinition<S>, call: MutationCall, id: unknown, principal: Principal): boolean;
 
