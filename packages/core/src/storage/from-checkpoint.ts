@@ -95,10 +95,29 @@ interface Filling {
   readonly at: number;
 }
 
-/** What a checkpoint does not keep: none once it says it is whole. */
-export function gapsOf(checkpoint: Epoch): CheckpointPart[] {
+/** The parts a port does not carry yet, whatever a checkpoint keeps of them: the changes from other apps, and what readers were served. */
+export const NOT_CARRIED: readonly CheckpointPart[] = ["far", "published"];
+
+/** What a checkpoint keeps of a part a port does not carry: anything at all. */
+const keepsAny = (checkpoint: Epoch, part: CheckpointPart): boolean => {
+  const value = checkpoint[part];
+  return Array.isArray(value) ? value.length > 0 : value !== undefined && value !== null && Object.keys(value).length > 0;
+};
+
+/** What a checkpoint does not keep (none once it says it is whole). */
+export function missingOf(checkpoint: Epoch): CheckpointPart[] {
   if (checkpoint.whole === true) return [];
   return CHECKPOINT_PARTS.filter((part) => checkpoint[part] === undefined);
+}
+
+/**
+ * What a port filled from a checkpoint would not know: each part the
+ * checkpoint does not keep (`missingOf`), and each part it keeps something
+ * of that a port does not carry (`NOT_CARRIED`), in `CHECKPOINT_PARTS`'s order.
+ */
+export function gapsOf(checkpoint: Epoch): CheckpointPart[] {
+  const missing = new Set(missingOf(checkpoint));
+  return CHECKPOINT_PARTS.filter((part) => missing.has(part) || (NOT_CARRIED.includes(part) && keepsAny(checkpoint, part)));
 }
 
 /** What a gap means for the port, in words. */
@@ -114,7 +133,7 @@ const GAP_WORDS: Record<CheckpointPart, string> = {
 
 /** The gaps a port filled from a checkpoint says, in words. */
 export function gapWords(seq: number, gaps: readonly CheckpointPart[]): string {
-  return `This port was filled from a checkpoint at op ${seq} that does not keep ${gaps.map((gap) => GAP_WORDS[gap]).join("; ")}.`;
+  return `This port was filled from a checkpoint at op ${seq} and does not know ${gaps.map((gap) => GAP_WORDS[gap]).join("; ")}.`;
 }
 
 /** A digest of the whole checkpoint, so one that differs in anything handed mid-fill is refused: two 32-bit FNV-1a runs over its JSON, with different seeds. */
@@ -134,8 +153,10 @@ function fingerprint(checkpoint: Epoch): string {
 /** Why a checkpoint does not open under this declaration, in words, or undefined. */
 export function checkpointRefusal(schema: AnySchema, checkpoint: Epoch, incomplete: boolean): string | undefined {
   if (!Number.isSafeInteger(checkpoint.seq) || checkpoint.seq < 0) return `A checkpoint's seq is a whole number, 0 or more; this one says ${JSON.stringify(checkpoint.seq)}.`;
-  const gaps = gapsOf(checkpoint);
-  if (gaps.length > 0 && !incomplete) return `This checkpoint does not keep ${gaps.join(", ")}, which a port filled from it would need; nothing was written. Make a checkpoint with this version of Graview (\`store.checkpoint()\`), or fill with \`incomplete: true\` to have the port know only what the checkpoint keeps.`;
+  const missing = missingOf(checkpoint);
+  if (missing.length > 0 && !incomplete) return `This checkpoint does not keep ${missing.join(", ")}, which a port filled from it would need; nothing was written. Make a checkpoint with this version of Graview (\`store.checkpoint()\`), or fill with \`incomplete: true\` to have the port know only what the checkpoint keeps.`;
+  const uncarried = gapsOf(checkpoint).filter((part) => !missing.includes(part));
+  if (uncarried.length > 0 && !incomplete) return `This checkpoint keeps ${uncarried.join(", ")}, which a port does not carry yet; nothing was written. Fill with \`incomplete: true\` to have the port know all the rest.`;
   const unknown = new Set<string>();
   for (const node of checkpoint.base.nodes) if (!schema.tryDefinition(node.kind)) unknown.add(node.kind);
   if (unknown.size > 0) return `This checkpoint holds records of ${[...unknown].map((kind) => `“${kind}”`).join(", ")}, which this app does not declare: it was made under another declaration. Migrate it first; nothing was written.`;

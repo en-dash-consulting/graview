@@ -1,5 +1,6 @@
 import "../field-sight.js";
 import type { GraviewApp } from "../app.js";
+import { listed } from "../capital.js";
 import { COUNT_BUDGET } from "../count-seen.js";
 import { fieldsKept } from "../field-sight.js";
 import { isArchived, type ArchivedOption } from "../graph/archived.js";
@@ -42,11 +43,12 @@ import { boundBeforeKey, decodeRecord, decodeTotals, writerBefore, writerNow, to
 import { indexedFields, indexedPart, leadingTest, onlyWhere, scopedField, scopedOf } from "./field-index.js";
 import { reachOf, type RankedReach, type ReachContext } from "./sight-reach.js";
 import { formatPathOf, notReady } from "./format-steps.js";
+import { comparePortShapes, type PortShapeCompared } from "./port-shape.js";
 import { INDEX_FORMATS as layoutFormats, layout, type IndexedValue, type IndexName, type LinkDirection } from "./layouts.js";
 import { formatsOf, keptHead, type ScanRange, type StoragePort, type Write } from "./port.js";
 import { checkedAsk, logStartOf, modulesStep, pinningStep, pinsKept, trimStep, type LogHeldBy, type LogStart, type LogTrimAsk, type LogTrimmed } from "./log-horizon.js";
 import { keptDeclinesOf } from "./declines-kept.js";
-import { beginFill, fillingOf, fillStep, gapsOf as checkpointGapsOf, gapWords, keptCheckpointOf, type CheckpointFillAsk, type CheckpointFilled, type KeptCheckpoint } from "./from-checkpoint.js";
+import { beginFill, CHECKPOINT_KEY, FILLING_KEY, fillingOf, fillStep, gapsOf as checkpointGapsOf, gapWords, keptCheckpointOf, type CheckpointFillAsk, type CheckpointFilled, type KeptCheckpoint } from "./from-checkpoint.js";
 import type { KeptDecline } from "../ops/tidying.js";
 import { cursorAfter, cursorKey, type Count, type Cursor, type EdgeRef, type Page, type PagedAsk, type SeamAsk, type StorageSeams } from "./windows.js";
 
@@ -611,13 +613,27 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     return this.modulesSaid.off;
   }
 
-  /** Refuses a port written under another declaration than this one, as the kept indexes read it (`SHAPE_KEY`). */
+  /** Refuses a port written under another declaration than this one, as the kept indexes read it (`SHAPE_KEY`), naming what differs (`comparePortShapes`). */
   holdShape(): void {
     const [kept, migration, migrated] = this.port.get([SHAPE_KEY, MIGRATION_KEY, MIGRATED_KEY]);
     // While a change to the app runs, until its flip, the port opens under the declaration it is changing from alone; after it, never under that one.
     holdOpening(migration, migrated, { shape: this.shape.said, print: this.print });
     if (kept === undefined && this.head > 0) throw new RangeError("This port was written by an earlier version of Graview, which kept no record of its declaration. Build the port again from the app's log.");
-    if (kept !== undefined && text(kept) !== this.shape.said) throw new RangeError("This port was written under a declaration whose required fields, choices, people kinds, fields its `where` sights lead with or `unique` fields differ from this one's: what it keeps turns on them. Build the port again from the app's log.");
+    if (kept === undefined) return;
+    // Compared as `comparePortShapes` compares two declarations, so the refusal names what differs and the way the port opens again.
+    let compared: PortShapeCompared;
+    try {
+      compared = comparePortShapes(text(kept), this.shape.said);
+    } catch {
+      // A shape this version cannot read: not this one's, whatever it differs in.
+      throw new RangeError(`This port was written under a declaration whose ${EVERY_SHAPE_PART} differ from this one's: what it keeps turns on them. Build the port again from the app's log.`);
+    }
+    if (compared.opens) return;
+    const differ = `This port was written under a declaration whose ${compared.changes.length > 0 ? listed(compared.changes) : EVERY_SHAPE_PART} differ from this one's: what it keeps turns on them.`;
+    // A port filled from a checkpoint has no log behind it to build from: what a host does is fill a fresh port from a checkpoint the store makes under this declaration.
+    const filled = this.port.get([FILLING_KEY, CHECKPOINT_KEY]).some((one) => one !== undefined);
+    if (filled) throw new RangeError(`${differ} It was filled from a checkpoint, so its log begins there: ${compared.fieldIndexAlone ? "build its field index again (`rebuildFieldIndex`), or " : ""}fill a fresh port from a checkpoint made under this declaration.`);
+    throw new RangeError(`${differ} ${compared.fieldIndexAlone ? "Build its field index again (`rebuildFieldIndex`), or build the port again from the app's log." : "Build the port again from the app's log."}`);
   }
 
   /** The seq the next op takes: what every answer is as of (D5). */
@@ -4096,6 +4112,9 @@ function delta(before: readonly AnyGraphNode[], page: SeatPage, wrote: (id: stri
     count: page.count,
   };
 }
+
+/** Everything of a declaration a port's shape keeps, said where what differs cannot be told apart. */
+const EVERY_SHAPE_PART = "required fields, choices, people kinds, fields its `where` sights lead with or `unique` fields";
 
 /**
  * OPEN AN APP THROUGH ITS PORT: reads the head and the formats, and

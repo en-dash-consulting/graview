@@ -7,6 +7,8 @@ import { memoryPort } from "../../src/storage/memory.js";
 import type { StoragePort, Write } from "../../src/storage/port.js";
 import { openPortStore, type PortStore } from "../../src/storage/port-store.js";
 import { sqlitePort } from "../../src/storage/sqlite-port.js";
+import type { CheckpointFilled } from "../../src/storage/from-checkpoint.js";
+import { comparePortShapes, portShapeOf } from "../../src/storage/port-shape.js";
 
 /*
  * A PORT FILLED FROM A CHECKPOINT AND THE OPS AFTER IT (Graview HQ
@@ -570,6 +572,46 @@ describe.each(PORTS)("a port filled from a checkpoint, through %s", (_name, make
     expect(() => storeOn(make(), made).fillFromCheckpoint({ checkpoint: unmarked })).toThrow(new RegExp(`does not keep ${absent.join(", ")}`));
   });
 
+  it.each([
+    ["far", { far: { "far:a-key": { batch: [] } } }, /the changes from other apps before it/],
+    ["published", { published: [{ seq: 0, base: { nodes: [], edges: [] } }] }, /what readers were served before it/],
+  ] as const)("names %s among its gaps where a whole checkpoint keeps any, which a port does not carry: refused without incomplete, said with it", (part, kept, words) => {
+    const made = world(5);
+    expect(made.checkpoint.whole).toBe(true);
+    const checkpoint = { ...made.checkpoint, ...kept } as unknown as Epoch;
+    const refusedPort = make();
+    expect(() => storeOn(refusedPort, made).fillFromCheckpoint({ checkpoint })).toThrow(new RegExp(`keeps ${part}, which a port does not carry yet`));
+    expect(everything(refusedPort)).toEqual([]);
+    const port = make();
+    const store = storeOn(port, made);
+    let last: CheckpointFilled | undefined;
+    for (let calls = 0; calls < 10_000 && !last?.done; calls++) last = store.fillFromCheckpoint({ checkpoint, incomplete: true });
+    expect(last?.gaps).toEqual([part]);
+    expect(last?.said).toMatch(words);
+    expect(storeOn(port, made).checkpointGaps).toMatch(words);
+    // Empty, it is no gap: a whole checkpoint that kept none fills without incomplete.
+    const none = { ...made.checkpoint, [part]: part === "far" ? {} : [] } as unknown as Epoch;
+    const quiet = storeOn(make(), made);
+    let filled: CheckpointFilled | undefined;
+    for (let calls = 0; calls < 10_000 && !filled?.done; calls++) filled = quiet.fillFromCheckpoint({ checkpoint: none });
+    expect(filled?.gaps).toEqual([]);
+  });
+
+  it("opened under a declaration of another shape, is refused naming what differs, as comparePortShapes says it, and how a port filled from a checkpoint opens again", () => {
+    const made = world(3);
+    // The same app, its events' notes required now: a required field the kept indexes read.
+    const noted = defineNode("event", { fields: z.object({ label: z.string().min(1), shared: z.boolean(), note: z.string().min(1), host: z.string().optional() }), plural: "Events" });
+    const other = createSchema([vendor, noted, person]);
+    const under = (port: StoragePort) => openPortStore<AnySchema>({ port, app: { schema: other, mutations: mutations as never, policy }, now: () => NOW });
+    expect(comparePortShapes(portShapeOf({ schema, policy } as never), portShapeOf({ schema: other, policy } as never)).changes).toEqual(["required fields"]);
+    const { port: fromCheckpoint } = filled(make, made);
+    expect(() => under(fromCheckpoint)).toThrow(/whose required fields differ from this one's: .*filled from a checkpoint, so its log begins there: fill a fresh port from a checkpoint made under this declaration/);
+    const { port: fromLog } = replayed(make, made);
+    expect(() => under(fromLog)).toThrow(/whose required fields differ from this one's: .* Build the port again from the app's log\.$/);
+    // Under its own declaration, each opens as it did.
+    expect(storeOn(fromCheckpoint, made).head).toBe(storeOn(fromLog, made).head);
+  });
+
   describe("from a checkpoint that does not keep everything", () => {
     const PARTS = ["writers", "removed", "declines", "bound", "far", "published", "creators"] as const;
     /** The checkpoint as a host that kept only its seq, time, makers and graph handed it. */
@@ -601,7 +643,7 @@ describe.each(PORTS)("a port filled from a checkpoint, through %s", (_name, make
           break;
         }
       }
-      expect(said).toMatch(/does not keep .*what people declined before it/);
+      expect(said).toMatch(/does not know .*what people declined before it/);
       const fill = storeOn(port, made);
       expect(fill.checkpointGaps).toBe(said);
       const tail = made.ops.filter((op) => op.seq >= kept.seq);
