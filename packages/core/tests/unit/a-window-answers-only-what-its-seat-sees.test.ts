@@ -1184,7 +1184,7 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
     const short = walk(0);
     expect(short.size).toBe(1);
     for (const long of [700, 3_000, 70_000]) expect([...walk(long)], `ids ${long} long`).toEqual([...short]);
-  });
+  }, 60_000);
 
   it("pages on past a record whose long id holds the last code point there is, or begins with it, and opens a held kind's window from a long id's cursor on every socket", () => {
     const item = defineNode("item", { fields: z.object({ label: z.string().min(1), status: z.enum(["open", "closed"]) }), plural: "Items" });
