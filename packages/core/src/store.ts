@@ -54,6 +54,7 @@ import { type DeferredFields, type FilledValues } from "./deferred.js";
 import { HeldBackText } from "./held-back.js";
 import { LIMITS, type AppLimitsTier } from "./limits-hook.js";
 import { FAR_BATCH, HUMAN, LINK_STATE, MOST_OWN_BATCH, MOST_OWN_OP, PastError, given, methodsOn, problemsMoved, readOnlyRefusal, storeTag } from "./store/common.js";
+import { appZoneOf, dayZoneOf } from "./store/day-zone.js";
 import { ACTS_METHODS } from "./store/acts.js";
 import { PEOPLE_METHODS } from "./store/people.js";
 import { LINKS_METHODS, linksGiven } from "./store/links.js";
@@ -726,7 +727,8 @@ export class Store<S extends AnySchema> {
    * UTC's day on every host.
    */
   get dayTimeZone(): string | undefined {
-    return this.appTimeZone ?? (this.timeZone ? "UTC" : undefined);
+    // `appTimeZone` as the store holds it is already the app's, none where the host said null.
+    return dayZoneOf({ timeZone: this.timeZone, appTimeZone: this.appTimeZone ?? null });
   }
   /** Where this store stands in the past, when it is one (`pastOf`): read, never changed. */
   readonly past: PastPoint | undefined;
@@ -770,7 +772,7 @@ export class Store<S extends AnySchema> {
     this.invariants = frozenDeclaration(options.invariants ?? []);
     this.invariantOptions = options.invariantOptions ?? {};
     this.timeZone = options.timeZone;
-    this.appTimeZone = options.appTimeZone === null ? undefined : (options.appTimeZone ?? options.timeZone);
+    this.appTimeZone = appZoneOf(options);
     // A store that knows its app's zone begins on the day there, so the first turn of the day says what it moved.
     if (this.dayTimeZone) this.ticked = { day: isoToday(this.dayTimeZone), on: isoToday(this.dayTimeZone) };
     // Who sees a place sees its point, and no one else (`place-points.ts`, taught to the store by field sight).

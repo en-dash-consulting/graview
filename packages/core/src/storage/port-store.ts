@@ -15,6 +15,7 @@ import { SIGHT_CONDITIONS } from "../permissions/conditions/index.js";
 import { admitsSeat, heldAsOwner, readsSightClock, sees, type SeesOptions } from "../permissions/sight.js";
 import { PermissionDeniedError, type Principal, type Sight, type SightTest } from "../permissions/types.js";
 import { flipOf } from "../permissions/conditions/time.js";
+import { dayZoneOf } from "../store/day-zone.js";
 import { fieldOf, isTimeTest, testsOf, type Joined } from "../permissions/conditions/types.js";
 import type { AnySchema } from "../schema/schema.js";
 import { seesEveryRecord, toldTouches } from "../seen.js";
@@ -837,11 +838,40 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   /** The store as a judgment of sight reads it: its policy, the graph above, no log held in memory. */
   private get judged() {
     const head = this.head;
-    return { policy: this.policy, schema: this.options.app.schema, modules: { disabledKinds: this.turnedOff() }, graph: this.judging, log: { all: () => [] as Operation[], length: head }, sightClock: this.options.sightClock ? () => ({ now: this.options.sightClock!(), epoch: 0 }) : undefined } as never;
+    return { policy: this.policy, schema: this.options.app.schema, modules: { disabledKinds: this.turnedOff() }, graph: this.judging, log: { all: () => [] as Operation[], length: head }, sightClock: () => ({ now: this.wallNow(), epoch: 0, ...this.zoneSaid() }) } as never;
+  }
+
+  /**
+   * THE ZONE A SIGHT'S DAY IS JUDGED IN: the memory store's own
+   * (`Store.dayTimeZone`), from the same options (`dayZoneOf`), so a seat
+   * served through the port is shown, around the app's midnight, what the
+   * same seat in memory is.
+   */
+  private zoneSaid(): { readonly timeZone?: string } {
+    const zone = dayZoneOf(this.options);
+    return zone === undefined ? {} : { timeZone: zone };
+  }
+
+  /**
+   * The instant the sight clock reads, as the memory store's wall clock
+   * reads it (`Store.wallClock`): the host's clock, else the machine's, and
+   * the machine's where the host's says no instant. A window read or matched
+   * under the clock is judged at its one instant throughout, as the memory
+   * store judges a read at one.
+   */
+  private wallNow(): number {
+    if (this.flips) return this.flips.at;
+    const at = (this.options.sightClock ?? Date.now)();
+    return Number.isFinite(at) ? at : Date.now();
+  }
+
+  /** The sight clock as a judgment reads it here: the instant and the zone a day is read in. */
+  private clockOptions(): Pick<SeesOptions, "now" | "timeZone"> {
+    return { now: this.wallNow(), ...this.zoneSaid() };
   }
 
   private seesOptions(): SeesOptions {
-    return { records: { creatorOf: (id) => this.makerOf(id) }, judged: true, linksJudged: false, ...(this.options.sightClock ? { now: this.options.sightClock() } : {}) };
+    return { records: { creatorOf: (id) => this.makerOf(id) }, judged: true, linksJudged: false, ...this.clockOptions() };
   }
 
   /** Whether a seat sees a record, judged as the store judges it (`sees`), the kinds turned off aside. */
@@ -937,7 +967,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         return value === undefined ? undefined : text(value);
       },
     };
-    const options: SeesOptions = { records: maker, judged: true, linksJudged: false, ...(this.options.sightClock ? { now: this.options.sightClock() } : {}) };
+    const options: SeesOptions = { records: maker, judged: true, linksJudged: false, ...this.clockOptions() };
     return (id) => {
       const node = nodeOf(id);
       return node !== undefined && !off.has(node.kind) && sees(this.policy, seated, node, graph as never, options);
@@ -969,7 +999,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         return value === undefined ? undefined : text(value);
       },
     };
-    const options: SeesOptions = { records: maker, judged: true, linksJudged: false, ...(this.options.sightClock ? { now: this.options.sightClock() } : {}) };
+    const options: SeesOptions = { records: maker, judged: true, linksJudged: false, ...this.clockOptions() };
     const seats = isBounded(seated) ? seatsOf(seated) : [seated];
     const counts = (id: string): boolean => {
       if (id === ask.id || held.has(id)) return false;
@@ -2905,7 +2935,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       return;
     }
     for (const test of this.timeTests.get(node.kind) ?? []) {
-      const at = flipOf(test, fieldOf(node, test.field), sink.at);
+      const at = flipOf(test, fieldOf(node, test.field), sink.at, dayZoneOf(this.options));
       if (at !== undefined && at > sink.at && at < sink.next) sink.next = at;
     }
   }
@@ -2923,10 +2953,10 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     window.seen = held.seen;
   }
 
-  /** The sight clock's instant, where the app's sights read the clock and the host gave one: what a window read at, which moves what it may show. */
+  /** The sight clock's instant, where the app's sights read the clock: what a window read at, which moves what it may show. */
   private clockNow(): number | undefined {
-    if (!this.options.sightClock || !(this.readsClock ??= readsSightClock(this.policy as never))) return undefined;
-    return this.options.sightClock();
+    if (!(this.readsClock ??= readsSightClock(this.policy as never))) return undefined;
+    return this.wallNow();
   }
 
   /** Whether whether a seat sees some record may turn on another record: a seat bounded by another's, or a sight granted it that is its own, `via`, or carries more than a `where`. */
