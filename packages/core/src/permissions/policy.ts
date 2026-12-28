@@ -707,9 +707,12 @@ function whoCould(
   call: Parameters<typeof missed>[4],
   holds: readonly string[],
 ): string {
-  const mine = missed(policy, principal, names, kind, call, words);
-  // An agent is asked what the person it acts for is asked, where its own roles reach no grant of theirs.
-  const asks = mine.length === 0 && principal.onBehalfOf ? missed(policy, { ...principal, roles: holds }, names, kind, call, words) : mine;
+  const asks = missed(policy, principal, names, kind, call, words);
+  // A grant the person an agent acts for holds, which the agent's own roles do not reach: what it asks would not let the agent either.
+  if (asks.length === 0 && principal.onBehalfOf && (wouldNeed.some((role) => holds.includes(role)) || missed(policy, { ...principal, roles: holds }, names, kind, call, words).length > 0)) {
+    const others = othersWhoCould(holds, wouldNeed);
+    return `not for an agent acting for you${others.length > 0 ? `; ${rolesSaid(others)} can` : ""}`;
+  }
   if (asks.length > 0) {
     // The roles named outright, though a grant to everyone names the act too (`rolesWhoCould` names none then).
     const named = [...new Set(names.flatMap((name) => grantsOf(policy, name, kind)).flatMap((grant) => (grant.roles === "*" ? [] : grant.roles)))].sort();
@@ -719,9 +722,7 @@ function whoCould(
   if (signInFirst(policy, principal, names, kind)) return isSharedSeat(principal) ? SIGN_IN_FIRST : MEMBERS_ONLY;
   if (wouldNeed.length === 0) return none;
   const others = othersWhoCould(holds, wouldNeed);
-  if (others.length > 0) return `${rolesSaid(others)} can`;
-  // The person may, and the agent acting for them is not trusted with it.
-  return principal.onBehalfOf ? "not for an agent acting for you" : none;
+  return others.length > 0 ? `${rolesSaid(others)} can` : none;
 }
 
 /** A derived act refused beyond what the reader made: that, what a grant of their own on the act itself asks, and who else could. */

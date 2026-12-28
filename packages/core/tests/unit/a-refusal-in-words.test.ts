@@ -108,9 +108,10 @@ describe("a refusal to somebody whose own role a grant names", () => {
     expect(verdict.ok ? "" : verdict.refusal.message).toBe("Not permitted: “Answer the invitation” — only on an invitation, a guest or a party.");
   });
 
-  it("tells an agent what the person it acts for is asked", () => {
+  it("tells an agent its person's grant is not one it may use", () => {
     const agent = { kind: "agent", id: "helper", roles: ["editor"], onBehalfOf: member };
-    expect(refusalOf(partyStore([{ roles: ["visitor"], mutations: ["answer-invitation"], self: true }]), agent)).toBe("Not permitted: “Answer the invitation” on an invitation — only on your own record.");
+    expect(refusalOf(partyStore([{ roles: ["visitor"], mutations: ["answer-invitation"], self: true }]), agent)).toBe("Not permitted: “Answer the invitation” on an invitation — not for an agent acting for you.");
+    expect(refusalOf(partyStore([{ roles: ["visitor"], mutations: ["answer-invitation"] }, { roles: ["owner"], mutations: ["answer-invitation"] }]), agent)).toBe("Not permitted: “Answer the invitation” on an invitation — not for an agent acting for you; an owner can.");
   });
 
   it("asks a signed-out visitor to sign in only for what needs it", () => {
@@ -125,7 +126,7 @@ describe("a refusal to somebody whose own role a grant names", () => {
   it("never names the role of the person an agent acts for as one that can", () => {
     const agent = { kind: "agent", id: "helper", roles: ["editor"], onBehalfOf: member };
     const message = refusalOf(partyStore(ownGrants), agent);
-    expect(message).toBe("Not permitted: “Answer the invitation” on an invitation — only on your own record; an editor or an owner can. A guest answers their own invitation.");
+    expect(message).toBe("Not permitted: “Answer the invitation” on an invitation — not for an agent acting for you; an editor or an owner can. A guest answers their own invitation.");
   });
 
   it("says which kind a grant is held to where the call names no record it could read", () => {
