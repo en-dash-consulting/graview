@@ -9,6 +9,9 @@ acceptanceCriteria:
   - "Whose view a seat's view is is found only by the copy of core that made the view (unit)"
   - "The plain records and lists of the schema, each kind's definition, the acts and the rules a seat's view reads are held as the store was handed them, and an act through the view makes only what the store declared it to (unit)"
   - "The sets and maps a seat's view hands on of the store's settings refuse their own writes, and the store's are never changed through them (unit)"
+  - "A reader's view of an app that publishes reads a record, the store a call is judged on, a name, whether it sees a record, another seat's person, and what is typed together or held back as the app was published, and answers every read alike before drafts are made and after (unit)"
+  - "A seat's view asked of the module-level seenBy is served as the store's own seenBy serves it, its findings included (unit)"
+  - "Health asked as a seat counts the findings that seat is served, and the host every one; asked as a reader of an app that publishes, it names only links between records that reader is served (unit)"
 priority: "high"
 tags:
   - "core"

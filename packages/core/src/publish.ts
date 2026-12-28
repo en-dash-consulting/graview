@@ -69,9 +69,13 @@ export interface PublishingServed {
     readonly keepSeat: <V>(seats: Map<string, V>, key: string, value: V) => void;
     readonly diff: (before: never, after: never) => unknown;
     readonly reads: typeof readsPublished;
+    /** What a seat's view does and asks as its seat, answered over the view `self` says. */
+    readonly acts: (principal: Principal, self: () => object) => Partial<Record<PropertyKey, (store: never) => unknown>>;
   };
   /** The `publish` act's input, made with the page's own zod — so the module a page fetches brings none. */
   input?: () => unknown;
+  /** The reader's views, whose problems are already judged as the seat is served them over what was published, never again over the head. */
+  sighted?: WeakSet<object>;
   op?: (store: object, made: { readonly id: string; readonly at: string }, call: { readonly name: string; readonly args: Record<string, unknown> }, batch: string, author: Principal, options: { readonly intent?: string; readonly via?: unknown; readonly lineage?: unknown }) => Operation;
 }
 /*

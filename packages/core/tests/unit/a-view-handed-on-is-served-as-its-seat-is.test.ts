@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import "../../src/field-sight.js";
 import "../../src/publishing.js";
-import { bindSchema, nodeRef, Store, z, type AnySchema, type Policy, type Principal } from "../../src/index.js";
+import { bindSchema, nodeRef, seenBy, Store, z, type AnySchema, type Policy, type Principal } from "../../src/index.js";
 import { PUBLISH } from "../../src/publish.js";
 import { member, MUTATIONS, policy, schema, visitor } from "../support/kept-billing.js";
 
@@ -22,6 +22,8 @@ function said(store: Store<AnySchema>, seat: Principal): Record<string, string> 
   const judgedOf = (view: Store<AnySchema>) => (view as unknown as { judgedAs(other?: Principal): Store<AnySchema> }).judgedAs();
   return {
     store: viewOf(store.seenBy(seat)),
+    asked: viewOf(seenBy(store, seat)),
+    askedOfView: viewOf(seenBy(store.seenBy(seat), seat)),
     again: viewOf(store.seenBy(seat).seenBy(seat)),
     fromMember: viewOf(store.seenBy(member).seenBy(seat)),
     bounded: viewOf(store.seenBy(seat).seenBy(member)),
@@ -91,6 +93,31 @@ describe("a view handed on is served as its seat is", () => {
         expect(one).toEqual(told(sight, 5050, after));
       });
     }
+  });
+
+  it("tells a reader of an app that publishes what was published of a field it sees, whatever the drafts since", () => {
+    const { defineMutation } = bindSchema(schema);
+    const remove = defineMutation("remove-workspace", {
+      title: "Remove the workspace",
+      subject: { kinds: ["workspace"], arg: "id" },
+      input: z.object({ id: nodeRef(["workspace"]) }),
+      apply(ctx, args) {
+        ctx.removeNode(args.id);
+      },
+    });
+    const store = new Store<AnySchema>({
+      schema: schema as never,
+      mutations: [...MUTATIONS, remove] as never,
+      policy,
+      publishing: { mode: "on-publish", working: ["member"], publishers: ["member"] },
+      snapshot: { nodes: [{ id: "workspace:acme", kind: "workspace", name: "Acme", slug: "acme", note: 7, billing: "billing@acme.test" }], edges: [] } as never,
+    });
+    store.apply({ name: PUBLISH, args: {} }, { author: member });
+    const findings = () => [store.seenBy(visitor), seenBy(store, visitor), store.seenBy(visitor).judgedAs(visitor) as Store<AnySchema>].map((view) => view.findings().length);
+    expect(findings()).toEqual([1, 1, 1]);
+    store.apply({ name: "remove-workspace", args: { id: "workspace:acme" } }, { author: member });
+    expect(store.seenBy(visitor).graph.has("workspace:acme")).toBe(true);
+    expect(findings()).toEqual([1, 1, 1]);
   });
 
   it("still tells the member, who sees the field, of the problem through a view of a view", () => {

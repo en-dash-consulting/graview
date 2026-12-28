@@ -784,10 +784,11 @@ export interface SeenOptions {
 export function seenBy<T extends Viewed>(store: T, principal: Principal, options: SeenOptions = {}): T {
   // A reader of an app that publishes is served what was published (Roadmap f-publishing-lifecycle), once `@graview/core/publishing` says how; until then, refused — never the head.
   if (readsPublished(store.publishing, principal, options.as)) {
-    if (PUBLISHING.served) return PUBLISHING.served(store as never, principal) as T;
+    if (PUBLISHING.served) return heldBy(store, PUBLISHING.served(store as never, principal) as T, principal);
     throw new Error("Load @graview/core/publishing to serve a reader of an app that publishes.");
   }
-  return seatView(store, principal);
+  // As the seat is served it, however it was asked for: what its sight keeps judged too (`FIELD_SIGHT.held`).
+  return heldBy(store, seatView(store, principal), principal);
 }
 
 /** Whether readers of an app that publishes can be served here: true once `@graview/core/publishing` is loaded. */
@@ -1402,7 +1403,7 @@ const boundWithin = (seat: Principal, by: Principal): Principal => ({ ...seat, b
 const primitiveIds = (one: Primitive): readonly string[] => ("node" in one ? [one.node.id] : "edge" in one ? [one.edge.from, one.edge.to] : [one.id]);
 
 /** A view handed on from a seat's view, as the store's own `seenBy` serves that seat (`FIELD_SIGHT.held`). */
-const heldBy = <V extends object>(store: object, view: V, principal: Principal): V => (FIELD_SIGHT.held?.(store, view, principal) as V | undefined) ?? view;
+const heldBy = <V extends object>(store: object, view: V, principal: Principal): V => (PUBLISHING.sighted?.has(view) ? view : ((FIELD_SIGHT.held?.(store, view, principal) as V | undefined) ?? view));
 
 function seenWithin(principal: Principal, other: Principal): Principal {
   if (other === principal || seatKey(other) === seatKey(principal)) return other;
@@ -1452,7 +1453,7 @@ function seatActs(principal: Principal, self: () => object): Partial<Record<Prop
     // The store this seat's call is judged on, as this seat is served it: never the store itself.
     judgedAs: (target) => (other?: Principal) => {
       const judged = target.judgedAs(as(other));
-      return judged === (target as unknown) ? heldBy(target, self(), principal) : heldBy(judged as object, seenBy(judged as unknown as Viewed, principal), principal);
+      return judged === (target as unknown) ? heldBy(target, self(), principal) : seenBy(judged as unknown as Viewed, principal);
     },
     // Rehearsed to say whether the seat's call would be refused, as the store rehearses it.
     wouldApply: (target) => (call: never, author: Principal, land: unknown, seen?: unknown) => {
@@ -1468,7 +1469,7 @@ function seatActs(principal: Principal, self: () => object): Partial<Record<Prop
     preview: (target) => (call: never, context?: never, options?: object) => target.preview(call, context, asSeat(options as { readonly author?: unknown } | undefined)),
     seenBy: (target) => (other: Principal, options?: SeenOptions) => {
       const seat = seenWithin(principal, other);
-      return heldBy(target, seenBy(target as unknown as Viewed, seat, options), seat);
+      return seenBy(target as unknown as Viewed, seat, options);
     },
     seenFor: () => principal,
     // A record by its id, as this seat is served it.
@@ -1869,7 +1870,7 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
               return ids.every((id) => !full.has(id) || seenId(id)) && !namesUnseen(finding, lens.sees);
             });
         case "seenBy":
-          return (other: Principal, options?: SeenOptions) => heldBy(target, seenBy(target, other, options), other);
+          return (other: Principal, options?: SeenOptions) => seenBy(target, other, options);
         // Where what this seat is served ends: the store's own (`servedSeq`) — its head, or a past's seq; never set through the view.
         case "servedSeq":
           return (target as unknown as { servedSeq: number }).servedSeq;
@@ -1889,4 +1890,4 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
 }
 
 // What the reader's view borrows of this module (`@graview/core/publishing`), lent rather than imported.
-PUBLISHING.kit = { seatView: seatView as never, viewsOf, viewKey, keepSeat, diff: diffSnapshots as never, reads: readsPublished };
+PUBLISHING.kit = { seatView: seatView as never, viewsOf, viewKey, keepSeat, diff: diffSnapshots as never, reads: readsPublished, acts: seatActs as never };
