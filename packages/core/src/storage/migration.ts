@@ -1,19 +1,26 @@
-import { migrationPlanner, MIGRATION_PARTS, type MigrationEnds, type MigrationFill, type MigrationKeeping, type MigrationPart, type MigrationPlan, type MigrationPlannerState, type MigrationStep } from "../document/migrate.js";
+import { losesData, migrationPlanner, MIGRATION_PARTS, type MigrationEnds, type MigrationFill, type MigrationKeeping, type MigrationPart, type MigrationPlan, type MigrationPlannerState, type MigrationStep } from "../document/migrate.js";
 import { canonicalize } from "../document/canonical.js";
 import type { GraviewDocument } from "../document/schema.js";
+import type { GraviewApp } from "../app.js";
+import { limitsOf } from "../limits.js";
+import type { AppLimitsTier } from "../limits-hook.js";
+import type { Operation } from "../ops/types.js";
 import type { Primitive } from "../graph/primitives.js";
 import type { GraphEdge } from "../graph/types.js";
-import { holdsOwner } from "../permissions/sight.js";
 import type { Principal } from "../permissions/types.js";
 import type { TalkSwitch } from "../rooms/talk-shape.js";
 import type { FileValue } from "../schema/files.js";
 import { scopedGroups, sharedGroupsSaid, type ScopedValue, type SharedGroupOf, type SharedValueKeep } from "../unique.js";
 import { indexesToRebuild, STEP_ROWS, STEP_WALL_MS } from "./format-steps.js";
-import { decodeRecord, decodeTotals, json, parsed } from "./kept.js";
+import { bytesOf, decodeRecord, decodeTotals, json, parsed, Pending, SHAPE_KEY, text, writeOp } from "./kept.js";
 import { compareKeys, decodeKey, encodeKey, prefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
 import { layout } from "./layouts.js";
+import { MIGRATION_KEY, toldProgress, type MigrationPhase } from "./migration-hold.js";
 import { PortNotReady } from "./not-ready.js";
-import { keptHead, type StoragePort, type Write } from "./port.js";
+import { HEAD_KEY, keptHead, type StoragePort, type Write } from "./port.js";
+import { PortStore } from "./port-store.js";
+
+export { MIGRATION_KEY, type MigrationPhase } from "./migration-hold.js";
 
 /*
  * A CHANGE TO AN APP KEPT IN A STORAGE PORT, PLANNED IN STEPS (Cloud PS-9,
@@ -51,8 +58,27 @@ import { keptHead, type StoragePort, type Write } from "./port.js";
  *
  * A PREVIEW (the ruling of Dec 28). The planning holds no writes: the app
  * goes on while it runs, so the plan is of records read at different
- * moments, and only a preview. Holding writes, planning again under the
- * hold and applying the plan are the next steps' (`applying`), not these.
+ * moments, and only a preview.
+ *
+ * APPLYING IT. Acknowledged (`applyPortMigration`), the change is planned
+ * again from the job's own change, with writes held, into rows of its own
+ * (`["job", "<id>/<round>"]`), so nothing written between the two plans is
+ * missed. Where that plan loses data the preview did not, or counts other
+ * than it, the job stops there: planned again, writes open, its new preview
+ * to acknowledge. Otherwise it goes straight on to applying, writes still
+ * held and reads now not ready (`migration-hold.ts`): each staged page, in
+ * the plan's order, through the host's `rewritePrimitives` and its judge of
+ * misfits, is committed as ops of `perOp.primitives` at most, one batch a
+ * step, the job's cursor in it; op `migration:v<version>:<n>`, every one in
+ * batch `migration:v<version>`, the last one's intent the plan's words.
+ * Their index entries are written under the declaration after the change.
+ * Then what the shape changed is built again (`indexing`, PR 4's), and one
+ * batch flips the port: the new shape (`SHAPE_KEY`), the host's own meta
+ * (`flipMeta`) and the hold let go, all or none. The job's rows go with it
+ * where they are few, and a step at a time after it where they are many.
+ * Every step is one batch held to the head it read: taken again after its
+ * batch landed it reads the cursor it moved, and a step that throws wrote
+ * nothing.
  *
  * WHAT A STEP DOES NOT PROMISE. One stepper at a time is what a host
  * runs, as for `stepIndexRebuild`: a step is held to the log's head, which
@@ -69,21 +95,19 @@ import { keptHead, type StoragePort, type Write } from "./port.js";
  * two ends); the last step reads every entry the plan names.
  */
 
-/** Where a port keeps the migration it is running, if any. */
-export const MIGRATION_KEY: Key = encodeKey(["meta", "migration"]);
-
 /** A job's keys, under its id. */
-const jobKey = (id: string, ...rest: readonly KeyPart[]): Key => encodeKey(["job", id, ...rest]);
+const jobKey = (id: string, ...rest: readonly KeyPart[]): Key => layout.job.entry(id, ...rest);
 const jobRange = (id: string, ...rest: readonly KeyPart[]): KeyRange => prefixRange(["job", id, ...rest]);
 
 /** The id of the migration that makes a version of the app: what its ops and their batch are named by. */
 export const migrationIdOf = (version: number): string => `migration:v${version}`;
 
-/** Where a migration is: being planned, or planned and shown as a preview. */
-export type MigrationPhase = "planning" | "planned";
+/** What a step is doing: planning, reading the records, the links, the values held within a relation, the groups of shared values, the files let go, and what the plan says; then committing the staged pages, building what the shape changed, flipping the port, and sweeping the job's rows away. */
+export type MigrationStage = "records" | "links" | "scopes" | "groups" | "files" | "said" | "pages" | "indexes" | "flip" | "sweep";
 
-/** What a planning step is reading: the records, the links, the values held within a relation, the groups of shared values, the files let go, and what the plan says. */
-export type MigrationStage = "records" | "links" | "scopes" | "groups" | "files" | "said";
+/** Where a port keeps when its changes were planned again with writes held: what `migrationReplans` counts, an hour back. */
+const REPLANS_KEY: Key = encodeKey(["meta", "migration-replans"]);
+const HOUR_MS = 3_600_000;
 
 /** How long a migration would take, measured by planning it. */
 export interface MigrationEstimate {
@@ -112,6 +136,8 @@ export interface MigrationJob {
   readonly version: number;
   readonly phase: MigrationPhase;
   readonly stage: MigrationStage;
+  /** Whether the app's writes are held: from the plan made again on acknowledgment to the flip. */
+  readonly held: boolean;
   /** Who asked for the change, and when it began (ISO). */
   readonly author?: string;
   readonly began: string;
@@ -120,6 +146,8 @@ export interface MigrationJob {
   readonly of?: number;
   /** Once planned. */
   readonly preview?: MigrationPreview;
+  /** While applying: the primitives committed so far, of `preview.estimate.primitives`. */
+  readonly applied?: number;
 }
 
 /** What a step did, and where the migration is now. */
@@ -132,8 +160,32 @@ export interface MigrationProgress {
   readonly of?: number;
   /** The entries this step read. */
   readonly read: number;
+  /** Whether the app's writes are held. */
+  readonly held: boolean;
   /** Once planned. */
   readonly preview?: MigrationPreview;
+  /** Where the plan made again on acknowledgment lost data or counted other than the preview did: the job stopped, planned again with writes open, and `preview` is the new one to acknowledge. */
+  readonly stopped?: true;
+  /** Once flipped: the seqs its ops took (`from` up to, not including, `to`) and their batch. */
+  readonly finished?: MigrationFinished;
+  /** Once the job's rows and its marker are gone: nothing is left to step. */
+  readonly swept?: true;
+}
+
+/** What a step is handed: how much it may read and for how long, and, once the change applies, what the host lends it. */
+export interface PortMigrationStepOptions extends Partial<PortMigrationHooks> {
+  readonly limit?: number;
+  readonly wallMs?: number;
+  readonly now?: () => number;
+}
+
+/** What a flipped migration wrote: its ops' seqs, `from` up to and not including `to`, and their batch. */
+export interface MigrationFinished {
+  readonly id: string;
+  readonly version: number;
+  readonly from: number;
+  readonly to: number;
+  readonly batch: string;
 }
 
 /** A migration's progress as one seat is told it: owners how far along it is, everybody else only that the app is changing. */
@@ -156,6 +208,42 @@ export interface PortMigrationAsk {
   readonly now?: () => number;
 }
 
+/** What a host lends the steps that apply a change: the app as it opens after it, and its own hooks. Functions, so handed to every step, never kept. */
+export interface PortMigrationHooks {
+  /** The app after the change, as the host opens it once flipped (with the job's talk): the shape its index entries and the flip are written under. */
+  readonly afterApp: Pick<GraviewApp, "schema" | "policy">;
+  /** Each staged page's primitives as the host would have them committed (Graview Cloud's kept files and values): given the page, or the part of it a step's budget takes, in the plan's order, and the app after. Run again for a step taken again, so it answers the same for the same primitives. */
+  readonly rewritePrimitives?: (primitives: readonly Primitive[], afterApp: Pick<GraviewApp, "schema" | "policy">) => readonly Primitive[];
+  /** Judges a page before it is committed; throws to refuse it, and the step writes nothing. */
+  readonly judgeMisfits?: (primitives: readonly Primitive[], afterApp: Pick<GraviewApp, "schema" | "policy">) => void;
+  /** The host's own writes that land with the flip, in its batch (Graview Cloud's version, base and revisions), all or none with the new shape. */
+  readonly flipMeta?: (finished: MigrationFinished) => readonly Write[];
+  /** The host's tier: `perOp.primitives` bounds each op. */
+  readonly limits?: AppLimitsTier;
+}
+
+/** What `applyPortMigration` is handed. */
+export interface PortMigrationApply {
+  /** The head the host read: the batch that holds writes is held to it. */
+  readonly head: number;
+  /** The app after the change, as for `PortMigrationHooks`. */
+  readonly afterApp: Pick<GraviewApp, "schema" | "policy">;
+  /** The host's tier: `migrationReplans` is how many times an hour a change may be planned again with writes held. */
+  readonly limits?: AppLimitsTier;
+  readonly now?: () => number;
+}
+
+/** A change was planned again with writes held as often as an hour allows. */
+export class MigrationReplansSpent extends Error {
+  constructor(
+    readonly most: number,
+    readonly retryAfter: number,
+  ) {
+    super(`This change was planned again with the app's writes held ${most} times in the last hour, as often as an hour allows. Plan its preview again with writes open (abandon it and begin it again), or acknowledge it again in ${Math.ceil(retryAfter / 60_000)} min.`);
+    this.name = "MigrationReplansSpent";
+  }
+}
+
 /** A migration is already running, and it is another one. */
 export class MigrationUnderway extends Error {
   constructor(readonly running: string) {
@@ -176,6 +264,8 @@ interface KeptChange {
 interface Cursor {
   readonly kind?: string;
   readonly after?: string;
+  /** Applying: how many primitives of the staged page at `after` are committed. */
+  readonly at?: number;
   /** The gathering of shared values: the group the last key it read was in. */
   readonly open?: { readonly side: Side; readonly at: string; readonly one: SharedGroupOf; readonly count: number };
   /** The value held within a relation whose links the pass is reading, and the last link it read. */
@@ -188,6 +278,26 @@ interface Marker {
   readonly version: number;
   readonly phase: MigrationPhase;
   readonly stage: MigrationStage;
+  /** Whether writes are held: from the plan made again on acknowledgment to the flip. */
+  readonly held?: boolean;
+  /** How many times the change was planned again on acknowledgment, and the rows of the plan this one makes: the id alone for the first, `<id>/<round>` after. */
+  readonly round?: number;
+  readonly space?: string;
+  /** What the acknowledged preview said: whether it lost data, and its counts. */
+  readonly shown?: { readonly loses: boolean; readonly counts: MigrationPlan["counts"] };
+  /** When the change was acknowledged (ISO): every op it commits is at it. */
+  readonly appliedAt?: string;
+  /** The shape the port was kept under when the change was acknowledged, and the one it flips to. */
+  readonly beforeShape?: string;
+  readonly afterShape?: string;
+  /** Applying: the primitives committed, the ops written, and the seq of the first. */
+  readonly applied?: number;
+  readonly ops?: number;
+  readonly firstSeq?: number;
+  /** Every step the job has taken. */
+  readonly taken?: number;
+  readonly stopped?: true;
+  readonly finished?: MigrationFinished;
   readonly author?: string;
   readonly began: string;
   readonly of?: number;
@@ -230,11 +340,13 @@ const jobOf = (marker: Marker): MigrationJob => ({
   version: marker.version,
   phase: marker.phase,
   stage: marker.stage,
+  held: marker.held === true,
   ...(marker.author !== undefined ? { author: marker.author } : {}),
   began: marker.began,
   done: marker.records,
   ...(marker.of !== undefined ? { of: marker.of } : {}),
   ...(marker.preview ? { preview: marker.preview } : {}),
+  ...(marker.applied !== undefined ? { applied: marker.applied } : {}),
 });
 
 /** The migration a port is running, or none. */
@@ -248,6 +360,12 @@ function holdIndexesWhole(port: StoragePort): void {
   const index = indexesToRebuild({ formats: () => port.formats() })[0];
   if (index !== undefined) throw new PortNotReady({ phase: `index ${index}`, done: 0, retryAfter: STEP_WALL_MS });
 }
+
+/** How many records the app holds, where the port keeps its totals. */
+const totalsOf = (port: StoragePort): number | undefined => ((port.formats()["N"] ?? 0) >= 2 ? decodeTotals(port.get([layout.N.totals()])[0]).records : undefined);
+
+/** What the kept indexes read of the app after the change, as a store opened under it with the job's talk reads it. */
+const shapeAfter = (port: StoragePort, afterApp: PortMigrationHooks["afterApp"], talk: TalkSwitch | undefined) => new PortStore({ app: afterApp as never, port, ...(talk !== undefined ? { talk } : {}) }).shape;
 
 /**
  * BEGIN PLANNING A CHANGE TO THE APP over the records a port keeps: writes
@@ -270,7 +388,7 @@ export function beginPortMigration(port: StoragePort, ask: PortMigrationAsk): Mi
   }
   holdIndexesWhole(port);
   const head = keptHead(port);
-  const totals = (port.formats()["N"] ?? 0) >= 2 ? decodeTotals(port.get([layout.N.totals()])[0]).records : undefined;
+  const totals = totalsOf(port);
   const marker: Marker = {
     id,
     version,
@@ -295,28 +413,61 @@ export function beginPortMigration(port: StoragePort, ask: PortMigrationAsk): Mi
   return jobOf(marker);
 }
 
+/** Every job's rows: one migration runs at a time, and what any round of it kept is under `job`. */
+const EVERY_JOB_ROW: KeyRange = layout.job.all();
+
+/** What a step deletes of the job's rows, at most `limit` of them read: all, and the marker, where that is all there are. */
+function sweepWrites(port: Pick<StoragePort, "scan">, limit: number): { readonly writes: Write[]; readonly done: boolean; readonly read: number } {
+  const page = [...port.scan({ ...EVERY_JOB_ROW, limit })];
+  if (page.length < limit) return { writes: [{ deleteRange: EVERY_JOB_ROW }, { delete: MIGRATION_KEY }], done: true, read: page.length };
+  return { writes: [{ deleteRange: { from: EVERY_JOB_ROW.from, to: past(page.at(-1)![0]) } }], done: false, read: page.length };
+}
+
 /**
  * ABANDON THE MIGRATION a port is running while it is planned or being
- * planned: the marker and everything the job kept go in one batch. Nothing
- * live was written, so nothing is put back. Answers whether there was one.
+ * planned (planned again with writes held, too: they open again). Nothing
+ * live was written, so nothing is put back. The marker and the job's rows
+ * go in one batch where they are few; where they are many, the marker is
+ * kept as abandoned, holding nothing, and the steps sweep the rest away. A
+ * migration applying, or past it, is refused: it goes on to its end.
+ * Answers whether there was one.
  */
 export function abandonPortMigration(port: StoragePort): boolean {
   const marker = markerOf(port);
   if (!marker) return false;
+  if (marker.phase === "abandoned") return true;
   if (marker.phase !== "planning" && marker.phase !== "planned") throw new RangeError(`The migration ${marker.id} is ${String(marker.phase)}: it goes on to the end, and cannot be abandoned now.`);
-  port.batch([{ delete: MIGRATION_KEY }, { deleteRange: jobRange(marker.id) }], { head: keptHead(port) });
+  const swept = sweepWrites(port, STEP_ROWS);
+  const writes = swept.done ? swept.writes : [...swept.writes, { put: MIGRATION_KEY, value: json({ ...withoutHold(marker), phase: "abandoned", stage: "sweep" } satisfies Marker) }];
+  port.batch(writes, { head: keptHead(port) });
   return true;
 }
 
+/** A marker that holds nothing: what the job read and planned, without what applying it kept. */
+const withoutHold = (marker: Marker): Marker => {
+  const { held: _held, ...rest } = marker;
+  return rest;
+};
+
 /** How a seat is told how far a migration is: an owner by how many records of how many, everybody else, visitors included, only that the app is changing. */
-export function migrationProgressSeenBy(progress: Pick<MigrationProgress, "phase" | "done" | "of">, seat: Principal): MigrationProgressSeen {
-  // Nobody in the chain an agent acts for is a visitor, a shared seat, a member on a link or a seat bounded by another's.
-  let apart = false;
-  for (let one: Principal | undefined = seat; one; one = one.onBehalfOf) if (one.kind === "visitor" || one.shared === true || one.linkVisitor === true || one.boundBy !== undefined) apart = true;
-  const owner = holdsOwner(seat) && !apart;
-  if (!owner) return { phase: progress.phase, words: "The app is changing." };
+export function migrationProgressSeenBy(progress: Pick<MigrationProgress, "phase" | "done" | "of"> & { readonly held?: boolean }, seat: Principal): MigrationProgressSeen {
+  if (!toldProgress(seat)) return { phase: progress.phase, words: "The app is changing." };
   const { done, of } = progress;
-  const words = progress.phase === "planned" ? "The change is planned: its preview is ready." : `Planning the change: ${of === undefined ? `${done} records read` : `${Math.min(done, of)} of ${of} records read`}.`;
+  const far = (unit: string) => (of === undefined ? `${done} ${unit}` : `${Math.min(done, of)} of ${of} ${unit}`);
+  const words =
+    progress.phase === "planned"
+      ? "The change is planned: its preview is ready."
+      : progress.phase === "applying"
+        ? `Applying the change: ${far("changes written")}.`
+        : progress.phase === "indexing"
+          ? "Applying the change: building what it changed."
+          : progress.phase === "flipped"
+            ? "The change is applied."
+            : progress.phase === "abandoned"
+              ? "The change was abandoned."
+              : progress.held
+                ? `Planning the change again, with the app's writes held: ${far("records read")}.`
+                : `Planning the change: ${far("records read")}.`;
   return { phase: progress.phase, words, done, ...(of !== undefined ? { of } : {}) };
 }
 
@@ -409,18 +560,27 @@ function recordsOfKind(step: StepWrites, kind: string, after: Key | undefined, l
  * `StorageHeadMovedError`, writing nothing, where another writer committed
  * while it read: take the step again.
  */
-export function stepPortMigration(port: StoragePort, { limit = STEP_ROWS, wallMs = STEP_WALL_MS, now = Date.now }: { readonly limit?: number; readonly wallMs?: number; readonly now?: () => number } = {}): MigrationProgress {
+export function stepPortMigration(port: StoragePort, options: PortMigrationStepOptions = {}): MigrationProgress {
+  const { limit = STEP_ROWS, wallMs = STEP_WALL_MS, now = Date.now } = options;
   if (!Number.isInteger(limit) || limit < 1) throw new RangeError(`A step reads at least one entry, not ${String(limit)}.`);
   if (!(wallMs > 0)) throw new RangeError(`A step reads for some time, not ${String(wallMs)} ms.`);
   const was = markerOf(port);
   if (!was) throw new RangeError("This port is running no migration: begin one first (`beginPortMigration`).");
   if (was.phase === "planned") return progressOf(was, 0);
+  if (was.phase === "applying" || was.phase === "indexing") return applyingStep(port, was, options, { limit, wallMs, now });
+  if (was.phase === "flipped" || was.phase === "abandoned") {
+    const swept = sweepWrites(port, limit);
+    const marker: Marker = { ...was, taken: (was.taken ?? 0) + 1 };
+    port.batch(swept.done ? swept.writes : [...swept.writes, { put: MIGRATION_KEY, value: json(marker) }], { head: keptHead(port) });
+    return { ...progressOf(marker, swept.read), ...(swept.done ? { swept: true as const } : {}) };
+  }
   holdIndexesWhole(port);
   const started = now();
   const head = keptHead(port);
   const step = new StepWrites(port);
-  const id = was.id;
-  const change = parsed<KeptChange>(step.get(jobKey(id, "change"))!);
+  // The change is kept once, under the job's id; each round plans into rows of its own.
+  const change = parsed<KeptChange>(step.get(jobKey(was.id, "change"))!);
+  const id = was.space ?? was.id;
   const counters = { file: was.file, group: was.group };
   const planner = migrationPlanner(change.before, change.after, { ...(change.fills ? { fills: change.fills } : {}), ...(change.talk !== undefined ? { talk: change.talk } : {}) }, { keeping: portKeeping(id, step, counters), ...(was.state ? { state: was.state } : {}) });
   const parts = new Map<MigrationPart, Primitive[]>(MIGRATION_PARTS.map((part) => [part, []]));
@@ -562,6 +722,7 @@ export function stepPortMigration(port: StoragePort, { limit = STEP_ROWS, wallMs
   // The plan's own words, once everything it says is gathered: as many entries as the plan names, read in this step whatever its budget.
   const planned = was.primitives + MIGRATION_PARTS.reduce((n, part) => n + parts.get(part)!.length, 0);
   let state: MigrationPlannerState;
+  let stopped = false;
   if (stage === "said" && ran === 0) {
     const all = (range: KeyRange) => step.scan(range, Number.MAX_SAFE_INTEGER);
     const groups = (s: Side) => sharedGroupsSaid(all(jobRange(id, "G", s)).map(([key, value]) => ({ ...parsed<SharedGroupOf>(value), ids: all(jobRange(id, "Gm", s, decodeKey(key)[4] as number)).map(([member]) => decodeKey(member)[5] as string) })));
@@ -571,6 +732,8 @@ export function stepPortMigration(port: StoragePort, { limit = STEP_ROWS, wallMs
     const spentMs = was.spentMs + (now() - started);
     const rows = was.rows + step.rows;
     preview = { ...rest, estimate: { records, links, primitives: planned, steps: was.steps + 1, planningMs: spentMs, heldMs: Math.round(spentMs + planned * (spentMs / Math.max(1, rows))) } };
+    // Planned again under held writes: where it loses data the acknowledged preview did not, or counts otherwise, it stops and opens writes again.
+    if (was.held && was.shown) stopped = losesData({ ...rest, primitives: [] }) !== was.shown.loses || JSON.stringify(rest.counts) !== JSON.stringify(was.shown.counts);
   } else state = planner.state();
 
   // The step's primitives, one staged page a part, under the step's page number.
@@ -584,11 +747,13 @@ export function stepPortMigration(port: StoragePort, { limit = STEP_ROWS, wallMs
     });
     page++;
   }
+  // Planned again and the same: straight on to applying, writes held throughout.
+  const applying = preview !== undefined && was.held === true && !stopped;
   const marker: Marker = {
-    ...was,
-    phase: preview ? "planned" : "planning",
-    stage,
-    cursor,
+    ...(stopped ? withoutHold(was) : was),
+    phase: preview ? (applying ? "applying" : "planned") : "planning",
+    stage: applying ? "pages" : stage,
+    cursor: applying ? {} : cursor,
     state,
     page,
     file: counters.file,
@@ -599,22 +764,204 @@ export function stepPortMigration(port: StoragePort, { limit = STEP_ROWS, wallMs
     steps: was.steps + 1,
     rows: was.rows + step.rows,
     spentMs: was.spentMs + (now() - started),
+    taken: (was.taken ?? 0) + 1,
     ...(preview ? { preview } : {}),
+    ...(applying ? { applied: 0, ops: 0 } : {}),
+    ...(stopped ? { stopped: true as const } : {}),
   };
   step.set(MIGRATION_KEY, json(marker));
   port.batch(step.writes, { head });
   return progressOf(marker, step.rows);
 }
 
-const progressOf = (marker: Marker, read: number): MigrationProgress => ({
-  id: marker.id,
-  phase: marker.phase,
-  stage: marker.stage,
-  done: marker.records,
-  ...(marker.of !== undefined ? { of: marker.of } : {}),
-  read,
-  ...(marker.preview ? { preview: marker.preview } : {}),
-});
+const progressOf = (marker: Marker, read: number): MigrationProgress => {
+  const applying = marker.phase === "applying" || marker.phase === "indexing";
+  const done = applying ? (marker.applied ?? 0) : marker.records;
+  const of = applying ? marker.preview?.estimate.primitives : marker.of;
+  return {
+    id: marker.id,
+    phase: marker.phase,
+    stage: marker.stage,
+    held: marker.held === true,
+    done,
+    ...(of !== undefined ? { of } : {}),
+    read,
+    ...(marker.preview ? { preview: marker.preview } : {}),
+    ...(marker.stopped && marker.phase === "planned" ? { stopped: true as const } : {}),
+    ...(marker.finished ? { finished: marker.finished } : {}),
+  };
+};
+
+/**
+ * THE CHANGE ACKNOWLEDGED: planned again from the job's own change, with
+ * the app's writes held from this batch (held to `head`, the head the host
+ * read) to the flip. Steps then plan it again into rows of its own; where
+ * that plan loses data the acknowledged preview did not, or counts other
+ * than it, the job stops planned with its new preview and writes open
+ * (`MigrationProgress.stopped`); otherwise it goes straight on to applying.
+ * Planned again at most `migrationReplans` times an hour
+ * (`MigrationReplansSpent`): past that, the preview is planned again with
+ * writes open. Acknowledged again while it runs, it answers the job.
+ */
+export function applyPortMigration(port: StoragePort, { head, afterApp, limits, now = Date.now }: PortMigrationApply): MigrationJob {
+  const was = markerOf(port);
+  if (!was) throw new RangeError("This port is running no migration: begin one first (`beginPortMigration`).");
+  if (was.held === true || was.phase === "applying" || was.phase === "indexing" || was.phase === "flipped") return jobOf(was);
+  if (was.phase !== "planned" || !was.preview) throw new RangeError(`The migration ${was.id} is ${String(was.phase)}: plan its preview before it is acknowledged.`);
+  holdIndexesWhole(port);
+  const at = now();
+  const kept = port.get([REPLANS_KEY])[0];
+  const recent = (kept === undefined ? [] : parsed<number[]>(kept)).filter((when) => when <= at && at - when < HOUR_MS);
+  const most = limitsOf(limits).migrationReplans;
+  if (recent.length >= most) throw new MigrationReplansSpent(most, recent.length === 0 ? HOUR_MS : Math.min(...recent) + HOUR_MS - at);
+  const change = parsed<KeptChange>(port.get([jobKey(was.id, "change")])[0]!);
+  const afterShape = shapeAfter(port, afterApp, change.talk).said;
+  const shapeKept = port.get([SHAPE_KEY])[0];
+  const round = (was.round ?? 0) + 1;
+  const of = totalsOf(port);
+  const marker: Marker = {
+    id: was.id,
+    version: was.version,
+    phase: "planning",
+    stage: "records",
+    held: true,
+    round,
+    space: `${was.id}/${round}`,
+    shown: { loses: losesData({ ...was.preview, primitives: [] }), counts: was.preview.counts },
+    appliedAt: new Date(at).toISOString(),
+    ...(shapeKept !== undefined ? { beforeShape: text(shapeKept) } : {}),
+    afterShape,
+    ...(was.author !== undefined ? { author: was.author } : {}),
+    began: was.began,
+    ...(of !== undefined ? { of } : {}),
+    cursor: {},
+    page: 0,
+    file: 0,
+    group: 0,
+    records: 0,
+    links: 0,
+    primitives: 0,
+    steps: 0,
+    rows: 0,
+    spentMs: 0,
+    taken: was.taken ?? 0,
+  };
+  port.batch([{ put: MIGRATION_KEY, value: json(marker) }, { put: REPLANS_KEY, value: json([...recent, at]) }], { head });
+  return jobOf(marker);
+}
+
+/** Who a migration's ops are written as: the system's migration (`isMigration`), for whoever asked for it where that is a person's id. */
+function migrationAuthor(asked: string | undefined): Operation["author"] {
+  if (asked !== undefined && /(^|:)migration$/.test(asked)) return { kind: "system", id: asked };
+  return { kind: "system", id: "migration", ...(asked !== undefined ? { onBehalfOf: { kind: "human", id: asked } } : {}) };
+}
+
+/**
+ * @internal WHAT THE SHAPE CHANGED, BUILT AGAIN IN STEPS: the indexing
+ * phase's work, from the shape the port was kept under (`from`) to the one
+ * it flips to (`to`), at most `limit` entries a step. PR 4 runs the stepped
+ * rebuild here with `portShapeOf(afterApp)` as its target (F, the names and
+ * unkept indexes, seat bindings); until then it builds nothing, and says it
+ * is done, so the records the change did not write keep their entries under
+ * the shape before.
+ */
+export function buildWhatTheShapeChanged(_port: StoragePort, _shapes: { readonly from: string | undefined; readonly to: string }, _limit: number): { readonly writes: readonly Write[]; readonly read: number; readonly done: boolean } {
+  return { writes: [], read: 0, done: true };
+}
+
+/** One step of applying a change, building what its shape changed, or flipping the port: one batch held to the head it read. */
+function applyingStep(port: StoragePort, was: Marker, hooks: Partial<PortMigrationHooks>, { limit, wallMs, now }: { readonly limit: number; readonly wallMs: number; readonly now: () => number }): MigrationProgress {
+  const { afterApp } = hooks;
+  if (!afterApp) throw new RangeError(`The migration ${was.id} is applying: each of its steps is handed the app after the change (\`afterApp\`).`);
+  const change = parsed<KeptChange>(port.get([jobKey(was.id, "change")])[0]!);
+  const shape = shapeAfter(port, afterApp, change.talk);
+  if (was.afterShape !== undefined && shape.said !== was.afterShape) throw new RangeError(`The app handed to this step is not the one the migration ${was.id} was acknowledged with: hand every step the same app after the change.`);
+  const started = now();
+  const head = keptHead(port);
+  const taken = (was.taken ?? 0) + 1;
+
+  if (was.phase === "indexing" && was.stage === "flip") {
+    // THE FLIP: the new shape, the host's meta and the hold let go, in one batch; the job's rows with them where they are few.
+    const finished: MigrationFinished = { id: was.id, version: was.version, from: was.firstSeq ?? head, to: head, batch: was.id };
+    const meta = hooks.flipMeta?.(finished) ?? [];
+    const swept = sweepWrites(port, limit);
+    const marker: Marker = { ...withoutHold(was), phase: "flipped", stage: "sweep", cursor: {}, finished, taken };
+    port.batch([{ put: SHAPE_KEY, value: bytesOf(shape.said) }, ...meta, ...swept.writes, ...(swept.done ? [] : [{ put: MIGRATION_KEY, value: json(marker) }])], { head });
+    return { ...progressOf(marker, swept.read), ...(swept.done ? { swept: true as const } : {}) };
+  }
+
+  if (was.phase === "indexing") {
+    const built = buildWhatTheShapeChanged(port, { from: was.beforeShape, to: shape.said }, limit);
+    const marker: Marker = { ...was, ...(built.done ? { stage: "flip" as const } : {}), taken };
+    port.batch([...built.writes, { put: MIGRATION_KEY, value: json(marker) }], { head });
+    return progressOf(marker, built.read);
+  }
+
+  // THE PAGES: each staged page, in the plan's order, committed as ops of at most `perOp.primitives`, their index entries under the shape after.
+  const space = was.space ?? was.id;
+  const perOp = Math.max(1, limitsOf(hooks.limits).perOp.primitives);
+  const pending = new Pending(port, shape);
+  const words = (was.preview?.words ?? []).join(" ") || `Change the app to version ${was.version}`;
+  const author = migrationAuthor(was.author);
+  const at = was.appliedAt ?? new Date(started).toISOString();
+  const pages = jobRange(space, "page");
+  let cursor = was.cursor;
+  let applied = was.applied ?? 0;
+  let ops = was.ops ?? 0;
+  let firstSeq = was.firstSeq;
+  let scanned = 0;
+  let written = 0;
+  let ended = false;
+  const used = () => scanned + written + pending.read;
+  for (let ran = 0; ran === 0 || (used() < limit && now() - started < wallMs); ran++) {
+    // The page the cursor is in, and whether another comes after it.
+    const two = [...port.scan({ from: cursor.after === undefined ? pages.from : unhex(cursor.after), to: pages.to, limit: 2 })];
+    scanned += two.length;
+    if (two.length === 0) {
+      ended = true;
+      break;
+    }
+    const [key, value] = two[0]!;
+    const staged = parsed<Primitive[]>(value);
+    const from = cursor.after === hex(key) ? (cursor.at ?? 0) : 0;
+    const raw = staged.slice(from, from + Math.max(1, Math.min(perOp, limit - used())));
+    const last = two.length === 1 && from + raw.length >= staged.length;
+    const primitives = hooks.rewritePrimitives ? hooks.rewritePrimitives(raw, afterApp) : raw;
+    hooks.judgeMisfits?.(primitives, afterApp);
+    // An op a part, each within `perOp`; the last part of the last page carries the plan's words, even where the host's rewrite left it nothing.
+    const parts: (readonly Primitive[])[] = [];
+    for (let one = 0; one < primitives.length; one += perOp) parts.push(primitives.slice(one, one + perOp));
+    if (last && parts.length === 0 && ops > 0) parts.push([]);
+    parts.forEach((part, index) => {
+      const seq = pending.number(HEAD_KEY);
+      const final = last && index === parts.length - 1;
+      const op: Operation = { id: `${was.id}:${ops}`, seq, batch: was.id, author, intent: final ? words : `Part ${ops + 1} of the change to version ${was.version}`, batchIntent: words, mutation: null, primitives: part, reads: [], writes: [], at };
+      writeOp(pending, op);
+      firstSeq ??= seq;
+      ops++;
+      written += part.length;
+    });
+    applied += raw.length;
+    if (from + raw.length < staged.length) cursor = { after: hex(key), at: from + raw.length };
+    else if (two.length === 2) cursor = { after: hex(two[1]![0]), at: 0 };
+    else {
+      ended = true;
+      break;
+    }
+  }
+  const marker: Marker = {
+    ...was,
+    ...(ended ? { phase: "indexing" as const, stage: "indexes" as const } : {}),
+    cursor: ended ? {} : cursor,
+    applied,
+    ops,
+    ...(firstSeq !== undefined ? { firstSeq } : {}),
+    taken,
+  };
+  pending.put(MIGRATION_KEY, json(marker));
+  port.batch(pending.writes(), { head });
+  return progressOf(marker, used());
+}
 
 /**
  * @internal THE PRIMITIVES A JOB HAS STAGED, in the plan's order: each

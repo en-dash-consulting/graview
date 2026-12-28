@@ -313,7 +313,13 @@ export const layout = {
     totals: (): Key => encodeKey(["N", "totals"]),
     all: (): KeyRange => prefixRange(["N"]),
   },
+
+  /** job: a migration's own rows (`migration.ts`): its change, its staged pages and what its planning keeps, under its id; no index, read by the job alone, and swept away once it flips or is abandoned. */
+  job: {
+    entry: (id: string, ...rest: readonly KeyPart[]): Key => encodeKey(["job", id, ...rest]),
+    all: (): KeyRange => prefixRange(["job"]),
+  },
 } as const;
 
 /** Every key prefix the layouts write, so a test can hold that no two indexes share one. */
-export const LAYOUT_PREFIXES: readonly KeyPart[] = ["meta", "records", "log", "K", "Ka", "E", "E#", "Ek", "Ek#", "Ekr#", "El", "EP", "F", "F#", "Fa", "C", "C#", "Ca", "Td", "Tp", "Tg", "Rr", "Ru", "X", "V", "Vr", "Vs", "S", "Sk", "Ss", "Sq", "Sd", "Sr", "Sn", "N"];
+export const LAYOUT_PREFIXES: readonly KeyPart[] = ["meta", "records", "log", "K", "Ka", "E", "E#", "Ek", "Ek#", "Ekr#", "El", "EP", "F", "F#", "Fa", "C", "C#", "Ca", "Td", "Tp", "Tg", "Rr", "Ru", "X", "V", "Vr", "Vs", "S", "Sk", "Ss", "Sq", "Sd", "Sr", "Sn", "N", "job"];

@@ -33,6 +33,7 @@ import { PROPOSE_CHANGES } from "../mutations/propose-changes.js";
 import { resolveModules } from "../modules.js";
 import { readsPublished } from "../publish.js";
 import { bytesWords, DEFAULT_LIMITS, jsonBytes, LimitError, limitsOf, type AppLimits, type LimitsUsage } from "../limits.js";
+import { holdMigrationReads, holdMigrationWrites, MIGRATION_KEY, shapeHeldBy } from "./migration-hold.js";
 import { passedStoreOptions, refusedStoreOption, talkedApp, type PortStoreOptionsPassed } from "./port-store-options.js";
 import { relationWithin, uniqueKeyOf, type UniqueAsk } from "../unique.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, prefixRange, stringPrefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
@@ -587,7 +588,10 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
 
   /** Refuses a port written under another declaration than this one, as the kept indexes read it (`SHAPE_KEY`). */
   holdShape(): void {
-    const kept = this.port.get([SHAPE_KEY])[0];
+    const [kept, migration] = this.port.get([SHAPE_KEY, MIGRATION_KEY]);
+    // While a change to the app runs, until its flip, the port opens under the declaration it is changing from alone.
+    const from = shapeHeldBy(migration);
+    if (from !== undefined && from !== this.shape.said) throw new RangeError("This app is changing to another declaration: until the change is done, it opens under the one it is changing from.");
     if (kept === undefined && this.head > 0) throw new RangeError("This port was written by an earlier version of Graview, which kept no record of its declaration. Build the port again from the app's log.");
     if (kept !== undefined && text(kept) !== this.shape.said) throw new RangeError("This port was written under a declaration whose required fields, choices, people kinds, fields its `where` sights lead with or `unique` fields differ from this one's: what it keeps turns on them. Build the port again from the app's log.");
   }
@@ -660,7 +664,18 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   }
 
   node(id: string): AnyGraphNode | undefined {
+    this.holdReads();
     return this.recordOf(id)?.node;
+  }
+
+  /** Refuses a read while a change to the app applies (`PortNotReady`), read from the port as it is, unseen by the rows a read counts: how far along it is for an owner alone. */
+  private holdReads(seat?: Principal): void {
+    holdMigrationReads(this.options.port, seat);
+  }
+
+  /** Refuses a write while a change to the app holds writes (`PortNotReady`), or once one has flipped the port to another declaration than this store's. */
+  private holdWrites(seat?: Principal): void {
+    holdMigrationWrites(this.options.port, this.shape.said, seat);
   }
 
   makerOf(id: string): string | undefined {
@@ -757,7 +772,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
 
   /** The graph a judgment of sight reads (`Joined`, `Judged["graph"]`), answered from the port. */
   readonly judging = {
-    getNode: (id: string): AnyGraphNode | undefined => this.node(id),
+    getNode: (id: string): AnyGraphNode | undefined => this.recordOf(id)?.node,
     out: (id: string, relation?: string, options?: ArchivedOption) => this.ends(id, "out", relation, options),
     in: (id: string, relation?: string, options?: ArchivedOption) => this.ends(id, "in", relation, options),
     outEdges: (id: string, relation?: string) => this.edges(id, "out", relation),
@@ -1196,11 +1211,13 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * of all it sees and the seq it is as of.
    */
   listPage(seat: Principal, ask: SeatPageAsk): SeatPage {
+    this.holdReads(seat);
     return this.read(seat, ask).page;
   }
 
   /** How many records of a kind a seat sees (D3): exact, or at least n where the read was cut. */
   countSeen(seat: Principal, kind: string): Count {
+    this.holdReads(seat);
     return this.read(seat, { kind, limit: 0 }).page.count;
   }
 
@@ -1756,6 +1773,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * A group holds at most `mostInAGroup` acts; the rest commit in the next.
    */
   commit(asked: readonly PortActAsked[]): PortActResult[] {
+    this.holdWrites(asked[0]?.author);
     // Each one act alone: several acts as one gesture are `applyAll`'s.
     return this.committed(asked.map(({ act, author }) => ({ act, author })));
   }
@@ -1766,6 +1784,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * refuses them all, and nothing changes.
    */
   applyAll(acts: readonly PortAct[], by: { readonly author: Principal }): PortActResult {
+    this.holdWrites(by.author);
     if (acts.length === 0) {
       // Nothing asked is still asked by its seat: judged as any gesture is before it runs.
       try {
@@ -1818,6 +1837,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * again with what it read, and refused rather than judged on part of it.
    */
   undo(batchIds: string | readonly string[], by: { readonly author: Principal }): PortActResult {
+    this.holdWrites(by.author);
     const batches = typeof batchIds === "string" ? [batchIds] : [...batchIds];
     const pending = new Pending(this.port, this.shape);
     const head = this.head;
@@ -1916,6 +1936,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
 
   /** An answer run on its working set and committed as a group of one. */
   private answering(pending: Pending, asked: PortActAsked, undoing: readonly string[] | undefined, answer: Answering<S>): PortActResult {
+    this.holdWrites(asked.author);
     const head = this.head;
     // The first op on a port writes its formats, as any commit does.
     if (head === 0) formatWrites(pending, this.shape.said);
@@ -2010,6 +2031,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    */
   commitOps(ops: readonly Operation[]): void {
     if (ops.length === 0) return;
+    this.holdWrites();
     const pending = new Pending(this.port, this.shape);
     const head = this.head;
     if (head === 0) formatWrites(pending, this.shape.said);
@@ -2497,6 +2519,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
 
   /** A list window for a seat: its page, and the ranges it was read from, registered so a commit that writes into them reaches it (D1, D7). */
   openWindow(seat: Principal, ask: SeatPageAsk): PortWindow {
+    this.holdReads(seat);
     // Windows a seat opens alike at one head and one instant, under one budget, read alike: the first one's read is theirs too.
     const clock = this.clockNow();
     if (this.opened?.head !== this.head || this.opened.held.size >= 256) this.opened = { head: this.head, held: new Map() };
@@ -3115,6 +3138,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * touched, as they are served now.
    */
   catchUp(seat: Principal, ask: SeatPageAsk, since: { readonly from: number; readonly held: readonly string[] }): WindowUpdate {
+    this.holdReads(seat);
     const page = this.read(seat, ask).page;
     const touched = new Set<string>();
     for (let from = since.from; from < this.head; ) {

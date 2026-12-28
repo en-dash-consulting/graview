@@ -49,6 +49,7 @@ describe("the index key layouts", () => {
     Sr: layout.S.declineName("op9", "t1"),
     Sn: layout.S.named("t1", "op7"),
     N: layout.N.kind("task"),
+    job: layout.job.entry("migration:v2", "change"),
     meta: layout.head(),
   };
 
@@ -87,6 +88,7 @@ describe("the index key layouts", () => {
       const gone = Object.keys(entries).filter((name) => !left.includes(name));
       expect(gone.sort(), index).toEqual([...OWNS[index]!].sort());
       expect(left).toContain("meta");
+      expect(left).toContain("job");
     }
   });
 
