@@ -116,7 +116,7 @@ function history() {
   act("unsupply", { id: quill, event: picnic }, mo);
   // Still waiting.
   const waiting = suggest(memory, [{ name: "supply", args: { id: quill, event: dinner } }], { author: actor, lineage: { basis: "Same caterer", confidence: 0.5 } })!;
-  const early = act("note-event", { id: tea, note: "Earl Grey" }, may).batch;
+  const early = act("note-event", { id: tea, note: "Darjeeling" }, may).batch;
   for (let at = 0; at < 10; at++) act("add-event", { label: `Event ${at}`, shared: at % 2 === 0 }, kay);
   // One gesture of three ops.
   const gesture = memory.applyAll([0, 1, 2].map((at) => ({ name: "add-event", args: { label: `Tent ${at}`, shared: true } })) as never, { author: kay }).batch;
