@@ -170,7 +170,8 @@ each pin (a seq somebody is served at or catches up from) and core's undo
 horizon above, moved back to the start of a gesture it would split; the
 answer says which held it (`heldBy`). It deletes in steps of at most `step`
 ops (1,000), each one batch of range deletes held to the head and ending
-where a gesture begins, takes at most `steps` (20) a call and starts none after
+where a gesture begins (a gesture longer than a step goes whole in one), and
+none past the first op kept for core's undo horizon by its days, takes at most `steps` (20) a call and starts none after
 `budgetMs` (1 s; on a Worker, whose clock stands still in synchronous code,
 `steps` is what bounds a call): where the log begins is kept in the port's meta
 with each step, so a call stopped by its budget, a commit or a failure goes

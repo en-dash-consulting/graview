@@ -366,15 +366,43 @@ describe.each(PORTS)("a log trimmed below a horizon, through %s", (_name, make) 
     expect(store.trimLog({ below: made.before, archived: made.before, step, steps: 1 }).horizon).toBeGreaterThan(gesture[2]!.seq);
   });
 
-  it("says the log begins inside a gesture where a step of a long one left it, and stays there until it may pass the gesture", () => {
+  it("takes a gesture longer than a step whole in its step, so the log never begins inside one", () => {
     const made = history();
     const { store } = portOf(make, made);
     const gesture = made.ops.filter((op) => op.batch === made.gesture);
     expect(store.trimLog({ below: gesture[0]!.seq, archived: gesture[0]!.seq, steps: 100 }).horizon).toBe(gesture[0]!.seq);
-    // A step of one op inside a gesture of three takes it: no gesture begins inside the step.
-    expect(store.trimLog({ below: made.before, archived: made.before, step: 1, steps: 1 }).horizon).toBe(gesture[1]!.seq);
-    expect(store.trimLog({ below: gesture[2]!.seq, archived: made.before })).toMatchObject({ horizon: gesture[1]!.seq, heldBy: "gesture", done: true, deleted: 0 });
-    expect(store.trimLog({ below: made.before, archived: made.before, steps: 100 })).toMatchObject({ horizon: made.before, done: true });
+    expect(store.trimLog({ below: made.before, archived: made.before, step: 1, steps: 1 }).horizon).toBe(gesture[2]!.seq + 1);
+  });
+
+  it("takes nothing of a gesture longer than a step where an op of it is kept for its days, as a checkpoint keeps it", () => {
+    let n = 0;
+    let batches = 0;
+    const clock = { at: Date.parse("2026-12-20T09:00:00.000Z") };
+    const now = () => new Date(clock.at).toISOString();
+    const memory = new Store<AnySchema>({ schema, mutations: mutations as never, policy, now, ids: () => `op${++n}`, batchIds: (kind) => `${kind}:${++batches}` });
+    for (let at = 0; at < 3; at++) memory.apply({ name: "add-event", args: { label: `Old ${at}`, shared: true } } as never, { author: kay });
+    const gesture = memory.applyAll(Array.from({ length: 7 }, (_, at) => ({ name: "add-event", args: { label: `Tent ${at}`, shared: true } })) as never, { author: kay }).batch;
+    for (let at = 0; at < 5; at++) memory.apply({ name: "add-event", args: { label: `New ${at}`, shared: true } } as never, { author: kay });
+    // The first three ops and the first three of the gesture were made a hundred days back; the rest of the gesture since.
+    const old = new Date(clock.at - 100 * 86_400_000).toISOString();
+    const ops = memory.log.all().map((op) => (op.seq < 6 ? { ...op, at: old } : op));
+    const keep = { keepOps: 0, keepDays: 10 };
+    const seq = new Store<AnySchema>({ schema, mutations: mutations as never, policy, now, log: ops } as never).checkpoint({ ...keep, now: now() })!.seq;
+    expect(seq).toBe(3);
+    const drawn = () => {
+      let [m, b] = [n, batches];
+      return { ids: () => `op${++m}`, batchIds: (kind: "batch" | "undo") => `${kind}:${++b}` };
+    };
+    const portWith = () => {
+      const store = openPortStore<AnySchema>({ port: make(), app: { schema, mutations: mutations as never, policy }, now, undoHorizon: keep, ...drawn() });
+      store.commitOps(ops);
+      return store;
+    };
+    const before = answered(portWith().undo(gesture, { author: kay }));
+    expect(before).toHaveProperty("ops");
+    const trimmed = portWith();
+    expect(trimmed.trimLog({ below: 15, archived: 15, step: 2, steps: 100 })).toMatchObject({ horizon: seq, heldBy: "undo", done: true });
+    expect(answered(trimmed.undo(gesture, { author: kay }))).toEqual(before);
   });
 
   it("keeps an op S names behind the horizon as a store holding it there is handed it, and takes the rest of its bytes off the log's", () => {

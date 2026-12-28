@@ -2094,9 +2094,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   }
 
   /**
-   * HOW FAR A TRIM MAY GO FOR UNDO: past none of the last `keepOps` ops,
-   * and, as each step reads the ops it would delete, past no op kept for its
-   * days (`keptForDays`): the first such op from where the log begins is
+   * HOW FAR A TRIM MAY GO FOR UNDO BY ITS OPS: past none of the last
+   * `keepOps` ops. By its days, each step holds itself (`trimStep`): past no
+   * op it would delete that is kept for its days (`keptForDays`): the first such op from where the log begins is
    * where `store.checkpoint` puts the horizon by days, and an undo reads no
    * horizon before it (`undoHistory`), whatever times the log holds.
    */
@@ -2111,7 +2111,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     return (op) => Date.parse(op.at) > cutoff;
   }
 
-  /** Where a trim would have the log begin, and what holds it there: the lowest of the ask, the archive, the pins, core's undo horizon and the head, never inside a gesture. */
+  /** Where a trim would have the log begin, and what holds it there: the lowest of the ask, the archive, the pins, core's undo horizon by its ops (by its days, each step holds itself) and the head, never inside a gesture. */
   private trimHorizon(head: number, start: LogStart, below: number, archived: number, pins: readonly number[]): { readonly to: number; readonly heldBy: LogHeldBy } {
     const held: [LogHeldBy, number][] = [
       ["asked", below],
