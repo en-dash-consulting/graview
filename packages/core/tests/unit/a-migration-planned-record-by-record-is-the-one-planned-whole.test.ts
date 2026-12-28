@@ -62,7 +62,7 @@ const key = (primitive: Primitive) => JSON.stringify(primitive);
 /** A sentence that names the files let go, with their names in one order. */
 const namesAnyOrder = (sentence: string) => sentence.replace(/^(\d+ files? no record would hold any more \()([^)]*)(\))/, (_, head: string, names: string, tail: string) => `${head}${names.split(", ").sort().join(", ")}${tail}`);
 
-/** Each world's whole plan as 0.4.9 made it, before the planner: a hash of every field, in order. */
+/** Each world's whole plan as 0.4.9 made it, before the planner: a hash of every field, in order. Worlds 60, 158, 165 and 271 retype a value into a date, which reads the same in every zone since 0.4.11 (a number alone, or a word `Date.parse` happens to take, is no date): theirs are the plans made since. */
 const AT_0_4_9: Record<string, string> = JSON.parse(readFileSync(new URL("../fixtures/migration-plans-at-0-4-9.json", import.meta.url), "utf8"));
 /** Every value said, -0, NaN, the infinities and a key left undefined included, which JSON alone would say as 0, null or nothing. */
 const said = (plan: unknown) => JSON.stringify(plan, (_, value) => (typeof value === "number" && (Object.is(value, -0) || !Number.isFinite(value)) ? `number:${Object.is(value, -0) ? "-0" : value}` : value === undefined ? "undefined" : value));
