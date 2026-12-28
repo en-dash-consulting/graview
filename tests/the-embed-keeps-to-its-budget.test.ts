@@ -106,7 +106,8 @@ describe("the embed's bundle budget", () => {
     // 508_000 with the 0.4.8 batch (2026-12-27): a write through a port held to what people declined (#1145), a seat that follows records it owns reaching its holders in a few reads (#1148), and security and reliability fixes (#1146, #1147), measured at 506_617, 117 over the 506_500 line before it, raised to keep a kilobyte of room.
     // 511_500 with the 0.4.9 batch (2026-12-27): security and reliability fixes (#1150, #1152), measured at 510_341, 2_341 over the 508_000 line before it, raised to keep a kilobyte of room.
     // 520_500 with the 0.4.10 batch (2026-12-28): a long text edit kept as only what changed (#1160), a checkpoint that says which records it changed (#1153), add acts that link what they make (#1158), a refusal that says what your own grant asks for (#1156), the app's places as one list (#1157), an app's history said when it is nearly full (#1166), and security and reliability fixes (#1159, #1162), measured at 519_243, 7_743 over the 511_500 line before it, raised to keep a kilobyte of room.
-    if (budgetMode() === "fail") expect(form.minified).toBeLessThan(520_500);
+    // 524_000 with the 0.4.11 batch (2026-12-28): a window that answers only what its seat sees (#1168), a view that reads a kind a page at a time (#1173), every date read the same everywhere (#1169, #1175, #1178), an open menu that survives the page arriving (#1179), and security and reliability fixes, measured at 522_981, 2_481 over the 520_500 line before it, raised to keep a kilobyte of room.
+    if (budgetMode() === "fail") expect(form.minified).toBeLessThan(524_000);
     expect(form.minified).toBeLessThan(pages.minified * 0.6);
   }, 60_000);
 
