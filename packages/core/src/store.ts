@@ -1606,6 +1606,7 @@ export interface Store<S extends AnySchema> {
   /** @internal */ keptOnServed(): (primitives: readonly Primitive[], definition: { readonly name: string }) => readonly string[];
 
   /** @internal */ asSplices(primitives: readonly Primitive[], base?: readonly FieldRevision[]): readonly Primitive[];
+  /** @internal */ typedAsSplices(primitives: readonly Primitive[], base?: readonly FieldRevision[]): readonly Primitive[];
 
   /**
    * A CALL THAT NAMES A RECORD THAT IS NOT THERE FOR ITS CALLER IS REFUSED

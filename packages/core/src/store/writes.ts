@@ -19,6 +19,7 @@ import { isPersonaAct } from "../rooms/persona-acts.js";
 import { tellTheWatchOfAnAuthor } from "../watched.js";
 import { PUBLISHING } from "../publish.js";
 import { WAIT as HELD_WAIT } from "../held-back.js";
+import { keptCall, rememberCall } from "../ops/kept-call.js";
 import type { AppendOp, ApplyOptions, ApplyResult, Store } from "../store.js";
 import { FAR_BATCH, LINK_STATE, ReceiveError, given, hostBare, isFarBatch, keptAuthor, keptAuthorOn, madeBare } from "./common.js";
 
@@ -209,6 +210,8 @@ export const WRITES_METHODS = {
         if (this.heldBack.any && made.some((one) => one.op === "patch-node" && Object.keys(one.after).some((field) => this.isDeferred(one.id, field)))) throw new GraphError(HELD_WAIT);
         personaWrite(made, call.name, isPersonaAct(definition), as);
         this.graph.applyPrimitives(made);
+        // Long text a splice wrote is kept once, in the log, and not again in the call (`keptCall`).
+        const keeps = keptCall(call, made, (id, field) => (this.graph.getNode(id) as Record<string, unknown> | undefined)?.[field]);
         const following = keepsLinked(this.schema) ? keepLinked(this.schema, this.graph, made, { mayWriteBack: this.writesBack(as as Principal) }).map(normalize) : [];
         if (following.length > 0) personaWrite(following, call.name, false, as, true);
         madeIds[at] =compiled.primitives.find((primitive): primitive is Extract<Primitive, { op: "add-node" }> => primitive.op === "add-node")?.node.id;
@@ -225,7 +228,7 @@ export const WRITES_METHODS = {
            */
           intent: definition.describe !== undefined ? compiled.intent : (options.intent ?? compiled.intent),
           ...given("batchIntent", options.intent),
-          mutation: call,
+          mutation: keeps,
           /*
            * NORMALIZED on the way into the record: a patch that clears a
            * field says so with a value rather than with an absence, or the
@@ -242,6 +245,7 @@ export const WRITES_METHODS = {
           ...given("via", options.via),
           ...given("lineage", lined),
         };
+        rememberCall(op, call);
         this.log.append(op);
         // Every record it wrote says when, and who (`touched.ts`).
         this.stamped(op);

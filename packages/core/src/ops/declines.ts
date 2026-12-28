@@ -1,4 +1,5 @@
 import { spellingOf } from "../mutations/act-spelling.js";
+import { argumentMeaning } from "./kept-call.js";
 import { derivedActOf } from "../mutations/derived-names.js";
 import type { MutationCall } from "../mutations/types.js";
 import { PUBLISH } from "../publish.js";
@@ -23,7 +24,7 @@ export const suggestionKey = (calls: readonly MutationCall[]): string => sortedK
 const ON_ONE = /^(archive|unarchive|remove|leave-alone|allow-tidying)$/;
 
 /** What one call means, as what a key is written from. */
-function meaningOf(call: MutationCall, meanings: ActMeanings | undefined): unknown {
+function meaningOf(call: MutationCall, meanings: ActMeanings | undefined, whole = false): unknown {
   const name = spellingOf(call.name);
   const act = meanings?.act(call.name);
   const args = (call.args ?? {}) as Record<string, unknown>;
@@ -41,7 +42,9 @@ function meaningOf(call: MutationCall, meanings: ActMeanings | undefined): unkno
   const [other, more] = Object.keys(args).filter((key) => key !== subject);
   if (act?.connects?.length === 1 && other && !more && meanings!.has(args[subject] as string) && meanings!.has(args[other] as string)) return ["connect", act.connects[0], args[subject], args[other]];
   // Anything else is its act and arguments, less the id of a record it would make: minted afresh each time it is asked.
-  return [name, act?.creates?.length && typeof id === "string" && !meanings!.has(id) ? { ...args, id: 0 } : args];
+  // Long text as its hash, whether given whole or kept as the field a splice wrote (`keptCall`): the same rewrite matches either way.
+  const meant = !whole && Object.values(args).some((value) => argumentMeaning(value) !== value) ? Object.fromEntries(Object.entries(args).map(([key, value]) => [key, argumentMeaning(value)])) : args;
+  return [name, act?.creates?.length && typeof id === "string" && !meanings!.has(id) ? { ...meant, id: 0 } : meant];
 }
 
 /**
@@ -50,9 +53,10 @@ function meaningOf(call: MutationCall, meanings: ActMeanings | undefined): unkno
  * pair, whichever way round; a record archived, removed or left alone; and
  * anything else its act, in any spelling of it, and its arguments, less the
  * minted id of a record it would make. Worked out from the calls whenever
- * it is asked, so a decline already in a log matches by it too.
+ * it is asked, so a decline already in a log matches by it too. `whole`
+ * keeps long text as it was given, as a checkpoint kept before it was read by its hash keyed it.
  */
-export const meaningKey = (calls: readonly MutationCall[], meanings?: ActMeanings): string => `≈${sortedKey(calls.map((call) => meaningOf(call, meanings)))}`;
+export const meaningKey = (calls: readonly MutationCall[], meanings?: ActMeanings, whole = false): string => `≈${sortedKey(calls.map((call) => meaningOf(call, meanings, whole)))}`;
 
 /**
  * THE KIND OF THING A CALL IS, whatever record it is about: a link by its
@@ -87,7 +91,8 @@ const linkKey = (edge: { readonly kind: string; readonly from: string; readonly 
  */
 export function declinedIn(ops: readonly Operation[], calls: readonly MutationCall[], meanings?: ActMeanings, kept?: Readonly<Record<string, KeptDecline>>): Decline | undefined {
   const declines = declinesIn(ops, meanings, kept);
-  return [calls, ...calls.map((call) => [call])].map((asked) => declines.get(meaningKey(asked, meanings))).find(Boolean);
+  // And by long text given whole, as a checkpoint kept before long text was read by its hash keyed it.
+  return [calls, ...calls.map((call) => [call])].map((asked) => declines.get(meaningKey(asked, meanings)) ?? (kept ? declines.get(meaningKey(asked, meanings, true)) : undefined)).find(Boolean);
 }
 
 /** A lift: an undo that changed nothing, of an op the log no longer holds (`isStopOp` says why it is asked). */
