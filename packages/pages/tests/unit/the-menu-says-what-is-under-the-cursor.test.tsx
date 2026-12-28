@@ -202,10 +202,6 @@ describe("a column under the cursor", () => {
       field.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await act(async () => void field.form!.requestSubmit());
-    // Who does it, which an add act may link as it makes the task (Graview HQ feature:f-add-acts-take-links), is asked next and may be passed over.
-    const skip = () => [...(menu()?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find((button) => button.textContent === "Skip");
-    await until(() => skip() !== undefined, "the person, which may be skipped");
-    await act(async () => skip()!.click());
     await until(() => store.graph.nodesOfKind("task").length === 3, "the task added");
     const added = store.graph.nodesOfKind("task").find((node) => (node as { label?: string }).label === "Hang the lights") as { status?: string } | undefined;
     expect(added?.status).toBe("doing");

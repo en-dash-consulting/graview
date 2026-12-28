@@ -113,7 +113,7 @@ export const ANNOUNCED: readonly Announcement[] = [
   },
   {
     "fixture": "document:vendors",
-    "version": "0.4.9",
+    "version": "0.4.10",
     "what": "Graview HQ feature:f-add-acts-take-links: an act that creates a kind takes each to-one relation of that kind as an optional record argument of the relation's name, linked as the record is made — add-vendor takes fills (a category), judged as file-under."
   }
 ];
