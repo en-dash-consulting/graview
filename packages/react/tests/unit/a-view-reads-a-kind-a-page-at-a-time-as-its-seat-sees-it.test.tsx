@@ -6,7 +6,8 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
-import { createViews, GraviewProvider, useCount, useKind, useRecord, WINDOW_PAGE_MOST, WindowSourceContext, type CountRead, type KindAsk, type KindPage, type RecordRead, type WindowSource } from "../../src/index.js";
+import { createViews, GraviewProvider } from "../../src/index.js";
+import { useCount, useKind, useRecord, WINDOW_PAGE_MOST, WindowSourceContext, type CountRead, type KindAsk, type KindPage, type RecordRead, type WindowSource } from "../../src/windowed.js";
 
 /**
  * A VIEW READS A KIND A PAGE AT A TIME, AS ITS SEAT SEES IT (Graview HQ

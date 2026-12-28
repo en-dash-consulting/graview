@@ -1079,20 +1079,12 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
         options.send({ type: "more-answer", id, ...answer });
         return;
       }
-      if (data.type === "kind" && (typeof data.id === "string" || typeof data.id === "number")) {
-        const id = data.id;
-        const answer = resting ? { ok: false as const, sentence: "The page this view is on has been left, so nothing was read." } : (options.kind?.(data.kind, data.ask) ?? { ok: false as const, sentence: "This view reads no kind a page at a time here." });
-        /* What a page hands is handed, as `more`'s is. */
-        if (answer.ok) handed = new Set([...handed, ...answer.page.nodes.map((node) => node.id)]);
+      /* A kind read a page at a time, or counted (kind-reads.ts): the view's host answers, and what a page hands is handed, as `more`'s is. */
+      if ((data.type === "kind" || data.type === "count") && (typeof data.id === "string" || typeof data.id === "number")) {
+        const answer = (resting ? undefined : options[data.type]?.(data.kind, data.ask)) ?? { ok: false as const, sentence: resting ? "The page this view is on has been left, so nothing was read." : "This view reads no kind here." };
+        if (answer.ok && "page" in answer) handed = new Set([...handed, ...answer.page.nodes.map((node) => node.id)]);
         if (!answer.ok) stats.refused += 1;
-        options.send({ type: "kind-answer", id, ...answer });
-        return;
-      }
-      if (data.type === "count" && (typeof data.id === "string" || typeof data.id === "number")) {
-        const id = data.id;
-        const answer = resting ? { ok: false as const, sentence: "The page this view is on has been left, so nothing was counted." } : (options.count?.(data.kind, data.ask) ?? { ok: false as const, sentence: "This view counts no kind here." });
-        if (!answer.ok) stats.refused += 1;
-        options.send({ type: "count-answer", id, ...answer });
+        options.send({ type: `${data.type}-answer`, id: data.id, ...answer } as HostMessage);
         return;
       }
       if (data.type === "render" && Array.isArray(data.records) && options.onRender) {

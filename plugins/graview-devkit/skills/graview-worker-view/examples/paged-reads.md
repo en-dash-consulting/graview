@@ -47,5 +47,5 @@ graview.onProps(async () => {
 - A headless run (`graview check`) answers from what the props hold.
 
 A React view reads the same with `useKind`, `useCount` and `useRecord`
-from `@graview/react/drawing`, each `{ records, count, more, loading,
-next() }` or its like.
+from `@graview/react/windowed`: `useKind` answers `{ records, count, more,
+loading, next() }`.

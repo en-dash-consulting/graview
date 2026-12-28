@@ -290,7 +290,7 @@ graview.onProps(async () => {
 - **Read again on each push.** A change to a kind the view reads pushes it again; read in `onProps`, and what it draws stays current.
 - A headless run (`graview check`) answers from what the props hold.
 
-A React view reads the same with `useKind`, `useCount` and `useRecord` from `@graview/react/drawing`, each `{ records, count, more, loading, next() }` or its like.
+A React view reads the same with `useKind`, `useCount` and `useRecord` from `@graview/react/windowed`: `useKind` answers `{ records, count, more, loading, next() }`.
 
 *From `examples/paged-reads.md`.*
 

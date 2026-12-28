@@ -1,7 +1,7 @@
 import type { AnyGraphNode, AnySchema, Principal, Store } from "@graview/core";
+import { countKind, judgeKindAsk, kindsKeptFromSeat, readKind, WINDOW_PAGE_MOST, type KindAsk, type KindAskJudged, type KindCount, type KindOrder, type KindWhere } from "@graview/core/kind-pages";
 import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
 import { useGraview } from "./context.js";
-import { countKind, judgeKindAsk, kindsKeptFromSeat, readKind, WINDOW_PAGE_MOST, type KindAsk, type KindAskJudged, type KindCount, type KindOrder, type KindWhere } from "./kind-pages.js";
 
 /*
  * THE READS A VIEW WRITES ONCE FOR BOTH PAGES (Graview HQ
@@ -11,6 +11,13 @@ import { countKind, judgeKindAsk, kindsKeptFromSeat, readKind, WINDOW_PAGE_MOST,
  * (`storeWindows`: the seat's view, read whole, held to the windows' page),
  * so a view that reads through these instead of `useGraph` draws the same
  * on a page that opens on windows, whose window cache is another source.
+ *
+ * `@graview/react/windowed`, an entry of its own. Its readers are
+ * `@graview/core/kind-pages`, which a worker view's host fetched with the
+ * view answers `graview.kind` with; a module a lazy part uses and the
+ * first chunk reaches is placed in the first chunk, so nothing a page
+ * draws first re-exports these: not `./provider`, not `./drawing`, and
+ * not `@graview/react`, which the studio and the scene carry.
  */
 
 /** A window a view asks for: a page of a kind, narrowed and put in order, or one record. */
@@ -125,7 +132,7 @@ export function storeWindows(store: Store<AnySchema>, principal?: Principal): Wi
  * WHERE THE READS READ, given by a host: a page that opens on windows
  * hands its window cache here. Unsaid, the reads read the provider's store.
  */
-export const WindowSourceContext = createContext<WindowSource | null>(null);
+export const WindowSourceContext = /* @__PURE__ */ createContext<WindowSource | null>(null);
 
 function useWindowSource(): WindowSource {
   const given = useContext(WindowSourceContext);
@@ -202,3 +209,6 @@ export function useCount(kind: string, ask: Pick<KindAsk, "where"> = {}): CountR
   const state = useWindow({ window: "list", kind, ...(ask.where ? { where: ask.where } : {}), limit: 0 });
   return useMemo(() => ({ ...state.count, loading: state.loading, ...(state.refused !== undefined ? { refused: state.refused } : {}) }), [state]);
 }
+
+export { WINDOW_PAGE_MOST } from "@graview/core/kind-pages";
+export type { KindAsk, KindCount, KindOrder, KindWhere, WhereValue } from "@graview/core/kind-pages";

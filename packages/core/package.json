@@ -57,6 +57,10 @@
       "types": "./dist/shown.d.ts",
       "default": "./dist/shown.js"
     },
+    "./kind-pages": {
+      "types": "./dist/kind-pages.d.ts",
+      "default": "./dist/kind-pages.js"
+    },
     "./record-boxes": {
       "types": "./dist/record-boxes.d.ts",
       "default": "./dist/record-boxes.js"

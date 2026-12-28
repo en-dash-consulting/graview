@@ -16,6 +16,10 @@
     "./drawing": {
       "types": "./dist/drawing.d.ts",
       "default": "./dist/drawing.js"
+    },
+    "./windowed": {
+      "types": "./dist/windowed.d.ts",
+      "default": "./dist/windowed.js"
     }
   },
   "scripts": {

@@ -1,5 +1,5 @@
 import type { AnyGraphNode, AnySchema, Principal, Store } from "@graview/core";
-import { countKind, judgeKindAsk, kindsKeptFromSeat, orderedKind } from "@graview/react/drawing";
+import { countKind, judgeKindAsk, kindsKeptFromSeat, orderedKind } from "@graview/core/kind-pages";
 import type { GuestCount, GuestEdge, GuestKindPage, GuestNode } from "../protocol.js";
 import { mintNonce } from "./nonce.js";
 import { kindsRead } from "./total.js";
@@ -37,8 +37,8 @@ export interface KindReadsOptions<S extends AnySchema> {
 }
 
 export interface KindReads {
-  kind(kind: unknown, ask: unknown): KindAnswer;
-  count(kind: unknown, ask: unknown): CountAnswer;
+  kind(kind: unknown, ask?: unknown): KindAnswer;
+  count(kind: unknown, ask?: unknown): CountAnswer;
 }
 
 interface Minted {

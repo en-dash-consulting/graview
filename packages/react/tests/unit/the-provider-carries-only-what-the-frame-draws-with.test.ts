@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as drawing from "../../src/drawing.js";
 import * as main from "../../src/index.js";
 import * as provider from "../../src/provider.js";
+import * as windowed from "../../src/windowed.js";
 
 /*
  * THE PROVIDER CARRIES ONLY WHAT THE FRAME DRAWS WITH. Every face's frame
@@ -47,18 +48,6 @@ const DRAWN_ONLY = [
   "useReached",
   "useTextMeasure",
   "ViewBoundary",
-  // A kind read a page at a time, as the seat sees it, and the windows it is read through (Graview HQ feature:f-page-opens-on-windows): read once a view draws.
-  "countKind",
-  "judgeKindAsk",
-  "kindsKeptFromSeat",
-  "orderedKind",
-  "readKind",
-  "storeWindows",
-  "useCount",
-  "useKind",
-  "useRecord",
-  "WINDOW_PAGE_MOST",
-  "WindowSourceContext",
 ];
 
 describe("@graview/react/provider", () => {
@@ -70,6 +59,19 @@ describe("@graview/react/provider", () => {
   it("exports nothing @graview/react does not: both narrow entries are parts of the whole", () => {
     expect(Object.keys(provider).filter((name) => !(name in main))).toEqual([]);
     expect(Object.keys(drawing).filter((name) => !(name in main))).toEqual([]);
+  });
+
+  /*
+   * A worker view's host, fetched with the view, answers `graview.kind` with
+   * the readers `useKind` reads through: a module a lazy part uses and the
+   * first chunk reaches is placed in the first chunk, so no entry a page
+   * imports first re-exports them, nor `@graview/react`, which the studio
+   * and the scene carry.
+   */
+  it("leaves the paged reads to @graview/react/windowed alone", () => {
+    const names = Object.keys(windowed);
+    expect(names).toContain("useKind");
+    expect(names.filter((name) => name in provider || name in drawing || name in main)).toEqual([]);
   });
 
   it("still hands the frame where a caught error is told", () => {

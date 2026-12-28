@@ -1,7 +1,11 @@
-import { countSeen, hostWindowStateOf, type AnyGraphNode, type AnySchema, type Principal, type Store } from "@graview/core";
+import type { AnyGraphNode } from "./graph/types.js";
+import { hostWindowStateOf } from "./host/held.js";
+import type { Principal } from "./permissions/types.js";
+import type { AnySchema } from "./schema/schema.js";
+import type { Store } from "./store.js";
 
 /*
- * A KIND READ A PAGE AT A TIME, AS THE SEAT SEES IT (Graview HQ
+ * `@graview/core/kind-pages` — A KIND READ A PAGE AT A TIME, AS THE SEAT SEES IT (Graview HQ
  * feature:f-page-opens-on-windows, piece 8, read today over the whole
  * Store). What `useKind`, `useCount` and a worker view's `graview.kind` and
  * `graview.count` answer from: the records of one kind the seat is served,
@@ -10,8 +14,10 @@ import { countSeen, hostWindowStateOf, type AnyGraphNode, type AnySchema, type P
  *
  * A page that opens on windows reads the same asks from the server, a
  * window at a time, and is held to the same page: a view written against
- * these now draws the same there. Pure, and no React: a worker view's host
- * answers from it too.
+ * these now draws the same there. Pure, and no React: `useKind`
+ * (`@graview/react/windowed`) and a worker view's host both read it. An
+ * entry of its own, never the main entry's: a module a lazy part uses and
+ * the first chunk reaches is placed in the first chunk.
  *
  * - A kind the app does not declare, one whose module is off and one kept
  *   from the seat are answered alike: no records, counted exactly none.
@@ -162,7 +168,12 @@ function holds(graph: Seen["graph"], node: Record_, where: readonly WhereTerm[])
   return true;
 }
 
-const COLLATOR = typeof Intl !== "undefined" ? new Intl.Collator("en", { numeric: true, sensitivity: "base" }) : undefined;
+/* Made at the first order asked for: nothing is made where this module is only carried. */
+let collator: Intl.Collator | null | undefined;
+const collate = (x: string, y: string): number => {
+  collator ??= typeof Intl !== "undefined" ? new Intl.Collator("en", { numeric: true, sensitivity: "base" }) : null;
+  return collator ? collator.compare(x, y) : x < y ? -1 : x > y ? 1 : 0;
+};
 
 /** Two values in order: numbers by number, true after false, words as a person reads them, and a missing value last either way. */
 const missing = (value: unknown): boolean => value === undefined || value === null || value === "";
@@ -175,7 +186,7 @@ function compare(a: unknown, b: unknown): number {
   if (typeof a === "boolean" && typeof b === "boolean") return a === b ? 0 : a ? 1 : -1;
   const x = String(a);
   const y = String(b);
-  return COLLATOR ? COLLATOR.compare(x, y) : x < y ? -1 : x > y ? 1 : 0;
+  return collate(x, y);
 }
 
 /** Whether a kind's records are a host's window that was cut: the graph holds only the first of them. */
@@ -232,19 +243,13 @@ export function readKind(seen: Seen, kind: string, judged: Extract<KindAskJudged
 }
 
 /**
- * HOW MANY RECORDS OF A KIND THE SEAT SEES, narrowed by `where`: with
- * fields alone, the sighted count (`countSeen`, read as the seat's view
- * leads it); with a relation, the records read and counted.
+ * HOW MANY RECORDS OF A KIND THE SEAT SEES, narrowed by `where`: the
+ * records the seat is served, read and counted, so a record its sight
+ * hides is never one of them. A page that opens on windows is told the
+ * window's count (`countSeen`) instead.
  */
 export function countKind(seen: Seen, kind: string, judged: Extract<KindAskJudged, { ok: true }>): KindCount {
-  const asOf = seen.servedSeq;
-  if (judged.hidden) return { count: 0, exact: true, asOf };
-  if (judged.where.every((term) => "field" in term)) {
-    const where = Object.fromEntries(judged.where.map((term) => [(term as { field: string }).field, (term as { values: readonly WhereValue[] }).values]));
-    const counted = countSeen(seen as Store<AnySchema>, undefined, { kind, ...(judged.where.length > 0 ? { where } : {}) });
-    return { count: counted.count, exact: counted.exact && !cutByItsHost(seen.graph, kind), asOf: counted.asOf };
-  }
-  return readKind(seen, kind, { ...judged, page: 0 }, 1).count;
+  return orderedKind(seen, kind, { ...judged, order: [] }).count;
 }
 
 /** The kinds kept from a seat on a store: those whose module is off, and those the store keeps from it. */

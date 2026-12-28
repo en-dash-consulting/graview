@@ -1324,7 +1324,7 @@ pages.surface("home", workerHome({ manifest: front, worker: { source: frontSourc
 <li><strong>Read again on each push.</strong> A change to a kind the view reads pushes it again; read in <code>onProps</code>, and what it draws stays current.</li>
 <li>A headless run (<code>graview check</code>) answers from what the props hold.</li>
 </ul>
-<p>A React view reads the same with <code>useKind</code>, <code>useCount</code> and <code>useRecord</code> from <code>@graview/react/drawing</code>, each <code>{ records, count, more, loading, next() }</code> or its like.</p>
+<p>A React view reads the same with <code>useKind</code>, <code>useCount</code> and <code>useRecord</code> from <code>@graview/react/windowed</code>: <code>useKind</code> answers <code>{ records, count, more, loading, next() }</code>.</p>
 <p>*From <code>examples/paged-reads.md</code>.*</p>
 <h3>The app's shared view script</h3>
 <p>Several worker views (<code>graview-worker-view</code>) of one app often work the same thing out: who is on today, which covers stand, what a day holds. Each with its own copy, the copies drift and the pages disagree with the records.</p>
