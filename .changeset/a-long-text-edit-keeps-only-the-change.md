@@ -1,6 +1,7 @@
 ---
 "@graview/core": patch
 "@graview/ship": patch
+"@graview/guest": patch
 ---
 
 An act that changes part of a long text field keeps only what changed. Where a field held at least 1,024 characters and an act sets it to another text of at least that length, the op keeps the one splice that makes the change (what the two share at the start and the end left alone) instead of the whole value before and the whole value after, and its undo is that splice turned round. The act's own argument holding that text is kept as the field it wrote, since the splice already says it. An act with no `describe` is kept with a sentence that says its arguments, and a long text in it is now said by its beginning. Rewriting one sentence of an 18,000-character summary was an op of about 54 KB (72 KB from an act with no `describe`); it is now under 600 bytes. A text written over with another, where the splice would keep more than half of the two (a picture's data, a rewrite from the top), a field written for the first time, a field cleared and a short field are kept whole, as before.
