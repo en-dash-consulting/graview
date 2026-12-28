@@ -2046,8 +2046,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * moved back to the start of the gesture it would split. What it held it
    * at is said (`heldBy`).
    *
-   * In steps of at most `step` ops (1,000 unless asked), each its own batch
-   * held to the head, so no one transaction holds the whole cut, and where
+   * In steps of at most `step` ops (1,000 unless asked) but for a gesture
+   * longer than a step, which goes whole in its own, each its own batch held
+   * to the head, so no one transaction holds the whole cut, and where
    * the log begins is kept with each in the port's meta: a call stopped at
    * its `steps` or its `budgetMs` (1 s unless asked), by another writer's
    * commit (`StorageHeadMovedError`) or by a failure goes on from there
@@ -2086,7 +2087,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       // The modules the log last said, kept under their key before the ops that may say them go, read back in steps of their own.
       if (!modulesStep(this.port, head, start, step)) continue;
       const made = trimStep(this.port, head, start, to, step, this.keepsTotals(), this.keptForDays());
-      // The op the log begins at is kept for its days: core's undo horizon holds it there.
+      // Nothing of the next gesture may go: an op of it is kept for its days, where core's undo horizon by days holds the log.
       if (made.held) return { horizon: start.seq, to: start.seq, heldBy: "undo", done: true, deleted, kept };
       deleted += made.deleted;
       kept += made.kept;
@@ -2134,7 +2135,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       return value === undefined ? undefined : parsed<Operation>(value).batch;
     };
     const splits = batchOf(to);
-    if (splits === undefined || batchOf(to - 1) !== splits) return { to, heldBy };
+    // Compared as the log compares gestures (`===`), so ops with no batch are one, as a checkpoint reads them.
+    if (batchOf(to - 1) !== splits) return { to, heldBy };
     for (let at = to; at > start.seq; ) {
       const page = [...this.port.scan({ ...layout.log.between(start.seq, at), reverse: true, limit: 256 })];
       if (page.length === 0) break;
@@ -2143,7 +2145,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       }
       at = decodeKey(page.at(-1)![0])[1] as number;
     }
-    // The log already begins inside this gesture (a step of a longer one, a call stopped part way): it stays there until a trim may pass the whole gesture.
+    // The log already begins inside this gesture (a port an earlier build trimmed): it stays there until a trim may pass the whole gesture.
     return { to: start.seq, heldBy: start.batch === splits ? "gesture" : heldBy };
   }
 

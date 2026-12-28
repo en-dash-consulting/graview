@@ -40,7 +40,9 @@ export interface LogTrimAsk {
   /** Seqs somebody is served at or catches up from (a published seq, a page's last seq): the trim stops at the lowest, as a checkpoint's `pins` hold it. */
   readonly pins?: readonly number[];
   /**
-   * The most ops one step reads and deletes, each step its own batch: on a
+   * The most ops one step reads and deletes, each step its own batch, but for
+   * a gesture longer than a step, which goes whole in one (an import's, say,
+   * as large as it was when it was written): on a
    * SQLite port, one `DELETE … WHERE k >= ? AND k < ?` for each run of ops
    * no index pins, all in the one transaction the port's `batch` is, with
    * the puts that say where the log begins. Default 1,000.
@@ -61,7 +63,7 @@ export interface LogTrimmed {
   readonly horizon: number;
   /** The seq the trim goes to: where the log begins once it is done. */
   readonly to: number;
-  /** What held the horizon at `to`: the ask, the archive, core's undo horizon, a pin, or the head. A batch it would split moves it back to the batch's start; `"gesture"` where the log already begins inside that batch, which stays so until a trim may pass the whole of it. */
+  /** What held the horizon at `to`: the ask, the archive, core's undo horizon, a pin, or the head. A batch it would split moves it back to the batch's start; `"gesture"` where the log already begins inside that batch (a port an earlier build trimmed), which stays so until a trim may pass the whole of it. */
   readonly heldBy: LogHeldBy;
   /** Whether the log begins at `to`: false where the call stopped at its `steps` or its `budgetMs`, and the next call goes on. */
   readonly done: boolean;
