@@ -261,21 +261,26 @@ each kind the links reach (each once, however many links join them), of
 those each seat made, and of those each relation joins; and from format 4
 each link that carries its own id, under that id. E is in format 5 now: a
 port written with E in format 4 opens, and a seat's `own` and `via` lists
-are read from its records' links themselves until
-`rebuildFarEnds(options, { limit })` has built every people kind's record's
-far ends again: a step a call, up to `limit` records in id order, each held
-to the head it read (`StorageHeadMovedError`: ask again), which a host runs
-until it answers `done` while other writers go on committing, in this
-process or another. A step moves no head, so while E is in format 4 a group
-that reads a far end writes E's format and where the steps stopped back as
-it read them: a step that committed between the group's read and its commit
-is undone in where the steps stopped, format 5 included, and built again
+are read from its records' links themselves until E's path from format 4
+(`FORMAT_PATHS.E[4]`) has built every people kind's record's far ends
+again, as any index one format back is built: `stepIndexRebuild` takes its
+steps with the rest, and `rebuildFarEnds(options, { limit })` takes E's
+alone, up to `limit` records in id order a step, each held to the head it
+read (`StorageHeadMovedError`: ask again), which a host runs until it
+answers `done` while other writers go on committing, in this process or
+another. Unlike the steps of K, C and F, which only put what an entry
+says, E's delete and write a record's far ends and their counts whole. A
+step moves no head, so while E is in format 4 a group that reads a far end
+writes E's format, where the steps stopped and how many entries they read
+back as it read them (`rebuildCursorKey("E", 5)`, `rebuildReadKey`): a step
+that committed between the group's read and its commit is undone in where
+the steps stopped, format 5 included, and built again
 from what the group left, so `done` holds once a call answers it with
 nothing left to build and no such writer behind it: a host with writers in
 other processes asks again after their next commits. The steps run only
 once every writer runs a version that keeps E in format 5: one before it
-keeps no such fence. A port with E in format 3 is read from its records' links
-until it is built again from its log. F holds every field a
+keeps no such fence. A port with E in format 3 is two formats back, and is
+refused until it is built again from its log. F holds every field a
 sight's `where` tests with `is`, on the kinds the sight names (D10), and
 every field a kind declares `unique` (D11), on that kind: each live
 record under its value, then its rank, with a count per value. A text is
@@ -484,10 +489,8 @@ such records each kind holds, and the kind of a record taken out.
   from the act's working set. A link that carries its own id is kept under it (E's
   format 4), so an act is refused an id another link holds anywhere in the
   app, and one that takes a link out by its id alone finds it, as in memory;
-  a port written with E in format 3 opens and acts as before, but an act
-  that makes a link carrying its own id, or takes one out by an id it has
-  not read (even where it names the link's ends), waits (`PortNotReady`)
-  until E is built in steps (`stepIndexRebuild`). Each record keeps who wrote each of its fields (the last four writes
+  a port written with E in format 4, whose far ends are still to build
+  again, keeps them already. Each record keeps who wrote each of its fields (the last four writes
   of each, by op), so a seat acting on a record is served its own words as
   in memory, an undo's as the words of whoever wrote them before; a record
   written before this was kept is judged as before until it is written
