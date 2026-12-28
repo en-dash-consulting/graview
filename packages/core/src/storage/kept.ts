@@ -140,6 +140,9 @@ export function writerBefore(record: KeptRecord, field: string, since: ReadonlyS
 /** Who wrote the fields after `op` wrote `fields`: its seat, or, for an undo, whoever wrote each before the op it takes back. */
 function wroteBy(wrote: Wrote | undefined, op: Operation, fields: readonly string[]): Wrote | undefined {
   const author = op.undoes === undefined ? (actingAs(op.author as Principal).id ?? null) : undefined;
+  // An undo of a change to the app's declaration (`migration:v<n>:<k>`, `undoPortMigration`): the change's own writes of a field, which made a record again under a renamed kind, are passed over for whoever wrote it before the change.
+  const change = op.undoes === undefined ? undefined : /^(migration:v\d+):\d+$/.exec(op.undoes)?.[1];
+  const ofChange = (one: string): boolean => change !== undefined && one.startsWith(`${change}:`) && !one.startsWith(`${change}:undo:`);
   let next: Record<string, { e: (readonly [string, string | null])[]; c?: 1 }> | undefined;
   for (const field of fields) {
     if (isTouchedField(field)) continue;
@@ -149,6 +152,11 @@ function wroteBy(wrote: Wrote | undefined, op: Operation, fields: readonly strin
       const at = held ? held.e.findIndex(([one]) => one === op.undoes) : -1;
       // The op it takes back wrote the field: whoever wrote it before; one that did not (a removal) left it as it was.
       by = at > 0 ? held!.e[at - 1]![1] : at === 0 || held?.c ? null : (held?.e.at(-1)?.[1] ?? null);
+      if (at === -1 && held && held.e.length > 0 && ofChange(held.e.at(-1)![0])) {
+        let before = held.e.length;
+        while (before > 0 && ofChange(held.e[before - 1]![0])) before--;
+        by = before > 0 ? held.e[before - 1]![1] : null;
+      }
     }
     // Nobody wrote it as a seat, and nobody before: nothing to keep.
     if (!held && by === null) continue;

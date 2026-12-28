@@ -4,7 +4,7 @@ import type { AnyGraphNode, GraphSnapshot } from "../../src/graph/types.js";
 import type { Operation } from "../../src/ops/types.js";
 import { UndoBlockedError } from "../../src/ops/undo.js";
 import type { Principal } from "../../src/permissions/types.js";
-import { SHAPE_KEY, text } from "../../src/storage/kept.js";
+import { decodeRecord, SHAPE_KEY, text } from "../../src/storage/kept.js";
 import { encodeKey } from "../../src/storage/key.js";
 import { layout } from "../../src/storage/layouts.js";
 import { logStartOf } from "../../src/storage/log-horizon.js";
@@ -272,6 +272,35 @@ describe("a migration undone in pages over a port gives back the app before it",
     expect(stepToEnd(two.port, before).refused).toMatch(/1 record has changed since it was made/);
   });
 
+  it("any change made since refuses the undo, one that writes no record (a vote, a module turned on) and one that names records it touched among them", () => {
+    const empty = tasksMigrated();
+    empty.store.commitOps([op(empty.port, "nothing", [])]);
+    undoPortMigration(empty.port, UNDO(empty.before, empty.after));
+    expect(stepToEnd(empty.port, empty.before).refused).toBe("This change (migration:v2) cannot be taken back: 1 change has been made to the app since it was made, and taking it back now would leave the app neither as it was before the change nor as it is. Nothing was changed. Make a new change back to the declaration before instead.");
+    const touched = tasksMigrated();
+    touched.store.commitOps([{ ...op(touched.port, "touch", []), writes: ["task:1", "task:2"] }]);
+    undoPortMigration(touched.port, UNDO(touched.before, touched.after));
+    expect(stepToEnd(touched.port, touched.before).refused).toMatch(/: 2 records have changed since it was made/);
+  });
+
+  it("a renamed kind's records come back written by whoever wrote them before the change, not by whoever asked for it", () => {
+    const tagsBefore = { format: "graview-document", formatVersion: 2, name: "Tags", kinds: { tag: { fields: { name: { type: "string" } } } } } as unknown as GraviewDocument;
+    const tagsAfter = { format: "graview-document", formatVersion: 2, name: "Tags", kinds: { label: { renamedFrom: "tag", fields: { name: { type: "string" } } } } } as unknown as GraviewDocument;
+    const world: MigrationWorld = { before: tagsBefore, after: tagsAfter, graph: { nodes: [{ id: "tag:1", kind: "tag", name: "x" }], edges: [] }, options: {} };
+    const apps = { before: compiled(tagsBefore)!, after: compiled(tagsAfter)! };
+    const port = memoryPort();
+    seeded(world, port, apps.before);
+    openPortStore({ app: apps.before as never, port }).commitOps([{ ...op(port, "bo", [{ op: "patch-node", id: "tag:1", before: { name: "x" }, after: { name: "y" } }]), author: { kind: "human", id: "person:bo" } } as Operation]);
+    const writer = () => decodeRecord(port.get([layout.records.entry("tag:1")])[0]!).wrote?.["name"]?.e.at(-1)?.[1];
+    expect(writer()).toBe("person:bo");
+    migrated({ ...world, graph: keptGraph(port) }, port, apps, 2);
+    expect(decodeRecord(port.get([layout.records.entry("tag:1")])[0]!).node.kind).toBe("label");
+    undoPortMigration(port, UNDO(apps.before, apps.after));
+    stepToEnd(port, apps.before);
+    expect(decodeRecord(port.get([layout.records.entry("tag:1")])[0]!).node.kind).toBe("tag");
+    expect(writer()).toBe("person:bo");
+  });
+
   it("what the change took out comes back listed in the order it was", () => {
     const notesBefore = { format: "graview-document", formatVersion: 2, name: "Notes", kinds: { note: { fields: { title: { type: "string" } } }, tag: { fields: { name: { type: "string" } }, edges: { on: { to: ["note"], cardinality: "many" } } } } } as unknown as GraviewDocument;
     const notesAfter = { format: "graview-document", formatVersion: 2, name: "Notes", kinds: { note: { fields: { title: { type: "string" } } } } } as unknown as GraviewDocument;
@@ -330,7 +359,7 @@ describe("a migration undone in pages over a port gives back the app before it",
     stepToEnd(port, before);
     expect(keptHead(port)).toBeGreaterThan(lastPortMigration(port)!.from);
     const done = entries(port);
-    expect(() => undoPortMigration(port, UNDO(before, after))).toThrow(/already taken back/);
+    expect(() => undoPortMigration(port, UNDO(before, after))).toThrow(/already taken back\. To make it again, begin it again as a new change, at version 3 or later/);
     expect(() => undoPortMigration(port, { ...UNDO(after, before), batch: "migration:v2:undo" })).toThrow(/not the last change/);
     expect(entries(port)).toEqual(done);
     const store = openPortStore({ app: before as never, port });

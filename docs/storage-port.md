@@ -313,8 +313,9 @@ such records each kind holds, and the kind of a record taken out.
   and counts among the plans made with writes held in an hour. Its steps,
   each handed `afterApp` = the app the undo gives back, read the change's
   ops from the log (`from` to `to`, as `lastPortMigration` says them), then
-  every op since. A record any op since wrote refuses the undo before it
-  writes anything live: the job is abandoned, writes open, and its
+  every op since. Any op since (one that writes no record, a vote or a
+  module turned on, among them) refuses the undo before it writes anything
+  live: the job is abandoned, writes open, and its
   `refused` words say how many records changed and offer a new change back.
   Otherwise each op of the change is turned round and committed as one op
   that `undoes` it, `migration:v<version>:undo:<n>` in batch
@@ -327,7 +328,10 @@ such records each kind holds, and the kind of a record taken out.
   between, by what they name and the shape the port kept before it. A change
   whose ops are behind the log's horizon is refused when asked, in the
   horizon's words; `store.undo` refuses a change's batch with a pointer to
-  the job; a version the app has had is never begun again; and the trim is
+  the job; a version the app has had is never begun again (after an
+  undo of version N, the next change is N+1 or later); what the change took
+  out comes back after the records and links it kept, in its own order; a
+  renamed kind's fields come back written by whoever wrote them before; and the trim is
   held while a change holds writes.
 - **What a count leaves out is read no further than its budget.** The
   records past it are left out unjudged, as many as the kept count says, and

@@ -334,6 +334,8 @@ interface Marker {
   readonly undoes?: { readonly batch: string; readonly from: number; readonly to: number };
   /** An undo planning: the records the change wrote that changed since; and, refused, why. */
   readonly changed?: number;
+  /** An undo planning: the ops since the change. */
+  readonly since?: number;
   readonly refused?: string;
   /** An undo: the primitives it commits, which applying counts toward. */
   readonly total?: number;
@@ -1190,7 +1192,7 @@ export function undoPortMigration(port: StoragePort, ask: PortMigrationUndo): Mi
     throw new MigrationUnderway(running.id);
   }
   const last = lastPortMigration(port);
-  if (last?.undoes === batch) throw new RangeError(`The change ${batch} is already taken back. To make it again, begin it again as a new change.`);
+  if (last?.undoes === batch) throw new RangeError(`The change ${batch} is already taken back. To make it again, begin it again as a new change, at version ${last.version + 1} or later: a version the app has had is never made again.`);
   if (last === undefined || last.batch !== batch || last.undoes !== undefined) throw new RangeError(`The change ${batch} is not the last change made to this app's declaration, so it is not taken back on its own: make a new change back instead.`);
   holdIndexesWhole(port);
   const migrated = parsed<Migrated>(port.get([MIGRATED_KEY])[0]!);
@@ -1249,8 +1251,8 @@ const PUT_BACK_IN_ORDER = new Set([1, 2]);
 type UndoRun = readonly [from: number, to: number, forward: boolean];
 
 /** The words an undo is refused in where records changed since the change (ruling 8.2). */
-const changedSinceWords = (batch: string, changed: number): string =>
-  `This change (${batch}) cannot be taken back: ${changed === 1 ? "1 record has" : `${changed} records have`} changed since it was made, and taking it back now would leave the app neither as it was before the change nor as it is. Nothing was changed. Make a new change back to the declaration before instead.`;
+const changedSinceWords = (batch: string, changed: number, since: number): string =>
+  `This change (${batch}) cannot be taken back: ${changed > 0 ? `${changed === 1 ? "1 record has" : `${changed} records have`} changed` : `${since === 1 ? "1 change has" : `${since} changes have`} been made to the app`} since it was made, and taking it back now would leave the app neither as it was before the change nor as it is. Nothing was changed. Make a new change back to the declaration before instead.`;
 
 const notWhole = (batch: string, from: number, to: number): string => `This change (${batch}) cannot be taken back: the log does not hold its ops whole from op ${from} to op ${to}. Nothing was changed. Make a new change back to the declaration before instead.`;
 
@@ -1272,6 +1274,7 @@ function undoPlanningStep(port: StoragePort, was: Marker, { limit, wallMs, now }
   let records = was.records;
   let changed = was.changed ?? 0;
   let total = was.total ?? 0;
+  let since = was.since ?? 0;
   // The part each op of the change is of, in seq order: where they rise, the parts' runs; where they fall, none.
   let parts = was.parts ?? { runs: [] as number[][], mixed: false };
   let refused: string | undefined;
@@ -1304,8 +1307,9 @@ function undoPlanningStep(port: StoragePort, was: Marker, { limit, wallMs, now }
         total += op.primitives.length;
         records++;
       } else {
-        // Each record an op since wrote, counted once.
-        for (const id of new Set(op.primitives.flatMap(writesOf))) {
+        // Any op since refuses: a suggestion, a vote or a module turned on since is the app's too. Each record it wrote, counted once.
+        since++;
+        for (const id of new Set([...op.primitives.flatMap(writesOf), ...(op.writes ?? [])])) {
           if (step.get(jobKey(space, "c", id)) !== undefined) continue;
           step.set(jobKey(space, "c", id), EMPTY);
           changed++;
@@ -1316,9 +1320,9 @@ function undoPlanningStep(port: StoragePort, was: Marker, { limit, wallMs, now }
     if (seq === next || (page.length > 0 && seq < next + page.length)) refused = notWhole(batch, from, to);
     cursor = { seq };
   }
-  if (refused === undefined && stage === "said" && changed > 0) refused = changedSinceWords(batch, changed);
+  if (refused === undefined && stage === "said" && since > 0) refused = changedSinceWords(batch, changed, since);
   const taken = (was.taken ?? 0) + 1;
-  const common = { records, changed, total, parts, steps: was.steps + 1, rows: was.rows + step.rows, spentMs: was.spentMs + (now() - started), taken };
+  const common = { records, changed, since, total, parts, steps: was.steps + 1, rows: was.rows + step.rows, spentMs: was.spentMs + (now() - started), taken };
   let marker: Marker;
   if (refused !== undefined) {
     // Refused: nothing live was written. The job is abandoned and holds nothing; its rows are swept by the steps after.
