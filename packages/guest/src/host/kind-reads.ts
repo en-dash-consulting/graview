@@ -67,7 +67,7 @@ export function createKindReads<S extends AnySchema>(options: KindReadsOptions<S
   const judge = (kind: string, ask: Record<string, unknown>) => {
     const store = options.store as unknown as Store<AnySchema>;
     const principal = options.principal();
-    return { judged: judgeKindAsk(store.schema, kind, ask, kindsKeptFromSeat(store as never, principal)), seen: store.seenBy(principal) };
+    return { judged: judgeKindAsk(store.schema, kind, ask, kindsKeptFromSeat(store as never, principal), { policy: store.policy, principal }), seen: store.seenBy(principal) };
   };
   return {
     kind(kind, ask) {

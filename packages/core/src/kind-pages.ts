@@ -1,6 +1,7 @@
 import type { AnyGraphNode } from "./graph/types.js";
 import { hostWindowStateOf } from "./host/held.js";
-import type { Principal } from "./permissions/types.js";
+import { keptOnEveryRecord } from "./permissions/sight.js";
+import type { Policy, Principal } from "./permissions/types.js";
 import type { AnySchema } from "./schema/schema.js";
 import type { Store } from "./store.js";
 
@@ -107,6 +108,12 @@ function relationsOf(schema: AnySchema, kind: string, kept?: ReadonlySet<string>
   return ways;
 }
 
+/** The seat an ask is held for: the app's policy and who asks. Without it, the kind's declared fields. */
+export interface KindAskSeat {
+  readonly policy?: Policy;
+  readonly principal?: Principal;
+}
+
 const listed = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? "nothing") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 
 /**
@@ -115,14 +122,15 @@ const listed = (names: readonly string[]): string => (names.length <= 1 ? (names
  * `kept`, is `hidden`: answered as none, its ask not judged further, so the
  * two are told apart by nothing.
  */
-export function judgeKindAsk(schema: AnySchema, kind: string, ask: unknown, kept?: ReadonlySet<string>): KindAskJudged {
+export function judgeKindAsk(schema: AnySchema, kind: string, ask: unknown, kept?: ReadonlySet<string>, seat?: KindAskSeat): KindAskJudged {
   const given = (ask ?? {}) as Record<string, unknown>;
   if (typeof given !== "object" || Array.isArray(given)) return { ok: false, says: "A kind is asked for with an object: { where, order, page }." };
   const page = pageOf(given.page);
   const definition = typeof kind === "string" ? schema.tryDefinition(kind) : undefined;
   if (!definition || kept?.has(kind)) return { ok: true, page, where: [], order: [], hidden: true };
   const plural = (definition as { readonly plural?: string }).plural ?? kind;
-  const fields = Object.keys(((definition.fields as { readonly shape?: object }).shape ?? {}) as object).filter((field) => field !== "id" && field !== "kind");
+  // The fields as the seat reads its declaration (`declarationSeenBy`): one no sight that may show it the kind shows is a field the kind does not have, for that seat.
+  const fields = Object.keys(((definition.fields as { readonly shape?: object }).shape ?? {}) as object).filter((field) => field !== "id" && field !== "kind" && !(seat?.principal && keptOnEveryRecord(seat.policy, seat.principal, kind, field)));
   const relations = relationsOf(schema, kind, kept);
   const where: WhereTerm[] = [];
   if (given.where !== undefined) {

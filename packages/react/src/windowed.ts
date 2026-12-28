@@ -79,7 +79,7 @@ export function storeWindows(store: Store<AnySchema>, principal?: Principal): Wi
       const listeners = new Set<() => void>();
       let stop: (() => void) | undefined;
       /* Judged at each read: a module turned on or off is a change like any other. */
-      const judgeNow = (): KindAskJudged | undefined => (ask.window === "list" ? judgeKindAsk(store.schema, ask.kind, { ...(ask.where ? { where: ask.where } : {}), ...(ask.order ? { order: ask.order } : {}), page: ask.limit }, kindsKeptFromSeat(store as never, principal)) : undefined);
+      const judgeNow = (): KindAskJudged | undefined => (ask.window === "list" ? judgeKindAsk(store.schema, ask.kind, { ...(ask.where ? { where: ask.where } : {}), ...(ask.order ? { order: ask.order } : {}), page: ask.limit }, kindsKeptFromSeat(store as never, principal), { policy: store.policy, principal }) : undefined);
       const read = (): WindowState => {
         const asOf = store.servedSeq;
         if (ask.window === "record") {
