@@ -116,7 +116,12 @@ const MARGIN = 2;
  * room, a count 20 per cent slower fails on the slowest runners (one to
  * four of the sixteen), 30 per cent slower on a quarter to a third, 50 per
  * cent slower on most; before, a first count 50 per cent slower at
- * 1,000,000 records passed on every one of them.
+ * 1,000,000 records passed on every one of them. Two budgets are wider
+ * than they were, because the old ones failed healthy runners even as the
+ * best of five: the count after an act at 100,000 records (3 of the 16)
+ * and the count again at 1,000,000 (1 of the 16). The sixteen runs'
+ * verdicts are the artifacts of the throwaway workflow runs 52203061289
+ * and 52204087861 on this repository.
  */
 const RUNNER_COUNTS = {
   "100k": { countFirst: 330, countAgain: 6, countAfterAct: 354 },
@@ -168,8 +173,11 @@ const COUNTS = 5;
 
 const SIZES = { "1k": 1_000, "20k": 20_000, "100k": 100_000, "1m": 1_000_000 };
 
-if (args[0] === "--child") await child(args[1], args[2]);
-else await parent();
+// Run as a script; imported (a test reading the claims), nothing runs.
+if (process.argv[1] && resolve(process.argv[1]) === here) {
+  if (args[0] === "--child") await child(args[1], args[2]);
+  else await parent();
+}
 
 /* ── the parent: a process per group, the verdict ─────────────────────── */
 
@@ -247,9 +255,9 @@ function run(size, group, deadline) {
 }
 
 /** The claims: a budget for every number measured at that size, and D6's targets, known where main misses them. */
-function claimsOf(numbers, factor) {
+export function claimsOf(numbers, factor) {
   const checks = {};
-  const spoken = { open: "opens from a snapshot", fold: "folds its tail", checkpoint: "takes a checkpoint", compaction: "moves its horizon on by 50 ops", act: "takes a live act", actSlowest: "takes its slowest live act", find: "finds as a seat", list: "arranges a seat's list", countFirst: "counts a seat's tasks the first time", countAgain: "counts a seat's tasks again", countAfterAct: "counts a seat's tasks after an act", heap: "holds its heap once open", heapMost: "holds at most", openLongLog: "opens with a long log held", logSeenByLongLog: "serves a seat its long log", findLongLog: "finds as a seat with a long log held" };
+  const spoken = { open: "opens from a snapshot", fold: "folds its tail", checkpoint: "takes a checkpoint", compaction: "moves its horizon on by 50 ops", act: "takes a live act", actSlowest: "takes its slowest live act", find: "finds as a seat", list: "arranges a seat's list", countFirst: "counts a seat's tasks on a view made anew (the best of five, the first its first count)", countAgain: "counts a seat's tasks again (the best of five)", countAfterAct: "counts a seat's tasks after an act (the best of five)", heap: "holds its heap once open", heapMost: "holds at most", openLongLog: "opens with a long log held", logSeenByLongLog: "serves a seat its long log", findLongLog: "finds as a seat with a long log held" };
   for (const [size, said] of Object.entries(numbers)) {
     const measured = MEASURED[size];
     for (const [step, words] of Object.entries(spoken)) {
@@ -357,7 +365,7 @@ async function child(size, group) {
   const [countFirst] = timed(count);
   const [countAgain] = timed(count);
   sample();
-  say({ countFirst, countAgain });
+  // The counts are said only as the best of COUNTS, below: a run stopped before then has them said as over its deadline, never as one sample.
   const [list] = timed(() => {
     const seen = store.seenBy(staff);
     const shown = shownList({ schema: seen.schema, graph: seen.graph, kind: "task", nodes: seen.graph.nodesOfKind("task"), arrangement: { sort: { by: "due", direction: "asc" } }, offers: arrangeable(seen.schema, "task"), today: "2026-12-01" });
@@ -375,7 +383,7 @@ async function child(size, group) {
   sample();
   const [countAfterAct] = timed(count);
   sample();
-  say({ act: [...acts].sort((a, b) => a - b)[2], actSlowest: Math.max(...acts), countAfterAct, heapMost: Math.round(most / 1e6) });
+  say({ act: [...acts].sort((a, b) => a - b)[2], actSlowest: Math.max(...acts), heapMost: Math.round(most / 1e6) });
 
   // Each count the best of COUNTS: the samples past the first are taken once the most heap held is said, so the views they make do not move it.
   // The first count again of a view made anew (the seat's view let go of), again of the view as kept, and after another act; each sample on a collected heap.
