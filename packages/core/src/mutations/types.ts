@@ -204,6 +204,16 @@ export interface MutationDefinitionSpec<S extends AnySchema, I extends z.ZodType
    */
   readonly writesLinked?: Readonly<Record<string, readonly string[]>>;
   /**
+   * The relations of the record this mutation makes that it may link as it
+   * makes it, with the kind it makes: each an optional argument of the
+   * relation's name, the record at the far end, and the connect act it is
+   * judged as (Graview HQ feature:f-add-acts-take-links). Not in
+   * `connects`, which says what it links on records that already stand.
+   * The store judges each one given as that act would be judged, and
+   * refuses the act with that act's refusal.
+   */
+  readonly linksMade?: { readonly kind: string; readonly acts: Readonly<Record<string, string>> };
+  /**
    * Fields of its subject this act does not take because another act
    * writes them, by field: the acts that do. A derived edit carries it, so
    * an edit given `whatToDo` is refused with "whatToDo is set by

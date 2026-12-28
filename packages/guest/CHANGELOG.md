@@ -1,5 +1,28 @@
 # @graview/guest
 
+## 0.4.10
+
+### Patch Changes
+
+- 32726b1: An act that changes part of a long text field keeps only what changed. Where a field held at least 1,024 characters and an act sets it to another text of at least that length, the op keeps the one splice that makes the change (what the two share at the start and the end left alone) instead of the whole value before and the whole value after, and its undo is that splice turned round. The act's own argument holding that text is kept as the field it wrote, since the splice already says it. An act with no `describe` is kept with a sentence that says its arguments, and a long text in it is now said by its beginning. Rewriting one sentence of an 18,000-character summary was an op of about 54 KB (72 KB from an act with no `describe`); it is now under 600 bytes. A text written over with another, where the splice would keep more than half of the two (a picture's data, a rewrite from the top), a field written for the first time, a field cleared and a short field are kept whole, as before.
+  
+  Compatibility: no format bump. The op is op format 3, which this build already writes and reads, and its `splice-text` primitive is the one typing together keeps: a reader on format 3 folds, undoes and syncs it as written, and a reader that says it reads format 2 or less is sent the change as a whole-value `patch-node`, as it is sent typing. Logs written before read, replay and undo as they did. Two things a host that reads the log should know. An op's `mutation.args` may now hold, where an act passed long text that a splice of the op wrote, a reference in place of the text: the string `WRITTEN` (`"graview:written:"`), the field's name, a colon and the text's hash (`"graview:written:summary:1x2k9p0q"`). `writtenField(value)` says which field; the record and the op's splice hold the text; `callOf(op)` hands back the call as it was given for an op this copy of the store made, and undefined for one read from elsewhere that keeps a reference. A host that re-runs an op's call, or shows its arguments, reads it there. A person's undo of such an op still declines that call to the app's own actor, matched by the text's hash, and a checkpoint's declines kept before still match. The sentence an act with no `describe` is kept with (`rewrite(id="d1", summary="…")`) says a string argument over 200 characters (shorter than a long text, on purpose: it is a sentence) by its first 100 and an ellipsis. An undo of such an edit is blocked by any later write of the same field, read or not, as it was by a later act that read the record; on a field typed together, typing since still stands aside where `@graview/core/typing` is loaded (`checkUndo` takes `typedTogether`, which the store says). A record that follows a long text (`derives`) takes the rewrite, and a stale-write conflict says what yours was. `LONG_TEXT`, `WRITTEN`, `writtenField`, `argumentMeaning`, `callOf` and the `UndoCheckOptions` type are new exports of `@graview/core`.
+- c8a0867: An act run on a port's working set reads one instant: its `$now`, the rule language's `now()` in what it sets and in its condition, and the values a kind that follows the record it changed works out (`today()` and `now()` among them) are the instant the store held the act's day at, so an act that crosses midnight no longer stamps `$today` the 16th and `$now` the 17th. A store that holds no day reads the clock as before.
+  
+  Compatibility: what `$now` stamps changes inside one act on a port's working set: the instant the act's day was held, a moment earlier than the clock read as it stamped. A following kind's values in that act are worked out on the act's day. Nothing changes for a plain store.
+- Updated dependencies [c8a0867]
+- Updated dependencies [01a0322]
+- Updated dependencies [32726b1]
+- Updated dependencies [f0089ff]
+- Updated dependencies [f0089ff]
+- Updated dependencies [629c350]
+- Updated dependencies [07b67cf]
+- Updated dependencies [c8a0867]
+- Updated dependencies [c86c82c]
+- Updated dependencies [4d0e035]
+  - @graview/core@0.4.10
+  - @graview/react@0.4.10
+
 ## 0.4.9
 
 ### Patch Changes

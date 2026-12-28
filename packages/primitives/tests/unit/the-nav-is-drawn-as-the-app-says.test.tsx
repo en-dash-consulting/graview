@@ -7,7 +7,7 @@ import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppBar, type BarFind, type BarPlace } from "../../src/index.js";
-import { sideNavPlaces } from "../../src/app-bar.js";
+import { navPlaces } from "../../src/app-bar.js";
 
 /**
  * THE NAV IS DRAWN AS THE APP SAYS (Graview HQ feature:f-nav-styles-declared).
@@ -200,7 +200,7 @@ describe("a side nav's order (Graview HQ feature:f-nav-styles-declared)", () => 
   it("is the home and its jobs, then the app's views as appViews lists them, then whatever else the bar offers", () => {
     const job: BarPlace = { key: "job:waiting", label: "What's waiting?", path: "/~jobs/waiting", group: "lists", kind: "task" };
     const map: BarPlace = { key: "connections", label: "Connections", path: "/map", group: "pictures" };
-    const ordered = sideNavPlaces([map, ...places, job], [
+    const ordered = navPlaces([map, ...places, job], [
       { id: "projects", of: "project", draws: "list" },
       { id: "the-week", title: "The week", of: "task", draws: "calendar" },
       { id: "tasks", of: "task", draws: "list" },

@@ -674,7 +674,7 @@ function ColumnsBoard({ boards, title, options }: { readonly boards: readonly Bo
     ));
 
   return (
-    <NearRows blocks={blocks} windowed={windowed} growing={growing} draw={drawCards} rowAttribute="data-graview-listed">
+    <NearRows blocks={blocks} windowed={windowed} growing={growing} draw={drawCards} rowAttribute="data-graview-listed" firstRows={FIRST_CARDS}>
       {(cards, hands) => {
         nearHands.current = hands;
         return (
@@ -744,6 +744,18 @@ function ColumnsBoard({ boards, title, options }: { readonly boards: readonly Bo
 
 /** How many cards a block of a column holds: what a step of the scroll draws at most, and well under a long task's 50 ms on a slow phone. */
 const CARD_BLOCK = 8;
+
+/*
+ * A BOARD'S FIRST SCREEN IS TWO BLOCKS OF CARDS. Before the window is
+ * measured, a list draws its first `FIRST_SCREEN` rows; a board's blocks
+ * come column by column, so on a phone that was eight blocks of the first
+ * column, sixty-four cards each a paragraph tall, of which the window held
+ * two blocks: the rest were drawn, laid out and taken out again before the
+ * first paint, a third of the board's first draw. Two blocks of cards are
+ * taller than a tall screen; what else is near (the next block, the other
+ * columns at a desk) is drawn from the measure before anything is painted.
+ */
+const FIRST_CARDS = 2 * CARD_BLOCK;
 
 /** A block's key: its kind, its column and where in the column it starts. */
 const blockKey = (kind: string, value: string, at: number) => `${kind}\u0000${value}\u0000${at}`;

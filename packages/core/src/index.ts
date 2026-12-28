@@ -223,12 +223,14 @@ export type { MadeRef } from "./mutations/made.js";
 // Operation log — attribution, causality, selective undo.
 export { OperationLog } from "./ops/log.js";
 export { bareOp, inverseOf, inverted, withInverse } from "./ops/inverse.js";
+export { WRITTEN, argumentMeaning, callOf, writtenField } from "./ops/kept-call.js";
+export { LONG_TEXT } from "./text/long-text.js";
 export type { Epoch, KeptFar, LogArchive, LogReading } from "./ops/log.js";
 export { isWithheld, namesUnseen, redact, touchedBy, touchesUnseen, withhold, WITHHELD_AUTHOR, WITHHELD_INTENT, type SeatLens } from "./ops/withheld.js";
 export { FieldRevisions, fieldsWritten, NEVER_WRITTEN, writtenBy } from "./ops/revisions.js";
 export type { FieldConflict, FieldRevision } from "./ops/revisions.js";
 export { checkUndo, undoPrimitives, UndoBlockedError } from "./ops/undo.js";
-export type { UndoBlock, UndoCheck, UndoRefused } from "./ops/undo.js";
+export type { UndoBlock, UndoCheck, UndoCheckOptions, UndoRefused } from "./ops/undo.js";
 export type { Author, AuthorKind, Batch, HostActedOp, Operation, SentOut, Via } from "./ops/types.js";
 export { AUTHOR_KINDS, authorKindOf } from "./ops/types.js";
 export { LINEAGE_BASIS_LIMIT, LINEAGE_EVIDENCE_LIMIT, LINEAGE_LIMIT, LINEAGE_MODEL_LIMIT, lineageOf, type Lineage } from "./ops/lineage.js";
@@ -407,8 +409,8 @@ export { walkKinds } from "./schema/path.js";
 export { tellTheWatchOfAPressRefusedByItsInput, tellTheWatchWhatIsUnseen } from "./watched.js";
 
 // Integrity — a fold has a fingerprint, and a store can prove its own (FR-20).
-export { sha256Hex, snapshotHash } from "./integrity.js";
-export type { VerifyResult } from "./integrity.js";
+export { checkpointChanges, sha256Hex, snapshotHash } from "./integrity.js";
+export type { CheckpointChanges, VerifyResult } from "./integrity.js";
 // Stored data checked against its declaration (FR-21).
 export { GRAPH_FINDING_CODES, repairPlan, validateGraph } from "./validate-graph.js";
 export type { DerivesDeclaration } from "./keep-linked.js";
@@ -437,6 +439,7 @@ export type {
   ApplyResult,
   BatchPreview,
   Checking,
+  Compacted,
   CompactOptions,
   LinkAnswers,
   LinkWrite,

@@ -34,6 +34,19 @@ import { PREVIEW_BATCH } from "./common.js";
  * a `Store` method, moved here whole, its `this` the store.
  */
 
+/** A graph to rehearse on, judged as this store judges writes; another reading that no longer fits the declaration is still loaded, as the past loads it. */
+function rehearsedGraph<S extends AnySchema>(store: Store<S>, graph: Pick<Graph<S>, "snapshot">, validate = store.validate): Graph<S> {
+  const snapshot = graph.snapshot();
+  try {
+    return Graph.from(store.schema, snapshot, { validate });
+  } catch (error) {
+    if (!validate) throw error;
+    return rehearsedOver(store, snapshot);
+  }
+}
+/** A reading that no longer fits the declaration, loaded as written. */
+const rehearsedOver = <S extends AnySchema>(store: Store<S>, snapshot: ReturnType<Graph<S>["snapshot"]>): Graph<S> => Graph.from(store.schema, snapshot, { validate: false });
+
 export const PREVIEW_METHODS = {
   wouldChange<S extends AnySchema>(this: Store<S>, call: MutationCall, author?: Principal): boolean {
     try {
@@ -170,7 +183,7 @@ export const PREVIEW_METHODS = {
         const trial = store.graph.begin({ quiet: true });
         try {
           store.graph.applyPrimitives(splices);
-          const following = keepLinked(store.schema, store.graph, splices, { mayWriteBack: store.writesBack(as) }).map(normalize);
+          const following = keepLinked(store.schema, store.graph, splices, { mayWriteBack: store.writesBack(as), heldDay: store.heldRulesDay }).map(normalize);
           const followingWhy = following.length > 0 ? personaWriteRefusal({ schema: store.schema as AnySchema, graph: store.graph, author: store.seated(as), policed: store.policy !== undefined, applied: true, made: personasMade, owners: personaOwners }, following) : undefined;
           if (followingWhy !== undefined) store.refuse({ mutation: spelled.name, wouldNeed: [], message: followingWhy }, as.id);
         } finally {
@@ -197,7 +210,7 @@ export const PREVIEW_METHODS = {
       const trial = this.graph.begin({ quiet: true });
       try {
         this.graph.applyPrimitives(made);
-        following = keepLinked(this.schema, this.graph, made, { mayWriteBack: this.writesBack(options.author ?? (this.by as Principal)) });
+        following = keepLinked(this.schema, this.graph, made, { mayWriteBack: this.writesBack(options.author ?? (this.by as Principal)), heldDay: this.heldRulesDay });
       } finally {
         trial.rollBack();
       }
@@ -215,14 +228,17 @@ export const PREVIEW_METHODS = {
    * THIS STORE, TO REHEARSE ON (FR-56): its declaration, policy, modules and
    * clock as they are, its graph and log copied, and nobody listening. Its
    * op ids are `preview:<n>` and its batch `preview`, so nothing this store
-   * would mint next is spent; it tells a watching harness nothing.
+   * would mint next is spent; it tells a watching harness nothing. Given
+   * `over`, its graph and log are those instead, its acts this store's.
    */
-  rehearsal<S extends AnySchema>(this: Store<S>): Store<S> {
+  rehearsal<S extends AnySchema>(this: Store<S>, over?: Pick<Store<S>, "graph" | "log">): Store<S> {
     const twin = Object.assign(Object.create(Store.prototype) as Store<S>, this);
+    // Over another reading of this app, where one is given: its graph and log, as they were folded (a reader's, what was published).
+    const { graph, log } = over ?? this;
     let made = 0;
     Object.assign(twin as unknown as Record<string, unknown>, {
-      graph: Graph.from(this.schema, this.graph.snapshot(), { validate: this.validate }),
-      log: OperationLog.from(this.log.all(), this.log.epochs(), { horizon: this.log.horizon }),
+      graph: rehearsedGraph(this, graph),
+      log: OperationLog.from(log.all(), log.epochs(), { horizon: log.horizon }),
       listeners: new Set(),
       labels: undefined,
       nextId: () => `${PREVIEW_BATCH}:${++made}`,
@@ -242,8 +258,8 @@ export const PREVIEW_METHODS = {
     // A rehearsal of what a host served one seat holds only what it served, and judges as this store does (`FIELD_SIGHT.served`), and holds what its host said of it (`markServed`).
     if (FIELD_SIGHT.served.has(this)) FIELD_SIGHT.served.add(twin);
     servedLike(twin, this);
-    // Held to the limits this store is, from what it holds now: a preview is refused where the apply would be.
-    LIMITS.twin?.(this, twin);
+    // Held to the limits this store is, from what it holds now: a preview is refused where the apply would be. Over another reading, what this one holds is not that reading's to say.
+    if (!over) LIMITS.twin?.(this, twin);
     return twin;
   },
 

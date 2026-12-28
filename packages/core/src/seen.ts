@@ -8,7 +8,7 @@ import type { AnySchema } from "./schema/schema.js";
 import type { AnyGraphNode, GraphEdge, GraphNodeBase, GraphReader, GraphSnapshot } from "./graph/types.js";
 import type { Violation } from "./invariants/types.js";
 import { batchesOf, undoneIn, type Epoch, type LogReading, type OperationLog } from "./ops/log.js";
-import { checkUndo } from "./ops/undo.js";
+import { checkUndo, type UndoCheckOptions } from "./ops/undo.js";
 import type { Author, Batch, Operation } from "./ops/types.js";
 import type { FieldWriter, Timeline } from "./ops/served.js";
 import { writersOf, type Writers } from "./ops/writers.js";
@@ -784,10 +784,11 @@ export interface SeenOptions {
 export function seenBy<T extends Viewed>(store: T, principal: Principal, options: SeenOptions = {}): T {
   // A reader of an app that publishes is served what was published (Roadmap f-publishing-lifecycle), once `@graview/core/publishing` says how; until then, refused — never the head.
   if (readsPublished(store.publishing, principal, options.as)) {
-    if (PUBLISHING.served) return PUBLISHING.served(store as never, principal) as T;
+    if (PUBLISHING.served) return heldBy(store, PUBLISHING.served(store as never, principal) as T, principal);
     throw new Error("Load @graview/core/publishing to serve a reader of an app that publishes.");
   }
-  return seatView(store, principal);
+  // As the seat is served it, however it was asked for: what its sight keeps judged too (`FIELD_SIGHT.held`).
+  return heldBy(store, seatView(store, principal), principal);
 }
 
 /** Whether readers of an app that publishes can be served here: true once `@graview/core/publishing` is loaded. */
@@ -1191,7 +1192,7 @@ type Acts = Record<"apply" | "applyAll" | "previewAll" | "undo" | "wouldDo" | "m
  * by its acts alone, and asks of them through `seatActs`; a page that must
  * do one of these holds the store itself.
  */
-const HOST_ONLY = new Set<PropertyKey>(["append", "receive", "adopt", "rebase", "compact", "fill", "notify", "setEnabledModules", "tick", "tickSight", "sweep", "holdRulesDay", "reread", "applyPrimitives", "putBack", "replay", "stamped", "holdBack", "moveSight", "applying", "applyingCalls", "undoing", "rehearsal", "withPersonMade", "previewPrimitives", "checkpointWithPublished", "writesBack", "permitsProposal", "permittedTo", "judgedCall", "refusesAgent", "refusedOncePersonMade", "offeredTo", "holdsAcross", "seesOwnPerson", "personFor", "personToMake", "proposal", "answersSuggestion", "previewUndo", "tellSightMoved", "nextId", "mintBatch", "markSecret", "seatMarks", "judgedKept", "verify", "checking", "nextSightFlip", "refuseUnseenLinkIds"]);
+const HOST_ONLY = new Set<PropertyKey>(["append", "receive", "adopt", "rebase", "compact", "changedBy", "fill", "notify", "setEnabledModules", "tick", "tickSight", "sweep", "holdRulesDay", "reread", "applyPrimitives", "putBack", "replay", "stamped", "holdBack", "moveSight", "applying", "applyingCalls", "undoing", "rehearsal", "withPersonMade", "previewPrimitives", "checkpointWithPublished", "writesBack", "permitsProposal", "permittedTo", "judgedCall", "refusesAgent", "refusedOncePersonMade", "offeredTo", "holdsAcross", "seesOwnPerson", "personFor", "personToMake", "proposal", "answersSuggestion", "previewUndo", "tellSightMoved", "nextId", "mintBatch", "markSecret", "seatMarks", "judgedKept", "verify", "checking", "nextSightFlip", "refuseUnseenLinkIds", "refusesLinked", "refusesLinksMade"]);
 
 /** What a seat's view reads of what the host keeps beside a graph, besides its kinds and its revision: a record, a kind's records, and what a window says of a kind. */
 const HOST_HELD_READS = ["getNode", "nodesOfKind", "stateOf", "readOutside"] as const;
@@ -1402,7 +1403,7 @@ const boundWithin = (seat: Principal, by: Principal): Principal => ({ ...seat, b
 const primitiveIds = (one: Primitive): readonly string[] => ("node" in one ? [one.node.id] : "edge" in one ? [one.edge.from, one.edge.to] : [one.id]);
 
 /** A view handed on from a seat's view, as the store's own `seenBy` serves that seat (`FIELD_SIGHT.held`). */
-const heldBy = <V extends object>(store: object, view: V, principal: Principal): V => (FIELD_SIGHT.held?.(store, view, principal) as V | undefined) ?? view;
+const heldBy = <V extends object>(store: object, view: V, principal: Principal): V => (PUBLISHING.sighted?.has(view) ? view : ((FIELD_SIGHT.held?.(store, view, principal) as V | undefined) ?? view));
 
 function seenWithin(principal: Principal, other: Principal): Principal {
   if (other === principal || seatKey(other) === seatKey(principal)) return other;
@@ -1425,13 +1426,15 @@ function seatActs(principal: Principal, self: () => object): Partial<Record<Prop
   const asSeat = (options: { readonly author?: unknown } | undefined) => ({ ...options, author: as(options?.author) });
   const refused = Object.fromEntries([...HOST_ONLY].map((prop) => [prop, () => hostOnly(prop)]));
   const seen = (id: string): boolean => (self() as Viewed).graph.has(id);
+  // What an act answers, as this seat is told it: nothing of a field its sight keeps (`FIELD_SIGHT.answer`).
+  const told = (target: Acts, answer: unknown, act?: string): unknown => FIELD_SIGHT.answer?.(target, principal, answer, act) ?? answer;
   return {
     ...refused,
-    apply: (target) => (call: never, options?: object) => target.apply(call, asSeat(options) as never),
-    applyAll: (target) => (calls: never, options?: object) => target.applyAll(calls, asSeat(options) as never),
-    previewAll: (target) => (calls: never, options?: object) => target.previewAll(calls, asSeat(options) as never),
-    undo: (target) => (batchIds: never, options?: object) => target.undo(batchIds, asSeat(options) as never),
-    redo: (target) => (undoBatchId: never, options?: object) => target.redo(undoBatchId, asSeat(options) as never),
+    apply: (target) => (call: never, options?: object) => told(target, target.apply(call, asSeat(options) as never)),
+    applyAll: (target) => (calls: never, options?: object) => told(target, target.applyAll(calls, asSeat(options) as never)),
+    previewAll: (target) => (calls: never, options?: object) => told(target, target.previewAll(calls, asSeat(options) as never)),
+    undo: (target) => (batchIds: never, options?: object) => told(target, target.undo(batchIds, asSeat(options) as never)),
+    redo: (target) => (undoBatchId: never, options?: object) => told(target, target.redo(undoBatchId, asSeat(options) as never)),
     wouldDo: (target) => (calls: never, author?: Principal) => target.wouldDo(calls, as(author)),
     mayUndo: (target) => (batchIds: never, other?: Principal) => target.mayUndo(batchIds, as(other)),
     mayPropose: (target) => (call: never, other?: Principal) => target.mayPropose(call, as(other)),
@@ -1452,7 +1455,7 @@ function seatActs(principal: Principal, self: () => object): Partial<Record<Prop
     // The store this seat's call is judged on, as this seat is served it: never the store itself.
     judgedAs: (target) => (other?: Principal) => {
       const judged = target.judgedAs(as(other));
-      return judged === (target as unknown) ? heldBy(target, self(), principal) : heldBy(judged as object, seenBy(judged as unknown as Viewed, principal), principal);
+      return judged === (target as unknown) ? heldBy(target, self(), principal) : seenBy(judged as unknown as Viewed, principal);
     },
     // Rehearsed to say whether the seat's call would be refused, as the store rehearses it.
     wouldApply: (target) => (call: never, author: Principal, land: unknown, seen?: unknown) => {
@@ -1465,10 +1468,10 @@ function seatActs(principal: Principal, self: () => object): Partial<Record<Prop
     },
     // An act asked about through the view runs under its sight, as it would when applied.
     wouldChange: (target) => (call: never, other?: Principal) => target.wouldChange(call, as(other)),
-    preview: (target) => (call: never, context?: never, options?: object) => target.preview(call, context, asSeat(options as { readonly author?: unknown } | undefined)),
+    preview: (target) => (call: never, context?: never, options?: object) => told(target, target.preview(call, context, asSeat(options as { readonly author?: unknown } | undefined)), (call as { readonly name?: string } | undefined)?.name),
     seenBy: (target) => (other: Principal, options?: SeenOptions) => {
       const seat = seenWithin(principal, other);
-      return heldBy(target, seenBy(target as unknown as Viewed, seat, options), seat);
+      return seenBy(target as unknown as Viewed, seat, options);
     },
     seenFor: () => principal,
     // A record by its id, as this seat is served it.
@@ -1847,7 +1850,7 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
           return subscribe;
         // Judged over what this seat sees, so the sentence never names a change it may not (FR-16).
         case "canUndo":
-          return (batchIds: string | readonly string[]) => checkUndo(reading(), typeof batchIds === "string" ? [batchIds] : batchIds);
+          return (batchIds: string | readonly string[]) => checkUndo(reading(), typeof batchIds === "string" ? [batchIds] : batchIds, (store as { undoChecking?(): UndoCheckOptions }).undoChecking?.());
         /*
          * JUDGED OVER WHAT THIS SEAT SEES, its lines and its facts with it,
          * as a page served only what its seat sees judges (FR-55): over the
@@ -1869,7 +1872,7 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
               return ids.every((id) => !full.has(id) || seenId(id)) && !namesUnseen(finding, lens.sees);
             });
         case "seenBy":
-          return (other: Principal, options?: SeenOptions) => heldBy(target, seenBy(target, other, options), other);
+          return (other: Principal, options?: SeenOptions) => seenBy(target, other, options);
         // Where what this seat is served ends: the store's own (`servedSeq`) — its head, or a past's seq; never set through the view.
         case "servedSeq":
           return (target as unknown as { servedSeq: number }).servedSeq;
@@ -1889,4 +1892,4 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
 }
 
 // What the reader's view borrows of this module (`@graview/core/publishing`), lent rather than imported.
-PUBLISHING.kit = { seatView: seatView as never, viewsOf, viewKey, keepSeat, diff: diffSnapshots as never, reads: readsPublished };
+PUBLISHING.kit = { seatView: seatView as never, viewsOf, viewKey, keepSeat, diff: diffSnapshots as never, reads: readsPublished, acts: seatActs as never };

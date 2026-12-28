@@ -1,0 +1,6 @@
+{
+  "budget": "the pages face alone",
+  "minified": 8700,
+  "gzipped": 3200,
+  "note": "Raised by a long text edit kept as only what changed (#1160), a checkpoint that says which records it changed (#1153), add acts that link what they make (#1158), a refusal that says what your own grant asks for (#1156), the app's places as one list (#1157), an app's history said when it is nearly full (#1166), and security and reliability fixes (#1159, #1162) in the 0.4.10 batch, with a little room for gzip's drift between runs. Measured at 1,089,163 / 395,517, 8,302 / 2,996 over the 0.4.9 ceiling, with every build of the batch merged."
+}

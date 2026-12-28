@@ -2,6 +2,7 @@ import { ARCHIVED, isArchived } from "./graph/archived.js";
 import type { Primitive } from "./graph/primitives.js";
 import type { AnyGraphNode, GraphReader } from "./graph/types.js";
 import type { AnySchema } from "./schema/schema.js";
+import type { HeldDay } from "./mutations/types.js";
 
 /*
  * KEEP-LINKED RECORDS (Roadmap f-keep-linked).
@@ -36,8 +37,8 @@ export interface DerivesDeclaration {
   readonly sourceEnd: "from" | "to";
   /** This kind's field → the source's own field it is set from as it is: a change to it here goes back. */
   readonly back: Readonly<Record<string, string>>;
-  /** The fields this record takes from `source`, worked out over `graph`. */
-  values(graph: GraphReader, source: AnyGraphNode, derived: AnyGraphNode): Readonly<Record<string, unknown>>;
+  /** The fields this record takes from `source`, worked out over `graph` — on the day and at the instant the act that moved it held (`held`), where it held one. */
+  values(graph: GraphReader, source: AnyGraphNode, derived: AnyGraphNode, held?: HeldDay): Readonly<Record<string, unknown>>;
 }
 
 /** The kinds that follow another, by the kind they follow; and each follower's declaration by its own kind. */
@@ -100,6 +101,8 @@ export interface KeptGraph extends GraphReader {
 export interface KeepLinkedOptions {
   /** Whether the change's author may set the source's field (its own edit); unsaid, it may. */
   readonly mayWriteBack?: (source: AnyGraphNode, field: string, value: unknown) => boolean;
+  /** The day and instant the act making the change held (`holdRulesDay`): what a following kind's values read, so one act reads one clock. */
+  readonly heldDay?: HeldDay | undefined;
 }
 
 /**
@@ -107,6 +110,9 @@ export interface KeepLinkedOptions {
  * applied to `graph`: applied to it here, one at a time, and returned, for
  * the store to keep in the same operation. Nothing when no kind derives.
  */
+/** The fields a primitive sets on a record: a patch's, or the one a splice changes (a long text rewritten, `longTextAsSplices`). */
+const fieldsSet = (p: Primitive): readonly string[] | undefined => (p.op === "patch-node" ? Object.keys(p.after) : p.op === "splice-text" ? [p.field] : undefined);
+
 export function keepLinked(schema: AnySchema, graph: KeptGraph, made: readonly Primitive[], options: KeepLinkedOptions = {}): Primitive[] {
   const { bySource, byKind } = followersOf(schema);
   if (byKind.size === 0) return [];
@@ -126,13 +132,14 @@ export function keepLinked(schema: AnySchema, graph: KeptGraph, made: readonly P
   // And what it set on a derived record: kept, unless its source was changed itself.
   const setOnDerived = new Map<string, Set<string>>();
   for (const p of made) {
-    if (p.op === "patch-node" && byKind.has(kindOf(p.id) ?? "")) setOnDerived.set(p.id, new Set([...(setOnDerived.get(p.id) ?? []), ...Object.keys(p.after)]));
+    const set = fieldsSet(p);
+    if (set && byKind.has(kindOf((p as { id: string }).id) ?? "")) setOnDerived.set((p as { id: string }).id, new Set([...(setOnDerived.get((p as { id: string }).id) ?? []), ...set]));
     if (p.op === "add-node" && bySource.has(p.node.kind)) touch(p.node.id);
-    else if (p.op === "patch-node") {
+    else if (p.op === "patch-node" || p.op === "splice-text") {
       const kind = kindOf(p.id);
       if (kind && bySource.has(kind)) {
-        touch(p.id, ARCHIVED in p.after);
-        setOnSource.set(p.id, new Set([...(setOnSource.get(p.id) ?? []), ...Object.keys(p.after)]));
+        touch(p.id, p.op === "patch-node" && ARCHIVED in p.after);
+        setOnSource.set(p.id, new Set([...(setOnSource.get(p.id) ?? []), ...set!]));
       }
     } else if (p.op === "add-edge") {
       // A link made between a source and a record that follows it: the record takes the source's values now.
@@ -156,11 +163,11 @@ export function keepLinked(schema: AnySchema, graph: KeptGraph, made: readonly P
   }
   // Back: a field set from the source's own field, changed on the derived side.
   for (const p of made) {
-    if (p.op !== "patch-node") continue;
+    if (p.op !== "patch-node" && p.op !== "splice-text") continue;
     const derived = graph.getNode(p.id);
     const derives = derived ? byKind.get(derived.kind) : undefined;
     if (!derived || !derives) continue;
-    const fields = Object.keys(p.after).filter((field) => Object.hasOwn(derives.back, field));
+    const fields = fieldsSet(p)!.filter((field) => Object.hasOwn(derives.back, field));
     if (fields.length === 0) continue;
     const sources = sourcesOf(graph, derives, derived.id);
     if (sources.length !== 1) continue;
@@ -190,7 +197,7 @@ export function keepLinked(schema: AnySchema, graph: KeptGraph, made: readonly P
     if (!source) continue;
     for (const [kind, derives] of bySource.get(source.kind) ?? []) {
       for (const derived of derivedOf(graph, kind, derives, source.id)) {
-        const fields: Record<string, unknown> = { ...derives.values(graph, source, derived) };
+        const fields: Record<string, unknown> = { ...derives.values(graph, source, derived, options.heldDay) };
         if (!setOnSource.has(source.id)) for (const field of setOnDerived.get(derived.id) ?? []) delete fields[field];
         if (archivedMoved) fields[ARCHIVED] = isArchived(source) ? true : undefined;
         const patch = patchTo(derived, fields);

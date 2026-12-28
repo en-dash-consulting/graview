@@ -96,6 +96,8 @@ export const FIELD_SIGHT: {
   points?: <P extends Policy>(policy: P | undefined, schema: AnySchema) => P | undefined;
   /** A seat's view of a store as that seat is served it, however the view was reached: the store's `seenBy`, a view's own, or the store a view is judged on. */
   held?: (store: object, view: object, principal: Principal) => object;
+  /** What an act's answer says (a preview, a batch's, an apply's), as one seat may be told it: nothing of a field its sight keeps. `act` names the act, for a sentence said again by its title. */
+  answer?: <A>(store: object, principal: Principal, answer: A, act?: string) => A;
 } = { served: new WeakSet() };
 
 /** Whether a sight shows only some fields: an allow list, or fields it hides. */

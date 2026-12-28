@@ -17,7 +17,7 @@ import { type Primitive } from "./graph/primitives.js";
 import { LabelIndex, type RefResolution } from "./labels.js";
 import { type NodeRefArg } from "./mutations/node-ref.js";
 import type { GraphSnapshot } from "./graph/types.js";
-import { type VerifyResult } from "./integrity.js";
+import { checkpointChanges, type CheckpointChanges, type VerifyResult } from "./integrity.js";
 import type {
   EvaluateOptions,
   InvariantContext,
@@ -43,7 +43,7 @@ import { nounOf } from "./schema/define-node.js";
 import { FIELD_SIGHT, mayKeepField, readsSightClock, servedToSeat, type SightClock } from "./permissions/sight.js";
 import type { UniqueAsk, UniqueReader } from "./unique.js";
 import { PermissionDeniedError, type HeldIn, type Policy, type Principal, type Refusal } from "./permissions/types.js";
-import { checkUndo, type UndoCheck } from "./ops/undo.js";
+import { checkUndo, type UndoCheck, type UndoCheckOptions } from "./ops/undo.js";
 import type { AnySchema, NodeOfSchema } from "./schema/schema.js";
 import { type GraphFinding } from "./validate-graph.js";
 import { tellTheWatchOfAStore, tellTheWatchOfARefusal } from "./watched.js";
@@ -56,7 +56,7 @@ import { LIMITS, type AppLimitsTier } from "./limits-hook.js";
 import { FAR_BATCH, HUMAN, LINK_STATE, MOST_OWN_BATCH, MOST_OWN_OP, PastError, given, methodsOn, problemsMoved, readOnlyRefusal, storeTag } from "./store/common.js";
 import { ACTS_METHODS } from "./store/acts.js";
 import { PEOPLE_METHODS } from "./store/people.js";
-import { LINKS_METHODS } from "./store/links.js";
+import { LINKS_METHODS, linksGiven } from "./store/links.js";
 import { PREVIEW_METHODS } from "./store/preview.js";
 import { WRITES_METHODS } from "./store/writes.js";
 import { LIMITS_METHODS } from "./store/limits.js";
@@ -1201,6 +1201,14 @@ export class Store<S extends AnySchema> {
   /** @internal */ declaredTo(call: MutationCall, as: Author | Principal): void {
     const refusal = this.refusesAgent(call, as) ?? this.namesTurnedOff(call, as as Principal);
     if (refusal) this.refuse(refusal, as.id);
+    // And each link an act makes with the record it makes, as its connect act (Graview HQ feature:f-add-acts-take-links), policy or none.
+    const definition = this.mutations.get(call.name);
+    if (definition?.linksMade)
+      for (const [relation, act, to] of linksGiven(definition, call.args)) {
+        const connect = this.mutations.get(act);
+        if (!connect || this.mutationDisabled(connect)) this.refuse({ mutation: call.name, wouldNeed: [], message: `“${definition.title ?? call.name}” cannot link its ${relation}: no act links it here.` }, as.id);
+        this.declaredTo({ name: act, args: { to } }, as);
+      }
   }
 
   /**
@@ -1349,7 +1357,14 @@ export class Store<S extends AnySchema> {
 
   /** Whether a batch can come out on its own, and what blocks it if not. */
   canUndo(batchIds: string | readonly string[]): UndoCheck {
-    return checkUndo(this.log, typeof batchIds === "string" ? [batchIds] : batchIds);
+    return checkUndo(this.log, typeof batchIds === "string" ? [batchIds] : batchIds, this.undoChecking());
+  }
+
+  /** @internal What an undo check is told of the declaration: which fields are typed together, where `@graview/core/typing` is loaded to say. */
+  undoChecking(): UndoCheckOptions {
+    const collaborative = TYPING.collaborative;
+    if (!collaborative) return {};
+    return { typedTogether: (id, field) => collaborative(this.schema, this.graph.getNode(id)?.kind, field) };
   }
 
   /**
@@ -1513,10 +1528,26 @@ export class Store<S extends AnySchema> {
    * returned for an adapter to archive. The graph is unchanged and still
    * verifies; undo of anything behind the horizon is refused, naming it.
    * Ship's `opened.compact()` archives first and calls this after.
+   *
+   * It says too which records the checkpoint holds otherwise than the one
+   * the log began at before (`changed`, as `changedBy` says it), so a host
+   * keeping a checkpoint as a row a record rewrites only those.
    */
-  compact(checkpoint: Epoch): LogArchive {
+  compact(checkpoint: Epoch): Compacted {
     this.stillNow();
-    return this.log.compact(checkpoint);
+    const changed = this.changedBy(checkpoint);
+    return { ...this.log.compact(checkpoint), changed };
+  }
+
+  /**
+   * WHICH RECORDS `checkpoint` HOLDS OTHERWISE THAN THE CHECKPOINT THE LOG
+   * BEGINS AT NOW (Graview HQ feature:f-core-checkpoint-says-what-changed):
+   * asked between `checkpoint()` and `compact`, so a host that archives
+   * first writes only the rows that changed. Every record it holds, before
+   * a first checkpoint. Links count by record (`CheckpointChanges`).
+   */
+  changedBy(checkpoint: Epoch): CheckpointChanges {
+    return checkpointChanges(this.log.horizonEpoch()?.base, checkpoint.base);
   }
 }
 
@@ -1580,6 +1611,7 @@ export interface Store<S extends AnySchema> {
   /** @internal */ permitsProposal(call: MutationCall, principal: Principal): ReturnType<typeof permits>;
 
   /** @internal */ refusesLinked(mutation: AnyMutationDefinition<S>, subjectId: string, principal: Principal): ReturnType<typeof permits> | undefined;
+  /** @internal */ refusesLinksMade(mutation: AnyMutationDefinition<S>, args: Readonly<Record<string, unknown>>, principal: Principal): ReturnType<typeof permits> | undefined;
 
   /** @internal */ repeatMakes(mutation: AnyMutationDefinition<S>, call: MutationCall, id: unknown, principal: Principal): boolean;
 
@@ -1605,10 +1637,12 @@ export interface Store<S extends AnySchema> {
   seatMarkOf(me: string | Principal | undefined): string | undefined;
 
   /** @internal */ sighted(author: Principal | undefined): NonNullable<Parameters<typeof compileMutation<S>>[3]>;
+  /** @internal */ sightedAtHead(author: Principal | undefined, me: NonNullable<Parameters<typeof compileMutation<S>>[3]>): NonNullable<Parameters<typeof compileMutation<S>>[3]>;
 
   /** @internal */ keptOnServed(): (primitives: readonly Primitive[], definition: { readonly name: string }) => readonly string[];
 
   /** @internal */ asSplices(primitives: readonly Primitive[], base?: readonly FieldRevision[]): readonly Primitive[];
+  /** @internal */ typedAsSplices(primitives: readonly Primitive[], base?: readonly FieldRevision[]): readonly Primitive[];
 
   /**
    * A CALL THAT NAMES A RECORD THAT IS NOT THERE FOR ITS CALLER IS REFUSED
@@ -1838,7 +1872,7 @@ export interface Store<S extends AnySchema> {
    */
   preview(call: MutationCall, context?: InvariantContext, options?: { readonly author?: Principal; readonly judged?: false }): Preview<S>;
 
-  /** @internal */ rehearsal(): Store<S>;
+  /** @internal */ rehearsal(over?: Pick<Store<S>, "graph" | "log">): Store<S>;
 
   /** @internal */ wouldKeep(calls: readonly MutationCall[], author: Author | Principal, lineage: Lineage): boolean;
 
@@ -2047,6 +2081,11 @@ export interface Store<S extends AnySchema> {
 
 methodsOn(Store, ACTS_METHODS, PEOPLE_METHODS, LINKS_METHODS, PREVIEW_METHODS, WRITES_METHODS, LIMITS_METHODS, UNDO_METHODS, SYNC_METHODS, RULES_METHODS, SIGHT_METHODS, HELD_BACK_METHODS, LOG_METHODS, MODULES_METHODS);
 
+
+/** What `store.compact` moved out of the log, and which records the checkpoint it moved the horizon to holds otherwise than the one before (`changed`). */
+export interface Compacted extends LogArchive {
+  readonly changed: CheckpointChanges;
+}
 
 /** Where `store.checkpoint` puts the undo horizon (FR-23). */
 export interface CompactOptions {

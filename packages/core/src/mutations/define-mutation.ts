@@ -260,6 +260,20 @@ function unguessable(base: string, held: (id: string) => boolean): string {
 }
 
 /**
+ * A LONG TEXT IS SAID BY ITS BEGINNING in the sentence an act without
+ * `describe` is kept with (`rename(id="d1", summary="Line one…")`): the
+ * sentence is for reading, and the whole text is in the op already (Graview
+ * HQ feature:f-long-text-edit-keeps-the-change).
+ */
+const SAID_WHOLE = 200;
+const shortened = (_key: string, value: unknown): unknown => {
+  if (typeof value !== "string" || value.length <= SAID_WHOLE) return value;
+  // Never half of a surrogate pair: an emoji at the cut is left out whole.
+  const cut = /[\ud800-\udbff]/.test(value.charAt(SAID_WHOLE / 2 - 1)) ? SAID_WHOLE / 2 - 1 : SAID_WHOLE / 2;
+  return `${value.slice(0, cut)}…`;
+};
+
+/**
  * Runs a mutation against the graph WITHOUT applying it, returning the
  * primitives it would emit plus the causal read set. Applying is the op
  * log's job — keeping the two apart is what makes preview-as-diff free.
@@ -289,6 +303,8 @@ export function compileMutation<S extends AnySchema>(
      * links, an id already taken. Absent, the graph itself.
      */
     readonly seen?: GraphReader<NodeOfSchema<S>>;
+    /** Where it differs from what the act reads (`seen`), what an id it mints steps past: a reader of an app that publishes steps only past what it was served. */
+    readonly mintPast?: (id: string) => boolean;
     /** The id of the seat the act is run by — the person, for an agent acting for one: the act's `ctx.me`. */
     readonly me?: string | undefined;
     /** The acting seat's own mark on the ids it mints (`seatMark`), as its store keeps it. */
@@ -657,7 +673,7 @@ export function compileMutation<S extends AnySchema>(
        */
       const limited = options.seesInFull !== undefined && !options.seesInFull(prefix);
       // A seat that sees every record of the kind steps past one removed, as past one held: `task:plan-2`.
-      const seen = (one: string) => (options.seen ? options.seen.has(one) : graph.has(one)) || minted.has(one) || (!limited && options.everHeld?.(one) === true);
+      const seen = (one: string) => (options.mintPast ? options.mintPast(one) : options.seen ? options.seen.has(one) : graph.has(one)) || minted.has(one) || (!limited && options.everHeld?.(one) === true);
       const id = mintId(base, { seen, held, limited, mark: options.mark, taken: options.taken });
       minted.add(id);
       return id;
@@ -678,7 +694,7 @@ export function compileMutation<S extends AnySchema>(
   const intent =
     definition.describe?.(args, wording) ??
     `${definition.name}(${Object.entries(args)
-      .map(([k, v]) => `${k}=${JSON.stringify(v)}`)
+      .map(([k, v]) => `${k}=${JSON.stringify(v, shortened)}`)
       .join(", ")})`;
 
   return {

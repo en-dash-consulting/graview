@@ -17,10 +17,12 @@ import { byLets } from "../host/by.js";
 import type { Author, Operation, Via } from "../ops/types.js";
 import { type Lineage, lineageOf } from "../ops/lineage.js";
 import { keepLinkVia } from "../mutations/keep-link.js";
+import { linksGiven } from "./links.js";
 import { BINDING, isBindingAct } from "../binding-served.js";
 import { ActRefusal } from "../refused.js";
 import { SIGN_IN_TO_VOTE, VOTING, advisoryVoterOf, signedOutSeat } from "../mutations/vote-suggestion.js";
 import { TYPE_TEXT, TYPING } from "../text/typing-hook.js";
+import { longTextAsSplices } from "../text/long-text.js";
 import type { FieldRevision } from "../ops/revisions.js";
 import { isAutomated } from "../ops/tidying.js";
 import { OFFERED, actingAs, actingSeat, boundedRefusal, isBounded, isSharedSeat, isSystem, meIn, ownsId, permits, permittedMutations, proposes, subjectKinds, withValidProfile } from "../permissions/policy.js";
@@ -32,9 +34,17 @@ import { FIELD_SIGHT, mayKeepField, recordsOf } from "../permissions/sight.js";
 import { type HeldIn, PermissionDeniedError, type Principal, type Refusal } from "../permissions/types.js";
 import { holdsIn } from "../permissions/conditions/held-in.js";
 import type { AnySchema } from "../schema/schema.js";
-import { PUBLISH, PUBLISHING } from "../publish.js";
+import { PUBLISH, PUBLISHING, readsPublished } from "../publish.js";
+import { ownPersonOf } from "../own-person.js";
+
 import type { Store } from "../store.js";
 import { HUMAN, SYSTEM, UNMAKING, UnknownMutationError, canonicalArgs, given, inDevelopment, isFarBatch, keptAuthor, ownBatchCount, readOnlyRefusal } from "./common.js";
+
+/** A member of `target`, bound to it where it is a method. */
+const bound = (target: object, prop: string | symbol): unknown => {
+  const value = Reflect.get(target, prop, target);
+  return typeof value === "function" ? value.bind(target) : value;
+};
 
 /*
  * ACTS: the act a call names, and whether its seat may run it (`Store`'s
@@ -338,6 +348,11 @@ export const ACTS_METHODS = {
       const refused = this.refusesLinked(mutation, id, principal);
       if (refused) return refused;
     }
+    // And a link it makes with the record it makes (Graview HQ feature:f-add-acts-take-links): judged as the relation's connect act. Taken back with an undo, it is no link made.
+    if (verdict.ok && mutation?.linksMade && !undoing) {
+      const refused = this.refusesLinksMade(mutation, call.args, principal);
+      if (refused) return refused;
+    }
     if (!verdict.ok || !mutation?.derived || !this.repeatMakes(mutation, call, id, principal)) return verdict;
     /*
      * AND A CHANGE TO ONE DAY THAT MAKES A RECORD ("change just this one",
@@ -354,6 +369,15 @@ export const ACTS_METHODS = {
     const mutation = this.mutations.get(call.name);
     if (!mutation || mutation === this.proposer || mutation === this.voter || this.isBinder(mutation) || this.refusesAgent(call, principal) || this.namesTurnedOff(call, principal)) return false;
     if (this.permits(call, principal).ok) return false;
+    /*
+     * A link it would make with the record it makes (Graview HQ
+     * feature:f-add-acts-take-links) is one this principal may make or
+     * propose, as its connect act; and where it may run the act without
+     * them, proposing the act with them is proposing those links.
+     */
+    const links = linksGiven(mutation, call.args);
+    if (links.some(([, act, to]) => !this.permits({ name: act, args: { to } }, principal).ok && !this.mayPropose({ name: act, args: { to } }, principal))) return false;
+    if (links.length > 0 && this.permits({ ...call, args: Object.fromEntries(Object.entries(call.args).filter(([arg]) => !links.some(([relation]) => relation === arg))) }, principal).ok) return true;
     const id = mutation.subject && call.args[mutation.subject.arg];
     const subject = typeof id === "string" ? this.graph.getNode(id) : undefined;
     const seat = this.seated(principal);
@@ -593,6 +617,21 @@ export const ACTS_METHODS = {
       // The host's own may ask for an id a seat may not: it could write the same through `applyPrimitives`.
       ...(author && isSystem(author) ? { hostsOwn: true } : {}),
     };
+    // A reader of an app that publishes mints as one that may not see every record: its own ids, stepped past what it was served, never past what waits to be published.
+    if (author !== undefined && readsPublished(this.publishing, author) && PUBLISHING.served) {
+      const view = seenBy(this, author);
+      const served = view.graph;
+      const head = this.sightedAtHead(author, me);
+      // Its own person, as it made it, is there for it to read before it is published, as over what was published (`ownPersonOf`).
+      const own = head.seen ? ownPersonOf(this, author, view.servedSeq) : undefined;
+      const seen = own ? (new Proxy(head.seen!, { get: (target, prop) => (prop === "getNode" ? (id: string) => (id === own.id ? own : target.getNode(id)) : prop === "has" ? (id: string) => id === own.id || target.has(id) : bound(target, prop)) }) as typeof head.seen) : head.seen;
+      return { ...head, ...(seen ? { seen } : {}), mintPast: (id: string) => served.has(id), seesInFull: () => false };
+    }
+    return this.sightedAtHead(author, me);
+  },
+
+  /** @internal */
+  sightedAtHead<S extends AnySchema>(this: Store<S>, author: Principal | undefined, me: NonNullable<Parameters<typeof compileMutation<S>>[3]>): NonNullable<Parameters<typeof compileMutation<S>>[3]> {
     if (author === undefined || !hidesFrom(this, author)) return this.servedLacking().mayLack ? { ...me, check: this.keptOnServed() } : me;
     // And a seat that writes a value naming what it may not see has written its own words, though the store held them already.
     const hidden = seesId(this, author);
@@ -637,11 +676,22 @@ export const ACTS_METHODS = {
     };
   },
 
-  /** A whole value written over text typed together, as a splice, where `@graview/core/typing` is loaded; as written otherwise. */
+  /**
+   * A whole value written over text typed together, as a splice, where
+   * `@graview/core/typing` is loaded; and, loaded or not, a whole value of
+   * long text written over long text, as the splice that makes the change
+   * (`longTextAsSplices`), so the log keeps what changed and not the text twice.
+   */
   asSplices<S extends AnySchema>(this: Store<S>, primitives: readonly Primitive[], base?: readonly FieldRevision[]): readonly Primitive[] {
+    // A whole value over text whose whole has not arrived is written whole: a splice of it would be made against its preview (Graview HQ feature:f-page-keeps-its-copy).
+    const deferred = (id: string, field: string) => this.heldBack.any && this.isDeferred(id, field);
+    return longTextAsSplices(this.typedAsSplices(primitives, base), this.graph, deferred);
+  },
+
+  /** A whole value written over text typed together, as a splice, where `@graview/core/typing` is loaded; as written otherwise. */
+  typedAsSplices<S extends AnySchema>(this: Store<S>, primitives: readonly Primitive[], base?: readonly FieldRevision[]): readonly Primitive[] {
     if (!TYPING.asSplices) return primitives;
     if (!this.heldBack.any) return TYPING.asSplices(this, primitives, base);
-    // A whole value over text whose whole has not arrived is written whole: a splice of it would be made against its preview (Graview HQ feature:f-page-keeps-its-copy).
     const whole = (one: Primitive) => one.op === "patch-node" && Object.keys(one.after).some((field) => this.isDeferred(one.id, field));
     if (!primitives.some(whole)) return TYPING.asSplices(this, primitives, base);
     return primitives.flatMap((one) => (whole(one) ? [one] : TYPING.asSplices!(this, [one], base)));
@@ -746,4 +796,4 @@ export const ACTS_METHODS = {
     if (!isSystem(principal) && !seenBy(this, principal).graph.has(id)) return undefined;
     return this.graph.getNode(id)?.kind as string | undefined;
   },
-} satisfies Pick<Store<AnySchema>, "mutation" | "spelled" | "heldLineage" | "ownBatch" | "answersSuggestion" | "spelledCall" | "viaOf" | "writesBack" | "permits" | "refusedOncePersonMade" | "judged" | "mayPropose" | "proposal" | "permitsProposal" | "repeatMakes" | "madeBy" | "holdsAcross" | "namedIn" | "refusesAgent" | "namesTurnedOff" | "keepsToItsKinds" | "ofKinds" | "seatMarkOf" | "sighted" | "keptOnServed" | "asSplices" | "missingFor" | "mayAdminister" | "resolveRef" | "offeredTo" | "subjectKindOf">;
+} satisfies Pick<Store<AnySchema>, "mutation" | "spelled" | "heldLineage" | "ownBatch" | "answersSuggestion" | "spelledCall" | "viaOf" | "writesBack" | "permits" | "refusedOncePersonMade" | "judged" | "mayPropose" | "proposal" | "permitsProposal" | "repeatMakes" | "madeBy" | "holdsAcross" | "namedIn" | "refusesAgent" | "namesTurnedOff" | "keepsToItsKinds" | "ofKinds" | "seatMarkOf" | "sighted" | "sightedAtHead" | "keptOnServed" | "asSplices" | "typedAsSplices" | "missingFor" | "mayAdminister" | "resolveRef" | "offeredTo" | "subjectKindOf">;

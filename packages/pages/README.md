@@ -37,8 +37,8 @@ this package serves lists, records, forms, problems and history as ordinary link
 - **One bar, and the place you are on.** The shell is the one app bar
   (FR-131): the app's mark and name — the page's one heading, the way home — then, on the
   routed face alone, the switch "Scene" and "Pages" (FR-137), then
-  the place you are on as one control that opens every place: the home, the Lists, the Pictures
-  (FR-138) — or, where the bar has room, the places themselves on the row, the rest under
+  the place you are on as one control that opens every place: the home, then every view in the
+  order the app says them, one list with no heading (FR-138) — or, where the bar has room, the places themselves on the row, the rest under
   "More" (FR-145); then Find, the standing and the person. A page keeps only its own links — a picture
   its kind as a list, and on the routed face alone a record "In the scene ↗" to its stop there.
   Under an embed's bar the shell draws none of it, and the face's Find goes in

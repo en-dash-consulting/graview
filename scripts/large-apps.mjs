@@ -14,7 +14,8 @@
  *   act         a live act by a staff seat (`set-status`), the median of five and the slowest
  *   find        `search` as a staff seat
  *   list        a staff seat's tasks as the list page arranges them (`shownList`)
- *   count       a staff seat's count of tasks: the first, again, and after an act
+ *   count       a staff seat's count of tasks: the first, again, and after an act,
+ *               each the best of five (the first of a view made anew each time)
  *   heap        the heap once open, and the most the process held
  *   long log    at 100,000 records, a store holding 900,000 ops after its
  *               horizon: open, a seat's log (`logSeenBy`) and a find
@@ -27,8 +28,8 @@
  *   - no slower than main was: each number within its budget, the time
  *     measured when this suite was written plus a margin, stretched by how
  *     much slower this machine runs a reference than the machine it was
- *     measured on (`factor`, as the several bar's test does). One over
- *     fails the job;
+ *     measured on (`factor`, as the several bar's test does); the counts'
+ *     time is the runners' own (RUNNER_COUNTS). One over fails the job;
  *   - D6's targets for 0.4 (an act ≤ 20 ms, a page of find or a list
  *     ≤ 100 ms, a checkpoint step ≤ 50 ms, a working set ≤ 64 MB at
  *     1,000,000 records): main does not meet them yet, so each that it
@@ -46,6 +47,7 @@ import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { bestOf, timedBestOf } from "./lib/best-of.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const here = fileURLToPath(import.meta.url);
@@ -64,11 +66,12 @@ const STEP = 50;
  * THE REFERENCE: script work like a store's — numbers made, kept in a map,
  * sorted by a comparator — so a slower or busier machine slows both alike.
  * The median of seven took REFERENCE_MS on the machine the budgets were
- * measured on (an Apple M2 Max, 2026-12-21).
+ * measured on (an Apple M2 Max, 2026-12-21). The verdict keeps all seven
+ * (`machine.referenceRounds`), so a night's pace can be read back.
  */
 const REFERENCE_MS = 75;
 const PACE_CEILING = 4;
-function reference() {
+function referenceRounds() {
   const times = [];
   for (let round = 0; round < 7; round++) {
     const began = performance.now();
@@ -76,9 +79,9 @@ function reference() {
     let seed = 7;
     for (let i = 0; i < 200_000; i++) kept.set(`k${i}`, (seed = (seed * 16807) % 2147483647));
     [...kept.values()].sort((a, b) => a - b);
-    times.push(performance.now() - began);
+    times.push(Math.round((performance.now() - began) * 10) / 10);
   }
-  return times.sort((a, b) => a - b)[3];
+  return times;
 }
 
 /*
@@ -92,6 +95,39 @@ const MEASURED = {
   "1m": { open: 10_245, fold: 167_769, checkpoint: 273_084, compaction: 209_032, act: 439, actSlowest: 441, find: 5_467, list: 176, countFirst: 3_828, countAgain: 49, countAfterAct: 3_303, heap: 1_791, heapMost: 3_485 },
 };
 const MARGIN = 2;
+
+/*
+ * THE COUNTS, MEASURED ON RUNNERS. A count does not keep pace with the
+ * reference: on GitHub's runners a seat's count of tasks took about 1.9
+ * times longer, against the reference, than on the machine above, so the
+ * laptop's number times MARGIN sat inside a runner's noise (a night's
+ * first count over by 2 to 8 per cent: 657 against 645, 589 against 579).
+ * Each count is now the best of COUNTS, and its budget is the slowest best
+ * of five that sixteen runners took (2026-12-27, two runs of eight,
+ * ubuntu-24.04), at the reference machine's pace (each divided by its
+ * run's factor), plus COUNT_ROOM, times this machine's factor.
+ *
+ * What that buys, by arithmetic over those sixteen: the warm samples
+ * within a run are within 3 to 9 per cent of each other (1,000,000
+ * records, the first count), so the best of five takes the run's own
+ * noise out; but the runners differ among themselves by 1.4 to 1.6 times
+ * even at the reference's pace, so no limit both passes every healthy
+ * runner and fails every run 20 per cent slower. With 15 per cent of
+ * room, a count 20 per cent slower fails on the slowest runners (one to
+ * four of the sixteen), 30 per cent slower on a quarter to a third, 50 per
+ * cent slower on most; before, a first count 50 per cent slower at
+ * 1,000,000 records passed on every one of them. Two budgets are wider
+ * than they were, because the old ones failed healthy runners even as the
+ * best of five: the count after an act at 100,000 records (3 of the 16)
+ * and the count again at 1,000,000 (1 of the 16). The sixteen runs'
+ * verdicts are the artifacts of the throwaway workflow runs 52203061289
+ * and 52204087861 on this repository.
+ */
+const RUNNER_COUNTS = {
+  "100k": { countFirst: 330, countAgain: 6, countAfterAct: 354 },
+  "1m": { countFirst: 4_696, countAgain: 100, countAfterAct: 4_964 },
+};
+const COUNT_ROOM = 1.15;
 /** No time's budget is under this: a number of a few milliseconds is mostly the machine's noise. */
 const FLOOR_MS = 50;
 const HEAP_MARGIN = 1.3;
@@ -128,10 +164,20 @@ const STEPS = {
   longLog: ["openLongLog", "logSeenByLongLog", "findLongLog"],
 };
 
+/**
+ * How many times each count is taken, the best of them kept
+ * (scripts/lib/best-of.mjs): one count on a runner sat inside its noise,
+ * and one slow sample stood for the night.
+ */
+const COUNTS = 5;
+
 const SIZES = { "1k": 1_000, "20k": 20_000, "100k": 100_000, "1m": 1_000_000 };
 
-if (args[0] === "--child") await child(args[1], args[2]);
-else await parent();
+// Run as a script; imported (a test reading the claims), nothing runs.
+if (process.argv[1] && resolve(process.argv[1]) === here) {
+  if (args[0] === "--child") await child(args[1], args[2]);
+  else await parent();
+}
 
 /* ── the parent: a process per group, the verdict ─────────────────────── */
 
@@ -140,7 +186,8 @@ async function parent() {
   const scale = Number(option("deadline-scale", "1"));
   const groups = String(option("groups", Object.keys(GROUPS).join(","))).split(",");
   const out = resolve(root, option("out", "docs/large-apps.json"));
-  const ms = reference();
+  const rounds = referenceRounds();
+  const ms = [...rounds].sort((a, b) => a - b)[3];
   const factor = Math.min(PACE_CEILING, Math.max(1, Math.round((ms / REFERENCE_MS) * 100) / 100));
   console.log(`the reference took ${ms.toFixed(1)} ms here, ${REFERENCE_MS} ms on the machine the budgets were measured on: budgets × ${factor}`);
   const began = Date.now();
@@ -161,7 +208,7 @@ async function parent() {
   const verdict = {
     at: new Date().toISOString(),
     about: "The large-app suite (scripts/large-apps.mjs): the made-up app of scripts/lib/large-app.mjs, kept as a host keeps it, timed at each size. A claim not ok and known is a D6 target main does not meet yet; one not ok and not known is a regression.",
-    machine: { referenceMs: Math.round(ms * 10) / 10, referenceMsWhereMeasured: REFERENCE_MS, factor },
+    machine: { referenceMs: Math.round(ms * 10) / 10, referenceRounds: rounds, referenceMsWhereMeasured: REFERENCE_MS, factor },
     tail: TAIL,
     step: STEP,
     minutes: Math.round(((Date.now() - began) / 60_000) * 10) / 10,
@@ -208,9 +255,9 @@ function run(size, group, deadline) {
 }
 
 /** The claims: a budget for every number measured at that size, and D6's targets, known where main misses them. */
-function claimsOf(numbers, factor) {
+export function claimsOf(numbers, factor) {
   const checks = {};
-  const spoken = { open: "opens from a snapshot", fold: "folds its tail", checkpoint: "takes a checkpoint", compaction: "moves its horizon on by 50 ops", act: "takes a live act", actSlowest: "takes its slowest live act", find: "finds as a seat", list: "arranges a seat's list", countFirst: "counts a seat's tasks the first time", countAgain: "counts a seat's tasks again", countAfterAct: "counts a seat's tasks after an act", heap: "holds its heap once open", heapMost: "holds at most", openLongLog: "opens with a long log held", logSeenByLongLog: "serves a seat its long log", findLongLog: "finds as a seat with a long log held" };
+  const spoken = { open: "opens from a snapshot", fold: "folds its tail", checkpoint: "takes a checkpoint", compaction: "moves its horizon on by 50 ops", act: "takes a live act", actSlowest: "takes its slowest live act", find: "finds as a seat", list: "arranges a seat's list", countFirst: "counts a seat's tasks on a view made anew (the best of five, the first its first count)", countAgain: "counts a seat's tasks again (the best of five)", countAfterAct: "counts a seat's tasks after an act (the best of five)", heap: "holds its heap once open", heapMost: "holds at most", openLongLog: "opens with a long log held", logSeenByLongLog: "serves a seat its long log", findLongLog: "finds as a seat with a long log held" };
   for (const [size, said] of Object.entries(numbers)) {
     const measured = MEASURED[size];
     for (const [step, words] of Object.entries(spoken)) {
@@ -222,7 +269,8 @@ function claimsOf(numbers, factor) {
       const stopped = typeof value === "object" && value?.stopped;
       if (measured?.[step] !== undefined) {
         const megabytes = step === "heap" || step === "heapMost";
-        const budget = megabytes ? Math.round(measured[step] * HEAP_MARGIN) : Math.max(FLOOR_MS, Math.round(measured[step] * MARGIN * factor));
+        const onARunner = RUNNER_COUNTS[size]?.[step];
+        const budget = megabytes ? Math.round(measured[step] * HEAP_MARGIN) : Math.max(FLOOR_MS, Math.round(onARunner !== undefined ? onARunner * COUNT_ROOM * factor : measured[step] * MARGIN * factor));
         const ok = number !== undefined && number <= budget;
         checks[`at${size}TheAppNoSlowerThanMainWas.${step}`] = { ok, measured: number ?? null, budget, unit: megabytes ? "MB" : "ms", said: ok ? `${words} in ${number}` : over ? `${words}: not done in ${over} ms` : stopped ? `${words}: its process stopped (${stopped}) before it` : `${words} in ${number}, over ${budget}` };
       }
@@ -241,6 +289,7 @@ async function child(size, group) {
   const records = SIZES[size];
   const dist = (path) => import(pathToFileURL(resolve(root, "packages/core/dist", path)).href);
   const { Store, logSeenBy } = await dist("index.js");
+  const { forgetSeatView } = await dist("seat.js");
   await dist("field-sight.js");
   const { compileDocument } = await dist("check.js");
   const { search } = await dist("search.js");
@@ -316,7 +365,7 @@ async function child(size, group) {
   const [countFirst] = timed(count);
   const [countAgain] = timed(count);
   sample();
-  say({ countFirst, countAgain });
+  // The counts are said only as the best of COUNTS, below: a run stopped before then has them said as over its deadline, never as one sample.
   const [list] = timed(() => {
     const seen = store.seenBy(staff);
     const shown = shownList({ schema: seen.schema, graph: seen.graph, kind: "task", nodes: seen.graph.nodesOfKind("task"), arrangement: { sort: { by: "due", direction: "asc" } }, offers: arrangeable(seen.schema, "task"), today: "2026-12-01" });
@@ -334,5 +383,26 @@ async function child(size, group) {
   sample();
   const [countAfterAct] = timed(count);
   sample();
-  say({ act: [...acts].sort((a, b) => a - b)[2], actSlowest: Math.max(...acts), countAfterAct, heapMost: Math.round(most / 1e6) });
+  say({ act: [...acts].sort((a, b) => a - b)[2], actSlowest: Math.max(...acts), heapMost: Math.round(most / 1e6) });
+
+  // Each count the best of COUNTS: the samples past the first are taken once the most heap held is said, so the views they make do not move it.
+  // The first count again of a view made anew (the seat's view let go of), again of the view as kept, and after another act; each sample on a collected heap.
+  const fresh = timedBestOf(COUNTS - 1, count, {
+    before: () => {
+      forgetSeatView(store, staff);
+      globalThis.gc?.();
+    },
+  });
+  const cached = timedBestOf(COUNTS - 1, count);
+  const statuses = ["doing", "done", "todo", "doing"];
+  const acted = timedBestOf(COUNTS - 1, count, {
+    before: (at) => {
+      store.apply({ name: "set-status", args: { id: theirs, status: statuses[at % statuses.length] } }, { author: staff });
+      globalThis.gc?.();
+    },
+  });
+  const first = bestOf([countFirst, ...fresh.samples]);
+  const again = bestOf([countAgain, ...cached.samples]);
+  const after = bestOf([countAfterAct, ...acted.samples]);
+  say({ countFirst: first.best, countAgain: again.best, countAfterAct: after.best, countFirstSamples: first.samples, countAgainSamples: again.samples, countAfterActSamples: after.samples });
 }

@@ -393,6 +393,13 @@ export interface RemoteStore<S extends AnySchema> {
    */
   onRefusal(listener: (sentence: string, refusal: RemoteRefusal) => void): () => void;
   /**
+   * HOW FULL THE APP'S HISTORY IS, as the server said it on the answer to
+   * this seat's last change that landed (`historyFull`): a sentence once
+   * it is three quarters of its limit, said only to a seat that may change
+   * the app; undefined while it says nothing.
+   */
+  historyFull?(): string | undefined;
+  /**
    * Told when a change this browser had already shown was refused as a
    * stale write (FR-05): somebody changed a field it changes since this
    * browser last saw it. The change is taken back first — theirs stands —
@@ -1190,8 +1197,10 @@ async function opening<S extends AnySchema>(
   };
   /** Resolves once the server is reached again (FR-49); rejects if the client closes first. */
   const backOnline = (): Promise<void> => new Promise((again, give) => held.push({ again, give }));
+  /** What the server last said of how full the app's history is, on an answer to this seat's own change. */
+  let heardHistory: string | undefined;
   const posted = async (body: Body, mine?: string): Promise<{ ops: readonly Operation[]; batch?: string }> => {
-    type Answer = { ops?: Operation[]; batch?: string; error?: string; conflict?: boolean; conflicts?: FieldConflict[]; reason?: RemoteRefusal["reason"]; wouldNeed?: string[]; retryAfter?: number; version?: number; build?: string; held?: string };
+    type Answer = { ops?: Operation[]; batch?: string; historyFull?: string; error?: string; conflict?: boolean; conflicts?: FieldConflict[]; reason?: RemoteRefusal["reason"]; wouldNeed?: string[]; retryAfter?: number; version?: number; build?: string; held?: string };
     let response: Response;
     let answer: Answer;
     for (;;) {
@@ -1268,6 +1277,7 @@ async function opening<S extends AnySchema>(
         ...(answer.wouldNeed?.length ? { wouldNeed: answer.wouldNeed } : {}),
       });
     }
+    heardHistory = typeof answer.historyFull === "string" ? answer.historyFull : undefined;
     let ops: readonly Operation[] = answer.ops ?? [];
     /*
      * ONE OP NEVER JUMPS ANOTHER. Somebody else's op may have landed on the
@@ -1377,7 +1387,11 @@ async function opening<S extends AnySchema>(
     });
 
   /** Down the socket when it is up, over HTTP when it is not. */
-  const transmit = (body: Body, mine?: string) => (socketReady() ? viaSocket(body, mine) : post(body, mine));
+  const transmit = (body: Body, mine?: string) => {
+    // What was said of the history answered the change before: this one is told its own, or nothing.
+    heardHistory = undefined;
+    return socketReady() ? viaSocket(body, mine) : post(body, mine);
+  };
 
   const hear = (message: LiveServerMessage) => {
     switch (message.t) {
@@ -1423,6 +1437,7 @@ async function opening<S extends AnySchema>(
         }
         waiting.delete(message.cid);
         unavailableTries = 0;
+        heardHistory = typeof message.historyFull === "string" ? message.historyFull : undefined;
         if (waiter.mine !== undefined) {
           batches.set(waiter.mine, message.batch);
           settle(waiter.mine);
@@ -2313,6 +2328,7 @@ async function opening<S extends AnySchema>(
     migrated: state.migrated ?? [],
     send,
     pull,
+    historyFull: () => heardHistory,
     onRefusal(listener) {
       refusals.add(listener);
       const told = unheard;

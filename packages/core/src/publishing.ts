@@ -19,6 +19,10 @@
  * publishes, and a live app's page carries none of it.
  */
 import type { GraphDiff } from "./graph/diff.js";
+import type { Primitive } from "./graph/primitives.js";
+import { ActRefusal } from "./refused.js";
+import { isTouchedField } from "./graph/touched.js";
+import { ownPersonOf } from "./own-person.js";
 import type { AnyMutationDefinition } from "./mutations/types.js";
 import type { Epoch, OperationLog } from "./ops/log.js";
 import type { Operation } from "./ops/types.js";
@@ -181,8 +185,61 @@ const publishOp: NonNullable<typeof PUBLISHING.op> = (held, made, call, batch, a
   return op;
 };
 
-/** The reads a reader's view answers from what was published; every other, and every write, is the head's. */
-const PUBLISHED_READS = new Set<PropertyKey>(["graph", "log", "snapshot", "batches", "violations", "findings", "canUndo", "servedSeq", "checkpoint"]);
+/** The reads a reader's view answers from what was published, a name read as it was published with them; every other read answers over what was published too (`acting`), and every act goes to the head. */
+const PUBLISHED_READS = new Set<PropertyKey>(["graph", "log", "snapshot", "batches", "violations", "findings", "canUndo", "servedSeq", "checkpoint", "resolveRef"]);
+
+/** What a reader asks of an act, and does, judged over what was published (`judging`): the head's acts and policy, never its records. */
+const JUDGED = new Set<PropertyKey>(["apply", "applyAll", "previewAll", "preview", "undo", "redo", "wouldChange", "wouldDo", "wouldApply", "missingFor", "permits", "mayPropose", "mayUndo", "personOf", "permittedMutations", "kindsKeptFrom", "mayAdminister"]);
+
+/** What changes the app, of those: done at the head once it is judged over what was published. */
+const LANDS: Record<string, "applyAll" | "undo" | "redo"> = { apply: "applyAll", applyAll: "applyAll", undo: "undo", redo: "redo" };
+
+/** A store as a reader's call is judged and done on it. */
+type Judging = Record<"applyAll" | "undo" | "redo", (...args: unknown[]) => { readonly ops: readonly Operation[]; readonly batch: string; readonly minted?: readonly unknown[] }> & {
+  rehearsal(over?: object): Judging;
+  readonly version: number;
+  sightClock(): { readonly epoch: number };
+  today(): unknown;
+  now: () => string;
+};
+
+/** A record, a link or a change to one, as what it does says it: nothing of when it was touched, which a moment apart says otherwise. */
+const untouched = (fields: object): object => Object.fromEntries(Object.entries(fields).filter(([field]) => !isTouchedField(field)));
+const effectOf = (primitive: Primitive): unknown =>
+  primitive.op === "patch-node" ? [primitive.op, primitive.id, untouched(primitive.after)] : primitive.op === "remove-node" ? [primitive.op, primitive.node.id] : primitive.op === "splice-text" ? primitive : [primitive.op, untouched("node" in primitive ? primitive.node : primitive.edge)];
+/** What a change does, said so two readings of the app can be compared: the records it makes, and what each op does to which. */
+const effect = (done: { readonly ops: readonly Operation[]; readonly minted?: readonly unknown[] }): string =>
+  // Not the op making the seat's own person, made once at the head and not yet published: the same seat acting again makes none there.
+  JSON.stringify([done.minted ?? [], done.ops.filter((op) => !op.primitives.every((one) => one.op === "add-node" && Object.hasOwn(one.node, "$seat"))).map((op) => [op.mutation?.name ?? null, op.undoes ?? null, op.primitives.map(effectOf)])]);
+
+/**
+ * A READER'S CHANGE THE HEAD WOULD DO OTHERWISE than what was published
+ * says — something it names was changed, taken away or made since — is
+ * refused in the words of any change that came too late, which say
+ * nothing of what is waiting to be published.
+ */
+/** The records a change makes, in order: not the seat's own person, made once at the head. */
+const madeIds = (done: { readonly ops: readonly Operation[] }): string[] =>
+  done.ops.flatMap((op) => op.primitives.flatMap((one) => (one.op === "add-node" && !Object.hasOwn(one.node, "$seat") ? [one.node.id] : [])));
+/**
+ * A change's answer with the records it made said by the ids `to` made,
+ * one for one: each value, and each key, that is one of them whole — a
+ * record's id, a link's end, a field that names one.
+ */
+const renamed = <T extends { readonly ops: readonly Operation[]; readonly minted?: readonly unknown[] }>(done: T, to: { readonly ops: readonly Operation[] }): T => {
+  const from = madeIds(done);
+  const into = madeIds(to);
+  if (from.length !== into.length || from.every((id, at) => id === into[at])) return done;
+  const as = new Map(from.flatMap((id, at) => (id !== into[at] ? [[id, into[at]!] as const] : [])));
+  const walk = (value: unknown): unknown => {
+    if (typeof value === "string") return as.get(value) ?? value;
+    if (Array.isArray(value)) return value.map(walk);
+    if (value === null || typeof value !== "object" || Object.getPrototypeOf(value) !== Object.prototype) return value;
+    return Object.fromEntries(Object.entries(value).map(([key, one]) => [as.get(key) ?? key, walk(one)]));
+  };
+  return walk(done) as T;
+};
+const tooLate = (): ActRefusal => new ActRefusal("This change can't be made now: what it acts on has changed since you last saw it. Nothing changed.", "invalid");
 
 /**
  * THE APP AS A READER IS SERVED IT, in an app that publishes: its graph,
@@ -196,7 +253,7 @@ const PUBLISHED_READS = new Set<PropertyKey>(["graph", "log", "snapshot", "batch
  * with the change between the two.
  */
 function servedBehind<T extends Viewed>(store: T, principal: Principal): T {
-  const { seatView, viewsOf, viewKey, keepSeat, diff: diffSnapshots } = kit();
+  const { seatView, viewsOf, viewKey, keepSeat, diff: diffSnapshots, acts } = kit();
   const views = viewsOf(store);
   const key = viewKey(principal, "published");
   const held = views.get(key);
@@ -238,11 +295,106 @@ function servedBehind<T extends Viewed>(store: T, principal: Principal): T {
       listener(diff, ops);
     }) as never);
   };
+  /*
+   * WHAT IT DOES AND ASKS AS ITS SEAT, over what was published: a record
+   * read, the store a call is judged on, whose person, what is typed
+   * together or held back — each of a record the reader is served now,
+   * never one only the head holds. Its acts still land at the head.
+   */
+  const acting = acts(principal, () => view);
+  /*
+   * WHAT A READER'S CALL IS JUDGED ON: the head's acts, policy and clock
+   * over the app as it was published — one copy while both stand, and the
+   * store itself where nothing waits to be published. Every answer about
+   * an act (what it would do, whether it changes anything, a preview, a
+   * refusal, whose person) is said there; a change is done at the head
+   * only where the head does exactly what was judged (`landed`), and its
+   * answer is the one judged.
+   */
+  let judging: { readonly at: number; readonly of: object; readonly on: object } | undefined;
+  const judged = (): object => {
+    const { of } = served();
+    if (of === store) return store;
+    const own = store as unknown as Judging;
+    if (judging?.of !== of || judging.at !== own.version) {
+      const twin = own.rehearsal(of);
+      // The seat's own person, made at the head by its own first act and not yet published, is there for it too (one the host bound it to is not, until it is published): `$me` is the same record over both readings.
+      const record = ownPersonOf(store as never, principal, (of as unknown as { servedSeq: number }).servedSeq);
+      const graphOf = (one: object) => (one as unknown as { graph: { getNode(id: string): object | undefined; applyPrimitives(primitives: readonly Primitive[]): unknown } }).graph;
+      if (record && !graphOf(twin).getNode(record.id)) graphOf(twin).applyPrimitives([{ op: "add-node", node: record } as Primitive]);
+      judging = { at: own.version, of, on: new Proxy(twin, { get: (target, prop) => (typeof prop === "string" && Object.hasOwn(LANDS, prop) ? (...args: unknown[]) => landed(twin, LANDS[prop]!, prop === "apply" ? [[args[0]], ...args.slice(1)] : args) : bound(target, prop)) }) };
+    }
+    return judging.on;
+  };
+  const landed = (twin: Judging, method: "applyAll" | "undo" | "redo", given: unknown[]): unknown => {
+    // Under a batch of its own, minted apart from the store's count, unless the call names one: the head's next would say how many came before it.
+    const options = (given[1] ?? {}) as { readonly batch?: string; readonly admit?: (planned: unknown) => void };
+    // The host's caps are asked once, of what the head would keep, and its answer is its own: a cap says nothing of what is waiting to be published.
+    const { admit, ...judgedOptions } = options;
+    let capped: unknown;
+    const admitted = admit ? { admit: (planned: unknown) => { try { admit(planned); } catch (error) { capped = error; throw error; } } } : {};
+    const args = [given[0], { ...judgedOptions, batch: options.batch ?? `batch:${globalThis.crypto.randomUUID()}` }, ...given.slice(2)];
+    const asMade = [args[0], { ...(args[1] as object), ...admitted }, ...args.slice(2)];
+    const own = store as unknown as Judging;
+    // At one instant, so what an act stamps with the time is the same over both readings and at the head.
+    const instant = own.now();
+    const held = [own, twin].map((one) => [one, one.now] as const);
+    for (const [one] of held) (one as { now: () => string }).now = () => instant;
+    try {
+      // Refused over what was published, in its own words.
+      const there = twin.rehearsal()[method](...args);
+      let made: ReturnType<Judging[typeof method]>;
+      try {
+        // The ids it mints are its own (`room:green.<mark>`), stepped past what it was served: where its own unpublished record holds one, the head's is another of its own.
+        const rehearsed = own.rehearsal()[method](...args);
+        if (effect(rehearsed) !== effect(renamed(there, rehearsed))) throw tooLate();
+        made = own[method](...asMade);
+      } catch (error) {
+        if (capped !== undefined && error === capped) throw error;
+        throw tooLate();
+      }
+      // Its answer as judged, under its batch, the ids it minted as the head holds them; each op named within it, never by the head's count, nor placed by it (its seq is where it would stand in what was published).
+      // Not a person made over what was published where the head made none: the head's is the one there is.
+      const makesPerson = (op: Operation) => op.primitives.every((one) => one.op === "add-node" && Object.hasOwn(one.node, "$seat"));
+      const judgedAnswer = made.ops.some(makesPerson) ? there : { ...there, ops: there.ops.filter((op) => !makesPerson(op)) };
+      const answer = renamed(judgedAnswer, made);
+      return { ...answer, batch: made.batch, ops: answer.ops.map((op, at) => ({ ...op, id: `${made.batch}:${at}`, batch: made.batch })) };
+    } finally {
+      for (const [one, now] of held) (one as { now: () => string }).now = now;
+    }
+  };
+  /*
+   * WHICH CHANGE IT IS SERVED, AS A NUMBER (`version`): one that moves when
+   * what it is served moves — a publish, the clock, the day, anything the
+   * store tells that is not a change — and never with a change only the
+   * head holds.
+   */
+  let said: { readonly at: number; readonly through: string; readonly tells: number; readonly n: number } | undefined;
+  // Each time the store tells something that is no change — the clock, the day, a read beside the graph — counted as it is told.
+  let tells = 0;
+  let hearing = false;
+  const version = (): number => {
+    const own = store as unknown as Judging;
+    if (!hearing) {
+      hearing = true;
+      store.subscribe(((_diff: unknown, ops: readonly Operation[]) => void (ops.length === 0 && tells++)) as never);
+    }
+    const at = own.version;
+    if (said?.at === at) return said.n;
+    // Where it is served through, and the op before it: what a publish, or one undone, moves.
+    const seq = seqOf(now());
+    const through = `${seq}:${seq > store.log.horizon ? (store.log.opsFrom(seq - 1)[0]?.id ?? "") : ""}`;
+    const moved = said === undefined || said.through !== through || said.tells !== tells;
+    said = { at, through, tells, n: (said?.n ?? 0) + (moved ? 1 : 0) };
+    return said.n;
+  };
   const view = new Proxy(head, {
     get(target, prop) {
       switch (prop) {
         case "subscribe":
           return subscribe;
+        case "version":
+          return version();
         case "seenBy":
           // Asked of the seat's view at the head, so another seat's is bounded by this one's sight, and served what was published, as this one is.
           return (other: Principal, options?: SeenOptions) => (head as unknown as { seenBy(other: Principal, options?: SeenOptions): unknown }).seenBy(other, { ...options, as: "published" });
@@ -250,12 +402,17 @@ function servedBehind<T extends Viewed>(store: T, principal: Principal): T {
           return principal;
         case "findings":
           return bound(sighted(), prop);
+        // Whether the seat sees a record: only one it is served now.
+        case "sees":
+          return (other: Principal, id: string) => (acting.sees!(store as never) as (other: Principal, id: string) => boolean)(other, id) && (served().of === store || (view as unknown as Viewed).graph.has(id));
         default:
-          return PUBLISHED_READS.has(prop) ? bound(now(), prop) : bound(target, prop);
+          if (PUBLISHED_READS.has(prop)) return bound(now(), prop);
+          return Object.hasOwn(acting, prop) ? acting[prop]!((JUDGED.has(prop) ? judged() : store) as never) : bound(target, prop);
       }
     },
   });
   keepSeat(views, key, view);
+  (PUBLISHING.sighted ??= new WeakSet()).add(view);
   markSeat(view, store, principal);
   return view as T;
 }

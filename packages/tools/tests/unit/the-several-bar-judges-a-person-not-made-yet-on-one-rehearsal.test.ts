@@ -106,8 +106,8 @@ const EXPECTED_ACTS: readonly (readonly [string, number])[] = [
   ["Vote for it", 30],
 ];
 const EXPECTED_WITHHELD: readonly unknown[] = [
-  { label: "Archive the idea", message: "Not permitted: “Archive the idea” on an idea — only on what you made; no role can." },
-  { label: "Leave this one alone", message: "Not permitted: “Leave this one alone” on an idea — only on what you made; no role can." },
-  { label: "Remove the idea", message: "Not permitted: “Remove the idea” on an idea — only on what you made; no role can." },
+  { label: "Archive the idea", message: "Not permitted: “Archive the idea” on an idea — only on what you made." },
+  { label: "Leave this one alone", message: "Not permitted: “Leave this one alone” on an idea — only on what you made." },
+  { label: "Remove the idea", message: "Not permitted: “Remove the idea” on an idea — only on what you made." },
   { label: "Take back a vote", message: "Not permitted: “Take back a vote” on an idea — only on your own end of the link. A vote is taken back only by whoever cast it." },
 ];
