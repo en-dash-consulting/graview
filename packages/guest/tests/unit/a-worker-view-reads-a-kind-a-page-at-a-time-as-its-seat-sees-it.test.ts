@@ -150,6 +150,12 @@ describe("a kind kept from the seat", () => {
     expect(judgeKindAsk(schema, "offer", { where: { includes: "package:start" } })).toMatchObject({ ok: true });
   });
 
+  it("lends no relation that leads only to it", () => {
+    const kept = new Set(["party"]);
+    expect(judgeKindAsk(offersApp.schema, "offer", { where: { for: "party:lifelogics" } }, kept)).toMatchObject({ ok: false });
+    expect(JSON.stringify(judgeKindAsk(offersApp.schema, "offer", { where: { nope: 1 } }, kept))).not.toMatch(/\bfor\b/);
+  });
+
   it("refuses a page of no records, and counts with graview.count", () => {
     expect(readsFor(store() as never, () => erin).kind("offer", { page: 0 })).toMatchObject({ ok: false });
   });

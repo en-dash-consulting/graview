@@ -89,7 +89,12 @@ export function pageOf(asked: unknown): number {
 function relationsOf(schema: AnySchema, kind: string, kept?: ReadonlySet<string>): Map<string, "out" | "in"> {
   const ways = new Map<string, "out" | "in">();
   const definition = schema.tryDefinition(kind);
-  for (const edge of Object.keys(definition?.edges ?? {})) ways.set(edge, "out");
+  for (const [edge, declared] of Object.entries(definition?.edges ?? {})) {
+    /* A relation that leads only to kinds kept from the seat is one it is not told of, as its declaration drops it. */
+    const to = (declared as { readonly to: "*" | readonly string[] }).to;
+    if (to !== "*" && kept && to.length > 0 && to.every((far) => kept.has(far))) continue;
+    ways.set(edge, "out");
+  }
   for (const other of schema.definitions) {
     /* A kind kept from the seat declares nothing it is told of. */
     if (other.kind === kind || kept?.has(other.kind)) continue;
