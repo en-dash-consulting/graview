@@ -213,7 +213,26 @@ such records each kind holds, and the kind of a record taken out.
   and from those set aside, as K lists them apart (on a port whose K is in
   format 1, which lists none apart, F stays in format 2), in one batch held
   to the head; it refuses, writing nothing, a declaration that differs in
-  more.
+  more. `portShapeOf(app)` says that shape from a declaration alone, and
+  `comparePortShapes(written, now)` says, without opening a port, whether
+  one written under the first opens under the second as it is, once F is
+  built again alone, or only built again from the log, and what differs.
+- **A port in the format right before this version's opens.** Each kept
+  index says how its format before is read (`FORMAT_PATHS`): as it was,
+  with what the store does meanwhile without what the new format adds, and,
+  where that part can be built from what the port holds, how to build it a
+  page at a time. `stepIndexRebuild(store, { limit, wallMs })` takes one
+  step of the first index left (`indexesToRebuild`), at most `limit`
+  entries (1,000) for no longer than `wallMs` (1 s), in one batch held to
+  the head,
+  with where it stopped kept in the port, so a host takes the steps between
+  requests and across invocations; the index's format is written with the
+  last. Until then the store reads the index as it was (`indexBuilt`), so reads stay right
+  while an index is rebuilt; a host that would rather refuse meanwhile
+  calls `holdIndexesBuilt(store)`, which throws `PortNotReady` with how far
+  along it is and when to ask again. A port two formats behind is built again from
+  the log. Bumping an index's format moves its path to the format it bumps
+  from, and a test fails until it does.
 - **What a count leaves out is read no further than its budget.** The
   records past it are left out unjudged, as many as the kept count says, and
   the count is not exact.
@@ -294,9 +313,10 @@ such records each kind holds, and the kind of a record taken out.
   from the act's working set. A link that carries its own id is kept under it (E's
   format 4), so an act is refused an id another link holds anywhere in the
   app, and one that takes a link out by its id alone finds it, as in memory;
-  a port written with E in format 3 opens and acts as before, a link's id
-  judged among the links the act reads, until it is built again from its
-  log. Each record keeps who wrote each of its fields (the last four writes
+  a port written with E in format 3 opens and acts as before, but an act
+  that makes a link carrying its own id, or takes one out by an id it has
+  not read (even where it names the link's ends), waits (`PortNotReady`)
+  until E is built in steps (`stepIndexRebuild`). Each record keeps who wrote each of its fields (the last four writes
   of each, by op), so a seat acting on a record is served its own words as
   in memory, an undo's as the words of whoever wrote them before; a record
   written before this was kept is judged as before until it is written
