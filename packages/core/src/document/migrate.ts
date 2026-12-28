@@ -273,7 +273,10 @@ export type MigrationStep = { readonly [Part in MigrationPart]?: readonly Primit
  * from `finish`, are the plan `planMigration` makes of the same records
  * and links in the same order. What the plan says over the whole graph —
  * counts, words, the files let go, the values a unique field would see
- * shared — is kept here as records come, never re-read.
+ * shared — is kept here as records come, never re-read. A store keeps one
+ * record to an id, and so does a planner: two records handed under one id
+ * are judged each by its own kind, where `planMigration` once judged them
+ * by every record of that id.
  */
 export interface MigrationPlanner {
   /** A stored record: what becomes of it. Every record comes before any link. */
@@ -376,12 +379,12 @@ export function migrationPlanner(before: GraviewDocument, after: GraviewDocument
   }
   const foldedAfter = frameworkKinds.has(MESSAGE_KIND) && after.kinds[MESSAGE_KIND] === undefined;
   // A framework message taken out with its room: one the change removes, or one of the host's that no room of the app's stands in for.
-  const takenWithRoom = (kind: string, room: unknown): boolean => foldedAfter && kind === MESSAGE_KIND && frameworkKinds.has(kind) && (roomGone(room) || (hostGone(room) && !movedTo.has(room)));
+  const takenWithRoom = (kind: unknown, room: unknown): boolean => foldedAfter && kind === MESSAGE_KIND && (roomGone(room) || (hostGone(room) && !movedTo.has(room)));
   // What the change does to a record, read from its kind and its room alone.
   const fateOf = (end: { readonly kind: unknown; readonly room?: unknown } | undefined): Fate => {
     if (end === undefined) return "kept";
     const kind = String(end.kind);
-    if (frameworkKinds.has(kind)) return takenWithRoom(kind, end.room) ? "taken" : "framework";
+    if (frameworkKinds.has(kind)) return takenWithRoom(end.kind, end.room) ? "taken" : "framework";
     const to = kindAfter.get(kind);
     return to === undefined ? "removed" : to !== kind ? "rekinded" : "kept";
   };
@@ -415,7 +418,7 @@ export function migrationPlanner(before: GraviewDocument, after: GraviewDocument
       for (const file of Object.values(node).flatMap(filesOf)) heldBefore.set(file.href, file);
       stood.node(node as AnyGraphNode);
       // The framework's message, which no document declares, holds its pictures for as long as the change keeps it (Graview HQ feature:f-chat-pictures), and while one taken out with its room can come back with an undo: never said to be let go.
-      if (before.kinds[MESSAGE_KIND] === undefined && oldKind === MESSAGE_KIND) for (const file of Object.values(node).flatMap(filesOf)) held.add(file.href);
+      if (before.kinds[MESSAGE_KIND] === undefined && node["kind"] === MESSAGE_KIND) for (const file of Object.values(node).flatMap(filesOf)) held.add(file.href);
       if (fate === "framework" || fate === "taken") return frameworkNode(node, id, fate, ends);
 
       if (fate === "removed") {

@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MIGRATION_PARTS, migrationPlanner, planMigration, type MigrationEnds, type MigrationPart, type MigrationPlan, type MigrationStep, type StoredGraph } from "../../src/document/index.js";
 import type { Primitive } from "../../src/graph/primitives.js";
@@ -60,7 +62,18 @@ const key = (primitive: Primitive) => JSON.stringify(primitive);
 /** A sentence that names the files let go, with their names in one order. */
 const namesAnyOrder = (sentence: string) => sentence.replace(/^(\d+ files? no record would hold any more \()([^)]*)(\))/, (_, head: string, names: string, tail: string) => `${head}${names.split(", ").sort().join(", ")}${tail}`);
 
+/** Each world's whole plan as 0.4.9 made it, before the planner: a hash of every field, in order. */
+const AT_0_4_9: Record<string, string> = JSON.parse(readFileSync(new URL("../fixtures/migration-plans-at-0-4-9.json", import.meta.url), "utf8"));
+const hashOf = (plan: MigrationPlan) => createHash("sha256").update(JSON.stringify(plan)).digest("hex").slice(0, 16);
+
 describe("a migration planned record by record is the one planned whole", () => {
+  it(`planMigration makes the plan it made before it was a planner (${WORLDS} worlds)`, () => {
+    for (let seed = 1; seed <= WORLDS; seed++) {
+      const world = migrationWorld(seed);
+      expect(hashOf(planMigration(world.before, world.after, world.graph, world.options)), `world ${seed}`).toBe(AT_0_4_9[String(seed)]);
+    }
+  });
+
   it(`in pieces of any size, the primitives and every answer of the plan are the whole plan's (${WORLDS} worlds)`, () => {
     let planned = 0;
     for (let seed = 1; seed <= WORLDS; seed++) {
