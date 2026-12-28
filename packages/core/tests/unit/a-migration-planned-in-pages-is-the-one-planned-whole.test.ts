@@ -206,6 +206,9 @@ describe("a migration planned in pages over a port is the one planned whole", ()
     expect(job).toMatchObject({ id: "migration:v4", version: 4, phase: "planning", stage: "records", done: 0 });
     stepPortMigration(port, { limit: 2 });
     expect(beginPortMigration(port, { version: 4, before: world.before, after: world.after }).id).toBe("migration:v4");
+    // The same declaration with its keys in another order is the same change.
+    const reordered = Object.fromEntries(Object.entries(world.after).reverse()) as typeof world.after;
+    expect(beginPortMigration(port, { version: 4, before: world.before, after: reordered }).id).toBe("migration:v4");
     expect(() => beginPortMigration(port, { version: 5, before: world.before, after: world.after })).toThrow(MigrationUnderway);
     expect(abandonPortMigration(port)).toBe(true);
     expect(port.get([MIGRATION_KEY])[0]).toBeUndefined();

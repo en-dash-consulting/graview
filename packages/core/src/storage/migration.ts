@@ -1,4 +1,5 @@
 import { migrationPlanner, MIGRATION_PARTS, type MigrationEnds, type MigrationFill, type MigrationKeeping, type MigrationPart, type MigrationPlan, type MigrationPlannerState, type MigrationStep } from "../document/migrate.js";
+import { canonicalize } from "../document/canonical.js";
 import type { GraviewDocument } from "../document/schema.js";
 import type { Primitive } from "../graph/primitives.js";
 import type { GraphEdge } from "../graph/types.js";
@@ -212,7 +213,6 @@ type Side = "b" | "a";
 /** How many entries a step reads at a time, between looks at the clock. */
 const STEP_PAGE = 100;
 
-const sameBytes = (a: Bytes, b: Bytes): boolean => a.length === b.length && a.every((byte, at) => byte === b[at]);
 const hex = (key: Key): string => Array.from(key, (byte) => byte.toString(16).padStart(2, "0")).join("");
 const unhex = (text: string): Key => Uint8Array.from(text.match(/../g) ?? [], (pair) => parseInt(pair, 16));
 /** The first key past `key` in key order. */
@@ -263,7 +263,7 @@ export function beginPortMigration(port: StoragePort, ask: PortMigrationAsk): Mi
   if (running) {
     // The same change begun again is the job running; another change under the same version is refused, as another version is.
     const kept = port.get([jobKey(running.id, "change")])[0];
-    if (running.id === id && kept !== undefined && sameBytes(kept, json(change))) return jobOf(running);
+    if (running.id === id && kept !== undefined && canonicalize(parsed<KeptChange>(kept)) === canonicalize(change)) return jobOf(running);
     throw new MigrationUnderway(running.id);
   }
   holdIndexesWhole(port);
