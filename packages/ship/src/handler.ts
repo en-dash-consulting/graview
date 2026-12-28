@@ -341,6 +341,14 @@ interface HandlerOptions<S extends AnySchema> {
    */
   readonly mayTidyViews?: (seat: Principal) => KeptViewsMay;
   /**
+   * WHO MAY CHANGE THE APP, told how full its history is on the answer to
+   * each change it makes (`historyFull`, `liveProtocol`'s
+   * `mayChangeTheApp`): the host's judgment where it keeps one. Unsaid,
+   * whoever keeps the app (`keepsTheApp`). Never a visitor, the seat
+   * signed-out visitors share, a person on the link or a bounded seat.
+   */
+  readonly mayChangeTheApp?: (seat: Principal) => boolean;
+  /**
    * WHICH VIEWS A SEAT THAT DOES NOT KEEP THE APP IS TOLD OF BY NAME at
    * `/graview/views`: the host's word for the views it hands that seat.
    * Unsaid, the frame views pushed here that it is handed, where the host
@@ -862,6 +870,7 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       ...(options.admit ? { admit: (asked, planned) => options.admit!(sentBy(asked), planned) } : {}),
       ...(options.openTail !== undefined ? { openTail: options.openTail } : {}),
       ...(options.limits ? { limits: options.limits } : {}),
+      ...(options.mayChangeTheApp ? { mayChangeTheApp: options.mayChangeTheApp } : {}),
       ...(options.openDeferAbove !== undefined ? { openDeferAbove: options.openDeferAbove } : {}),
       ...(kindHost ? { kindHost } : {}),
       held: () => holding,

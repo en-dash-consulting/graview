@@ -258,7 +258,7 @@ export interface LimitsUsage {
 /** What a store reads for its usage: its graph whole, once, and its log past the checkpoint. */
 interface MeasuredStore extends LimitedStore {
   snapshot(): GraphSnapshot;
-  readonly log: { readonly horizon: number; readonly length: number; opsFrom(seq: number): readonly Operation[] };
+  readonly log: { readonly horizon: number; readonly length?: number; opsFrom(seq: number): readonly Operation[] };
 }
 
 /** The bytes a store holds, measured whole the once (the census's one whole read here), then moved by each change that lands. */
@@ -278,7 +278,7 @@ export function limitsUsage(store: MeasuredStore): LimitsUsage {
   const tailBytes = tailBytesOf(store, held);
   const limits = held.limits ?? DEFAULT_LIMITS;
   const historyPercent = percentOf(tailBytes, limits.tailBytes);
-  return { records: store.graph.size.nodes, graphBytes, tailOps: store.log.length - store.log.horizon, tailBytes, limits, held: held.limits !== undefined, ...(historyPercent !== undefined ? { historyPercent } : {}) };
+  return { records: store.graph.size.nodes, graphBytes, tailOps: lengthOf(store) - store.log.horizon, tailBytes, limits, held: held.limits !== undefined, ...(historyPercent !== undefined ? { historyPercent } : {}) };
 }
 
 /**
@@ -290,7 +290,7 @@ export function limitsUsage(store: MeasuredStore): LimitsUsage {
 function tailBytesOf(store: MeasuredStore, held: Held): number {
   const { log } = store;
   const horizon = log.horizon;
-  const length = log.length;
+  const length = lengthOf(store);
   const was = held.tail;
   let bytes = 0;
   let fresh: readonly Operation[] | undefined;
@@ -311,8 +311,11 @@ function tailBytesOf(store: MeasuredStore, held: Held): number {
   return bytes;
 }
 
+/** The seq the next op takes: the log's own length, or, for a log that says none, its horizon and the ops it holds. */
+const lengthOf = (store: MeasuredStore): number => (typeof store.log.length === "number" ? store.log.length : store.log.horizon + store.log.opsFrom(store.log.horizon).length);
+
 /** A whole percent of a limit, rounded down; undefined for a limit of 0. */
-const percentOf = (used: number, limit: number): number | undefined => (limit > 0 ? Math.floor((used / limit) * 100) : undefined);
+const percentOf = (used: number, limit: number): number | undefined => (limit > 0 ? Math.floor((used * 100) / limit) : undefined);
 
 /** How full the history is when it is said to whoever may change the app: three quarters of its limit. */
 export const HISTORY_SAID_FROM = 75;

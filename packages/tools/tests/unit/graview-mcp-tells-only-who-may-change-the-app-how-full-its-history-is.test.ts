@@ -72,6 +72,8 @@ describe("graview mcp against a folder", () => {
       ["owner", 400, true],
       ["editor", 400, true],
       ["owner", 50, false],
+      ["owner", 74, false],
+      ["editor", 74, false],
       ...NEVER.map((who) => [who, 400, false] as const),
     ] as const) {
       const seat = SEATS[who]!;
@@ -92,8 +94,15 @@ describe("graview mcp against a folder", () => {
 describe("graview mcp against a served store", () => {
   it("carries what graview serve said to the owner, and nothing to a viewer, a visitor or a shared seat", async () => {
     root = mkdtempSync(join(tmpdir(), "graview-history-mcp-"));
-    served = await serveStore({ app, adapter: createFileAdapter(root), seed: seed as never, seatOf: (request) => SEATS[request.headers.get("authorization") ?? ""] });
+    served = await serveStore({ app, adapter: createFileAdapter(root), seed: seed as never, seatOf: (request) => SEATS[request.headers.get("authorization") ?? ""] ?? SEATS.viewer! });
     for (let n = 0; n < 300; n++) served.store.apply({ name: "add-note", args: { label: `Before ${n}` } }, { author: SEATS.owner! });
+    // Just short of three quarters, the owner is told nothing.
+    fill(served.store as never, 74);
+    const short = await openHost(app, ["--remote-url", served.url, "--header", "authorization: owner"], SEATS.owner!);
+    const quiet = await settledAdapter(createToolRuntime(short.store, { author: SEATS.owner! }), short).callTool("add-note", { label: "Short of it" });
+    expect(quiet.isError).toBeFalsy();
+    expect(lines(quiet).filter((line) => line.startsWith("This app's history is"))).toEqual([]);
+    await short.close();
     fill(served.store as never, 400);
     for (const who of ["owner", ...NEVER]) {
       const seat = SEATS[who]!;

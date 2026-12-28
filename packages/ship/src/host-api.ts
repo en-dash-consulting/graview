@@ -424,7 +424,9 @@ export function hostApi(options: HostApiOptions = {}): HostApi {
             const node = after.graph.getNode(id) as ({ readonly id: string; readonly kind: string } & Record<string, unknown>) | undefined;
             return node ? [recordOf(after, node)] : [];
           });
-          return json(200, { ok: true, act, batch: answer.body["batch"], records });
+          // How full the app's history is, as the wire said it to this seat alone (`historyFull`).
+          const historyFull = answer.body["historyFull"];
+          return json(200, { ok: true, act, batch: answer.body["batch"], records, ...(typeof historyFull === "string" ? { historyFull } : {}) });
         }
         return refuse(404, "not_found", `Nothing at ${url.pathname}.`);
       }

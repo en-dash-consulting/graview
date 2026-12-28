@@ -534,6 +534,8 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
       const names = new Set(framesNow(seat).map((view) => view.name));
       return (name: string) => names.has(name);
     },
+    // Who is told how full the history is: whoever keeps the whole of it here, as for tidying its views.
+    mayChangeTheApp: (seat: Principal) => opened !== undefined && keepsTheWhole(opened.store as unknown as Store<AnySchema>, seat),
     mayTidyViews: (seat: Principal) => (opened && !keepsTheWhole(opened.store as unknown as Store<AnySchema>, seat) ? { views: false, declared: false } : { views: true, declared: !code }),
     answer,
     ...(options.key !== undefined ? { key: options.key } : {}),

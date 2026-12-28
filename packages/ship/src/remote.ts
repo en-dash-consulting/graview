@@ -398,7 +398,7 @@ export interface RemoteStore<S extends AnySchema> {
    * it is three quarters of its limit, said only to a seat that may change
    * the app; undefined while it says nothing.
    */
-  historyFull(): string | undefined;
+  historyFull?(): string | undefined;
   /**
    * Told when a change this browser had already shown was refused as a
    * stale write (FR-05): somebody changed a field it changes since this
@@ -1387,7 +1387,11 @@ async function opening<S extends AnySchema>(
     });
 
   /** Down the socket when it is up, over HTTP when it is not. */
-  const transmit = (body: Body, mine?: string) => (socketReady() ? viaSocket(body, mine) : post(body, mine));
+  const transmit = (body: Body, mine?: string) => {
+    // What was said of the history answered the change before: this one is told its own, or nothing.
+    heardHistory = undefined;
+    return socketReady() ? viaSocket(body, mine) : post(body, mine);
+  };
 
   const hear = (message: LiveServerMessage) => {
     switch (message.t) {

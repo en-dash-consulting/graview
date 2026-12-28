@@ -47,6 +47,16 @@ describe("how full an app's history is, in words", () => {
     expect(historyWords(at(110))).toBe("This app's history is full: 35 MB of its 32 MB (110%). Write fewer, shorter changes until it is archived.");
   });
 
+  it("is exact where the history is a whole percent of its limit", () => {
+    // A history of 29 parts held to a limit of 100 such parts: 29 / 100 * 100 is 28.999… in floating point, so the percent is not worked out that way.
+    const store = aStore();
+    for (let n = 0; whole(store) === 0 || whole(store) % 29 !== 0; n++) store.apply({ name: "add", args: { id: `t${"x".repeat(n % 7)}${n}` } });
+    holdToLimits(store, { tailBytes: (whole(store) * 100) / 29 });
+    expect(limitsUsage(store).historyPercent).toBe(29);
+    holdToLimits(store, { tailBytes: whole(store) * 4 });
+    expect(limitsUsage(store).historyPercent).toBe(25);
+  });
+
   it("says nothing where the host's limit is 0", () => {
     expect(historyWords({ tailBytes: 10, limits: { tailBytes: 0 } })).toBeUndefined();
   });

@@ -154,7 +154,7 @@ export async function openHost<S extends AnySchema>(
         heard = [];
         return out;
       },
-      historyFull: () => remote.historyFull(),
+      historyFull: () => remote.historyFull?.(),
       close: async () => {
         await remote.settled();
         await frictionDoor.idle();
@@ -305,7 +305,7 @@ export function settledAdapter<S extends AnySchema>(
       const said = result.isError ? (result.structuredContent as { reason?: string; error?: string } | undefined) : undefined;
       mistakes?.heard(name, act, args, result.isError ? { ok: false, ...(said?.reason ? { reason: said.reason } : {}), message: said?.error ?? result.content.map((part) => part.text).join("\n") } : { ok: true });
       // A change that landed says how full the app's history is, to a seat that may change the app, once it is three quarters of its limit.
-      const full = mutating && !result.isError ? host.historyFull?.() : undefined;
+      const full = act !== undefined && !result.isError ? host.historyFull?.() : undefined;
       return full ? { ...result, content: [...result.content, { type: "text" as const, text: full }] } : result;
     },
   };

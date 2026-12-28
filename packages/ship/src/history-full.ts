@@ -23,8 +23,10 @@ export function historyFullFor(store: Store<AnySchema>, seat: Principal, mayChan
   try {
     const own = (store as unknown as { limitsUsage?: () => LimitsUsage }).limitsUsage;
     usage = typeof own === "function" ? own.call(store) : limitsUsage(store as never);
-  } catch {
-    return undefined;
+  } catch (error) {
+    // A port that keeps no totals says nothing of its history; anything else is not this module's to hide.
+    if (error instanceof RangeError) return undefined;
+    throw error;
   }
   return historyWords(usage);
 }

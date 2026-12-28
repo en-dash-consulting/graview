@@ -2083,7 +2083,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const totals = decodeTotals(this.port.get([layout.N.totals()])[0]);
     const limits = this.limits ?? DEFAULT_LIMITS;
     // How full its history is, as `limitsUsage` says it: a whole percent of its limit, rounded down.
-    const history = limits.tailBytes > 0 ? { historyPercent: Math.floor((totals.logBytes / limits.tailBytes) * 100) } : {};
+    const history = limits.tailBytes > 0 ? { historyPercent: Math.floor((totals.logBytes * 100) / limits.tailBytes) } : {};
     return { records: totals.records, graphBytes: totals.bytes, tailOps: this.head, tailBytes: totals.logBytes, limits, held: this.limits !== undefined, ...history };
   }
 

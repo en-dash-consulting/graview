@@ -3,6 +3,7 @@ import { holdToLimits, jsonBytes } from "@graview/core/limits";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createStoreHandler, historyFullFor, LIVE_PATH, type LiveServerMessage } from "../../src/runtime.js";
+import { hostApi } from "../../src/index.js";
 
 /**
  * ONLY WHO MAY CHANGE THE APP IS TOLD HOW FULL ITS HISTORY IS (Graview HQ
@@ -55,11 +56,11 @@ const SEATS: Record<string, Principal> = {
 };
 const NEVER = ["viewer", "visitor", "shared", "link"] as const;
 
-async function served() {
+async function served(mayChangeTheApp?: (seat: Principal) => boolean) {
   const store = new Store({ schema, mutations: [add, rename], policy });
   // A history long enough that one more change moves it by well under a percent.
   for (let n = 0; n < 300; n++) store.apply({ name: "add-note", args: { label: `Note ${n}` } }, { author: owner });
-  const handler = await createStoreHandler({ app, store, seatOf: (request) => SEATS[request.headers.get("authorization") ?? ""] ?? SEATS.viewer! });
+  const handler = await createStoreHandler({ app, store, seatOf: (request) => SEATS[request.headers.get("authorization") ?? ""] ?? SEATS.viewer!, ...(mayChangeTheApp ? { mayChangeTheApp } : {}), hostApi: hostApi() });
   const post = async (who: string, label: string) => {
     const response = await handler.handle(new Request("https://notes.example/graview/ops", { method: "POST", headers: { authorization: who, "content-type": "application/json" }, body: JSON.stringify({ calls: [{ name: "add-note", args: { label } }] }) }));
     expect(response.status).toBe(200);
@@ -110,6 +111,28 @@ describe("how full an app's history is, on the answer to a change through gravie
     expect(historyFullFor(store as never, SEATS.visitor!, () => true)).toBeUndefined();
     expect(historyFullFor(store as never, owner, () => false)).toBeUndefined();
     expect(historyFullFor(store as never, SEATS.viewer!, () => true)).toMatch(/history is full/);
+  });
+
+  it("is told to whom the host says may change the app, through createStoreHandler, and never to a visitor it names", async () => {
+    const { post, fill } = await served((seat) => seat.id === "u:viewer" || seat.kind === "visitor");
+    await post("owner", "First");
+    fill(400);
+    expect((await post("viewer", "By the viewer")).historyFull).toMatch(/history is full/);
+    expect((await post("owner", "By the owner")).historyFull).toBeUndefined();
+    expect((await post("visitor", "By a visitor")).historyFull).toBeUndefined();
+  });
+
+  it("rides the host API's act answer to the owner and not to a viewer", async () => {
+    const { handler, post, fill } = await served();
+    await post("owner", "First");
+    fill(400);
+    const act = async (who: string) => {
+      const response = await handler.handle(new Request("https://notes.example/api/apps/notes/acts/add-note", { method: "POST", headers: { authorization: who, "content-type": "application/json" }, body: JSON.stringify({ args: { label: `Through the API by ${who}` } }) }));
+      expect(response.status, who).toBe(200);
+      return (await response.json()) as { ok: boolean; historyFull?: string };
+    };
+    expect((await act("owner")).historyFull).toMatch(/history is full/);
+    for (const who of NEVER) expect("historyFull" in (await act(who)), who).toBe(false);
   });
 
   it("is absent below three quarters for everybody", async () => {
