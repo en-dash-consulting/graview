@@ -435,7 +435,6 @@ FIELD_SIGHT.points = withPlacePoints;
 const store = Store.prototype as unknown as {
   sighted(author: Principal | undefined): Compiling;
   resolveRef(arg: Pick<NodeRefArg, "name" | "kinds">, given: string, principal?: Principal): RefResolution;
-  seenBy(principal: Principal, options?: unknown): Store<AnySchema>;
 };
 const sighted = store.sighted;
 store.sighted = function (this: Store<AnySchema>, author) {
@@ -496,10 +495,6 @@ function heldView(host: Store<AnySchema>, view: object, principal: Principal): o
   return held;
 }
 FIELD_SIGHT.held = (host, view, principal) => heldView(host as Store<AnySchema>, view, principal);
-const seenByOf = store.seenBy;
-store.seenBy = function (this: Store<AnySchema>, principal, options) {
-  return heldView(this, seenByOf.call(this, principal, options) as object, principal) as Store<AnySchema>;
-};
 const resolveRef = store.resolveRef;
 store.resolveRef = function (this: Store<AnySchema>, arg, given, principal = { kind: "human" }) {
   return resolvedFor(this, arg, given, principal, resolveRef.call(this, arg, given, principal));

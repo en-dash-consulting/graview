@@ -181,8 +181,8 @@ const publishOp: NonNullable<typeof PUBLISHING.op> = (held, made, call, batch, a
   return op;
 };
 
-/** The reads a reader's view answers from what was published; every other, and every write, is the head's. */
-const PUBLISHED_READS = new Set<PropertyKey>(["graph", "log", "snapshot", "batches", "violations", "findings", "canUndo", "servedSeq", "checkpoint"]);
+/** The reads a reader's view answers from what was published, a name read as it was published with them; every other read answers over what was published too (`acting`), and every act goes to the head. */
+const PUBLISHED_READS = new Set<PropertyKey>(["graph", "log", "snapshot", "batches", "violations", "findings", "canUndo", "servedSeq", "checkpoint", "resolveRef"]);
 
 /**
  * THE APP AS A READER IS SERVED IT, in an app that publishes: its graph,
@@ -196,7 +196,7 @@ const PUBLISHED_READS = new Set<PropertyKey>(["graph", "log", "snapshot", "batch
  * with the change between the two.
  */
 function servedBehind<T extends Viewed>(store: T, principal: Principal): T {
-  const { seatView, viewsOf, viewKey, keepSeat, diff: diffSnapshots } = kit();
+  const { seatView, viewsOf, viewKey, keepSeat, diff: diffSnapshots, acts } = kit();
   const views = viewsOf(store);
   const key = viewKey(principal, "published");
   const held = views.get(key);
@@ -238,6 +238,13 @@ function servedBehind<T extends Viewed>(store: T, principal: Principal): T {
       listener(diff, ops);
     }) as never);
   };
+  /*
+   * WHAT IT DOES AND ASKS AS ITS SEAT, over what was published: a record
+   * read, the store a call is judged on, whose person, what is typed
+   * together or held back — each of a record the reader is served now,
+   * never one only the head holds. Its acts still land at the head.
+   */
+  const acting = acts(principal, () => view);
   const view = new Proxy(head, {
     get(target, prop) {
       switch (prop) {
@@ -250,12 +257,17 @@ function servedBehind<T extends Viewed>(store: T, principal: Principal): T {
           return principal;
         case "findings":
           return bound(sighted(), prop);
+        // Whether the seat sees a record: only one it is served now.
+        case "sees":
+          return (other: Principal, id: string) => (acting.sees!(store as never) as (other: Principal, id: string) => boolean)(other, id) && (served().of === store || (view as unknown as Viewed).graph.has(id));
         default:
-          return PUBLISHED_READS.has(prop) ? bound(now(), prop) : bound(target, prop);
+          if (PUBLISHED_READS.has(prop)) return bound(now(), prop);
+          return Object.hasOwn(acting, prop) ? acting[prop]!(store as never) : bound(target, prop);
       }
     },
   });
   keepSeat(views, key, view);
+  (PUBLISHING.sighted ??= new WeakSet()).add(view);
   markSeat(view, store, principal);
   return view as T;
 }
