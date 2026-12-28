@@ -43,7 +43,7 @@ describe("the large-app suite", () => {
 
   it("takes every count as the best of several, the first of a view made anew each time", () => {
     expect(suite).toMatch(/const COUNTS = [3-9];/);
-    expect(suite).toContain("timedBestOf(COUNTS, count, { before: () => forgetSeatView(store, staff) })");
+    expect(suite).toMatch(/timedBestOf\(COUNTS, count, \{\s*before: \(\) => \{\s*forgetSeatView\(store, staff\);\s*globalThis\.gc\?\.\(\);/);
     expect(suite).toContain("timedBestOf(COUNTS, count)");
     expect(suite).toMatch(/timedBestOf\(COUNTS, count, \{ before: \(at\) => store\.apply\(/);
   });

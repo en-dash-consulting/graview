@@ -324,7 +324,13 @@ async function child(size, group) {
   const sample = () => (most = Math.max(most, process.memoryUsage().heapUsed));
   const count = () => store.seenBy(staff).graph.count("task");
   // Each count the best of COUNTS (scripts/lib/best-of.mjs), so one slow sample on a runner cannot stand for the run. The first is a seat's first count of a view made anew: the view let go of before each sample after the first (`forgetSeatView`).
-  const first = timedBestOf(COUNTS, count, { before: () => forgetSeatView(store, staff) });
+  // The view let go of is collected before the next is made, so the most heap held is one view's, as it was with one count.
+  const first = timedBestOf(COUNTS, count, {
+    before: () => {
+      forgetSeatView(store, staff);
+      globalThis.gc?.();
+    },
+  });
   sample();
   const again = timedBestOf(COUNTS, count);
   sample();
