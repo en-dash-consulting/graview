@@ -36,6 +36,7 @@ import { keptOf, withoutKeptFields } from "./ops/kept-fields.js";
 import { namesUnseen, whole, withhold, type SeatLens } from "./ops/withheld.js";
 import { actingAs, boundPersonOf, grantsTo, isBounded, isSystem, ownAccountOf, ownsId, seatedIn, seatsOf } from "./permissions/policy.js";
 import { servedOwn } from "./served-touches.js";
+import { markSeat, seatOf } from "./seat-of.js";
 import { readsPublished, type Publishing } from "./publish.js";
 import { seenBy } from "./seen.js";
 import { admitsSeat, FIELD_SIGHT, heldAsOwner, linksJudgedEach, meetsHeld, ownLinksJudgedThere, partialSight, recordsOf, sightOptions, type FieldsKept, type Records, type SeesOptions } from "./permissions/sight.js";
@@ -486,6 +487,9 @@ store.seenBy = function (this: Store<AnySchema>, principal, options) {
       },
     });
     VIEWS.set(view, held);
+    // Whose view it is, as the view it wraps says (`seatOf`).
+    const seat = seatOf(view);
+    if (seat) markSeat(held, seat.store, seat.principal);
   }
   return held as Store<AnySchema>;
 };

@@ -1,4 +1,5 @@
 import { isAppAddress } from "./app-address.js";
+import { seatOf } from "../seat-of.js";
 
 /*
  * Nothing of zod here: the rule language reads a link through this module,
@@ -441,6 +442,16 @@ export function readLinkedThrough(graph: object, reader: LinkedReader | undefine
   if (was === undefined || READERS.get(behind) !== was) return;
   if (before !== undefined) READERS.set(behind, before);
   else READERS.delete(behind);
+}
+
+/**
+ * SOMETHING READ BESIDE A STORE'S GRAPH ANSWERED: every reader of the store
+ * — the store behind a seat's view too — reads again (`Store.reread`).
+ * Nothing changes and nothing is written, so a page holding only its seat's
+ * view may ask it.
+ */
+export function rereadLinked(store: object): void {
+  ((seatOf(store as never)?.store ?? store) as { reread?(): void }).reread?.();
 }
 
 /** The reader a graph's far records are read through, if any. */
