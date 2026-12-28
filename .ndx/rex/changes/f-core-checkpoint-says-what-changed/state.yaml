@@ -3,8 +3,8 @@ items:
   "efb3cc9e-7217-485c-a16c-499e02f35541":
     status: "completed"
     startedAt: "2026-12-28T01:48:43Z"
-    completedAt: "2026-12-28T01:48:43Z"
+    completedAt: "2026-12-28T10:03:55Z"
     endedAt: "2026-12-28T01:48:43Z"
     resolutionType: "code-change"
-    resolutionDetail: "Built in #1153."
-    lastModified: "2026-12-28T01:48:43Z"
+    resolutionDetail: "Built in #1153; published in 0.4.10 by batch #1171."
+    lastModified: "2026-12-28T10:03:55Z"

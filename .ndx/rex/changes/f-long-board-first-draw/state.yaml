@@ -1,0 +1,10 @@
+schema: "rex/v2"
+items:
+  "3fb3f4c5-fc96-4d7a-8a39-c42cc0bf642a":
+    status: "completed"
+    startedAt: "2026-12-28T08:40:00Z"
+    completedAt: "2026-12-28T10:03:55Z"
+    endedAt: "2026-12-28T10:03:55Z"
+    resolutionType: "code-change"
+    resolutionDetail: "Fixed on batch #1171 (f91892f6a); published in 0.4.10."
+    lastModified: "2026-12-28T10:03:55Z"
