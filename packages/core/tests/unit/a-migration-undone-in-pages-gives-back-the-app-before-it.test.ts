@@ -4,7 +4,7 @@ import type { AnyGraphNode, GraphSnapshot } from "../../src/graph/types.js";
 import type { Operation } from "../../src/ops/types.js";
 import { UndoBlockedError } from "../../src/ops/undo.js";
 import type { Principal } from "../../src/permissions/types.js";
-import { decodeRecord, SHAPE_KEY, text } from "../../src/storage/kept.js";
+import { decodeRecord, parsed, SHAPE_KEY, text } from "../../src/storage/kept.js";
 import { encodeKey, encodeNumber } from "../../src/storage/key.js";
 import { layout } from "../../src/storage/layouts.js";
 import { logStartOf } from "../../src/storage/log-horizon.js";
@@ -295,6 +295,26 @@ describe("a migration undone in pages over a port gives back the app before it",
     expect(said.refused).toMatch(/: 1 change has been made to the app since it was made/);
     expect(logOf(port).at(-1)!.id).toBe("late");
     expect(text(port.get([SHAPE_KEY])[0]!)).toBe(portShapeOf(after));
+  });
+
+  it("an undo of a change that wrote no op is refused by a write that lands while it builds the shape back, or before its flip", () => {
+    // A choice made required with every record holding it: the shape changes and no record is written.
+    const loose = { format: "graview-document", formatVersion: 2, name: "Tasks", kinds: { task: { fields: { title: { type: "string" }, state: { type: "enum", options: ["open", "done"] } } } } } as unknown as GraviewDocument;
+    const strict = { format: "graview-document", formatVersion: 2, name: "Tasks", kinds: { task: { fields: { title: { type: "string" }, state: { type: "enum", options: ["open", "done"], required: true, default: "open" } } } } } as unknown as GraviewDocument;
+    const world: MigrationWorld = { before: loose, after: strict, graph: { nodes: [{ id: "task:1", kind: "task", title: "A", state: "open" }], edges: [] }, options: {} };
+    const apps = { before: compiled(loose)!, after: compiled(strict)! };
+    for (const when of ["indexes", "flip"] as const) {
+      const port = memoryPort();
+      seeded(world, port, apps.before);
+      migrated(world, port, apps, 2);
+      expect(lastPortMigration(port)).toMatchObject({ from: 1, to: 1 });
+      const head = keptHead(port);
+      undoPortMigration(port, UNDO(apps.before, apps.after));
+      for (let n = 0; parsed<{ stage: string }>(port.get([MIGRATION_KEY])[0]!).stage !== when && n < 1000; n++) stepPortMigration(port, { limit: 3, afterApp: apps.before });
+      port.batch([{ put: layout.log.entry(head), value: new TextEncoder().encode(JSON.stringify(op(port, "late", []))) }, { put: HEAD_KEY, value: encodeNumber(head + 1) }], { head });
+      expect(stepToEnd(port, apps.before).refused, when).toMatch(/: 1 change has been made to the app since it was made/);
+      expect(text(port.get([SHAPE_KEY])[0]!)).toBe(portShapeOf(apps.after));
+    }
   });
 
   it("a renamed kind's records come back written by whoever wrote them before the change, not by whoever asked for it", () => {
