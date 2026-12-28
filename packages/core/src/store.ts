@@ -1637,6 +1637,7 @@ export interface Store<S extends AnySchema> {
   seatMarkOf(me: string | Principal | undefined): string | undefined;
 
   /** @internal */ sighted(author: Principal | undefined): NonNullable<Parameters<typeof compileMutation<S>>[3]>;
+  /** @internal */ sightedAtHead(author: Principal | undefined, me: NonNullable<Parameters<typeof compileMutation<S>>[3]>): NonNullable<Parameters<typeof compileMutation<S>>[3]>;
 
   /** @internal */ keptOnServed(): (primitives: readonly Primitive[], definition: { readonly name: string }) => readonly string[];
 
@@ -1871,7 +1872,7 @@ export interface Store<S extends AnySchema> {
    */
   preview(call: MutationCall, context?: InvariantContext, options?: { readonly author?: Principal; readonly judged?: false }): Preview<S>;
 
-  /** @internal */ rehearsal(): Store<S>;
+  /** @internal */ rehearsal(over?: Pick<Store<S>, "graph" | "log">): Store<S>;
 
   /** @internal */ wouldKeep(calls: readonly MutationCall[], author: Author | Principal, lineage: Lineage): boolean;
 
