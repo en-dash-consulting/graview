@@ -591,8 +591,6 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     return this.kept;
   }
 
-  /** Where the log begins, as last read: read again each time it is asked, since a trim moves no head another store would see. */
-  private logStart?: LogStart;
 
   /**
    * THE SEQ THE PORT'S LOG BEGINS AT, its horizon: 0 until the host trims it
@@ -600,7 +598,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * `logPage` says it with each page.
    */
   get horizon(): number {
-    return (this.logStart = logStartOf(this.port)).seq;
+    // Read each time: a trim moves no head another store on the port would see.
+    return logStartOf(this.port).seq;
   }
 
   /** The bytes of records the working set holds now. */
@@ -1975,7 +1974,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     // As `checkpoint` reads it: an op is kept for its days only where its time is after the cutoff, so a time or a clock that says no date keeps nothing.
     const old = (op: Operation): boolean => !(Date.parse(op.at) > cutoff);
     // Newest first, back[i] the op at seq head - 1 - i: what the last undo read, the ops since put before it.
-    const start = (this.logStart = logStartOf(this.port));
+    const start = logStartOf(this.port);
     // What the last undo read back, while it was read from where the log still begins.
     const held = this.undoRead && this.undoRead.head <= head && this.undoRead.from >= start.seq ? this.undoRead : { head, from: start.seq, back: [] as Operation[] };
     const back: Operation[] = held.head < head ? [...[...this.port.scan({ ...layout.log.between(held.head, head), reverse: true, limit: Number.MAX_SAFE_INTEGER })].map(([, value]) => parsed<Operation>(value)), ...held.back] : held.back;
@@ -2075,8 +2074,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     let kept = 0;
     for (let taken = 0; ; taken++) {
       const head = this.head;
-      this.logStart = logStartOf(this.port);
-      const start = this.logStart;
+      const start = logStartOf(this.port);
       const { to, heldBy } = this.trimHorizon(head, start, below, archived, pins);
       const pinned = pinsKept(this.port);
       const done = to <= start.seq;
@@ -2088,10 +2086,34 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       // The modules the log last said, kept under their key before the ops that may say them go, read back in steps of their own.
       if (!modulesStep(this.port, head, start, step)) continue;
       const made = trimStep(this.port, head, start, to, step, this.keepsTotals());
-      this.logStart = made.start;
       deleted += made.deleted;
       kept += made.kept;
     }
+  }
+
+  /**
+   * HOW FAR A TRIM MAY GO FOR UNDO, read in a few gets rather than the log
+   * back from the head: the lower of the last `keepOps` ops and the first op
+   * kept for its days, found by halving the seqs between where the log
+   * begins and there, as the ops of a log are made in time order. A trim
+   * moves it back out of the gesture it would split, as `undoHistory` does.
+   */
+  private undoBound(head: number, start: LogStart): number {
+    const keepOps = Math.max(0, Math.floor(this.options.undoHorizon?.keepOps ?? 1000));
+    const cutoff = Date.parse(this.options.now?.() ?? new Date().toISOString()) - (this.options.undoHorizon?.keepDays ?? 90) * 86_400_000;
+    const byOps = Math.max(head - keepOps, start.seq);
+    // As `undoHistory` reads it: an op whose time says no date after the cutoff is old.
+    const kept = (seq: number): boolean => {
+      const value = this.port.get([layout.log.entry(seq)])[0];
+      return value !== undefined && Date.parse(parsed<Operation>(value).at) > cutoff;
+    };
+    let [low, high] = [start.seq, byOps];
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      if (kept(mid)) high = mid;
+      else low = mid + 1;
+    }
+    return low;
   }
 
   /** Where a trim would have the log begin, and what holds it there: the lowest of the ask, the archive, the pins, core's undo horizon and the head, never inside a gesture. */
@@ -2100,7 +2122,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       ["asked", below],
       ["archived", archived],
       ...pins.map((pin): [LogHeldBy, number] => ["pin", pin]),
-      ["undo", head > 0 ? this.undoHistory(head).from : 0],
+      ["undo", this.undoBound(head, start)],
       ["head", head],
     ];
     let [heldBy, to] = held[0]!;
@@ -2121,7 +2143,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       }
       at = decodeKey(page.at(-1)![0])[1] as number;
     }
-    return { to: start.seq, heldBy };
+    // The log already begins inside this gesture (a step of a longer one, a call stopped part way): it stays there until a trim may pass the whole gesture.
+    return { to: start.seq, heldBy: start.batch === splits ? "gesture" : heldBy };
   }
 
   /**
@@ -2187,7 +2210,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * WHAT THE APP HOLDS AGAINST ITS LIMITS, as `limitsUsage` says it of a
    * memory store, read from the totals the port keeps (N, format 2) and
    * nothing whole. `tailOps` is every op of the log from its horizon
-   * (`trimLog`) to the head, as a compacted store counts its tail.
+   * (`trimLog`) to the head, as a compacted store counts its tail;
+   * `tailBytes` every byte the log keeps, the ops S names behind the
+   * horizon among them.
    */
   limitsUsage(): LimitsUsage {
     if (!this.keepsTotals()) throw new RangeError(PORT_KEEPS_NO_TOTALS);

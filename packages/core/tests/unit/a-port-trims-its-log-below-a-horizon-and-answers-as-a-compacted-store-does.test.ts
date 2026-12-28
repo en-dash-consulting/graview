@@ -366,6 +366,54 @@ describe.each(PORTS)("a log trimmed below a horizon, through %s", (_name, make) 
     expect(store.trimLog({ below: made.before, archived: made.before, step, steps: 1 }).horizon).toBeGreaterThan(gesture[2]!.seq);
   });
 
+  it("says the log begins inside a gesture where a step of a long one left it, and stays there until it may pass the gesture", () => {
+    const made = history();
+    const { store } = portOf(make, made);
+    const gesture = made.ops.filter((op) => op.batch === made.gesture);
+    expect(store.trimLog({ below: gesture[0]!.seq, archived: gesture[0]!.seq, steps: 100 }).horizon).toBe(gesture[0]!.seq);
+    // A step of one op inside a gesture of three takes it: no gesture begins inside the step.
+    expect(store.trimLog({ below: made.before, archived: made.before, step: 1, steps: 1 }).horizon).toBe(gesture[1]!.seq);
+    expect(store.trimLog({ below: gesture[2]!.seq, archived: made.before })).toMatchObject({ horizon: gesture[1]!.seq, heldBy: "gesture", done: true, deleted: 0 });
+    expect(store.trimLog({ below: made.before, archived: made.before, steps: 100 })).toMatchObject({ horizon: made.before, done: true });
+  });
+
+  it("keeps an op S names behind the horizon as a store holding it there is handed it, and takes the rest of its bytes off the log's", () => {
+    const made = history();
+    const trimmed = portOf(make, made);
+    const was = trimmed.store.limitsUsage().tailBytes;
+    trimmed.store.trimLog({ below: made.before, archived: made.before, steps: 100 });
+    const left = [...trimmed.port.scan({ ...layout.log.between(0, made.before), limit: Number.MAX_SAFE_INTEGER })].map(([, value]) => JSON.parse(Buffer.from(value).toString()) as { inverse?: unknown; primitives: { op: string }[] });
+    expect(left.length).toBeGreaterThan(0);
+    for (const op of left) {
+      expect(op.inverse).toBeUndefined();
+      expect(op.primitives.every((primitive) => primitive.op === "add-edge" || primitive.op === "remove-edge")).toBe(true);
+    }
+    const bytes = [...trimmed.port.scan({ ...layout.log.all(), limit: Number.MAX_SAFE_INTEGER })].reduce((sum, [, value]) => sum + value.length, 0);
+    expect(trimmed.store.limitsUsage().tailBytes).toBe(bytes);
+    expect(bytes).toBeLessThan(was);
+  });
+
+  it("goes no further for undo than a memory store's checkpoint by its days and its ops, read without paging the log back", () => {
+    let n = 0;
+    let batches = 0;
+    const clock = { at: Date.parse("2026-11-01T09:00:00.000Z") };
+    const now = () => new Date(clock.at).toISOString();
+    const memory = new Store<AnySchema>({ schema, mutations: mutations as never, policy, now, ids: () => `op${++n}`, batchIds: (kind) => `${kind}:${++batches}` });
+    for (let at = 0; at < 40; at++) {
+      memory.apply({ name: "add-event", args: { label: `Day ${at}`, shared: true } } as never, { author: kay });
+      clock.at += 86_400_000;
+    }
+    const keep = { keepOps: 5, keepDays: 10 };
+    const seq = memory.checkpoint(keep)!.seq;
+    const port = make();
+    const store = openPortStore<AnySchema>({ port, app: { schema, mutations: mutations as never, policy }, now, undoHorizon: keep });
+    store.commitOps(memory.log.all());
+    let pages = 0;
+    const counted = openPortStore<AnySchema>({ port: { ...port, get: (keys) => port.get(keys), formats: () => port.formats(), batch: (writes, expect) => port.batch(writes, expect), scan: (range) => (decodeKey(range.from)[0] === "log" && range.reverse && pages++, port.scan(range)) }, app: { schema, mutations: mutations as never, policy }, now, undoHorizon: keep });
+    expect(counted.trimLog({ below: 40, archived: 40, steps: 100 })).toMatchObject({ horizon: seq, heldBy: "undo" });
+    expect(pages).toBe(0);
+  });
+
   it("does nothing where the log already begins at the horizon asked, or is empty", () => {
     const made = history();
     const { store } = portOf(make, made);

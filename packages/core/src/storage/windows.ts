@@ -55,8 +55,10 @@ export interface Page<T> {
   /**
    * A page of the log (`logPage`): the seq the log begins at, its horizon,
    * 0 where it was never trimmed (`PortStore.trimLog`). A page asked from
-   * before it begins at it, as a compacted store's `opsFrom` does; what lies
-   * before it is the host's archive's (`HistoryHost.archived`).
+   * before it begins at it, as a compacted store's `opsFrom` does, so a
+   * caller pages on by `cursor` or by the items' own seqs, never by adding
+   * how many came; what lies before it is the host's archive's
+   * (`HistoryHost.archived`).
    */
   readonly horizon?: number;
 }

@@ -3,6 +3,7 @@ import { decodeKey, decodeNumber, encodeKey, encodeNumber, type Key, type KeyRan
 import { formatKey, type StoragePort, type Write } from "./port.js";
 import { layout } from "./layouts.js";
 import { decodeTotals, encodeTotals, json, MODULES_KEY, parsed } from "./kept.js";
+import { heldOp } from "./suggestions-kept.js";
 
 /*
  * THE PORT'S LOG TRIMMED BELOW A HORIZON (Graview HQ
@@ -52,7 +53,7 @@ export interface LogTrimAsk {
 }
 
 /** Why the horizon is where it is: what held it there. */
-export type LogHeldBy = "asked" | "archived" | "undo" | "pin" | "head";
+export type LogHeldBy = "asked" | "archived" | "undo" | "pin" | "head" | "gesture";
 
 /** What a trim came to. */
 export interface LogTrimmed {
@@ -60,7 +61,7 @@ export interface LogTrimmed {
   readonly horizon: number;
   /** The seq the trim goes to: where the log begins once it is done. */
   readonly to: number;
-  /** What held the horizon at `to`: the ask, the archive, core's undo horizon, a pin, or the head. A batch it would split moves it back to the batch's start. */
+  /** What held the horizon at `to`: the ask, the archive, core's undo horizon, a pin, or the head. A batch it would split moves it back to the batch's start; `"gesture"` where the log already begins inside that batch, which stays so until a trim may pass the whole of it. */
   readonly heldBy: LogHeldBy;
   /** Whether the log begins at `to`: false where the call stopped at its `steps` or its `budgetMs`, and the next call goes on. */
   readonly done: boolean;
@@ -221,6 +222,12 @@ export function trimStep(port: StoragePort, head: number, start: LogStart, to: n
     if (seq === end - 1) last = parsed<Operation>(value);
     if (pinned.has(seq)) {
       close(seq);
+      // Kept as a store holding it behind its horizon is handed it: its links made and broken and what it suggested, voted, accepted or took back, not what it wrote to records.
+      const held = json(heldOp(parsed<Operation>(value)));
+      if (held.length < value.length) {
+        writes.push({ put: key, value: held });
+        bytes += value.length - held.length;
+      }
       continue;
     }
     run ??= seq;

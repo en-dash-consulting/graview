@@ -183,7 +183,14 @@ served through `HistoryHost.archived` (`archivedSeenBy`). Nothing else the
 port keeps is the log's, so each seat is served what it was. Every op S names
 (a suggestion's, a vote, a decline and the op it took back) is kept in place,
 pinned under `Sp` (S's format 2), so what people declined still holds the app's
-own actor and agents. A port is written in S's format 1 and opens on an
+own actor and agents, in the form a store holding it behind its horizon is
+handed it (its links made and broken and what it suggested, voted, accepted
+or took back, not what it wrote to records). `logPage` asked from before
+the horizon answers from it, so page on by `cursor` or by each op's `seq`.
+Trim only once every writer of the port runs this version: an earlier one
+still writing writes S's keys without their pins. Once trimmed, a port that
+must be built again is built from the host's archive and the tail, not from
+the port's own log. A port is written in S's format 1 and opens on an
 earlier version until its first trim, which pins what S names, in steps, and
 writes format 2: an earlier version refuses it from then on. A port that
 keeps no suggestions by key is refused a trim; it is built again first.

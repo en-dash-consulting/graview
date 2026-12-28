@@ -346,9 +346,11 @@ export function suggestionOps(pending: Pending, suggestions: Iterable<string>, b
  * An op as a store that holds it behind its horizon is handed it: its links
  * made and broken (what a decline of a link reads), and none of what it
  * wrote to records, which the store's graph already is and no reader of who
- * wrote a field may take for the last word.
+ * wrote a field may take for the last word. A trim of the log keeps an op
+ * S names behind its horizon in this form (`trimLog`): it is all any reader
+ * of it there takes.
  */
-function heldOp(op: Operation): Operation {
+export function heldOp(op: Operation): Operation {
   // Nor what modules it turned on or what it published: the store reads those as the log last said them, which its own ops and the epoch say.
   const { inverse: _inverse, enabledModules: _modules, publishedThrough: _published, ...rest } = op;
   return { ...rest, primitives: op.primitives.filter((primitive) => primitive.op === "add-edge" || primitive.op === "remove-edge") };
