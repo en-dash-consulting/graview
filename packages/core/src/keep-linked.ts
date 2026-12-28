@@ -2,6 +2,7 @@ import { ARCHIVED, isArchived } from "./graph/archived.js";
 import type { Primitive } from "./graph/primitives.js";
 import type { AnyGraphNode, GraphReader } from "./graph/types.js";
 import type { AnySchema } from "./schema/schema.js";
+import type { HeldDay } from "./mutations/types.js";
 
 /*
  * KEEP-LINKED RECORDS (Roadmap f-keep-linked).
@@ -36,8 +37,8 @@ export interface DerivesDeclaration {
   readonly sourceEnd: "from" | "to";
   /** This kind's field → the source's own field it is set from as it is: a change to it here goes back. */
   readonly back: Readonly<Record<string, string>>;
-  /** The fields this record takes from `source`, worked out over `graph`. */
-  values(graph: GraphReader, source: AnyGraphNode, derived: AnyGraphNode): Readonly<Record<string, unknown>>;
+  /** The fields this record takes from `source`, worked out over `graph` — on the day and at the instant the act that moved it held (`held`), where it held one. */
+  values(graph: GraphReader, source: AnyGraphNode, derived: AnyGraphNode, held?: HeldDay): Readonly<Record<string, unknown>>;
 }
 
 /** The kinds that follow another, by the kind they follow; and each follower's declaration by its own kind. */
@@ -100,6 +101,8 @@ export interface KeptGraph extends GraphReader {
 export interface KeepLinkedOptions {
   /** Whether the change's author may set the source's field (its own edit); unsaid, it may. */
   readonly mayWriteBack?: (source: AnyGraphNode, field: string, value: unknown) => boolean;
+  /** The day and instant the act making the change held (`holdRulesDay`): what a following kind's values read, so one act reads one clock. */
+  readonly heldDay?: HeldDay | undefined;
 }
 
 /**
@@ -190,7 +193,7 @@ export function keepLinked(schema: AnySchema, graph: KeptGraph, made: readonly P
     if (!source) continue;
     for (const [kind, derives] of bySource.get(source.kind) ?? []) {
       for (const derived of derivedOf(graph, kind, derives, source.id)) {
-        const fields: Record<string, unknown> = { ...derives.values(graph, source, derived) };
+        const fields: Record<string, unknown> = { ...derives.values(graph, source, derived, options.heldDay) };
         if (!setOnSource.has(source.id)) for (const field of setOnDerived.get(derived.id) ?? []) delete fields[field];
         if (archivedMoved) fields[ARCHIVED] = isArchived(source) ? true : undefined;
         const patch = patchTo(derived, fields);

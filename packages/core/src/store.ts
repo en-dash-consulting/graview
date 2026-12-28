@@ -17,7 +17,7 @@ import { type Primitive } from "./graph/primitives.js";
 import { LabelIndex, type RefResolution } from "./labels.js";
 import { type NodeRefArg } from "./mutations/node-ref.js";
 import type { GraphSnapshot } from "./graph/types.js";
-import { type VerifyResult } from "./integrity.js";
+import { checkpointChanges, type CheckpointChanges, type VerifyResult } from "./integrity.js";
 import type {
   EvaluateOptions,
   InvariantContext,
@@ -1513,10 +1513,26 @@ export class Store<S extends AnySchema> {
    * returned for an adapter to archive. The graph is unchanged and still
    * verifies; undo of anything behind the horizon is refused, naming it.
    * Ship's `opened.compact()` archives first and calls this after.
+   *
+   * It says too which records the checkpoint holds otherwise than the one
+   * the log began at before (`changed`, as `changedBy` says it), so a host
+   * keeping a checkpoint as a row a record rewrites only those.
    */
-  compact(checkpoint: Epoch): LogArchive {
+  compact(checkpoint: Epoch): Compacted {
     this.stillNow();
-    return this.log.compact(checkpoint);
+    const changed = this.changedBy(checkpoint);
+    return { ...this.log.compact(checkpoint), changed };
+  }
+
+  /**
+   * WHICH RECORDS `checkpoint` HOLDS OTHERWISE THAN THE CHECKPOINT THE LOG
+   * BEGINS AT NOW (Graview HQ feature:f-core-checkpoint-says-what-changed):
+   * asked between `checkpoint()` and `compact`, so a host that archives
+   * first writes only the rows that changed. Every record it holds, before
+   * a first checkpoint. Links count by record (`CheckpointChanges`).
+   */
+  changedBy(checkpoint: Epoch): CheckpointChanges {
+    return checkpointChanges(this.log.horizonEpoch()?.base, checkpoint.base);
   }
 }
 
@@ -2047,6 +2063,11 @@ export interface Store<S extends AnySchema> {
 
 methodsOn(Store, ACTS_METHODS, PEOPLE_METHODS, LINKS_METHODS, PREVIEW_METHODS, WRITES_METHODS, LIMITS_METHODS, UNDO_METHODS, SYNC_METHODS, RULES_METHODS, SIGHT_METHODS, HELD_BACK_METHODS, LOG_METHODS, MODULES_METHODS);
 
+
+/** What `store.compact` moved out of the log, and which records the checkpoint it moved the horizon to holds otherwise than the one before (`changed`). */
+export interface Compacted extends LogArchive {
+  readonly changed: CheckpointChanges;
+}
 
 /** Where `store.checkpoint` puts the undo horizon (FR-23). */
 export interface CompactOptions {
