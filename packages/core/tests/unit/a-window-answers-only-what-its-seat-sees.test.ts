@@ -854,4 +854,25 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
     echo.end();
     expect([door.windows, door.storeWindows]).toEqual([0, 0]);
   });
+
+  it("never hands a new socket a held window's page from before a change it could not be told", () => {
+    const { store, act } = ledger(makePort());
+    const door = windowAskOf(store, { onError: () => undefined });
+    opened(door.connect(reader, { heldKinds: ["note"] }).open({ kind: "note", limit: 20 }));
+    const scan = store.scanKind.bind(store);
+    let failures = 2;
+    store.scanKind = ((...args: Parameters<typeof scan>) => {
+      if (failures > 0) {
+        failures--;
+        throw new Error("the port failed");
+      }
+      return scan(...args);
+    }) as typeof store.scanKind;
+    // Pointed at a closed task, note-a is no longer served to the reader; the change's read fails, and so does the next.
+    act("point", { id: "note-a", about: "task-0101" });
+    const first = door.connect(reader, { heldKinds: ["note"] }).open({ kind: "note", limit: 20 });
+    expect(first).toMatchObject({ ok: false, reason: "limit" });
+    const second = opened(door.connect(reader, { heldKinds: ["note"] }).open({ kind: "note", limit: 20 }));
+    expect(second.items.map((node) => node.id)).toEqual(["note-c"]);
+  });
 });

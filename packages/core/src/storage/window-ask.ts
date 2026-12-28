@@ -287,7 +287,7 @@ interface Shared {
   /** The count last told. */
   said: string;
   /** Where a host shows the seat the kind whole: what it was last shown, and each record as JSON by id. */
-  shown?: { page: WindowPage; readonly json: Map<string, string> };
+  shown?: { page: WindowPage; readonly json: Map<string, string>; stale?: boolean };
 }
 
 const toldKey = (socket: Socket, window: string): string => `${socket.serial}:${window}`;
@@ -517,16 +517,15 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
       for (let round = 0; ; round++) {
         again = false;
         heldLists.clear();
-        behind = false;
         try {
           atOneInstant(pass);
         } catch (error) {
-          behind = true;
+          for (const one of shared.values()) if (one.shown) one.shown.stale = true;
           reported(error);
         }
         if (!again) break;
         if (round + 1 >= MOST_ROUNDS) {
-          behind = true;
+          for (const one of shared.values()) if (one.shown) one.shown.stale = true;
           reported(new Error(`A listener changed what its windows show on each of ${MOST_ROUNDS} rounds; what it changed since is told with the next change.`));
           heldLists.clear();
           break;
@@ -537,10 +536,6 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     }
   });
 
-  /** Held windows a change was not told to, where the rounds ran out or a pass failed: each is read again before it is handed to anyone. */
-  let behind = false;
-  /** The seq held windows were last read again at for being behind. */
-  let retried = -1;
 
   const pass = (): void => {
     for (const one of [...shared.values()]) refresh(one);
@@ -559,13 +554,14 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
         const left = [...shown.json.keys()].filter((id) => !json.has(id));
         const said = countKey(page.count);
         shown.page = page;
+        shown.stale = false;
         shown.json.clear();
         for (const [id, text] of json) shown.json.set(id, text);
         if (entered.length === 0 && changed.length === 0 && left.length === 0 && said === one.said) return;
         one.said = said;
         tell(one, { asOf: page.asOf, entered, changed, left, count: countSaid(page.count) });
       } catch (error) {
-        behind = true;
+        shown.stale = true;
         reported(error);
       }
     }
@@ -632,17 +628,16 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
 
   /** Opens a window the socket asked for, held to every limit: its id on the socket and its page as the seat is served it now. */
   const openFor = (socket: Socket, ask: SeatPageAsk): { readonly window: string; readonly page: WindowPage } | WindowRefused => {
-    // Held windows a change was not told to are read again, and their sockets told, before anything is counted or handed on: once a change, so one that keeps failing costs no more.
-    if (behind && !passing && retried !== store.head) {
-      retried = store.head;
-      behind = false;
-      heldLists.clear();
-      for (const each of [...shared.values()]) refresh(each);
-      if (socket.ended) return refused("invalid", "This page's connection was closed; nothing was read.");
-    }
     const held = holds(socket, ask.kind);
     // Windows are shared by seats served alike (`seatKeyOf`): two tabs of one person, whatever else their host put in each.
     const key = JSON.stringify([seatKeyOf(socket.seat), held, stateOf(ask)]);
+    // A held window a change was not told to is read again, and its sockets told, before anything is counted or its page handed on; one that still cannot be read is not handed on.
+    const behind = shared.get(key);
+    if (behind?.shown?.stale) {
+      refresh(behind);
+      if (socket.ended) return refused("invalid", "This page's connection was closed; nothing was read.");
+      if (shared.get(key)?.shown?.stale) return refused("limit", "This window cannot be read just now. Try again in a moment.");
+    }
     if (!held && ask.after && !endsOnShown(socket.seat, ask)) return refused("invalid", INVALID);
     let one = shared.get(key);
     // Over a limit, nothing is read.
