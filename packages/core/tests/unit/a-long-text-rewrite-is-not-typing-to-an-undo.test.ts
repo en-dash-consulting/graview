@@ -40,7 +40,7 @@ describe("a long text rewrite is not typing, to an undo", () => {
     expect(later.ops[0]!.primitives[0]!.op).toBe("splice-text");
     expect(store.canUndo(first.batch).ok).toBe(false);
     expect(() => store.undo(first.batch, { author: sam })).toThrow(/Cannot undo/);
-    expect((store.graph.getNode("d1") as { summary: string }).summary).toBe(ANAS);
+    expect((store.graph.getNode("d1") as unknown as { summary: string }).summary).toBe(ANAS);
   });
 
   it("on a field typed together, it is carried over as typing is", () => {
@@ -49,6 +49,6 @@ describe("a long text rewrite is not typing, to an undo", () => {
     store.apply({ name: "rewrite", args: { id: "d1", field: "body", text: `${LONG.slice(0, 100)}SAM.${LONG.slice(100, 17_000)}ANA.${LONG.slice(17_000)}` } }, { author: ana });
     expect(store.canUndo(first.batch).ok).toBe(true);
     store.undo(first.batch, { author: sam });
-    expect((store.graph.getNode("d1") as { body: string }).body).toBe(`${LONG.slice(0, 17_000)}ANA.${LONG.slice(17_000)}`);
+    expect((store.graph.getNode("d1") as unknown as { body: string }).body).toBe(`${LONG.slice(0, 17_000)}ANA.${LONG.slice(17_000)}`);
   });
 });

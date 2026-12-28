@@ -47,9 +47,9 @@ describe("a long text edit reaches every reader as it reads it", () => {
   it("is sent as a splice to a reader of op format 3, and whole to one before it", () => {
     const store = new Store({ schema, mutations: app.mutations ?? [], snapshot: SEED as never });
     const { ops } = store.apply({ name: "rewrite", args: { id: "d1", summary: EDITED } }, { author: kim });
-    expect(kinds(opsFor(FORMATS.op, ops, store))).toEqual(["splice-text"]);
+    expect(kinds(opsFor(FORMATS.op, ops, store as never))).toEqual(["splice-text"]);
     for (const older of [2, undefined]) {
-      const sent = opsFor(older, ops, store);
+      const sent = opsFor(older, ops, store as never);
       expect(sent[0]!.primitives).toEqual([{ op: "patch-node", id: "d1", before: { summary: LONG }, after: { summary: EDITED } }]);
       // Folded by a reader that knows no splice, it is the same text.
       const copy = new Store({ schema, mutations: app.mutations ?? [], snapshot: SEED as never });
