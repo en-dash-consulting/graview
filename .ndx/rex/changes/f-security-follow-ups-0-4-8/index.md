@@ -7,8 +7,8 @@ intent: "Security and reliability fixes for a seat's view of the store."
 acceptanceCriteria:
   - "Whose view a seat's view is is answered by no key of the view, its graph or its log, a reader's view of an app that publishes included, and the past still finds it (unit)"
   - "Whose view a seat's view is is found only by the copy of core that made the view (unit)"
-  - "The schema, each kind's definition, the acts and the rules a seat's view reads are the store's own and are changed by nobody, and an act through the view makes only what the store declared it to (unit)"
-  - "The sets and maps a seat's view hands on of the store's settings are read and never written (unit)"
+  - "The plain records and lists of the schema, each kind's definition, the acts and the rules a seat's view reads are held as the store was handed them, and an act through the view makes only what the store declared it to (unit)"
+  - "The sets and maps a seat's view hands on of the store's settings refuse their own writes, and the store's are never changed through them (unit)"
 priority: "high"
 tags:
   - "core"
