@@ -741,7 +741,8 @@ function refar(pending: Pending, before: KeptRecord | undefined, after: KeptReco
   const moved = before === undefined || before.node.kind !== after.node.kind || before.rank !== after.rank || live(before.node) !== live(after.node) || makerBefore !== makerAfter;
   if (!moved && wasPeople === isPeople) return;
   const links = kept ?? linksOf(pending, id);
-  if (links.length === 0) return;
+  // A record added where none stood and no link is kept at: nothing to write. One that was a people kind's record drops what it kept, links or none.
+  if (before === undefined && links.length === 0) return;
   const self = links.some((link) => link.other === id);
   if (moved) {
     const byOther = new Map<string, { relation: string; direction: LinkDirection }[]>();

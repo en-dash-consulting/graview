@@ -173,7 +173,10 @@ are read from its records' links themselves until
 `rebuildFarEnds(options, { limit })` has built every people kind's record's
 far ends again: a step a call, up to `limit` records in id order, each held
 to the head it read (`StorageHeadMovedError`: ask again), which a host runs
-until it answers `done` while other writers go on committing. F holds every field a
+until it answers `done` while other writers go on committing between
+steps. A step moves no head, so it runs where the host's commits run, one
+writer at a time. A port with E in format 3 is read from its records' links
+until it is built again from its log. F holds every field a
 sight's `where` tests with `is`, on the kinds the sight names (D10), and
 every field a kind declares `unique` (D11), on that kind: each live
 record under its value, then its rank, with a count per value. A text is

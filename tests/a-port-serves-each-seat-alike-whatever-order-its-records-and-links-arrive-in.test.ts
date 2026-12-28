@@ -281,6 +281,27 @@ describe("a port serves each seat alike whatever order its records and links arr
     });
   }
 
+  it("builds again what a record keeps by its far ends after it was given another kind and back, its links gone between", () => {
+    const app = compiledApp(SMALL);
+    const node = (id: string, kind: string) => ({ primitives: [{ op: "add-node", node: { id, kind, name: id } } as never], writes: [id] });
+    const link = (kind: string, from: string, to: string) => ({ primitives: [{ op: "add-edge", edge: { kind, from, to } } as never] });
+    const unlink = (kind: string, from: string, to: string) => ({ primitives: [{ op: "remove-edge", edge: { kind, from, to } } as never] });
+    const patch = (id: string, after: Record<string, unknown>) => ({ primitives: [{ op: "patch-node", id, before: {}, after } as never], writes: [id] });
+    const log = numbered([node("p1", "person"), node("t1", "task"), link("for", "t1", "p1"), unlink("for", "t1", "p1"), patch("p1", { kind: "task" }), link("for", "t1", "p1"), patch("p1", { kind: "person" })]);
+    const fresh = memoryPort();
+    openPortStore<AnySchema>({ port: fresh, app, ...options() }).commitOps(log);
+    // A port kept in E's format 4 whose far ends are not there, written on after.
+    const port = memoryPort();
+    openPortStore<AnySchema>({ port, app, ...options() }).commitOps(log.slice(0, 3));
+    port.batch([...FAR.map((range) => ({ deleteRange: range })), { put: formatKey("E"), value: encodeNumber(4) }]);
+    openPortStore<AnySchema>({ port, app, ...options() }).commitOps(log.slice(3, 5));
+    while (!rebuildFarEnds({ port, app, ...options() }).done);
+    openPortStore<AnySchema>({ port, app, ...options() }).commitOps(log.slice(5));
+    expect(indexed(port, FAR)).toEqual(indexed(fresh, FAR));
+    const seat = { kind: "human", id: "p1", roles: ["staff"] } as Principal;
+    expect(openPortStore<AnySchema>({ port, app, ...options() }).countSeen(seat, "task").count).toBe(1);
+  });
+
   it("refuses to build far ends again on a port whose E lacks more than them, and a step whose head moved", () => {
     const { canonical } = arrivals(0, 60);
     const old = memoryPort();

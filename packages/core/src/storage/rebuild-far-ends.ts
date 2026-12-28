@@ -22,7 +22,9 @@ import { openPortStore, type PortStoreOptions } from "./port-store.js";
  * two steps is either built in a later step or kept by the writes that
  * changed it. Other writers may commit between steps; a step whose head
  * moved while it read throws `StorageHeadMovedError`, writing nothing, and
- * is asked again.
+ * is asked again. A step moves no head, so a writer's batch is not held to
+ * it: a host runs each step where its commits run, one writer at a time
+ * (in one process over its port, or under the lock its writers take).
  */
 
 /** Where the steps stopped: the last record a step built, as its key. */
@@ -65,9 +67,10 @@ export function rebuildFarEnds<S extends AnySchema>(options: PortStoreOptions<S>
   let entries = 0;
   for (const [, value] of page) {
     const record = decodeRecord(value);
+    // Whatever a record kept by its far ends goes; a people kind's record keeps them again from its links.
+    dropFarEnds(pending, record.node.id);
     if (!shape.people(record.node.kind)) continue;
     built++;
-    dropFarEnds(pending, record.node.id);
     entries += keepFarEnds(pending, record, makerKept(pending, record.node.id), linksOf(pending, record.node.id));
   }
   const done = page.length < Math.max(1, Math.floor(limit));
