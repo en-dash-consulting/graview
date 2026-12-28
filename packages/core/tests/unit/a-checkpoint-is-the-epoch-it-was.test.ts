@@ -29,7 +29,9 @@ function compactedAt(store: Store<AnySchema>, seqs: readonly number[], options: 
     made.push(checkpoint);
     if (checkpoint) store.compact(checkpoint);
   }
-  return JSON.parse(JSON.stringify({ made, horizon: store.log.horizon, epochs: store.log.epochs() }));
+  // Each says it keeps every part it has something to keep of (`whole`), which the build before did not write: the rest is compared as it was.
+  for (const checkpoint of made) if (checkpoint) expect(checkpoint.whole).toBe(true);
+  return JSON.parse(JSON.stringify({ made, horizon: store.log.horizon, epochs: store.log.epochs() }, (key, value) => (key === "whole" ? undefined : value)));
 }
 
 /** Three places to compact a world's history at, in order. */
