@@ -186,7 +186,7 @@ export function nextFlipOf(sights: readonly Sight[], nodesOfKind: (kind: string)
           // `after`: holds while today < day − n, flipping as that day begins. `before`: holds once today > day − n, flipping as the day after begins.
           const edge = addDays(day, -offset.days);
           const turns = "after" in test ? (today < edge ? edge : undefined) : today <= edge ? addDays(edge, 1) : undefined;
-          // A day before the year 1000 begins at no instant (`dayBeginsAt`), so it never stands in for the next day that does.
+          // Only a day a clock is read on (`dayBeginsAt`).
           if (turns !== undefined && /^[1-9]/.test(turns) && (firstDay === undefined || turns < firstDay)) firstDay = turns;
         }
       }

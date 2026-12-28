@@ -73,7 +73,7 @@ describe("a grant's time condition reads the same on every machine", () => {
     }
   });
 
-  it("says the next day a window turns on alike, past a record dated before the year 1000", () => {
+  it("says the next day a window turns on alike", () => {
     const sight = { name: "soon", roles: ["support"], kinds: ["grant"], where: [{ field: "startsOn", before: "today" }] } as Sight;
     const nodes = [{ id: "grant:early", kind: "grant", startsOn: "0999-01-01" }, { id: "grant:g", kind: "grant", startsOn: "2026-12-28" }];
     expect(same(inEveryZone(() => nextFlipOf([sight], () => nodes, Date.parse("2026-12-27T00:00:00Z"), "Pacific/Auckland")))).toBe(Date.parse("2026-12-28T11:00:00Z"));
