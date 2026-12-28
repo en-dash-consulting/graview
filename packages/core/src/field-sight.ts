@@ -32,6 +32,7 @@ import { serveAlong } from "./ops/served.js";
 export { withoutKeptFields } from "./ops/kept-fields.js";
 import type { Operation } from "./ops/types.js";
 import type { GraphFinding } from "./validate-graph.js";
+import type { Violation } from "./invariants/types.js";
 import { keptOf, withoutKeptFields } from "./ops/kept-fields.js";
 import { namesUnseen, whole, withhold, type SeatLens } from "./ops/withheld.js";
 import { actingAs, boundPersonOf, grantsTo, isBounded, isSystem, ownAccountOf, ownsId, seatedIn, seatsOf } from "./permissions/policy.js";
@@ -495,6 +496,109 @@ function heldView(host: Store<AnySchema>, view: object, principal: Principal): o
   return held;
 }
 FIELD_SIGHT.held = (host, view, principal) => heldView(host as Store<AnySchema>, view, principal);
+
+/** What of a call's answer `answerKeptFrom` reads and gives back: a preview's, a batch's or an apply's. */
+type Answered = {
+  readonly diff?: { readonly addedNodes: readonly Node[]; readonly removedNodes: readonly Node[]; readonly changedNodes: readonly { readonly before: Node; readonly after: Node; readonly fields: readonly string[] }[] };
+  readonly primitives?: readonly Primitive[];
+  readonly ops?: readonly Operation[];
+  readonly intent?: string;
+  readonly introduces?: readonly Violation[];
+  readonly resolves?: readonly Violation[];
+  readonly violationsAfter?: readonly Violation[];
+};
+
+/**
+ * AN ACT'S ANSWER AS ONE SEAT MAY BE TOLD IT (Roadmap f-field-sight): what
+ * a preview, a batch or an apply asked through the seat's view says of a
+ * field the seat's sight keeps is no part of it — a record added, removed
+ * or changed, a primitive, an op and what would take it back — and a
+ * sentence that read one (`described`, or holding a kept value) is said by
+ * the act's title. A problem about a record whose fields are kept from it
+ * is said by its name alone, without what it found.
+ */
+function answerKeptFrom<A>(store: Store<AnySchema>, principal: Principal, answer: A, act?: string): A {
+  const kept = isSystem(principal) ? undefined : keptFrom(store as never, principal);
+  if (!kept || answer === null || typeof answer !== "object") return answer;
+  const given = answer as Answered;
+  const kinds = new Map<string, string>();
+  const noted = (node: Node): void => void kinds.set(node.id, node.kind);
+  for (const node of [...(given.diff?.addedNodes ?? []), ...(given.diff?.removedNodes ?? []), ...(given.diff?.changedNodes ?? []).map((change) => change.after)]) noted(node);
+  for (const primitive of [...(given.primitives ?? []), ...(given.ops ?? []).flatMap((op) => [...op.primitives, ...(op.inverse ?? [])])]) if ("node" in primitive) noted(primitive.node as Node);
+  const keepsOf = (id: string): ((field: string) => boolean) | undefined => {
+    const kind = kinds.get(id) ?? (store.graph.getNode(id) as Node | undefined)?.kind;
+    return kind === undefined ? undefined : kept({ id, kind });
+  };
+  // Every value a kept field held, in any record the answer says: a sentence holding one says it.
+  const values = new Set<string>();
+  const strip = <N extends Node>(node: N, keeps = kept(node)): N => {
+    if (!keeps) return node;
+    const out: Record<string, unknown> = {};
+    for (const [field, value] of Object.entries(node)) {
+      if (field === "id" || field === "kind" || !keeps(field)) out[field] = value;
+      else if ((typeof value === "string" && value.trim() !== "") || typeof value === "number") values.add(String(value).trim());
+    }
+    return out as N;
+  };
+  const side = (id: string, fields: Readonly<Record<string, unknown>>): Record<string, unknown> => {
+    const keeps = keepsOf(id);
+    return keeps ? strip({ id, kind: "", ...fields } as Node, keeps) : { ...fields };
+  };
+  const unsided = ({ id: _id, kind: _kind, ...fields }: Record<string, unknown>) => fields;
+  const primitives = (list: readonly Primitive[]): Primitive[] =>
+    list.flatMap((primitive): Primitive[] => {
+      if (primitive.op === "add-node" || primitive.op === "remove-node") return [{ ...primitive, node: strip(primitive.node as Node) } as Primitive];
+      if (primitive.op === "splice-text") return keepsOf(primitive.id)?.(primitive.field) ? [] : [primitive];
+      if (primitive.op !== "patch-node" || !keepsOf(primitive.id)) return [primitive];
+      const after = unsided(side(primitive.id, primitive.after));
+      const before = unsided(side(primitive.id, primitive.before));
+      return Object.keys(after).length === 0 ? [] : [{ op: "patch-node", id: primitive.id, before, after }];
+    });
+  const diff = given.diff && {
+    ...given.diff,
+    addedNodes: given.diff.addedNodes.map((node) => strip(node)),
+    removedNodes: given.diff.removedNodes.map((node) => strip(node)),
+    changedNodes: given.diff.changedNodes.flatMap((change) => {
+      const before = strip(change.before);
+      const after = strip(change.after);
+      const fields = change.fields.filter((field) => Object.hasOwn(before, field) || Object.hasOwn(after, field));
+      return fields.length === 0 ? [] : [{ before, after, fields }];
+    }),
+  };
+  const made = given.primitives && primitives(given.primitives);
+  const ops = given.ops?.map((op) => ({ ...op, primitives: primitives(op.primitives), ...(op.inverse ? { inverse: primitives(op.inverse) } : {}) }));
+  const title = (name: string | undefined): string => {
+    if (name === undefined) return "";
+    try {
+      return store.mutation(name).title ?? name;
+    } catch {
+      return name;
+    }
+  };
+  const quotes = (sentence: string | undefined, described?: readonly string[]): boolean =>
+    sentence !== undefined &&
+    ((described ?? []).some((entry) => {
+      const at = entry.lastIndexOf("#");
+      return at > 0 && keepsOf(entry.slice(0, at))?.(entry.slice(at + 1)) === true;
+    }) ||
+      [...values].some((value) => sentence.includes(value)));
+  /*
+   * NO PROBLEM, TO A SEAT FROM WHOM A FIELD OF SOME RECORD IS KEPT: a rule
+   * reads the whole record, so what it found says something of the field
+   * however it is worded. Such a seat asks its view (`violations`), judged
+   * over what it is served.
+   */
+  const keepsAny = (): boolean => [...partialKinds(store.policy)].some((kind) => (store.graph.nodesOfKind(kind as never) as readonly Node[]).some((node) => kept(node) !== undefined)) || [...kinds.keys()].some((id) => keepsOf(id) !== undefined);
+  const problems = (list: readonly Violation[] | undefined): Violation[] | undefined => (list === undefined ? undefined : list.length === 0 || !keepsAny() ? [...list] : []);
+  const out: Record<string, unknown> = { ...(answer as object) };
+  if (diff) out["diff"] = diff;
+  if (made) out["primitives"] = made;
+  if (ops) out["ops"] = ops.map((op) => (quotes(op.intent, op.described) ? { ...op, intent: title(op.mutation?.name) || op.intent } : op));
+  if (quotes(given.intent, ops?.flatMap((op) => op.described ?? []))) out["intent"] = title(act ?? given.ops?.[0]?.mutation?.name) || "";
+  for (const key of ["introduces", "resolves", "violationsAfter"] as const) if (given[key]) out[key] = problems(given[key]);
+  return out as A;
+}
+FIELD_SIGHT.answer = (store, principal, answer, act) => answerKeptFrom(store as Store<AnySchema>, principal, answer, act);
 const resolveRef = store.resolveRef;
 store.resolveRef = function (this: Store<AnySchema>, arg, given, principal = { kind: "human" }) {
   return resolvedFor(this, arg, given, principal, resolveRef.call(this, arg, given, principal));

@@ -1426,13 +1426,15 @@ function seatActs(principal: Principal, self: () => object): Partial<Record<Prop
   const asSeat = (options: { readonly author?: unknown } | undefined) => ({ ...options, author: as(options?.author) });
   const refused = Object.fromEntries([...HOST_ONLY].map((prop) => [prop, () => hostOnly(prop)]));
   const seen = (id: string): boolean => (self() as Viewed).graph.has(id);
+  // What an act answers, as this seat is told it: nothing of a field its sight keeps (`FIELD_SIGHT.answer`).
+  const told = (target: Acts, answer: unknown, act?: string): unknown => FIELD_SIGHT.answer?.(target, principal, answer, act) ?? answer;
   return {
     ...refused,
-    apply: (target) => (call: never, options?: object) => target.apply(call, asSeat(options) as never),
-    applyAll: (target) => (calls: never, options?: object) => target.applyAll(calls, asSeat(options) as never),
-    previewAll: (target) => (calls: never, options?: object) => target.previewAll(calls, asSeat(options) as never),
-    undo: (target) => (batchIds: never, options?: object) => target.undo(batchIds, asSeat(options) as never),
-    redo: (target) => (undoBatchId: never, options?: object) => target.redo(undoBatchId, asSeat(options) as never),
+    apply: (target) => (call: never, options?: object) => told(target, target.apply(call, asSeat(options) as never)),
+    applyAll: (target) => (calls: never, options?: object) => told(target, target.applyAll(calls, asSeat(options) as never)),
+    previewAll: (target) => (calls: never, options?: object) => told(target, target.previewAll(calls, asSeat(options) as never)),
+    undo: (target) => (batchIds: never, options?: object) => told(target, target.undo(batchIds, asSeat(options) as never)),
+    redo: (target) => (undoBatchId: never, options?: object) => told(target, target.redo(undoBatchId, asSeat(options) as never)),
     wouldDo: (target) => (calls: never, author?: Principal) => target.wouldDo(calls, as(author)),
     mayUndo: (target) => (batchIds: never, other?: Principal) => target.mayUndo(batchIds, as(other)),
     mayPropose: (target) => (call: never, other?: Principal) => target.mayPropose(call, as(other)),
@@ -1466,7 +1468,7 @@ function seatActs(principal: Principal, self: () => object): Partial<Record<Prop
     },
     // An act asked about through the view runs under its sight, as it would when applied.
     wouldChange: (target) => (call: never, other?: Principal) => target.wouldChange(call, as(other)),
-    preview: (target) => (call: never, context?: never, options?: object) => target.preview(call, context, asSeat(options as { readonly author?: unknown } | undefined)),
+    preview: (target) => (call: never, context?: never, options?: object) => told(target, target.preview(call, context, asSeat(options as { readonly author?: unknown } | undefined)), (call as { readonly name?: string } | undefined)?.name),
     seenBy: (target) => (other: Principal, options?: SeenOptions) => {
       const seat = seenWithin(principal, other);
       return seenBy(target as unknown as Viewed, seat, options);

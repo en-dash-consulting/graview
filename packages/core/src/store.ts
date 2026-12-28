@@ -1838,7 +1838,7 @@ export interface Store<S extends AnySchema> {
    */
   preview(call: MutationCall, context?: InvariantContext, options?: { readonly author?: Principal; readonly judged?: false }): Preview<S>;
 
-  /** @internal */ rehearsal(): Store<S>;
+  /** @internal */ rehearsal(over?: Pick<Store<S>, "graph" | "log">): Store<S>;
 
   /** @internal */ wouldKeep(calls: readonly MutationCall[], author: Author | Principal, lineage: Lineage): boolean;
 
