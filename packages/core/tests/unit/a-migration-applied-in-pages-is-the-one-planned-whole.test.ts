@@ -663,12 +663,12 @@ const OFFICE_GRAPH: StoredGraph = (() => {
   return { nodes, edges };
 })();
 
-const SHAPE_CASES: readonly { readonly name: string; readonly before?: (doc: Doc) => void; readonly after: (doc: Doc) => void; readonly changes: readonly string[] }[] = [
+const SHAPE_CASES: readonly { readonly name: string; readonly before?: (doc: Doc) => void; readonly after: (doc: Doc) => void; readonly changes: readonly string[]; readonly keeps?: readonly (readonly string[])[] }[] = [
   { name: "a field made unique", after: (doc) => void (doc.kinds["task"]!.fields["code"]!["unique"] = true), changes: ["fields the field index keeps"] },
   { name: "a field made unique within a relation", after: (doc) => void (doc.kinds["task"]!.fields["code"]!["unique"] = { within: "project" }), changes: ["fields the field index keeps"] },
   { name: "a choice made required", after: (doc) => void Object.assign(doc.kinds["task"]!.fields["state"]!, { required: true, default: "open" }), changes: ["required fields"] },
-  { name: "a field required whose strings name records", after: (doc) => void Object.assign(doc.kinds["project"]!.fields["lead"]!, { required: true, default: "nobody" }), changes: ["required fields"] },
-  { name: "a required field's choices changed", before: (doc) => void Object.assign(doc.kinds["task"]!.fields["state"]!, { required: true, default: "open" }), after: (doc) => void Object.assign(doc.kinds["task"]!.fields["state"]!, { required: true, default: "open", options: ["open", "done", "held"] }), changes: ["choices"] },
+  { name: "a field required whose strings name records", after: (doc) => void Object.assign(doc.kinds["project"]!.fields["lead"]!, { required: true, default: "nobody" }), changes: ["required fields"], keeps: [["meta", "names", "project"], ["meta", "names#", "project"], ["meta", "val", "person:0"]] },
+  { name: "a required field's choices changed", before: (doc) => void Object.assign(doc.kinds["task"]!.fields["state"]!, { required: true, default: "open" }), after: (doc) => void Object.assign(doc.kinds["task"]!.fields["state"]!, { required: true, default: "open", options: ["open", "done", "held"] }), changes: ["choices"], keeps: [["meta", "unkept", "held"]] },
   { name: "a people kind added", after: (doc) => void (doc.kinds["project"]!.people = true), changes: ["people kinds"] },
   { name: "a people kind removed", after: (doc) => void (doc.kinds["person"]!.people = false), changes: ["people kinds"] },
   {
@@ -762,6 +762,8 @@ describe("a change to the shape is built again whole before its flip, and nobody
           });
           migrate(world, kept, apps, { on: true, holds });
           expect(differsFromFresh(kept.port, apps.after, undefined), one.name).toBeUndefined();
+          // What the case is for is there to compare: the names a required field's strings make, an id a choice names.
+          for (const prefix of one.keeps ?? []) expect([...kept.port.scan({ ...prefixRange(prefix), limit: 1 })].length, prefix.join(" ")).toBe(1);
           const fresh = freshFromLog(kept.port, apps.after, undefined);
           for (const seat of seats) expect(readsOf(kept.port, apps.after, seat), `${one.name}: read after the flip`).toBe(readsOf(fresh, apps.after, seat));
           // A unique value is judged alike: one another task holds, one held as written otherwise, and one nobody holds.
