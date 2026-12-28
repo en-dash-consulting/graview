@@ -2,7 +2,7 @@ import { declaredRolesOf, hostWindowStateOf, madeByFor, touchesSaid, valuesSaid,
 // What names one standing fault of a view, core's, which a template's views are judged by too.
 export { farKindKey } from "@graview/core";
 import { fileFieldKind } from "./marks.js";
-import type { GuestAct, GuestEdge, GuestPlace, GuestProps, GuestTheme } from "../protocol.js";
+import type { GuestAct, GuestEdge, GuestNode, GuestPlace, GuestProps, GuestTheme } from "../protocol.js";
 import type { GuestPictures } from "./pictures.js";
 import { thumbRefusal } from "./picture-thumb.js";
 import { choicesOf, citesFor, occurrencesFor, plainNode, readAcross, whoIsLooking, type GuestViewInput } from "./session.js";
@@ -1040,18 +1040,7 @@ export function workerViewPage<S extends AnySchema>(store: Store<S>, principal: 
    * out over the viewer's graph (`seenBy`), as every page works them out, so a
    * record or a field the viewer may not see adds nothing to one.
    */
-  const computed = given.computed;
-  // Never another seat's: with no reader for this one, every link reads as not read — not as the graph's registered reader, which may be the page's seat.
-  const reader = given.linked ?? NOT_READ;
-  /* Which records the viewer made, and who made each where the seat is told its maker as Activity tells it (HQ feature:f-views-know-who-made-a-record). */
-  const made = madeByFor(store, principal);
-  // Who made or touched each, as a view is told it: a person's record, or a word, never an account (`touchesSaid`).
-  const touches = touchesSaid(store);
-  const values = valuesSaid(store);
-  const plain = (one: unknown) => {
-    const node = touches(plainNode(store, one));
-    return { ...node, ...(computed ? values(computed(graph, one, reader)) : {}), ...made(node) };
-  };
+  const plain = handedAs(store, principal, given, graph);
   /* The records of other apps they link, by a relation to another app it reads, as the viewer's reader says them (HQ feature:f-linked-records-in-views). */
   const far = linkedHanded(store.schema, [...own, ...listed.values()], new Set(manifest.reads?.edges ?? []), given.linked);
   edges.push(...far.edges);
@@ -1091,6 +1080,26 @@ export function workerViewPage<S extends AnySchema>(store: Store<S>, principal: 
     ...cutPage,
   };
   return { props, left };
+}
+
+/**
+ * A RECORD AS A VIEW IS HANDED IT: its fields as the seat is served them
+ * (`graph`, the seat's view), who made and touched it as a view is told
+ * them, and its computed values worked out over the seat's graph.
+ */
+export function handedAs<S extends AnySchema>(store: Store<S>, principal: Principal, given: Pick<WorkerViewPropsInput, "computed" | "linked">, graph: unknown = store.seenBy(principal).graph): (one: unknown) => GuestNode {
+  const computed = given.computed;
+  // Never another seat's: with no reader for this one, every link reads as not read — not as the graph's registered reader, which may be the page's seat.
+  const reader = given.linked ?? NOT_READ;
+  /* Which records the viewer made, and who made each where the seat is told its maker as Activity tells it (HQ feature:f-views-know-who-made-a-record). */
+  const made = madeByFor(store, principal);
+  // Who made or touched each, as a view is told it: a person's record, or a word, never an account (`touchesSaid`).
+  const touches = touchesSaid(store);
+  const values = valuesSaid(store);
+  return (one: unknown) => {
+    const node = touches(plainNode(store, one));
+    return { ...node, ...(computed ? values(computed(graph, one, reader)) : {}), ...made(node) } as GuestNode;
+  };
 }
 
 const withUnseen = (unseen: GuestProps["unseen"]): Pick<GuestProps, "unseen"> => (unseen ? { unseen } : {});

@@ -31,5 +31,5 @@ export type { ViewBoundaryProps } from "./view-boundary.js";
 // A kind read a page at a time as the seat sees it, the same on a page that opens on windows (Graview HQ feature:f-page-opens-on-windows, piece 8).
 export { storeWindows, useCount, useKind, useRecord, WindowSourceContext } from "./windowed.js";
 export type { CountRead, KindPage, RecordRead, WindowAsk, WindowHandle, WindowSource, WindowState } from "./windowed.js";
-export { countKind, judgeKindAsk, kindsKeptFromSeat, readKind, WINDOW_PAGE_MOST } from "./kind-pages.js";
-export type { KindAsk, KindAskJudged, KindCount, KindOrder, KindRead, KindWhere, WhereValue } from "./kind-pages.js";
+export { countKind, judgeKindAsk, kindsKeptFromSeat, orderedKind, readKind, WINDOW_PAGE_MOST } from "./kind-pages.js";
+export type { KindAsk, KindAskJudged, KindCount, KindOrder, KindOrdered, KindRead, KindWhere, WhereValue } from "./kind-pages.js";

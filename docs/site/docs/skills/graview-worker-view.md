@@ -60,7 +60,7 @@ Go somewhere with `<a data-record="offer:7">`, `<a data-place="the-packages">` o
 
 ### Limits
 
-256 kB of source, 120 messages a second, 1 000 ms a push, 100 ms a second of drawing (fitted to a slow device). Past any, the view stops and its records' plain face is drawn, with why; past 25 000 nodes, what fits. Draw summaries, and divide a big view into parts that fail alone (`graview.part`): `examples/limits.md`. A long list of rows is `<ol data-window>`, which the host fills only near the screen (`graview-view-drawing`).
+256 kB of source, 120 messages a second, 1 000 ms a push, 100 ms a second of drawing (fitted to a slow device). Past any, the view stops and its records' plain face is drawn, with why; past 25 000 nodes, what fits. Draw summaries, and divide a big view into parts that fail alone (`graview.part`): `examples/limits.md`. A long list of rows is `<ol data-window>`, which the host fills only near the screen (`graview-view-drawing`). Read a large kind a page of 200 at a time, as the seat sees it, with `graview.kind` and `graview.count`: `examples/paged-reads.md`.
 
 ### Shared code
 
@@ -264,6 +264,35 @@ A part (a `<div data-part>`; `{ as: "li" }` for another element) that throws, or
 A headless run is one push with no layout, timed on the machine it runs on: it cannot see a view that is fast on a desk and stopped on a four-year-old phone, a push that grows with the graph past the seed, or a summary that leaves out what the person came for. Only opening it on a slow device, over the real graph, does.
 
 *From `examples/limits.md`.*
+
+### Reading a kind a page at a time
+
+A worker view (`graview-worker-view`) is handed every record of the kinds its manifest reads in `props.nodes`. On a large app that is too many to walk on every push, and an app served through its storage port hands a page a window at a time: at most **200 records a page**. Read a kind in pages, and a view draws the same on both.
+
+```js
+graview.onProps(async () => {
+  const building = await graview.kind("feature", { where: { stage: "building" }, order: "-updatedAt", page: 50 });
+  const shipped = await graview.count("feature", { where: { stage: "shipped" } });
+  graview.render(graview.html`<main>
+    <h2>Building (${building.total.count})</h2>
+    <ol>${building.nodes.map((one) => graview.html`<li data-key=${one.id}><a data-record=${one.id}>${one.label}</a></li>`)}</ol>
+    ${building.cut ? graview.html`<p>The first ${building.nodes.length} of ${building.total.count}.</p>` : ""}
+    <p>${shipped.exact ? "" : "At least "}${shipped.count} shipped</p>
+  </main>`);
+});
+```
+
+- **`graview.kind(kind, { where, order, page, after })`** answers a page: `nodes`, the `edges` of `reads.edges` from or to them, `total` (how many the ask reaches; `exact: false` is "at least"), `cut` (more are left), `asOf`, and `more`, the cursor for the next page. Ask for it with the same kind, `where`, `order` and `page`, and `after: page.more`. A record that did not change is never handed twice or skipped; `moved` says the app changed since the cursor was handed.
+- **`graview.count(kind, { where })`** answers `{ count, exact, asOf }`.
+- **`where`** narrows by a field's value (`{ stage: "building" }`), any of several (`{ stage: ["idea", "building"] }`), or a relation by the id of the record it links to (`{ release: "release:0-4" }`). Every key holds at once. **`order`** is a field's name, `-name` the other way, or a list of them; unsaid, the kind's own order. **`page`** is at most 200, and 200 when unsaid.
+- **Only what the seat sees.** Every page and every count is read as the person looking is served the app: a record their sight hides is never handed or counted, a field kept from them matches nothing, and a kind kept from them is answered as none, the same as a kind the app does not have.
+- **Only what the manifest reads.** The kind must be the view's own or one in `reads.kinds`; anything else rejects with the sentence saying why, as does a field or relation the kind does not have, or a cursor handed for another ask or another person.
+- **Read again on each push.** A change to a kind the view reads pushes it again; read in `onProps`, and what it draws stays current.
+- A headless run (`graview check`) answers from what the props hold.
+
+A React view reads the same with `useKind`, `useCount` and `useRecord` from `@graview/react/drawing`, each `{ records, count, more, loading, next() }` or its like.
+
+*From `examples/paged-reads.md`.*
 
 ### The app's shared view script
 

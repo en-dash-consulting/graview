@@ -15,7 +15,8 @@ import { keepsApart, keptUnder, sightIsTotal, signedOut, kindsRead } from "./tot
 import { changeReaches } from "./reaches.js";
 import { PART_SHARE } from "../part.js";
 import { createViewRecords } from "./view-records.js";
-import { checkManifest, checkProposedManifest, edgesReadWithoutTheirKindsProblems, readsComputed, VIEW_RECORDS_MOST, workerViewPage, workerViewProps, type ComputedOn, type WorkerViewFrom, type WorkerViewManifest, type WorkerViewPage } from "./manifest.js";
+import { checkManifest, checkProposedManifest, edgesReadWithoutTheirKindsProblems, handedAs, readsComputed, VIEW_RECORDS_MOST, workerViewPage, workerViewProps, type ComputedOn, type WorkerViewFrom, type WorkerViewManifest, type WorkerViewPage } from "./manifest.js";
+import { createKindReads } from "./kind-reads.js";
 import { createMorePages } from "./more.js";
 import type { OpenDrawing, ViewRefusal } from "./open-draw.js";
 import { createGuestHost, createGuestLimiter, type GuestHost, type GuestLimits, type GuestStats, type GuestViewInput } from "./session.js";
@@ -1625,6 +1626,19 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
       return made!;
     },
   });
+  /* A kind it reads, a page at a time, as its seat sees it (`graview.kind`, `graview.count`, kind-reads.ts). */
+  const kindReads = createKindReads({
+    store: options.store,
+    principal: () => options.principal,
+    seat: () => viewerOf(options.principal),
+    manifest,
+    plain: () => handedAs(options.store, options.principal, { ...(computed ? { computed } : {}), ...(options.linked?.() ? { linked: options.linked()! } : {}) }),
+  });
+  const inBatch = <T,>(read: () => T): T => {
+    let made: T | undefined;
+    inOneBatch(() => (made = read()));
+    return made!;
+  };
   /* What it is shown now, as its seat sees it: one answer to what the seat is kept from, for its places and what it is told it cannot see (`batch.kept`). */
   /* `read`: what it would be handed now, for a host that compares, with nothing of its pages moved. */
   const propsNow = (read = false): GuestProps => {
@@ -1690,6 +1704,16 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
           const all = pictures.hand({ ...lastProps, nodes: [...(lastProps.nodes ?? []), ...paged] }).nodes ?? [];
           return { ok: true, page: { ...answer.page, nodes: all.slice(all.length - answer.page.nodes.length) } };
         },
+        kind: (kind, ask) => {
+          const answer = inBatch(() => kindReads.kind(kind, ask));
+          if (!answer.ok) return answer;
+          /* A page's records are handed as `more`'s are: shown, for its links, presses and files, and its files as its pictures say. */
+          shown = new Set([...shown, ...answer.page.nodes.map((node) => node.id)]);
+          if (!pictures || !lastProps) return answer;
+          const all = pictures.hand({ ...lastProps, nodes: [...(lastProps.nodes ?? []), ...paged, ...answer.page.nodes] }).nodes ?? [];
+          return { ok: true, page: { ...answer.page, nodes: all.slice(all.length - answer.page.nodes.length) } };
+        },
+        count: (kind, ask) => inBatch(() => kindReads.count(kind, ask)),
         props: () => {
           paged = [];
           const props = propsNow();

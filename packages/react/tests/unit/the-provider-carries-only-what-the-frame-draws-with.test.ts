@@ -51,6 +51,7 @@ const DRAWN_ONLY = [
   "countKind",
   "judgeKindAsk",
   "kindsKeptFromSeat",
+  "orderedKind",
   "readKind",
   "storeWindows",
   "useCount",

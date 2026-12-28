@@ -110,7 +110,9 @@ of drawing (fitted to a slow device). Past any, the view stops and its
 records' plain face is drawn, with why; past 25 000 nodes, what fits.
 Draw summaries, and divide a big view into parts that fail alone (`graview.part`):
 `examples/limits.md`. A long list of rows is `<ol data-window>`, which the
-host fills only near the screen (`graview-view-drawing`).
+host fills only near the screen (`graview-view-drawing`). Read a large
+kind a page of 200 at a time, as the seat sees it, with `graview.kind`
+and `graview.count`: `examples/paged-reads.md`.
 
 ## Shared code
 

@@ -14,7 +14,7 @@ const MOVES_THE_PAGE = new Set(["navigate", "full-screen", "deck", "leave"]);
 const linksChunk = () => import("./links.js");
 /** What a frame asks its host to do for it (`onAsk`). */
 const ASKS = new Set(["open", "open-form", "submit-form", "file"]);
-import type { GuestAct, GuestAnswer, GuestDeck, GuestEdge, GuestMorePage, GuestFileHanded, GuestFormSent, GuestLinked, GuestNotDrawn, GuestOpened, GuestNode, GuestPlace, GuestProps, GuestRefusal, GuestTheme, HostMessage } from "../protocol.js";
+import type { GuestAct, GuestAnswer, GuestCount, GuestDeck, GuestEdge, GuestKindPage, GuestMorePage, GuestFileHanded, GuestFormSent, GuestLinked, GuestNotDrawn, GuestOpened, GuestNode, GuestPlace, GuestProps, GuestRefusal, GuestTheme, HostMessage } from "../protocol.js";
 import { MOST_SLIDES } from "../protocol.js";
 import { hereRefusal } from "../here.js";
 
@@ -302,6 +302,10 @@ export interface GuestHostOptions<S extends AnySchema> {
   readonly mine?: Pick<Mine, "get" | "set">;
   /** The next page of a view of many that was cut (`graview.more`, more.ts), by the cursor its props handed. Without it, a `more` is answered that this view is handed no more. */
   readonly more?: (cursor: unknown) => { readonly ok: true; readonly page: GuestMorePage } | { readonly ok: false; readonly sentence: string };
+  /** A page of a kind the view reads, as its seat sees it (`graview.kind`, kind-reads.ts). Without it, a `kind` is answered that this view reads no kind a page at a time. */
+  readonly kind?: (kind: unknown, ask: unknown) => { readonly ok: true; readonly page: GuestKindPage } | { readonly ok: false; readonly sentence: string };
+  /** How many of a kind the view reads its seat sees (`graview.count`, kind-reads.ts). */
+  readonly count?: (kind: unknown, ask: unknown) => { readonly ok: true; readonly count: GuestCount } | { readonly ok: false; readonly sentence: string };
 }
 
 /** What the person said of an act a frame asked for: yes, no, or it could not be asked now and why. */
@@ -1073,6 +1077,22 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
         if (answer.ok) handed = new Set([...handed, ...answer.page.nodes.map((node) => node.id)]);
         if (!answer.ok) stats.refused += 1;
         options.send({ type: "more-answer", id, ...answer });
+        return;
+      }
+      if (data.type === "kind" && (typeof data.id === "string" || typeof data.id === "number")) {
+        const id = data.id;
+        const answer = resting ? { ok: false as const, sentence: "The page this view is on has been left, so nothing was read." } : (options.kind?.(data.kind, data.ask) ?? { ok: false as const, sentence: "This view reads no kind a page at a time here." });
+        /* What a page hands is handed, as `more`'s is. */
+        if (answer.ok) handed = new Set([...handed, ...answer.page.nodes.map((node) => node.id)]);
+        if (!answer.ok) stats.refused += 1;
+        options.send({ type: "kind-answer", id, ...answer });
+        return;
+      }
+      if (data.type === "count" && (typeof data.id === "string" || typeof data.id === "number")) {
+        const id = data.id;
+        const answer = resting ? { ok: false as const, sentence: "The page this view is on has been left, so nothing was counted." } : (options.count?.(data.kind, data.ask) ?? { ok: false as const, sentence: "This view counts no kind here." });
+        if (!answer.ok) stats.refused += 1;
+        options.send({ type: "count-answer", id, ...answer });
         return;
       }
       if (data.type === "render" && Array.isArray(data.records) && options.onRender) {

@@ -1167,7 +1167,7 @@ graview.here("members")         // its own place (a tab, an open record) in the 
 <h3>Links, buttons and writes</h3>
 <p>Go somewhere with <code>&lt;a data-record="offer:7"&gt;</code>, <code>&lt;a data-place="the-packages"&gt;</code> or a card with <code>data-record</code> (<code>graview-view-links</code>); do something with a <code>&lt;button&gt;</code>, never a <code>&lt;div&gt;</code> heard only by <code>graview.on("click")</code>, which no keyboard reaches (<code>examples/accessibility.md</code>). An act must be in the manifest. Where every member sees every record, <code>graview.act</code> applies it as given; anywhere else, an app that links another app's records included, <strong>only a press applies an act</strong>: a person's click on a <code>data-act</code>, or a field of theirs that saves. How those are written and heard is <code>graview-view-forms</code>.</p>
 <h3>Limits</h3>
-<p>256 kB of source, 120 messages a second, 1 000 ms a push, 100 ms a second of drawing (fitted to a slow device). Past any, the view stops and its records' plain face is drawn, with why; past 25 000 nodes, what fits. Draw summaries, and divide a big view into parts that fail alone (<code>graview.part</code>): <code>examples/limits.md</code>. A long list of rows is <code>&lt;ol data-window&gt;</code>, which the host fills only near the screen (<code>graview-view-drawing</code>).</p>
+<p>256 kB of source, 120 messages a second, 1 000 ms a push, 100 ms a second of drawing (fitted to a slow device). Past any, the view stops and its records' plain face is drawn, with why; past 25 000 nodes, what fits. Draw summaries, and divide a big view into parts that fail alone (<code>graview.part</code>): <code>examples/limits.md</code>. A long list of rows is <code>&lt;ol data-window&gt;</code>, which the host fills only near the screen (<code>graview-view-drawing</code>). Read a large kind a page of 200 at a time, as the seat sees it, with <code>graview.kind</code> and <code>graview.count</code>: <code>examples/paged-reads.md</code>.</p>
 <h3>Shared code</h3>
 <p>What several views work out alike goes once in the app's shared script, <code>views/_shared.js</code>, run first in each view's worker: <code>examples/shared-script.md</code>.</p>
 <h3>Worked examples</h3>
@@ -1303,6 +1303,29 @@ pages.surface("home", workerHome({ manifest: front, worker: { source: frontSourc
 <h4>What the check cannot see</h4>
 <p>A headless run is one push with no layout, timed on the machine it runs on: it cannot see a view that is fast on a desk and stopped on a four-year-old phone, a push that grows with the graph past the seed, or a summary that leaves out what the person came for. Only opening it on a slow device, over the real graph, does.</p>
 <p>*From <code>examples/limits.md</code>.*</p>
+<h3>Reading a kind a page at a time</h3>
+<p>A worker view (<code>graview-worker-view</code>) is handed every record of the kinds its manifest reads in <code>props.nodes</code>. On a large app that is too many to walk on every push, and an app served through its storage port hands a page a window at a time: at most <strong>200 records a page</strong>. Read a kind in pages, and a view draws the same on both.</p>
+<div class="code" data-scroller><pre><code class="language-js">graview.onProps(async () =&gt; {
+  const building = await graview.kind("feature", { where: { stage: "building" }, order: "-updatedAt", page: 50 });
+  const shipped = await graview.count("feature", { where: { stage: "shipped" } });
+  graview.render(graview.html`&lt;main&gt;
+    &lt;h2&gt;Building (${building.total.count})&lt;/h2&gt;
+    &lt;ol&gt;${building.nodes.map((one) =&gt; graview.html`&lt;li data-key=${one.id}&gt;&lt;a data-record=${one.id}&gt;${one.label}&lt;/a&gt;&lt;/li&gt;`)}&lt;/ol&gt;
+    ${building.cut ? graview.html`&lt;p&gt;The first ${building.nodes.length} of ${building.total.count}.&lt;/p&gt;` : ""}
+    &lt;p&gt;${shipped.exact ? "" : "At least "}${shipped.count} shipped&lt;/p&gt;
+  &lt;/main&gt;`);
+});</code></pre></div>
+<ul>
+<li><strong><code>graview.kind(kind, { where, order, page, after })</code></strong> answers a page: <code>nodes</code>, the <code>edges</code> of <code>reads.edges</code> from or to them, <code>total</code> (how many the ask reaches; <code>exact: false</code> is "at least"), <code>cut</code> (more are left), <code>asOf</code>, and <code>more</code>, the cursor for the next page. Ask for it with the same kind, <code>where</code>, <code>order</code> and <code>page</code>, and <code>after: page.more</code>. A record that did not change is never handed twice or skipped; <code>moved</code> says the app changed since the cursor was handed.</li>
+<li><strong><code>graview.count(kind, { where })</code></strong> answers <code>{ count, exact, asOf }</code>.</li>
+<li><strong><code>where</code></strong> narrows by a field's value (<code>{ stage: "building" }</code>), any of several (<code>{ stage: ["idea", "building"] }</code>), or a relation by the id of the record it links to (<code>{ release: "release:0-4" }</code>). Every key holds at once. <strong><code>order</code></strong> is a field's name, <code>-name</code> the other way, or a list of them; unsaid, the kind's own order. <strong><code>page</code></strong> is at most 200, and 200 when unsaid.</li>
+<li><strong>Only what the seat sees.</strong> Every page and every count is read as the person looking is served the app: a record their sight hides is never handed or counted, a field kept from them matches nothing, and a kind kept from them is answered as none, the same as a kind the app does not have.</li>
+<li><strong>Only what the manifest reads.</strong> The kind must be the view's own or one in <code>reads.kinds</code>; anything else rejects with the sentence saying why, as does a field or relation the kind does not have, or a cursor handed for another ask or another person.</li>
+<li><strong>Read again on each push.</strong> A change to a kind the view reads pushes it again; read in <code>onProps</code>, and what it draws stays current.</li>
+<li>A headless run (<code>graview check</code>) answers from what the props hold.</li>
+</ul>
+<p>A React view reads the same with <code>useKind</code>, <code>useCount</code> and <code>useRecord</code> from <code>@graview/react/drawing</code>, each <code>{ records, count, more, loading, next() }</code> or its like.</p>
+<p>*From <code>examples/paged-reads.md</code>.*</p>
 <h3>The app's shared view script</h3>
 <p>Several worker views (<code>graview-worker-view</code>) of one app often work the same thing out: who is on today, which covers stand, what a day holds. Each with its own copy, the copies drift and the pages disagree with the records.</p>
 <p><strong>Write it once, in the app's shared script, and let each view only draw.</strong></p>

@@ -89,6 +89,43 @@ const pushHere = () => {
     fail("error", `It threw: ${say(error)}`);
   }
 };
+/*
+ * A KIND READ IN A HEADLESS RUN (`graview.kind`, `graview.count`) is
+ * answered from what its props hold: the records of that kind it was
+ * handed, narrowed by a field's value or the id a relation links to among
+ * its edges, in order, one page of at most 200 and no cursor. A check
+ * draws the view as its props say; the page reads the app.
+ */
+type Asked = { readonly where?: Record<string, unknown>; readonly order?: unknown; readonly page?: unknown };
+const heldOfKind = (props: GuestProps | undefined, kind: unknown, ask: Asked) => {
+  const all = [...(props?.node ? [props.node] : []), ...(props?.nodes ?? [])].filter((one) => one.kind === kind);
+  const edges = props?.edges ?? [];
+  const matched = all.filter((one) =>
+    Object.entries(ask.where ?? {}).every(([key, wanted]) => {
+      const values = Array.isArray(wanted) ? wanted : [wanted];
+      const value = (one as Record<string, unknown>)[key];
+      if (value !== undefined) return (Array.isArray(value) ? value : [value]).some((held) => values.includes(held));
+      return edges.some((edge) => edge.kind === key && ((edge.from === one.id && values.includes(edge.to)) || (edge.to === one.id && values.includes(edge.from))));
+    }),
+  );
+  const order = (typeof ask.order === "string" ? [ask.order] : Array.isArray(ask.order) ? ask.order : []).filter((one): one is string => typeof one === "string");
+  const sorted = order.length === 0 ? matched : [...matched].sort((a, b) => {
+    for (const named of order) {
+      const field = named.replace(/^-/, "");
+      const x = (a as Record<string, unknown>)[field];
+      const y = (b as Record<string, unknown>)[field];
+      if (x === y) continue;
+      if (x === undefined || x === null) return 1;
+      if (y === undefined || y === null) return -1;
+      const by = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "en", { numeric: true });
+      if (by !== 0) return named.startsWith("-") ? -by : by;
+    }
+    return 0;
+  });
+  const page = typeof ask.page === "number" && Number.isFinite(ask.page) ? Math.max(0, Math.min(200, Math.floor(ask.page))) : 200;
+  return { records: sorted, page };
+};
+const askOf = (ask: unknown): Asked => (ask && typeof ask === "object" && !Array.isArray(ask) ? (ask as Asked) : {});
 const runtime = createViewRuntime({
   send(request) {
     transcript.messages += 1;
@@ -104,6 +141,15 @@ const runtime = createViewRuntime({
       /* A headless run hands what its props hold, and no page after them. */
       const id = request.id as number;
       microtask(() => runtime.hear({ type: "more-answer", id, ok: false, sentence: "A headless run hands no more than its props." }));
+    } else if (request.type === "kind") {
+      const id = request.id as number;
+      const { records, page } = heldOfKind(shown?.props, request.kind, askOf(request.ask));
+      const asOf = shown?.props.asOf ?? 0;
+      microtask(() => runtime.hear({ type: "kind-answer", id, ok: true, page: { nodes: records.slice(0, page), edges: [], total: { count: records.length, exact: true }, cut: records.length > page, asOf } }));
+    } else if (request.type === "count") {
+      const id = request.id as number;
+      const { records } = heldOfKind(shown?.props, request.kind, askOf(request.ask));
+      microtask(() => runtime.hear({ type: "count-answer", id, ok: true, count: { count: records.length, exact: true, asOf: shown?.props.asOf ?? 0 } }));
     } else if (request.type === "here") {
       heres += 1;
       const refused = hereRefusal(request.value);

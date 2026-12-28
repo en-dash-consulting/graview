@@ -165,9 +165,11 @@ function holds(graph: Seen["graph"], node: Record_, where: readonly WhereTerm[])
 const COLLATOR = typeof Intl !== "undefined" ? new Intl.Collator("en", { numeric: true, sensitivity: "base" }) : undefined;
 
 /** Two values in order: numbers by number, true after false, words as a person reads them, and a missing value last either way. */
+const missing = (value: unknown): boolean => value === undefined || value === null || value === "";
+
 function compare(a: unknown, b: unknown): number {
-  const missingA = a === undefined || a === null || a === "";
-  const missingB = b === undefined || b === null || b === "";
+  const missingA = missing(a);
+  const missingB = missing(b);
   if (missingA || missingB) return missingA === missingB ? 0 : missingA ? 1 : -1;
   if (typeof a === "number" && typeof b === "number") return a - b;
   if (typeof a === "boolean" && typeof b === "boolean") return a === b ? 0 : a ? 1 : -1;
@@ -186,15 +188,20 @@ export interface KindRead {
   readonly more: boolean;
 }
 
+/** Every record an ask reaches, in its order, and how many: what a page is cut from. */
+export interface KindOrdered {
+  readonly records: readonly AnyGraphNode[];
+  readonly count: KindCount;
+}
+
 /**
- * THE FIRST `pages` PAGES OF A KIND, as the seat is served it (`seen`, the
- * seat's view: `store.seenBy(seat)`), for an ask `judgeKindAsk` held to the
- * kind. Read again whole at each change, so a record that entered, changed
- * or left is in its place, as a window's update puts it.
+ * EVERY RECORD OF A KIND AN ASK REACHES, as the seat is served it (`seen`,
+ * the seat's view: `store.seenBy(seat)`), narrowed and in order, for an ask
+ * `judgeKindAsk` held to the kind.
  */
-export function readKind(seen: Seen, kind: string, judged: Extract<KindAskJudged, { ok: true }>, pages: number): KindRead {
+export function orderedKind(seen: Seen, kind: string, judged: Extract<KindAskJudged, { ok: true }>): KindOrdered {
   const asOf = seen.servedSeq;
-  if (judged.hidden) return { records: [], count: { count: 0, exact: true, asOf }, more: false };
+  if (judged.hidden) return { records: [], count: { count: 0, exact: true, asOf } };
   const graph = seen.graph;
   let records = (graph.nodesOfKind(kind as never) as readonly Record_[]).filter((node) => holds(graph, node, judged.where));
   if (judged.order.length > 0) {
@@ -204,15 +211,24 @@ export function readKind(seen: Seen, kind: string, judged: Extract<KindAskJudged
         const x = a[term.field];
         const y = b[term.field];
         const by = compare(x, y);
-        /* A missing value is last whichever way: only a held value turns. */
-        if (by !== 0) return term.down && x !== undefined && x !== null && x !== "" && y !== undefined && y !== null && y !== "" ? -by : by;
+        /* A missing value is last whichever way: only two held values turn. */
+        if (by !== 0) return term.down && !missing(x) && !missing(y) ? -by : by;
       }
       return at.get(a.id)! - at.get(b.id)!;
     });
   }
+  return { records, count: { count: records.length, exact: !cutByItsHost(graph, kind), asOf } };
+}
+
+/**
+ * THE FIRST `pages` PAGES OF A KIND (`orderedKind`, cut). Read again whole
+ * at each change, so a record that entered, changed or left is in its
+ * place, as a window's update puts it.
+ */
+export function readKind(seen: Seen, kind: string, judged: Extract<KindAskJudged, { ok: true }>, pages: number): KindRead {
+  const { records, count } = orderedKind(seen, kind, judged);
   const most = judged.page * Math.max(1, Math.floor(pages));
-  const exact = !cutByItsHost(graph, kind);
-  return { records: records.slice(0, most), count: { count: records.length, exact, asOf }, more: records.length > most || !exact };
+  return { records: records.slice(0, most), count, more: records.length > most || !count.exact };
 }
 
 /**

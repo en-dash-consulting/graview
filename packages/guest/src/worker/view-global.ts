@@ -17,7 +17,7 @@ import { RemoteRootElement, remoteId, updateRemoteElementAttribute } from "@remo
 import type { Unsent } from "../channel.js";
 import { HTML_ELEMENTS, UNNAMED_ELEMENTS, openAttribute, svgElementName } from "../open-kit.js";
 import { PART_NAME, PART_REST_PUSHES, PART_SHARE } from "../part.js";
-import { GUEST_GESTURES, navigateRequest, type GuestAnswer, type GuestDomEvent, type GuestDroppedFile, type GuestGesture, type GuestLinked, type GuestMorePage, type GuestNavigateTo, type GuestNode, type GuestPressed, type GuestProps, type HostMessage } from "../protocol.js";
+import { GUEST_GESTURES, navigateRequest, type GuestAnswer, type GuestDomEvent, type GuestDroppedFile, type GuestGesture, type GuestCount, type GuestKindAsk, type GuestKindPage, type GuestLinked, type GuestMorePage, type GuestNavigateTo, type GuestNode, type GuestPressed, type GuestProps, type HostMessage } from "../protocol.js";
 import { dayIn, fromToday } from "../from-today.js";
 import type { Hardening } from "./harden.js";
 import { createListenerLedger } from "./listeners.js";
@@ -210,6 +210,19 @@ export interface GraviewView {
    * asked for.
    */
   more(cursor?: string): Promise<GuestMorePage>;
+  /**
+   * A KIND, A PAGE AT A TIME (Graview HQ feature:f-page-opens-on-windows):
+   * the records of a kind the view reads (its own, or one in `reads.kinds`)
+   * as its seat sees the app now, narrowed by `where`, in `order`, `page`
+   * at a time and never more than 200, with `total`, `cut` and the cursor
+   * for the next page (`more`, asked back as `after`). Rejects, with the
+   * sentence saying why, for a kind it does not read or a field the kind
+   * does not have. Read it again on each push: a change to a kind it reads
+   * pushes it.
+   */
+  kind(kind: string, ask?: GuestKindAsk): Promise<GuestKindPage>;
+  /** How many records of a kind the view reads its seat sees, narrowed by `where`: `exact` false where it is "at least". */
+  count(kind: string, ask?: Pick<GuestKindAsk, "where">): Promise<GuestCount>;
   /** What the host will not draw of the last render, as the open kit says it: an author's early word, not the host's judgment. */
   readonly refused: readonly string[];
   readonly hardening: Hardening;
@@ -347,6 +360,25 @@ export function createViewRuntime(io: ViewIo): ViewRuntime {
         io.send({ type: "more", id, cursor: (cursor ?? current?.more) as string });
       }),
     );
+  /* What `graview.kind` and `graview.count` have asked and not yet heard. */
+  const kindsAsked = new Map<number, (answer: Extract<HostMessage, { type: "kind-answer" }>) => void>();
+  const countsAsked = new Map<number, (answer: Extract<HostMessage, { type: "count-answer" }>) => void>();
+  const kind = (named: string, given?: GuestKindAsk) =>
+    said(
+      new Promise<GuestKindPage>((resolve, reject) => {
+        const id = ++askedLast;
+        kindsAsked.set(id, (answer) => (answer.ok ? resolve(answer.page) : reject(new Refused(answer.sentence))));
+        io.send({ type: "kind", id, kind: named, ...(given !== undefined ? { ask: given } : {}) });
+      }),
+    );
+  const count = (named: string, given?: Pick<GuestKindAsk, "where">) =>
+    said(
+      new Promise<GuestCount>((resolve, reject) => {
+        const id = ++askedLast;
+        countsAsked.set(id, (answer) => (answer.ok ? resolve(answer.count) : reject(new Refused(answer.sentence))));
+        io.send({ type: "count", id, kind: named, ...(given !== undefined ? { ask: given } : {}) });
+      }),
+    );
   const mine = Object.freeze({
     get(key: string) {
       return said(ask("get", key).then((answer) => (typeof answer.value === "string" ? answer.value : null)));
@@ -383,6 +415,16 @@ export function createViewRuntime(io: ViewIo): ViewRuntime {
     if (message.type === "more-answer") {
       const resolve = pagesAsked.get(message.id as number);
       pagesAsked.delete(message.id as number);
+      return resolve?.(message);
+    }
+    if (message.type === "kind-answer") {
+      const resolve = kindsAsked.get(message.id as number);
+      kindsAsked.delete(message.id as number);
+      return resolve?.(message);
+    }
+    if (message.type === "count-answer") {
+      const resolve = countsAsked.get(message.id as number);
+      countsAsked.delete(message.id as number);
       return resolve?.(message);
     }
     if (message.type === "mine-answer") {
@@ -753,6 +795,8 @@ export function createViewRuntime(io: ViewIo): ViewRuntime {
     act: (name: string, args: ActArgs = {}) => io.act(name, args),
     mine,
     more,
+    kind,
+    count,
     navigate(to: GuestNavigateTo) {
       if (typeof to === "string") return io.navigate(to);
       const request = navigateRequest(to);
