@@ -143,7 +143,7 @@ describe("a reader's change over the wire", () => {
 });
 
 /** A reader that acts as itself, and makes records named as it likes, between two publishes. */
-const entry = defineNode("entry", { fields: z.object({ label: z.string().min(1), owner: z.string().optional() }) });
+const entry = defineNode("entry", { fields: z.object({ label: z.string().min(1), owner: z.string().optional(), ownerName: z.string().optional() }) });
 const member = defineNode("member", { fields: z.object({ label: z.string().min(1) }), label: (node) => node.label, people: true });
 const entries = createSchema([entry, member]);
 const add = defineMutation("add", {
@@ -155,13 +155,23 @@ const add = defineMutation("add", {
   },
 });
 const mine = defineMutation("mine", { title: "Take it", subject: { kinds: ["entry"], arg: "id" }, writes: ["owner"], input: z.object({ id: z.string() }), apply: (ctx, args) => ctx.patchNode(args.id, { owner: ctx.me }) });
-const entryPolicy = { grants: [{ roles: ["editor"], mutations: "*" as const }, { roles: ["reader"], mutations: ["add", "mine"] }], sees: [{ roles: "*" as const, kinds: ["entry", "member"] }] };
+const sign = defineMutation("sign", {
+  title: "Sign it",
+  subject: { kinds: ["entry"], arg: "id" },
+  writes: ["ownerName"],
+  input: z.object({ id: z.string() }),
+  apply(ctx, args) {
+    const me = ctx.me === undefined ? undefined : (ctx.graph.getNode(ctx.me) as unknown as { label?: string } | undefined);
+    ctx.patchNode(args.id, { ownerName: me?.label ?? "nobody" });
+  },
+});
+const entryPolicy = { grants: [{ roles: ["editor"], mutations: "*" as const }, { roles: ["reader"], mutations: ["add", "mine", "sign"] }], sees: [{ roles: "*" as const, kinds: ["entry", "member"] }] };
 const signedUp: Principal = { ...rae, profile: { id: "prf_rae", name: "Rae" } } as Principal;
 
 function entered(admit?: () => void) {
   const store = new Store({
     schema: entries,
-    mutations: [add, mine] as never,
+    mutations: [add, mine, sign] as never,
     policy: entryPolicy,
     publishing: { mode: "on-publish", working: ["editor"] },
     snapshot: { nodes: [{ id: "e0", kind: "entry", label: "First" }, { id: "e1", kind: "entry", label: "Second" }], edges: [] } as never,
@@ -180,6 +190,19 @@ describe("a reader acting between two publishes", () => {
     const owner = (id: string) => (store.graph.getNode(id) as unknown as { owner?: string }).owner;
     expect(owner("e1")).toBe(owner("e0"));
     expect(owner("e0")).toBe(store.personOf(signedUp));
+  });
+
+  it("reads its own person as it made it, more than once, and never as somebody has since changed it", async () => {
+    const { store, post } = entered();
+    expect((await post({ calls: [{ name: "sign", args: { id: "e0" } }], batch: "batch:raetab:26" })).status).toBe(200);
+    expect((await post({ calls: [{ name: "sign", args: { id: "e1" } }], batch: "batch:raetab:27" })).status).toBe(200);
+    expect((store.graph.getNode("e1") as unknown as { ownerName?: string }).ownerName).toBe("Rae");
+    // Somebody renames that person, and it is not published.
+    const person = store.personOf(signedUp)!;
+    store.append([{ primitives: [{ op: "patch-node", id: person, before: { label: "Rae" }, after: { label: "Kept back" } }], author: pat, intent: "Rename Rae" }] as never);
+    const after = await post({ calls: [{ name: "sign", args: { id: "e0" } }], batch: "batch:raetab:28" });
+    saysNothingKept(after);
+    expect(JSON.stringify(store.seenBy(signedUp).preview({ name: "sign", args: { id: "e0" } }))).not.toContain("Kept back");
   });
 
   it("makes a record named as one waiting to be published as it makes any other, and two of one name", async () => {

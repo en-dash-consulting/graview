@@ -20,9 +20,9 @@
  */
 import type { GraphDiff } from "./graph/diff.js";
 import type { Primitive } from "./graph/primitives.js";
-import { CREATED_BY, isTouchedField } from "./graph/touched.js";
-import { PERSON_SEAT } from "./graph/archived.js";
 import { ActRefusal } from "./refused.js";
+import { isTouchedField } from "./graph/touched.js";
+import { ownPersonOf } from "./own-person.js";
 import type { AnyMutationDefinition } from "./mutations/types.js";
 import type { Epoch, OperationLog } from "./ops/log.js";
 import type { Operation } from "./ops/types.js";
@@ -218,18 +218,20 @@ const effect = (done: { readonly ops: readonly Operation[]; readonly minted?: re
  * refused in the words of any change that came too late, which say
  * nothing of what is waiting to be published.
  */
-/** A change's answer with the ids it minted said as `to`, one for one: each value, and each key, that is one of them whole. */
+const ID_PLACES = new Set(["id", "from", "to", "reads", "writes", "minted", "subject", "node"]);
+/** A change's answer with the ids it minted said as `to`, one for one: each id, and each key, that is one of them whole. */
 const renamed = <T extends { readonly minted?: readonly unknown[] }>(done: T, to: readonly unknown[] | undefined): T => {
   const from = done.minted ?? [];
   if (!to || to.length !== from.length || from.every((id, at) => id === to[at])) return done;
   const as = new Map(from.flatMap((id, at) => (typeof id === "string" && typeof to[at] === "string" && id !== to[at] ? [[id, to[at] as string] as const] : [])));
-  const walk = (value: unknown): unknown => {
-    if (typeof value === "string") return as.get(value) ?? value;
-    if (Array.isArray(value)) return value.map(walk);
+  // Only where an id is said: a record's id, a link's ends, what an op read and wrote, what was minted — never a value somebody typed.
+  const walk = (value: unknown, at: string | undefined): unknown => {
+    if (typeof value === "string") return at !== undefined && ID_PLACES.has(at) ? (as.get(value) ?? value) : value;
+    if (Array.isArray(value)) return value.map((one) => walk(one, at));
     if (value === null || typeof value !== "object" || Object.getPrototypeOf(value) !== Object.prototype) return value;
-    return Object.fromEntries(Object.entries(value).map(([key, one]) => [as.get(key) ?? key, walk(one)]));
+    return Object.fromEntries(Object.entries(value).map(([key, one]) => [as.get(key) ?? key, walk(one, key)]));
   };
-  return walk(done) as T;
+  return walk(done, undefined) as T;
 };
 const tooLate = (): ActRefusal => new ActRefusal("This change can't be made now: what it acts on has changed since you last saw it. Nothing changed.", "invalid");
 
@@ -311,10 +313,9 @@ function servedBehind<T extends Viewed>(store: T, principal: Principal): T {
     if (judging?.of !== of || judging.at !== own.version) {
       const twin = own.rehearsal(of);
       // The seat's own person, made at the head by its own first act and not yet published, is there for it too (one the host bound it to is not, until it is published): `$me` is the same record over both readings.
-      const person = (store as unknown as { personOf(principal: Principal): string | undefined }).personOf(principal);
+      const record = ownPersonOf(store as never, principal);
       const graphOf = (one: object) => (one as unknown as { graph: { getNode(id: string): object | undefined; applyPrimitives(primitives: readonly Primitive[]): unknown } }).graph;
-      const record = person === undefined ? undefined : graphOf(store).getNode(person);
-      if (record && (record as Record<string, unknown>)[CREATED_BY] === (record as Record<string, unknown>)[PERSON_SEAT] && !graphOf(twin).getNode(person!)) graphOf(twin).applyPrimitives([{ op: "add-node", node: record } as Primitive]);
+      if (record && !graphOf(twin).getNode(record.id)) graphOf(twin).applyPrimitives([{ op: "add-node", node: record } as Primitive]);
       judging = { at: own.version, of, on: new Proxy(twin, { get: (target, prop) => (typeof prop === "string" && Object.hasOwn(LANDS, prop) ? (...args: unknown[]) => landed(twin, LANDS[prop]!, prop === "apply" ? [[args[0]], ...args.slice(1)] : args) : bound(target, prop)) }) };
     }
     return judging.on;

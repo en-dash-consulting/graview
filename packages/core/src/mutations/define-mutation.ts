@@ -289,6 +289,8 @@ export function compileMutation<S extends AnySchema>(
      * links, an id already taken. Absent, the graph itself.
      */
     readonly seen?: GraphReader<NodeOfSchema<S>>;
+    /** Where it differs from what the act reads (`seen`), what an id it mints steps past: a reader of an app that publishes steps only past what it was served. */
+    readonly mintPast?: (id: string) => boolean;
     /** The id of the seat the act is run by — the person, for an agent acting for one: the act's `ctx.me`. */
     readonly me?: string | undefined;
     /** The acting seat's own mark on the ids it mints (`seatMark`), as its store keeps it. */
@@ -657,7 +659,7 @@ export function compileMutation<S extends AnySchema>(
        */
       const limited = options.seesInFull !== undefined && !options.seesInFull(prefix);
       // A seat that sees every record of the kind steps past one removed, as past one held: `task:plan-2`.
-      const seen = (one: string) => (options.seen ? options.seen.has(one) : graph.has(one)) || minted.has(one) || (!limited && options.everHeld?.(one) === true);
+      const seen = (one: string) => (options.mintPast ? options.mintPast(one) : options.seen ? options.seen.has(one) : graph.has(one)) || minted.has(one) || (!limited && options.everHeld?.(one) === true);
       const id = mintId(base, { seen, held, limited, mark: options.mark, taken: options.taken });
       minted.add(id);
       return id;

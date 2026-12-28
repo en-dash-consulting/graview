@@ -33,8 +33,16 @@ import { type HeldIn, PermissionDeniedError, type Principal, type Refusal } from
 import { holdsIn } from "../permissions/conditions/held-in.js";
 import type { AnySchema } from "../schema/schema.js";
 import { PUBLISH, PUBLISHING, readsPublished } from "../publish.js";
+import { ownPersonOf } from "../own-person.js";
+
 import type { Store } from "../store.js";
 import { HUMAN, SYSTEM, UNMAKING, UnknownMutationError, canonicalArgs, given, inDevelopment, isFarBatch, keptAuthor, ownBatchCount, readOnlyRefusal } from "./common.js";
+
+/** A member of `target`, bound to it where it is a method. */
+const bound = (target: object, prop: string | symbol): unknown => {
+  const value = Reflect.get(target, prop, target);
+  return typeof value === "function" ? value.bind(target) : value;
+};
 
 /*
  * ACTS: the act a call names, and whether its seat may run it (`Store`'s
@@ -594,7 +602,14 @@ export const ACTS_METHODS = {
       ...(author && isSystem(author) ? { hostsOwn: true } : {}),
     };
     // A reader of an app that publishes mints as one that may not see every record: its own ids, stepped past what it was served, never past what waits to be published.
-    if (author !== undefined && readsPublished(this.publishing, author) && PUBLISHING.served) return { ...this.sightedAtHead(author, me), seen: seenBy(this, author).graph as never, seesInFull: () => false };
+    if (author !== undefined && readsPublished(this.publishing, author) && PUBLISHING.served) {
+      const served = seenBy(this, author).graph;
+      const head = this.sightedAtHead(author, me);
+      // Its own person, as it made it, is there for it to read before it is published, as over what was published (`ownPersonOf`).
+      const own = head.seen ? ownPersonOf(this, author) : undefined;
+      const seen = own ? (new Proxy(head.seen!, { get: (target, prop) => (prop === "getNode" ? (id: string) => (id === own.id ? own : target.getNode(id)) : prop === "has" ? (id: string) => id === own.id || target.has(id) : bound(target, prop)) }) as typeof head.seen) : head.seen;
+      return { ...head, ...(seen ? { seen } : {}), mintPast: (id: string) => served.has(id), seesInFull: () => false };
+    }
     return this.sightedAtHead(author, me);
   },
 
