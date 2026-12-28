@@ -1,0 +1,6 @@
+{
+  "budget": "the offline embed handed a compiled app, as one file",
+  "minified": 3900,
+  "gzipped": 1400,
+  "note": "Raised by security and reliability fixes (#1150, #1152) in the 0.4.9 batch, with a little room for gzip's drift between runs. Measured at 2,641,168 / 898,812, 3,565 / 1,246 over the 0.4.8 ceiling, with every build of the batch merged."
+}

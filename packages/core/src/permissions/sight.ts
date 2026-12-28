@@ -94,6 +94,8 @@ export const FIELD_SIGHT: {
   keptFrom?: (store: Judged, principal: Principal) => FieldsKept | undefined;
   /** A policy whose sights name a place field, widened to name its point with it (`place-points.ts`). */
   points?: <P extends Policy>(policy: P | undefined, schema: AnySchema) => P | undefined;
+  /** A seat's view of a store as that seat is served it, however the view was reached: the store's `seenBy`, a view's own, or the store a view is judged on. */
+  held?: (store: object, view: object, principal: Principal) => object;
 } = { served: new WeakSet() };
 
 /** Whether a sight shows only some fields: an allow list, or fields it hides. */

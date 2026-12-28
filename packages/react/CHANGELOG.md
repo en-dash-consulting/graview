@@ -1,5 +1,21 @@
 # @graview/react
 
+## 0.4.9
+
+### Patch Changes
+
+- 4da6518: Security and reliability fixes.
+  
+  Compatibility: a store holds the declaration it is handed (its schema, each kind's definition, its acts and its rules) as it was, so a host changes a declaration before it makes a store from it, never after. `rereadLinked(store)` tells every reader of a store, or of the store behind a seat's view, that something read beside its graph was answered.
+- Updated dependencies [95ee284]
+- Updated dependencies [9d97661]
+- Updated dependencies [4da6518]
+- Updated dependencies [d4384ec]
+  - @graview/core@0.4.9
+  - @graview/layout@0.4.9
+  - @graview/render@0.4.9
+  - @graview/tools@0.4.9
+
 ## 0.4.8
 
 ### Patch Changes

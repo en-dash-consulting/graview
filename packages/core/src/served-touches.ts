@@ -1,5 +1,6 @@
 import type { Operation } from "./ops/types.js";
 import type { Principal } from "./permissions/types.js";
+import { seatOf } from "./seat-of.js";
 
 /*
  * WHETHER A STORE AS ITS READER HOLDS IT SAYS A RECORD'S FOUR, ASKED WITHOUT
@@ -12,9 +13,6 @@ import type { Principal } from "./permissions/types.js";
  * none of `seen.ts`: a bundler puts a whole module in every chunk that
  * reaches it, and the guest host reached the seat's sight through this.
  */
-
-/** The key a seat's view answers with the store it is of and the seat (`seatOf`). */
-export const SEAT = Symbol.for("@graview/core:seat");
 
 /** The key a store answers with whether a seat it was given is told a record's four (`toldTouches`), judged by the store. */
 export const TOLD_TO = Symbol.for("@graview/core:told-to");
@@ -34,7 +32,7 @@ const givenNone = (by: Principal): boolean => by === UNSEATED;
  * offered no way to ask.
  */
 export function offersTouches(store: object): boolean {
-  const seat = (store as { readonly [SEAT]?: { readonly store: { readonly [TOLD_TO]?: (by: Principal) => boolean }; readonly principal: Principal } })[SEAT];
+  const seat = seatOf(store as never) as { readonly store: { readonly [TOLD_TO]?: (by: Principal) => boolean }; readonly principal: Principal } | undefined;
   if (seat !== undefined) return seat.store[TOLD_TO]?.(seat.principal) ?? false;
   // A store made from what a seat is served (a page's own): told none where its ops say they stamp nothing, or where its own policy keeps something from the seat it was given.
   const own = store as { readonly log?: { all(): readonly Operation[]; readonly length?: number }; readonly policy?: unknown; readonly by?: Principal; readonly graph?: unknown; readonly schema?: unknown; readonly [TOLD_TO]?: (by: Principal) => boolean };

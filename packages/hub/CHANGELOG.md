@@ -1,5 +1,17 @@
 # @graview/hub
 
+## 0.4.9
+
+### Patch Changes
+
+- Updated dependencies [95ee284]
+- Updated dependencies [9d97661]
+- Updated dependencies [4da6518]
+- Updated dependencies [d4384ec]
+  - @graview/core@0.4.9
+  - @graview/ship@0.4.9
+  - @graview/tools@0.4.9
+
 ## 0.4.8
 
 ### Patch Changes

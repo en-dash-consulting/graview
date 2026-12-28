@@ -1,0 +1,6 @@
+{
+  "budget": "the pages face alone",
+  "minified": 3900,
+  "gzipped": 1250,
+  "note": "Raised by security and reliability fixes (#1150, #1152) in the 0.4.9 batch, with a little room for gzip's drift between runs. Measured at 1,080,462 / 392,360, 3,501 / 1,089 over the 0.4.8 ceiling, with every build of the batch merged."
+}

@@ -128,9 +128,9 @@ describe.each([
     expect(() => ((view["graph"] as Record<string, unknown>)["validate"] = false)).toThrow(/never written/);
     expect(() => ((view["log"] as Record<string, unknown>)["ops"] = [])).toThrow(/never written/);
     expect(store.policy).toBe(policy);
-    expect(Object.getOwnPropertyDescriptor(view, "graph")?.value).toBe(view["graph"]);
-    expect(Object.getOwnPropertyDescriptor(view, "graph")?.value).not.toBe(store.graph);
-    expect(Object.getOwnPropertyDescriptor(view, "log")?.value).not.toBe(store.log);
+    expect(Object.getOwnPropertyDescriptor(view, "graph")).toBeUndefined();
+    expect(Object.getOwnPropertyDescriptor(view, "log")).toBeUndefined();
+    expect(view["graph"]).not.toBe(store.graph);
   });
 
   it("acts as its own seat, said with its session, and as an agent for it", () => {

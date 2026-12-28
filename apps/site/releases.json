@@ -2,6 +2,14 @@
   "about": "The release records of graview.dev: one per version in packages/core/CHANGELOG.md, newest first, written with the Version packages pull request. A version npm never got says which version carried it (shippedIn) and is said inside that version's section. The date is the day npm published it (UTC). tests/the-releases-page-says-what-each-version-brought.test.ts fails while a version in the changelog has no record here.",
   "releases": [
     {
+      "version": "0.4.9",
+      "date": "2026-12-28",
+      "headline": "Security and reliability fixes: a seat's view holds only what it reads.",
+      "summary": "- **A seat's view holds only what it reads.** The view `store.seenBy(principal)` hands a seat, with its graph and its log, answers the reads and acts named for it and nothing else, and what it hands on of the store's settings is its own copy.\n- **A store holds the declaration it is handed.** Its schema, each kind's definition, its acts and its rules stay as they were when the store was made, so one compiled app serves every store made from it.\n- **`rereadLinked(store)`** tells every reader of a store, or of the store behind a seat's view, that something read beside its graph was answered.\n- A hosted page carries 3.4 KB more up front.\n- Security and reliability fixes.",
+      "compatibility": "Breaks: a store freezes the declaration it is handed (its schema, each kind's definition, its acts and its rules), so a host changes a declaration before it makes a store from it, never after. A seat's view is found only by the copy of `@graview/core` that made it. A seat's view answers nothing but its judged reads and acts: it holds no raw members and no writable settings, so a host that reads anything else of the store, or changes its settings, does so on the store itself. Gains: `rereadLinked` is new in `@graview/core`.",
+      "published": true
+    },
+    {
       "version": "0.4.8",
       "date": "2026-12-27",
       "headline": "A seat that follows records it owns writes through the storage port in a few reads, not thousands, suggestions through the port answer as they do in memory, and security and reliability fixes.",

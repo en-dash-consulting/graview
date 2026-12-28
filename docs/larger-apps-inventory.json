@@ -2525,19 +2525,6 @@
       "status": "open"
     },
     {
-      "id": "census:packages/core/src/publishing.ts#now",
-      "file": "packages/core/src/publishing.ts",
-      "function": "now",
-      "package": "core",
-      "reads": {
-        "log.all()": 1
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
       "id": "census:packages/core/src/publishing.ts#publishedSeqOf",
       "file": "packages/core/src/publishing.ts",
       "function": "publishedSeqOf",
@@ -2546,6 +2533,19 @@
         "log.all()": 1
       },
       "design": "core.publishing",
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/publishing.ts#served",
+      "file": "packages/core/src/publishing.ts",
+      "function": "served",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
       "oracle": null,
       "source": "census",
       "status": "open"

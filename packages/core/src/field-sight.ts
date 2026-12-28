@@ -36,6 +36,7 @@ import { keptOf, withoutKeptFields } from "./ops/kept-fields.js";
 import { namesUnseen, whole, withhold, type SeatLens } from "./ops/withheld.js";
 import { actingAs, boundPersonOf, grantsTo, isBounded, isSystem, ownAccountOf, ownsId, seatedIn, seatsOf } from "./permissions/policy.js";
 import { servedOwn } from "./served-touches.js";
+import { markSeat, seatOf } from "./seat-of.js";
 import { readsPublished, type Publishing } from "./publish.js";
 import { seenBy } from "./seen.js";
 import { admitsSeat, FIELD_SIGHT, heldAsOwner, linksJudgedEach, meetsHeld, ownLinksJudgedThere, partialSight, recordsOf, sightOptions, type FieldsKept, type Records, type SeesOptions } from "./permissions/sight.js";
@@ -454,7 +455,11 @@ function findingsKeptFrom(host: Store<AnySchema>, principal: Principal, findings
   if (!kept) return [...findings];
   const strip = <N extends object>(node: N, keeps: (field: string) => boolean): N => Object.fromEntries(Object.entries(node).filter(([field]) => field === "id" || field === "kind" || !keeps(field))) as N;
   return findings.flatMap((finding) => {
-    const node = host.graph.getNode(finding.id) as Node | undefined;
+    // The record as the store holds it, or, where it holds it no longer (a reader served what was published), as the finding's repair holds it.
+    const held = finding.repair?.primitives.find((primitive): primitive is Extract<Primitive, { node: unknown }> => "node" in primitive && primitive.node.id === finding.id);
+    const node = (host.graph.getNode(finding.id) as Node | undefined) ?? (held?.node as Node | undefined);
+    // A record the store cannot judge is said of with none of what it held.
+    if (!node && !finding.id.includes("->")) return finding.detail !== undefined || finding.repair ? [] : [finding];
     const keeps = node && kept(node);
     if (!keeps) return [finding];
     if (finding.detail !== undefined && keeps(finding.detail)) return [];
@@ -471,13 +476,11 @@ function findingsKeptFrom(host: Store<AnySchema>, principal: Principal, findings
     return primitives.length === 0 ? [] : [{ ...finding, repair: { ...finding.repair, primitives } }];
   });
 }
-const seenByOf = store.seenBy;
-store.seenBy = function (this: Store<AnySchema>, principal, options) {
-  const view = seenByOf.call(this, principal, options);
-  if (partialKinds(this.policy).size === 0 || isSystem(principal)) return view;
+/** A seat's view as the seat is served it here: its problems without what its sight keeps. */
+function heldView(host: Store<AnySchema>, view: object, principal: Principal): object {
+  if (view === host || partialKinds(host.policy).size === 0 || isSystem(principal)) return view;
   let held = VIEWS.get(view);
   if (!held) {
-    const host = this;
     held = new Proxy(view, {
       get(target, prop) {
         const value = Reflect.get(target, prop, target) as unknown;
@@ -486,8 +489,16 @@ store.seenBy = function (this: Store<AnySchema>, principal, options) {
       },
     });
     VIEWS.set(view, held);
+    // Whose view it is, as the view it wraps says (`seatOf`).
+    const seat = seatOf(view as Store<AnySchema>);
+    if (seat) markSeat(held, seat.store, seat.principal);
   }
-  return held as Store<AnySchema>;
+  return held;
+}
+FIELD_SIGHT.held = (host, view, principal) => heldView(host as Store<AnySchema>, view, principal);
+const seenByOf = store.seenBy;
+store.seenBy = function (this: Store<AnySchema>, principal, options) {
+  return heldView(this, seenByOf.call(this, principal, options) as object, principal) as Store<AnySchema>;
 };
 const resolveRef = store.resolveRef;
 store.resolveRef = function (this: Store<AnySchema>, arg, given, principal = { kind: "human" }) {

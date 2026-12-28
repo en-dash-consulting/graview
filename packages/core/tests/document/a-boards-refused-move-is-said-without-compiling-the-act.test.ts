@@ -21,6 +21,14 @@ describe("a card a step refuses", () => {
   const result = compileDocument(vendors, { today: () => "2026-10-06" });
   if (!result.ok) throw new Error("the document compiles");
   const app = result.app as GraviewApp<AnySchema>;
+  // Whether the step is run, counted before the store holds its acts as they are.
+  const book = (app.mutations ?? []).find((act) => act.name === "book")! as unknown as { apply: (...args: unknown[]) => unknown };
+  const ran = vi.fn();
+  const apply = book.apply.bind(book);
+  book.apply = (...args: unknown[]) => {
+    ran();
+    return apply(...args);
+  };
   const store = new Store<AnySchema>({
     schema: app.schema,
     mutations: app.mutations ?? [],
@@ -30,12 +38,9 @@ describe("a card a step refuses", () => {
   const card = store.graph.getNode("v-out") as never;
 
   it("is struck with the step's own words, and the step is never run to find them", () => {
-    const book = store.allMutations().find((act) => act.name === "book")!;
-    const ran = vi.spyOn(book, "apply");
     const choices = columnChoices(store, OWNER, card, "status");
     expect(choices.find((choice) => choice.to === "booked")?.why).toContain("Petal Pushers was declined; reopen them first");
     expect(ran).not.toHaveBeenCalled();
-    ran.mockRestore();
   });
 
   it("still offers the move where the step's condition holds, compiled as before", () => {
