@@ -4,7 +4,9 @@ import type { GraviewDocument } from "../document/schema.js";
 import type { GraviewApp } from "../app.js";
 import { jsonBytes, limitsOf } from "../limits.js";
 import type { AppLimitsTier } from "../limits-hook.js";
+import { inverted } from "../ops/inverse.js";
 import type { Operation } from "../ops/types.js";
+import { UndoBlockedError } from "../ops/undo.js";
 import type { Primitive } from "../graph/primitives.js";
 import type { GraphEdge } from "../graph/types.js";
 import type { Principal } from "../permissions/types.js";
@@ -12,13 +14,15 @@ import type { TalkSwitch } from "../rooms/talk-shape.js";
 import type { FileValue } from "../schema/files.js";
 import { scopedGroups, sharedGroupsSaid, type ScopedValue, type SharedGroupOf, type SharedValueKeep } from "../unique.js";
 import { indexesToRebuild, STEP_ROWS, STEP_WALL_MS, stepShapeRebuild, type ShapeCursor } from "./format-steps.js";
-import { bytesOf, decodeRecord, decodeTotals, json, parsed, Pending, SHAPE_KEY, text, writeOp, type KeptShape } from "./kept.js";
+import { bytesOf, decodeRecord, decodeTotals, goneKey, json, parsed, Pending, SHAPE_KEY, text, writeOp, type KeptShape } from "./kept.js";
 import { compareKeys, decodeKey, encodeKey, prefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
 import { layout } from "./layouts.js";
+import { logStartOf } from "./log-horizon.js";
 import { MIGRATED_KEY, MIGRATION_KEY, toldProgress, type Migrated, type MigrationPhase } from "./migration-hold.js";
 import { PortNotReady } from "./not-ready.js";
 import { HEAD_KEY, keptHead, type StoragePort, type Write } from "./port.js";
 import { PortStore } from "./port-store.js";
+import { findTargetsIn } from "./suggestions-kept.js";
 
 export { MIGRATION_KEY, type MigrationPhase } from "./migration-hold.js";
 
@@ -103,8 +107,11 @@ const jobRange = (id: string, ...rest: readonly KeyPart[]): KeyRange => prefixRa
 /** The id of the migration that makes a version of the app: what its ops and their batch are named by. */
 export const migrationIdOf = (version: number): string => `migration:v${version}`;
 
-/** What a step is doing: planning, reading the records, the links, the values held within a relation, the groups of shared values, the files let go, and what the plan says; then committing the staged pages, building what the shape changed, flipping the port, and sweeping the job's rows away. */
-export type MigrationStage = "records" | "links" | "scopes" | "groups" | "files" | "said" | "pages" | "indexes" | "flip" | "sweep";
+/** What a step is doing: planning, reading the records, the links, the values held within a relation, the groups of shared values, the files let go, and what the plan says; then committing the staged pages, building what the shape changed, flipping the port, and sweeping the job's rows away. An undo plans by reading the change's ops (`log`) and then each record they wrote (`since`). */
+export type MigrationStage = "records" | "links" | "scopes" | "groups" | "files" | "said" | "log" | "since" | "pages" | "indexes" | "flip" | "sweep";
+
+/** Which way a job changes the app: forward to a new declaration, or back from the last change it made (`undoPortMigration`). */
+export type MigrationDirection = "forward" | "undo";
 
 /** Where a port keeps when its changes were planned again with writes held: what `migrationReplans` counts, an hour back. */
 const REPLANS_KEY: Key = encodeKey(["meta", "migration-replans"]);
@@ -147,8 +154,13 @@ export interface MigrationJob {
   readonly of?: number;
   /** Once planned. */
   readonly preview?: MigrationPreview;
-  /** While applying: the primitives committed so far, of `preview.estimate.primitives`. */
+  /** While applying: the primitives committed so far, of `preview.estimate.primitives` (of `of`, for an undo). */
   readonly applied?: number;
+  /** Forward, or an undo of the batch `undoes` names. */
+  readonly direction: MigrationDirection;
+  readonly undoes?: string;
+  /** An undo refused before it wrote anything: why, in words a person reads (`MigrationProgress.refused`). */
+  readonly refused?: string;
 }
 
 /** What a step did, and where the migration is now. */
@@ -171,6 +183,11 @@ export interface MigrationProgress {
   readonly finished?: MigrationFinished;
   /** Once the job's rows and its marker are gone: nothing is left to step. */
   readonly swept?: true;
+  /** Forward, or an undo of the batch `undoes` names. */
+  readonly direction: MigrationDirection;
+  readonly undoes?: string;
+  /** An undo refused before it wrote anything (a record the change wrote has changed since, or the log does not hold the change whole): why, in words a person reads. The job is abandoned and writes are open again; step it until swept. */
+  readonly refused?: string;
 }
 
 /** What a step is handed: how much it may read and for how long, and, once the change applies, what the host lends it. */
@@ -187,6 +204,8 @@ export interface MigrationFinished {
   readonly from: number;
   readonly to: number;
   readonly batch: string;
+  /** For an undo: the batch it took back. */
+  readonly undoes?: string;
 }
 
 /** A migration's progress as one seat is told it: owners how far along it is, everybody else only that the app is changing. */
@@ -277,6 +296,8 @@ interface Cursor {
   readonly entry?: { readonly key: string; readonly side: Side; readonly value: ScopedValue; readonly linked: boolean; readonly after?: string };
   /** Building what the shape changed: the part it is in (`ShapeCursor`). */
   readonly part?: number;
+  /** An undo: the seq of the next op of the change it reads, or takes back. */
+  readonly seq?: number;
 }
 
 /** The marker, as the port keeps it. */
@@ -308,6 +329,13 @@ interface Marker {
   readonly taken?: number;
   readonly stopped?: true;
   readonly finished?: MigrationFinished;
+  /** An undo: the batch it takes back and that batch's seqs, `from` up to and not including `to` (`lastPortMigration`). */
+  readonly undoes?: { readonly batch: string; readonly from: number; readonly to: number };
+  /** An undo planning: the records the change wrote that changed since; and, refused, why. */
+  readonly changed?: number;
+  readonly refused?: string;
+  /** An undo: the primitives it commits, which applying counts toward. */
+  readonly total?: number;
   readonly author?: string;
   readonly began: string;
   readonly of?: number;
@@ -357,7 +385,12 @@ const jobOf = (marker: Marker): MigrationJob => ({
   ...(marker.of !== undefined ? { of: marker.of } : {}),
   ...(marker.preview ? { preview: marker.preview } : {}),
   ...(marker.applied !== undefined ? { applied: marker.applied } : {}),
+  ...directionOf(marker),
 });
+
+/** Which way a marker's job goes, and for an undo, what it takes back and why it was refused. */
+const directionOf = (marker: Marker): { readonly direction: MigrationDirection; readonly undoes?: string; readonly refused?: string } =>
+  marker.undoes === undefined ? { direction: "forward" } : { direction: "undo", undoes: marker.undoes.batch, ...(marker.refused !== undefined ? { refused: marker.refused } : {}) };
 
 /** The migration a port is running, or none. */
 export function portMigrationOf(port: Pick<StoragePort, "get">): MigrationJob | undefined {
@@ -394,8 +427,8 @@ function digestOf(plan: Pick<MigrationPlan, "shared" | "files">): string {
 export function lastPortMigration(port: Pick<StoragePort, "get">): MigrationFinished | undefined {
   const kept = port.get([MIGRATED_KEY])[0];
   if (kept === undefined) return undefined;
-  const { id, version, from, to, batch } = parsed<Migrated>(kept);
-  return { id, version, from, to, batch };
+  const { id, version, from, to, batch, undoes } = parsed<Migrated>(kept);
+  return { id, version, from, to, batch, ...(undoes !== undefined ? { undoes } : {}) };
 }
 
 /**
@@ -483,11 +516,22 @@ const withoutHold = (marker: Marker): Marker => {
 };
 
 /** How a seat is told how far a migration is: an owner by how many records of how many, everybody else, visitors included, only that the app is changing. */
-export function migrationProgressSeenBy(progress: Pick<MigrationProgress, "phase" | "done" | "of"> & { readonly held?: boolean }, seat: Principal): MigrationProgressSeen {
+export function migrationProgressSeenBy(progress: Pick<MigrationProgress, "phase" | "done" | "of"> & { readonly held?: boolean; readonly direction?: MigrationDirection; readonly refused?: string }, seat: Principal): MigrationProgressSeen {
   if (!toldProgress(seat)) return { phase: progress.phase, words: "The app is changing." };
   const { done, of } = progress;
   const far = (unit: string) => (of === undefined ? `${done} ${unit}` : `${Math.min(done, of)} of ${of} ${unit}`);
   const words =
+    progress.direction === "undo"
+      ? progress.phase === "applying"
+        ? `Taking the change back: ${far("changes written")}.`
+        : progress.phase === "indexing"
+          ? "Taking the change back: building what it changed."
+          : progress.phase === "flipped"
+            ? "The change is taken back."
+            : progress.phase === "abandoned"
+              ? (progress.refused ?? "Taking the change back was abandoned.")
+              : `Reading what taking the change back undoes, with the app's writes held: ${far("changes read")}.`
+      :
     progress.phase === "planned"
       ? "The change is planned: its preview is ready."
       : progress.phase === "applying"
@@ -601,6 +645,7 @@ export function stepPortMigration(port: StoragePort, options: PortMigrationStepO
   if (!was) throw new RangeError("This port is running no migration: begin one first (`beginPortMigration`).");
   if (was.phase === "planned") return progressOf(was, 0);
   if (was.phase === "applying" || was.phase === "indexing") return applyingStep(port, was, options, { limit, wallMs, now });
+  if (was.phase === "planning" && was.undoes !== undefined) return undoPlanningStep(port, was, { limit, wallMs, now });
   if (was.phase === "flipped" || was.phase === "abandoned") {
     const swept = sweepWrites(port, limit);
     const marker: Marker = { ...was, taken: (was.taken ?? 0) + 1 };
@@ -810,7 +855,7 @@ export function stepPortMigration(port: StoragePort, options: PortMigrationStepO
 const progressOf = (marker: Marker, read: number): MigrationProgress => {
   const applying = marker.phase === "applying" || marker.phase === "indexing";
   const done = applying ? (marker.applied ?? 0) : marker.records;
-  const of = applying ? marker.preview?.estimate.primitives : marker.of;
+  const of = applying ? (marker.preview?.estimate.primitives ?? marker.total) : marker.of;
   return {
     id: marker.id,
     phase: marker.phase,
@@ -822,6 +867,7 @@ const progressOf = (marker: Marker, read: number): MigrationProgress => {
     ...(marker.preview ? { preview: marker.preview } : {}),
     ...(marker.stopped && marker.phase === "planned" ? { stopped: true as const } : {}),
     ...(marker.finished ? { finished: marker.finished } : {}),
+    ...directionOf(marker),
   };
 };
 
@@ -918,17 +964,17 @@ const ROWS_A_PRIMITIVE = 8;
 function applyingStep(port: StoragePort, was: Marker, hooks: Partial<PortMigrationHooks>, { limit, wallMs, now }: { readonly limit: number; readonly wallMs: number; readonly now: () => number }): MigrationProgress {
   const { afterApp } = hooks;
   if (!afterApp) throw new RangeError(`The migration ${was.id} is applying: each of its steps is handed the app after the change (\`afterApp\`).`);
-  const change = parsed<KeptChange>(port.get([jobKey(was.id, "change")])[0]!);
-  const after = storeUnder(port, afterApp, change.talk);
+  const after = storeUnder(port, afterApp, talkOf(port, was));
   const shape = after.shape;
-  if ((was.afterShape !== undefined && shape.said !== was.afterShape) || (was.afterPrint !== undefined && after.print !== was.afterPrint)) throw new RangeError(`The app handed to this step is not the one the migration ${was.id} was acknowledged with: hand every step the same app after the change.`);
+  if ((was.afterShape !== undefined && shape.said !== was.afterShape) || (was.afterPrint !== undefined && after.print !== was.afterPrint))
+    throw new RangeError(was.undoes !== undefined ? `The app handed to this step is not the one ${was.undoes.batch} changed from: hand every step of its undo that app, the one the undo gives back.` : `The app handed to this step is not the one the migration ${was.id} was acknowledged with: hand every step the same app after the change.`);
   const started = now();
   const head = keptHead(port);
   const taken = (was.taken ?? 0) + 1;
 
   if (was.phase === "indexing" && was.stage === "flip") {
     // THE FLIP: the new shape, the host's meta and the hold let go, in one batch; the job's rows with them where they are few.
-    const finished: MigrationFinished = { id: was.id, version: was.version, from: was.firstSeq ?? head, to: head, batch: was.id };
+    const finished: MigrationFinished = { id: was.id, version: was.version, from: was.firstSeq ?? head, to: head, batch: was.id, ...(was.undoes !== undefined ? { undoes: was.undoes.batch } : {}) };
     const meta = hooks.flipMeta?.(finished) ?? [];
     const swept = sweepWrites(port, limit);
     const marker: Marker = { ...withoutHold(was), phase: "flipped", stage: "sweep", cursor: {}, finished, taken };
@@ -943,6 +989,8 @@ function applyingStep(port: StoragePort, was: Marker, hooks: Partial<PortMigrati
     port.batch([...built.writes, { put: MIGRATION_KEY, value: json(marker) }], { head });
     return progressOf(marker, built.read);
   }
+
+  if (was.undoes !== undefined) return undoPagesStep(port, was, shape, { limit, wallMs, now, started, head, taken });
 
   // THE PAGES: each staged page, in the plan's order, committed as ops of at most `perOp.primitives`, their index entries under the shape after.
   const space = was.space ?? was.id;
@@ -1035,4 +1083,314 @@ function applyingStep(port: StoragePort, was: Marker, hooks: Partial<PortMigrati
 export function stagedMigrationPages(port: Pick<StoragePort, "scan">, id: string, { after, limit = STEP_ROWS }: { readonly after?: Key; readonly limit?: number } = {}): { readonly key: Key; readonly part: MigrationPart; readonly primitives: readonly Primitive[] }[] {
   const range = jobRange(id, "page");
   return [...port.scan({ from: after === undefined ? range.from : past(after), to: range.to, limit })].map(([key, value]) => ({ key, part: MIGRATION_PARTS[decodeKey(key)[3] as number]!, primitives: parsed<Primitive[]>(value) }));
+}
+
+/*
+ * A CHANGE TAKEN BACK AS A JOB (design section 3, rulings 8.2 and 9): the
+ * last change that flipped the port, undone through the same phases with
+ * the two declarations the other way round. Its ops are the change's own,
+ * read from the log (`from` up to `to`, as `lastPortMigration` says them)
+ * and each turned round (`inverted`), committed newest first, one undo op
+ * for each op of the change, under `undoes`; then what the shape changed is
+ * built again toward the declaration before, and one batch flips the port
+ * back. Writes are held from the moment it begins, so what it reads stays
+ * what it takes back.
+ *
+ * REFUSED BEFORE IT WRITES ANYTHING LIVE. Planning reads every op of the
+ * change and every record those ops wrote: a record there now whose last op
+ * is past the change (`KeptRecord.seq` from `to` on), one the change left
+ * there that is gone now, or a link's end the change left alone that was
+ * taken out since, has changed since, and an undo would leave it half one
+ * declaration and half the other. Any such record refuses the undo: the job
+ * is abandoned, writes open again, and its words say how many records
+ * changed and offer a new change back instead. A record the change took out
+ * that is out now is put back as it stood. A change any op of which is
+ * behind the log's horizon is refused when it is asked, in the horizon's
+ * words.
+ */
+
+/** What `undoPortMigration` is handed: the batch to take back, who asks, and the two apps the change was made between. */
+export interface PortMigrationUndo {
+  /** The batch the change's ops are in (`lastPortMigration(port).batch`). */
+  readonly batch: string;
+  /** Who asked: the author the undo's ops are written as. */
+  readonly author?: string;
+  /** The app before the change, which the undo gives back; and after it, as the host has it open now. */
+  readonly beforeApp: Pick<GraviewApp, "schema" | "policy">;
+  readonly afterApp: Pick<GraviewApp, "schema" | "policy">;
+  /** The host's talk, as the change was made with it. */
+  readonly talk?: TalkSwitch;
+  /** The host's tier: an undo is counted among the plans made with writes held (`migrationReplans`). */
+  readonly limits?: AppLimitsTier;
+  readonly now?: () => number;
+}
+
+/** The id of the job that takes a change back, and of its batch: the change's batch, then `:undo`. */
+export const migrationUndoIdOf = (batch: string): string => `${batch}:undo`;
+
+/** What an undo job keeps under its id beside the marker: the host's talk, which the shapes it opens the apps by are read with. */
+interface KeptUndo {
+  readonly talk?: TalkSwitch;
+}
+
+/** The talk a job's apps are opened with: the change's, or the undo's. */
+function talkOf(port: StoragePort, marker: Marker): TalkSwitch | undefined {
+  if (marker.undoes !== undefined) return parsed<KeptUndo>(port.get([jobKey(marker.id, "undo")])[0]!).talk;
+  return parsed<KeptChange>(port.get([jobKey(marker.id, "change")])[0]!).talk;
+}
+
+/** Refuses a plan made with writes held past the hour's count, and answers the count with this one. */
+function replanned(port: StoragePort, limits: AppLimitsTier | undefined, at: number): number[] {
+  const kept = port.get([REPLANS_KEY])[0];
+  const recent = (kept === undefined ? [] : parsed<number[]>(kept)).filter((when) => at - when < HOUR_MS);
+  const most = limitsOf(limits).migrationReplans;
+  if (recent.length >= most) throw new MigrationReplansSpent(most, recent.length === 0 ? HOUR_MS : Math.max(1, Math.min(...recent) + HOUR_MS - at));
+  return [...recent, at];
+}
+
+/**
+ * TAKE BACK THE LAST CHANGE THAT FLIPPED A PORT, as a job: writes its
+ * marker, with the app's writes held from this batch to its flip, and
+ * answers it; `stepPortMigration` then runs it, handed `afterApp` = the app
+ * the undo gives back (`beforeApp` here) at every step that applies it.
+ * Asked again while it runs, it answers the job. Refused, writing nothing,
+ * where another job runs (`MigrationUnderway`), where `batch` is not the
+ * last change that flipped the port or was taken back already, where the
+ * apps are not the ones the change was made between, where any op of the
+ * change is behind the log's horizon (`UndoBlockedError`, in the horizon's
+ * words), or past the hour's plans with writes held
+ * (`MigrationReplansSpent`, which counts undos with them).
+ */
+export function undoPortMigration(port: StoragePort, ask: PortMigrationUndo): MigrationJob {
+  const { batch, author, beforeApp, afterApp, talk, limits, now = Date.now } = ask;
+  const id = migrationUndoIdOf(batch);
+  const running = markerOf(port);
+  if (running) {
+    if (running.phase === "flipped" || running.phase === "abandoned") throw new MigrationUnderway(running.id, true);
+    if (running.undoes?.batch === batch) return jobOf(running);
+    throw new MigrationUnderway(running.id);
+  }
+  const last = lastPortMigration(port);
+  if (last?.undoes === batch) throw new RangeError(`The change ${batch} is already taken back. To make it again, begin it again as a new change.`);
+  if (last === undefined || last.batch !== batch || last.undoes !== undefined) throw new RangeError(`The change ${batch} is not the last change made to this app's declaration, so it is not taken back on its own: make a new change back instead.`);
+  holdIndexesWhole(port);
+  const migrated = parsed<Migrated>(port.get([MIGRATED_KEY])[0]!);
+  const beforeStore = storeUnder(port, beforeApp, talk);
+  const afterStore = storeUnder(port, afterApp, talk);
+  const shapeKept = port.get([SHAPE_KEY])[0];
+  if (shapeKept === undefined || text(shapeKept) !== afterStore.shape.said || (migrated.afterPrint !== undefined && migrated.afterPrint !== afterStore.print) || (migrated.beforePrint !== undefined && migrated.beforePrint !== beforeStore.print))
+    throw new RangeError(`The apps handed are not the ones the change ${batch} was made between: hand the app as it was before it, and as it is open now.`);
+  // Behind the horizon, the change's ops are the host's archive's and no longer the port's: refused as any undo there is.
+  const start = logStartOf(port);
+  if (last.to > last.from && start.seq > last.from) throw new UndoBlockedError({ ok: false, ops: [], blockedBy: [], includeBatches: [], reason: "missing", message: `Cannot undo batch ${batch}: it is not after the undo horizon at op ${start.seq}${start.at ? ` (${start.at})` : ""}. What was done before the horizon is archived, and undo does not reach behind it.` });
+  const at = now();
+  const replans = replanned(port, limits, at);
+  const marker: Marker = {
+    id,
+    version: last.version,
+    phase: "planning",
+    stage: "log",
+    held: true,
+    space: id,
+    undoes: { batch, from: last.from, to: last.to },
+    appliedAt: new Date(at).toISOString(),
+    beforeShape: text(shapeKept),
+    afterShape: beforeStore.shape.said,
+    beforePrint: afterStore.print,
+    afterPrint: beforeStore.print,
+    ...(author !== undefined ? { author } : {}),
+    began: new Date(at).toISOString(),
+    of: last.to - last.from,
+    cursor: { seq: last.from },
+    page: 0,
+    file: 0,
+    group: 0,
+    records: 0,
+    links: 0,
+    primitives: 0,
+    changed: 0,
+    total: 0,
+    steps: 0,
+    rows: 0,
+    spentMs: 0,
+  };
+  port.batch([{ deleteRange: jobRange(id) }, { put: jobKey(id, "undo"), value: json({ ...(talk !== undefined ? { talk } : {}) } satisfies KeptUndo) }, { put: MIGRATION_KEY, value: json(marker) }, { put: REPLANS_KEY, value: json(replans) }], { head: keptHead(port) });
+  return jobOf(marker);
+}
+
+/** What the change left of a record it wrote: there (`p`), taken out (`a`), or only a link's end, which it neither made nor took out (`e`). */
+type LeftAs = "p" | "a" | "e";
+
+/** Each id a primitive writes, and what the primitive leaves of it. */
+function leftBy(primitive: Primitive): readonly (readonly [string, LeftAs])[] {
+  switch (primitive.op) {
+    case "add-node":
+      return [[primitive.node.id, "p"]];
+    case "remove-node":
+      return [[primitive.node.id, "a"]];
+    case "patch-node":
+    case "splice-text":
+      return [[primitive.id, "p"]];
+    case "add-edge":
+    case "remove-edge":
+      return [
+        [primitive.edge.from, "e"],
+        [primitive.edge.to, "e"],
+      ];
+  }
+}
+
+/** The words an undo is refused in where records the change wrote changed since (ruling 8.2). */
+const changedSinceWords = (batch: string, changed: number): string =>
+  `This change (${batch}) cannot be taken back: ${changed === 1 ? "1 record it changed has" : `${changed} records it changed have`} changed since, and taking it back would leave ${changed === 1 ? "that record" : "them"} half one declaration and half the other. Nothing was changed. Make a new change back to the declaration before instead.`;
+
+/**
+ * ONE STEP OF PLANNING AN UNDO, writes held: the change's ops read from the
+ * log in seq order, and what each leaves of each record it writes kept
+ * under the job (`w`, the last op's say standing); then each of those
+ * records read, and counted where it changed since. At the end, refused
+ * (abandoned, writes open, nothing live written) where any did; else
+ * straight on to applying.
+ */
+function undoPlanningStep(port: StoragePort, was: Marker, { limit, wallMs, now }: { readonly limit: number; readonly wallMs: number; readonly now: () => number }): MigrationProgress {
+  const started = now();
+  const head = keptHead(port);
+  const step = new StepWrites(port);
+  const space = was.space ?? was.id;
+  const { batch, from, to } = was.undoes!;
+  let stage = was.stage;
+  let cursor: Cursor = was.cursor;
+  let records = was.records;
+  let changed = was.changed ?? 0;
+  let total = was.total ?? 0;
+  let refused: string | undefined;
+  const budget = () => limit - step.rows;
+  const timeLeft = () => now() - started < wallMs;
+  const ask = () => Math.max(1, Math.min(STEP_PAGE, budget()));
+  // The records are read in a step of their own once every op's say of them is written: a step reads the port, not what it has yet to write.
+  const begun = stage;
+  for (let ran = 0; stage !== "said" && refused === undefined && stage === begun && (ran === 0 || (budget() > 0 && timeLeft())); ran++) {
+    if (stage === "log") {
+      const next = cursor.seq ?? from;
+      if (next >= to) {
+        stage = "since";
+        cursor = {};
+        continue;
+      }
+      const page = step.scan(layout.log.between(next, Math.min(to, next + ask())), ask());
+      let seq = next;
+      for (const [, value] of page) {
+        const op = parsed<Operation>(value);
+        // Every op from `from` to `to` is the change's, one after another: writes were held from its acknowledgment to its flip.
+        if (op.seq !== seq || op.batch !== batch) {
+          refused = `This change (${batch}) cannot be taken back: the log does not hold its ops whole from op ${from} to op ${to}. Nothing was changed. Make a new change back to the declaration before instead.`;
+          break;
+        }
+        for (const primitive of op.primitives) for (const [id, left] of leftBy(primitive)) if (left !== "e" || step.get(jobKey(space, "w", id)) === undefined) step.set(jobKey(space, "w", id), bytesOf(left));
+        total += op.primitives.length;
+        records++;
+        seq++;
+      }
+      if (refused === undefined && page.length === 0) refused = `This change (${batch}) cannot be taken back: the log does not hold its ops whole from op ${from} to op ${to}. Nothing was changed. Make a new change back to the declaration before instead.`;
+      cursor = { seq };
+    } else if (stage === "since") {
+      const asked = ask();
+      const range = jobRange(space, "w");
+      const page = step.scan({ from: cursor.after === undefined ? range.from : past(unhex(cursor.after)), to: range.to }, asked);
+      for (const [key, value] of page) {
+        const id = decodeKey(key)[3] as string;
+        const left = text(value) as LeftAs;
+        const kept = step.get(layout.records.entry(id));
+        // There now: changed where an op past the change wrote it, as one that put it back after the change took it out did.
+        if (kept !== undefined) {
+          if (decodeRecord(kept).seq >= to) changed++;
+        } else if (left === "p") changed++;
+        // A link's end that was a record here and is gone now: taken out since, or before the change and so not the change's to put back a link to.
+        else if (left === "e" && step.get(goneKey(id)) !== undefined) changed++;
+      }
+      if (page.length > 0) cursor = { after: hex(page.at(-1)![0]) };
+      if (page.length < asked) {
+        stage = "said";
+        cursor = {};
+      }
+    }
+  }
+  if (refused === undefined && stage === "said" && changed > 0) refused = changedSinceWords(batch, changed);
+  const taken = (was.taken ?? 0) + 1;
+  const common = { records, changed, total, steps: was.steps + 1, rows: was.rows + step.rows, spentMs: was.spentMs + (now() - started), taken };
+  let marker: Marker;
+  if (refused !== undefined) {
+    // Refused: nothing live was written. The job is abandoned and holds nothing; its rows are swept by the steps after.
+    marker = { ...withoutHold(was), ...common, phase: "abandoned", stage: "sweep", cursor: {}, refused };
+  } else if (stage === "said") {
+    // Nothing changed since: straight on to taking it back, newest op first, writes still held.
+    marker = { ...was, ...common, phase: "applying", stage: "pages", cursor: { seq: to - 1 }, applied: 0, ops: 0 };
+  } else marker = { ...was, ...common, stage, cursor };
+  step.set(MIGRATION_KEY, json(marker));
+  port.batch(step.writes, { head });
+  return progressOf(marker, step.rows);
+}
+
+/**
+ * ONE STEP OF TAKING A CHANGE BACK: the change's ops read from the log
+ * newest first, from where the last step stopped, each turned round and
+ * committed as one undo op (`undoes` it), their index entries under the
+ * shape the undo gives back, at least one a step and more while about
+ * `limit` rows and `wallMs` allow. The ops are the change's own, so they
+ * pass through no host rewrite and no judge of misfits: what they put back
+ * was there. One batch held to the head, the job's cursor in it.
+ */
+function undoPagesStep(port: StoragePort, was: Marker, shape: KeptShape, { limit, wallMs, now, started, head, taken }: { readonly limit: number; readonly wallMs: number; readonly now: () => number; readonly started: number; readonly head: number; readonly taken: number }): MigrationProgress {
+  const { from } = was.undoes!;
+  const pending = new Pending(port, shape);
+  // The op each undo takes back, as the store's own undo finds it: what it was kept under for declines is read from it.
+  const targets = new Map<string, Operation>();
+  findTargetsIn(pending, (id) => targets.get(id));
+  const author = migrationAuthor(was.author);
+  const at = was.appliedAt ?? new Date(started).toISOString();
+  let seq = was.cursor.seq ?? from - 1;
+  let applied = was.applied ?? 0;
+  let ops = was.ops ?? 0;
+  let firstSeq = was.firstSeq;
+  let read = 0;
+  const used = () => read + pending.read + pending.size;
+  for (let ran = 0; seq >= from && (ran === 0 || (used() < limit && now() - started < wallMs)); ran++) {
+    const kept = port.get([layout.log.entry(seq)])[0];
+    read++;
+    const target = kept === undefined ? undefined : parsed<Operation>(kept);
+    if (target === undefined || target.seq !== seq || target.batch !== was.undoes!.batch) throw new RangeError(`The log no longer holds op ${seq} of ${was.undoes!.batch}, which this undo takes back: it was trimmed while the undo ran.`);
+    targets.set(target.id, target);
+    const primitives = inverted(target.primitives);
+    const op: Operation = {
+      id: `${was.id}:${ops}`,
+      seq: pending.number(HEAD_KEY),
+      batch: was.id,
+      author,
+      intent: `Undo: ${target.intent}`,
+      batchIntent: `Undo: ${target.batchIntent ?? target.intent}`,
+      mutation: null,
+      primitives,
+      reads: target.reads,
+      writes: target.writes,
+      at,
+      undoes: target.id,
+    };
+    writeOp(pending, op);
+    firstSeq ??= op.seq;
+    ops++;
+    applied += primitives.length;
+    seq--;
+  }
+  const ended = seq < from;
+  const marker: Marker = {
+    ...was,
+    ...(ended ? { phase: "indexing" as const, stage: "indexes" as const, cursor: {} } : { cursor: { seq } }),
+    applied,
+    ops,
+    ...(firstSeq !== undefined ? { firstSeq } : {}),
+    taken,
+  };
+  pending.put(MIGRATION_KEY, json(marker));
+  port.batch(pending.writes(), { head });
+  return progressOf(marker, used());
 }

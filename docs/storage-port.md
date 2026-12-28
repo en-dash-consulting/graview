@@ -307,6 +307,26 @@ such records each kind holds, and the kind of a record taken out.
   key range is byte-equal to a port built under the new declaration from
   the first op. The hooks may be handed a page in parts, so they work
   primitive by primitive.
+- **The last change to the app is taken back as a job**
+  (`undoPortMigration(port, { batch, author, beforeApp, afterApp })`). It
+  holds writes from the call to its flip, and counts among the plans made
+  with writes held in an hour. Its steps, each handed `afterApp` = the app
+  the undo gives back, read the change's ops from the log (`from` to `to`,
+  as `lastPortMigration` says them) and each record they wrote. Where one
+  changed since (its last op from `to` on, or the change left it there and
+  it is gone, or it is a link's end taken out since), the undo is refused
+  before it writes anything live: the job is abandoned, writes open, and its
+  `refused` words say how many records changed and offer a new change back.
+  Otherwise each op of the change is turned round and committed newest
+  first as one op that `undoes` it, `migration:v<version>:undo:<n>` in batch
+  `migration:v<version>:undo`, with no host rewrite or judge, since what it
+  puts back was there. What the shape changed is built again toward the app
+  before, and the flip writes it back, with `["meta", "migrated"]` naming the
+  undo, so the port then opens under the app before alone. A change whose ops
+  are behind the log's horizon is refused when asked, in the horizon's words,
+  and `store.undo` refuses a change's batch with a pointer to the job. A
+  record the change took out that is out now is put back as it stood. The
+  trim is held while a change holds writes.
 - **What a count leaves out is read no further than its budget.** The
   records past it are left out unjudged, as many as the kept count says, and
   the count is not exact.
