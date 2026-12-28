@@ -1,4 +1,4 @@
-import { createSchema, defineMutation, defineNode, PUBLISH, Store, TYPE_TEXT, type AnySchema, type Principal } from "@graview/core";
+import { createSchema, defineMutation, defineNode, PUBLISH, Store, TYPE_TEXT, UNSET, type AnySchema, type Principal } from "@graview/core";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { liveProtocol } from "../../src/index.js";
@@ -143,8 +143,8 @@ describe("a reader's change over the wire", () => {
 });
 
 /** A reader that acts as itself, and makes records named as it likes, between two publishes. */
-const entry = defineNode("entry", { fields: z.object({ label: z.string().min(1), owner: z.string().optional(), ownerName: z.string().optional() }) });
-const member = defineNode("member", { fields: z.object({ label: z.string().min(1) }), label: (node) => node.label, people: true });
+const entry = defineNode("entry", { fields: z.object({ label: z.string().min(1), owner: z.string().optional(), ownerName: z.string().optional(), parent: z.string().optional() }) });
+const member = defineNode("member", { fields: z.object({ label: z.string().min(1), bio: z.string().optional() }), label: (node) => node.label, people: true });
 const entries = createSchema([entry, member]);
 const add = defineMutation("add", {
   title: "Add an entry",
@@ -161,17 +161,27 @@ const sign = defineMutation("sign", {
   writes: ["ownerName"],
   input: z.object({ id: z.string() }),
   apply(ctx, args) {
-    const me = ctx.me === undefined ? undefined : (ctx.graph.getNode(ctx.me) as unknown as { label?: string } | undefined);
-    ctx.patchNode(args.id, { ownerName: me?.label ?? "nobody" });
+    const me = ctx.me === undefined ? undefined : (ctx.graph.getNode(ctx.me) as unknown as { label?: string; bio?: string; updatedBy?: string } | undefined);
+    ctx.patchNode(args.id, { ownerName: me ? `${me.label}|${me.bio ?? ""}|${me.updatedBy ?? ""}` : "nobody" });
   },
 });
-const entryPolicy = { grants: [{ roles: ["editor"], mutations: "*" as const }, { roles: ["reader"], mutations: ["add", "mine", "sign"] }], sees: [{ roles: "*" as const, kinds: ["entry", "member"] }] };
+const pair = defineMutation("pair", {
+  title: "Add two",
+  creates: ["entry"],
+  input: z.object({ label: z.string().min(1) }),
+  apply(ctx, args) {
+    const first = ctx.freshId(args.label, "entry");
+    ctx.addNode({ id: first, kind: "entry", label: args.label });
+    ctx.addNode({ id: ctx.freshId(`${args.label} child`, "entry"), kind: "entry", label: `${args.label} child`, parent: first });
+  },
+});
+const entryPolicy = { grants: [{ roles: ["editor"], mutations: "*" as const }, { roles: ["reader"], mutations: ["add", "mine", "sign", "pair"] }], sees: [{ roles: "*" as const, kinds: ["entry", "member"] }] };
 const signedUp: Principal = { ...rae, profile: { id: "prf_rae", name: "Rae" } } as Principal;
 
 function entered(admit?: () => void) {
   const store = new Store({
     schema: entries,
-    mutations: [add, mine, sign] as never,
+    mutations: [add, mine, sign, pair] as never,
     policy: entryPolicy,
     publishing: { mode: "on-publish", working: ["editor"] },
     snapshot: { nodes: [{ id: "e0", kind: "entry", label: "First" }, { id: "e1", kind: "entry", label: "Second" }], edges: [] } as never,
@@ -196,13 +206,16 @@ describe("a reader acting between two publishes", () => {
     const { store, post } = entered();
     expect((await post({ calls: [{ name: "sign", args: { id: "e0" } }], batch: "batch:raetab:26" })).status).toBe(200);
     expect((await post({ calls: [{ name: "sign", args: { id: "e1" } }], batch: "batch:raetab:27" })).status).toBe(200);
-    expect((store.graph.getNode("e1") as unknown as { ownerName?: string }).ownerName).toBe("Rae");
-    // Somebody renames that person, and it is not published.
+    expect((store.graph.getNode("e1") as unknown as { ownerName?: string }).ownerName).toMatch(/^Rae\|\|/);
+    // Somebody renames that person, or only takes a field of it away, and it is not published.
     const person = store.personOf(signedUp)!;
-    store.append([{ primitives: [{ op: "patch-node", id: person, before: { label: "Rae" }, after: { label: "Kept back" } }], author: pat, intent: "Rename Rae" }] as never);
-    const after = await post({ calls: [{ name: "sign", args: { id: "e0" } }], batch: "batch:raetab:28" });
-    saysNothingKept(after);
-    expect(JSON.stringify(store.seenBy(signedUp).preview({ name: "sign", args: { id: "e0" } }))).not.toContain("Kept back");
+    for (const [n, after] of [[28, { bio: UNSET }], [29, { label: "Kept back" }]] as const) {
+      store.append([{ primitives: [{ op: "patch-node", id: person, before: {}, after }], author: pat, intent: "Change Rae" }] as never);
+      const answer = await post({ calls: [{ name: "sign", args: { id: "e0" } }], batch: `batch:raetab:${n}` });
+      saysNothingKept(answer);
+      expect(JSON.stringify(answer.body)).not.toContain("|pat");
+      expect(JSON.stringify(store.seenBy(signedUp).preview({ name: "sign", args: { id: "e0" } }))).not.toMatch(/Kept back|\|pat/);
+    }
   });
 
   it("makes a record named as one waiting to be published as it makes any other, and two of one name", async () => {
@@ -217,6 +230,16 @@ describe("a reader acting between two publishes", () => {
     expect(keptId!.replace("kept-back", "")).toBe(otherId!.replace("nothing", ""));
     expect(store.graph.getNode(madeOf(again)[0]!)).toBeDefined();
     expect(madeOf(again)[0]).not.toBe(otherId);
+  });
+
+  it("makes two records that name each other, twice", async () => {
+    const { store, post } = entered();
+    for (const n of [30, 31]) expect((await post({ calls: [{ name: "pair", args: { label: "Same" } }], batch: `batch:raetab:${n}` })).status).toBe(200);
+    const answer = await post({ calls: [{ name: "pair", args: { label: "Same" } }], batch: "batch:raetab:32" });
+    const made = (answer.body as { ops: { primitives: { op: string; node?: { id: string; parent?: string } }[] }[] }).ops.flatMap((op) => op.primitives.filter((one) => one.op === "add-node" && one.node!.id.startsWith("entry:")).map((one) => one.node!));
+    expect(made).toHaveLength(2);
+    for (const node of made) expect(store.graph.getNode(node.id)).toBeDefined();
+    expect(made[1]!.parent).toBe(made[0]!.id);
   });
 
   it("is asked of the host's caps once a change", async () => {

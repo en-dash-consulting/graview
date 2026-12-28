@@ -218,20 +218,26 @@ const effect = (done: { readonly ops: readonly Operation[]; readonly minted?: re
  * refused in the words of any change that came too late, which say
  * nothing of what is waiting to be published.
  */
-const ID_PLACES = new Set(["id", "from", "to", "reads", "writes", "minted", "subject", "node"]);
-/** A change's answer with the ids it minted said as `to`, one for one: each id, and each key, that is one of them whole. */
-const renamed = <T extends { readonly minted?: readonly unknown[] }>(done: T, to: readonly unknown[] | undefined): T => {
-  const from = done.minted ?? [];
-  if (!to || to.length !== from.length || from.every((id, at) => id === to[at])) return done;
-  const as = new Map(from.flatMap((id, at) => (typeof id === "string" && typeof to[at] === "string" && id !== to[at] ? [[id, to[at] as string] as const] : [])));
-  // Only where an id is said: a record's id, a link's ends, what an op read and wrote, what was minted — never a value somebody typed.
-  const walk = (value: unknown, at: string | undefined): unknown => {
-    if (typeof value === "string") return at !== undefined && ID_PLACES.has(at) ? (as.get(value) ?? value) : value;
-    if (Array.isArray(value)) return value.map((one) => walk(one, at));
+/** The records a change makes, in order: not the seat's own person, made once at the head. */
+const madeIds = (done: { readonly ops: readonly Operation[] }): string[] =>
+  done.ops.flatMap((op) => op.primitives.flatMap((one) => (one.op === "add-node" && !Object.hasOwn(one.node, "$seat") ? [one.node.id] : [])));
+/**
+ * A change's answer with the records it made said by the ids `to` made,
+ * one for one: each value, and each key, that is one of them whole — a
+ * record's id, a link's end, a field that names one.
+ */
+const renamed = <T extends { readonly ops: readonly Operation[]; readonly minted?: readonly unknown[] }>(done: T, to: { readonly ops: readonly Operation[] }): T => {
+  const from = madeIds(done);
+  const into = madeIds(to);
+  if (from.length !== into.length || from.every((id, at) => id === into[at])) return done;
+  const as = new Map(from.flatMap((id, at) => (id !== into[at] ? [[id, into[at]!] as const] : [])));
+  const walk = (value: unknown): unknown => {
+    if (typeof value === "string") return as.get(value) ?? value;
+    if (Array.isArray(value)) return value.map(walk);
     if (value === null || typeof value !== "object" || Object.getPrototypeOf(value) !== Object.prototype) return value;
-    return Object.fromEntries(Object.entries(value).map(([key, one]) => [as.get(key) ?? key, walk(one, key)]));
+    return Object.fromEntries(Object.entries(value).map(([key, one]) => [as.get(key) ?? key, walk(one)]));
   };
-  return walk(done, undefined) as T;
+  return walk(done) as T;
 };
 const tooLate = (): ActRefusal => new ActRefusal("This change can't be made now: what it acts on has changed since you last saw it. Nothing changed.", "invalid");
 
@@ -341,14 +347,14 @@ function servedBehind<T extends Viewed>(store: T, principal: Principal): T {
       try {
         // The ids it mints are its own (`room:green.<mark>`), stepped past what it was served: where its own unpublished record holds one, the head's is another of its own.
         const rehearsed = own.rehearsal()[method](...args);
-        if (effect(rehearsed) !== effect(renamed(there, rehearsed.minted))) throw tooLate();
+        if (effect(rehearsed) !== effect(renamed(there, rehearsed))) throw tooLate();
         made = own[method](...asMade);
       } catch (error) {
         if (capped !== undefined && error === capped) throw error;
         throw tooLate();
       }
       // Its answer as judged, under its batch, the ids it minted as the head holds them; each op named within it, never by the head's count, nor placed by it (its seq is where it would stand in what was published).
-      const answer = renamed(there, made.minted);
+      const answer = renamed(there, made);
       return { ...answer, batch: made.batch, ops: answer.ops.map((op, at) => ({ ...op, id: `${made.batch}:${at}`, batch: made.batch })) };
     } finally {
       for (const [one, now] of held) (one as { now: () => string }).now = now;
