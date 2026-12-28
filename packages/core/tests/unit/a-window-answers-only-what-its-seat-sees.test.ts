@@ -875,4 +875,37 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
     const second = opened(door.connect(reader, { heldKinds: ["note"] }).open({ kind: "note", limit: 20 }));
     expect(second.items.map((node) => node.id)).toEqual(["note-c"]);
   });
+
+  it("tells every socket in order the changes a listener makes while a window behind a change is read again", () => {
+    const { store, act } = ledger(makePort());
+    const door = windowAskOf(store, { onError: () => undefined });
+    act("point", { id: "note-a", about: "task-0101" });
+    const first = door.connect(reader, { heldKinds: ["note"] });
+    const second = door.connect(reader, { heldKinds: ["note"] });
+    opened(first.open({ kind: "note", limit: 20 }));
+    const holding = new Set(opened(second.open({ kind: "note", limit: 20 })).items.map((node) => node.id));
+    second.onUpdate((one) => {
+      for (const node of one.entered) holding.add(node.id);
+      for (const id of one.left) holding.delete(id);
+    });
+    const scan = store.scanKind.bind(store);
+    let failures = 1;
+    store.scanKind = ((...args: Parameters<typeof scan>) => {
+      if (failures > 0) {
+        failures--;
+        throw new Error("the port failed");
+      }
+      return scan(...args);
+    }) as typeof store.scanKind;
+    act("point", { id: "note-a", about: "task-0100" });
+    let pointed = false;
+    first.onUpdate((one) => {
+      if (pointed || !one.entered.some((node) => node.id === "note-a")) return;
+      pointed = true;
+      act("point", { id: "note-a", about: "task-0101" });
+    });
+    opened(door.connect(reader, { heldKinds: ["note"] }).open({ kind: "note", limit: 20 }));
+    expect(pointed).toBe(true);
+    expect([...holding].sort()).toEqual(["note-c"]);
+  });
 });

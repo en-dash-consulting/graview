@@ -511,14 +511,27 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
       heldLists.clear();
       return;
     }
+    heldLists.clear();
+    drain(pass);
+  });
+
+
+  /**
+   * Reads the held windows (`first`, then every one again while a listener
+   * told keeps changing them), a change a listener makes meanwhile told
+   * once the read in progress is done, so every socket hears changes in the
+   * order they were made. A listener that changes the kind on every change
+   * it hears is told so many rounds, and the rest is told to `onError`: no
+   * change it makes holds the host.
+   */
+  const drain = (first: () => void): void => {
     passing = true;
     try {
-      // A listener that changes the kind on every change it hears is told so many rounds, and the rest is told to `onError`: no change it makes holds the host.
       for (let round = 0; ; round++) {
         again = false;
-        heldLists.clear();
+        if (round > 0) heldLists.clear();
         try {
-          atOneInstant(pass);
+          atOneInstant(round === 0 ? first : pass);
         } catch (error) {
           for (const one of shared.values()) if (one.shown) one.shown.stale = true;
           reported(error);
@@ -534,8 +547,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     } finally {
       passing = false;
     }
-  });
-
+  };
 
   const pass = (): void => {
     for (const one of [...shared.values()]) refresh(one);
@@ -633,8 +645,8 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     const key = JSON.stringify([seatKeyOf(socket.seat), held, stateOf(ask)]);
     // A held window a change was not told to is read again, and its sockets told, before anything is counted or its page handed on; one that still cannot be read is not handed on.
     const behind = shared.get(key);
-    if (behind?.shown?.stale) {
-      refresh(behind);
+    if (behind?.shown?.stale && !passing) {
+      drain(() => refresh(behind));
       if (socket.ended) return refused("invalid", "This page's connection was closed; nothing was read.");
       if (shared.get(key)?.shown?.stale) return refused("limit", "This window cannot be read just now. Try again in a moment.");
     }
