@@ -27,7 +27,7 @@ export const INDEX_FORMATS = {
   R: 1,
   X: 1,
   V: 1,
-  S: 1,
+  S: 2,
   N: 2,
 } as const satisfies Record<string, number>;
 
@@ -283,6 +283,11 @@ export const layout = {
    * the app's own actor is held to (`declinesIn`). And each suggestion
    * under each text its calls say, so the same change proposed again finds
    * the one that waits (`propose`). Each value empty, but an op's seq.
+   *
+   * From format 2, every seq any of those keys names is kept under `Sp`
+   * too (`pinned`), so a trim of the log (`PortStore.trimLog`) keeps those
+   * ops in place, by one read of a range of seqs: what a suggestion's
+   * reading and a decline still read by key behind the log's horizon.
    */
   S: {
     entry: (suggestion: string, seq: number): Key => encodeKey(["S", suggestion, seq]),
@@ -298,7 +303,13 @@ export const layout = {
     declineNamesOf: (op: string): KeyRange => prefixRange(["Sr", op]),
     named: (named: string, suggestion: string): Key => encodeKey(["Sn", named, suggestion]),
     namedBy: (named: string): KeyRange => prefixRange(["Sn", named]),
-    all: (): readonly KeyRange[] => [prefixRange(["S"]), prefixRange(["Sk"]), prefixRange(["Ss"]), prefixRange(["Sq"]), prefixRange(["Sd"]), prefixRange(["Sr"]), prefixRange(["Sn"])],
+    /** An op's seq that one of the keys above names (format 2): the log keeps that op when it is trimmed. */
+    pinned: (seq: number): Key => encodeKey(["Sp", seq]),
+    /** The seqs pinned from `from` (included) to `to` (not). */
+    pinnedBetween: (from: number, to: number): KeyRange => ({ from: encodeKey(["Sp", from]), to: encodeKey(["Sp", to]) }),
+    /** Each key family above that names an op's seq, as a trim pins what a port written before format 2 names. */
+    seqRanges: (): readonly KeyRange[] => [prefixRange(["S"]), prefixRange(["Sd"]), prefixRange(["Sq"])],
+    all: (): readonly KeyRange[] => [prefixRange(["S"]), prefixRange(["Sk"]), prefixRange(["Ss"]), prefixRange(["Sq"]), prefixRange(["Sd"]), prefixRange(["Sr"]), prefixRange(["Sn"]), prefixRange(["Sp"])],
   },
 
   /** N: counters, each value `encodeNumber(n)`. */
@@ -316,4 +327,4 @@ export const layout = {
 } as const;
 
 /** Every key prefix the layouts write, so a test can hold that no two indexes share one. */
-export const LAYOUT_PREFIXES: readonly KeyPart[] = ["meta", "records", "log", "K", "Ka", "E", "E#", "Ek", "Ek#", "Ekr#", "El", "EP", "F", "F#", "Fa", "C", "C#", "Ca", "Td", "Tp", "Tg", "Rr", "Ru", "X", "V", "Vr", "Vs", "S", "Sk", "Ss", "Sq", "Sd", "Sr", "Sn", "N"];
+export const LAYOUT_PREFIXES: readonly KeyPart[] = ["meta", "records", "log", "K", "Ka", "E", "E#", "Ek", "Ek#", "Ekr#", "El", "EP", "F", "F#", "Fa", "C", "C#", "Ca", "Td", "Tp", "Tg", "Rr", "Ru", "X", "V", "Vr", "Vs", "S", "Sk", "Ss", "Sq", "Sd", "Sr", "Sn", "Sp", "N"];

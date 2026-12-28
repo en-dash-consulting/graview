@@ -76,7 +76,10 @@ values. Its `batch` runs inside `ctx.storage.transactionSync(() => …)`:
 `checkedWrites(writes)` first, then `holdExpect(port, expect)`, then the
 writes; a throw inside rolls the whole batch back. Run `checkStoragePort`
 inside the object (for example within `runInDurableObject` in a Workers
-test) and fail the test on any claim it reports broken.
+test) and fail the test on any claim it reports broken. A trim of the log
+(`store.trimLog`) asks nothing more of it: each step is one `batch` of
+`deleteRange` writes, each one `DELETE … WHERE k >= ? AND k < ?` through
+`exec`, and a few puts, in that one transaction.
 
 ## Proving a port
 
@@ -158,6 +161,41 @@ than a checkpoint would, it refuses rather than judge on less: an undo of an
 undo whose first change is behind the horizon, and one that needs what a
 checkpoint keeps of the ops behind it (what was declined, what stood
 published).
+
+`store.trimLog({ below, archived, pins?, step?, budgetMs?, steps? })` drops
+the log's ops before a horizon once the host's own archive holds them, so
+the log stops growing with the app's whole history. The horizon is the
+lowest of `below`, `archived` (the seq the archive holds every op before),
+each pin (a seq somebody is served at or catches up from) and core's undo
+horizon above, moved back to the start of a gesture it would split; the
+answer says which held it (`heldBy`). It deletes in steps of at most `step`
+ops (1,000), each one batch of range deletes held to the head and ending
+where a gesture begins (a gesture longer than a step goes whole in one batch,
+as large as when it was written), and
+none past the first op kept for core's undo horizon by its days, takes at most `steps` (20) a call and starts none after
+`budgetMs` (1 s; on a Worker, whose clock stands still in synchronous code,
+`steps` is what bounds a call): where the log begins is kept in the port's meta
+with each step, so a call stopped by its budget, a commit or a failure goes
+on from there, from a host's alarm say. The log then begins there as a
+compacted memory store's does (`store.horizon`, and `horizon` on every
+`logPage`, which from before it answers from it): an undo of a batch before
+it is refused in the horizon's words; a catch-up from before it serves every
+record it held as changed; a seat's history before it is the archive's,
+served through `HistoryHost.archived` (`archivedSeenBy`). Nothing else the
+port keeps is the log's, so each seat is served what it was. Every op S names
+(a suggestion's, a vote, a decline and the op it took back) is kept in place,
+pinned under `Sp` (S's format 2), so what people declined still holds the app's
+own actor and agents, in the form a store holding it behind its horizon is
+handed it (its links made and broken and what it suggested, voted, accepted
+or took back, not what it wrote to records). `logPage` asked from before
+the horizon answers from it, so page on by `cursor` or by each op's `seq`.
+Trim only once every writer of the port runs this version: an earlier one
+still writing writes S's keys without their pins. Once trimmed, a port that
+must be built again is built from the host's archive and the tail, not from
+the port's own log. A port is written in S's format 1 and opens on an
+earlier version until its first trim, which pins what S names, in steps, and
+writes format 2: an earlier version refuses it from then on. A port that
+keeps no suggestions by key is refused a trim; it is built again first.
 
 What it keeps in the port, as core's key layouts: each record (with its
 rank, the seq that last changed it, and who wrote its fields), who made it, the log, the head and

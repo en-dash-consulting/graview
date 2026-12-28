@@ -101,15 +101,20 @@ export function decodeTotals(value: Bytes | undefined): Totals {
 /** The totals as the group has written them so far. */
 export const totalsIn = (pending: Pending): Totals => decodeTotals(pending.get(layout.N.totals()));
 
+/** The totals as N keeps them, under one key (format 2). */
+export function encodeTotals(totals: Totals): Bytes {
+  const value = new Uint8Array(24);
+  const view = new DataView(value.buffer);
+  view.setFloat64(0, totals.records);
+  view.setFloat64(8, totals.bytes);
+  view.setFloat64(16, totals.logBytes);
+  return value;
+}
+
 function moveTotals(pending: Pending, records: number, bytes: number, logBytes: number): void {
   if (records === 0 && bytes === 0 && logBytes === 0) return;
   const was = totalsIn(pending);
-  const value = new Uint8Array(24);
-  const view = new DataView(value.buffer);
-  view.setFloat64(0, was.records + records);
-  view.setFloat64(8, was.bytes + bytes);
-  view.setFloat64(16, was.logBytes + logBytes);
-  pending.put(layout.N.totals(), value);
+  pending.put(layout.N.totals(), encodeTotals({ records: was.records + records, bytes: was.bytes + bytes, logBytes: was.logBytes + logBytes }));
 }
 
 export const encodeRecord = (record: KeptRecord): Bytes => json({ n: record.node, r: record.rank, s: record.seq, ...(record.wrote ? { w: record.wrote } : {}) });
@@ -964,9 +969,18 @@ export const SHAPE_KEY = encodeKey(["meta", "shape"]);
 /** The modules the log last said are on (`setEnabledModules`, FR-12), as the op said them, or null where none was said: written with the first group and each op that says a set, so it is read in one get. */
 export const MODULES_KEY = encodeKey(["meta", "modules"]);
 
+/**
+ * AN INDEX WRITTEN IN AN EARLIER FORMAT THAN THIS VERSION READS, until
+ * something needs the later one: S is written in format 1, though every op
+ * this version writes pins the seqs it names (format 2's `Sp`), so a port
+ * no trim has touched opens on a version before it. The first trim of the
+ * log (`PortStore.trimLog`) pins what S names and writes format 2.
+ */
+const WRITTEN_FORMATS: Partial<Record<IndexName, number>> = { S: 1 };
+
 /** The formats this slice writes, and the declaration's shape, once, with the first group. */
 export function formatWrites(pending: Pending, shape?: string): void {
-  for (const index of KEPT_INDEXES) if (pending.get(formatKey(index)) === undefined) pending.put(formatKey(index), encodeNumber(INDEX_FORMATS[index]));
+  for (const index of KEPT_INDEXES) if (pending.get(formatKey(index)) === undefined) pending.put(formatKey(index), encodeNumber(WRITTEN_FORMATS[index] ?? INDEX_FORMATS[index]));
   if (shape !== undefined && pending.get(SHAPE_KEY) === undefined) pending.put(SHAPE_KEY, bytesOf(shape));
   // No set of modules said yet: a port written before it kept one has no key, and is read from its log.
   if (pending.get(MODULES_KEY) === undefined) pending.put(MODULES_KEY, json(null));

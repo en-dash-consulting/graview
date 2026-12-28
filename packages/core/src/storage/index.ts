@@ -20,6 +20,7 @@ export type { Count, Cursor, EdgeRef, Need, Page, PagedAsk, SeamAsk, SeamReason,
 export { ChangedSince, openPortStore, PortStore, ReadsPastItsWorkingSet } from "./port-store.js";
 export type { CountedRows, Lead, PortAct, PortActAsked, PortActResult, PortStoreOptions, PortWindow, SeatPage, SeatPageAsk, WindowUpdate } from "./port-store.js";
 export { KEPT_INDEXES } from "./kept.js";
+export type { LogHeldBy, LogTrimAsk, LogTrimmed } from "./log-horizon.js";
 export { rebuildFieldIndex } from "./rebuild-field-index.js";
 export type { FieldIndexRebuilt } from "./rebuild-field-index.js";
 export { FORMAT_PATHS, holdIndexesBuilt, indexesToRebuild, STEP_ROWS, STEP_WALL_MS, stepIndexRebuild } from "./format-steps.js";
