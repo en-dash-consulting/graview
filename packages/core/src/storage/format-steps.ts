@@ -369,7 +369,7 @@ export function shapePartsBetween(from: string | undefined, to: KeptShape): read
   if (names || rebuilt.size > 0)
     parts.push({
       does: "read",
-      over: layout.records.all(),
+      over: EVERY_RECORD,
       perEntry: ROWS_A_RECORD,
       entry: (pending, _key, value) => {
         const record = decodeRecord(value);
@@ -383,7 +383,7 @@ export function shapePartsBetween(from: string | undefined, to: KeptShape): read
     const people = new Map<string, boolean>();
     parts.push({
       does: "read",
-      over: layout.E.all(),
+      over: EVERY_LINK_END,
       perEntry: ROWS_A_LINK,
       entry: (pending, key) => {
         const [, me, relation, direction, , other] = decodeKey(key) as [string, string, string, LinkDirection, string, string];
