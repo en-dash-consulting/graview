@@ -108,7 +108,7 @@ describe("an import makes only what its importer may", () => {
     const sheet = [["Name", "Kept by"], ["Bloom & Co", "Jo"], ["Petal Press", "Maya"]];
     const result = importRows(world(), "vendor", sheet, { Name: "name", "Kept by": "keptBy" }, { by: helper });
     expect(result.rows.map((row) => row.made)).toEqual([true, false]);
-    expect(result.rows[1]!.refused).toEqual(["Not permitted: “Keep the vendor” on a vendor — only on your own end of the link."]);
+    expect(result.rows[1]!.refused).toEqual(["Not permitted: “Keep the vendor” on a vendor — only on your own end of the link; a planner can."]);
   });
 
   it("links a relation no declared act makes through its derived connect, for whoever may make the record it leaves", () => {
