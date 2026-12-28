@@ -19,6 +19,8 @@ export { cursorAfter, cursorKey, MOST_DRAW_PASSES, NeedRecords } from "./windows
 export type { Count, Cursor, EdgeRef, Need, Page, PagedAsk, SeamAsk, SeamReason, StorageSeams, WindowDeclaration } from "./windows.js";
 export { ChangedSince, openPortStore, PortStore, ReadsPastItsWorkingSet } from "./port-store.js";
 export type { CountedRows, Lead, PortAct, PortActAsked, PortActResult, PortStoreOptions, PortWindow, SeatPage, SeatPageAsk, WindowUpdate } from "./port-store.js";
+export { windowAskOf } from "./window-ask.js";
+export type { WindowAsk, WindowAskOptions, WindowCaughtUp, WindowConnectOptions, WindowLimits, WindowOpened, WindowPage, WindowRefused, WindowRefusalReason, WindowSocket, WindowTold } from "./window-ask.js";
 export { KEPT_INDEXES } from "./kept.js";
 export type { LogHeldBy, LogTrimAsk, LogTrimmed } from "./log-horizon.js";
 export type { CheckpointFillAsk, CheckpointFilled, CheckpointPart } from "./from-checkpoint.js";

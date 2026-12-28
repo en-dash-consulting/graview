@@ -1,0 +1,26 @@
+---
+id: "fc3b7278-dd7d-4402-8adf-5faeb10762d5"
+type: "change"
+title: "A page opens an app served through its port on windows"
+slug: "f-page-opens-on-windows"
+intent: "From HQ feature:f-page-opens-on-windows (Cloud PS-12): a page opens an app a host serves through its storage port without ever holding the whole app — it holds windows the server judges for its seat, live, paged and capped — so a large app opens quickly and a record that leaves a seat's sight leaves its page. Built in eleven pieces, one pull request each."
+acceptanceCriteria:
+  - "1. Core's windowAskOf is the one door every window open, page and catch-up goes through for the seat its host signed in: a hidden kind, id or cursor is answered as one that does not exist, counts are what the seat sees, and windows are held to limits a host may lower (unit, memory and SQLite ports)"
+  - "2. Core opens a record window: a record and its links, capped, a hidden id answered as a missing one, matched on commit (unit)"
+  - "3. Core says what a seat may run and previews a change on the port without committing, leaving out what the seat cannot see (unit)"
+  - "4. Core finds text and pages a seat's history on the port (unit)"
+  - "5. Core pages a list in a declared arrangement on the port (unit)"
+  - "6. Ship's portLiveProtocol carries windows over the live socket — open, more, close, catch-up, reset, ordering before the ack, caps — and graview preview --port serves through it (unit)"
+  - "7. Ship's openWindowed holds one window cache on the page: a record no window holds is purged, an LRU by bytes, pending writes and conflicts (unit)"
+  - "8. React's WindowedContext and hooks, a store that refuses a whole read, and primitives' TooLargeHere (unit)"
+  - "9. Pages and the one face draw on windows: home, list, record, Nearby, Map districts, menu, Find and history, the rest off in words (unit and harness)"
+  - "10. Embed's mount takes windowed, and the hosted page's budget measures that entry (unit and harness)"
+  - "11. The --port-store harness leg and verify-port-page hold every claim of the design (harness)"
+priority: "high"
+tags:
+  - "core"
+  - "ship"
+  - "sight"
+  - "hq:feature:f-page-opens-on-windows"
+source: "Graview HQ feature:f-page-opens-on-windows"
+---

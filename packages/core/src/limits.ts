@@ -52,6 +52,12 @@ export const DEFAULT_LIMITS: AppLimits = Object.freeze({
   fieldsPage: 200,
   pastCut: 200,
   migrationReplans: 3,
+  windowsPerSocket: 48,
+  windowsPerSeat: 128,
+  windowsPerApp: 2_000,
+  windowsForVisitors: 500,
+  windowOpensPerSecond: 20,
+  windowPage: 200,
 });
 
 const counted = (value: unknown, fallback: number): number => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback);
@@ -72,6 +78,12 @@ export function limitsOf(tier: AppLimitsTier | undefined): AppLimits {
     fieldsPage: counted(tier.fieldsPage, d.fieldsPage),
     pastCut: counted(tier.pastCut, d.pastCut),
     migrationReplans: counted(tier.migrationReplans, d.migrationReplans),
+    windowsPerSocket: counted(tier.windowsPerSocket, d.windowsPerSocket),
+    windowsPerSeat: counted(tier.windowsPerSeat, d.windowsPerSeat),
+    windowsPerApp: counted(tier.windowsPerApp, d.windowsPerApp),
+    windowsForVisitors: counted(tier.windowsForVisitors, d.windowsForVisitors),
+    windowOpensPerSecond: counted(tier.windowOpensPerSecond, d.windowOpensPerSecond),
+    windowPage: counted(tier.windowPage, d.windowPage),
   };
 }
 

@@ -544,6 +544,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   private matching = false;
   private readonly queued: (readonly Key[])[] = [];
   private readonly listeners = new Set<(update: WindowUpdate) => void>();
+  private readonly matchedListeners = new Set<() => void>();
   private windowsOpened = 0;
   private kept: number;
   private readonly budget: number;
@@ -1213,6 +1214,16 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   /** Every kind's last change: what a count that judged records hears, since a sight or a named record may turn on any kind. */
   private everyKindChanged(): KeyRange[] {
     return (this.options.app.schema.kinds as readonly string[]).map((one) => exactly(layout.N.changed(one)));
+  }
+
+  /** A record by id as a seat sees and is served it, or undefined where it is not kept, its sight does not reach it or it is withheld: a record it may not see and none at all answered alike. */
+  shownTo(seat: Principal, id: string): AnyGraphNode | undefined {
+    return this.shown(seat, this.recordOf(id));
+  }
+
+  /** The sight clock's instant now, where the app's sights read the clock and the host gave one (`PortStoreOptions.sightClock`); undefined otherwise. */
+  get sightInstant(): number | undefined {
+    return this.clockNow();
   }
 
   /** A record a seat sees and is served, as it is served it; undefined where its sight does not reach it or it is withheld. */
@@ -2423,6 +2434,22 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   }
 
   /**
+   * Whether a kind is declared, its module is on, and no sight of the app's
+   * policy names it: a kind a host may add a seat's sight of whole
+   * (`windowAskOf`'s `heldKinds`). A kind a sight names is seen as its
+   * sights say, whatever a host adds.
+   */
+  isUnsighted(kind: string): boolean {
+    if (!(this.options.app.schema.kinds as readonly string[]).includes(kind) || this.turnedOff().has(kind)) return false;
+    return !((this.policy?.sees ?? []) as readonly Sight[]).some((sight) => sight.kinds.includes(kind));
+  }
+
+  /** The limits the store was opened with (`StoreOptions.limits`), or the defaults where it was given none: what its windows are held to (`windowAskOf`). */
+  get limitsHeld(): AppLimits {
+    return this.limits ?? DEFAULT_LIMITS;
+  }
+
+  /**
    * Whether the port keeps `index` in this version's format, or nothing is
    * written yet: what every read of a part an index's format added waits for
    * (`FORMAT_PATHS`), so a part built in steps is read only once it is whole,
@@ -2824,6 +2851,12 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     return () => void this.listeners.delete(listener);
   }
 
+  /** Told once every window a commit, or the sight clock moving, reached was told (`windowAskOf` reads again what it shows a seat of a kind no sight names). */
+  onMatched(listener: () => void): () => void {
+    this.matchedListeners.add(listener);
+    return () => void this.matchedListeners.delete(listener);
+  }
+
   /** A list window for a seat: its page, and the ranges it was read from, registered so a commit that writes into them reaches it (D1, D7). */
   openWindow(seat: Principal, ask: SeatPageAsk): PortWindow {
     this.holdReads(seat);
@@ -2975,6 +3008,35 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     this.match([]);
   }
 
+  /**
+   * One window brought to the sight clock's present, and only it: read
+   * again and told what moved where a judgment it holds has turned since it
+   * was read, and nothing read where none has. False while the store is
+   * telling windows of a change, when it cannot be read yet.
+   */
+  followWindow(id: string): boolean {
+    const held = this.held.get(id);
+    if (!held) return true;
+    if (this.matching) return false;
+    if (!clockPassed(held, this.clockNow())) return true;
+    let failed: { readonly error: unknown } | undefined;
+    try {
+      this.matchNow([], new Set([held]));
+    } catch (error) {
+      failed = { error };
+    }
+    // A commit a listener made meanwhile is matched now, as any other.
+    const next = this.queued.shift();
+    if (next)
+      try {
+        this.match(next);
+      } catch (error) {
+        failed ??= { error };
+      }
+    if (failed) throw failed.error;
+    return true;
+  }
+
   get openWindows(): number {
     return this.windows.size;
   }
@@ -3002,10 +3064,17 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     };
     matched(keys);
     while (this.queued.length > 0) matched(this.queued.shift()!);
+    for (const listener of [...this.matchedListeners]) {
+      try {
+        listener();
+      } catch (error) {
+        failed ??= { error };
+      }
+    }
     if (failed) throw failed.error;
   }
 
-  private matchNow(keys: readonly Key[]): void {
+  private matchNow(keys: readonly Key[], only?: ReadonlySet<Held>): void {
     if (this.windows.size === 0) return;
     // The records the commit wrote, and the rest of its keys: an index entry, a count or a seat's binding, which is what moves a window's membership.
     const records = new Set<string>();
@@ -3033,7 +3102,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     // Windows of one seat and kind read on from one cursor read one list, each to its own limit: the longest is matched, and a shorter one whose page it moved is its first records (`derived`).
     const longest = new Map<string, Held>();
     const listOf = new Map<Held, string>();
-    for (const held of this.held.values()) {
+    for (const held of only ?? this.held.values()) {
       if (listOf.has(held)) continue;
       const list = `${ctx.seatKey(held.seat)}\u0000${held.ask.kind}\u0000${held.ask.after?.after ?? ""}\u0000${held.ask.after?.asOf ?? ""}`;
       listOf.set(held, list);
@@ -3054,7 +3123,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     // Under a sight clock, each record the match loads says when a judgment of it may next flip: a state the match made holds until the first of them.
     const flips = clock !== undefined ? (this.flips = { at: clock, next: Infinity }) : undefined;
     try {
-      for (const held of this.held.values()) outcomeOf(held);
+      for (const held of only ?? this.held.values()) outcomeOf(held);
     } finally {
       this.flips = undefined;
     }
@@ -3066,7 +3135,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         }
     for (const window of this.windows.values()) {
       const held = this.held.get(window.id)!;
-      const outcome = outcomes.get(held)!;
+      const outcome = outcomes.get(held);
+      if (!outcome) continue;
       if (outcome.held !== held) this.holdWindow(window, outcome.held);
       if (outcome.told) told.push({ ...outcome.told, window: window.id });
     }
