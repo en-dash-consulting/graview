@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MIGRATION_PARTS, migrationPlanner, planMigration, type MigrationEnds, type MigrationPart, type MigrationPlan, type MigrationStep, type StoredGraph } from "../../src/document/index.js";
 import type { Primitive } from "../../src/graph/primitives.js";
 import type { AnyGraphNode, GraphEdge } from "../../src/graph/types.js";
@@ -69,6 +69,16 @@ const said = (plan: unknown) => JSON.stringify(plan, (_, value) => (typeof value
 const hashOf = (plan: MigrationPlan) => createHash("sha256").update(said(plan)).digest("hex").slice(0, 16);
 
 describe("a migration planned record by record is the one planned whole", () => {
+  // A word coerced to a date is read as a moment in the zone it runs in (`Date.parse`), so the plans pinned from 0.4.9 are the ones made in UTC.
+  const zone = process.env["TZ"];
+  beforeAll(() => {
+    process.env["TZ"] = "UTC";
+  });
+  afterAll(() => {
+    if (zone === undefined) delete process.env["TZ"];
+    else process.env["TZ"] = zone;
+  });
+
   it(`planMigration makes the plan it made before it was a planner (${WORLDS} worlds)`, () => {
     for (let seed = 1; seed <= WORLDS; seed++) {
       const world = migrationWorld(seed);

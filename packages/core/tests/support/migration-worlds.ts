@@ -149,13 +149,13 @@ export function migrationWorld(seed: number): MigrationWorld {
   // The records.
   const value = (n: number): unknown =>
     pick<() => unknown>([
-      () => `word ${int(0, 9)}`,
+      () => `word ${pick(["a", "b", "c", "d"])}`,
       () => pick(["Acme", "acme", " ACME ", "Zeta", "zeta", "A-01", "A-1"]),
       () => int(-3, 40),
       () => String(int(0, 12)),
       () => pick([1.5, 0, -0, 5, 5.0]),
       () => pick([true, false, "yes", "no"]),
-      () => pick(["2026-03-01", "2026-03-01T10:00:00Z", "March 3 2026", "nope"]),
+      () => pick(["2026-03-01", "2026-03-01T10:00:00Z", "March 3 2026 10:00 GMT", "nope"]),
       () => pick(OPTIONS.concat(["red, green", "RED", "purple"])),
       () => pick([["a", "b"], ["red"], [1, 2], []]),
       () => picture(int(0, 6)),
