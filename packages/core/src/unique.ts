@@ -313,16 +313,73 @@ export interface SharedValueTally {
   finish(): SharedValue[];
 }
 
+/** A group of records that hold one value, as a tally keeps it: the field and how it compares, where it is held, and the records. */
+export interface SharedGroupOf {
+  readonly kind: string;
+  readonly field: string;
+  readonly asWritten: boolean;
+  readonly within?: SharedValue["within"];
+}
+
+/** A record's value held within a relation, kept until its links are in: its scopes are the records it links to through that relation. */
+export interface ScopedValue {
+  readonly id: string;
+  readonly kind: string;
+  readonly field: string;
+  readonly asWritten: boolean;
+  readonly key: string;
+  readonly relation: string;
+}
+
 /**
- * `sharedValues` as a tally (Cloud PS-9): a value held across the app is
- * grouped as its record is handed; one held within a relation is kept by
- * its record until every link is in, since a record's scopes are its links
- * and those may come after it. Neither the order records and links come in
- * nor how they are cut into pieces changes a group, nor the order they are
- * said in: each group's ids are said in id order, and the groups in kind,
- * field, first id and scope order.
+ * WHERE A TALLY KEEPS WHAT IT IS HANDED (Cloud PS-9): in memory for
+ * `sharedValueTally`, or in a storage port for a migration planned in
+ * steps, so what a tally keeps outlives the call that fed it.
  */
-export function sharedValueTally(definitionOf: DefinitionOf, kinds: Iterable<string>, withEdges = true): SharedValueTally {
+export interface SharedValueKeep {
+  /** A record's value under its group (`sharedGroupKey`): one held across the app as it comes, one held within a relation once its scope is known. */
+  group(at: string, one: SharedGroupOf, id: string): void;
+  /** A record's value held within a relation, waiting for its links. */
+  scoped(entry: ScopedValue): void;
+  /** A record's link through a relation some field is held unique within. */
+  link(from: string, relation: string, to: string): void;
+}
+
+/** What a tally is fed: the records and links, in any order and in any number of pieces. */
+export interface SharedValueFeed {
+  /** Whether any kind holds a field `sharedValues` would say: where none does, the records need not be handed. */
+  readonly holds: boolean;
+  node(node: AnyGraphNode): void;
+  edge(edge: GraphEdge): void;
+}
+
+/** A group's key, said whole, so no kind, field, value or scope can run into the next and two groups never meet. */
+export const sharedGroupKey = (kind: string, field: string, key: string, scope: string | null): string => JSON.stringify([kind, field, key, scope]);
+
+/** The groups a record's value held within a relation joins, its links through that relation read (`to`, each link's far end): one a scope, or the one of no scope. */
+export function scopedGroups(entry: ScopedValue, to: readonly string[]): { readonly at: string; readonly one: SharedGroupOf }[] {
+  const scopes: (string | null)[] = scopesIn(to.map((one) => ({ to: one })));
+  if (scopes.length === 0) scopes.push(null);
+  return scopes.map((scope) => ({ at: sharedGroupKey(entry.kind, entry.field, entry.key, scope), one: { kind: entry.kind, field: entry.field, asWritten: entry.asWritten, within: { relation: entry.relation, scope } } }));
+}
+
+const byString = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** The groups said as `sharedValues` says them: those of more than one record, each one's ids in id order, the groups in kind, field, first id and scope order. */
+export function sharedGroupsSaid(groups: Iterable<SharedGroupOf & { readonly ids: readonly string[] }>): SharedValue[] {
+  return [...groups]
+    .filter((one) => one.ids.length > 1)
+    .map((one) => ({ kind: one.kind, field: one.field, asWritten: one.asWritten, ...(one.within !== undefined ? { within: one.within } : {}), ids: [...one.ids].sort(byString) }))
+    .sort((a, b) => byString(a.kind, b.kind) || byString(a.field, b.field) || byString(a.ids[0]!, b.ids[0]!) || byString(a.within?.scope ?? "", b.within?.scope ?? ""));
+}
+
+/**
+ * `sharedValues` fed to a keep of the caller's (Cloud PS-9): a value held
+ * across the app goes under its group as its record is handed; one held
+ * within a relation is kept by its record until every link is in, since a
+ * record's scopes are its links and those may come after it.
+ */
+export function sharedValueFeed(definitionOf: DefinitionOf, kinds: Iterable<string>, keep: SharedValueKeep, withEdges = true): SharedValueFeed {
   const fieldsOf = new Map<string, readonly UniqueField[]>();
   for (const kind of kinds) {
     const fields = uniqueFieldsOf(definitionOf(kind)).filter((one) => one.within !== "sight" && (withEdges || relationWithin(one.within) === undefined));
@@ -330,17 +387,6 @@ export function sharedValueTally(definitionOf: DefinitionOf, kinds: Iterable<str
   }
   // Each record's links by relation: only those a held field is within.
   const relations = new Set([...fieldsOf.values()].flatMap((fields) => fields.flatMap((one) => relationWithin(one.within) ?? [])));
-  const links = new Map<string, string[]>();
-  const groups = new Map<string, { readonly kind: string; readonly field: string; readonly asWritten: boolean; readonly within?: SharedValue["within"]; readonly ids: string[] }>();
-  // A value held within a relation, waiting for its record's links.
-  const scoped: { readonly id: string; readonly kind: string; readonly field: string; readonly asWritten: boolean; readonly key: string; readonly relation: string }[] = [];
-  const group = (id: string, kind: string, field: string, asWritten: boolean, key: string, relation: string | undefined, scope: string | null) => {
-    // Said whole, so no kind, field, value or scope can run into the next and two groups never meet.
-    const at = JSON.stringify([kind, field, key, scope]);
-    const one = groups.get(at) ?? { kind, field, asWritten, ...(relation !== undefined ? { within: { relation, scope } } : {}), ids: [] };
-    one.ids.push(id);
-    groups.set(at, one);
-  };
   return {
     holds: fieldsOf.size > 0,
     node(node) {
@@ -349,26 +395,50 @@ export function sharedValueTally(definitionOf: DefinitionOf, kinds: Iterable<str
         const key = uniqueKeyOf((node as Record<string, unknown>)[field], asWritten);
         if (key === undefined) continue;
         const relation = relationWithin(within);
-        if (relation === undefined) group(node.id, node.kind, field, asWritten, key, undefined, null);
-        else scoped.push({ id: node.id, kind: node.kind, field, asWritten, key, relation });
+        if (relation === undefined) keep.group(sharedGroupKey(node.kind, field, key, null), { kind: node.kind, field, asWritten }, node.id);
+        else keep.scoped({ id: node.id, kind: node.kind, field, asWritten, key, relation });
       }
     },
     edge(edge) {
-      if (!relations.has(edge.kind)) return;
-      const at = JSON.stringify([edge.from, edge.kind]);
-      links.set(at, [...(links.get(at) ?? []), edge.to]);
-    },
-    finish() {
-      for (const { id, kind, field, asWritten, key, relation } of scoped) {
-        const scopes: (string | null)[] = scopesIn((links.get(JSON.stringify([id, relation])) ?? []).map((to) => ({ to })));
-        if (scopes.length === 0) scopes.push(null);
-        for (const scope of scopes) group(id, kind, field, asWritten, key, relation, scope);
-      }
-      const byString = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-      return [...groups.values()]
-        .filter((one) => one.ids.length > 1)
-        .map((one) => ({ ...one, ids: [...one.ids].sort(byString) }))
-        .sort((a, b) => byString(a.kind, b.kind) || byString(a.field, b.field) || byString(a.ids[0]!, b.ids[0]!) || byString(a.within?.scope ?? "", b.within?.scope ?? ""));
+      if (relations.has(edge.kind)) keep.link(edge.from, edge.kind, edge.to);
     },
   };
+}
+
+/** A keep in memory, and the groups it holds said (`sharedGroupsSaid`), its values held within a relation grouped by the links it was handed. Said once, after the last record and link. */
+export function memorySharedKeep(): SharedValueKeep & { said(): SharedValue[] } {
+  const links = new Map<string, string[]>();
+  const groups = new Map<string, SharedGroupOf & { readonly ids: string[] }>();
+  const scoped: ScopedValue[] = [];
+  const group = (at: string, one: SharedGroupOf, id: string) => {
+    const kept = groups.get(at) ?? { ...one, ids: [] };
+    kept.ids.push(id);
+    groups.set(at, kept);
+  };
+  return {
+    group,
+    scoped: (entry) => void scoped.push(entry),
+    link(from, relation, to) {
+      const at = JSON.stringify([from, relation]);
+      links.set(at, [...(links.get(at) ?? []), to]);
+    },
+    said() {
+      for (const entry of scoped) for (const { at, one } of scopedGroups(entry, links.get(JSON.stringify([entry.id, entry.relation])) ?? [])) group(at, one, entry.id);
+      return sharedGroupsSaid(groups.values());
+    },
+  };
+}
+
+/**
+ * `sharedValues` as a tally (Cloud PS-9), kept in memory: a value held
+ * across the app is grouped as its record is handed; one held within a
+ * relation is kept by its record until every link is in. Neither the order
+ * records and links come in nor how they are cut into pieces changes a
+ * group, nor the order they are said in: each group's ids are said in id
+ * order, and the groups in kind, field, first id and scope order.
+ */
+export function sharedValueTally(definitionOf: DefinitionOf, kinds: Iterable<string>, withEdges = true): SharedValueTally {
+  const keep = memorySharedKeep();
+  const feed = sharedValueFeed(definitionOf, kinds, keep, withEdges);
+  return { holds: feed.holds, node: (node) => feed.node(node), edge: (edge) => feed.edge(edge), finish: () => keep.said() };
 }

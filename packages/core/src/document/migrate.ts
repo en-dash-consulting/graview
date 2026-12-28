@@ -2,7 +2,7 @@ import { ARCHIVED, isArchived, LEFT_ALONE, PERSON_SEAT, personSeatOf } from "../
 import { UNSET, type Primitive } from "../graph/primitives.js";
 import { touchedOf } from "../graph/touched.js";
 import type { AnyGraphNode, GraphEdge } from "../graph/types.js";
-import { relationWithin, sharedValueTally, uniqueFieldsOf, type SharedValue } from "../unique.js";
+import { memorySharedKeep, relationWithin, sharedValueFeed, uniqueFieldsOf, type SharedValue, type SharedValueKeep } from "../unique.js";
 import { canonicalize } from "./canonical.js";
 import { hasRange, outsideRange, rangeWords } from "./range.js";
 import type { FieldSpec, FieldType, GraviewDocument } from "./schema.js";
@@ -283,8 +283,76 @@ export interface MigrationPlanner {
   node(node: Readonly<Record<string, unknown>>, ends: MigrationEnds): MigrationStep;
   /** A stored link: what becomes of it. */
   edge(edge: GraphEdge, ends: MigrationEnds): MigrationStep;
-  /** Everything the plan says but its primitives. Once, after the last record and link. */
-  finish(): Omit<MigrationPlan, "primitives">;
+  /**
+   * Everything the plan says but its primitives. Once, after the last record
+   * and link. A planner kept by the caller (`MigrationKeeping`) is handed
+   * what its keeping holds, read back (`MigrationKept`); one kept in memory
+   * reads its own.
+   */
+  finish(kept?: MigrationKept): Omit<MigrationPlan, "primitives">;
+  /** What the planner has said so far, as plain data: handed to `migrationPlanner` again with the same keeping, it goes on where this one stopped. */
+  state(): MigrationPlannerState;
+}
+
+/**
+ * WHAT A PLANNER HAS SAID SO FAR, AS PLAIN DATA (Cloud PS-9): its counts
+ * and the sentences it will say, each with how many records it was said
+ * of, in the order each was first said. Small whatever the app's size:
+ * bounded by the declarations, not the records. What grows with the
+ * records — the files held, the values a unique field holds — is the
+ * keeping's (`MigrationKeeping`).
+ */
+export interface MigrationPlannerState {
+  readonly counts: MigrationPlan["counts"];
+  readonly missingRequired: number;
+  readonly said: readonly (readonly [sentence: string, records: number])[];
+  readonly movedByRoom: readonly (readonly [room: string, messages: number])[];
+  readonly takenByRoom: readonly (readonly [room: string, messages: number])[];
+  readonly frameworkRecords: number;
+  readonly orphaned: number;
+  /** Whether a link has been handed, so no more records may be. */
+  readonly linking: boolean;
+}
+
+/**
+ * WHERE A PLANNER KEEPS WHAT GROWS WITH THE RECORDS (Cloud PS-9): every
+ * file a record holds before the change and every one a record holds
+ * after, and the values unique fields hold as the declaration before held
+ * them (`stood`) and as the change leaves them (`comes`). `planMigration`
+ * keeps them in memory; a migration planned in steps keeps them in the
+ * port, and reads them back for `finish` (`MigrationKept`).
+ */
+export interface MigrationKeeping {
+  /** A file a record holds before the change: the first held first, and the last held at an address its value. */
+  heldBefore(file: FileValue): void;
+  /** The address of a file a record holds after the change. */
+  held(href: string): void;
+  readonly stood: SharedValueKeep;
+  readonly comes: SharedValueKeep;
+}
+
+/** What a keeping holds, read back for `finish`: the files held before that none holds after, first held first, and each side's shared values as `sharedGroupsSaid` says them. */
+export interface MigrationKept {
+  readonly files: readonly FileValue[];
+  readonly stood: readonly SharedValue[];
+  readonly comes: readonly SharedValue[];
+}
+
+/** A planner's keeping in memory, and what it holds read back. */
+function memoryKeeping(): MigrationKeeping & { kept(): MigrationKept } {
+  // Every file a record holds afterwards, by its address; what a record held before and none holds after is lost.
+  const held = new Set<string>();
+  // Every file a record holds before, by its address, first held first.
+  const heldBefore = new Map<string, FileValue>();
+  const stood = memorySharedKeep();
+  const comes = memorySharedKeep();
+  return {
+    heldBefore: (file) => void heldBefore.set(file.href, file),
+    held: (href) => void held.add(href),
+    stood,
+    comes,
+    kept: () => ({ files: [...heldBefore.values()].filter((file) => !held.has(file.href)), stood: stood.said(), comes: comes.said() }),
+  };
 }
 
 /** The plan of a change to an app over its stored records (see the note above). */
@@ -307,13 +375,14 @@ export function planMigration(before: GraviewDocument, after: GraviewDocument, g
 type Fate = "framework" | "taken" | "removed" | "rekinded" | "kept";
 
 /** The planner `planMigration` runs over the whole graph (see `MigrationPlanner`). */
-export function migrationPlanner(before: GraviewDocument, after: GraviewDocument, options: MigrationOptions = {}): MigrationPlanner {
+export function migrationPlanner(before: GraviewDocument, after: GraviewDocument, options: MigrationOptions = {}, resume?: { readonly keeping: MigrationKeeping; readonly state?: MigrationPlannerState }): MigrationPlanner {
   // A framework kind the app did not declare before is the framework's, whatever the change does: kept as it is. One the app declared is the app's.
   const frameworkKinds = new Set(FRAMEWORK_KINDS.filter((kind) => before.kinds[kind] === undefined));
-  const counts = { moved: 0, coerced: 0, defaulted: 0, filled: 0, cleared: 0, removedNodes: 0, removedEdges: 0, broughtBack: 0, talkTaken: 0, talkRemoved: 0, talkMoved: 0 };
-  let missingRequired = 0;
+  const resumed = resume?.state;
+  const counts = resumed ? { ...resumed.counts } : { moved: 0, coerced: 0, defaulted: 0, filled: 0, cleared: 0, removedNodes: 0, removedEdges: 0, broughtBack: 0, talkTaken: 0, talkRemoved: 0, talkMoved: 0 };
+  let missingRequired = resumed?.missingRequired ?? 0;
   const fills = options.fills ?? [];
-  const tally = new Map<string, number>();
+  const tally = new Map<string, number>(resumed?.said);
   const note = (sentence: string) => tally.set(sentence, (tally.get(sentence) ?? 0) + 1);
 
   // Which after-kind each before-kind continues as (identity or rename), and which edge names map.
@@ -390,19 +459,17 @@ export function migrationPlanner(before: GraviewDocument, after: GraviewDocument
   };
   // Removed with nothing made again in its place: a record of a removed kind, or a message taken out with its room.
   const gone = (fate: Fate) => fate === "removed" || fate === "taken";
-  const movedByRoom = new Map<string, number>();
-  const takenByRoom = new Map<string, number>();
-  let frameworkRecords = 0;
-  let orphaned = 0;
+  const movedByRoom = new Map<string, number>(resumed?.movedByRoom);
+  const takenByRoom = new Map<string, number>(resumed?.takenByRoom);
+  let frameworkRecords = resumed?.frameworkRecords ?? 0;
+  let orphaned = resumed?.orphaned ?? 0;
 
-  // Every file a record holds afterwards, by its address; what a record held before and none holds after is lost.
-  const held = new Set<string>();
-  // Every file a record holds before, by its address, first held first.
-  const heldBefore = new Map<string, FileValue>();
-  // The values a unique field holds, as the declaration before held them over the stored records, and as the change leaves them.
-  const stood = sharedValueTally((kind) => uniqueOf(before.kinds, kind), Object.keys(before.kinds));
-  const comes = sharedValueTally((kind) => uniqueOf(after.kinds, kind), Object.keys(after.kinds));
-  let linking = false;
+  // The files records hold before and after, and the values a unique field holds, as the declaration before held them over the stored records, and as the change leaves them.
+  const inMemory = resume ? undefined : memoryKeeping();
+  const keeping: MigrationKeeping = resume?.keeping ?? inMemory!;
+  const stood = sharedValueFeed((kind) => uniqueOf(before.kinds, kind), Object.keys(before.kinds), keeping.stood);
+  const comes = sharedValueFeed((kind) => uniqueOf(after.kinds, kind), Object.keys(after.kinds), keeping.comes);
+  let linking = resumed?.linking ?? false;
   let finished = false;
   const open = (what: string) => {
     if (finished) throw new Error(`A migration planner takes no ${what} once finished.`);
@@ -415,10 +482,10 @@ export function migrationPlanner(before: GraviewDocument, after: GraviewDocument
       const id = String(node["id"]);
       const oldKind = String(node["kind"]);
       const fate = fateOf(node as { readonly kind: unknown });
-      for (const file of Object.values(node).flatMap(filesOf)) heldBefore.set(file.href, file);
+      for (const file of Object.values(node).flatMap(filesOf)) keeping.heldBefore(file);
       stood.node(node as AnyGraphNode);
       // The framework's message, which no document declares, holds its pictures for as long as the change keeps it (Graview HQ feature:f-chat-pictures), and while one taken out with its room can come back with an undo: never said to be let go.
-      if (before.kinds[MESSAGE_KIND] === undefined && node["kind"] === MESSAGE_KIND) for (const file of Object.values(node).flatMap(filesOf)) held.add(file.href);
+      if (before.kinds[MESSAGE_KIND] === undefined && node["kind"] === MESSAGE_KIND) for (const file of Object.values(node).flatMap(filesOf)) keeping.held(file.href);
       if (fate === "framework" || fate === "taken") return frameworkNode(node, id, fate, ends);
 
       if (fate === "removed") {
@@ -455,7 +522,7 @@ export function migrationPlanner(before: GraviewDocument, after: GraviewDocument
           note(`${newKind}'s ${field} filled with its default`);
         }
         if (value !== undefined) next[field] = value;
-        for (const file of filesOf(value)) held.add(file.href);
+        for (const file of filesOf(value)) keeping.held(file.href);
         // How a date repeats goes with it, renamed with it; a date that no longer repeats loses it.
         const repeat = src && was[src]!.repeats ? node[`${src}Repeat`] : undefined;
         if (repeat !== undefined && value !== undefined && spec.repeats) next[`${field}Repeat`] = repeat;
@@ -587,8 +654,14 @@ export function migrationPlanner(before: GraviewDocument, after: GraviewDocument
       return {};
     },
 
-    finish() {
+    state() {
+      return { counts: { ...counts }, missingRequired, said: [...tally], movedByRoom: [...movedByRoom], takenByRoom: [...takenByRoom], frameworkRecords, orphaned, linking };
+    },
+
+    finish(given) {
       open("second finish");
+      const kept = given ?? inMemory?.kept();
+      if (kept === undefined) throw new Error("A migration planner kept by its caller is handed what its keeping holds to finish.");
       finished = true;
       const words: string[] = [];
       /*
@@ -613,9 +686,9 @@ export function migrationPlanner(before: GraviewDocument, after: GraviewDocument
       }
       if (counts.talkTaken > 0) words.push(`The app would declare a kind named "${MESSAGE_KIND}", the name the framework keeps its ${plural(counts.talkTaken, "message")} under; the app could not be opened over them. Give the kind another name.`);
       if (missingRequired > 0) words.push(`${plural(missingRequired, "required value")} would be missing; those records need ${missingRequired === 1 ? "it" : "them"} filled in.`);
-      const files = [...heldBefore.values()].filter((file) => !held.has(file.href));
+      const files = [...kept.files];
       if (files.length > 0) words.push(`${plural(files.length, "file")} no record would hold any more (${files.map((file) => file.name).join(", ")}); the host decides what becomes of ${files.length === 1 ? "it" : "them"}.`);
-      const { shared, already } = sharedOnceUnique(before, after, kindAfter, edgeAfter, stood.finish(), comes.finish());
+      const { shared, already } = sharedOnceUnique(before, after, kindAfter, edgeAfter, kept.stood, kept.comes);
       for (const group of new Map(shared.map((one) => [`${one.kind}.${one.field}`, one])).values()) {
         const groups = shared.filter((one) => one.kind === group.kind && one.field === group.field);
         const records = groups.reduce((n, one) => n + one.ids.length, 0);
