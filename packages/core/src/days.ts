@@ -72,12 +72,38 @@ export const TIME_OF_DAY = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 /** A moment as the record holds it: a day, a `T` or a space, and a time of day, with or without seconds and a zone. */
 export const ISO_MOMENT = /^\d{4}(-\d\d){2}[T ]\d\d:\d\d(:[\d.]+)?(Z|[+-][\d:]+)?$/;
 
+/** A moment as the date functions read one: a day, then a time of day after a `T` or a space, then a zone after a `T`'s time. */
+const MOMENT_WRITTEN = /^([1-9]\d{3})-(\d{2})-(\d{2})(?:([T ])(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
+
 /**
- * A document's date and time: any moment `Date` reads. A compiled field
- * checks with this one function, so it reads back as a `datetime` where a
- * face asks which fields are dates (`fieldOf`): a kind's stop, its calendar.
+ * A document's date and time: a moment as the rule language, the sight
+ * clock and a migration read one, by its letters alone — an instant
+ * (`2026-10-02T14:30:00Z`, `…T14:30+02:00`), a date and time with no zone
+ * (`2026-10-02T14:30`, `2026-10-02 14:30`), or a day, a month or a year
+ * alone — its day on the calendar and its time on a clock, in the years
+ * 1000 to 9999. Never what `Date` happens to take on the machine it runs
+ * on ("36", "Dec 28, 2026"), which each machine read on its own clock. A
+ * compiled field checks with this one function, so it reads back as a
+ * `datetime` where a face asks which fields are dates (`fieldOf`): a
+ * kind's stop, its calendar.
  */
-export const isMoment = (s: string): boolean => !Number.isNaN(Date.parse(s));
+export function isMoment(s: string): boolean {
+  if (PARTIAL_DAY.test(s)) return s[0] !== "0";
+  const at = MOMENT_WRITTEN.exec(s);
+  if (!at) return false;
+  const [year, month, day] = [Number(at[1]), Number(at[2]), Number(at[3])];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return false;
+  if (at[4] === undefined) return true;
+  if (Number(at[5]) > 23 || Number(at[6]) > 59 || Number(at[7] ?? 0) > 59) return false;
+  if (at[8] === undefined) return true;
+  // A zone is read only after a `T`, as every reader of an instant reads one; with it the instant is the same on every clock.
+  if (at[4] !== "T") return false;
+  // Its instant, too, is in the years a day is written in: "9999-12-31T23:00-02:00" is in the year 10000.
+  const stamp = Date.parse(s);
+  const utcYear = new Date(stamp).getUTCFullYear();
+  return !Number.isNaN(stamp) && utcYear >= 1000 && utcYear <= 9999;
+}
 
 /**
  * TODAY AS A RECORD KEEPS A DAY: what a rule, a computed field, a template

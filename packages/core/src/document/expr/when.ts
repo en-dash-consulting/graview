@@ -1,4 +1,7 @@
 import { appLocaleFor, dayZoneFor, instantIn, ISO_DAY, ISO_MOMENT, PARTIAL_DAY, wallIn } from "../../days.js";
+import { INSTANT_WRITTEN, instantWritten, wallWritten } from "./written.js";
+
+export { namesAnInstant, stampOfWritten, storedAsWritten } from "./written.js";
 
 /*
  * The day arithmetic `wall-time.ts` has, said again here on purpose: the
@@ -41,26 +44,6 @@ export interface When {
 /** The zone the language reads and builds moments in: the app's, else the page's app's, else UTC. */
 export const zoneOf = (timeZone: string | undefined): string => dayZoneFor(timeZone) ?? "UTC";
 
-/** A day and a time of day with no zone (a space may stand for the `T`); and one that names its instant, as the framework writes one, by a `T` and a `Z` or an offset — what comparisons and `+ n` read as an instant too (`namesInstant`). */
-const WALL_WRITTEN = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}(?:\.\d+)?))?$/;
-const INSTANT_WRITTEN = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(:\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
-
-/** The instant a value written as one names, or undefined: its day must be on the calendar and its time on a clock, never rolled over ("2026-02-30T10:00Z", "T24:00Z"). */
-function instantWritten(value: string): number | undefined {
-  const at = INSTANT_WRITTEN.exec(value);
-  if (!at || dayOfUtc(utcOf(at[1]!)) !== at[1] || Number(at[2]) > 23 || Number(at[3]) > 59) return undefined;
-  const stamp = Date.parse(value);
-  return Number.isNaN(stamp) ? undefined : stamp;
-}
-
-/** A wall time written with no zone: its day, its minutes after midnight and the milliseconds past the minute; undefined where the day, the hour or the minute is none. */
-function wallWritten(value: string): { readonly day: string; readonly minutes: number; readonly ms: number } | undefined {
-  const wall = WALL_WRITTEN.exec(value);
-  if (!wall) return undefined;
-  const [day, hour, minute, ms] = [wall[1]!, Number(wall[2]), Number(wall[3]), Math.round(Number(wall[4] ?? 0) * 1000)];
-  return dayOfUtc(utcOf(day)) === day && hour <= 23 && minute <= 59 && ms < 60_000 ? { day, minutes: hour * 60 + minute, ms } : undefined;
-}
-
 /**
  * A stored value as a moment, or undefined for anything that is not one. A
  * month or a year alone reads as its first day; an instant is read on the
@@ -81,41 +64,6 @@ export function whenOf(value: string, zone: string): When | undefined {
   return wall ? { day: wall.day, minutes: wall.minutes } : undefined;
 }
 
-
-/** Whether a stored value names its instant (`…T…Z`, `…T…+02:00`): what the date functions read on the app's wall when the other side is one. */
-export const namesAnInstant = (value: string): boolean => INSTANT_WRITTEN.test(value);
-
-/** The instant a wall time names in a zone, or undefined where no clock there can say it: a year before 1000 (or within a day of it, where the zone's clock is in the year before). */
-function instantOrNone(day: string, minutes: number, zone: string): number | undefined {
-  if (!/^[1-9]/.test(day)) return undefined;
-  try {
-    const at = instantIn(day, minutes, zone);
-    return Number.isFinite(at) ? at : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * A stored value as the instant the date functions measure from: an instant
- * as it is; a day (a month or a year alone at its first day) at its midnight
- * and a wall time written without a zone, both on the wall of `zone`.
- * `days(…)` and `hours(…)` between two values that name no instant measure
- * them on one wall, UTC's, so a day and a wall time are as far apart as
- * their letters say; beside an instant, on the app's. Undefined for anything
- * else — never read on the clock of the machine it runs on.
- */
-export function stampOfWritten(value: string, zone: string): number | undefined {
-  const day = PARTIAL_DAY.test(value) ? (value.length === 4 ? `${value}-01-01` : `${value}-01`) : value;
-  // A year before 1000 is no day a clock is read on here: `instantIn` cannot say one.
-  if (ISO_DAY.test(day)) return dayOfUtc(utcOf(day)) === day ? instantOrNone(day, 0, zone) : undefined;
-  const wall = wallWritten(value);
-  if (wall) {
-    const at = instantOrNone(wall.day, wall.minutes, zone);
-    return at === undefined ? undefined : at + wall.ms;
-  }
-  return instantWritten(value);
-}
 
 /**
  * A STORED VALUE AS IT IS COMPARED WITH A DAY OR A WALL TIME: an instant

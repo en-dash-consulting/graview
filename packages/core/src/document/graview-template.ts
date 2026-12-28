@@ -7,6 +7,7 @@ import { unseated } from "../binding-served.js";
 import type { CompiledDocument } from "./compile.js";
 import { analyzeExpr } from "./expr/analyze.js";
 import { evaluateExpr, ExprEvalError, type Value } from "./expr/evaluate.js";
+import { namesAnInstant, stampOfWritten, storedAsWritten } from "./expr/when.js";
 import { ExprSyntaxError, parseExpr } from "./expr/parse.js";
 import { error, warning, type Finding } from "./findings.js";
 import { facesNotLentToFrames, frameFaceFix, frameFaceNotLentSentence } from "../css/frame-faces.js";
@@ -600,12 +601,22 @@ export function shiftSeed(seed: TemplateSeed, document: GraviewDocument, today: 
   if (!seed.anchor) return seed;
   const days = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${seed.anchor}T00:00:00Z`)) / DAY);
   if (!days) return seed;
+  /*
+   * A day, and a date and time written with no zone, move by their letters:
+   * "2026-10-20T18:00" a week on is "2026-10-27T18:00", whatever clock the
+   * seed is planted on. One that names its instant moves by whole days of
+   * time. Anything else is left as the example wrote it.
+   */
   const move = (value: unknown, type: string): unknown => {
     if (typeof value !== "string") return value;
-    const t = Date.parse(type === "date" ? `${value}T00:00:00Z` : value);
-    if (Number.isNaN(t)) return value;
-    const moved = new Date(t + days * DAY).toISOString();
-    return type === "date" ? moved.slice(0, 10) : moved;
+    if (type === "datetime" && namesAnInstant(storedAsWritten(value))) {
+      const t = stampOfWritten(storedAsWritten(value), "UTC");
+      return t === undefined ? value : new Date(t + days * DAY).toISOString();
+    }
+    const wall = /^(\d{4}-\d{2}-\d{2})([T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)?$/.exec(value);
+    if (!wall || (wall[2] !== undefined && type === "date") || stampOfWritten(value, "UTC") === undefined) return value;
+    const day = new Date(Date.parse(`${wall[1]}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
+    return `${day}${wall[2] ?? ""}`;
   };
   return {
     ...seed,
