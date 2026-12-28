@@ -24,6 +24,7 @@ import type { Epoch, OperationLog } from "./ops/log.js";
 import type { Operation } from "./ops/types.js";
 import { pastOf } from "./past.js";
 import { markSeat } from "./seat-of.js";
+import { FIELD_SIGHT } from "./permissions/sight.js";
 import type { Principal, Refusal } from "./permissions/types.js";
 import type { Publishing, PublishingServed } from "./publish.js";
 import type { AnySchema } from "./schema/schema.js";
@@ -201,16 +202,26 @@ function servedBehind<T extends Viewed>(store: T, principal: Principal): T {
   const held = views.get(key);
   if (held) return held as T;
   const head = seatView(store, principal);
-  let kept: { readonly seq: number; readonly id: string | undefined; readonly view: T } | undefined;
-  const now = (): T => {
+  let kept: { readonly seq: number; readonly id: string | undefined; readonly view: T; readonly of: object } | undefined;
+  /** The view served now, and the store it is a view of: the head's, or the app as it stood at the last publish. */
+  const served = (): { readonly view: T; readonly of: object } => {
     // Behind the horizon only where the checkpoint kept the app as it stood there (`Epoch.published`); else never past it.
     const wanted = store.publishedSeq ?? store.log.horizon;
     const seq = wanted < store.log.horizon && !store.log.horizonEpoch()?.published?.some((kept) => kept.seq === wanted) ? store.log.horizon : wanted;
     // The seat's view at the head, asked each time: what it is served moves with the log (`seatView` keeps it).
-    if (seq >= store.log.length) return seatView(store, principal);
+    if (seq >= store.log.length) return { view: seatView(store, principal), of: store };
     const id = store.log.all()[seq - 1 - store.log.horizon]?.id;
-    if (kept?.seq !== seq || kept.id !== id) kept = { seq, id, view: seatView(pastOf(store as never, seq) as unknown as T, principal) };
-    return kept.view;
+    if (kept?.seq !== seq || kept.id !== id) {
+      const past = pastOf(store as never, seq) as unknown as T;
+      kept = { seq, id, view: seatView(past, principal), of: past };
+    }
+    return kept;
+  };
+  const now = (): T => served().view;
+  /** The view served now as its seat is served it: what is kept from the seat judged on the app the view is of. */
+  const sighted = (): object => {
+    const { view, of } = served();
+    return FIELD_SIGHT.held?.(of, view, principal) ?? view;
   };
   const seqOf = (served: T): number => (served as unknown as { readonly servedSeq: number }).servedSeq;
   const subscribe = (listener: (diff: GraphDiff<never>, ops: readonly Operation[]) => void) => {
@@ -237,6 +248,8 @@ function servedBehind<T extends Viewed>(store: T, principal: Principal): T {
           return (other: Principal, options?: SeenOptions) => (head as unknown as { seenBy(other: Principal, options?: SeenOptions): unknown }).seenBy(other, { ...options, as: "published" });
         case "seenFor":
           return principal;
+        case "findings":
+          return bound(sighted(), prop);
         default:
           return PUBLISHED_READS.has(prop) ? bound(now(), prop) : bound(target, prop);
       }

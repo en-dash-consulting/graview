@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import "../../src/field-sight.js";
 import "../../src/publishing.js";
-import { bindSchema, nodeRef, Store, z, type AnySchema, type Principal } from "../../src/index.js";
+import { bindSchema, nodeRef, Store, z, type AnySchema, type Policy, type Principal } from "../../src/index.js";
 import { PUBLISH } from "../../src/publish.js";
 import { member, MUTATIONS, policy, schema, visitor } from "../support/kept-billing.js";
 
@@ -43,7 +43,7 @@ describe("a view handed on is served as its seat is", () => {
     expect(one).toEqual(said(misfit(5050), visitor));
   });
 
-  it("tells a reader of an app that publishes nothing of a kept field once the record is gone from the head", () => {
+  describe("to a reader of an app that publishes", () => {
     const { defineMutation } = bindSchema(schema);
     const remove = defineMutation("remove-workspace", {
       title: "Remove the workspace",
@@ -53,21 +53,44 @@ describe("a view handed on is served as its seat is", () => {
         ctx.removeNode(args.id);
       },
     });
-    const told = (billing: number) => {
+    const join = defineMutation("join-workspace", {
+      title: "Join the workspace",
+      subject: { kinds: ["workspace"], arg: "id" },
+      input: z.object({ id: nodeRef(["workspace"]), person: z.string() }),
+      apply(ctx, args) {
+        ctx.addEdge({ kind: "members", from: args.id, to: args.person } as never);
+      },
+    });
+    /** A sight that shows a visitor the workspaces that are their own whole, as well as every one in part. */
+    const theirOwn: Policy = { ...policy, sees: [...policy.sees!, { roles: ["visitor"], kinds: ["workspace"], own: true }] };
+    const told = (sight: Policy, billing: number, after: (store: Store<AnySchema>) => void) => {
       const store = new Store<AnySchema>({
         schema: schema as never,
-        mutations: [...MUTATIONS, remove] as never,
-        policy,
+        mutations: [...MUTATIONS, remove, join] as never,
+        policy: sight,
         publishing: { mode: "on-publish", working: ["member"], publishers: ["member"] },
-        snapshot: { nodes: [{ id: "workspace:acme", kind: "workspace", name: "Acme", slug: "acme", billing }], edges: [] } as never,
+        snapshot: { nodes: [{ id: "workspace:acme", kind: "workspace", name: "Acme", slug: "acme", billing }, { id: "person:vic", kind: "person", name: "Vic" }], edges: [] } as never,
       });
       store.apply({ name: PUBLISH, args: {} }, { author: member });
-      store.apply({ name: "remove-workspace", args: { id: "workspace:acme" } }, { author: member });
+      after(store);
       return [store.seenBy(visitor).findings(), store.seenBy(visitor).seenBy(visitor).findings()].map((findings) => JSON.stringify(findings));
     };
-    const one = told(4040);
-    for (const text of one) expect(text).not.toContain("4040");
-    expect(one).toEqual(told(5050));
+    const removed = (store: Store<AnySchema>) => store.apply({ name: "remove-workspace", args: { id: "workspace:acme" } }, { author: member });
+    const joined = (store: Store<AnySchema>) => {
+      store.apply({ name: "set-billing", args: { id: "workspace:acme", billing: "new@acme.test" } }, { author: member });
+      store.apply({ name: "join-workspace", args: { id: "workspace:acme", person: "person:vic" } }, { author: member });
+    };
+    for (const [said, sight, after] of [
+      ["the record gone from the head", policy, removed],
+      ["the record gone from the head, under a sight of their own records", theirOwn, removed],
+      ["the record theirs at the head and not where it was published", theirOwn, joined],
+    ] as const) {
+      it(`says nothing of a kept field as it was published: ${said}`, () => {
+        const one = told(sight, 4040, after);
+        for (const text of one) expect(text).not.toContain("4040");
+        expect(one).toEqual(told(sight, 5050, after));
+      });
+    }
   });
 
   it("still tells the member, who sees the field, of the problem through a view of a view", () => {
