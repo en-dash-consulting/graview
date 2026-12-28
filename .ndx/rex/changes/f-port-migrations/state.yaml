@@ -3,5 +3,5 @@ items:
   "c5de6da3-b51e-45de-8dc2-1a744d54b484":
     status: "in_progress"
     startedAt: "2026-12-28T04:50:49Z"
-    resolutionDetail: "PR 1 (the planner split) built in #1167; PR 2 (the job, the planning phase and the preview) built in #1170; PR 3 (held writes, applying and the flip) built in #1174; PRs 4 to 6 open."
-    lastModified: "2026-12-28T12:00:00Z"
+    resolutionDetail: "PR 1 (the planner split) built in #1167; PR 2 (the job, the planning phase and the preview) built in #1170; PR 3 (held writes, applying and the flip) built in #1174; PR 4 (the indexing phase and the equivalence with a fresh port) built in #1176; PRs 5 and 6 open."
+    lastModified: "2026-12-28T13:00:00Z"

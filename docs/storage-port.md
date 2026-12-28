@@ -291,10 +291,21 @@ such records each kind holds, and the kind of a record taken out.
   opened before the flip reads and writes nothing after it (the flip writes
   `["meta", "migrated"]`), and one opened under the declaration after is
   refused until the flip; after it, one under the declaration before is
-  refused (`lastPortMigration` says what the flip wrote). Until the indexing phase builds what a change to
-  the shape changes, a change whose shape differs (`comparePortShapes`) is
-  refused when it is acknowledged (`MigrationShapeNotBuilt`), before
-  anything is held. The hooks may be handed a page in parts, so they work
+  refused (`lastPortMigration` says what the flip wrote). The indexing
+  phase builds what the change did to the shape again, through the steps
+  that build an index's format, toward `portShapeOf(afterApp)`: each part
+  of the kept indexes the two shapes say otherwise of (`comparePortShapes`)
+  is cleared a page at a time and written again from every record and link
+  the port holds, not only those the change wrote. F's fields kept under
+  one shape and not the other (a `where` sight's, a `unique` field's,
+  within a relation too); the names and their counts where the kinds,
+  required fields or their choices differ; the people kinds' links by their
+  far ends where which kinds are the people differs; and each id a required
+  choice names under either shape. Seat bindings follow `$seat` alone, so
+  the applied ops keep them. Reads stay not ready until the flip, so reads
+  stay right while a change to the app is applied, and once flipped every
+  key range is byte-equal to a port built under the new declaration from
+  the first op. The hooks may be handed a page in parts, so they work
   primitive by primitive.
 - **What a count leaves out is read no further than its budget.** The
   records past it are left out unjudged, as many as the kept count says, and

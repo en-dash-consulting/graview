@@ -674,35 +674,36 @@ const across = (direction: LinkDirection): LinkDirection => (direction === "out"
 
 /** One link added or taken out, at each end that is a people kind's record: its entry there, and the counts where it is the first or last link to its far end. */
 function farLink(pending: Pending, edge: GraphEdge, adding: boolean): void {
+  farSide(pending, edge.from, edge.to, edge.kind, "out", adding);
+  farSide(pending, edge.to, edge.from, edge.kind, "in", adding);
+}
+
+/** One end of a link added or taken out, where that end (`me`) is a people kind's record: its entry there, and the counts where it is the first or last link to its far end. What the indexing phase of a change builds a people kind's entries again with, a link at a time. */
+export function farSide(pending: Pending, me: string, far: string, relation: string, direction: LinkDirection, adding: boolean): void {
   const shape = pending.shape;
   if (!shape) return;
-  for (const [me, far, direction] of [
-    [edge.from, edge.to, "out"],
-    [edge.to, edge.from, "in"],
-  ] as const) {
-    const mine = pending.record(me);
-    if (!mine || !shape.people(mine.node.kind)) continue;
-    const other = pending.record(far);
-    if (!other) continue;
-    const key = layout.E.far(me, other.node.kind, other.rank, far, edge.kind, direction);
-    // Whether any link, and any link of this relation, still joins the two.
-    const joined = (): { readonly any: boolean; readonly relation: boolean } => {
-      const links = pending.scan(layout.E.farRecord(me, other.node.kind, other.rank, far), pending.fresh.has(far));
-      return { any: links.length > 0, relation: links.some(([one]) => decodeKey(one)[5] === edge.kind) };
-    };
-    if (adding) {
-      const was = joined();
-      pending.put(key, new Uint8Array(0));
-      if (!live(other.node)) continue;
-      if (!was.any) farCounted(pending, me, other.node.kind, makerKept(pending, far), 1);
-      if (!was.relation) pending.add(layout.E.farRelationCount(me, other.node.kind, edge.kind), 1);
-    } else {
-      pending.delete(key);
-      if (!live(other.node)) continue;
-      const is = joined();
-      if (!is.any) farCounted(pending, me, other.node.kind, makerKept(pending, far), -1);
-      if (!is.relation) pending.add(layout.E.farRelationCount(me, other.node.kind, edge.kind), -1);
-    }
+  const mine = pending.record(me);
+  if (!mine || !shape.people(mine.node.kind)) return;
+  const other = pending.record(far);
+  if (!other) return;
+  const key = layout.E.far(me, other.node.kind, other.rank, far, relation, direction);
+  // Whether any link, and any link of this relation, still joins the two.
+  const joined = (): { readonly any: boolean; readonly relation: boolean } => {
+    const links = pending.scan(layout.E.farRecord(me, other.node.kind, other.rank, far), pending.fresh.has(far));
+    return { any: links.length > 0, relation: links.some(([one]) => decodeKey(one)[5] === relation) };
+  };
+  if (adding) {
+    const was = joined();
+    pending.put(key, new Uint8Array(0));
+    if (!live(other.node)) return;
+    if (!was.any) farCounted(pending, me, other.node.kind, makerKept(pending, far), 1);
+    if (!was.relation) pending.add(layout.E.farRelationCount(me, other.node.kind, relation), 1);
+  } else {
+    pending.delete(key);
+    if (!live(other.node)) return;
+    const is = joined();
+    if (!is.any) farCounted(pending, me, other.node.kind, makerKept(pending, far), -1);
+    if (!is.relation) pending.add(layout.E.farRelationCount(me, other.node.kind, relation), -1);
   }
 }
 
@@ -819,6 +820,11 @@ export function fieldEntries(pending: Pending, record: KeptRecord | undefined, r
   return out;
 }
 
+/** A record's entries in F for the fields `skip` leaves, written where none are kept: what the indexing phase of a change builds F's changed fields again with, a record at a time. */
+export function fieldsKept(pending: Pending, record: KeptRecord, skip?: (name: string) => boolean): void {
+  entryWrites(pending, new Map(), fieldEntries(pending, record, undefined, skip));
+}
+
 function fieldWrites(pending: Pending, before: KeptRecord | undefined, after: KeptRecord | undefined): void {
   // A write that leaves a field held within a relation, the kind and the record's life as they were leaves its entries by scope as they were: its links are not read for them.
   const alike = before !== undefined && after !== undefined && before.rank === after.rank && before.node.kind === after.node.kind && live(before.node) === live(after.node);
@@ -894,6 +900,10 @@ export const namesRange = (kind: string): KeyRange => prefixRange(["meta", "name
 export const namesCountKey = (kind: string): Key => encodeKey(["meta", "names#", kind]);
 export const unkeptKey = (id: string): Key => encodeKey(["meta", "unkept", id]);
 export const EVERY_UNKEPT: KeyRange = prefixRange(["meta", "unkept"]);
+/** Every string, every record's entry and every kind's count the names keep. */
+export const EVERY_VAL: KeyRange = prefixRange(["meta", "val"]);
+export const EVERY_NAMES: KeyRange = prefixRange(["meta", "names"]);
+export const EVERY_NAMES_COUNT: KeyRange = prefixRange(["meta", "names#"]);
 
 /** A record's entry among the records that name others: who it names, and who made it. */
 export interface Naming {
@@ -939,6 +949,12 @@ function renamed(pending: Pending, id: string, wasKind: string | undefined): voi
   const maker = makerKept(pending, id);
   if (pending.get(namesKey(record.node.kind, id)) === undefined) pending.add(namesCountKey(record.node.kind), 1);
   pending.put(namesKey(record.node.kind, id), json({ n: names.sort(), ...(maker !== undefined ? { m: maker } : {}) }));
+}
+
+/** A record's strings and its own entry among the names, written where none are kept (and counted): what the indexing phase of a change builds the names again with, a record at a time. */
+export function namingKept(pending: Pending, node: AnyGraphNode): void {
+  for (const one of requiredStrings(pending, node)) pending.put(valKey(one, node.id), new Uint8Array(0));
+  renamed(pending, node.id, undefined);
 }
 
 /** What a record's write changes of the names: its strings, its own entry, and, where it was added or taken out, the entries of the records that name it. */
