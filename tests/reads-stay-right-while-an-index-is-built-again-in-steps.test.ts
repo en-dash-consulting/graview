@@ -201,29 +201,47 @@ describe("reads stay right while an index is built again in steps", () => {
       expect(() => w.open()).toThrow(/Build the port again from the app's log/);
     });
 
-    it(`${portName}: while E's far ends are built again, a link carrying an id another link holds is refused as memory refuses it, and one taken out by its own id is taken out, before and after every step`, () => {
+    it(`${portName}: while E's far ends are built again, a link carrying an id another link holds is refused as memory refuses it, another id is made, and one taken out by its own id is taken out, before and after every step`, () => {
       const w = world(makePort());
       const topics = ["One", "Two", "Three"].map((name) => w.run("add-topic", { name }));
       const labels = ["a", "b", "c", "d"].map((note) => w.run("add-label", { note, name: note }));
       w.run("tie", { id: labels[0], to: topics[0], linkId: "held" });
       for (let at = 1; at < labels.length; at++) w.run("tie", { id: labels[at], to: topics[at % topics.length], linkId: `own-${at}` });
-      // What a version before far ends were kept for every link wrote: E in format 4.
-      w.port.batch([{ put: formatKey("E"), value: encodeNumber(4) }]);
+      for (let at = 0; at < 6; at++) w.run("tie", { id: labels[at % labels.length], to: topics[(at + 1) % topics.length], linkId: `spare-${at}` });
+      // What a version before far ends were kept for every link wrote: E in format 4, its far ends not there.
+      w.port.batch([{ deleteRange: layout.E.allFar() }, { deleteRange: layout.E.farCounts() }, { deleteRange: layout.E.farRelationCounts() }, { put: formatKey("E"), value: encodeNumber(4) }]);
       expect(w.open().keepsLinkIds()).toBe(true);
       const asked = { name: "tie", args: { id: labels[3], to: topics[2], linkId: "held" } };
       expect(() => w.memory().apply(asked as never, { author: ADMIN })).toThrow(/already taken/);
+      // In memory, another id is made: what memory refuses is the id alone.
+      expect(() => w.memory().apply({ ...asked, args: { ...asked.args, linkId: "free" } } as never, { author: ADMIN })).not.toThrow();
       let steps = 0;
       for (;;) {
         const done = w.open().apply(asked, { author: ADMIN });
         expect(done.ok).toBe(false);
         expect((done as { error: Error }).error.message).toMatch(/already taken/);
+        // A link taken out by its own id alone, between the steps as after them.
+        expect(w.open().apply({ name: "untie", args: { linkId: `spare-${steps}` } }, { author: ADMIN }).ok).toBe(steps < 6);
         if (indexesToRebuild(w.open()).length === 0) break;
         stepIndexRebuild(w.open(), { limit: 1 });
         steps++;
       }
       expect(steps).toBeGreaterThan(3);
       expect(w.open().formats()["E"]).toBe(5);
-      expect(w.open().apply({ name: "untie", args: { linkId: "own-1" } }, { author: ADMIN }).ok).toBe(true);
+      expect(w.open().apply({ ...asked, args: { ...asked.args, linkId: "free" } }, { author: ADMIN }).ok).toBe(true);
+    });
+
+    it(`${portName}: a link the act has read, taken out by its own id, is taken out while E's far ends are built again`, () => {
+      const w = world(makePort());
+      const topics = ["One", "Two"].map((name) => w.run("add-topic", { name }));
+      const label = w.run("add-label", { note: "a", name: "a" });
+      w.run("tie", { id: label, to: topics[0], linkId: "one" });
+      w.run("tie", { id: label, to: topics[1], linkId: "two" });
+      w.port.batch([{ deleteRange: layout.E.allFar() }, { deleteRange: layout.E.farCounts() }, { deleteRange: layout.E.farRelationCounts() }, { put: formatKey("E"), value: encodeNumber(4) }]);
+      const asked = { name: "untie-held", args: { id: label, linkIds: ["one", "two"] } };
+      expect(() => w.memory().apply(asked as never, { author: ADMIN })).not.toThrow();
+      const done = w.open().apply(asked, { author: ADMIN });
+      expect(done.ok ? "ok" : (done.error as Error).name).toBe("ok");
     });
   }
 });

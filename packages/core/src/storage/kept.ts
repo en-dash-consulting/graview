@@ -630,6 +630,8 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
         unlinked.add(one);
         unlinkAt(pending, key, value, touch);
       }
+      // A people kind's record keeps nothing by its far ends once it is gone, whatever a port kept of them before they were built again (E in format 4).
+      if (pending.shape?.people(record.node.kind)) dropFarEnds(pending, record.node.id);
       listed(pending, record, makerKept(pending, record.node.id), false);
       if (pending.keepsTotals) moveTotals(pending, -1, -recordBytes(record.node), 0);
       bind(pending, record.node, undefined);
@@ -803,9 +805,10 @@ function farLink(pending: Pending, edge: GraphEdge, adding: boolean): void {
 export function farSide(pending: Pending, me: string, far: string, relation: string, direction: LinkDirection, adding: boolean): void {
   const shape = pending.shape;
   if (!shape) return;
-  pending.readingFarEnds();
   const mine = pending.record(me);
   if (!mine || !shape.people(mine.node.kind)) return;
+  // Only a link at a people kind's record writes a far end: a group that writes none fences none of the steps.
+  pending.readingFarEnds();
   const other = pending.record(far);
   if (!other) return;
   const key = layout.E.far(me, other.node.kind, other.rank, far, relation, direction);
