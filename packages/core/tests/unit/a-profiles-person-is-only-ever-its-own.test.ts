@@ -13,7 +13,7 @@ const mia: Principal = { kind: "human", id: "user:nick", name: "Nick", profile: 
 /** The seat Mia is, as a binding names it: no record's id. */
 const MIA_SEAT = "user:nick~prf_mia";
 
-function coded(fields: Record<string, z.ZodType> = { name: z.string() }) {
+function coded(fields: Record<string, z.ZodType> = { name: z.string() }, declared: { readonly doneAsMe?: true } = {}) {
   const explorer = defineNode("explorer", { people: true, fields: z.object(fields) } as never);
   const rock = defineNode("rock", { fields: z.object({ title: z.string() }), edges: { foundBy: { to: ["explorer"] } } } as never);
   const schema = createSchema([explorer, rock]);
@@ -21,7 +21,7 @@ function coded(fields: Record<string, z.ZodType> = { name: z.string() }) {
   const never = defineMutation("add-own-id", { title: "Add", creates: ["rock"], input: z.object({ key: z.string() }), apply: (ctx: any, args: any) => ctx.addNode({ id: args.key, kind: "rock", title: "x" } as never) } as never);
   const composed = defineMutation("add-composed", { title: "Add", creates: ["rock"], input: z.object({ key: z.string() }), apply: (ctx: any, args: any) => ctx.addNode({ id: `user:${args.key}`, kind: "rock", title: "x" } as never) } as never);
   const emitted = defineMutation("add-emitted", { title: "Add", creates: ["rock"], input: z.object({ key: z.string() }), apply: (ctx: any, args: any) => ctx.emit({ op: "add-node", node: { id: args.key, kind: "rock", title: "x" } } as never) } as never);
-  const find = defineMutation("find", { title: "Found it", input: z.object({ id: nodeRef(["rock"]) }), apply: (ctx: any, args: any) => ctx.addEdge({ from: args.id, to: ctx.me!, kind: "foundBy" } as never) } as never);
+  const find = defineMutation("find", { title: "Found it", ...declared, input: z.object({ id: nodeRef(["rock"]) }), apply: (ctx: any, args: any) => ctx.addEdge({ from: args.id, to: ctx.me!, kind: "foundBy" } as never) } as never);
   const store = new Store({ schema, mutations: [never, composed, emitted, find] as never, snapshot: { nodes: [{ id: "rock:q", kind: "rock", title: "q" }], edges: [] } as never });
   return store as unknown as Store<AnySchema>;
 }
@@ -91,9 +91,7 @@ describe("a code act that reads ctx.me where a profile can have no record", () =
     const store = coded({ name: z.string(), age: z.number() });
     expect(() => store.apply({ name: "find", args: { id: "rock:q" } }, { author: mia })).toThrow(/"Found it" is done as you, and you have no record here/);
     expect(store.log.all()).toEqual([]);
-    const definition = store.allMutations().find((one) => one.name === "find") as unknown as { doneAsMe?: true };
-    definition.doneAsMe = true;
-    expect(store.permittedMutations(mia).map((one) => one.name)).not.toContain("find");
+    expect(coded({ name: z.string(), age: z.number() }, { doneAsMe: true }).permittedMutations(mia).map((one) => one.name)).not.toContain("find");
   });
 
   it("is left alone for a seat with no profile", () => {

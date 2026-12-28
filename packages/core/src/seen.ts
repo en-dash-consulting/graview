@@ -27,7 +27,8 @@ import { diffSnapshots, EMPTY_DIFF, type GraphDiff, type NodeChange } from "./gr
 import { isTouchedField, judgedOnTouches, TOUCHED_FIELDS } from "./graph/touched.js";
 import { nodeRefKinds } from "./mutations/node-ref.js";
 import { PUBLISHING, readsPublished, type Publishing } from "./publish.js";
-import { SEAT, servedTold } from "./served-touches.js";
+import { servedTold } from "./served-touches.js";
+import { markSeat } from "./seat-of.js";
 import { own } from "./own.js";
 import { anyBound, everBound, SOMEONE, touchesRebound, touchesSaid } from "./touches-said.js";
 import { holdsVisitorKeys, keepsAskersOtherwise, keepsVisitorMakers, visitorsApart } from "./visitors-apart.js";
@@ -1164,8 +1165,6 @@ function openView<T extends Viewed>(store: T, principal: Principal): T {
       if (!viewReads(acting, prop)) return undefined;
       if (prop === "graph") return graph;
       if (!asItIs()) return Reflect.get(served(), prop);
-      // Whose view this is (`seatOf`), as the seat's view says.
-      if (prop === SEAT) return { store, principal };
       if (prop === "subscribe") return subscribe;
       if (prop === "log") return log;
       if (SETTINGS.has(prop) || prop === "constructor") return settingOf(store, prop, settings);
@@ -1174,6 +1173,8 @@ function openView<T extends Viewed>(store: T, principal: Principal): T {
   });
   keepSeat(viewsOf(store), openKey(principal), view);
   heldBackAlias(view, store);
+  // Whose view this is (`seatOf`): kept beside the view, never answered by it.
+  markSeat(view, store, principal);
   OPENS.set(view, { store, asItIs });
   return view;
 }
@@ -1280,13 +1281,13 @@ function detached(value: unknown, made: WeakMap<object, unknown>): unknown {
     const out = new Set<unknown>();
     made.set(value, out);
     for (const one of value) out.add(detached(one, made));
-    return out;
+    return unwritable(out, ["add", "delete", "clear"]);
   }
   if (value instanceof Map) {
     const out = new Map<unknown, unknown>();
     made.set(value, out);
     for (const [key, one] of value) out.set(key, detached(one, made));
-    return out;
+    return unwritable(out, ["set", "delete", "clear"]);
   }
   const prototype = Object.getPrototypeOf(value) as object | null;
   if (!Array.isArray(value) && prototype !== Object.prototype && prototype !== null) return value;
@@ -1298,6 +1299,15 @@ function detached(value: unknown, made: WeakMap<object, unknown>): unknown {
   }
   return Object.freeze(out);
 }
+
+/** A set or a map a seat's view hands on, read and never written: each of its writes refused, and the copy frozen. */
+const unwritable = <O extends object>(out: O, writes: readonly string[]): O => {
+  for (const write of writes) Object.defineProperty(out, write, { value: refuseWrite });
+  return Object.freeze(out);
+};
+const refuseWrite = (): never => {
+  throw new TypeError("a seat's view is read, never written: its settings are the host's to set, on the store itself");
+};
 
 /** The store's settings a seat's view hands on as a copy (`detached`). */
 const SETTINGS = new Set<PropertyKey>(["policy", "publishing", "tidying", "votes", "talk", "intelligence", "modules", "past", "stopsServed", "by"]);
@@ -1316,7 +1326,7 @@ const STORE_READS = new Set<PropertyKey>([
 ]);
 
 /** What a seat's view answers itself, whether it reads the store as it is or is judged. */
-const VIEW_READS = new Set<PropertyKey>([SEAT, "graph", "log", "snapshot", "batches", "subscribe", "canUndo", "violations", "findings", "checkpoint"]);
+const VIEW_READS = new Set<PropertyKey>(["graph", "log", "snapshot", "batches", "subscribe", "canUndo", "violations", "findings", "checkpoint"]);
 
 /** Whether a seat's view answers `prop` at all: a read named, one it answers itself, or what it does as its seat. */
 const viewReads = (acting: object, prop: PropertyKey): boolean => Object.hasOwn(acting, prop) || VIEW_READS.has(prop) || STORE_READS.has(prop);
@@ -1816,11 +1826,8 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
       if (act) return act(target as unknown as Acts);
       if (!viewReads(acting, prop)) return undefined;
       if (SETTINGS.has(prop) || prop === "constructor") return settingOf(target, prop, settings);
-      if (prop !== SEAT && prop !== "seenFor" && prop !== "seenBy" && prop !== "graph" && prop !== "log" && prop !== "subscribe" && prop !== "batches" && open() && !(prop === "checkpoint" && (apart() || makersKept()))) return bound(target, prop);
+      if (prop !== "seenFor" && prop !== "seenBy" && prop !== "graph" && prop !== "log" && prop !== "subscribe" && prop !== "batches" && open() && !(prop === "checkpoint" && (apart() || makersKept()))) return bound(target, prop);
       switch (prop) {
-        // Whose view this is (`seatOf`): read by what reads a store from outside it — the past, the suggestions — without importing this module.
-        case SEAT:
-          return { store: target, principal };
         case "graph":
           return graph;
         case "log":
@@ -1870,6 +1877,7 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
   });
   keepSeat(views, key, view);
   heldBackAlias(view, store);
+  markSeat(view, store, principal);
   TELLS.set(view, { ops: servedOps, diff: servedDiff, open });
   return view;
 }

@@ -47,6 +47,15 @@ function opened(document: Record<string, unknown> = doc) {
   const compiled = compileDocument(document, { today: () => "2026-12-11" });
   if (!compiled.ok) throw new Error(`the document compiles: ${JSON.stringify(compiled.findings.filter((f) => f.severity === "error"))}`);
   const app = compiled.app as GraviewApp<AnySchema>;
+  // Every judgment a rule makes is one call to its evaluate, counted before the store holds the rules as they are.
+  const judged = vi.fn();
+  for (const rule of (app.invariants ?? []) as unknown as { evaluate: (...args: unknown[]) => unknown }[]) {
+    const evaluate = rule.evaluate.bind(rule);
+    rule.evaluate = (...args: unknown[]) => {
+      judged();
+      return evaluate(...args);
+    };
+  }
   const store = new Store<AnySchema>({
     schema: app.schema,
     mutations: (app.mutations ?? []) as never,
@@ -66,15 +75,6 @@ function opened(document: Record<string, unknown> = doc) {
       ] as never,
     },
   });
-  // Every judgment a rule makes is one call to its evaluate.
-  const judged = vi.fn();
-  for (const rule of (store as unknown as { invariants: { evaluate: (...args: unknown[]) => unknown }[] }).invariants) {
-    const evaluate = rule.evaluate.bind(rule);
-    rule.evaluate = (...args: unknown[]) => {
-      judged();
-      return evaluate(...args);
-    };
-  }
   return { store, judged, schema: app.schema };
 }
 

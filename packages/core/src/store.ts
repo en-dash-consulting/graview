@@ -6,6 +6,7 @@ import { talkOfSchema } from "./rooms/kind.js";
 import type { TalkOptions, TalkSwitch } from "./rooms/talk-shape.js";
 import { everBound, seenBy, seesId, toldTouches, type SeenOptions } from "./seen.js";
 import { servedHeld, servedTold, TOLD_TO, UNSEATED } from "./served-touches.js";
+import { frozenDeclaration } from "./frozen-declaration.js";
 import { isoToday } from "./days.js";
 import type { IntelligenceProviderDeclaration } from "./app.js";
 import { Graph, GraphError, MissingRecordError, type GraphTouched, type GraphTrial, type GraphWrites } from "./graph/graph.js";
@@ -765,8 +766,8 @@ export class Store<S extends AnySchema> {
     this.pastEvery = Math.max(1, options.pastEvery ?? 64);
     this.readOnly = handed.readOnly === true;
     this.past = options.past;
-    this.schema = options.schema;
-    this.invariants = options.invariants ?? [];
+    this.schema = frozenDeclaration(options.schema);
+    this.invariants = frozenDeclaration(options.invariants ?? []);
     this.invariantOptions = options.invariantOptions ?? {};
     this.timeZone = options.timeZone;
     this.appTimeZone = options.appTimeZone === null ? undefined : (options.appTimeZone ?? options.timeZone);
@@ -847,6 +848,8 @@ export class Store<S extends AnySchema> {
       this.proposer = proposeChangesMutation();
       this.mutations.set(PROPOSE_CHANGES, this.proposer);
     }
+
+    for (const mutation of this.mutations.values()) frozenDeclaration(mutation);
 
     const horizon = given("horizon", options.horizon);
     const validate = { validate: this.validate };

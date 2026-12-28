@@ -1,7 +1,9 @@
 import { inspect, format } from "node:util";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { bindSchema, createSchema, defineNode, holdHostRecords, hostWindowStateOf, Store, z, type AnySchema, type Grant, type Principal } from "../../src/index.js";
 import { pastOf } from "../../src/past.js";
+import "../../src/publishing.js";
+import { seatOf } from "../../src/seat-of.js";
 
 /*
  * A SEAT'S VIEW HOLDS ONLY WHAT IT READS: its graph and its log too. What
@@ -199,8 +201,10 @@ describe.each([
     expect(store.policy!.grants.length).toBe(grants);
     expect(store.permits(call, member).ok).toBe(false);
     expect(view.permits(call).ok).toBe(false);
-    // The modules on are a copy too: turning an act off in it turns nothing off.
-    (view.modules.disabledMutations as Set<string>).add("jot");
+    // The modules on are a copy too, read and never written: nothing is turned off through it.
+    expect(() => (view.modules.disabledMutations as Set<string>).add("jot")).toThrow(TypeError);
+    expect(() => (view.modules.disabledMutations as Set<string>).clear()).toThrow(TypeError);
+    expect(view.modules.disabledMutations.has("jot")).toBe(false);
     expect(store.modules.disabledMutations.has("jot")).toBe(false);
     expect(view.permits({ name: "jot", args: { id: "note:two", label: "Two" } } as never).ok).toBe(true);
     // And who the store acts as by default.
@@ -234,6 +238,79 @@ describe.each([
     expect(view.seatMarkOf(member)).toBe(own);
     if (own === store.seatMarkOf("person:ria")) expect(view.seatMarkOf("person:ria")).toBe(own);
     expect(view.seatMarkOf("person:olu")).toBeUndefined();
+  });
+});
+
+describe.each([
+  ["judged", true],
+  ["read as the store is", false],
+] as const)("whose view a seat's view is, %s", (_named, kept) => {
+  it("is answered by no key of the view, its graph or its log", () => {
+    const store = storeOf(kept);
+    const view = store.seenBy(member);
+    for (const part of [view, view.graph, view.log] as object[]) {
+      expect((part as Record<symbol, unknown>)[Symbol.for("@graview/core:seat")]).toBeUndefined();
+      expect(Symbol.for("@graview/core:seat") in part).toBe(false);
+    }
+  });
+
+  it("is still found by what reads the store from outside it", () => {
+    const store = storeOf(kept);
+    store.applyPrimitives([{ op: "patch-node", id: "note:one", before: {}, after: { label: "Two" } }]);
+    const past = pastOf(store.seenBy(member), store.log.length - 1);
+    expect(past.graph.getNode("note:one")).toMatchObject({ label: "One" });
+    expect(past.graph.getNode("secret:one") === undefined).toBe(kept);
+    expect((past as unknown as Record<symbol, unknown>)[Symbol.for("@graview/core:seat")]).toBeUndefined();
+  });
+
+  it("is found only by the copy of core that made the view", async () => {
+    const store = storeOf(kept);
+    const view = store.seenBy(member);
+    expect(seatOf(view as never)?.principal).toEqual(member);
+    vi.resetModules();
+    const another = await import("../../src/seat-of.js");
+    expect(another.seatOf).not.toBe(seatOf);
+    expect(another.seatOf(view as never)).toBeUndefined();
+  });
+});
+
+describe("a reader's view of an app that publishes", () => {
+  it("is answered by no key for whose view it is, and is still found by the past", () => {
+    const store = new Store<AnySchema>({
+      schema,
+      mutations: [jot] as never,
+      publishing: { mode: "on-publish", working: ["owner"] },
+      policy: { grants: [{ roles: ["owner"], mutations: ["jot"] }] },
+      snapshot: { nodes: [{ id: "note:one", kind: "note", label: "One" }] as never, edges: [] },
+    });
+    const reader = store.seenBy(member);
+    expect((reader as unknown as Record<symbol, unknown>)[Symbol.for("@graview/core:seat")]).toBeUndefined();
+    expect(pastOf(reader, 0).graph.getNode("note:one")).toMatchObject({ label: "One" });
+  });
+});
+
+describe.each([
+  ["judged", true],
+  ["read as the store is", false],
+] as const)("the declaration a seat's view reads, %s", (_named, kept) => {
+  it("is the one the store judges by, and is changed by nobody", () => {
+    const store = storeOf(kept);
+    const view = store.seenBy(member);
+    const act = view.declaredAct("jot") as unknown as Record<string, unknown>;
+    const writeSecret = (ctx: { addNode(node: unknown): void }) => ctx.addNode({ id: "secret:two", kind: "secret", label: "Two" });
+    expect(() => (act["apply"] = writeSecret)).toThrow(TypeError);
+    expect(() => ((view.mutation("jot") as unknown as Record<string, unknown>)["apply"] = writeSecret)).toThrow(TypeError);
+    expect(() => ((view.allMutations()[0] as unknown as Record<string, unknown>)["creates"] = ["secret"])).toThrow(TypeError);
+    expect(() => (view.mutation("jot").creates as string[]).push("secret")).toThrow(TypeError);
+    expect(() => ((view.schema as unknown as Record<string, unknown>)["parseNode"] = (node: unknown) => node)).toThrow(TypeError);
+    expect(() => ((view.graph.schema as unknown as Record<string, unknown>)["parseNode"] = (node: unknown) => node)).toThrow(TypeError);
+    expect(() => ((view.schema.tryDefinition("note") as unknown as Record<string, unknown>)["plural"] = "Secrets")).toThrow(TypeError);
+    expect(() => (view.schema.kinds as string[]).push("ghost")).toThrow(TypeError);
+    (view.allInvariants() as unknown[]).push({ name: "never", check: () => [] });
+    expect(store.allInvariants()).toHaveLength(0);
+    view.apply({ name: "jot", args: { id: "note:two", label: "Two" } } as never);
+    expect(store.graph.getNode("note:two")).toMatchObject({ kind: "note" });
+    expect(store.graph.getNode("secret:two")).toBeUndefined();
   });
 });
 

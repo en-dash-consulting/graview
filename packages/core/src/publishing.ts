@@ -23,6 +23,7 @@ import type { AnyMutationDefinition } from "./mutations/types.js";
 import type { Epoch, OperationLog } from "./ops/log.js";
 import type { Operation } from "./ops/types.js";
 import { pastOf } from "./past.js";
+import { markSeat } from "./seat-of.js";
 import type { Principal, Refusal } from "./permissions/types.js";
 import type { Publishing, PublishingServed } from "./publish.js";
 import type { AnySchema } from "./schema/schema.js";
@@ -35,12 +36,11 @@ const kit = () => PUBLISHING.kit!;
 
 /*
  * Written out here rather than imported where they are kept (`PUBLISH`,
- * `onPublish`, the seat view's key and `bound`), so a page that fetches
+ * `onPublish` and `bound`), so a page that fetches
  * this asks its first chunk for as few names as it can.
  */
 const NAME = "publish";
 const publishes = (publishing: Publishing | undefined): publishing is Publishing => publishing?.mode === "on-publish";
-const SEAT = Symbol.for("@graview/core:seat");
 const bound = (target: object, prop: PropertyKey): unknown => {
   const value = Reflect.get(target, prop, target);
   return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(target) : value;
@@ -53,7 +53,7 @@ const bound = (target: object, prop: PropertyKey): unknown => {
  * is never run; offered, as the store offers it, to `publishers`.
  */
 let made: object | undefined;
-const act = (): object => (made ??= { name: NAME, title: "Publish", description: "Publish what collaborators have changed, so readers see it.", input: PUBLISHING.input!(), apply() {} });
+const act = (): object => (made ??= Object.freeze({ name: NAME, title: "Publish", description: "Publish what collaborators have changed, so readers see it.", input: PUBLISHING.input!(), apply() {} }));
 export const publishMutation = <S extends AnySchema>(): AnyMutationDefinition<S> => act() as unknown as AnyMutationDefinition<S>;
 
 /** What of a store publishing reads and writes: its declaration, its log, and whether it is a past. */
@@ -230,8 +230,6 @@ function servedBehind<T extends Viewed>(store: T, principal: Principal): T {
   const view = new Proxy(head, {
     get(target, prop) {
       switch (prop) {
-        case SEAT:
-          return { store, principal };
         case "subscribe":
           return subscribe;
         case "seenBy":
@@ -245,6 +243,7 @@ function servedBehind<T extends Viewed>(store: T, principal: Principal): T {
     },
   });
   keepSeat(views, key, view);
+  markSeat(view, store, principal);
   return view as T;
 }
 
