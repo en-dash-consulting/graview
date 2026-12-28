@@ -93,8 +93,10 @@ export const namesAnInstant = (value: string): boolean => INSTANT_WRITTEN.test(v
  */
 export function stampOfWritten(value: string, zone: string): number | undefined {
   const day = PARTIAL_DAY.test(value) ? (value.length === 4 ? `${value}-01-01` : `${value}-01`) : value;
-  if (ISO_DAY.test(day)) return dayOfUtc(utcOf(day)) === day ? instantIn(day, 0, zone) : undefined;
+  // A year before 1000 is no day a clock is read on here: `instantIn` cannot say one.
+  if (ISO_DAY.test(day)) return dayOfUtc(utcOf(day)) === day && Number(day.slice(0, 4)) >= 1000 ? instantIn(day, 0, zone) : undefined;
   const wall = wallWritten(value);
+  if (wall && Number(wall.day.slice(0, 4)) < 1000) return undefined;
   if (wall) return instantIn(wall.day, wall.minutes, zone) + wall.ms;
   return instantWritten(value);
 }

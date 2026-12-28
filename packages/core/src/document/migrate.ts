@@ -183,7 +183,8 @@ export function coerce(value: unknown, from: FieldType, to: FieldSpec, zone?: st
       const t = asText(value)?.trim();
       if (!t || typeof value === "number") return undefined;
       // A month or a year alone is a day a date keeps (Roadmap f-partial-dates), and a date and time takes its first day.
-      if (PARTIAL_DAY.test(t)) return type === "date" ? t : new Date(instantIn(t.length === 4 ? `${t}-01-01` : `${t}-01`, 0, zoneOfApp(zone))).toISOString();
+      // A year before 1000 is no day a clock is read on here (`instantIn` cannot say one), and is cleared from a date and time.
+      if (PARTIAL_DAY.test(t)) return type === "date" ? t : Number(t.slice(0, 4)) < 1000 ? undefined : new Date(instantIn(t.length === 4 ? `${t}-01-01` : `${t}-01`, 0, zoneOfApp(zone))).toISOString();
       if (BARE_NUMBER.test(t)) return undefined;
       // An instant keeps its instant, and is on the day it is in the app's zone.
       const ms = instantWritten(t);
