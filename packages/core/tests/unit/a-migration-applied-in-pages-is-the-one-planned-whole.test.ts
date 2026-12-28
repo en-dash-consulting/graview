@@ -12,14 +12,15 @@ import type { AnyGraphNode, GraphEdge, GraphSnapshot } from "../../src/graph/typ
 import type { Operation } from "../../src/ops/types.js";
 import type { Principal } from "../../src/permissions/types.js";
 import { decodeRecord, parsed, SHAPE_KEY, text } from "../../src/storage/kept.js";
-import { compareKeys, decodeKey, encodeKey, EVERY_KEY } from "../../src/storage/key.js";
-import { layout } from "../../src/storage/layouts.js";
+import { compareKeys, decodeKey, encodeKey, EVERY_KEY, prefixRange } from "../../src/storage/key.js";
+import { layout, LAYOUT_PREFIXES } from "../../src/storage/layouts.js";
 import { memoryPort } from "../../src/storage/memory.js";
-import { abandonPortMigration, applyPortMigration, beginPortMigration, MIGRATION_KEY, migrationProgressSeenBy, MigrationReplansSpent, MigrationShapeNotBuilt, lastPortMigration, portMigrationOf, stepPortMigration, type MigrationProgress, type PortMigrationHooks } from "../../src/storage/migration.js";
+import { abandonPortMigration, applyPortMigration, beginPortMigration, MIGRATION_KEY, migrationProgressSeenBy, MigrationReplansSpent, lastPortMigration, portMigrationOf, stepPortMigration, type MigrationProgress, type PortMigrationHooks } from "../../src/storage/migration.js";
 import { PortNotReady } from "../../src/storage/not-ready.js";
 import { openPortStore, PortStore } from "../../src/storage/port-store.js";
 import { keptHead, type StoragePort, type Write } from "../../src/storage/port.js";
-import { portShapeOf } from "../../src/storage/port-shape.js";
+import { comparePortShapes, portShapeOf } from "../../src/storage/port-shape.js";
+import type { TalkSwitch } from "../../src/rooms/talk-shape.js";
 import { sqlitePort } from "../../src/storage/sqlite-port.js";
 import { migrationWorld, type MigrationWorld } from "../support/migration-worlds.js";
 import { canonical, fold } from "../support/unseen-worlds.js";
@@ -209,16 +210,10 @@ function migrate(world: MigrationWorld, kept: Kept, apps: { readonly before: App
   const talk = world.options.talk !== undefined ? { talk: world.options.talk } : {};
   const sameShape = new PortStore({ app: apps.before as never, port: kept.port, ...talk }).shape.said === new PortStore({ app: apps.after as never, port: kept.port, ...talk }).shape.said;
   if (sameShape) shapesKept++;
-  else {
-    // A change to what the indexes are kept by is refused before anything is held, until the indexing phase builds it; the phases are run here past that refusal.
-    const planned = entries(kept.port);
-    expect(() => applyPortMigration(kept.port, { head: keptHead(kept.port), ...acknowledge })).toThrow(MigrationShapeNotBuilt);
-    expect(entries(kept.port)).toEqual(planned);
-  }
-  applyPortMigration(kept.port, { head: keptHead(kept.port), ...acknowledge, ...(sameShape ? {} : { unindexedShapeChange: true as const }) });
+  applyPortMigration(kept.port, { head: keptHead(kept.port), ...acknowledge });
   // Acknowledged twice, it is the same job: nothing more is held or counted.
   const acknowledged = entries(kept.port);
-  applyPortMigration(kept.port, { head: keptHead(kept.port), ...acknowledge, unindexedShapeChange: true });
+  applyPortMigration(kept.port, { head: keptHead(kept.port), ...acknowledge });
   expect(entries(kept.port)).toEqual(acknowledged);
   for (;;) {
     const job = portMigrationOf(kept.port);
@@ -235,6 +230,60 @@ function migrate(world: MigrationWorld, kept: Kept, apps: { readonly before: App
   }
   return n;
 }
+
+/*
+ * THE EQUIVALENCE (design, section 4, item 4): after the flip, every key
+ * range of `LAYOUT_PREFIXES` is byte-equal to a port built fresh under the
+ * app after the change. Fresh is built from the migrated port's own log,
+ * every op of it committed into an empty port under `afterApp`, so every
+ * index is written under the shape after from the first op, and its graph
+ * is the folded graph by construction; built from the log, each record
+ * keeps the rank, seq, writers and maker its ops gave it, so nothing of a
+ * record needs leaving out. Two keys are left out, both `meta`, both there
+ * by design and in the migrated port alone: `["meta", "migrated"]`, what
+ * the flip wrote, and `["meta", "migration-replans"]`, when the change was
+ * planned again with writes held. Nothing else is: not the log, not the
+ * head, not the shape, not a count.
+ */
+const BY_DESIGN = new Set([encodeKey(["meta", "migrated"]), encodeKey(["meta", "migration-replans"])].map((key) => Buffer.from(key).toString("hex")));
+
+/** A port built fresh under `app` from every op `port`'s log holds. */
+function freshFromLog(port: StoragePort, app: App, talk: TalkSwitch | undefined): StoragePort {
+  const fresh = memoryPort();
+  openPortStore({ app: app as never, port: fresh, ...(talk !== undefined ? { talk } : {}) }).commitOps(logOf(port));
+  return fresh;
+}
+
+/** Every key range of the layouts, as two ports keep them, but what differs by design; and the first key where they differ, by its layout. */
+function differsFromFresh(port: StoragePort, app: App, talk: TalkSwitch | undefined): string | undefined {
+  const fresh = freshFromLog(port, app, talk);
+  for (const prefix of LAYOUT_PREFIXES) {
+    const range = prefixRange([prefix]);
+    const of = (one: StoragePort) => [...one.scan({ ...range, limit: Number.MAX_SAFE_INTEGER })].map(([key, value]) => [Buffer.from(key).toString("hex"), Buffer.from(value).toString("hex")] as const).filter(([key]) => !BY_DESIGN.has(key));
+    const a = of(port);
+    const b = of(fresh);
+    for (let at = 0; at < Math.max(a.length, b.length); at++) {
+      if (a[at]?.[0] === b[at]?.[0] && a[at]?.[1] === b[at]?.[1]) continue;
+      const said = (entry: readonly [string, string] | undefined) => (entry === undefined ? "nothing" : `${JSON.stringify(decodeKey(Buffer.from(entry[0], "hex")), (_, v: unknown) => (v instanceof Uint8Array ? Buffer.from(v).toString("hex") : v))} = ${entry[1].slice(0, 80)}`);
+      return `${String(prefix)}: migrated ${said(a[at])}, fresh ${said(b[at])}`;
+    }
+  }
+  // And nothing outside the layouts.
+  const inLayouts = (key: string): boolean => {
+    const bytes = Buffer.from(key, "hex");
+    return LAYOUT_PREFIXES.some((prefix) => {
+      const range = prefixRange([prefix]);
+      return compareKeys(bytes, range.from) >= 0 && compareKeys(bytes, range.to) < 0;
+    });
+  };
+  const outside = (one: StoragePort) => entries(one).filter(([key]) => !BY_DESIGN.has(key!) && !inLayouts(key!));
+  const a = outside(port);
+  const b = outside(fresh);
+  return JSON.stringify(a) === JSON.stringify(b) ? undefined : `outside the layouts: migrated ${JSON.stringify(a)}, fresh ${JSON.stringify(b)}`;
+}
+
+/** How many worlds changed each part of the shape, so each is held for some. */
+const shapeChanges = new Map<string, number>();
 
 /** The whole plan's primitives as one op over the seeded graph, folded as a client folds it; and the same for the ops the port committed. */
 function folded(schema: App["schema"], from: GraphSnapshot, ops: readonly Operation[]): string | Error {
@@ -297,6 +346,10 @@ function appliesWhole(world: MigrationWorld, seed: number, keptOf: () => Kept): 
     const wholeFolded = folded(after.schema, start, whole.primitives.length > 0 ? [{ ...ops[0]!, primitives: whole.primitives }] : []);
     if (typeof wholeFolded === "string") clientFolded++;
     if (typeof wholeFolded === "string") expect(folded(after.schema, start, ops), `world ${seed}: folded as a client folds`).toBe(wholeFolded);
+
+    // Every key range is byte-equal to a port built fresh under the app after, the shape's every part built again.
+    for (const change of comparePortShapes(before, after).changes) shapeChanges.set(change, (shapeChanges.get(change) ?? 0) + 1);
+    expect(differsFromFresh(clean.port, after, world.options.talk), `world ${seed}: a port built fresh under the app after`).toBeUndefined();
 
     // Flipped: the shape after, no marker, no job left; the port opens under the app after.
     expect(text(clean.port.get([SHAPE_KEY])[0]!)).toBe(new PortStore({ app: after as never, port: clean.port, ...(world.options.talk !== undefined ? { talk: world.options.talk } : {}) }).shape.said);
@@ -361,6 +414,8 @@ describe("a migration applied in pages over a port is the one planned whole", ()
     }
     expect(clientFolded).toBeGreaterThan(WORLDS / 10);
     expect(shapesKept).toBeGreaterThan(WORLDS / 10);
+    // Each part of the shape a change can alter is altered in some worlds.
+    for (const change of ["kinds", "people kinds", "required fields", "choices", "fields the field index keeps"]) expect(shapeChanges.get(change) ?? 0, change).toBeGreaterThan(change === "kinds" ? 0 : WORLDS / 20);
   });
 
   it(`in a SQLite port opened again from its file between steps, the same (${SQLITE_WORLDS} worlds)`, { timeout: 300_000 }, () => {
@@ -377,7 +432,7 @@ describe("a migration applied in pages over a port is the one planned whole", ()
     expect(preview.counts.cleared).toBe(12);
     // Written between the preview and its acknowledgment: a value more to clear.
     addTask(store, "task:new");
-    const job = applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, unindexedShapeChange: true });
+    const job = applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after });
     expect(job).toMatchObject({ phase: "planning", held: true });
     expect(() => addTask(store, "task:held")).toThrow(PortNotReady);
     expect(store.listPage(OWNER, { kind: "task", limit: 50 }).items.length).toBe(13);
@@ -397,22 +452,22 @@ describe("a migration applied in pages over a port is the one planned whole", ()
     let clock = ACKNOWLEDGED;
     for (let n = 0; n < 3; n++) {
       addTask(store, `task:between-${n}`);
-      applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, unindexedShapeChange: true, now: () => (clock += 60_000) });
+      applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, now: () => (clock += 60_000) });
       expect(stepTo(port, "planned", { afterApp: after }).stopped).toBe(true);
     }
-    expect(() => applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, unindexedShapeChange: true, now: () => clock + 60_000 })).toThrow(MigrationReplansSpent);
+    expect(() => applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, now: () => clock + 60_000 })).toThrow(MigrationReplansSpent);
     // A host's tier says its own number.
-    expect(applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, unindexedShapeChange: true, limits: { migrationReplans: 4 }, now: () => clock + 60_000 }).held).toBe(true);
+    expect(applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, limits: { migrationReplans: 4 }, now: () => clock + 60_000 }).held).toBe(true);
     abandonPortMigration(port);
     planned(port, 3);
-    expect(() => applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, unindexedShapeChange: true, now: () => clock + 120_000 })).toThrow(MigrationReplansSpent);
-    expect(applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, unindexedShapeChange: true, now: () => clock + 3_600_000 }).held).toBe(true);
+    expect(() => applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, now: () => clock + 120_000 })).toThrow(MigrationReplansSpent);
+    expect(applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, now: () => clock + 3_600_000 }).held).toBe(true);
   });
 
   it("the flip's own meta lands in the batch with the new shape, or neither does", () => {
     const { port, after } = tasks();
     planned(port);
-    applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, unindexedShapeChange: true });
+    applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after });
     const versionKey = encodeKey(["meta", "host", "version"]);
     const flipMeta = () => [{ put: versionKey, value: new TextEncoder().encode("v2") }];
     let progress = stepTo(port, "indexing", { afterApp: after, flipMeta });
@@ -435,7 +490,7 @@ describe("a migration applied in pages over a port is the one planned whole", ()
   it("a migration is abandoned while it plans, planned again with writes held included, and refused once it applies", () => {
     const { port, after, store } = tasks();
     planned(port);
-    applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, unindexedShapeChange: true });
+    applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after });
     stepPortMigration(port, { limit: 2 });
     // Abandoned while planned again under the hold: writes open again.
     expect(abandonPortMigration(port)).toBe(true);
@@ -443,7 +498,7 @@ describe("a migration applied in pages over a port is the one planned whole", ()
     expect([...port.scan({ ...layout.job.all(), limit: 1 })]).toEqual([]);
     addTask(store, "task:open");
     planned(port, 3);
-    applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, unindexedShapeChange: true });
+    applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after });
     for (const phase of ["applying", "indexing", "flipped"] as const) {
       stepTo(port, phase, { afterApp: after });
       expect(portMigrationOf(port)?.phase ?? "flipped").toBe(phase);
@@ -455,7 +510,7 @@ describe("a migration applied in pages over a port is the one planned whole", ()
     const { port, after } = tasks();
     const whole = planMigration(TASKS_BEFORE, TASKS_AFTER, keptGraph(port), {});
     planned(port);
-    applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, unindexedShapeChange: true });
+    applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after });
     stepTo(port, "applying", { afterApp: after });
     const seen: number[] = [];
     let refuse = true;
@@ -485,7 +540,7 @@ describe("a migration applied in pages over a port is the one planned whole", ()
   it("a step that applies is handed the app after the change, the same one each time, and a store opened under it before the flip is refused", () => {
     const { port, before, after } = tasks();
     planned(port);
-    applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, unindexedShapeChange: true });
+    applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after });
     stepTo(port, "applying", { afterApp: after });
     expect(() => stepPortMigration(port)).toThrow(/afterApp/);
     expect(() => stepPortMigration(port, { afterApp: before })).toThrow(/same app/);
@@ -493,14 +548,7 @@ describe("a migration applied in pages over a port is the one planned whole", ()
     expect(() => openPortStore({ app: before as never, port })).not.toThrow();
   });
 
-  it("a change to what the indexes are kept by is refused before anything is held, until the indexing phase builds it; one that leaves the shape alone applies", () => {
-    const { port, after, store } = tasks();
-    planned(port);
-    const was = entries(port);
-    expect(() => applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after })).toThrow(MigrationShapeNotBuilt);
-    expect(entries(port)).toEqual(was);
-    addTask(store, "task:open");
-    abandonPortMigration(port);
+  it("a change that leaves the shape alone and renames a field opens under the declaration before alone until its flip, and never after it", () => {
     // Renaming a field nothing requires keeps the shape.
     const before = { format: "graview-document", formatVersion: 2, name: "Notes", kinds: { note: { fields: { title: { type: "string" }, body: { type: "string" } } } } } as unknown as GraviewDocument;
     const renamed = { format: "graview-document", formatVersion: 2, name: "Notes", kinds: { note: { fields: { title: { type: "string" }, text: { type: "string", renamedFrom: "body" } } } } } as unknown as GraviewDocument;
@@ -520,7 +568,7 @@ describe("a migration applied in pages over a port is the one planned whole", ()
   it("a store opened before the flip reads and writes nothing after it", () => {
     const { port, after, store } = tasks();
     planned(port);
-    applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, unindexedShapeChange: true });
+    applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after });
     while (portMigrationOf(port)) stepPortMigration(port, { afterApp: after });
     expect(() => addTask(store, "task:stale")).toThrow(/changed to another declaration/);
     for (const read of READS(store, "task")) expect(read).toThrow(/changed to another declaration/);
@@ -531,7 +579,7 @@ describe("a migration applied in pages over a port is the one planned whole", ()
   it("how far the change is goes to the app's owners alone: anybody else, in its progress or in a refusal while it applies, is told no numbers", () => {
     const { port, before, after } = tasks();
     planned(port);
-    applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after, unindexedShapeChange: true });
+    applyPortMigration(port, { head: keptHead(port), beforeApp: TASKS_APP(), afterApp: after });
     const progress = stepTo(port, "applying", { afterApp: after });
     stepPortMigration(port, { limit: 2, afterApp: after });
     const store = openPortStore({ app: before as never, port });
@@ -561,5 +609,210 @@ describe("a migration applied in pages over a port is the one planned whole", ()
     const now = portMigrationOf(port)!;
     expect(migrationProgressSeenBy({ ...now, phase: now.phase, done: now.applied ?? 0, of: now.preview!.estimate.primitives }, OWNER).words).toMatch(/^Applying the change: \d+ of \d+ changes written\.$/);
     for (const phase of ["applying", "indexing", "flipped"] as const) expect(migrationProgressSeenBy({ phase, done: 3, of: 9 }, MEMBER)).toEqual({ phase, words: "The app is changing." });
+  });
+});
+
+/*
+ * EACH CHANGE TO THE SHAPE BY NAME, over an app with a people kind, a
+ * `where` sight, a unique field and links to the people: the port after the
+ * flip is byte-equal to one built fresh under the app after, in the memory
+ * port and a SQLite one; and from the acknowledgment to the flip, nobody
+ * reads a half-built index. Before the flip every read a restricted seat
+ * and an owner make is refused or equal to the port before the change;
+ * after it, equal to the port built fresh; and a unique value is judged
+ * alike.
+ */
+type Doc = { kinds: Record<string, { people?: boolean; fields: Record<string, Spec>; edges?: Record<string, Spec> }>; policy?: unknown; acts?: unknown };
+type Spec = Record<string, unknown>;
+
+function office(edit: (doc: Doc) => void = () => undefined): GraviewDocument {
+  const doc: Doc = {
+    kinds: {
+      task: { fields: { title: { type: "string" }, code: { type: "string" }, state: { type: "enum", options: ["open", "done"] }, size: { type: "number" } }, edges: { project: { to: ["project"], cardinality: "one" }, owner: { to: ["person"], cardinality: "many" } } },
+      project: { fields: { name: { type: "string" }, lead: { type: "string" } } },
+      person: { people: true, fields: { name: { type: "string" } }, edges: { watches: { to: ["task", "project"], cardinality: "many" } } },
+    },
+    policy: {
+      grants: [{ roles: "*", mutations: "*" }],
+      sees: [
+        { roles: ["owner"], kinds: ["task", "project", "person"] },
+        { roles: ["member"], kinds: ["task"], where: { field: "state", is: ["open"] } },
+        { roles: ["member"], kinds: ["project", "person"] },
+      ],
+    },
+    acts: { "add-task": { title: "Add a task", creates: "task" } },
+  };
+  edit(doc);
+  return { format: "graview-document", formatVersion: 2, name: "Office", roles: ["owner", "member"], ...doc } as unknown as GraviewDocument;
+}
+
+const OFFICE_GRAPH: StoredGraph = (() => {
+  const nodes: Record<string, unknown>[] = [];
+  const edges: GraphEdge[] = [];
+  for (let i = 0; i < 4; i++) nodes.push({ id: `project:${i}`, kind: "project", name: `P${i}`, lead: i % 2 === 0 ? "person:0" : "open" });
+  for (let i = 0; i < 3; i++) nodes.push({ id: `person:${i}`, kind: "person", name: `N${i}`, ...(i < 2 ? { $seat: `account:${i}` } : {}) });
+  for (let i = 0; i < 30; i++) {
+    nodes.push({ id: `task:${i}`, kind: "task", title: `T${i}`, ...(i % 7 === 3 ? {} : { code: ["Acme", "acme", "Zeta", `c${i}`][i % 4] }), state: i % 3 === 0 ? "done" : "open", size: i % 5, ...(i % 9 === 4 ? { $archived: true } : {}) });
+    edges.push({ kind: "project", from: `task:${i}`, to: `project:${i % 4}` });
+    if (i % 2 === 0) edges.push({ kind: "owner", from: `task:${i}`, to: `person:${i % 3}` });
+    if (i % 5 === 0) edges.push({ kind: "watches", from: `person:${i % 3}`, to: `task:${i}` });
+  }
+  edges.push({ kind: "watches", from: "person:1", to: "project:2" });
+  // A record whose id is one of the choices a field may be held to.
+  nodes.push({ id: "open", kind: "project", name: "Open" }, { id: "held", kind: "project", name: "Held" });
+  return { nodes, edges };
+})();
+
+const SHAPE_CASES: readonly { readonly name: string; readonly before?: (doc: Doc) => void; readonly after: (doc: Doc) => void; readonly changes: readonly string[] }[] = [
+  { name: "a field made unique", after: (doc) => void (doc.kinds["task"]!.fields["code"]!["unique"] = true), changes: ["fields the field index keeps"] },
+  { name: "a field made unique within a relation", after: (doc) => void (doc.kinds["task"]!.fields["code"]!["unique"] = { within: "project" }), changes: ["fields the field index keeps"] },
+  { name: "a choice made required", after: (doc) => void Object.assign(doc.kinds["task"]!.fields["state"]!, { required: true, default: "open" }), changes: ["required fields"] },
+  { name: "a field required whose strings name records", after: (doc) => void Object.assign(doc.kinds["project"]!.fields["lead"]!, { required: true, default: "nobody" }), changes: ["required fields"] },
+  { name: "a required field's choices changed", before: (doc) => void Object.assign(doc.kinds["task"]!.fields["state"]!, { required: true, default: "open" }), after: (doc) => void Object.assign(doc.kinds["task"]!.fields["state"]!, { required: true, default: "open", options: ["open", "done", "held"] }), changes: ["choices"] },
+  { name: "a people kind added", after: (doc) => void (doc.kinds["project"]!.people = true), changes: ["people kinds"] },
+  { name: "a people kind removed", after: (doc) => void (doc.kinds["person"]!.people = false), changes: ["people kinds"] },
+  {
+    name: "a kind dropped",
+    before: (doc) => void (doc.kinds["project"]!.fields["name"]!["unique"] = true),
+    after: (doc) => {
+      delete doc.kinds["project"];
+      delete doc.kinds["task"]!.edges!["project"];
+      doc.kinds["person"]!.edges!["watches"]!["to"] = ["task"];
+      (doc.policy as { sees: { kinds: string[] }[] }).sees.forEach((sight) => (sight.kinds = sight.kinds.filter((kind) => kind !== "project")));
+    },
+    changes: ["kinds", "fields the field index keeps"],
+  },
+  { name: "a field F keeps renamed", before: (doc) => void (doc.kinds["task"]!.fields["code"]!["unique"] = true), after: (doc) => { doc.kinds["task"]!.fields["ref"] = { ...doc.kinds["task"]!.fields["code"], unique: true, renamedFrom: "code" }; delete doc.kinds["task"]!.fields["code"]; }, changes: ["fields the field index keeps"] },
+  {
+    name: "a field a sight leads with renamed",
+    after: (doc) => {
+      doc.kinds["task"]!.fields["status"] = { ...doc.kinds["task"]!.fields["state"], renamedFrom: "state" };
+      delete doc.kinds["task"]!.fields["state"];
+      (doc.policy as { sees: { where?: { field: string } }[] }).sees[1]!.where!.field = "status";
+    },
+    changes: ["fields the field index keeps"],
+  },
+];
+
+/** What two ports answer a seat, as one text: each read, or that it was not ready. */
+function readsOf(port: StoragePort, app: App, seat: Principal): string {
+  const store = openPortStore({ app: app as never, port });
+  return JSON.stringify(
+    ["task", "project", "person"].map((kind) => {
+      try {
+        const page = store.listPage(seat, { kind, limit: 50 });
+        return [kind, page.items.map((item) => item.id), store.countSeen(seat, kind)];
+      } catch (error) {
+        if (error instanceof PortNotReady) return [kind, "not ready"];
+        throw error;
+      }
+    }),
+  );
+}
+
+/** What adding a task with a code answers: refused, and why, or the record it writes. */
+function addsCode(port: StoragePort, app: App, field: string, code: string): string {
+  const copy = copied(port);
+  const store = openPortStore({ app: app as never, port: copy });
+  try {
+    store.apply({ name: "add-task", args: { title: "New", [field]: code } }, { author: OWNER });
+    return "added";
+  } catch (error) {
+    return (error as Error).message;
+  }
+}
+
+describe("a change to the shape is built again whole before its flip, and nobody reads it half built", () => {
+  const zone = process.env["TZ"];
+  beforeAll(() => {
+    process.env["TZ"] = "UTC";
+  });
+  afterAll(() => {
+    if (zone === undefined) delete process.env["TZ"];
+    else process.env["TZ"] = zone;
+  });
+
+  for (const one of SHAPE_CASES)
+    for (const [where, keptOf] of [
+      ["memory", inMemory],
+      ["SQLite", inSqlite],
+    ] as const)
+      it(`${one.name}: in the ${where} port, every layout is a port built fresh under the app after, and every read before the flip is refused or the one before the change`, () => {
+        const before = office(one.before);
+        const after = office((doc) => {
+          one.before?.(doc);
+          one.after(doc);
+        });
+        const apps = { before: compiled(before)!, after: compiled(after)! };
+        expect(apps.before, "the declaration before compiles").toBeDefined();
+        expect(apps.after, "the declaration after compiles").toBeDefined();
+        expect(comparePortShapes(apps.before, apps.after).changes).toEqual(one.changes);
+        const world: MigrationWorld = { before, after, graph: OFFICE_GRAPH, options: {} };
+        const kept = keptOf();
+        try {
+          seeded(world, kept.port, apps.before);
+          const original = copied(kept.port);
+          const seats = [OWNER, MEMBER];
+          const readBefore = seats.map((seat) => readsOf(original, apps.before, seat));
+          expect(readBefore.join()).not.toContain("not ready");
+          // Between every step, each read is refused or the one the port gave before the change.
+          const holds = (port: StoragePort) => seats.forEach((seat, at) => {
+            const read = readsOf(port, apps.before, seat);
+            if (read !== readBefore[at]) expect(JSON.parse(read).every((kind: unknown[]) => kind[1] === "not ready"), `${one.name}: a read mid-change`).toBe(true);
+          });
+          migrate(world, kept, apps, { on: true, holds });
+          expect(differsFromFresh(kept.port, apps.after, undefined), one.name).toBeUndefined();
+          const fresh = freshFromLog(kept.port, apps.after, undefined);
+          for (const seat of seats) expect(readsOf(kept.port, apps.after, seat), `${one.name}: read after the flip`).toBe(readsOf(fresh, apps.after, seat));
+          // A unique value is judged alike: one another task holds, one held as written otherwise, and one nobody holds.
+          const field = (apps.after.schema.tryDefinition("task") as { fields: { shape: Record<string, unknown> } }).fields.shape["ref"] ? "ref" : "code";
+          for (const code of ["Acme", "ACME", "fresh"]) expect(addsCode(kept.port, apps.after, field, code), `${one.name}: ${code}`).toBe(addsCode(fresh, apps.after, field, code));
+        } finally {
+          kept.close();
+        }
+      });
+
+  it("each step of building the shape again reads and writes about a thousand rows in one batch, however many records the app holds", { timeout: 120_000 }, () => {
+    const before = office();
+    const after = office((doc) => {
+      doc.kinds["task"]!.fields["code"]!["unique"] = { within: "project" };
+      Object.assign(doc.kinds["task"]!.fields["state"]!, { required: true, default: "open" });
+      doc.kinds["project"]!.people = true;
+    });
+    const apps = { before: compiled(before)!, after: compiled(after)! };
+    const nodes: Record<string, unknown>[] = [...OFFICE_GRAPH.nodes];
+    const edges: GraphEdge[] = [...OFFICE_GRAPH.edges];
+    for (let i = 30; i < 3000; i++) {
+      nodes.push({ id: `task:${i}`, kind: "task", title: `T${i}`, code: `c${i % 700}`, state: i % 3 === 0 ? "done" : "open" });
+      edges.push({ kind: "project", from: `task:${i}`, to: `project:${i % 4}` });
+    }
+    const world: MigrationWorld = { before, after, graph: { nodes, edges }, options: {} };
+    const port = memoryPort();
+    seeded(world, port, apps.before);
+    beginPortMigration(port, { version: 2, before, after });
+    while (portMigrationOf(port)!.phase !== "planned") stepPortMigration(port);
+    applyPortMigration(port, { head: keptHead(port), ...apps, beforeApp: apps.before, afterApp: apps.after });
+    while (portMigrationOf(port)!.phase !== "indexing") stepPortMigration(port, { afterApp: apps.after });
+    // Each row a step reads, and each it writes or deletes, counted.
+    let rows = 0;
+    const counted: StoragePort = {
+      get: (keys) => ((rows += keys.length), port.get(keys)),
+      scan: (range) => [...port.scan(range)].map((entry) => (rows++, entry)),
+      formats: () => port.formats(),
+      batch(writes, expect) {
+        for (const write of writes) rows += "deleteRange" in write ? [...port.scan({ ...write.deleteRange, limit: Number.MAX_SAFE_INTEGER })].length : 1;
+        port.batch(writes, expect);
+      },
+    };
+    let steps = 0;
+    while (portMigrationOf(port)?.stage === "indexes") {
+      rows = 0;
+      stepPortMigration(counted, { afterApp: apps.after });
+      steps++;
+      expect(rows, `step ${steps}`).toBeLessThan(1600);
+    }
+    expect(steps).toBeGreaterThan(10);
+    while (portMigrationOf(port)) stepPortMigration(port, { afterApp: apps.after });
+    expect(differsFromFresh(port, apps.after, undefined)).toBeUndefined();
   });
 });

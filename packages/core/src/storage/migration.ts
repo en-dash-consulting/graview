@@ -11,15 +11,14 @@ import type { Principal } from "../permissions/types.js";
 import type { TalkSwitch } from "../rooms/talk-shape.js";
 import type { FileValue } from "../schema/files.js";
 import { scopedGroups, sharedGroupsSaid, type ScopedValue, type SharedGroupOf, type SharedValueKeep } from "../unique.js";
-import { indexesToRebuild, STEP_ROWS, STEP_WALL_MS } from "./format-steps.js";
-import { bytesOf, decodeRecord, decodeTotals, json, parsed, Pending, SHAPE_KEY, text, writeOp } from "./kept.js";
+import { indexesToRebuild, STEP_ROWS, STEP_WALL_MS, stepShapeRebuild, type ShapeCursor } from "./format-steps.js";
+import { bytesOf, decodeRecord, decodeTotals, json, parsed, Pending, SHAPE_KEY, text, writeOp, type KeptShape } from "./kept.js";
 import { compareKeys, decodeKey, encodeKey, prefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
 import { layout } from "./layouts.js";
 import { MIGRATED_KEY, MIGRATION_KEY, toldProgress, type Migrated, type MigrationPhase } from "./migration-hold.js";
 import { PortNotReady } from "./not-ready.js";
 import { HEAD_KEY, keptHead, type StoragePort, type Write } from "./port.js";
 import { PortStore } from "./port-store.js";
-import { comparePortShapes } from "./port-shape.js";
 
 export { MIGRATION_KEY, type MigrationPhase } from "./migration-hold.js";
 
@@ -73,7 +72,8 @@ export { MIGRATION_KEY, type MigrationPhase } from "./migration-hold.js";
  * step, the job's cursor in it; op `migration:v<version>:<n>`, every one in
  * batch `migration:v<version>`, the last one's intent the plan's words.
  * Their index entries are written under the declaration after the change.
- * Then what the shape changed is built again (`indexing`, PR 4's), and one
+ * Then what the shape changed is built again (`indexing`: every part of the
+ * kept indexes the two shapes say otherwise of, from every record), and one
  * batch flips the port: the new shape (`SHAPE_KEY`), the host's own meta
  * (`flipMeta`) and the hold let go, all or none. The job's rows go with it
  * where they are few, and a step at a time after it where they are many.
@@ -233,16 +233,6 @@ export interface PortMigrationApply {
   /** The host's tier: `migrationReplans` is how many times an hour a change may be planned again with writes held. */
   readonly limits?: AppLimitsTier;
   readonly now?: () => number;
-  /** @internal Until the indexing phase builds what a change to the shape changes (PR 4): apply one anyway, the records it does not write keeping their entries under the shape before. For tests of the phases alone. */
-  readonly unindexedShapeChange?: true;
-}
-
-/** A change to what the kept indexes read of the declaration, which this version cannot build again in steps yet. */
-export class MigrationShapeNotBuilt extends Error {
-  constructor(readonly changes: readonly string[]) {
-    super(`This change alters what the app's indexes are kept by (${changes.join(", ") || "its shape"}), which a change applied in steps cannot build again yet. Nothing was held or changed.`);
-    this.name = "MigrationShapeNotBuilt";
-  }
 }
 
 /** A change was planned again with writes held as often as an hour allows. */
@@ -285,6 +275,8 @@ interface Cursor {
   readonly open?: { readonly side: Side; readonly at: string; readonly one: SharedGroupOf; readonly count: number };
   /** The value held within a relation whose links the pass is reading, and the last link it read. */
   readonly entry?: { readonly key: string; readonly side: Side; readonly value: ScopedValue; readonly linked: boolean; readonly after?: string };
+  /** Building what the shape changed: the part it is in (`ShapeCursor`). */
+  readonly part?: number;
 }
 
 /** The marker, as the port keeps it. */
@@ -844,7 +836,7 @@ const progressOf = (marker: Marker, read: number): MigrationProgress => {
  * (`MigrationReplansSpent`): past that, the preview is planned again with
  * writes open. Acknowledged again while it runs, it answers the job.
  */
-export function applyPortMigration(port: StoragePort, { head, beforeApp, afterApp, limits, now = Date.now, unindexedShapeChange }: PortMigrationApply): MigrationJob {
+export function applyPortMigration(port: StoragePort, { head, beforeApp, afterApp, limits, now = Date.now }: PortMigrationApply): MigrationJob {
   const was = markerOf(port);
   if (!was) throw new RangeError("This port is running no migration: begin one first (`beginPortMigration`).");
   if (was.held === true || was.phase === "applying" || was.phase === "indexing" || was.phase === "flipped") return jobOf(was);
@@ -860,9 +852,9 @@ export function applyPortMigration(port: StoragePort, { head, beforeApp, afterAp
   const afterShape = afterStore.shape.said;
   const beforeStore = storeUnder(port, beforeApp, change.talk);
   const shapeKept = port.get([SHAPE_KEY])[0];
-  // What the indexes read of the declaration changes: the records the change does not write would keep entries under the shape before until the indexing phase builds them again (PR 4), so it is refused before writes are held.
+  // What the indexing phase builds again is read from the shape the port is kept under: one written before a shape was kept says nothing of it.
+  if (shapeKept === undefined && keptHead(port) > 0) throw new RangeError("This port keeps no declaration it was written under: build the port again from the app's log.");
   if (shapeKept !== undefined && text(shapeKept) !== beforeStore.shape.said) throw new RangeError("The app before the change is not the one this port is kept under: hand the app as it is open now.");
-  if (shapeKept !== undefined && text(shapeKept) !== afterShape && unindexedShapeChange !== true) throw new MigrationShapeNotBuilt(comparePortShapes(text(shapeKept), afterShape).changes);
   const round = (was.round ?? 0) + 1;
   const of = totalsOf(port);
   const marker: Marker = {
@@ -907,14 +899,14 @@ function migrationAuthor(asked: string | undefined): Operation["author"] {
 /**
  * @internal WHAT THE SHAPE CHANGED, BUILT AGAIN IN STEPS: the indexing
  * phase's work, from the shape the port was kept under (`from`) to the one
- * it flips to (`to`), at most `limit` entries a step. PR 4 runs the stepped
- * rebuild here with `portShapeOf(afterApp)` as its target (F, the names and
- * unkept indexes, seat bindings); until then it builds nothing, and says it
- * is done, so the records the change did not write keep their entries under
- * the shape before.
+ * it flips to (`to`, `portShapeOf(afterApp)`), through the steps that build
+ * an index's format (`stepShapeRebuild`): every part of the kept indexes
+ * the two shapes say otherwise of, cleared and written again from every
+ * record and link the port holds, the ones the change did not write among
+ * them. Reads stay not ready meanwhile, so nobody reads it half built.
  */
-export function buildWhatTheShapeChanged(_port: StoragePort, _shapes: { readonly from: string | undefined; readonly to: string }, _limit: number): { readonly writes: readonly Write[]; readonly read: number; readonly done: boolean } {
-  return { writes: [], read: 0, done: true };
+export function buildWhatTheShapeChanged(port: StoragePort, shapes: { readonly from: string | undefined; readonly to: KeptShape; readonly cursor: ShapeCursor }, budget: { readonly limit: number; readonly wallMs: number; readonly now: () => number }): { readonly writes: readonly Write[]; readonly read: number; readonly done: boolean; readonly cursor: ShapeCursor } {
+  return stepShapeRebuild(port, shapes, budget);
 }
 
 /** The bytes an op takes beside its primitives (its id, author, intent and the plan's words): kept free of `perOp.bytes`. */
@@ -945,8 +937,9 @@ function applyingStep(port: StoragePort, was: Marker, hooks: Partial<PortMigrati
   }
 
   if (was.phase === "indexing") {
-    const built = buildWhatTheShapeChanged(port, { from: was.beforeShape, to: shape.said }, limit);
-    const marker: Marker = { ...was, ...(built.done ? { stage: "flip" as const } : {}), taken };
+    const cursor: ShapeCursor = { ...(was.cursor.part !== undefined ? { part: was.cursor.part } : {}), ...(was.cursor.after !== undefined ? { after: was.cursor.after } : {}), ...(was.cursor.at !== undefined ? { at: was.cursor.at } : {}) };
+    const built = buildWhatTheShapeChanged(port, { from: was.beforeShape, to: shape, cursor }, { limit, wallMs, now });
+    const marker: Marker = { ...was, ...(built.done ? { stage: "flip" as const, cursor: {} } : { cursor: built.cursor }), taken };
     port.batch([...built.writes, { put: MIGRATION_KEY, value: json(marker) }], { head });
     return progressOf(marker, built.read);
   }
