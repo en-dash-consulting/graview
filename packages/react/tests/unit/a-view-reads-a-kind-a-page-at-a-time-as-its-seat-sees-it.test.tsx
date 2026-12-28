@@ -7,7 +7,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createViews, GraviewProvider } from "../../src/index.js";
-import { useCount, useKind, useRecord, WINDOW_PAGE_MOST, WindowSourceContext, type CountRead, type KindAsk, type KindPage, type RecordRead, type WindowSource } from "../../src/windowed.js";
+import { storeWindows, useCount, useKind, useRecord, WINDOW_PAGE_MOST, WindowSourceContext, type CountRead, type KindAsk, type KindPage, type RecordRead, type WindowSource } from "../../src/windowed.js";
 
 /**
  * A VIEW READS A KIND A PAGE AT A TIME, AS ITS SEAT SEES IT (Graview HQ
@@ -243,3 +243,25 @@ describe("a source a host hands", () => {
     expect(page.last!).toMatchObject({ records: [{ id: "far:1" }], loading: true, more: true, count: { count: 9, exact: false } });
   });
 });
+
+describe("the windows over a store", () => {
+  it("reads a change made between a draw and its subscription, and hands the same object while nothing it holds changed", () => {
+    const shared = store(3);
+    const handle = storeWindows(shared.seenBy(staff) as never, staff).open({ window: "list", kind: "task", where: { stage: "building" }, limit: 50 });
+    const drawn = handle.state();
+    shared.apply({ name: "add-task", args: { id: "task:between", stage: "building" } }, { author: staff });
+    const stop = handle.subscribe(() => undefined);
+    expect(handle.state().items.map((one) => one.id)).toEqual(["task:0001", "task:between"]);
+    const held = handle.state();
+    shared.apply({ name: "add-task", args: { id: "task:idea", stage: "idea" } }, { author: staff });
+    expect(handle.state()).toBe(held);
+    expect(drawn).not.toBe(held);
+    stop();
+  });
+
+  it("refuses a list of more than 200 values for one key", () => {
+    const handle = storeWindows(store(3).seenBy(staff) as never, staff).open({ window: "list", kind: "task", where: { stage: Array.from({ length: 201 }, () => "idea") as never }, limit: 50 });
+    expect(handle.state().refused).toContain("at most 200");
+  });
+});
+

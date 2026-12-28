@@ -41,12 +41,19 @@ export interface KindReads {
   count(kind: unknown, ask?: unknown): CountAnswer;
 }
 
+/* A cursor: what its page handed, and the cursor before it, so a chain of pages holds each id once. */
 interface Minted {
   readonly seat: string;
   readonly key: string;
   readonly asOf: number;
-  readonly handed: ReadonlySet<string>;
+  readonly here: ReadonlySet<string>;
+  readonly before?: Minted;
 }
+
+const handedBy = (cursor: Minted | undefined, id: string): boolean => {
+  for (let at = cursor; at; at = at.before) if (at.here.has(id)) return true;
+  return false;
+};
 
 const asked = (ask: unknown): Record<string, unknown> => (ask && typeof ask === "object" && !Array.isArray(ask) ? (ask as Record<string, unknown>) : {});
 
@@ -77,8 +84,8 @@ export function createKindReads<S extends AnySchema>(options: KindReadsOptions<S
         if (before.key !== key) return { ok: false, sentence: "This cursor was handed for another ask: ask for the page after it with the same kind, where, order and page." };
       }
       const { records, count } = orderedKind(seen, kind, judged);
-      const unhanded = before ? records.filter((one) => !before.handed.has(one.id)) : records;
-      const page = unhanded.slice(0, judged.page);
+      const unhanded = before ? records.filter((one) => !handedBy(before, one.id)) : records;
+      const page = unhanded.slice(0, Math.max(1, judged.page));
       const left = unhanded.length > page.length;
       const ids = new Set(page.map((one) => one.id));
       /* The links it reads, from or to a record of this page, to a record its seat sees: the far record is the seat's to know of. */
@@ -90,7 +97,9 @@ export function createKindReads<S extends AnySchema>(options: KindReadsOptions<S
           for (const edge of [...seen.graph.outEdges(id), ...seen.graph.inEdges(id)]) {
             const said = `${edge.kind} ${edge.from} ${edge.to}`;
             if (!relations.includes(edge.kind) || met.has(said)) continue;
-            if (!seen.graph.has(edge.from) || !seen.graph.has(edge.to)) continue;
+            /* The far record of a kind the view reads, as the seat sees it: an id of a kind it does not read is not its to be handed. */
+            const far = seen.graph.getNode(edge.from === id ? edge.to : edge.from);
+            if (!far || !readable.has(far.kind) || !seen.graph.has(id)) continue;
             met.add(said);
             edges.push({ kind: edge.kind, from: edge.from, to: edge.to });
           }
@@ -99,7 +108,7 @@ export function createKindReads<S extends AnySchema>(options: KindReadsOptions<S
       let cursor: string | undefined;
       if (left) {
         cursor = mintNonce();
-        minted.set(cursor, { seat, key, asOf, handed: new Set([...(before?.handed ?? []), ...ids]) });
+        minted.set(cursor, { seat, key, asOf, here: ids, ...(before ? { before } : {}) });
         while (minted.size > CURSORS_KEPT) minted.delete(minted.keys().next().value!);
       }
       return {
@@ -108,7 +117,7 @@ export function createKindReads<S extends AnySchema>(options: KindReadsOptions<S
           nodes: page.map(options.plain()),
           edges,
           total: { count: count.count, exact: count.exact },
-          cut: left || !count.exact,
+          cut: left,
           asOf,
           ...(cursor ? { more: cursor } : {}),
           ...(before && before.asOf !== asOf ? { moved: true as const } : {}),

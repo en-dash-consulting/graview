@@ -49,7 +49,7 @@ export interface WindowHandle {
   subscribe(listener: () => void): () => void;
   /** Asks for the next page; nothing where none is left. */
   more(): void;
-  /** Lets it go: nothing reads it any more. */
+  /** Lets it go: nothing reads it now. A source keeps a handle it closed answerable: React may subscribe it again (StrictMode replays effects). */
   close(): void;
 }
 
@@ -57,6 +57,10 @@ export interface WindowHandle {
 export interface WindowSource {
   open(ask: WindowAsk): WindowHandle;
 }
+
+/** Whether two states hold the same: the same records, by object, and the same count and words. */
+const sameState = (a: WindowState, b: WindowState): boolean =>
+  a.items.length === b.items.length && a.items.every((one, at) => one === b.items[at]) && a.count.count === b.count.count && a.count.exact === b.count.exact && a.more === b.more && a.loading === b.loading && a.refused === b.refused;
 
 const nothingHeld = (asOf: number, refused?: string): WindowState => ({ items: [], count: { count: 0, exact: true, asOf }, more: false, loading: false, asOf, ...(refused !== undefined ? { refused } : {}) });
 
@@ -70,6 +74,7 @@ export function storeWindows(store: Store<AnySchema>, principal?: Principal): Wi
     open(ask) {
       let pages = 1;
       let held: WindowState | undefined;
+      let was: WindowState | undefined;
       let heldAt = -1;
       const listeners = new Set<() => void>();
       let stop: (() => void) | undefined;
@@ -91,9 +96,12 @@ export function storeWindows(store: Store<AnySchema>, principal?: Principal): Wi
       };
       return {
         state() {
-          /* Unheard, it is read again whenever the store has moved; heard, at each change the store tells. */
-          if (!held || (!stop && heldAt !== store.servedSeq)) {
-            held = read();
+          /* Read again whenever the store has moved, heard or not (a change between a draw and its subscription included), and at each change the store tells. */
+          if (!held || heldAt !== store.servedSeq) {
+            const now = read();
+            /* The same object while it holds the same: a change elsewhere in the app draws nothing again. */
+            held = was && sameState(was, now) ? was : now;
+            was = held;
             heldAt = store.servedSeq;
           }
           return held;
@@ -137,7 +145,10 @@ export const WindowSourceContext = /* @__PURE__ */ createContext<WindowSource | 
 function useWindowSource(): WindowSource {
   const given = useContext(WindowSourceContext);
   const { store, principal } = useGraview();
-  return useMemo(() => given ?? storeWindows(store as unknown as Store<AnySchema>, principal), [given, store, principal]);
+  /* The same seat in a new object reads the same windows: the pages asked stay asked. */
+  const seat = JSON.stringify(principal);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the seat is read by what it says.
+  return useMemo(() => given ?? storeWindows(store as unknown as Store<AnySchema>, principal), [given, store, seat]);
 }
 
 /** Holds a window open for as long as the component reads it, and the same one while the ask says the same. */

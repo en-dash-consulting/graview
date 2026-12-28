@@ -549,13 +549,12 @@ export interface GuestMorePage {
   readonly linked?: GuestProps["linked"];
 }
 
-/** A deck as a view is told it: open or left, the slide it shows (from 0), and how many it has. */
 /**
  * WHAT A VIEW ASKS OF A KIND (`graview.kind`, `graview.count`; Graview HQ
  * feature:f-page-opens-on-windows): `where` narrows by a field's value, one
  * of several (`{ stage: ["idea", "building"] }`) or the id a relation links
  * to; `order` is a field's name, `-name` the other way, or a list of them;
- * `page` how many a page holds, at most `KIND_PAGE_MOST` (200); `after` the
+ * `page` how many a page holds, at most 200, as a window's page; `after` the
  * cursor the last page handed (`more`), for the page after it.
  */
 export interface GuestKindAsk {
@@ -588,6 +587,7 @@ export interface GuestCount extends GuestTotal {
   readonly asOf: number;
 }
 
+/** A deck as a view is told it: open or left, the slide it shows (from 0), and how many it has. */
 export interface GuestDeck {
   readonly presenting: boolean;
   readonly slide: number;

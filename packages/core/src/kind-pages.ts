@@ -42,7 +42,7 @@ export type WhereValue = string | number | boolean;
  */
 export type KindWhere = Readonly<Record<string, WhereValue | readonly WhereValue[]>>;
 
-/** The order: a field's name, `-name` for the other way; several, each breaking the ties of the one before. Unsaid, the kind's own order. */
+/** The order: a field's name, `-name` for the other way; several, each breaking the ties of the one before. Unsaid, the order the records were added in. */
 export type KindOrder = string | readonly string[];
 
 /** What a kind is asked for. */
@@ -124,6 +124,7 @@ export function judgeKindAsk(schema: AnySchema, kind: string, ask: unknown, kept
     for (const [key, wanted] of Object.entries(given.where as Record<string, unknown>)) {
       const values = Array.isArray(wanted) ? wanted : [wanted];
       if (values.length === 0 || !values.every(isValue)) return { ok: false, says: `The value for "${key}" is a string, a number or true or false, or a list of them.` };
+      if (values.length > WINDOW_PAGE_MOST) return { ok: false, says: `The value for "${key}" is a list of at most ${WINDOW_PAGE_MOST}.` };
       const way = relations.get(key);
       if (way && !fields.includes(key)) {
         if (!values.every((one) => typeof one === "string")) return { ok: false, says: `"${key}" is a relation: it is matched by the id of the record it links to.` };
@@ -239,7 +240,7 @@ export function orderedKind(seen: Seen, kind: string, judged: Extract<KindAskJud
 export function readKind(seen: Seen, kind: string, judged: Extract<KindAskJudged, { ok: true }>, pages: number): KindRead {
   const { records, count } = orderedKind(seen, kind, judged);
   const most = judged.page * Math.max(1, Math.floor(pages));
-  return { records: records.slice(0, most), count, more: records.length > most || !count.exact };
+  return { records: records.slice(0, most), count, more: records.length > most };
 }
 
 /**

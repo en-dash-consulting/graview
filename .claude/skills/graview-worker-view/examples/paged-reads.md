@@ -7,9 +7,12 @@ page a window at a time: at most **200 records a page**. Read a kind in
 pages, and a view draws the same on both.
 
 ```js
+let asked = 0;
 graview.onProps(async () => {
+  const mine = ++asked;
   const building = await graview.kind("feature", { where: { stage: "building" }, order: "-updatedAt", page: 50 });
   const shipped = await graview.count("feature", { where: { stage: "shipped" } });
+  if (mine !== asked) return; // a later push asked again: draw what it read
   graview.render(graview.html`<main>
     <h2>Building (${building.total.count})</h2>
     <ol>${building.nodes.map((one) => graview.html`<li data-key=${one.id}><a data-record=${one.id}>${one.label}</a></li>`)}</ol>
@@ -23,15 +26,16 @@ graview.onProps(async () => {
   `nodes`, the `edges` of `reads.edges` from or to them, `total` (how many
   the ask reaches; `exact: false` is "at least"), `cut` (more are left),
   `asOf`, and `more`, the cursor for the next page. Ask for it with the
-  same kind, `where`, `order` and `page`, and `after: page.more`. A record
-  that did not change is never handed twice or skipped; `moved` says the
-  app changed since the cursor was handed.
+  same kind, `where`, `order` and `page`, and `after: page.more`. No
+  record is handed twice along one chain of cursors, and one that did not
+  change is never skipped; `moved` says the app changed since the cursor
+  was handed. `where` takes at most 200 values a key.
 - **`graview.count(kind, { where })`** answers `{ count, exact, asOf }`.
 - **`where`** narrows by a field's value (`{ stage: "building" }`), any
   of several (`{ stage: ["idea", "building"] }`), or a relation by the id
   of the record it links to (`{ release: "release:0-4" }`). Every key holds
   at once. **`order`** is a field's name, `-name` the other way, or a list
-  of them; unsaid, the kind's own order. **`page`** is at most 200, and 200
+  of them; unsaid, the order the records were added in. **`page`** is at most 200, and 200
   when unsaid.
 - **Only what the seat sees.** Every page and every count is read as the
   person looking is served the app: a record their sight hides is never
@@ -44,7 +48,8 @@ graview.onProps(async () => {
   another ask or another person.
 - **Read again on each push.** A change to a kind the view reads pushes it
   again; read in `onProps`, and what it draws stays current.
-- A headless run (`graview check`) answers from what the props hold.
+- A headless run (`graview check`) answers from what the props hold, a
+  page at a time, and refuses nothing.
 
 A React view reads the same with `useKind`, `useCount` and `useRecord`
 from `@graview/react/windowed`: `useKind` answers `{ records, count, more,

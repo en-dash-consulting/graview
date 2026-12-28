@@ -93,10 +93,10 @@ const pushHere = () => {
  * A KIND READ IN A HEADLESS RUN (`graview.kind`, `graview.count`) is
  * answered from what its props hold: the records of that kind it was
  * handed, narrowed by a field's value or the id a relation links to among
- * its edges, in order, one page of at most 200 and no cursor. A check
+ * its edges, in order, a page of at most 200 at a time. A check
  * draws the view as its props say; the page reads the app.
  */
-type Asked = { readonly where?: Record<string, unknown>; readonly order?: unknown; readonly page?: unknown };
+type Asked = { readonly where?: Record<string, unknown>; readonly order?: unknown; readonly page?: unknown; readonly after?: unknown };
 const heldOfKind = (props: GuestProps | undefined, kind: unknown, ask: Asked) => {
   const all = [...(props?.node ? [props.node] : []), ...(props?.nodes ?? [])].filter((one) => one.kind === kind);
   const edges = props?.edges ?? [];
@@ -143,9 +143,14 @@ const runtime = createViewRuntime({
       microtask(() => runtime.hear({ type: "more-answer", id, ok: false, sentence: "A headless run hands no more than its props." }));
     } else if (request.type === "kind") {
       const id = request.id as number;
-      const { records, page } = heldOfKind(shown?.props, request.kind, askOf(request.ask));
+      const asked = askOf(request.ask);
+      const { records, page } = heldOfKind(shown?.props, request.kind, asked);
       const asOf = shown?.props.asOf ?? 0;
-      microtask(() => runtime.hear({ type: "kind-answer", id, ok: true, page: { nodes: records.slice(0, page), edges: [], total: { count: records.length, exact: true }, cut: records.length > page, asOf } }));
+      /* A cursor here is where the next page starts: a check pages through what its props hold as a page pages through the app. */
+      const from = typeof asked.after === "string" && /^headless:\d+$/.test(asked.after) ? Number(asked.after.slice(9)) : 0;
+      const step = Math.max(1, page);
+      const left = records.length > from + step;
+      microtask(() => runtime.hear({ type: "kind-answer", id, ok: true, page: { nodes: records.slice(from, from + step), edges: [], total: { count: records.length, exact: true }, cut: left, asOf, ...(left ? { more: `headless:${from + step}` } : {}) } }));
     } else if (request.type === "count") {
       const id = request.id as number;
       const { records } = heldOfKind(shown?.props, request.kind, askOf(request.ask));

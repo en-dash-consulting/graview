@@ -118,6 +118,26 @@ describe("graview.kind", () => {
   });
 });
 
+describe("what a page hands beyond its records", () => {
+  it("hands no link to a record of a kind the view does not read", () => {
+    const reads = readsFor(store() as never, () => erin, { name: "offers", attach: "home", cardinality: "one", reads: { kinds: ["offer"], edges: ["includes", "for"] } });
+    const offers = page(reads.kind("offer"));
+    expect(offers.edges).toEqual([]);
+  });
+
+  it("says it was cut only where it hands a cursor for the rest", () => {
+    const reads = readsFor(store() as never, () => erin);
+    let at = page(reads.kind("offer", { page: 3 }));
+    const seen = [...ids(at)];
+    while (at.cut) {
+      expect(at.more).toEqual(expect.any(String));
+      at = page(reads.kind("offer", { page: 3, after: at.more }));
+      seen.push(...ids(at));
+    }
+    expect(seen).toEqual(["offer:coaching", "offer:strategy", "offer:build", "offer:margin"]);
+  });
+});
+
 describe("graview.count", () => {
   it("counts only what the seat sees, narrowed or not", () => {
     const on = store();
