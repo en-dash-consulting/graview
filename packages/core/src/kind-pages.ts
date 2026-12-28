@@ -86,12 +86,13 @@ export function pageOf(asked: unknown): number {
 }
 
 /** The relations a kind reads: those it declares (out), and those another kind declares to it (in). */
-function relationsOf(schema: AnySchema, kind: string): Map<string, "out" | "in"> {
+function relationsOf(schema: AnySchema, kind: string, kept?: ReadonlySet<string>): Map<string, "out" | "in"> {
   const ways = new Map<string, "out" | "in">();
   const definition = schema.tryDefinition(kind);
   for (const edge of Object.keys(definition?.edges ?? {})) ways.set(edge, "out");
   for (const other of schema.definitions) {
-    if (other.kind === kind) continue;
+    /* A kind kept from the seat declares nothing it is told of. */
+    if (other.kind === kind || kept?.has(other.kind)) continue;
     for (const [edge, declared] of Object.entries(other.edges ?? {})) {
       if (ways.has(edge)) continue;
       const to = (declared as { readonly to: "*" | readonly string[] }).to;
@@ -117,7 +118,7 @@ export function judgeKindAsk(schema: AnySchema, kind: string, ask: unknown, kept
   if (!definition || kept?.has(kind)) return { ok: true, page, where: [], order: [], hidden: true };
   const plural = (definition as { readonly plural?: string }).plural ?? kind;
   const fields = Object.keys(((definition.fields as { readonly shape?: object }).shape ?? {}) as object).filter((field) => field !== "id" && field !== "kind");
-  const relations = relationsOf(schema, kind);
+  const relations = relationsOf(schema, kind, kept);
   const where: WhereTerm[] = [];
   if (given.where !== undefined) {
     if (typeof given.where !== "object" || given.where === null || Array.isArray(given.where)) return { ok: false, says: "`where` is an object of fields and relations: { stage: \"building\" }." };

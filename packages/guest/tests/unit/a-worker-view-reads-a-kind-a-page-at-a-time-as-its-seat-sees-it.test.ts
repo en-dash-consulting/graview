@@ -2,6 +2,7 @@
 import { Store, type Principal } from "@graview/core";
 import { describe, expect, it } from "vitest";
 import { erin, lin, offersApp, offersSeed } from "../../../../scripts/fixtures/offers-app.js";
+import { judgeKindAsk } from "@graview/core/kind-pages";
 import { createKindReads, type CountAnswer, type KindAnswer } from "../../src/host/kind-reads.js";
 import { handedAs, type WorkerViewManifest } from "../../src/host/manifest.js";
 import { viewerOf } from "../../src/host/mine.js";
@@ -135,6 +136,22 @@ describe("what a page hands beyond its records", () => {
       seen.push(...ids(at));
     }
     expect(seen).toEqual(["offer:coaching", "offer:strategy", "offer:build", "offer:margin"]);
+  });
+});
+
+describe("a kind kept from the seat", () => {
+  it("lends no relation of its own to another kind's where, as a kind the app does not have", () => {
+    const schema = offersApp.schema;
+    const kept = new Set(["package"]);
+    expect(judgeKindAsk(schema, "offer", { where: { includes: "package:start" } }, kept)).toMatchObject({ ok: false });
+    const said = judgeKindAsk(schema, "offer", { where: { nope: 1 } }, kept);
+    expect(said.ok).toBe(false);
+    expect(JSON.stringify(said)).not.toContain("includes");
+    expect(judgeKindAsk(schema, "offer", { where: { includes: "package:start" } })).toMatchObject({ ok: true });
+  });
+
+  it("refuses a page of no records, and counts with graview.count", () => {
+    expect(readsFor(store() as never, () => erin).kind("offer", { page: 0 })).toMatchObject({ ok: false });
   });
 });
 

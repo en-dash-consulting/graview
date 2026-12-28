@@ -50,9 +50,11 @@ interface Minted {
   readonly before?: Minted;
 }
 
-const handedBy = (cursor: Minted | undefined, id: string): boolean => {
-  for (let at = cursor; at; at = at.before) if (at.here.has(id)) return true;
-  return false;
+/* Every id a chain of cursors handed, read once an ask. */
+const handedAlong = (cursor: Minted): ReadonlySet<string> => {
+  const all = new Set<string>();
+  for (let at: Minted | undefined = cursor; at; at = at.before) for (const id of at.here) all.add(id);
+  return all;
 };
 
 const asked = (ask: unknown): Record<string, unknown> => (ask && typeof ask === "object" && !Array.isArray(ask) ? (ask as Record<string, unknown>) : {});
@@ -74,6 +76,7 @@ export function createKindReads<S extends AnySchema>(options: KindReadsOptions<S
       const { after, ...rest } = asked(ask);
       const { judged, seen } = judge(kind, rest);
       if (!judged.ok) return { ok: false, sentence: judged.says };
+      if (judged.page < 1) return { ok: false, sentence: "A page holds at least one record: ask for a count with graview.count." };
       const key = JSON.stringify([kind, rest.where ?? null, rest.order ?? null, judged.page]);
       const seat = options.seat();
       let before: Minted | undefined;
@@ -84,8 +87,9 @@ export function createKindReads<S extends AnySchema>(options: KindReadsOptions<S
         if (before.key !== key) return { ok: false, sentence: "This cursor was handed for another ask: ask for the page after it with the same kind, where, order and page." };
       }
       const { records, count } = orderedKind(seen, kind, judged);
-      const unhanded = before ? records.filter((one) => !handedBy(before, one.id)) : records;
-      const page = unhanded.slice(0, Math.max(1, judged.page));
+      const handed = before ? handedAlong(before) : undefined;
+      const unhanded = handed ? records.filter((one) => !handed.has(one.id)) : records;
+      const page = unhanded.slice(0, judged.page);
       const left = unhanded.length > page.length;
       const ids = new Set(page.map((one) => one.id));
       /* The links it reads, from or to a record of this page, to a record its seat sees: the far record is the seat's to know of. */
