@@ -1,5 +1,6 @@
 ---
 "@graview/core": patch
+"@graview/guest": patch
 ---
 
 An act run on a port's working set reads one instant: its `$now`, the rule language's `now()` in what it sets and in its condition, and the values a kind that follows the record it changed works out (`today()` and `now()` among them) are the instant the store held the act's day at, so an act that crosses midnight no longer stamps `$today` the 16th and `$now` the 17th. A store that holds no day reads the clock as before.
