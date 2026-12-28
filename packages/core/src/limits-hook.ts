@@ -33,6 +33,8 @@ export interface AppLimits {
   readonly fieldsPage: number;
   /** The most of a host kind's records past a seat's cut one read of its window asks for again by id (`HOST_PAST_CUT_MOST` is the default). */
   readonly pastCut: number;
+  /** How many times an hour a change to the app may be planned again with its writes held, once acknowledged (`applyPortMigration`); past that, its preview is planned again with writes open. */
+  readonly migrationReplans: number;
 }
 
 /** A host's tier: any part of `AppLimits`, `perOp` by its parts too. What it names stands over the default; the rest keep theirs. */

@@ -6,6 +6,7 @@ import { INDEX_FORMATS, layout, type IndexName } from "./layouts.js";
 import { formatKey, keptHead, type Write } from "./port.js";
 import type { PortStore } from "./port-store.js";
 import { PortNotReady } from "./not-ready.js";
+import { holdMigrationWritesOver } from "./migration-hold.js";
 
 /*
  * HOW EACH KEPT INDEX IS READ IN THE FORMAT BEFORE THIS VERSION'S
@@ -186,6 +187,8 @@ export function stepIndexRebuild(store: SteppedStore, { limit = STEP_ROWS, wallM
   if (!Number.isInteger(limit) || limit < 1) throw new RangeError(`A step reads at least one entry, not ${String(limit)}.`);
   if (!(wallMs > 0)) throw new RangeError(`A step reads for some time, not ${String(wallMs)} ms.`);
   const port = store.port;
+  // Nothing is built over a port while a change to the app holds its writes.
+  holdMigrationWritesOver(port);
   // The formats read once: the index and its path are those of one reading.
   const formats = store.formats();
   const index = indexesToRebuild(store, formats)[0];

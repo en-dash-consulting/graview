@@ -51,6 +51,7 @@ export const DEFAULT_LIMITS: AppLimits = Object.freeze({
   copyReach: 300,
   fieldsPage: 200,
   pastCut: 200,
+  migrationReplans: 3,
 });
 
 const counted = (value: unknown, fallback: number): number => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback);
@@ -70,6 +71,7 @@ export function limitsOf(tier: AppLimitsTier | undefined): AppLimits {
     copyReach: counted(tier.copyReach, d.copyReach),
     fieldsPage: counted(tier.fieldsPage, d.fieldsPage),
     pastCut: counted(tier.pastCut, d.pastCut),
+    migrationReplans: counted(tier.migrationReplans, d.migrationReplans),
   };
 }
 

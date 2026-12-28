@@ -28,5 +28,5 @@ export { PortNotReady } from "./not-ready.js";
 export type { FormatPath, IndexRebuildStep, IndexSteps, SteppedStore } from "./format-steps.js";
 export { comparePortShapes, portShapeOf } from "./port-shape.js";
 export type { PortShapeChange, PortShapeCompared } from "./port-shape.js";
-export { abandonPortMigration, beginPortMigration, MIGRATION_KEY, migrationIdOf, migrationProgressSeenBy, MigrationUnderway, portMigrationOf, stepPortMigration } from "./migration.js";
-export type { MigrationEstimate, MigrationJob, MigrationPhase, MigrationPreview, MigrationProgress, MigrationProgressSeen, MigrationStage, PortMigrationAsk } from "./migration.js";
+export { abandonPortMigration, applyPortMigration, beginPortMigration, MIGRATION_KEY, migrationIdOf, migrationProgressSeenBy, MigrationReplansSpent, MigrationShapeNotBuilt, MigrationUnderway, portMigrationOf, stepPortMigration, lastPortMigration } from "./migration.js";
+export type { MigrationEstimate, MigrationFinished, MigrationJob, MigrationPhase, MigrationPreview, MigrationProgress, MigrationProgressSeen, MigrationStage, PortMigrationApply, PortMigrationAsk, PortMigrationHooks, PortMigrationStepOptions } from "./migration.js";
