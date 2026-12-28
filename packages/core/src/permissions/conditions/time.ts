@@ -70,7 +70,8 @@ export function dayBeginsAt(day: string, timeZone?: string): number {
   for (let n = 0; n < 200 && dayAt(at - QUARTER, zone) >= day; n++) at -= QUARTER;
   // To the minute: a zone whose day begins off the quarter hour (none does today) still begins no later than this.
   for (let n = 0; n < 15 && dayAt(at - 60_000, zone) >= day; n++) at -= 60_000;
-  return dayAt(at, zone) === day ? at : Number.NaN;
+  // Where a zone skipped the day, the first instant of the day after it.
+  return dayAt(at, zone) >= day ? at : Number.NaN;
 }
 
 /**
@@ -94,7 +95,9 @@ function instantOf(value: unknown, timeZone?: string): number | undefined {
 
 /** A field's value as a day in a zone: a date as it is, a date and time as the day it falls on there. */
 function dayOfValue(value: unknown, timeZone?: string): string | undefined {
-  if (typeof value === "string" && DAY.test(value)) return clockDay(value) ? value : undefined;
+  // A day as it is; a month or a year alone at its first day, with no clock asked.
+  const first = typeof value === "string" && PARTIAL_DAY.test(value) ? (value.length === 4 ? `${value}-01-01` : `${value}-01`) : value;
+  if (typeof first === "string" && DAY.test(first)) return clockDay(first) ? first : undefined;
   const at = instantOf(value, timeZone);
   const day = at === undefined ? undefined : dayAt(at, timeZone);
   return day !== undefined && clockDay(day) ? day : undefined;
