@@ -27,6 +27,20 @@ function opened() {
 }
 
 describe("a store past its next flip", () => {
+  it("opens on the machine's clock where its sight clock says no finite instant, as wallClock reads it", () => {
+    const store = new Store<AnySchema>({
+      schema,
+      policy,
+      sightClock: () => Number.NaN,
+      snapshot: { nodes: [{ id: "grant:g", kind: "grant", title: "Runs out in 2099", expiresAt: "2099-01-01T00:00:00Z" }] as never, edges: [] },
+    });
+    const before = Date.now();
+    const now = store.sightClock().now;
+    expect(Number.isFinite(now)).toBe(true);
+    expect(now).toBeGreaterThanOrEqual(before - 60_000);
+    expect(store.seenBy(staff).graph.getNode("grant:g")).toMatchObject({ title: "Runs out in 2099" });
+  });
+
   it("serves no record whose sight ended, though nothing ticked it", () => {
     const { store, clock } = opened();
     expect(seenBy(store, staff).graph.getNode("grant:g")).toBeDefined();

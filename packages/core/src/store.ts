@@ -797,7 +797,8 @@ export class Store<S extends AnySchema> {
       });
     this.now = options.now ?? (() => new Date().toISOString());
     this.wall = options.sightClock ?? Date.now;
-    this.sightAt = this.wall();
+    // As `wallClock` reads it: a clock that says no finite instant reads the machine's.
+    this.sightAt = this.wallClock();
     this.mayAttach = options.mayAttach;
     this.seatMarks = options.seatMarks;
     this.refusesLinkTo = options.refusesLinkTo;
