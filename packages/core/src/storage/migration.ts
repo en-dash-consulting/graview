@@ -342,6 +342,8 @@ interface Marker {
   /** An undo planning: the part of the plan each op of the change is of, as runs of seqs (`[part, from, to]`), or `mixed` where they do not keep to the parts; and then the runs it takes back, in order. */
   readonly parts?: { readonly runs: readonly (readonly number[])[]; readonly mixed: boolean };
   readonly runs?: readonly UndoRun[];
+  /** An undo: the head its planning read every op up to. A write that passed its hold before the undo began and landed after refuses it, before anything is taken back. */
+  readonly fence?: number;
   readonly author?: string;
   readonly began: string;
   readonly of?: number;
@@ -1330,7 +1332,7 @@ function undoPlanningStep(port: StoragePort, was: Marker, { limit, wallMs, now }
   } else if (stage === "said") {
     // Nothing changed since: straight on to taking it back, part by part, writes still held.
     const runs: UndoRun[] = from === to ? [] : parts.mixed ? [[from, to - 1, false]] : [...parts.runs].reverse().map(([part, lo, hi]) => [lo!, hi!, PUT_BACK_IN_ORDER.has(part!)] as const);
-    marker = { ...was, ...common, phase: "applying", stage: "pages", cursor: {}, runs, applied: 0, ops: 0 };
+    marker = { ...was, ...common, phase: "applying", stage: "pages", cursor: {}, runs, fence: head, applied: 0, ops: 0 };
   } else marker = { ...was, ...common, stage, cursor };
   step.set(MIGRATION_KEY, json(marker));
   port.batch(step.writes, { head });
@@ -1363,6 +1365,12 @@ function undoAfter(runs: readonly UndoRun[], at: { readonly run: number; readonl
  */
 function undoPagesStep(port: StoragePort, was: Marker, shape: KeptShape, { limit, wallMs, now, started, head, taken }: { readonly limit: number; readonly wallMs: number; readonly now: () => number; readonly started: number; readonly head: number; readonly taken: number }): MigrationProgress {
   const runs = was.runs ?? [];
+  // Nothing taken back yet, and an op landed past what planning read (a writer that read the head before the hold): refused, as any change since refuses it.
+  if ((was.ops ?? 0) === 0 && was.fence !== undefined && head !== was.fence) {
+    const marker: Marker = { ...withoutHold(was), phase: "abandoned", stage: "sweep", cursor: {}, refused: changedSinceWords(was.undoes!.batch, 0, head - was.fence), taken };
+    port.batch([{ put: MIGRATION_KEY, value: json(marker) }], { head });
+    return progressOf(marker, 0);
+  }
   const pending = new Pending(port, shape);
   // The op each undo takes back, as the store's own undo finds it: what it was kept under for declines is read from it.
   const targets = new Map<string, Operation>();

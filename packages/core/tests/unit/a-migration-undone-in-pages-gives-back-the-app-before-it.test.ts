@@ -5,14 +5,14 @@ import type { Operation } from "../../src/ops/types.js";
 import { UndoBlockedError } from "../../src/ops/undo.js";
 import type { Principal } from "../../src/permissions/types.js";
 import { decodeRecord, SHAPE_KEY, text } from "../../src/storage/kept.js";
-import { encodeKey } from "../../src/storage/key.js";
+import { encodeKey, encodeNumber } from "../../src/storage/key.js";
 import { layout } from "../../src/storage/layouts.js";
 import { logStartOf } from "../../src/storage/log-horizon.js";
 import { memoryPort } from "../../src/storage/memory.js";
 import { abandonPortMigration, applyPortMigration, beginPortMigration, lastPortMigration, MIGRATION_KEY, migrationProgressSeenBy, MigrationReplansSpent, MigrationUnderway, portMigrationOf, stepPortMigration, undoPortMigration, type MigrationProgress } from "../../src/storage/migration.js";
 import { PortNotReady } from "../../src/storage/not-ready.js";
 import { openPortStore, PortStore } from "../../src/storage/port-store.js";
-import { keptHead, type StoragePort } from "../../src/storage/port.js";
+import { HEAD_KEY, keptHead, type StoragePort } from "../../src/storage/port.js";
 import { portShapeOf } from "../../src/storage/port-shape.js";
 import { migrationWorld, type MigrationWorld } from "../support/migration-worlds.js";
 import { ACKNOWLEDGED, compiled, copied, differsFromFresh, entries, inMemory, inSqlite, keptCanonical, keptGraph, logOf, seeded, stepWith, type App, type Hazards, type Kept } from "../support/port-migrations.js";
@@ -281,6 +281,20 @@ describe("a migration undone in pages over a port gives back the app before it",
     touched.store.commitOps([{ ...op(touched.port, "touch", []), writes: ["task:1", "task:2"] }]);
     undoPortMigration(touched.port, UNDO(touched.before, touched.after));
     expect(stepToEnd(touched.port, touched.before).refused).toMatch(/: 2 records have changed since it was made/);
+  });
+
+  it("a write that read the head before the undo began and lands after its planning refuses it before anything is taken back", () => {
+    const { port, before, after } = tasksMigrated();
+    const head = keptHead(port);
+    undoPortMigration(port, UNDO(before, after));
+    for (let n = 0; portMigrationOf(port)?.phase === "planning" && n < 1000; n++) stepPortMigration(port, { limit: 3 });
+    expect(portMigrationOf(port)?.phase).toBe("applying");
+    // Past its hold, as a second writer would be: its op lands, its batch held only to the head it read (its other rows left out: the undo reads the log and the head).
+    port.batch([{ put: layout.log.entry(head), value: new TextEncoder().encode(JSON.stringify(op(port, "late", []))) }, { put: HEAD_KEY, value: encodeNumber(head + 1) }], { head });
+    const said = stepToEnd(port, before);
+    expect(said.refused).toMatch(/: 1 change has been made to the app since it was made/);
+    expect(logOf(port).at(-1)!.id).toBe("late");
+    expect(text(port.get([SHAPE_KEY])[0]!)).toBe(portShapeOf(after));
   });
 
   it("a renamed kind's records come back written by whoever wrote them before the change, not by whoever asked for it", () => {
